@@ -120,14 +120,15 @@ report in the conversation only.
      already makes, a theme, language or width run that cannot fail alone, or
      cases differing only in data left as separate tests (the root `AGENTS.md`
      and the app's guide).
-   - **Meta code.** A test or check that would fail on a semantically
-     identical rewrite of what it checks (a snapshot of markup, a reordered
-     workflow `needs`, a renamed job); a standing test of a tool the
-     repository did not write, unless it holds the wiring of a control an ADR
-     relies on; an exception list over about 10 entries;
-     a new gate with no motivating incident, review date or severity that
-     warrants it. Fix: assert the invariant, pay the list off at its source or
-     move exceptions inline, record the reason and date.
+   - **Meta code.** A test or check that fails the bar for checks and tooling
+     in `docs/operations/authoring-agent-instructions.md` (_Where it goes_),
+     would fail on a semantically identical rewrite (a snapshot of markup, a
+     reordered workflow `needs`, a renamed job), tests a tool the repository
+     did not write outside the wiring of a control an ADR relies on, holds an
+     exception list over about 10 entries, or adds a gate with no motivating
+     incident, review date or severity that warrants it. Fix: assert the
+     invariant, trim repeated wiring probes, pay the list off at its source or
+     move exceptions inline, and record the reason and date.
    - **Rulebook growth.** Every line added to a guide file must pass the
      authoring guide's test, recur bar and sharpen, prune or disclose rule and
      the `writing-for-agents` skill. Flag as 🔴 or 🟡 any addition that

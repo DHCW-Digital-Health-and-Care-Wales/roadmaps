@@ -14,7 +14,13 @@ import { join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { check, DOCUMENT, generate, GENERATED } from "./contract.ts"
+import {
+  check,
+  differences,
+  DOCUMENT,
+  generate,
+  GENERATED,
+} from "./contract.ts"
 
 let scratch: string
 /** A copy of the committed generated directory, for a test to change. */
@@ -30,11 +36,7 @@ afterEach(() => {
   rmSync(scratch, { recursive: true, force: true })
 })
 
-describe("the generated package's drift check", () => {
-  it("passes the committed directory", async () => {
-    expect(await check()).toEqual([])
-  })
-
+describe("differences", () => {
   it.each([
     [
       "a file the generator does not write",
@@ -65,10 +67,16 @@ describe("the generated package's drift check", () => {
       },
       ["missing: index.ts", "missing: types.gen.ts", "missing: zod.gen.ts"],
     ],
-  ])("fails %s", async (_name, change, drift) => {
+  ])("reports %s", (_name, change, drift) => {
     change()
 
-    expect(await check(committed)).toEqual(drift)
+    expect(differences(committed, GENERATED)).toEqual(drift)
+  })
+})
+
+describe("the generated package's drift check", () => {
+  it("passes the committed directory", async () => {
+    expect(await check()).toEqual([])
   })
 
   it("fails a document the committed directory was not generated from", async () => {
@@ -105,12 +113,6 @@ describe("the generated package's drift check", () => {
       encoding: "utf8",
     })
   }
-
-  it("exits 0 for the committed directory, as CI runs it", () => {
-    const result = run()
-
-    expect(result.status, result.stderr).toBe(0)
-  })
 
   it("exits 1 on drift, naming the file and the command that mends it", () => {
     rmSync(join(committed, "zod.gen.ts"))

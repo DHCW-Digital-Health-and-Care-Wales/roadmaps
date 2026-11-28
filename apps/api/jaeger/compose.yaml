@@ -2,8 +2,8 @@
 # (ADR-017 Operation, STY-100). Start it once with `pnpm api:jaeger`, stop it with
 # `pnpm api:jaeger:stop`; worktree teardown leaves it, since other worktrees share it.
 # `pnpm api:dev` exports to it when it answers as the API starts. It is reachable only
-# from this machine and keeps traces in memory alone, so a stop forgets them
-# (build/api-compose.test.ts).
+# from this machine and its image is pinned by digest (build/api-compose.test.ts);
+# traces stay in memory alone, so a stop forgets them.
 services:
   jaeger:
     # Jaeger v2, pinned by digest, which Dependabot refreshes (.github/dependabot.yml).

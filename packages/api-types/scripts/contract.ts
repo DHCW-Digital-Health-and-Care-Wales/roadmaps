@@ -55,7 +55,7 @@ function files(directory: string): Set<string> {
  * Each way the `committed` directory differs from the `expected` one, file by file:
  * `git diff` alone would pass a file the generator now writes that was never added.
  */
-function differences(committed: string, expected: string): string[] {
+export function differences(committed: string, expected: string): string[] {
   const found = files(committed)
   const wanted = files(expected)
   return [...new Set([...found, ...wanted])].sort().flatMap((path) => {

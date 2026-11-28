@@ -153,6 +153,13 @@ xfail_strict = true
 [tool.coverage.run]
 branch = true
 source = ["src/roadmaps_api", "tools"]
+# Everything else in `source` stays at 100%; these dev-only modules are omitted whole,
+# so no test is needed just to cover them.
+omit = [
+  "tools/*/__main__.py",
+  "tools/mock_oidc/app.py",
+  "tools/seed/cli.py",
+]
 # The server test runs the API in a subprocess, as pnpm api:dev does.
 patch = ["subprocess"]
 parallel = true

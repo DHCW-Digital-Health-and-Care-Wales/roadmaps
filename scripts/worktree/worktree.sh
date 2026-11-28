@@ -67,11 +67,12 @@ lock() {
       continue
     fi
     tries=$((tries + 1))
+    # Wait budget is RE_WORKTREE_LOCK_TRIES * RE_WORKTREE_LOCK_POLL (60s by default).
     [ "$tries" -lt "${RE_WORKTREE_LOCK_TRIES:-600}" ] || {
       echo "worktree: registry lock held by pid ${owner:-?}; remove $LOCK and $LOCK.break if no worktree command is running" >&2
       exit 1
     }
-    sleep 0.1
+    sleep "${RE_WORKTREE_LOCK_POLL:-0.1}"
   done
   trap unlock EXIT
 }

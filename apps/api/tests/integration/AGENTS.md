@@ -23,10 +23,11 @@ harness's fixtures.
   `apps/api/tools/seed/factories.py` for a value a helper fixes, and add an ORM row only
   where no factory fits. Write access rows inside `seeding.access_change_set`.
 - Read the rows a test checks after the code under test runs through an ORM `select` over
-  `harness.admin_session()`, so `ty` fails on a renamed column. Keep a read in raw SQL
-  where the SQL is the subject (a catalog or privilege probe, a policy read as the login
-  under test, a row-for-row comparison) or the ORM cannot reach it (inside a psycopg
-  transaction the test rolls back), with a comment saying which.
+  `harness.admin_session()`, so `ty` fails on a renamed column. A raw read of a table's
+  rows says why in a comment: the table has no model (`alembic_version`, the probe
+  table), it compares rows column for column, it reads as the login under test, or it
+  sits inside a psycopg transaction the test rolls back. Catalog, role and privilege
+  probes are the SQL under test and need none.
 - PostgreSQL roles are shared by every worker on the cluster: a test that changes a
   role, a role membership or a role's grants does it on throwaway roles of its own
   (`harness.unique_name`) and drops them, as `test_bootstrap.py` and `test_readiness.py`

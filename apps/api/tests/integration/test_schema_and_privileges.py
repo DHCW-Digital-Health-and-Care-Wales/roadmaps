@@ -761,16 +761,11 @@ def test_partial_unique_indexes_allow_ended_rejoin_and_custom_roles_while_enforc
 ) -> None:
     tenant_id, person_id, _identity_id, role_id = _seed_tenant_person_role(worker_database)
 
-    # Raw SQL: the inserts are the subject, each one the index admits or refuses. Each
-    # block opens its change set in SQL too, inside the psycopg transaction it rolls back.
+    # Raw SQL: the inserts are the subject, each one the index admits or refuses, inside
+    # a psycopg transaction each block rolls back, under a change set opened on it.
     # D13: duplicate system_key per tenant fails; multiple NULL system_key custom roles succeed.
     with worker_admin.transaction(force_rollback=True):
-        harness.one_uuid(
-            worker_admin,
-            "SELECT change_set_id FROM open_access_change_set_internal("
-            " %s, 'migration', 'system', NULL, 'test', 'uniq-roles', %s, NULL, NULL)",
-            (tenant_id, b"\x08" * 32),
-        )
+        harness.open_access_change_set(worker_admin, tenant_id, "uniq-roles")
         worker_admin.execute(
             "INSERT INTO roles (tenant_id, name, system_key) VALUES (%s, 'Custom 1', NULL),"
             " (%s, 'Custom 2', NULL)",
@@ -784,12 +779,7 @@ def test_partial_unique_indexes_allow_ended_rejoin_and_custom_roles_while_enforc
 
     # D8: two active memberships for one (tenant, person) fail; ended + active succeeds.
     with worker_admin.transaction(force_rollback=True):
-        harness.one_uuid(
-            worker_admin,
-            "SELECT change_set_id FROM open_access_change_set_internal("
-            " %s, 'migration', 'system', NULL, 'test', 'uniq-members', %s, NULL, NULL)",
-            (tenant_id, b"\x09" * 32),
-        )
+        harness.open_access_change_set(worker_admin, tenant_id, "uniq-members")
         worker_admin.execute(
             "INSERT INTO memberships (tenant_id, person_id, role_id, ended_at)"
             " VALUES (%s, %s, %s, now() - interval '1 day')",

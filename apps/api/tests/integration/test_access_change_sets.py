@@ -217,6 +217,7 @@ def test_open_write_sign_off_commits_change_set_and_sanitised_summaries(
         } <= changed_fields
 
         # D10: scan EVERY change_summaries row as text — neither email nor token_hash appears.
+        # Raw SQL, as the login under test: each stored JSON value as PostgreSQL's text.
         raw_rows = session.execute(
             text(
                 "SELECT coalesce(old_value::text, '') || coalesce(new_value::text, '')"
@@ -631,7 +632,8 @@ def test_auth_definer_invitation_purge_delete_is_exempt_from_access_triggers(
     assert owner_del_exc.value.diag.message_primary == "access write requires an open change set"
 
     # Simulated STY-110 90-day retention purge running as roadmaps_auth_definer succeeds
-    # without a change set and writes zero change_summaries (D16).
+    # without a change set and writes zero change_summaries (D16). Raw SQL: the counts read
+    # inside the transaction it rolls back, which a session on another connection cannot see.
     with worker_admin.transaction(force_rollback=True):
         before_summaries = worker_admin.execute(
             "SELECT count(*) FROM public.change_summaries"

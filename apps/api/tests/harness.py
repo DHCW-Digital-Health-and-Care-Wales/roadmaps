@@ -8,6 +8,7 @@ Between tests a superuser connection, which exists only here, empties every tabl
 `alembic_version`.
 """
 
+import hashlib
 import os
 import uuid
 from collections.abc import Callable, Generator
@@ -16,12 +17,13 @@ from typing import Final
 
 import psycopg
 from psycopg import sql
-from sqlalchemy import Connection, create_engine, text
+from sqlalchemy import ColumnElement, Connection, create_engine, func, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from roadmaps_api.database import TENANT_POLICY
 from roadmaps_api.migrate import upgrade
+from roadmaps_api.models import Base
 from roadmaps_api.roles import APP_ROLE, OWNER_ROLE, database_scoped_sql
 from tools.bootstrap_database import (
     APP_LOGIN,
@@ -41,6 +43,10 @@ PROBE_TABLE: Final = "harness_probe"
 MOVED_VERSION_TABLE: Final = "alembic_version_moved"
 # A test that leaves a connection holding a lock fails the emptying, not the run.
 LOCK_TIMEOUT: Final = "5s"
+OPEN_ACCESS_CHANGE_SET: Final = (
+    b"SELECT change_set_id FROM public.open_access_change_set_internal("
+    b" %s, 'access_change', 'system', NULL, 'test', %s, %s, NULL, NULL)"
+)
 
 
 def admin_url(database: str | None = None) -> str:
@@ -111,15 +117,27 @@ def admin_session(database: str) -> Generator[Session]:
         yield s
 
 
+def count_rows(database: str, model: type[Base], *where: ColumnElement[bool]) -> int:
+    """How many of a model's rows match `where`, read as the superuser after a commit."""
+    with admin_session(database) as session:
+        return session.scalars(select(func.count()).select_from(model).where(*where)).one()
+
+
 def unique_name(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:12]}"
 
 
-def one_uuid(
-    connection: psycopg.Connection, query: str, params: tuple[object, ...] = ()
+def open_access_change_set(
+    connection: psycopg.Connection, tenant_id: uuid.UUID, key: str
 ) -> uuid.UUID:
-    """Runs a SQL query returning one UUID column and asserts its type."""
-    row = connection.execute(query.encode(), params).fetchone()
+    """Opens a `'system'` access change set on a psycopg connection, never signed off.
+
+    For raw access-row writes inside a transaction the test rolls back; an ORM session
+    takes `seeding.access_change_set`, which signs its change set off.
+    """
+    row = connection.execute(
+        OPEN_ACCESS_CHANGE_SET, (tenant_id, key, hashlib.sha256(key.encode()).digest())
+    ).fetchone()
     assert row is not None
     assert isinstance(row[0], uuid.UUID)
     return row[0]

@@ -39,7 +39,14 @@ from roadmaps_api.identity import (
     build_provider_configs,
 )
 from roadmaps_api.identity.providers import GOOGLE_DISCOVERY_URL
-from roadmaps_api.models import AuthSession, Person, Role, RolePermission, SignInTransaction
+from roadmaps_api.models import (
+    AuthSession,
+    Identity,
+    Person,
+    Role,
+    RolePermission,
+    SignInTransaction,
+)
 from roadmaps_api.repositories.sessions import SessionRepository
 from roadmaps_api.services.sessions import SessionRefusal, SessionRefusedError, SessionService
 from roadmaps_api.settings import Environment
@@ -95,7 +102,6 @@ class _AuthWorld:
 class _AuthEnv:
     database_url: str
     worker_database: str
-    worker_admin: psycopg.Connection
     engine: Engine
     sessions: sessionmaker[Session]
     mock_oidc_base_url: str
@@ -135,10 +141,9 @@ class _AuthEnv:
 
 
 @pytest.fixture
-def auth_env(  # noqa: PLR0913, PLR0917 - pytest fixture injection bundle
+def auth_env(
     database_url: str,
     worker_database: str,
-    worker_admin: psycopg.Connection,
     engine: Engine,
     sessions: sessionmaker[Session],
     mock_oidc_base_url: str,
@@ -147,7 +152,6 @@ def auth_env(  # noqa: PLR0913, PLR0917 - pytest fixture injection bundle
     return _AuthEnv(
         database_url=database_url,
         worker_database=worker_database,
-        worker_admin=worker_admin,
         engine=engine,
         sessions=sessions,
         mock_oidc_base_url=mock_oidc_base_url,
@@ -240,6 +244,19 @@ def _seed_auth_world(worker_database: str) -> _AuthWorld:
         )
         session.commit()
     return world
+
+
+@dataclass(frozen=True)
+class _Activity:
+    last_activity_at: datetime
+    idle_expires_at: datetime
+
+
+def _activity(database: str, session_id: UUID) -> _Activity:
+    """A session's activity times, read as the superuser."""
+    with harness.admin_session(database) as s:
+        stored = s.get_one(AuthSession, session_id)
+        return _Activity(stored.last_activity_at, stored.idle_expires_at)
 
 
 def _parse_set_cookies(headers: httpx2.Headers) -> dict[str, str]:
@@ -369,8 +386,9 @@ def test_full_sign_in_refreshes_identity_sets_strict_cookies_and_serves_me(
         assert res.code is not None
 
         # Raw session token never reaches PostgreSQL (SHA-256 hash only).
-        stored = auth_env.worker_admin.execute("SELECT token_hash FROM public.sessions").fetchall()
-        assert stored == [(hashlib.sha256(res.session_token.encode()).digest(),)]
+        with harness.admin_session(auth_env.worker_database) as s:
+            stored = list(s.scalars(select(AuthSession.token_hash)))
+        assert stored == [hashlib.sha256(res.session_token.encode()).digest()]
 
         # Display name, email and last_sign_in_at were refreshed from the ID token.
         me = client.get("/api/v1/me", headers=_with_cookie("__Host-session", res.session_token))
@@ -507,10 +525,10 @@ def test_uninvited_disabled_cancelled_and_faulty_sign_ins_are_refused(
 ) -> None:
     _seed_auth_world(auth_env.worker_database)
     app = auth_env.make_app()
-    admin = auth_env.worker_admin
+    database = auth_env.worker_database
 
-    before_people = admin.execute("SELECT count(*) FROM public.people").fetchone()
-    before_idents = admin.execute("SELECT count(*) FROM public.identities").fetchone()
+    before_people = harness.count_rows(database, Person)
+    before_idents = harness.count_rows(database, Identity)
 
     with TestClient(app) as client:
         # S2: Uninvited user writes zero people/identities/sessions rows and redirects not_invited.
@@ -521,9 +539,9 @@ def test_uninvited_disabled_cancelled_and_faulty_sign_ins_are_refused(
             == f"{TEST_EDITOR_ORIGIN}/#/sign-in?error=not_invited"
         )
         assert uninvited.session_token is None
-        assert admin.execute("SELECT count(*) FROM public.people").fetchone() == before_people
-        assert admin.execute("SELECT count(*) FROM public.identities").fetchone() == before_idents
-        assert admin.execute("SELECT count(*) FROM public.sessions").fetchone() == (0,)
+        assert harness.count_rows(database, Person) == before_people
+        assert harness.count_rows(database, Identity) == before_idents
+        assert harness.count_rows(database, AuthSession) == 0
 
         # Disabled person is refused with person_disabled and writes no session.
         disabled = _drive_mock_sign_in(client, "dhcw_disabled_person")
@@ -553,7 +571,7 @@ def test_uninvited_disabled_cancelled_and_faulty_sign_ins_are_refused(
         )
         assert fault.session_token is None
 
-    assert admin.execute("SELECT count(*) FROM public.sessions").fetchone() == (0,)
+    assert harness.count_rows(database, AuthSession) == 0
     refused = [line for line in lines.read() if line.get("message") == "auth.sign_in_refused"]
     assert {e["reason"] for e in refused} >= {
         "not_invited",
@@ -591,7 +609,7 @@ def test_callback_with_invalid_authorization_code_refuses_cleanly_without_500(
         assert "__Host-session" not in cb_cookies
         assert "Max-Age=0" in cb_cookies[tx_name]
 
-    assert auth_env.worker_admin.execute("SELECT count(*) FROM public.sessions").fetchone() == (0,)
+    assert harness.count_rows(auth_env.worker_database, AuthSession) == 0
     assert any(
         line.get("message") == "auth.sign_in_refused"
         and line.get("reason") == "token_exchange_failed"
@@ -687,7 +705,7 @@ def test_google_sign_in_for_person_with_entra_identity_redirects_entra_required(
         assert cb.headers["location"] == f"{TEST_EDITOR_ORIGIN}/#/sign-in?error=entra_required"
         assert "__Host-session" not in _parse_set_cookies(cb.headers)
 
-    assert auth_env.worker_admin.execute("SELECT count(*) FROM public.sessions").fetchone() == (0,)
+    assert harness.count_rows(auth_env.worker_database, AuthSession) == 0
     assert any(
         line.get("message") == "auth.sign_in_refused" and line.get("reason") == "entra_required"
         for line in lines.read()
@@ -862,9 +880,7 @@ def test_parallel_sign_in_callbacks_for_same_person_succeed_without_deadlock(
                 f"{TEST_EDITOR_ORIGIN}/#/auth/callback",
             ]
             assert results[0][2] != results[1][2]
-            assert auth_env.worker_admin.execute(
-                "SELECT count(*) FROM public.sessions"
-            ).fetchone() == (2,)
+            assert harness.count_rows(auth_env.worker_database, AuthSession) == 2
     finally:
         concurrent_engine.dispose()
 
@@ -962,7 +978,7 @@ def test_session_idle_absolute_throttled_sliding_and_extend(auth_env: _AuthEnv) 
         s1_id = s1.id
         s.commit()
 
-    admin = auth_env.worker_admin
+    database = auth_env.worker_database
     with TestClient(app) as client:
         for expired_token in ("token-idle-expired", "token-abs-expired"):
             assert (
@@ -973,21 +989,14 @@ def test_session_idle_absolute_throttled_sliding_and_extend(auth_env: _AuthEnv) 
             )
 
         # Cross-site / same-site GET does NOT update last_activity_at (D12).
-        before_activity = admin.execute(
-            "SELECT last_activity_at FROM public.sessions WHERE id = %s", (s1_id,)
-        ).fetchone()
+        before = _activity(database, s1_id)
         for site in ("cross-site", "same-site"):
             r = client.get(
                 "/api/v1/me",
                 headers=_with_cookie("__Host-session", "token-s1", {"Sec-Fetch-Site": site}),
             )
             assert r.status_code == 200
-        assert (
-            admin.execute(
-                "SELECT last_activity_at FROM public.sessions WHERE id = %s", (s1_id,)
-            ).fetchone()
-            == before_activity
-        )
+        assert _activity(database, s1_id) == before
 
         # Same-origin GET after >= 1 minute slides idle_expires_at and updates last_activity_at.
         r1 = client.get(
@@ -995,13 +1004,8 @@ def test_session_idle_absolute_throttled_sliding_and_extend(auth_env: _AuthEnv) 
             headers=_with_cookie("__Host-session", "token-s1", SAME_ORIGIN_HEADERS),
         )
         assert r1.status_code == 200
-        after_first = admin.execute(
-            "SELECT last_activity_at, idle_expires_at FROM public.sessions WHERE id = %s",
-            (s1_id,),
-        ).fetchone()
-        assert after_first is not None
-        assert before_activity is not None
-        assert after_first[0] > before_activity[0]
+        after_first = _activity(database, s1_id)
+        assert after_first.last_activity_at > before.last_activity_at
 
         # Immediate second GET within 1 minute is throttled (no DB update).
         r2 = client.get(
@@ -1009,13 +1013,7 @@ def test_session_idle_absolute_throttled_sliding_and_extend(auth_env: _AuthEnv) 
             headers=_with_cookie("__Host-session", "token-s1", SAME_ORIGIN_HEADERS),
         )
         assert r2.status_code == 200
-        assert (
-            admin.execute(
-                "SELECT last_activity_at, idle_expires_at FROM public.sessions WHERE id = %s",
-                (s1_id,),
-            ).fetchone()
-            == after_first
-        )
+        assert _activity(database, s1_id) == after_first
 
         # POST /api/v1/auth/extend bypasses throttle and caps idle at absolute (D12).
         ext = client.post(

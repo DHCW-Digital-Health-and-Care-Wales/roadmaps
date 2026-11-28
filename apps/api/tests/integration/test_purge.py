@@ -10,9 +10,10 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import psycopg
 import pytest
+from sqlalchemy import select
 
+from roadmaps_api.models import AuthSession, SignInTransaction
 from roadmaps_api.purge import sessions as purge_sessions
 from roadmaps_api.purge import transactions as purge_transactions
 from roadmaps_api.settings import (
@@ -80,7 +81,6 @@ def test_purge_cli_logs_database_failure_type_without_message(lines: Lines) -> N
 @pytest.mark.usefixtures("database_url")
 def test_purge_transactions_removes_only_rows_expired_over_one_day_ago(
     worker_database: str,
-    worker_admin: psycopg.Connection,
     lines: Lines,
 ) -> None:
     now = datetime.now(UTC)
@@ -131,10 +131,8 @@ def test_purge_transactions_removes_only_rows_expired_over_one_day_ago(
     assert done_line["table"] == "sign_in_transactions"
     assert done_line["deleted_count"] == 1
 
-    remaining = {
-        row[0]
-        for row in worker_admin.execute("SELECT id FROM public.sign_in_transactions").fetchall()
-    }
+    with harness.admin_session(worker_database) as session:
+        remaining = set(session.scalars(select(SignInTransaction.id)))
     assert remaining == keep_ids
     assert old_id not in remaining
 
@@ -142,7 +140,6 @@ def test_purge_transactions_removes_only_rows_expired_over_one_day_ago(
 @pytest.mark.usefixtures("database_url")
 def test_purge_sessions_removes_only_sessions_ended_over_thirty_days_ago(
     worker_database: str,
-    worker_admin: psycopg.Connection,
     lines: Lines,
 ) -> None:
     now = datetime.now(UTC)
@@ -228,7 +225,7 @@ def test_purge_sessions_removes_only_sessions_ended_over_thirty_days_ago(
         session.commit()
 
     # Confirm seeded session count before running the purge job under roadmaps_purge.
-    assert worker_admin.execute("SELECT count(*) FROM public.sessions").fetchone() == (5,)
+    assert harness.count_rows(worker_database, AuthSession) == 5
     rc = purge_sessions.main([], environ={PURGE_DATABASE_URL: harness.purge_url(worker_database)})
     assert rc == 0
     [done_line] = lines.read()
@@ -236,9 +233,8 @@ def test_purge_sessions_removes_only_sessions_ended_over_thirty_days_ago(
     assert done_line["table"] == "sessions"
     assert done_line["deleted_count"] == 2
 
-    remaining = {
-        row[0] for row in worker_admin.execute("SELECT id FROM public.sessions").fetchall()
-    }
+    with harness.admin_session(worker_database) as session:
+        remaining = set(session.scalars(select(AuthSession.id)))
     assert remaining == keep_ids
     assert deleted_ids.isdisjoint(remaining)
 

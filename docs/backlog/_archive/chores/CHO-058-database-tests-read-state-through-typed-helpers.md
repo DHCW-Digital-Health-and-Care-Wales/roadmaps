@@ -1,14 +1,13 @@
 # CHO-058: Database tests read state through typed helpers
 
-- **Status**: Needs grilling — decide which reads move to ORM queries or helpers and
-  which stay raw
+- **Status**: Done
 - **Type**: Refactor
 - **Area**: Infrastructure
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: none
 - **Suggested model**: Sonnet — a classification of reads, then a mechanical conversion
-- **Delivered**: _(add on delivery)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/355
 
 ## Summary
 
@@ -46,7 +45,7 @@ chore:
   checks, so `pnpm api:typecheck` fails on a renamed column, and each raw read left
   carries a comment saying what SQL it tests
 
-## Open questions
+## Open questions _(answered: see Decisions)_
 
 - **Q1**: How far should the conversion go?
   - (a) **The superuser state reads only (recommended)** — Convert the reads that check
@@ -60,6 +59,44 @@ chore:
 
 ## Decisions
 
+- **D1** (owner, 2026-11-28, delivery request): Q1 (a), "the superuser state reads
+  only": convert the reads that check rows after the code under test runs to ORM queries,
+  adding an ORM-backed helper only where three or more tests read the same state, and
+  leave catalog, privilege and RLS reads raw. Delivered on one PR with `CHO-059`.
+
 ## Out of scope
 
 - Setup inserts (`CHO-055`, `CHO-060`) and the change-set openers (`CHO-059`).
+
+## Delivery
+
+### Departures
+
+- One helper passed Q1's three-test bar: `harness.count_rows(database, model, *where)`,
+  an ORM count over `harness.admin_session()`. Five tests count sessions (four in
+  `test_auth.py`, one in `test_purge.py`), and the seed suite's per-table counts use it
+  too. Every other converted read is an inline `select`; `test_auth.py`'s session
+  activity times go through a local `_activity`, since only one test reads them.
+- The session activity checks compare both `last_activity_at` and `idle_expires_at`. The
+  raw read before the cross-site requests compared only `last_activity_at`, but no
+  request in that step writes either column, so the check is stricter and asserts the
+  same thing.
+
+### Contract for dependents
+
+- A database test reads the rows it checks after the code under test runs through an ORM
+  `select` over `harness.admin_session()`, or `harness.count_rows` for a count.
+- A raw read of a domain table left in `apps/api/tests/integration/` says why in a
+  comment: Alembic's version table and the harness's probe table have no model; the seed
+  suite's row-for-row reads compare every stored column; `test_access_change_sets.py`'s
+  summary counts read inside the transaction the test rolls back, and its summary text
+  scan reads as the login under test, which D1 leaves raw; and the row-level security
+  reads of memberships run past the ORM's soft-end filter, so the policy alone decides.
+  Catalog, role and privilege reads, `set_config` calls and the internal routines are the
+  SQL under test or harness plumbing, not state reads.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | Renaming `AuthSession.last_activity_at` and `PlatformAuditLog.occurred_at` in `models.py` made `pnpm api:typecheck` (`ty check`) fail at `test_auth.py`'s `_activity` and `test_seed.py`'s disable-audit join; the raw reads they replaced would have failed only at run time. Each raw state read left in `apps/api/tests/integration/` carries the comment the contract above lists. |

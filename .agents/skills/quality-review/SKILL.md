@@ -127,9 +127,8 @@ report in the conversation only.
      did not write outside the wiring of a control an ADR relies on, holds an
      exception list over about 10 entries, or adds a gate with no motivating
      incident, review date or severity that warrants it. Fix: assert the
-     invariant, trim repeated wiring probes, fix any slow source without
-     weakening detection, pay the list off at its source or move exceptions
-     inline, and record the reason and date.
+     invariant, trim repeated wiring probes, pay the list off at its source or
+     move exceptions inline, and record the reason and date.
    - **Rulebook growth.** Every line added to a guide file must pass the
      authoring guide's test, recur bar and sharpen, prune or disclose rule and
      the `writing-for-agents` skill. Flag as 🔴 or 🟡 any addition that

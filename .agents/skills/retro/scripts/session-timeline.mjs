@@ -600,8 +600,10 @@ export function run(args, cwd = process.cwd()) {
   return renderMarkdown(timeline, { top })
 }
 
+// `.claude/skills` is a symlink: compare real paths.
 if (
   process.argv[1] &&
+  existsSync(process.argv[1]) &&
   realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
 ) {
   try {

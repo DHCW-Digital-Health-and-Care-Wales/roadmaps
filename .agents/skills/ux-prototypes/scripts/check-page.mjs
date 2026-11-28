@@ -3,11 +3,11 @@
 // artboards, at 1440px, writes the page's text for reviewers
 // (page-text.txt), and fails if the page's script throws as it opens, the page
 // scrolls sideways at 375px, a navigation contains no native controls, a
-// choice mark sits outside a native control, an element id repeats or is unsafe
-// as a file name, or the review bar does not link every design.
+// choice mark sits outside a native control, an element id repeats, a design's
+// id is unsafe as a file name, or the review bar does not link every design.
 // Exports `checkPage(source, out, { browser })` for in-process reuse.
 // Usage: node check-page.mjs <page.html-or-url> <shots-dir>
-import { realpathSync } from "node:fs"
+import { existsSync, realpathSync } from "node:fs"
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -158,6 +158,7 @@ export async function checkPage(source, out, { browser: sharedBrowser } = {}) {
         `choice marks outside a native control in ${[...new Set(inertChoices)].join(", ")}; put each in a button with a radio or checkbox role, or aria-hidden a legend's mark`,
       )
     }
+    let captured = 0
     let artboards = 0
     const text = []
     for (const id of ids) {
@@ -170,6 +171,7 @@ export async function checkPage(source, out, { browser: sharedBrowser } = {}) {
       }
       const design = desk.locator(`figure[id=${JSON.stringify(id)}]`).first()
       await design.screenshot({ path: path.join(out, `${id}.png`) })
+      captured += 1
       const boards = design.locator(".ab")
       const count = await boards.count()
       const [title] = await design.locator("figcaption").allInnerTexts()
@@ -189,7 +191,7 @@ export async function checkPage(source, out, { browser: sharedBrowser } = {}) {
     const width = await phone.evaluate(
       () => document.documentElement.scrollWidth,
     )
-    const summary = `${ids.length} designs captured in ${out} (${artboards} artboards; text in page-text.txt); phone scroll width ${width}px`
+    const summary = `${captured} designs captured in ${out} (${artboards} artboards; text in page-text.txt); phone scroll width ${width}px`
     if (ids.length === 0 || width > 375) {
       failures.push(
         ids.length === 0
@@ -205,14 +207,18 @@ export async function checkPage(source, out, { browser: sharedBrowser } = {}) {
     }
     throw error
   } finally {
-    await desk?.close()
-    await phone?.close()
-    if (!sharedBrowser) await browser.close()
+    await Promise.allSettled([
+      desk?.close(),
+      phone?.close(),
+      !sharedBrowser ? browser.close() : undefined,
+    ])
   }
 }
 
+// `.claude/skills` is a symlink: compare real paths.
 if (
   process.argv[1] &&
+  existsSync(process.argv[1]) &&
   realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
 ) {
   const [source, out] = process.argv.slice(2)

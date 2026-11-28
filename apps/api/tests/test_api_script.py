@@ -18,9 +18,7 @@ WORKTREE_ENV = (
 )
 
 
-def _prepare_api_script_sandbox(
-    tmp_path: Path, env_worktree: str | None, *, mock_oidc_fails: bool = False
-) -> tuple[Path, Path]:
+def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tuple[Path, Path]:
     """Stages a copy of `api.sh` with stub `docker`/`uv`/`curl` executables to test `api.sh dev`."""
     script_dir = tmp_path / "apps" / "api" / "scripts"
     script_dir.mkdir(parents=True)
@@ -31,12 +29,10 @@ def _prepare_api_script_sandbox(
 
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    mock_action = "  exit 1\n" if mock_oidc_fails else "  exec sleep 10\n"
     uv_stub = (
         "#!/usr/bin/env bash\n"
         'if [[ "$*" == *"tools.mock_oidc"* ]]; then\n'
-        '  printf "MOCK_ARGS=%s\\n" "$*"\n'
-        f"{mock_action}"
+        "  exec sleep 10\n"
         "fi\n"
         'if [[ "$*" == *"roadmaps_api.server"* ]]; then\n'
         '  printf "ORIGIN=%s\\n" "${ROADMAPS_EDITOR_ORIGIN:-}"\n'
@@ -47,12 +43,9 @@ def _prepare_api_script_sandbox(
         "fi\n"
         "exit 0\n"
     )
-    curl_stub = (
-        "#!/usr/bin/env bash\nexit 1\n" if mock_oidc_fails else "#!/usr/bin/env bash\nexit 0\n"
-    )
     for name, body in (
         ("docker", "#!/usr/bin/env bash\nexit 0\n"),
-        ("curl", curl_stub),
+        ("curl", "#!/usr/bin/env bash\nexit 0\n"),
         ("uv", uv_stub),
     ):
         exe = bin_dir / name
@@ -108,12 +101,30 @@ def test_api_script_dev_exports_editor_origin_from_worktree_dev_port(
     assert loaded.local_mock_oidc_url == expected_mock_url
 
 
-def test_api_script_fails_when_worktree_env_lacks_dev_port(tmp_path: Path) -> None:
-    script, bin_dir = _prepare_api_script_sandbox(
-        tmp_path,
-        "WORKTREE_SLOT=64\nAPI_PORT=21644\nDB_PORT=21645\nOIDC_PORT=21646\n"
-        "API_DB_PROJECT=roadmaps-slot-64\n",
-    )
+@pytest.mark.parametrize(
+    ("missing_var", "env_worktree"),
+    [
+        (
+            "DEV_PORT",
+            (
+                "WORKTREE_SLOT=64\nAPI_PORT=21644\nDB_PORT=21645\nOIDC_PORT=21646\n"
+                "API_DB_PROJECT=roadmaps-slot-64\n"
+            ),
+        ),
+        (
+            "OIDC_PORT",
+            (
+                "WORKTREE_SLOT=64\nDEV_PORT=21640\nAPI_PORT=21644\nDB_PORT=21645\n"
+                "API_DB_PROJECT=roadmaps-slot-64\n"
+            ),
+        ),
+    ],
+    ids=["missing DEV_PORT", "missing OIDC_PORT"],
+)
+def test_api_script_dev_fails_when_worktree_env_lacks_required_port(
+    tmp_path: Path, missing_var: str, env_worktree: str
+) -> None:
+    script, bin_dir = _prepare_api_script_sandbox(tmp_path, env_worktree)
     env = {"PATH": f"{bin_dir}:{os.environ.get('PATH', '')}"}
 
     result = subprocess.run(  # noqa: S603 - staged repo script with controlled PATH
@@ -125,40 +136,4 @@ def test_api_script_fails_when_worktree_env_lacks_dev_port(tmp_path: Path) -> No
     )
 
     assert result.returncode == 1
-    assert "DEV_PORT" in result.stderr
-
-
-def test_api_script_dev_fails_when_worktree_env_lacks_oidc_port(tmp_path: Path) -> None:
-    script, bin_dir = _prepare_api_script_sandbox(
-        tmp_path,
-        "WORKTREE_SLOT=64\nDEV_PORT=21640\nAPI_PORT=21644\nDB_PORT=21645\n"
-        "API_DB_PROJECT=roadmaps-slot-64\n",
-    )
-    env = {"PATH": f"{bin_dir}:{os.environ.get('PATH', '')}"}
-
-    result = subprocess.run(  # noqa: S603 - staged repo script with controlled PATH
-        [BASH, str(script), "dev"],
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-    )
-
-    assert result.returncode == 1
-    assert "OIDC_PORT" in result.stderr
-
-
-def test_api_script_dev_fails_when_mock_oidc_exits_early(tmp_path: Path) -> None:
-    script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV, mock_oidc_fails=True)
-    env = {"PATH": f"{bin_dir}:{os.environ.get('PATH', '')}"}
-
-    result = subprocess.run(  # noqa: S603 - staged repo script with controlled PATH
-        [BASH, str(script), "dev"],
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-    )
-
-    assert result.returncode == 1
-    assert "mock OIDC exited" in result.stderr
+    assert missing_var in result.stderr

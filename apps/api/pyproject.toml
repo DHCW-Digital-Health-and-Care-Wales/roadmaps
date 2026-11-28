@@ -153,6 +153,14 @@ xfail_strict = true
 [tool.coverage.run]
 branch = true
 source = ["src/roadmaps_api", "tools"]
+# Security checkers, revision/OpenAPI checks and local-DB/env guards stay at 100%;
+# dev-only CLI wrappers and the local mock OIDC server's error branches do not force
+# branch-chasing or subprocess tests.
+omit = [
+  "tools/*/__main__.py",
+  "tools/mock_oidc/app.py",
+  "tools/seed/cli.py",
+]
 # The server test runs the API in a subprocess, as pnpm api:dev does.
 patch = ["subprocess"]
 parallel = true
@@ -162,3 +170,6 @@ sigterm = true
 fail_under = 100
 show_missing = true
 skip_covered = true
+exclude_also = [
+  'if __name__ == "__main__":',
+]

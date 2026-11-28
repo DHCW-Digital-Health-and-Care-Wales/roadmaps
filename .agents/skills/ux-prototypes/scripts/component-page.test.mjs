@@ -8,12 +8,12 @@ import path from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
+import { checkPage } from "./check-page.mjs"
 import { launchChromium } from "./chromium.mjs"
 
 const run = promisify(execFile)
 const here = path.dirname(fileURLToPath(import.meta.url))
 const starter = path.join(here, "component-page.mjs")
-const checker = path.join(here, "check-page.mjs")
 
 /** Runs `body` with a scratch folder and the path of a starter page written into it. */
 async function withStarterPage(body) {
@@ -65,11 +65,12 @@ test("the starter page, served", (t) =>
         locator.evaluate((el) => el.getBoundingClientRect().width)
 
       await t.test("passes the page check", async () => {
-        const { stdout } = await run(process.execPath, [
-          checker,
+        const { ok, stdout } = await checkPage(
           url,
           path.join(scratch, "shots"),
-        ])
+          { browser },
+        )
+        assert.equal(ok, true)
         assert.match(stdout, /1 designs captured/)
       })
 

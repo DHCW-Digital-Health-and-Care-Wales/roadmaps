@@ -52,6 +52,7 @@ beforeEach(() => {
     ...process.env,
     PATH: `${bin}:/usr/bin:/bin`,
     RE_WORKTREE_REGISTRY: registry,
+    RE_WORKTREE_LOCK_POLL: "0.005",
   }
 })
 

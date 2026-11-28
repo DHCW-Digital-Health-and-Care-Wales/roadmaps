@@ -36,9 +36,12 @@ Trace each piece of friction to its cause, checking these categories:
   unwired or silently broken is the finding, not a reinvention.
 - **Coding standards**: did a reviewer miss a mistake? A **mechanical**
   violation (a syntactic pattern, banned API, import shape, file location)
-  earns a deterministic check with a regression case only when its
+  earns a deterministic check with one passing case and one negative probe per
+  distinct rule or config block (not a matrix) only when its
   false-positive surface, config blast radius and maintenance cost beat leaving
-  it to review. Build it at the highest rung
+  it to review. Leave configured third-party tools untested unless they hold a
+  security control an ADR relies on (also one probe per contract). Build it at
+  the highest rung
   that works: a type error; an existing lint rule, or a new rule in
   `eslint.base.ts`, an app's `eslint.config.ts` or `apps/api/pyproject.toml`;
   a unit test; only then a custom script. Put its

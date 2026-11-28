@@ -98,30 +98,39 @@ describe("only src/infrastructure/ may import the API's generated package", () =
     }
   })
 
-  it.each(OUTSIDE)("rejects every static import of it in %s", async (file) => {
+  // Each layer block sets `no-restricted-imports` anew, so one probe per folder holds
+  // the wiring; the specifier variants below are checked once on a representative file.
+  it.each(OUTSIDE)("rejects a static import of it in %s", async (file) => {
+    expect(await reports(STATIC[0] ?? "", file)).toEqual([
+      "no-restricted-imports",
+    ])
+  })
+
+  it("rejects every static import spelling outside infrastructure", async () => {
     for (const code of STATIC) {
-      expect(await reports(code, file), code).toEqual(["no-restricted-imports"])
+      expect(
+        await reports(code, "src/domain/roadmap/roadmap.ts"),
+        code,
+      ).toEqual(["no-restricted-imports"])
     }
   })
 
-  it.each(OUTSIDE)(
-    "rejects every deferred import of it in %s",
-    async (file) => {
-      for (const code of DEFERRED) {
-        expect(await reports(code, file), code).toEqual([
-          "api-types/no-deferred-import",
-        ])
-      }
-    },
-  )
+  // `api-types/no-deferred-import` is one global block outside `src/infrastructure/`.
+  it("rejects every deferred import spelling outside infrastructure", async () => {
+    for (const code of DEFERRED) {
+      expect(
+        await reports(code, "src/domain/roadmap/roadmap.ts"),
+        code,
+      ).toEqual(["api-types/no-deferred-import"])
+    }
+  })
 
   it.each([
     "src/infrastructure/roadmaps-api/api-error.ts",
     "src/infrastructure/roadmaps-api/api-error.test.ts",
-  ])("allows it in %s", async (file) => {
-    for (const code of [...STATIC, ...DEFERRED]) {
-      expect(await reports(code, file), code).toEqual([])
-    }
+  ])("allows static and deferred imports in %s", async (file) => {
+    expect(await reports(STATIC[0] ?? "", file)).toEqual([])
+    expect(await reports(DEFERRED[0] ?? "", file)).toEqual([])
   })
 
   it("leaves other imports alone", async () => {

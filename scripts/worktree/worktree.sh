@@ -71,7 +71,7 @@ lock() {
       echo "worktree: registry lock held by pid ${owner:-?}; remove $LOCK and $LOCK.break if no worktree command is running" >&2
       exit 1
     }
-    sleep 0.1
+    sleep "${RE_WORKTREE_LOCK_POLL:-0.1}"
   done
   trap unlock EXIT
 }

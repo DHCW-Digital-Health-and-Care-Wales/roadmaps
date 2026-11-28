@@ -2,10 +2,6 @@
 
 import base64
 import hashlib
-import os
-import subprocess
-import sys
-from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -152,7 +148,7 @@ def test_mock_oidc_server_refuses_outside_local_test_or_on_cloud_run(
         validate_mock_environment(bad_env)
 
 
-def test_mock_oidc_fault_presets_invalid_requests_and_cli_entrypoint(
+def test_mock_oidc_fault_presets_and_server_entrypoint(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     app = create_mock_oidc_app(base_url="http://127.0.0.1:21646")
@@ -170,34 +166,6 @@ def test_mock_oidc_fault_presets_invalid_requests_and_cli_entrypoint(
     }
 
     with TestClient(app) as client:
-        # Invalid authorize GET / POST and unknown persona.
-        assert client.get("/authorize", params={"client_id": "wrong"}).status_code == 400
-        assert client.post("/authorize", data={"client_id": "wrong"}).status_code == 400
-        assert (
-            client.post("/authorize", data={**auth_params, "persona": "missing"}).status_code == 400
-        )
-
-        # Malformed Basic header and invalid client / grant_type on /token.
-        assert (
-            client.post(
-                "/token",
-                headers={"Authorization": "Basic !!!invalid-base64!!!"},
-                data={"grant_type": "authorization_code"},
-            ).status_code
-            == 401
-        )
-        assert (
-            client.post(
-                "/token",
-                data={
-                    "grant_type": "client_credentials",
-                    "client_id": LOCAL_MOCK_CLIENT_ID,
-                    "client_secret": LOCAL_MOCK_CLIENT_SECRET,
-                },
-            ).status_code
-            == 400
-        )
-
         # Rotate key dropping previous.
         rot = client.post("/_test/rotate-key", json={"dropPrevious": True})
         assert rot.json()["keyCount"] == 1
@@ -237,7 +205,7 @@ def test_mock_oidc_fault_presets_invalid_requests_and_cli_entrypoint(
             assert tok.status_code == 200
             assert "id_token" in tok.json()
 
-    # server.main runs uvicorn in local env and exits 1 in production env (and via python -m).
+    # server.main runs uvicorn in local env and exits 1 in production env.
     calls: list[tuple[str, int]] = []
     monkeypatch.setattr(
         mock_server.uvicorn,
@@ -247,14 +215,3 @@ def test_mock_oidc_fault_presets_invalid_requests_and_cli_entrypoint(
     assert mock_server.main(["--port", "21646"], environ={ENV: "local"}) == 0
     assert calls == [("127.0.0.1", 21646)]
     assert mock_server.main([], environ={ENV: "production"}) == 1
-
-    proc = subprocess.run(
-        [sys.executable, "-m", "tools.mock_oidc"],
-        cwd=Path(__file__).parent.parent,
-        env={**os.environ, ENV: "production"},
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=30,
-    )
-    assert proc.returncode == 1

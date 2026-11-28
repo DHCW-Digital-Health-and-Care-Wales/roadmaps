@@ -14,11 +14,9 @@ API_DIR = Path(__file__).parent.parent
     ("code", "expected"),
     [
         ("import jose\n", "TID251"),
-        ("from jose import jwt\n", "TID251"),
         ("from authlib.jose import jwt\n", "TID251"),
-        ("import authlib.jose\n", "TID251"),
     ],
-    ids=["import jose", "from jose import jwt", "from authlib.jose", "import authlib.jose"],
+    ids=["import jose", "from authlib.jose"],
 )
 def test_ruff_bans_python_jose_and_deprecated_authlib_jose(code: str, expected: str) -> None:
     ruff = Path(sys.executable).parent / "ruff"
@@ -44,21 +42,6 @@ def test_ruff_bans_python_jose_and_deprecated_authlib_jose(code: str, expected: 
             "Only roadmaps_api.identity",
         ),
         (
-            "src/roadmaps_api/services/probe_bad.py",
-            "import joserfc\n",
-            "Only roadmaps_api.identity",
-        ),
-        (
-            "src/roadmaps_api/services/probe_bad.py",
-            "import requests\n",
-            "Only roadmaps_api.identity",
-        ),
-        (
-            "src/roadmaps_api/services/probe_bad.py",
-            "from roadmaps_api.repositories import sessions\n",
-            "Only roadmaps_api.services.sessions",
-        ),
-        (
             "src/roadmaps_api/routes/probe_bad.py",
             "from roadmaps_api.repositories.sessions import SessionRepository\n",
             "Only roadmaps_api.services.sessions",
@@ -66,9 +49,6 @@ def test_ruff_bans_python_jose_and_deprecated_authlib_jose(code: str, expected: 
     ],
     ids=[
         "authlib outside identity",
-        "joserfc outside identity",
-        "requests outside identity",
-        "SessionRepository from services",
         "SessionRepository from routes",
     ],
 )

@@ -122,12 +122,18 @@ report in the conversation only.
      and the app's guide).
    - **Meta code.** A test or check that would fail on a semantically
      identical rewrite of what it checks (a snapshot of markup, a reordered
-     workflow `needs`, a renamed job); a standing test of a tool the
-     repository did not write, unless it holds the wiring of a control an ADR
-     relies on; an exception list over about 10 entries;
-     a new gate with no motivating incident, review date or severity that
-     warrants it. Fix: assert the invariant, pay the list off at its source or
-     move exceptions inline, record the reason and date.
+     workflow `needs`, a renamed job, a YAML mirror); a standing test of a tool
+     the repository did not write, unless it holds the wiring of a control an
+     ADR relies on; a probe matrix beyond one passing case and one negative
+     probe per distinct rule or config block; multi-stub tests of local
+     convenience launchers; slow unbatched browser, generator or fixed-pause
+     poll loops in meta-tests; an isolated test-double suite that never checks
+     parity against real behaviour; an exception list over about 10 entries; a
+     new gate with no motivating incident, review date or severity that
+     warrants it. Fix: assert the invariant, trim to one probe per distinct
+     block, fix the slow source (configurable poll, shared browser, pure diff
+     unit test), pay the list off at its source or move exceptions inline, and
+     record the reason and date.
    - **Rulebook growth.** Every line added to a guide file must pass the
      authoring guide's test, recur bar and sharpen, prune or disclose rule and
      the `writing-for-agents` skill. Flag as 🔴 or 🟡 any addition that

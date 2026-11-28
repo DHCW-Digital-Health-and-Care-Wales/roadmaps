@@ -1,4 +1,8 @@
-"""Tests that `apps/api/scripts/api.sh dev` wires `.env.worktree`'s `DEV_PORT` into settings."""
+"""Tests `apps/api/scripts/api.sh`'s `dev` and `test` commands.
+
+`dev` wires `.env.worktree` into settings; `test` holds the coverage floor only on a run
+given no pytest arguments.
+"""
 
 import os
 import shutil
@@ -19,7 +23,11 @@ WORKTREE_ENV = (
 
 
 def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tuple[Path, Path]:
-    """Stages a copy of `api.sh` with stub `docker`/`uv`/`curl` executables to test `api.sh dev`."""
+    """Stages a copy of `api.sh` with stub `docker`/`uv`/`curl` executables.
+
+    The `uv` stub's `coverage report` fails, as a total under the floor would, unless
+    given `--fail-under=0`.
+    """
     script_dir = tmp_path / "apps" / "api" / "scripts"
     script_dir.mkdir(parents=True)
     script = script_dir / "api.sh"
@@ -40,6 +48,9 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
         '  printf "ENV=%s\\n" "${ROADMAPS_ENV:-}"\n'
         '  printf "DB=%s\\n" "${ROADMAPS_DATABASE_URL:-}"\n'
         '  printf "MOCK_URL=%s\\n" "${ROADMAPS_LOCAL_MOCK_OIDC_URL:-}"\n'
+        "fi\n"
+        'if [[ "$*" == *"coverage report"* && "$*" != *"--fail-under=0"* ]]; then\n'
+        "  exit 2\n"
         "fi\n"
         "exit 0\n"
     )
@@ -123,3 +134,25 @@ def test_api_script_dev_fails_when_worktree_env_lacks_required_port(
 
     assert result.returncode == 1
     assert missing_var in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("pytest_args", "expected_returncode"),
+    [((), 2), (("tests/test_wire.py",), 0)],
+    ids=["a run given no arguments holds the floor", "a run given arguments does not"],
+)
+def test_api_script_test_holds_the_coverage_floor_only_without_arguments(
+    tmp_path: Path, pytest_args: tuple[str, ...], expected_returncode: int
+) -> None:
+    script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
+    env = {"PATH": f"{bin_dir}:{os.environ.get('PATH', '')}"}
+
+    result = subprocess.run(  # noqa: S603 - staged repo script with controlled PATH
+        [BASH, str(script), "test", *pytest_args],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+
+    assert result.returncode == expected_returncode, result.stderr

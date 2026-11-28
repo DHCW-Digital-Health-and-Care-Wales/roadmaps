@@ -1,6 +1,6 @@
 # CHO-056: The database test guide points at the seeding helpers
 
-- **Status**: Proposed — found by the retrospective after `CHO-055`
+- **Status**: Done — delivered by the retrospective after `CHO-055`; archived
 - **Type**: Docs
 - **Area**: Docs
 - **Epic**: standalone
@@ -9,7 +9,7 @@
   `apps/api/tests/seeding.py`)
 - **Binding ADRs**: none
 - **Suggested model**: Sonnet — one guide line, checked against the authoring rules
-- **Delivered**: _(add on delivery)_
+- **Delivered**: [#352](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/352)
 
 ## Summary
 
@@ -38,3 +38,19 @@ and five integration suites import the module
   helpers fix, and the line passes the authoring guide's recur and sharpen rules
 
 ## Decisions
+
+- **D1** (agent, 2026-11-28, review of #352): the retrospective that recorded this chore
+  makes the edit itself, since `#351` has merged `apps/api/tests/seeding.py` and the line
+  sharpens an existing rule in place.
+
+## Delivery
+
+### Departures
+
+None.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                           |
+| -------- | --------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/integration/AGENTS.md`, the bullet on setting up rows (by review) |

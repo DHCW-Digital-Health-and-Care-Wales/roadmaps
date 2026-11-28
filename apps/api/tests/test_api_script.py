@@ -50,7 +50,7 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
         '  printf "MOCK_URL=%s\\n" "${ROADMAPS_LOCAL_MOCK_OIDC_URL:-}"\n'
         "fi\n"
         'if [[ "$*" == *"coverage report"* && "$*" != *"--fail-under=0"* ]]; then\n'
-        "  exit 2\n"
+        "  exit 7\n"
         "fi\n"
         "exit 0\n"
     )
@@ -138,7 +138,7 @@ def test_api_script_dev_fails_when_worktree_env_lacks_required_port(
 
 @pytest.mark.parametrize(
     ("pytest_args", "expected_returncode"),
-    [((), 2), (("tests/test_wire.py",), 0)],
+    [((), 7), (("tests/test_wire.py",), 0)],
     ids=["a run given no arguments holds the floor", "a run given arguments does not"],
 )
 def test_api_script_test_holds_the_coverage_floor_only_without_arguments(

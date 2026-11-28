@@ -11,7 +11,8 @@
 #            with reload on the slot's API_PORT, as the application's login, its
 #            traces sent to the shared Jaeger if it answers as the API starts,
 #            under the service roadmaps-api-<slot> (never auto-seeds)
-#   test     db-up, then pytest under coverage against it, locally and in CI
+#   test     db-up, then pytest under coverage against it, locally and in CI, holding
+#            the 100% floor only on a run given no pytest arguments
 #   jaeger, jaeger-stop
 #            start or stop the Jaeger every worktree shares (jaeger/compose.yaml),
 #            on fixed ports

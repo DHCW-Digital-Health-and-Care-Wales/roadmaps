@@ -1,6 +1,6 @@
 # CHO-059: The schema suite opens change sets through a harness helper
 
-- **Status**: Proposed — a bounded cleanup found while delivering `CHO-055`; low priority
+- **Status**: Proposed — found by the retrospective after `CHO-055`; low priority
 - **Type**: Refactor
 - **Area**: Infrastructure
 - **Epic**: standalone
@@ -18,6 +18,9 @@ key. The inserts after them are the SQL under test and stay raw, but the opener 
 incidental, and it is the only caller of `harness.one_uuid`. Done is a
 `harness.open_access_change_set(connection, tenant_id, key)` for a psycopg connection
 inside a transaction it rolls back, both call sites using it, and `one_uuid` deleted.
+`seeding.access_change_set` does not fit: it opens and signs off a change set over an ORM
+session, where this test opens one on its psycopg connection, inside the transaction it
+rolls back, and never signs it off.
 
 ## Measurement
 

@@ -1,11 +1,11 @@
-# CHO-057: A check holds database test setup to the seeding helpers
+# CHO-060: A check holds database test setup to the seeding helpers
 
 - **Status**: Needs grilling — decide whether a check earns its keep over review and
-  the guide pointer (`CHO-056`)
+  the database test guide's pointer to the seeding helpers
 - **Type**: Chore
 - **Area**: Infrastructure
 - **Epic**: standalone
-- **Depends on**: CHO-056 (soft, the guide line a check's failure message would point at)
+- **Depends on**: none
 - **Binding ADRs**: none
 - **Suggested model**: Sonnet — a small source check and its allow-list, once Q1 is answered
 - **Delivered**: _(add on delivery)_
@@ -18,7 +18,8 @@ constraint, an invariant the schema suite asserts. Nothing stops the next databa
 from setting up its rows in raw SQL again, which is how the 85 accrued; only review and
 the guide hold the rule. Done is either a check that fails on a new raw `INSERT INTO` in
 `apps/api/tests/integration/` outside a marked allow-list, or Won't do with review and
-`CHO-056`'s guide line as the only control.
+the guide's line (`apps/api/tests/integration/AGENTS.md`, sharpened by `CHO-056`) as the
+only control.
 
 ## Measurement
 
@@ -50,14 +51,19 @@ gate is that history, not a fresh incident.
 
 ## Open questions
 
-- **Q1**: Does a check earn its keep over review and `CHO-056`'s guide line?
+- **Q1**: Does a check earn its keep over review and the guide's line?
   - (a) **Won't do (recommended until a case recurs)** — Leave the rule to quality review
     and the guide. Adds nothing to maintain; a regression is caught only if a reviewer
-    spots it. Reopen when a delivery or review finds a new setup insert.
+    spots it. (b) as written would also hold an allow-list far past the "Meta code"
+    lens's limit of about 10 entries (`.agents/skills/quality-review/SKILL.md`). Reopen
+    when a delivery or review finds a new setup insert.
   - (b) **A marker comment and a pytest source scan** — A test under `apps/api/tests/`
     scans `tests/integration/*.py` for `INSERT INTO` and passes only lines whose
-    statement sits under a `# raw SQL under test` marker. Costs about 39 markers and one
-    small test; false positives are a missing marker, fixed in the same file.
+    statement sits under a `# raw SQL under test` marker. Costs a marker on about 58
+    lines (the table's counts, less `tests/harness.py` and `test_logs.py`), plus handling
+    for lines that name `INSERT INTO` without being a setup insert:
+    `test_authorisation.py`'s probe constants (lines 65 and 70) and case label (line
+    962), and `conftest.py`'s `alembic_version` row.
   - (c) **A ruff rule** — No existing rule matches SQL in string literals, so this means a
     custom plugin, more machinery than (b) for the same catch.
 

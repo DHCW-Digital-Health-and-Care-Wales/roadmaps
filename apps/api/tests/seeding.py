@@ -3,8 +3,8 @@
 Each helper calls one factory in `tools/seed/factories.py` over a harness admin session
 (`tests/integration/AGENTS.md`), filling what a test seldom cares about: a fixed
 `SEED_TIME`, an identity's subject and email from the person's name, and an invitation
-issued now for seven days so it is still pending. A test passes a value only when its
-assertions depend on it. Write access rows inside `access_change_set`.
+issued now for seven days, so it is still pending, under a fresh token. A test passes a
+value only when its assertions depend on it. Write access rows inside `access_change_set`.
 """
 
 import re
@@ -12,7 +12,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Final
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
@@ -30,6 +30,7 @@ from tools.seed.factories import (
     create_membership,
     create_person_with_identity,
     create_role,
+    create_shipped_roles,
     create_tenant,
     system_access_change_set,
 )
@@ -120,6 +121,11 @@ def role(
     )
 
 
+def shipped_roles(session: Session, tenant_id: UUID) -> dict[ShippedRoleKey, Role]:
+    """The shipped roles with their permissions; call inside `access_change_set`."""
+    return create_shipped_roles(session, tenant_id=tenant_id, created_at=SEED_TIME)
+
+
 def membership(
     session: Session,
     tenant_id: UUID,
@@ -164,7 +170,7 @@ def invitation(  # noqa: PLR0913 - one keyword per invitation state
             tenant_id=tenant_id,
             email=email,
             role_id=role_id,
-            raw_token=f"token-{email}",
+            raw_token=f"token-{uuid4().hex}",
             created_at=now,
             expires_at=now + INVITATION_LIFETIME,
             invited_by_person_id=invited_by,

@@ -46,6 +46,7 @@ from roadmaps_api.repositories.access_change_set import AccessChangeSetRepositor
 from roadmaps_api.wire import ApiRequestModel
 from tests import harness, seeding
 from tests.harness import PROBE_TABLE
+from tests.seeding import SEED_TIME
 from tests.support import (
     SAME_ORIGIN_HEADERS,
     Lines,
@@ -53,19 +54,10 @@ from tests.support import (
     make_settings,
 )
 from tools.seed.factories import (
-    ChangeSetRequest,
-    MembershipInput,
     SessionInput,
-    create_membership,
     create_session,
-    create_shipped_roles,
-    create_tenant,
-    system_access_change_set,
 )
-from tools.seed.personas import TenantSpec
 
-SEED_TIME: Final = datetime(2026, 11, 27, 12, 0, tzinfo=UTC)
-TEST_SEED: Final = 105
 SESSION_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000aa")
 
 # Shared probe-table SQL constants (PROBE_TABLE is a test harness constant, never user input).
@@ -126,38 +118,17 @@ def authz_data(
     database_url: str,  # noqa: ARG001 - ensures teardown empties tables
     worker_database: str,
 ) -> AuthzFixture:
-    ended_at = SEED_TIME - timedelta(days=1)
+    ended_at = SEED_TIME + timedelta(hours=1)
     with harness.admin_session(worker_database) as session:
-        tenant_a = create_tenant(
-            session,
-            TenantSpec(slug="tenant-a", name_en="Tenant A", name_cy="Tenant A"),
-            created_at=SEED_TIME,
-        )
-        tenant_a_id = tenant_a.id
-        with system_access_change_set(
-            session, tenant_a_id, ChangeSetRequest.seeded(TEST_SEED, "roles-a")
-        ):
+        tenant_a_id = seeding.tenant(session, "tenant-a").id
+        tenant_b_id = seeding.tenant(session, "tenant-b").id
+        with seeding.access_change_set(session, tenant_a_id, "roles-a"):
             roles_a = {
-                k: role.id
-                for k, role in create_shipped_roles(
-                    session, tenant_id=tenant_a_id, created_at=SEED_TIME
-                ).items()
+                k: role.id for k, role in seeding.shipped_roles(session, tenant_a_id).items()
             }
-
-        tenant_b = create_tenant(
-            session,
-            TenantSpec(slug="tenant-b", name_en="Tenant B", name_cy="Tenant B"),
-            created_at=SEED_TIME,
-        )
-        tenant_b_id = tenant_b.id
-        with system_access_change_set(
-            session, tenant_b_id, ChangeSetRequest.seeded(TEST_SEED, "roles-b")
-        ):
+        with seeding.access_change_set(session, tenant_b_id, "roles-b"):
             roles_b = {
-                k: role.id
-                for k, role in create_shipped_roles(
-                    session, tenant_id=tenant_b_id, created_at=SEED_TIME
-                ).items()
+                k: role.id for k, role in seeding.shipped_roles(session, tenant_b_id).items()
             }
 
         people = [
@@ -177,9 +148,7 @@ def authz_data(
             person.id for person, _identity in people
         )
 
-        with system_access_change_set(
-            session, tenant_a_id, ChangeSetRequest.seeded(TEST_SEED, "members-a")
-        ):
+        with seeding.access_change_set(session, tenant_a_id, "members-a"):
             for person_id, role_key, ended in (
                 (admin_a, ShippedRoleKey.ADMIN, None),
                 (lead_a, ShippedRoleKey.PRODUCT_LEAD, None),
@@ -190,33 +159,16 @@ def authz_data(
                 (demoted_a, ShippedRoleKey.VIEWER, None),
                 (multi_ab, ShippedRoleKey.ADMIN, None),
             ):
-                create_membership(
-                    session,
-                    MembershipInput(
-                        tenant_id=tenant_a_id,
-                        person_id=person_id,
-                        role_id=roles_a[role_key],
-                        created_at=SEED_TIME,
-                        ended_at=ended,
-                    ),
+                seeding.membership(
+                    session, tenant_a_id, person_id, roles_a[role_key], ended_at=ended
                 )
 
-        with system_access_change_set(
-            session, tenant_b_id, ChangeSetRequest.seeded(TEST_SEED, "members-b")
-        ):
+        with seeding.access_change_set(session, tenant_b_id, "members-b"):
             for person_id, role_key in (
                 (admin_b, ShippedRoleKey.ADMIN),
                 (multi_ab, ShippedRoleKey.VIEWER),
             ):
-                create_membership(
-                    session,
-                    MembershipInput(
-                        tenant_id=tenant_b_id,
-                        person_id=person_id,
-                        role_id=roles_b[role_key],
-                        created_at=SEED_TIME,
-                    ),
-                )
+                seeding.membership(session, tenant_b_id, person_id, roles_b[role_key])
 
         session.commit()
 
@@ -631,9 +583,7 @@ def test_unknown_permission_in_role_fails_closed_without_logging_raw_value(
     unknown_permission = "future:planted-secret"
     # Insert a valid-format unknown permission onto Tenant A's Viewer role (D1).
     with harness.admin_session(worker_database) as session:
-        with system_access_change_set(
-            session, authz_data.tenant_a_id, ChangeSetRequest.seeded(TEST_SEED, "unknown-perm")
-        ):
+        with seeding.access_change_set(session, authz_data.tenant_a_id, "unknown-perm"):
             session.add(
                 RolePermission(
                     tenant_id=authz_data.tenant_a_id,

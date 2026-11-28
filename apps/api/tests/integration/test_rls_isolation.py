@@ -59,10 +59,10 @@ def two_tenants(
     with harness.admin_session(worker_database) as session:
         tenant_a = seeding.tenant(session, "tenant-a").id
         tenant_b = seeding.tenant(session, "tenant-b").id
-        person_a_active, person_a_ended, person_b_active, person_ab = (
-            seeding.person(session, name)[0].id
-            for name in ("A Active", "A Ended", "B Active", "AB Multi")
-        )
+        person_a_active = seeding.person(session, "A Active")[0].id
+        person_a_ended = seeding.person(session, "A Ended")[0].id
+        person_b_active = seeding.person(session, "B Active")[0].id
+        person_ab = seeding.person(session, "AB Multi")[0].id
         session.add(
             PlatformAuditLog(
                 action="tenant.created",

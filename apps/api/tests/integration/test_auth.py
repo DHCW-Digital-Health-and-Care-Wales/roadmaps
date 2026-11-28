@@ -26,7 +26,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from joserfc import jwt
 from joserfc.jwk import RSAKey
-from sqlalchemy import Engine, create_engine, text, update
+from sqlalchemy import Engine, create_engine, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -39,11 +39,12 @@ from roadmaps_api.identity import (
     build_provider_configs,
 )
 from roadmaps_api.identity.providers import GOOGLE_DISCOVERY_URL
-from roadmaps_api.models import AuthSession, Person, SignInTransaction
+from roadmaps_api.models import AuthSession, Person, Role, RolePermission, SignInTransaction
 from roadmaps_api.repositories.sessions import SessionRepository
 from roadmaps_api.services.sessions import SessionRefusal, SessionRefusedError, SessionService
 from roadmaps_api.settings import Environment
 from tests import harness, seeding
+from tests.seeding import SEED_TIME
 from tests.support import (
     SAME_ORIGIN_HEADERS,
     SAME_ORIGIN_JSON_HEADERS,
@@ -56,16 +57,13 @@ from tests.support import (
     make_settings,
 )
 from tools.seed.factories import (
-    ChangeSetRequest,
     MembershipInput,
     PersonInput,
     SessionInput,
     create_membership,
     create_person_with_identity,
     create_session,
-    create_shipped_roles,
     create_tenant,
-    system_access_change_set,
 )
 from tools.seed.personas import (
     CWM_AUR_SLUG,
@@ -75,7 +73,6 @@ from tools.seed.personas import (
     UNINVITED_PERSONA,
 )
 
-SEED_TIME = datetime(2026, 11, 27, 12, 0, tzinfo=UTC)
 # An Entra tenant's issuer, which bars a person holding it from signing in with Google.
 ENTRA_ISSUER = "https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/v2.0"
 
@@ -161,10 +158,10 @@ def _seed_auth_world(worker_database: str) -> _AuthWorld:
     with harness.admin_session(worker_database) as session:
         dhcw = create_tenant(session, TENANT_SPECS[0], created_at=SEED_TIME)
         cwm = create_tenant(session, TENANT_SPECS[1], created_at=SEED_TIME)
-        with system_access_change_set(session, dhcw.id, ChangeSetRequest.seeded(106, "dhcw-roles")):
-            dhcw_roles = create_shipped_roles(session, tenant_id=dhcw.id, created_at=SEED_TIME)
-        with system_access_change_set(session, cwm.id, ChangeSetRequest.seeded(106, "cwm-roles")):
-            cwm_roles = create_shipped_roles(session, tenant_id=cwm.id, created_at=SEED_TIME)
+        with seeding.access_change_set(session, dhcw.id, "dhcw-roles"):
+            dhcw_roles = seeding.shipped_roles(session, dhcw.id)
+        with seeding.access_change_set(session, cwm.id, "cwm-roles"):
+            cwm_roles = seeding.shipped_roles(session, cwm.id)
 
         by_key = {p.key: p for p in NAMED_PERSONAS}
         admin_spec = by_key["dhcw_admin_primary"]
@@ -200,9 +197,7 @@ def _seed_auth_world(worker_database: str) -> _AuthWorld:
             ),
         )
 
-        with system_access_change_set(
-            session, dhcw.id, ChangeSetRequest.seeded(106, "dhcw-members")
-        ):
+        with seeding.access_change_set(session, dhcw.id, "dhcw-members"):
             create_membership(
                 session,
                 MembershipInput(
@@ -221,7 +216,7 @@ def _seed_auth_world(worker_database: str) -> _AuthWorld:
                     created_at=SEED_TIME,
                 ),
             )
-        with system_access_change_set(session, cwm.id, ChangeSetRequest.seeded(106, "cwm-members")):
+        with seeding.access_change_set(session, cwm.id, "cwm-members"):
             m_multi_cwm = create_membership(
                 session,
                 MembershipInput(
@@ -1144,23 +1139,23 @@ def test_me_and_extend_refuse_unknown_principal_and_unknown_permission(auth_env:
     app = auth_env.make_app()
 
     with TestClient(app) as client:
-        # Raw SQL: no factory writes a permission the API does not know, and only with the
-        # access triggers disabled does the table take a row outside a change set.
-        with auth_env.worker_admin.transaction():
-            role_id = auth_env.worker_admin.execute(
-                "SELECT id FROM public.roles WHERE tenant_id = %s AND system_key = 'admin'",
-                (world.dhcw_id,),
-            ).fetchone()
-            assert role_id is not None
-            auth_env.worker_admin.execute(
-                "ALTER TABLE public.role_permissions DISABLE TRIGGER USER"
-            )
-            auth_env.worker_admin.execute(
-                "INSERT INTO public.role_permissions (tenant_id, role_id, permission)"
-                " VALUES (%s, %s, 'rogue:unknown')",
-                (world.dhcw_id, role_id[0]),
-            )
-            auth_env.worker_admin.execute("ALTER TABLE public.role_permissions ENABLE TRIGGER USER")
+        # A permission the API does not know, on DHCW's Admin role.
+        with harness.admin_session(auth_env.worker_database) as s:
+            admin_role_id = s.scalars(
+                select(Role.id).where(
+                    Role.tenant_id == world.dhcw_id, Role.system_key == ShippedRoleKey.ADMIN
+                )
+            ).one()
+            with seeding.access_change_set(s, world.dhcw_id, "rogue-permission"):
+                s.add(
+                    RolePermission(
+                        tenant_id=world.dhcw_id,
+                        role_id=admin_role_id,
+                        permission="rogue:unknown",
+                        created_at=SEED_TIME,
+                    )
+                )
+            s.commit()
 
         ghost_principal = make_principal(
             UUID("00000000-0000-0000-0000-000000000099"),

@@ -761,7 +761,8 @@ def test_partial_unique_indexes_allow_ended_rejoin_and_custom_roles_while_enforc
 ) -> None:
     tenant_id, person_id, _identity_id, role_id = _seed_tenant_person_role(worker_database)
 
-    # Raw SQL: the inserts are the subject, each one the index admits or refuses.
+    # Raw SQL: the inserts are the subject, each one the index admits or refuses. Each
+    # block opens its change set in SQL too, inside the psycopg transaction it rolls back.
     # D13: duplicate system_key per tenant fails; multiple NULL system_key custom roles succeed.
     with worker_admin.transaction(force_rollback=True):
         harness.one_uuid(

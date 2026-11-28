@@ -61,9 +61,9 @@ def access_env(
     with harness.admin_session(worker_database) as session:
         tenant_a = seeding.tenant(session, "alpha").id
         tenant_b = seeding.tenant(session, "beta").id
-        person_a1, person_a2, person_b1 = (
-            seeding.person(session, name)[0].id for name in ("Alice", "Aled", "Beth")
-        )
+        person_a1 = seeding.person(session, "Alice")[0].id
+        person_a2 = seeding.person(session, "Aled")[0].id
+        person_b1 = seeding.person(session, "Beth")[0].id
         # Fixed v1 roles and initial memberships in one change set (revision 1), as
         # create-tenant and invitation redemption write them (roadmaps_app never INSERTs
         # memberships).

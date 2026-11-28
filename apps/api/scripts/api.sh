@@ -11,7 +11,8 @@
 #            with reload on the slot's API_PORT, as the application's login, its
 #            traces sent to the shared Jaeger if it answers as the API starts,
 #            under the service roadmaps-api-<slot> (never auto-seeds)
-#   test     db-up, then pytest under coverage against it, locally and in CI
+#   test     db-up, then pytest under coverage against it, locally and in CI, holding
+#            the 100% floor only on a run given no pytest arguments
 #   jaeger, jaeger-stop
 #            start or stop the Jaeger every worktree shares (jaeger/compose.yaml),
 #            on fixed ports
@@ -162,7 +163,14 @@ case "${1:-}" in
     uv run --locked coverage erase
     uv run --locked coverage run -m pytest "$@"
     uv run --locked coverage combine --quiet
-    uv run --locked coverage report
+    # A run given pytest arguments is taken to be partial, so only a run given none, as
+    # CI's is, holds pyproject.toml's 100% floor.
+    if [ "$#" -gt 0 ]; then
+      uv run --locked coverage report --fail-under=0
+      echo "The 100% coverage floor holds only on a run given no pytest arguments." >&2
+    else
+      uv run --locked coverage report
+    fi
     ;;
   *)
     echo "usage: $0 {db-up|db-down|migrate|seed [--seed <int>]|dev|test [pytest args]|jaeger|jaeger-stop}" >&2

@@ -21,7 +21,7 @@ pnpm api:db:down    # stop it, keeping its data
 pnpm api:format     # ruff format, and ruff's fixes
 pnpm api:lint       # ruff, import-linter, transaction check and permission-literal check
 pnpm api:typecheck  # ty
-pnpm api:test       # pytest at 100% branch coverage, up to four workers, each on its own database
+pnpm api:test       # pytest at 100% branch coverage (with no arguments), up to four workers, each on its own database
 pnpm api:openapi    # write openapi.json, the contract; needs no database
 pnpm api:openapi:check  # fail if openapi.json differs from the code
 pnpm api:contract   # api:openapi, then the editor's types and schemas (packages/api-types)

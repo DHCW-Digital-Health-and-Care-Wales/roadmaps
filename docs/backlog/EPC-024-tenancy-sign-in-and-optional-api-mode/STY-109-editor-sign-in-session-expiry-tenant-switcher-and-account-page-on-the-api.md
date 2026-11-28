@@ -167,6 +167,15 @@ flow passes unchanged
   control chars; max 512 chars; falling back to `"/"`), navigates strictly via internal
   TanStack Router `to` (never `href` or `window.location`), and includes unit tests
   refusing `https://…`, `//…`, `/\…` and `javascript:`.
+- **D8** (owner, 2026-11-28, `STY-107` D5–D10): `STY-109` builds on `STY-107`'s
+  discriminated `AuthClient` (`mode: "api"`, typed `ApiSession` on `connected`,
+  `VITE_AUTH_PROVIDER=google|local_mock` defaulting to `"google"`), API methods
+  (`signIn`, `refreshSession`, `extendSession`, `signOut`, `signOutAll`) and API auth
+  error codes (`"session-check-failed"`, `"sign-in-failed"`, `"sign-out-failed"`,
+  `"person-mismatch"`). Because `STY-107` keeps `visibilitychange` strictly to local
+  clock expiry checks, `STY-109` calls `refreshSession()` on `/#/auth/callback` and on
+  tab focus after new-tab re-sign-in, consuming `"person-mismatch"` (from both `409` and
+  `refreshSession()`) for Design 4A's red cross-person discard notice.
 
 ## Out of scope
 

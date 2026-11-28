@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import psycopg
 import pytest
 
+from roadmaps_api.authz import ShippedRoleKey
 from roadmaps_api.roles import (
     APP_ROLE,
     AUTH_DEFINER_ROLE,
@@ -21,7 +22,7 @@ from roadmaps_api.roles import (
     PLATFORM_ROLE,
     PURGE_ROLE,
 )
-from tests import harness
+from tests import harness, seeding
 from tools.bootstrap_database import libpq_url
 
 EXPECTED_TABLES = frozenset(
@@ -540,48 +541,27 @@ class InvalidInsert:
 
 
 def _seed_tenant_person_role(
-    connection: psycopg.Connection,
+    worker_database: str,
 ) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID]:
-    tenant_id = harness.one_uuid(
-        connection,
-        "INSERT INTO tenants (slug, name_en, name_cy) VALUES ('dhcw', 'DHCW', 'IGCD') RETURNING id",
-    )
-    person_id = harness.one_uuid(
-        connection,
-        "INSERT INTO people (display_name) VALUES ('Aled Jones') RETURNING id",
-    )
-    identity_id = harness.one_uuid(
-        connection,
-        "INSERT INTO identities (person_id, issuer, subject, email)"
-        " VALUES (%s, 'https://accounts.google.com', 'aled-sub', 'aled@dhcw.example') RETURNING id",
-        (person_id,),
-    )
-    connection.execute(
-        "INSERT INTO tenant_scopes (tenant_id, scope) VALUES (%s, 'access'), (%s, 'lists')",
-        (tenant_id, tenant_id),
-    )
-    cs_id = harness.one_uuid(
-        connection,
-        "SELECT change_set_id FROM open_access_change_set_internal("
-        " %s, 'migration', 'system', NULL, 'test-seed', 'seed-role', %s, NULL, NULL)",
-        (tenant_id, b"\x01" * 32),
-    )
-    role_id = harness.one_uuid(
-        connection,
-        "INSERT INTO roles (tenant_id, name, system_key) VALUES (%s, 'Admin', 'admin')"
-        " RETURNING id",
-        (tenant_id,),
-    )
-    connection.execute("SELECT sign_off_access_change_set_internal(%s, %s)", (tenant_id, cs_id))
-    return tenant_id, person_id, identity_id, role_id
+    with harness.admin_session(worker_database) as session:
+        tenant = seeding.tenant(session, "dhcw")
+        person, identity = seeding.person(
+            session, "Aled Jones", issuer="https://accounts.google.com"
+        )
+        with seeding.access_change_set(session, tenant.id, "seed-role"):
+            role = seeding.role(session, tenant.id, "Admin", system_key=ShippedRoleKey.ADMIN)
+        session.commit()
+        return tenant.id, person.id, identity.id, role.id
 
 
 def test_check_constraints_reject_invalid_values(
     database_url: str,  # noqa: ARG001 - requests table teardown after test
     worker_admin: psycopg.Connection,
+    worker_database: str,
 ) -> None:
-    with worker_admin.transaction():
-        tenant_id, person_id, identity_id, role_id = _seed_tenant_person_role(worker_admin)
+    tenant_id, person_id, identity_id, role_id = _seed_tenant_person_role(worker_database)
+
+    # Raw SQL: each statement is the insert whose CHECK refusal the case asserts.
 
     invalid_cases: dict[str, InvalidInsert] = {
         "uppercase tenant slug": InvalidInsert(
@@ -777,10 +757,11 @@ def test_check_constraints_reject_invalid_values(
 def test_partial_unique_indexes_allow_ended_rejoin_and_custom_roles_while_enforcing_uniqueness(
     database_url: str,  # noqa: ARG001 - requests table teardown after test
     worker_admin: psycopg.Connection,
+    worker_database: str,
 ) -> None:
-    with worker_admin.transaction():
-        tenant_id, person_id, _identity_id, role_id = _seed_tenant_person_role(worker_admin)
+    tenant_id, person_id, _identity_id, role_id = _seed_tenant_person_role(worker_database)
 
+    # Raw SQL: the inserts are the subject, each one the index admits or refuses.
     # D13: duplicate system_key per tenant fails; multiple NULL system_key custom roles succeed.
     with worker_admin.transaction(force_rollback=True):
         harness.one_uuid(

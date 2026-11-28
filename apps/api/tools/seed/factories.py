@@ -12,6 +12,7 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from functools import partial
 from uuid import UUID
 
 from sqlalchemy import text
@@ -84,23 +85,56 @@ class PersonInput:
 
 
 @dataclass(frozen=True)
+class IdentityInput:
+    person_id: UUID
+    email: str
+    subject: str
+    created_at: datetime
+    issuer: str = LOCAL_MOCK_ISSUER
+    last_sign_in_at: datetime | None = None
+    identity_id: UUID | None = None
+
+
+@dataclass(frozen=True)
+class RoleInput:
+    tenant_id: UUID
+    name: str
+    created_at: datetime
+    system_key: ShippedRoleKey | None = None
+    permissions: frozenset[Permission] = frozenset()
+    role_id: UUID | None = None
+
+
+@dataclass(frozen=True)
 class MembershipInput:
     tenant_id: UUID
     person_id: UUID
     role_id: UUID
     created_at: datetime
+    ended_at: datetime | None = None
     membership_id: UUID | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class InvitationInput:
+    """An invitation issued by a person, or by a platform job when its execution id is set.
+
+    A revoked or redeemed invitation names the person who revoked or redeemed it.
+    """
+
     tenant_id: UUID
     email: str
     role_id: UUID
     raw_token: str
-    invited_by_person_id: UUID
     created_at: datetime
     expires_at: datetime
+    invited_by_person_id: UUID | None = None
+    issued_by_platform_execution_id: str | None = None
+    provider: str = "local_mock"
+    revoked_at: datetime | None = None
+    revoked_by_person_id: UUID | None = None
+    redeemed_at: datetime | None = None
+    redeemed_by_person_id: UUID | None = None
     invitation_id: UUID | None = None
 
 
@@ -232,6 +266,38 @@ def create_tenant(
     return tenant
 
 
+def create_role(
+    session: Session,
+    data: RoleInput,
+    *,
+    permission_id_for: Callable[[Permission], UUID] | None = None,
+) -> Role:
+    """Creates and flushes a `Role` and its `RolePermission` rows inside an open change set."""
+    role = Role(
+        tenant_id=data.tenant_id,
+        name=data.name,
+        system_key=None if data.system_key is None else data.system_key.value,
+        created_at=data.created_at,
+        updated_at=data.created_at,
+    )
+    if data.role_id is not None:
+        role.id = data.role_id
+    session.add(role)
+    session.flush()
+    for permission in sorted(data.permissions):
+        role_permission = RolePermission(
+            tenant_id=data.tenant_id,
+            role_id=role.id,
+            permission=permission.value,
+            created_at=data.created_at,
+        )
+        if permission_id_for is not None:
+            role_permission.id = permission_id_for(permission)
+        session.add(role_permission)
+    session.flush()
+    return role
+
+
 def create_shipped_roles(
     session: Session,
     *,
@@ -241,32 +307,23 @@ def create_shipped_roles(
     permission_id_for: Callable[[ShippedRoleKey, Permission], UUID] | None = None,
 ) -> dict[ShippedRoleKey, Role]:
     """Creates and flushes the ADR-019 shipped roles and permissions inside an open change set."""
-    created: dict[ShippedRoleKey, Role] = {}
-    for role_key, permissions in SHIPPED_ROLES.items():
-        role = Role(
-            tenant_id=tenant_id,
-            name=SHIPPED_ROLE_NAMES[role_key],
-            system_key=role_key.value,
-            created_at=created_at,
-            updated_at=created_at,
-        )
-        if role_id_for is not None:
-            role.id = role_id_for(role_key)
-        session.add(role)
-        session.flush()
-        for permission in sorted(permissions):
-            role_permission = RolePermission(
+    return {
+        role_key: create_role(
+            session,
+            RoleInput(
                 tenant_id=tenant_id,
-                role_id=role.id,
-                permission=permission.value,
+                name=SHIPPED_ROLE_NAMES[role_key],
                 created_at=created_at,
-            )
-            if permission_id_for is not None:
-                role_permission.id = permission_id_for(role_key, permission)
-            session.add(role_permission)
-        created[role_key] = role
-    session.flush()
-    return created
+                system_key=role_key,
+                permissions=permissions,
+                role_id=None if role_id_for is None else role_id_for(role_key),
+            ),
+            permission_id_for=None
+            if permission_id_for is None
+            else partial(permission_id_for, role_key),
+        )
+        for role_key, permissions in SHIPPED_ROLES.items()
+    }
 
 
 def create_person_with_identity(session: Session, data: PersonInput) -> tuple[Person, Identity]:
@@ -282,8 +339,25 @@ def create_person_with_identity(session: Session, data: PersonInput) -> tuple[Pe
     session.add(person)
     session.flush()
 
+    identity = create_identity(
+        session,
+        IdentityInput(
+            person_id=person.id,
+            email=data.email,
+            subject=data.subject,
+            created_at=data.created_at,
+            issuer=data.issuer,
+            last_sign_in_at=data.last_sign_in_at,
+            identity_id=data.identity_id,
+        ),
+    )
+    return person, identity
+
+
+def create_identity(session: Session, data: IdentityInput) -> Identity:
+    """Creates and flushes an `Identity` for an existing `Person`."""
     identity = Identity(
-        person_id=person.id,
+        person_id=data.person_id,
         issuer=data.issuer,
         subject=data.subject,
         email=data.email,
@@ -296,17 +370,18 @@ def create_person_with_identity(session: Session, data: PersonInput) -> tuple[Pe
         identity.id = data.identity_id
     session.add(identity)
     session.flush()
-    return person, identity
+    return identity
 
 
 def create_membership(session: Session, data: MembershipInput) -> Membership:
-    """Creates and flushes an active `Membership` inside an open access change set."""
+    """Creates and flushes a `Membership`, ended when `ended_at` is set, inside a change set."""
     membership = Membership(
         tenant_id=data.tenant_id,
         person_id=data.person_id,
         role_id=data.role_id,
+        ended_at=data.ended_at,
         created_at=data.created_at,
-        updated_at=data.created_at,
+        updated_at=data.ended_at or data.created_at,
     )
     if data.membership_id is not None:
         membership.id = data.membership_id
@@ -316,17 +391,25 @@ def create_membership(session: Session, data: MembershipInput) -> Membership:
 
 
 def create_invitation(session: Session, data: InvitationInput) -> Invitation:
-    """Creates and flushes a `local_mock` `Invitation` storing only the SHA-256 token hash."""
+    """Creates and flushes an `Invitation` storing only the SHA-256 token hash."""
     invitation = Invitation(
         tenant_id=data.tenant_id,
         email=data.email,
-        provider="local_mock",
+        provider=data.provider,
         role_id=data.role_id,
         token_hash=hash_invitation_token(data.raw_token),
-        invited_by_kind="person",
+        invited_by_kind="person"
+        if data.issued_by_platform_execution_id is None
+        else "platform_job",
         invited_by_person_id=data.invited_by_person_id,
+        issued_by_platform_execution_id=data.issued_by_platform_execution_id,
+        revoked_at=data.revoked_at,
+        revoked_by_kind=None if data.revoked_at is None else "person",
+        revoked_by_person_id=data.revoked_by_person_id,
+        redeemed_at=data.redeemed_at,
+        redeemed_by_person_id=data.redeemed_by_person_id,
         created_at=data.created_at,
-        updated_at=data.created_at,
+        updated_at=data.revoked_at or data.redeemed_at or data.created_at,
         expires_at=data.expires_at,
     )
     if data.invitation_id is not None:

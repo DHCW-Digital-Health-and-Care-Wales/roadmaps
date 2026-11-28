@@ -26,7 +26,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from joserfc import jwt
 from joserfc.jwk import RSAKey
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, create_engine, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -39,10 +39,11 @@ from roadmaps_api.identity import (
     build_provider_configs,
 )
 from roadmaps_api.identity.providers import GOOGLE_DISCOVERY_URL
+from roadmaps_api.models import AuthSession, Person, SignInTransaction
 from roadmaps_api.repositories.sessions import SessionRepository
 from roadmaps_api.services.sessions import SessionRefusal, SessionRefusedError, SessionService
 from roadmaps_api.settings import Environment
-from tests import harness
+from tests import harness, seeding
 from tests.support import (
     SAME_ORIGIN_HEADERS,
     SAME_ORIGIN_JSON_HEADERS,
@@ -75,6 +76,8 @@ from tools.seed.personas import (
 )
 
 SEED_TIME = datetime(2026, 11, 27, 12, 0, tzinfo=UTC)
+# An Entra tenant's issuer, which bars a person holding it from signing in with Google.
+ENTRA_ISSUER = "https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/v2.0"
 
 
 @dataclass(frozen=True)
@@ -606,14 +609,15 @@ def test_google_sign_in_for_person_with_entra_identity_redirects_entra_required(
 ) -> None:
     """S1 end-to-end: person holding an Entra identity signing in via Google gets entra_required."""
     world = _seed_auth_world(auth_env.worker_database)
-    with auth_env.worker_admin.transaction():
-        auth_env.worker_admin.execute(
-            "INSERT INTO public.identities (person_id, issuer, subject, email)"
-            " VALUES (%s, %s, 'google-sub-entra-user', 'admin@dhcw.example'),"
-            " (%s, 'https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/v2.0',"
-            "  'entra-oid-1', 'admin@dhcw.example')",
-            (world.admin_id, GOOGLE_CANONICAL_ISSUER, world.admin_id),
-        )
+    with harness.admin_session(auth_env.worker_database) as s:
+        for issuer, subject in (
+            (GOOGLE_CANONICAL_ISSUER, "google-sub-entra-user"),
+            (ENTRA_ISSUER, "entra-oid-1"),
+        ):
+            seeding.identity(
+                s, world.admin_id, issuer=issuer, subject=subject, email="admin@dhcw.example"
+            )
+        s.commit()
 
     google_key = RSAKey.generate_key(2048, parameters={"kid": "g1", "use": "sig", "alg": "RS256"})
     captured_nonce: list[str] = []
@@ -794,13 +798,16 @@ def test_transaction_single_use_cookie_binding_provider_binding_and_concurrent_r
         assert replay.headers["location"] == f"{TEST_EDITOR_ORIGIN}/#/sign-in?error=sign_in_failed"
 
         # Expired transaction is refused.
-        with auth_env.worker_admin.transaction():
-            auth_env.worker_admin.execute(
-                "UPDATE public.sign_in_transactions"
-                " SET created_at = now() - interval '15 minutes',"
-                "     expires_at = now() - interval '5 minutes'"
-                " WHERE consumed_at IS NULL"
+        with harness.admin_session(auth_env.worker_database) as s:
+            now = datetime.now(UTC)
+            s.execute(
+                update(SignInTransaction)
+                .where(SignInTransaction.consumed_at.is_(None))
+                .values(
+                    created_at=now - timedelta(minutes=15), expires_at=now - timedelta(minutes=5)
+                )
             )
+            s.commit()
         p2 = httpx2.get(
             f"{start2.json()['authorizationUrl']}&persona=dhcw_admin_primary",
             follow_redirects=False,
@@ -1101,10 +1108,9 @@ def test_sign_out_sign_out_all_and_person_disable_revoke_sessions(auth_env: _Aut
             client.get("/api/v1/me", headers=_with_cookie("__Host-session", "token-s4")).status_code
             == 200
         )
-        with auth_env.worker_admin.transaction():
-            auth_env.worker_admin.execute(
-                "UPDATE public.people SET disabled_at = now() WHERE id = %s", (world.admin_id,)
-            )
+        with harness.admin_session(auth_env.worker_database) as s:
+            s.get_one(Person, world.admin_id).disabled_at = datetime.now(UTC)
+            s.commit()
         assert (
             client.get("/api/v1/me", headers=_with_cookie("__Host-session", "token-s4")).status_code
             == 401
@@ -1138,6 +1144,8 @@ def test_me_and_extend_refuse_unknown_principal_and_unknown_permission(auth_env:
     app = auth_env.make_app()
 
     with TestClient(app) as client:
+        # Raw SQL: no factory writes a permission the API does not know, and only with the
+        # access triggers disabled does the table take a row outside a change set.
         with auth_env.worker_admin.transaction():
             role_id = auth_env.worker_admin.execute(
                 "SELECT id FROM public.roles WHERE tenant_id = %s AND system_key = 'admin'",
@@ -1185,22 +1193,12 @@ def test_session_create_refusals_and_non_refusal_db_errors(
 ) -> None:
     """Maps definer refusals to `SessionRefusal` and propagates infrastructure DB errors."""
     world = _seed_auth_world(auth_env.worker_database)
-    with auth_env.worker_admin.transaction():
-        google_ident_row = auth_env.worker_admin.execute(
-            "INSERT INTO public.identities (person_id, issuer, subject, email)"
-            " VALUES (%s, %s, 'google-sub-direct', 'admin@dhcw.example')"
-            " RETURNING id",
-            (world.admin_id, GOOGLE_CANONICAL_ISSUER),
-        ).fetchone()
-        assert google_ident_row is not None
-        auth_env.worker_admin.execute(
-            "INSERT INTO public.identities (person_id, issuer, subject, email)"
-            " VALUES (%s,"
-            "  'https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/v2.0',"
-            "  'entra-oid-direct', 'admin@dhcw.example')",
-            (world.admin_id,),
-        )
-    google_ident_id: UUID = google_ident_row[0]
+    with harness.admin_session(auth_env.worker_database) as s:
+        google_ident_id = seeding.identity(
+            s, world.admin_id, issuer=GOOGLE_CANONICAL_ISSUER, subject="google-sub-direct"
+        ).id
+        seeding.identity(s, world.admin_id, issuer=ENTRA_ISSUER, subject="entra-oid-direct")
+        s.commit()
 
     sess_svc = SessionService(auth_env.sessions)
 
@@ -1283,11 +1281,13 @@ def test_concurrent_touch_activity_races_preserve_or_revoke_session(
     assert sess_svc.authenticate(raw_token=race_token, allow_activity_update=True) is not None
 
     def _revoke_then_none(_self: SessionRepository, *, token_hash: bytes) -> None:
-        with auth_env.worker_admin.transaction():
-            auth_env.worker_admin.execute(
-                "UPDATE public.sessions SET revoked_at = now() WHERE token_hash = %s",
-                (token_hash,),
+        with harness.admin_session(auth_env.worker_database) as s:
+            s.execute(
+                update(AuthSession)
+                .where(AuthSession.token_hash == token_hash)
+                .values(revoked_at=datetime.now(UTC))
             )
+            s.commit()
 
     monkeypatch.setattr(SessionRepository, "touch_activity", _revoke_then_none)
     assert sess_svc.authenticate(raw_token=race_token, allow_activity_update=True) is None

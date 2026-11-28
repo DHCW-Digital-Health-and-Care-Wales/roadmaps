@@ -14,20 +14,23 @@ from datetime import UTC, datetime, timedelta
 import psycopg
 import pytest
 from psycopg import sql
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import DataError, IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session, sessionmaker
 
+from roadmaps_api.authz import Permission, ShippedRoleKey
 from roadmaps_api.database import session_info
 from roadmaps_api.models import (
     ChangeSet,
     Invitation,
     Membership,
+    PlatformAuditLog,
+    RolePermission,
     TenantScope,
 )
 from roadmaps_api.repositories.access_change_set import AccessChangeSetRepository
 from roadmaps_api.roles import AUTH_DEFINER_ROLE, OWNER_ROLE
-from tests.harness import one_uuid
+from tests import harness, seeding
 
 HASH_ONE = hashlib.sha256(b"payload-1").digest()
 HASH_TWO = hashlib.sha256(b"payload-2").digest()
@@ -53,72 +56,36 @@ class AccessFixture:
 @pytest.fixture
 def access_env(
     database_url: str,  # noqa: ARG001 - requests teardown emptying
-    worker_admin: psycopg.Connection,
+    worker_database: str,
 ) -> AccessFixture:
-    with worker_admin.transaction():
-        tenant_a = one_uuid(
-            worker_admin,
-            "INSERT INTO tenants (slug, name_en) VALUES ('alpha', 'Alpha') RETURNING id",
+    with harness.admin_session(worker_database) as session:
+        tenant_a = seeding.tenant(session, "alpha").id
+        tenant_b = seeding.tenant(session, "beta").id
+        person_a1, person_a2, person_b1 = (
+            seeding.person(session, name)[0].id for name in ("Alice", "Aled", "Beth")
         )
-        tenant_b = one_uuid(
-            worker_admin, "INSERT INTO tenants (slug, name_en) VALUES ('beta', 'Beta') RETURNING id"
-        )
-        for tenant in (tenant_a, tenant_b):
-            worker_admin.execute(
-                "INSERT INTO tenant_scopes (tenant_id, scope) VALUES (%s, 'access'), (%s, 'lists')",
-                (tenant, tenant),
-            )
-        person_a1 = one_uuid(
-            worker_admin, "INSERT INTO people (display_name) VALUES ('Alice') RETURNING id"
-        )
-        person_a2 = one_uuid(
-            worker_admin, "INSERT INTO people (display_name) VALUES ('Aled') RETURNING id"
-        )
-        person_b1 = one_uuid(
-            worker_admin, "INSERT INTO people (display_name) VALUES ('Beth') RETURNING id"
-        )
-        # Seed fixed v1 roles and initial memberships via internal change set (revision 1),
-        # matching create-tenant + invitation redemption (roadmaps_app never INSERTs memberships).
-        seed_change_set_a = one_uuid(
-            worker_admin,
-            "SELECT change_set_id FROM open_access_change_set_internal("
-            " %s, 'migration', 'system', NULL, 'seed', 'seed-roles-a', %s, NULL, NULL)",
-            (tenant_a, HASH_ONE),
-        )
-        role_a = one_uuid(
-            worker_admin,
-            "INSERT INTO roles (tenant_id, name, system_key) VALUES (%s, 'Admin', 'admin')"
-            " RETURNING id",
-            (tenant_a,),
-        )
-        role_a_viewer = one_uuid(
-            worker_admin,
-            "INSERT INTO roles (tenant_id, name, system_key) VALUES (%s, 'Viewer', 'viewer')"
-            " RETURNING id",
-            (tenant_a,),
-        )
-        perm_a = one_uuid(
-            worker_admin,
-            "INSERT INTO role_permissions (tenant_id, role_id, permission)"
-            " VALUES (%s, %s, 'members:manage') RETURNING id",
-            (tenant_a, role_a),
-        )
-        membership_a1 = one_uuid(
-            worker_admin,
-            "INSERT INTO memberships (tenant_id, person_id, role_id)"
-            " VALUES (%s, %s, %s) RETURNING id",
-            (tenant_a, person_a1, role_a),
-        )
-        membership_a_ended = one_uuid(
-            worker_admin,
-            "INSERT INTO memberships (tenant_id, person_id, role_id, ended_at)"
-            " VALUES (%s, %s, %s, now() - interval '1 day') RETURNING id",
-            (tenant_a, person_a2, role_a_viewer),
-        )
-        worker_admin.execute(
-            "SELECT sign_off_access_change_set_internal(%s, %s)",
-            (tenant_a, seed_change_set_a),
-        )
+        # Fixed v1 roles and initial memberships in one change set (revision 1), as
+        # create-tenant and invitation redemption write them (roadmaps_app never INSERTs
+        # memberships).
+        with seeding.access_change_set(session, tenant_a, "seed-roles-a") as seed_change_set_a:
+            role_a = seeding.role(
+                session,
+                tenant_a,
+                "Admin",
+                Permission.MEMBERS_MANAGE,
+                system_key=ShippedRoleKey.ADMIN,
+            ).id
+            role_a_viewer = seeding.role(
+                session, tenant_a, "Viewer", system_key=ShippedRoleKey.VIEWER
+            ).id
+            membership_a1 = seeding.membership(session, tenant_a, person_a1, role_a).id
+            membership_a_ended = seeding.membership(
+                session, tenant_a, person_a2, role_a_viewer, ended_at=seeding.SEED_TIME
+            ).id
+        perm_a = session.scalars(
+            select(RolePermission.id).where(RolePermission.role_id == role_a)
+        ).one()
+        session.commit()
     return AccessFixture(
         tenant_a=tenant_a,
         tenant_b=tenant_b,
@@ -174,7 +141,7 @@ def _create_initial_access_records(
 def test_open_write_sign_off_commits_change_set_and_sanitised_summaries(
     sessions: sessionmaker[Session],
     access_env: AccessFixture,
-    worker_admin: psycopg.Connection,
+    worker_database: str,
 ) -> None:
     batch_ref = uuid.uuid4()
     cs_id, invitation_id = _create_initial_access_records(sessions, access_env, batch_ref)
@@ -262,19 +229,10 @@ def test_open_write_sign_off_commits_change_set_and_sanitised_summaries(
         assert str(access_env.role_a) in combined
 
     # Internal path DELETE on role_permissions also records a 'removed' summary.
-    with worker_admin.transaction():
-        del_cs = one_uuid(
-            worker_admin,
-            "SELECT change_set_id FROM open_access_change_set_internal("
-            " %s, 'migration', 'system', NULL, 'mig', 'del-perm', %s, NULL, NULL)",
-            (access_env.tenant_a, HASH_TWO),
-        )
-        worker_admin.execute(
-            "DELETE FROM public.role_permissions WHERE id = %s", (access_env.perm_a,)
-        )
-        worker_admin.execute(
-            "SELECT sign_off_access_change_set_internal(%s, %s)", (access_env.tenant_a, del_cs)
-        )
+    with harness.admin_session(worker_database) as admin:
+        with seeding.access_change_set(admin, access_env.tenant_a, "del-perm") as del_cs:
+            admin.delete(admin.get_one(RolePermission, access_env.perm_a))
+        admin.commit()
     with sessions(
         info=session_info(tenant_id=access_env.tenant_a, person_id=access_env.person_a1)
     ) as session:
@@ -397,7 +355,8 @@ def test_triggers_refuse_unopened_unsigned_post_sign_off_and_out_of_scope_writes
         session.rollback()
 
     # 5. Write OUTSIDE the open change set's scope (wrong scope 'lists', or wrong tenant)
-    # is refused AT ONCE.
+    # is refused AT ONCE. SQL stays here: the roles inserts are the refused writes under
+    # test, and no routine opens a 'lists' change set yet, so its row is written directly.
     with worker_admin.transaction(force_rollback=True):
         worker_admin.execute(
             "INSERT INTO public.change_sets"
@@ -509,33 +468,29 @@ def test_history_audit_immutability_and_app_refusals(
     sessions: sessionmaker[Session],
     access_env: AccessFixture,
     worker_admin: psycopg.Connection,
+    worker_database: str,
 ) -> None:
-    # Create one platform-issued invitation via internal path for mutation tests.
+    # One platform-issued invitation and one platform audit entry for the mutation tests.
     expires_at = datetime.now(UTC) + timedelta(days=7)
-    with worker_admin.transaction():
-        cs_id = one_uuid(
-            worker_admin,
-            "SELECT change_set_id FROM open_access_change_set_internal("
-            " %s, 'migration', 'system', NULL, 'seed', 'seed-immut', %s, NULL, NULL)",
-            (access_env.tenant_a, HASH_ONE),
+    with harness.admin_session(worker_database) as admin:
+        with seeding.access_change_set(admin, access_env.tenant_a, "seed-immut") as cs_id:
+            platform_inv_id = seeding.invitation(
+                admin,
+                access_env.tenant_a,
+                access_env.role_a,
+                "first-admin@example.org",
+                platform_execution_id="exec-1",
+            ).id
+        admin.add(
+            PlatformAuditLog(
+                action="tenant.created",
+                actor_kind="platform_job",
+                actor_ref="exec-1",
+                target_type="tenant",
+                target_id=access_env.tenant_a,
+            )
         )
-        platform_inv_id = one_uuid(
-            worker_admin,
-            "INSERT INTO invitations (tenant_id, email, provider, role_id, token_hash,"
-            " invited_by_kind, issued_by_platform_execution_id, expires_at)"
-            " VALUES (%s, 'first-admin@example.org', 'google', %s, %s, 'platform_job',"
-            " 'exec-1', %s) RETURNING id",
-            (access_env.tenant_a, access_env.role_a, b"\xcc" * 32, expires_at),
-        )
-        worker_admin.execute(
-            "SELECT sign_off_access_change_set_internal(%s, %s)", (access_env.tenant_a, cs_id)
-        )
-        worker_admin.execute(
-            "INSERT INTO platform_audit_log"
-            " (action, actor_kind, actor_ref, target_type, target_id)"
-            " VALUES ('tenant.created', 'platform_job', 'exec-1', 'tenant', %s)",
-            (access_env.tenant_a,),
-        )
+        admin.commit()
 
     # roadmaps_app cannot INSERT/UPDATE/DELETE/TRUNCATE history or platform_audit_log,
     # cannot call internal non-person routines, cannot DELETE invitations/memberships,
@@ -652,32 +607,18 @@ def test_history_audit_immutability_and_app_refusals(
 
 
 def test_auth_definer_invitation_purge_delete_is_exempt_from_access_triggers(
-    access_env: AccessFixture, worker_admin: psycopg.Connection
+    access_env: AccessFixture, worker_admin: psycopg.Connection, worker_database: str
 ) -> None:
-    expires_at = datetime.now(UTC) + timedelta(days=7)
-    with worker_admin.transaction():
-        cs_id = one_uuid(
-            worker_admin,
-            "SELECT change_set_id FROM open_access_change_set_internal("
-            " %s, 'migration', 'system', NULL, 'seed', 'seed-purge', %s, NULL, NULL)",
-            (access_env.tenant_a, HASH_ONE),
-        )
-        inv_id = one_uuid(
-            worker_admin,
-            "INSERT INTO invitations (tenant_id, email, provider, role_id, token_hash,"
-            " invited_by_kind, invited_by_person_id, expires_at)"
-            " VALUES (%s, 'old@example.org', 'google', %s, %s, 'person', %s, %s) RETURNING id",
-            (
+    with harness.admin_session(worker_database) as admin:
+        with seeding.access_change_set(admin, access_env.tenant_a, "seed-purge"):
+            inv_id = seeding.invitation(
+                admin,
                 access_env.tenant_a,
                 access_env.role_a_viewer,
-                b"\xee" * 32,
-                access_env.person_a1,
-                expires_at,
-            ),
-        )
-        worker_admin.execute(
-            "SELECT sign_off_access_change_set_internal(%s, %s)", (access_env.tenant_a, cs_id)
-        )
+                "old@example.org",
+                invited_by=access_env.person_a1,
+            ).id
+        admin.commit()
 
     # Non-auth-definer DELETE on invitations outside a change set is still refused by the guard.
     with worker_admin.transaction(force_rollback=True):
@@ -719,64 +660,26 @@ def test_auth_definer_invitation_purge_delete_is_exempt_from_access_triggers(
 def test_invitation_update_guards_against_null_revoker_retargeting_and_terminal_edits(
     sessions: sessionmaker[Session],
     access_env: AccessFixture,
-    worker_admin: psycopg.Connection,
+    worker_database: str,
 ) -> None:
-    expires_at = datetime.now(UTC) + timedelta(days=7)
-    with worker_admin.transaction():
-        cs_id = one_uuid(
-            worker_admin,
-            "SELECT change_set_id FROM open_access_change_set_internal("
-            " %s, 'migration', 'system', NULL, 'seed', 'seed-inv-guards', %s, NULL, NULL)",
-            (access_env.tenant_a, HASH_ONE),
-        )
-        pending_id = one_uuid(
-            worker_admin,
-            "INSERT INTO invitations (tenant_id, email, provider, role_id, token_hash,"
-            " invited_by_kind, invited_by_person_id, expires_at)"
-            " VALUES (%s, 'pending@example.org', 'google', %s, %s, 'person', %s, %s) RETURNING id",
-            (
-                access_env.tenant_a,
-                access_env.role_a,
-                b"\x51" * 32,
-                access_env.person_a1,
-                expires_at,
-            ),
-        )
-        revoked_id = one_uuid(
-            worker_admin,
-            "INSERT INTO invitations (tenant_id, email, provider, role_id, token_hash,"
-            " invited_by_kind, invited_by_person_id, expires_at,"
-            " revoked_at, revoked_by_kind, revoked_by_person_id)"
-            " VALUES (%s, 'revoked@example.org', 'google', %s, %s, 'person', %s, %s,"
-            " now(), 'person', %s) RETURNING id",
-            (
-                access_env.tenant_a,
-                access_env.role_a,
-                b"\x52" * 32,
-                access_env.person_a1,
-                expires_at,
-                access_env.person_a1,
-            ),
-        )
-        redeemed_id = one_uuid(
-            worker_admin,
-            "INSERT INTO invitations (tenant_id, email, provider, role_id, token_hash,"
-            " invited_by_kind, invited_by_person_id, expires_at,"
-            " redeemed_at, redeemed_by_person_id)"
-            " VALUES (%s, 'redeemed@example.org', 'google', %s, %s, 'person', %s, %s,"
-            " now(), %s) RETURNING id",
-            (
-                access_env.tenant_a,
-                access_env.role_a,
-                b"\x53" * 32,
-                access_env.person_a1,
-                expires_at,
-                access_env.person_a2,
-            ),
-        )
-        worker_admin.execute(
-            "SELECT sign_off_access_change_set_internal(%s, %s)", (access_env.tenant_a, cs_id)
-        )
+    tenant, role, inviter = access_env.tenant_a, access_env.role_a, access_env.person_a1
+    with harness.admin_session(worker_database) as admin:
+        with seeding.access_change_set(admin, tenant, "seed-inv-guards"):
+            pending_id = seeding.invitation(
+                admin, tenant, role, "pending@example.org", invited_by=inviter
+            ).id
+            revoked_id = seeding.invitation(
+                admin, tenant, role, "revoked@example.org", invited_by=inviter, revoked_by=inviter
+            ).id
+            redeemed_id = seeding.invitation(
+                admin,
+                tenant,
+                role,
+                "redeemed@example.org",
+                invited_by=inviter,
+                redeemed_by=access_env.person_a2,
+            ).id
+        admin.commit()
 
     with sessions(
         info=session_info(tenant_id=access_env.tenant_a, person_id=access_env.person_a1)

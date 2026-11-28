@@ -44,7 +44,7 @@ from roadmaps_api.authz import (
 from roadmaps_api.models import RolePermission
 from roadmaps_api.repositories.access_change_set import AccessChangeSetRepository
 from roadmaps_api.wire import ApiRequestModel
-from tests import harness
+from tests import harness, seeding
 from tests.harness import PROBE_TABLE
 from tests.support import (
     SAME_ORIGIN_HEADERS,
@@ -55,10 +55,8 @@ from tests.support import (
 from tools.seed.factories import (
     ChangeSetRequest,
     MembershipInput,
-    PersonInput,
     SessionInput,
     create_membership,
-    create_person_with_identity,
     create_session,
     create_shipped_roles,
     create_tenant,
@@ -123,19 +121,6 @@ class AuthzFixture:
     identity_by_person: dict[uuid.UUID, uuid.UUID]
 
 
-def _seed_person(session: Session, display_name: str, sub: str) -> tuple[uuid.UUID, uuid.UUID]:
-    person, identity = create_person_with_identity(
-        session,
-        PersonInput(
-            display_name=display_name,
-            email=f"{sub}@example.org",
-            subject=sub,
-            created_at=SEED_TIME,
-        ),
-    )
-    return person.id, identity.id
-
-
 @pytest.fixture
 def authz_data(
     database_url: str,  # noqa: ARG001 - ensures teardown empties tables
@@ -175,22 +160,22 @@ def authz_data(
                 ).items()
             }
 
-        admin_a, admin_a_id = _seed_person(session, "Admin A", "admin-a")
-        lead_a, lead_a_id = _seed_person(session, "Lead A", "lead-a")
-        viewer_a, viewer_a_id = _seed_person(session, "Viewer A", "viewer-a")
-        ended_a, ended_a_id = _seed_person(session, "Ended A", "ended-a")
-        demoted_a, demoted_a_id = _seed_person(session, "Demoted A", "demoted-a")
-        admin_b, admin_b_id = _seed_person(session, "Admin B", "admin-b")
-        multi_ab, multi_ab_id = _seed_person(session, "Multi AB", "multi-ab")
-        identity_by_person = {
-            admin_a: admin_a_id,
-            lead_a: lead_a_id,
-            viewer_a: viewer_a_id,
-            ended_a: ended_a_id,
-            demoted_a: demoted_a_id,
-            admin_b: admin_b_id,
-            multi_ab: multi_ab_id,
-        }
+        people = [
+            seeding.person(session, name)
+            for name in (
+                "Admin A",
+                "Lead A",
+                "Viewer A",
+                "Ended A",
+                "Demoted A",
+                "Admin B",
+                "Multi AB",
+            )
+        ]
+        identity_by_person = {person.id: identity.id for person, identity in people}
+        admin_a, lead_a, viewer_a, ended_a, demoted_a, admin_b, multi_ab = (
+            person.id for person, _identity in people
+        )
 
         with system_access_change_set(
             session, tenant_a_id, ChangeSetRequest.seeded(TEST_SEED, "members-a")
@@ -205,17 +190,16 @@ def authz_data(
                 (demoted_a, ShippedRoleKey.VIEWER, None),
                 (multi_ab, ShippedRoleKey.ADMIN, None),
             ):
-                membership = create_membership(
+                create_membership(
                     session,
                     MembershipInput(
                         tenant_id=tenant_a_id,
                         person_id=person_id,
                         role_id=roles_a[role_key],
                         created_at=SEED_TIME,
+                        ended_at=ended,
                     ),
                 )
-                if ended is not None:
-                    membership.ended_at = ended
 
         with system_access_change_set(
             session, tenant_b_id, ChangeSetRequest.seeded(TEST_SEED, "members-b")

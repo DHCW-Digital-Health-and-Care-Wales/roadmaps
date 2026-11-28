@@ -120,9 +120,9 @@ coverage, and adding seeder factories under `apps/api/tools/seed/` for every new
 - In `"sheets"` mode, `VITE_GOOGLE_CLIENT_ID` and `VITE_GOOGLE_SPREADSHEET_ID` remain
   required and behaviour is unchanged.
 - In `"api"` mode, Google Sheets env vars are ignored (`VITE_AUTH_PROVIDER` accepts
-  `"google"` or `"local_mock"`, defaulting to `"google"` when unset; `pnpm editor:dev:api`
-  sets `VITE_DATA_SOURCE=api VITE_AUTH_PROVIDER=local_mock`); the editor calls same-origin
-  `/api/v1/*` paths (proxied by Vite locally, ADR-020).
+  `"google"` or `"local_mock"`, defaulting to `"google"` when unset or blank;
+  `pnpm editor:dev:api` sets `VITE_DATA_SOURCE=api VITE_AUTH_PROVIDER=local_mock`); the
+  editor calls same-origin `/api/v1/*` paths (proxied by Vite locally, ADR-020).
 - `AuthClient` is discriminated by `mode: "sheets" | "api"` and exposes no access token;
   Sheets token access stays internal between `GoogleAuthClient` and
   `GoogleSheetsRoadmapRepository` inside `composeApp`.

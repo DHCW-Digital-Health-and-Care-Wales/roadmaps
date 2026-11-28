@@ -169,9 +169,9 @@ flow passes unchanged
   refusing `https://…`, `//…`, `/\…` and `javascript:`.
 - **D8** (owner, 2026-11-28, `STY-107` D5–D10, D13): `STY-109` builds on `STY-107`'s
   `mode: "api"` `AuthClient` (`ApiSession`, `VITE_AUTH_PROVIDER`, `signIn`/`refreshSession`/
-  `extendSession`/`signOut`/`signOutAll`, and API auth error codes). `STY-107` retains the
-  last confirmed `personId` through `expired` and keeps `visibilitychange` clock-only, so
-  `STY-109` calls `refreshSession()` on `/#/auth/callback` and post-re-sign-in focus, consuming `"person-mismatch"` for Design 4A.
+  `extendSession`/`signOut`/`signOutAll`, API auth error codes). `STY-107` retains
+  `personId` through `expired`/mismatch and keeps `visibilitychange` clock-only; `STY-109`
+  calls `refreshSession()` on callback and post-re-sign-in focus, discarding pending edits and open `ReconnectRequest`s on `"person-mismatch"` (Design 4A).
 
 ## Out of scope
 

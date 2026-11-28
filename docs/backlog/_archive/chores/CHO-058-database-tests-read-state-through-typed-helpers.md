@@ -45,7 +45,7 @@ chore:
   checks, so `pnpm api:typecheck` fails on a renamed column, and each raw read left
   carries a comment saying what SQL it tests
 
-## Open questions
+## Open questions _(answered: see Decisions)_
 
 - **Q1**: How far should the conversion go?
   - (a) **The superuser state reads only (recommended)** — Convert the reads that check
@@ -77,20 +77,10 @@ chore:
   `test_auth.py`, one in `test_purge.py`), and the seed suite's per-table counts use it
   too. Every other converted read is an inline `select`; `test_auth.py`'s session
   activity times go through a local `_activity`, since only one test reads them.
-- The conversion went past the Measurement's superuser candidates in one place:
-  `test_access_change_sets.py`'s scan of every change summary as text reads, as the
-  application's login, what the triggers wrote; no SQL is under test there. It is an ORM
-  `select` that casts the JSON values to text.
-- `test_seed.py`'s row-for-row reads (the determinism snapshot's `SELECT *` and joins, and
-  the `row_to_json` token scan) stay raw, as Q1 (a) keeps them. They now take their table
-  names from the models (`ORM_MODELS`, `ALL_SEEDED_MODELS`) rather than from string
-  lists, so the counts and the raw reads share one list.
 - The session activity checks compare both `last_activity_at` and `idle_expires_at`. The
   raw read before the cross-site requests compared only `last_activity_at`, but no
   request in that step writes either column, so the check is stricter and asserts the
   same thing.
-- `_AuthEnv.worker_admin`, and the two purge tests' `worker_admin` fixtures, are gone:
-  no read uses them now.
 
 ### Contract for dependents
 
@@ -99,13 +89,13 @@ chore:
 - A raw read of a domain table left in `apps/api/tests/integration/` says why in a
   comment: Alembic's version table and the harness's probe table have no model; the seed
   suite's row-for-row reads compare every stored column; `test_access_change_sets.py`'s
-  summary counts read inside the transaction the test rolls back; and the row-level
-  security reads of memberships run past the ORM's soft-end filter, so the policy alone
-  decides. Catalog, role and privilege reads, `set_config` calls and the internal
+  summary counts read inside the transaction the test rolls back, and its summary text
+  scan reads as the login under test, which D1 leaves raw; and the row-level security
+  reads of memberships run past the ORM's soft-end filter, so the policy alone decides. Catalog, role and privilege reads, `set_config` calls and the internal
   routines are the SQL under test or harness plumbing, not state reads.
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | Lines naming `SELECT`, at `1a444938` and after: `test_auth.py` 16 to 2 (the routine under test and a fake's statement), `test_seed.py` 31 to 14 (the version table, the four snapshot reads, the `row_to_json` scan and eight `set_config`/`current_setting` calls), `test_purge.py` 3 to 0, `test_access_change_sets.py` 11 to 10. Renaming `AuthSession.last_activity_at` and `PlatformAuditLog.occurred_at` in `models.py` made `pnpm api:typecheck` (`ty check`) fail at `test_auth.py`'s `_activity` and `test_seed.py`'s disable-audit join; the raw reads they replaced would have failed only at run time. The touched suites pass: `pnpm api:test` over `test_auth.py`, `test_seed.py`, `test_purge.py`, `test_access_change_sets.py`, `test_schema_and_privileges.py` and `test_rls_isolation.py`, 56 passed. |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | Renaming `AuthSession.last_activity_at` and `PlatformAuditLog.occurred_at` in `models.py` made `pnpm api:typecheck` (`ty check`) fail at `test_auth.py`'s `_activity` and `test_seed.py`'s disable-audit join; the raw reads they replaced would have failed only at run time. Each raw state read left in `apps/api/tests/integration/` carries the comment the contract above lists. |

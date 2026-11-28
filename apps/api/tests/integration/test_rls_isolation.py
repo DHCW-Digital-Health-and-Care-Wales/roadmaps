@@ -198,8 +198,8 @@ def test_tenant_a_isolates_tenant_b_rows_people_and_identities(
         assert set(session.scalars(select(ChangeSet.tenant_id))) == {two_tenants.tenant_a}
         assert set(session.scalars(select(ChangeSummary.tenant_id))) == {two_tenants.tenant_a}
 
-        # Raw SQL memberships under tenant A sees all A memberships (including ended) and
-        # NEVER leaks AB's membership in Tenant B.
+        # Raw SQL memberships, past the ORM's soft-end filter: under tenant A the policy shows
+        # all A memberships (including ended) and NEVER leaks AB's membership in Tenant B.
         raw_membership_ids = set(session.scalars(text("SELECT id FROM public.memberships")))
         assert raw_membership_ids == {
             two_tenants.membership_a_active,

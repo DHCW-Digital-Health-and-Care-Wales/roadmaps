@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 import psycopg
 import pytest
 from psycopg import sql
-from sqlalchemy import Text, cast, func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.exc import DataError, IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -22,7 +22,6 @@ from roadmaps_api.authz import Permission, ShippedRoleKey
 from roadmaps_api.database import session_info
 from roadmaps_api.models import (
     ChangeSet,
-    ChangeSummary,
     Invitation,
     Membership,
     PlatformAuditLog,
@@ -218,14 +217,14 @@ def test_open_write_sign_off_commits_change_set_and_sanitised_summaries(
         } <= changed_fields
 
         # D10: scan EVERY change_summaries row as text — neither email nor token_hash appears.
-        stored = session.scalars(
-            select(
-                func.concat(
-                    cast(ChangeSummary.old_value, Text), cast(ChangeSummary.new_value, Text)
-                )
+        # Raw SQL, as the login under test, like the row-level security reads.
+        raw_rows = session.execute(
+            text(
+                "SELECT coalesce(old_value::text, '') || coalesce(new_value::text, '')"
+                " FROM public.change_summaries"
             )
-        )
-        combined = "\n".join(stored)
+        ).scalars()
+        combined = "\n".join(raw_rows)
         assert PLANTED_EMAIL not in combined
         assert PLANTED_TOKEN_HASH.hex() not in combined
         assert str(access_env.role_a) in combined

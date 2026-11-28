@@ -217,7 +217,7 @@ def test_open_write_sign_off_commits_change_set_and_sanitised_summaries(
         } <= changed_fields
 
         # D10: scan EVERY change_summaries row as text — neither email nor token_hash appears.
-        # Raw SQL, as the login under test, like the row-level security reads.
+        # Raw SQL, as the login under test: each stored JSON value as PostgreSQL's text.
         raw_rows = session.execute(
             text(
                 "SELECT coalesce(old_value::text, '') || coalesce(new_value::text, '')"

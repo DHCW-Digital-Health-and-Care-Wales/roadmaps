@@ -91,8 +91,9 @@ chore:
   suite's row-for-row reads compare every stored column; `test_access_change_sets.py`'s
   summary counts read inside the transaction the test rolls back, and its summary text
   scan reads as the login under test, which D1 leaves raw; and the row-level security
-  reads of memberships run past the ORM's soft-end filter, so the policy alone decides. Catalog, role and privilege reads, `set_config` calls and the internal
-  routines are the SQL under test or harness plumbing, not state reads.
+  reads of memberships run past the ORM's soft-end filter, so the policy alone decides.
+  Catalog, role and privilege reads, `set_config` calls and the internal routines are the
+  SQL under test or harness plumbing, not state reads.
 
 ### Scenario evidence
 

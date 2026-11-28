@@ -16,11 +16,17 @@ harness's fixtures.
   `alembic_version`, so the revision `/ready` reads stays.
 - Only the harness holds the superuser connection (`worker_admin`, `harness.admin()`,
   `harness.admin_connection()`, `harness.admin_session()`, `harness.open_admin()`).
-  Use it to set up what a test needs and to read catalogs, never as the login under test.
+  Use it to set up what a test needs and to read what it checks, never as the login under
+  test.
 - Set up the domain rows a test needs but does not itself exercise with the helpers in
   `apps/api/tests/seeding.py` over `harness.admin_session()`, not raw SQL; call
   `apps/api/tools/seed/factories.py` for a value a helper fixes, and add an ORM row only
   where no factory fits. Write access rows inside `seeding.access_change_set`.
+- Read the rows a test checks after the code under test runs through an ORM `select` over
+  `harness.admin_session()`, so `ty` fails on a renamed column. Keep a read in raw SQL
+  where the SQL is the subject (a catalog or privilege probe, a policy read as the login
+  under test, a row-for-row comparison) or the ORM cannot reach it (inside a psycopg
+  transaction the test rolls back), with a comment saying which.
 - PostgreSQL roles are shared by every worker on the cluster: a test that changes a
   role, a role membership or a role's grants does it on throwaway roles of its own
   (`harness.unique_name`) and drops them, as `test_bootstrap.py` and `test_readiness.py`

@@ -87,8 +87,8 @@ Owner answers of 2026-11-25 (EPC-024 decomposition):
 3. **Build-time data-source switch and stub repository** (F2):
    `VITE_DATA_SOURCE=sheets|api` (default `sheets`, leaving GitHub Pages untouched). In
    API mode, `ApiRoadmapRepository` rejects unimplemented roadmap/list calls with a
-   dedicated "not yet available" `AppError` kind so existing screens show their standard
-   error panel cleanly while Account and Members screens work.
+   dedicated `"not-implemented"` `AppError` kind so existing screens show a calm `info`
+   panel cleanly (`STY-107` D11) while Account and Members screens work.
 4. **Just-in-time persona-led UX prototypes before each UI story** (F3; refined 2026-11-26,
    `STY-108` D2–D4, D10): `STY-108` prototypes the Sheets → API app shell shift and
    `STY-109` (Sign-in/refusals/zero-membership, single-tenant authenticated shell &

@@ -1,6 +1,6 @@
 # STY-107: Editor optional API mode, reshaped AuthClient and stub roadmap repository
 
-- **Status**: Proposed — grilling complete (2026-11-28, D5–D11); ready to deliver
+- **Status**: Proposed — grilling complete (2026-11-28, D5–D14); ready to deliver
   against `STY-106`'s settled API contract
 - **Type**: Refactor + Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy)
@@ -108,67 +108,67 @@ rather than crashing or looping
   (same `kind` as `401`, distinguishable inside `infrastructure/roadmaps-api/` by
   `status === 409` or `code === "auth.person_mismatch"` — handling settled in D8).
 - **D5** (owner, 2026-11-28, grilling R1 #1a; settles Q2): discriminate `AuthClient` by
-  `mode: "sheets" | "api"` and attach typed `ApiSession` (`personId`, `displayName`,
+  `mode: "sheets" | "api"` with typed `ApiSession` (`personId`, `displayName`,
   `identities`, `memberships`, `idleExpiresAt`, `absoluteExpiresAt`, `signedInAt`,
-  `provider`) to the API `connected` state while keeping the shared `status` union and
-  `expiresAt` (`= idleExpiresAt` in API mode) compatible with existing Sheets hooks.
+  `provider`) on API `connected`, keeping the shared `status` union and `expiresAt`
+  (`= idleExpiresAt` for timers/warning; stable session identity in D12).
 - **D6** (owner, 2026-11-28, grilling R1 #2a): add optional build-time
-  `VITE_AUTH_PROVIDER=google|local_mock` in API mode, defaulting to `"google"` when unset
-  (invalid values fail `parseConfig`; ignored in Sheets mode). Production builds set only
-  `VITE_DATA_SOURCE=api` and never default to `local_mock`; the API's startup guard
-  (`STY-106` S4) remains the hard boundary.
+  `VITE_AUTH_PROVIDER=google|local_mock` in API mode (unset or blank defaults to
+  `"google"`; invalid values fail `parseConfig`; ignored in Sheets mode). Production
+  builds need only `VITE_DATA_SOURCE=api`; the API's guard (`STY-106` S4) stays the hard boundary.
 - **D7** (owner, 2026-11-28, grilling R1 #3a; settles Q1): add `editor:dev:api` in root
   `package.json` and `dev:api` in `apps/editor/package.json` setting
   `VITE_DATA_SOURCE=api VITE_AUTH_PROVIDER=local_mock`, beside `pnpm editor:dev`.
 - **D8** (owner, 2026-11-28, grilling R2 #1a; settles D4's `409` handling): keep
-  `AppErrorKind` without a `"person-mismatch"` kind; detect `409 auth.person_mismatch` in
-  the API HTTP client and invoke `onPersonMismatch` on `ApiAuthClient` (wired in
-  `composeApp`), dropping straight to `ready` with `"person-mismatch"` and clearing
-  auth-scoped queries per ADR-018 Option 15.
+  `AppErrorKind` without `"person-mismatch"`; detect `code === "auth.person_mismatch"`
+  (never `status === 409` alone) in `infrastructure/roadmaps-api/` and invoke
+  `onPersonMismatch` before rejecting `AppError`, moving to `ready` (`"person-mismatch"`)
+  and removing auth-scoped queries while `reportUnauthenticated` is a no-op outside `connected`.
 - **D9** (owner, 2026-11-28, grilling R1 #5a & R2 #2a): on non-401 sign-out failure
-  (network / `5xx`), keep the user `connected` so the editor never pretends an active
+  (network / `5xx`), keep the user `connected` so the editor never pretends a live
   `HttpOnly` cookie ended; add four API auth error codes (`"session-check-failed"`,
   `"sign-in-failed"`, `"sign-out-failed"`, `"person-mismatch"`) and distinguish sign-out
-  failure from renewal failure in `AuthState`/`AuthNotice` with plain English and Welsh
-  copy (no Google wording).
-- **D10** (owner, 2026-11-28, grilling R1 #6a & R2 #3a): optimistically advance local
-  `idleExpiresAt` to `min(now + 60 min, absoluteExpiresAt)` (throttled at 1/min) on any
-  successful authenticated API response via the shared HTTP client, always overwritten by
-  exact server timestamps from `/me` and `/extend`, with local expiry timers and a
-  clock-only `visibilitychange` check. Expose `signIn`, `refreshSession` (also checking
-  `personId` change for mismatch), `extendSession`, `signOut` and `signOutAll` on the API
-  `AuthClient`; `connect()` calls `extendSession()` while `connected` so existing
-  `SessionWarning` works, and `STY-109` calls `refreshSession()` on `/#/auth/callback`
-  and on tab focus after new-tab re-sign-in.
+  failure from renewal failure in `AuthState`/`AuthNotice` with Google-free en/cy copy.
+- **D10** (owner, 2026-11-28, grilling R1 #6a & R2 #3a): optimistically slide local
+  `idleExpiresAt` to `min(now + 60 min, absoluteExpiresAt)` (1/min throttle; advisory
+  only — can lead/lag server, overwritten by `/me` and `/extend`, with clock-only
+  `visibilitychange` expiry; only `401` or sign-out proves server expiry). Expose `signIn`,
+  `refreshSession`, `extendSession`, `signOut`, `signOutAll` (`connect()` extends when `connected`).
 - **D11** (owner, 2026-11-28, grilling R1 #7a & R2 #4a; refines S4): render
-  `"not-implemented"` in `RoadmapsErrorState` as a calm `info` panel (`InfoIcon`, no Retry
-  button) with source-free English and Welsh copy — title `"Not available yet"` /
-  `"Ddim ar gael eto"`, `errors["not-implemented"]`
-  `"This part of the editor isn't available yet."` /
-  `"Dydy'r rhan hon o'r golygydd ddim ar gael eto."`, and
-  `roadmaps.writeFailure["not-implemented"]` `"This can't be changed here yet."` /
-  `"Does dim modd newid hyn yma eto."`.
+  `"not-implemented"` in `RoadmapsErrorState` as a calm `info` panel (`InfoIcon`, no Retry)
+  using `roadmaps.notAvailableTitle` (`"Not available yet"` / `"Ddim ar gael eto"`),
+  `errors["not-implemented"]` (`"This part of the editor isn't available yet."` / `"Dydy'r rhan hon o'r golygydd ddim ar gael eto."`)
+  and `roadmaps.writeFailure["not-implemented"]` (`"This can't be changed here yet."` / `"Does dim modd newid hyn yma eto."`).
+- **D12** (agent, 2026-11-28, R1 review — Opus & Fable): make `currentAuthSession`
+  mode-aware so API mode keys `QueryClient` session identity on a stable value
+  (`${personId}:${signedInAt}`) rather than sliding `expiresAt`, over keeping `expiresAt`,
+  so a genuine mutation `401` after an activity slide or `/extend` still calls `reportUnauthenticated()`.
+- **D13** (agent, 2026-11-28, R1 review — Fable): `ApiAuthClient` retains the last
+  confirmed `personId` across `expired` and failed checks (cleared only on confirmed
+  sign-out or mismatch), supplies it to `X-Roadmaps-Person-Id`, and compares `/me` before
+  publishing any snapshot (mismatch jumps straight to `ready` / `"person-mismatch"`,
+  removing auth-scoped queries without emitting `connected`; unit + `composeApp` action test).
+- **D14** (agent, 2026-11-28, R1 review — Opus & Fable): `parseConfig` ignores
+  `VITE_GOOGLE_*` in API mode (unset/blank `VITE_DATA_SOURCE` → `"sheets"`); bodyless
+  `POST`s omit `Content-Type` (D4, `guards.py`); `authorizationUrl` checks `https:` (or
+  loopback `http:` for `local_mock`), rejecting bad URLs as `invalid-response` and surfacing
+  `"sign-in-failed"` on `AuthState`; stubs call `signal?.throwIfAborted()` first; Vitest/MSW + build tests (`STY-109` owns E2E).
 
 ## Starting point
 
-Audited at `1e15420d`:
+Audited at `1e15420d` (unchanged at `434ed05a`):
 
-- `apps/editor/.env.production` and `.env.local` carry `VITE_GOOGLE_CLIENT_ID` and
-  `VITE_GOOGLE_SPREADSHEET_ID`, so `parseConfig` ignores `VITE_GOOGLE_*` in API mode (and
-  treats unset or blank `VITE_DATA_SOURCE` as `"sheets"`).
+- `apps/editor/.env.production` (and `.env.example`/`.env.local`) carry
+  `VITE_GOOGLE_CLIENT_ID` and `VITE_GOOGLE_SPREADSHEET_ID`.
 - `apps/api/src/roadmaps_api/authz/guards.py` requires `Content-Type: application/json`
-  only when a route expects a body and allows omitting it on bodyless `POST`s (`/extend`,
-  `/sign-out`, `/sign-out-all`) when `Content-Length` is absent or `0`. Keep `fetch`'s
-  default `mode` (not `no-cors`) and `credentials: "same-origin"`.
-- Validate `authorizationUrl` returned by `POST /api/v1/auth/sign-in` (`https:`, or
-  loopback `http:` only for `local_mock`) before `window.location.assign`, rejecting
-  invalid URLs as `invalid-response`.
-- Every stub method on `ApiRoadmapRepository` checks `options?.signal?.throwIfAborted()`
-  before rejecting with `AppError("not-implemented", { retryable: false })`.
-- Remove the temporary `src/infrastructure/roadmaps-api/index.ts` entry from `knip.jsonc`
-  once `composeApp` imports `infrastructure/roadmaps-api`.
-- Keep tests at Vitest/MSW unit, component and `composeApp` integration seams (plus a
-  verified `VITE_DATA_SOURCE=api` build); Playwright API-mode E2E lives in `STY-109`.
+  when a route declares a body and allows omitting it on bodyless `POST`s (`/extend`,
+  `/sign-out`, `/sign-out-all`) when `Transfer-Encoding` is absent and `Content-Length` is
+  absent or `"0"`. Standard `fetch` defaults to `mode: "cors"` and
+  `credentials: "same-origin"` (`no-cors` drops custom headers such as `X-Roadmaps-Person-Id`).
+- `apps/editor/src/features/auth/auth-scoped-queries.ts` (`currentAuthSession`) currently
+  returns `expiresAt` as the `QueryClient` mutation-session identity (`===`).
+- `knip.jsonc` carries a temporary `src/infrastructure/roadmaps-api/index.ts` entry to
+  remove once `composeApp` imports `infrastructure/roadmaps-api`.
 
 ## Out of scope
 

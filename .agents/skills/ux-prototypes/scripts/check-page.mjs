@@ -3,13 +3,17 @@
 // artboards, at 1440px, writes the page's text for reviewers
 // (page-text.txt), and fails if the page's script throws as it opens, the page
 // scrolls sideways at 375px, a navigation contains no native controls, a
-// choice mark sits outside a native control, an element id repeats, or the
-// review bar does not link every design.
+// choice mark sits outside a native control, an element id repeats or is unsafe
+// as a file name, or the review bar does not link every design.
+// Exports `checkPage(source, out, { browser })` for in-process reuse.
 // Usage: node check-page.mjs <page.html-or-url> <shots-dir>
+import { realpathSync } from "node:fs"
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { launchChromium } from "./chromium.mjs"
+
+const SAFE_DESIGN_ID = /^[A-Za-z][\w-]*$/
 
 const CHOICE_CONTROLS =
   'button, [tabindex]:is([role="radio"], [role="checkbox"]), [aria-hidden="true"]'
@@ -58,22 +62,16 @@ async function artboardText(board) {
   return lines
 }
 
-export async function checkPage(page, out, { browser: sharedBrowser } = {}) {
+export async function checkPage(source, out, { browser: sharedBrowser } = {}) {
   await mkdir(out, { recursive: true })
   // An earlier run's images of a design or artboard since cut would be read as the page's.
   for (const file of await readdir(out))
     if (/^(d\d+(-ab\d+)?\.png|page-text\.txt)$/.test(file))
       await rm(path.join(out, file))
-  const url = /^https?:\/\//.test(page)
-    ? new URL(page).href
-    : pathToFileURL(path.resolve(page)).href
-  const stdout = []
-  const stderr = []
-  let ok = true
-  const fail = (message) => {
-    stderr.push(message)
-    ok = false
-  }
+  const url = /^https?:\/\//.test(source)
+    ? new URL(source).href
+    : pathToFileURL(path.resolve(source)).href
+  const failures = []
   const browser = sharedBrowser ?? (await launchChromium())
   let desk
   let phone
@@ -92,7 +90,7 @@ export async function checkPage(page, out, { browser: sharedBrowser } = {}) {
       await target.goto(url)
     }
     if (scriptErrors.size > 0) {
-      fail(
+      failures.push(
         `the page's script threw as it opened: ${[...scriptErrors].join("; ")}`,
       )
     }
@@ -106,7 +104,7 @@ export async function checkPage(page, out, { browser: sharedBrowser } = {}) {
     )
     const unlinked = ids.filter((id) => !linked.includes(id))
     if (unlinked.length > 0) {
-      fail(
+      failures.push(
         `the review bar does not link ${unlinked.join(", ")}; keep the review chrome the starter and the assembler write`,
       )
     }
@@ -118,7 +116,7 @@ export async function checkPage(page, out, { browser: sharedBrowser } = {}) {
           .map((nav) => nav.closest("figure[id]").id),
     )
     if (emptyNavigation.length > 0) {
-      fail(
+      failures.push(
         `navigation without native controls in ${[...new Set(emptyNavigation)].join(", ")}; use links or buttons`,
       )
     }
@@ -135,7 +133,7 @@ export async function checkPage(page, out, { browser: sharedBrowser } = {}) {
         .map(([id, places]) => `${id} in ${[...new Set(places)].join(", ")}`)
     })
     if (duplicateIds.length > 0) {
-      fail(
+      failures.push(
         `duplicate element ids: ${duplicateIds.join("; ")}; prefix each id with its design`,
       )
     }
@@ -156,13 +154,20 @@ export async function checkPage(page, out, { browser: sharedBrowser } = {}) {
       CHOICE_CONTROLS,
     )
     if (inertChoices.length > 0) {
-      fail(
+      failures.push(
         `choice marks outside a native control in ${[...new Set(inertChoices)].join(", ")}; put each in a button with a radio or checkbox role, or aria-hidden a legend's mark`,
       )
     }
     let artboards = 0
     const text = []
     for (const id of ids) {
+      // ids become PNG file names under `out`; reject anything that could escape it.
+      if (!SAFE_DESIGN_ID.test(id)) {
+        failures.push(
+          `unsafe design id ${JSON.stringify(id)}; use letters, digits, underscores or hyphens`,
+        )
+        continue
+      }
       const design = desk.locator(`figure[id=${JSON.stringify(id)}]`).first()
       await design.screenshot({ path: path.join(out, `${id}.png`) })
       const boards = design.locator(".ab")
@@ -184,21 +189,21 @@ export async function checkPage(page, out, { browser: sharedBrowser } = {}) {
     const width = await phone.evaluate(
       () => document.documentElement.scrollWidth,
     )
-    stdout.push(
-      `${ids.length} designs captured in ${out} (${artboards} artboards; text in page-text.txt); phone scroll width ${width}px`,
-    )
+    const summary = `${ids.length} designs captured in ${out} (${artboards} artboards; text in page-text.txt); phone scroll width ${width}px`
     if (ids.length === 0 || width > 375) {
-      fail(
+      failures.push(
         ids.length === 0
           ? "no designs found"
           : "page scrolls sideways at 375px",
       )
     }
-    return {
-      ok,
-      stdout: stdout.join("\n"),
-      stderr: stderr.join("\n"),
+    return { summary, failures }
+  } catch (error) {
+    // Keep any failures already collected when a later Playwright step throws.
+    if (failures.length > 0 && error && typeof error === "object") {
+      error.failures = failures
     }
+    throw error
   } finally {
     await desk?.close()
     await phone?.close()
@@ -208,15 +213,20 @@ export async function checkPage(page, out, { browser: sharedBrowser } = {}) {
 
 if (
   process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
 ) {
-  const [page, out] = process.argv.slice(2)
-  if (!page || !out) {
+  const [source, out] = process.argv.slice(2)
+  if (!source || !out) {
     console.error("usage: node check-page.mjs <page.html-or-url> <shots-dir>")
     process.exit(2)
   }
-  const result = await checkPage(page, out)
-  if (result.stdout) console.log(result.stdout)
-  if (result.stderr) console.error(result.stderr)
-  if (!result.ok) process.exitCode = 1
+  try {
+    const { summary, failures } = await checkPage(source, out)
+    console.log(summary)
+    for (const failure of failures) console.error(failure)
+    if (failures.length > 0) process.exitCode = 1
+  } catch (error) {
+    for (const failure of error?.failures ?? []) console.error(failure)
+    throw error
+  }
 }

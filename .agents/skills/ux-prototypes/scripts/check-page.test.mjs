@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { execFile } from "node:child_process"
 import { once } from "node:events"
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises"
+import { mkdtemp, readdir, readFile, rm, symlink } from "node:fs/promises"
 import { createServer } from "node:http"
 import os from "node:os"
 import path from "node:path"
@@ -36,6 +36,7 @@ const fixtures = {
     '<figure id="d1"><label for="email">Email</label><input id="email"></figure><figure id="d2"><label for="email">Email</label><input id="email"></figure>',
   "/figure-id-reused":
     '<figure id="d1"><a href="#d1">Home</a><span id="d2">Settings</span></figure><figure id="d2">Roadmap detail</figure>',
+  "/unsafe-id": '<figure id="../escaped">Roadmap detail</figure>',
   "/script-error":
     '<figure id="d1">Reorder<div id="host"></div><script>document.getElementById("hosts").append("A")</script></figure>',
   "/phone-script-error":
@@ -87,17 +88,16 @@ test("prototype page checks exercise rendered browser fixtures", async (t) => {
       await t.test(
         `${fixture}: a page whose script throws as it opens is refused`,
         async () => {
-          const result = await check(fixture)
-          assert.equal(result.ok, false)
-          assert.match(result.stderr, /script threw as it opened/)
+          const { failures } = await check(fixture)
+          assert.match(failures.join("\n"), /script threw as it opened/)
         },
       )
     }
 
     await t.test("native navigation passes and captures a design", async () => {
-      const { ok, stdout } = await check("links")
-      assert.equal(ok, true)
-      assert.match(stdout, /1 designs captured/)
+      const { summary, failures } = await check("links")
+      assert.deepEqual(failures, [])
+      assert.match(summary, /1 designs captured/)
       const screenshot = await readFile(path.join(scratch, "links/d1.png"))
       assert.equal(screenshot.subarray(1, 4).toString(), "PNG")
     })
@@ -105,9 +105,9 @@ test("prototype page checks exercise rendered browser fixtures", async (t) => {
     await t.test(
       "each artboard is captured beside its design, no taller than itself",
       async () => {
-        const { ok, stdout } = await check("artboards")
-        assert.equal(ok, true)
-        assert.match(stdout, /2 designs captured.*\(2 artboards/)
+        const { summary, failures } = await check("artboards")
+        assert.deepEqual(failures, [])
+        assert.match(summary, /2 designs captured.*\(2 artboards/)
         // A PNG's height is the big-endian word at byte 20, in its IHDR chunk.
         const height = async (name) =>
           (await readFile(path.join(scratch, "artboards", name))).readUInt32BE(
@@ -125,8 +125,11 @@ test("prototype page checks exercise rendered browser fixtures", async (t) => {
     await t.test(
       "images of an artboard since cut are not left to be read",
       async () => {
-        assert.equal((await check("artboards")).ok, true)
-        assert.equal((await check("artboards-one", "artboards")).ok, true)
+        assert.deepEqual((await check("artboards")).failures, [])
+        assert.deepEqual(
+          (await check("artboards-one", "artboards")).failures,
+          [],
+        )
         const files = await readdir(path.join(scratch, "artboards"))
         assert.ok(files.includes("d1-ab1.png"))
         assert.ok(!files.includes("d1-ab2.png"))
@@ -137,7 +140,7 @@ test("prototype page checks exercise rendered browser fixtures", async (t) => {
     await t.test(
       "the text extract lists, per artboard, each frame's caption, text and controls",
       async () => {
-        assert.equal((await check("artboards")).ok, true)
+        assert.deepEqual((await check("artboards")).failures, [])
         const text = await readFile(
           path.join(scratch, "artboards/page-text.txt"),
           "utf8",
@@ -177,24 +180,26 @@ test("prototype page checks exercise rendered browser fixtures", async (t) => {
     await t.test(
       "label-only phone navigation is refused beside working desktop links",
       async () => {
-        const result = await check("labels")
-        assert.equal(result.ok, false)
-        assert.match(result.stderr, /navigation without native controls.*d1/)
+        const { failures } = await check("labels")
+        assert.match(
+          failures.join("\n"),
+          /navigation without native controls.*d1/,
+        )
       },
     )
 
     await t.test("choice marks inside native controls pass", async () => {
-      const { ok, stdout } = await check("native-choice")
-      assert.equal(ok, true)
-      assert.match(stdout, /1 designs captured/)
+      const { summary, failures } = await check("native-choice")
+      assert.deepEqual(failures, [])
+      assert.match(summary, /1 designs captured/)
     })
 
     await t.test(
       "a label tied to a radio by its for attribute passes",
       async () => {
-        const { ok, stdout } = await check("for-choice")
-        assert.equal(ok, true)
-        assert.match(stdout, /1 designs captured/)
+        const { summary, failures } = await check("for-choice")
+        assert.deepEqual(failures, [])
+        assert.match(summary, /1 designs captured/)
       },
     )
 
@@ -204,66 +209,81 @@ test("prototype page checks exercise rendered browser fixtures", async (t) => {
       "text-input-choice",
     ]) {
       await t.test(`${fixture} is refused`, async () => {
-        const result = await check(fixture)
-        assert.equal(result.ok, false)
+        const { failures } = await check(fixture)
         assert.match(
-          result.stderr,
+          failures.join("\n"),
           /choice marks outside a native control in d1/,
         )
       })
     }
 
     await t.test("an id repeated across designs is refused", async () => {
-      const result = await check("duplicate-ids")
-      assert.equal(result.ok, false)
-      assert.match(result.stderr, /duplicate element ids: email in d1, d2/)
+      const { failures } = await check("duplicate-ids")
+      assert.match(
+        failures.join("\n"),
+        /duplicate element ids: email in d1, d2/,
+      )
     })
 
     await t.test(
       "a fragment id that reuses a design's id is refused",
       async () => {
-        const result = await check("figure-id-reused")
-        assert.equal(result.ok, false)
-        assert.match(result.stderr, /duplicate element ids: d2 in d1, d2/)
+        const { failures } = await check("figure-id-reused")
+        assert.match(failures.join("\n"), /duplicate element ids: d2 in d1, d2/)
+      },
+    )
+
+    await t.test(
+      "a design id with path traversal is refused without writing outside the shots directory",
+      async () => {
+        const { failures } = await check("unsafe-id", "nested/shots")
+        assert.match(failures.join("\n"), /unsafe design id "\.\.\/escaped"/)
+        await assert.rejects(readFile(path.join(scratch, "nested/escaped.png")))
       },
     )
 
     await t.test(
       "a page whose review bar misses a design is refused",
       async () => {
-        const result = await check("no-chrome")
-        assert.equal(result.ok, false)
-        assert.match(result.stderr, /the review bar does not link d1/)
+        const { failures } = await check("no-chrome")
+        assert.match(failures.join("\n"), /the review bar does not link d1/)
       },
     )
 
     await t.test("mobile page overflow is still refused", async () => {
-      const result = await check("wide")
-      assert.equal(result.ok, false)
-      assert.match(result.stderr, /page scrolls sideways/)
+      const { failures } = await check("wide")
+      assert.match(failures.join("\n"), /page scrolls sideways/)
     })
 
     for (const fixture of ["header-labels", "role-labels"]) {
       await t.test(`${fixture} without a nav element is refused`, async () => {
-        const result = await check(fixture)
-        assert.equal(result.ok, false)
-        assert.match(result.stderr, /navigation without native controls.*d1/)
+        const { failures } = await check(fixture)
+        assert.match(
+          failures.join("\n"),
+          /navigation without native controls.*d1/,
+        )
       })
     }
 
-    // One CLI subprocess probe proves exit-code wiring end to end.
-    await t.test("the CLI exits 1 on a failing page", async () => {
-      await assert.rejects(
-        () =>
-          run(process.execPath, [
-            checker,
-            `http://127.0.0.1:${port}/wide`,
-            path.join(scratch, "cli-wide"),
-          ]),
-        (error) =>
-          error.code === 1 && /page scrolls sideways/.test(error.stderr),
-      )
-    })
+    // One CLI subprocess probe through a symlink proves entrypoint and exit-code wiring
+    // even when invoked via `.claude/skills`.
+    await t.test(
+      "the CLI exits 1 on a failing page via a symlink",
+      async () => {
+        const linked = path.join(scratch, "linked-check-page.mjs")
+        await symlink(checker, linked)
+        await assert.rejects(
+          () =>
+            run(process.execPath, [
+              linked,
+              `http://127.0.0.1:${port}/wide`,
+              path.join(scratch, "cli-wide"),
+            ]),
+          (error) =>
+            error.code === 1 && /page scrolls sideways/.test(error.stderr),
+        )
+      },
+    )
   } finally {
     await browser?.close()
     await new Promise((resolve) => server.close(resolve))

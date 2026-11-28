@@ -107,13 +107,14 @@ This ladder is the one list of homes; skills, templates and the budget test
 point here. Give a learning the first rung that holds it:
 
 1. **A failing check** (a type, a lint rule, a test) when the slip is
-   mechanical; its failure teaches the rule when it applies. Meta-code earns a
-   standing test only when a bug fails silently, crosses a security or deploy
-   boundary, or makes a test double lie — not for convenience launchers or
-   config mirrors. Hold a custom check or an ADR-backed config contract with one
-   passing case and one negative probe per distinct rule or config block, and
-   keep it tight (configurable poll intervals, shared browsers, pure diff unit
-   tests).
+   mechanical; its failure teaches the rule when it applies. Tests of build,
+   CI, lint or test tooling earn their keep only when a bug fails silently,
+   crosses a security or deploy boundary, or makes a test double lie — never to
+   mirror config values. Hold a custom check or an ADR-backed control's wiring
+   with one passing case and one negative probe per distinct config block or
+   contract, using a table of cases only where each takes a different branch in
+   a matcher the repository wrote (root `AGENTS.md`). Fix a slow source in a
+   tool test rather than weakening what it detects.
 2. **A comment at the code site** when it matters to whoever touches that code.
 3. **The epic's `delivery-notes.md`** when it holds only while that epic is in
    delivery (`docs/AGENTS.md`).

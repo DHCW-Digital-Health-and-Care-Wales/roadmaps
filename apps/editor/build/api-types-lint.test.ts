@@ -50,9 +50,12 @@ const OUTSIDE = [
 
 /** Folders with no TypeScript to lint. */
 const WITHOUT_TYPESCRIPT = new Set(["src/assets"])
+const REPRESENTATIVE = "src/domain/roadmap/roadmap.ts"
+const STATIC_PROBE = `import { zErrorResponse } from "@roadmaps/api-types"`
+const DEFERRED_PROBE = `export const load = () => import("@roadmaps/api-types")`
 
 const STATIC = [
-  `import { zErrorResponse } from "@roadmaps/api-types"`,
+  STATIC_PROBE,
   `import type { ErrorCode } from "@roadmaps/api-types"`,
   `import { zErrorCode } from "@roadmaps/api-types/src/generated/zod.gen.ts"`,
   `export * from "@roadmaps/api-types"`,
@@ -69,7 +72,7 @@ const STATIC = [
 ]
 
 const DEFERRED = [
-  `export const load = () => import("@roadmaps/api-types")`,
+  DEFERRED_PROBE,
   "export const load = () => import(`@roadmaps/api-types`)",
   `export const load = () => import("../../../../packages/api-types/src/index.ts")`,
   "export const load = (name: string) => import(`@roadmaps/api-types/${name}`)",
@@ -98,30 +101,24 @@ describe("only src/infrastructure/ may import the API's generated package", () =
     }
   })
 
-  // Each layer block sets `no-restricted-imports` anew, so one probe per folder holds
-  // the wiring; the specifier variants below are checked once on a representative file.
   it.each(OUTSIDE)("rejects a static import of it in %s", async (file) => {
-    expect(await reports(STATIC[0] ?? "", file)).toEqual([
-      "no-restricted-imports",
-    ])
+    expect(await reports(STATIC_PROBE, file)).toEqual(["no-restricted-imports"])
   })
 
   it("rejects every static import spelling outside infrastructure", async () => {
     for (const code of STATIC) {
-      expect(
-        await reports(code, "src/domain/roadmap/roadmap.ts"),
-        code,
-      ).toEqual(["no-restricted-imports"])
+      expect(await reports(code, REPRESENTATIVE), code).toEqual([
+        "no-restricted-imports",
+      ])
     }
   })
 
   // `api-types/no-deferred-import` is one global block outside `src/infrastructure/`.
   it("rejects every deferred import spelling outside infrastructure", async () => {
     for (const code of DEFERRED) {
-      expect(
-        await reports(code, "src/domain/roadmap/roadmap.ts"),
-        code,
-      ).toEqual(["api-types/no-deferred-import"])
+      expect(await reports(code, REPRESENTATIVE), code).toEqual([
+        "api-types/no-deferred-import",
+      ])
     }
   })
 
@@ -129,8 +126,8 @@ describe("only src/infrastructure/ may import the API's generated package", () =
     "src/infrastructure/roadmaps-api/api-error.ts",
     "src/infrastructure/roadmaps-api/api-error.test.ts",
   ])("allows static and deferred imports in %s", async (file) => {
-    expect(await reports(STATIC[0] ?? "", file)).toEqual([])
-    expect(await reports(DEFERRED[0] ?? "", file)).toEqual([])
+    expect(await reports(STATIC_PROBE, file)).toEqual([])
+    expect(await reports(DEFERRED_PROBE, file)).toEqual([])
   })
 
   it("leaves other imports alone", async () => {
@@ -141,6 +138,6 @@ describe("only src/infrastructure/ may import the API's generated package", () =
       `export const error = AppError`,
     ].join("\n")
 
-    expect(await reports(code, "src/domain/roadmap/roadmap.ts")).toEqual([])
+    expect(await reports(code, REPRESENTATIVE)).toEqual([])
   })
 })

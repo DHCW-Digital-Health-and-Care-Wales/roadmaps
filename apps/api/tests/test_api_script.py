@@ -101,30 +101,16 @@ def test_api_script_dev_exports_editor_origin_from_worktree_dev_port(
     assert loaded.local_mock_oidc_url == expected_mock_url
 
 
-@pytest.mark.parametrize(
-    ("missing_var", "env_worktree"),
-    [
-        (
-            "DEV_PORT",
-            (
-                "WORKTREE_SLOT=64\nAPI_PORT=21644\nDB_PORT=21645\nOIDC_PORT=21646\n"
-                "API_DB_PROJECT=roadmaps-slot-64\n"
-            ),
-        ),
-        (
-            "OIDC_PORT",
-            (
-                "WORKTREE_SLOT=64\nDEV_PORT=21640\nAPI_PORT=21644\nDB_PORT=21645\n"
-                "API_DB_PROJECT=roadmaps-slot-64\n"
-            ),
-        ),
-    ],
-    ids=["missing DEV_PORT", "missing OIDC_PORT"],
-)
+@pytest.mark.parametrize("missing_var", ["DEV_PORT", "OIDC_PORT"])
 def test_api_script_dev_fails_when_worktree_env_lacks_required_port(
-    tmp_path: Path, missing_var: str, env_worktree: str
+    tmp_path: Path, missing_var: str
 ) -> None:
-    script, bin_dir = _prepare_api_script_sandbox(tmp_path, env_worktree)
+    env_without_var = "".join(
+        line
+        for line in WORKTREE_ENV.splitlines(keepends=True)
+        if not line.startswith(f"{missing_var}=")
+    )
+    script, bin_dir = _prepare_api_script_sandbox(tmp_path, env_without_var)
     env = {"PATH": f"{bin_dir}:{os.environ.get('PATH', '')}"}
 
     result = subprocess.run(  # noqa: S603 - staged repo script with controlled PATH

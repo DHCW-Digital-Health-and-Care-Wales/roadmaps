@@ -76,8 +76,8 @@ where they exist. A scenario added by an owner decision carries its source in
 the heading. A scenario that a linter or another tool the repository only
 configures rejects a violation is held by one observed run of a planted
 violation, in Scenario evidence; a check the repository wrote, and the
-repository's wiring of a control an ADR relies on, keep a standing test with
-one negative probe per distinct rule or contract._
+repository's wiring of a control an ADR relies on, keep a standing test
+(`docs/operations/authoring-agent-instructions.md`, *Where it goes*)._
 
 ### S1: <what it proves>
 

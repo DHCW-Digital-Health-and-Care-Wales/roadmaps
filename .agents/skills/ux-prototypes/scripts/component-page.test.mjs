@@ -65,13 +65,13 @@ test("the starter page, served", (t) =>
         locator.evaluate((el) => el.getBoundingClientRect().width)
 
       await t.test("passes the page check", async () => {
-        const { ok, stdout } = await checkPage(
+        const { summary, failures } = await checkPage(
           url,
           path.join(scratch, "shots"),
           { browser },
         )
-        assert.equal(ok, true)
-        assert.match(stdout, /1 designs captured/)
+        assert.deepEqual(failures, [])
+        assert.match(summary, /1 designs captured/)
       })
 
       // Each block of tokens resolves on the stage: a colour through the three

@@ -48,11 +48,13 @@ beforeEach(() => {
     chmodSync(join(bin, command), 0o755)
   }
   // The system's tools, and no uv or docker installed for the user.
+  // Keep the 60s wait budget (12000 * 0.005s) while polling fast.
   env = {
     ...process.env,
     PATH: `${bin}:/usr/bin:/bin`,
     RE_WORKTREE_REGISTRY: registry,
     RE_WORKTREE_LOCK_POLL: "0.005",
+    RE_WORKTREE_LOCK_TRIES: "12000",
   }
 })
 

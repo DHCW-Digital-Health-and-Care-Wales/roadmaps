@@ -7,8 +7,7 @@ import { parse } from "yaml"
 /**
  * The API's local containers are reachable only from this machine, and their images are
  * pinned by digest: its database (apps/api/compose.yaml), which CI's API job starts
- * too, and the Jaeger every worktree shares (apps/api/jaeger/compose.yaml), which keeps
- * traces in memory alone.
+ * too, and the Jaeger every worktree shares (apps/api/jaeger/compose.yaml).
  */
 const ROOT = join(import.meta.dirname, "..")
 

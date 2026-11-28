@@ -11,7 +11,13 @@
 // <config>/projects/<the directory, each non-alphanumeric character as ->,
 // where <config> is $CLAUDE_CONFIG_DIR, or ~/.claude when that is unset.
 // Pass the primary task's log when a retro runs in a later session.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -594,7 +600,10 @@ export function run(args, cwd = process.cwd()) {
   return renderMarkdown(timeline, { top })
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+) {
   try {
     process.stdout.write(run(process.argv.slice(2)))
   } catch (error) {

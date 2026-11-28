@@ -114,7 +114,7 @@ moves to `_archive/`, where its row here still points.
 | [CHO-053](_archive/chores/CHO-053-a-422-trims-only-the-forbidden-key-without-walking-internals.md)               | A 422 trims only the forbidden key without walking FastAPI or Pydantic internals (EPC-022)                                          | Done           |
 | [CHO-054](chores/CHO-054-align-api-guide-422-rule-with-adr-020.md)                                               | Align `apps/api/AGENTS.md`'s refusal rule with ADR-020's 422 `loc` rule (after CHO-053 and DEF-040)                                 | Proposed       |
 | [CHO-055](_archive/chores/CHO-055-database-tests-set-up-incidental-rows-with-the-seed-factories.md)              | Database tests set up incidental rows with the seed factories (from STY-105's retrospective)                                        | Done           |
-| [CHO-057](chores/CHO-057-sheets-fake-tests-check-contract-parity.md)                                             | Whether the 1,009-line Google Sheets fake suite should check parity against recorded real Sheets behaviour                          | Needs grilling |
+| [CHO-057](chores/CHO-057-sheets-fake-tests-check-contract-parity.md)                                             | Sheets fake tests prove parity with recorded Google Sheets behaviour                                                                | Needs grilling |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

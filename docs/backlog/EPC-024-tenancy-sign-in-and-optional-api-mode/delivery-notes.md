@@ -64,9 +64,9 @@ CREATE ON SCHEMA public FROM <definer>` before commit. If `roadmaps_owner` itsel
   `Content-Type: application/json` for routes declaring a body parameter, and
   `X-Roadmaps-Person-Id` when authenticated. Inject test principals by overriding
   `app.dependency_overrides[get_current_principal]` (with `tests/support.py`'s
-  `make_principal`). In `STY-107`, keep `fetch`'s default mode (not `no-cors` under
-  `no-referrer`) so the browser never sends `Origin: null`, and open the local editor on
-  `localhost:<DEV_PORT>` rather than `127.0.0.1`.
+  `make_principal`). The editor's `createApiHttpClient` keeps `fetch`'s default mode
+  (not `no-cors` under `no-referrer`) so the browser never sends `Origin: null`; open the
+  local editor (`pnpm editor:dev:api`) on `localhost:<DEV_PORT>` rather than `127.0.0.1`.
 - **Retention purge runner (`STY-106`)**: `roadmaps_api.purge.runner.run_purge` is the
   shared zero-arg, fail-closed runner for retention CLIs (`roadmaps-purge-transactions`,
   `roadmaps-purge-sessions`; reuse for `STY-110`'s `roadmaps-purge-invitations`).
@@ -77,3 +77,9 @@ CREATE ON SCHEMA public FROM <definer>` before commit. If `roadmaps_owner` itsel
 - **`public.create_sign_in_transaction` refuses non-`'sign-in'` purposes (`STY-106`)**:
   `STY-110` (`redeem`) and `EPC-028` (`link`) must extend it with database-side binding
   checks for `invitation_id` / `initiating_session_id` / `initiating_person_id`.
+- **The editor calls the API only through `createApiHttpClient`
+  (`apps/editor/src/infrastructure/roadmaps-api/`)**: it asserts the confirmed person on a
+  signed-in `POST`, reports activity and signs the tab out on `auth.person_mismatch`, so
+  `EPC-027`'s repository methods pass it a generated `zod/mini` schema rather than calling
+  `fetch` themselves. In jsdom it needs an absolute URL, which it builds from
+  `window.location.origin`.

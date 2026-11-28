@@ -1,54 +1,127 @@
+import type { ApiSession } from "./api-session"
+
+/** Where the editor's data comes from, chosen at build time (`VITE_DATA_SOURCE`). */
+export type AuthMode = "sheets" | "api"
+
 /** Why connecting failed. The client moves to the `error` state. */
 export type AuthFailureCode =
-  "script-load-failed" | "access-denied" | "scope-not-granted" | "unknown"
+  | "script-load-failed"
+  | "access-denied"
+  | "scope-not-granted"
+  | "unknown"
+  /** API mode: the API couldn't say whether a session is signed in (network, 5xx). */
+  | "session-check-failed"
+  /** API mode: the API couldn't start a sign-in, or answered with an unusable address. */
+  | "sign-in-failed"
 
 /** Why a connection attempt was abandoned. The user can just try again. */
 export type AuthCancellationCode = "popup-closed" | "popup-blocked"
+
+/** API mode: why signing out didn't happen, or happened without the user asking. */
+type AuthSessionCode =
+  /** The API couldn't be reached to sign out, so the session may still be live. */
+  | "sign-out-failed"
+  /** Someone else signed in in this browser, so this tab treats itself as signed out. */
+  | "person-mismatch"
 
 /**
  * Every auth error code. These are codes, never copy: the UI picks localised text for
  * each one (ADR-008).
  */
-export type AuthErrorCode = AuthFailureCode | AuthCancellationCode
+export type AuthErrorCode =
+  AuthFailureCode | AuthCancellationCode | AuthSessionCode
+
+/** A Google Sheets session: it proves access, not identity (ADR-003). */
+interface ConnectedState {
+  readonly status: "connected"
+  /**
+   * Epoch ms after which the session is no longer used: shortly before Google's token
+   * expiry, or the API session's idle expiry (capped by its absolute expiry).
+   */
+  readonly expiresAt: number
+  /**
+   * Why the latest renewal didn't succeed (the session still runs until `expiresAt`), or,
+   * in API mode, why the latest sign-out didn't.
+   */
+  readonly lastError?: AuthErrorCode
+}
+
+/** An API session: the signed-in person and their tenants (ADR-018). */
+export interface ApiConnectedState extends ConnectedState {
+  readonly session: ApiSession
+}
 
 /**
- * The authorisation session as the UI sees it (ADR-003). It proves access, not identity,
- * and never contains the access token.
+ * The session as the UI sees it, in either mode. It never contains an access token: the
+ * Sheets adapter keeps Google's to itself, and the API's session is an `HttpOnly` cookie.
  */
 export type AuthState =
   | { readonly status: "initializing" }
-  | { readonly status: "ready"; readonly lastError?: AuthCancellationCode }
-  | { readonly status: "connecting" }
   | {
-      readonly status: "connected"
-      /** Epoch ms after which the token is no longer used (shortly before Google's expiry). */
-      readonly expiresAt: number
-      /** Why the latest renewal didn't succeed. The session still runs until `expiresAt`. */
-      readonly lastError?: AuthErrorCode
+      readonly status: "ready"
+      readonly lastError?: AuthCancellationCode | "person-mismatch"
     }
-  | { readonly status: "expired"; readonly lastError?: AuthCancellationCode }
+  | { readonly status: "connecting" }
+  | ConnectedState
+  | ApiConnectedState
+  | {
+      readonly status: "expired"
+      readonly lastError?: AuthCancellationCode | "sign-out-failed"
+    }
   | { readonly status: "error"; readonly error: AuthFailureCode }
 
+/** The API session a state holds: only an API mode `connected` state has one. */
+export function apiSessionOf(state: AuthState): ApiSession | null {
+  return state.status === "connected" && "session" in state
+    ? state.session
+    : null
+}
+
 /**
- * App-level authorisation port, implemented in infrastructure. Members are standalone
- * functions, so they can be passed around detached (e.g. to `useSyncExternalStore`).
+ * What both modes' clients offer. Members are standalone functions, so they can be passed
+ * around detached (e.g. to `useSyncExternalStore`).
  */
-export interface AuthClient {
+interface AuthClientBase {
   /** The current state. The object only changes identity when the state changes. */
   readonly getSnapshot: () => AuthState
   /** Registers a change listener and returns its unsubscribe function. */
   readonly subscribe: (listener: () => void) => () => void
   /**
-   * Starts the consent flow from `ready`, `expired` or `error`, or renews a `connected`
+   * Starts connecting from `ready`, `expired` or `error`, or renews a `connected`
    * session: a renewal stays `connected` throughout and ends in a new `connected` snapshot,
    * with a later `expiresAt` or a `lastError`. Call it synchronously from a user gesture,
-   * or the browser may block the popup.
+   * or the browser may block Google's popup.
    */
   readonly connect: () => void
-  /** Ends the session: revokes access where possible and forgets the token. */
+  /** Ends the session: Sheets revokes access where possible; API mode signs out. */
   readonly disconnect: () => void
-  /** The token while `connected` and unexpired, otherwise `null`. Never store or log it. */
-  readonly getAccessToken: () => string | null
-  /** The data source rejected the token (e.g. HTTP 401): `connected` becomes `expired`. */
+  /** The data source rejected the session (e.g. HTTP 401): `connected` becomes `expired`. */
   readonly reportUnauthenticated: () => void
 }
+
+/** The Google Identity Services client (ADR-003). */
+export interface SheetsAuthClient extends AuthClientBase {
+  readonly mode: "sheets"
+}
+
+/**
+ * The API's sign-in and session (ADR-018). `connect()` signs in, or extends a `connected`
+ * session; `disconnect()` signs out. Each action settles its outcome on the state and
+ * never rejects.
+ */
+export interface ApiAuthClient extends AuthClientBase {
+  readonly mode: "api"
+  /** Starts the sign-in, leaving the page for the provider's sign-in. */
+  readonly signIn: () => Promise<void>
+  /** Asks the API who is signed in, and moves to what it says. */
+  readonly refreshSession: () => Promise<void>
+  /** Extends a `connected` session's idle expiry. */
+  readonly extendSession: () => Promise<void>
+  /** Ends this session. A failure other than 401 keeps it, with `sign-out-failed`. */
+  readonly signOut: () => Promise<void>
+  /** Ends every session of the person, as `signOut` ends this one. */
+  readonly signOutAll: () => Promise<void>
+}
+
+/** App-level authorisation port, implemented in infrastructure, one per mode. */
+export type AuthClient = SheetsAuthClient | ApiAuthClient

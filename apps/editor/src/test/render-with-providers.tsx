@@ -15,7 +15,7 @@ import type { ReactNode } from "react"
 import { AppProviders, type AppServices } from "@/app/providers"
 import { createAppRouter } from "@/app/router"
 import type { AppInfo } from "@/components/layout/app-info"
-import type { AuthState } from "@/domain/auth/auth-client"
+import type { AuthMode, AuthState } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import {
@@ -37,6 +37,8 @@ import { createQueryClient } from "@/lib/query-client"
 export interface TestServicesOptions {
   /** The fake auth client's starting state. Defaults to `ready` (not connected). */
   authState?: AuthState
+  /** Which mode's auth client the fake stands in for. Defaults to `sheets`. */
+  authMode?: AuthMode
   /** Roadmaps in the in-memory repository; ignored when `repository` is given. */
   roadmaps?: readonly Roadmap[]
   /** Their items, by roadmap id; ignored when `repository` is given. */
@@ -71,6 +73,7 @@ interface TestServices {
  */
 function createTestServices({
   authState,
+  authMode,
   roadmaps,
   roadmapItems,
   repository = createInMemoryRoadmapRepository(roadmaps, roadmapItems),
@@ -86,6 +89,7 @@ function createTestServices({
     currentSession: () => currentAuthSession(authClient),
   })
   const authClient = createFakeAuthClient(authState, {
+    mode: authMode,
     onDisconnect: () => {
       removeAuthScopedQueries(queryClient)
     },

@@ -1,6 +1,6 @@
 import { type ErrorCode, zErrorResponse } from "@roadmaps/api-types"
 
-import { AppError, type AppErrorKind } from "@/lib/errors"
+import { AppError, type AppErrorKind, type AppErrorOptions } from "@/lib/errors"
 
 interface Mapping {
   kind: AppErrorKind
@@ -53,21 +53,39 @@ function byStatus(status: number): Mapping {
 }
 
 /**
- * The `AppError` for an answer from the API that is not a success (any non-2xx), reading
+ * An `AppError` from the API, with the envelope's code, which only infrastructure reads
+ * (e.g. `auth.person_mismatch`, D8): the UI picks copy by `kind` alone (ADR-008).
+ */
+export class ApiError extends AppError {
+  /** The envelope's code; `undefined` for an answer that is no envelope, or a newer code. */
+  readonly code: ErrorCode | undefined
+
+  constructor(
+    kind: AppErrorKind,
+    options: AppErrorOptions & { code: ErrorCode | undefined },
+  ) {
+    super(kind, options)
+    this.code = options.code
+  }
+}
+
+/**
+ * The `ApiError` for an answer from the API that is not a success (any non-2xx), reading
  * its body. Its message holds the status and a known code, never the body's own text. It
  * resolves for a body it cannot read, an aborted request's included, so a caller holding
  * an abort signal checks it afterwards.
  */
-export async function toApiError(response: Response): Promise<AppError> {
+export async function toApiError(response: Response): Promise<ApiError> {
   const { status } = response
   const body: unknown = await response.json().catch(() => undefined)
   const envelope = zErrorResponse.safeParse(body)
   const code = envelope.success ? envelope.data.code : undefined
   const { kind, retryable } =
     code === undefined ? byStatus(status) : BY_CODE[code]
-  return new AppError(kind, {
+  return new ApiError(kind, {
     message: `Roadmaps API request failed with HTTP ${String(status)}${code ? ` (${code})` : ""}`,
     status,
     retryable,
+    code,
   })
 }

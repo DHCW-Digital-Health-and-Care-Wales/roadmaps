@@ -132,11 +132,24 @@ export const en = {
         "The Google window was closed before connecting finished.",
       "popup-blocked":
         "Your browser blocked the Google window. Allow pop-ups for this site and try again.",
+      // API mode (STY-107 D9): no Google in these.
+      "session-check-failed":
+        "The editor couldn't check whether you're signed in. Check your internet connection and try again.",
+      "sign-in-failed": "Signing in couldn't start. Try again in a moment.",
+      /** Under `auth.signOutFailed`. */
+      "sign-out-failed":
+        "The editor couldn't reach the server, so you're still signed in. Check your internet connection and try again.",
+      "person-mismatch":
+        "Someone else signed in to the editor in this browser, so this tab signed you out.",
     } satisfies Record<AuthErrorCode, string>,
     /** Confirmations, shown as a notice at the top of the page (no toasts). */
     notifications: {
       disconnected: "Disconnected from Google",
+      /** API mode. */
+      "signed-out": "Signed out",
     },
+    /** API mode: a sign-out that didn't happen. The reason is `auth.errors.sign-out-failed`. */
+    signOutFailed: "Couldn't sign you out",
     /** A failed "Stay connected": the reason (`auth.errors.*`) goes between the two. */
     renewal: {
       failed: "Couldn't keep you connected",
@@ -298,6 +311,8 @@ export const en = {
     },
     loadFailed: "Couldn't load your roadmaps",
     refreshFailed: "Couldn't refresh your roadmaps",
+    /** Over `errors.not-implemented`, on any screen the data source can't serve yet (STY-107 D11). */
+    notAvailableTitle: "Not available yet",
     expired: {
       title: "Your session has expired",
       description: "Reconnect to Google to load your latest roadmaps.",
@@ -989,6 +1004,7 @@ export const en = {
       "invalid-response": "The answer was in an unexpected format.",
       "invalid-data":
         "The family list isn't in the expected format in the spreadsheet. Ask the spreadsheet owner to check it.",
+      "not-implemented": "This can't be changed here yet.",
       unknown: "Something went wrong. Please try again.",
       /** In place of the above, where the wording differs beyond what is changed. */
       publish: {
@@ -1154,6 +1170,7 @@ export const en = {
     "invalid-response": "The roadmap data was in an unexpected format.",
     "invalid-data":
       "The list of roadmaps in the spreadsheet isn't in the expected format. Ask the spreadsheet owner to check it.",
+    "not-implemented": "This part of the editor isn't available yet.",
     unknown: "Something went wrong. Please try again.",
   } satisfies Record<AppErrorKind, string>,
   notFound: {

@@ -19,11 +19,6 @@
       ],
     },
     "apps/editor": {
-      "entry": [
-        // Temporary: nothing imports the API's error mapping yet. Remove this entry
-        // when `composeApp` wires `ApiRoadmapRepository` (EPC-022).
-        "src/infrastructure/roadmaps-api/index.ts",
-      ],
       // Read as input by build/design-token-lint.test.ts, never imported.
       "ignore": ["build/fixtures/**"],
       // Its Sass is read from node_modules by path, in the tokens tests.

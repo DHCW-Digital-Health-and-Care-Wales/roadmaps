@@ -17,6 +17,8 @@ export type AppErrorKind =
   | "invalid-response"
   /** The data source answered, but its content isn't in the agreed format (ADR-009). */
   | "invalid-data"
+  /** The data source doesn't offer this yet (the API's stub repository, EPC-024 D3). */
+  | "not-implemented"
   | "unknown"
 
 export interface AppErrorOptions {

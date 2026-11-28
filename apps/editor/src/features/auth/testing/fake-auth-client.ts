@@ -1,13 +1,21 @@
 import { type Mock, vi } from "vitest"
 
-import type { AuthClient, AuthState } from "@/domain/auth/auth-client"
+import type {
+  ApiAuthClient,
+  AuthMode,
+  AuthState,
+  SheetsAuthClient,
+} from "@/domain/auth/auth-client"
+import {
+  apiConnected,
+  createTestApiSession,
+} from "@/domain/auth/testing/test-api-session"
 import { createExternalStore } from "@/lib/external-store"
-
-export const FAKE_ACCESS_TOKEN = "fake-access-token"
 
 const ONE_HOUR_MS = 60 * 60 * 1000
 
-export interface FakeAuthClient extends AuthClient {
+/** What a fake adds to either mode's client. */
+interface FakeControls {
   /** Moves the fake to any state and notifies subscribers. */
   readonly setState: (state: AuthState) => void
   /** Moves to `connected` (an hour from now), renewing a `connected` session too. */
@@ -18,39 +26,40 @@ export interface FakeAuthClient extends AuthClient {
   readonly reportUnauthenticated: Mock<() => void>
 }
 
+export type FakeAuthClient =
+  (SheetsAuthClient & FakeControls) | (ApiAuthClient & FakeControls)
+
 export interface FakeAuthClientOptions {
-  /** Called after `disconnect()`, like the real client's option of the same name. */
+  /** Called after `disconnect()`, like the real clients' `onDisconnect` and `onSignOut`. */
   onDisconnect?: (() => void) | undefined
+  /** Which mode's client it stands in for. Defaults to `sheets`. */
+  mode?: AuthMode | undefined
 }
 
 /**
  * A controllable `AuthClient` for component tests (test code only). Actions are spies
- * that apply the happy-path transition; `setState` reaches every other state.
+ * that apply the happy-path transition; `setState` reaches every other state. In API mode
+ * a `connected` state holds a test session, and the API's own actions are spies that
+ * resolve without changing the state.
  */
 export function createFakeAuthClient(
   initialState: AuthState = { status: "ready" },
-  { onDisconnect }: FakeAuthClientOptions = {},
+  { onDisconnect, mode = "sheets" }: FakeAuthClientOptions = {},
 ): FakeAuthClient {
   const store = createExternalStore(initialState)
   const isConnected = () => store.getSnapshot().status === "connected"
 
-  return {
+  const controls = {
     getSnapshot: store.getSnapshot,
     subscribe: store.subscribe,
     setState: store.setSnapshot,
-    // Mirrors the real client: no token once `expiresAt` has passed, even before the
-    // snapshot moves to `expired`.
-    getAccessToken: () => {
-      const state = store.getSnapshot()
-      return state.status === "connected" && Date.now() < state.expiresAt
-        ? FAKE_ACCESS_TOKEN
-        : null
-    },
     connect: vi.fn(() => {
-      store.setSnapshot({
-        status: "connected",
-        expiresAt: Date.now() + ONE_HOUR_MS,
-      })
+      const expiresAt = Date.now() + ONE_HOUR_MS
+      store.setSnapshot(
+        mode === "api"
+          ? apiConnected(createTestApiSession({ idleExpiresAt: expiresAt }))
+          : { status: "connected", expiresAt },
+      )
     }),
     disconnect: vi.fn(() => {
       store.setSnapshot({ status: "ready" })
@@ -59,5 +68,16 @@ export function createFakeAuthClient(
     reportUnauthenticated: vi.fn(() => {
       if (isConnected()) store.setSnapshot({ status: "expired" })
     }),
+  }
+  if (mode === "sheets") return { mode, ...controls }
+  const settled = () => Promise.resolve()
+  return {
+    mode,
+    ...controls,
+    signIn: vi.fn(settled),
+    refreshSession: vi.fn(settled),
+    extendSession: vi.fn(settled),
+    signOut: vi.fn(settled),
+    signOutAll: vi.fn(settled),
   }
 }

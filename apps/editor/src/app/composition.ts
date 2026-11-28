@@ -1,3 +1,7 @@
+import type { QueryClient } from "@tanstack/react-query"
+
+import type { AuthClient } from "@/domain/auth/auth-client"
+import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import {
   currentAuthSession,
   invalidateAuthScopedQueriesOnSessionEnd,
@@ -10,29 +14,33 @@ import {
   GoogleSheetsRoadmapRepository,
   SHEETS_SCOPE,
 } from "@/infrastructure/google-sheets"
+import {
+  ApiRoadmapRepository,
+  createApiAuthClient,
+  createApiHttpClient,
+} from "@/infrastructure/roadmaps-api"
 import { createQueryClient } from "@/lib/query-client"
 
 import { config as defaultConfig, type AppConfig } from "./config"
 import type { AppServices } from "./providers"
 
-/**
- * The composition root (ADR-002): the only place that picks concrete adapters. Swapping
- * Google Sheets for another data source changes this function and nothing else. Call it
- * once at startup, so Google's script starts loading before the first click.
- */
-export function composeApp(config: AppConfig = defaultConfig): AppServices {
-  const i18n = createI18n({ language: resolveLanguage() })
-  syncDocumentLanguage(i18n)
+type SheetsConfig = Extract<AppConfig, { dataSource: "sheets" }>
+type ApiConfig = Extract<AppConfig, { dataSource: "api" }>
 
-  const queryClient = createQueryClient({
-    // A rejected token expires the session it was sent in (ADR-003). `authClient` is
-    // assigned below, before any query can run.
-    onUnauthenticated: () => {
-      authClient.reportUnauthenticated()
-    },
-    currentSession: () => currentAuthSession(authClient),
-  })
-  const authClient = createGoogleAuthClient({
+interface DataSource {
+  readonly authClient: AuthClient & { readonly dispose: () => void }
+  readonly roadmapRepository: RoadmapRepository
+}
+
+/**
+ * Google Sheets with Google Identity Services (ADR-003). The access token goes from the
+ * auth client to the Sheets client here and nowhere else: the `AuthClient` port holds none.
+ */
+function composeSheets(
+  config: SheetsConfig,
+  queryClient: QueryClient,
+): DataSource {
+  const { getAccessToken, ...authClient } = createGoogleAuthClient({
     clientId: config.googleClientId,
     scopes: [SHEETS_SCOPE],
     // Data fetched with the session must not outlive it (ADR-003).
@@ -40,14 +48,65 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
       removeAuthScopedQueries(queryClient)
     },
   })
+  const roadmapRepository = new GoogleSheetsRoadmapRepository({
+    client: createSheetsClient({ getAccessToken }),
+    spreadsheetId: config.spreadsheetId,
+  })
+  return { authClient, roadmapRepository }
+}
+
+/**
+ * The API on the editor's own origin (ADR-018, ADR-020), with the stub repository until
+ * EPC-026 and EPC-027. The HTTP client asserts the person the auth client last confirmed,
+ * reports each signed-in call as activity, and signs the tab out when the API finds
+ * another person's session (D8).
+ */
+function composeApi(config: ApiConfig, queryClient: QueryClient): DataSource {
+  // `authClient` is assigned below, before any request can be sent.
+  const http = createApiHttpClient({
+    personId: () => authClient.personId(),
+    onPersonMismatch: () => {
+      authClient.notePersonMismatch()
+    },
+    onActivity: () => {
+      authClient.noteActivity()
+    },
+  })
+  const authClient = createApiAuthClient({
+    http,
+    provider: config.authProvider,
+    // Data fetched with the session must not outlive it, nor reach another person.
+    onSignOut: () => {
+      removeAuthScopedQueries(queryClient)
+    },
+  })
+  return { authClient, roadmapRepository: new ApiRoadmapRepository() }
+}
+
+/**
+ * The composition root (ADR-002): the only place that picks concrete adapters, by the
+ * build's data source (`VITE_DATA_SOURCE`). Call it once at startup, so Google's script
+ * starts loading, or the API's session check starts, before the first click.
+ */
+export function composeApp(config: AppConfig = defaultConfig): AppServices {
+  const i18n = createI18n({ language: resolveLanguage() })
+  syncDocumentLanguage(i18n)
+
+  const queryClient = createQueryClient({
+    // A rejected session expires the session it was sent in (ADR-003, ADR-018).
+    // `authClient` is assigned below, before any query can run.
+    onUnauthenticated: () => {
+      authClient.reportUnauthenticated()
+    },
+    currentSession: () => currentAuthSession(authClient),
+  })
+  const { authClient, roadmapRepository } =
+    config.dataSource === "api"
+      ? composeApi(config, queryClient)
+      : composeSheets(config, queryClient)
   invalidateAuthScopedQueriesOnSessionEnd(authClient, queryClient)
   import.meta.hot?.dispose(() => {
     authClient.dispose()
-  })
-
-  const roadmapRepository = new GoogleSheetsRoadmapRepository({
-    client: createSheetsClient({ getAccessToken: authClient.getAccessToken }),
-    spreadsheetId: config.spreadsheetId,
   })
 
   const appInfo = {

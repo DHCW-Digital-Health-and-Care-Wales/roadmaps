@@ -18,6 +18,8 @@ const looks = {
   failed: { variant: "destructive", Icon: CircleAlertIcon },
   cancelled: { variant: "info", Icon: InfoIcon },
   "renewal-failed": { variant: "warning", Icon: TriangleAlertIcon },
+  "sign-out-failed": { variant: "warning", Icon: TriangleAlertIcon },
+  "signed-out": { variant: "warning", Icon: TriangleAlertIcon },
   confirmed: { variant: "success", Icon: CircleCheckIcon },
 } satisfies Record<
   Notice["kind"],
@@ -34,9 +36,10 @@ function announces(notice: Notice): boolean {
 }
 
 /**
- * The outcome of connecting, disconnecting or staying connected, at the top of the page in
- * view, whichever page started it (no toasts: DHCW has none). A failure stays until the
- * next attempt, the session's end or a dismissal. A confirmation, of a disconnect only
+ * The outcome of connecting, disconnecting (signing out, in API mode) or staying
+ * connected, at the top of the page in view, whichever page started it (no toasts: DHCW
+ * has none). A failure, or another person's sign-in ending this tab's session, stays until
+ * the next attempt, the session's end or a dismissal. A confirmation, of a disconnect only
  * (a connect shows itself, STY-056 D3), clears itself after a short dwell, paused while it
  * is hovered or holds focus, and on the next page.
  */
@@ -62,15 +65,19 @@ function NoticeCallout({ notice, onDismiss }: NoticeCalloutProps) {
     notice.kind === "confirmed"
       ? t(`auth.notifications.${notice.code}`)
       : t(`auth.errors.${notice.code}`)
+  const title =
+    notice.kind === "renewal-failed"
+      ? t("auth.renewal.failed")
+      : notice.kind === "sign-out-failed"
+        ? t("auth.signOutFailed")
+        : undefined
 
   return (
     <DismissibleNotice
       role={announces(notice) ? "alert" : "note"}
       variant={variant}
       Icon={Icon}
-      title={
-        notice.kind === "renewal-failed" ? t("auth.renewal.failed") : undefined
-      }
+      title={title}
       onDismiss={onDismiss}
       className="mb-6 max-w-2xl"
       {...dwell}

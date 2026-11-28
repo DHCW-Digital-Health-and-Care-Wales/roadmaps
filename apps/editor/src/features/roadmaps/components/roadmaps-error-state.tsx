@@ -3,6 +3,7 @@ import {
   FileWarningIcon,
   FileXIcon,
   HourglassIcon,
+  InfoIcon,
   KeyRoundIcon,
   LoaderCircleIcon,
   LockKeyholeIcon,
@@ -33,7 +34,10 @@ const icons = {
   "invalid-response": FileXIcon,
   "invalid-data": FileWarningIcon,
   unknown: TriangleAlertIcon,
-} satisfies Record<Exclude<AppErrorKind, "unauthenticated">, LucideIcon>
+} satisfies Record<
+  Exclude<AppErrorKind, "unauthenticated" | "not-implemented">,
+  LucideIcon
+>
 
 export interface RoadmapsErrorStateProps {
   error: AppError
@@ -75,7 +79,8 @@ const titleKeys = {
  * kind alone (ADR-008), with the one action that can help: Reconnect after the session
  * expired, Retry when trying again may work, otherwise none. A failure with nothing
  * loaded is a `destructive` notice; an expired session, or any problem above roadmaps
- * loaded earlier (which may be out of date), is a `warning`.
+ * loaded earlier (which may be out of date), is a `warning`. What the data source doesn't
+ * offer yet is no failure: a calm `info` panel, whatever its subject (STY-107 D11).
  */
 export function RoadmapsErrorState({
   error,
@@ -102,6 +107,21 @@ export function RoadmapsErrorState({
         <AlertAction>
           <ReconnectButton size="sm" />
         </AlertAction>
+      </Alert>
+    )
+  }
+
+  if (error.kind === "not-implemented") {
+    return (
+      // A calm note, announced without interrupting: nothing went wrong.
+      <Alert variant="info" role="status">
+        <InfoIcon aria-hidden="true" />
+        <AlertContent>
+          <AlertTitle as={titleElement}>
+            {t("roadmaps.notAvailableTitle")}
+          </AlertTitle>
+          <AlertDescription>{t("errors.not-implemented")}</AlertDescription>
+        </AlertContent>
       </Alert>
     )
   }

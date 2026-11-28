@@ -1,10 +1,12 @@
 import { use, useMemo, useSyncExternalStore } from "react"
 
-import type { AuthClient, AuthState } from "@/domain/auth/auth-client"
+import type { AuthClient, AuthMode, AuthState } from "@/domain/auth/auth-client"
 
 import { AuthContext } from "./auth-context"
 
 export interface UseAuthResult {
+  /** Google Sheets or the API, fixed for the build. */
+  readonly mode: AuthMode
   readonly state: AuthState
   readonly connect: AuthClient["connect"]
   readonly disconnect: AuthClient["disconnect"]
@@ -22,6 +24,7 @@ export function useAuth(): UseAuthResult {
   const state = useSyncExternalStore(client.subscribe, client.getSnapshot)
   return useMemo(
     () => ({
+      mode: client.mode,
       state,
       connect: client.connect,
       disconnect: client.disconnect,

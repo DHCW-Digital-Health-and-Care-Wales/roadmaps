@@ -1,0 +1,636 @@
+import type { MeResponse } from "@roadmaps/api-types"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { apiSessionOf, type AuthState } from "@/domain/auth/auth-client"
+import { AppError } from "@/lib/errors"
+
+import {
+  createApiAuthClient,
+  type ApiAuthClientHandle,
+  type ApiAuthClientOptions,
+} from "./api-auth-client"
+import { ApiError } from "./api-error"
+import type { ApiHttpClient, ApiPostOptions } from "./api-http-client"
+
+const NOW = new Date("2026-11-28T09:00:00Z").getTime()
+const MINUTE = 60_000
+const PERSON_ID = "6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40"
+const OTHER_PERSON_ID = "0d9b2c11-5f3e-4a7d-8b21-7e6f5a4c3b20"
+const IDLE_EXPIRES_AT = NOW + 60 * MINUTE
+const ABSOLUTE_EXPIRES_AT = NOW + 10 * 60 * MINUTE
+const SIGNED_IN_AT = NOW - 5 * MINUTE
+
+function iso(ms: number): string {
+  return new Date(ms).toISOString()
+}
+
+function me(overrides: Partial<MeResponse> = {}): MeResponse {
+  return {
+    personId: PERSON_ID,
+    displayName: "Alex Lead",
+    identities: [
+      {
+        id: "a1b2c3d4-0000-4000-8000-000000000001",
+        provider: "local_mock",
+        email: "alex@example.test",
+        lastSignInAt: iso(SIGNED_IN_AT),
+        linkedAt: iso(NOW - 100 * MINUTE),
+      },
+    ],
+    memberships: [
+      {
+        tenantId: "a1b2c3d4-0000-4000-8000-000000000002",
+        tenantSlug: "dhcw",
+        nameEn: "Digital Health and Care Wales",
+        nameCy: "Iechyd a Gofal Digidol Cymru",
+        role: {
+          id: "a1b2c3d4-0000-4000-8000-000000000003",
+          name: "Product Lead",
+          systemKey: "product_lead",
+        },
+        permissions: ["roadmaps:edit", "roadmaps:publish"],
+      },
+    ],
+    session: {
+      idleExpiresAt: iso(IDLE_EXPIRES_AT),
+      absoluteExpiresAt: iso(ABSOLUTE_EXPIRES_AT),
+      signedInAt: iso(SIGNED_IN_AT),
+      provider: "local_mock",
+    },
+    ...overrides,
+  }
+}
+
+type Answer = () => unknown
+
+/** A refusal as the HTTP client rejects with it. */
+function refusal(status: number, code?: "auth.person_mismatch"): Answer {
+  return () => {
+    throw new ApiError(status === 401 || code ? "unauthenticated" : "unknown", {
+      status,
+      code: code ?? (status === 401 ? "auth.unauthenticated" : undefined),
+      retryable: status >= 500,
+    })
+  }
+}
+
+const networkFailure: Answer = () => {
+  throw new AppError("network")
+}
+
+/**
+ * A scripted `ApiHttpClient`: each path answers from its queue (the last answer repeats),
+ * and a person mismatch calls `onPersonMismatch` before rejecting, as the real one does.
+ */
+function createScriptedHttp() {
+  const queues = new Map<string, Answer[]>()
+  const calls: { method: string; path: string; options: ApiPostOptions }[] = []
+  let onPersonMismatch: () => void = () => undefined
+
+  async function answer(method: string, path: string, options: ApiPostOptions) {
+    calls.push({ method, path, options })
+    await Promise.resolve()
+    const queue = queues.get(`${method} ${path}`) ?? []
+    const next = queue.length > 1 ? queue.shift() : queue[0]
+    if (!next) throw new Error(`No answer for ${method} ${path}`)
+    try {
+      return next()
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "auth.person_mismatch") {
+        onPersonMismatch()
+      }
+      throw error
+    }
+  }
+
+  const http = {
+    get: vi.fn((path: string, _schema: unknown, options: ApiPostOptions = {}) =>
+      answer("GET", path, options),
+    ),
+    post: vi.fn(
+      (path: string, _schema: unknown, options: ApiPostOptions = {}) =>
+        answer("POST", path, options),
+    ),
+  } as unknown as ApiHttpClient
+
+  return {
+    http,
+    calls,
+    /** Queues answers for `method path`. */
+    on(method: "GET" | "POST", path: string, ...answers: Answer[]) {
+      queues.set(`${method} ${path}`, answers)
+    },
+    wireMismatch(callback: () => void) {
+      onPersonMismatch = callback
+    },
+  }
+}
+
+let scripted: ReturnType<typeof createScriptedHttp>
+let client: ApiAuthClientHandle | undefined
+const navigate = vi.fn<(url: string) => void>()
+const onSignOut = vi.fn()
+
+function start(options: Partial<ApiAuthClientOptions> = {}) {
+  client = createApiAuthClient({
+    http: scripted.http,
+    provider: "local_mock",
+    navigate,
+    onSignOut,
+    ...options,
+  })
+  scripted.wireMismatch(client.notePersonMismatch)
+  return client
+}
+
+/** Lets pending answers settle (fake timers leave microtasks alone). */
+async function settle(): Promise<void> {
+  await vi.advanceTimersByTimeAsync(0)
+}
+
+/** A client that has found the person signed in. */
+async function startConnected(options: Partial<ApiAuthClientOptions> = {}) {
+  scripted.on("GET", "/me", () => me())
+  const started = start(options)
+  await settle()
+  expect(started.getSnapshot().status).toBe("connected")
+  return started
+}
+
+function state(): AuthState {
+  if (!client) throw new Error("No client")
+  return client.getSnapshot()
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW })
+  scripted = createScriptedHttp()
+  navigate.mockReset()
+  onSignOut.mockReset()
+})
+
+afterEach(() => {
+  client?.dispose()
+  client = undefined
+  vi.useRealTimers()
+})
+
+describe("createApiAuthClient: the session check on start (S2)", () => {
+  it("asks who is signed in and holds the session, with no token", async () => {
+    await startConnected()
+
+    expect(client?.mode).toBe("api")
+    expect(state()).toEqual({
+      status: "connected",
+      expiresAt: IDLE_EXPIRES_AT,
+      session: {
+        personId: PERSON_ID,
+        displayName: "Alex Lead",
+        identities: [
+          {
+            id: "a1b2c3d4-0000-4000-8000-000000000001",
+            provider: "local_mock",
+            email: "alex@example.test",
+            lastSignInAt: SIGNED_IN_AT,
+            linkedAt: NOW - 100 * MINUTE,
+          },
+        ],
+        memberships: [
+          {
+            tenantId: "a1b2c3d4-0000-4000-8000-000000000002",
+            tenantSlug: "dhcw",
+            nameEn: "Digital Health and Care Wales",
+            nameCy: "Iechyd a Gofal Digidol Cymru",
+            role: {
+              id: "a1b2c3d4-0000-4000-8000-000000000003",
+              name: "Product Lead",
+              systemKey: "product_lead",
+            },
+            permissions: ["roadmaps:edit", "roadmaps:publish"],
+          },
+        ],
+        idleExpiresAt: IDLE_EXPIRES_AT,
+        absoluteExpiresAt: ABSOLUTE_EXPIRES_AT,
+        signedInAt: SIGNED_IN_AT,
+        provider: "local_mock",
+      },
+    })
+    expect(client?.personId()).toBe(PERSON_ID)
+  })
+
+  it("caps expiresAt at the absolute expiry", async () => {
+    scripted.on("GET", "/me", () =>
+      me({
+        session: {
+          ...me().session,
+          absoluteExpiresAt: iso(NOW + 30 * MINUTE),
+        },
+      }),
+    )
+    start()
+    await settle()
+
+    expect(state()).toMatchObject({ expiresAt: NOW + 30 * MINUTE })
+  })
+
+  it("starts initializing, then is ready when nobody is signed in (401)", async () => {
+    scripted.on("GET", "/me", refusal(401))
+    start()
+
+    expect(state()).toEqual({ status: "initializing" })
+    await settle()
+    expect(state()).toEqual({ status: "ready" })
+  })
+
+  it.each([
+    ["a network failure", networkFailure],
+    ["a 5xx", refusal(503)],
+    [
+      "an answer that breaks the contract",
+      () => {
+        throw new AppError("invalid-response")
+      },
+    ],
+  ])("moves to error when the check meets %s", async (_name, answer) => {
+    scripted.on("GET", "/me", answer)
+    start()
+    await settle()
+
+    expect(state()).toEqual({ status: "error", error: "session-check-failed" })
+  })
+})
+
+describe("createApiAuthClient: signing in (S2, D14)", () => {
+  it.each<[string, AuthState["status"], Answer]>([
+    ["ready", "ready", refusal(401)],
+    ["error", "error", networkFailure],
+  ])(
+    "connect() from %s posts the provider and leaves for the address returned",
+    async (_name, from, check) => {
+      scripted.on("GET", "/me", check)
+      scripted.on("POST", "/auth/sign-in", () => ({
+        authorizationUrl: "http://127.0.0.1:8010/authorize?state=s",
+      }))
+      start()
+      await settle()
+      expect(state().status).toBe(from)
+
+      client?.connect()
+      expect(state()).toEqual({ status: "connecting" })
+      await settle()
+
+      expect(scripted.calls.at(-1)).toEqual({
+        method: "POST",
+        path: "/auth/sign-in",
+        options: { access: "public", body: { provider: "local_mock" } },
+      })
+      expect(navigate).toHaveBeenCalledWith(
+        "http://127.0.0.1:8010/authorize?state=s",
+      )
+    },
+  )
+
+  it.each<[string, "google" | "local_mock", string, boolean]>([
+    [
+      "Google's https address",
+      "google",
+      "https://accounts.google.com/o/oauth2/v2/auth?x=1",
+      true,
+    ],
+    [
+      "a loopback http address for the mock",
+      "local_mock",
+      "http://localhost:8010/authorize",
+      true,
+    ],
+    [
+      "an IPv6 loopback http address for the mock",
+      "local_mock",
+      "http://[::1]:8010/authorize",
+      true,
+    ],
+    [
+      "an http address for Google",
+      "google",
+      "http://accounts.google.com/auth",
+      false,
+    ],
+    [
+      "a non-loopback http address for the mock",
+      "local_mock",
+      "http://mock.example.test/authorize",
+      false,
+    ],
+    ["a javascript: address", "local_mock", "javascript:alert(1)", false],
+    [
+      "an address with credentials",
+      "google",
+      "https://user:pw@accounts.google.com/auth",
+      false,
+    ],
+    ["no address", "google", "not a url", false],
+  ])(
+    "follows %s only when it is safe",
+    async (_name, provider, authorizationUrl, follows) => {
+      scripted.on("GET", "/me", refusal(401))
+      scripted.on("POST", "/auth/sign-in", () => ({ authorizationUrl }))
+      start({ provider })
+      await settle()
+
+      await client?.signIn()
+
+      if (follows) {
+        expect(navigate).toHaveBeenCalledWith(authorizationUrl)
+        expect(state()).toEqual({ status: "connecting" })
+      } else {
+        expect(navigate).not.toHaveBeenCalled()
+        expect(state()).toEqual({ status: "error", error: "sign-in-failed" })
+      }
+    },
+  )
+
+  it("moves to error when the sign-in can't start", async () => {
+    scripted.on("GET", "/me", refusal(401))
+    scripted.on("POST", "/auth/sign-in", refusal(503))
+    start()
+    await settle()
+
+    await client?.signIn()
+
+    expect(state()).toEqual({ status: "error", error: "sign-in-failed" })
+  })
+
+  it("checks the session again when the page comes back from the back-forward cache while connecting", async () => {
+    scripted.on("GET", "/me", refusal(401), () => me())
+    scripted.on("POST", "/auth/sign-in", () => ({
+      authorizationUrl: "http://127.0.0.1:8010/authorize",
+    }))
+    start()
+    await settle()
+    await client?.signIn()
+
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    )
+    await settle()
+
+    expect(state().status).toBe("connected")
+  })
+})
+
+describe("createApiAuthClient: extending (D10)", () => {
+  it("connect() extends a connected session, asserting the person", async () => {
+    await startConnected()
+    scripted.on("POST", "/auth/extend", () => ({
+      idleExpiresAt: iso(NOW + 70 * MINUTE),
+      absoluteExpiresAt: iso(ABSOLUTE_EXPIRES_AT),
+    }))
+
+    client?.connect()
+    await settle()
+
+    expect(scripted.calls.at(-1)).toMatchObject({
+      method: "POST",
+      path: "/auth/extend",
+      options: { access: "signed-in" },
+    })
+    expect(state()).toMatchObject({
+      status: "connected",
+      expiresAt: NOW + 70 * MINUTE,
+      session: { idleExpiresAt: NOW + 70 * MINUTE },
+    })
+    expect(state()).not.toHaveProperty("lastError")
+  })
+
+  it("keeps the session with session-check-failed when the API can't be reached", async () => {
+    await startConnected()
+    scripted.on("POST", "/auth/extend", networkFailure)
+
+    await client?.extendSession()
+
+    expect(state()).toMatchObject({
+      status: "connected",
+      expiresAt: IDLE_EXPIRES_AT,
+      lastError: "session-check-failed",
+    })
+  })
+
+  it("expires the session when the API says it has ended (401)", async () => {
+    await startConnected()
+    scripted.on("POST", "/auth/extend", refusal(401))
+
+    await client?.extendSession()
+
+    expect(state()).toEqual({ status: "expired" })
+    expect(client?.personId()).toBe(PERSON_ID)
+  })
+
+  it("slides the idle expiry on activity, at most once a minute, never past the absolute expiry (D10)", async () => {
+    await startConnected()
+
+    vi.setSystemTime(NOW + 30 * MINUTE)
+    client?.noteActivity()
+    expect(state()).toMatchObject({ expiresAt: NOW + 90 * MINUTE })
+
+    vi.setSystemTime(NOW + 30 * MINUTE + 59_000)
+    client?.noteActivity()
+    expect(state()).toMatchObject({ expiresAt: NOW + 90 * MINUTE })
+
+    vi.setSystemTime(ABSOLUTE_EXPIRES_AT - 10 * MINUTE)
+    client?.noteActivity()
+    expect(state()).toMatchObject({
+      expiresAt: ABSOLUTE_EXPIRES_AT,
+      session: { idleExpiresAt: ABSOLUTE_EXPIRES_AT },
+    })
+  })
+})
+
+describe("createApiAuthClient: expiry (D10, D14)", () => {
+  it("expires at expiresAt, keeping the person it confirmed (D13)", async () => {
+    await startConnected()
+
+    await vi.advanceTimersByTimeAsync(IDLE_EXPIRES_AT - NOW - 1)
+    expect(state().status).toBe("connected")
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(state()).toEqual({ status: "expired" })
+    expect(client?.personId()).toBe(PERSON_ID)
+  })
+
+  it("checks the clock, not the API, when the tab becomes visible", async () => {
+    await startConnected()
+    const checks = scripted.calls.length
+
+    vi.setSystemTime(IDLE_EXPIRES_AT)
+    document.dispatchEvent(new Event("visibilitychange"))
+
+    expect(state()).toEqual({ status: "expired" })
+    expect(scripted.calls).toHaveLength(checks)
+  })
+
+  it("expires a connected session the data source refused", async () => {
+    await startConnected()
+
+    client?.reportUnauthenticated()
+
+    expect(state()).toEqual({ status: "expired" })
+  })
+})
+
+describe("createApiAuthClient: signing out (D3, D9)", () => {
+  it.each([
+    [
+      "disconnect()",
+      "/auth/sign-out",
+      (c: ApiAuthClientHandle) => {
+        c.disconnect()
+      },
+    ],
+    [
+      "signOut()",
+      "/auth/sign-out",
+      (c: ApiAuthClientHandle) => {
+        void c.signOut()
+      },
+    ],
+    [
+      "signOutAll()",
+      "/auth/sign-out-all",
+      (c: ApiAuthClientHandle) => {
+        void c.signOutAll()
+      },
+    ],
+  ])(
+    "%s posts %s, then forgets the person and its data",
+    async (_name, path, act) => {
+      const connected = await startConnected()
+      scripted.on("POST", path, () => ({ status: "ok" }))
+
+      act(connected)
+      await settle()
+
+      expect(scripted.calls.at(-1)).toMatchObject({
+        method: "POST",
+        path,
+        options: { access: "signed-in" },
+      })
+      expect(state()).toEqual({ status: "ready" })
+      expect(client?.personId()).toBeNull()
+      expect(onSignOut).toHaveBeenCalledOnce()
+    },
+  )
+
+  it("treats a 401 as signed out, from an expired session too", async () => {
+    await startConnected()
+    client?.reportUnauthenticated()
+    scripted.on("POST", "/auth/sign-out", refusal(401))
+
+    await client?.signOut()
+
+    expect(state()).toEqual({ status: "ready" })
+    expect(onSignOut).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ["a network failure", networkFailure],
+    ["a 5xx", refusal(500)],
+  ])(
+    "keeps a connected session with sign-out-failed after %s (D9)",
+    async (_name, answer) => {
+      await startConnected()
+      scripted.on("POST", "/auth/sign-out", answer)
+
+      await client?.signOut()
+
+      expect(state()).toMatchObject({
+        status: "connected",
+        lastError: "sign-out-failed",
+      })
+      expect(client?.personId()).toBe(PERSON_ID)
+      expect(onSignOut).not.toHaveBeenCalled()
+    },
+  )
+
+  it("keeps an expired session expired, with sign-out-failed, when the API can't be reached", async () => {
+    await startConnected()
+    client?.reportUnauthenticated()
+    scripted.on("POST", "/auth/sign-out", networkFailure)
+
+    await client?.signOut()
+
+    expect(state()).toEqual({ status: "expired", lastError: "sign-out-failed" })
+  })
+
+  it("ignores a session check that answers after a sign-out", async () => {
+    await startConnected()
+    let answerCheck: (value: MeResponse) => void = () => undefined
+    scripted.on(
+      "GET",
+      "/me",
+      () =>
+        new Promise<MeResponse>((resolve) => {
+          answerCheck = resolve
+        }),
+    )
+    scripted.on("POST", "/auth/sign-out", () => ({ status: "ok" }))
+
+    const check = client?.refreshSession()
+    await settle()
+    await client?.signOut()
+    answerCheck(me())
+    await check
+
+    expect(state()).toEqual({ status: "ready" })
+  })
+})
+
+describe("createApiAuthClient: another person (D8, D13)", () => {
+  it("treats the tab as signed out when a call asserts the wrong person", async () => {
+    await startConnected()
+    scripted.on("POST", "/auth/extend", refusal(409, "auth.person_mismatch"))
+
+    await client?.extendSession()
+
+    expect(state()).toEqual({ status: "ready", lastError: "person-mismatch" })
+    expect(onSignOut).toHaveBeenCalledOnce()
+    // Kept, so the tab keeps refusing the other person's session.
+    expect(client?.personId()).toBe(PERSON_ID)
+  })
+
+  it("never publishes another person's session from a check, however often it checks", async () => {
+    await startConnected()
+    client?.reportUnauthenticated()
+    scripted.on("GET", "/me", () => me({ personId: OTHER_PERSON_ID }))
+    const states: AuthState[] = []
+    client?.subscribe(() => states.push(state()))
+
+    await client?.refreshSession()
+    await client?.refreshSession()
+
+    expect(states.some((each) => each.status === "connected")).toBe(false)
+    expect(state()).toEqual({ status: "ready", lastError: "person-mismatch" })
+    expect(client?.personId()).toBe(PERSON_ID)
+  })
+
+  it("carries on when a check finds the same person again", async () => {
+    await startConnected()
+    client?.reportUnauthenticated()
+    scripted.on("GET", "/me", () => me())
+
+    await client?.refreshSession()
+
+    expect(apiSessionOf(state())?.personId).toBe(PERSON_ID)
+  })
+
+  it("keeps the session with session-check-failed when a check of a connected session fails", async () => {
+    await startConnected()
+    scripted.on("GET", "/me", networkFailure)
+
+    await client?.refreshSession()
+
+    expect(state()).toMatchObject({
+      status: "connected",
+      lastError: "session-check-failed",
+    })
+  })
+})

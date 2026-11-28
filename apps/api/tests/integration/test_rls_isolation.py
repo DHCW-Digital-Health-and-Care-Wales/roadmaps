@@ -284,6 +284,7 @@ def test_person_keyed_policies_are_read_only_and_filter_ended_memberships(
     worker_database: str,
 ) -> None:
     # Ended member sees themselves and their identity, but zero memberships/tenants/roles (D7).
+    # Memberships read in raw SQL, past the ORM's soft-end filter, so the policy alone decides.
     with sessions(info=session_info(person_id=two_tenants.person_a_ended)) as session:
         assert list(session.scalars(select(Person.id))) == [two_tenants.person_a_ended]
         assert list(session.scalars(select(Identity.person_id))) == [two_tenants.person_a_ended]
@@ -442,7 +443,8 @@ def test_tenant_and_person_never_leak_across_committed_transactions_on_pooled_co
         assert len(list(session.scalars(select(Role.id)))) == 1
         session.commit()
 
-    # Reuses the single pooled connection with no tenant or person set.
+    # Reuses the single pooled connection with no tenant or person set. Memberships read in
+    # raw SQL, past the ORM's soft-end filter, so the policy alone decides.
     with sessions() as session:
         assert list(session.scalars(select(Tenant.id))) == []
         assert list(session.scalars(select(Person.id))) == []

@@ -21,7 +21,7 @@ from uuid import UUID
 import psycopg
 import pytest
 from psycopg import sql
-from sqlalchemy import select, text
+from sqlalchemy import and_, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -29,14 +29,19 @@ from roadmaps_api.authz import SHIPPED_ROLES, Permission, ShippedRoleKey
 from roadmaps_api.database import PERSON_SETTING, TENANT_SETTING, session_info
 from roadmaps_api.migrations import latest_revision
 from roadmaps_api.models import (
+    AuthSession,
+    Base,
     ChangeSet,
+    ChangeSetSignoff,
     ChangeSummary,
     Identity,
     Invitation,
     Membership,
     Person,
+    PlatformAuditLog,
     Role,
     RolePermission,
+    SignInTransaction,
     Tenant,
     TenantScope,
 )
@@ -79,18 +84,18 @@ API_DIR = Path(__file__).parent.parent.parent
 FIXED_NOW = datetime(2026, 11, 27, 12, 0, 0, tzinfo=UTC)
 SEED_ENV = {ENV: "test"}
 
-ORM_TABLES = (
-    "tenants",
-    "tenant_scopes",
-    "people",
-    "identities",
-    "roles",
-    "role_permissions",
-    "memberships",
-    "invitations",
-    "platform_audit_log",
+ORM_MODELS: tuple[type[Base], ...] = (
+    Tenant,
+    TenantScope,
+    Person,
+    Identity,
+    Role,
+    RolePermission,
+    Membership,
+    Invitation,
+    PlatformAuditLog,
 )
-ALL_SEEDED_TABLES = (*ORM_TABLES, "change_sets", "change_summaries", "change_set_signoffs")
+ALL_SEEDED_MODELS = (*ORM_MODELS, ChangeSet, ChangeSummary, ChangeSetSignoff)
 PENDING_TOKEN_PATTERN = re.compile(r"<\s*([^>\s]+)\s*>\s+token=([A-Za-z0-9_-]+)")
 
 
@@ -102,33 +107,28 @@ class _ChangeSetRow:
 
 @dataclass(frozen=True)
 class _DatabaseSnapshot:
-    orm_rows: dict[str, list[tuple[Any, ...]]]
+    orm_rows: dict[type[Base], list[tuple[Any, ...]]]
     change_sets: list[_ChangeSetRow]
     summaries: list[tuple[Any, ...]]
 
 
-def _table_count(connection: psycopg.Connection, table: str) -> int:
-    row = connection.execute(
-        sql.SQL("SELECT count(*) FROM public.{}").format(sql.Identifier(table))
-    ).fetchone()
-    assert row is not None
-    return int(row[0])
-
-
 def _snapshot_database(connection: psycopg.Connection) -> _DatabaseSnapshot:
-    orm_rows: dict[str, list[tuple[Any, ...]]] = {}
-    for table in ORM_TABLES:
-        if table == "tenant_scopes":
+    """Every seeded row as stored, in raw SQL: `SELECT *` compares each column, mapped or not."""
+    orm_rows: dict[type[Base], list[tuple[Any, ...]]] = {}
+    for model in ORM_MODELS:
+        if model is TenantScope:
             # open_access_change_set_internal sets updated_at = now() on the 'access' row;
             # compare deterministic columns plus the untouched 'lists' anchor timestamp.
-            orm_rows[table] = connection.execute(
+            orm_rows[model] = connection.execute(
                 "SELECT tenant_id, scope, revision,"
                 " CASE WHEN scope = 'lists' THEN updated_at ELSE NULL END"
                 " FROM public.tenant_scopes ORDER BY tenant_id, scope"
             ).fetchall()
             continue
-        orm_rows[table] = connection.execute(
-            sql.SQL("SELECT * FROM public.{} ORDER BY id").format(sql.Identifier(table))
+        orm_rows[model] = connection.execute(
+            sql.SQL("SELECT * FROM public.{} ORDER BY id").format(
+                sql.Identifier(model.__tablename__)
+            )
         ).fetchall()
 
     raw_change_sets = connection.execute(
@@ -170,126 +170,126 @@ def test_seed_truncates_manual_edits_populates_all_tables_via_real_triggers_and_
 
     result = run_seed(harness.admin_url(worker_database), now=FIXED_NOW, environ=SEED_ENV)
 
+    # Raw SQL: Alembic's version table has no model.
     version_row = worker_admin.execute("SELECT version_num FROM public.alembic_version").fetchone()
     assert version_row == (latest_revision().name,)
 
-    tenant_slugs = {
-        slug for (slug,) in worker_admin.execute("SELECT slug FROM public.tenants").fetchall()
-    }
-    assert tenant_slugs == {DHCW_SLUG, CWM_AUR_SLUG}
-    for table in ALL_SEEDED_TABLES:
-        assert _table_count(worker_admin, table) > 0, f"expected rows in {table}"
+    for model in ALL_SEEDED_MODELS:
+        assert harness.count_rows(worker_database, model) > 0, f"no rows in {model.__tablename__}"
     # D14: pnpm api:seed leaves sign_in_transactions and sessions empty.
-    for empty_table in ("sessions", "sign_in_transactions"):
-        assert _table_count(worker_admin, empty_table) == 0, f"expected 0 rows in {empty_table}"
+    for empty_model in (AuthSession, SignInTransaction):
+        assert harness.count_rows(worker_database, empty_model) == 0, empty_model.__tablename__
+    assert harness.count_rows(worker_database, Membership, Membership.ended_at.is_not(None)) == 1
+    assert harness.count_rows(worker_database, Person, Person.disabled_at.is_not(None)) == 1
 
-    for seeded_tenant in result.tenants:
-        scopes = {
-            scope
-            for (scope,) in worker_admin.execute(
-                "SELECT scope FROM public.tenant_scopes WHERE tenant_id = %s",
-                (seeded_tenant.id,),
-            ).fetchall()
-        }
-        assert scopes == {"access", "lists"}
+    with harness.admin_session(worker_database) as session:
+        assert set(session.scalars(select(Tenant.slug))) == {DHCW_SLUG, CWM_AUR_SLUG}
+        for seeded_tenant in result.tenants:
+            scopes = set(
+                session.scalars(
+                    select(TenantScope.scope).where(TenantScope.tenant_id == seeded_tenant.id)
+                )
+            )
+            assert scopes == {"access", "lists"}
 
-        role_rows = worker_admin.execute(
-            "SELECT id, system_key FROM public.roles WHERE tenant_id = %s",
-            (seeded_tenant.id,),
-        ).fetchall()
-        assert {key for _rid, key in role_rows} == {key.value for key in ShippedRoleKey}
-        for role_id, system_key in role_rows:
-            perms = {
-                perm
-                for (perm,) in worker_admin.execute(
-                    "SELECT permission FROM public.role_permissions"
-                    " WHERE tenant_id = %s AND role_id = %s",
-                    (seeded_tenant.id, role_id),
-                ).fetchall()
-            }
-            assert perms == {perm.value for perm in SHIPPED_ROLES[ShippedRoleKey(system_key)]}
+            role_ids = dict(
+                session.execute(
+                    select(Role.system_key, Role.id).where(Role.tenant_id == seeded_tenant.id)
+                ).all()
+            )
+            assert set(role_ids) == {key.value for key in ShippedRoleKey}
+            for key in ShippedRoleKey:
+                perms = set(
+                    session.scalars(
+                        select(RolePermission.permission).where(
+                            RolePermission.tenant_id == seeded_tenant.id,
+                            RolePermission.role_id == role_ids[key.value],
+                        )
+                    )
+                )
+                assert perms == {perm.value for perm in SHIPPED_ROLES[key]}
 
-    identities = worker_admin.execute("SELECT issuer, email FROM public.identities").fetchall()
-    assert len(identities) == len(NAMED_PERSONAS) + result.generated_member_count
-    assert all(issuer == LOCAL_MOCK_ISSUER for issuer, _email in identities)
-    assert all(email.endswith(".example") for _issuer, email in identities)
+        identities = session.execute(select(Identity.issuer, Identity.email)).all()
+        assert len(identities) == len(NAMED_PERSONAS) + result.generated_member_count
+        assert all(issuer == LOCAL_MOCK_ISSUER for issuer, _email in identities)
+        assert all(email.endswith(".example") for _issuer, email in identities)
 
-    ended_count = worker_admin.execute(
-        "SELECT count(*) FROM public.memberships WHERE ended_at IS NOT NULL"
-    ).fetchone()
-    disabled_count = worker_admin.execute(
-        "SELECT count(*) FROM public.people WHERE disabled_at IS NOT NULL"
-    ).fetchone()
-    assert ended_count == (1,)
-    assert disabled_count == (1,)
+        invitations = list(session.scalars(select(Invitation)))
+        assert all(
+            inv.email.endswith(".example") and inv.provider == "local_mock" for inv in invitations
+        )
+        pending = [i for i in invitations if i.revoked_at is None and i.expires_at > FIXED_NOW]
+        revoked = [i for i in invitations if i.revoked_at is not None]
+        expired = [i for i in invitations if i.revoked_at is None and i.expires_at < FIXED_NOW]
+        assert len(pending) >= 1
+        assert all(
+            i.created_at == FIXED_NOW and i.expires_at == FIXED_NOW + timedelta(days=7)
+            for i in pending
+        )
+        assert len(revoked) >= 1
+        assert all(i.revoked_by_kind == "person" for i in revoked)
+        assert len(expired) >= 1
 
-    inv_rows = worker_admin.execute(
-        "SELECT email, provider, created_at, expires_at, revoked_at, revoked_by_kind"
-        " FROM public.invitations"
-    ).fetchall()
-    assert all(
-        email.endswith(".example") and provider == "local_mock" for email, provider, *_ in inv_rows
-    )
-    pending = [r for r in inv_rows if r[4] is None and r[3] > FIXED_NOW]
-    revoked = [r for r in inv_rows if r[4] is not None]
-    expired = [r for r in inv_rows if r[4] is None and r[3] < FIXED_NOW]
-    assert len(pending) >= 1
-    assert all(r[2] == FIXED_NOW and r[3] == FIXED_NOW + timedelta(days=7) for r in pending)
-    assert len(revoked) >= 1
-    assert all(r[5] == "person" for r in revoked)
-    assert len(expired) >= 1
+        actors = set(
+            session.execute(
+                select(ChangeSet.actor_kind, ChangeSet.actor_person_id, ChangeSet.actor_ref)
+            )
+        )
+        assert ("system", None, "seed") in actors
+        primary_admin = next(p for p in result.personas if p.key == "dhcw_admin_primary")
+        assert ("person", primary_admin.id, None) in actors
 
-    cs_rows = worker_admin.execute(
-        "SELECT actor_kind, actor_person_id, actor_ref FROM public.change_sets"
-    ).fetchall()
-    assert ("system", None, "seed") in cs_rows
-    primary_admin = next(p for p in result.personas if p.key == "dhcw_admin_primary")
-    assert ("person", primary_admin.id, None) in cs_rows
+        summary_triples = set(
+            session.execute(
+                select(ChangeSummary.entity_type, ChangeSummary.action, ChangeSummary.field)
+            )
+        )
+        assert {
+            ("role", "added", None),
+            ("role_permission", "added", None),
+            ("membership", "added", None),
+            ("invitation", "added", None),
+            ("invitation", "changed", "revoked_at"),
+            ("membership", "changed", "ended_at"),
+        } <= summary_triples
 
-    summary_triples = set(
-        worker_admin.execute(
-            "SELECT entity_type, action, field FROM public.change_summaries"
-        ).fetchall()
-    )
-    assert {
-        ("role", "added", None),
-        ("role_permission", "added", None),
-        ("membership", "added", None),
-        ("invitation", "added", None),
-        ("invitation", "changed", "revoked_at"),
-        ("membership", "changed", "ended_at"),
-    } <= summary_triples
+        audit_actions = set(
+            session.execute(
+                select(
+                    PlatformAuditLog.action, PlatformAuditLog.actor_kind, PlatformAuditLog.actor_ref
+                )
+            )
+        )
+        assert {
+            ("tenant.created", "system", "seed"),
+            ("person.disabled", "system", "seed"),
+        } <= audit_actions
 
-    audit_actions = {
-        (action, actor_kind, actor_ref)
-        for action, actor_kind, actor_ref in worker_admin.execute(
-            "SELECT action, actor_kind, actor_ref FROM public.platform_audit_log"
-        ).fetchall()
-    }
-    assert {
-        ("tenant.created", "system", "seed"),
-        ("person.disabled", "system", "seed"),
-    } <= audit_actions
-
-    # Historical timestamps are chronologically consistent with referenced rows.
-    out_of_order_memberships = worker_admin.execute(
-        "SELECT count(*) FROM public.memberships AS m"
-        " JOIN public.roles AS r ON r.tenant_id = m.tenant_id AND r.id = m.role_id"
-        " WHERE m.created_at < r.created_at"
-    ).fetchone()
-    assert out_of_order_memberships == (0,)
-    out_of_order_invitations = worker_admin.execute(
-        "SELECT count(*) FROM public.invitations AS i"
-        " JOIN public.tenants AS t ON t.id = i.tenant_id"
-        " WHERE i.created_at < t.created_at"
-    ).fetchone()
-    assert out_of_order_invitations == (0,)
-    mismatched_disable_audit = worker_admin.execute(
-        "SELECT count(*) FROM public.platform_audit_log AS a"
-        " JOIN public.people AS p ON p.id = a.target_id"
-        " WHERE a.action = 'person.disabled' AND a.occurred_at <> p.disabled_at"
-    ).fetchone()
-    assert mismatched_disable_audit == (0,)
+        # Historical timestamps are chronologically consistent with referenced rows.
+        out_of_order_memberships = session.scalars(
+            select(func.count())
+            .select_from(Membership)
+            .join(Role, and_(Role.tenant_id == Membership.tenant_id, Role.id == Membership.role_id))
+            .where(Membership.created_at < Role.created_at)
+        ).one()
+        assert out_of_order_memberships == 0
+        out_of_order_invitations = session.scalars(
+            select(func.count())
+            .select_from(Invitation)
+            .join(Tenant, Tenant.id == Invitation.tenant_id)
+            .where(Invitation.created_at < Tenant.created_at)
+        ).one()
+        assert out_of_order_invitations == 0
+        mismatched_disable_audit = session.scalars(
+            select(func.count())
+            .select_from(PlatformAuditLog)
+            .join(Person, Person.id == PlatformAuditLog.target_id)
+            .where(
+                PlatformAuditLog.action == "person.disabled",
+                PlatformAuditLog.occurred_at != Person.disabled_at,
+            )
+        ).one()
+        assert mismatched_disable_audit == 0
 
 
 @pytest.mark.usefixtures("database_url")
@@ -306,8 +306,10 @@ def test_repeated_runs_are_deterministic_and_alternate_seed_varies_generated_dat
     second_snapshot = _snapshot_database(worker_admin)
 
     assert first_result == second_result
-    for table in ORM_TABLES:
-        assert first_snapshot.orm_rows[table] == second_snapshot.orm_rows[table], f"diff in {table}"
+    for model in ORM_MODELS:
+        assert first_snapshot.orm_rows[model] == second_snapshot.orm_rows[model], (
+            model.__tablename__
+        )
     assert first_snapshot.change_sets == second_snapshot.change_sets
     assert first_snapshot.summaries == second_snapshot.summaries
     assert all(row.is_signed_off for row in first_snapshot.change_sets)
@@ -323,10 +325,10 @@ def test_repeated_runs_are_deterministic_and_alternate_seed_varies_generated_dat
     ]
     named_ids = {p.id for p in first_result.personas}
     first_generated_people = [
-        row for row in first_snapshot.orm_rows["people"] if row[0] not in named_ids
+        row for row in first_snapshot.orm_rows[Person] if row[0] not in named_ids
     ]
     other_generated_people = [
-        row for row in other_snapshot.orm_rows["people"] if row[0] not in named_ids
+        row for row in other_snapshot.orm_rows[Person] if row[0] not in named_ids
     ]
     assert first_generated_people != other_generated_people
 
@@ -381,25 +383,25 @@ def test_invitations_store_only_sha256_hashes_and_cli_prints_summary_without_log
     assert revoked_token not in summary_text
     assert expired_token not in summary_text
 
-    stored_hashes = dict(
-        worker_admin.execute("SELECT email, token_hash FROM public.invitations").fetchall()
-    )
+    with harness.admin_session(worker_database) as session:
+        stored_hashes = dict(session.execute(select(Invitation.email, Invitation.token_hash)).all())
     assert set(stored_hashes) == set(expected_tokens)
     for email, raw_token in expected_tokens.items():
         assert stored_hashes[email] == hash_invitation_token(raw_token)
         assert raw_token not in json.dumps(log_line)
 
-    for table in ALL_SEEDED_TABLES:
+    # Raw SQL: `row_to_json` scans every stored column as text, mapped or not.
+    for model in ALL_SEEDED_MODELS:
         rows_text = "\n".join(
             row_text
             for (row_text,) in worker_admin.execute(
                 sql.SQL("SELECT row_to_json(t)::text FROM public.{} AS t").format(
-                    sql.Identifier(table)
+                    sql.Identifier(model.__tablename__)
                 )
             ).fetchall()
         )
         for raw_token in expected_tokens.values():
-            assert raw_token not in rows_text, f"raw token found in {table}"
+            assert raw_token not in rows_text, f"raw token found in {model.__tablename__}"
 
     for persona in NAMED_PERSONAS:
         assert persona.email in summary_text
@@ -423,10 +425,7 @@ def test_non_superuser_refusal_leaves_data_untouched_and_pghostaddr_is_pinned(
     assert raised.value.invalid == [ADMIN_DATABASE_URL]
     [log_line] = lines.read()
     assert log_line["invalid_settings"] == [ADMIN_DATABASE_URL]
-    preserved = worker_admin.execute(
-        "SELECT slug FROM public.tenants WHERE slug = 'keep-me'"
-    ).fetchall()
-    assert preserved == [("keep-me",)]
+    assert harness.count_rows(worker_database, Tenant, Tenant.slug == "keep-me") == 1
 
     # S4 #5 proof: even with PGHOSTADDR set to unroutable TEST-NET-1, full seed targets loopback.
     monkeypatch.setenv("PGHOSTADDR", "192.0.2.1")
@@ -454,10 +453,7 @@ def test_run_seed_enforces_env_and_cloud_run_guards_directly(
     assert raised.value.invalid == ["K_SERVICE"]
     [log_line] = lines.read()
     assert log_line["invalid_settings"] == ["K_SERVICE"]
-    preserved = worker_admin.execute(
-        "SELECT slug FROM public.tenants WHERE slug = 'keep-direct'"
-    ).fetchall()
-    assert preserved == [("keep-direct",)]
+    assert harness.count_rows(worker_database, Tenant, Tenant.slug == "keep-direct") == 1
 
 
 def _bootstrap_factory_tenant(

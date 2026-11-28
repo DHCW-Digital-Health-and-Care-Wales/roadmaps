@@ -60,7 +60,8 @@ from tools.seed.factories import (
 
 SESSION_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000aa")
 
-# Shared probe-table SQL constants (PROBE_TABLE is a test harness constant, never user input).
+# Shared probe-table SQL, raw since the harness's probe table has no model (PROBE_TABLE is a
+# test harness constant, never user input).
 PROBE_INSERT: Final = text(
     f"INSERT INTO {PROBE_TABLE} (tenant_id) VALUES (:tenant_id)"  # noqa: S608 - harness constant
 )

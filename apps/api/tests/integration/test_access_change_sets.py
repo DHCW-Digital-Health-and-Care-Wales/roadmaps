@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 import psycopg
 import pytest
 from psycopg import sql
-from sqlalchemy import select, text
+from sqlalchemy import Text, cast, func, select, text
 from sqlalchemy.exc import DataError, IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -22,6 +22,7 @@ from roadmaps_api.authz import Permission, ShippedRoleKey
 from roadmaps_api.database import session_info
 from roadmaps_api.models import (
     ChangeSet,
+    ChangeSummary,
     Invitation,
     Membership,
     PlatformAuditLog,
@@ -217,13 +218,14 @@ def test_open_write_sign_off_commits_change_set_and_sanitised_summaries(
         } <= changed_fields
 
         # D10: scan EVERY change_summaries row as text — neither email nor token_hash appears.
-        raw_rows = session.execute(
-            text(
-                "SELECT coalesce(old_value::text, '') || coalesce(new_value::text, '')"
-                " FROM public.change_summaries"
+        stored = session.scalars(
+            select(
+                func.concat(
+                    cast(ChangeSummary.old_value, Text), cast(ChangeSummary.new_value, Text)
+                )
             )
-        ).scalars()
-        combined = "\n".join(raw_rows)
+        )
+        combined = "\n".join(stored)
         assert PLANTED_EMAIL not in combined
         assert PLANTED_TOKEN_HASH.hex() not in combined
         assert str(access_env.role_a) in combined
@@ -631,7 +633,8 @@ def test_auth_definer_invitation_purge_delete_is_exempt_from_access_triggers(
     assert owner_del_exc.value.diag.message_primary == "access write requires an open change set"
 
     # Simulated STY-110 90-day retention purge running as roadmaps_auth_definer succeeds
-    # without a change set and writes zero change_summaries (D16).
+    # without a change set and writes zero change_summaries (D16). Raw SQL: the counts read
+    # inside the transaction it rolls back, which a session on another connection cannot see.
     with worker_admin.transaction(force_rollback=True):
         before_summaries = worker_admin.execute(
             "SELECT count(*) FROM public.change_summaries"

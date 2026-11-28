@@ -2,8 +2,8 @@
 
 - **Status**: Active — decomposed from owner answers (2026-11-25: 1a, 2b, 3a, 4a, 5a);
   stories start `Needs grilling` / `Placeholder` and become selectable as each is grilled
-- **Progress**: 6 of 10 terminal; `STY-106` Done, unblocking `STY-104`, `STY-107` and
-  `EPC-025`'s `STY-111` (all awaiting grilling)
+- **Progress**: 6 of 10 terminal; next selectable: `STY-107` (`Proposed`, 2026-11-28;
+  `STY-104`, `STY-109` and `EPC-025`'s `STY-111` still await grilling)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -28,9 +28,6 @@ roadmap and family screens fail cleanly against a stub repository until
 
 - [STY-104](STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md#open-questions) —
   CLI entrypoints, local link format and hosted Cloud Run out-of-band link mechanism
-- [STY-107](STY-107-editor-optional-api-mode-reshaped-auth-client-and-stub-roadmap-repository.md#open-questions) —
-  `VITE_DATA_SOURCE` config behaviour, `AuthClient` shape during dual-mode transition and
-  stub error copy
 - [STY-109](STY-109-editor-sign-in-session-expiry-tenant-switcher-and-account-page-on-the-api.md#open-questions) —
   final UI, routing, E2E, sign-out pending-edits confirmation and new-tab re-sign-in
   return UX (shell, sign-in, Account and session-expiry designs 1A, 2B, 3B, 4A settled in
@@ -90,8 +87,8 @@ Owner answers of 2026-11-25 (EPC-024 decomposition):
 3. **Build-time data-source switch and stub repository** (F2):
    `VITE_DATA_SOURCE=sheets|api` (default `sheets`, leaving GitHub Pages untouched). In
    API mode, `ApiRoadmapRepository` rejects unimplemented roadmap/list calls with a
-   dedicated "not yet available" `AppError` kind so existing screens show their standard
-   error panel cleanly while Account and Members screens work.
+   dedicated `"not-implemented"` `AppError` kind so existing screens show a calm `info`
+   panel cleanly (`STY-107` D11) while Account and Members screens work.
 4. **Just-in-time persona-led UX prototypes before each UI story** (F3; refined 2026-11-26,
    `STY-108` D2–D4, D10): `STY-108` prototypes the Sheets → API app shell shift and
    `STY-109` (Sign-in/refusals/zero-membership, single-tenant authenticated shell &
@@ -119,16 +116,19 @@ coverage, and adding seeder factories under `apps/api/tools/seed/` for every new
 
 ### Dual-mode editor contract
 
-- `VITE_DATA_SOURCE` accepts `"sheets"` (default when unset) or `"api"`.
+- `VITE_DATA_SOURCE` accepts `"sheets"` (default when unset or blank) or `"api"`.
 - In `"sheets"` mode, `VITE_GOOGLE_CLIENT_ID` and `VITE_GOOGLE_SPREADSHEET_ID` remain
   required and behaviour is unchanged.
-- In `"api"` mode, Google Sheets env vars are not required; the editor calls same-origin
-  `/api/v1/*` paths (proxied by Vite locally, ADR-020).
-- `AuthClient` exposes no access token; Sheets token access stays internal between
-  `GoogleAuthClient` and `GoogleSheetsRoadmapRepository` inside `composeApp`.
+- In `"api"` mode, Google Sheets env vars are ignored (`VITE_AUTH_PROVIDER` accepts
+  `"google"` or `"local_mock"`, defaulting to `"google"` when unset or blank;
+  `pnpm editor:dev:api` sets `VITE_DATA_SOURCE=api VITE_AUTH_PROVIDER=local_mock`); the
+  editor calls same-origin `/api/v1/*` paths (proxied by Vite locally, ADR-020).
+- `AuthClient` is discriminated by `mode: "sheets" | "api"` and exposes no access token;
+  Sheets token access stays internal between `GoogleAuthClient` and
+  `GoogleSheetsRoadmapRepository` inside `composeApp`.
 - Stubbed `ApiRoadmapRepository` methods reject with a non-retryable `not-implemented`
-  (name settled in `STY-107`) `AppError` kind with plain English and Welsh copy explaining
-  the feature is not yet available on the API.
+  `AppError` kind rendered as a calm `info` panel in `RoadmapsErrorState` with source-free
+  English and Welsh copy (`STY-107` D11).
 
 ## Stories
 

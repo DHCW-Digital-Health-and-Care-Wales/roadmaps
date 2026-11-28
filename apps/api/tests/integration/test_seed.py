@@ -12,7 +12,7 @@ import os
 import re
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -25,7 +25,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from roadmaps_api.authz import SHIPPED_ROLES, ShippedRoleKey
+from roadmaps_api.authz import SHIPPED_ROLES, Permission, ShippedRoleKey
 from roadmaps_api.database import PERSON_SETTING, TENANT_SETTING, session_info
 from roadmaps_api.migrations import latest_revision
 from roadmaps_api.models import (
@@ -51,15 +51,19 @@ from tools.seed import (
     LOCAL_MOCK_ISSUER,
     NAMED_PERSONAS,
     ChangeSetRequest,
+    IdentityInput,
     InvitationInput,
     MembershipInput,
     PersonInput,
+    RoleInput,
     SessionInput,
     SignInTransactionInput,
     TenantSpec,
+    create_identity,
     create_invitation,
     create_membership,
     create_person_with_identity,
+    create_role,
     create_session,
     create_shipped_roles,
     create_sign_in_transaction,
@@ -655,6 +659,104 @@ def test_seed_factories_are_reusable_directly(
         assert list(session.scalars(select(Tenant.slug))) == ["factory-tenant"]
         assert len(list(session.scalars(select(Role.id)))) == 3
         assert len(list(session.scalars(select(Invitation.id)))) == 1
+
+
+@pytest.mark.usefixtures("database_url")
+def test_factories_make_custom_roles_ended_memberships_extra_identities_and_invitation_states(
+    worker_database: str,
+) -> None:
+    with harness.admin_session(worker_database) as admin_session:
+        tenant, person, roles = _bootstrap_factory_tenant(admin_session, slug="state-tenant")
+        google = create_identity(
+            admin_session,
+            IdentityInput(
+                person_id=person.id,
+                issuer="https://accounts.google.com",
+                subject="google-carys",
+                email="carys.morgan@state-tenant.example",
+                created_at=FIXED_NOW,
+            ),
+        )
+        ended_at = FIXED_NOW + timedelta(days=1)
+        with system_access_change_set(
+            admin_session,
+            tenant.id,
+            ChangeSetRequest.seeded(DEFAULT_SEED, "factory:states"),
+        ):
+            custom = create_role(
+                admin_session,
+                RoleInput(
+                    tenant_id=tenant.id,
+                    name="Tagger",
+                    created_at=FIXED_NOW,
+                    permissions=frozenset({Permission.TAGS_EDIT}),
+                ),
+            )
+            ended = create_membership(
+                admin_session,
+                MembershipInput(
+                    tenant_id=tenant.id,
+                    person_id=person.id,
+                    role_id=custom.id,
+                    created_at=FIXED_NOW,
+                    ended_at=ended_at,
+                ),
+            )
+            pending = InvitationInput(
+                tenant_id=tenant.id,
+                email="pending@state-tenant.example",
+                role_id=roles[ShippedRoleKey.VIEWER].id,
+                raw_token="token-pending",  # noqa: S106 - test fixture token
+                provider="google",
+                invited_by_person_id=person.id,
+                created_at=FIXED_NOW,
+                expires_at=FIXED_NOW + timedelta(days=7),
+            )
+            platform_issued = create_invitation(
+                admin_session,
+                replace(
+                    pending,
+                    email="platform@state-tenant.example",
+                    raw_token="token-platform",  # noqa: S106 - test fixture token
+                    invited_by_person_id=None,
+                    issued_by_platform_execution_id="exec-1",
+                ),
+            )
+            revoked = create_invitation(
+                admin_session,
+                replace(
+                    pending,
+                    email="revoked@state-tenant.example",
+                    raw_token="token-revoked",  # noqa: S106 - test fixture token
+                    revoked_at=ended_at,
+                    revoked_by_person_id=person.id,
+                ),
+            )
+            redeemed = create_invitation(
+                admin_session,
+                replace(
+                    pending,
+                    email="redeemed@state-tenant.example",
+                    raw_token="token-redeemed",  # noqa: S106 - test fixture token
+                    redeemed_at=ended_at,
+                    redeemed_by_person_id=person.id,
+                ),
+            )
+        admin_session.commit()
+
+        assert (google.person_id, google.issuer) == (person.id, "https://accounts.google.com")
+        custom_permissions = admin_session.scalars(
+            select(RolePermission.permission).where(RolePermission.role_id == custom.id)
+        ).all()
+        assert (custom.system_key, custom_permissions) == (None, ["tags:edit"])
+        assert (ended.ended_at, ended.updated_at) == (ended_at, ended_at)
+        assert (
+            platform_issued.provider,
+            platform_issued.invited_by_kind,
+            platform_issued.invited_by_person_id,
+        ) == ("google", "platform_job", None)
+        assert (revoked.revoked_by_kind, revoked.revoked_by_person_id) == ("person", person.id)
+        assert (redeemed.redeemed_at, redeemed.redeemed_by_person_id) == (ended_at, person.id)
 
 
 @pytest.mark.usefixtures("database_url")

@@ -6,7 +6,6 @@ pooled transactions meet whatever an earlier committed transaction left behind.
 
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
 
 import psycopg
 import pytest
@@ -14,6 +13,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session, aliased, selectinload, sessionmaker
 
+from roadmaps_api.authz import Permission, ShippedRoleKey
 from roadmaps_api.database import session_info
 from roadmaps_api.models import (
     ChangeSet,
@@ -22,12 +22,13 @@ from roadmaps_api.models import (
     Invitation,
     Membership,
     Person,
+    PlatformAuditLog,
     Role,
     RolePermission,
     Tenant,
     TenantScope,
 )
-from tests.harness import one_uuid
+from tests import harness, seeding
 
 
 @dataclass(frozen=True)
@@ -52,140 +53,57 @@ class TwoTenantFixture:
 @pytest.fixture
 def two_tenants(
     database_url: str,  # noqa: ARG001 - ensures teardown empties tables
-    worker_admin: psycopg.Connection,
+    worker_database: str,
 ) -> TwoTenantFixture:
     """Seeds two tenants, four people (active, ended, cross-tenant), roles and invitations."""
-    expires_at = datetime.now(UTC) + timedelta(days=7)
-    ended_at = datetime.now(UTC) - timedelta(days=1)
-
-    with worker_admin.transaction():
-        tenant_a = one_uuid(
-            worker_admin,
-            "INSERT INTO tenants (slug, name_en, name_cy) VALUES ('tenant-a', 'Tenant A', 'A')"
-            " RETURNING id",
-        )
-        tenant_b = one_uuid(
-            worker_admin,
-            "INSERT INTO tenants (slug, name_en) VALUES ('tenant-b', 'Tenant B') RETURNING id",
-        )
-        for tenant in (tenant_a, tenant_b):
-            worker_admin.execute(
-                "INSERT INTO tenant_scopes (tenant_id, scope) VALUES (%s, 'access'), (%s, 'lists')",
-                (tenant, tenant),
+    with harness.admin_session(worker_database) as session:
+        tenant_a = seeding.tenant(session, "tenant-a").id
+        tenant_b = seeding.tenant(session, "tenant-b").id
+        person_a_active = seeding.person(session, "A Active")[0].id
+        person_a_ended = seeding.person(session, "A Ended")[0].id
+        person_b_active = seeding.person(session, "B Active")[0].id
+        person_ab = seeding.person(session, "AB Multi")[0].id
+        session.add(
+            PlatformAuditLog(
+                action="tenant.created",
+                actor_kind="platform_job",
+                actor_ref="exec-seed",
+                target_type="tenant",
+                target_id=tenant_a,
             )
-
-        person_a_active = one_uuid(
-            worker_admin, "INSERT INTO people (display_name) VALUES ('A Active') RETURNING id"
-        )
-        person_a_ended = one_uuid(
-            worker_admin, "INSERT INTO people (display_name) VALUES ('A Ended') RETURNING id"
-        )
-        person_b_active = one_uuid(
-            worker_admin, "INSERT INTO people (display_name) VALUES ('B Active') RETURNING id"
-        )
-        person_ab = one_uuid(
-            worker_admin, "INSERT INTO people (display_name) VALUES ('AB Multi') RETURNING id"
         )
 
-        for idx, person in enumerate((person_a_active, person_a_ended, person_b_active, person_ab)):
-            worker_admin.execute(
-                "INSERT INTO identities (person_id, issuer, subject, email)"
-                " VALUES (%s, 'https://accounts.google.com', %s, %s)",
-                (person, f"sub-{idx}", f"user-{idx}@example.org"),
-            )
+        with seeding.access_change_set(session, tenant_a, "seed-a"):
+            role_a = seeding.role(
+                session,
+                tenant_a,
+                "Admin",
+                Permission.MEMBERS_MANAGE,
+                system_key=ShippedRoleKey.ADMIN,
+            ).id
+            membership_a_active = seeding.membership(session, tenant_a, person_a_active, role_a).id
+            membership_a_ended = seeding.membership(
+                session, tenant_a, person_a_ended, role_a, ended_at=seeding.SEED_TIME
+            ).id
+            membership_ab_a = seeding.membership(session, tenant_a, person_ab, role_a).id
+            invitation_a = seeding.invitation(
+                session, tenant_a, role_a, "invite-a@example.org", invited_by=person_a_active
+            ).id
 
-        worker_admin.execute(
-            "INSERT INTO platform_audit_log"
-            " (action, actor_kind, actor_ref, target_type, target_id)"
-            " VALUES ('tenant.created', 'platform_job', 'exec-seed', 'tenant', %s)",
-            (tenant_a,),
-        )
-
-        # Seed Tenant A access data via internal change set.
-        cs_a = one_uuid(
-            worker_admin,
-            "SELECT change_set_id FROM open_access_change_set_internal("
-            " %s, 'migration', 'system', NULL, 'seed', 'seed-a', %s, NULL, NULL)",
-            (tenant_a, b"\x11" * 32),
-        )
-        role_a = one_uuid(
-            worker_admin,
-            "INSERT INTO roles (tenant_id, name, system_key) VALUES (%s, 'Admin', 'admin')"
-            " RETURNING id",
-            (tenant_a,),
-        )
-        worker_admin.execute(
-            "INSERT INTO role_permissions (tenant_id, role_id, permission)"
-            " VALUES (%s, %s, 'members:manage')",
-            (tenant_a, role_a),
-        )
-        membership_a_active = one_uuid(
-            worker_admin,
-            "INSERT INTO memberships (tenant_id, person_id, role_id)"
-            " VALUES (%s, %s, %s) RETURNING id",
-            (tenant_a, person_a_active, role_a),
-        )
-        membership_a_ended = one_uuid(
-            worker_admin,
-            "INSERT INTO memberships (tenant_id, person_id, role_id, ended_at)"
-            " VALUES (%s, %s, %s, %s) RETURNING id",
-            (tenant_a, person_a_ended, role_a, ended_at),
-        )
-        membership_ab_a = one_uuid(
-            worker_admin,
-            "INSERT INTO memberships (tenant_id, person_id, role_id)"
-            " VALUES (%s, %s, %s) RETURNING id",
-            (tenant_a, person_ab, role_a),
-        )
-        invitation_a = one_uuid(
-            worker_admin,
-            "INSERT INTO invitations (tenant_id, email, provider, role_id, token_hash,"
-            " invited_by_kind, invited_by_person_id, expires_at)"
-            " VALUES (%s, 'invite-a@example.org', 'google', %s, %s, 'person', %s, %s)"
-            " RETURNING id",
-            (tenant_a, role_a, b"\xaa" * 32, person_a_active, expires_at),
-        )
-        worker_admin.execute("SELECT sign_off_access_change_set_internal(%s, %s)", (tenant_a, cs_a))
-
-        # Seed Tenant B access data via internal change set.
-        cs_b = one_uuid(
-            worker_admin,
-            "SELECT change_set_id FROM open_access_change_set_internal("
-            " %s, 'migration', 'system', NULL, 'seed', 'seed-b', %s, NULL, NULL)",
-            (tenant_b, b"\x22" * 32),
-        )
-        role_b = one_uuid(
-            worker_admin,
-            "INSERT INTO roles (tenant_id, name, system_key) VALUES (%s, 'Admin', 'admin')"
-            " RETURNING id",
-            (tenant_b,),
-        )
-        worker_admin.execute(
-            "INSERT INTO role_permissions (tenant_id, role_id, permission)"
-            " VALUES (%s, %s, 'members:manage')",
-            (tenant_b, role_b),
-        )
-        membership_b_active = one_uuid(
-            worker_admin,
-            "INSERT INTO memberships (tenant_id, person_id, role_id)"
-            " VALUES (%s, %s, %s) RETURNING id",
-            (tenant_b, person_b_active, role_b),
-        )
-        membership_ab_b = one_uuid(
-            worker_admin,
-            "INSERT INTO memberships (tenant_id, person_id, role_id)"
-            " VALUES (%s, %s, %s) RETURNING id",
-            (tenant_b, person_ab, role_b),
-        )
-        invitation_b = one_uuid(
-            worker_admin,
-            "INSERT INTO invitations (tenant_id, email, provider, role_id, token_hash,"
-            " invited_by_kind, invited_by_person_id, expires_at)"
-            " VALUES (%s, 'invite-b@example.org', 'google', %s, %s, 'person', %s, %s)"
-            " RETURNING id",
-            (tenant_b, role_b, b"\xbb" * 32, person_b_active, expires_at),
-        )
-        worker_admin.execute("SELECT sign_off_access_change_set_internal(%s, %s)", (tenant_b, cs_b))
+        with seeding.access_change_set(session, tenant_b, "seed-b"):
+            role_b = seeding.role(
+                session,
+                tenant_b,
+                "Admin",
+                Permission.MEMBERS_MANAGE,
+                system_key=ShippedRoleKey.ADMIN,
+            ).id
+            membership_b_active = seeding.membership(session, tenant_b, person_b_active, role_b).id
+            membership_ab_b = seeding.membership(session, tenant_b, person_ab, role_b).id
+            invitation_b = seeding.invitation(
+                session, tenant_b, role_b, "invite-b@example.org", invited_by=person_b_active
+            ).id
+        session.commit()
 
     return TwoTenantFixture(
         tenant_a=tenant_a,
@@ -363,7 +281,7 @@ def test_tenant_a_isolates_tenant_b_rows_people_and_identities(
 def test_person_keyed_policies_are_read_only_and_filter_ended_memberships(
     sessions: sessionmaker[Session],
     two_tenants: TwoTenantFixture,
-    worker_admin: psycopg.Connection,
+    worker_database: str,
 ) -> None:
     # Ended member sees themselves and their identity, but zero memberships/tenants/roles (D7).
     with sessions(info=session_info(person_id=two_tenants.person_a_ended)) as session:
@@ -399,27 +317,16 @@ def test_person_keyed_policies_are_read_only_and_filter_ended_memberships(
 
     # Single-tenant member with app.tenant_id unset sees ONLY their own active role
     # and permissions, never another tenant's roles or unheld roles in their own tenant (D7).
-    with worker_admin.transaction():
-        cs_extra = one_uuid(
-            worker_admin,
-            "SELECT change_set_id FROM open_access_change_set_internal("
-            " %s, 'migration', 'system', NULL, 'seed', 'extra-role-a', %s, NULL, NULL)",
-            (two_tenants.tenant_a, b"\x33" * 32),
-        )
-        unheld_role_a = one_uuid(
-            worker_admin,
-            "INSERT INTO roles (tenant_id, name, system_key)"
-            " VALUES (%s, 'Product Lead', 'product_lead') RETURNING id",
-            (two_tenants.tenant_a,),
-        )
-        worker_admin.execute(
-            "INSERT INTO role_permissions (tenant_id, role_id, permission)"
-            " VALUES (%s, %s, 'tags:edit')",
-            (two_tenants.tenant_a, unheld_role_a),
-        )
-        worker_admin.execute(
-            "SELECT sign_off_access_change_set_internal(%s, %s)", (two_tenants.tenant_a, cs_extra)
-        )
+    with harness.admin_session(worker_database) as admin:
+        with seeding.access_change_set(admin, two_tenants.tenant_a, "extra-role-a"):
+            seeding.role(
+                admin,
+                two_tenants.tenant_a,
+                "Product Lead",
+                Permission.TAGS_EDIT,
+                system_key=ShippedRoleKey.PRODUCT_LEAD,
+            )
+        admin.commit()
     with sessions(info=session_info(person_id=two_tenants.person_a_active)) as session:
         assert list(session.scalars(select(Role.id))) == [two_tenants.role_a]
         assert set(session.scalars(select(RolePermission.role_id))) == {two_tenants.role_a}

@@ -31,6 +31,13 @@ type AuthSessionCode =
 export type AuthErrorCode =
   AuthFailureCode | AuthCancellationCode | AuthSessionCode
 
+/**
+ * Why the latest attempt from `expired` didn't succeed: a reconnect abandoned (Sheets'
+ * popup), or, in API mode, a sign-out or a session check that didn't reach an answer.
+ */
+type ExpiredLastError =
+  AuthCancellationCode | "sign-out-failed" | "session-check-failed"
+
 /** A Google Sheets session: it proves access, not identity (ADR-003). */
 interface ConnectedState {
   readonly status: "connected"
@@ -64,10 +71,7 @@ export type AuthState =
   | { readonly status: "connecting" }
   | ConnectedState
   | ApiConnectedState
-  | {
-      readonly status: "expired"
-      readonly lastError?: AuthCancellationCode | "sign-out-failed"
-    }
+  | { readonly status: "expired"; readonly lastError?: ExpiredLastError }
   | { readonly status: "error"; readonly error: AuthFailureCode }
 
 /** The API session a state holds: only an API mode `connected` state has one. */
@@ -117,7 +121,10 @@ export interface ApiAuthClient extends AuthClientBase {
   readonly refreshSession: () => Promise<void>
   /** Extends a `connected` session's idle expiry. */
   readonly extendSession: () => Promise<void>
-  /** Ends this session. A failure other than 401 keeps it, with `sign-out-failed`. */
+  /**
+   * Ends this session. A 401 counts as ended; a person mismatch signs the tab out as any
+   * call's does; any other failure keeps the session, with `sign-out-failed`.
+   */
   readonly signOut: () => Promise<void>
   /** Ends every session of the person, as `signOut` ends this one. */
   readonly signOutAll: () => Promise<void>

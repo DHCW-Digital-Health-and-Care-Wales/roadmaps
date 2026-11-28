@@ -81,5 +81,6 @@ CREATE ON SCHEMA public FROM <definer>` before commit. If `roadmaps_owner` itsel
   (`apps/editor/src/infrastructure/roadmaps-api/`)**: it asserts the confirmed person on a
   signed-in `POST`, reports activity and signs the tab out on `auth.person_mismatch`, so
   `EPC-027`'s repository methods pass it a generated `zod/mini` schema rather than calling
-  `fetch` themselves. In jsdom it needs an absolute URL, which it builds from
+  `fetch` themselves, and encode each path segment built from an ID or slug (it joins
+  `path` as given). In jsdom it needs an absolute URL, which it builds from
   `window.location.origin`.

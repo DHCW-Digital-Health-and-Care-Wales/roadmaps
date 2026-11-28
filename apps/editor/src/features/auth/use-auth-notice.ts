@@ -19,7 +19,7 @@ export type AuthNotice =
   /** API mode: signing out didn't reach the API, so the session may still be live (D9). */
   | { readonly kind: "sign-out-failed"; readonly code: "sign-out-failed" }
   /** API mode: someone else signed in in this browser, so this tab signed out (D8). */
-  | { readonly kind: "signed-out"; readonly code: "person-mismatch" }
+  | { readonly kind: "person-mismatch"; readonly code: "person-mismatch" }
   /**
    * The user's own disconnect (Sheets) or sign-out (API) worked. Connecting needs none:
    * the page itself shows it.
@@ -37,7 +37,13 @@ function failureIn(state: AuthState): AuthNotice | null {
     return { kind: "sign-out-failed", code: "sign-out-failed" }
   }
   if (state.status === "ready" && state.lastError === "person-mismatch") {
-    return { kind: "signed-out", code: "person-mismatch" }
+    return { kind: "person-mismatch", code: "person-mismatch" }
+  }
+  if (
+    state.status === "expired" &&
+    state.lastError === "session-check-failed"
+  ) {
+    return { kind: "failed", code: "session-check-failed" }
   }
   if (state.status === "connected") {
     return state.lastError
@@ -45,6 +51,23 @@ function failureIn(state: AuthState): AuthNotice | null {
       : null
   }
   return connectFailure(state)
+}
+
+/**
+ * The user ending a session, by mode: leaving one of `from` for `ready` with no
+ * `lastError`, which nothing else does. Sheets' disconnect also cancels a popup still
+ * `connecting`; in API mode, `connecting` to `ready` is a sign-in abandoned on the
+ * provider's page.
+ */
+const endings: Record<
+  AuthMode,
+  { readonly from: readonly AuthState["status"][]; readonly code: Confirmation }
+> = {
+  sheets: {
+    from: ["connecting", "connected", "expired"],
+    code: "disconnected",
+  },
+  api: { from: ["connected", "expired"], code: "signed-out" },
 }
 
 /**
@@ -56,15 +79,12 @@ function confirmationOf(
   after: AuthState,
   mode: AuthMode,
 ): Confirmation | null {
-  // Disconnecting is the only way into `ready` from a session without a `lastError`.
-  if (
-    after.status === "ready" &&
+  const { from, code } = endings[mode]
+  return after.status === "ready" &&
     !after.lastError &&
-    ["connecting", "connected", "expired"].includes(before.status)
-  ) {
-    return mode === "api" ? "signed-out" : "disconnected"
-  }
-  return null
+    from.includes(before.status)
+    ? code
+    : null
 }
 
 /**

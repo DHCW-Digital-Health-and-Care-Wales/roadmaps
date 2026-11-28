@@ -420,7 +420,7 @@ describe("the page notice, API mode (STY-107 D8, D9)", () => {
     const alert = main().getByRole("alert")
     expect(alert).toHaveTextContent("Couldn't sign you out")
     expect(alert).toHaveTextContent(
-      "The editor couldn't reach the server, so you're still signed in. Check your internet connection and try again.",
+      "You're still signed in. Try again in a moment.",
     )
     expect(alert).not.toHaveTextContent("reconnect")
     expect(
@@ -449,6 +449,11 @@ describe("the page notice, API mode (STY-107 D8, D9)", () => {
       { status: "error", error: "sign-in-failed" },
       "Signing in couldn't start. Try again in a moment.",
     ],
+    [
+      "a failed check of an expired session",
+      { status: "expired", lastError: "session-check-failed" },
+      "The editor couldn't check whether you're signed in. Check your internet connection and try again.",
+    ],
   ])("announces %s above the page", async (_name, authState, text) => {
     await renderWithProviders({ authMode: "api", authState })
 
@@ -467,6 +472,19 @@ describe("the page notice, API mode (STY-107 D8, D9)", () => {
     await disconnectFromHeader(user)
 
     expect(main().getByRole("note")).toHaveTextContent("Signed out")
+  })
+
+  it("confirms nothing when a sign-in is abandoned, with nobody signed in", async () => {
+    const { authClient } = await renderWithProviders({
+      authMode: "api",
+      authState: { status: "connecting" },
+    })
+
+    act(() => {
+      authClient.setState({ status: "ready" })
+    })
+
+    expect(main().queryByRole("note")).not.toBeInTheDocument()
   })
 
   it("is in Welsh", async () => {

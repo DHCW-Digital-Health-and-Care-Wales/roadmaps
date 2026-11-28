@@ -12,16 +12,16 @@ adapter incrementally (starting with sign-in and optional API mode in EPC-024, m
 and invitations in EPC-025, then roadmaps in EPC-026 and EPC-027).
 
 1. **Adapter.** Build on `apps/editor/src/infrastructure/roadmaps-api/`, which holds
-   `toApiError`: a non-2xx answer as an `AppError`, by the envelope's code, mapped for
-   every code the contract names, else by the status (ADR-017's amendments). Add:
-   - a small HTTP client that uses `fetch`, passes the caller's `signal` through and
-     gives each non-2xx answer to `toApiError`, then checks the signal, which
-     `toApiError` does not; a fetch failure is `network`, and a success whose body
-     can't be parsed `invalid-response`. A write the API refuses because part of what
-     it changes is locked to this account, though the account may change the rest, is
-     `protected` (STY-051): the Sheets client knows Google's by its message, as Google
-     gives it no status of its own; an API gives it a status or a code of its own, or
-     never answers so if it has no such lock;
+   `toApiError` (a non-2xx answer as an `AppError`, by the envelope's code, mapped for
+   every code the contract names, else by the status, ADR-017's amendments) and
+   `createApiHttpClient` (STY-107): each call passes the caller's `signal` through, sends
+   the signed-in person on a signed-in `POST`, maps a fetch failure to `network` and a
+   success that breaks its schema to `invalid-response`, and refuses a path that would
+   leave the route it names, so encode each segment built from an ID. Add:
+   - a status or code for a write the API refuses because part of what it changes is
+     locked to this account, though the account may change the rest: that is
+     `protected` (STY-051). The Sheets client knows Google's by its message, as Google
+     gives it no status of its own; an API that has no such lock never answers so;
    - the generated `zod/mini` schemas of `@roadmaps/api-types` for the responses, which
      only `infrastructure/` may import;
    - `ApiRoadmapRepository implements RoadmapRepository`:
@@ -84,9 +84,9 @@ and invitations in EPC-025, then roadmaps in EPC-026 and EPC-027).
        and rejects with `invalid-data` without a usable one; an API that needs no
        template never does. A lost answer is settled by something only that write
        made, such as a key the client chose, never by the short name or the values;
-   - an export from its `index.ts` barrel. The existing ESLint rules already keep this
-     folder away from React, TanStack and features. Once `composeApp` imports it, remove
-     its temporary entry in `knip.jsonc`.
+   - the stub `ApiRoadmapRepository`'s methods replaced, one by one, behind its export
+     from the `index.ts` barrel. The existing ESLint rules already keep this folder
+     away from React, TanStack and features.
 2. **Contract test.** In `api-roadmap-repository.test.ts`, run the shared contract
    (`apps/editor/src/domain/roadmap/testing/roadmap-repository-contract.ts`) against an MSW fake of
    the API. `api-error.test.ts` holds `toApiError`'s status and code mappings, so
@@ -102,18 +102,16 @@ options?)` seeds the fake with roadmaps, their items, and how a publish's write
    answer so; `failing()` fails every
    request. The Google adapter's test is the worked example.
 3. **Config.** The API shares the editor's origin in every environment (ADR-020), so the
-   adapter calls relative `/api` paths and needs no API address setting: add none to the
-   Zod schema in `apps/editor/src/app/config.ts`, `apps/editor/.env.example` or
-   `apps/editor/.env.production`.
-4. **Swap it in** `composeApp` (`apps/editor/src/app/composition.ts`): construct
-   `ApiRoadmapRepository` instead of `GoogleSheetsRoadmapRepository`, and write a new
-   `AuthClient` adapter for the API's own sign-in. Reshape the port first, in
-   `apps/editor/src/domain/auth/auth-client.ts`: drop `getAccessToken`, since no access
-   token leaves it (ADR-018), and keep `reportUnauthenticated`, which moves the state to
-   `expired` on a 401. Then `connect()` posts the sign-in start for the chosen provider and
-   navigates to the authorisation address it returns, and the signed-in state comes from a
-   "who am I" call. The API keeps the session in an `HttpOnly` cookie, so do not pass a
-   token to `ApiRoadmapRepository`. ADR-018 also requires a state-changing request to name the person the editor believes is signed in. After new-tab re-sign-in, a tab that regains focus re-checks "who am I", and on a different person discards the held form unsent and treats itself as signed out, dropping that session's cached data (_Sessions_ and _The editor_; `STY-107` D10 & D13, `STY-109` S4 & D8). The session warning (STY-017) and the reconnect flow (STY-057) change shape with the port. Draft ADR-018's threat model (`STY-102`) first; local and development sign-in code may proceed in parallel, while owner-recorded DHCW cyber security sign-off gates any hosted deployment and the Google Workspace client or real data (Phase 1) and any hosted Entra registration, credential or issuer (Phase 2; ADR-018 _EPC-024 amendments_). Swap the adapter in the same place.
+   adapter calls relative `/api` paths and needs no API address setting. The build picks
+   the data source: `VITE_DATA_SOURCE=api` (and `VITE_AUTH_PROVIDER`) in
+   `apps/editor/src/app/config.ts`, with Sheets the default until the switch-over flips it.
+4. **Swap it in.** `composeApp` (`apps/editor/src/app/composition.ts`) already wires
+   `ApiAuthClient` and `ApiRoadmapRepository` in API mode (STY-107): the port holds no
+   token, `connect()` posts the sign-in start and navigates to the address it returns, and
+   the signed-in state comes from a "who am I" call. What remains is to replace
+   `ApiRoadmapRepository`'s stub methods (EPC-027), each calling the API through
+   `createApiHttpClient`, which keeps the session in its `HttpOnly` cookie, so pass no
+   token. ADR-018 also requires a state-changing request to name the person the editor believes is signed in. After new-tab re-sign-in, a tab that regains focus re-checks "who am I", and on a different person discards the held form unsent and treats itself as signed out, dropping that session's cached data (_Sessions_ and _The editor_; `STY-107` D10 & D13, `STY-109` S4 & D8). The session warning (STY-017) and the reconnect flow (STY-057) change shape with the port (STY-109). Owner-recorded DHCW cyber security sign-off of ADR-018's threat model (`STY-102`) gates any hosted deployment and the Google Workspace client or real data (Phase 1) and any hosted Entra registration, credential or issuer (Phase 2; ADR-018 _EPC-024 amendments_).
 5. **Copy.** Some strings name the spreadsheet or Google Sheets, because that is what
    users must act on today. Search `apps/editor/src/i18n/locales/en.ts` for "spreadsheet" and
    "Google Sheets", and reword them in `en.ts` and `cy.ts`; no component changes.

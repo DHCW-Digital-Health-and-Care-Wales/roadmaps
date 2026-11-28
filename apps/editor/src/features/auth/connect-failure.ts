@@ -11,15 +11,16 @@ export type ConnectFailure =
   /** The attempt was abandoned, its popup closed or blocked. */
   | { readonly kind: "cancelled"; readonly code: AuthCancellationCode }
 
-const cancellations: ReadonlySet<string> = new Set<AuthCancellationCode>([
-  "popup-closed",
-  "popup-blocked",
-])
+/** Each cancellation code: the type makes a new one fail until it is listed here. */
+const cancellations = {
+  "popup-closed": true,
+  "popup-blocked": true,
+} as const satisfies Record<AuthCancellationCode, true>
 
 function isCancellation(
   code: string | undefined,
 ): code is AuthCancellationCode {
-  return code !== undefined && cancellations.has(code)
+  return code !== undefined && Object.hasOwn(cancellations, code)
 }
 
 /**

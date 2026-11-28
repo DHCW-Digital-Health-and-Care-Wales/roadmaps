@@ -3,7 +3,8 @@
 - Status: Superseded by ADR-018 for the API data source; stands for the Sheets adapter
   until the deployed editor switches to the API (owner, 2026-11-21)
 - Date: 2026-11-10 (amended in STY-003: port in `domain/auth/`, codes split, prompt policy;
-  in STY-017: renewal from `connected`, the clock check on returning to the tab)
+  in STY-017: renewal from `connected`, the clock check on returning to the tab; in
+  STY-107: the token reader leaves the port)
 
 ## Context
 
@@ -92,6 +93,14 @@ needs an OAuth access token with scope `https://www.googleapis.com/auth/spreadsh
   while the session it was sent in is still current: the query client remembers each
   mutation's session (`currentSession`, the connected `expiresAt`) and ignores the 401
   otherwise.
+
+### STY-107 amendments
+
+- **The token reader leaves the port** (STY-107 S2, D5): `AuthClient` has no
+  `getAccessToken()`. `GoogleAuthClient` keeps it, and `composeApp` hands it to the Sheets
+  client alone, so neither the port nor the app's services hold it. The port is now one
+  per mode (`mode: "sheets" | "api"`, ADR-018); the rest of this ADR stands for the
+  Sheets adapter.
 
 ## Consequences
 

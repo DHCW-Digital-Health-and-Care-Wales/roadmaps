@@ -62,7 +62,8 @@ function composeSheets(
  * another person's session (D8).
  */
 function composeApi(config: ApiConfig, queryClient: QueryClient): DataSource {
-  // `authClient` is assigned below, before any request can be sent.
+  // `authClient` is assigned below, before any answer arrives: the callbacks run only on
+  // an answer.
   const http = createApiHttpClient({
     personId: () => authClient.personId(),
     onPersonMismatch: () => {

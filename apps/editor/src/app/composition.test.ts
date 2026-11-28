@@ -5,29 +5,13 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import type { AppServices } from "@/app/providers"
 import { apiSessionOf } from "@/domain/auth/auth-client"
 import { authScopedQueryKey } from "@/features/auth/auth-scoped-queries"
+import { createTestMeResponse } from "@/infrastructure/roadmaps-api/testing/me-response"
 import { server } from "@/test/msw-server"
 
 import { composeApp } from "./composition"
 import { parseConfig } from "./config"
 
-const PERSON_ID = "6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40"
-const HOUR_MS = 60 * 60 * 1000
-
-function meAnswer() {
-  const now = Date.now()
-  return {
-    personId: PERSON_ID,
-    displayName: "Alex Lead",
-    identities: [],
-    memberships: [],
-    session: {
-      idleExpiresAt: new Date(now + HOUR_MS).toISOString(),
-      absoluteExpiresAt: new Date(now + 10 * HOUR_MS).toISOString(),
-      signedInAt: new Date(now - 60_000).toISOString(),
-      provider: "local_mock",
-    },
-  }
-}
+const me = createTestMeResponse()
 
 let services: AppServices | undefined
 
@@ -56,7 +40,9 @@ describe("composeApp, Google Sheets mode (S1, S2)", () => {
 
 describe("composeApp, API mode (S1, D8, D13)", () => {
   async function composeSignedIn() {
-    server.use(http.get("/api/v1/me", () => HttpResponse.json(meAnswer())))
+    server.use(
+      http.get("/api/v1/me", () => HttpResponse.json(createTestMeResponse())),
+    )
     services = composeApp(
       parseConfig({
         VITE_DATA_SOURCE: "api",
@@ -74,7 +60,7 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     const { authClient, roadmapRepository } = await composeSignedIn()
 
     expect(authClient.mode).toBe("api")
-    expect(apiSessionOf(authClient.getSnapshot())?.personId).toBe(PERSON_ID)
+    expect(apiSessionOf(authClient.getSnapshot())?.personId).toBe(me.personId)
     await expect(roadmapRepository.listRoadmaps()).rejects.toMatchObject({
       kind: "not-implemented",
     })
@@ -102,7 +88,7 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
         lastError: "person-mismatch",
       })
     })
-    expect(asserted).toBe(PERSON_ID)
+    expect(asserted).toBe(me.personId)
     expect(
       queryClient.getQueryData([...authScopedQueryKey, "roadmaps"]),
     ).toBeUndefined()

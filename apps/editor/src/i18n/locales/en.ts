@@ -137,8 +137,7 @@ export const en = {
         "The editor couldn't check whether you're signed in. Check your internet connection and try again.",
       "sign-in-failed": "Signing in couldn't start. Try again in a moment.",
       /** Under `auth.signOutFailed`. */
-      "sign-out-failed":
-        "The editor couldn't reach the server, so you're still signed in. Check your internet connection and try again.",
+      "sign-out-failed": "You're still signed in. Try again in a moment.",
       "person-mismatch":
         "Someone else signed in to the editor in this browser, so this tab signed you out.",
     } satisfies Record<AuthErrorCode, string>,

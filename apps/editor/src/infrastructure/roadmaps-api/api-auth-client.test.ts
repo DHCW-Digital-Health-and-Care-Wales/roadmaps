@@ -10,6 +10,7 @@ import {
   type ApiAuthClientOptions,
 } from "./api-auth-client"
 import { ApiError } from "./api-error"
+import { createTestMeResponse } from "./testing/me-response"
 import type { ApiHttpClient, ApiPostOptions } from "./api-http-client"
 
 const NOW = new Date("2026-11-28T09:00:00Z").getTime()
@@ -25,40 +26,7 @@ function iso(ms: number): string {
 }
 
 function me(overrides: Partial<MeResponse> = {}): MeResponse {
-  return {
-    personId: PERSON_ID,
-    displayName: "Alex Lead",
-    identities: [
-      {
-        id: "a1b2c3d4-0000-4000-8000-000000000001",
-        provider: "local_mock",
-        email: "alex@example.test",
-        lastSignInAt: iso(SIGNED_IN_AT),
-        linkedAt: iso(NOW - 100 * MINUTE),
-      },
-    ],
-    memberships: [
-      {
-        tenantId: "a1b2c3d4-0000-4000-8000-000000000002",
-        tenantSlug: "dhcw",
-        nameEn: "Digital Health and Care Wales",
-        nameCy: "Iechyd a Gofal Digidol Cymru",
-        role: {
-          id: "a1b2c3d4-0000-4000-8000-000000000003",
-          name: "Product Lead",
-          systemKey: "product_lead",
-        },
-        permissions: ["roadmaps:edit", "roadmaps:publish"],
-      },
-    ],
-    session: {
-      idleExpiresAt: iso(IDLE_EXPIRES_AT),
-      absoluteExpiresAt: iso(ABSOLUTE_EXPIRES_AT),
-      signedInAt: iso(SIGNED_IN_AT),
-      provider: "local_mock",
-    },
-    ...overrides,
-  }
+  return createTestMeResponse(NOW, overrides)
 }
 
 type Answer = () => unknown
@@ -160,6 +128,24 @@ async function startConnected(options: Partial<ApiAuthClientOptions> = {}) {
 function state(): AuthState {
   if (!client) throw new Error("No client")
   return client.getSnapshot()
+}
+
+/** An answer the test settles later, with another answer, once it has moved on. */
+function deferred() {
+  let settle: (next: Answer) => void = () => undefined
+  const answer: Answer = () =>
+    new Promise((resolve) => {
+      // Settles as `next` does: its value, or what it throws.
+      settle = (next) => {
+        resolve(Promise.resolve().then(next))
+      }
+    })
+  return {
+    answer,
+    settle: (next: Answer) => {
+      settle(next)
+    },
+  }
 }
 
 beforeEach(() => {
@@ -290,64 +276,19 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     },
   )
 
-  it.each<[string, "google" | "local_mock", string, boolean]>([
-    [
-      "Google's https address",
-      "google",
-      "https://accounts.google.com/o/oauth2/v2/auth?x=1",
-      true,
-    ],
-    [
-      "a loopback http address for the mock",
-      "local_mock",
-      "http://localhost:8010/authorize",
-      true,
-    ],
-    [
-      "an IPv6 loopback http address for the mock",
-      "local_mock",
-      "http://[::1]:8010/authorize",
-      true,
-    ],
-    [
-      "an http address for Google",
-      "google",
-      "http://accounts.google.com/auth",
-      false,
-    ],
-    [
-      "a non-loopback http address for the mock",
-      "local_mock",
-      "http://mock.example.test/authorize",
-      false,
-    ],
-    ["a javascript: address", "local_mock", "javascript:alert(1)", false],
-    [
-      "an address with credentials",
-      "google",
-      "https://user:pw@accounts.google.com/auth",
-      false,
-    ],
-    ["no address", "google", "not a url", false],
-  ])(
-    "follows %s only when it is safe",
-    async (_name, provider, authorizationUrl, follows) => {
-      scripted.on("GET", "/me", refusal(401))
-      scripted.on("POST", "/auth/sign-in", () => ({ authorizationUrl }))
-      start({ provider })
-      await settle()
+  it("refuses to leave for an address that isn't safe (D14)", async () => {
+    scripted.on("GET", "/me", refusal(401))
+    scripted.on("POST", "/auth/sign-in", () => ({
+      authorizationUrl: "javascript:alert(1)",
+    }))
+    start()
+    await settle()
 
-      await client?.signIn()
+    await client?.signIn()
 
-      if (follows) {
-        expect(navigate).toHaveBeenCalledWith(authorizationUrl)
-        expect(state()).toEqual({ status: "connecting" })
-      } else {
-        expect(navigate).not.toHaveBeenCalled()
-        expect(state()).toEqual({ status: "error", error: "sign-in-failed" })
-      }
-    },
-  )
+    expect(navigate).not.toHaveBeenCalled()
+    expect(state()).toEqual({ status: "error", error: "sign-in-failed" })
+  })
 
   it("moves to error when the sign-in can't start", async () => {
     scripted.on("GET", "/me", refusal(401))
@@ -375,6 +316,64 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     await settle()
 
     expect(state().status).toBe("connected")
+  })
+
+  it("still leaves for the provider when a session check started before the sign-in answers last", async () => {
+    scripted.on("GET", "/me", refusal(401))
+    start()
+    await settle()
+    const check = deferred()
+    scripted.on("GET", "/me", check.answer)
+    const signIn = deferred()
+    scripted.on("POST", "/auth/sign-in", signIn.answer)
+
+    const checking = client?.refreshSession()
+    await settle()
+    const signingIn = client?.signIn()
+    await settle()
+    check.settle(refusal(401))
+    await checking
+    signIn.settle(() => ({
+      authorizationUrl: "http://127.0.0.1:8010/authorize",
+    }))
+    await signingIn
+
+    expect(navigate).toHaveBeenCalledWith("http://127.0.0.1:8010/authorize")
+  })
+
+  it("returns to ready, with nothing to confirm, when the page comes back from the provider unsigned (401)", async () => {
+    scripted.on("GET", "/me", refusal(401))
+    scripted.on("POST", "/auth/sign-in", () => ({
+      authorizationUrl: "http://127.0.0.1:8010/authorize",
+    }))
+    start()
+    await settle()
+    await client?.signIn()
+
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    )
+    await settle()
+
+    expect(state()).toEqual({ status: "ready" })
+  })
+
+  it("returns to expired, its data kept, when a reconnect comes back from the provider unsigned (401)", async () => {
+    await startConnected()
+    client?.reportUnauthenticated()
+    scripted.on("GET", "/me", refusal(401))
+    scripted.on("POST", "/auth/sign-in", () => ({
+      authorizationUrl: "http://127.0.0.1:8010/authorize",
+    }))
+    await client?.signIn()
+
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    )
+    await settle()
+
+    expect(state()).toEqual({ status: "expired" })
+    expect(onSignOut).not.toHaveBeenCalled()
   })
 })
 
@@ -443,6 +442,97 @@ describe("createApiAuthClient: extending (D10)", () => {
       session: { idleExpiresAt: ABSOLUTE_EXPIRES_AT },
     })
   })
+
+  it("takes an extension the API granted, though the local timer expired the session meanwhile (D14)", async () => {
+    await startConnected()
+    const extend = deferred()
+    scripted.on("POST", "/auth/extend", extend.answer)
+
+    const extending = client?.extendSession()
+    await settle()
+    await vi.advanceTimersByTimeAsync(IDLE_EXPIRES_AT - NOW)
+    expect(state().status).toBe("expired")
+    extend.settle(() => ({
+      idleExpiresAt: iso(IDLE_EXPIRES_AT + 60 * MINUTE),
+      absoluteExpiresAt: iso(ABSOLUTE_EXPIRES_AT),
+    }))
+    await extending
+
+    expect(state()).toMatchObject({
+      status: "connected",
+      expiresAt: IDLE_EXPIRES_AT + 60 * MINUTE,
+      session: { personId: PERSON_ID },
+    })
+  })
+
+  it("counts none of its own session calls as activity: each sets the expiry itself, or ends the session", async () => {
+    await startConnected()
+    scripted.on("POST", "/auth/extend", () => ({
+      idleExpiresAt: iso(IDLE_EXPIRES_AT),
+      absoluteExpiresAt: iso(ABSOLUTE_EXPIRES_AT),
+    }))
+    scripted.on("POST", "/auth/sign-out", () => ({ status: "ok" }))
+
+    await client?.extendSession()
+    await client?.signOut()
+
+    expect(
+      scripted.calls.filter((call) => call.options.activity !== false),
+    ).toEqual([])
+  })
+
+  it("drops a failure a slide outlives, and publishes nothing once capped at the absolute expiry", async () => {
+    await startConnected()
+    scripted.on("POST", "/auth/sign-out", networkFailure)
+    await client?.signOut()
+    expect(state()).toMatchObject({ lastError: "sign-out-failed" })
+
+    vi.setSystemTime(ABSOLUTE_EXPIRES_AT - 30 * MINUTE)
+    client?.noteActivity()
+    expect(state()).toMatchObject({ expiresAt: ABSOLUTE_EXPIRES_AT })
+    expect(state()).not.toHaveProperty("lastError")
+
+    const capped = state()
+    vi.setSystemTime(ABSOLUTE_EXPIRES_AT - 20 * MINUTE)
+    client?.noteActivity()
+    expect(state()).toBe(capped)
+  })
+
+  it.each<[string, () => Promise<void> | undefined]>([
+    [
+      "a session check",
+      () => {
+        scripted.on("GET", "/me", refusal(401))
+        return client?.refreshSession()
+      },
+    ],
+    [
+      "the data source",
+      () => {
+        client?.reportUnauthenticated()
+        return undefined
+      },
+    ],
+  ])(
+    "lets no later extension undo a 401 from %s, which proves the session ended (D14)",
+    async (_name, refuse) => {
+      await startConnected()
+      const extend = deferred()
+      scripted.on("POST", "/auth/extend", extend.answer)
+
+      const extending = client?.extendSession()
+      await settle()
+      await refuse()
+      expect(state().status).toBe("expired")
+      extend.settle(() => ({
+        idleExpiresAt: iso(IDLE_EXPIRES_AT + 60 * MINUTE),
+        absoluteExpiresAt: iso(ABSOLUTE_EXPIRES_AT),
+      }))
+      await extending
+
+      expect(state()).toEqual({ status: "expired" })
+    },
+  )
 })
 
 describe("createApiAuthClient: expiry (D10, D14)", () => {
@@ -472,6 +562,47 @@ describe("createApiAuthClient: expiry (D10, D14)", () => {
     await startConnected()
 
     client?.reportUnauthenticated()
+
+    expect(state()).toEqual({ status: "expired" })
+  })
+
+  it.each([
+    ["a network failure", networkFailure],
+    ["a 5xx", refusal(503)],
+  ])(
+    "keeps an expired session expired, with session-check-failed, after %s",
+    async (_name, answer) => {
+      await startConnected()
+      client?.reportUnauthenticated()
+      scripted.on("GET", "/me", answer)
+
+      await client?.refreshSession()
+
+      expect(state()).toEqual({
+        status: "expired",
+        lastError: "session-check-failed",
+      })
+    },
+  )
+
+  it("keeps an expired session expired when a check finds nobody (401)", async () => {
+    await startConnected()
+    client?.reportUnauthenticated()
+    scripted.on("GET", "/me", refusal(401))
+
+    await client?.refreshSession()
+
+    expect(state()).toEqual({ status: "expired" })
+  })
+
+  it("drops a failure an expired session carried when a check reaches the API and finds nobody (401)", async () => {
+    await startConnected()
+    client?.reportUnauthenticated()
+    scripted.on("GET", "/me", networkFailure, refusal(401))
+    await client?.refreshSession()
+    expect(state()).toMatchObject({ lastError: "session-check-failed" })
+
+    await client?.refreshSession()
 
     expect(state()).toEqual({ status: "expired" })
   })
@@ -632,5 +763,15 @@ describe("createApiAuthClient: another person (D8, D13)", () => {
       status: "connected",
       lastError: "session-check-failed",
     })
+  })
+
+  it("keeps a tab another person signed out signed out, when a later check finds nobody (401)", async () => {
+    await startConnected()
+    client?.notePersonMismatch()
+    scripted.on("GET", "/me", refusal(401))
+
+    await client?.refreshSession()
+
+    expect(state()).toEqual({ status: "ready", lastError: "person-mismatch" })
   })
 })

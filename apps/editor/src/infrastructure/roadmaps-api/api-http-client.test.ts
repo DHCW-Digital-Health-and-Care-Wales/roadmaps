@@ -245,6 +245,18 @@ describe("createApiHttpClient: activity (D10)", () => {
         client.get("/things", zThing),
       () => envelope(401, "auth.unauthenticated"),
     ],
+    [
+      "a success that breaks the contract",
+      (client: ReturnType<typeof clientWith>["client"]) =>
+        client.get("/things", zThing),
+      () => HttpResponse.json({}),
+    ],
+    [
+      "a call that asks for none",
+      (client: ReturnType<typeof clientWith>["client"]) =>
+        client.post("/things", zThing, { activity: false }),
+      () => HttpResponse.json({ name: "x" }),
+    ],
   ])("reports no activity for %s", async (_name, call, answer) => {
     recordThings(answer)
     const { client, onActivity } = clientWith()
@@ -253,4 +265,25 @@ describe("createApiHttpClient: activity (D10)", () => {
 
     expect(onActivity).not.toHaveBeenCalled()
   })
+})
+
+describe("createApiHttpClient: paths", () => {
+  it.each([
+    "/../health",
+    "/me/../auth/sign-out",
+    "//example.test/me",
+    "/me?x=1",
+    "/me#x",
+    "/a\\b",
+  ])(
+    "refuses %s, which would leave the path it names, and sends nothing",
+    async (path) => {
+      const requests = recordThings()
+
+      await expect(clientWith().client.post(path, zThing)).rejects.toThrow(
+        TypeError,
+      )
+      expect(requests).toEqual([])
+    },
+  )
 })

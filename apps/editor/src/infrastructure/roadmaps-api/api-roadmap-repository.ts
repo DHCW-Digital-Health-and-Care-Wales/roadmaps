@@ -1,3 +1,8 @@
+import type { FamilyEdit, FamilyInput } from "@/domain/roadmap/family-changes"
+import type { NewRoadmapInput } from "@/domain/roadmap/new-roadmap"
+import type { PublishedStateChange } from "@/domain/roadmap/published-state"
+import type { Roadmap } from "@/domain/roadmap/roadmap"
+import type { RoadmapChanges } from "@/domain/roadmap/roadmap-changes"
 import type {
   RepositoryReadOptions,
   RoadmapRepository,
@@ -24,7 +29,7 @@ function notImplemented(
 }
 
 /**
- * The roadmap repository in API mode, a stub (EPC-024 D3): every call rejects with
+ * The roadmap repository in API mode, a stub (STY-107 D1): every call rejects with
  * `not-implemented`, so each screen shows its calm "not available yet" panel until
  * EPC-026 and EPC-027 serve roadmaps and lists from the API.
  */
@@ -51,31 +56,31 @@ export class ApiRoadmapRepository implements RoadmapRepository {
 
   publishRoadmapChanges(
     _roadmapId: string,
-    _changes: unknown,
+    _changes: RoadmapChanges,
     options?: RepositoryReadOptions,
   ) {
     return notImplemented("publishRoadmapChanges", options)
   }
 
-  addRoadmap(_input: unknown, options?: RepositoryReadOptions) {
+  addRoadmap(_input: NewRoadmapInput, options?: RepositoryReadOptions) {
     return notImplemented("addRoadmap", options)
   }
 
-  addFamily(_input: unknown, options?: RepositoryReadOptions) {
+  addFamily(_input: FamilyInput, options?: RepositoryReadOptions) {
     return notImplemented("addFamily", options)
   }
 
-  changeFamily(_edit: unknown, options?: RepositoryReadOptions) {
+  changeFamily(_edit: FamilyEdit, options?: RepositoryReadOptions) {
     return notImplemented("changeFamily", options)
   }
 
-  matchRoadmapToLists(_loaded: unknown, options?: RepositoryReadOptions) {
+  matchRoadmapToLists(_loaded: Roadmap, options?: RepositoryReadOptions) {
     return notImplemented("matchRoadmapToLists", options)
   }
 
   setRoadmapPublished(
-    _loaded: unknown,
-    _change: unknown,
+    _loaded: Roadmap,
+    _change: PublishedStateChange,
     options?: RepositoryReadOptions,
   ) {
     return notImplemented("setRoadmapPublished", options)

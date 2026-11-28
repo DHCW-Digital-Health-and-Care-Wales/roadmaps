@@ -126,7 +126,7 @@ export const cy = {
       "sign-in-failed":
         "Doedd dim modd dechrau mewngofnodi. Rhowch gynnig arall arni mewn munud.",
       "sign-out-failed":
-        "Doedd dim modd i'r golygydd gyrraedd y gweinydd, felly rydych wedi mewngofnodi o hyd. Gwiriwch eich cysylltiad â'r rhyngrwyd a rhowch gynnig arall arni.",
+        "Rydych wedi mewngofnodi o hyd. Rhowch gynnig arall arni mewn munud.",
       "person-mismatch":
         "Mewngofnododd rhywun arall i'r golygydd yn y porwr hwn, felly mae'r tab hwn wedi'ch allgofnodi.",
     },

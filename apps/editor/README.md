@@ -126,11 +126,15 @@ interface RoadmapRepository {
 }
 ```
 
-`GoogleSheetsRoadmapRepository` implements it today; `app/composition.ts` creates it and
-hands it to React through `RoadmapRepositoryProvider`. Every implementation must pass the
-shared contract test (`describeRoadmapRepositoryContract`), so swapping data sources is a
-change to the composition root and nothing else. Auth works the same way: the UI uses the
-`AuthClient` port, and only `infrastructure/google-identity/` touches the `google` global.
+`GoogleSheetsRoadmapRepository` implements it, and in API mode `ApiRoadmapRepository`
+stands in, failing each call as not available yet until the API serves roadmaps (EPC-027);
+`app/composition.ts` picks one by `VITE_DATA_SOURCE` and hands it to React through
+`RoadmapRepositoryProvider`. Every implementation that serves roadmaps must pass the
+shared contract test (`describeRoadmapRepositoryContract`; the stub serves none), so
+swapping data sources is a change to the composition root and nothing else. Auth works
+the same way: the UI uses the `AuthClient` port, implemented by
+`infrastructure/google-identity/` (the only code that touches the `google` global) or
+`infrastructure/roadmaps-api/`.
 
 Routing uses hash history (`/roadmaps/#/roadmaps/producta`), so deep links survive a
 reload on GitHub Pages without a 404 fallback (ADR-004).

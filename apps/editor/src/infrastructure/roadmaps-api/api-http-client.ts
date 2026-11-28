@@ -19,6 +19,11 @@ type ApiAccess = "public" | "signed-in"
 interface ApiRequestOptions {
   /** Defaults to `signed-in`. */
   access?: ApiAccess | undefined
+  /**
+   * Whether a success counts as the session's activity (D10). Defaults to a `signed-in`
+   * call's; the auth client's own session calls set the expiry themselves, or end it.
+   */
+  activity?: boolean | undefined
   /** Cancels the request; the promise then rejects with the abort reason. */
   signal?: AbortSignal | undefined
 }
@@ -66,7 +71,12 @@ export function createApiHttpClient({
     method: "GET" | "POST",
     path: string,
     schema: ZodMiniType<T>,
-    { access = "signed-in", signal, body }: ApiPostOptions,
+    {
+      access = "signed-in",
+      activity = access === "signed-in",
+      signal,
+      body,
+    }: ApiPostOptions,
   ): Promise<T> {
     const headers = new Headers({ Accept: "application/json" })
     if (method === "POST" && access === "signed-in") {
@@ -75,9 +85,15 @@ export function createApiHttpClient({
     }
     if (body !== undefined) headers.set("Content-Type", "application/json")
 
+    const url = new URL(API_PATH + path, window.location.origin)
+    // A path names one route: no `..` or `.` segment, empty segment, backslash, query or
+    // fragment, so a segment built from an ID can't steer the call elsewhere.
+    if (/\/\/|\\|[?#]/.test(path) || url.pathname !== API_PATH + path) {
+      throw new TypeError(`Not a Roadmaps API path: ${path}`)
+    }
     let response: Response
     try {
-      response = await fetch(new URL(API_PATH + path, window.location.origin), {
+      response = await fetch(url, {
         method,
         headers,
         body: body === undefined ? null : JSON.stringify(body),
@@ -95,8 +111,6 @@ export function createApiHttpClient({
       if (error.code === "auth.person_mismatch") onPersonMismatch()
       throw error
     }
-    if (access === "signed-in") onActivity()
-
     const parsed = schema.safeParse(
       await response.json().catch(() => undefined),
     )
@@ -105,6 +119,9 @@ export function createApiHttpClient({
         message: `Roadmaps API answer to ${method} ${path} doesn't match its contract`,
       })
     }
+    // Only a success the caller will see: not one it cancelled, nor one it can't read.
+    signal?.throwIfAborted()
+    if (activity) onActivity()
     return parsed.data
   }
 

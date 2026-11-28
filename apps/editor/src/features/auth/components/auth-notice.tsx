@@ -19,7 +19,7 @@ const looks = {
   cancelled: { variant: "info", Icon: InfoIcon },
   "renewal-failed": { variant: "warning", Icon: TriangleAlertIcon },
   "sign-out-failed": { variant: "warning", Icon: TriangleAlertIcon },
-  "signed-out": { variant: "warning", Icon: TriangleAlertIcon },
+  "person-mismatch": { variant: "warning", Icon: TriangleAlertIcon },
   confirmed: { variant: "success", Icon: CircleCheckIcon },
 } satisfies Record<
   Notice["kind"],

@@ -13,11 +13,12 @@ import {
   type AuthErrorCode,
   type AuthState,
 } from "@/domain/auth/auth-client"
-import { AppError, isAppError } from "@/lib/errors"
+import { isAppError } from "@/lib/errors"
 import { createExternalStore } from "@/lib/external-store"
 
 import type { ApiHttpClient } from "./api-http-client"
-import { toApiSession } from "./api-session"
+import { safeAuthorizationUrl } from "./authorization-url"
+import { toApiSession } from "./to-api-session"
 
 /** The API ends a session this long after its last request (ADR-018). */
 const IDLE_TIMEOUT_MS = 60 * 60_000
@@ -75,6 +76,13 @@ export function createApiAuthClient({
   let generation = 0
   /** The latest session check; an older one's answer is ignored. */
   let latestCheck = 0
+  /**
+   * Changes whenever the API proves the session ended (a 401), so an extension sent
+   * before cannot bring it back; the local timer's expiry, only advisory, leaves it (D14).
+   */
+  let provenEnded = 0
+  /** Where an abandoned sign-in returns: `expired` keeps that session's page on screen. */
+  let signInFrom: "ready" | "expired" = "ready"
   let extending = false
   let signingOut = false
   let disposed = false
@@ -113,6 +121,17 @@ export function createApiAuthClient({
     if (state().status === "connected") setState({ status: "expired" })
   }
 
+  /** The API answered 401: the session has ended, whatever the local timer says. */
+  function endedByApi(): void {
+    const current = state()
+    if (current.status !== "connected" && current.status !== "expired") return
+    provenEnded += 1
+    // Plain `expired`: a failure it carried is outlived by the API's answer.
+    if (current.status === "connected" || current.lastError) {
+      setState({ status: "expired" })
+    }
+  }
+
   /** Timers are throttled in background tabs and paused in sleep: check the clock. */
   function expireIfDue(): void {
     const current = state()
@@ -148,7 +167,9 @@ export function createApiAuthClient({
     const isCurrent = () =>
       !disposed && check === latestCheck && started === generation
     try {
-      const session = toApiSession(await http.get("/me", zMeResponse))
+      const session = toApiSession(
+        await http.get("/me", zMeResponse, { activity: false }),
+      )
       if (!isCurrent()) return
       if (
         confirmedPersonId !== null &&
@@ -161,11 +182,18 @@ export function createApiAuthClient({
       }
     } catch (error) {
       if (!isCurrent()) return
+      const { status } = state()
       if (isSignedOutAnswer(error)) {
-        if (state().status === "connected") expire()
-        else setState({ status: confirmedPersonId ? "expired" : "ready" })
-      } else if (state().status === "connected") {
+        // Nobody is signed in: a session ends, an abandoned sign-in returns where it
+        // began, and a tab already signed out stays as it is.
+        if (status === "connected" || status === "expired") endedByApi()
+        else if (status === "connecting") setState({ status: signInFrom })
+        else if (status !== "ready") setState({ status: "ready" })
+      } else if (status === "connected") {
         keepSession("session-check-failed")
+      } else if (status === "expired") {
+        // Kept, with what it holds on screen: the check said nothing about the session.
+        setState({ status: "expired", lastError: "session-check-failed" })
       } else {
         setState({ status: "error", error: "session-check-failed" })
       }
@@ -177,22 +205,27 @@ export function createApiAuthClient({
     if (disposed || !session || extending) return
     extending = true
     const started = generation
+    const proof = provenEnded
     try {
       const extended = await http.post("/auth/extend", zExtendSessionResponse, {
         access: "signed-in",
+        activity: false,
       })
-      const current = apiSessionOf(state())
-      if (started !== generation || !current) return
+      const current = state()
+      // The API extended it: that holds even if the local timer, which is only advisory,
+      // expired it meanwhile (D14), but not over a sign-out, a mismatch or a 401 since.
+      if (started !== generation || proof !== provenEnded) return
+      if (current.status !== "connected" && current.status !== "expired") return
       lastSlideAt = Date.now()
       publishSession({
-        ...current,
+        ...(apiSessionOf(current) ?? session),
         idleExpiresAt: Date.parse(extended.idleExpiresAt),
         absoluteExpiresAt: Date.parse(extended.absoluteExpiresAt),
       })
     } catch (error) {
       // A person mismatch has already signed the tab out.
       if (started !== generation || state().status !== "connected") return
-      if (isSignedOutAnswer(error)) expire()
+      if (isSignedOutAnswer(error)) endedByApi()
       else keepSession("session-check-failed")
     } finally {
       extending = false
@@ -202,6 +235,9 @@ export function createApiAuthClient({
   async function signIn(): Promise<void> {
     const { status } = state()
     if (disposed || status === "initializing" || status === "connecting") return
+    // A session check sent before now must not answer over the sign-in.
+    latestCheck += 1
+    signInFrom = status === "expired" ? "expired" : "ready"
     setState({ status: "connecting" })
     const started = generation
     try {
@@ -236,7 +272,7 @@ export function createApiAuthClient({
       await http.post(
         everywhere ? "/auth/sign-out-all" : "/auth/sign-out",
         zSignOutResponse,
-        { access: "signed-in" },
+        { access: "signed-in", activity: false },
       )
       if (started === generation) signedOut()
     } catch (error) {
@@ -280,7 +316,7 @@ export function createApiAuthClient({
     disconnect() {
       void signOut(false)
     },
-    reportUnauthenticated: expire,
+    reportUnauthenticated: endedByApi,
 
     signIn,
     refreshSession,
@@ -295,15 +331,13 @@ export function createApiAuthClient({
       const now = Date.now()
       if (!session || now - lastSlideAt < ACTIVITY_THROTTLE_MS) return
       lastSlideAt = now
-      const idleExpiresAt = Math.max(
-        session.idleExpiresAt,
-        Math.min(now + IDLE_TIMEOUT_MS, session.absoluteExpiresAt),
+      const idleExpiresAt = Math.min(
+        now + IDLE_TIMEOUT_MS,
+        session.absoluteExpiresAt,
       )
-      const current = state()
-      publishSession(
-        { ...session, idleExpiresAt },
-        current.status === "connected" ? current.lastError : undefined,
-      )
+      if (idleExpiresAt <= session.idleExpiresAt) return
+      // A call just succeeded on the session, so a failure it noted is outlived.
+      publishSession({ ...session, idleExpiresAt })
     },
     dispose() {
       disposed = true
@@ -313,28 +347,4 @@ export function createApiAuthClient({
       window.removeEventListener("pageshow", onPageShow)
     },
   }
-}
-
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"])
-
-/**
- * The provider's sign-in address, if the editor may leave for it: https, or loopback
- * http for the local mock provider, and never one with credentials (D14). Otherwise
- * throws `invalid-response`.
- */
-function safeAuthorizationUrl(value: string, provider: OidcProviderId): string {
-  const url = URL.canParse(value) ? new URL(value) : undefined
-  const allowed =
-    url?.username === "" &&
-    url.password === "" &&
-    (url.protocol === "https:" ||
-      (provider === "local_mock" &&
-        url.protocol === "http:" &&
-        LOOPBACK_HOSTS.has(url.hostname)))
-  if (!allowed) {
-    throw new AppError("invalid-response", {
-      message: "The sign-in address is not one the editor may leave for",
-    })
-  }
-  return value
 }

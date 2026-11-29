@@ -196,8 +196,8 @@ Audited at `1e15420d` (unchanged at `434ed05a`):
 - **`AuthClient` is a union of `SheetsAuthClient | ApiAuthClient` on `mode`; the
   session sits on `ApiConnectedState`** (D5, agent, routine shape): both clients publish
   the shared `AuthState`, whose API `connected` variant alone carries `session`
-  (`apiSessionOf(state)` reads it), so the 25 Sheets `connected` literals in tests stay
-  as they were. `ApiAuthClient` adds `signIn`, `refreshSession`, `extendSession`,
+  (`apiSessionOf(state)` reads it), so the Sheets `connected` literals in tests stay as
+  they were. `ApiAuthClient` adds `signIn`, `refreshSession`, `extendSession`,
   `signOut` and `signOutAll` (D10). `Permission`, `IdentityProvider`, `PersonIdentity`
   and `TenantMembership` are domain types beside `ApiSession`
   (`domain/auth/api-session.ts`); `toApiSession` fails the typecheck when the contract
@@ -210,23 +210,25 @@ Audited at `1e15420d` (unchanged at `434ed05a`):
   1): D9's four codes cover it, so no fifth code was added. A connected session shows the
   existing "Couldn't keep you connected" renewal notice with that reason; an expired one
   stays expired, its page on screen, under a failure notice.
-- **Activity (D10) slides the expiry only after a success the caller sees**: once the
-  answer is parsed and not cancelled, and never for the auth client's own `/me`,
-  `/extend` and sign-out calls, which set or end the session themselves (review round 1).
+- **Activity slides the expiry only after a success the caller sees** (refines D10;
+  agent, review round 1): once the answer is parsed and not cancelled, and never for the
+  auth client's own `/me`, `/extend` and sign-out calls, which set or end the session
+  themselves.
   A slide drops a `lastError` it outlives and publishes nothing once capped at the
   absolute expiry, so a dismissed notice is not brought back by a background call.
 - **A successful `/extend` holds even when the local timer expired the session while it
-  was in flight** (D14, review round 1): local expiry is advisory, so the API's extension
+  was in flight** (refines D10 and D14; agent, review round 1): local expiry is advisory, so the API's extension
   restores `connected`; a sign-out, a mismatch or a 401 meanwhile, which proves the
   session ended, still discards it (review round 2).
-- **A 401 is the API's word** (review round 2): from `connected` or `expired` it leaves a
+- **A 401 is the API's word** (refines D13 and D14; agent, review round 2): from `connected` or `expired` it leaves a
   plain `expired`, dropping a failure that state carried; a sign-in abandoned on the
   provider's page returns to where it began (`expired` keeps that session's page and
   data, `ready` has none); a tab already `ready` stays as it is.
-- **The HTTP client refuses a path that would leave the route it names** (review round
-  2): a `.` or `..` segment, an empty segment, a backslash, a query or a fragment throws
-  a `TypeError` before anything is sent, so a segment built from an ID can't steer a
-  signed-in call. A query, when one is needed, takes its own option.
+- **The HTTP client refuses a path that would leave the route it names** (adds to S3;
+  agent, review round 2): a `.` or `..` segment, an inner empty segment, a backslash, a
+  query or a fragment throws a `TypeError` before anything is sent, so a segment built
+  from an ID can't steer a signed-in call. It takes no query yet: `EPC-027` adds an
+  option for one when a call needs it.
 - **`toApiError` returns an `ApiError` (an `AppError` with the envelope's `code`)** (D8's
   "reads the parsed envelope inside `infrastructure/roadmaps-api/`"): the HTTP client
   checks `code === "auth.person_mismatch"` on it; features still see an `AppError`.
@@ -241,21 +243,21 @@ Audited at `1e15420d` (unchanged at `434ed05a`):
   (agent): otherwise Back from the provider's page leaves the tab stuck connecting. With
   nobody signed in it returns to where the sign-in began, which in API mode confirms
   nothing: only leaving `connected` or `expired` for `ready` is a sign-out (review
-  rounds 1 and 2). A sign-in makes any
-  session check already in flight stale, so its answer cannot cancel the sign-in.
+  rounds 1 and 2). A sign-in makes any session check already in flight stale, so its
+  answer cannot cancel the sign-in.
 - **Test order**: the HTTP client, auth client and stub repository tests were written
-  first and observed red only as missing modules; review rounds 1 and 2's regressions
-  were written first and observed red (11 and 10 tests) before their fixes; `api-error.test.ts`'s `code` assertion
-  was shown red by breaking finished code (12 failed), as were the feature branches in
-  _Scenario evidence_.
-- **An existing test's fake timers no longer fake animation frames**
-  (`auth-notice.test.tsx`, _confirmations clear themselves_): a frame requested on fake
+  first and observed red only as missing modules; each review round's regressions were
+  written first and observed red before their fixes; `api-error.test.ts`'s `code`
+  assertion was shown red by breaking finished code, as were the feature branches in
+  _Scenario evidence_ (the counts are in the PR).
+- **An existing test's fake timers no longer fake animation frames** (agent;
+  `auth-notice.test.tsx`, _confirmations clear themselves_): a frame requested on fake
   timers never runs, and Base UI's shared frame scheduler then waits on it, so no later
   test in the file could open a menu. The new API-mode tests after that block exposed it.
-- **Not in this story**: re-checking `/me` when the tab regains focus, and discarding a
+- **Not in this story** (agent, per ADR-018 and `STY-109` D8): re-checking `/me` when the tab regains focus, and discarding a
   held form on a person mismatch, are `STY-109`'s (ADR-018 Option 15); `refreshSession()`
   is exposed for it.
-- **Left as it was** (review round 1): `apps/editor/AGENTS.md`'s layering line still
+- **Left as it was** (agent, review round 1): `apps/editor/AGENTS.md`'s layering line still
   names only the Google adapters as examples; a guide change is the retrospective's.
 
 ### Contract for dependents
@@ -267,10 +269,11 @@ Audited at `1e15420d` (unchanged at `434ed05a`):
     `refreshSession` from a component needs an accessor `STY-109` adds (the provided
     client is an `ApiAuthClient` when `mode === "api"`).
   - `AuthState` codes: `error` with `session-check-failed` or `sign-in-failed`;
-    `connected` or `expired` with `lastError: "sign-out-failed"`, and `expired` with
-    `lastError: "session-check-failed"`; `ready` with `lastError: "person-mismatch"`.
-    `AuthNotice` kinds `sign-out-failed` and `person-mismatch`, and the confirmation
-    `signed-out` in API mode.
+    `connected` or `expired` with `lastError: "sign-out-failed"` or
+    `"session-check-failed"`; `ready` with `lastError: "person-mismatch"`. `AuthNotice`
+    shows them as the kinds `sign-out-failed`, `renewal-failed` (a connected session's
+    failed check), `failed` (an expired one's) and `person-mismatch`, and confirms a
+    sign-out as `signed-out`.
   - Catalogue keys: `auth.errors.{session-check-failed,sign-in-failed,sign-out-failed,person-mismatch}`,
     `auth.notifications.signed-out`, `auth.signOutFailed`, `roadmaps.notAvailableTitle`,
     `errors.not-implemented`, `roadmaps.writeFailure.not-implemented`.
@@ -279,15 +282,17 @@ Audited at `1e15420d` (unchanged at `434ed05a`):
     the header and start page still say "Connect Google" and "Google connected" in API
     mode; the session warning still says "Stay connected".
   - For its own design: the tab's re-check of `/me` and the held-form discard are its
-    own (ADR-018 Option 15, TM-24), with review notes on both for its grilling; the
-    callback's `returnTo` is not read yet (TM-02); Reconnect and Sign in leave the page,
-    unlike Sheets' popup, so pending edits need saving first once `EPC-027` makes them
-    possible, as they do before a Discard-then-sign-out that fails; and local expiry
+    own (ADR-018 Option 15, TM-24; `STY-109` S4 and D8); the callback's `returnTo` is
+    not read yet (TM-02); Reconnect and Sign in leave the page, unlike Sheets' popup, so
+    once `EPC-027` makes edits possible they need saving first, and Disconnect's
+    "Discard" must not drop them before a sign-out that then fails; and local expiry
     compares the API's times with the browser's clock, so a clock running fast expires
     sessions early.
-  - Test seams: `renderWithProviders({ authMode: "api" })`, `createFakeAuthClient(state,
-{ mode: "api" })`, `createTestApiSession()` and `apiConnected()`
-    (`apps/editor/src/domain/auth/testing/test-api-session.ts`).
+  - Test seams: `renderWithProviders({ authMode: "api" })`,
+    `createFakeAuthClient(state, { mode: "api" })`, `createTestApiSession()` and
+    `apiConnected()` (`apps/editor/src/domain/auth/testing/test-api-session.ts`), and
+    `/me`'s wire answer `createTestMeResponse()`
+    (`apps/editor/src/infrastructure/roadmaps-api/testing/me-response.ts`).
 - **`EPC-027`** replaces `ApiRoadmapRepository`'s stub methods; its calls go through
   `createApiHttpClient` (`get`/`post` with a `zod/mini` schema, `access: "public"` only
   before sign-in), which already asserts the person, reports activity and signs the tab
@@ -296,10 +301,10 @@ Audited at `1e15420d` (unchanged at `434ed05a`):
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `apps/editor/src/app/config.test.ts` (both modes, invalid `VITE_DATA_SOURCE` and `VITE_AUTH_PROVIDER`, Google variables ignored in API mode); `apps/editor/src/app/composition.test.ts` (each mode's wiring); observed `VITE_DATA_SOURCE=api VITE_AUTH_PROVIDER=local_mock vite build` with no Google variables; the existing Sheets suite unchanged                                                                                                                         |
-| S2       | `apps/editor/src/infrastructure/roadmaps-api/api-auth-client.test.ts` (session check, sign-in, extend, expiry, sign-out, person mismatch, and the races and recoveries of review round 1); `composition.test.ts` (`wires the Google client, whose token never leaves the composition root`); `auth-scoped-queries.test.ts` (`currentAuthSession`, D12: red when broken)                                                                                                      |
-| S3       | `apps/editor/src/infrastructure/roadmaps-api/api-http-client.test.ts` (headers, `invalid-response`, envelope, 401, network, abort, mismatch, activity); `authorization-url.test.ts` (D14's address rules); observed run against `pnpm api:dev` with the mock provider: `POST /auth/sign-in` with JSON and no person header (200), bodyless `POST /auth/sign-out` with the person header and no `Content-Type` (200), and a stale tab's sign-out refused `409` and signed out |
-| S4       | `api-roadmap-repository.test.ts` (every method, and abort); `roadmaps-error-state.test.tsx` (each subject, Welsh); `apps/editor/src/app/api-mode.test.tsx` (list, roadmap and families pages); red when the branch or its role is broken (8 failed)                                                                                                                                                                                                                          |
-| D8, D9   | `auth-notice.test.tsx` (_API mode_: sign-out failed, person mismatch, check and sign-in failures, an expired session's failed check, the sign-out confirmation and none for an abandoned sign-in, Welsh), each red when its branch is broken; `connect-failure.test.ts` (session codes are no connect failure: red when broken)                                                                                                                                              |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/editor/src/app/config.test.ts` (both modes, invalid `VITE_DATA_SOURCE` and `VITE_AUTH_PROVIDER`, Google variables ignored in API mode); `apps/editor/src/app/composition.test.ts` (each mode's wiring); observed `VITE_DATA_SOURCE=api VITE_AUTH_PROVIDER=local_mock vite build` with no Google variables; the existing Sheets suite unchanged                                                                                                                                                                                                            |
+| S2       | `apps/editor/src/infrastructure/roadmaps-api/api-auth-client.test.ts` (session check, sign-in, extend, expiry, sign-out, person mismatch, and the races and recoveries of review round 1); `composition.test.ts` (`wires the Google client, whose token never leaves the composition root`); `auth-scoped-queries.test.ts` (`currentAuthSession`, D12: red when broken)                                                                                                                                                                                         |
+| S3       | `apps/editor/src/infrastructure/roadmaps-api/api-http-client.test.ts` (headers, `invalid-response`, envelope, 401, network, abort, mismatch, activity); `authorization-url.test.ts` (D14's address rules); `api-http-client.test.ts` (_paths_: a path that would leave its route is refused); observed run against `pnpm api:dev` with the mock provider: `POST /auth/sign-in` with JSON and no person header (200), bodyless `POST /auth/sign-out` with the person header and no `Content-Type` (200), and a stale tab's sign-out refused `409` and signed out |
+| S4       | `api-roadmap-repository.test.ts` (every method, and abort); `roadmaps-error-state.test.tsx` (each subject, Welsh); `apps/editor/src/app/api-mode.test.tsx` (list, roadmap and families pages); red when the branch or its role is broken                                                                                                                                                                                                                                                                                                                        |
+| D8, D9   | `auth-notice.test.tsx` (_API mode_: sign-out failed, person mismatch, check and sign-in failures, an expired session's failed check, the sign-out confirmation and none for an abandoned sign-in, Welsh), each red when its branch is broken; `connect-failure.test.ts` (session codes are no connect failure: red when broken)                                                                                                                                                                                                                                 |

@@ -2,6 +2,7 @@
 
 - **Status**: Done — optional build-time API mode, a token-free `AuthClient` with
   `ApiAuthClient`, the same-origin API HTTP client and the stub repository
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/357
 - **Type**: Refactor + Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy)
 - **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)

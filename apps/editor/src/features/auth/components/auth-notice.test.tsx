@@ -283,8 +283,9 @@ describe("the page notice (S2: confirmations clear themselves)", () => {
       authState: connected(),
       roadmaps,
     })
-    // Only the dwell's clock: a frame requested on fake timers never runs, and Base UI's
-    // shared frame scheduler then waits on it, so no later test could open a menu.
+    // Only the dwell's clock: jsdom runs animation frames on a Node interval, so faking
+    // `setInterval` while a frame is pending strands them, and no later test could open
+    // a menu.
     vi.useFakeTimers({
       now: Date.now(),
       toFake: ["setTimeout", "clearTimeout", "Date"],

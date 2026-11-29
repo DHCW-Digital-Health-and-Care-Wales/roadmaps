@@ -251,12 +251,13 @@ Audited at `1e15420d` (unchanged at `434ed05a`):
   written first and observed red before their fixes; `api-error.test.ts`'s `code`
   assertion was shown red by breaking finished code, as were the feature branches in
   _Scenario evidence_ (the counts are in the PR).
-- **An existing test's fake timers no longer fake animation frames** (agent;
-  `auth-notice.test.tsx`, _confirmations clear themselves_): a frame requested on fake
-  timers never runs, and Base UI's shared frame scheduler then waits on it, so no later
-  test in the file could open a menu. The new API-mode tests after that block exposed it.
-- **Not in this story** (agent, per ADR-018 and `STY-109` D8): re-checking `/me` when the tab regains focus, and discarding a
-  held form on a person mismatch, are `STY-109`'s (ADR-018 Option 15); `refreshSession()`
+- **An existing test's fake timers fake only the dwell's clock** (agent;
+  `auth-notice.test.tsx`, _confirmations clear themselves_): jsdom runs animation frames
+  on a Node interval, so faking `setInterval` while a frame was pending stranded them, and
+  no later test in the file could open a menu. The new API-mode tests after that block
+  exposed it.
+- **Not in this story** (agent, per ADR-018 and `STY-109` D8): re-checking `/me` when
+  the tab regains focus, and discarding a held form on a person mismatch, are `STY-109`'s (ADR-018 Option 15); `refreshSession()`
   is exposed for it.
 - **Left as it was** (agent, review round 1): `apps/editor/AGENTS.md`'s layering line still
   names only the Google adapters as examples; a guide change is the retrospective's.

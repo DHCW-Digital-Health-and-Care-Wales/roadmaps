@@ -1,7 +1,11 @@
 import { useLocation } from "@tanstack/react-router"
 import { useCallback, useState } from "react"
 
-import type { AuthErrorCode, AuthState } from "@/domain/auth/auth-client"
+import type {
+  AuthErrorCode,
+  AuthMode,
+  AuthState,
+} from "@/domain/auth/auth-client"
 
 import { type ConnectFailure, connectFailure } from "./connect-failure"
 import { useAuth } from "./use-auth"
@@ -12,13 +16,35 @@ export type AuthNotice =
   | ConnectFailure
   /** "Stay connected" didn't work. The session carries on until it ends. */
   | { readonly kind: "renewal-failed"; readonly code: AuthErrorCode }
-  /** The user's own disconnect worked. Connecting needs none: the page itself shows it. */
-  | { readonly kind: "confirmed"; readonly code: "disconnected" }
+  /** API mode: signing out didn't reach the API, so the session may still be live (D9). */
+  | { readonly kind: "sign-out-failed"; readonly code: "sign-out-failed" }
+  /** API mode: someone else signed in in this browser, so this tab signed out (D8). */
+  | { readonly kind: "person-mismatch"; readonly code: "person-mismatch" }
+  /**
+   * The user's own disconnect (Sheets) or sign-out (API) worked. Connecting needs none:
+   * the page itself shows it.
+   */
+  | { readonly kind: "confirmed"; readonly code: "disconnected" | "signed-out" }
 
 type Confirmation = Extract<AuthNotice, { kind: "confirmed" }>["code"]
 
 /** A failure the state still carries: it lasts until the next attempt or expiry. */
 function failureIn(state: AuthState): AuthNotice | null {
+  if (
+    (state.status === "connected" || state.status === "expired") &&
+    state.lastError === "sign-out-failed"
+  ) {
+    return { kind: "sign-out-failed", code: "sign-out-failed" }
+  }
+  if (state.status === "ready" && state.lastError === "person-mismatch") {
+    return { kind: "person-mismatch", code: "person-mismatch" }
+  }
+  if (
+    state.status === "expired" &&
+    state.lastError === "session-check-failed"
+  ) {
+    return { kind: "failed", code: "session-check-failed" }
+  }
   if (state.status === "connected") {
     return state.lastError
       ? { kind: "renewal-failed", code: state.lastError }
@@ -28,22 +54,37 @@ function failureIn(state: AuthState): AuthNotice | null {
 }
 
 /**
+ * The user ending a session, by mode: leaving one of `from` for `ready` with no
+ * `lastError`, which nothing else does. Sheets' disconnect also cancels a popup still
+ * `connecting`; in API mode, `connecting` to `ready` is a sign-in abandoned on the
+ * provider's page.
+ */
+const endings: Record<
+  AuthMode,
+  { readonly from: readonly AuthState["status"][]; readonly code: Confirmation }
+> = {
+  sheets: {
+    from: ["connecting", "connected", "expired"],
+    code: "disconnected",
+  },
+  api: { from: ["connected", "expired"], code: "signed-out" },
+}
+
+/**
  * The confirmation a transition deserves: the user ended a session. Connecting, a
  * renewal (`connected` to `connected`) and an expiry confirm nothing (STY-056 D3).
  */
 function confirmationOf(
   before: AuthState,
   after: AuthState,
+  mode: AuthMode,
 ): Confirmation | null {
-  // Disconnecting is the only way into `ready` from a session without a `lastError`.
-  if (
-    after.status === "ready" &&
+  const { from, code } = endings[mode]
+  return after.status === "ready" &&
     !after.lastError &&
-    ["connecting", "connected", "expired"].includes(before.status)
-  ) {
-    return "disconnected"
-  }
-  return null
+    from.includes(before.status)
+    ? code
+    : null
 }
 
 /**
@@ -62,7 +103,7 @@ export function useAuthNotice(): {
   readonly version: number
   readonly dismiss: () => void
 } {
-  const { state } = useAuth()
+  const { mode, state } = useAuth()
   const pathname = useLocation({ select: (location) => location.pathname })
   const [seen, setSeen] = useState(state)
   const [seenPathname, setSeenPathname] = useState(pathname)
@@ -79,7 +120,7 @@ export function useAuthNotice(): {
   if (seen !== state) {
     setSeen(state)
     setVersion(version + 1)
-    const code = confirmationOf(seen, state)
+    const code = confirmationOf(seen, state, mode)
     setConfirmation(code ? { state, code } : null)
   }
   if (seenPathname !== pathname) {

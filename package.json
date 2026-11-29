@@ -15,6 +15,7 @@
   },
   "scripts": {
     "editor:dev": "pnpm --filter @roadmaps/editor dev",
+    "editor:dev:api": "pnpm --filter @roadmaps/editor dev:api",
     "editor:build": "pnpm --filter @roadmaps/editor build",
     "editor:preview": "pnpm --filter @roadmaps/editor preview",
     "editor:typecheck": "pnpm --filter @roadmaps/editor typecheck",

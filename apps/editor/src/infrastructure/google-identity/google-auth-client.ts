@@ -1,9 +1,9 @@
 import type {
   AuthCancellationCode,
-  AuthClient,
   AuthErrorCode,
   AuthFailureCode,
   AuthState,
+  SheetsAuthClient,
 } from "@/domain/auth/auth-client"
 import { createExternalStore } from "@/lib/external-store"
 
@@ -30,7 +30,13 @@ export interface GoogleAuthClientOptions {
   onDisconnect?: (() => void) | undefined
 }
 
-export interface GoogleAuthClient extends AuthClient {
+export interface GoogleAuthClient extends SheetsAuthClient {
+  /**
+   * The token while `connected` and unexpired, otherwise `null`. Only the composition root
+   * reads it, handing it to the Sheets client: it never reaches the UI. Never store or log
+   * it.
+   */
+  readonly getAccessToken: () => string | null
   /**
    * Stops the expiry timer, forgets the token and freezes the state, so that late Google
    * callbacks and script loads are ignored. For tests and HMR; it does not revoke access.
@@ -193,6 +199,7 @@ export function createGoogleAuthClient({
   void initialize()
 
   return {
+    mode: "sheets",
     getSnapshot: state,
     subscribe: store.subscribe,
 

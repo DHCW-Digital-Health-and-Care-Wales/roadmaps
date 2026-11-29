@@ -126,11 +126,15 @@ interface RoadmapRepository {
 }
 ```
 
-`GoogleSheetsRoadmapRepository` implements it today; `app/composition.ts` creates it and
-hands it to React through `RoadmapRepositoryProvider`. Every implementation must pass the
-shared contract test (`describeRoadmapRepositoryContract`), so swapping data sources is a
-change to the composition root and nothing else. Auth works the same way: the UI uses the
-`AuthClient` port, and only `infrastructure/google-identity/` touches the `google` global.
+`GoogleSheetsRoadmapRepository` implements it, and in API mode `ApiRoadmapRepository`
+stands in, failing each call as not available yet until the API serves roadmaps (EPC-027);
+`app/composition.ts` picks one by `VITE_DATA_SOURCE` and hands it to React through
+`RoadmapRepositoryProvider`. Every implementation that serves roadmaps must pass the
+shared contract test (`describeRoadmapRepositoryContract`; the stub serves none), so
+swapping data sources is a change to the composition root and nothing else. Auth works
+the same way: the UI uses the `AuthClient` port, implemented by
+`infrastructure/google-identity/` (the only code that touches the `google` global) or
+`infrastructure/roadmaps-api/`.
 
 Routing uses hash history (`/roadmaps/#/roadmaps/producta`), so deep links survive a
 reload on GitHub Pages without a 404 fallback (ADR-004).
@@ -153,6 +157,11 @@ pnpm install --frozen-lockfile                       # from here on, the reposit
 cp apps/editor/.env.example apps/editor/.env.local   # required: dev does not read .env.production
 pnpm editor:dev                                      # http://localhost:5173
 ```
+
+`pnpm editor:dev:api` runs the editor in API mode instead, with the local mock sign-in:
+start the API first (`pnpm api:dev`, [its README](../api/README.md)), which the dev server
+proxies at `/api`, and open the editor on `localhost`, not `127.0.0.1`. Until the API
+serves roadmaps, their screens say they aren't available yet.
 
 `pnpm editor:build && pnpm editor:preview` serves the production build at
 <http://localhost:4173>. Both
@@ -195,8 +204,10 @@ variable.
 
 | Variable                     | Purpose                                                                           | Where it is set                                                                   |
 | ---------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `VITE_GOOGLE_CLIENT_ID`      | OAuth client ID (`….apps.googleusercontent.com`)                                  | `.env.production` (committed, used by builds); `.env.local` for `pnpm editor:dev` |
-| `VITE_GOOGLE_SPREADSHEET_ID` | The spreadsheet to read: the `<ID>` in `docs.google.com/spreadsheets/d/<ID>/edit` | same                                                                              |
+| `VITE_DATA_SOURCE`           | Optional: `sheets` (the default, when unset or blank) or `api`                    | `pnpm editor:dev:api` sets `api`; shell for an API-mode build                     |
+| `VITE_AUTH_PROVIDER`         | Optional, API mode only: `google` (the default) or `local_mock`                   | `pnpm editor:dev:api` sets `local_mock`                                           |
+| `VITE_GOOGLE_CLIENT_ID`      | Sheets mode: OAuth client ID (`….apps.googleusercontent.com`)                     | `.env.production` (committed, used by builds); `.env.local` for `pnpm editor:dev` |
+| `VITE_GOOGLE_SPREADSHEET_ID` | Sheets mode: the `<ID>` in `docs.google.com/spreadsheets/d/<ID>/edit`             | same                                                                              |
 | `VITE_FEEDBACK_URL`          | Optional `https://` address for the phase banner's feedback link; none when unset | `.env.production` or `.env.local`                                                 |
 | `VITE_REPOSITORY_URL`        | Optional `https://` address for the footer's repository link; none when unset     | `.env.production` or `.env.local`                                                 |
 | `VITE_BASE_PATH`             | Optional build-time override of the URL base path, e.g. `/preview/`               | shell / CI                                                                        |

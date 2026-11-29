@@ -121,10 +121,20 @@ export const cy = {
       "popup-closed": "Caewyd ffenestr Google cyn i'r cysylltu orffen.",
       "popup-blocked":
         "Mae eich porwr wedi rhwystro ffenestr Google. Caniatewch ffenestri naid ar gyfer y wefan hon a rhowch gynnig arall arni.",
+      "session-check-failed":
+        "Doedd dim modd i'r golygydd wirio a ydych wedi mewngofnodi. Gwiriwch eich cysylltiad â'r rhyngrwyd a rhowch gynnig arall arni.",
+      "sign-in-failed":
+        "Doedd dim modd dechrau mewngofnodi. Rhowch gynnig arall arni mewn munud.",
+      "sign-out-failed":
+        "Rydych wedi mewngofnodi o hyd. Rhowch gynnig arall arni mewn munud.",
+      "person-mismatch":
+        "Mewngofnododd rhywun arall i'r golygydd yn y porwr hwn, felly mae'r tab hwn wedi'ch allgofnodi.",
     },
     notifications: {
       disconnected: "Wedi datgysylltu o Google",
+      "signed-out": "Wedi allgofnodi",
     },
+    signOutFailed: "Doedd dim modd eich allgofnodi",
     renewal: {
       failed: "Doedd dim modd cadw eich cysylltiad",
       reconnectLater:
@@ -275,6 +285,7 @@ export const cy = {
     },
     loadFailed: "Doedd dim modd llwytho eich mapiau trywydd",
     refreshFailed: "Doedd dim modd adnewyddu eich mapiau trywydd",
+    notAvailableTitle: "Ddim ar gael eto",
     expired: {
       title: "Mae eich sesiwn wedi dod i ben",
       description:
@@ -825,6 +836,7 @@ export const cy = {
       "invalid-response": "Roedd yr ateb mewn fformat annisgwyl.",
       "invalid-data":
         "Dydy'r rhestr teuluoedd ddim yn y fformat disgwyliedig yn y daenlen. Gofynnwch i berchennog y daenlen ei gwirio.",
+      "not-implemented": "Does dim modd newid hyn yma eto.",
       unknown: "Aeth rhywbeth o'i le. Rhowch gynnig arall arni.",
       publish: {
         "not-found": "Dydy'r map trywydd hwn ddim wedi'i restru mwyach.",
@@ -997,6 +1009,7 @@ export const cy = {
     "invalid-response": "Roedd data'r mapiau trywydd mewn fformat annisgwyl.",
     "invalid-data":
       "Nid yw'r rhestr o fapiau trywydd yn y daenlen yn y fformat disgwyliedig. Gofynnwch i berchennog y daenlen ei gwirio.",
+    "not-implemented": "Dydy'r rhan hon o'r golygydd ddim ar gael eto.",
     unknown: "Aeth rhywbeth o'i le. Rhowch gynnig arall arni.",
   },
   notFound: {

@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query"
 
-import type { AuthClient } from "@/domain/auth/auth-client"
+import { apiSessionOf, type AuthClient } from "@/domain/auth/auth-client"
 
 /**
  * Root of every query key whose data was fetched with the user's authorisation. Feature
@@ -15,14 +15,20 @@ export function removeAuthScopedQueries(queryClient: QueryClient): void {
 }
 
 /**
- * The session's identity, for the query client's `currentSession`: each connect or
- * renewal (a new token) gives a new one, and there is none while not connected.
+ * The session's identity, for the query client's `currentSession`, and none while not
+ * connected. In Sheets mode each connect or renewal (a new token) gives a new one. In API
+ * mode it is the person and their sign-in, which an extension or activity sliding
+ * `expiresAt` leaves alone, so a write's 401 after either still expires the session (D12).
  */
 export function currentAuthSession(
   authClient: Pick<AuthClient, "getSnapshot">,
-): number | null {
+): number | string | null {
   const snapshot = authClient.getSnapshot()
-  return snapshot.status === "connected" ? snapshot.expiresAt : null
+  if (snapshot.status !== "connected") return null
+  const session = apiSessionOf(snapshot)
+  return session
+    ? `${session.personId}:${String(session.signedInAt)}`
+    : snapshot.expiresAt
 }
 
 /**

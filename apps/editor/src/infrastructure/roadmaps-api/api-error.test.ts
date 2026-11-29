@@ -1,7 +1,7 @@
 import type { ErrorCode } from "@roadmaps/api-types"
 import { describe, expect, it } from "vitest"
 
-import type { AppErrorKind } from "@/lib/errors"
+import { AppError, type AppErrorKind } from "@/lib/errors"
 
 import { toApiError } from "./api-error"
 
@@ -50,7 +50,8 @@ describe("toApiError", () => {
     async (code, [status, kind, retryable]) => {
       const error = await toApiError(envelope(status, code))
 
-      expect(error).toMatchObject({ kind, retryable, status })
+      expect(error).toMatchObject({ kind, retryable, status, code })
+      expect(error).toBeInstanceOf(AppError)
       expect(error.message).toContain(code)
     },
   )
@@ -162,6 +163,7 @@ describe("toApiError", () => {
       const error = await toApiError(answered)
 
       expect(error).toMatchObject({ kind, retryable, status: answered.status })
+      expect(error.code).toBeUndefined()
     },
   )
 

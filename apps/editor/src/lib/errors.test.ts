@@ -22,6 +22,7 @@ describe("AppError", () => {
     ["network", true],
     ["invalid-response", false],
     ["invalid-data", false],
+    ["not-implemented", false],
     ["unknown", false],
   ])("defaults %s to retryable=%s", (kind, retryable) => {
     expect(new AppError(kind).retryable).toBe(retryable)

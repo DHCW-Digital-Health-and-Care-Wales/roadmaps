@@ -1,0 +1,148 @@
+import type { ZodMiniType } from "zod/mini"
+
+import { AppError } from "@/lib/errors"
+
+import { toApiError } from "./api-error"
+
+/** The API's routes, on the editor's own origin (ADR-020): there is no API address. */
+const API_PATH = "/api/v1"
+
+/** The header carrying the person the editor believes is signed in (ADR-018, STY-105 D5). */
+const PERSON_HEADER = "X-Roadmaps-Person-Id"
+
+/**
+ * `public` for a call made before anyone is signed in (starting a sign-in), which asserts
+ * no person and is no activity; `signed-in` for every other.
+ */
+type ApiAccess = "public" | "signed-in"
+
+interface ApiRequestOptions {
+  /** Defaults to `signed-in`. */
+  access?: ApiAccess | undefined
+  /**
+   * Whether a success counts as the session's activity (D10). Defaults to a `signed-in`
+   * call's; the auth client's own session calls set the expiry themselves, or end it.
+   */
+  activity?: boolean | undefined
+  /** Cancels the request; the promise then rejects with the abort reason. */
+  signal?: AbortSignal | undefined
+}
+
+export interface ApiPostOptions extends ApiRequestOptions {
+  /** Sent as JSON. A bodyless POST sends no `Content-Type` (D14). */
+  body?: unknown
+}
+
+export interface ApiHttpClientOptions {
+  /** The person the editor believes is signed in, or `null` while it knows none. */
+  personId: () => string | null
+  /** The API refused a call for asserting another person (`auth.person_mismatch`, D8). */
+  onPersonMismatch: () => void
+  /** A signed-in call succeeded, so the API counted it as the session's activity (D10). */
+  onActivity: () => void
+}
+
+/** The editor's calls to its API, as `AppError`s on failure (ADR-017 _Errors_). */
+export interface ApiHttpClient {
+  get<T>(
+    path: string,
+    schema: ZodMiniType<T>,
+    options?: ApiRequestOptions,
+  ): Promise<T>
+  post<T>(
+    path: string,
+    schema: ZodMiniType<T>,
+    options?: ApiPostOptions,
+  ): Promise<T>
+}
+
+/**
+ * Calls `/api/v1` on the editor's origin with `fetch`'s defaults (`cors` mode, same-origin
+ * credentials), so the session cookie goes with each call and the person header is never
+ * dropped. A POST asserts the signed-in person (D4); the API's own answers are parsed with
+ * the generated schemas, its refusals through `toApiError`.
+ */
+export function createApiHttpClient({
+  personId,
+  onPersonMismatch,
+  onActivity,
+}: ApiHttpClientOptions): ApiHttpClient {
+  async function send<T>(
+    method: "GET" | "POST",
+    path: string,
+    schema: ZodMiniType<T>,
+    {
+      access = "signed-in",
+      activity = access === "signed-in",
+      signal,
+      body,
+    }: ApiPostOptions,
+  ): Promise<T> {
+    const headers = new Headers({ Accept: "application/json" })
+    if (method === "POST" && access === "signed-in") {
+      const person = personId()
+      if (person !== null) headers.set(PERSON_HEADER, person)
+    }
+    if (body !== undefined) headers.set("Content-Type", "application/json")
+
+    const url = new URL(API_PATH + path, window.location.origin)
+    // A path names one route: no `..` or `.` segment, empty segment, backslash, query or
+    // fragment, so a segment built from an ID can't steer the call elsewhere.
+    if (/\/\/|\\|[?#]/.test(path) || url.pathname !== API_PATH + path) {
+      throw new TypeError(`Not a Roadmaps API path: ${path}`)
+    }
+    let response: Response
+    try {
+      response = await fetch(url, {
+        method,
+        headers,
+        body: body === undefined ? null : JSON.stringify(body),
+        signal: signal ?? null,
+      })
+    } catch (error) {
+      throw new AppError("network", {
+        message: "Roadmaps API request did not complete",
+        cause: error,
+      })
+    }
+
+    if (!response.ok) {
+      const error = await toApiError(response)
+      if (error.code === "auth.person_mismatch") onPersonMismatch()
+      throw error
+    }
+    const parsed = schema.safeParse(
+      await response.json().catch(() => undefined),
+    )
+    if (!parsed.success) {
+      throw new AppError("invalid-response", {
+        message: `Roadmaps API answer to ${method} ${path} doesn't match its contract`,
+      })
+    }
+    // Only a success the caller will see: not one it cancelled, nor one it can't read.
+    signal?.throwIfAborted()
+    if (activity) onActivity()
+    return parsed.data
+  }
+
+  async function sendCancellable<T>(
+    method: "GET" | "POST",
+    path: string,
+    schema: ZodMiniType<T>,
+    options: ApiPostOptions,
+  ): Promise<T> {
+    try {
+      return await send(method, path, schema, options)
+    } finally {
+      // Cancellation overrides any outcome: reject with the caller's abort reason.
+      options.signal?.throwIfAborted()
+    }
+  }
+
+  return {
+    get: (path, schema, options = {}) =>
+      sendCancellable("GET", path, schema, options),
+    post: (path, schema, options = {}) =>
+      sendCancellable("POST", path, schema, options),
+  }
+}

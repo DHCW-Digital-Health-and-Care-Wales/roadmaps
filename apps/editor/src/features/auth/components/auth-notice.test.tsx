@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { AuthState } from "@/domain/auth/auth-client"
+import { apiConnected } from "@/domain/auth/testing/test-api-session"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { disconnectFromHeader } from "@/features/auth/testing/account-menu"
 import { renderWithProviders } from "@/test/render-with-providers"
@@ -282,7 +283,13 @@ describe("the page notice (S2: confirmations clear themselves)", () => {
       authState: connected(),
       roadmaps,
     })
-    vi.useFakeTimers({ now: Date.now() })
+    // Only the dwell's clock: jsdom runs animation frames on a Node interval, so faking
+    // `setInterval` while a frame is pending strands them, and no later test could open
+    // a menu.
+    vi.useFakeTimers({
+      now: Date.now(),
+      toFake: ["setTimeout", "clearTimeout", "Date"],
+    })
     act(() => {
       setup.authClient.setState({ status: "ready" })
     })
@@ -399,5 +406,97 @@ describe("the page notice (S2: confirmations clear themselves)", () => {
           alert.textContent.includes("blocked the Google window"),
         ),
     ).toBe(true)
+  })
+})
+
+describe("the page notice, API mode (STY-107 D8, D9)", () => {
+  it("says a sign-out didn't happen, over a session that carries on", async () => {
+    const session = apiConnected()
+    await renderWithProviders({
+      authMode: "api",
+      authState: { ...session, lastError: "sign-out-failed" },
+      roadmaps,
+    })
+
+    const alert = main().getByRole("alert")
+    expect(alert).toHaveTextContent("Couldn't sign you out")
+    expect(alert).toHaveTextContent(
+      "You're still signed in. Try again in a moment.",
+    )
+    expect(alert).not.toHaveTextContent("reconnect")
+    expect(
+      await main().findByRole("link", { name: "Product A roadmap" }),
+    ).toBeInTheDocument()
+  })
+
+  it.each<[string, AuthState, string]>([
+    [
+      "a sign-out that failed after expiry",
+      { status: "expired", lastError: "sign-out-failed" },
+      "Couldn't sign you out",
+    ],
+    [
+      "another person's sign-in",
+      { status: "ready", lastError: "person-mismatch" },
+      "Someone else signed in to the editor in this browser, so this tab signed you out.",
+    ],
+    [
+      "a session check that failed",
+      { status: "error", error: "session-check-failed" },
+      "The editor couldn't check whether you're signed in. Check your internet connection and try again.",
+    ],
+    [
+      "a sign-in that couldn't start",
+      { status: "error", error: "sign-in-failed" },
+      "Signing in couldn't start. Try again in a moment.",
+    ],
+    [
+      "a failed check of an expired session",
+      { status: "expired", lastError: "session-check-failed" },
+      "The editor couldn't check whether you're signed in. Check your internet connection and try again.",
+    ],
+  ])("announces %s above the page", async (_name, authState, text) => {
+    await renderWithProviders({ authMode: "api", authState })
+
+    // The notice comes first: an expired session's page has its own alert below.
+    expect(main().getAllByRole("alert")[0]).toHaveTextContent(text)
+  })
+
+  it("confirms a sign-out, with no mention of Google", async () => {
+    const user = userEvent.setup()
+    await renderWithProviders({
+      authMode: "api",
+      authState: apiConnected(),
+      roadmaps,
+    })
+
+    await disconnectFromHeader(user)
+
+    expect(main().getByRole("note")).toHaveTextContent("Signed out")
+  })
+
+  it("confirms nothing when a sign-in is abandoned, with nobody signed in", async () => {
+    const { authClient } = await renderWithProviders({
+      authMode: "api",
+      authState: { status: "connecting" },
+    })
+
+    act(() => {
+      authClient.setState({ status: "ready" })
+    })
+
+    expect(main().queryByRole("note")).not.toBeInTheDocument()
+  })
+
+  it("is in Welsh", async () => {
+    await renderWithProviders({
+      authMode: "api",
+      language: "cy",
+      authState: { status: "ready", lastError: "person-mismatch" },
+    })
+
+    expect(main().getByRole("alert")).toHaveTextContent(
+      "Mewngofnododd rhywun arall i'r golygydd yn y porwr hwn, felly mae'r tab hwn wedi'ch allgofnodi.",
+    )
   })
 })

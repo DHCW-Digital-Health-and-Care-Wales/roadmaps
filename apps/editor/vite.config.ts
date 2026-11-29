@@ -75,6 +75,19 @@ export default defineConfig({
       "tests/fixtures/**/*.test.ts",
     ],
     setupFiles: ["./src/test/setup.ts"],
+    // Fake timers leave `setInterval` real unless a test asks: jsdom runs animation frames
+    // on a Node interval, so faking it while a frame is pending strands jsdom's frame loop
+    // on the fake clock, and no later test in the file can open a Base UI menu or dialog
+    // (found in STY-107; review by 2027-02-28).
+    fakeTimers: {
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "setImmediate",
+        "clearImmediate",
+        "Date",
+      ],
+    },
     // A page test drives the whole app in jsdom: up to 3 s on an idle host, and two to
     // three times that on a busy one. The budget catches a hang, not a slow page
     // (DEF-022); Testing Library's waits are set in the setup file.

@@ -75,10 +75,12 @@ export default defineConfig({
       "tests/fixtures/**/*.test.ts",
     ],
     setupFiles: ["./src/test/setup.ts"],
-    // Fake timers leave `setInterval` real unless a test asks: jsdom runs animation frames
-    // on a Node interval, so faking it while a frame is pending strands jsdom's frame loop
-    // on the fake clock, and no later test in the file can open a Base UI menu or dialog
-    // (found in STY-107; review by 2027-02-28).
+    // Fake timers fake only these unless a test names others in its own `toFake`: never
+    // `setInterval`, since jsdom runs animation frames on a Node interval, and faking it
+    // while a frame is pending strands jsdom's frame loop on the fake clock, so no later
+    // test in the file can open a Base UI menu or dialog (found in STY-107; review by
+    // 2027-02-28). Animation frames, `performance`, `Intl` and `Temporal` stay real too.
+    // A list, not `toNotFake`: a call's own `toFake` can't be combined with that.
     fakeTimers: {
       toFake: [
         "setTimeout",

@@ -1,9 +1,13 @@
 # EPC-026: Roadmaps, lists and versioned API — the full data model behind the API
 
 - **Status**: Needs grilling — placeholder epic opened from the owner's incremental API
-  decomposition (2026-11-25); designed once EPC-024 and EPC-025's core tenancy, sign-in
-  and membership flows are in place
+  decomposition (2026-11-25); full epic designed once EPC-024 and EPC-025's core tenancy,
+  sign-in and membership flows are in place, except the
+  [seeded roadmaps list slice](../slices/seeded-roadmaps-list-on-api.md), which can be
+  grilled ahead of EPC-025 and remaining EPC-024 items
 - **Progress**: 0 of 0 terminal; next selectable: none; blocked on: EPC-024 and EPC-025
+  (except the [seeded roadmaps list slice](../slices/seeded-roadmaps-list-on-api.md),
+  which awaits grilling alone)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -82,7 +86,12 @@ None yet: written when the epic is grilled.
 
 Follows [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) (tenancy,
 commit function, authorisation, seeder) and
-[EPC-025](../EPC-025-tenant-members-and-invitations/README.md) (members and invitations).
+[EPC-025](../EPC-025-tenant-members-and-invitations/README.md) (members and invitations)
+for the full epic; the
+[seeded roadmaps list slice](../slices/seeded-roadmaps-list-on-api.md) is an exception
+that can be grilled and delivered ahead of EPC-025 and remaining EPC-024 items
+(`STY-104`, `CHO-049`), since `EPC-024`'s completed tenancy, seeder, authz and sign-in
+foundation is already on `main`.
 Stories here can land incrementally alongside
 [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md): as each API slice
 lands (lists, then roadmap reads, then editing), the matching editor slice wires it in

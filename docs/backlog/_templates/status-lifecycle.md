@@ -86,6 +86,13 @@ stateDiagram-v2
 - A Won't do epic stays in place with its stories each closed as Won't do or
   Superseded. A Done epic moves to `_archive/{epic}/`.
 
+## Slices
+
+`Needs grilling` | `Active` | `Done` (every story in the slice terminal) | `Won't do` (owner).
+
+- Uses the epic tokens without a numeric ID series. A terminal slice moves to
+  `_archive/slices/`, and its row in `docs/backlog/README.md` still points there.
+
 ## ADRs
 
 `.agents/skills/domain-modeling/ADR-FORMAT.md` owns an ADR's lifecycle.

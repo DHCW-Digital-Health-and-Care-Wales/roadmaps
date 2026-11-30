@@ -2,7 +2,7 @@
 
 - **Goal**: A logged-in editor user in API mode sees their tenant's seeded roadmaps grouped
   by family on `/$tenantSlug/`, loaded from PostgreSQL through the API.
-- **Status**: Planned — stories to add below await grilling in their epics.
+- **Status**: Needs grilling — stories to add below await grilling in their epics.
 - **Spans**: [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Binding ADRs**:
@@ -32,17 +32,17 @@ Delivered by [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.m
 
 ## Path
 
-Clean `ADR-015` split in sequence—creating the list tables before `roadmaps` so foreign
+Clean `ADR-015` split in sequence — creating the list tables before `roadmaps` so foreign
 keys (`family_id`, `category_id`) land in one pass without a retrofit migration. API
 stories follow
 [EPC-024's delivery notes](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md);
 editor wiring follows [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
-| Step | Epic                                                              | Story  | Scope to cover when grilled                                                                                                                                                                                    |
-| ---- | ----------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | To add | Tenant list tables (`families`, `categories` — and optionally `tags`, `organisations`), forced RLS, `lists` change-set commit/triggers, and deterministic seeder factories                                     |
-| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | To add | `roadmaps` table with list FKs, forced RLS, `roadmap` change-set commit/triggers, seeded roadmaps per tenant, `GET /api/v1/tenants/{tenantSlug}/roadmaps` (`tenant_member()`), OpenAPI + `@roadmaps/api-types` |
-| 3    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | To add | Pass `http` and `tenantSlug` into `ApiRoadmapRepository`, wire `listRoadmaps` against the generated `zod/mini` schema, leave all other methods stubbed, and move the roadmaps-list check into full-stack E2E   |
+| Step | Epic                                                              | Story  | Scope to cover when grilled                                                                                                                                                                                                                                     |
+| ---- | ----------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | To add | Tenant list tables (`families`, `categories` — and optionally `tags`, `organisations`), forced RLS, `lists` change-set commit/triggers, and deterministic seeder factories                                                                                      |
+| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | To add | `roadmaps` table with list FKs, forced RLS, `roadmap` change-set commit/triggers, seeded roadmaps per tenant, `GET /api/v1/tenants/{tenantSlug}/roadmaps` (`tenant_member()`), OpenAPI + `@roadmaps/api-types`                                                  |
+| 3    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | To add | Pass `http` and `tenantSlug` into `ApiRoadmapRepository`, wire `listRoadmaps` against the generated `zod/mini` schema, leave all other methods stubbed, and replace the roadmaps-list row of the full-stack `not-available` spec with a seeded-roadmaps journey |
 
 ## Bypassed by this slice
 
@@ -50,7 +50,7 @@ editor wiring follows [Replacing Google Sheets](../../operations/replacing-googl
   [STY-104](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md),
   [CHO-049](../chores/CHO-049-every-routes-database-wait-has-a-deadline.md) and
   [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) (`STY-110`–`STY-114`,
-  `STY-094`) are not technical prerequisites—the seeder already provides tenants, shipped
+  `STY-094`) are not technical prerequisites — the seeder already provides tenants, shipped
   roles and signed-in `local_mock` personas.
 - **Later `EPC-026` / `EPC-027` work**: roadmap items, detail page, Families page,
   creating/editing/publishing roadmaps, private scratch and shared drafts, assignments,

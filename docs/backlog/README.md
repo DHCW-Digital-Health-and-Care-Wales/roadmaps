@@ -62,9 +62,9 @@ moves to `_archive/`, where its row here still points.
 Cross-epic vertical slices in `slices/`, naming the stories to select or add from their
 epics to reach one observable outcome without duplicating epic or story detail.
 
-| Slice                                                                    | Spans            | Status  |
-| ------------------------------------------------------------------------ | ---------------- | ------- |
-| [Seeded roadmaps list on the API](slices/seeded-roadmaps-list-on-api.md) | EPC-026, EPC-027 | Planned |
+| Slice                                                                    | Spans            | Status         |
+| ------------------------------------------------------------------------ | ---------------- | -------------- |
+| [Seeded roadmaps list on the API](slices/seeded-roadmaps-list-on-api.md) | EPC-026, EPC-027 | Needs grilling |
 
 ## Chores
 

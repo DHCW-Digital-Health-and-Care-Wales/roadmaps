@@ -2,7 +2,8 @@
 
 - **Goal**: A logged-in editor user in API mode sees their tenant's seeded roadmaps grouped
   by family on `/$tenantSlug/`, loaded from PostgreSQL through the API.
-- **Status**: Needs grilling — stories to add below await grilling in their epics.
+- **Status**: Active — grilled with the owner (2026-11-30); epic-order bypass accepted and
+  `STY-115`–`STY-117` ready in sequence
 - **Spans**: [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Binding ADRs**:
@@ -38,15 +39,15 @@ stories follow
 [EPC-024's delivery notes](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md);
 editor wiring follows [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
-| Step | Epic                                                              | Story  | Scope to cover when grilled                                                                                                                                                                                                                                     |
-| ---- | ----------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | To add | Tenant list tables (`families`, `categories` — and optionally `tags`, `organisations`), forced RLS, `lists` change-set commit/triggers, and deterministic seeder factories                                                                                      |
-| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | To add | `roadmaps` table with list FKs, forced RLS, `roadmap` change-set commit/triggers, seeded roadmaps per tenant, `GET /api/v1/tenants/{tenantSlug}/roadmaps` (`tenant_member()`), OpenAPI + `@roadmaps/api-types`                                                  |
-| 3    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | To add | Pass `http` and `tenantSlug` into `ApiRoadmapRepository`, wire `listRoadmaps` against the generated `zod/mini` schema, leave all other methods stubbed, and replace the roadmaps-list row of the full-stack `not-available` spec with a seeded-roadmaps journey |
+| Step | Epic                                                              | Story                                                                                                                                | Summary                                                                                                                                                                                           |
+| ---- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-115](../EPC-026-roadmaps-lists-and-versioned-api/STY-115-tenant-families-and-categories-schema-lists-change-sets-and-seeder.md) | `families` and `categories` tables (no HTTP routes, no `position` column), forced RLS, `lists` change-set commit/summary triggers (no `snapshots` yet) and deterministic bilingual seed factories |
+| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-116](../EPC-026-roadmaps-lists-and-versioned-api/STY-116-roadmaps-schema-roadmap-change-sets-seeder-and-roadmaps-list-api.md)   | `roadmaps` table (list FKs, families-only colour, interim `published` boolean), forced RLS, `roadmap` change-set triggers, bilingual seeded roadmaps, `GET /api/v1/tenants/{tenantSlug}/roadmaps` |
+| 3    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-117](../EPC-027-editor-roadmap-editing-on-the-api/STY-117-editor-api-roadmaps-list-wiring-and-full-stack-journey.md)            | `roadmapRepositoryFor(tenantSlug)` scoping, `ApiRoadmapRepository.listRoadmaps` against generated `zod/mini` schema, `FakeApi` parity and full-stack seeded-roadmaps E2E journey                  |
 
 ## Bypassed by this slice
 
-- **Epic-order bypass (proposed — awaits owner acceptance when grilling this slice)**:
+- **Epic-order bypass (accepted by owner, 2026-11-30, grilling R1 #1a)**:
   skips remaining `EPC-024` work
   ([STY-104](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md),
   [CHO-049](../chores/CHO-049-every-routes-database-wait-has-a-deadline.md)) and all of
@@ -54,16 +55,12 @@ editor wiring follows [Replacing Google Sheets](../../operations/replacing-googl
   `STY-094`) ahead of `EPC-026` and `EPC-027`'s stated epic sequencing. None are
   technical prerequisites — the seeder already provides tenants, shipped roles and
   signed-in `local_mock` personas.
-- **Later `EPC-026` / `EPC-027` work**: roadmap items, detail page, Families page,
-  creating/editing/publishing roadmaps, private scratch and shared drafts, assignments,
-  history/restore and Viewer read-only UI remain stubbed (`not-implemented`) or deferred.
-
-## Points to settle when grilling
-
-- Epic-order bypass: confirm owner acceptance of bypassing remaining `EPC-024` items and
-  `EPC-025` for this slice (recorded in `## Bypassed by this slice` once accepted).
-- Step 1: whether to create only `families` and `categories` (the `roadmaps` FKs) or all
-  four tenant lists (and whether to add their `GET` routes in the same story).
-- Step 3: how `tenantSlug` crosses into `ApiRoadmapRepository` alongside Sheets mode, and
-  whether "Add a roadmap" stays visible (hitting the stub error) or is hidden/disabled in
-  API mode until creation lands.
+- **Later `EPC-026` / `EPC-027` work**: `tags`, `organisations`, HTTP list routes,
+  `snapshots` table, `publications` table (replacing `STY-116`'s interim `published`
+  boolean), roadmap items, detail page items, Families page, creating/editing/publishing
+  roadmaps, private scratch and shared drafts, assignments, history/restore and Viewer
+  read-only UI remain stubbed (`not-implemented`) or deferred.
+- **Standalone follow-up**:
+  [CHO-063](../chores/CHO-063-align-me-membership-name-to-localised-text-object.md) aligns
+  `/api/v1/me`'s earlier flat `nameEn`/`nameCy` to `ADR-017`'s settled `{ en, cy }` wire
+  shape.

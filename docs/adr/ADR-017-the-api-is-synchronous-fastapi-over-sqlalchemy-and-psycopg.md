@@ -6,14 +6,16 @@
   the owner's STY-090 grilling (_STY-090 amendments_), STY-091 grilling (_STY-091
   amendments_), STY-101 grilling (_STY-101 amendments_), STY-092 grilling (_STY-092
   amendments_), CHO-047's delivery question (_CHO-047 amendments_), STY-103 grilling
-  (_STY-103 amendments_) and STY-105's route authorisation (_STY-105 amendments_).
+  (_STY-103 amendments_), STY-105's route authorisation (_STY-105 amendments_) and STY-116
+  grilling (_STY-116 amendments_).
 - Date: 2026-11-21 (amended by ADR-020: CORS, serving the editor, response rules;
   STY-090: URL paths, tracing after the skeleton; STY-091: roles, migrations, `/ready`
   and the test workers; STY-101: two plain-text refusals, log messages; STY-092:
   camelCase JSON contract, committed OpenAPI and raw TS schemas, import boundary;
   CHO-047, 2026-11-25: request models forbid extra keys; STY-103, 2026-11-26: eight
   no-login roles in `bootstrap.sql` and four local password logins; STY-105, 2026-11-27:
-  the `authz` layer between services and repositories)
+  the `authz` layer between services and repositories; STY-116, 2026-11-30: bilingual
+  content on the wire is a `{ en, cy }` object with `cy` nullable)
 
 ## Context
 
@@ -301,6 +303,21 @@ the owner's request in the review of PR 346 (2026-11-28). The rest of _Layering_
 - **Enforced** by the same import-linter `layers` contract, which lists
   `roadmaps_api.authz` between `services` and `repositories`
   (`apps/api/pyproject.toml`).
+
+### STY-116 amendments
+
+From the owner's STY-116 grilling (2026-11-30, STY-116 D4); the rest of
+_STY-092 amendments_ stands.
+
+- **Bilingual content on the wire is a `{ en, cy }` object, `cy` nullable.** Response
+  models share one `LocalisedTextResponse(ApiResponseModel)` (`en: str`, `cy: str | None`)
+  so optional bilingual fields are nullable as a whole (`LocalisedTextResponse | None`),
+  making Welsh-without-English states unrepresentable on the wire while database tables
+  keep `ADR-015`'s split `_en`/`_cy` columns. Optional response fields stay required keys
+  (`X | None` with no default) so keys are never omitted. Future request bodies taking
+  bilingual text define an `ApiRequestModel` twin. Aligning `/api/v1/me`'s earlier flat
+  `nameEn`/`nameCy` on `MeMembershipResponse` is tracked in
+  [CHO-063](../backlog/chores/CHO-063-align-me-membership-name-to-localised-text-object.md).
 
 ## Consequences
 

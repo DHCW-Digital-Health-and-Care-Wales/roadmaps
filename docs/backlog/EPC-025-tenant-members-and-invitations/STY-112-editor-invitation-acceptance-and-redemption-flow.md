@@ -91,6 +91,9 @@ expected email address or token values shown
   [EPC-030](../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md);
   for now the UI assumes each member joins one tenant (e.g. DHCW) while the API remains
   multi-tenant.
+- **D3** (owner, 2026-11-30, `STY-116` D4 / `ADR-017` _STY-116 amendments_; refines D1):
+  invitation preview carries the tenant name as a `{ en, cy }` object (`cy` nullable)
+  rather than flat `nameEn`/`nameCy`.
 
 ## Out of scope
 

@@ -4,7 +4,7 @@ End-to-end tests of the production build, with Google faked (ADR-006).
 
 ## Fakes and fixtures
 
-- Import `test`, `expect`, `connect` and `roadmapCards` from
+- In the Sheets suite, import `test`, `expect`, `connect` and `roadmapCards` from
   `apps/editor/tests/e2e/fixtures/test.ts`, never from `@playwright/test`, so every test
   gets the fakes and the hermetic guard. Import nothing from `apps/editor/src/`: tests
   drive the app as a user does, through roles and copy.
@@ -52,17 +52,16 @@ End-to-end tests of the production build, with Google faked (ADR-006).
 
 ## The full-stack suite
 
-`apps/editor/tests/e2e/full-stack/` (`pnpm editor:test:e2e:full-stack`) runs the API-mode
-build against the real API, the local mock provider and a database of its own, seeded
-afresh each run; nothing is faked.
+`apps/editor/tests/e2e/full-stack/` runs the API-mode build against the real API, with
+nothing faked.
 
 - A story that moves a journey onto the API adds its round trip here, replacing that
   page's _Not available yet_ case. Keep in `tests/e2e/api/`'s `FakeApi` only the states the
-  real API cannot reach on cue, such as an expiring session or a provider's refusal.
-- Sign in with `signInAs` and a person from `apps/api/tools/seed/personas.py`. Tests share
-  the database: a test reads the seed and what it writes itself, never another test's
-  writes.
-- The suite's API takes `pnpm api:dev`'s ports: stop it before a run.
+  real API cannot reach on cue, such as an expiring session or an API fault.
+- Import `test`, `expect` and `signInAs` from
+  `apps/editor/tests/e2e/full-stack/fixtures/test.ts`, and sign in as a person from
+  `apps/api/tools/seed/personas.py`. Tests share one database: a test reads the seed and
+  what it writes itself, never another test's writes.
 
 ## What earns an E2E test
 

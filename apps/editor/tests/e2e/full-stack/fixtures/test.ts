@@ -1,9 +1,10 @@
-import { test as base, expect, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 
 import {
   OIDC_PORT,
   resolveServicePort,
 } from "../../../../../../scripts/worktree/dev-ports.ts"
+import { hermeticTest } from "../../fixtures/hermetic"
 
 export { expect }
 
@@ -23,40 +24,9 @@ export const LOWRI: SeededPerson = { displayName: "Lowri Williams" }
 
 /**
  * The full-stack suite's `test`: the app, the real API behind its `/api` proxy and the
- * local mock provider are its whole world. A request to any other origin is blocked and
- * fails the test, as does an uncaught page error.
+ * local mock provider are its whole world (`hermeticTest`).
  */
-export const test = base.extend({
-  context: async ({ context, baseURL }, use) => {
-    if (!baseURL) throw new Error("baseURL is not configured")
-    const allowed = new Set([new URL(baseURL).origin, PROVIDER_ORIGIN])
-    const external = (url: URL) => !allowed.has(url.origin)
-    const blocked: string[] = []
-
-    await context.route(external, (route) => {
-      blocked.push(route.request().url())
-      return route.abort("blockedbyclient")
-    })
-    await context.routeWebSocket(external, (socket) => {
-      blocked.push(socket.url())
-      return socket.close()
-    })
-
-    await use(context)
-
-    expect
-      .soft(blocked, "requests outside the app and its provider")
-      .toEqual([])
-  },
-  page: async ({ page }, use) => {
-    const pageErrors: string[] = []
-    page.on("pageerror", (error) => pageErrors.push(error.message))
-
-    await use(page)
-
-    expect.soft(pageErrors, "uncaught errors in the page").toEqual([])
-  },
-})
+export const test = hermeticTest([PROVIDER_ORIGIN])
 
 /**
  * Signs `person` in from the sign-in page the app is on, through the provider's persona

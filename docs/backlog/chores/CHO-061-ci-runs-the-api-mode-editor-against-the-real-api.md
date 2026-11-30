@@ -28,12 +28,12 @@ land (D1): each one adds its journeys to it.
 
 At commit `0946e51a`:
 
-| Area                                      | Measurement                                                                                                | Verdict                                                                 |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `.github/workflows/ci.yml`                | 0 steps start the API or the mock provider (`grep -c 'roadmaps_api.server\|api:dev\|mock_oidc'`)           | The gap this chore closes                                               |
-| `editor-e2e`'s `pnpm editor:test:e2e:api` | 7 tests in `apps/editor/tests/e2e/api/` (sign-in, re-sign-in, shell, axe), every API answer from `FakeApi` | Keeps its place: it holds what the real API cannot be made to do on cue |
-| `api-verify`'s `pnpm api:test`            | `TestClient` and integration tests against PostgreSQL, sign-in included (`tests/integration/test_auth.py`) | Keeps its place; no editor                                              |
-| `STY-109` D20's live smoke                | One manual run against `pnpm api:dev`, recorded in `STY-109`'s Delivery                                    | Replaced in CI by this suite                                            |
+| Area                                      | Measurement                                                                                                                                      | Verdict                                                                 |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `.github/workflows/ci.yml`                | 0 steps start the API or the mock provider (`grep -c 'roadmaps_api.server\|api:dev\|mock_oidc'`)                                                 | The gap this chore closes                                               |
+| `editor-e2e`'s `pnpm editor:test:e2e:api` | 13 tests in `apps/editor/tests/e2e/api/` (3 sign-in, 2 re-sign-in, 2 shell, 6 axe; 19 runs with the axe themes), every API answer from `FakeApi` | Keeps its place: it holds what the real API cannot be made to do on cue |
+| `api-verify`'s `pnpm api:test`            | `TestClient` and integration tests against PostgreSQL, sign-in included (`tests/integration/test_auth.py`)                                       | Keeps its place; no editor                                              |
+| `STY-109` D20's live smoke                | One manual run against `pnpm api:dev`, recorded in `STY-109`'s Delivery                                                                          | Replaced in CI by this suite                                            |
 
 ## Acceptance criteria
 
@@ -83,7 +83,7 @@ At commit `0946e51a`:
   banner."
 - **D2** (agent, 2026-11-30): The suite is `apps/editor/tests/e2e/full-stack/`, run by
   `pnpm editor:test:e2e:full-stack`, beside the faked API-mode suite, which keeps what
-  the real API cannot be made to do on cue (an expiring session, each refusal).
+  the real API cannot be made to do on cue (an expiring session, an API fault).
 - **D3** (agent, 2026-11-30): The API serves the suite from its own database,
   `roadmaps_e2e`, in the slot's PostgreSQL container, dropped, migrated and seeded on
   each run, so the suite starts from the seed and never truncates the developer's data.

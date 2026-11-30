@@ -260,9 +260,6 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # The public site (apps/public-site), checked here and published by product-roadmaps'
-  # deploy from main (ADR-016, The public site). It builds from the example data in
-  # e2e/fixtures/roadmaps.json, so a pull request never depends on the live sheet.
   # The editor's API-mode build against the real API, its database and the local mock
   # provider, with nothing faked (CHO-061): on the runner, not in the Playwright image,
   # since apps/api/scripts/api.sh runs PostgreSQL in Docker Compose, as API: verify's
@@ -308,6 +305,9 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # The public site (apps/public-site), checked here and published by product-roadmaps'
+  # deploy from main (ADR-016, The public site). It builds from the example data in
+  # e2e/fixtures/roadmaps.json, so a pull request never depends on the live sheet.
   site-verify:
     name: "Public site: verify"
     needs: changes

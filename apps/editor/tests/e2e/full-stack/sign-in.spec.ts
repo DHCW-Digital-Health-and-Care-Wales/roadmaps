@@ -25,7 +25,7 @@ test("a Product Lead signs in from a deep link, and signing out ends her session
   await context.addCookies(session)
   const tab = await context.newPage()
   await tab.goto("./#/dhcw/")
-  await expect(tab).toHaveURL(/#\/sign-in\?returnTo=%2Fdhcw%2F?$/)
+  await expect(tab).toHaveURL(/#\/sign-in\?returnTo=%2Fdhcw%2F$/)
   await expect(
     tab
       .getByRole("main")

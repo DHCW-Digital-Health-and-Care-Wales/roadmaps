@@ -50,6 +50,8 @@ export default defineConfig({
     locale: "en-GB",
     timezoneId: "Europe/London",
     colorScheme: "light",
+    // Service workers bypass request routing, and so the hermetic guard.
+    serviceWorkers: "block",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
@@ -67,7 +69,13 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      command: `VITE_BASE_PATH=/ VITE_DATA_SOURCE=api VITE_AUTH_PROVIDER=local_mock pnpm build --outDir dist-full-stack && pnpm preview --outDir dist-full-stack --port ${String(PORT)} --strictPort`,
+      command: `pnpm build --outDir dist-full-stack && pnpm preview --outDir dist-full-stack --port ${String(PORT)} --strictPort`,
+      // For the build and `vite preview` alike, which reads the base path again.
+      env: {
+        VITE_BASE_PATH: "/",
+        VITE_DATA_SOURCE: "api",
+        VITE_AUTH_PROVIDER: "local_mock",
+      },
       url: baseURL,
       reuseExistingServer: !ci,
       timeout: 180_000,

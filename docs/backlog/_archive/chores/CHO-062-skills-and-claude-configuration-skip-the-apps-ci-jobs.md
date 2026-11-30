@@ -7,7 +7,7 @@
 - **Depends on**: none
 - **Binding ADRs**: ADR-007, ADR-016
 - **Suggested model**: Sonnet — one classifier rule and its table-driven test
-- **Delivered**: _(add on delivery)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/365
 
 ## Summary
 

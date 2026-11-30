@@ -11,10 +11,11 @@ GitHub issues, and its destination lands here as records.
 | --------------------- | ------------------------------------------------------------------------------------------------ |
 | `GLOSSARY.md`         | The domain vocabulary (`.agents/skills/domain-modeling/GLOSSARY-FORMAT.md`)                      |
 | `adr/`                | One decision per `ADR-<nnn>-<kebab-title>.md`, indexed in `adr/README.md`                        |
-| `backlog/README.md`   | The index: epics with status, then standalone chores and defects                                 |
+| `backlog/README.md`   | The index: epics, slices, then standalone chores and defects                                     |
 | `backlog/<epic>/`     | An epic `EPC-<nnn>-<kebab-title>/`: `README.md`, `delivery-notes.md`, live stories `STY-<nnn>-…` |
 | `backlog/chores/`     | Live chores `CHO-<nnn>-…`: work with no user-facing change                                       |
 | `backlog/defects/`    | Live defects `DEF-<nnn>-…`                                                                       |
+| `backlog/slices/`     | Vertical slices across epics: concise `<kebab-title>.md` maps of stories to select or add        |
 | `backlog/_archive/`   | Terminal records, mirroring the live tree (`<epic>/`, `chores/`, `defects/`)                     |
 | `backlog/_templates/` | Templates for every record type, and the status lifecycle                                        |
 | `backlog/personas/`   | Who the product is for, one file per persona; read before UX, copy or a new story                |

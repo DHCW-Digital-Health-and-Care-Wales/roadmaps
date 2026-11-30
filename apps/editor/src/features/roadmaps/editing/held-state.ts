@@ -28,7 +28,7 @@ import {
 export type DiscardReason = "sign-out" | "person-mismatch" | "tenant-removed"
 
 /** A discard the page tells the person about: destructive only if changes went (D17). */
-export interface DiscardNotice {
+interface DiscardNotice {
   readonly reason: Exclude<DiscardReason, "sign-out">
   readonly changesDiscarded: boolean
 }

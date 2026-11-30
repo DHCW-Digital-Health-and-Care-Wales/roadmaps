@@ -83,6 +83,10 @@ test("another person signing in in a new tab signs this tab out (S4, ADR-018 Opt
   await comeBackTo(page)
 
   await expect(page).toHaveURL(/#\/sign-in\?returnTo=%2Fdhcw%2F$/)
+  // Once the sign-in page has replaced the expired workspace.
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Sign in to Roadmap Editor" }),
+  ).toBeVisible()
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     "Someone else signed in to the editor in this browser, so this tab signed you out.",
   )

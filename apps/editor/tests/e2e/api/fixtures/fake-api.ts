@@ -13,7 +13,7 @@ import type { BrowserContext, Request, Route } from "@playwright/test"
 const MINUTE = 60_000
 
 /** The fake provider's origin: loopback http, as the local mock provider's (STY-106). */
-export const PROVIDER_ORIGIN = "http://127.0.0.1:9"
+const PROVIDER_ORIGIN = "http://127.0.0.1:9"
 
 /** The refusals the API's callback sends back to sign-in (`STY-106` D9). */
 export type Refusal =
@@ -31,7 +31,7 @@ export interface FakePerson {
   readonly memberships?: MeResponse["memberships"]
 }
 
-export const DHCW_MEMBERSHIP = {
+const DHCW_MEMBERSHIP = {
   tenantId: "a1b2c3d4-0000-4000-8000-000000000002",
   tenantSlug: "dhcw",
   nameEn: "Digital Health and Care Wales",

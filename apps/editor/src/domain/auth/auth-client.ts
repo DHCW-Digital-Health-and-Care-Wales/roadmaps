@@ -68,7 +68,7 @@ interface ExpiredState {
  * An expired API session, still holding the session it was: the tab keeps its person,
  * tenant and open work on screen until the same person signs in again (ADR-018 Option 15).
  */
-export interface ApiExpiredState extends ExpiredState {
+interface ApiExpiredState extends ExpiredState {
   readonly session: ApiSession
 }
 

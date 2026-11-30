@@ -64,11 +64,14 @@ export default reactAppConfig(
   globalIgnores([
     "dist",
     "dist-api",
+    "dist-full-stack",
     "coverage",
     "playwright-report",
     "test-results",
     "playwright-report-api",
     "test-results-api",
+    "playwright-report-full-stack",
+    "test-results-full-stack",
     "src/routeTree.gen.ts",
     // Deliberately off-brand: linted by build/design-token-lint.test.ts.
     "build/fixtures",

@@ -3,12 +3,15 @@ node_modules
 
 # Build and test output
 dist
-# The editor's API mode build, for its own E2E suite
+# The editor's API mode builds, for its own E2E suites
 dist-api
+dist-full-stack
 coverage
 playwright-report
 playwright-report-api
 test-results-api
+playwright-report-full-stack
+test-results-full-stack
 blob-report
 test-results
 .artifacts

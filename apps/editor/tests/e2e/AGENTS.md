@@ -50,6 +50,20 @@ End-to-end tests of the production build, with Google faked (ADR-006).
   releasing it, and asserting once when the helper returns — never with a hope-it-collides
   delay.
 
+## The full-stack suite
+
+`apps/editor/tests/e2e/full-stack/` (`pnpm editor:test:e2e:full-stack`) runs the API-mode
+build against the real API, the local mock provider and a database of its own, seeded
+afresh each run; nothing is faked.
+
+- A story that moves a journey onto the API adds its round trip here, replacing that
+  page's _Not available yet_ case. Keep in `tests/e2e/api/`'s `FakeApi` only the states the
+  real API cannot reach on cue, such as an expiring session or a provider's refusal.
+- Sign in with `signInAs` and a person from `apps/api/tools/seed/personas.py`. Tests share
+  the database: a test reads the seed and what it writes itself, never another test's
+  writes.
+- The suite's API takes `pnpm api:dev`'s ports: stop it before a run.
+
 ## What earns an E2E test
 
 - Hold a journey's behaviour in a Vitest page test, and give it a spec here only for

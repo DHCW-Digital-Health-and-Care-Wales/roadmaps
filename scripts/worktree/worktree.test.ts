@@ -134,6 +134,7 @@ describe("worktree.sh setup", () => {
         `DB_PORT=${String(base + 5)}`,
         `OIDC_PORT=${String(base + 6)}`,
         `EDITOR_API_PREVIEW_PORT=${String(base + 7)}`,
+        `EDITOR_FULL_STACK_PORT=${String(base + 8)}`,
         `API_DB_PROJECT=roadmaps-slot-${String(slot)}`,
       ].join("\n"),
     )

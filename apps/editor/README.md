@@ -241,6 +241,7 @@ pnpm editor:build      # production build into apps/editor/dist/
 pnpm --filter @roadmaps/editor exec playwright install --with-deps chromium   # once per @playwright/test version
 pnpm editor:test:e2e  # builds, serves with vite preview on :4173 (a worktree's own port), fakes GIS + Sheets
 pnpm editor:test:e2e:api  # API mode: builds into dist-api, serves on :4175 (a worktree's EDITOR_API_PREVIEW_PORT), fakes the API
+pnpm editor:test:e2e:full-stack  # API mode against the real API: see below
 ```
 
 The E2E suite is hermetic: Google's script and the Sheets API are faked in the browser,
@@ -253,6 +254,14 @@ only be checked by hand
 fixtures. API mode's suite (`tests/e2e/api/`) is hermetic in the same way, with the
 Roadmaps API and its sign-in provider faked in the browser, each answer checked against
 the API's generated schemas.
+
+The full-stack suite (`tests/e2e/full-stack/`) fakes nothing. Its first web server,
+`apps/api/scripts/api.sh e2e`, starts the slot's PostgreSQL in Docker, makes a
+`roadmaps_e2e` database beside the one `pnpm api:dev` uses, migrates and seeds it, then
+runs the local mock provider and the API on the API's own ports, so stop `pnpm api:dev`
+first. Its second builds API mode into `dist-full-stack` at the origin's root and serves
+it on :4176 (a worktree's `EDITOR_FULL_STACK_PORT`), proxying `/api` to that API. It
+needs Docker and the API's environment (`uv sync --locked` in `apps/api`).
 
 ## Operations
 

@@ -118,6 +118,7 @@ moves to `_archive/`, where its row here still points.
 | [CHO-058](_archive/chores/CHO-058-database-tests-read-state-through-typed-helpers.md)                            | Database tests read state through typed helpers (from CHO-055's retrospective)                                                      | Done           |
 | [CHO-059](_archive/chores/CHO-059-the-schema-suite-opens-change-sets-through-a-harness-helper.md)                | The schema suite opens change sets through a harness helper (from CHO-055's retrospective)                                          | Done           |
 | [CHO-060](chores/CHO-060-a-check-holds-database-test-setup-to-the-seeding-helpers.md)                            | A check holds database test setup to the seeding helpers (from CHO-055's retrospective)                                             | Needs grilling |
+| [CHO-061](chores/CHO-061-ci-runs-the-api-mode-editor-against-the-real-api.md)                                    | CI runs the API-mode editor against the real API (the full-stack E2E suite)                                                         | In progress    |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

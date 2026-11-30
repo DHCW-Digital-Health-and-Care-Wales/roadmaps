@@ -50,6 +50,12 @@ End-to-end tests of the production build, with Google faked (ADR-006).
   releasing it, and asserting once when the helper returns — never with a hope-it-collides
   delay.
 
+## The full-stack suite
+
+`apps/editor/tests/e2e/full-stack/` runs the API-mode build against the real API, with
+nothing faked. A story that moves a journey onto the API adds its round trip here,
+replacing that page's _Not available yet_ case.
+
 ## What earns an E2E test
 
 - Hold a journey's behaviour in a Vitest page test, and give it a spec here only for

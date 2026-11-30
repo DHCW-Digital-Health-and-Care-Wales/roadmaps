@@ -32,7 +32,7 @@ PORT_BASE=21000
 MAX_SLOT=99
 # A slot's ports, in offset order from its base: the one place the layout is
 # written down.
-PORT_VARS=(DEV_PORT PREVIEW_PORT SITE_DEV_PORT SITE_PREVIEW_PORT API_PORT DB_PORT OIDC_PORT EDITOR_API_PREVIEW_PORT)
+PORT_VARS=(DEV_PORT PREVIEW_PORT SITE_DEV_PORT SITE_PREVIEW_PORT API_PORT DB_PORT OIDC_PORT EDITOR_API_PREVIEW_PORT EDITOR_FULL_STACK_PORT)
 
 # The Compose project of a slot's database container (apps/api/compose.yaml).
 db_project() {
@@ -259,6 +259,8 @@ Worktree slot $WORKTREE_SLOT
   pnpm api:db:up, api:test (database)   127.0.0.1:$DB_PORT
   pnpm api:dev (local mock OIDC)        http://127.0.0.1:$OIDC_PORT
   pnpm editor:test:e2e:api              http://localhost:$EDITOR_API_PREVIEW_PORT
+  pnpm editor:test:e2e:full-stack       http://localhost:$EDITOR_FULL_STACK_PORT
+    (with the API on API_PORT and OIDC_PORT, so not beside pnpm api:dev)
 EOF
 }
 

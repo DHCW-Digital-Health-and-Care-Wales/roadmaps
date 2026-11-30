@@ -29,6 +29,10 @@ pnpm api:jaeger     # the Jaeger every worktree shares, to read the API's traces
 pnpm api:jaeger:stop  # stop it, forgetting its traces
 ```
 
+`pnpm editor:test:e2e:full-stack` runs the editor's API-mode build against this API, which
+`scripts/api.sh e2e` serves from a `roadmaps_e2e` database seeded afresh on each run
+(`apps/editor/README.md`).
+
 Outside a worktree the API listens on <http://127.0.0.1:8000>, the local mock OIDC
 provider on <http://127.0.0.1:8001> and its database on `127.0.0.1:15432`; a worktree has
 its own ports (`pnpm worktree:info`), and `pnpm worktree:teardown` removes its database

@@ -12,6 +12,7 @@
     "eslint.config.ts",
     "playwright.config.ts",
     "playwright.api.config.ts",
+    "playwright.full-stack.config.ts",
     "build"
   ],
   // Deliberately off-brand snippets for build/design-token-lint.test.ts, never built.

@@ -51,6 +51,22 @@ export const EDITOR_API_PREVIEW_PORT: ServicePort = {
   default: 4175,
 }
 
+/**
+ * The local mock OIDC provider's, beside the API (`pnpm api:dev`, and the full-stack
+ * suite's API); 8001 is apps/api/scripts/api.sh's fallback too.
+ */
+export const OIDC_PORT: ServicePort = { variable: "OIDC_PORT", default: 8001 }
+
+/**
+ * Where the editor's API-mode build is served for the full-stack E2E suite
+ * (`pnpm editor:test:e2e:full-stack`), the origin its API names as the editor's;
+ * apps/api/scripts/api.sh's `e2e` falls back to 4176 too.
+ */
+export const EDITOR_FULL_STACK_PORT: ServicePort = {
+  variable: "EDITOR_FULL_STACK_PORT",
+  default: 4176,
+}
+
 const WORKTREE_ENV = new URL("../../.env.worktree", import.meta.url)
 
 /**

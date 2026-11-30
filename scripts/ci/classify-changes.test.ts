@@ -6,6 +6,22 @@ import { describe, expect, it } from "vitest"
 /** Runs the classifier as ci.yml's changes job does, with the changed paths on stdin. */
 const SCRIPT = join(import.meta.dirname, "classify-changes.sh")
 
+/**
+ * The classifier's outputs: one per app, then the full-stack E2E's, which runs the editor
+ * against the API (CHO-061 D5).
+ */
+function outputs(
+  editor: boolean,
+  site: boolean,
+  api: boolean,
+  fullStack: boolean,
+): string {
+  return (
+    `editor=${String(editor)}\nsite=${String(site)}\napi=${String(api)}\n` +
+    `full-stack=${String(fullStack)}\n`
+  )
+}
+
 function classify(...paths: string[]): string {
   return run([], paths)
 }
@@ -30,15 +46,18 @@ describe("classify-changes.sh", () => {
     ["a directory under apps/ that is no app", ["apps/other/app.py"]],
     ["no files", []],
   ])("skips every app's jobs for %s", (_case, paths) => {
-    expect(classify(...paths)).toBe("editor=false\nsite=false\napi=false\n")
+    expect(classify(...paths)).toBe(outputs(false, false, false, false))
   })
 
   it.each([
     ["the editor's code", ["apps/editor/src/main.tsx"]],
     ["the editor's E2E snapshots", ["apps/editor/tests/e2e/a-snapshots/b.yml"]],
-  ])("runs only the editor's jobs for %s", (_case, paths) => {
-    expect(classify(...paths)).toBe("editor=true\nsite=false\napi=false\n")
-  })
+  ])(
+    "runs only the editor's jobs and the full-stack E2E for %s",
+    (_case, paths) => {
+      expect(classify(...paths)).toBe(outputs(true, false, false, true))
+    },
+  )
 
   it.each([
     ["the public site's code", ["apps/public-site/src/main.tsx"]],
@@ -47,7 +66,7 @@ describe("classify-changes.sh", () => {
       ["apps/public-site/e2e/__snapshots__/structure.spec.ts/a.aria.yml"],
     ],
   ])("runs only the public site's jobs for %s", (_case, paths) => {
-    expect(classify(...paths)).toBe("editor=false\nsite=true\napi=false\n")
+    expect(classify(...paths)).toBe(outputs(false, true, false, false))
   })
 
   it.each([
@@ -56,9 +75,12 @@ describe("classify-changes.sh", () => {
       "the API's lockfile and Compose file",
       ["apps/api/uv.lock", "apps/api/compose.yaml"],
     ],
-  ])("runs only the API's jobs for %s", (_case, paths) => {
-    expect(classify(...paths)).toBe("editor=false\nsite=false\napi=true\n")
-  })
+  ])(
+    "runs only the API's jobs and the full-stack E2E for %s",
+    (_case, paths) => {
+      expect(classify(...paths)).toBe(outputs(false, false, true, true))
+    },
+  )
 
   it.each([
     [
@@ -66,9 +88,12 @@ describe("classify-changes.sh", () => {
       ["packages/api-types/src/generated/zod.gen.ts"],
     ],
     ["the generated package's manifest", ["packages/api-types/package.json"]],
-  ])("runs the editor's and the API's jobs for %s", (_case, paths) => {
-    expect(classify(...paths)).toBe("editor=true\nsite=false\napi=true\n")
-  })
+  ])(
+    "runs the editor's and the API's jobs and the full-stack E2E for %s",
+    (_case, paths) => {
+      expect(classify(...paths)).toBe(outputs(true, false, true, true))
+    },
+  )
 
   it.each([
     ["the lockfile", ["pnpm-lock.yaml"]],
@@ -91,7 +116,7 @@ describe("classify-changes.sh", () => {
       ],
     ],
   ])("runs every app's jobs for %s", (_case, paths) => {
-    expect(classify(...paths)).toBe("editor=true\nsite=true\napi=true\n")
+    expect(classify(...paths)).toBe(outputs(true, true, true, true))
   })
 
   it("reads a last path with no newline after it", () => {
@@ -99,12 +124,10 @@ describe("classify-changes.sh", () => {
       input: "docs/a.md\napps/public-site/src/main.tsx",
       encoding: "utf8",
     })
-    expect(result.stdout).toBe("editor=false\nsite=true\napi=false\n")
+    expect(result.stdout).toBe(outputs(false, true, false, false))
   })
 
   it("runs every app's jobs with --all, whatever the paths", () => {
-    expect(run(["--all"], ["docs/a.md"])).toBe(
-      "editor=true\nsite=true\napi=true\n",
-    )
+    expect(run(["--all"], ["docs/a.md"])).toBe(outputs(true, true, true, true))
   })
 })

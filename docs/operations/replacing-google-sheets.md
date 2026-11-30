@@ -115,10 +115,12 @@ options?)` seeds the fake with roadmaps, their items, and how a publish's write
 5. **Copy.** Some strings name the spreadsheet or Google Sheets, because that is what
    users must act on today. Search `apps/editor/src/i18n/locales/en.ts` for "spreadsheet" and
    "Google Sheets", and reword them in `en.ts` and `cy.ts`; no component changes.
-6. **E2E.** Extend API mode's suite (`pnpm editor:test:e2e:api`) and its fake,
+6. **E2E.** Add each journey the editor moves onto the API to the full-stack suite
+   (`pnpm editor:test:e2e:full-stack`, CHO-061), which runs the API-mode build against the
+   real API in CI. Extend API mode's faked suite (`pnpm editor:test:e2e:api`) and its
    `FakeApi` in `apps/editor/tests/e2e/api/fixtures/` (STY-109; the hermetic guard fails on
-   any unfaked origin), for each route the editor starts calling, and retire the Sheets fake
-   when it is no longer used.
+   any unfaked origin) only for states the real API cannot reach on cue, and retire the
+   Sheets fake when it is no longer used.
 7. **Deploy.** The API serves the editor's built files on the same origin as its
    endpoints (one Cloud Run service per environment, ADR-020), so the editor's endpoints send no CORS
    headers and the editor sends no `Authorization` header: the session cookie carries the

@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 # Prints which apps' CI jobs run as GitHub Actions outputs (`editor=true`), one line per
-# app; ci.yml's changes job runs it. With --all, every app's jobs run (a push to main, a
-# manual run). Otherwise it reads a pull request's changed paths on stdin, one per line,
-# and fails closed: a path it cannot place in documentation, one app's directory or the
-# API's generated package runs every app's jobs, the root's configuration, the lockfile
-# and the workflows included (STY-087 S5, STY-088 S4, STY-090 S10, STY-092 S8).
+# app, then `full-stack`, the editor's E2E against the real API, which runs when the
+# editor or the API can be affected (CHO-061); ci.yml's changes job runs it. With --all,
+# every app's jobs run (a push to main, a manual run). Otherwise it reads a pull
+# request's changed paths on stdin, one per line, and fails closed: a path it cannot
+# place in documentation, one app's directory or the API's generated package runs every
+# app's jobs, the root's configuration, the lockfile and the workflows included (STY-087
+# S5, STY-088 S4, STY-090 S10, STY-092 S8).
 set -euo pipefail
 
 if [ "${1:-}" = "--all" ]; then
   echo "editor=true"
   echo "site=true"
   echo "api=true"
+  echo "full-stack=true"
   exit 0
 fi
 
@@ -41,3 +44,8 @@ done
 echo "editor=$editor"
 echo "site=$site"
 echo "api=$api"
+if [ "$editor" = true ] || [ "$api" = true ]; then
+  echo "full-stack=true"
+else
+  echo "full-stack=false"
+fi

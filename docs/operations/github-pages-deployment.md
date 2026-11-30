@@ -11,21 +11,26 @@ fork or a custom domain, then how the public site is published from `product-roa
 dispatch:
 
 ```
-repository ────────────────────┐   every run: format:check · the root's typecheck, lint, tests · skill script tests · knip · API types · actionlint · zizmor
-dependency-review ─────────────┤   not on a push to main: a dependency added at a known vulnerable version
-          ┌──► editor-verify ──┤   typecheck · lint · test · build
-          ├──► editor-e2e ─────┤   Playwright, in Playwright's pinned image
-changes ──┤                    │
-          ├──► site-verify ────┤   the public site: typecheck · lint · test · build (example data)
-          ├──► site-e2e ───────┤   the public site's Playwright, in the same image
-          └──► site-lighthouse ┤   the public site's Lighthouse budgets
-                               ▼
-                           ci-result ──► deploy   (push to main only: deploy-pages → github-pages environment)
+repository ────────────────────────────┐   every run: format:check · the root's typecheck, lint, tests · skill script tests · knip · API types · actionlint · zizmor
+dependency-review ─────────────────────┤   not on a push to main: a dependency added at a known vulnerable version
+          ┌──► editor-verify ──────────┤   typecheck · lint · test · build
+          ├──► editor-e2e ─────────────┤   Playwright, in Playwright's pinned image
+          ├──► editor-full-stack-e2e ──┤   API mode's Playwright against the real API, on the runner
+changes ──┤                            │
+          ├──► site-verify ────────────┤   the public site: typecheck · lint · test · build (example data)
+          ├──► site-e2e ───────────────┤   the public site's Playwright, in the same image
+          ├──► site-lighthouse ────────┤   the public site's Lighthouse budgets
+          └──► api-verify ─────────────┤   the API: lint · typecheck · OpenAPI drift · tests against PostgreSQL
+                                       ▼
+                                   ci-result ──► deploy   (push to main only: deploy-pages → github-pages environment)
 ```
 
 - `changes` classifies a pull request's files (`scripts/ci/classify-changes.sh`). An
   app's jobs skip only when every changed file is Markdown, under `docs/` or in another
   app's directory; any other file, a push to `main` or a manual run runs them.
+  `editor-full-stack-e2e` runs when the editor's or the API's would, since it runs the
+  editor's API-mode build against the API, PostgreSQL in Docker Compose and the local
+  mock provider.
 - `repository` runs on every run, whatever changed.
 - `dependency-review` runs on every pull request, and on a manual run against `main`,
   and fails when it adds or changes a dependency, development ones included, to a

@@ -1,7 +1,8 @@
-import { test as base, expect, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 
 import { FakeGis } from "./fake-gis"
 import { FakeSheets } from "./fake-sheets"
+import { hermeticTest } from "./hermetic"
 import { recordPersistence, snapshotPersistence } from "./persistence-recorder"
 
 export { expect }
@@ -18,36 +19,7 @@ interface Fakes {
  * fake Sheets API. Any other request is blocked and fails the test, as do uncaught page
  * errors and requests the real Google APIs would reject.
  */
-export const test = base.extend<Fakes>({
-  context: async ({ context, baseURL }, use) => {
-    if (!baseURL) throw new Error("baseURL is not configured")
-    const appOrigin = new URL(baseURL).origin
-    const external = (url: URL) => url.origin !== appOrigin
-    const blocked: string[] = []
-
-    // On the context, so popups are covered too. Page routes (the fakes) take precedence.
-    // Service workers, which bypass routing, are blocked in playwright.config.ts.
-    await context.route(external, (route) => {
-      blocked.push(route.request().url())
-      return route.abort("blockedbyclient")
-    })
-    await context.routeWebSocket(external, (socket) => {
-      blocked.push(socket.url())
-      return socket.close()
-    })
-
-    await use(context)
-
-    expect.soft(blocked, "requests outside the app and its fakes").toEqual([])
-  },
-  page: async ({ page }, use) => {
-    const pageErrors: string[] = []
-    page.on("pageerror", (error) => pageErrors.push(error.message))
-
-    await use(page)
-
-    expect.soft(pageErrors, "uncaught errors in the page").toEqual([])
-  },
+export const test = hermeticTest().extend<Fakes>({
   gis: [
     async ({ page }, use) => {
       const gis = new FakeGis()

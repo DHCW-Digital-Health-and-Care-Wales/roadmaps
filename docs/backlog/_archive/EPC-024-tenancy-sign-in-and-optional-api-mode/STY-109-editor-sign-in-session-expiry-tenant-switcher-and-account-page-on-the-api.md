@@ -3,7 +3,7 @@
 - **Status**: Done — API-mode sign-in, refusals, header-only shell, tenant-prefixed
   workspace, account menu and page, session warning and new-tab re-sign-in with the
   tab-focus person check
-- **Delivered**: _(PR URL added once raised)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/361
 - **Type**: Feature
 - **Area**: Features/UI + Routing + Infrastructure + i18n (en + cy) + E2E
 - **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)

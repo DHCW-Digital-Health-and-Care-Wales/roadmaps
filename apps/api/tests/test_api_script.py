@@ -80,53 +80,6 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
     return script, bin_dir
 
 
-@pytest.mark.parametrize(
-    ("env_worktree", "expected_origin", "expected_mock_url"),
-    [
-        (WORKTREE_ENV, "http://localhost:21640", "http://127.0.0.1:21646"),
-        (None, "http://localhost:5173", "http://127.0.0.1:8001"),
-    ],
-    ids=[
-        "worktree DEV_PORT and OIDC_PORT reach settings",
-        "non-worktree falls back to 5173 and 8001",
-    ],
-)
-def test_api_script_dev_exports_editor_origin_from_worktree_dev_port(
-    tmp_path: Path, env_worktree: str | None, expected_origin: str, expected_mock_url: str
-) -> None:
-    script, bin_dir = _prepare_api_script_sandbox(tmp_path, env_worktree)
-    env = {
-        k: v
-        for k, v in os.environ.items()
-        if not k.startswith("ROADMAPS_") and k not in CLOUD_RUN_MARKERS
-    }
-    env["PATH"] = f"{bin_dir}:{env.get('PATH', '')}"
-
-    result = subprocess.run(  # noqa: S603 - staged repo script with controlled PATH
-        [BASH, str(script), "dev"],
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-    )
-
-    assert result.returncode == 0, result.stderr
-    exported = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
-    assert exported["ORIGIN"] == expected_origin
-    assert exported["MOCK_URL"] == expected_mock_url
-    loaded = load_settings(
-        {
-            "ROADMAPS_ENV": exported["ENV"],
-            "ROADMAPS_DATABASE_URL": exported["DB"],
-            "ROADMAPS_ALLOWED_HOSTS": exported["HOSTS"],
-            "ROADMAPS_EDITOR_ORIGIN": exported["ORIGIN"],
-            "ROADMAPS_LOCAL_MOCK_OIDC_URL": exported["MOCK_URL"],
-        }
-    )
-    assert loaded.editor_origin == expected_origin
-    assert loaded.local_mock_oidc_url == expected_mock_url
-
-
 def _run_script(
     script: Path, bin_dir: Path, *args: str, stub_log: Path | None = None
 ) -> subprocess.CompletedProcess[str]:
@@ -145,6 +98,41 @@ def _run_script(
         env=env,
         check=False,
     )
+
+
+@pytest.mark.parametrize(
+    ("env_worktree", "expected_origin", "expected_mock_url"),
+    [
+        (WORKTREE_ENV, "http://localhost:21640", "http://127.0.0.1:21646"),
+        (None, "http://localhost:5173", "http://127.0.0.1:8001"),
+    ],
+    ids=[
+        "worktree DEV_PORT and OIDC_PORT reach settings",
+        "non-worktree falls back to 5173 and 8001",
+    ],
+)
+def test_api_script_dev_exports_editor_origin_from_worktree_dev_port(
+    tmp_path: Path, env_worktree: str | None, expected_origin: str, expected_mock_url: str
+) -> None:
+    script, bin_dir = _prepare_api_script_sandbox(tmp_path, env_worktree)
+
+    result = _run_script(script, bin_dir, "dev")
+
+    assert result.returncode == 0, result.stderr
+    exported = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+    assert exported["ORIGIN"] == expected_origin
+    assert exported["MOCK_URL"] == expected_mock_url
+    loaded = load_settings(
+        {
+            "ROADMAPS_ENV": exported["ENV"],
+            "ROADMAPS_DATABASE_URL": exported["DB"],
+            "ROADMAPS_ALLOWED_HOSTS": exported["HOSTS"],
+            "ROADMAPS_EDITOR_ORIGIN": exported["ORIGIN"],
+            "ROADMAPS_LOCAL_MOCK_OIDC_URL": exported["MOCK_URL"],
+        }
+    )
+    assert loaded.editor_origin == expected_origin
+    assert loaded.local_mock_oidc_url == expected_mock_url
 
 
 @dataclass(frozen=True)

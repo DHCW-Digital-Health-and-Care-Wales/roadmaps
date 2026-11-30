@@ -11,18 +11,18 @@ fork or a custom domain, then how the public site is published from `product-roa
 dispatch:
 
 ```
-repository ────────────────────┐   every run: format:check · the root's typecheck, lint, tests · skill script tests · knip · API types · actionlint · zizmor
-dependency-review ─────────────┤   not on a push to main: a dependency added at a known vulnerable version
-          ┌──► editor-verify ──┤   typecheck · lint · test · build
-          ├──► editor-e2e ─────┤   Playwright, in Playwright's pinned image
-          ├──► editor-full-stack-e2e   API mode's Playwright against the real API, on the runner
-changes ──┤                    │
-          ├──► site-verify ────┤   the public site: typecheck · lint · test · build (example data)
-          ├──► site-e2e ───────┤   the public site's Playwright, in the same image
-          ├──► site-lighthouse ┤   the public site's Lighthouse budgets
-          └──► api-verify ─────┤   the API: lint · typecheck · OpenAPI drift · tests against PostgreSQL
-                               ▼
-                           ci-result ──► deploy   (push to main only: deploy-pages → github-pages environment)
+repository ────────────────────────────┐   every run: format:check · the root's typecheck, lint, tests · skill script tests · knip · API types · actionlint · zizmor
+dependency-review ─────────────────────┤   not on a push to main: a dependency added at a known vulnerable version
+          ┌──► editor-verify ──────────┤   typecheck · lint · test · build
+          ├──► editor-e2e ─────────────┤   Playwright, in Playwright's pinned image
+          ├──► editor-full-stack-e2e ──┤   API mode's Playwright against the real API, on the runner
+changes ──┤                            │
+          ├──► site-verify ────────────┤   the public site: typecheck · lint · test · build (example data)
+          ├──► site-e2e ───────────────┤   the public site's Playwright, in the same image
+          ├──► site-lighthouse ────────┤   the public site's Lighthouse budgets
+          └──► api-verify ─────────────┤   the API: lint · typecheck · OpenAPI drift · tests against PostgreSQL
+                                       ▼
+                                   ci-result ──► deploy   (push to main only: deploy-pages → github-pages environment)
 ```
 
 - `changes` classifies a pull request's files (`scripts/ci/classify-changes.sh`). An

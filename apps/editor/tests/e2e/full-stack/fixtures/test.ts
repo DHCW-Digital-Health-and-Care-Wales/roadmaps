@@ -24,7 +24,9 @@ export const LOWRI: SeededPerson = { displayName: "Lowri Williams" }
 
 /**
  * The full-stack suite's `test`: the app, the real API behind its `/api` proxy and the
- * local mock provider are its whole world (`hermeticTest`).
+ * local mock provider are its whole world (`hermeticTest`). Its tests run in parallel
+ * over one database, seeded once per run: a test reads the seed and what it writes
+ * itself, never another test's writes.
  */
 export const test = hermeticTest([PROVIDER_ORIGIN])
 

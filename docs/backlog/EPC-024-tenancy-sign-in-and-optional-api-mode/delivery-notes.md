@@ -92,6 +92,8 @@ CREATE ON SCHEMA public FROM <definer>` before commit. If `roadmaps_owner` itsel
   router `Link` or hook.
 - **API mode's E2E (`pnpm editor:test:e2e:api`, `STY-109` D20)**: specs under
   `apps/editor/tests/e2e/api/` drive the `local_mock` build against `FakeApi`, whose
-  answers pass the generated schemas; extend it per new route. Headless Chromium fires no
+  answers pass the generated schemas; extend it only for states the real API cannot reach
+  on cue, since a new route's round trip goes in the full-stack suite
+  (`apps/editor/tests/e2e/full-stack/`, `CHO-061`). Headless Chromium fires no
   focus or visibility event when tabs change: dispatch the window's `focus` to check a
   tab coming back.

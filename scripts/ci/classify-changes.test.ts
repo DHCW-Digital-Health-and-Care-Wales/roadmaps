@@ -117,10 +117,8 @@ describe("classify-changes.sh", () => {
     ["a workflow", [".github/workflows/ci.yml"]],
     ["the shared example sheets", ["fixtures/sheets/ProductA.csv"]],
     ["a file directly under apps/", ["apps/editor"]],
-    [
-      "a directory whose name starts as .agents or .claude",
-      [".agents-old/a.ts", ".claudex/a.ts"],
-    ],
+    ["a directory whose name starts as .agents", [".agents-old/a.ts"]],
+    ["a directory whose name starts as .claude", [".claudex/a.ts"]],
     ["one code file among documentation", ["docs/a.md", "eslint.config.ts"]],
     [
       "every app's code",

@@ -24,11 +24,11 @@ skills' script tests, knip). Done is that such a pull request runs no app's jobs
 
 At commit `44467dcb`, the classifier on main's last 100 squash merges:
 
-| Area                                | Measurement                                                                                  | Verdict                    |
-| ----------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------- |
-| PRs changing only skills, `.claude` | 3 of 100 ran every app's jobs (#302, #307, #360) and would run none after this               | The cost this chore closes |
-| App code reading either directory   | 0 references under `apps/` or `packages/`; `knip.jsonc` names the skills' scripts            | Safe to skip the apps      |
-| Checks on either directory          | The Repository job: `format:check`, `repo:lint`, `repo:test`, the skills' `node --test` runs | Unchanged, on every run    |
+| Area                                | Measurement                                                                                                                          | Verdict                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| PRs changing only skills, `.claude` | 3 of 100 ran every app's jobs (#302, #307, #360) and would run none after this                                                       | The cost this chore closes |
+| App code reading either directory   | 0 code or configuration references under `apps/` or `packages/` (2 Markdown links to skills); `knip.jsonc` names the skills' scripts | Safe to skip the apps      |
+| Checks on either directory          | The Repository job: `format:check`, `repo:lint`, `repo:test`, the skills' `node --test` runs                                         | Unchanged, on every run    |
 
 ## Acceptance criteria
 
@@ -59,4 +59,4 @@ None.
 | Scenario | Held by                                                                                                                                               |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S1       | `scripts/ci/classify-changes.test.ts` (`skips every app's jobs for the skills, their scripts included`, `… for the Claude configuration`), red before |
-| S2       | `scripts/ci/classify-changes.test.ts` (`runs every app's jobs for a directory whose name starts as .agents or .claude`)                               |
+| S2       | `scripts/ci/classify-changes.test.ts` (`runs every app's jobs for a directory whose name starts as .agents`, `… as .claude`)                          |

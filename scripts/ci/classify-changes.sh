@@ -24,7 +24,7 @@ while IFS= read -r path || [ -n "$path" ]; do
   case "$path" in
     "" | docs/* | *.md) ;;
     # The skills and the Claude configuration: no app reads them, and the Repository
-    # job, which runs on every pull request, checks them (CHO-062).
+    # job, which runs on every pull request, holds what checks them (CHO-062).
     .agents/* | .claude/*) ;;
     apps/editor/*) editor=true ;;
     apps/public-site/*) site=true ;;

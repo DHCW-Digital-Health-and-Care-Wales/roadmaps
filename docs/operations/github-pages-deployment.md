@@ -27,7 +27,8 @@ changes ──┤                            │
 
 - `changes` classifies a pull request's files (`scripts/ci/classify-changes.sh`). An
   app's jobs skip only when every changed file is Markdown, under `docs/`, `.agents/` or
-  `.claude/`, or in another app's directory; any other file, a push to `main` or a manual run runs them.
+  `.claude/`, or in another app's directory; any other file, a push to `main` or a
+  manual run runs them.
   `editor-full-stack-e2e` runs when the editor's or the API's would, since it runs the
   editor's API-mode build against the API, PostgreSQL in Docker Compose and the local
   mock provider.

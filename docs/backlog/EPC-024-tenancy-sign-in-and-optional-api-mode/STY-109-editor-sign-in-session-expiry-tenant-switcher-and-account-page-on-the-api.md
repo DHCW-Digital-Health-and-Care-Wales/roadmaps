@@ -1,9 +1,9 @@
 # STY-109: Editor sign-in, session expiry, tenant switcher and account page on the API
 
-- **Status**: Needs grilling — implements `STY-108`'s chosen UX (1A, 2B, 3B, 4A) for
-  API-mode sign-in, session warning/expiry, tenant-prefixed single-tenant shell
-  (`/$tenantSlug/…`) and Account page (multi-tenant switcher deferred to `EPC-030`,
-  `STY-108` D4)
+- **Status**: Proposed — grilled (2026-11-30, D9–D20); implements `STY-108`'s chosen UX
+  (1A, 2B, 3B, 4A) for API-mode sign-in, session warning/expiry, tenant-prefixed
+  single-tenant shell (`/$tenantSlug/…`) and Account page (multi-tenant switcher deferred
+  to `EPC-030`, `STY-108` D4)
 - **Type**: Feature
 - **Area**: Features/UI + Routing + Infrastructure + i18n (en + cy) + E2E
 - **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
@@ -87,29 +87,6 @@ tab discards held state and cached queries unsent and treats itself as signed ou
 **Then** every existing Google Sheets sign-in, account menu, session warning and roadmap
 flow passes unchanged
 
-## Open questions
-
-- **Q3**: Final UI, routing and E2E details (UI copy/mapping for `STY-106` D9's five
-  callback refusal codes, URL-bound tenant display and URL-tenant-removed discard notice
-  copy, and reserved root paths such as `sign-in`, `auth`, `account`, `invitations`
-  against tenant slugs) to be grilled against `STY-108`'s settled designs (D6) and
-  `STY-106`/`STY-107`'s contracts.
-- **Q4** (from `STY-108` _Decisions needed_ #7): What happens when a user clicks **Sign
-  out** or **Sign out everywhere** while holding pending edits (before `EPC-027` server
-  scratch exists)?
-  - (a) Confirm before discarding held edits (reusing a simplified version of Sheets'
-    discard warning, without a "keep changes" option since another person may sign in
-    next) (recommended) — prevents accidental edit loss on sign-out.
-  - (b) Sign out immediately, discarding held edits — fewer clicks, relies on the user
-    checking the pending-edits bar first.
-- **Q5** (from `STY-108` _Decisions needed_ #8): What should the newly opened tab show
-  once OIDC callback finishes when launched from **"Sign in again (opens in a new tab)"**
-  (Design 4A)?
-  - (a) Show a brief `"You're signed in — you can close this tab and return to your work"`
-    message with a link to roadmaps (recommended) — avoids leaving two duplicate
-    workspaces open while the original tab refreshes on focus.
-  - (b) Land normally on `/#/dhcw/` — simpler callback flow, leaves two editor tabs open.
-
 ## Decisions
 
 - **D1** (owner, 2026-11-26, `STY-103` D3 and D5): each tenant membership from `/me`
@@ -171,7 +148,98 @@ flow passes unchanged
   `mode: "api"` `AuthClient` (`ApiSession`, `VITE_AUTH_PROVIDER`, `signIn`/`refreshSession`/
   `extendSession`/`signOut`/`signOutAll`, API auth error codes). `STY-107` retains
   `personId` through `expired`/mismatch and keeps `visibilitychange` clock-only; `STY-109`
-  calls `refreshSession()` on callback and post-re-sign-in focus, discarding pending edits and open `ReconnectRequest`s on `"person-mismatch"` (Design 4A).
+  adds the tab focus/restore `refreshSession()` check (D9) and held-state discard (D10).
+- **D9** (owner, 2026-11-30, grilling R1 #1a; refines S4 & D8): inside
+  `createApiAuthClient`, wire one handler for `visibilitychange` (to `visible`),
+  `window.focus` and back/forward-cache `pageshow` (`event.persisted`) that calls
+  `refreshSession()` whenever `personId() !== null` (as well as `connecting` on
+  `pageshow`), skipping when a check is in flight or within a short cooldown (~2–5 s);
+  make repeated `personMismatch()` idempotent and align `/me`'s `activity: false` comment
+  with the server's same-origin `GET` activity sliding.
+- **D10** (owner, 2026-11-30, grilling R1 #2a, R2 #3a; settles Q4): hang held-state
+  discard (`PendingChangesStore.discardAll()`, queued `ReconnectRequest`s and any open
+  `WriteHold`) off the existing `onSignOut`/`endSession()` transition (running only after
+  a confirmed sign-out, a 401 during sign-out or `person-mismatch`, never before an
+  in-flight sign-out) plus URL-tenant removal, leaving the tenant workspace via
+  `router.invalidate()` and route `beforeLoad`. Clicking **Sign out** with pending edits
+  asks confirmation (changed roadmaps list, **"Discard changes and sign out"** and
+  **"Cancel"**, no "Keep changes"); **Sign out everywhere** folds that warning into
+  **"Sign out everywhere?"**.
+- **D11** (owner, 2026-11-30, grilling R1 #3a, R2 #1a; settles Q5): render **"Sign in
+  again (opens in a new tab)"** as a plain link (`target="_blank" rel="noopener"`) to
+  `/#/sign-in?returnTo=%2Fauth%2Fsigned-in` using one shared `SIGNED_IN_PATH` constant and
+  D14's `returnTo` → `returnPath` flow (no `?reauth=1`). After callback confirms `/me`,
+  `/#/auth/signed-in` shows _"You're signed in — you can close this tab and return to your
+  work"_ with a link to roadmaps (no `window.close()`). When already `connected` on
+  `/#/sign-in` without `?error=`, stay on the card if `returnTo === SIGNED_IN_PATH`
+  (supporting pre-absolute re-sign-in) and otherwise redirect to validated `returnTo`
+  (falling back to `/`); with `?error=` while `connected`, include a **"Back to roadmaps"**
+  link.
+- **D12** (owner, 2026-11-30, grilling R1 #4a; refines S5): in Sheets mode, API-only
+  routes (`/sign-in`, `/auth/callback`, `/auth/signed-in`, `/account`, `/$tenantSlug/…`)
+  throw `notFound()` in `beforeLoad` and flat routes stay unchanged. In API mode, `/`
+  redirects `ready` → `/sign-in`, renders _"No organisation access"_ for 0 memberships or
+  redirects to `/$firstTenantSlug/`; flat `/families` and `/roadmaps/$roadmapId` throw
+  `notFound()`; a `$tenantSlug` layout `beforeLoad` redirects `ready` → `/sign-in`, keeps
+  `expired` mounted (ADR-018 Option 15) and throws `notFound()` when `$tenantSlug` is not
+  an active membership. Scope `roadmapKeys` by `tenantSlug`, build workspace links with
+  `$tenantSlug` (`AppHeader` logo → `/`), use the new-tab link in `ReconnectButton` and
+  expired `WriteHold`, and give `ConnectionStatus` Google-free API copy.
+- **D13** (owner, 2026-11-30, grilling R1 #5a; settles Q3 refusals): keep D6's dedicated
+  refusal cards for `not_invited` and `person_disabled`; give `entra_required` a dedicated
+  refusal card (explaining Microsoft sign-in is required, with a link back to Sign in and
+  no Microsoft button before `EPC-028`); render `sign_in_cancelled` as a calm `info`
+  inline notice on Sign-in; map unrecognised `?error=` values through a closed lookup to
+  the generic `sign_in_failed` inline notice without echoing raw input; clear `?error=`
+  (`replace: true`) on dismiss or fresh sign-in.
+- **D14** (owner, 2026-11-30, grilling R1 #6a; settles Q3 deep links & tenant removal):
+  unauthenticated (`ready`) visits to `/$tenantSlug/…` or `/account` redirect to
+  `/sign-in` with `?returnTo=<path>`, validated by one shared D7/D9 validator (rejecting
+  self-loops `/sign-in` and `/auth/callback`, falling back to `/`) before sending
+  `returnPath` to `POST /api/v1/auth/sign-in` and again on `/#/auth/callback`. Mid-session
+  URL-tenant removal discards held state and cached tenant queries unsent and navigates to
+  `/` with a dismissible notice; unknown or unauthorised `$tenantSlug` throws `notFound()`.
+- **D15** (owner, 2026-11-30, grilling R1 #7a; settles Q3 reserved paths): rely natively
+  on TanStack Router's static-before-dynamic route precedence (guarded by a routing test
+  proving `/account`, `/sign-in` and `/auth/callback` beat `$tenantSlug`), add no
+  redundant client reserved-slug guard, and record the reserved-slug list (`sign-in`,
+  `auth`, `account`, `invitations`, `families`, `roadmaps`, `api`) on `STY-104` (`D5`).
+- **D16** (owner, 2026-11-30, grilling R2 #2a): settle initial `initializing` state
+  through router context (no new `whenInitialized()` method on `AuthClient`) with
+  `defaultPendingComponent` rendering `"Loading…"` in the header-only shell; render
+  startup `session-check-failed` as a single calm centred error card with **Try again**
+  (`refreshSession()`, no duplicate `AuthNotice`). `/#/auth/callback` awaits the startup
+  `/me` check under `"Signing you in…"`, navigating to validated `returnTo` (or `/`) on
+  `200`, redirecting to `/#/sign-in?error=sign_in_failed` on `401`, and showing the **Try
+  again** card (preserving `returnTo`) on network/`5xx`.
+- **D17** (owner, 2026-11-30, grilling R2 #3a; refines D6 4A): track whether unpublished
+  changes were actually discarded in a small companion store next to
+  `PendingChangesStore` (keeping `AuthState` pure) so `person-mismatch` and
+  URL-tenant-removed notices render destructive red only when edits were discarded and
+  amber warning otherwise. Preserve the green `"Signed out"` confirmation across the one
+  redirect caused while that confirmed state is current, and render `<AuthNotice />` in
+  the header-only shell as well.
+- **D18** (owner, 2026-11-30, grilling R2 #4a; refines D6 4A): in the post-expiry
+  `ReconnectDialog` only, once **Sign in again** has been clicked, show a quiet waiting
+  hint and a secondary **"I've signed in"** button calling `refreshSession()` (bypassing
+  D9's cooldown), surfacing inline _"You're not signed in yet"_ on `401` or an inline
+  warning on `session-check-failed`. Keep the pre-absolute `SessionWarning` at its
+  2-button layout (it closes automatically once `/me` returns a later `absoluteExpiresAt`).
+- **D19** (owner, 2026-11-30, grilling R2 #5a & #6a; refines D5 & D6 1A/2B/3B): on
+  `/#/account`, render **Sign out everywhere** as a calm secondary button on the resting
+  card (solid red in the confirmation dialog only), and map shipped `role.systemKey`
+  values (`admin`, `product_lead`, `viewer`) via a closed typed lookup to en/cy role names
+  and one-line summaries, falling back to `role.name` with no canned summary. Keep
+  `AccountMenu` always mounted in the header (signed out: **Theme** only; signed in: full
+  menu). In the 64px folded rail, show `tenantSlug.toUpperCase()` when ≤ 4 chars with no
+  hyphen (`DHCW`), otherwise Lucide `Building2`, with full localised tooltip/`aria-label`
+  (explicit bilingual `shortNameEn`/`shortNameCy` noted for `EPC-030`).
+- **D20** (owner, 2026-11-30, grilling R1 #8a): add a dedicated API-mode Playwright config
+  and script (`pnpm editor:test:e2e:api` building with `VITE_DATA_SOURCE=api
+VITE_AUTH_PROVIDER=local_mock`) using hermetic `page.route` API fakes validated against
+  `@roadmaps/api-types` schemas (thin browser-only suite per
+  `apps/editor/tests/e2e/AGENTS.md`), plus run and record one manual live smoke pass
+  against `pnpm api:dev` and `mock_oidc` in Delivery.
 
 ## Out of scope
 

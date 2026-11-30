@@ -129,6 +129,11 @@ fields without echoing submitted values
   Cloud Run marker is set; `apps/api/scripts/api.sh dev` reads `DEV_PORT` from
   `.env.worktree` with a `5173` fallback outside a worktree), which `STY-104` Q2 can reuse
   for local invitation link formatting.
+- **D5** (owner, 2026-11-30, `STY-109` grilling R1 #7a / `STY-109` D15): `create-tenant`
+  refuses the editor's reserved root path segments (`sign-in`, `auth`, `account`,
+  `invitations`, `families`, `roadmaps`, `api`) as tenant slugs, enforced beside
+  `TENANT_SLUG_PATTERN` (`apps/api/src/roadmaps_api/models.py`) and a database `CHECK`
+  constraint so `/#/$tenantSlug/…` routes stay collision-free without client-side guards.
 
 ## Out of scope
 

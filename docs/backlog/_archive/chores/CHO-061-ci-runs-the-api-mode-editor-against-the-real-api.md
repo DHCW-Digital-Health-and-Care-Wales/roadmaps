@@ -8,7 +8,7 @@
 - **Binding ADRs**: ADR-017, ADR-020
 - **Suggested model**: Opus — a new CI job wiring PostgreSQL, the API, the mock provider
   and a browser, where a wrong origin or port fails only at run time
-- **Delivered**: _(add on delivery)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/362
 
 ## Summary
 

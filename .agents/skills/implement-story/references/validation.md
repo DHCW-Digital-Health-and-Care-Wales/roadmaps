@@ -59,10 +59,10 @@ one that failed; with them green, the head has passed the full gate. Classify
 any other failure that passes alone as `pr-watch.md` does (_Each event or
 observation_).
 
-Stop any stale `pnpm editor:preview` or `pnpm site:preview` on the checkout's
-preview port (`fuser -k <port>/tcp`; see `apps/editor/AGENTS.md` and
-`apps/public-site/AGENTS.md`) before running Playwright E2E, since Playwright
-reuses a server already listening there locally.
+Stop any stale preview server on each E2E suite's preview port (`fuser -k <port>/tcp`;
+see `pnpm worktree:info`, `apps/editor/AGENTS.md` and `apps/public-site/AGENTS.md`)
+before running Playwright E2E, since Playwright reuses a server already listening there
+locally.
 
 Give a suite you wait for in the foreground a command timeout longer than its
 run; under host load the Vitest run alone outlasts a runtime's default (2

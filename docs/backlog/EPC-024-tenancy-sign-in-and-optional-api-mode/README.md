@@ -2,8 +2,8 @@
 
 - **Status**: Active — decomposed from owner answers (2026-11-25: 1a, 2b, 3a, 4a, 5a);
   stories start `Needs grilling` / `Placeholder` and become selectable as each is grilled
-- **Progress**: 7 of 10 terminal; no story selectable (`STY-104`, `STY-109` and
-  `EPC-025`'s `STY-111` await grilling)
+- **Progress**: 7 of 10 terminal; next selectable: `STY-109` (`Proposed`, 2026-11-30;
+  `STY-104` and `EPC-025`'s `STY-111` still await grilling)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -28,10 +28,6 @@ roadmap and family screens fail cleanly against a stub repository until
 
 - [STY-104](STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md#open-questions) —
   CLI entrypoints, local link format and hosted Cloud Run out-of-band link mechanism
-- [STY-109](STY-109-editor-sign-in-session-expiry-tenant-switcher-and-account-page-on-the-api.md#open-questions) —
-  final UI, routing, E2E, sign-out pending-edits confirmation and new-tab re-sign-in
-  return UX (shell, sign-in, Account and session-expiry designs 1A, 2B, 3B, 4A settled in
-  `STY-108` _Outcome_)
 - [CHO-049](../chores/CHO-049-every-routes-database-wait-has-a-deadline.md) — Placeholder
   awaiting timeout policy
 

@@ -53,9 +53,7 @@ each item.
 
 ## 4. Re-ask the user
 
-Re-ask the round in the format `.agents/skills/grilling/SKILL.md` sets (`(Recommended)`
-first, trade-offs, impact examples, worded so "yes" accepts all recommendations),
-adding:
+Re-ask the round in the format `.agents/skills/grilling/SKILL.md` sets, adding:
 
 - the Opus consultation thread link verbatim when the runtime provides one;
 - on each item, whether Opus **agreed** (noting adopted refinements) or **preferred a

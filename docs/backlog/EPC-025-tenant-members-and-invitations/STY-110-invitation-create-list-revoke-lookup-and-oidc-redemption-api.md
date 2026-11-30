@@ -140,6 +140,9 @@ active invitations untouched
   `STY-110` wires `purpose=redeem` without altering `sign_in_transactions`. For S4,
   `STY-110` adds a dedicated `roadmaps-purge-invitations` console script sharing `STY-106`'s
   thin retention-purge runner module (under `ROADMAPS_PURGE_DATABASE_URL` / `roadmaps_purge`).
+- **D5** (owner, 2026-11-30, `STY-116` D4 / `ADR-017` _STY-116 amendments_; refines D2):
+  bilingual tenant names on the wire use `LocalisedTextResponse` (`{ en, cy }`, `cy`
+  nullable) rather than flat `nameEn`/`nameCy`.
 
 ## Out of scope
 

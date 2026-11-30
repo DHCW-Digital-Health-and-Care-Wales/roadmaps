@@ -28,9 +28,9 @@ just-in-time `ux-prototypes`.
 - Joining a second tenant via an invitation link when already signed into another tenant
 - Just-in-time `ux-prototypes` for the tenant switcher, multi-tenant landing and
   multi-tenant Account page membership list
-- Explicit bilingual tenant short names (`shortNameEn` / `shortNameCy`) for the folded
-  sidebar rail chip, replacing `STY-109` D19's slug-or-icon fallback once additional NHS
-  Wales organisations onboard
+- Explicit bilingual tenant short names (`{ en, cy }` on the wire per `ADR-017` _STY-116
+  amendments_) for the folded sidebar rail chip, replacing `STY-109` D19's slug-or-icon
+  fallback once additional NHS Wales organisations onboard
 
 ## Findings
 

@@ -1,9 +1,8 @@
 # EPC-027: Editor roadmap editing on the API — wiring roadmaps, drafts and role-aware editing
 
-- **Status**: Needs grilling — placeholder epic opened from the owner's incremental API
-  decomposition (2026-11-25); designed once EPC-024, EPC-025 and the first EPC-026 API
-  endpoints exist
-- **Progress**: 0 of 0 terminal; next selectable: none; blocked on: EPC-024 and EPC-026
+- **Status**: Active — first story (`STY-117`) grilled (2026-11-30); remaining read-only,
+  list, editing and history stories await grilling
+- **Progress**: 0 of 1 terminal; next selectable: none (`STY-117` blocked on `EPC-026`'s `STY-116`)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019
 
 ## Summary
@@ -44,7 +43,9 @@ Greenfield for the API-backed editor editing flows; audited on 2026-11-25:
 
 ## Design
 
-_Candidate scope, to be grilled and split into stories when this epic is planned:_
+_Candidate scope for the remaining stories to be grilled (`STY-117` already covers
+tenant-bound `ApiRoadmapRepository.listRoadmaps` wiring and the full-stack seeded
+roadmaps journey):_
 
 1. **Incremental read wiring**: wire `ApiRoadmapRepository` list reads (families,
    categories, organisations, tags) and roadmap list/detail reads, removing the stub
@@ -70,14 +71,18 @@ keeping the Sheets adapter unaffected until
 
 ## Stories
 
-None yet: written when the epic is grilled.
+| ID                                                                           | Story                                                              | Area                               | Depends on                      | State |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------- | ------------------------------- | ----- |
+| [STY-117](STY-117-editor-api-roadmaps-list-wiring-and-full-stack-journey.md) | Editor API-mode roadmaps list wiring and full-stack seeded journey | Infrastructure + Features/UI + E2E | `STY-116`, `STY-107`, `STY-109` |       |
 
 ## Sequencing
 
-Can interleave slice by slice with
-[EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md) once
+`STY-117` depends only on `EPC-026`'s `STY-116` (`GET /api/v1/tenants/{tenantSlug}/roadmaps`)
+and already-delivered `EPC-024` prerequisites (`STY-107`, `STY-109`). Later `EPC-027`
+stories interleave story by story with
+[EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md) once the remaining work of
 [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
-[EPC-025](../EPC-025-tenant-members-and-invitations/README.md) are in place.
+[EPC-025](../EPC-025-tenant-members-and-invitations/README.md) is in place.
 
 ## Out of scope
 

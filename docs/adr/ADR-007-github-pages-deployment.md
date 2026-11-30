@@ -5,7 +5,8 @@
   SHA-pinned actions, Node 26; STY-009: vendor chunks; later: docs-only PRs run a Docs job;
   STY-085: the base path `/roadmaps/`; STY-087: CI as jobs per app behind one gate, in
   place of the Docs job; STY-088: the public site's jobs, and its publishing from
-  `product-roadmaps`; STY-097: `engines` accepts Node 26 and later only)
+  `product-roadmaps`; STY-097: `engines` accepts Node 26 and later only; CHO-062: the
+  skills and the Claude configuration skip the apps' jobs)
 
 ## Decision
 
@@ -129,6 +130,13 @@
   manual runs, and feeds _CI result_; `dependency-audit.yml` audits every lockfile with
   OSV-Scanner weekly and on each push to `main`, outside the gate. pnpm installs no
   version younger than a week (`minimumReleaseAge`), CI's frozen install included.
+
+### CHO-062 amendment
+
+- **The skills and the Claude configuration skip the apps' jobs**: a pull request's
+  file under `.agents/` or `.claude/` runs no app's jobs, as Markdown does, since no app
+  reads them and the Repository job checks them on every run. Any other path still
+  fails closed.
 
 ## Consequences
 

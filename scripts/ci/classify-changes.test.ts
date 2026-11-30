@@ -44,6 +44,17 @@ describe("classify-changes.sh", () => {
       ["README.md", "apps/editor/AGENTS.md", "apps/public-site/README.md"],
     ],
     ["a directory under apps/ that is no app", ["apps/other/app.py"]],
+    [
+      "the skills, their scripts included",
+      [
+        ".agents/skills/consult-opus/agents/openai.yaml",
+        ".agents/skills/ux-prototypes/scripts/review.mjs",
+      ],
+    ],
+    [
+      "the Claude configuration",
+      [".claude/settings.json", ".claude/hooks/session-start.sh"],
+    ],
     ["no files", []],
   ])("skips every app's jobs for %s", (_case, paths) => {
     expect(classify(...paths)).toBe(outputs(false, false, false, false))
@@ -106,6 +117,10 @@ describe("classify-changes.sh", () => {
     ["a workflow", [".github/workflows/ci.yml"]],
     ["the shared example sheets", ["fixtures/sheets/ProductA.csv"]],
     ["a file directly under apps/", ["apps/editor"]],
+    [
+      "a directory whose name starts as .agents or .claude",
+      [".agents-old/a.ts", ".claudex/a.ts"],
+    ],
     ["one code file among documentation", ["docs/a.md", "eslint.config.ts"]],
     [
       "every app's code",

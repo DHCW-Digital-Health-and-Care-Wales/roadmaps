@@ -14,7 +14,7 @@ Wires `ApiRoadmapRepository.listRoadmaps` against `GET /api/v1/tenants/{tenantSl
 
 ## Scope
 
-`apps/editor/src/app/composition.ts`, `apps/editor/src/app/providers.tsx`, `apps/editor/src/infrastructure/roadmaps-api/api-roadmap-repository.ts` (and mapper/tests), `apps/editor/src/features/roadmaps/roadmap-repository-context.tsx`, `apps/editor/src/features/roadmaps/hooks/enabled-while-connected.ts`, `apps/editor/tests/e2e/api/fixtures/fake-api.ts`, and `apps/editor/tests/e2e/full-stack/` (replacing the roadmaps-list row of `not-available.spec.ts` with a seeded-roadmaps journey and updating its roadmap-detail row). No changes to `domain/roadmap/roadmap-repository.ts`, Google Sheets mode, or `RoadmapsPage`/`RoadmapDetailPage` UI gating.
+Editor composition (`app/`), API roadmap adapter (`infrastructure/roadmaps-api/`), repository context and connection-gating hooks (`features/roadmaps/`), and both API-mode Playwright E2E suites (faked `FakeApi` parity and full-stack seeded-roadmaps journey). No changes to `domain/roadmap/roadmap-repository.ts`, Google Sheets mode, or `RoadmapsPage`/`RoadmapDetailPage` UI gating.
 
 ## Acceptance criteria
 
@@ -43,7 +43,8 @@ Wires `ApiRoadmapRepository.listRoadmaps` against `GET /api/v1/tenants/{tenantSl
 - `statusLabel`, `vision`, `serviceDescription`: mapped `LocalisedText | null` (`cy ?? ""`)
 - `productLead`: `roadmap.productLead`, `lastUpdated`: `roadmap.lastUpdated`
 - `outOfStep: false`, `familyNotListed: false`, `copied`: derived from the linked `family` and `category`
-  **And** non-2xx responses route through `toApiError`, malformed 2xx payloads reject with `invalid-response`, network failures reject with retryable `network`, aborted signals reject with the abort reason, and the other 10 repository methods still reject with `not-implemented` (preserving abort handling)
+
+**And** non-2xx responses route through `toApiError`, malformed 2xx payloads reject with `invalid-response`, network failures reject with retryable `network`, aborted signals reject with the abort reason, and the other 10 repository methods still reject with `not-implemented` (preserving abort handling)
 
 ### S3: Seeded roadmaps render on `/$tenantSlug/` and in the sidebar, while remaining stubs fail cleanly
 
@@ -62,12 +63,13 @@ Wires `ApiRoadmapRepository.listRoadmaps` against `GET /api/v1/tenants/{tenantSl
 
 - seeded DHCW roadmaps render on `/#/dhcw/` grouped by family (including an ungrouped roadmap and a "Not published" badge), no retired or `cwm-aur` roadmaps appear, and the sidebar lists them
 - clicking a seeded roadmap card opens its detail header and shows "Not available yet" in the items area
-  **And** `not-available.spec.ts` keeps the product families page check and updates its roadmap-detail check to open a seeded roadmap and assert "Not available yet" in the items area (D3)
-  **And** `FakeApi` in `apps/editor/tests/e2e/api/fixtures/fake-api.ts` answers `GET /api/v1/tenants/{tenantSlug}/roadmaps` against the generated `zod/mini` schema so `pnpm editor:test:e2e:api` passes with zero violations
+
+**And** `not-available.spec.ts` keeps the product families page check and updates its roadmap-detail check to open a seeded roadmap and assert "Not available yet" in the items area (D3)
+**And** `FakeApi` in `apps/editor/tests/e2e/api/fixtures/fake-api.ts` answers `GET /api/v1/tenants/{tenantSlug}/roadmaps` against the generated `zod/mini` schema so `pnpm editor:test:e2e:api` passes with zero violations
 
 ## Tests
 
-- Unit/MSW tests in `apps/editor/src/infrastructure/roadmaps-api/api-roadmap-repository.test.ts` covering `listRoadmaps` mapping (grouped, ungrouped, Welsh/English-only, optional nulls, empty list), URL encoding of `tenantSlug`, `toApiError`, `invalid-response`, `network`, abort cancellation, and the 10 remaining `not-implemented` stubs.
+- Unit/MSW tests in `apps/editor/src/infrastructure/roadmaps-api/api-roadmap-repository.test.ts` covering `listRoadmaps` mapping (grouped, ungrouped, Welsh/English-only, optional nulls, empty list), URL encoding of `tenantSlug`, `toApiError`, `invalid-response`, `network`, abort cancellation, and the 10 remaining `not-implemented` stubs. Because 10 methods stay stubbed here, running the full `describeRoadmapRepositoryContract` from `docs/operations/replacing-google-sheets.md` step 2 is deferred until those methods land in `EPC-027`.
 - Wiring tests in `apps/editor/src/app/composition.test.ts`, `apps/editor/src/app/api-mode.test.tsx` and repository-scope tests proving per-tenant caching, lock-stepped `RoadmapScopeContext` binding, and disabled queries for 0-membership users (`tenantSlug === null`).
 - Full-stack Playwright (`pnpm editor:test:e2e:full-stack`) for the real browser → Vite proxy → FastAPI → PostgreSQL round trip, plus `pnpm editor:test:e2e:api` and `pnpm editor:test:e2e` (Sheets regression).
 

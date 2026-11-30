@@ -14,7 +14,9 @@
   access summary triggers and `roadmaps_redaction_definer` split; aligned after STY-103
   delivery, 2026-11-27: active-only `memberships` `UPDATE` policy, unset-tenant guard on
   person-keyed policies, and the delivered `roadmaps_history_definer` trigger list; by
-  STY-106, 2026-11-27: read-only `person_select` RLS on `roles` and `role_permissions`)
+  STY-106, 2026-11-27: read-only `person_select` RLS on `roles` and `role_permissions`; by
+  STY-115 and STY-116, 2026-11-30: bounded interim deferral of `snapshots` and
+  `publications` for local read-only seeding ahead of any write route)
 
 ## Context
 
@@ -449,6 +451,24 @@ _Tenancy_ and _STY-103 amendments_ above, it holds; the rest stands.
   Tenant A reads none of Tenant B's roles; when both `app.tenant_id` and `app.person_id`
   are unset, both tables fail closed. `roadmaps_app` retains `SELECT`-only grants on both
   tables.
+
+### STY-115 and STY-116 amendments
+
+From the owner's STY-115 and STY-116 grilling (2026-11-30, STY-115 D2 and STY-116 D1–D2).
+Where these bullets refine _History_ and _Publication_ above, they hold as a bounded
+interim only; the rest stands.
+
+- **Interim deferral of `snapshots` and `publications` for read-only seeding** (_History_,
+  _Publication_): `STY-115` (`families`, `categories`) and `STY-116` (`roadmaps`) sign off
+  `'lists'` and `'roadmap'` change sets with `change_sets` and `change_summaries` before
+  the `snapshots` table exists, and `roadmaps` carries an interim `published boolean`
+  column until the `publications` table lands (after which `roadmaps.published` is dropped
+  across two releases per `ADR-017`). Pre-snapshot revisions cannot be viewed or restored
+  from snapshots and exist only for local seeded data.
+- **Hard bound**: no HTTP write route, spreadsheet import or non-seeder job may write to
+  `families`, `categories` or `roadmaps` until the `snapshots` table and commit-built
+  snapshots land in `EPC-026` (every future write story in `EPC-026` depends on the
+  snapshots story).
 
 ## Consequences
 

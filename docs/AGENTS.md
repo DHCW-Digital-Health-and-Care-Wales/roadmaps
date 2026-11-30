@@ -11,11 +11,12 @@ GitHub issues, and its destination lands here as records.
 | --------------------- | ------------------------------------------------------------------------------------------------ |
 | `GLOSSARY.md`         | The domain vocabulary (`.agents/skills/domain-modeling/GLOSSARY-FORMAT.md`)                      |
 | `adr/`                | One decision per `ADR-<nnn>-<kebab-title>.md`, indexed in `adr/README.md`                        |
-| `backlog/README.md`   | The index: epics with status, then standalone chores and defects                                 |
+| `backlog/README.md`   | The index: epics and slices with status, then standalone chores and defects                      |
 | `backlog/<epic>/`     | An epic `EPC-<nnn>-<kebab-title>/`: `README.md`, `delivery-notes.md`, live stories `STY-<nnn>-…` |
 | `backlog/chores/`     | Live chores `CHO-<nnn>-…`: work with no user-facing change                                       |
 | `backlog/defects/`    | Live defects `DEF-<nnn>-…`                                                                       |
-| `backlog/_archive/`   | Terminal records, mirroring the live tree (`<epic>/`, `chores/`, `defects/`)                     |
+| `backlog/slices/`     | Vertical slices across epics: concise `<kebab-title>.md` maps of stories to select or add        |
+| `backlog/_archive/`   | Terminal records, mirroring the live tree (`<epic>/`, `chores/`, `defects/`, `slices/`)          |
 | `backlog/_templates/` | Templates for every record type, and the status lifecycle                                        |
 | `backlog/personas/`   | Who the product is for, one file per persona; read before UX, copy or a new story                |
 | `analysis/`           | Investigations written to reach a decision; `delivery-runs/` has run notes                       |
@@ -73,6 +74,12 @@ the next free number across the live tree, `docs/backlog/_archive/` and open PRs
   archives the file with the epic.
 - The bootstrap stories in `docs/backlog/_archive/EPC-001-bootstrap/` predate the
   templates and keep their legacy format.
+
+## Slices
+
+Slices point one-way from `docs/backlog/slices/` to epics, stories and ADRs; never
+reference a slice from an epic or story. State any bypass of an epic's stated order in
+the slice file, where the owner accepts it as part of grilling the slice.
 
 ## Analyses
 

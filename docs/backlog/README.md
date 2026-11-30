@@ -57,6 +57,16 @@ moves to `_archive/`, where its row here still points.
 | [EPC-029 Public site DHCW design tokens](EPC-029-public-site-dhcw-design-tokens/README.md)                                                   | STY-099: placeholder epic split from EPC-022 to align `apps/public-site` with ADR-010's DHCW design system tokens once design input settles brand-correct values                                                                                                                                                                                                                                                                                                                                                                          | Needs grilling |
 | [EPC-030 Multi-tenant organisation switching and onboarding UX](EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md)     | Placeholder: multi-tenant editor UX deferred from `STY-108`/`STY-109` while the backend and `/$tenantSlug/…` routes stay multi-tenant from day one — Account menu tenant switcher, multi-tenant `/` landing/picker and joining a second NHS Wales organisation in the UI                                                                                                                                                                                                                                                                  | Needs grilling |
 
+## Slices
+
+Cross-epic vertical slices in `slices/`, pointing one-way to the stories to select or add
+from their epics (epics and stories never reference slices) without duplicating epic or
+story detail.
+
+| Slice                                                                    | Spans            | Status         |
+| ------------------------------------------------------------------------ | ---------------- | -------------- |
+| [Seeded roadmaps list on the API](slices/seeded-roadmaps-list-on-api.md) | EPC-026, EPC-027 | Needs grilling |
+
 ## Chores
 
 | ID                                                                                                               | Chore                                                                                                                               | Status         |

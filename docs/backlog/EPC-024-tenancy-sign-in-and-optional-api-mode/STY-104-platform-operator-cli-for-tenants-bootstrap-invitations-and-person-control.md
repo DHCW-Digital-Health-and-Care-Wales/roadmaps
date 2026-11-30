@@ -131,9 +131,10 @@ fields without echoing submitted values
   for local invitation link formatting.
 - **D5** (owner, 2026-11-30, `STY-109` grilling R1 #7a / `STY-109` D15): `create-tenant`
   refuses the editor's reserved root path segments (`sign-in`, `auth`, `account`,
-  `invitations`, `families`, `roadmaps`, `api`) as tenant slugs, enforced beside
-  `TENANT_SLUG_PATTERN` (`apps/api/src/roadmaps_api/models.py`) and a database `CHECK`
-  constraint so `/#/$tenantSlug/…` routes stay collision-free without client-side guards.
+  `invitations`, `families`, `roadmaps`, `api`; extended whenever a new root editor route
+  is added) as tenant slugs, enforced beside `TENANT_SLUG_PATTERN`
+  (`apps/api/src/roadmaps_api/models.py`) and a database `CHECK` constraint so
+  `/#/$tenantSlug/…` routes stay collision-free without client-side guards.
 
 ## Out of scope
 

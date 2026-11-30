@@ -148,7 +148,7 @@ flow passes unchanged
   `mode: "api"` `AuthClient` (`ApiSession`, `VITE_AUTH_PROVIDER`, `signIn`/`refreshSession`/
   `extendSession`/`signOut`/`signOutAll`, API auth error codes). `STY-107` retains
   `personId` through `expired`/mismatch and keeps `visibilitychange` clock-only; `STY-109`
-  adds the tab focus/restore `refreshSession()` check (D9) and held-state discard (D10).
+  calls `refreshSession()` on callback and post-re-sign-in focus, discarding pending edits and open `ReconnectRequest`s on `"person-mismatch"` (Design 4A).
 - **D9** (owner, 2026-11-30, grilling R1 #1a; refines S4 & D8): inside
   `createApiAuthClient`, wire one handler for `visibilitychange` (to `visible`),
   `window.focus` and back/forward-cache `pageshow` (`event.persisted`) that calls
@@ -170,11 +170,11 @@ flow passes unchanged
   `/#/sign-in?returnTo=%2Fauth%2Fsigned-in` using one shared `SIGNED_IN_PATH` constant and
   D14's `returnTo` → `returnPath` flow (no `?reauth=1`). After callback confirms `/me`,
   `/#/auth/signed-in` shows _"You're signed in — you can close this tab and return to your
-  work"_ with a link to roadmaps (no `window.close()`). When already `connected` on
-  `/#/sign-in` without `?error=`, stay on the card if `returnTo === SIGNED_IN_PATH`
-  (supporting pre-absolute re-sign-in) and otherwise redirect to validated `returnTo`
-  (falling back to `/`); with `?error=` while `connected`, include a **"Back to roadmaps"**
-  link.
+  work"_ with a link to roadmaps (no `window.close()`; a `ready` visitor on
+  `/#/auth/signed-in` redirects to `/#/sign-in`). When already `connected` on `/#/sign-in`
+  without `?error=`, stay on the card if `returnTo === SIGNED_IN_PATH` (supporting
+  pre-absolute re-sign-in) and otherwise redirect to validated `returnTo` (falling back to
+  `/`); with `?error=` while `connected`, include a **"Back to roadmaps"** link.
 - **D12** (owner, 2026-11-30, grilling R1 #4a; refines S5): in Sheets mode, API-only
   routes (`/sign-in`, `/auth/callback`, `/auth/signed-in`, `/account`, `/$tenantSlug/…`)
   throw `notFound()` in `beforeLoad` and flat routes stay unchanged. In API mode, `/`
@@ -194,11 +194,15 @@ flow passes unchanged
   (`replace: true`) on dismiss or fresh sign-in.
 - **D14** (owner, 2026-11-30, grilling R1 #6a; settles Q3 deep links & tenant removal):
   unauthenticated (`ready`) visits to `/$tenantSlug/…` or `/account` redirect to
-  `/sign-in` with `?returnTo=<path>`, validated by one shared D7/D9 validator (rejecting
-  self-loops `/sign-in` and `/auth/callback`, falling back to `/`) before sending
-  `returnPath` to `POST /api/v1/auth/sign-in` and again on `/#/auth/callback`. Mid-session
-  URL-tenant removal discards held state and cached tenant queries unsent and navigates to
-  `/` with a dismissible notice; unknown or unauthorised `$tenantSlug` throws `notFound()`.
+  `/sign-in` with `?returnTo=<pathname>` (pathname only, query string dropped, tested so
+  query params like `?token=…` never reach `returnPath`), validated by D7's shared
+  validator (`STY-106` D9's grammar; refusing `/sign-in` and `/auth/callback` by pathname
+  component so self-loops with query strings are refused too, falling back to `/`) before
+  sending `returnPath` to `POST /api/v1/auth/sign-in` and again on `/#/auth/callback`
+  (cite D14 in TM-02 on delivery). When a `/me` refresh removes the tab's previously held
+  URL tenant (tracked beside D17's store), `$tenantSlug` `beforeLoad` discards held state
+  and cached tenant queries unsent and redirects to `/` with a dismissible notice; an
+  unknown or never-held `$tenantSlug` throws `notFound()` (routing tests cover both).
 - **D15** (owner, 2026-11-30, grilling R1 #7a; settles Q3 reserved paths): rely natively
   on TanStack Router's static-before-dynamic route precedence (guarded by a routing test
   proving `/account`, `/sign-in` and `/auth/callback` beat `$tenantSlug`), add no

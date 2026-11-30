@@ -10,15 +10,16 @@ from the repository root.
 
 The full gate before a PR runs what CI runs for the change: the root's
 `pnpm format:check && pnpm repo:typecheck && pnpm repo:lint && pnpm repo:test`, then
-the gate of each app that `scripts/ci/classify-changes.sh` marks for the changed paths
+the gate of each output that `scripts/ci/classify-changes.sh` marks for the changed paths
 (`git diff --no-renames --name-only <base> | scripts/ci/classify-changes.sh`, so a moved
-file keeps its old path), so a root file that runs every app's CI jobs runs every app's gate:
+file keeps its old path), so a root file that runs every CI job runs every gate:
 
-| App         | Its gate                                                                                                                                                            |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| editor      | `pnpm editor:typecheck && pnpm editor:lint && pnpm editor:test && pnpm editor:build && pnpm editor:test:e2e`                                                        |
-| public site | `pnpm site:typecheck && pnpm site:lint && pnpm site:test && ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:build && pnpm site:test:e2e && pnpm site:lighthouse` |
-| API         | `pnpm api:lint && pnpm api:typecheck && pnpm api:openapi:check && pnpm api:test`; `api:test` starts the slot's database in Docker, as `api:dev` does                |
+| Output       | Its gate                                                                                                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `editor`     | `pnpm editor:typecheck && pnpm editor:lint && pnpm editor:test && pnpm editor:build && pnpm editor:test:e2e && pnpm editor:test:e2e:api`                            |
+| `site`       | `pnpm site:typecheck && pnpm site:lint && pnpm site:test && ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:build && pnpm site:test:e2e && pnpm site:lighthouse` |
+| `api`        | `pnpm api:lint && pnpm api:typecheck && pnpm api:openapi:check && pnpm api:test`; `api:test` starts the slot's database in Docker, as `api:dev` does                |
+| `full-stack` | `pnpm editor:test:e2e:full-stack`; starts the slot's database, API and mock provider on `API_PORT` and `OIDC_PORT`, so stop `pnpm api:dev` first                    |
 
 Whatever the change, the full gate also runs the rest of CI's Repository job on the
 workspace: `pnpm knip && pnpm api-types:typecheck && pnpm api-types:lint &&
@@ -58,10 +59,10 @@ one that failed; with them green, the head has passed the full gate. Classify
 any other failure that passes alone as `pr-watch.md` does (_Each event or
 observation_).
 
-Stop any stale `pnpm editor:preview` or `pnpm site:preview` on the checkout's
-preview port (`fuser -k <port>/tcp`; see `apps/editor/AGENTS.md` and
-`apps/public-site/AGENTS.md`) before running Playwright E2E, since Playwright
-reuses a server already listening there locally.
+Stop any stale preview server on each E2E suite's preview port (`fuser -k <port>/tcp`;
+see `pnpm worktree:info`, `apps/editor/AGENTS.md` and `apps/public-site/AGENTS.md`)
+before running Playwright E2E, since Playwright reuses a server already listening there
+locally.
 
 Give a suite you wait for in the foreground a command timeout longer than its
 run; under host load the Vitest run alone outlasts a runtime's default (2
@@ -87,7 +88,7 @@ round's reviewers. Every head you push gets the full gate first, on its
 current base: fetch the base before that gate and rebase when it has moved
 (`pull-requests.md`, _Update a branch_), since a base found moved at the push
 costs the gate again. After a passing full gate, a later head needs only: the table rows for what the
-branch's own commits changed since then; the root checks; and each app gate
+branch's own commits changed since then; the root checks; and each gate
 `classify-changes.sh` marks in both `<base>..<head>` and `<passed head>..<head>`
 (with `--no-renames`). If only Markdown changed, run only those rows plus
 `pnpm format:check` and `pnpm test:docs`.

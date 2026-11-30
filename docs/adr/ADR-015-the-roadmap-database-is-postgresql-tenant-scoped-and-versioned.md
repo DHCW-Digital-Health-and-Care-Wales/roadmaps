@@ -454,21 +454,22 @@ _Tenancy_ and _STY-103 amendments_ above, it holds; the rest stands.
 
 ### STY-115 and STY-116 amendments
 
-From the owner's STY-115 and STY-116 grilling (2026-11-30, STY-115 D2 and STY-116 D1–D2).
-Where these bullets refine _History_ and _Publication_ above, they hold as a bounded
-interim only; the rest stands.
+From the owner's STY-115 and STY-116 grilling (2026-11-30, STY-115 D2 and STY-116 D1–D2),
+with one review-proposed bound noted below. Where these bullets refine _History_ and
+_Publication_ above, they hold as an interim only; the rest stands.
 
-- **Interim deferral of `snapshots` and `publications` for read-only seeding** (_History_,
-  _Publication_): `STY-115` (`families`, `categories`) and `STY-116` (`roadmaps`) sign off
-  `'lists'` and `'roadmap'` change sets with `change_sets` and `change_summaries` before
-  the `snapshots` table exists, and `roadmaps` carries an interim `published boolean`
-  column until the `publications` table lands (after which `roadmaps.published` is dropped
-  across two releases per `ADR-017`). Pre-snapshot revisions cannot be viewed or restored
-  from snapshots and exist only for local seeded data.
-- **Hard bound**: no HTTP write route, spreadsheet import or non-seeder job may write to
-  `families`, `categories` or `roadmaps` until the `snapshots` table and commit-built
-  snapshots land in `EPC-026` (every future write story in `EPC-026` depends on the
-  snapshots story).
+- **Interim deferral of `snapshots` and `publications`** (_History_, _Publication_;
+  owner, 2026-11-30, STY-115 D2 and STY-116 D1–D2): `STY-115` (`families`, `categories`)
+  and `STY-116` (`roadmaps`) sign off `'lists'` and `'roadmap'` change sets with
+  `change_sets` and `change_summaries` before the `snapshots` table exists, and `roadmaps`
+  carries an interim `published boolean` column until the `publications` table lands (after
+  which `roadmaps.published` is dropped across two releases per `ADR-017`). Pre-snapshot
+  revisions cannot be viewed or restored from snapshots.
+- **Proposed bound (Round 1 security review — awaits owner confirmation on the PR;
+  STY-115 D6 and STY-116 D7)**: no HTTP write route, spreadsheet import or non-seeder job
+  may write to `families`, `categories` or `roadmaps` until the `snapshots` table and
+  commit-built snapshots land in `EPC-026` (keeping pre-snapshot rows strictly to local
+  seeded data).
 
 ## Consequences
 

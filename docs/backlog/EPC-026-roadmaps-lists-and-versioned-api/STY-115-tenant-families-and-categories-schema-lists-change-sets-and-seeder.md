@@ -60,10 +60,11 @@ API database schema, ORM models, `lists`-scope change-set repository helpers, de
 ## Decisions
 
 - **D1** (owner, 2026-11-30, grilling R1 #2c): Create only `families` and `categories` (the FK parents of `roadmaps`) with no HTTP list routes yet, over creating all four list tables (`tags`, `organisations`) or adding `GET` routes now. `tags`, `organisations` and list endpoints remain for later `EPC-026` stories.
-- **D2** (owner, 2026-11-30, grilling R1 #3b): Defer the `snapshots` table to a later `EPC-026` story; this story lands `change_sets`, `change_summaries` and guard/sign-off triggers without writing JSONB snapshots yet. Recorded in `ADR-015` (_STY-115 and STY-116 amendments_) with the hard bound that no non-seeder write route or import may write lists or roadmaps until `snapshots` lands.
+- **D2** (owner, 2026-11-30, grilling R1 #3b): Defer the `snapshots` table to a later `EPC-026` story; this story lands `change_sets`, `change_summaries` and guard/sign-off triggers without writing JSONB snapshots yet (recorded in `ADR-015` _STY-115 and STY-116 amendments_).
 - **D3** (owner, 2026-11-30, grilling R2 #8a): Enforce tenant-scoped English name uniqueness across active and retired rows with a native PostgreSQL unique expression index on `(tenant_id, lower(btrim(name_en)))`, over a stored derived `name_key` column. This is narrower than `ADR-013`'s punctuation/accent-stripping `nameKey` used by `groupRoadmaps`; seeded names are distinct under both, and aligning punctuation/accent folding (or keying `groupRoadmaps` by `familyId`) stays for the `EPC-026`/`EPC-027` family-editing stories.
 - **D4** (owner, 2026-11-30, grilling R2 #9b): Omit any `position` / ordering column on `families` and `categories`; ordering can be added in a later migration if desired.
 - **D5** (agent, 2026-11-30, Round 1 security review — Fable 5.2): Scope `roadmaps_app`'s `UPDATE` grants on `families` (`name_en`, `name_cy`, `colour`, `retired_at`, `updated_at`) and `categories` (`name_en`, `name_cy`, `retired_at`, `updated_at`) by column rather than whole-row, excluding immutable `id`, `tenant_id` and `created_at` (matching migration `0002`'s least-privilege pattern).
+- **D6** (agent, 2026-11-30, Round 1 security review — Fable 5.2; awaits owner confirmation on PR): Keep pre-snapshot list writes bounded to the local seeder — no HTTP write route, import or non-seeder job should write `families` or `categories` until the `snapshots` story lands in `EPC-026`.
 
 ## Starting point
 

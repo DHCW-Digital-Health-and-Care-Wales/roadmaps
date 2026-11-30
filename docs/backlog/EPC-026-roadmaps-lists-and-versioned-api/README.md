@@ -92,9 +92,9 @@ authorisation and error-envelope contracts of
 `categories` before `STY-116` adds `roadmaps` with composite tenant foreign keys and
 `GET /api/v1/tenants/{tenantSlug}/roadmaps`. Later `EPC-026` stories follow the remaining
 work of [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
-[EPC-025](../EPC-025-tenant-members-and-invitations/README.md); per `ADR-015` (_STY-115
-and STY-116 amendments_), the `snapshots` story is a hard prerequisite of every list or
-roadmap write route and of Sheets import. Stories here can land incrementally alongside
+[EPC-025](../EPC-025-tenant-members-and-invitations/README.md); under the proposed bound
+in `ADR-015` (_STY-115 and STY-116 amendments_, awaiting owner confirmation), the
+`snapshots` story precedes every list or roadmap write route and Sheets import. Stories here can land incrementally alongside
 [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md): as each API capability
 lands (lists, then roadmap reads, then editing), the matching editor story wires it in
 place of the stub.

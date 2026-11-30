@@ -47,6 +47,7 @@ function Alert({
   return (
     <div
       data-slot="alert"
+      data-variant={variant ?? "info"}
       role={role}
       className={cn(alertVariants({ variant }), className)}
       {...props}

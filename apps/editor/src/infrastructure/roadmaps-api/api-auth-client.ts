@@ -168,10 +168,18 @@ export function createApiAuthClient({
     onSignOut?.()
   }
 
-  function signedOut(): void {
+  /**
+   * The tab is signed out. A sign-out everywhere the API refused for a session already
+   * ended (401) says so: it ended no other session (STY-109 review).
+   */
+  function signedOut(lastError?: "sign-out-all-incomplete"): void {
     confirmedPersonId = null
     heldSession = null
-    endSession({ status: "ready" })
+    endSession(
+      lastError === undefined
+        ? { status: "ready" }
+        : { status: "ready", lastError },
+    )
   }
 
   /** Another person's session: once, however many calls report it (STY-109 D9). */
@@ -318,7 +326,7 @@ export function createApiAuthClient({
       // A person mismatch has already signed the tab out.
       if (started !== generation) return
       if (isSignedOutAnswer(error)) {
-        signedOut()
+        signedOut(everywhere ? "sign-out-all-incomplete" : undefined)
         return
       }
       // The cookie may still be live: never pretend the session ended (D9).

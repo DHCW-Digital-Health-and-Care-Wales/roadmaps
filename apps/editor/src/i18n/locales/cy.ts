@@ -132,6 +132,8 @@ export const cy = {
         "Rydych wedi mewngofnodi o hyd. Rhowch gynnig arall arni mewn munud.",
       "person-mismatch":
         "Mewngofnododd rhywun arall i'r golygydd yn y porwr hwn, felly mae'r tab hwn wedi'ch allgofnodi.",
+      "sign-out-all-incomplete":
+        "Roedd y sesiwn hon wedi dod i ben yn barod, felly mae eich sesiynau eraill wedi mewngofnodi o hyd. Mewngofnodwch, yna dewiswch Allgofnodi ym mhobman eto.",
     },
     notifications: {
       disconnected: "Wedi datgysylltu o Google",
@@ -154,7 +156,7 @@ export const cy = {
       api: {
         description:
           "Mewngofnodwch eto mewn tab newydd, yna dewch yn ôl yma i barhau. Mae eich newidiadau wedi'u cadw yn y tab hwn.",
-        waiting: "Ar ôl mewngofnodi yn y tab newydd, dewch yn ôl yma.",
+        waiting: "Dewch yn ôl yma ar ôl mewngofnodi yn y tab newydd.",
         signedIn: "Rydw i wedi mewngofnodi",
         notYet: "Dydych chi ddim wedi mewngofnodi eto.",
         failed: "Doedd dim modd gwirio eich mewngofnodi",
@@ -190,6 +192,7 @@ export const cy = {
         description:
           "Cafodd eich newidiadau yn y tab hwn eu taflu, a chafodd y tab hwn ei allgofnodi. Mewngofnodwch gyda'ch cyfrif i barhau.",
       },
+      signOutAllIncomplete: "Doedd dim modd eich allgofnodi ym mhobman",
       tenantRemoved:
         "Dydych chi ddim yn aelod o'r sefydliad hwnnw mwyach, felly mae'r tab hwn wedi'i adael.",
       tenantRemovedDiscarded: {
@@ -273,7 +276,7 @@ export const cy = {
     back: "Yn ôl",
     profile: "Proffil a sefydliad",
     role: "Rôl",
-    noOrganisation: "Dydych chi ddim yn perthyn i sefydliad eto.",
+    noOrganisation: "Dydych chi ddim yn aelod o sefydliad eto.",
     roles: {
       admin: {
         name: "Gweinyddwr",
@@ -281,7 +284,7 @@ export const cy = {
           "Rheoli aelodau, rolau a rhestrau, a golygu a chyhoeddi holl fapiau trywydd eich sefydliad.",
       },
       product_lead: {
-        name: "Arweinydd Cynnyrch",
+        name: "Arweinydd cynnyrch",
         summary:
           "Creu, golygu a chyhoeddi'r mapiau trywydd sydd wedi'u neilltuo i chi, a gweld holl fapiau trywydd eich sefydliad.",
       },
@@ -466,6 +469,7 @@ export const cy = {
       title: "Map trywydd",
       back: "Yn ôl i'r mapiau trywydd",
       connectPrompt: "Cysylltwch â Google i weld y map trywydd hwn.",
+      connectPromptApi: "Mewngofnodwch eto i weld y map trywydd hwn.",
       notFoundTitle: "Heb ddod o hyd i'r map trywydd",
       notFoundDescription:
         "Dydy'r map trywydd hwn ddim yn bodoli, neu dydy e ddim wedi'i restru mwyach.",
@@ -1027,6 +1031,8 @@ export const cy = {
         "Y teuluoedd cynnyrch a'r categorïau sy'n grwpio eich mapiau trywydd, a'r sefydliadau y gall eich eitemau fod ar eu cyfer.",
       connectPrompt:
         "Cysylltwch â Google i weld y teuluoedd, y categorïau a'r sefydliadau.",
+      connectPromptApi:
+        "Mewngofnodwch eto i weld y teuluoedd, y categorïau a'r sefydliadau.",
       loading: "Wrthi'n llwytho teuluoedd, categorïau a sefydliadau…",
       loadFailed:
         "Doedd dim modd llwytho'r teuluoedd, y categorïau a'r sefydliadau",

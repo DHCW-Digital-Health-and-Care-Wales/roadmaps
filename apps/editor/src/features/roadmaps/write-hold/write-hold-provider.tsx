@@ -78,11 +78,25 @@ function WriteHoldContent({ held, store }: WriteHoldContentProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const repository = useRoadmapRepository()
+  // Above the router, and so above `RoadmapScopeContext`: these are Sheets mode's keys
+  // even in API mode. Harmless while the API serves no writes; a tenant-bound repository
+  // needs the hold to carry its tenant (STY-109, Contract for dependents).
   const keys = useRoadmapKeys()
   const { mode, state, connect } = useAuth()
   const actionRef = useRef<HTMLButtonElement>(null)
+  // API mode's Sign in again, once the session has ended (STY-109 D12), keeps focus as
+  // the button does.
+  const linkRef = useRef<HTMLAnchorElement>(null)
+  const signsInAgain = mode === "api" && state.status !== "connected"
+  const focusRef = signsInAgain ? linkRef : actionRef
   useReturnFocus()
-  useKeepFocus(actionRef)
+  useKeepFocus(focusRef)
+  // Swapping the button for the link drops focus with the button: it moves to the link.
+  useEffect(() => {
+    if (document.activeElement === document.body) {
+      focusRef.current?.focus({ preventScroll: true })
+    }
+  }, [focusRef])
 
   const connected = state.status === "connected"
   const { request, refresh } = held
@@ -118,7 +132,7 @@ function WriteHoldContent({ held, store }: WriteHoldContentProps) {
   }, [connected])
 
   return (
-    <AlertDialogContent initialFocus={actionRef} finalFocus={false}>
+    <AlertDialogContent initialFocus={focusRef} finalFocus={false}>
       <AlertDialogHeader>
         <AlertDialogTitle>
           {t(`roadmaps.hold.title.${outcome}.${request.write}`)}
@@ -149,8 +163,8 @@ function WriteHoldContent({ held, store }: WriteHoldContentProps) {
       <AlertDialogFooter>
         {/* One button, relabelled, so focus stays on it as the session ends or resumes;
             in API mode, a sign-in in a new tab once it has ended (STY-109 D12). */}
-        {!connected && mode === "api" ? (
-          <SignInAgainLink />
+        {signsInAgain ? (
+          <SignInAgainLink ref={linkRef} />
         ) : (
           <Button
             ref={actionRef}

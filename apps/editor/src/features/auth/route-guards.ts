@@ -4,6 +4,7 @@ import { heldApiSessionOf } from "@/domain/auth/auth-client"
 
 import { returnPathOf, safeReturnPath, SIGNED_IN_PATH } from "./return-path"
 import { type AppRouteContext, settledAuthState } from "./route-context"
+import { sessionCheckFailed } from "./use-shell"
 
 /**
  * Where each route lets a tab be, by mode and session (STY-109 D12, D14, D16): called from
@@ -77,7 +78,12 @@ export async function requireSignedIn({
 }: GuardArgs): Promise<void> {
   requireMode(context, "api")
   const state = await settledAuthState(context.auth)
-  if (state.status === "ready") {
+  // Signed out, or a sign-in that failed; a session check that couldn't answer stays,
+  // under its Try again card (D16).
+  if (
+    state.status === "ready" ||
+    (state.status === "error" && !sessionCheckFailed(state))
+  ) {
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's redirect
     throw redirect({
       to: "/sign-in",

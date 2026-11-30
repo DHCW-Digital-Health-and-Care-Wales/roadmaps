@@ -23,6 +23,11 @@ type AuthSessionCode =
   | "sign-out-failed"
   /** Someone else signed in in this browser, so this tab treats itself as signed out. */
   | "person-mismatch"
+  /**
+   * Sign out everywhere found this tab's session already ended, so it ended no other: the
+   * tab is signed out, the person's other sessions are not.
+   */
+  | "sign-out-all-incomplete"
 
 /**
  * Every auth error code. These are codes, never copy: the UI picks localised text for
@@ -80,7 +85,8 @@ export type AuthState =
   | { readonly status: "initializing" }
   | {
       readonly status: "ready"
-      readonly lastError?: AuthCancellationCode | "person-mismatch"
+      readonly lastError?:
+        AuthCancellationCode | "person-mismatch" | "sign-out-all-incomplete"
     }
   | { readonly status: "connecting" }
   | ConnectedState

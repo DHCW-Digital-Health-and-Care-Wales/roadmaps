@@ -37,6 +37,7 @@ const looks = {
   cancelled: () => ({ variant: "info", Icon: InfoIcon }),
   "renewal-failed": () => warning,
   "sign-out-failed": () => warning,
+  "sign-out-all-incomplete": () => warning,
   "person-mismatch": (notice) =>
     notice.changesDiscarded ? destructive : warning,
   "tenant-removed": (notice) =>
@@ -143,6 +144,11 @@ function wordsOf(
     case "sign-out-failed":
       return {
         title: t("auth.signOutFailed"),
+        text: t(`auth.errors.${notice.code}`),
+      }
+    case "sign-out-all-incomplete":
+      return {
+        title: t("auth.api.signOutAllIncomplete"),
         text: t(`auth.errors.${notice.code}`),
       }
     case "person-mismatch":

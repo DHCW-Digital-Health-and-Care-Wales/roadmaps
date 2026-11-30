@@ -80,6 +80,8 @@ export class FakeApi {
   readonly violations: string[] = []
   private signInAt = Date.now() - 5 * MINUTE
   private readonly pending = new Map<string, string>()
+  /** Sign-ins started, so each gets its own `state`. */
+  private signIns = 0
 
   private readonly appUrl: string
 
@@ -166,7 +168,8 @@ export class FakeApi {
     if ((await request.headerValue(PERSON_HEADER)) !== null) {
       this.violations.push("a sign-in asserted a person")
     }
-    const state = String(this.pending.size + 1)
+    this.signIns += 1
+    const state = String(this.signIns)
     const { returnPath } = body.data
     this.pending.set(state, returnPath)
     this.returnPaths.push(returnPath)

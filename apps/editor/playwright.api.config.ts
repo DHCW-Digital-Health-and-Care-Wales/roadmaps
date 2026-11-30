@@ -20,12 +20,21 @@ const ci = Boolean(process.env.CI)
  */
 export default defineConfig({
   testDir: "tests/e2e/api",
+  // Its own output beside the Sheets suite's, which CI uploads too.
+  outputDir: "test-results-api",
   fullyParallel: true,
   forbidOnly: ci,
   retries: ci ? 2 : 0,
   reporter: ci
-    ? [["github"], ["list"], ["html", { open: "never" }]]
-    : [["list"], ["html", { open: "never" }]],
+    ? [
+        ["github"],
+        ["list"],
+        ["html", { open: "never", outputFolder: "playwright-report-api" }],
+      ]
+    : [
+        ["list"],
+        ["html", { open: "never", outputFolder: "playwright-report-api" }],
+      ],
   use: {
     baseURL,
     locale: "en-GB",

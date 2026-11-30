@@ -99,6 +99,8 @@ export function createGoogleAuthClient({
     lastError: AuthCancellationCode,
   ): void {
     if (pending.kind === "renew") keepSession(lastError)
+    // Two literal states, not one with a computed status: `AuthState` has an API-mode
+    // `expired` too, which a computed status could not be told apart from.
     else if (pending.kind === "reconnect") {
       setState({ status: "expired", lastError })
     } else setState({ status: "ready", lastError })

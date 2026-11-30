@@ -1,4 +1,3 @@
-import { createHashHistory, type RouterHistory } from "@tanstack/react-router"
 import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it } from "vitest"
@@ -18,16 +17,11 @@ afterEach(() => {
 
 const SIGNED_IN = /^Account, Alex Lead$/
 
-async function renderMenu(
-  authState: AuthState,
-  path = "/dhcw",
-  history?: RouterHistory,
-) {
+async function renderMenu(authState: AuthState, path = "/dhcw") {
   const rendered = await renderWithProviders({
     authMode: "api",
     authState,
     path,
-    ...(history ? { history } : {}),
   })
   return { ...rendered, user: userEvent.setup() }
 }
@@ -116,23 +110,17 @@ describe("API mode's account menu once the session has expired (STY-109 D11, D19
     session: createTestApiSession(),
   }
 
-  it("keeps naming the person, and offers Sign in again as a link to a new tab that returns to Signed in", async () => {
-    // The app's own hash history, which the link's address is built for (ADR-004).
-    window.location.hash = "#/dhcw"
-    const { user } = await renderMenu(expired, undefined, createHashHistory())
+  it("keeps naming the person, and offers Sign in again (its link's own test holds where it goes)", async () => {
+    const { user } = await renderMenu(expired)
 
     const menu = await openAccountMenu(user, SIGNED_IN)
 
     expect(menu.getByText("Alex Lead")).toBeInTheDocument()
-    const again = menu.getByRole("menuitem", {
-      name: "Sign in again (opens in a new tab)",
-    })
-    expect(again).toHaveAttribute("target", "_blank")
-    expect(again).toHaveAttribute("rel", "noopener")
-    expect(again.tagName).toBe("A")
-    expect(again.getAttribute("href")).toContain(
-      "#/sign-in?returnTo=%2Fauth%2Fsigned-in",
-    )
+    expect(
+      menu.getByRole("menuitem", {
+        name: "Sign in again (opens in a new tab)",
+      }).tagName,
+    ).toBe("A")
     expect(menu.getByRole("menuitem", { name: "Sign out" })).toBeInTheDocument()
   })
 })

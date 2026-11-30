@@ -685,6 +685,21 @@ describe("createApiAuthClient: signing out (D3, D9)", () => {
     expect(onSignOut).toHaveBeenCalledOnce()
   })
 
+  it("signs this tab out on a 401 to sign out everywhere, never saying the others ended (STY-109 review)", async () => {
+    await startConnected()
+    client?.reportUnauthenticated()
+    scripted.on("POST", "/auth/sign-out-all", refusal(401))
+
+    await client?.signOutAll()
+
+    expect(state()).toEqual({
+      status: "ready",
+      lastError: "sign-out-all-incomplete",
+    })
+    expect(client?.personId()).toBeNull()
+    expect(onSignOut).toHaveBeenCalledOnce()
+  })
+
   it.each([
     ["a network failure", networkFailure],
     ["a 5xx", refusal(500)],

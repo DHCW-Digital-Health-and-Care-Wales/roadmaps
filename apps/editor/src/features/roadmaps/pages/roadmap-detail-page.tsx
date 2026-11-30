@@ -74,7 +74,8 @@ export function RoadmapDetailPage({ roadmapId }: RoadmapDetailPageProps) {
 function RoadmapDetail({ roadmapId }: RoadmapDetailPageProps) {
   const { t } = useTranslation()
   const links = useWorkspaceLinks()
-  const connected = useAuth().state.status === "connected"
+  const { mode, state } = useAuth()
+  const connected = state.status === "connected"
   const { data: roadmap, error, isFetching, refetch } = useRoadmap(roadmapId)
   const problem = useRoadmapsProblem(error)
   // Its pending changes went with it (STY-026 S6).
@@ -128,7 +129,11 @@ function RoadmapDetail({ roadmapId }: RoadmapDetailPageProps) {
         icon={<LockKeyholeIcon />}
         title={t("roadmaps.detail.title")}
         titleAs="h1"
-        description={t("roadmaps.detail.connectPrompt")}
+        description={t(
+          mode === "api"
+            ? "roadmaps.detail.connectPromptApi"
+            : "roadmaps.detail.connectPrompt",
+        )}
         action={<ConnectButton />}
       />
     )

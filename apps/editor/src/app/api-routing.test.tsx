@@ -122,15 +122,49 @@ describe("API mode's routes (STY-109 D12, D15)", () => {
   })
 })
 
-describe("API mode's sign-in round trip (STY-109 D7, D11, D14, D16)", () => {
-  it("sends a signed-out deep link to sign-in, with its pathname alone to return to (D14)", async () => {
-    const { location } = await renderApi("/dhcw/families?token=secret", {
-      status: "ready",
-    })
+describe("API mode, once the session has ended (STY-109 D12)", () => {
+  it.each([
+    [
+      "/dhcw/families",
+      "Sign in again to view the families, categories and organisations.",
+    ],
+    ["/dhcw/roadmaps/producta", "Sign in again to view this roadmap."],
+  ])(
+    "asks at %s to sign in again in a new tab, with no Google",
+    async (path, prompt) => {
+      await renderApi(path, {
+        status: "expired",
+        session: createTestApiSession(),
+      })
 
-    expect(location().pathname).toBe("/sign-in")
-    expect(location().search).toEqual({ returnTo: "/dhcw/families" })
-  })
+      expect(main().getByText(prompt)).toBeInTheDocument()
+      expect(
+        main().getByRole("link", { name: /^Sign in again/ }),
+      ).toBeInTheDocument()
+      expect(main().queryByText(/Google/)).not.toBeInTheDocument()
+    },
+  )
+})
+
+describe("API mode's sign-in round trip (STY-109 D7, D11, D14, D16)", () => {
+  it.each<[string, AuthState]>([
+    ["signed out", { status: "ready" }],
+    [
+      "after a sign-in that failed",
+      { status: "error", error: "sign-in-failed" },
+    ],
+  ])(
+    "sends a deep link %s to sign-in, with its pathname alone to return to (D14)",
+    async (_name, authState) => {
+      const { location } = await renderApi(
+        "/dhcw/families?token=secret",
+        authState,
+      )
+
+      expect(location().pathname).toBe("/sign-in")
+      expect(location().search).toEqual({ returnTo: "/dhcw/families" })
+    },
+  )
 
   it("signs in with the validated return path (D14)", async () => {
     const { authClient } = await renderApi(
@@ -268,7 +302,7 @@ describe("API mode, when the session moves the tab (STY-109 D10, D14, D17)", () 
       "You're no longer a member of that organisation",
     )
     expect(alert).toHaveTextContent("Your changes in this tab were discarded.")
-    expect(alert.dataset.variant ?? alert.className).toMatch(/destructive/)
+    expect(alert).toHaveAttribute("data-variant", "destructive")
   })
 
   it("signs out to sign-in, coming back to the page it left (D10, D14)", async () => {
@@ -310,7 +344,7 @@ describe("API mode, when the session moves the tab (STY-109 D10, D14, D17)", () 
       })
       const alert = main().getByRole("alert")
       expect(alert).toHaveTextContent(text)
-      expect(alert.dataset.variant ?? alert.className).toMatch(variant)
+      expect(alert).toHaveAttribute("data-variant", variant)
     },
   )
 })

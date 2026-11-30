@@ -80,7 +80,7 @@ describe("the Account page's profile (STY-109 D19)", () => {
     ],
     [
       "product_lead",
-      "Product Lead",
+      "Product lead",
       "Create, edit and publish roadmaps you're assigned to, and view all your organisation's roadmaps.",
     ],
     [
@@ -114,7 +114,7 @@ describe("the Account page's profile (STY-109 D19)", () => {
     await renderAccount(createTestApiSession({ memberships: [] }))
 
     expect(
-      main().getByText("You don't belong to an organisation yet."),
+      main().getByText("You aren't a member of an organisation yet."),
     ).toBeInTheDocument()
     expect(main().getByRole("link", { name: "Back" })).toHaveAttribute(
       "href",
@@ -257,7 +257,7 @@ describe("the Account page in Welsh", () => {
     expect(
       main().getByRole("heading", { level: 1, name: "Cyfrif" }),
     ).toBeInTheDocument()
-    expect(main().getByText("Arweinydd Cynnyrch")).toBeInTheDocument()
+    expect(main().getByText("Arweinydd cynnyrch")).toBeInTheDocument()
     expect(main().getByText("Iechyd a Gofal Digidol Cymru")).toBeInTheDocument()
     expect(
       main().getByRole("link", { name: "Yn ôl i'r mapiau trywydd" }),

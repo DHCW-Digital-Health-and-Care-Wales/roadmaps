@@ -146,6 +146,9 @@ export const en = {
       "sign-out-failed": "You're still signed in. Try again in a moment.",
       "person-mismatch":
         "Someone else signed in to the editor in this browser, so this tab signed you out.",
+      /** Under `auth.api.signOutAllIncomplete`. */
+      "sign-out-all-incomplete":
+        "This session had already ended, so your other sessions are still signed in. Sign in, then choose Sign out everywhere again.",
     } satisfies Record<AuthErrorCode, string>,
     /** Confirmations, shown as a notice at the top of the page (no toasts). */
     notifications: {
@@ -180,7 +183,7 @@ export const en = {
       api: {
         description:
           "Sign in again in a new tab, then come back here to carry on. Your changes are kept in this tab.",
-        waiting: "Once you've signed in in the new tab, come back here.",
+        waiting: "Come back here once you've signed in on the new tab.",
         signedIn: "I've signed in",
         notYet: "You're not signed in yet.",
         failed: "Couldn't check your sign-in",
@@ -222,6 +225,11 @@ export const en = {
         description:
           "Your changes in this tab were discarded and this tab was signed out. Sign in with your account to carry on.",
       },
+      /**
+       * Sign out everywhere from a session that had already ended: the API couldn't end
+       * the others (STY-109 review).
+       */
+      signOutAllIncomplete: "Couldn't sign you out everywhere",
       /** The tab's organisation is no longer one of the person's (STY-109 D14). */
       tenantRemoved:
         "You're no longer a member of that organisation, so this tab has left it.",
@@ -250,7 +258,7 @@ export const en = {
       local_mock: "Sign in with the test provider",
     } satisfies Record<IdentityProvider, string>,
     accessNote: "Access is by invitation from an admin at your organisation.",
-    /** A sign-in the API refused as retryable, or one cancelled on the provider's page. */
+    /** A sign-in that didn't finish: the API's `sign_in_failed`, or a code it doesn't know. */
     failed: {
       title: "Couldn't sign you in",
       description: "Sign-in didn't finish. Try signing in again.",
@@ -305,7 +313,7 @@ export const en = {
     back: "Back",
     profile: "Profile and organisation",
     role: "Role",
-    noOrganisation: "You don't belong to an organisation yet.",
+    noOrganisation: "You aren't a member of an organisation yet.",
     /** Shipped roles by their system key (STY-109 D19); any other shows its own name. */
     roles: {
       admin: {
@@ -314,7 +322,7 @@ export const en = {
           "Manage members, roles and lists, and edit and publish all your organisation's roadmaps.",
       },
       product_lead: {
-        name: "Product Lead",
+        name: "Product lead",
         summary:
           "Create, edit and publish roadmaps you're assigned to, and view all your organisation's roadmaps.",
       },
@@ -495,6 +503,8 @@ export const en = {
       title: "Roadmap",
       back: "Back to roadmaps",
       connectPrompt: "Connect Google to view this roadmap.",
+      /** API mode, once the session has ended (STY-109 D12). */
+      connectPromptApi: "Sign in again to view this roadmap.",
       notFoundTitle: "Roadmap not found",
       notFoundDescription: "This roadmap doesn't exist or is no longer listed.",
       /** In place of `notFoundDescription` once pending changes were lost with it. */
@@ -1200,6 +1210,9 @@ export const en = {
         "The product families and categories that group your roadmaps, and the organisations your items can be for.",
       connectPrompt:
         "Connect Google to view the families, categories and organisations.",
+      /** API mode, once the session has ended (STY-109 D12). */
+      connectPromptApi:
+        "Sign in again to view the families, categories and organisations.",
       loading: "Loading families, categories and organisations…",
       loadFailed: "Couldn't load the families, categories and organisations",
       refreshFailed:

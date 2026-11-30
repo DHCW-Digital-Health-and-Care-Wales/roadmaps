@@ -37,7 +37,8 @@ export function FamiliesPage() {
   const { t } = useTranslation()
   const repository = useRoadmapRepository()
   const keys = useRoadmapKeys()
-  const connected = useAuth().state.status === "connected"
+  const { mode, state } = useAuth()
+  const connected = state.status === "connected"
   const roadmaps = useRoadmaps()
   const families = useQuery(
     useEnabledWhileConnected(familyListQueryOptions(repository, keys)),
@@ -87,7 +88,11 @@ export function FamiliesPage() {
         <StatusPanel
           icon={<LockKeyholeIcon />}
           title={t("roadmaps.families.title")}
-          description={t("roadmaps.families.connectPrompt")}
+          description={t(
+            mode === "api"
+              ? "roadmaps.families.connectPromptApi"
+              : "roadmaps.families.connectPrompt",
+          )}
           action={<ConnectButton />}
         />
       )

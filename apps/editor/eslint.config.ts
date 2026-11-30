@@ -67,6 +67,8 @@ export default reactAppConfig(
     "coverage",
     "playwright-report",
     "test-results",
+    "playwright-report-api",
+    "test-results-api",
     "src/routeTree.gen.ts",
     // Deliberately off-brand: linted by build/design-token-lint.test.ts.
     "build/fixtures",

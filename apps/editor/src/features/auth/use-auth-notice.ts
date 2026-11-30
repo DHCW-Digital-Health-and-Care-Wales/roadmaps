@@ -25,6 +25,14 @@ export type AuthNotice =
   /** API mode: signing out didn't reach the API, so the session may still be live (D9). */
   | { readonly kind: "sign-out-failed"; readonly code: "sign-out-failed" }
   /**
+   * API mode: sign out everywhere found this tab's session already ended, so the other
+   * sessions are still live (STY-109 review).
+   */
+  | {
+      readonly kind: "sign-out-all-incomplete"
+      readonly code: "sign-out-all-incomplete"
+    }
+  /**
    * API mode: someone else signed in in this browser, so this tab signed out (D8),
    * letting go of any unpublished changes (STY-109 D17).
    */
@@ -63,6 +71,12 @@ function failureIn(
     state.lastError === "sign-out-failed"
   ) {
     return { kind: "sign-out-failed", code: "sign-out-failed" }
+  }
+  if (
+    state.status === "ready" &&
+    state.lastError === "sign-out-all-incomplete"
+  ) {
+    return { kind: "sign-out-all-incomplete", code: "sign-out-all-incomplete" }
   }
   if (state.status === "ready" && state.lastError === "person-mismatch") {
     return {
@@ -154,7 +168,9 @@ export function useAuthNoticeValue(): AuthNoticeValue {
  * or the page after the one it moved to (`AuthNotice` also clears it after a dwell,
  * `useNoticeDwell`): a sign-out moves the tab to sign-in, and still says so there (STY-109
  * D17). An API tab's discard of its organisation lasts until dismissed or the next notice.
- * Dismissing hides a notice until the state changes again.
+ * Dismissing hides a notice until the state changes again. Call it once, from the root
+ * route, which provides it (`AuthNoticeContext`): a second call would keep its own
+ * dismissals. Read it elsewhere with `useAuthNoticeValue`.
  */
 export function useAuthNotice(): AuthNoticeValue {
   const { mode, state } = useAuth()

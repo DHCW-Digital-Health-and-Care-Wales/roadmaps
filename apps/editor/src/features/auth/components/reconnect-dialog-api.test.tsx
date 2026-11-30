@@ -62,14 +62,11 @@ describe("the dialog that asks an API tab to sign in again (STY-109 D11, D18)", 
     expect(dialog).toHaveAccessibleDescription(
       "Sign in again in a new tab, then come back here to carry on. Your changes are kept in this tab.",
     )
-    const link = within(dialog).getByRole("link", {
-      name: "Sign in again (opens in a new tab)",
-    })
-    expect(link).toHaveAttribute("target", "_blank")
-    expect(link).toHaveAttribute("rel", "noopener")
-    expect(link.getAttribute("href")).toContain(
-      "/sign-in?returnTo=%2Fauth%2Fsigned-in",
-    )
+    expect(
+      within(dialog).getByRole("link", {
+        name: "Sign in again (opens in a new tab)",
+      }),
+    ).toBeInTheDocument()
     expect(
       within(dialog).queryByRole("button", { name: "Reconnect" }),
     ).not.toBeInTheDocument()
@@ -89,7 +86,7 @@ describe("the dialog that asks an API tab to sign in again (STY-109 D11, D18)", 
 
     expect(
       within(dialog).getByText(
-        "Once you've signed in in the new tab, come back here.",
+        "Come back here once you've signed in on the new tab.",
       ),
     ).toBeInTheDocument()
     expect(
@@ -180,7 +177,7 @@ describe("the dialog that asks an API tab to sign in again (STY-109 D11, D18)", 
     )
     expect(
       within(dialog).getByText(
-        "Ar ôl mewngofnodi yn y tab newydd, dewch yn ôl yma.",
+        "Dewch yn ôl yma ar ôl mewngofnodi yn y tab newydd.",
       ),
     ).toBeInTheDocument()
     expect(

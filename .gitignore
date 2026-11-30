@@ -7,6 +7,8 @@ dist
 dist-api
 coverage
 playwright-report
+playwright-report-api
+test-results-api
 blob-report
 test-results
 .artifacts

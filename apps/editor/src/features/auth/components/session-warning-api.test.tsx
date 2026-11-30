@@ -126,11 +126,11 @@ describe("the session warning at the 10-hour limit (STY-109 D6, D18)", () => {
     expect(open).toHaveAccessibleDescription(
       "Your session reaches its 10-hour limit in 2 minutes. Sign in again in a new tab to keep working. Your changes stay in this tab.",
     )
-    const again = within(open).getByRole("link", {
-      name: "Sign in again (opens in a new tab)",
-    })
-    expect(again).toHaveAttribute("target", "_blank")
-    expect(again).toHaveAttribute("rel", "noopener")
+    expect(
+      within(open).getByRole("link", {
+        name: "Sign in again (opens in a new tab)",
+      }),
+    ).toBeInTheDocument()
     expect(
       within(open).queryByRole("button", { name: "Stay signed in" }),
     ).not.toBeInTheDocument()

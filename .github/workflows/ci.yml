@@ -254,6 +254,8 @@ jobs:
           path: |
             apps/editor/playwright-report/
             apps/editor/test-results/
+            apps/editor/playwright-report-api/
+            apps/editor/test-results-api/
           retention-days: 14
           if-no-files-found: ignore
 

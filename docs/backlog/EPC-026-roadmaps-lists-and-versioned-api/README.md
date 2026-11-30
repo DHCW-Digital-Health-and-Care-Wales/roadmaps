@@ -7,7 +7,7 @@
   grilled ahead of EPC-025 and remaining EPC-024 items
 - **Progress**: 0 of 0 terminal; next selectable: none; blocked on: EPC-024 and EPC-025
   (except the [seeded roadmaps list slice](../slices/seeded-roadmaps-list-on-api.md),
-  which awaits grilling alone)
+  which is blocked only on its own grilling)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary

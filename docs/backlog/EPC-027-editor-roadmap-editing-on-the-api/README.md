@@ -1,13 +1,9 @@
 # EPC-027: Editor roadmap editing on the API — wiring roadmaps, drafts and role-aware editing
 
 - **Status**: Needs grilling — placeholder epic opened from the owner's incremental API
-  decomposition (2026-11-25); full epic designed once EPC-024, EPC-025 and the first
-  EPC-026 API endpoints exist, except the
-  [seeded roadmaps list slice](../slices/seeded-roadmaps-list-on-api.md), which can be
-  grilled ahead of EPC-025 and remaining EPC-024 items
+  decomposition (2026-11-25); designed once EPC-024, EPC-025 and the first EPC-026 API
+  endpoints exist
 - **Progress**: 0 of 0 terminal; next selectable: none; blocked on: EPC-024 and EPC-026
-  (the [seeded roadmaps list slice](../slices/seeded-roadmaps-list-on-api.md) depends only
-  on its EPC-026 steps and awaits grilling)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019
 
 ## Summary
@@ -81,10 +77,7 @@ None yet: written when the epic is grilled.
 Can interleave slice by slice with
 [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md) once
 [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
-[EPC-025](../EPC-025-tenant-members-and-invitations/README.md) are in place; the
-[seeded roadmaps list slice](../slices/seeded-roadmaps-list-on-api.md) is an exception
-that can be grilled and delivered ahead of EPC-025 and remaining EPC-024 items once its
-EPC-026 steps land.
+[EPC-025](../EPC-025-tenant-members-and-invitations/README.md) are in place.
 
 ## Out of scope
 

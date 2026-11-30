@@ -4,9 +4,11 @@
   series). Indexed under `## Slices` in `docs/backlog/README.md`. On a terminal status
   (`Done`, `Won't do`), move it to `docs/backlog/_archive/slices/` and keep its index row
   pointing there.
-- **Keep it concise and non-duplicative**: a slice points to epics, stories and ADRs
-  rather than copying their design, acceptance criteria or contracts. Stories stay in
-  their owning epics.
+- **One-way references only**: a slice points to epics, stories, chores, defects and
+  ADRs; never reference a slice from an epic or story.
+- **Keep it concise and non-duplicative**: point to epics, stories and ADRs rather than
+  copying their design, acceptance criteria or contracts. Stories stay in their owning
+  epics.
 - **Statuses**: see `status-lifecycle.md` (`## Slices`).
 
 Italics are instructions; delete them as you fill each section.
@@ -36,9 +38,13 @@ runbooks)._
 ## Bypassed by this slice
 
 _Work in the spanned or earlier epics that this slice deliberately skips, and why it is
-not a technical prerequisite._
+not a technical prerequisite. Any bypass of an epic's stated order lives here (never in
+the epics) and takes effect once accepted by the owner as part of grilling the slice —
+mark it as awaiting acceptance while `Needs grilling`, then record the owner's acceptance
+(date and source) here once grilled._
 
 ## Points to settle when grilling _(omit once Active)_
 
-_Brief pointers to open questions for grilling; options belong in the stories once
+_Brief pointers to open questions for grilling, including owner acceptance of any
+proposed bypass of an epic's stated order; story-level options belong in the stories once
 grilled._

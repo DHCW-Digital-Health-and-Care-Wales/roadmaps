@@ -75,6 +75,12 @@ the next free number across the live tree, `docs/backlog/_archive/` and open PRs
 - The bootstrap stories in `docs/backlog/_archive/EPC-001-bootstrap/` predate the
   templates and keep their legacy format.
 
+## Slices
+
+Slices point one-way from `docs/backlog/slices/` to epics, stories and ADRs; never
+reference a slice from an epic or story. State any bypass of an epic's stated order in
+the slice file, where the owner accepts it as part of grilling the slice.
+
 ## Analyses
 
 An analysis decides nothing. It ends with options, a recommendation and a

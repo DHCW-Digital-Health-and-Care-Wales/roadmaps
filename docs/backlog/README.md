@@ -59,8 +59,9 @@ moves to `_archive/`, where its row here still points.
 
 ## Slices
 
-Cross-epic vertical slices in `slices/`, naming the stories to select or add from their
-epics to reach one observable outcome without duplicating epic or story detail.
+Cross-epic vertical slices in `slices/`, pointing one-way to the stories to select or add
+from their epics (epics and stories never reference slices) without duplicating epic or
+story detail.
 
 | Slice                                                                    | Spans            | Status         |
 | ------------------------------------------------------------------------ | ---------------- | -------------- |

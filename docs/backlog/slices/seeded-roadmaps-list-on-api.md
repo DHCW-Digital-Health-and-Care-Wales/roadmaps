@@ -46,18 +46,22 @@ editor wiring follows [Replacing Google Sheets](../../operations/replacing-googl
 
 ## Bypassed by this slice
 
-- **Remaining `EPC-024` and all of `EPC-025`**:
-  [STY-104](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md),
-  [CHO-049](../chores/CHO-049-every-routes-database-wait-has-a-deadline.md) and
+- **Epic-order bypass (proposed — awaits owner acceptance when grilling this slice)**:
+  skips remaining `EPC-024` work
+  ([STY-104](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md),
+  [CHO-049](../chores/CHO-049-every-routes-database-wait-has-a-deadline.md)) and all of
   [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) (`STY-110`–`STY-114`,
-  `STY-094`) are not technical prerequisites — the seeder already provides tenants, shipped
-  roles and signed-in `local_mock` personas.
+  `STY-094`) ahead of `EPC-026` and `EPC-027`'s stated epic sequencing. None are
+  technical prerequisites — the seeder already provides tenants, shipped roles and
+  signed-in `local_mock` personas.
 - **Later `EPC-026` / `EPC-027` work**: roadmap items, detail page, Families page,
   creating/editing/publishing roadmaps, private scratch and shared drafts, assignments,
   history/restore and Viewer read-only UI remain stubbed (`not-implemented`) or deferred.
 
 ## Points to settle when grilling
 
+- Epic-order bypass: confirm owner acceptance of bypassing remaining `EPC-024` items and
+  `EPC-025` for this slice (recorded in `## Bypassed by this slice` once accepted).
 - Step 1: whether to create only `families` and `categories` (the `roadmaps` FKs) or all
   four tenant lists (and whether to add their `GET` routes in the same story).
 - Step 3: how `tenantSlug` crosses into `ApiRoadmapRepository` alongside Sheets mode, and

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Consult Opus"
+  short_description: "Get an independent Opus view on open questions, then re-ask the user"

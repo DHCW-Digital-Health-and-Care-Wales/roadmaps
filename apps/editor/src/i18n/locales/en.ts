@@ -206,7 +206,6 @@ export const en = {
     },
     /** API mode's words for the session (STY-109): no Google in these. */
     api: {
-      signIn: "Sign in",
       signOut: "Sign out",
       signOutEverywhere: "Sign out everywhere",
       signInAgain: "Sign in again",
@@ -227,7 +226,7 @@ export const en = {
       },
       /**
        * Sign out everywhere from a session that had already ended: the API couldn't end
-       * the others (STY-109 review).
+       * the others (STY-109 S3).
        */
       signOutAllIncomplete: "Couldn't sign you out everywhere",
       /** The tab's organisation is no longer one of the person's (STY-109 D14). */
@@ -251,7 +250,6 @@ export const en = {
   /** API mode's sign-in, refusals and what follows a sign-in (STY-109, Design 2B). */
   signIn: {
     title: "Sign in to Roadmap Editor",
-    lead: "Keep your products' public roadmaps up to date: now, next and later.",
     withProvider: {
       google: "Sign in with Google",
       entra: "Sign in with Microsoft",
@@ -314,6 +312,8 @@ export const en = {
     profile: "Profile and organisation",
     role: "Role",
     noOrganisation: "You aren't a member of an organisation yet.",
+    /** Once the session has ended: the details wait for a new sign-in. */
+    expired: "Your session has expired. Sign in again to see your account.",
     /** Shipped roles by their system key (STY-109 D19); any other shows its own name. */
     roles: {
       admin: {

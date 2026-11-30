@@ -444,7 +444,7 @@ describe("the page notice, API mode (STY-107 D8, D9)", () => {
       "Someone else signed in to the editor in this browser, so this tab signed you out.",
     ],
     [
-      "a sign out everywhere that found this session already ended (STY-109 review)",
+      "a sign out everywhere that found this session already ended (STY-109 S3)",
       { status: "ready", lastError: "sign-out-all-incomplete" },
       "This session had already ended, so your other sessions are still signed in.",
     ],

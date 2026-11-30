@@ -1,6 +1,8 @@
 import { useLocation } from "@tanstack/react-router"
 import { useEffect, useRef, type RefObject } from "react"
 
+import { MAIN_ID } from "./main-landmark"
+
 /**
  * After an in-app navigation, moves focus to the new page's content, as a page load
  * would; otherwise focus is lost with the link that was clicked.
@@ -45,4 +47,19 @@ export function useRescueFocus(target: RefObject<HTMLElement | null>) {
       observer.disconnect()
     }
   }, [target])
+}
+
+/**
+ * When the page's frame is replaced, one shell for another (`frame` changes), moves focus
+ * to the new frame's main landmark, as a navigation inside one frame does
+ * (`useFocusOnNavigation`): the new frame's own hook starts with the page it opened on,
+ * and the control that had focus went with the old frame. Called above both frames.
+ */
+export function useFocusOnFrameChange(frame: string) {
+  const previousRef = useRef(frame)
+  useEffect(() => {
+    if (previousRef.current === frame) return
+    previousRef.current = frame
+    document.getElementById(MAIN_ID)?.focus({ preventScroll: true })
+  }, [frame])
 }

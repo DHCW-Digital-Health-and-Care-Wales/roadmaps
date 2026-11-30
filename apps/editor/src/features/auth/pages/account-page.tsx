@@ -25,6 +25,7 @@ import {
 import { formatDateAndTime } from "@/i18n"
 import { cn } from "@/lib/utils"
 
+import { SignInAgainLink } from "../components/sign-in-again-link"
 import { useRequestDisconnect } from "../disconnect-request"
 import { roleName, roleSummary } from "../role-name"
 import { tenantName } from "../tenant-name"
@@ -38,8 +39,30 @@ import { LoadingPage } from "./loading-page"
  * or, with no organisation, in the header-only shell.
  */
 export function AccountPage() {
-  const session = heldApiSessionOf(useAuth().state)
+  const { state } = useAuth()
+  // An expired session's page keeps its open work (ADR-018 Option 15), but the account's
+  // details wait for the person to sign in again.
+  if (state.status === "expired") return <AccountExpired />
+  const session = heldApiSessionOf(state)
   return session ? <AccountDetails session={session} /> : <LoadingPage />
+}
+
+/** The Account page once the session has ended: sign in again to see it. */
+function AccountExpired() {
+  const { t } = useTranslation()
+  const titleId = useId()
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="flex max-w-2xl flex-col items-start gap-4"
+    >
+      <h1 id={titleId} className="text-heading-xl">
+        {t("account.title")}
+      </h1>
+      <p className="text-pretty">{t("account.expired")}</p>
+      <SignInAgainLink />
+    </section>
+  )
 }
 
 function AccountDetails({ session }: { session: ApiSession }) {

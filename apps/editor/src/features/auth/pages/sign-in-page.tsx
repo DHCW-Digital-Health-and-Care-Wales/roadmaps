@@ -100,7 +100,7 @@ function SignInCard({ outcome, search }: SignInCardProps) {
       <h1 id={titleId} className="text-heading-l text-pretty">
         {t("signIn.title")}
       </h1>
-      <p className="text-pretty">{t("signIn.lead")}</p>
+      <p className="text-pretty">{t("landing.tagline")}</p>
       {outcome && (
         <DismissibleNotice
           role={outcome.kind === "failed" ? "alert" : "note"}

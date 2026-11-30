@@ -1,8 +1,10 @@
 import { createRootRouteWithContext, Outlet } from "@tanstack/react-router"
 
 import { AppShell } from "@/components/layout/app-shell"
+import { sessionCheckFailed } from "@/domain/auth/auth-client"
 import { HeaderOnlyShell } from "@/components/layout/header-only-shell"
 import { LanguageSwitcher } from "@/components/layout/language-switcher"
+import { useFocusOnFrameChange } from "@/components/layout/main-focus"
 import { NotFoundPage } from "@/components/layout/not-found-page"
 import { AccountMenu } from "@/features/auth/components/account-menu"
 import { AuthNotice } from "@/features/auth/components/auth-notice"
@@ -14,7 +16,7 @@ import {
   AuthNoticeContext,
   useAuthNotice,
 } from "@/features/auth/use-auth-notice"
-import { sessionCheckFailed, useShell } from "@/features/auth/use-shell"
+import { useShell } from "@/features/auth/use-shell"
 import { DisconnectQuestion } from "@/features/roadmaps/editing/disconnect-question"
 import { useChangedRoadmapCount } from "@/features/roadmaps/editing/pending-changes-context"
 import { NavigationSearchBox } from "@/features/roadmaps/navigation/navigation-search"
@@ -37,6 +39,7 @@ export const Route = createRootRouteWithContext<AppRouteContext>()({
 function RootLayout() {
   const notice = useAuthNotice()
   const shell = useShell()
+  useFocusOnFrameChange(shell)
   const tenantSlug = useWorkspaceTenant()?.tenantSlug ?? null
 
   return (

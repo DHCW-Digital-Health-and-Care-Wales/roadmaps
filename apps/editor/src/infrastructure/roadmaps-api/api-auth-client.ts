@@ -170,7 +170,7 @@ export function createApiAuthClient({
 
   /**
    * The tab is signed out. A sign-out everywhere the API refused for a session already
-   * ended (401) says so: it ended no other session (STY-109 review).
+   * ended (401) says so: it ended no other session (STY-109 S3).
    */
   function signedOut(lastError?: "sign-out-all-incomplete"): void {
     confirmedPersonId = null

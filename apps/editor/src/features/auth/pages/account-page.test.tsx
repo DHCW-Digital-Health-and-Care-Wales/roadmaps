@@ -267,3 +267,27 @@ describe("the Account page in Welsh", () => {
     ).toBeInTheDocument()
   })
 })
+
+describe("the Account page once the session has expired (STY-109, ADR-018 Option 15)", () => {
+  it("shows none of the account's details, only a way to sign in again", async () => {
+    await renderWithProviders({
+      authMode: "api",
+      authState: { status: "expired", session: createTestApiSession() },
+      path: "/account",
+    })
+
+    const page = within(screen.getByRole("main"))
+    expect(
+      page.getByText(
+        "Your session has expired. Sign in again to see your account.",
+      ),
+    ).toBeInTheDocument()
+    expect(
+      page.getByRole("link", { name: /^Sign in again/ }),
+    ).toBeInTheDocument()
+    expect(page.queryByText("Sign-in methods")).not.toBeInTheDocument()
+    expect(
+      page.queryByRole("button", { name: "Sign out everywhere" }),
+    ).not.toBeInTheDocument()
+  })
+})

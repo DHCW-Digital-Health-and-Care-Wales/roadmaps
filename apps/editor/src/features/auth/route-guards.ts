@@ -1,10 +1,9 @@
 import { notFound, redirect } from "@tanstack/react-router"
 
-import { heldApiSessionOf } from "@/domain/auth/auth-client"
+import { heldApiSessionOf, isSignedOut } from "@/domain/auth/auth-client"
 
 import { returnPathOf, safeReturnPath, SIGNED_IN_PATH } from "./return-path"
 import { type AppRouteContext, settledAuthState } from "./route-context"
-import { sessionCheckFailed } from "./use-shell"
 
 /**
  * Where each route lets a tab be, by mode and session (STY-109 D12, D14, D16): called from
@@ -40,7 +39,11 @@ export function validateSignInSearch(
   search: Record<string, unknown>,
 ): SignInSearch {
   return {
-    error: searchString(search.error),
+    // A value that is no string (`?error=1`) is still an error, just not one it knows.
+    error:
+      search.error === undefined
+        ? undefined
+        : (searchString(search.error) ?? "unknown"),
     returnTo: searchString(search.returnTo),
   }
 }
@@ -78,12 +81,8 @@ export async function requireSignedIn({
 }: GuardArgs): Promise<void> {
   requireMode(context, "api")
   const state = await settledAuthState(context.auth)
-  // Signed out, or a sign-in that failed; a session check that couldn't answer stays,
-  // under its Try again card (D16).
-  if (
-    state.status === "ready" ||
-    (state.status === "error" && !sessionCheckFailed(state))
-  ) {
+  // A session check that couldn't answer stays, under its Try again card (D16).
+  if (isSignedOut(state)) {
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's redirect
     throw redirect({
       to: "/sign-in",
@@ -102,7 +101,7 @@ export async function routeHome({
 }: Pick<GuardArgs, "context">): Promise<void> {
   if (context.auth.mode !== "api") return
   const state = await settledAuthState(context.auth)
-  if (state.status === "ready") {
+  if (isSignedOut(state)) {
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's redirect
     throw redirect({ to: "/sign-in" })
   }
@@ -191,7 +190,7 @@ export async function signedInGate({
 }: Pick<GuardArgs, "context">): Promise<void> {
   requireMode(context, "api")
   const state = await settledAuthState(context.auth)
-  if (state.status === "ready") {
+  if (isSignedOut(state)) {
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's redirect
     throw redirect({ to: "/sign-in" })
   }

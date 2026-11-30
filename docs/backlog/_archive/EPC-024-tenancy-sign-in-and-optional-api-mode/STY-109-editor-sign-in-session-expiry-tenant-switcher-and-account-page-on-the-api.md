@@ -285,6 +285,17 @@ VITE_AUTH_PROVIDER=local_mock`) using hermetic `page.route` API fakes validated 
 - **An expired API page's own prompt signs in again in a new tab** (agent, review round
   1; D12): `ConnectButton` renders the new-tab link in API mode, with Google-free
   prompts on the families and roadmap pages.
+- **An expired session's Account page shows no account details** (agent, review round
+  2): the workspace page keeps its open work (Option 15), but `/account` asks to sign in
+  again before it shows the person's emails and sign-ins.
+- **A failed sign-in counts as signed out on every API route** (agent, review round 2;
+  D12): `isSignedOut` (a failed sign-in, or nobody signed in; not a check that couldn't
+  answer) sends `/`, `/account`, `/auth/signed-in` and tenant pages to sign-in. A `?error=`
+  that is no string shows the failed notice (D13).
+- **Focus moves to the new page when it opens in the other frame** (agent, review round
+  2): the root route focuses the main landmark when the shell is swapped.
+- **The sign-in card's lead is `landing.tagline`** (agent, review round 2): one sentence,
+  one Welsh wording ("a hwyrach").
 - **"Sign in again" is a plain relative hash link** (agent; D11): `#/sign-in?returnTo=…`
   resolves against the page, base path included, so the session warning and reconnect
   dialog, which sit above the router, render it too.

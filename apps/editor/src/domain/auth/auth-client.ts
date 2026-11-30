@@ -102,6 +102,22 @@ export function apiSessionOf(state: AuthState): ApiSession | null {
     : null
 }
 
+/** The startup session check couldn't answer: its Try again card stands for the page. */
+export function sessionCheckFailed(state: AuthState): boolean {
+  return state.status === "error" && state.error === "session-check-failed"
+}
+
+/**
+ * Nobody is signed in, as far as the tab can tell: signed out, or a sign-in that failed.
+ * A session check that couldn't answer is not this: it may yet find a session.
+ */
+export function isSignedOut(state: AuthState): boolean {
+  return (
+    state.status === "ready" ||
+    (state.status === "error" && !sessionCheckFailed(state))
+  )
+}
+
 /**
  * The API session the tab holds on screen: a `connected` one, or the one an `expired`
  * state kept. Its person, tenants and names; only `apiSessionOf` is a live session.

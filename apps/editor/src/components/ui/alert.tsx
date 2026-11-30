@@ -8,7 +8,7 @@
 // a heading (`as`, then at `text-heading-m`), for a notice that is a page's only content. Each variant sets its own
 // icon colour, so nothing forces `currentColor` on a feature's icon. `role` defaults to
 // `alert` and can be `note` for a notice that must not interrupt (the status badge has
-// already announced it).
+// already announced it). `data-variant` carries the variant, as the menu item's does.
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"

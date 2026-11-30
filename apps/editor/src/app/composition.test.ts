@@ -19,6 +19,7 @@ const me = createTestMeResponse()
 let services: AppServices | undefined
 
 afterEach(() => {
+  vi.useRealTimers()
   // Stops the client's timers and listeners, which the port does not name.
   const client: object | undefined = services?.authClient
   if (client && "dispose" in client && typeof client.dispose === "function") {

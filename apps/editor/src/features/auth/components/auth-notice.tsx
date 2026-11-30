@@ -47,6 +47,7 @@ const looks = {
   [Kind in Notice["kind"]]: (notice: Extract<Notice, { kind: Kind }>) => Look
 }
 
+/** The look of `notice`: the table's entry is typed per kind, so the lookup is widened. */
 function lookOf(notice: Notice): Look {
   return (looks[notice.kind] as (notice: Notice) => Look)(notice)
 }

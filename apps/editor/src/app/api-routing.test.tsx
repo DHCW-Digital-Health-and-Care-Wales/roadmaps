@@ -1,4 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { describe, expect, it } from "vitest"
 
 import type { AuthState } from "@/domain/auth/auth-client"
@@ -269,6 +270,40 @@ describe("API mode's sign-in round trip (STY-109 D7, D11, D14, D16)", () => {
 
     const signedOut = await renderApi("/auth/signed-in", { status: "ready" })
     expect(signedOut.location().pathname).toBe("/sign-in")
+  })
+})
+
+describe("API mode's frames (STY-109 D4)", () => {
+  it("moves focus to the new page when it opens in the other frame", async () => {
+    const user = userEvent.setup()
+    const { location } = await renderApi("/auth/signed-in")
+
+    await user.click(main().getByRole("link", { name: "Go to your roadmaps" }))
+
+    await waitFor(() => {
+      expect(location().pathname).toBe("/dhcw")
+    })
+    expect(screen.getByRole("main")).toHaveFocus()
+  })
+})
+
+describe("API mode after a sign-in that failed to start (STY-109 D12)", () => {
+  it.each(["/", "/auth/signed-in", "/account", "/dhcw/"])(
+    "sends %s to sign-in",
+    async (path) => {
+      const { location } = await renderApi(path, {
+        status: "error",
+        error: "sign-in-failed",
+      })
+
+      expect(location().pathname).toBe("/sign-in")
+    },
+  )
+
+  it("shows a refusal code that is no string as the failed notice (D13)", async () => {
+    await renderApi("/sign-in?error=1", { status: "ready" })
+
+    expect(main().getByRole("alert")).toHaveTextContent("Couldn't sign you in")
   })
 })
 

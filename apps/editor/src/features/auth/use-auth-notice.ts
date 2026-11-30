@@ -26,7 +26,7 @@ export type AuthNotice =
   | { readonly kind: "sign-out-failed"; readonly code: "sign-out-failed" }
   /**
    * API mode: sign out everywhere found this tab's session already ended, so the other
-   * sessions are still live (STY-109 review).
+   * sessions are still live (STY-109 S3).
    */
   | {
       readonly kind: "sign-out-all-incomplete"

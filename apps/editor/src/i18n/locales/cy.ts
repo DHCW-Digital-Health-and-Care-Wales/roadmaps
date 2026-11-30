@@ -175,7 +175,6 @@ export const cy = {
         "Mewngofnodwch eto mewn tab newydd i barhau i weithio. Bydd eich newidiadau'n aros yn y tab hwn.",
     },
     api: {
-      signIn: "Mewngofnodi",
       signOut: "Allgofnodi",
       signOutEverywhere: "Allgofnodi ym mhobman",
       signInAgain: "Mewngofnodi eto",
@@ -219,7 +218,6 @@ export const cy = {
   },
   signIn: {
     title: "Mewngofnodi i'r Golygydd Mapiau Trywydd",
-    lead: "Cadwch fapiau trywydd cyhoeddus eich cynhyrchion yn gyfredol: nawr, nesaf ac yn nes ymlaen.",
     withProvider: {
       google: "Mewngofnodi gyda Google",
       entra: "Mewngofnodi gyda Microsoft",
@@ -277,6 +275,8 @@ export const cy = {
     profile: "Proffil a sefydliad",
     role: "Rôl",
     noOrganisation: "Dydych chi ddim yn aelod o sefydliad eto.",
+    expired:
+      "Mae eich sesiwn wedi dod i ben. Mewngofnodwch eto i weld eich cyfrif.",
     roles: {
       admin: {
         name: "Gweinyddwr",

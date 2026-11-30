@@ -20,6 +20,8 @@ const ci = Boolean(process.env.CI)
  */
 export default defineConfig({
   testDir: "tests/e2e",
+  // API mode's suite runs against its own build (playwright.api.config.ts).
+  testIgnore: "api/**",
   fullyParallel: true,
   forbidOnly: ci,
   expect: {

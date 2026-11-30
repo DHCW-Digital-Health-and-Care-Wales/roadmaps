@@ -15,9 +15,19 @@ import { useReturnFocus } from "@/components/layout/use-return-focus"
 import { Button } from "@/components/ui/button"
 import { formatDuration } from "@/i18n"
 
+import { apiSessionOf, type AuthState } from "@/domain/auth/auth-client"
+
 import { useRequestDisconnect } from "../disconnect-request"
 import { useAuth } from "../use-auth"
 import { useSessionWarning } from "../use-session-warning"
+import { SignInAgainLink } from "./sign-in-again-link"
+
+/** What follows the countdown, by warning. */
+const afterwards = {
+  sheets: "auth.sessionWarning.afterwards",
+  idle: "auth.sessionWarning.afterwardsApi",
+  limit: "auth.sessionWarning.limitAfterwards",
+} as const satisfies Record<WarningKind, string>
 
 /**
  * The moment the countdown is announced: each whole minute, then at 30 seconds. Between
@@ -29,15 +39,34 @@ function announcedAt(secondsLeft: number): number {
 }
 
 /**
+ * Which warning a session gets: Sheets' (renewed by Google's popup), API mode's idle
+ * limit (extended in place), or API mode's 10-hour limit, which only a new sign-in moves
+ * (STY-109 D6, Design 4A).
+ */
+type WarningKind = "sheets" | "idle" | "limit"
+
+function warningKind(state: AuthState): WarningKind {
+  const session = apiSessionOf(state)
+  if (!session) return "sheets"
+  return state.status === "connected" &&
+    state.expiresAt >= session.absoluteExpiresAt
+    ? "limit"
+    : "idle"
+}
+
+/**
  * DHCW's timeout warning, two minutes before the session ends: a countdown, "Stay
  * connected" (a renewal, inside the click, so Google's popup is allowed) and
- * "Disconnect". Escape or Close leave the session to run out. Focus returns to where it
- * was when the warning closes.
+ * "Disconnect"; in API mode "Stay signed in" (an extension) and "Sign out", or, at the
+ * 10-hour limit, "Sign in again" in a new tab, which closes the warning once this tab
+ * finds the later limit (D18). Escape or Close leave the session to run out. Focus
+ * returns to where it was when the warning closes.
  */
 export function SessionWarning() {
   const { open, secondsLeft, close } = useSessionWarning()
-  const { connect } = useAuth()
+  const { state, connect } = useAuth()
   const disconnect = useRequestDisconnect()
+  const kind = warningKind(state)
 
   return (
     <AlertDialog
@@ -48,6 +77,7 @@ export function SessionWarning() {
     >
       {open && (
         <SessionWarningContent
+          kind={kind}
           secondsLeft={secondsLeft}
           onStay={() => {
             // Synchronous inside the click, or the browser blocks the popup (ADR-003).
@@ -66,6 +96,7 @@ export function SessionWarning() {
 }
 
 interface SessionWarningContentProps {
+  kind: WarningKind
   secondsLeft: number
   onStay: () => void
   onDisconnect: () => void
@@ -73,12 +104,18 @@ interface SessionWarningContentProps {
 
 /** Mounted afresh each time the warning opens, so each opening announces anew. */
 function SessionWarningContent({
+  kind,
   secondsLeft,
   onStay,
   onDisconnect,
 }: SessionWarningContentProps) {
   const { t } = useTranslation()
-  const stayRef = useRef<HTMLButtonElement>(null)
+  // Stay signed in, or Sign in again at the limit: whichever is there takes focus.
+  const stayRef = useRef<HTMLButtonElement & HTMLAnchorElement>(null)
+  const endsIn =
+    kind === "limit"
+      ? "auth.sessionWarning.limitIn"
+      : "auth.sessionWarning.endsIn"
   useReturnFocus()
   // Opening reads the title and description, the time included, so nothing is announced
   // until the next moment. Then the time left as that moment was reached, which a
@@ -97,24 +134,28 @@ function SessionWarningContent({
       <AlertDialogHeader className="pr-8">
         <AlertDialogTitle>{t("auth.sessionWarning.title")}</AlertDialogTitle>
         <AlertDialogDescription>
-          {t("auth.sessionWarning.endsIn", {
-            remaining: formatDuration(secondsLeft, t),
-          })}{" "}
-          {t("auth.sessionWarning.afterwards")}
+          {t(endsIn, { remaining: formatDuration(secondsLeft, t) })}{" "}
+          {t(afterwards[kind])}
         </AlertDialogDescription>
       </AlertDialogHeader>
       <p role="status" className="sr-only">
         {announced.secondsLeft !== null &&
-          t("auth.sessionWarning.endsIn", {
-            remaining: formatDuration(announced.secondsLeft, t),
-          })}
+          t(endsIn, { remaining: formatDuration(announced.secondsLeft, t) })}
       </p>
       <AlertDialogFooter>
-        <Button ref={stayRef} onClick={onStay}>
-          {t("auth.sessionWarning.stayConnected")}
-        </Button>
+        {kind === "limit" ? (
+          <SignInAgainLink ref={stayRef} />
+        ) : (
+          <Button ref={stayRef} onClick={onStay}>
+            {t(
+              kind === "idle"
+                ? "auth.sessionWarning.staySignedIn"
+                : "auth.sessionWarning.stayConnected",
+            )}
+          </Button>
+        )}
         <Button variant="secondary" onClick={onDisconnect}>
-          {t("auth.disconnect")}
+          {t(kind === "sheets" ? "auth.disconnect" : "auth.api.signOut")}
         </Button>
       </AlertDialogFooter>
       <AlertDialogCancel

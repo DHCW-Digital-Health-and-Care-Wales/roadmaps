@@ -52,6 +52,7 @@ import { useRoadmap } from "../hooks/use-roadmaps"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
 import type { JumpTarget } from "../placement-navigation/jump-targets"
 import { usePlacementNavigation } from "../placement-navigation/use-placement-navigation"
+import { useWorkspaceLinks } from "../navigation/workspace-links"
 
 export interface RoadmapDetailPageProps {
   roadmapId: string
@@ -72,6 +73,7 @@ export function RoadmapDetailPage({ roadmapId }: RoadmapDetailPageProps) {
 
 function RoadmapDetail({ roadmapId }: RoadmapDetailPageProps) {
   const { t } = useTranslation()
+  const links = useWorkspaceLinks()
   const connected = useAuth().state.status === "connected"
   const { data: roadmap, error, isFetching, refetch } = useRoadmap(roadmapId)
   const problem = useRoadmapsProblem(error)
@@ -108,7 +110,10 @@ function RoadmapDetail({ roadmapId }: RoadmapDetailPageProps) {
             : "roadmaps.detail.notFoundDescription",
         )}
         action={
-          <Link to="/" className={cn(buttonVariants({ variant: "secondary" }))}>
+          <Link
+            {...links.home}
+            className={cn(buttonVariants({ variant: "secondary" }))}
+          >
             {t("roadmaps.detail.back")}
           </Link>
         }

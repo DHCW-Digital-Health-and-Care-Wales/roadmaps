@@ -11,9 +11,9 @@ function main() {
 
 describe("API mode, before the API serves roadmaps (S4)", () => {
   it.each([
-    ["the roadmap list", "/"],
-    ["a roadmap", "/roadmaps/producta"],
-    ["the families", "/families"],
+    ["the roadmap list", "/dhcw/"],
+    ["a roadmap", "/dhcw/roadmaps/producta"],
+    ["the families", "/dhcw/families"],
   ])("shows %s as not available yet, calmly", async (_name, path) => {
     await renderWithProviders({
       path,

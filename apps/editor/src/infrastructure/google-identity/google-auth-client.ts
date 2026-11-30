@@ -99,12 +99,9 @@ export function createGoogleAuthClient({
     lastError: AuthCancellationCode,
   ): void {
     if (pending.kind === "renew") keepSession(lastError)
-    else {
-      setState({
-        status: pending.kind === "reconnect" ? "expired" : "ready",
-        lastError,
-      })
-    }
+    else if (pending.kind === "reconnect") {
+      setState({ status: "expired", lastError })
+    } else setState({ status: "ready", lastError })
   }
 
   /** Settles `pending` if it is still the attempt in progress; false for stale callbacks. */

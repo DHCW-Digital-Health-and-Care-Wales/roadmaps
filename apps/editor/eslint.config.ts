@@ -63,6 +63,7 @@ export default reactAppConfig(
   },
   globalIgnores([
     "dist",
+    "dist-api",
     "coverage",
     "playwright-report",
     "test-results",

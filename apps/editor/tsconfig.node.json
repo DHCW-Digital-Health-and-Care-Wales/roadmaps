@@ -11,6 +11,7 @@
     "vite.config.ts",
     "eslint.config.ts",
     "playwright.config.ts",
+    "playwright.api.config.ts",
     "build"
   ],
   // Deliberately off-brand snippets for build/design-token-lint.test.ts, never built.

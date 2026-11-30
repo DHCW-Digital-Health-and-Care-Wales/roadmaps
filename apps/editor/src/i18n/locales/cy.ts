@@ -16,6 +16,7 @@ export const cy = {
     loading: "Wrthi'n llwytho…",
     retry: "Ceisio eto",
     cancel: "Canslo",
+    tryAgain: "Rhoi cynnig arall arni",
     close: "Cau",
     dismiss: "Cau'r neges",
     duration: {
@@ -53,6 +54,7 @@ export const cy = {
   layout: {
     skipToContent: "Neidio i'r prif gynnwys",
     account: "Cyfrif",
+    accountOf: "Cyfrif, {{name}}",
     homeSuffix: "hafan",
     logoAlt: "Iechyd a Gofal Digidol Cymru",
     /** Said after a link's name when it opens another tab. */
@@ -66,6 +68,7 @@ export const cy = {
       label: "Mapiau trywydd",
       menu: "Dewislen",
       closeMenu: "Cau'r ddewislen",
+      organisation: "Sefydliad",
       fold: "Plygu'r llywio",
       unfold: "Agor y llywio",
       resize: "Newid lled y llywio",
@@ -139,18 +142,184 @@ export const cy = {
       failed: "Doedd dim modd cadw eich cysylltiad",
       reconnectLater:
         "Bydd angen i chi ailgysylltu pan ddaw eich sesiwn i ben.",
+      failedApi: "Doedd dim modd eich cadw wedi mewngofnodi",
+      signInLater:
+        "Bydd angen i chi fewngofnodi eto pan ddaw eich sesiwn i ben.",
     },
     reconnectDialog: {
       title: "Mae eich sesiwn wedi dod i ben",
       description:
         "Ailgysylltwch â Google i barhau. Mae eich newidiadau wedi'u cadw yn y tab hwn.",
       failed: "Doedd dim modd ailgysylltu",
+      api: {
+        description:
+          "Mewngofnodwch eto mewn tab newydd, yna dewch yn ôl yma i barhau. Mae eich newidiadau wedi'u cadw yn y tab hwn.",
+        waiting: "Ar ôl mewngofnodi yn y tab newydd, dewch yn ôl yma.",
+        signedIn: "Rydw i wedi mewngofnodi",
+        notYet: "Dydych chi ddim wedi mewngofnodi eto.",
+        failed: "Doedd dim modd gwirio eich mewngofnodi",
+      },
     },
     sessionWarning: {
       title: "Mae eich sesiwn ar fin dod i ben",
       endsIn: "Bydd eich sesiwn yn dod i ben ymhen {{remaining}}.",
       afterwards: "Ar ôl hynny, bydd angen i chi ailgysylltu.",
       stayConnected: "Aros yn gysylltiedig",
+      afterwardsApi: "Ar ôl hynny, bydd angen i chi fewngofnodi eto.",
+      staySignedIn: "Aros wedi mewngofnodi",
+      limitIn:
+        "Bydd eich sesiwn yn cyrraedd ei therfyn o 10 awr ymhen {{remaining}}.",
+      limitAfterwards:
+        "Mewngofnodwch eto mewn tab newydd i barhau i weithio. Bydd eich newidiadau'n aros yn y tab hwn.",
+    },
+    api: {
+      signIn: "Mewngofnodi",
+      signOut: "Allgofnodi",
+      signOutEverywhere: "Allgofnodi ym mhobman",
+      signInAgain: "Mewngofnodi eto",
+      status: {
+        initializing: "Wrthi'n paratoi…",
+        ready: "Wedi allgofnodi",
+        connecting: "Wrthi'n mewngofnodi…",
+        connected: "Wedi mewngofnodi",
+        expired: "Sesiwn wedi dod i ben",
+        error: "Heb fewngofnodi",
+      },
+      personMismatchDiscarded: {
+        title: "Mewngofnododd rhywun arall ar y porwr hwn",
+        description:
+          "Cafodd eich newidiadau yn y tab hwn eu taflu, a chafodd y tab hwn ei allgofnodi. Mewngofnodwch gyda'ch cyfrif i barhau.",
+      },
+      tenantRemoved:
+        "Dydych chi ddim yn aelod o'r sefydliad hwnnw mwyach, felly mae'r tab hwn wedi'i adael.",
+      tenantRemovedDiscarded: {
+        title: "Dydych chi ddim yn aelod o'r sefydliad hwnnw mwyach",
+        description: "Cafodd eich newidiadau yn y tab hwn eu taflu.",
+      },
+      signOutQuestion: {
+        title: "Taflu eich newidiadau ac allgofnodi?",
+        description_zero:
+          "Does dim mapiau trywydd â newidiadau heb eu cyhoeddi yn y tab hwn.",
+        description_one:
+          "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Bydd allgofnodi'n eu taflu, ac mae hyn yn derfynol.",
+        description_two:
+          "Mae gan {{count, number}} fap trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Bydd allgofnodi'n eu taflu, ac mae hyn yn derfynol.",
+        description_few:
+          "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Bydd allgofnodi'n eu taflu, ac mae hyn yn derfynol.",
+        description_many:
+          "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Bydd allgofnodi'n eu taflu, ac mae hyn yn derfynol.",
+        description_other:
+          "Mae gan {{count, number}} o fapiau trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Bydd allgofnodi'n eu taflu, ac mae hyn yn derfynol.",
+        confirm: "Taflu newidiadau ac allgofnodi",
+      },
+    },
+  },
+  signIn: {
+    title: "Mewngofnodi i'r Golygydd Mapiau Trywydd",
+    lead: "Cadwch fapiau trywydd cyhoeddus eich cynhyrchion yn gyfredol: nawr, nesaf ac yn nes ymlaen.",
+    withProvider: {
+      google: "Mewngofnodi gyda Google",
+      entra: "Mewngofnodi gyda Microsoft",
+      local_mock: "Mewngofnodi gyda'r darparwr prawf",
+    },
+    accessNote: "Mae mynediad drwy wahoddiad gan weinyddwr yn eich sefydliad.",
+    failed: {
+      title: "Doedd dim modd eich mewngofnodi",
+      description:
+        "Wnaeth y mewngofnodi ddim gorffen. Rhowch gynnig arall arni.",
+    },
+    cancelled: "Cafodd y mewngofnodi ei ganslo cyn iddo orffen.",
+    backToRoadmaps: "Yn ôl i'r mapiau trywydd",
+    backToSignIn: "Yn ôl i fewngofnodi",
+    tryDifferentAccount: "Rhoi cynnig ar gyfrif gwahanol",
+    notInvited: {
+      kicker: "Angen gwahoddiad",
+      title: "Dydych chi ddim wedi cael gwahoddiad",
+      description:
+        "Does gan y cyfrif y gwnaethoch fewngofnodi ag ef ddim mynediad i'r Golygydd Mapiau Trywydd eto. Gofynnwch i weinyddwr yn eich sefydliad anfon dolen wahoddiad atoch.",
+    },
+    personDisabled: {
+      title: "Mae eich cyfrif wedi'i analluogi",
+      description:
+        "Mae eich mynediad i'r Golygydd Mapiau Trywydd wedi'i ddiffodd. Cysylltwch â thîm cymorth Iechyd a Gofal Digidol Cymru os ydych chi'n credu bod hyn yn gamgymeriad.",
+    },
+    entraRequired: {
+      title: "Mae angen mewngofnodi gyda Microsoft",
+      description:
+        "Mae eich cyfrif bellach yn mewngofnodi gyda Microsoft, a dydy'r Golygydd Mapiau Trywydd ddim yn gallu gwneud hynny eto. Gofynnwch i weinyddwr yn eich sefydliad am help.",
+    },
+    signingIn: "Wrthi'n eich mewngofnodi…",
+    checkFailed: {
+      title: "Doedd dim modd gwirio eich mewngofnodi",
+      description:
+        "Gwiriwch eich cysylltiad â'r rhyngrwyd a rhowch gynnig arall arni.",
+    },
+    signedIn: {
+      title: "Rydych wedi mewngofnodi",
+      description: "Gallwch gau'r tab hwn a mynd yn ôl at eich gwaith.",
+      link: "Mynd i'ch mapiau trywydd",
+    },
+    noOrganisation: {
+      signedInAs: "Wedi mewngofnodi fel {{name}}",
+      title: "Dim mynediad i sefydliad",
+      description:
+        "Dydych chi ddim yn aelod o sefydliad yn y Golygydd Mapiau Trywydd ar hyn o bryd. Gofynnwch i weinyddwr yn eich sefydliad anfon dolen wahoddiad atoch os oes angen mynediad arnoch o hyd.",
+      account: "Mynd i'ch cyfrif",
+    },
+  },
+  account: {
+    title: "Cyfrif",
+    backToRoadmaps: "Yn ôl i'r mapiau trywydd",
+    back: "Yn ôl",
+    profile: "Proffil a sefydliad",
+    role: "Rôl",
+    noOrganisation: "Dydych chi ddim yn perthyn i sefydliad eto.",
+    roles: {
+      admin: {
+        name: "Gweinyddwr",
+        summary:
+          "Rheoli aelodau, rolau a rhestrau, a golygu a chyhoeddi holl fapiau trywydd eich sefydliad.",
+      },
+      product_lead: {
+        name: "Arweinydd Cynnyrch",
+        summary:
+          "Creu, golygu a chyhoeddi'r mapiau trywydd sydd wedi'u neilltuo i chi, a gweld holl fapiau trywydd eich sefydliad.",
+      },
+      viewer: {
+        name: "Gwyliwr",
+        summary:
+          "Gweld holl fapiau trywydd eich sefydliad, gan gynnwys newidiadau heb eu cyhoeddi.",
+      },
+    },
+    signInMethods: "Ffyrdd o fewngofnodi",
+    providers: {
+      google: "Google",
+      entra: "Microsoft",
+      local_mock: "Darparwr prawf",
+    },
+    lastSignedIn: "Wedi mewngofnodi ddiwethaf {{date}} am {{time}}",
+    neverSignedIn: "Heb ei ddefnyddio i fewngofnodi eto",
+    sessions: "Sesiynau",
+    sessionLimits:
+      "Mae sesiynau'n dod i ben ar ôl 60 munud heb weithgarwch, neu 10 awr ar ôl i chi fewngofnodi.",
+    signOutEverywhereHint:
+      "Mae allgofnodi ym mhobman yn dod â'ch sesiynau i ben ar bob porwr a dyfais.",
+    signOutEverywhereQuestion: {
+      title: "Allgofnodi ym mhobman?",
+      description:
+        "Mae hyn yn dod â'ch sesiynau yn y Golygydd Mapiau Trywydd i ben ar bob porwr a dyfais, gan gynnwys y tab hwn.",
+      discards_zero:
+        "Does dim mapiau trywydd â newidiadau heb eu cyhoeddi yn y tab hwn.",
+      discards_one:
+        "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
+      discards_two:
+        "Mae gan {{count, number}} fap trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
+      discards_few:
+        "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
+      discards_many:
+        "Mae gan {{count, number}} map trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
+      discards_other:
+        "Mae gan {{count, number}} o fapiau trywydd newidiadau heb eu cyhoeddi yn y tab hwn. Byddan nhw'n cael eu taflu, ac mae hyn yn derfynol.",
     },
   },
   roadmaps: {
@@ -290,6 +459,8 @@ export const cy = {
       title: "Mae eich sesiwn wedi dod i ben",
       description:
         "Ailgysylltwch â Google i lwytho eich mapiau trywydd diweddaraf.",
+      descriptionApi:
+        "Mewngofnodwch eto i lwytho eich mapiau trywydd diweddaraf.",
     },
     detail: {
       title: "Map trywydd",
@@ -964,6 +1135,7 @@ export const cy = {
         lost: "Cafodd yr ateb ei golli. Adnewyddwch i wirio cyn bwrw ymlaen.",
       },
       reconnect: "Ailgysylltwch i adnewyddu eich mapiau trywydd.",
+      signInAgain: "Mewngofnodwch eto i adnewyddu eich mapiau trywydd.",
     },
     disconnect: {
       title: "Cadw eich newidiadau?",

@@ -83,6 +83,8 @@ export interface NavigationDrawerProps {
   page: RefObject<HTMLElement | null>
   /** The search, sharing the top row with Close menu (STY-061 S10, D5). */
   search: ReactNode
+  /** Above the top row: whose workspace this is, in API mode (STY-109 Design 1A). */
+  head?: ReactNode
   children: ReactNode
 }
 
@@ -110,6 +112,7 @@ export function NavigationDrawer({
   handle,
   page,
   search,
+  head,
   children,
 }: NavigationDrawerProps) {
   const { t } = useTranslation()
@@ -143,6 +146,7 @@ export function NavigationDrawer({
         <SheetTitle className="sr-only">
           {t("layout.navigation.menu")}
         </SheetTitle>
+        {head}
         <NavigationLandmark
           top={
             <>

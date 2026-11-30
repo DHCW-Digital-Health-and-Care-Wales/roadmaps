@@ -6,11 +6,13 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useEnabledWhileConnected } from "./enabled-while-connected"
 import { roadmapListQueryOptions } from "./roadmap-queries"
+import { useRoadmapKeys } from "../roadmap-scope"
 
 /** The list query's options, fetching only while connected. */
 function useRoadmapListOptions() {
+  const keys = useRoadmapKeys()
   return useEnabledWhileConnected(
-    roadmapListQueryOptions(useRoadmapRepository()),
+    roadmapListQueryOptions(useRoadmapRepository(), keys),
   )
 }
 

@@ -4,7 +4,7 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useReadBackOrHold, writeAnswer } from "../write-hold/hold-after-write"
-import { roadmapKeys } from "./roadmap-queries"
+import { useRoadmapKeys } from "../roadmap-scope"
 
 /**
  * Makes a roadmap's copied family and category cells match the lists (STY-030). The
@@ -18,16 +18,17 @@ import { roadmapKeys } from "./roadmap-queries"
 export function useMatchRoadmap() {
   const repository = useRoadmapRepository()
   const queryClient = useQueryClient()
+  const keys = useRoadmapKeys()
   const readBackOrHold = useReadBackOrHold()
   return useMutation({
     mutationFn: (loaded: Roadmap) => repository.matchRoadmapToLists(loaded),
     retry: false,
     onSuccess: (outcome) => {
       if (outcome.status !== "changed") return
-      const state = queryClient.getQueryState<Roadmap[]>(roadmapKeys.list())
+      const state = queryClient.getQueryState<Roadmap[]>(keys.list())
       if (state?.data === undefined) return
       queryClient.setQueryData<Roadmap[]>(
-        roadmapKeys.list(),
+        keys.list(),
         state.data.map((roadmap) =>
           roadmap.id === outcome.roadmap.id ? outcome.roadmap : roadmap,
         ),

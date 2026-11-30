@@ -28,6 +28,11 @@ import {
   type FakeAuthClient,
 } from "@/features/auth/testing/fake-auth-client"
 import {
+  createAppHeldState,
+  discardOnSignOut,
+  type HeldState,
+} from "@/features/roadmaps/editing/held-state"
+import {
   createInMemoryRoadmapRepository,
   type InMemoryRoadmapItems,
 } from "@/features/roadmaps/testing/in-memory-roadmap-repository"
@@ -63,13 +68,14 @@ interface TestServices {
   authClient: FakeAuthClient
   queryClient: ReturnType<typeof createQueryClient>
   i18n: ReturnType<typeof createI18n>
+  heldState: HeldState
 }
 
 /**
  * The app's services with test doubles for the outside world: a fake auth client and an
  * in-memory repository. Wired like `composeApp`: a 401 expires the session, the end of a
- * session marks auth-scoped data stale, and disconnecting removes it. Retries run
- * without delay.
+ * session marks auth-scoped data stale, and disconnecting removes it (and, in API mode,
+ * what the tab held for the session). Retries run without delay.
  */
 function createTestServices({
   authState,
@@ -88,10 +94,15 @@ function createTestServices({
     },
     currentSession: () => currentAuthSession(authClient),
   })
+  const heldState = createAppHeldState(queryClient)
   const authClient = createFakeAuthClient(authState, {
     mode: authMode,
     onDisconnect: () => {
       removeAuthScopedQueries(queryClient)
+      // API mode lets go of what the tab held for the session (STY-109 D10).
+      if (authClient.mode === "api") {
+        discardOnSignOut(heldState, authClient.getSnapshot())
+      }
     },
   })
   invalidateAuthScopedQueriesOnSessionEnd(authClient, queryClient)
@@ -105,11 +116,13 @@ function createTestServices({
       queryClient,
       authClient,
       roadmapRepository: repository,
+      heldState,
       appInfo,
     },
     authClient,
     queryClient,
     i18n,
+    heldState,
   }
 }
 
@@ -129,7 +142,10 @@ export async function renderWithProviders({
     }
 > {
   const { services, ...doubles } = createTestServices(options)
-  const router = createAppRouter(history)
+  const router = createAppRouter(
+    { auth: services.authClient, heldState: services.heldState },
+    history,
+  )
 
   await act(() => router.load())
   const result = render(

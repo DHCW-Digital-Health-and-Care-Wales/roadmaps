@@ -1,3 +1,4 @@
+import type { IdentityProvider } from "@/domain/auth/api-session"
 import type { AuthErrorCode, AuthState } from "@/domain/auth/auth-client"
 import type {
   EditableItemField,
@@ -26,6 +27,7 @@ export const en = {
     retry: "Retry",
     close: "Close",
     cancel: "Cancel",
+    tryAgain: "Try again",
     /** A page notice's close button, read by assistive technology. */
     dismiss: "Dismiss message",
     /** A time left, e.g. "1 minute and 49 seconds". */
@@ -58,6 +60,8 @@ export const en = {
     skipToContent: "Skip to main content",
     /** The header's menu of the theme, where the forms open and the session's action (STY-056, STY-077). */
     account: "Account",
+    /** API mode: the same menu's name, with the signed-in person's (STY-109 D19). */
+    accountOf: "Account, {{name}}",
     /** Said after the service name in the home link's name: "Roadmap Editor home". */
     homeSuffix: "home",
     /** The DHCW logo's alternative text: the organisation's name. */
@@ -76,6 +80,8 @@ export const en = {
       /** The button that opens the drawer, and the drawer's title. */
       menu: "Menu",
       closeMenu: "Close menu",
+      /** API mode: above the navigation, the organisation whose workspace it is (STY-109). */
+      organisation: "Organisation",
       /** The desktop navigation's button, folding it to a rail of icons (D5). */
       fold: "Fold the navigation",
       /** The same button while folded. */
@@ -153,6 +159,9 @@ export const en = {
     renewal: {
       failed: "Couldn't keep you connected",
       reconnectLater: "You'll need to reconnect when your session ends.",
+      /** API mode. */
+      failedApi: "Couldn't keep you signed in",
+      signInLater: "You'll need to sign in again when your session ends.",
     },
     /**
      * Asked when an action that needs a session is pressed after it expired; the action
@@ -164,6 +173,18 @@ export const en = {
       description:
         "Reconnect to Google to carry on. Your changes are kept in this tab.",
       failed: "Couldn't reconnect",
+      /**
+       * API mode (STY-109 D11, D18): sign in again in a new tab, then say so here. A check
+       * that finds no session says `notYet`; one that can't answer says why under `failed`.
+       */
+      api: {
+        description:
+          "Sign in again in a new tab, then come back here to carry on. Your changes are kept in this tab.",
+        waiting: "Once you've signed in in the new tab, come back here.",
+        signedIn: "I've signed in",
+        notYet: "You're not signed in yet.",
+        failed: "Couldn't check your sign-in",
+      },
     },
     /** The warning two minutes before the session ends. */
     sessionWarning: {
@@ -172,6 +193,158 @@ export const en = {
       endsIn: "Your session ends in {{remaining}}.",
       afterwards: "After that, you'll need to reconnect.",
       stayConnected: "Stay connected",
+      /** API mode (STY-109 D6, 4A): the idle limit, which Stay signed in extends. */
+      afterwardsApi: "After that, you'll need to sign in again.",
+      staySignedIn: "Stay signed in",
+      /** API mode: the 10-hour limit, which only signing in again moves. */
+      limitIn: "Your session reaches its 10-hour limit in {{remaining}}.",
+      limitAfterwards:
+        "Sign in again in a new tab to keep working. Your changes stay in this tab.",
+    },
+    /** API mode's words for the session (STY-109): no Google in these. */
+    api: {
+      signIn: "Sign in",
+      signOut: "Sign out",
+      signOutEverywhere: "Sign out everywhere",
+      signInAgain: "Sign in again",
+      /** The status the header's live region says, as `auth.status` in Sheets mode. */
+      status: {
+        initializing: "Getting ready…",
+        ready: "Signed out",
+        connecting: "Signing in…",
+        connected: "Signed in",
+        expired: "Session expired",
+        error: "Not signed in",
+      } satisfies Record<AuthState["status"], string>,
+      /** Another person's sign-in, when it took this tab's unpublished changes with it. */
+      personMismatchDiscarded: {
+        title: "Someone else signed in on this browser",
+        description:
+          "Your changes in this tab were discarded and this tab was signed out. Sign in with your account to carry on.",
+      },
+      /** The tab's organisation is no longer one of the person's (STY-109 D14). */
+      tenantRemoved:
+        "You're no longer a member of that organisation, so this tab has left it.",
+      tenantRemovedDiscarded: {
+        title: "You're no longer a member of that organisation",
+        description: "Your changes in this tab were discarded.",
+      },
+      /** Sign out while changes are pending (STY-109 D10): they can't be kept. */
+      signOutQuestion: {
+        title: "Discard your changes and sign out?",
+        description_one:
+          "{{count, number}} roadmap has unpublished changes in this tab. Signing out discards them, and this can't be undone.",
+        description_other:
+          "{{count, number}} roadmaps have unpublished changes in this tab. Signing out discards them, and this can't be undone.",
+        confirm: "Discard changes and sign out",
+      },
+    },
+  },
+  /** API mode's sign-in, refusals and what follows a sign-in (STY-109, Design 2B). */
+  signIn: {
+    title: "Sign in to Roadmap Editor",
+    lead: "Keep your products' public roadmaps up to date: now, next and later.",
+    withProvider: {
+      google: "Sign in with Google",
+      entra: "Sign in with Microsoft",
+      local_mock: "Sign in with the test provider",
+    } satisfies Record<IdentityProvider, string>,
+    accessNote: "Access is by invitation from an admin at your organisation.",
+    /** A sign-in the API refused as retryable, or one cancelled on the provider's page. */
+    failed: {
+      title: "Couldn't sign you in",
+      description: "Sign-in didn't finish. Try signing in again.",
+    },
+    cancelled: "Sign-in was cancelled before it finished.",
+    backToRoadmaps: "Back to roadmaps",
+    backToSignIn: "Back to sign in",
+    tryDifferentAccount: "Try a different account",
+    /** Refusals with a page of their own (STY-109 D13). */
+    notInvited: {
+      kicker: "Invitation required",
+      title: "You haven't been invited",
+      description:
+        "The account you signed in with doesn't have access to the Roadmap Editor yet. Ask an admin at your organisation to send you an invitation link.",
+    },
+    personDisabled: {
+      title: "Your account has been disabled",
+      description:
+        "Your Roadmap Editor access has been turned off. Contact Digital Health and Care Wales support if you think this is a mistake.",
+    },
+    entraRequired: {
+      title: "Microsoft sign-in is required",
+      description:
+        "Your account now signs in with Microsoft, which the Roadmap Editor can't do yet. Ask an admin at your organisation for help.",
+    },
+    /** The API's callback, while the session check answers (STY-109 D16). */
+    signingIn: "Signing you in…",
+    /** The startup session check couldn't answer (STY-109 D16). */
+    checkFailed: {
+      title: "Couldn't check your sign-in",
+      description: "Check your internet connection and try again.",
+    },
+    /** A sign-in opened in a new tab, once done (STY-109 D11). */
+    signedIn: {
+      title: "You're signed in",
+      description: "You can close this tab and return to your work.",
+      link: "Go to your roadmaps",
+    },
+    /** Signed in, with no organisation (STY-109 D4). */
+    noOrganisation: {
+      signedInAs: "Signed in as {{name}}",
+      title: "No organisation access",
+      description:
+        "You aren't a member of an organisation in the Roadmap Editor right now. Ask an admin at your organisation to send you an invitation link if you still need access.",
+      account: "Go to your account",
+    },
+  },
+  /** The Account page (STY-109, Design 3B). */
+  account: {
+    title: "Account",
+    backToRoadmaps: "Back to roadmaps",
+    back: "Back",
+    profile: "Profile and organisation",
+    role: "Role",
+    noOrganisation: "You don't belong to an organisation yet.",
+    /** Shipped roles by their system key (STY-109 D19); any other shows its own name. */
+    roles: {
+      admin: {
+        name: "Admin",
+        summary:
+          "Manage members, roles and lists, and edit and publish all your organisation's roadmaps.",
+      },
+      product_lead: {
+        name: "Product Lead",
+        summary:
+          "Create, edit and publish roadmaps you're assigned to, and view all your organisation's roadmaps.",
+      },
+      viewer: {
+        name: "Viewer",
+        summary:
+          "View all your organisation's roadmaps, including unpublished changes.",
+      },
+    },
+    signInMethods: "Sign-in methods",
+    providers: {
+      google: "Google",
+      entra: "Microsoft",
+      local_mock: "Test provider",
+    } satisfies Record<IdentityProvider, string>,
+    lastSignedIn: "Last signed in {{date}} at {{time}}",
+    neverSignedIn: "Not used to sign in yet",
+    sessions: "Sessions",
+    sessionLimits:
+      "Sessions end after 60 minutes without activity, or 10 hours after you sign in.",
+    signOutEverywhereHint:
+      "Sign out everywhere ends your sessions on every browser and device.",
+    signOutEverywhereQuestion: {
+      title: "Sign out everywhere?",
+      description:
+        "This ends your Roadmap Editor sessions on every browser and device, including this tab.",
+      discards_one:
+        "{{count, number}} roadmap has unpublished changes in this tab. They'll be discarded, and this can't be undone.",
+      discards_other:
+        "{{count, number}} roadmaps have unpublished changes in this tab. They'll be discarded, and this can't be undone.",
     },
   },
   roadmaps: {
@@ -315,6 +488,8 @@ export const en = {
     expired: {
       title: "Your session has expired",
       description: "Reconnect to Google to load your latest roadmaps.",
+      /** API mode (STY-109 D12). */
+      descriptionApi: "Sign in again to load your latest roadmaps.",
     },
     detail: {
       title: "Roadmap",
@@ -1137,6 +1312,8 @@ export const en = {
         lost: "The answer was lost. Refresh to check before you carry on.",
       },
       reconnect: "Reconnect to refresh your roadmaps.",
+      /** API mode (STY-109 D12). */
+      signInAgain: "Sign in again to refresh your roadmaps.",
     },
     /** Asked on Disconnect while changes are pending. */
     disconnect: {

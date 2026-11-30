@@ -2,8 +2,8 @@
 
 - **Status**: Active — decomposed from owner answers (2026-11-25: 1a, 2b, 3a, 4a, 5a);
   stories start `Needs grilling` / `Placeholder` and become selectable as each is grilled
-- **Progress**: 7 of 10 terminal; next selectable: `STY-109` (`Proposed`, 2026-11-30;
-  `STY-104` and `EPC-025`'s `STY-111` still await grilling)
+- **Progress**: 8 of 10 terminal; no story selectable (`STY-104` and `EPC-025`'s
+  `STY-111` still await grilling)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -139,7 +139,7 @@ coverage, and adding seeder factories under `apps/api/tools/seed/` for every new
 | STY-106 | [OIDC sign-in, server-side sessions, local mock provider and `/me`](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-106-oidc-sign-in-server-side-sessions-local-mock-provider-and-me.md)                                  | API + Infrastructure + CI/CD                                  | STY-093, STY-102, STY-103, STY-105 | ✅    |
 | STY-107 | [Editor optional API mode, reshaped AuthClient and stub roadmap repository](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-107-editor-optional-api-mode-reshaped-auth-client-and-stub-roadmap-repository.md)             | Domain + Infrastructure + Features/UI + i18n (en + cy)        | STY-106                            | ✅    |
 | STY-108 | [UX prototypes for sign-in, account, invitation acceptance and members management](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-108-ux-prototypes-for-sign-in-account-invitation-acceptance-and-members-management.md) | Docs                                                          | —                                  | ✅    |
-| STY-109 | [Editor sign-in, session expiry, tenant switcher and account page on the API](STY-109-editor-sign-in-session-expiry-tenant-switcher-and-account-page-on-the-api.md)                                                                     | Features/UI + Routing + Infrastructure + i18n (en + cy) + E2E | STY-107, STY-108                   |       |
+| STY-109 | [Editor sign-in, session expiry, tenant switcher and account page on the API](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-109-editor-sign-in-session-expiry-tenant-switcher-and-account-page-on-the-api.md)           | Features/UI + Routing + Infrastructure + i18n (en + cy) + E2E | STY-107, STY-108                   | ✅    |
 
 ## Sequencing
 
@@ -173,9 +173,9 @@ flowchart LR
   session revocation directly against real sessions) and `STY-107` (editor API mode +
   stub) run in parallel, and `EPC-025`'s `STY-111` (members API) unblocks; once `STY-104`
   also lands, `STY-110` (invitations API) unblocks.
-- **After `STY-107` and `STY-108`**: once `STY-107` lands (`STY-108` _Outcome_ is Done),
-  `STY-109` delivers the API-mode sign-in, session-warning, single-tenant shell and
-  Account experience, unblocking `EPC-025`'s UI stories (`STY-112`, `STY-113`).
+- **After `STY-107` and `STY-108`**: `STY-109` (Done) delivered the API-mode sign-in,
+  session-warning, single-tenant shell and Account experience, unblocking `EPC-025`'s UI
+  stories (`STY-112`, `STY-113`) on that side.
 
 ## Out of scope
 

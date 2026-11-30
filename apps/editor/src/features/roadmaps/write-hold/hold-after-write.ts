@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query"
 
+import { useRoadmapKeys } from "../roadmap-scope"
 import { readBackAfterWrite } from "./read-back"
 import { useWriteHold } from "./write-hold-context"
 import type { WriteHoldRequest } from "./write-hold-store"
@@ -51,10 +52,12 @@ export function useReadBackOrHold(): (
   answer: WriteAnswer,
 ) => Promise<void> {
   const queryClient = useQueryClient()
+  const keys = useRoadmapKeys()
   const hold = useWriteHold()
   return async (write, answer) => {
     const readBack =
-      answer !== "lost" && (await readBackAfterWrite(queryClient, write.reads))
+      answer !== "lost" &&
+      (await readBackAfterWrite(queryClient, keys, write.reads))
     void holdAfterWrite(hold, write, answer, readBack)
   }
 }

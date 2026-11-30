@@ -22,6 +22,7 @@ import { useOrganisations } from "../hooks/use-organisations"
 import { useRoadmaps } from "../hooks/use-roadmaps"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
 import { useRoadmapRepository } from "../roadmap-repository-context"
+import { useRoadmapKeys } from "../roadmap-scope"
 
 const TITLE_ID = "families-title"
 
@@ -35,13 +36,14 @@ const TITLE_ID = "families-title"
 export function FamiliesPage() {
   const { t } = useTranslation()
   const repository = useRoadmapRepository()
+  const keys = useRoadmapKeys()
   const connected = useAuth().state.status === "connected"
   const roadmaps = useRoadmaps()
   const families = useQuery(
-    useEnabledWhileConnected(familyListQueryOptions(repository)),
+    useEnabledWhileConnected(familyListQueryOptions(repository, keys)),
   )
   const categories = useQuery(
-    useEnabledWhileConnected(categoryListQueryOptions(repository)),
+    useEnabledWhileConnected(categoryListQueryOptions(repository, keys)),
   )
   const organisations = useOrganisations()
   const queries = [roadmaps, families, categories, organisations]

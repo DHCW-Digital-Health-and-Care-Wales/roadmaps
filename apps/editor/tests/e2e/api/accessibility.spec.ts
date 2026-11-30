@@ -1,0 +1,86 @@
+import AxeBuilder from "@axe-core/playwright"
+import type { Page } from "@playwright/test"
+
+import { THEMES, expectTheme, useTheme, type Theme } from "../fixtures/look"
+import { CARYS } from "./fixtures/fake-api"
+import { accountTrigger, expect, test } from "./fixtures/test"
+
+// API mode's new screens, in both themes (STY-109): axe's WCAG 2.2 A and AA rules on
+// settled colours. Their structure and copy are held by the page tests.
+
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
+
+async function expectNoAxeViolations(
+  page: Page,
+  theme: Theme,
+  { menuOpen = false }: { menuOpen?: boolean } = {},
+) {
+  await expectTheme(page, theme)
+  let builder = new AxeBuilder({ page }).withTags(WCAG_TAGS)
+  // Base UI's focus guards, tabbable while a menu is open (accessibility.spec.ts).
+  if (menuOpen) builder = builder.exclude("[data-base-ui-focus-guard]")
+  const { violations } = await builder.analyze()
+  expect(
+    violations.map(({ id, nodes }) => ({
+      id,
+      targets: nodes.map(({ target }) => target.join(" ")),
+    })),
+  ).toEqual([])
+}
+
+test.use({ reducedMotion: "reduce" })
+
+for (const theme of THEMES) {
+  test.describe(`${theme} theme`, () => {
+    test.beforeEach(async ({ page }) => {
+      await useTheme(page, theme)
+    })
+
+    test("sign-in, with a failed sign-in's notice", async ({ page }) => {
+      await page.goto("./#/sign-in?error=sign_in_failed")
+      await expect(page.getByRole("alert")).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("a refusal", async ({ page }) => {
+      await page.goto("./#/sign-in?error=not_invited")
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("no organisation access", async ({ page, api }) => {
+      api.signIn({ ...CARYS, memberships: [] })
+      await page.goto("./")
+      await expect(
+        page.getByRole("heading", { name: "No organisation access" }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("the workspace, its account menu open", async ({ page, api }) => {
+      api.signIn()
+      await page.goto("./#/dhcw/")
+      await accountTrigger(page).click()
+      await expect(page.getByRole("menu")).toBeVisible()
+      await expectNoAxeViolations(page, theme, { menuOpen: true })
+    })
+
+    test("the account page", async ({ page, api }) => {
+      api.signIn()
+      await page.goto("./#/account")
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Account" }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("signed in in a new tab", async ({ page, api }) => {
+      api.signIn()
+      await page.goto("./#/auth/signed-in")
+      await expect(
+        page.getByRole("heading", { name: "You're signed in" }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+  })
+}

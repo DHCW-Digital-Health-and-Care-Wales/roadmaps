@@ -6,6 +6,7 @@ import type {
   AuthState,
   SheetsAuthClient,
 } from "@/domain/auth/auth-client"
+import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import {
   apiConnected,
   createTestApiSession,
@@ -22,7 +23,7 @@ interface FakeControls {
   readonly connect: Mock<() => void>
   /** Moves to `ready`, then calls `onDisconnect`. */
   readonly disconnect: Mock<() => void>
-  /** Moves `connected` to `expired`. */
+  /** Moves `connected` to `expired`, which keeps an API session on screen. */
   readonly reportUnauthenticated: Mock<() => void>
 }
 
@@ -66,13 +67,18 @@ export function createFakeAuthClient(
       onDisconnect?.()
     }),
     reportUnauthenticated: vi.fn(() => {
-      if (isConnected()) store.setSnapshot({ status: "expired" })
+      if (!isConnected()) return
+      const session = heldApiSessionOf(store.getSnapshot())
+      store.setSnapshot(
+        session ? { status: "expired", session } : { status: "expired" },
+      )
     }),
   }
   if (mode === "sheets") return { mode, ...controls }
   const settled = () => Promise.resolve()
   return {
     mode,
+    provider: "google",
     ...controls,
     signIn: vi.fn(settled),
     refreshSession: vi.fn(settled),

@@ -1,11 +1,17 @@
 import { useLocation } from "@tanstack/react-router"
-import { useCallback, useState } from "react"
+import { createContext, use, useCallback, useState } from "react"
 
 import type {
   AuthErrorCode,
   AuthMode,
   AuthState,
 } from "@/domain/auth/auth-client"
+
+import type { HeldStateSnapshot } from "@/features/roadmaps/editing/held-state"
+import {
+  useHeldState,
+  useHeldStateSnapshot,
+} from "@/features/roadmaps/editing/held-state-context"
 
 import { type ConnectFailure, connectFailure } from "./connect-failure"
 import { useAuth } from "./use-auth"
@@ -18,8 +24,24 @@ export type AuthNotice =
   | { readonly kind: "renewal-failed"; readonly code: AuthErrorCode }
   /** API mode: signing out didn't reach the API, so the session may still be live (D9). */
   | { readonly kind: "sign-out-failed"; readonly code: "sign-out-failed" }
-  /** API mode: someone else signed in in this browser, so this tab signed out (D8). */
-  | { readonly kind: "person-mismatch"; readonly code: "person-mismatch" }
+  /**
+   * API mode: someone else signed in in this browser, so this tab signed out (D8),
+   * letting go of any unpublished changes (STY-109 D17).
+   */
+  | {
+      readonly kind: "person-mismatch"
+      readonly code: "person-mismatch"
+      readonly changesDiscarded: boolean
+    }
+  /**
+   * API mode: the tab's organisation is no longer one of the person's, so the tab left it,
+   * letting go of any unpublished changes (STY-109 D14, D17).
+   */
+  | {
+      readonly kind: "tenant-removed"
+      readonly code: "tenant-removed"
+      readonly changesDiscarded: boolean
+    }
   /**
    * The user's own disconnect (Sheets) or sign-out (API) worked. Connecting needs none:
    * the page itself shows it.
@@ -28,8 +50,14 @@ export type AuthNotice =
 
 type Confirmation = Extract<AuthNotice, { kind: "confirmed" }>["code"]
 
-/** A failure the state still carries: it lasts until the next attempt or expiry. */
-function failureIn(state: AuthState): AuthNotice | null {
+/**
+ * A failure the state still carries: it lasts until the next attempt or expiry. `held`
+ * says whether letting go of the session took unpublished changes with it.
+ */
+function failureIn(
+  state: AuthState,
+  held: HeldStateSnapshot,
+): AuthNotice | null {
   if (
     (state.status === "connected" || state.status === "expired") &&
     state.lastError === "sign-out-failed"
@@ -37,7 +65,13 @@ function failureIn(state: AuthState): AuthNotice | null {
     return { kind: "sign-out-failed", code: "sign-out-failed" }
   }
   if (state.status === "ready" && state.lastError === "person-mismatch") {
-    return { kind: "person-mismatch", code: "person-mismatch" }
+    return {
+      kind: "person-mismatch",
+      code: "person-mismatch",
+      changesDiscarded:
+        held.notice?.reason === "person-mismatch" &&
+        held.notice.changesDiscarded,
+    }
   }
   if (
     state.status === "expired" &&
@@ -87,13 +121,8 @@ function confirmationOf(
     : null
 }
 
-/**
- * The notice for the top of the page in view, and how to dismiss it. A failure lasts as
- * long as the state that carries it; a confirmation at most until the next change of state
- * or page (`AuthNotice` also clears it after a dwell, `useNoticeDwell`). Dismissing hides
- * it until the state changes again.
- */
-export function useAuthNotice(): {
+/** The page notice, and how to dismiss it. */
+export interface AuthNoticeValue {
   readonly notice: AuthNotice | null
   /**
    * Changes with every new state, so a notice can remount and be announced again when
@@ -102,15 +131,45 @@ export function useAuthNotice(): {
    */
   readonly version: number
   readonly dismiss: () => void
-} {
+}
+
+/**
+ * Provided once by the root route, above both shells, so a notice outlives the move from
+ * one to the other, as a sign-out's does (STY-109 D17). Read through `useAuthNoticeValue`.
+ */
+export const AuthNoticeContext = createContext<AuthNoticeValue | null>(null)
+
+/** The notice the root route provides, for `AuthNotice`. */
+export function useAuthNoticeValue(): AuthNoticeValue {
+  const value = use(AuthNoticeContext)
+  if (!value) {
+    throw new Error("useAuthNoticeValue must be used within AuthNoticeContext")
+  }
+  return value
+}
+
+/**
+ * The notice for the top of the page in view, and how to dismiss it. A failure lasts as
+ * long as the state that carries it; a confirmation at most until the next change of state
+ * or the page after the one it moved to (`AuthNotice` also clears it after a dwell,
+ * `useNoticeDwell`): a sign-out moves the tab to sign-in, and still says so there (STY-109
+ * D17). An API tab's discard of its organisation lasts until dismissed or the next notice.
+ * Dismissing hides a notice until the state changes again.
+ */
+export function useAuthNotice(): AuthNoticeValue {
   const { mode, state } = useAuth()
+  const heldState = useHeldState()
+  const held = useHeldStateSnapshot()
   const pathname = useLocation({ select: (location) => location.pathname })
   const [seen, setSeen] = useState(state)
   const [seenPathname, setSeenPathname] = useState(pathname)
   const [version, setVersion] = useState(0)
+  const [seenHeldNotice, setSeenHeldNotice] = useState(held.notice)
   const [confirmation, setConfirmation] = useState<{
     readonly state: AuthState
     readonly code: Confirmation
+    /** Whether it has already been carried to the page the tab moved to. */
+    readonly moved: boolean
   } | null>(null)
   const [dismissed, setDismissed] = useState<AuthState | null>(null)
 
@@ -121,23 +180,42 @@ export function useAuthNotice(): {
     setSeen(state)
     setVersion(version + 1)
     const code = confirmationOf(seen, state, mode)
-    setConfirmation(code ? { state, code } : null)
+    setConfirmation(code ? { state, code, moved: false } : null)
+  }
+  if (seenHeldNotice !== held.notice) {
+    setSeenHeldNotice(held.notice)
+    setVersion(version + 1)
   }
   if (seenPathname !== pathname) {
-    // Moving on to another page ends a confirmation for good, even on the way back.
+    // Moving on to another page ends a confirmation for good, even on the way back,
+    // except, in API mode, the one move its own state causes: a sign-out's to sign-in.
     setSeenPathname(pathname)
-    setConfirmation(null)
+    setConfirmation(
+      mode === "api" && confirmation?.state === state && !confirmation.moved
+        ? { ...confirmation, moved: true }
+        : null,
+    )
   }
 
   const confirmed =
     confirmation?.state === state
       ? ({ kind: "confirmed", code: confirmation.code } as const)
       : null
-  const notice = dismissed === state ? null : (failureIn(state) ?? confirmed)
+  const left =
+    held.notice?.reason === "tenant-removed"
+      ? ({
+          kind: "tenant-removed",
+          code: "tenant-removed",
+          changesDiscarded: held.notice.changesDiscarded,
+        } as const)
+      : null
+  const notice =
+    dismissed === state ? left : (failureIn(state, held) ?? left ?? confirmed)
   // Stable for a state, so a confirmation's dwell (which depends on it) does not restart
   // when something else re-renders the notice.
   const dismiss = useCallback(() => {
+    if (heldState.getSnapshot().notice) heldState.dismissNotice()
     setDismissed(state)
-  }, [state])
+  }, [heldState, state])
   return { notice, version, dismiss }
 }

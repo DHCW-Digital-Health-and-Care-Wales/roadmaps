@@ -84,3 +84,14 @@ CREATE ON SCHEMA public FROM <definer>` before commit. If `roadmaps_owner` itsel
   `fetch` themselves, and encode each path segment built from an ID or slug (it joins
   `path` as given). In jsdom it needs an absolute URL, which it builds from
   `window.location.origin`.
+- **API mode's editor routes (`STY-109`)**: a page outside any tenant sets
+  `staticData: { shell: "gate" }`; a tenant page lives under `routes/$tenantSlug/`; links
+  into the workspace come from `useWorkspaceLinks()` and roadmap query keys from
+  `useRoadmapKeys()`, never a flat path or the module's keys. The session warning,
+  reconnect dialog and write hold render above the router, so nothing in them may use a
+  router `Link` or hook.
+- **API mode's E2E (`pnpm editor:test:e2e:api`, `STY-109` D20)**: specs under
+  `apps/editor/tests/e2e/api/` drive the `local_mock` build against `FakeApi`, whose
+  answers pass the generated schemas; extend it per new route. Headless Chromium fires no
+  focus or visibility event when tabs change: dispatch the window's `focus` to check a
+  tab coming back.

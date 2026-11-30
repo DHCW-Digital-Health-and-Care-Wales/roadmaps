@@ -5,12 +5,13 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 
 import { useAuth } from "../use-auth"
+import { SignInAgainLink } from "./sign-in-again-link"
 
 export interface ReconnectButtonProps {
-  ref?: Ref<HTMLButtonElement>
+  ref?: Ref<HTMLButtonElement> | undefined
   size?: ComponentProps<typeof Button>["size"]
   /** Called after reconnecting has started, inside the same click. */
-  onReconnect?: () => void
+  onReconnect?: (() => void) | undefined
 }
 
 /**
@@ -18,6 +19,26 @@ export interface ReconnectButtonProps {
  * labelled "Reconnect" (busy, still focusable) while the popup is open.
  */
 export function ReconnectButton({
+  ref,
+  size,
+  onReconnect,
+}: ReconnectButtonProps) {
+  const { mode } = useAuth()
+  // API mode signs in again in a new tab, keeping this one as it is (STY-109 D12).
+  if (mode === "api") {
+    return (
+      <SignInAgainLink
+        size={size === "sm" ? "sm" : "default"}
+        onClick={onReconnect}
+      />
+    )
+  }
+  return (
+    <SheetsReconnectButton ref={ref} size={size} onReconnect={onReconnect} />
+  )
+}
+
+function SheetsReconnectButton({
   ref,
   size,
   onReconnect,

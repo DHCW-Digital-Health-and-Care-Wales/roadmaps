@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useEnabledWhileConnected } from "./enabled-while-connected"
 import { organisationListQueryOptions } from "./roadmap-queries"
+import { useRoadmapKeys } from "../roadmap-scope"
 
 /**
  * The organisation list (ADR-014), fetched while connected, like the roadmap's items,
@@ -11,7 +12,8 @@ import { organisationListQueryOptions } from "./roadmap-queries"
  */
 export function useOrganisations() {
   const repository = useRoadmapRepository()
+  const keys = useRoadmapKeys()
   return useQuery(
-    useEnabledWhileConnected(organisationListQueryOptions(repository)),
+    useEnabledWhileConnected(organisationListQueryOptions(repository, keys)),
   )
 }

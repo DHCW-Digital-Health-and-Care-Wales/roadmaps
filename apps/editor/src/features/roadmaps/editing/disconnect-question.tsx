@@ -15,12 +15,14 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { useAuth } from "@/features/auth/use-auth"
 import { isPlainClick } from "@/lib/plain-click"
 
 import { ContentText } from "../components/content-text"
 import { useRoadmaps } from "../hooks/use-roadmaps"
 import { useDisconnectQuestion } from "./disconnect-question-context"
 import { usePendingChanges } from "./pending-changes-context"
+import { useWorkspaceLinks } from "../navigation/workspace-links"
 
 /** The roadmaps with changes, and how many there are. */
 interface ChangedRoadmaps {
@@ -56,10 +58,13 @@ function useChangedRoadmaps(open: boolean): {
  * names each roadmap with changes, as a link to it (STY-055 D2); choosing one closes the
  * question, leaving the changes and the connection as they are, and moves focus to the
  * page it opens. Should a read leave nothing to keep while it is open, it disconnects, as
- * Disconnect does at once with nothing pending.
+ * Disconnect does at once with nothing pending. In API mode, Sign out offers no Keep: the
+ * next person to sign in may be someone else (STY-109 D10).
  */
 export function DisconnectQuestion() {
   const { t } = useTranslation()
+  const { mode } = useAuth()
+  const links = useWorkspaceLinks()
   const { open, onKeep, onDiscard, onCancel } = useDisconnectQuestion()
   const { shown, current } = useChangedRoadmaps(open)
   const chosenRef = useRef(false)
@@ -90,11 +95,20 @@ export function DisconnectQuestion() {
         finalFocus={() => !chosenRef.current}
       >
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("roadmaps.disconnect.title")}</AlertDialogTitle>
+          <AlertDialogTitle>
+            {t(
+              mode === "api"
+                ? "auth.api.signOutQuestion.title"
+                : "roadmaps.disconnect.title",
+            )}
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            {t("roadmaps.disconnect.description", {
-              count,
-            })}
+            {t(
+              mode === "api"
+                ? "auth.api.signOutQuestion.description"
+                : "roadmaps.disconnect.description",
+              { count },
+            )}
           </AlertDialogDescription>
           {roadmaps.length > 0 && (
             <ul
@@ -104,8 +118,7 @@ export function DisconnectQuestion() {
               {roadmaps.map((roadmap) => (
                 <li key={roadmap.id}>
                   <Link
-                    to="/roadmaps/$roadmapId"
-                    params={{ roadmapId: roadmap.id }}
+                    {...links.roadmap(roadmap.id)}
                     className={textLinkClasses}
                     onClick={(event) => {
                       if (!isPlainClick(event)) return
@@ -121,9 +134,15 @@ export function DisconnectQuestion() {
           )}
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <Button onClick={onKeep}>{t("roadmaps.disconnect.keep")}</Button>
+          {mode === "sheets" && (
+            <Button onClick={onKeep}>{t("roadmaps.disconnect.keep")}</Button>
+          )}
           <Button variant="destructive" onClick={onDiscard}>
-            {t("roadmaps.disconnect.discard")}
+            {t(
+              mode === "api"
+                ? "auth.api.signOutQuestion.confirm"
+                : "roadmaps.disconnect.discard",
+            )}
           </Button>
           <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
         </AlertDialogFooter>

@@ -1,8 +1,10 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { roadmapKeys } from "../hooks/roadmap-queries"
+import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { readBackAfterWrite } from "./read-back"
+
+const roadmapKeys = roadmapKeysFor(null)
 
 describe("readBackAfterWrite", () => {
   const queryClient = new QueryClient({
@@ -39,7 +41,7 @@ describe("readBackAfterWrite", () => {
       return refetch(...args)
     })
 
-    const readBack = readBackAfterWrite(queryClient, ["roadmaps"])
+    const readBack = readBackAfterWrite(queryClient, roadmapKeys, ["roadmaps"])
     const unsubscribe = observe(() => pageRead)
     opened = true
 
@@ -55,9 +57,9 @@ describe("readBackAfterWrite", () => {
     )
     fail = true
 
-    await expect(readBackAfterWrite(queryClient, ["roadmaps"])).resolves.toBe(
-      false,
-    )
+    await expect(
+      readBackAfterWrite(queryClient, roadmapKeys, ["roadmaps"]),
+    ).resolves.toBe(false)
     unsubscribe()
   })
 })

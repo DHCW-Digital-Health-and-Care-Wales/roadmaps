@@ -3,6 +3,8 @@ node_modules
 
 # Build and test output
 dist
+# The editor's API mode build, for its own E2E suite
+dist-api
 coverage
 playwright-report
 blob-report

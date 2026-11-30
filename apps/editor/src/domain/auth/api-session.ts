@@ -1,5 +1,5 @@
 /** Where a person signs in (ADR-018). */
-type IdentityProvider = "google" | "entra" | "local_mock"
+export type IdentityProvider = "google" | "entra" | "local_mock"
 
 /** What a role lets a member do in a tenant (ADR-019). */
 type Permission =
@@ -25,7 +25,7 @@ interface PersonIdentity {
 }
 
 /** The person's membership of one tenant, with its one role (ADR-019). */
-interface TenantMembership {
+export interface TenantMembership {
   readonly tenantId: string
   readonly tenantSlug: string
   readonly nameEn: string

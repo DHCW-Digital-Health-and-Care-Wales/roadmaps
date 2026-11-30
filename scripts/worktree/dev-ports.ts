@@ -42,6 +42,15 @@ export interface ServicePort {
  */
 export const API_PORT: ServicePort = { variable: "API_PORT", default: 8000 }
 
+/**
+ * Where the editor's API-mode build is served for its own E2E suite
+ * (`pnpm editor:test:e2e:api`), beside the Sheets build's preview port.
+ */
+export const EDITOR_API_PREVIEW_PORT: ServicePort = {
+  variable: "EDITOR_API_PREVIEW_PORT",
+  default: 4175,
+}
+
 const WORKTREE_ENV = new URL("../../.env.worktree", import.meta.url)
 
 /**

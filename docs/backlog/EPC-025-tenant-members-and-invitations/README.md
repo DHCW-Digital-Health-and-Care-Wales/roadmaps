@@ -4,7 +4,7 @@
   start `Needs grilling` / `Placeholder` and become selectable as each is grilled
 - **Progress**: 0 of 6 terminal; next selectable: none (`STY-111` is unblocked on
   EPC-024's `STY-105` and `STY-106` and awaits grilling; `STY-110` depends on `STY-104`,
-  and `STY-112`/`STY-113` depend on `STY-109`)
+  and `STY-112`/`STY-113` on `STY-110` (and `STY-113` on `STY-111`), `STY-109` being Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary

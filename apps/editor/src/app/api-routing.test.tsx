@@ -1,0 +1,316 @@
+import { act, screen, waitFor, within } from "@testing-library/react"
+import { describe, expect, it } from "vitest"
+
+import type { AuthState } from "@/domain/auth/auth-client"
+import {
+  apiConnected,
+  createTestApiSession,
+} from "@/domain/auth/testing/test-api-session"
+import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
+import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import { editRoadmap } from "@/features/roadmaps/editing/pending-changes"
+import { renderWithProviders } from "@/test/render-with-providers"
+
+import { QueryClient } from "@tanstack/react-query"
+
+import { createFakeAuthClient } from "@/features/auth/testing/fake-auth-client"
+import { createAppHeldState } from "@/features/roadmaps/editing/held-state"
+import { DESKTOP_WIDTH } from "@/lib/use-media-query"
+import { matchMediaQueries } from "@/test/media-query"
+
+import { createAppRouter } from "./router"
+
+const connected = apiConnected()
+const noTenant = apiConnected(createTestApiSession({ memberships: [] }))
+const roadmap = createTestRoadmap("producta", "Product A")
+
+function main() {
+  return within(screen.getByRole("main"))
+}
+
+async function renderApi(path: string, authState: AuthState = connected) {
+  const rendered = await renderWithProviders({
+    authMode: "api",
+    authState,
+    path,
+    // Listed, so a read keeps the changes a test makes to it.
+    roadmaps: [roadmap],
+  })
+  const location = () => rendered.router.state.location
+  return { ...rendered, location }
+}
+
+describe("API mode's routes (STY-109 D12, D15)", () => {
+  it.each([
+    ["/account", "/account"],
+    ["/sign-in", "/sign-in"],
+    ["/auth/callback", "/auth/callback"],
+    ["/auth/signed-in", "/auth/signed-in"],
+    ["/dhcw", "/$tenantSlug/"],
+    ["/dhcw/families", "/$tenantSlug/families"],
+  ])(
+    "matches %s to %s: a page of its own beats a tenant (D15)",
+    (path, routeId) => {
+      const router = createAppRouter({
+        auth: createFakeAuthClient(connected, { mode: "api" }),
+        heldState: createAppHeldState(new QueryClient()),
+      })
+      expect(router.matchRoutes(path).at(-1)?.routeId).toBe(routeId)
+    },
+  )
+
+  it.each(["/families", "/roadmaps/producta", "/other/", "/other/families"])(
+    "has no page at %s: Sheets mode's flat routes, or a tenant never held (D12, D14)",
+    async (path) => {
+      await renderApi(path)
+
+      expect(
+        main().getByRole("heading", { level: 1, name: "Page not found" }),
+      ).toBeInTheDocument()
+    },
+  )
+
+  it.each([
+    "/sign-in",
+    "/auth/callback",
+    "/auth/signed-in",
+    "/account",
+    "/dhcw/",
+  ])("has no page at %s in Sheets mode (D12)", async (path) => {
+    await renderWithProviders({ path })
+
+    expect(
+      main().getByRole("heading", { level: 1, name: "Page not found" }),
+    ).toBeInTheDocument()
+  })
+
+  it("sends / to sign-in when signed out, and to the person's first tenant when signed in (D12)", async () => {
+    const signedOut = await renderApi("/", { status: "ready" })
+    expect(signedOut.location().pathname).toBe("/sign-in")
+    signedOut.unmount()
+
+    const signedIn = await renderApi("/")
+    expect(signedIn.location().pathname).toBe("/dhcw")
+  })
+
+  it("shows No organisation access at / to a person with no tenant, in the header-only shell (D4)", async () => {
+    matchMediaQueries(DESKTOP_WIDTH)
+    await renderApi("/", noTenant)
+
+    expect(
+      main().getByRole("heading", { level: 1, name: "No organisation access" }),
+    ).toBeInTheDocument()
+    expect(main().getByText("Signed in as Alex Lead")).toBeInTheDocument()
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument()
+  })
+
+  it("keeps an expired session's tenant page in place, in its workspace (ADR-018 Option 15)", async () => {
+    matchMediaQueries(DESKTOP_WIDTH)
+    const { authClient, location } = await renderApi("/dhcw/families")
+
+    act(() => {
+      authClient.reportUnauthenticated()
+    })
+
+    await waitFor(() => {
+      expect(authClient.getSnapshot().status).toBe("expired")
+    })
+    expect(location().pathname).toBe("/dhcw/families")
+    expect(
+      screen.getByRole("navigation", { name: "Roadmaps" }),
+    ).toBeInTheDocument()
+  })
+})
+
+describe("API mode's sign-in round trip (STY-109 D7, D11, D14, D16)", () => {
+  it("sends a signed-out deep link to sign-in, with its pathname alone to return to (D14)", async () => {
+    const { location } = await renderApi("/dhcw/families?token=secret", {
+      status: "ready",
+    })
+
+    expect(location().pathname).toBe("/sign-in")
+    expect(location().search).toEqual({ returnTo: "/dhcw/families" })
+  })
+
+  it("signs in with the validated return path (D14)", async () => {
+    const { authClient } = await renderApi(
+      "/sign-in?returnTo=%2Fdhcw%2Ffamilies%3Ftoken%3Dx",
+      { status: "ready" },
+    )
+
+    main().getByRole("button", { name: "Sign in with Google" }).click()
+
+    expect(authClient.mode === "api" && authClient.signIn).toHaveBeenCalledWith(
+      "/dhcw/families",
+    )
+  })
+
+  it.each([
+    ["a page of the workspace", "%2Fdhcw%2Ffamilies", "/dhcw/families"],
+    ["no return path", "", "/dhcw"],
+    [
+      "an absolute address",
+      encodeURIComponent("https://evil.example/"),
+      "/dhcw",
+    ],
+    [
+      "a protocol-relative address",
+      encodeURIComponent("//evil.example/"),
+      "/dhcw",
+    ],
+    ["a backslash", encodeURIComponent("/\\evil.example/"), "/dhcw"],
+    ["a script", encodeURIComponent("javascript:alert(1)"), "/dhcw"],
+  ])(
+    "lands a signed-in callback with %s where it may go (D7)",
+    async (_name, returnTo, pathname) => {
+      const { location } = await renderApi(
+        returnTo === ""
+          ? "/auth/callback"
+          : `/auth/callback?returnTo=${returnTo}`,
+      )
+
+      expect(location().pathname).toBe(pathname)
+    },
+  )
+
+  it("sends a callback that finds nobody signed in to sign-in, as failed (D16)", async () => {
+    const { location } = await renderApi("/auth/callback", { status: "ready" })
+
+    expect(location().pathname).toBe("/sign-in")
+    expect(location().search).toEqual({ error: "sign_in_failed" })
+  })
+
+  it("keeps a callback whose check couldn't answer, under Try again, its returnTo kept (D16)", async () => {
+    const { location } = await renderApi(
+      "/auth/callback?returnTo=%2Fdhcw%2Ffamilies",
+      { status: "error", error: "session-check-failed" },
+    )
+
+    expect(location().search).toEqual({ returnTo: "/dhcw/families" })
+    expect(
+      main().getByRole("button", { name: "Try again" }),
+    ).toBeInTheDocument()
+  })
+
+  it.each([
+    ["no error", "/sign-in", "/dhcw"],
+    ["a return path", "/sign-in?returnTo=%2Faccount", "/account"],
+  ])(
+    "sends a signed-in visit to sign-in with %s on (D11)",
+    async (_name, path, pathname) => {
+      const { location } = await renderApi(path)
+
+      expect(location().pathname).toBe(pathname)
+    },
+  )
+
+  it("keeps a signed-in visit to sign-in that a new tab opened to sign in again (D11)", async () => {
+    const { location } = await renderApi(
+      "/sign-in?returnTo=%2Fauth%2Fsigned-in",
+    )
+
+    expect(location().pathname).toBe("/sign-in")
+    expect(
+      main().getByRole("heading", {
+        level: 1,
+        name: "Sign in to Roadmap Editor",
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it("keeps a signed-in visit to a refusal, with a way back to the roadmaps (D11)", async () => {
+    await renderApi("/sign-in?error=not_invited")
+
+    expect(
+      main().getByRole("link", { name: "Back to roadmaps" }),
+    ).toBeInTheDocument()
+  })
+
+  it("says a new tab is signed in, and sends a signed-out one to sign-in (D11)", async () => {
+    const signedIn = await renderApi("/auth/signed-in")
+    expect(
+      main().getByRole("heading", { level: 1, name: "You're signed in" }),
+    ).toBeInTheDocument()
+    signedIn.unmount()
+
+    const signedOut = await renderApi("/auth/signed-in", { status: "ready" })
+    expect(signedOut.location().pathname).toBe("/sign-in")
+  })
+})
+
+describe("API mode, when the session moves the tab (STY-109 D10, D14, D17)", () => {
+  it("leaves a tenant the person no longer holds, letting go of its changes, and says so in red (D14, D17)", async () => {
+    const { authClient, heldState, location } =
+      await renderApi("/dhcw/families")
+    act(() => {
+      heldState.pendingChanges.update("producta", () =>
+        editRoadmap(NO_CHANGES, roadmap, { title: "Product A2" }),
+      )
+    })
+
+    act(() => {
+      authClient.setState(
+        apiConnected(
+          createTestApiSession({
+            memberships: [],
+            idleExpiresAt: Date.now() + 3_600_000,
+          }),
+        ),
+      )
+    })
+
+    await waitFor(() => {
+      expect(location().pathname).toBe("/")
+    })
+    expect(heldState.pendingChanges.getSnapshot().changes.size).toBe(0)
+    const alert = main().getByRole("alert")
+    expect(alert).toHaveTextContent(
+      "You're no longer a member of that organisation",
+    )
+    expect(alert).toHaveTextContent("Your changes in this tab were discarded.")
+    expect(alert.dataset.variant ?? alert.className).toMatch(/destructive/)
+  })
+
+  it("signs out to sign-in, coming back to the page it left (D10, D14)", async () => {
+    const { authClient, location } = await renderApi("/dhcw/families")
+
+    act(() => {
+      authClient.disconnect()
+    })
+
+    await waitFor(() => {
+      expect(location().pathname).toBe("/sign-in")
+    })
+    expect(location().search).toEqual({ returnTo: "/dhcw/families" })
+  })
+
+  it.each([
+    [false, "warning", "Someone else signed in to the editor in this browser"],
+    [true, "destructive", "Your changes in this tab were discarded"],
+  ])(
+    "says another person signed in, in red only when changes went (changes held: %s, D17)",
+    async (changed, variant, text) => {
+      const { authClient, heldState, location } =
+        await renderApi("/dhcw/families")
+      if (changed) {
+        act(() => {
+          heldState.pendingChanges.update("producta", () =>
+            editRoadmap(NO_CHANGES, roadmap, { title: "Product A2" }),
+          )
+        })
+      }
+
+      act(() => {
+        authClient.setState({ status: "ready", lastError: "person-mismatch" })
+        heldState.discard("person-mismatch")
+      })
+
+      await waitFor(() => {
+        expect(location().pathname).toBe("/sign-in")
+      })
+      const alert = main().getByRole("alert")
+      expect(alert).toHaveTextContent(text)
+      expect(alert.dataset.variant ?? alert.className).toMatch(variant)
+    },
+  )
+})

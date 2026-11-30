@@ -243,6 +243,9 @@ jobs:
 
       # The Playwright web server builds the editor and serves it with `vite preview`.
       - run: pnpm editor:test:e2e
+      # API mode's own suite: its own build (`VITE_DATA_SOURCE=api`), served on its own
+      # port, with the API faked in the browser (STY-109 D20).
+      - run: pnpm editor:test:e2e:api
       - name: Upload the Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

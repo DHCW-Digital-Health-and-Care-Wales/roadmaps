@@ -4,7 +4,6 @@ import {
   useEffect,
   useEffectEvent,
   useRef,
-  useState,
   useSyncExternalStore,
   type ReactNode,
   type RefObject,
@@ -27,19 +26,19 @@ import {
 } from "@/components/ui/alert-dialog"
 import { useReturnFocus } from "@/components/layout/use-return-focus"
 import { Button } from "@/components/ui/button"
+import { SignInAgainLink } from "@/features/auth/components/sign-in-again-link"
 import { useAuth } from "@/features/auth/use-auth"
 import { toAppError } from "@/lib/errors"
 
 import { useRoadmapRepository } from "../roadmap-repository-context"
+import { useRoadmapKeys } from "../roadmap-scope"
 import { readNow } from "./read-back"
 import { WriteHoldContext } from "./write-hold-context"
-import {
-  createWriteHoldStore,
-  type WriteHold,
-  type WriteHoldStore,
-} from "./write-hold-store"
+import type { WriteHold, WriteHoldStore } from "./write-hold-store"
 
 export interface WriteHoldProviderProps {
+  /** The app's one hold, made by the composition root (STY-109 D10). */
+  store: WriteHoldStore
   children: ReactNode
 }
 
@@ -48,8 +47,7 @@ export interface WriteHoldProviderProps {
  * nothing but a Refresh that reads closes, over every page, so nothing is done on what
  * was shown before the write.
  */
-export function WriteHoldProvider({ children }: WriteHoldProviderProps) {
-  const [store] = useState(createWriteHoldStore)
+export function WriteHoldProvider({ store, children }: WriteHoldProviderProps) {
   const held = useSyncExternalStore(store.subscribe, store.getSnapshot)
   return (
     <WriteHoldContext value={store}>
@@ -80,7 +78,8 @@ function WriteHoldContent({ held, store }: WriteHoldContentProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const repository = useRoadmapRepository()
-  const { state, connect } = useAuth()
+  const keys = useRoadmapKeys()
+  const { mode, state, connect } = useAuth()
   const actionRef = useRef<HTMLButtonElement>(null)
   useReturnFocus()
   useKeepFocus(actionRef)
@@ -99,7 +98,7 @@ function WriteHoldContent({ held, store }: WriteHoldContentProps) {
       for (;;) {
         const current = store.getSnapshot()
         if (!current) return
-        if (!(await readNow(queryClient, repository, current.reads))) {
+        if (!(await readNow(queryClient, repository, keys, current.reads))) {
           store.setRefresh({ status: "idle" })
           return
         }
@@ -126,7 +125,16 @@ function WriteHoldContent({ held, store }: WriteHoldContentProps) {
         </AlertDialogTitle>
         <AlertDialogDescription>
           {t(`roadmaps.hold.description.${outcome}`)}
-          {!connected && <> {t("roadmaps.hold.reconnect")}</>}
+          {!connected && (
+            <>
+              {" "}
+              {t(
+                mode === "api"
+                  ? "roadmaps.hold.signInAgain"
+                  : "roadmaps.hold.reconnect",
+              )}
+            </>
+          )}
         </AlertDialogDescription>
       </AlertDialogHeader>
       {connected && refresh.status === "failed" && (
@@ -139,34 +147,39 @@ function WriteHoldContent({ held, store }: WriteHoldContentProps) {
         </Alert>
       )}
       <AlertDialogFooter>
-        {/* One button, relabelled, so focus stays on it as the session ends or resumes. */}
-        <Button
-          ref={actionRef}
-          disabled={busy}
-          focusableWhenDisabled
-          aria-busy={busy}
-          onClick={
-            connected
-              ? () => {
-                  void read()
-                }
-              : // Synchronous inside the click, or the browser blocks the popup (ADR-003).
-                connect
-          }
-        >
-          {busy ? (
-            <LoaderCircleIcon
-              data-icon="inline-start"
-              aria-hidden="true"
-              className="animate-spin"
-            />
-          ) : (
-            connected && (
-              <RotateCwIcon data-icon="inline-start" aria-hidden="true" />
-            )
-          )}
-          {connected ? t("roadmaps.refresh") : t("auth.reconnect")}
-        </Button>
+        {/* One button, relabelled, so focus stays on it as the session ends or resumes;
+            in API mode, a sign-in in a new tab once it has ended (STY-109 D12). */}
+        {!connected && mode === "api" ? (
+          <SignInAgainLink />
+        ) : (
+          <Button
+            ref={actionRef}
+            disabled={busy}
+            focusableWhenDisabled
+            aria-busy={busy}
+            onClick={
+              connected
+                ? () => {
+                    void read()
+                  }
+                : // Synchronous inside the click, or the browser blocks the popup (ADR-003).
+                  connect
+            }
+          >
+            {busy ? (
+              <LoaderCircleIcon
+                data-icon="inline-start"
+                aria-hidden="true"
+                className="animate-spin"
+              />
+            ) : (
+              connected && (
+                <RotateCwIcon data-icon="inline-start" aria-hidden="true" />
+              )
+            )}
+            {connected ? t("roadmaps.refresh") : t("auth.reconnect")}
+          </Button>
+        )}
       </AlertDialogFooter>
     </AlertDialogContent>
   )

@@ -7,6 +7,11 @@ import {
   invalidateAuthScopedQueriesOnSessionEnd,
   removeAuthScopedQueries,
 } from "@/features/auth/auth-scoped-queries"
+import {
+  createAppHeldState,
+  discardOnSignOut,
+  type HeldState,
+} from "@/features/roadmaps/editing/held-state"
 import { createI18n, resolveLanguage, syncDocumentLanguage } from "@/i18n"
 import { createGoogleAuthClient } from "@/infrastructure/google-identity"
 import {
@@ -59,9 +64,14 @@ function composeSheets(
  * The API on the editor's own origin (ADR-018, ADR-020), with the stub repository until
  * EPC-026 and EPC-027. The HTTP client asserts the person the auth client last confirmed,
  * reports each signed-in call as activity, and signs the tab out when the API finds
- * another person's session (D8).
+ * another person's session (D8). When the tab's session ends, it lets go of what it held
+ * for it, unsent (STY-109 D10).
  */
-function composeApi(config: ApiConfig, queryClient: QueryClient): DataSource {
+function composeApi(
+  config: ApiConfig,
+  queryClient: QueryClient,
+  heldState: HeldState,
+): DataSource {
   // `authClient` is assigned below, before any answer arrives: the callbacks run only on
   // an answer.
   const http = createApiHttpClient({
@@ -76,9 +86,11 @@ function composeApi(config: ApiConfig, queryClient: QueryClient): DataSource {
   const authClient = createApiAuthClient({
     http,
     provider: config.authProvider,
-    // Data fetched with the session must not outlive it, nor reach another person.
+    // Data fetched with the session must not outlive it, nor reach another person, and
+    // nor must the changes held for it.
     onSignOut: () => {
       removeAuthScopedQueries(queryClient)
+      discardOnSignOut(heldState, authClient.getSnapshot())
     },
   })
   return { authClient, roadmapRepository: new ApiRoadmapRepository() }
@@ -101,9 +113,10 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
     },
     currentSession: () => currentAuthSession(authClient),
   })
+  const heldState = createAppHeldState(queryClient)
   const { authClient, roadmapRepository } =
     config.dataSource === "api"
-      ? composeApi(config, queryClient)
+      ? composeApi(config, queryClient, heldState)
       : composeSheets(config, queryClient)
   invalidateAuthScopedQueriesOnSessionEnd(authClient, queryClient)
   import.meta.hot?.dispose(() => {
@@ -116,5 +129,12 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
     repositoryUrl: config.repositoryUrl,
   }
 
-  return { i18n, queryClient, authClient, roadmapRepository, appInfo }
+  return {
+    i18n,
+    queryClient,
+    authClient,
+    roadmapRepository,
+    heldState,
+    appInfo,
+  }
 }

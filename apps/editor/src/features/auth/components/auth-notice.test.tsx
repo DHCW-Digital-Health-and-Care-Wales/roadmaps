@@ -1,11 +1,14 @@
-import { act, fireEvent, screen, within } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { AuthState } from "@/domain/auth/auth-client"
 import { apiConnected } from "@/domain/auth/testing/test-api-session"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
-import { disconnectFromHeader } from "@/features/auth/testing/account-menu"
+import {
+  disconnectFromHeader,
+  signOutFromHeader,
+} from "@/features/auth/testing/account-menu"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import { CONFIRMATION_DWELL_MS } from "../use-notice-dwell"
@@ -441,11 +444,6 @@ describe("the page notice, API mode (STY-107 D8, D9)", () => {
       "Someone else signed in to the editor in this browser, so this tab signed you out.",
     ],
     [
-      "a session check that failed",
-      { status: "error", error: "session-check-failed" },
-      "The editor couldn't check whether you're signed in. Check your internet connection and try again.",
-    ],
-    [
       "a sign-in that couldn't start",
       { status: "error", error: "sign-in-failed" },
       "Signing in couldn't start. Try again in a moment.",
@@ -462,17 +460,46 @@ describe("the page notice, API mode (STY-107 D8, D9)", () => {
     expect(main().getAllByRole("alert")[0]).toHaveTextContent(text)
   })
 
-  it("confirms a sign-out, with no mention of Google", async () => {
+  it("confirms a sign-out on the sign-in page it moves the tab to, with no mention of Google (STY-109 D17)", async () => {
     const user = userEvent.setup()
-    await renderWithProviders({
+    const { router } = await renderWithProviders({
       authMode: "api",
       authState: apiConnected(),
+      path: "/dhcw/",
       roadmaps,
     })
 
-    await disconnectFromHeader(user)
+    await signOutFromHeader(user)
 
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/sign-in")
+    })
     expect(main().getByRole("note")).toHaveTextContent("Signed out")
+
+    // Only that one move: the next page ends it, as in Sheets mode.
+    await act(() => router.navigate({ to: "/auth/signed-in" }))
+    expect(main().queryByRole("note")).not.toBeInTheDocument()
+  })
+
+  it("shows a startup session check that couldn't answer as one Try again card, with no notice (STY-109 D16)", async () => {
+    const user = userEvent.setup()
+    const { authClient } = await renderWithProviders({
+      authMode: "api",
+      authState: { status: "error", error: "session-check-failed" },
+      path: "/dhcw/families",
+    })
+
+    expect(
+      main().getByRole("heading", {
+        level: 1,
+        name: "Couldn't check your sign-in",
+      }),
+    ).toBeInTheDocument()
+    expect(main().queryByRole("alert")).not.toBeInTheDocument()
+    await user.click(main().getByRole("button", { name: "Try again" }))
+    expect(
+      authClient.mode === "api" && authClient.refreshSession,
+    ).toHaveBeenCalledOnce()
   })
 
   it("confirms nothing when a sign-in is abandoned, with nobody signed in", async () => {

@@ -2,6 +2,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router"
 import { useCallback, useEffect, useState } from "react"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { useWorkspaceLinks } from "../navigation/workspace-links"
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -16,10 +17,10 @@ declare module "@tanstack/react-router" {
  */
 export function useOpenAddedRoadmap(): (roadmap: Roadmap) => void {
   const navigate = useNavigate()
+  const links = useWorkspaceLinks()
   return (roadmap) => {
     void navigate({
-      to: "/roadmaps/$roadmapId",
-      params: { roadmapId: roadmap.id },
+      ...links.roadmap(roadmap.id),
       state: { roadmapAdded: true },
     })
   }

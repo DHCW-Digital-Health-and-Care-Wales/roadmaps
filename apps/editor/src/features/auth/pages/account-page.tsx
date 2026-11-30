@@ -1,0 +1,257 @@
+import { Link } from "@tanstack/react-router"
+import { ArrowLeftIcon } from "lucide-react"
+import { useId, useState, type ReactNode } from "react"
+import { useTranslation } from "react-i18next"
+
+import { textLinkClasses } from "@/components/layout/text-link-classes"
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { Button } from "@/components/ui/button"
+import type { ApiSession, TenantMembership } from "@/domain/auth/api-session"
+import { heldApiSessionOf } from "@/domain/auth/auth-client"
+import { ContentText } from "@/features/roadmaps/components/content-text"
+import { usePendingChanges } from "@/features/roadmaps/editing/pending-changes-context"
+import {
+  useWorkspaceLinks,
+  useWorkspaceTenant,
+} from "@/features/roadmaps/navigation/workspace-links"
+import { formatDateAndTime } from "@/i18n"
+import { cn } from "@/lib/utils"
+
+import { useRequestDisconnect } from "../disconnect-request"
+import { roleName, roleSummary } from "../role-name"
+import { tenantName } from "../tenant-name"
+import { useApiAuth } from "../use-api-auth"
+import { useAuth } from "../use-auth"
+import { LoadingPage } from "./loading-page"
+
+/**
+ * The Account page (STY-109 Design 3B): who is signed in, their organisation and role,
+ * how they sign in, and their sessions, with Sign out everywhere. In a member's workspace,
+ * or, with no organisation, in the header-only shell.
+ */
+export function AccountPage() {
+  const session = heldApiSessionOf(useAuth().state)
+  return session ? <AccountDetails session={session} /> : <LoadingPage />
+}
+
+function AccountDetails({ session }: { session: ApiSession }) {
+  const { t } = useTranslation()
+  const tenant = useWorkspaceTenant()
+  const links = useWorkspaceLinks()
+
+  return (
+    <div
+      className={cn(
+        "flex w-full flex-col gap-6",
+        // Outside a workspace it sits in the header-only shell's centred column.
+        !tenant && "mx-auto max-w-130",
+      )}
+    >
+      <p>
+        <Link
+          {...(tenant ? links.home : { to: "/" })}
+          className={cn(textLinkClasses, "inline-flex items-center gap-1")}
+        >
+          <ArrowLeftIcon aria-hidden="true" className="size-4" />
+          {t(tenant ? "account.backToRoadmaps" : "account.back")}
+        </Link>
+      </p>
+      <h1 className="text-heading-xl">{t("account.title")}</h1>
+      <div className={cn("grid gap-6", tenant && "md:grid-cols-2")}>
+        <AccountCard label={t("account.profile")}>
+          <h2 className="text-heading-m wrap-anywhere">
+            {session.displayName}
+          </h2>
+          {tenant ? (
+            <Membership membership={tenant} />
+          ) : (
+            <p className="text-pretty">{t("account.noOrganisation")}</p>
+          )}
+        </AccountCard>
+        <SignInMethods session={session} />
+        <Sessions className={cn(tenant && "md:col-span-2")} />
+      </div>
+    </div>
+  )
+}
+
+interface AccountCardProps {
+  label?: string
+  labelledBy?: string
+  className?: string | undefined
+  children: ReactNode
+}
+
+/** One of the page's DHCW section cards. */
+function AccountCard({
+  label,
+  labelledBy,
+  className,
+  children,
+}: AccountCardProps) {
+  return (
+    <section
+      aria-label={label}
+      aria-labelledby={labelledBy}
+      className={cn(
+        "flex flex-col gap-3 border bg-card p-6 text-card-foreground shadow-card-bar",
+        className,
+      )}
+    >
+      {children}
+    </section>
+  )
+}
+
+/** The organisation and the person's role in it, in plain words where it is a shipped one. */
+function Membership({ membership }: { membership: TenantMembership }) {
+  const { t } = useTranslation()
+  const summary = roleSummary(membership.role, t)
+  return (
+    <>
+      <p>
+        <ContentText value={tenantName(membership)} />
+      </p>
+      <dl className="flex flex-col gap-1">
+        <dt className="text-body-xs font-bold text-muted-foreground">
+          {t("account.role")}
+        </dt>
+        <dd className="text-body font-bold">{roleName(membership.role, t)}</dd>
+        {summary && (
+          <dd className="text-body-xs text-pretty text-muted-foreground">
+            {summary}
+          </dd>
+        )}
+      </dl>
+    </>
+  )
+}
+
+/** Each sign-in identity, with its own email (ADR-018 _Who a person is_). */
+function SignInMethods({ session }: { session: ApiSession }) {
+  const { t } = useTranslation()
+  const titleId = useId()
+  return (
+    <AccountCard labelledBy={titleId}>
+      <h2 id={titleId} className="text-heading-m">
+        {t("account.signInMethods")}
+      </h2>
+      <ul className="flex flex-col gap-3">
+        {session.identities.map((identity) => (
+          <li key={identity.id} className="flex flex-col gap-0.5">
+            <span className="font-bold">
+              {t(`account.providers.${identity.provider}`)}
+            </span>
+            <span className="wrap-anywhere">{identity.email}</span>
+            <span className="text-body-xs text-muted-foreground">
+              {identity.lastSignInAt === null
+                ? t("account.neverSignedIn")
+                : t(
+                    "account.lastSignedIn",
+                    formatDateAndTime(identity.lastSignInAt, t),
+                  )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </AccountCard>
+  )
+}
+
+/**
+ * The session's limits, Sign out (which asks first while changes are pending) and Sign
+ * out everywhere, calm on the page and red only in its question (STY-109 D19).
+ */
+function Sessions({ className }: { className?: string | undefined }) {
+  const { t } = useTranslation()
+  const signOut = useRequestDisconnect()
+  const [asking, setAsking] = useState(false)
+  const titleId = useId()
+  return (
+    <AccountCard labelledBy={titleId} className={className}>
+      <h2 id={titleId} className="text-heading-m">
+        {t("account.sessions")}
+      </h2>
+      <p className="text-pretty">{t("account.sessionLimits")}</p>
+      <p className="text-pretty">{t("account.signOutEverywhereHint")}</p>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Button variant="secondary" onClick={signOut}>
+          {t("auth.api.signOut")}
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setAsking(true)
+          }}
+        >
+          {t("auth.api.signOutEverywhere")}
+        </Button>
+      </div>
+      <SignOutEverywhereQuestion
+        open={asking}
+        onClose={() => {
+          setAsking(false)
+        }}
+      />
+    </AccountCard>
+  )
+}
+
+interface SignOutEverywhereQuestionProps {
+  open: boolean
+  onClose: () => void
+}
+
+/**
+ * "Sign out everywhere?" (STY-109 D10): what it ends, and, while changes are pending in
+ * this tab, that they go too, once the sign-out is confirmed.
+ */
+function SignOutEverywhereQuestion({
+  open,
+  onClose,
+}: SignOutEverywhereQuestionProps) {
+  const { t } = useTranslation()
+  const { signOutAll } = useApiAuth()
+  const count = usePendingChanges().changes.size
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose()
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {t("account.signOutEverywhereQuestion.title")}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {t("account.signOutEverywhereQuestion.description")}
+            {count > 0 &&
+              ` ${t("account.signOutEverywhereQuestion.discards", { count })}`}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <Button
+            variant="destructive"
+            onClick={() => {
+              onClose()
+              void signOutAll()
+            }}
+          >
+            {t("auth.api.signOutEverywhere")}
+          </Button>
+          <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}

@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { ReconnectButton } from "@/features/auth/components/reconnect-button"
+import { useAuth } from "@/features/auth/use-auth"
 import type { AppError, AppErrorKind } from "@/lib/errors"
 
 const icons = {
@@ -100,9 +101,7 @@ export function RoadmapsErrorState({
           <AlertTitle as={titleElement}>
             {t("roadmaps.expired.title")}
           </AlertTitle>
-          <AlertDescription>
-            {t("roadmaps.expired.description")}
-          </AlertDescription>
+          <ExpiredDescription />
         </AlertContent>
         <AlertAction>
           <ReconnectButton size="sm" />
@@ -166,5 +165,20 @@ export function RoadmapsErrorState({
         </AlertAction>
       )}
     </Alert>
+  )
+}
+
+/** What an expired session asks for, by mode: Reconnect, or Sign in again (STY-109 D12). */
+function ExpiredDescription() {
+  const { t } = useTranslation()
+  const { mode } = useAuth()
+  return (
+    <AlertDescription>
+      {t(
+        mode === "api"
+          ? "roadmaps.expired.descriptionApi"
+          : "roadmaps.expired.description",
+      )}
+    </AlertDescription>
   )
 }

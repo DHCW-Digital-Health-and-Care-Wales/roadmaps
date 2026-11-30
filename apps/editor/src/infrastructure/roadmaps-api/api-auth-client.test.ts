@@ -12,6 +12,7 @@ import {
 import { ApiError } from "./api-error"
 import { createTestMeResponse } from "./testing/me-response"
 import type { ApiHttpClient, ApiPostOptions } from "./api-http-client"
+import { toApiSession } from "./to-api-session"
 
 const NOW = new Date("2026-11-28T09:00:00Z").getTime()
 const MINUTE = 60_000
@@ -27,6 +28,15 @@ function iso(ms: number): string {
 
 function me(overrides: Partial<MeResponse> = {}): MeResponse {
   return createTestMeResponse(NOW, overrides)
+}
+
+/** An expired state, holding the session `me()` signed in (ADR-018 Option 15). */
+function expired(lastError?: "sign-out-failed" | "session-check-failed") {
+  return {
+    status: "expired",
+    session: toApiSession(me()),
+    ...(lastError === undefined ? {} : { lastError }),
+  }
 }
 
 type Answer = () => unknown
@@ -276,6 +286,23 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     },
   )
 
+  it("sends the path to come back to, when given one (STY-109 D14)", async () => {
+    scripted.on("GET", "/me", refusal(401))
+    scripted.on("POST", "/auth/sign-in", () => ({
+      authorizationUrl: "http://127.0.0.1:8010/authorize",
+    }))
+    start()
+    await settle()
+
+    await client?.signIn("/dhcw/families")
+
+    expect(client?.provider).toBe("local_mock")
+    expect(scripted.calls.at(-1)?.options).toEqual({
+      access: "public",
+      body: { provider: "local_mock", returnPath: "/dhcw/families" },
+    })
+  })
+
   it("refuses to leave for an address that isn't safe (D14)", async () => {
     scripted.on("GET", "/me", refusal(401))
     scripted.on("POST", "/auth/sign-in", () => ({
@@ -372,7 +399,7 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     )
     await settle()
 
-    expect(state()).toEqual({ status: "expired" })
+    expect(state()).toEqual(expired())
     expect(onSignOut).not.toHaveBeenCalled()
   })
 })
@@ -420,7 +447,7 @@ describe("createApiAuthClient: extending (D10)", () => {
 
     await client?.extendSession()
 
-    expect(state()).toEqual({ status: "expired" })
+    expect(state()).toEqual(expired())
     expect(client?.personId()).toBe(PERSON_ID)
   })
 
@@ -530,7 +557,7 @@ describe("createApiAuthClient: extending (D10)", () => {
       }))
       await extending
 
-      expect(state()).toEqual({ status: "expired" })
+      expect(state()).toEqual(expired())
     },
   )
 })
@@ -543,19 +570,18 @@ describe("createApiAuthClient: expiry (D10, D14)", () => {
     expect(state().status).toBe("connected")
     await vi.advanceTimersByTimeAsync(1)
 
-    expect(state()).toEqual({ status: "expired" })
+    expect(state()).toEqual(expired())
     expect(client?.personId()).toBe(PERSON_ID)
   })
 
-  it("checks the clock, not the API, when the tab becomes visible", async () => {
+  it("checks the clock at once when the tab becomes visible, before the API answers", async () => {
     await startConnected()
-    const checks = scripted.calls.length
+    scripted.on("GET", "/me", deferred().answer)
 
     vi.setSystemTime(IDLE_EXPIRES_AT)
     document.dispatchEvent(new Event("visibilitychange"))
 
-    expect(state()).toEqual({ status: "expired" })
-    expect(scripted.calls).toHaveLength(checks)
+    expect(state()).toEqual(expired())
   })
 
   it("expires a connected session the data source refused", async () => {
@@ -563,7 +589,7 @@ describe("createApiAuthClient: expiry (D10, D14)", () => {
 
     client?.reportUnauthenticated()
 
-    expect(state()).toEqual({ status: "expired" })
+    expect(state()).toEqual(expired())
   })
 
   it.each([
@@ -578,10 +604,7 @@ describe("createApiAuthClient: expiry (D10, D14)", () => {
 
       await client?.refreshSession()
 
-      expect(state()).toEqual({
-        status: "expired",
-        lastError: "session-check-failed",
-      })
+      expect(state()).toEqual(expired("session-check-failed"))
     },
   )
 
@@ -592,7 +615,7 @@ describe("createApiAuthClient: expiry (D10, D14)", () => {
 
     await client?.refreshSession()
 
-    expect(state()).toEqual({ status: "expired" })
+    expect(state()).toEqual(expired())
   })
 
   it("drops a failure an expired session carried when a check reaches the API and finds nobody (401)", async () => {
@@ -604,7 +627,7 @@ describe("createApiAuthClient: expiry (D10, D14)", () => {
 
     await client?.refreshSession()
 
-    expect(state()).toEqual({ status: "expired" })
+    expect(state()).toEqual(expired())
   })
 })
 
@@ -689,7 +712,7 @@ describe("createApiAuthClient: signing out (D3, D9)", () => {
 
     await client?.signOut()
 
-    expect(state()).toEqual({ status: "expired", lastError: "sign-out-failed" })
+    expect(state()).toEqual(expired("sign-out-failed"))
   })
 
   it("ignores a session check that answers after a sign-out", async () => {
@@ -715,7 +738,138 @@ describe("createApiAuthClient: signing out (D3, D9)", () => {
   })
 })
 
+describe("createApiAuthClient: checking again as the tab comes back (STY-109 D9)", () => {
+  const COOLDOWN_MS = 3_000
+
+  function meChecks(): number {
+    return scripted.calls.filter((call) => call.path === "/me").length
+  }
+
+  const comebacks: [string, () => void][] = [
+    [
+      "becomes visible",
+      () => {
+        document.dispatchEvent(new Event("visibilitychange"))
+      },
+    ],
+    [
+      "regains focus",
+      () => {
+        window.dispatchEvent(new FocusEvent("focus"))
+      },
+    ],
+    [
+      "comes back from the back-forward cache",
+      () => {
+        window.dispatchEvent(
+          new PageTransitionEvent("pageshow", { persisted: true }),
+        )
+      },
+    ],
+  ]
+
+  it.each(comebacks)(
+    "asks who is signed in when the tab %s, while it knows a person",
+    async (_name, comeBack) => {
+      await startConnected()
+      await vi.advanceTimersByTimeAsync(COOLDOWN_MS)
+      const checks = meChecks()
+
+      comeBack()
+      await settle()
+
+      expect(meChecks()).toBe(checks + 1)
+    },
+  )
+
+  it("asks nothing while it knows no person", async () => {
+    scripted.on("GET", "/me", refusal(401))
+    start()
+    await settle()
+    await vi.advanceTimersByTimeAsync(COOLDOWN_MS)
+
+    for (const [, comeBack] of comebacks) comeBack()
+    await settle()
+
+    expect(meChecks()).toBe(1)
+  })
+
+  it("asks once while a check is under way, and again only after a short cooldown", async () => {
+    await startConnected()
+    await vi.advanceTimersByTimeAsync(COOLDOWN_MS)
+    const check = deferred()
+    scripted.on("GET", "/me", check.answer)
+
+    window.dispatchEvent(new FocusEvent("focus"))
+    document.dispatchEvent(new Event("visibilitychange"))
+    await settle()
+    expect(meChecks()).toBe(2)
+    check.settle(() => me())
+    await settle()
+
+    window.dispatchEvent(new FocusEvent("focus"))
+    await settle()
+    expect(meChecks()).toBe(2)
+
+    await vi.advanceTimersByTimeAsync(COOLDOWN_MS)
+    window.dispatchEvent(new FocusEvent("focus"))
+    await settle()
+    expect(meChecks()).toBe(3)
+  })
+
+  it("carries on with the same person after another tab signed them in again", async () => {
+    await startConnected()
+    client?.reportUnauthenticated()
+    await vi.advanceTimersByTimeAsync(COOLDOWN_MS)
+    scripted.on("GET", "/me", () => me())
+
+    window.dispatchEvent(new FocusEvent("focus"))
+    await settle()
+
+    expect(state().status).toBe("connected")
+    expect(onSignOut).not.toHaveBeenCalled()
+  })
+
+  it("signs the tab out when another person signed in meanwhile (ADR-018 Option 15)", async () => {
+    await startConnected()
+    client?.reportUnauthenticated()
+    await vi.advanceTimersByTimeAsync(COOLDOWN_MS)
+    scripted.on("GET", "/me", () => me({ personId: OTHER_PERSON_ID }))
+
+    window.dispatchEvent(new FocusEvent("focus"))
+    await settle()
+
+    expect(state()).toEqual({ status: "ready", lastError: "person-mismatch" })
+    expect(onSignOut).toHaveBeenCalledOnce()
+  })
+
+  it("stops listening once disposed", async () => {
+    await startConnected()
+    await vi.advanceTimersByTimeAsync(COOLDOWN_MS)
+    const checks = meChecks()
+    client?.dispose()
+
+    for (const [, comeBack] of comebacks) comeBack()
+    await settle()
+
+    expect(meChecks()).toBe(checks)
+  })
+})
+
 describe("createApiAuthClient: another person (D8, D13)", () => {
+  it("signs the tab out once, however often a mismatch is reported (STY-109 D9)", async () => {
+    await startConnected()
+    client?.notePersonMismatch()
+    const signedOut = state()
+
+    client?.notePersonMismatch()
+    scripted.on("GET", "/me", () => me({ personId: OTHER_PERSON_ID }))
+    await client?.refreshSession()
+
+    expect(state()).toBe(signedOut)
+    expect(onSignOut).toHaveBeenCalledOnce()
+  })
+
   it("treats the tab as signed out when a call asserts the wrong person", async () => {
     await startConnected()
     scripted.on("POST", "/auth/extend", refusal(409, "auth.person_mismatch"))

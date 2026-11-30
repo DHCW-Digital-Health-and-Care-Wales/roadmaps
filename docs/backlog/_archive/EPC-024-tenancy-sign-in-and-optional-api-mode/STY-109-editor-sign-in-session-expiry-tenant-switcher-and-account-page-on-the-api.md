@@ -1,12 +1,12 @@
 # STY-109: Editor sign-in, session expiry, tenant switcher and account page on the API
 
-- **Status**: Proposed — grilled (2026-11-30, D9–D20); implements `STY-108`'s chosen UX
-  (1A, 2B, 3B, 4A) for API-mode sign-in, session warning/expiry, tenant-prefixed
-  single-tenant shell (`/$tenantSlug/…`) and Account page (multi-tenant switcher deferred
-  to `EPC-030`, `STY-108` D4)
+- **Status**: Done — API-mode sign-in, refusals, header-only shell, tenant-prefixed
+  workspace, account menu and page, session warning and new-tab re-sign-in with the
+  tab-focus person check
+- **Delivered**: _(PR URL added once raised)_
 - **Type**: Feature
 - **Area**: Features/UI + Routing + Infrastructure + i18n (en + cy) + E2E
-- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](README.md)
+- **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
 - **Depends on**: STY-107 (hard), STY-108 (hard)
 - **Binding ADRs**: ADR-004, ADR-008, ADR-010, ADR-018 §The sign-in transaction,
   §Sessions, §The editor, §STY-108 amendments; ADR-019 §Enforcement
@@ -95,7 +95,7 @@ flow passes unchanged
 - **D2** (owner, 2026-11-26, `STY-108` D4; refines S2): multi-tenant editor UX (the
   tenant switcher, multi-tenant `/` landing/picker and joining a second tenant in the UI)
   is deferred to
-  [EPC-030](../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md).
+  [EPC-030](../../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md).
   While the backend and URLs stay multi-tenant from the start, `STY-109` assumes each
   member holds one tenant in the UI (e.g. `dhcw`), shows the person's name and active
   organisation in the shell/Account menu, and omits the tenant switcher (`/` redirects
@@ -117,8 +117,8 @@ flow passes unchanged
   `AccountMenu` (consistent with Sheets mode) and keep the 375px phone header trigger
   compact so Cymraeg satisfies `tests/e2e/shell.spec.ts`.
 - **D6** (owner, 2026-11-27, `STY-108` D11 /
-  [Outcome](../../analysis/api-sign-in-and-account-ux-analysis.md#outcome)): build from
-  the settled [prototype designs](../../analysis/api-sign-in-and-account-ux-analysis/api-sign-in-and-account-ux-prototypes.html)
+  [Outcome](../../../analysis/api-sign-in-and-account-ux-analysis.md#outcome)): build from
+  the settled [prototype designs](../../../analysis/api-sign-in-and-account-ux-analysis/api-sign-in-and-account-ux-prototypes.html)
   — **1A** (header `AccountMenu` + quiet sidebar org band folded to a `DHCW` rail chip,
   icon-only 375px phone account trigger, omitting `Members` in `STY-109` and reserving the
   slot beneath `Families, categories and organisations` for `STY-113`), **2B** (centred
@@ -249,8 +249,90 @@ VITE_AUTH_PROVIDER=local_mock`) using hermetic `page.route` API fakes validated 
 
 - Multi-tenant switcher, multi-tenant `/` landing/picker and joining a second tenant in
   the UI:
-  [EPC-030](../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md)
+  [EPC-030](../../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md)
   (D2).
 - Invitation acceptance route (`STY-112`) and Members & Invitations page (`STY-113`),
   both in EPC-025.
 - Linking/removing Entra sign-in identities on the Account page (`EPC-028`).
+
+## Delivery
+
+### Departures
+
+- **S2's tenant switcher is not built** (owner, D2): with one tenant per person in the
+  UI, the account menu shows the organisation and role; `EPC-030` adds the switcher.
+- **An API `expired` state keeps the session it was** (agent; refines D8 and ADR-018
+  Option 15): `ApiExpiredState` carries `session`, read through `heldApiSessionOf`, so an
+  expired tab keeps its person, tenant, account menu and organisation band on screen and
+  its tenant route stays mounted. `apiSessionOf` still means a live session only.
+- **`ApiAuthClient` gains `provider` and `signIn(returnPath?)`** (agent; D14): the
+  sign-in button names the build's provider, and the validated return path travels in
+  `POST /auth/sign-in`'s `returnPath`.
+- **Held-state discard hangs off `onSignOut` through a held-state store** (agent; D10,
+  D17): `createAppHeldState` (beside `PendingChangesStore`) owns the pending-edit store,
+  the write hold and the tenants held, and `discard()` lets go of them; the composition
+  root calls it from `onSignOut`, the `$tenantSlug` guard on tenant removal. The pending
+  and write-hold stores are now made by the composition root and passed to their
+  providers. Queued reconnect requests drop when an API tab becomes `ready`, in the
+  dialog's provider.
+- **The router is invalidated only on what moves a tab** (agent; D10): the status, the
+  person and the tenant slugs, not an extension or a slid expiry; Sheets mode's router
+  subscribes to nothing.
+- **"Sign in again" is a plain relative hash link** (agent; D11): `#/sign-in?returnTo=…`
+  resolves against the page, base path included, so the session warning and reconnect
+  dialog, which sit above the router, render it too.
+- **The new tab's sign-in card stays signed in** (agent; D11): Sign in there starts a
+  fresh sign-in from `connected`, which `signIn()` allows.
+- **Refusal cards** (agent; D13): only `not_invited` has a kicker ("Invitation
+  required") and "Try a different account"; every refusal links back to sign-in, keeping
+  `returnTo`. The access note names no provider.
+- **Account page** (agent; Design 3B): the prototype's "Active" badge and "room for
+  Microsoft" placeholder are left out; the sessions card says both limits and what Sign
+  out everywhere ends, not "not Google". Times are the reader's local clock, with the
+  catalogue's month names.
+- **Organisation band sits above the navigation landmark** (agent; Design 1A): it is
+  context, not a destination; in the rail its full name is screen-reader text and a
+  tooltip on hover.
+- **API-mode E2E port** (agent; D20): `EDITOR_API_PREVIEW_PORT` joins the worktree slot's
+  ports (offset 7, default 4175), so both suites can run side by side; the build goes to
+  `dist-api`.
+- **The E2E focus check dispatches `focus`** (agent; D20): headless Chromium fires no
+  focus or visibility event when tabs change, so `re-sign-in.spec.ts` dispatches the
+  window's `focus` after the real second tab has signed in.
+- **Test order**: the auth client's D9, mismatch, `returnPath` and held-session tests,
+  `return-path.test.ts` and `held-state.test.ts` were written first and seen red (the
+  last two only as missing modules); routing, page and component tests followed the
+  code and were shown red by breaking each condition (_Scenario evidence_).
+
+### Contract for dependents
+
+- **`EPC-026`, `EPC-027`**: workspace links come from `useWorkspaceLinks()` and the page's
+  tenant from `useWorkspaceTenant()` (`features/roadmaps/navigation/workspace-links.ts`);
+  roadmap query keys from `useRoadmapKeys()` (`features/roadmaps/roadmap-scope.ts`),
+  under `tenantQueryKey(slug)` in API mode. The write hold's Refresh renders above the
+  router, so it reads with Sheets mode's keys: a tenant-bound repository needs the hold to
+  carry its tenant. `heldState.discard()` is the one way to let go of what a tab holds.
+- **`EPC-030`**: the organisation band (`OrganisationBand`) is where the switcher goes;
+  `/` takes the first membership in the API's order.
+- **`STY-112`, `STY-113`**: a page outside any tenant sets `staticData: { shell: "gate" }`
+  and renders a `GateCard`; a signed-in-only page uses `requireSignedIn`, a tenant page
+  sits under `routes/$tenantSlug/`. New root segments join `STY-104` D5's reserved list.
+- **Catalogue keys**: `auth.api.*`, `auth.reconnectDialog.api.*`,
+  `auth.sessionWarning.{staySignedIn,afterwardsApi,limitIn,limitAfterwards}`,
+  `auth.renewal.{failedApi,signInLater}`, `signIn.*`, `account.*`, `layout.accountOf`,
+  `layout.navigation.organisation`, `roadmaps.expired.descriptionApi`,
+  `roadmaps.hold.signInAgain`, `common.tryAgain`.
+- **Test seams**: `renderWithProviders` returns `heldState`; `signOutFromHeader`
+  (`features/auth/testing/account-menu.ts`); `pnpm editor:test:e2e:api` with `FakeApi`
+  (`apps/editor/tests/e2e/api/fixtures/`).
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `sign-in-page.test.tsx` (card, refusals, cancelled, unknown codes never echoed, `?error=` cleared, Welsh); `api-routing.test.tsx` (callback `returnTo` incl. `https:`, `//`, `/\`, `javascript:`; 401 → `sign_in_failed`; Try again keeps `returnTo`; deep link's pathname only); `return-path.test.ts`; `tests/e2e/api/sign-in.spec.ts`; observed live run against `pnpm api:dev` and the mock provider: deep link → sign-in → `/#/dhcw/families`, `person_disabled` and uninvited refusals, a cancelled sign-in, zero memberships → No organisation access, a two-tenant person → `/#/dhcw`, sign out and sign out everywhere |
+| S2       | `account-menu-api.test.tsx`; `organisation-band.test.tsx`; `sign-out-question.test.tsx`; `tests/e2e/api/shell.spec.ts` (name from 1024px, Welsh one line at 375px)                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| S3       | `account-page.test.tsx` (identity, role lookup and fallback, Sign out everywhere, pending-changes warning, zero memberships, Welsh)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| S4       | `api-auth-client.test.ts` (_checking again as the tab comes back_, mismatch once, session kept through expiry); `session-warning-api.test.tsx`; `reconnect-dialog-api.test.tsx` (D18); `held-state.test.ts`; `api-routing.test.tsx` (tenant removed, red only with changes, sign-out returns to sign-in); `auth-notice.test.tsx` (sign-out confirmation carried to sign-in, D17); `tests/e2e/api/re-sign-in.spec.ts` (same person carries on, another signs the tab out)                                                                                                                                                        |
+| S5       | the Sheets Vitest suite and `pnpm editor:test:e2e` unchanged apart from Sheets-only guards; `api-routing.test.tsx` (_has no page at … in Sheets mode_)                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Red      | each new condition broken in turn turned its test red: the tenant-removal discard, the pathname-only return path, callback validation, the new-tab sign-in exception, the zero-membership shell, the red mismatch notice, the carried confirmation, the API-only routes, the link's new tab, "I've signed in", unknown refusal codes, the 10-hour-limit warning                                                                                                                                                                                                                                                                 |

@@ -7,8 +7,8 @@ import {
   familyListQueryOptions,
   organisationListQueryOptions,
   roadmapItemsQueryOptions,
-  roadmapKeys,
   roadmapListQueryOptions,
+  type RoadmapKeys,
 } from "../hooks/roadmap-queries"
 import type { HoldRead } from "./write-hold-store"
 
@@ -17,11 +17,11 @@ export function roadmapPageReads(roadmapId: string): HoldRead[] {
   return ["roadmaps", { items: roadmapId }, "organisations"]
 }
 
-function keyOf(read: HoldRead): QueryKey {
-  if (read === "roadmaps") return roadmapKeys.list()
-  if (read === "families") return roadmapKeys.families()
-  if (read === "organisations") return roadmapKeys.organisations()
-  return roadmapKeys.items(read.items)
+function keyOf(keys: RoadmapKeys, read: HoldRead): QueryKey {
+  if (read === "roadmaps") return keys.list()
+  if (read === "families") return keys.families()
+  if (read === "organisations") return keys.organisations()
+  return keys.items(read.items)
 }
 
 /**
@@ -33,17 +33,18 @@ function keyOf(read: HoldRead): QueryKey {
  */
 export async function readBackAfterWrite(
   queryClient: QueryClient,
+  keys: RoadmapKeys,
   reads: readonly HoldRead[],
 ): Promise<boolean> {
   const since = Date.now()
-  const keys = reads.map(keyOf)
+  const queryKeys = reads.map((read) => keyOf(keys, read))
   await Promise.all(
-    keys.map(async (queryKey) => {
+    queryKeys.map(async (queryKey) => {
       await queryClient.invalidateQueries({ queryKey })
       await fetchesSettled(queryClient, queryKey)
     }),
   )
-  return keys.every((queryKey) => {
+  return queryKeys.every((queryKey) => {
     const query = queryClient.getQueryCache().find({ queryKey, exact: true })
     if (!query) return true
     if (query.getObserversCount() === 0) return query.state.status !== "error"
@@ -76,13 +77,14 @@ async function fetchesSettled(queryClient: QueryClient, queryKey: QueryKey) {
 export async function readNow(
   queryClient: QueryClient,
   repository: RoadmapRepository,
+  keys: RoadmapKeys,
   reads: readonly HoldRead[],
 ): Promise<boolean> {
   const since = Date.now()
   const results = await Promise.allSettled(
     reads.map(async (read) => {
       try {
-        await fetchRead(queryClient, repository, read)
+        await fetchRead(queryClient, repository, keys, read)
       } catch (error) {
         const gone =
           typeof read === "object" &&
@@ -91,7 +93,7 @@ export async function readNow(
         if (gone) return true
         throw error
       }
-      const state = queryClient.getQueryState(keyOf(read))
+      const state = queryClient.getQueryState(keyOf(keys, read))
       return state !== undefined && state.dataUpdatedAt >= since
     }),
   )
@@ -106,28 +108,29 @@ export async function readNow(
 function fetchRead(
   queryClient: QueryClient,
   repository: RoadmapRepository,
+  keys: RoadmapKeys,
   read: HoldRead,
 ): Promise<unknown> {
   const fresh = { staleTime: 0, retry: false } as const
   switch (read) {
     case "roadmaps":
       return queryClient.query({
-        ...roadmapListQueryOptions(repository),
+        ...roadmapListQueryOptions(repository, keys),
         ...fresh,
       })
     case "families":
       return queryClient.query({
-        ...familyListQueryOptions(repository),
+        ...familyListQueryOptions(repository, keys),
         ...fresh,
       })
     case "organisations":
       return queryClient.query({
-        ...organisationListQueryOptions(repository),
+        ...organisationListQueryOptions(repository, keys),
         ...fresh,
       })
     default:
       return queryClient.query({
-        ...roadmapItemsQueryOptions(repository, read.items),
+        ...roadmapItemsQueryOptions(repository, keys, read.items),
         ...fresh,
       })
   }

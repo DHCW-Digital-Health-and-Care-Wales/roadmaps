@@ -11,7 +11,9 @@ import { AppError } from "@/lib/errors"
 import { connected } from "@/test/connected-state"
 import { renderWithProviders } from "@/test/render-with-providers"
 
-import { roadmapKeys } from "../hooks/roadmap-queries"
+import { roadmapKeysFor } from "../hooks/roadmap-queries"
+
+const roadmapKeys = roadmapKeysFor(null)
 
 const roadmaps: Roadmap[] = [
   createTestRoadmap("producta", "Product A roadmap"),

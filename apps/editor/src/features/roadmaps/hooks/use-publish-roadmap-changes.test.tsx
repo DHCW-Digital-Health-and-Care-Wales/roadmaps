@@ -20,6 +20,7 @@ import {
 } from "../editing/conflicts"
 import {
   roadmapItemsQueryOptions,
+  roadmapKeysFor,
   roadmapListQueryOptions,
 } from "./roadmap-queries"
 import { holdCall } from "../testing/held-call"
@@ -93,12 +94,13 @@ describe("usePublishRoadmapChanges", () => {
     // Already in the cache when the publish settles, not merely on its way.
     expect(
       queryClient.getQueryData(
-        roadmapListQueryOptions(repository).queryKey,
+        roadmapListQueryOptions(repository, roadmapKeysFor(null)).queryKey,
       )?.[0]?.title.en,
     ).toBe("Renamed roadmap")
     expect(
       queryClient.getQueryData(
-        roadmapItemsQueryOptions(repository, "producta").queryKey,
+        roadmapItemsQueryOptions(repository, roadmapKeysFor(null), "producta")
+          .queryKey,
       )?.[0]?.title.en,
     ).toBe("Renamed item")
   })
@@ -218,7 +220,7 @@ describe("usePublishRoadmapChanges", () => {
     })
 
     return queryClient.getQueryData<readonly Roadmap[]>(
-      roadmapListQueryOptions(repository).queryKey,
+      roadmapListQueryOptions(repository, roadmapKeysFor(null)).queryKey,
     )?.[0]?.title.en
   }
 

@@ -4,8 +4,9 @@ import { useEffect } from "react"
 import { toAppError } from "@/lib/errors"
 
 import { useRoadmapRepository } from "../roadmap-repository-context"
+import { useRoadmapKeys } from "../roadmap-scope"
 import { useEnabledWhileConnected } from "./enabled-while-connected"
-import { roadmapItemsQueryOptions, roadmapKeys } from "./roadmap-queries"
+import { roadmapItemsQueryOptions } from "./roadmap-queries"
 
 /**
  * Whether an items read failed because the roadmap has left the list since it was read
@@ -22,8 +23,11 @@ export function isRoadmapGone(error: Error | null): boolean {
 export function useRoadmapItems(roadmapId: string) {
   const repository = useRoadmapRepository()
   const queryClient = useQueryClient()
+  const keys = useRoadmapKeys()
   const query = useQuery(
-    useEnabledWhileConnected(roadmapItemsQueryOptions(repository, roadmapId)),
+    useEnabledWhileConnected(
+      roadmapItemsQueryOptions(repository, keys, roadmapId),
+    ),
   )
 
   // Not while a read is in flight: a cached failure from an earlier visit is about to be
@@ -34,11 +38,11 @@ export function useRoadmapItems(roadmapId: string) {
     if (gone) {
       // Each component using the hook asks; a read already under way answers them all.
       void queryClient.invalidateQueries(
-        { queryKey: roadmapKeys.list() },
+        { queryKey: keys.list() },
         { cancelRefetch: false },
       )
     }
-  }, [gone, errorUpdatedAt, queryClient])
+  }, [gone, errorUpdatedAt, queryClient, keys])
 
   return query
 }

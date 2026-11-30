@@ -21,7 +21,7 @@ import { AppError } from "@/lib/errors"
 import { connected } from "@/test/connected-state"
 import { renderWithProviders } from "@/test/render-with-providers"
 
-import { roadmapKeys } from "../hooks/roadmap-queries"
+import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { cornerClose, expectDialogClosed } from "../testing/edit-dialog"
 import { holdCall } from "../testing/held-call"
 import {
@@ -43,6 +43,8 @@ import {
   roadmapFacts,
 } from "../testing/roadmap-page"
 import { expectWriteHold, refreshHold } from "../testing/write-hold"
+
+const roadmapKeys = roadmapKeysFor(null)
 
 const roadmaps: Roadmap[] = [
   createTestRoadmap("outpatient-booking", "Outpatient Booking roadmap", {

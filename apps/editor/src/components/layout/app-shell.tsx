@@ -1,13 +1,10 @@
-import { useLocation } from "@tanstack/react-router"
 import {
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
   type RefObject,
 } from "react"
-import { useTranslation } from "react-i18next"
 
 import { createSheetHandle } from "@/components/ui/sheet"
 import { DESKTOP_WIDTH, useMediaQuery } from "@/lib/use-media-query"
@@ -15,6 +12,7 @@ import { DESKTOP_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 import { AppFooter } from "./app-footer"
 import { AppHeader } from "./app-header"
 import { MAIN_ID } from "./main-landmark"
+import { useFocusOnNavigation, useRescueFocus } from "./main-focus"
 import { NavigationDrawer, NavigationMenuButton } from "./navigation-drawer"
 import { NavigationDrawerContext } from "./navigation-drawer-context"
 import {
@@ -28,6 +26,7 @@ import { PageContainer } from "./page-container"
 import { PhaseBanner } from "./phase-banner"
 import { UnpublishedAnnouncement } from "./unpublished-announcement"
 import { UnpublishedRoadmapsContext } from "./unpublished-roadmaps-context"
+import { SkipLink } from "./skip-link"
 
 /**
  * How the navigation is drawn: in `full`, beside the page or in its drawer, or folded to
@@ -51,6 +50,8 @@ export interface AppShellProps {
     form: NavigationForm,
     openNavigation: () => void,
   ) => ReactNode
+  /** Above the navigation, in `form`: whose workspace it is (STY-109 Design 1A). */
+  navigationHead?: ((form: NavigationForm) => ReactNode) | undefined
   /**
    * How many roadmaps have unpublished changes: the menu buttons carry a dot and say so
    * while it is above 0 (STY-055 D4), and a screen reader is told when it changes (S4).
@@ -59,52 +60,6 @@ export interface AppShellProps {
    */
   unpublishedRoadmaps: number
   children: ReactNode
-}
-
-/**
- * After an in-app navigation, moves focus to the new page's content, as a page load
- * would; otherwise focus is lost with the link that was clicked.
- */
-function useFocusOnNavigation(target: RefObject<HTMLElement | null>) {
-  const pathname = useLocation({ select: (location) => location.pathname })
-  const previousRef = useRef(pathname)
-  useEffect(() => {
-    if (previousRef.current === pathname) return
-    previousRef.current = pathname
-    // The router restores scroll; focusing must not move it.
-    target.current?.focus({ preventScroll: true })
-  }, [pathname, target])
-}
-
-/**
- * When the focused control inside `target` disappears (Connect once connected, Retry once
- * loaded), moves focus to `target` rather than leaving it on the document body, so
- * keyboard and screen reader users carry on from the new content.
- */
-function useRescueFocus(target: RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    const container = target.current
-    if (!container) return
-    let focused: Element | null = null
-    const track = (event: FocusEvent) => {
-      focused = event.target instanceof Element ? event.target : null
-    }
-    const observer = new MutationObserver(() => {
-      const lost =
-        document.activeElement === null ||
-        document.activeElement === document.body
-      if (focused && !focused.isConnected && lost) {
-        focused = null
-        container.focus({ preventScroll: true })
-      }
-    })
-    container.addEventListener("focusin", track)
-    observer.observe(container, { childList: true, subtree: true })
-    return () => {
-      container.removeEventListener("focusin", track)
-      observer.disconnect()
-    }
-  }, [target])
 }
 
 /**
@@ -157,10 +112,10 @@ export function AppShell({
   headerActions,
   navigation,
   navigationSearch,
+  navigationHead,
   unpublishedRoadmaps,
   children,
 }: AppShellProps) {
-  const { t } = useTranslation()
   const mainRef = useRef<HTMLElement>(null)
   useFocusOnNavigation(mainRef)
   useRescueFocus(mainRef)
@@ -184,17 +139,7 @@ export function AppShell({
           // page; an open one's is the dragged width (`useNavigationWidth`).
           data-navigation={desktop ? (folded ? "folded" : "open") : undefined}
         >
-          <a
-            href={`#${MAIN_ID}`}
-            className="sr-only z-50 rounded-lg text-body-xs font-bold focus:not-sr-only focus:fixed focus:top-2 focus:left-4 focus:focus-fill focus:px-3 focus:py-2 md:focus:left-10"
-            onClick={(event) => {
-              // Hash history owns the URL fragment, so move focus without navigating.
-              event.preventDefault()
-              mainRef.current?.focus()
-            }}
-          >
-            {t("layout.skipToContent")}
-          </a>
+          <SkipLink main={mainRef} />
           <UnpublishedAnnouncement count={unpublishedRoadmaps} />
           {desktop ? (
             <NavigationSidebar
@@ -204,6 +149,7 @@ export function AppShell({
               onResize={setWidth}
               onResizeEnd={storeNavigationWidth}
               search={navigationSearch(form, openNavigation)}
+              head={navigationHead?.(form)}
             >
               {navigation(form, openNavigation)}
             </NavigationSidebar>
@@ -212,6 +158,7 @@ export function AppShell({
               handle={drawer}
               page={mainRef}
               search={navigationSearch("full", openNavigation)}
+              head={navigationHead?.("full")}
             >
               {navigation("full", openNavigation)}
             </NavigationDrawer>

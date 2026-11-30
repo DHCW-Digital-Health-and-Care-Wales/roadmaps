@@ -2,7 +2,6 @@ import {
   useQueryClient,
   type Query,
   type QueryClient,
-  type QueryKey,
 } from "@tanstack/react-query"
 import {
   useEffect,
@@ -16,16 +15,15 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { DisconnectRequestContext } from "@/features/auth/disconnect-request"
 import { useAuth } from "@/features/auth/use-auth"
 
-import { roadmapKeys } from "../hooks/roadmap-queries"
+import { isKey, roadmapKeyTail } from "../hooks/roadmap-queries"
 import { DisconnectQuestionContext } from "./disconnect-question-context"
 import { reconcileItems, reconcileRoadmap } from "./pending-changes"
 import { PendingChangesContext } from "./pending-changes-context"
-import {
-  createPendingChangesStore,
-  type PendingChangesStore,
-} from "./pending-changes-store"
+import type { PendingChangesStore } from "./pending-changes-store"
 
 export interface PendingChangesProviderProps {
+  /** The app's one store, from `createAppHeldState`. */
+  store: PendingChangesStore
   children: ReactNode
 }
 
@@ -34,27 +32,26 @@ export interface PendingChangesProviderProps {
  * query cache so Disconnect does not drop them. It drops, after each fresh read, every
  * change the data source already holds; asks before the tab is closed while any change
  * is pending; and holds the question Disconnect asks, whether to keep them, which
- * `DisconnectQuestion` puts to the Product Lead from inside the router. The store settles
- * each roadmap's pending orders against its items as cached (STY-050).
+ * `DisconnectQuestion` puts to the Product Lead from inside the router. In API mode, Sign
+ * out asks only whether to discard them (STY-109 D10): another person may sign in next,
+ * so they can't be kept, and they go once the sign-out is confirmed, not before.
  */
 export function PendingChangesProvider({
+  store,
   children,
 }: PendingChangesProviderProps) {
   const queryClient = useQueryClient()
-  const [store] = useState(() =>
-    createPendingChangesStore((roadmapId) =>
-      queryClient.getQueryData(roadmapKeys.items(roadmapId)),
-    ),
-  )
   const [asking, setAsking] = useState(false)
-  const { disconnect } = useAuth()
+  const { mode, disconnect } = useAuth()
 
   useEffect(() => reconcileOnRead(queryClient, store), [queryClient, store])
   useLeaveWarning(store)
 
   const leave = () => {
     setAsking(false)
-    store.clearNotices()
+    // In API mode the session's end lets go of the changes and their notices; a
+    // sign-out that fails keeps both.
+    if (mode === "sheets") store.clearNotices()
     disconnect()
   }
   const requestDisconnect = () => {
@@ -73,7 +70,7 @@ export function PendingChangesProvider({
             open: asking,
             onKeep: leave,
             onDiscard: () => {
-              store.discardAll()
+              if (mode === "sheets") store.discardAll()
               leave()
             },
             onCancel: () => {
@@ -102,7 +99,8 @@ function reconcileOnRead(
   return queryClient.getQueryCache().subscribe((event) => {
     if (event.type !== "updated" || event.action.type !== "success") return
     const { queryKey: key } = event.query as Query
-    if (isKey(key, roadmapKeys.list())) {
+    const tail = roadmapKeyTail(key)
+    if (tail && isKey(tail, ["roadmaps", "list"])) {
       const roadmaps = event.action.data as unknown as readonly Roadmap[]
       // `setQueryData` dispatches `success` too, with `manual`: it is no read.
       if (!event.action.manual) {
@@ -118,22 +116,13 @@ function reconcileOnRead(
       }
       return
     }
-    const roadmapId = key.at(-1)
-    if (
-      typeof roadmapId === "string" &&
-      isKey(key, roadmapKeys.items(roadmapId))
-    ) {
+    const roadmapId =
+      tail?.length === 3 && tail[1] === "items" ? tail[2] : undefined
+    if (typeof roadmapId === "string") {
       const items = event.action.data as unknown as readonly RoadmapItem[]
       store.update(roadmapId, (changes) => reconcileItems(changes, items))
     }
   })
-}
-
-function isKey(key: QueryKey, expected: QueryKey): boolean {
-  return (
-    key.length === expected.length &&
-    key.every((part, index) => part === expected[index])
-  )
 }
 
 /** The browser's "Leave site?" question, only while any change is pending (S8). */

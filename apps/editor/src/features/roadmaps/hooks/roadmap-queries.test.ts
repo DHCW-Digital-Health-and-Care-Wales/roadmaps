@@ -9,47 +9,141 @@ import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-re
 import {
   categoryListQueryOptions,
   familyListQueryOptions,
+  organisationListQueryOptions,
   roadmapItemsQueryOptions,
-  roadmapKeys,
+  roadmapKeyTail,
+  roadmapKeysFor,
   roadmapListQueryOptions,
+  tenantQueryKey,
 } from "./roadmap-queries"
 
-describe("roadmapKeys", () => {
-  it("nests every roadmap key under the auth-scoped root", () => {
-    expect(roadmapKeys.all.slice(0, authScopedQueryKey.length)).toEqual(
-      authScopedQueryKey,
-    )
-    expect(roadmapKeys.list().slice(0, roadmapKeys.all.length)).toEqual(
-      roadmapKeys.all,
-    )
-    expect(
-      roadmapKeys.items("producta").slice(0, roadmapKeys.all.length),
-    ).toEqual(roadmapKeys.all)
+const sheetsKeys = roadmapKeysFor(null)
+
+describe("roadmapKeysFor", () => {
+  it("keeps the Sheets keys as they were, under the auth-scoped root", () => {
+    expect(sheetsKeys.all).toEqual([...authScopedQueryKey, "roadmaps"])
+    expect(sheetsKeys.list()).toEqual(["auth-scoped", "roadmaps", "list"])
+    expect(sheetsKeys.items("producta")).toEqual([
+      "auth-scoped",
+      "roadmaps",
+      "items",
+      "producta",
+    ])
+    expect(sheetsKeys.families()).toEqual([
+      "auth-scoped",
+      "roadmaps",
+      "families",
+    ])
+    expect(sheetsKeys.categories()).toEqual([
+      "auth-scoped",
+      "roadmaps",
+      "categories",
+    ])
+    expect(sheetsKeys.organisations()).toEqual([
+      "auth-scoped",
+      "roadmaps",
+      "organisations",
+    ])
   })
 
-  it("keys each roadmap's items apart from the list and each other", () => {
+  it.each([
+    ["the list", (keys: ReturnType<typeof roadmapKeysFor>) => keys.list()],
+    [
+      "one roadmap's items",
+      (keys: ReturnType<typeof roadmapKeysFor>) => keys.items("producta"),
+    ],
+    [
+      "the families",
+      (keys: ReturnType<typeof roadmapKeysFor>) => keys.families(),
+    ],
+    [
+      "the categories",
+      (keys: ReturnType<typeof roadmapKeysFor>) => keys.categories(),
+    ],
+    [
+      "the organisations",
+      (keys: ReturnType<typeof roadmapKeysFor>) => keys.organisations(),
+    ],
+  ])("puts %s under the tenant's root", (_name, keyOf) => {
+    const root = tenantQueryKey("dhcw")
+
+    expect(keyOf(roadmapKeysFor("dhcw")).slice(0, root.length)).toEqual(root)
+  })
+
+  it("keys each tenant's data apart from Sheets and from each other", () => {
     const keys = [
-      roadmapKeys.list(),
-      roadmapKeys.items("producta"),
-      roadmapKeys.items("productb"),
-      roadmapKeys.families(),
-      roadmapKeys.categories(),
+      sheetsKeys.list(),
+      roadmapKeysFor("dhcw").list(),
+      roadmapKeysFor("other").list(),
     ].map((key) => JSON.stringify(key))
 
-    expect(new Set(keys).size).toBe(5)
+    expect(new Set(keys).size).toBe(3)
+  })
+})
+
+describe("removing one tenant's cache", () => {
+  it.each([
+    ["Sheets", null, true],
+    ["another tenant", "other", true],
+    ["the removed tenant", "dhcw", false],
+  ])("leaves %s's data kept: %s", (_scope, tenantSlug, kept) => {
+    const queryClient = new QueryClient()
+    const keys = roadmapKeysFor(tenantSlug)
+    queryClient.setQueryData(keys.list(), ["roadmap"])
+    queryClient.setQueryData(keys.items("producta"), ["item"])
+
+    queryClient.removeQueries({ queryKey: tenantQueryKey("dhcw") })
+
+    expect(queryClient.getQueryData(keys.list())).toEqual(
+      kept ? ["roadmap"] : undefined,
+    )
+    expect(queryClient.getQueryData(keys.items("producta"))).toEqual(
+      kept ? ["item"] : undefined,
+    )
+  })
+})
+
+describe("roadmapKeyTail", () => {
+  it.each([
+    ["a Sheets list", sheetsKeys.list(), ["roadmaps", "list"]],
+    [
+      "a Sheets roadmap's items",
+      sheetsKeys.items("producta"),
+      ["roadmaps", "items", "producta"],
+    ],
+    ["a tenant's list", roadmapKeysFor("dhcw").list(), ["roadmaps", "list"]],
+    [
+      "a tenant's roadmap items",
+      roadmapKeysFor("dhcw").items("producta"),
+      ["roadmaps", "items", "producta"],
+    ],
+    [
+      "a key of another feature under the root",
+      ["auth-scoped", "families"],
+      undefined,
+    ],
+    ["a key outside the auth-scoped root", ["roadmaps", "list"], undefined],
+    [
+      "a tenant key that is not a roadmap's",
+      ["auth-scoped", "tenant", "dhcw", "other"],
+      undefined,
+    ],
+  ])("reads the tail of %s", (_name, key, tail) => {
+    expect(roadmapKeyTail(key)).toEqual(tail)
   })
 })
 
 describe("roadmapListQueryOptions", () => {
-  it("loads the list from the repository", async () => {
+  it("loads the list from the repository, under the keys given", async () => {
     const roadmaps = [createTestRoadmap("producta", "Product A roadmap")]
     const queryClient = new QueryClient()
+    const options = roadmapListQueryOptions(
+      createInMemoryRoadmapRepository(roadmaps),
+      roadmapKeysFor("dhcw"),
+    )
 
-    await expect(
-      queryClient.query(
-        roadmapListQueryOptions(createInMemoryRoadmapRepository(roadmaps)),
-      ),
-    ).resolves.toEqual(roadmaps)
+    expect(options.queryKey).toEqual(roadmapKeysFor("dhcw").list())
+    await expect(queryClient.query(options)).resolves.toEqual(roadmaps)
   })
 })
 
@@ -62,12 +156,14 @@ describe("roadmapItemsQueryOptions", () => {
     )
 
     await expect(
-      new QueryClient().query(roadmapItemsQueryOptions(repository, "producta")),
+      new QueryClient().query(
+        roadmapItemsQueryOptions(repository, sheetsKeys, "producta"),
+      ),
     ).resolves.toEqual(items)
   })
 })
 
-describe("the family and category list query options", () => {
+describe("the family, category and organisation query options", () => {
   it("load each list from the repository, or none without one", async () => {
     const roadmap = createTestRoadmap("producta", "Product A roadmap", {
       family: { en: "Single Record", cy: "Cofnod Sengl" },
@@ -84,7 +180,7 @@ describe("the family and category list query options", () => {
     const queryClient = new QueryClient()
 
     await expect(
-      queryClient.query(familyListQueryOptions(repository)),
+      queryClient.query(familyListQueryOptions(repository, sheetsKeys)),
     ).resolves.toEqual([
       {
         id: "fc29g5b9",
@@ -93,7 +189,10 @@ describe("the family and category list query options", () => {
       },
     ])
     await expect(
-      queryClient.query(categoryListQueryOptions(repository)),
+      queryClient.query(categoryListQueryOptions(repository, sheetsKeys)),
     ).resolves.toBeNull()
+    expect(
+      organisationListQueryOptions(repository, roadmapKeysFor("dhcw")).queryKey,
+    ).toEqual(roadmapKeysFor("dhcw").organisations())
   })
 })

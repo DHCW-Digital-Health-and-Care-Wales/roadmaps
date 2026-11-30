@@ -9,7 +9,7 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useReadBackOrHold, writeAnswer } from "../write-hold/hold-after-write"
-import { roadmapKeys } from "./roadmap-queries"
+import { useRoadmapKeys } from "../roadmap-scope"
 import { patchQueryData } from "./use-publish-roadmap-changes"
 
 /** The add's mutation key, so the dialog can tell one is under way. */
@@ -26,6 +26,7 @@ const ADD_ROADMAP_KEY = ["add-roadmap"] as const
 export function useAddRoadmap() {
   const repository = useRoadmapRepository()
   const queryClient = useQueryClient()
+  const keys = useRoadmapKeys()
   const readBackOrHold = useReadBackOrHold()
   return useMutation({
     mutationKey: ADD_ROADMAP_KEY,
@@ -34,19 +35,19 @@ export function useAddRoadmap() {
     onSuccess: (outcome) => {
       if (outcome.status === "added") {
         const { roadmap } = outcome
-        queryClient.removeQueries({ queryKey: roadmapKeys.items(roadmap.id) })
+        queryClient.removeQueries({ queryKey: keys.items(roadmap.id) })
         patchQueryData<readonly Roadmap[]>(
           queryClient,
-          roadmapKeys.list(),
+          keys.list(),
           (roadmaps) => [
             ...roadmaps.filter(({ id }) => id !== roadmap.id),
             roadmap,
           ],
         )
       } else if (outcome.status === "choice-not-listed") {
-        void queryClient.invalidateQueries({ queryKey: roadmapKeys.families() })
+        void queryClient.invalidateQueries({ queryKey: keys.families() })
         void queryClient.invalidateQueries({
-          queryKey: roadmapKeys.categories(),
+          queryKey: keys.categories(),
         })
       }
     },

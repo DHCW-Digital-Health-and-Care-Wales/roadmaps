@@ -10,12 +10,30 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as TenantSlugRouteImport } from './routes/$tenantSlug'
+import { Route as AccountRouteImport } from './routes/account'
 import { Route as FamiliesRouteImport } from './routes/families'
+import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as TenantSlugIndexRouteImport } from './routes/$tenantSlug/index'
+import { Route as TenantSlugFamiliesRouteImport } from './routes/$tenantSlug/families'
+import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as AuthSignedInRouteImport } from './routes/auth.signed-in'
 import { Route as RoadmapsRoadmapIdRouteImport } from './routes/roadmaps.$roadmapId'
+import { Route as TenantSlugRoadmapsRoadmapIdRouteImport } from './routes/$tenantSlug/roadmaps.$roadmapId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TenantSlugRoute = TenantSlugRouteImport.update({
+  id: '/$tenantSlug',
+  path: '/$tenantSlug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FamiliesRoute = FamiliesRouteImport.update({
@@ -23,39 +41,131 @@ const FamiliesRoute = FamiliesRouteImport.update({
   path: '/families',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TenantSlugIndexRoute = TenantSlugIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => TenantSlugRoute,
+} as any)
+const TenantSlugFamiliesRoute = TenantSlugFamiliesRouteImport.update({
+  id: '/families',
+  path: '/families',
+  getParentRoute: () => TenantSlugRoute,
+} as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthSignedInRoute = AuthSignedInRouteImport.update({
+  id: '/auth/signed-in',
+  path: '/auth/signed-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RoadmapsRoadmapIdRoute = RoadmapsRoadmapIdRouteImport.update({
   id: '/roadmaps/$roadmapId',
   path: '/roadmaps/$roadmapId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TenantSlugRoadmapsRoadmapIdRoute =
+  TenantSlugRoadmapsRoadmapIdRouteImport.update({
+    id: '/roadmaps/$roadmapId',
+    path: '/roadmaps/$roadmapId',
+    getParentRoute: () => TenantSlugRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$tenantSlug': typeof TenantSlugRouteWithChildren
+  '/account': typeof AccountRoute
   '/families': typeof FamiliesRoute
+  '/sign-in': typeof SignInRoute
+  '/$tenantSlug/families': typeof TenantSlugFamiliesRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/auth/signed-in': typeof AuthSignedInRoute
   '/roadmaps/$roadmapId': typeof RoadmapsRoadmapIdRoute
+  '/$tenantSlug/': typeof TenantSlugIndexRoute
+  '/$tenantSlug/roadmaps/$roadmapId': typeof TenantSlugRoadmapsRoadmapIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/families': typeof FamiliesRoute
+  '/sign-in': typeof SignInRoute
+  '/$tenantSlug/families': typeof TenantSlugFamiliesRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/auth/signed-in': typeof AuthSignedInRoute
   '/roadmaps/$roadmapId': typeof RoadmapsRoadmapIdRoute
+  '/$tenantSlug': typeof TenantSlugIndexRoute
+  '/$tenantSlug/roadmaps/$roadmapId': typeof TenantSlugRoadmapsRoadmapIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$tenantSlug': typeof TenantSlugRouteWithChildren
+  '/account': typeof AccountRoute
   '/families': typeof FamiliesRoute
+  '/sign-in': typeof SignInRoute
+  '/$tenantSlug/families': typeof TenantSlugFamiliesRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/auth/signed-in': typeof AuthSignedInRoute
   '/roadmaps/$roadmapId': typeof RoadmapsRoadmapIdRoute
+  '/$tenantSlug/': typeof TenantSlugIndexRoute
+  '/$tenantSlug/roadmaps/$roadmapId': typeof TenantSlugRoadmapsRoadmapIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/families' | '/roadmaps/$roadmapId'
+  fullPaths:
+    | '/'
+    | '/$tenantSlug'
+    | '/account'
+    | '/families'
+    | '/sign-in'
+    | '/$tenantSlug/families'
+    | '/auth/callback'
+    | '/auth/signed-in'
+    | '/roadmaps/$roadmapId'
+    | '/$tenantSlug/'
+    | '/$tenantSlug/roadmaps/$roadmapId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/families' | '/roadmaps/$roadmapId'
-  id: '__root__' | '/' | '/families' | '/roadmaps/$roadmapId'
+  to:
+    | '/'
+    | '/account'
+    | '/families'
+    | '/sign-in'
+    | '/$tenantSlug/families'
+    | '/auth/callback'
+    | '/auth/signed-in'
+    | '/roadmaps/$roadmapId'
+    | '/$tenantSlug'
+    | '/$tenantSlug/roadmaps/$roadmapId'
+  id:
+    | '__root__'
+    | '/'
+    | '/$tenantSlug'
+    | '/account'
+    | '/families'
+    | '/sign-in'
+    | '/$tenantSlug/families'
+    | '/auth/callback'
+    | '/auth/signed-in'
+    | '/roadmaps/$roadmapId'
+    | '/$tenantSlug/'
+    | '/$tenantSlug/roadmaps/$roadmapId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  TenantSlugRoute: typeof TenantSlugRouteWithChildren
+  AccountRoute: typeof AccountRoute
   FamiliesRoute: typeof FamiliesRoute
+  SignInRoute: typeof SignInRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
+  AuthSignedInRoute: typeof AuthSignedInRoute
   RoadmapsRoadmapIdRoute: typeof RoadmapsRoadmapIdRoute
 }
 
@@ -68,11 +178,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$tenantSlug': {
+      id: '/$tenantSlug'
+      path: '/$tenantSlug'
+      fullPath: '/$tenantSlug'
+      preLoaderRoute: typeof TenantSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/families': {
       id: '/families'
       path: '/families'
       fullPath: '/families'
       preLoaderRoute: typeof FamiliesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$tenantSlug/': {
+      id: '/$tenantSlug/'
+      path: '/'
+      fullPath: '/$tenantSlug/'
+      preLoaderRoute: typeof TenantSlugIndexRouteImport
+      parentRoute: typeof TenantSlugRoute
+    }
+    '/$tenantSlug/families': {
+      id: '/$tenantSlug/families'
+      path: '/families'
+      fullPath: '/$tenantSlug/families'
+      preLoaderRoute: typeof TenantSlugFamiliesRouteImport
+      parentRoute: typeof TenantSlugRoute
+    }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/signed-in': {
+      id: '/auth/signed-in'
+      path: '/auth/signed-in'
+      fullPath: '/auth/signed-in'
+      preLoaderRoute: typeof AuthSignedInRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/roadmaps/$roadmapId': {
@@ -82,12 +241,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RoadmapsRoadmapIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$tenantSlug/roadmaps/$roadmapId': {
+      id: '/$tenantSlug/roadmaps/$roadmapId'
+      path: '/roadmaps/$roadmapId'
+      fullPath: '/$tenantSlug/roadmaps/$roadmapId'
+      preLoaderRoute: typeof TenantSlugRoadmapsRoadmapIdRouteImport
+      parentRoute: typeof TenantSlugRoute
+    }
   }
 }
 
+interface TenantSlugRouteChildren {
+  TenantSlugFamiliesRoute: typeof TenantSlugFamiliesRoute
+  TenantSlugIndexRoute: typeof TenantSlugIndexRoute
+  TenantSlugRoadmapsRoadmapIdRoute: typeof TenantSlugRoadmapsRoadmapIdRoute
+}
+
+const TenantSlugRouteChildren: TenantSlugRouteChildren = {
+  TenantSlugFamiliesRoute: TenantSlugFamiliesRoute,
+  TenantSlugIndexRoute: TenantSlugIndexRoute,
+  TenantSlugRoadmapsRoadmapIdRoute: TenantSlugRoadmapsRoadmapIdRoute,
+}
+
+const TenantSlugRouteWithChildren = TenantSlugRoute._addFileChildren(
+  TenantSlugRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  TenantSlugRoute: TenantSlugRouteWithChildren,
+  AccountRoute: AccountRoute,
   FamiliesRoute: FamiliesRoute,
+  SignInRoute: SignInRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
+  AuthSignedInRoute: AuthSignedInRoute,
   RoadmapsRoadmapIdRoute: RoadmapsRoadmapIdRoute,
 }
 export const routeTree = rootRouteImport

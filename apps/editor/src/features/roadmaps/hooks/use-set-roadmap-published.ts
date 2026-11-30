@@ -8,7 +8,7 @@ import type { PublishedStateChange } from "@/domain/roadmap/published-state"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 
 import { useRoadmapRepository } from "../roadmap-repository-context"
-import { roadmapKeys } from "./roadmap-queries"
+import { useRoadmapKeys } from "../roadmap-scope"
 import {
   type CurrentText,
   patchQueryData,
@@ -37,13 +37,11 @@ export function useSetRoadmapPublished(
   const repository = useRoadmapRepository()
   const queryClient = useQueryClient()
   const roadmapId = loaded.id
+  const keys = useRoadmapKeys()
   const { readAgain, readBack } = useReadAgain(roadmapId)
   const replaceRoadmap = (replace: (roadmap: Roadmap) => Roadmap) => {
-    patchQueryData<readonly Roadmap[]>(
-      queryClient,
-      roadmapKeys.list(),
-      (roadmaps) =>
-        roadmaps.map((each) => (each.id === roadmapId ? replace(each) : each)),
+    patchQueryData<readonly Roadmap[]>(queryClient, keys.list(), (roadmaps) =>
+      roadmaps.map((each) => (each.id === roadmapId ? replace(each) : each)),
     )
   }
   const mutation = useMutation({
@@ -51,7 +49,7 @@ export function useSetRoadmapPublished(
     mutationFn: (change: PublishedStateChange) =>
       repository.setRoadmapPublished(loaded, change),
     retry: false,
-    onMutate: () => readBefore(queryClient, roadmapId),
+    onMutate: () => readBefore(queryClient, keys, roadmapId),
     onSuccess: (outcome, change, before) => {
       switch (outcome.status) {
         case "set":
@@ -65,6 +63,7 @@ export function useSetRoadmapPublished(
           break
         case "refused":
           showCurrentText(queryClient, {
+            keys,
             roadmapId,
             conflicts: outcome.conflicts,
             currentText,

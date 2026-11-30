@@ -9,6 +9,7 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { ContentText, WrittenText } from "../components/content-text"
 import { NotPublishedBadge } from "../components/not-published-badge"
 import { RoadmapSwatch } from "../components/roadmap-swatch"
+import { useWorkspaceLinks } from "../navigation/workspace-links"
 
 export interface FamilyEntryProps {
   family: Family
@@ -30,6 +31,7 @@ export function FamilyEntry({
   onChange,
 }: FamilyEntryProps) {
   const { t } = useTranslation()
+  const links = useWorkspaceLinks()
   return (
     <div className="flex items-stretch gap-3.5">
       <RoadmapSwatch colour={family.colour} />
@@ -74,8 +76,7 @@ export function FamilyEntry({
                 className="flex flex-wrap items-center gap-2"
               >
                 <Link
-                  to="/roadmaps/$roadmapId"
-                  params={{ roadmapId: roadmap.id }}
+                  {...links.roadmap(roadmap.id)}
                   className={textLinkClasses}
                 >
                   <ContentText value={roadmap.title} />

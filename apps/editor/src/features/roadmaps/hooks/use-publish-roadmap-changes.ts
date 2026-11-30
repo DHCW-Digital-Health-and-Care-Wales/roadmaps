@@ -12,8 +12,9 @@ import type { Conflict, RoadmapChanges } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 
 import { useRoadmapRepository } from "../roadmap-repository-context"
+import { useRoadmapKeys } from "../roadmap-scope"
 import { readBackAfterWrite, roadmapPageReads } from "../write-hold/read-back"
-import { roadmapKeys } from "./roadmap-queries"
+import type { RoadmapKeys } from "./roadmap-queries"
 import type { RoadmapLists } from "./use-roadmap-lists"
 
 /**
@@ -56,15 +57,17 @@ export function usePublishRoadmapChanges(
 ) {
   const repository = useRoadmapRepository()
   const queryClient = useQueryClient()
+  const keys = useRoadmapKeys()
   const { readAgain, readBack } = useReadAgain(roadmapId)
   const mutation = useMutation({
     mutationFn: (changes: RoadmapChanges) =>
       repository.publishRoadmapChanges(roadmapId, changes),
     retry: false,
-    onMutate: () => readBefore(queryClient, roadmapId),
+    onMutate: () => readBefore(queryClient, keys, roadmapId),
     onSuccess: (outcome, _changes, before) => {
       if (outcome.status === "refused" && currentText) {
         showCurrentText(queryClient, {
+          keys,
           roadmapId,
           conflicts: outcome.conflicts,
           currentText,
@@ -84,11 +87,13 @@ export function usePublishRoadmapChanges(
  */
 export function useReadAgain(roadmapId: string) {
   const queryClient = useQueryClient()
+  const keys = useRoadmapKeys()
   const readRef = useRef(true)
   return {
     readAgain: async () => {
       readRef.current = await readBackAfterWrite(
         queryClient,
+        keys,
         roadmapPageReads(roadmapId),
       )
     },
@@ -99,11 +104,12 @@ export function useReadAgain(roadmapId: string) {
 /** The roadmap list and the roadmap's items as cached now, before a publish. */
 export function readBefore(
   queryClient: QueryClient,
+  keys: RoadmapKeys,
   roadmapId: string,
 ): ReadBefore {
   return {
-    roadmaps: queryClient.getQueryData(roadmapKeys.list()),
-    items: queryClient.getQueryData(roadmapKeys.items(roadmapId)),
+    roadmaps: queryClient.getQueryData(keys.list()),
+    items: queryClient.getQueryData(keys.items(roadmapId)),
   }
 }
 
@@ -114,11 +120,13 @@ export function readBefore(
 export function showCurrentText(
   queryClient: QueryClient,
   {
+    keys,
     roadmapId,
     conflicts,
     currentText,
     before,
   }: {
+    keys: RoadmapKeys
     roadmapId: string
     conflicts: readonly Conflict[]
     currentText: CurrentText
@@ -128,18 +136,15 @@ export function showCurrentText(
   if (conflicts.some((conflict) => conflict.subject === "roadmap")) {
     const since = before.roadmaps?.find((each) => each.id === roadmapId)
     const lists: RoadmapLists = {
-      families: queryClient.getQueryData(roadmapKeys.families()),
-      categories: queryClient.getQueryData(roadmapKeys.categories()),
+      families: queryClient.getQueryData(keys.families()),
+      categories: queryClient.getQueryData(keys.categories()),
     }
-    patchQueryData<readonly Roadmap[]>(
-      queryClient,
-      roadmapKeys.list(),
-      (roadmaps) =>
-        roadmaps.map((each) =>
-          each.id === roadmapId
-            ? currentText.roadmap(each, conflicts, since, lists)
-            : each,
-        ),
+    patchQueryData<readonly Roadmap[]>(queryClient, keys.list(), (roadmaps) =>
+      roadmaps.map((each) =>
+        each.id === roadmapId
+          ? currentText.roadmap(each, conflicts, since, lists)
+          : each,
+      ),
     )
   }
   if (
@@ -147,7 +152,7 @@ export function showCurrentText(
   ) {
     patchQueryData<readonly RoadmapItem[]>(
       queryClient,
-      roadmapKeys.items(roadmapId),
+      keys.items(roadmapId),
       (items) => currentText.items(items, conflicts, before.items),
     )
   }

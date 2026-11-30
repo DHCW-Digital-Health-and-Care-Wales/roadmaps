@@ -11,6 +11,8 @@ import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import { AuthProvider } from "@/features/auth/auth-provider"
 import { ReconnectDialogProvider } from "@/features/auth/components/reconnect-dialog"
 import { SessionWarning } from "@/features/auth/components/session-warning"
+import type { HeldState } from "@/features/roadmaps/editing/held-state"
+import { HeldStateContext } from "@/features/roadmaps/editing/held-state-context"
 import { PendingChangesProvider } from "@/features/roadmaps/editing/pending-changes-provider"
 import { RoadmapRepositoryProvider } from "@/features/roadmaps/roadmap-repository-context"
 import { WriteHoldProvider } from "@/features/roadmaps/write-hold/write-hold-provider"
@@ -21,6 +23,8 @@ export interface AppServices {
   readonly queryClient: QueryClient
   readonly authClient: AuthClient
   readonly roadmapRepository: RoadmapRepository
+  /** The pending edits, the write hold and what else the tab holds for its session. */
+  readonly heldState: HeldState
   readonly appInfo: AppInfo
 }
 
@@ -49,14 +53,18 @@ export function AppProviders({ services, children }: AppProvidersProps) {
                 <RoadmapRepositoryProvider
                   repository={services.roadmapRepository}
                 >
-                  <PendingChangesProvider>
-                    <WriteHoldProvider>
-                      <AppInfoProvider info={services.appInfo}>
-                        {children}
-                      </AppInfoProvider>
-                      <SessionWarning />
-                    </WriteHoldProvider>
-                  </PendingChangesProvider>
+                  <HeldStateContext value={services.heldState}>
+                    <PendingChangesProvider
+                      store={services.heldState.pendingChanges}
+                    >
+                      <WriteHoldProvider store={services.heldState.writeHold}>
+                        <AppInfoProvider info={services.appInfo}>
+                          {children}
+                        </AppInfoProvider>
+                        <SessionWarning />
+                      </WriteHoldProvider>
+                    </PendingChangesProvider>
+                  </HeldStateContext>
                 </RoadmapRepositoryProvider>
               </ReconnectDialogProvider>
             </AuthProvider>

@@ -8,8 +8,10 @@ import { AppError } from "@/lib/errors"
 import { renderHookWithProviders } from "@/test/render-with-providers"
 import { connected } from "@/test/connected-state"
 
-import { roadmapKeys, roadmapListQueryOptions } from "./roadmap-queries"
+import { roadmapKeysFor, roadmapListQueryOptions } from "./roadmap-queries"
 import { useRoadmapItems } from "./use-roadmap-items"
+
+const roadmapKeys = roadmapKeysFor(null)
 
 const roadmaps = [createTestRoadmap("producta", "Product A roadmap")]
 const items = [
@@ -122,7 +124,7 @@ describe("useRoadmapItems", () => {
       () => useRoadmapItems("unknown"),
       { authState: connected, repository },
     )
-    await queryClient.query(roadmapListQueryOptions(repository))
+    await queryClient.query(roadmapListQueryOptions(repository, roadmapKeys))
     expect(listRoadmaps).toHaveBeenCalledOnce()
 
     await waitFor(() => {
@@ -140,7 +142,7 @@ describe("useRoadmapItems", () => {
       () => useRoadmapItems("producta"),
       { authState: connected, repository },
     )
-    await queryClient.query(roadmapListQueryOptions(repository))
+    await queryClient.query(roadmapListQueryOptions(repository, roadmapKeys))
 
     await waitFor(() => {
       expect(result.current.error).toMatchObject({ kind: "invalid-data" })

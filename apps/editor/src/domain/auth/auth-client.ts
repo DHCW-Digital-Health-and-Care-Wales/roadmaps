@@ -1,4 +1,4 @@
-import type { ApiSession } from "./api-session"
+import type { ApiSession, IdentityProvider } from "./api-session"
 
 /** Where the editor's data comes from, chosen at build time (`VITE_DATA_SOURCE`). */
 export type AuthMode = "sheets" | "api"
@@ -23,6 +23,11 @@ type AuthSessionCode =
   | "sign-out-failed"
   /** Someone else signed in in this browser, so this tab treats itself as signed out. */
   | "person-mismatch"
+  /**
+   * Sign out everywhere found this tab's session already ended, so it ended no other: the
+   * tab is signed out, the person's other sessions are not.
+   */
+  | "sign-out-all-incomplete"
 
 /**
  * Every auth error code. These are codes, never copy: the UI picks localised text for
@@ -58,6 +63,20 @@ export interface ApiConnectedState extends ConnectedState {
   readonly session: ApiSession
 }
 
+/** A session that has ended, or may have: its page stays on screen until a sign-in. */
+interface ExpiredState {
+  readonly status: "expired"
+  readonly lastError?: ExpiredLastError
+}
+
+/**
+ * An expired API session, still holding the session it was: the tab keeps its person,
+ * tenant and open work on screen until the same person signs in again (ADR-018 Option 15).
+ */
+interface ApiExpiredState extends ExpiredState {
+  readonly session: ApiSession
+}
+
 /**
  * The session as the UI sees it, in either mode. It never contains an access token: the
  * Sheets adapter keeps Google's to itself, and the API's session is an `HttpOnly` cookie.
@@ -66,17 +85,46 @@ export type AuthState =
   | { readonly status: "initializing" }
   | {
       readonly status: "ready"
-      readonly lastError?: AuthCancellationCode | "person-mismatch"
+      readonly lastError?:
+        AuthCancellationCode | "person-mismatch" | "sign-out-all-incomplete"
     }
   | { readonly status: "connecting" }
   | ConnectedState
   | ApiConnectedState
-  | { readonly status: "expired"; readonly lastError?: ExpiredLastError }
+  | ExpiredState
+  | ApiExpiredState
   | { readonly status: "error"; readonly error: AuthFailureCode }
 
 /** The API session a state holds: only an API mode `connected` state has one. */
 export function apiSessionOf(state: AuthState): ApiSession | null {
   return state.status === "connected" && "session" in state
+    ? state.session
+    : null
+}
+
+/** The startup session check couldn't answer: its Try again card stands for the page. */
+export function sessionCheckFailed(state: AuthState): boolean {
+  return state.status === "error" && state.error === "session-check-failed"
+}
+
+/**
+ * Nobody is signed in, as far as the tab can tell: signed out, or a sign-in that failed.
+ * A session check that couldn't answer is not this: it may yet find a session.
+ */
+export function isSignedOut(state: AuthState): boolean {
+  return (
+    state.status === "ready" ||
+    (state.status === "error" && !sessionCheckFailed(state))
+  )
+}
+
+/**
+ * The API session the tab holds on screen: a `connected` one, or the one an `expired`
+ * state kept. Its person, tenants and names; only `apiSessionOf` is a live session.
+ */
+export function heldApiSessionOf(state: AuthState): ApiSession | null {
+  return (state.status === "connected" || state.status === "expired") &&
+    "session" in state
     ? state.session
     : null
 }
@@ -115,8 +163,14 @@ export interface SheetsAuthClient extends AuthClientBase {
  */
 export interface ApiAuthClient extends AuthClientBase {
   readonly mode: "api"
-  /** Starts the sign-in, leaving the page for the provider's sign-in. */
-  readonly signIn: () => Promise<void>
+  /** The provider `signIn()` leaves for, fixed for the build. */
+  readonly provider: IdentityProvider
+  /**
+   * Starts the sign-in, leaving the page for the provider's sign-in. `returnPath`, a
+   * relative path the caller has validated, is where the API sends the tab back to once
+   * it is signed in; the API's default is `/`.
+   */
+  readonly signIn: (returnPath?: string) => Promise<void>
   /** Asks the API who is signed in, and moves to what it says. */
   readonly refreshSession: () => Promise<void>
   /** Extends a `connected` session's idle expiry. */

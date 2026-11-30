@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { AppServices } from "@/app/providers"
 import { apiSessionOf } from "@/domain/auth/auth-client"
+import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
+import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { authScopedQueryKey } from "@/features/auth/auth-scoped-queries"
+import { editRoadmap } from "@/features/roadmaps/editing/pending-changes"
 import { createTestMeResponse } from "@/infrastructure/roadmaps-api/testing/me-response"
 import { server } from "@/test/msw-server"
 
@@ -16,6 +19,7 @@ const me = createTestMeResponse()
 let services: AppServices | undefined
 
 afterEach(() => {
+  vi.useRealTimers()
   // Stops the client's timers and listeners, which the port does not name.
   const client: object | undefined = services?.authClient
   if (client && "dispose" in client && typeof client.dispose === "function") {
@@ -111,5 +115,96 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     expect(
       queryClient.getQueryData([...authScopedQueryKey, "roadmaps"]),
     ).toBeUndefined()
+  })
+
+  /** Something the tab holds for its session: a pending change and a write hold. */
+  function holdWork({ heldState }: AppServices) {
+    heldState.pendingChanges.update("producta", () =>
+      editRoadmap(NO_CHANGES, createTestRoadmap("producta", "Product A"), {
+        title: "Product A2",
+      }),
+    )
+    void heldState.writeHold.hold({
+      write: "publish",
+      landed: true,
+      reads: ["roadmaps"],
+    })
+  }
+
+  function expectLetGo({ heldState }: AppServices) {
+    expect(heldState.pendingChanges.getSnapshot().changes.size).toBe(0)
+    expect(heldState.writeHold.getSnapshot()).toBeNull()
+  }
+
+  it("lets go of the tab's work, unsent, when a call finds another person (STY-109 D10, TM-24)", async () => {
+    const composed = await composeSignedIn()
+    holdWork(composed)
+    server.use(
+      http.post("/api/v1/auth/extend", () =>
+        HttpResponse.json(
+          { detail: "d", code: "auth.person_mismatch", params: {} },
+          { status: 409 },
+        ),
+      ),
+    )
+
+    composed.authClient.connect()
+
+    await vi.waitFor(() => {
+      expect(composed.authClient.getSnapshot().status).toBe("ready")
+    })
+    expectLetGo(composed)
+    expect(composed.heldState.getSnapshot().notice).toEqual({
+      reason: "person-mismatch",
+      changesDiscarded: true,
+    })
+  })
+
+  it("lets go of the tab's work, unsent, when the tab comes back to another person (STY-109 D9, D10, TM-24)", async () => {
+    const composed = await composeSignedIn()
+    holdWork(composed)
+    server.use(
+      http.get("/api/v1/me", () =>
+        HttpResponse.json(
+          createTestMeResponse(Date.now(), {
+            personId: "0d9b2c11-5f3e-4a7d-8b21-7e6f5a4c3b20",
+          }),
+        ),
+      ),
+    )
+    vi.useFakeTimers({ now: Date.now() + 60_000, toFake: ["Date"] })
+
+    window.dispatchEvent(new FocusEvent("focus"))
+
+    await vi.waitFor(() => {
+      expect(composed.authClient.getSnapshot()).toEqual({
+        status: "ready",
+        lastError: "person-mismatch",
+      })
+    })
+    vi.useRealTimers()
+    expectLetGo(composed)
+    expect(composed.heldState.getSnapshot().notice).toEqual({
+      reason: "person-mismatch",
+      changesDiscarded: true,
+    })
+  })
+
+  it("lets go of the tab's work once a sign-out is confirmed, saying nothing more (STY-109 D10)", async () => {
+    const composed = await composeSignedIn()
+    holdWork(composed)
+    server.use(
+      http.post("/api/v1/auth/sign-out", () =>
+        HttpResponse.json({ status: "ok" }),
+      ),
+    )
+
+    composed.authClient.disconnect()
+
+    await vi.waitFor(() => {
+      expect(composed.authClient.getSnapshot()).toEqual({ status: "ready" })
+    })
+    expectLetGo(composed)
+    expect(composed.heldState.getSnapshot().notice).toBeNull()
   })
 })

@@ -22,6 +22,7 @@ import { useOrganisations } from "../hooks/use-organisations"
 import { useRoadmaps } from "../hooks/use-roadmaps"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
 import { useRoadmapRepository } from "../roadmap-repository-context"
+import { useRoadmapKeys } from "../roadmap-scope"
 
 const TITLE_ID = "families-title"
 
@@ -35,13 +36,15 @@ const TITLE_ID = "families-title"
 export function FamiliesPage() {
   const { t } = useTranslation()
   const repository = useRoadmapRepository()
-  const connected = useAuth().state.status === "connected"
+  const keys = useRoadmapKeys()
+  const { mode, state } = useAuth()
+  const connected = state.status === "connected"
   const roadmaps = useRoadmaps()
   const families = useQuery(
-    useEnabledWhileConnected(familyListQueryOptions(repository)),
+    useEnabledWhileConnected(familyListQueryOptions(repository, keys)),
   )
   const categories = useQuery(
-    useEnabledWhileConnected(categoryListQueryOptions(repository)),
+    useEnabledWhileConnected(categoryListQueryOptions(repository, keys)),
   )
   const organisations = useOrganisations()
   const queries = [roadmaps, families, categories, organisations]
@@ -85,7 +88,11 @@ export function FamiliesPage() {
         <StatusPanel
           icon={<LockKeyholeIcon />}
           title={t("roadmaps.families.title")}
-          description={t("roadmaps.families.connectPrompt")}
+          description={t(
+            mode === "api"
+              ? "roadmaps.families.connectPromptApi"
+              : "roadmaps.families.connectPrompt",
+          )}
           action={<ConnectButton />}
         />
       )

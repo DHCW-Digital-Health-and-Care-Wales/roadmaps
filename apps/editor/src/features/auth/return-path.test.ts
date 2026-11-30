@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest"
+
+import { returnPathOf, safeReturnPath, SIGNED_IN_PATH } from "./return-path"
+
+describe("safeReturnPath (STY-109 D7, D14)", () => {
+  it.each([
+    ["/", "/"],
+    ["/dhcw/", "/dhcw/"],
+    ["/dhcw/roadmaps/producta", "/dhcw/roadmaps/producta"],
+    ["/account", "/account"],
+    [SIGNED_IN_PATH, SIGNED_IN_PATH],
+    // A query is no part of where the tab goes back to (D14).
+    ["/dhcw/families?token=secret", "/dhcw/families"],
+    [`/${"a".repeat(511)}`, `/${"a".repeat(511)}`],
+  ])("keeps %j as %j", (raw, path) => {
+    expect(safeReturnPath(raw)).toBe(path)
+  })
+
+  it.each([
+    ["an absolute address", "https://evil.example/"],
+    ["a protocol-relative address", "//evil.example/"],
+    ["a backslash after the slash", "/\\evil.example/"],
+    ["a backslash anywhere", "/dhcw\\families"],
+    ["a script address", "javascript:alert(1)"],
+    ["a relative path", "dhcw/families"],
+    ["a fragment", "/dhcw#x"],
+    ["a space", "/dhcw families"],
+    ["a tab", "/dhcw\tfamilies"],
+    ["a line break", "/dhcw\n"],
+    ["a control character", "/dhcw\u0000"],
+    ["an invisible format character", "/dhcw\u200b"],
+    ["a non-breaking space", "/dhcw\u00a0"],
+    ["a path longer than 512 characters", `/${"a".repeat(512)}`],
+    ["the empty string", ""],
+    ["sign-in itself", "/sign-in"],
+    ["sign-in, with a query", "/sign-in?returnTo=%2Fsign-in"],
+    ["the callback", "/auth/callback"],
+    ["the callback, with a query", "/auth/callback?returnTo=%2F"],
+    ["a number", 42],
+    ["nothing", undefined],
+  ])("refuses %s, falling back to /", (_name, raw) => {
+    expect(safeReturnPath(raw)).toBe("/")
+  })
+})
+
+describe("returnPathOf (STY-109 D14)", () => {
+  it("is the pathname alone, never a query that holds a secret", () => {
+    const location = { pathname: "/dhcw/families", searchStr: "?token=x" }
+
+    expect(returnPathOf(location)).toBe("/dhcw/families")
+  })
+
+  it("refuses what safeReturnPath refuses", () => {
+    expect(returnPathOf({ pathname: "/sign-in" })).toBe("/")
+  })
+})

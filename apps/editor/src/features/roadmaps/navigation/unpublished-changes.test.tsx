@@ -11,12 +11,14 @@ import { connected } from "@/test/connected-state"
 import { matchMediaQueries } from "@/test/media-query"
 import { renderWithProviders } from "@/test/render-with-providers"
 
-import { roadmapKeys } from "../hooks/roadmap-queries"
+import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { AS_PLAIN_WORDS } from "../plain-words"
 import { holdCall } from "../testing/held-call"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { change } from "../testing/change-roadmap"
 import { editItemText } from "../testing/item-dialog"
+
+const roadmapKeys = roadmapKeysFor(null)
 
 // STY-055: which roadmaps have unpublished changes, from any page: a dot on each in the
 // shell's navigation and under "All roadmaps" how many (S1 to S4, D1, D3); the phone's

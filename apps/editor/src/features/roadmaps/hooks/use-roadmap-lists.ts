@@ -10,6 +10,7 @@ import {
   familyListQueryOptions,
   JOIN_READ,
 } from "./roadmap-queries"
+import { useRoadmapKeys } from "../roadmap-scope"
 
 /**
  * The family and category lists a roadmap's family and category are chosen from
@@ -33,11 +34,12 @@ type RoadmapListsReading = Readonly<Record<keyof RoadmapLists, boolean>>
 export function useRoadmapLists(needed: boolean) {
   const repository = useRoadmapRepository()
   const queryClient = useQueryClient()
+  const keys = useRoadmapKeys()
   const familyOptions = useEnabledWhileConnected(
-    familyListQueryOptions(repository),
+    familyListQueryOptions(repository, keys),
   )
   const categoryOptions = useEnabledWhileConnected(
-    categoryListQueryOptions(repository),
+    categoryListQueryOptions(repository, keys),
   )
   const families = useQuery({
     ...familyOptions,

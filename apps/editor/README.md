@@ -240,6 +240,7 @@ pnpm editor:build      # production build into apps/editor/dist/
 
 pnpm --filter @roadmaps/editor exec playwright install --with-deps chromium   # once per @playwright/test version
 pnpm editor:test:e2e  # builds, serves with vite preview on :4173 (a worktree's own port), fakes GIS + Sheets
+pnpm editor:test:e2e:api  # API mode: builds into dist-api, serves on :4175 (a worktree's EDITOR_API_PREVIEW_PORT), fakes the API
 ```
 
 The E2E suite is hermetic: Google's script and the Sheets API are faked in the browser,
@@ -249,7 +250,9 @@ its port (4173, or the worktree's `PREVIEW_PORT`) locally, so stop any stale
 `pnpm editor:preview` first. Live Google integration can
 only be checked by hand
 ([how](../../docs/operations/google-cloud-setup.md#check-it-against-the-real-google)). See `apps/editor/tests/e2e/AGENTS.md` for the
-fixtures.
+fixtures. API mode's suite (`tests/e2e/api/`) is hermetic in the same way, with the
+Roadmaps API and its sign-in provider faked in the browser, each answer checked against
+the API's generated schemas.
 
 ## Operations
 

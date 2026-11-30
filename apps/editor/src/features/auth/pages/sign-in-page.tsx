@@ -1,0 +1,202 @@
+import { Link, useNavigate } from "@tanstack/react-router"
+import { CircleAlertIcon, InfoIcon, LoaderCircleIcon } from "lucide-react"
+import { useId } from "react"
+import { useTranslation } from "react-i18next"
+
+import { DismissibleNotice } from "@/components/layout/dismissible-notice"
+import { textLinkClasses } from "@/components/layout/text-link-classes"
+import { Button } from "@/components/ui/button"
+
+import { GateCard } from "../components/gate-card"
+import { safeReturnPath } from "../return-path"
+import type { SignInSearch } from "../route-guards"
+import { useApiAuth } from "../use-api-auth"
+import { useAuth } from "../use-auth"
+
+/**
+ * What the API's `?error=` says, from a closed lookup (STY-109 D13): a refusal with a
+ * page of its own, a sign-in the person cancelled, or, for anything else (an unknown
+ * value never echoed), a sign-in that failed.
+ */
+type SignInOutcome =
+  | { readonly kind: "refused"; readonly refusal: Refusal }
+  | { readonly kind: "cancelled" }
+  | { readonly kind: "failed" }
+
+type Refusal = "notInvited" | "personDisabled" | "entraRequired"
+
+const refusals: Readonly<Record<string, Refusal>> = {
+  not_invited: "notInvited",
+  person_disabled: "personDisabled",
+  entra_required: "entraRequired",
+}
+
+function outcomeOf(error: string | undefined): SignInOutcome | null {
+  if (error === undefined) return null
+  if (error === "sign_in_cancelled") return { kind: "cancelled" }
+  const refusal = Object.hasOwn(refusals, error) ? refusals[error] : undefined
+  return refusal ? { kind: "refused", refusal } : { kind: "failed" }
+}
+
+export interface SignInPageProps {
+  search: SignInSearch
+}
+
+/**
+ * API mode's sign-in (STY-109 Design 2B, D11, D13): a centred card with the provider's
+ * button, a refusal's own card, or the card with a calm notice for a sign-in that failed
+ * or was cancelled. Signing in, or dismissing the notice, clears `?error=` from the URL.
+ */
+export function SignInPage({ search }: SignInPageProps) {
+  const outcome = outcomeOf(search.error)
+  return outcome?.kind === "refused" ? (
+    <RefusalCard refusal={outcome.refusal} search={search} />
+  ) : (
+    <SignInCard outcome={outcome} search={search} />
+  )
+}
+
+/** Signs in, coming back to `returnTo` once validated, after clearing `?error=`. */
+function useSignIn(search: SignInSearch): () => void {
+  const navigate = useNavigate()
+  const { signIn } = useApiAuth()
+  return () => {
+    if (search.error !== undefined) void clearError(navigate, search)
+    void signIn(
+      search.returnTo === undefined
+        ? undefined
+        : safeReturnPath(search.returnTo),
+    )
+  }
+}
+
+function clearError(
+  navigate: ReturnType<typeof useNavigate>,
+  search: SignInSearch,
+) {
+  return navigate({
+    to: "/sign-in",
+    search: { returnTo: search.returnTo },
+    replace: true,
+  })
+}
+
+interface SignInCardProps {
+  outcome: Exclude<SignInOutcome, { kind: "refused" }> | null
+  search: SignInSearch
+}
+
+function SignInCard({ outcome, search }: SignInCardProps) {
+  const { t } = useTranslation()
+  const { state } = useAuth()
+  const { provider } = useApiAuth()
+  const navigate = useNavigate()
+  const signIn = useSignIn(search)
+  const titleId = useId()
+  const busy = state.status === "connecting"
+
+  return (
+    <GateCard aria-labelledby={titleId}>
+      <h1 id={titleId} className="text-heading-l text-pretty">
+        {t("signIn.title")}
+      </h1>
+      <p className="text-pretty">{t("landing.tagline")}</p>
+      {outcome && (
+        <DismissibleNotice
+          role={outcome.kind === "failed" ? "alert" : "note"}
+          variant={outcome.kind === "failed" ? "destructive" : "info"}
+          Icon={outcome.kind === "failed" ? CircleAlertIcon : InfoIcon}
+          title={
+            outcome.kind === "failed" ? t("signIn.failed.title") : undefined
+          }
+          onDismiss={() => {
+            void clearError(navigate, search)
+          }}
+        >
+          {outcome.kind === "failed"
+            ? t("signIn.failed.description")
+            : t("signIn.cancelled")}
+        </DismissibleNotice>
+      )}
+      <Button
+        className="w-full"
+        disabled={busy}
+        focusableWhenDisabled
+        aria-busy={busy}
+        onClick={signIn}
+      >
+        {busy && (
+          <LoaderCircleIcon
+            data-icon="inline-start"
+            aria-hidden="true"
+            className="animate-spin"
+          />
+        )}
+        {t(`signIn.withProvider.${provider}`)}
+      </Button>
+      <p className="text-body-xs text-pretty text-muted-foreground">
+        {t("signIn.accessNote")}
+      </p>
+      <BackToRoadmaps search={search} />
+    </GateCard>
+  )
+}
+
+interface RefusalCardProps {
+  refusal: Refusal
+  search: SignInSearch
+}
+
+/**
+ * A refusal's own card (STY-109 D13): what happened and who can help. Only an uninvited
+ * person may try another account: Google always asks which (`STY-106` D10), while a
+ * disabled person or one who must use Microsoft would only be refused again.
+ */
+function RefusalCard({ refusal, search }: RefusalCardProps) {
+  const { t } = useTranslation()
+  const signIn = useSignIn(search)
+  const titleId = useId()
+
+  return (
+    <GateCard aria-labelledby={titleId}>
+      {refusal === "notInvited" && (
+        <p className="text-body-xs font-bold text-muted-foreground">
+          {t("signIn.notInvited.kicker")}
+        </p>
+      )}
+      <h1 id={titleId} className="text-heading-l text-pretty">
+        {t(`signIn.${refusal}.title`)}
+      </h1>
+      <p className="text-pretty">{t(`signIn.${refusal}.description`)}</p>
+      {refusal === "notInvited" && (
+        <Button className="w-full" onClick={signIn}>
+          {t("signIn.tryDifferentAccount")}
+        </Button>
+      )}
+      <p>
+        <Link
+          to="/sign-in"
+          search={{ returnTo: search.returnTo }}
+          className={textLinkClasses}
+        >
+          {t("signIn.backToSignIn")}
+        </Link>
+      </p>
+      <BackToRoadmaps search={search} />
+    </GateCard>
+  )
+}
+
+/** Already signed in, a refusal or failure to read leaves a way back (STY-109 D11). */
+function BackToRoadmaps({ search }: { search: SignInSearch }) {
+  const { t } = useTranslation()
+  const { state } = useAuth()
+  if (state.status !== "connected" || search.error === undefined) return null
+  return (
+    <p>
+      <Link to="/" className={textLinkClasses}>
+        {t("signIn.backToRoadmaps")}
+      </Link>
+    </p>
+  )
+}

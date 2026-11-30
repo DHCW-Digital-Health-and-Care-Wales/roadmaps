@@ -18,6 +18,8 @@ export interface NavigationSidebarProps {
   onResizeEnd: (width: number) => void
   /** The search at the start of the top row, before the fold button (STY-061 S8). */
   search: ReactNode
+  /** Above the top row: whose workspace this is, in API mode (STY-109 Design 1A). */
+  head?: ReactNode
   children: ReactNode
 }
 
@@ -38,6 +40,7 @@ export function NavigationSidebar({
   onResize,
   onResizeEnd,
   search,
+  head,
   children,
 }: NavigationSidebarProps) {
   const { t } = useTranslation()
@@ -49,6 +52,7 @@ export function NavigationSidebar({
       data-slot="navigation-sidebar"
       className="sticky top-0 z-41 flex h-svh w-(--navigation-width) shrink-0 flex-col self-start border-r border-sidebar-border bg-sidebar text-sidebar-foreground"
     >
+      {head}
       <NavigationLandmark
         rail={folded}
         top={

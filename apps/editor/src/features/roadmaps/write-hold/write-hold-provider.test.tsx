@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
+import { apiConnected } from "@/domain/auth/testing/test-api-session"
 import { connected } from "@/test/connected-state"
 import { renderHookWithProviders } from "@/test/render-with-providers"
 
@@ -53,5 +54,39 @@ describe("WriteHoldProvider", () => {
     expect(listFamilies).toHaveBeenCalled()
     expect(listRoadmaps).toHaveBeenCalledTimes(2)
     expect(ended).toEqual(["matched", "family"])
+  })
+
+  it("offers Sign in again in a new tab once an API session ends, keeping focus on it (STY-109 D12)", async () => {
+    const { result, authClient } = renderHookWithProviders(
+      () => useWriteHold(),
+      { authMode: "api", authState: apiConnected() },
+    )
+    act(() => {
+      void result.current({
+        write: "publish",
+        landed: true,
+        reads: ["roadmaps"],
+      })
+    })
+    const hold = await expectWriteHold("Your changes were published")
+    const refresh = within(hold).getByRole("button", { name: "Refresh" })
+    await waitFor(() => {
+      expect(refresh).toHaveFocus()
+    })
+
+    act(() => {
+      authClient.reportUnauthenticated()
+    })
+
+    expect(hold).toHaveTextContent("Sign in again to refresh your roadmaps.")
+    const link = within(hold).getByRole("link", {
+      name: "Sign in again (opens in a new tab)",
+    })
+    expect(
+      within(hold).queryByRole("button", { name: "Reconnect" }),
+    ).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(link).toHaveFocus()
+    })
   })
 })

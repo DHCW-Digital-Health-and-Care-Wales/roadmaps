@@ -29,6 +29,7 @@ import {
 } from "./navigation-link"
 import { useNavigationSearch } from "./navigation-search-context"
 import { roadmapInitials } from "./roadmap-initials"
+import { useWorkspaceLinks } from "./workspace-links"
 
 export interface RoadmapNavigationProps {
   form: NavigationForm
@@ -66,6 +67,7 @@ export function RoadmapNavigation({
   onOpenNavigation,
 }: RoadmapNavigationProps) {
   const { t } = useTranslation()
+  const links = useWorkspaceLinks()
   const search = useNavigationSearch()
   const groups = search.groups ?? []
   const rail = form === "rail"
@@ -95,8 +97,8 @@ export function RoadmapNavigation({
       <div>
         <ul className="flex flex-col gap-1">
           <NavigationLink
-            to="/"
-            // The router marks `/` current only there already: this says so.
+            {...links.home}
+            // The router marks home current only there already: this says so.
             activeOptions={{ exact: true }}
             rail={rail}
             name={t("roadmaps.navigation.all")}
@@ -143,7 +145,7 @@ export function RoadmapNavigation({
       )}
       <ul className="flex flex-col gap-1 border-t border-sidebar-border pt-3">
         <NavigationLink
-          to="/families"
+          {...links.families}
           rail={rail}
           name={t("roadmaps.familiesLink")}
           mark={{ icon: <GlobeIcon aria-hidden="true" /> }}
@@ -186,6 +188,7 @@ function RoadmapGroupLinks({
   onToggle,
 }: RoadmapGroupLinksProps) {
   const { t } = useTranslation()
+  const links = useWorkspaceLinks()
   const content = useContent()
   const groupName = useGroupName()
   const nameId = useId()
@@ -252,8 +255,7 @@ function RoadmapGroupLinks({
             return (
               <NavigationLink
                 key={roadmap.id}
-                to="/roadmaps/$roadmapId"
-                params={{ roadmapId: roadmap.id }}
+                {...links.roadmap(roadmap.id)}
                 rail={rail}
                 name={title}
                 nameLang={lang}
@@ -331,6 +333,7 @@ function UnpublishedTotal({
   onOpenNavigation,
 }: UnpublishedTotalProps) {
   const { t } = useTranslation()
+  const links = useWorkspaceLinks()
   const search = useNavigationSearch()
   if (count === 0) return null
   // Two or more roadmaps with changes, once the roadmaps are read, are to narrow to.
@@ -366,11 +369,7 @@ function UnpublishedTotal({
       ) : leadsTo === undefined ? (
         <NavigationText {...entry} />
       ) : (
-        <NavigationLink
-          to="/roadmaps/$roadmapId"
-          params={{ roadmapId: leadsTo }}
-          {...entry}
-        />
+        <NavigationLink {...links.roadmap(leadsTo)} {...entry} />
       )}
     </ul>
   )

@@ -13,7 +13,10 @@ if (!rootElement) {
 }
 
 const services = composeApp()
-const router = createAppRouter()
+const router = createAppRouter({
+  auth: services.authClient,
+  heldState: services.heldState,
+})
 
 createRoot(rootElement).render(
   <StrictMode>

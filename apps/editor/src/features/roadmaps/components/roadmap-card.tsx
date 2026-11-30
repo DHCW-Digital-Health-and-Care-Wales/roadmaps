@@ -17,6 +17,7 @@ import { ContentText } from "./content-text"
 import { ListMismatchBadges } from "./list-mismatch-badges"
 import { NotPublishedBadge } from "./not-published-badge"
 import { RoadmapSwatch } from "./roadmap-swatch"
+import { useWorkspaceLinks } from "../navigation/workspace-links"
 
 export interface RoadmapCardProps {
   roadmap: Roadmap
@@ -34,6 +35,7 @@ export interface RoadmapCardProps {
  */
 export function RoadmapCard({ roadmap }: RoadmapCardProps) {
   const { t } = useTranslation()
+  const links = useWorkspaceLinks()
   const language = useLanguage()
   const content = useContent()
   const id = useId()
@@ -80,8 +82,7 @@ export function RoadmapCard({ roadmap }: RoadmapCardProps) {
         {/* The link is the title alone, stretched over the whole card, so its name is the
             visible label (WCAG 2.5.3) and the rest of the card is its description. */}
         <Link
-          to="/roadmaps/$roadmapId"
-          params={{ roadmapId: roadmap.id }}
+          {...links.roadmap(roadmap.id)}
           title={title}
           aria-describedby={
             describedBy.length > 0 ? describedBy.join(" ") : undefined

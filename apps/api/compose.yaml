@@ -28,9 +28,14 @@ services:
           "--username=roadmaps",
           "--dbname=roadmaps",
         ]
-      interval: 1s
+      # Poll every 1s during start_period so `compose up --wait` returns as soon as
+      # PostgreSQL accepts TCP connections, then drop to 30s once healthy so idle
+      # worktree containers do not burn host CPU running pg_isready every second.
+      start_period: 30s
+      start_interval: 1s
+      interval: 30s
       timeout: 3s
-      retries: 30
+      retries: 3
 
 volumes:
   db-data:

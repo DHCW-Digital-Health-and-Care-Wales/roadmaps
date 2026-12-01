@@ -82,8 +82,7 @@ function symbolicLinks(files: readonly string[]): Map<string, string> {
   for (const file of files) {
     const absolute = join(ROOT, file)
     if (lstatSync(absolute).isSymbolicLink()) {
-      const target = posix.join(posix.dirname(file), readlinkSync(absolute))
-      links.set(file, posix.normalize(target))
+      links.set(file, posix.join(posix.dirname(file), readlinkSync(absolute)))
     }
   }
   return links

@@ -1,12 +1,15 @@
 import { LOWRI, expect, signInAs, test } from "./fixtures/test"
 
-// The pages the API cannot serve yet (CHO-061 S3): each says so, over the real API's
+// The parts the API cannot serve yet (CHO-061 S3): each says so, over the real API's
 // session. A story that moves one onto the API replaces its row with its journey.
 
 const PAGES = [
-  { name: "the roadmaps list", path: "./#/dhcw/" },
   { name: "the product families page", path: "./#/dhcw/families" },
-  { name: "a roadmap", path: "./#/dhcw/roadmaps/any" },
+  // Listed by the API, its items not yet (STY-117 D3).
+  {
+    name: "a roadmap's items",
+    path: "./#/dhcw/roadmaps/welsh-clinical-portal",
+  },
 ]
 
 for (const { name, path } of PAGES) {

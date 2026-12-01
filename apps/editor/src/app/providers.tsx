@@ -7,14 +7,16 @@ import { EditSurfaceProvider } from "@/components/edit-surface/edit-surface-prov
 import { AppInfoProvider, type AppInfo } from "@/components/layout/app-info"
 import { ThemeProvider } from "@/components/theme/theme-provider"
 import type { AuthClient } from "@/domain/auth/auth-client"
-import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import { AuthProvider } from "@/features/auth/auth-provider"
 import { ReconnectDialogProvider } from "@/features/auth/components/reconnect-dialog"
 import { SessionWarning } from "@/features/auth/components/session-warning"
 import type { HeldState } from "@/features/roadmaps/editing/held-state"
 import { HeldStateContext } from "@/features/roadmaps/editing/held-state-context"
 import { PendingChangesProvider } from "@/features/roadmaps/editing/pending-changes-provider"
-import { RoadmapRepositoryProvider } from "@/features/roadmaps/roadmap-repository-context"
+import {
+  RoadmapRepositoryProvider,
+  type RoadmapRepositoryFor,
+} from "@/features/roadmaps/roadmap-repository-context"
 import { WriteHoldProvider } from "@/features/roadmaps/write-hold/write-hold-provider"
 
 /** What the providers need: built by `composeApp()`, or by tests with fakes. */
@@ -22,7 +24,8 @@ export interface AppServices {
   readonly i18n: i18n
   readonly queryClient: QueryClient
   readonly authClient: AuthClient
-  readonly roadmapRepository: RoadmapRepository
+  /** The roadmap repository for the tab's scope: Sheets mode's, or a tenant's. */
+  readonly roadmapRepositoryFor: RoadmapRepositoryFor
   /** The pending edits, the write hold and what else the tab holds for its session. */
   readonly heldState: HeldState
   readonly appInfo: AppInfo
@@ -51,7 +54,7 @@ export function AppProviders({ services, children }: AppProvidersProps) {
             <AuthProvider client={services.authClient}>
               <ReconnectDialogProvider>
                 <RoadmapRepositoryProvider
-                  repository={services.roadmapRepository}
+                  repositoryFor={services.roadmapRepositoryFor}
                 >
                   <HeldStateContext value={services.heldState}>
                     <PendingChangesProvider

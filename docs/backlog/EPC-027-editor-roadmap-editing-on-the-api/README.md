@@ -1,8 +1,10 @@
 # EPC-027: Editor roadmap editing on the API — wiring roadmaps, drafts and role-aware editing
 
-- **Status**: Active — first story (`STY-117`) grilled (2026-11-30); remaining read-only,
-  list, editing and history stories await grilling
-- **Progress**: 0 of 1 terminal; next selectable: `STY-117`
+- **Status**: Needs grilling — `STY-117` done (2026-12-01); the split and order of the
+  remaining read-only, list, editing and history stories wait on the owner (Owner
+  decisions waiting)
+- **Progress**: 1 of 1 terminal; next selectable: none until the remaining stories are
+  grilled
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019
 
 ## Summary
@@ -43,7 +45,7 @@ Greenfield for the API-backed editor editing flows; audited on 2026-11-25:
 
 ## Design
 
-_Candidate scope for the remaining stories to be grilled (`STY-117` already covers
+_Candidate scope for the remaining stories to be grilled (`STY-117` covers
 tenant-bound `ApiRoadmapRepository.listRoadmaps` wiring and the full-stack seeded
 roadmaps journey):_
 
@@ -71,9 +73,9 @@ keeping the Sheets adapter unaffected until
 
 ## Stories
 
-| ID                                                                           | Story                                                              | Area                               | Depends on                      | State |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------- | ------------------------------- | ----- |
-| [STY-117](STY-117-editor-api-roadmaps-list-wiring-and-full-stack-journey.md) | Editor API-mode roadmaps list wiring and full-stack seeded journey | Infrastructure + Features/UI + E2E | `STY-116`, `STY-107`, `STY-109` |       |
+| ID                                                                                                                                 | Story                                                              | Area                               | Depends on                      | State |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------- | ------------------------------- | ----- |
+| [STY-117](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-117-editor-api-roadmaps-list-wiring-and-full-stack-journey.md) | Editor API-mode roadmaps list wiring and full-stack seeded journey | Infrastructure + Features/UI + E2E | `STY-116`, `STY-107`, `STY-109` | ✅    |
 
 ## Sequencing
 

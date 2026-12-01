@@ -106,10 +106,11 @@ options?)` seeds the fake with roadmaps, their items, and how a publish's write
    the data source: `VITE_DATA_SOURCE=api` (and `VITE_AUTH_PROVIDER`) in
    `apps/editor/src/app/config.ts`, with Sheets the default until the switch-over flips it.
 4. **Swap it in.** `composeApp` (`apps/editor/src/app/composition.ts`) already wires
-   `ApiAuthClient` and `ApiRoadmapRepository` in API mode (STY-107): the port holds no
+   `ApiAuthClient` and, per tenant, `ApiRoadmapRepository` in API mode (STY-107,
+   STY-117), whose `listRoadmaps` reads the API: the port holds no
    token, `connect()` posts the sign-in start and navigates to the address it returns, and
    the signed-in state comes from a "who am I" call. What remains is to replace
-   `ApiRoadmapRepository`'s stub methods (EPC-027), each calling the API through
+   `ApiRoadmapRepository`'s other stub methods (EPC-027), each calling the API through
    `createApiHttpClient`, which keeps the session in its `HttpOnly` cookie, so pass no
    token. ADR-018 also requires a state-changing request to name the person the editor believes is signed in. Whenever a tab holds a confirmed person, returning to focus, visibility or a back/forward-cache restore re-checks "who am I", and a confirmed sign-out, a different person or a removed URL tenant discards held forms unsent and drops that session's cached data (_Sessions_ and _The editor_; `STY-107` D10 & D13, `STY-109` S4 & D8–D10). In API mode the session warning (STY-017) and the reconnect flow (STY-057) already take the API's shape: "Stay signed in", and "Sign in again" in a new tab (STY-109). Owner-recorded DHCW cyber security sign-off of ADR-018's threat model (`STY-102`) gates any hosted deployment and the Google Workspace client or real data (Phase 1) and any hosted Entra registration, credential or issuer (Phase 2; ADR-018 _EPC-024 amendments_).
 5. **Copy.** Some strings name the spreadsheet or Google Sheets, because that is what

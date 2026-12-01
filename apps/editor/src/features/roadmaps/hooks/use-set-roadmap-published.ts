@@ -7,6 +7,7 @@ import {
 import type { PublishedStateChange } from "@/domain/roadmap/published-state"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 
+import { repositoryInScope } from "../repository-in-scope"
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useRoadmapKeys } from "../roadmap-scope"
 import {
@@ -47,7 +48,7 @@ export function useSetRoadmapPublished(
   const mutation = useMutation({
     mutationKey: setPublishedKey(roadmapId),
     mutationFn: (change: PublishedStateChange) =>
-      repository.setRoadmapPublished(loaded, change),
+      repositoryInScope(repository).setRoadmapPublished(loaded, change),
     retry: false,
     onMutate: () => readBefore(queryClient, keys, roadmapId),
     onSuccess: (outcome, change, before) => {

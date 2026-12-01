@@ -6,6 +6,7 @@ import type {
   FamilyOutcome,
 } from "@/domain/roadmap/family-changes"
 
+import { repositoryInScope } from "../repository-in-scope"
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useReadBackOrHold, writeAnswer } from "../write-hold/hold-after-write"
 
@@ -32,7 +33,8 @@ export function useAddFamily() {
   const repository = useRoadmapRepository()
   return useMutation({
     mutationKey: FAMILY_WRITE_KEY,
-    mutationFn: (input: FamilyInput) => repository.addFamily(input),
+    mutationFn: (input: FamilyInput) =>
+      repositoryInScope(repository).addFamily(input),
     retry: false,
     onSettled: useRereadAfterFamilyWrite(),
   })
@@ -43,7 +45,8 @@ export function useChangeFamily() {
   const repository = useRoadmapRepository()
   return useMutation({
     mutationKey: FAMILY_WRITE_KEY,
-    mutationFn: (edit: FamilyEdit) => repository.changeFamily(edit),
+    mutationFn: (edit: FamilyEdit) =>
+      repositoryInScope(repository).changeFamily(edit),
     retry: false,
     onSettled: useRereadAfterFamilyWrite(),
   })

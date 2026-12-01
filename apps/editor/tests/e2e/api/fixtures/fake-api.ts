@@ -2,11 +2,13 @@ import {
   zErrorResponse,
   zExtendSessionResponse,
   zMeResponse,
+  zRoadmapsResponse,
   zSignInStartRequest,
   zSignInStartResponse,
   zSignOutResponse,
   type ErrorCode,
   type MeResponse,
+  type RoadmapResponse,
 } from "@roadmaps/api-types"
 import type { BrowserContext, Request, Route } from "@playwright/test"
 
@@ -58,6 +60,104 @@ export const GARETH: FakePerson = {
 
 const PERSON_HEADER = "x-roadmaps-person-id"
 
+const SINGLE_RECORD = {
+  id: "c0ffee00-0000-4000-8000-000000000001",
+  name: { en: "Single Record", cy: "Cofnod Sengl" },
+  colour: "#12a3c9",
+}
+const MEDICINES = {
+  id: "c0ffee00-0000-4000-8000-000000000002",
+  name: { en: "Medicines & Diagnostics", cy: "Meddyginiaethau a Diagnosteg" },
+  colour: "#006747",
+}
+const PUBLIC_SERVICES = {
+  id: "c0ffee00-0000-4000-8000-000000000003",
+  name: {
+    en: "Digital Services for the Public",
+    cy: "Gwasanaethau Digidol Cyhoeddus",
+  },
+  colour: "#7b2d8e",
+}
+const PUBLIC_HEALTH = {
+  id: "c0ffee00-0000-4000-8000-000000000011",
+  name: { en: "Public Health & Apps", cy: "Iechyd y Cyhoedd ac Apiau" },
+}
+const COMMUNITY = {
+  id: "c0ffee00-0000-4000-8000-000000000012",
+  name: {
+    en: "GP & Community Services",
+    cy: "Meddygon Teulu a Gwasanaethau Cymunedol",
+  },
+}
+
+/** A roadmap as the API lists it, with nothing optional unless `roadmap` gives it. */
+function listed(
+  roadmap: Pick<RoadmapResponse, "id" | "slug" | "title"> &
+    Partial<RoadmapResponse>,
+): RoadmapResponse {
+  return {
+    shortName: roadmap.title.en,
+    revision: 1,
+    published: true,
+    family: null,
+    category: null,
+    statusLabel: null,
+    productLead: null,
+    lastUpdated: null,
+    vision: null,
+    serviceDescription: null,
+    ...roadmap,
+  }
+}
+
+/**
+ * DHCW's roadmaps, like the API's seeded ones (`apps/api/tools/seed/roadmaps.py`): in
+ * families and in none, published and not, Welsh beside English and English alone.
+ */
+export const DHCW_ROADMAPS: readonly RoadmapResponse[] = [
+  listed({
+    id: "c0ffee00-0000-4000-8000-000000000021",
+    slug: "choose-pharmacy",
+    title: { en: "Choose Pharmacy", cy: "Dewis Fferyllfa" },
+    published: false,
+    family: MEDICINES,
+    category: COMMUNITY,
+    statusLabel: { en: "In discovery", cy: "Yn y cyfnod darganfod" },
+    lastUpdated: "2025-01-14",
+  }),
+  listed({
+    id: "c0ffee00-0000-4000-8000-000000000022",
+    slug: "national-data-resource",
+    title: { en: "National Data Resource", cy: null },
+    published: false,
+  }),
+  listed({
+    id: "c0ffee00-0000-4000-8000-000000000023",
+    slug: "nhs-wales-app",
+    title: { en: "NHS Wales App", cy: "Ap GIG Cymru" },
+    family: PUBLIC_SERVICES,
+    category: PUBLIC_HEALTH,
+    statusLabel: { en: "Live", cy: "Byw" },
+    productLead: "Ffion Morgan",
+    lastUpdated: "2024-12-02",
+    vision: {
+      en: "Everyone in Wales can manage their health from their phone.",
+      cy: "Gall pawb yng Nghymru reoli eu hiechyd o'u ffôn.",
+    },
+    serviceDescription: {
+      en: "The national app for booking, prescriptions and records.",
+      cy: "Yr ap cenedlaethol ar gyfer apwyntiadau, presgripsiynau a chofnodion.",
+    },
+  }),
+  listed({
+    id: "c0ffee00-0000-4000-8000-000000000024",
+    slug: "welsh-clinical-portal",
+    title: { en: "Welsh Clinical Portal", cy: null },
+    family: SINGLE_RECORD,
+    category: COMMUNITY,
+  }),
+]
+
 /**
  * The Roadmaps API and its sign-in provider, faked in the browser for API mode's E2E
  * suite (STY-109 D20). One per browser context, so a tab it opens shares its session, as
@@ -75,6 +175,10 @@ export class FakeApi {
   nextRefusal: Refusal | null = null
   /** A session's idle limit, from each answer that sets it. */
   idleMs = 60 * MINUTE
+  /** Each tenant's roadmaps, by slug: the API's answer to a person who holds it. */
+  readonly roadmaps = new Map<string, readonly RoadmapResponse[]>([
+    ["dhcw", DHCW_ROADMAPS],
+  ])
   /** The `returnPath` each sign-in started with, in order. */
   readonly returnPaths: string[] = []
   readonly violations: string[] = []
@@ -153,10 +257,34 @@ export class FakeApi {
           this.signedIn = null
           return zSignOutResponse.parse({ status: "ok" })
         })
-      default:
+      default: {
+        const tenant = /^GET \/tenants\/([^/]+)\/roadmaps$/.exec(call)?.[1]
+        if (tenant !== undefined) {
+          return this.listRoadmaps(route, decodeURIComponent(tenant))
+        }
         this.violations.push(`${call}: not a route this suite fakes`)
         return refuse(route, 404, "request.not_found")
+      }
     }
+  }
+
+  /**
+   * A tenant's roadmaps (STY-116), to a person who holds it, as a signed-in GET: it
+   * asserts no person (D4).
+   */
+  private listRoadmaps(route: Route, tenantSlug: string): Promise<void> {
+    if (!this.signedIn) return refuse(route, 401, "auth.unauthenticated")
+    const held = this.me(this.signedIn).memberships.some(
+      (membership) => membership.tenantSlug === tenantSlug,
+    )
+    const roadmaps = this.roadmaps.get(tenantSlug)
+    if (!held || !roadmaps) {
+      this.violations.push(
+        `roadmaps read from a tenant not held: ${tenantSlug}`,
+      )
+      return refuse(route, 404, "request.not_found")
+    }
+    return route.fulfill({ json: zRoadmapsResponse.parse({ roadmaps }) })
   }
 
   private async startSignIn(route: Route, request: Request): Promise<void> {

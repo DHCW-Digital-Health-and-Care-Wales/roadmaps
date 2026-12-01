@@ -11,6 +11,7 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { Conflict, RoadmapChanges } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 
+import { repositoryInScope } from "../repository-in-scope"
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useRoadmapKeys } from "../roadmap-scope"
 import { readBackAfterWrite, roadmapPageReads } from "../write-hold/read-back"
@@ -61,7 +62,7 @@ export function usePublishRoadmapChanges(
   const { readAgain, readBack } = useReadAgain(roadmapId)
   const mutation = useMutation({
     mutationFn: (changes: RoadmapChanges) =>
-      repository.publishRoadmapChanges(roadmapId, changes),
+      repositoryInScope(repository).publishRoadmapChanges(roadmapId, changes),
     retry: false,
     onMutate: () => readBefore(queryClient, keys, roadmapId),
     onSuccess: (outcome, _changes, before) => {

@@ -1,9 +1,10 @@
 # STY-117: Editor API-mode roadmaps list wiring and full-stack seeded journey
 
-- **Status**: Proposed — grilled with the owner (2026-11-30); ready
+- **Status**: Done — `roadmapRepositoryFor(tenantSlug)` scoping, the API's
+  `listRoadmaps` and the seeded-roadmaps journey in both API E2E suites
 - **Type**: Feature + Refactor
 - **Area**: Infrastructure + Features/UI + E2E
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Depends on**: STY-116 (hard, must be on the default branch), STY-107 (hard, Done), STY-109 (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-017 §The contract with the editor, §STY-092 amendments, §STY-116 amendments; ADR-019 §Enforcement; ADR-020
 - **Suggested model**: Opus — refactors repository scoping across `composeApp` and `RoadmapRepositoryProvider` without leaking tenancy into `domain/`, wires the first real `ApiRoadmapRepository` read and updates both API E2E suites
@@ -88,10 +89,68 @@ Editor composition (`app/`), API roadmap adapter (`infrastructure/roadmaps-api/`
 - Audited at `44467dcb`: `WriteHoldContent` (`apps/editor/src/features/roadmaps/write-hold/write-hold-provider.tsx:80-84`) sits above the router and calls `useRoadmapRepository()`; with `roadmapRepositoryFor` held above the router, Sheets mode continues working unchanged and later API write stories simply store `tenantSlug` on the hold and call `roadmapRepositoryFor(held.tenantSlug)`.
 - `DisconnectQuestion` (`apps/editor/src/features/roadmaps/editing/disconnect-question.tsx:43`) mounts unconditionally in `RootLayout` and calls `useRoadmaps()` whenever `connected`; make sure `useRoadmapRepository()` / `useEnabledWhileConnected` handle `tenantSlug === null` cleanly without throwing during render or firing a request.
 - Existing tests that assert `listRoadmaps` rejects with `not-implemented` (`apps/editor/src/app/composition.test.ts`, `apps/editor/src/app/api-mode.test.tsx`, `apps/editor/src/infrastructure/roadmaps-api/api-roadmap-repository.test.ts`) will update to reflect the wired read.
-- Follow [EPC-024's delivery notes](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) (`createApiHttpClient` path encoding, `FakeApi` schema parity) and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
+- Follow [EPC-024's delivery notes](../../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) (`createApiHttpClient` path encoding, `FakeApi` schema parity) and [Replacing Google Sheets](../../../operations/replacing-google-sheets.md).
 
 ## Out of scope
 
 - Wiring `listFamilies`, `listCategories`, `listOrganisations`, `listRoadmapItems`, or any write method on `ApiRoadmapRepository` (later `EPC-027` stories once `EPC-026` adds their endpoints).
 - Viewer read-only UI gating (`roadmaps:create` permission check on "Add a roadmap") and hiding/disabling edit controls on `RoadmapDetailPage` (later `EPC-027` stories).
-- Multi-tenant switcher UX ([EPC-030](../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md)).
+- Multi-tenant switcher UX ([EPC-030](../../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md)).
+
+## Delivery
+
+### Departures
+
+- **Test order** (agent): `ApiRoadmapRepository.listRoadmaps`'s tests and the
+  composition's per-tenant wiring tests were written first and observed failing. The
+  scope-reading `useRoadmapRepository()` was drafted with its tests, which were then shown
+  failing against the previous module. The app-level wiring tests
+  (`apps/editor/src/app/api-mode.test.tsx`) and the colour case followed the code, each
+  shown failing by breaking the condition it holds.
+- **Where the scope has no repository** (agent): `useRoadmapRepository()` returns
+  `RoadmapRepository | null`, so a hook above the router or outside a tenant (the
+  disconnect question, the write hold) renders without throwing. The query option builders
+  and the write hooks take the nullable repository and resolve it inside the call through
+  `repositoryInScope`, which fails that call, never the render; `useEnabledWhileConnected`
+  keeps reads disabled, so no read reaches it.
+- **A family colour outside the domain's format** (agent): S2 maps
+  `roadmap.family?.colour ?? null`; the adapter also maps a colour that is not lower-case
+  `#rrggbb` to `null`, as `Roadmap.colour` promises, though the API's families hold only
+  that format.
+- **The generated schema** (agent, D4): S2's `zRoadmapsListResponse` is
+  `zRoadmapsResponse`.
+- **The full-stack specs** (agent, routine path drift): the seeded-roadmaps journey is
+  its own spec, `apps/editor/tests/e2e/full-stack/seeded-roadmaps.spec.ts`;
+  `not-available.spec.ts` keeps the families row and opens a seeded roadmap
+  (`welsh-clinical-portal`) for its items row (D3).
+
+### Contract for dependents
+
+- `AppServices.roadmapRepositoryFor(tenantSlug)` (`RoadmapRepositoryFor`,
+  `apps/editor/src/features/roadmaps/roadmap-repository-context.tsx`): Sheets mode's one
+  repository for every scope; in API mode one `ApiRoadmapRepository` per tenant slug, kept
+  for the tab's life, and `null` for no tenant. `useRoadmapRepository()` reads it for
+  `RoadmapScopeContext`, the scope `useRoadmapKeys()` keys by, and is `null` outside a
+  tenant. Tests pass `repositoryFor` to `renderWithProviders`, or `repository` for every
+  scope.
+- The write hold sits above the router, outside `RoadmapScopeContext`, so in API mode it
+  has no repository: the first write the API serves stores its tenant on the hold and
+  reads through that tenant's repository and keys.
+- `ApiRoadmapRepository({ http, tenantSlug })` builds each path under
+  `/tenants/{encodeURIComponent(tenantSlug)}`. A listed roadmap's `id` is its slug and its
+  `itemsLocation` its UUID, so `listRoadmapItems(roadmapId)` and the write methods
+  receive the slug.
+- `describeRoadmapRepositoryContract` does not run against the API adapter yet: it needs
+  the methods that are still stubs (`docs/operations/replacing-google-sheets.md`, step 2).
+- `FakeApi` (`apps/editor/tests/e2e/api/fixtures/fake-api.ts`) answers
+  `GET /tenants/{tenantSlug}/roadmaps` from its `roadmaps` map (DHCW's `DHCW_ROADMAPS` by
+  default) to a person who holds the tenant, and records any other tenant as a violation.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1       | `apps/editor/src/features/roadmaps/roadmap-repository-context.test.tsx` (the scope's repository, following the scope, `null` without throwing); `apps/editor/src/app/composition.test.ts` (`reads every scope from the one spreadsheet's repository`, `reads each tenant's roadmaps from that tenant's one repository, and none outside a tenant`); `apps/editor/src/app/api-mode.test.tsx` (`reads another tenant's roadmaps from that tenant once the tab moves to it`, observed failing with the scope read pinned to one tenant; `reads no roadmaps for a person with no tenant`, observed failing without the scope check in `useEnabledWhileConnected`); `apps/editor/src/features/roadmaps/repository-in-scope.test.ts` |
+| S2       | `apps/editor/src/infrastructure/roadmaps-api/api-roadmap-repository.test.ts` (`ApiRoadmapRepository.listRoadmaps`: the mapping, nulls and English alone, the colour, order and an empty list, the encoded tenant segment, a slug that would leave its path, the refusal, contract and network failures, cancellation; the 10 stubbed methods and their cancellation)                                                                                                                                                                                                                                                                                                                                                           |
+| S3       | `apps/editor/src/app/api-mode.test.tsx` (`API mode's roadmaps, read from the tenant`: the page and navigation by family, Welsh with English fallback, a listed roadmap's page with its items not available yet, an unlisted one not found, the families page); the page's grouping, counts and badges stay held by `roadmaps-page.test.tsx`                                                                                                                                                                                                                                                                                                                                                                                    |
+| S4       | `apps/editor/tests/e2e/full-stack/seeded-roadmaps.spec.ts`; `apps/editor/tests/e2e/full-stack/not-available.spec.ts`; `pnpm editor:test:e2e:api` with no violations, observed recording `GET /tenants/dhcw/roadmaps` as one when `FakeApi` did not answer it                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |

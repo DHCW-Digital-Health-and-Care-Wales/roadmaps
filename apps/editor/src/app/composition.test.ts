@@ -9,6 +9,7 @@ import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { authScopedQueryKey } from "@/features/auth/auth-scoped-queries"
 import { editRoadmap } from "@/features/roadmaps/editing/pending-changes"
 import { createTestMeResponse } from "@/infrastructure/roadmaps-api/testing/me-response"
+import { createTestRoadmapResponse } from "@/infrastructure/roadmaps-api/testing/roadmap-response"
 import { server } from "@/test/msw-server"
 
 import { composeApp } from "./composition"
@@ -40,6 +41,19 @@ describe("composeApp, Google Sheets mode (S1, S2)", () => {
     expect(services.authClient.mode).toBe("sheets")
     expect(services.authClient).not.toHaveProperty("getAccessToken")
   })
+
+  it("reads every scope from the one spreadsheet's repository (STY-117 S1)", () => {
+    services = composeApp(
+      parseConfig({
+        VITE_GOOGLE_CLIENT_ID: "123-abc.apps.googleusercontent.com",
+        VITE_GOOGLE_SPREADSHEET_ID: "sheet-1",
+      }),
+    )
+    const { roadmapRepositoryFor } = services
+
+    expect(roadmapRepositoryFor(null)).not.toBeNull()
+    expect(roadmapRepositoryFor("dhcw")).toBe(roadmapRepositoryFor(null))
+  })
 })
 
 describe("composeApp, API mode (S1, D8, D13)", () => {
@@ -60,14 +74,38 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     return services
   }
 
-  it("wires the API's client and the stub repository on the editor's origin", async () => {
-    const { authClient, roadmapRepository } = await composeSignedIn()
+  it("wires the API's client on the editor's origin", async () => {
+    const { authClient } = await composeSignedIn()
 
     expect(authClient.mode).toBe("api")
     expect(apiSessionOf(authClient.getSnapshot())?.personId).toBe(me.personId)
-    await expect(roadmapRepository.listRoadmaps()).rejects.toMatchObject({
-      kind: "not-implemented",
-    })
+  })
+
+  it("reads each tenant's roadmaps from that tenant's one repository, and none outside a tenant (STY-117 S1)", async () => {
+    server.use(
+      http.get("/api/v1/tenants/:tenantSlug/roadmaps", ({ params }) =>
+        HttpResponse.json({
+          roadmaps: [
+            createTestRoadmapResponse({
+              slug: `${String(params.tenantSlug)}-roadmap`,
+            }),
+          ],
+        }),
+      ),
+    )
+    const { roadmapRepositoryFor } = await composeSignedIn()
+    const dhcw = roadmapRepositoryFor("dhcw")
+    const cwmAur = roadmapRepositoryFor("cwm-aur")
+
+    expect(roadmapRepositoryFor(null)).toBeNull()
+    expect(roadmapRepositoryFor("dhcw")).toBe(dhcw)
+    expect(cwmAur).not.toBe(dhcw)
+    expect((await dhcw?.listRoadmaps())?.map(({ id }) => id)).toEqual([
+      "dhcw-roadmap",
+    ])
+    expect((await cwmAur?.listRoadmaps())?.map(({ id }) => id)).toEqual([
+      "cwm-aur-roadmap",
+    ])
   })
 
   it("asserts the confirmed person, and signs the tab out, dropping its data, when the API finds another", async () => {

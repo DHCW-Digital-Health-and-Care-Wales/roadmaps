@@ -7,6 +7,7 @@ import {
 import type { NewRoadmapInput } from "@/domain/roadmap/new-roadmap"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 
+import { repositoryInScope } from "../repository-in-scope"
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useReadBackOrHold, writeAnswer } from "../write-hold/hold-after-write"
 import { useRoadmapKeys } from "../roadmap-scope"
@@ -30,7 +31,8 @@ export function useAddRoadmap() {
   const readBackOrHold = useReadBackOrHold()
   return useMutation({
     mutationKey: ADD_ROADMAP_KEY,
-    mutationFn: (input: NewRoadmapInput) => repository.addRoadmap(input),
+    mutationFn: (input: NewRoadmapInput) =>
+      repositoryInScope(repository).addRoadmap(input),
     retry: false,
     onSuccess: (outcome) => {
       if (outcome.status === "added") {

@@ -287,6 +287,12 @@ test("on the smallest pinned screen, a removal question about an item with a ver
 /** The popup's 1px border, which clips, and the ring's 3px outline, drawn inside it. */
 const RING_CLEARANCE = 1 + 3
 
+/** A pinned header's padding, top and bottom, before its inset (`pt-6`, `pb-4`). */
+const HEADER_PADDING = 24 + 16
+
+/** The share of the screen's height a pinned header may take (`max-h-[40dvh]`). */
+const HEADER_SHARE = 0.4
+
 test("on the smallest pinned screen, a keyboard user reaches and scrolls the header a very long title makes scroll, its ring whole (CHO-026 S1)", async ({
   page,
 }) => {
@@ -334,11 +340,11 @@ test("on a pinned screen, a header a few pixels taller than its two fifths stays
     )
   })
 
-  // A window whose two fifths leave the header, with its pinned padding of 24px and
-  // 16px, 3px over: the inset that shows its ring must not make it fit.
+  // A window whose two fifths leave the header, with its padding, 3px over: the inset
+  // that shows its ring must not make it fit.
   await page.setViewportSize({
     width: 640,
-    height: Math.round((content + 24 + 16 - 3) / 0.4),
+    height: Math.round((content + HEADER_PADDING - 3) / HEADER_SHARE),
   })
 
   const states = await header.evaluate(async (element) => {

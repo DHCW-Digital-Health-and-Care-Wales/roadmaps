@@ -160,13 +160,13 @@ const DialogHeaderTitleContext = React.createContext<
  * The pinned popup clips the ring's outline at its top and sides, so a header that scrolls
  * stands 3px inside them: as much less top padding and height, so its text, its foot and
  * the point at which it scrolls stay where they were (a change there would make it stop
- * and start scrolling as it measured itself). Its ring shows whole.
+ * and start scrolling as it measured itself). Its ring shows whole. It takes no `ref`:
+ * its own measures it.
  */
 function DialogHeader({
   className,
   children,
   ...props
-  // Its own ref measures it: a caller's would replace it.
 }: Omit<React.ComponentProps<"div">, "ref">) {
   const headerRef = React.useRef<HTMLDivElement>(null)
   const [titleId, setTitleId] = React.useState<string>()

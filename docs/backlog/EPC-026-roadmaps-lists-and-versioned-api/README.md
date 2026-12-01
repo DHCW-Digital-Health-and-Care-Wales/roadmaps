@@ -1,8 +1,10 @@
 # EPC-026: Roadmaps, lists and versioned API — the full data model behind the API
 
-- **Status**: Active — `STY-115` done (2026-12-01) and `STY-116` grilled and ready
-  (2026-11-30); remaining list, item, editing and history stories await grilling
-- **Progress**: 1 of 2 terminal; next selectable: `STY-116`
+- **Status**: Needs grilling — `STY-115` and `STY-116` done (2026-12-01); the split and
+  order of the remaining list, item, editing and history stories wait on the owner (Owner
+  decisions waiting)
+- **Progress**: 2 of 2 terminal; next selectable: none until the remaining stories are
+  grilled
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -83,7 +85,7 @@ authorisation and error-envelope contracts of
 | ID                                                                                                                                            | Story                                                                             | Area | Depends on                      | State |
 | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ---- | ------------------------------- | ----- |
 | [STY-115](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-115-tenant-families-and-categories-schema-lists-change-sets-and-seeder.md) | Tenant families and categories schema, lists change sets and deterministic seeder | API  | `STY-103`, `STY-093`            | ✅    |
-| [STY-116](STY-116-roadmaps-schema-roadmap-change-sets-seeder-and-roadmaps-list-api.md)                                                        | Roadmaps schema, roadmap change sets, seeded roadmaps and roadmaps list API       | API  | `STY-115`, `STY-105`, `STY-106` |       |
+| [STY-116](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-116-roadmaps-schema-roadmap-change-sets-seeder-and-roadmaps-list-api.md)   | Roadmaps schema, roadmap change sets, seeded roadmaps and roadmaps list API       | API  | `STY-115`, `STY-105`, `STY-106` | ✅    |
 
 ## Sequencing
 

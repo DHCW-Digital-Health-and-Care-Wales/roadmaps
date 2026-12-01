@@ -6,7 +6,8 @@ zero raw tokens in DB or structured logs, CLI stdout summary), S4 (non-superuser
 refusal before mutation, direct env/Cloud Run guard enforcement and `PGHOSTADDR`
 pinning on the ORM engine), and S5 (reusable factories and real `roadmaps_app` RLS); and
 STY-115 S4 (each tenant's bilingual families and categories in a signed-off lists change
-set, identical across runs).
+set, identical across runs); and STY-116 S3 (each tenant's bilingual roadmaps, each in
+change sets of its own, imported by the seed and saved or retired by a member).
 """
 
 import json
@@ -43,6 +44,7 @@ from roadmaps_api.models import (
     Membership,
     Person,
     PlatformAuditLog,
+    Roadmap,
     Role,
     RolePermission,
     SignInTransaction,
@@ -106,6 +108,7 @@ ORM_MODELS: tuple[type[Base], ...] = (
     PlatformAuditLog,
     Family,
     Category,
+    Roadmap,
 )
 ALL_SEEDED_MODELS = (*ORM_MODELS, ChangeSet, ChangeSummary, ChangeSetSignoff)
 PENDING_TOKEN_PATTERN = re.compile(r"<\s*([^>\s]+)\s*>\s+token=([A-Za-z0-9_-]+)")
@@ -150,7 +153,7 @@ def _snapshot_database(connection: psycopg.Connection) -> _DatabaseSnapshot:
         " FROM public.change_sets AS cs"
         " LEFT JOIN public.change_set_signoffs AS s"
         "   ON s.tenant_id = cs.tenant_id AND s.change_set_id = cs.id"
-        " ORDER BY cs.tenant_id, cs.scope, cs.revision"
+        " ORDER BY cs.tenant_id, cs.scope, cs.scope_id NULLS FIRST, cs.revision"
     ).fetchall()
     change_sets = [
         _ChangeSetRow(domain_columns=row[:-1], is_signed_off=bool(row[-1]))
@@ -158,13 +161,13 @@ def _snapshot_database(connection: psycopg.Connection) -> _DatabaseSnapshot:
     ]
 
     summaries = connection.execute(
-        "SELECT cs.tenant_id, cs.revision, sm.entity_type, sm.entity_id,"
-        " sm.action, sm.field, sm.old_value, sm.new_value"
+        "SELECT cs.tenant_id, cs.scope, cs.scope_id, cs.revision, sm.entity_type,"
+        " sm.entity_id, sm.action, sm.field, sm.old_value, sm.new_value"
         " FROM public.change_summaries AS sm"
         " JOIN public.change_sets AS cs"
         "   ON cs.tenant_id = sm.tenant_id AND cs.id = sm.change_set_id"
-        " ORDER BY cs.tenant_id, cs.revision, sm.entity_type, sm.entity_id,"
-        "   sm.action, coalesce(sm.field, '')"
+        " ORDER BY cs.tenant_id, cs.scope, cs.scope_id NULLS FIRST, cs.revision,"
+        "   sm.entity_type, sm.entity_id, sm.action, coalesce(sm.field, '')"
     ).fetchall()
     return _DatabaseSnapshot(orm_rows=orm_rows, change_sets=change_sets, summaries=summaries)
 
@@ -358,6 +361,99 @@ def test_seed_writes_each_tenant_s_bilingual_lists_in_one_signed_off_lists_chang
         DHCW_SLUG: 6,
         CWM_AUR_SLUG: 6,
     }
+
+
+@pytest.mark.usefixtures("database_url")
+def test_seed_writes_each_tenant_s_bilingual_roadmaps_through_roadmap_change_sets(
+    worker_database: str,
+) -> None:
+    result = run_seed(harness.admin_url(worker_database), now=FIXED_NOW, environ=SEED_ENV)
+    persona = {p.key: p.id for p in result.personas}
+
+    with harness.admin_session(worker_database) as session:
+        slugs: dict[str, set[str]] = {}
+        for tenant in result.tenants:
+            roadmaps = session.scalars(
+                select(Roadmap).where(Roadmap.tenant_id == tenant.id).order_by(Roadmap.slug)
+            ).all()
+            active = [r for r in roadmaps if r.retired_at is None]
+            slugs[tenant.slug] = {r.slug for r in roadmaps}
+            retired = [r for r in roadmaps if r.retired_at is not None]
+            assert len(retired) == 1, tenant.slug
+            # A tenant's roadmaps sit in its own families and categories.
+            assert {r.family_id for r in roadmaps if r.family_id} <= set(
+                session.scalars(select(Family.id).where(Family.tenant_id == tenant.id))
+            )
+            assert {r.category_id for r in roadmaps if r.category_id} <= set(
+                session.scalars(select(Category.id).where(Category.tenant_id == tenant.id))
+            )
+
+            change_sets = session.scalars(
+                select(ChangeSet)
+                .where(ChangeSet.tenant_id == tenant.id, ChangeSet.scope == "roadmap")
+                .order_by(ChangeSet.scope_id, ChangeSet.revision)
+            ).all()
+            assert all(
+                session.get(ChangeSetSignoff, (tenant.id, cs.id)) is not None for cs in change_sets
+            )
+            # Every roadmap was imported by the seed at revision 1...
+            imports = {cs.scope_id for cs in change_sets if cs.revision == 1}
+            assert imports == {r.id for r in roadmaps}
+            assert {
+                (cs.kind, cs.actor_kind, cs.actor_person_id, cs.actor_ref)
+                for cs in change_sets
+                if cs.revision == 1
+            } == {("import", "system", None, "seed")}
+            # ...then saved or retired by a member, the row at its last change set's revision.
+            later = [
+                (cs.scope_id, cs.kind, cs.actor_kind, cs.actor_person_id)
+                for cs in change_sets
+                if cs.revision > 1
+            ]
+            assert ("retire", "person") in {(kind, actor) for _id, kind, actor, _p in later}
+            assert retired[0].id in {rid for rid, kind, _a, _p in later if kind == "retire"}
+            last_revision = {cs.scope_id: cs.revision for cs in change_sets}
+            assert {r.id: r.revision for r in roadmaps} == last_revision
+            summaries = session.execute(
+                select(ChangeSummary.entity_type, ChangeSummary.action)
+                .join(ChangeSet, ChangeSet.id == ChangeSummary.change_set_id)
+                .where(ChangeSet.tenant_id == tenant.id, ChangeSet.scope == "roadmap")
+            ).all()
+            assert summaries.count(("roadmap", "added")) == len(roadmaps)
+            assert {entity for entity, _action in summaries} == {"roadmap"}
+
+            if tenant.slug == DHCW_SLUG:
+                assert len(active) in {5, 6}
+                assert {r.published for r in active} == {True, False}
+                assert None in {r.family_id for r in active}
+                assert len({r.family_id for r in active if r.family_id}) == 3
+                assert None in {r.title_cy for r in active}
+                assert any(r.title_cy for r in active)
+                for column in (
+                    "category_id",
+                    "status_label_en",
+                    "product_lead",
+                    "last_updated",
+                    "vision_en",
+                    "service_description_en",
+                ):
+                    assert {getattr(r, column) is None for r in active} == {True, False}, column
+                assert (
+                    "save",
+                    "person",
+                    persona["dhcw_product_lead"],
+                ) in {(kind, actor, person) for _id, kind, actor, person in later}
+                assert any(
+                    kind == "retire" and person == persona["dhcw_admin_primary"]
+                    for _id, kind, _actor, person in later
+                )
+            else:
+                assert len(active) in {2, 3}
+                assert any(
+                    kind == "retire" and person == persona["cwm_aur_admin"]
+                    for _id, kind, _actor, person in later
+                )
+    assert not slugs[DHCW_SLUG] & slugs[CWM_AUR_SLUG]
 
 
 @pytest.mark.usefixtures("database_url")
@@ -883,6 +979,7 @@ def test_seeded_rows_satisfy_app_rls_isolation(
         assert set(session.scalars(select(ChangeSummary.tenant_id))) == {dhcw.id}
         assert set(session.scalars(select(Family.tenant_id))) == {dhcw.id}
         assert set(session.scalars(select(Category.tenant_id))) == {dhcw.id}
+        assert set(session.scalars(select(Roadmap.tenant_id))) == {dhcw.id}
 
         dhcw_people = set(session.scalars(select(Person.id)))
         assert {dhcw_admin.id, multi_tenant.id, dhcw_ended.id} <= dhcw_people

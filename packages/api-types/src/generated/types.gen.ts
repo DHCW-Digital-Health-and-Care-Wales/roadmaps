@@ -50,6 +50,25 @@ export type ExtendSessionResponse = {
 export type IdentityProvider = 'google' | 'entra' | 'local_mock';
 
 /**
+ * LocalisedTextResponse
+ *
+ * Bilingual text: English always, Welsh beside it or null (ADR-017 _STY-116 amendments_).
+ *
+ * An optional bilingual field is `LocalisedTextResponse | None` as a whole, so Welsh
+ * without English cannot be sent.
+ */
+export type LocalisedTextResponse = {
+    /**
+     * Cy
+     */
+    cy: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
  * MeIdentityResponse
  */
 export type MeIdentityResponse = {
@@ -170,6 +189,84 @@ export type OidcProviderId = 'google' | 'local_mock';
  * Permission
  */
 export type Permission = 'roadmaps:create' | 'roadmaps:edit' | 'roadmaps:edit-any' | 'roadmaps:publish' | 'tags:edit' | 'lists:edit' | 'members:manage' | 'assignments:manage' | 'content:redact' | 'tenant:settings';
+
+/**
+ * RoadmapCategoryResponse
+ */
+export type RoadmapCategoryResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    name: LocalisedTextResponse;
+};
+
+/**
+ * RoadmapFamilyResponse
+ */
+export type RoadmapFamilyResponse = {
+    /**
+     * Colour
+     */
+    colour: string;
+    /**
+     * Id
+     */
+    id: string;
+    name: LocalisedTextResponse;
+};
+
+/**
+ * RoadmapResponse
+ *
+ * A roadmap in a list; it has no colour of its own, its family's is used (D3).
+ */
+export type RoadmapResponse = {
+    category: RoadmapCategoryResponse | null;
+    family: RoadmapFamilyResponse | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Lastupdated
+     */
+    lastUpdated: string | null;
+    /**
+     * Productlead
+     */
+    productLead: string | null;
+    /**
+     * Published
+     */
+    published: boolean;
+    /**
+     * Revision
+     */
+    revision: number;
+    serviceDescription: LocalisedTextResponse | null;
+    /**
+     * Shortname
+     */
+    shortName: string;
+    /**
+     * Slug
+     */
+    slug: string;
+    statusLabel: LocalisedTextResponse | null;
+    title: LocalisedTextResponse;
+    vision: LocalisedTextResponse | null;
+};
+
+/**
+ * RoadmapsResponse
+ */
+export type RoadmapsResponse = {
+    /**
+     * Roadmaps
+     */
+    roadmaps: Array<RoadmapResponse>;
+};
 
 /**
  * SignInStartRequest
@@ -328,3 +425,21 @@ export type GetMeApiV1MeGetResponses = {
 };
 
 export type GetMeApiV1MeGetResponse = GetMeApiV1MeGetResponses[keyof GetMeApiV1MeGetResponses];
+
+export type ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/roadmaps';
+};
+
+export type ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapsResponse;
+};
+
+export type ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetResponse = ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetResponses[keyof ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetResponses];

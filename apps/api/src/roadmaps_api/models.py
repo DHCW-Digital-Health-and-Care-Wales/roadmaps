@@ -1,4 +1,4 @@
-"""SQLAlchemy models for tenancy, people, identities, access, tenant lists and history.
+"""SQLAlchemy models for tenancy, people, identities, access, lists, roadmaps and history.
 
 Every constraint and index takes its name from `NAMING_CONVENTION` (ADR-017 _Schema
 conventions_, STY-091 D18), and every relationship uses `lazy="raise"`. `SoftEndMixin`
@@ -6,13 +6,15 @@ marks tables whose rows soft-end via `ended_at` and are filtered by default in
 `database.create_sessions` (STY-103 D8, D11).
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Final
 from uuid import UUID
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -488,6 +490,15 @@ class ChangeSet(Base):
         CheckConstraint("note IS NULL OR btrim(note) <> ''", name="note_non_blank"),
         Index("ix_change_sets_opened_xid", "opened_xid"),
         Index("ix_change_sets_tenant_id_scope_revision", "tenant_id", "scope", "revision"),
+        # One change set per revision of a roadmap (STY-116 D11).
+        Index(
+            "uq_change_sets_roadmap_revision",
+            "tenant_id",
+            "scope_id",
+            "revision",
+            unique=True,
+            postgresql_where=text("scope = 'roadmap'"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=UUIDV7_DEFAULT)
@@ -666,6 +677,104 @@ class Category(_TenantListEntry, Base):
 
     __tablename__ = "categories"
     __table_args__ = _tenant_list_table_args("categories")
+
+
+ROADMAP_SLUG_PATTERN: Final = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
+ROADMAP_SHORT_NAME_MAX_LENGTH: Final = 100
+# Optional bilingual fields: Welsh only beside English (STY-116 S1).
+_OPTIONAL_BILINGUAL_FIELDS: Final = ("status_label", "vision", "service_description")
+
+
+def _optional_bilingual_checks() -> tuple[CheckConstraint, ...]:
+    return tuple(
+        check
+        for field in _OPTIONAL_BILINGUAL_FIELDS
+        for check in (
+            CheckConstraint(
+                f"{field}_en IS NULL OR btrim({field}_en) <> ''", name=f"{field}_en_non_blank"
+            ),
+            CheckConstraint(
+                f"{field}_cy IS NULL OR ({field}_en IS NOT NULL AND btrim({field}_cy) <> '')",
+                name=f"{field}_cy_needs_en",
+            ),
+        )
+    )
+
+
+class Roadmap(Base):
+    """A tenant's roadmap, with its family's colour and no colour of its own (STY-116 D3).
+
+    A roadmap is retired, never deleted; its slug stays reserved within its tenant across
+    active and retired roadmaps, and neither it nor the short name changes (STY-116 D10).
+    `revision` is written only by the `'roadmap'` change set that opens on it (STY-116 D6).
+    `published` is interim until `publications` lands (ADR-015 _STY-115 and STY-116
+    amendments_).
+    """
+
+    __tablename__ = "roadmaps"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_roadmaps_tenant_id_id"),
+        UniqueConstraint("tenant_id", "slug", name="uq_roadmaps_tenant_id_slug"),
+        ForeignKeyConstraint(
+            ["tenant_id", "family_id"],
+            ["families.tenant_id", "families.id"],
+            ondelete="RESTRICT",
+            name="fk_roadmaps_tenant_id_family_id_families",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "category_id"],
+            ["categories.tenant_id", "categories.id"],
+            ondelete="RESTRICT",
+            name="fk_roadmaps_tenant_id_category_id_categories",
+        ),
+        CheckConstraint("btrim(short_name) <> ''", name="short_name_non_blank"),
+        CheckConstraint(
+            f"char_length(short_name) <= {ROADMAP_SHORT_NAME_MAX_LENGTH}",
+            name="short_name_max_length",
+        ),
+        CheckConstraint(f"slug ~ '{ROADMAP_SLUG_PATTERN}'", name="slug_format"),
+        CheckConstraint("btrim(title_en) <> ''", name="title_en_non_blank"),
+        CheckConstraint("title_cy IS NULL OR btrim(title_cy) <> ''", name="title_cy_non_blank"),
+        *_optional_bilingual_checks(),
+        CheckConstraint(
+            "product_lead IS NULL OR btrim(product_lead) <> ''", name="product_lead_non_blank"
+        ),
+        CheckConstraint("revision >= 1", name="revision_positive"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=UUIDV7_DEFAULT)
+    tenant_id: Mapped[UUID] = mapped_column(
+        Uuid,
+        ForeignKey("tenants.id", ondelete="RESTRICT", name="fk_roadmaps_tenant_id_tenants"),
+        nullable=False,
+    )
+    short_name: Mapped[str] = mapped_column(Text, nullable=False)
+    slug: Mapped[str] = mapped_column(Text, nullable=False)
+    title_en: Mapped[str] = mapped_column(Text, nullable=False)
+    title_cy: Mapped[str | None] = mapped_column(Text, nullable=True)
+    published: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    family_id: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)
+    category_id: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)
+    status_label_en: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status_label_cy: Mapped[str | None] = mapped_column(Text, nullable=True)
+    product_lead: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_updated: Mapped[date | None] = mapped_column(Date, nullable=True)
+    vision_en: Mapped[str | None] = mapped_column(Text, nullable=True)
+    vision_cy: Mapped[str | None] = mapped_column(Text, nullable=True)
+    service_description_en: Mapped[str | None] = mapped_column(Text, nullable=True)
+    service_description_cy: Mapped[str | None] = mapped_column(Text, nullable=True)
+    revision: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    # Read-only: a writer sets `family_id` and `category_id`; the joins hold the tenant.
+    family: Mapped[Family | None] = relationship(lazy="raise", viewonly=True)
+    category: Mapped[Category | None] = relationship(lazy="raise", viewonly=True)
 
 
 class AuthSession(Base):

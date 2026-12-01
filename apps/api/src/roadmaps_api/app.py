@@ -15,7 +15,7 @@ from roadmaps_api.errors import register_error_handlers
 from roadmaps_api.identity import OidcClient, build_provider_configs
 from roadmaps_api.middleware import RequestContext
 from roadmaps_api.migrations import latest_revision
-from roadmaps_api.openapi import document_refusals
+from roadmaps_api.openapi import shape_openapi_document
 from roadmaps_api.routes import api_v1, probes
 from roadmaps_api.services.sessions import SessionService
 from roadmaps_api.settings import Settings, SettingsError, load_settings
@@ -94,7 +94,7 @@ def create_app(settings: Settings, *, span_exporter: SpanExporter | None = None)
     app.include_router(probes.router)
     app.include_router(api_v1.router)
     verify_app_routes(app)
-    document_refusals(app)
+    shape_openapi_document(app)
     # Added innermost first: a request meets RequestContext, then the Host allow-list,
     # then the body limit. Both answer in Starlette's plain text, not the envelope
     # (ADR-017 _Errors_). The limit counts a body as a route reads it: no route gets more

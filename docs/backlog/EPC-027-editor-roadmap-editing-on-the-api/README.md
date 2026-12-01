@@ -2,7 +2,7 @@
 
 - **Status**: Active — first story (`STY-117`) grilled (2026-11-30); remaining read-only,
   list, editing and history stories await grilling
-- **Progress**: 0 of 1 terminal; next selectable: none (`STY-117` blocked on `EPC-026`'s `STY-116`)
+- **Progress**: 0 of 1 terminal; next selectable: `STY-117`
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019
 
 ## Summary

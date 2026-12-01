@@ -3,7 +3,8 @@
 from fastapi import APIRouter
 
 from roadmaps_api.authz import PolicyAPIRoute
-from roadmaps_api.routes import auth
+from roadmaps_api.routes import auth, roadmaps
 
 router = APIRouter(prefix="/api/v1", route_class=PolicyAPIRoute)
 router.include_router(auth.router)
+router.include_router(roadmaps.router, prefix="/tenants/{tenantSlug}")

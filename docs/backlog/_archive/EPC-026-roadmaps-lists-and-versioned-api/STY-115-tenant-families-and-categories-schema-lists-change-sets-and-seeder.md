@@ -80,7 +80,7 @@ API database schema, ORM models, `lists`-scope change-set repository helpers, de
 
 - `tags` and `organisations` tables, and `GET`/`POST`/`PATCH` HTTP endpoints for tenant lists (later `EPC-026` stories).
 - `snapshots` table and commit-built JSONB list snapshots (deferred by D2 and `ADR-015` _STY-115 and STY-116 amendments_; required before any write route lands in `EPC-026`).
-- `roadmaps` table and `GET /api/v1/tenants/{tenantSlug}/roadmaps` ([STY-116](../../EPC-026-roadmaps-lists-and-versioned-api/STY-116-roadmaps-schema-roadmap-change-sets-seeder-and-roadmaps-list-api.md)).
+- `roadmaps` table and `GET /api/v1/tenants/{tenantSlug}/roadmaps` ([STY-116](STY-116-roadmaps-schema-roadmap-change-sets-seeder-and-roadmaps-list-api.md)).
 
 ## Delivery
 

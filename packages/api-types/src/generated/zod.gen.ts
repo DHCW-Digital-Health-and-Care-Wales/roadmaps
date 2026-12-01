@@ -51,6 +51,19 @@ export const zIdentityProvider = z.enum([
 ]);
 
 /**
+ * LocalisedTextResponse
+ *
+ * Bilingual text: English always, Welsh beside it or null (ADR-017 _STY-116 amendments_).
+ *
+ * An optional bilingual field is `LocalisedTextResponse | None` as a whole, so Welsh
+ * without English cannot be sent.
+ */
+export const zLocalisedTextResponse = z.object({
+    cy: z.nullable(z.string()),
+    en: z.string()
+});
+
+/**
  * MeIdentityResponse
  */
 export const zMeIdentityResponse = z.object({
@@ -127,6 +140,51 @@ export const zMeResponse = z.object({
 });
 
 /**
+ * RoadmapCategoryResponse
+ */
+export const zRoadmapCategoryResponse = z.object({
+    id: z.uuid(),
+    name: zLocalisedTextResponse
+});
+
+/**
+ * RoadmapFamilyResponse
+ */
+export const zRoadmapFamilyResponse = z.object({
+    colour: z.string(),
+    id: z.uuid(),
+    name: zLocalisedTextResponse
+});
+
+/**
+ * RoadmapResponse
+ *
+ * A roadmap in a list; it has no colour of its own, its family's is used (D3).
+ */
+export const zRoadmapResponse = z.object({
+    category: z.nullable(zRoadmapCategoryResponse),
+    family: z.nullable(zRoadmapFamilyResponse),
+    id: z.uuid(),
+    lastUpdated: z.nullable(z.iso.date()),
+    productLead: z.nullable(z.string()),
+    published: z.boolean(),
+    revision: z.int(),
+    serviceDescription: z.nullable(zLocalisedTextResponse),
+    shortName: z.string(),
+    slug: z.string(),
+    statusLabel: z.nullable(zLocalisedTextResponse),
+    title: zLocalisedTextResponse,
+    vision: z.nullable(zLocalisedTextResponse)
+});
+
+/**
+ * RoadmapsResponse
+ */
+export const zRoadmapsResponse = z.object({
+    roadmaps: z.array(zRoadmapResponse)
+});
+
+/**
  * SignInStartRequest
  */
 export const zSignInStartRequest = z.object({
@@ -185,3 +243,12 @@ export const zSignOutAllApiV1AuthSignOutAllPostResponse = zSignOutResponse;
  * Successful Response
  */
 export const zGetMeApiV1MeGetResponse = zMeResponse;
+
+export const zListRoadmapsApiV1TenantsTenantSlugRoadmapsGetPath = z.object({
+    tenantSlug: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zListRoadmapsApiV1TenantsTenantSlugRoadmapsGetResponse = zRoadmapsResponse;

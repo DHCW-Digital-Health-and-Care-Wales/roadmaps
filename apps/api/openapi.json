@@ -73,6 +73,32 @@
         "title": "IdentityProvider",
         "type": "string"
       },
+      "LocalisedTextResponse": {
+        "description": "Bilingual text: English always, Welsh beside it or null (ADR-017 _STY-116 amendments_).\n\nAn optional bilingual field is `LocalisedTextResponse | None` as a whole, so Welsh\nwithout English cannot be sent.",
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en",
+          "cy"
+        ],
+        "title": "LocalisedTextResponse",
+        "type": "object"
+      },
       "MeIdentityResponse": {
         "properties": {
           "email": {
@@ -287,6 +313,182 @@
         ],
         "title": "Permission",
         "type": "string"
+      },
+      "RoadmapCategoryResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "RoadmapCategoryResponse",
+        "type": "object"
+      },
+      "RoadmapFamilyResponse": {
+        "properties": {
+          "colour": {
+            "title": "Colour",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "colour"
+        ],
+        "title": "RoadmapFamilyResponse",
+        "type": "object"
+      },
+      "RoadmapResponse": {
+        "description": "A roadmap in a list; it has no colour of its own, its family's is used (D3).",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoadmapCategoryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "family": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoadmapFamilyResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lastUpdated": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastupdated"
+          },
+          "productLead": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Productlead"
+          },
+          "published": {
+            "title": "Published",
+            "type": "boolean"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "serviceDescription": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shortName": {
+            "title": "Shortname",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "statusLabel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          },
+          "vision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "shortName",
+          "title",
+          "published",
+          "family",
+          "category",
+          "statusLabel",
+          "productLead",
+          "lastUpdated",
+          "vision",
+          "serviceDescription",
+          "revision"
+        ],
+        "title": "RoadmapResponse",
+        "type": "object"
+      },
+      "RoadmapsResponse": {
+        "properties": {
+          "roadmaps": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapResponse"
+            },
+            "title": "Roadmaps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "roadmaps"
+        ],
+        "title": "RoadmapsResponse",
+        "type": "object"
       },
       "SignInStartRequest": {
         "additionalProperties": false,
@@ -539,6 +741,35 @@
           }
         },
         "summary": "Get Me"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/roadmaps": {
+      "get": {
+        "description": "Returns the tenant's active roadmaps, ordered by slug.",
+        "operationId": "list_roadmaps_api_v1_tenants__tenantSlug__roadmaps_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Roadmaps"
       }
     }
   }

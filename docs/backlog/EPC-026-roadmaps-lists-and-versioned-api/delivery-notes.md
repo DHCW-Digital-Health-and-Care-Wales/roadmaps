@@ -10,12 +10,28 @@ What agents delivering or reviewing this epic's stories need, beside
   (`STY-115`).
 - **Until `snapshots` lands, no route, import, job or data fix writes lists or roadmaps**
   (`ADR-015` _STY-115 and STY-116 amendments_): review holds that rule, not the database,
-  since `roadmaps_app` writes lists through its person-scoped routines. For lists only,
-  `STY-115` D7 also narrowed the internal routines to `list_change` with no grantee; a
-  later scope takes its kinds and grants from its own scenarios.
+  since `roadmaps_app` writes lists and roadmaps through its person-scoped routines.
+  `STY-115` D7 and `STY-116` D8 also narrowed each scope's routines to the kinds its
+  scenarios use, with no grantee for the internal ones; a later story widens them from
+  its own scenarios.
 - **The lists write-route story bounds and normalises names at its wire model**: the
   database's non-blank check uses `btrim`, which strips only spaces, and sets no length.
 - **A new change-set scope's repository subclasses `ChangeSetRepository`**
   (`apps/api/src/roadmaps_api/repositories/change_set.py`) with its open and sign-off
-  statements, and its seed helper sits beside `system_lists_change_set` in
-  `tools/seed/factories.py`.
+  statements, and `_scope_params` for any further open parameter, as
+  `RoadmapChangeSetRepository` passes its roadmap and kind; its seed helper sits beside
+  `system_roadmap_change_set` in `tools/seed/factories.py`.
+- **Opening a `'roadmap'` change set moves `roadmaps.revision` in the database**, and the
+  guard refuses a roadmap row at any other revision (`STY-116` D6): a `Roadmap` loaded
+  before the open holds the old revision, so write it back only through changed columns,
+  and insert a new roadmap at the change set's revision, 1. Opens on one roadmap queue on
+  its id, and sign-off refuses a change set whose roadmap is not at its revision (D11).
+- **The first roadmap write route holds what the database does not** (`STY-116` round 1
+  review): a `save` change set may still change `published` and `retired_at`, either way,
+  though publishing and reinstating are kinds and permissions of their own (ADR-019);
+  of roadmap text, only `short_name` has a length bound in the database; a retry replays
+  only with the same key on the same roadmap; and SQLSTATE 23505 answers a key reused with
+  another payload or roadmap (no constraint name, or
+  `uq_change_sets_tenant_id_idempotency_key`) as well as a revision collision
+  (`uq_change_sets_roadmap_revision`). App sessions set no lock or statement timeout, so
+  an open queued behind a stalled writer on the same roadmap waits for it.

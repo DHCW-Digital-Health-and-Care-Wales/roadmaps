@@ -5,7 +5,9 @@ Each helper calls one factory in `tools/seed/factories.py` over a harness admin 
 `SEED_TIME`, an identity's subject and email from the person's name, and an invitation
 issued now for seven days, so it is still pending, under a fresh token. A test passes a
 value only when its assertions depend on it. Write access rows inside `access_change_set`,
-and families and categories inside `lists_change_set`.
+families and categories inside `lists_change_set`, and make a roadmap with `roadmap`,
+which opens its own change set; write a roadmap's later changes inside
+`roadmap_change_set`.
 """
 
 import re
@@ -13,7 +15,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Final
-from uuid import UUID, uuid4
+from uuid import UUID, uuid4, uuid7
 
 from sqlalchemy.orm import Session
 
@@ -25,6 +27,7 @@ from roadmaps_api.models import (
     Invitation,
     Membership,
     Person,
+    Roadmap,
     Role,
     Tenant,
 )
@@ -36,18 +39,22 @@ from tools.seed.factories import (
     InvitationInput,
     MembershipInput,
     PersonInput,
+    RoadmapInput,
     RoleInput,
+    SystemRoadmapChangeKind,
     create_category,
     create_family,
     create_identity,
     create_invitation,
     create_membership,
     create_person_with_identity,
+    create_roadmap,
     create_role,
     create_shipped_roles,
     create_tenant,
     system_access_change_set,
     system_lists_change_set,
+    system_roadmap_change_set,
 )
 from tools.seed.personas import LOCAL_MOCK_ISSUER, TenantSpec
 
@@ -228,3 +235,49 @@ def category(session: Session, tenant_id: UUID, name_en: str) -> Category:
     return create_category(
         session, CategoryInput(tenant_id=tenant_id, name_en=name_en, created_at=SEED_TIME)
     )
+
+
+@contextmanager
+def roadmap_change_set(
+    session: Session,
+    tenant_id: UUID,
+    roadmap_id: UUID,
+    key: str,
+    *,
+    kind: SystemRoadmapChangeKind = "import",
+) -> Generator[UUID]:
+    """A signed-off `'system'` change set on one roadmap around the writes in its block."""
+    with system_roadmap_change_set(
+        session, tenant_id, roadmap_id, ChangeSetRequest.seeded(TEST_SEED, key), kind=kind
+    ) as change_set_id:
+        yield change_set_id
+
+
+def roadmap(  # noqa: PLR0913 - one keyword per field a test sets
+    session: Session,
+    tenant_id: UUID,
+    slug: str,
+    *,
+    title_cy: str | None = None,
+    family_id: UUID | None = None,
+    category_id: UUID | None = None,
+    published: bool = False,
+) -> Roadmap:
+    """A roadmap titled after its slug, made in a `'system'` import change set of its own."""
+    roadmap_id = uuid7()
+    with roadmap_change_set(session, tenant_id, roadmap_id, f"roadmap:{slug}"):
+        return create_roadmap(
+            session,
+            RoadmapInput(
+                tenant_id=tenant_id,
+                roadmap_id=roadmap_id,
+                short_name=slug.title(),
+                slug=slug,
+                title_en=f"{slug.title()} roadmap",
+                title_cy=title_cy,
+                published=published,
+                family_id=family_id,
+                category_id=category_id,
+                created_at=SEED_TIME,
+            ),
+        )

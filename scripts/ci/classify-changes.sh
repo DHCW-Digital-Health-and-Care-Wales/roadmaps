@@ -4,9 +4,9 @@
 # editor or the API can be affected (CHO-061); ci.yml's changes job runs it. With --all,
 # every app's jobs run (a push to main, a manual run). Otherwise it reads a pull
 # request's changed paths on stdin, one per line, and fails closed: a path it cannot
-# place in documentation, one app's directory or the API's generated package runs every
-# app's jobs, the root's configuration, the lockfile and the workflows included (STY-087
-# S5, STY-088 S4, STY-090 S10, STY-092 S8).
+# place in documentation, the agents' configuration, one app's directory or the API's
+# generated package runs every app's jobs, the root's configuration, the lockfile and the
+# workflows included (STY-087 S5, STY-088 S4, STY-090 S10, STY-092 S8, CHO-062).
 set -euo pipefail
 
 if [ "${1:-}" = "--all" ]; then
@@ -23,6 +23,9 @@ api=false
 while IFS= read -r path || [ -n "$path" ]; do
   case "$path" in
     "" | docs/* | *.md) ;;
+    # The skills and the Claude configuration: no app reads them, and the Repository
+    # job, which runs on every pull request, holds what checks them (CHO-062).
+    .agents/* | .claude/*) ;;
     apps/editor/*) editor=true ;;
     apps/public-site/*) site=true ;;
     apps/api/*) api=true ;;

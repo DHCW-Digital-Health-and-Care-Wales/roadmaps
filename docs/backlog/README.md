@@ -129,6 +129,7 @@ story detail.
 | [CHO-059](_archive/chores/CHO-059-the-schema-suite-opens-change-sets-through-a-harness-helper.md)                | The schema suite opens change sets through a harness helper (from CHO-055's retrospective)                                          | Done           |
 | [CHO-060](chores/CHO-060-a-check-holds-database-test-setup-to-the-seeding-helpers.md)                            | A check holds database test setup to the seeding helpers (from CHO-055's retrospective)                                             | Needs grilling |
 | [CHO-061](_archive/chores/CHO-061-ci-runs-the-api-mode-editor-against-the-real-api.md)                           | CI runs the API-mode editor against the real API (the full-stack E2E suite)                                                         | Done           |
+| [CHO-062](_archive/chores/CHO-062-skills-and-claude-configuration-skip-the-apps-ci-jobs.md)                      | The skills and the Claude configuration skip the apps' CI jobs                                                                      | Done           |
 | [CHO-063](chores/CHO-063-align-me-membership-name-to-localised-text-object.md)                                   | Align `/api/v1/me` membership name from flat `nameEn`/`nameCy` to `ADR-017`'s `{ en, cy }` wire shape                               | Proposed       |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.

@@ -5,7 +5,8 @@
   SHA-pinned actions, Node 26; STY-009: vendor chunks; later: docs-only PRs run a Docs job;
   STY-085: the base path `/roadmaps/`; STY-087: CI as jobs per app behind one gate, in
   place of the Docs job; STY-088: the public site's jobs, and its publishing from
-  `product-roadmaps`; STY-097: `engines` accepts Node 26 and later only)
+  `product-roadmaps`; STY-097: `engines` accepts Node 26 and later only; CHO-062: the
+  skills and the Claude configuration skip the apps' jobs)
 
 ## Decision
 
@@ -93,8 +94,8 @@
   (Prettier, the root package's typecheck, lint and tests, actionlint and zizmor), in
   place of the Docs job. The editor's jobs, `editor-verify` and `editor-e2e`, run the
   editor's own scripts, and skip on a pull request only when every changed file is
-  Markdown, under `docs/` or in another app's directory
-  (`scripts/ci/classify-changes.sh`, which fails closed). A gate job, _CI result_, needs
+  Markdown, under `docs/` or in another app's directory (`.agents/` and `.claude/` too,
+  since the CHO-062 amendment; `scripts/ci/classify-changes.sh`, which fails closed). A gate job, _CI result_, needs
   every other job but deploy, always runs and fails when any of them failed or was
   cancelled; it is the one check `main`'s ruleset requires, and `deploy` needs it
   (with `editor-verify`, for the artifact's name), so a deploy waits on every check.
@@ -129,6 +130,14 @@
   manual runs, and feeds _CI result_; `dependency-audit.yml` audits every lockfile with
   OSV-Scanner weekly and on each push to `main`, outside the gate. pnpm installs no
   version younger than a week (`minimumReleaseAge`), CI's frozen install included.
+
+### CHO-062 amendment
+
+- **The skills and the Claude configuration skip the apps' jobs**: a pull request's
+  file under `.agents/` or `.claude/` runs no app's jobs, as Markdown does, since no app
+  reads them and the Repository job, which runs on every run, holds what checks them
+  (Prettier, the root's lint and tests, the skills' script tests, knip). Any other path
+  still fails closed.
 
 ## Consequences
 

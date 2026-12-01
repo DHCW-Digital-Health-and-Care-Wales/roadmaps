@@ -1,6 +1,5 @@
 """S3: /health answers for the process, /ready for the database, within two seconds."""
 
-import contextlib
 import socket
 import threading
 import time
@@ -11,11 +10,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
-from sqlalchemy.engine import make_url
 
 from roadmaps_api.database import MAX_OVERFLOW, POOL_SIZE
 from roadmaps_api.repositories.readiness import ReadinessRepository
-from tests.support import DOWN_DATABASE_URL, Lines, make_settings, serving
+from tests.support import DOWN_DATABASE_URL, Lines, freezing_proxy, make_settings, serving
 
 # About two seconds, with room for a loaded machine.
 DEADLINE = 3.5
@@ -106,88 +104,17 @@ def test_ready_gives_up_waiting_for_a_pooled_connection_within_about_two_seconds
     assert ready_client.get("/ready").status_code == 200
 
 
-class FreezingProxy:
-    """Forwards to the database until frozen, then holds its connections open, silent.
-
-    As a paused container or a stalled server does to a connection already in the pool.
-    """
-
-    def __init__(self, target: tuple[str, int]) -> None:
-        self._target = target
-        self._listener = socket.create_server(("127.0.0.1", 0))
-        self._listener.settimeout(0.1)
-        self._sockets: list[socket.socket] = []
-        self._flowing = threading.Event()
-        self._flowing.set()
-        self._stop = threading.Event()
-        self._threads = [threading.Thread(target=self._accept)]
-        self._threads[0].start()
-
-    @property
-    def port(self) -> int:
-        return self._listener.getsockname()[1]
-
-    def _accept(self) -> None:
-        while not self._stop.is_set():
-            try:
-                client = self._listener.accept()[0]
-            except TimeoutError:
-                continue
-            server = socket.create_connection(self._target)
-            self._sockets += [client, server]
-            for source, sink in ((client, server), (server, client)):
-                thread = threading.Thread(target=self._pipe, args=(source, sink))
-                self._threads.append(thread)
-                thread.start()
-
-    def freeze(self) -> None:
-        """Stops forwarding: data either side sends is held until the proxy closes."""
-        self._flowing.clear()
-
-    def _pipe(self, source: socket.socket, sink: socket.socket) -> None:
-        source.settimeout(0.1)
-        while not self._stop.is_set():
-            try:
-                data = source.recv(65536)
-            except TimeoutError:
-                continue
-            except OSError:
-                return
-            if not data:
-                return
-            self._flowing.wait()
-            if self._stop.is_set():
-                return
-            with contextlib.suppress(OSError):
-                sink.sendall(data)
-
-    def close(self) -> None:
-        self._stop.set()
-        self._flowing.set()
-        for thread in self._threads:
-            thread.join()
-        for sock in [*self._sockets, self._listener]:
-            sock.close()
-
-
 def test_ready_gives_up_on_a_pooled_connection_whose_database_stops_answering(
     lines: Lines, database_url: str
 ) -> None:
-    url = make_url(database_url)
-    proxy = FreezingProxy((url.host or "127.0.0.1", url.port or 5432))
-    try:
-        with serving(
-            make_settings(url.set(port=proxy.port).render_as_string(hide_password=False))
-        ) as client:
-            assert client.get("/ready").status_code == 200
-            proxy.freeze()
-            started = time.monotonic()
-            response = client.get("/ready")
+    with freezing_proxy(database_url) as (url, proxy), serving(make_settings(url)) as client:
+        assert client.get("/ready").status_code == 200
+        proxy.freeze()
+        started = time.monotonic()
+        response = client.get("/ready")
 
-            assert response.status_code == 503
-            assert time.monotonic() - started < DEADLINE
-    finally:
-        proxy.close()
+        assert response.status_code == 503
+        assert time.monotonic() - started < DEADLINE
     # The probe's own deadline, which its warning tells from a failed connection.
     [warning] = [line for line in lines.read() if line.get("message") == "readiness.failed"]
     assert (warning["exception_type"], warning["exception_causes"]) == (

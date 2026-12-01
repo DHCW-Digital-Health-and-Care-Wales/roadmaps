@@ -30,6 +30,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import SpanKind, Status, StatusCode
 from requests.adapters import BaseAdapter
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 # Imported only to raise one, as FastAPI's routing would for a status it never uses.
@@ -144,6 +145,95 @@ class RecordingAdapter(BaseAdapter):
 
     def close(self) -> None:
         return None
+
+
+class FreezingProxy:
+    """Forwards to the database until frozen, then reads nothing more from either side.
+
+    As a paused container or a stalled server does to a connection already in the pool:
+    its kernel still acknowledges what fits in its receive buffer, so a client waiting on
+    an answer waits for ever. With `least_window`, that buffer is the least the kernel
+    allows, so a frozen proxy soon advertises a zero window: what a client sends beyond it
+    stays unsent, as what a dropped network path never acknowledges does, and only the
+    client's `tcp_user_timeout` ends the connection (tcp(7)).
+    """
+
+    def __init__(self, target: tuple[str, int], *, least_window: bool = False) -> None:
+        self._target = target
+        self._listener = socket.socket()
+        if least_window:
+            # Before listening, so each connection it accepts takes it from the start.
+            self._listener.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1)
+        self._listener.bind(("127.0.0.1", 0))
+        self._listener.listen()
+        self._listener.settimeout(0.1)
+        self._sockets: list[socket.socket] = []
+        self._flowing = threading.Event()
+        self._flowing.set()
+        self._stop = threading.Event()
+        self._threads = [threading.Thread(target=self._accept)]
+        self._threads[0].start()
+
+    @property
+    def port(self) -> int:
+        return self._listener.getsockname()[1]
+
+    def _accept(self) -> None:
+        while not self._stop.is_set():
+            try:
+                client = self._listener.accept()[0]
+            except TimeoutError:
+                continue
+            server = socket.create_connection(self._target)
+            self._sockets += [client, server]
+            for source, sink in ((client, server), (server, client)):
+                thread = threading.Thread(target=self._pipe, args=(source, sink))
+                self._threads.append(thread)
+                thread.start()
+
+    def freeze(self) -> None:
+        """Stops reading: what either side sends waits in the kernel until the proxy closes."""
+        self._flowing.clear()
+
+    def _pipe(self, source: socket.socket, sink: socket.socket) -> None:
+        source.settimeout(0.1)
+        while not self._stop.is_set():
+            self._flowing.wait()
+            try:
+                data = source.recv(65536)
+            except TimeoutError:
+                continue
+            except OSError:
+                return
+            if not data:
+                return
+            # A read under way as the proxy froze is held, not forwarded.
+            self._flowing.wait()
+            if self._stop.is_set():
+                return
+            with contextlib.suppress(OSError):
+                sink.sendall(data)
+
+    def close(self) -> None:
+        self._stop.set()
+        self._flowing.set()
+        for thread in self._threads:
+            thread.join()
+        for sock in [*self._sockets, self._listener]:
+            sock.close()
+
+
+@contextmanager
+def freezing_proxy(url: str, *, least_window: bool = False) -> Generator[tuple[str, FreezingProxy]]:
+    """The database URL through a `FreezingProxy`, and the proxy, closed on exit."""
+    parsed = make_url(url)
+    proxy = FreezingProxy(
+        (parsed.host or "127.0.0.1", parsed.port or 5432), least_window=least_window
+    )
+    try:
+        yield parsed.set(port=proxy.port).render_as_string(hide_password=False), proxy
+    finally:
+        proxy.close()
 
 
 def wait_until_serving(base_url: str, *, timeout: float) -> None:
@@ -282,6 +372,15 @@ def add_tracing_routes(router: APIRouter) -> None:
         with sessions() as session:
             session.execute(text("SELECT :value"), {"value": PLANTED})
             session.execute(text("SELECT CAST(:value AS integer)"), {"value": PLANTED})
+        return {"status": "ok"}
+
+    @router.get("/cancelled")
+    def cancelled(request: Request) -> dict[str, str]:
+        """Binds the planted value to a statement the database cancels at its deadline."""
+        sessions: sessionmaker[Session] = request.app.state.sessions
+        with sessions() as session:
+            session.execute(text("SELECT set_config('statement_timeout', '10ms', true)"))
+            session.execute(text("SELECT pg_sleep(1), :value"), {"value": PLANTED})
         return {"status": "ok"}
 
 

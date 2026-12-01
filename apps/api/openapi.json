@@ -14,6 +14,7 @@
           "request.method_not_allowed",
           "request.invalid",
           "service.not_ready",
+          "service.unavailable",
           "server.internal_error"
         ],
         "title": "ErrorCode",

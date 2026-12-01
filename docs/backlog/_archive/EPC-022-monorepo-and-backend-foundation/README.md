@@ -285,7 +285,7 @@ builtins (`Field(max_length=…)` on `list`; `FailFast()` with `Field(max_length
 | STY-100 | [The API traces its requests](STY-100-the-api-traces-requests-locally.md)                                                                         | API                          | STY-101          | ✅         |
 | STY-101 | [The skeleton leans on its framework](STY-101-the-api-skeleton-leans-on-its-framework.md)                                                         | API + CI/CD + Docs           | CHO-048          | ✅         |
 | CHO-047 | [A 422 never names a key the caller chose](../chores/CHO-047-a-422-never-names-a-key-the-caller-chose.md)                                         | API                          | —                | ✅         |
-| CHO-049 | [Every route's database wait has a deadline](../../chores/CHO-049-every-routes-database-wait-has-a-deadline.md)                                   | API                          | —                | → EPC-024  |
+| CHO-049 | [Every route's database wait has a deadline](../chores/CHO-049-every-routes-database-wait-has-a-deadline.md)                                      | API                          | —                | → EPC-024  |
 | CHO-051 | [A 422 keeps a wrapped union choice's fields](../chores/CHO-051-a-422-keeps-the-fields-under-a-wrapped-union-choice.md)                           | API                          | CHO-047          | ✗ Won't do |
 | CHO-053 | [A 422 trims only the forbidden key without walking internals](../chores/CHO-053-a-422-trims-only-the-forbidden-key-without-walking-internals.md) | API + Docs                   | CHO-047          | ✅         |
 

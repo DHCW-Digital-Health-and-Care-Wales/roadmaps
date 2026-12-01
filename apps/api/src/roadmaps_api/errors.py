@@ -7,9 +7,12 @@ remaining string `loc` segments longer than 128 characters are truncated to 127 
 plus `"…"`, and `params.errors` is capped at 25 entries with `"truncated": true` only when
 more exist (ADR-020 _CHO-053 amendments_, _DEF-040 amendments_). The two exceptions are
 Starlette's middleware's plain-text refusals, a 400 for a `Host` not allowed and a 413 for
-a body over the limit (`create_app`).
+a body over the limit (`create_app`). A route whose wait on the database meets a deadline
+or a lost connection answers `service.unavailable`, not `server.internal_error`, which
+stays for the code's own faults (ADR-017 _CHO-049 amendments_).
 """
 
+import logging
 from collections.abc import Mapping, Sequence
 from enum import StrEnum
 from http import HTTPStatus
@@ -18,12 +21,16 @@ from typing import Any, Final
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 # The one reference to it: FastAPI raises it for an unknown path or method and an
 # unreadable body, so its handler is registered here. Routes raise `ApiError`.
 from starlette.exceptions import HTTPException  # noqa: TID251
 
 from roadmaps_api.wire import ApiResponseModel
+
+logger = logging.getLogger(__name__)
 
 
 class ErrorCode(StrEnum):
@@ -38,6 +45,7 @@ class ErrorCode(StrEnum):
     METHOD_NOT_ALLOWED = "request.method_not_allowed"
     INVALID = "request.invalid"
     SERVICE_NOT_READY = "service.not_ready"
+    SERVICE_UNAVAILABLE = "service.unavailable"
     INTERNAL_ERROR = "server.internal_error"
 
 
@@ -80,6 +88,10 @@ _ERRORS: Final[dict[ErrorCode, tuple[HTTPStatus, str]]] = {
     ErrorCode.SERVICE_NOT_READY: (
         HTTPStatus.SERVICE_UNAVAILABLE,
         "The service is not ready.",
+    ),
+    ErrorCode.SERVICE_UNAVAILABLE: (
+        HTTPStatus.SERVICE_UNAVAILABLE,
+        "The service is temporarily unavailable.",
     ),
     ErrorCode.INTERNAL_ERROR: (
         HTTPStatus.INTERNAL_SERVER_ERROR,
@@ -150,6 +162,23 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     def api_error(_request: Request, exc: ApiError) -> JSONResponse:
         return error_response(exc.code, exc.params)
+
+    # The driver's operational errors (a deadline met, a connection refused or lost, and
+    # the other conditions psycopg classes as operational, a deadlock among them) and the
+    # pool's timeout, as CHO-049 D2 settled. Any other database error, such as a refused
+    # value, is the code's fault and answers a 500.
+    @app.exception_handler(OperationalError)
+    @app.exception_handler(PoolTimeoutError)
+    def database_unavailable(_request: Request, exc: SQLAlchemyError) -> JSONResponse:
+        # Logged by its codes and names; its message, which names the host and login, only
+        # where the settings allow it (`logs`). `hide_parameters` on the engine keeps the
+        # statement's parameters out of that message (`database`).
+        logger.error(
+            "database.unavailable",
+            exc_info=exc,
+            extra={"code": ErrorCode.SERVICE_UNAVAILABLE.value},
+        )
+        return error_response(ErrorCode.SERVICE_UNAVAILABLE)
 
     @app.exception_handler(RequestValidationError)
     def validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:

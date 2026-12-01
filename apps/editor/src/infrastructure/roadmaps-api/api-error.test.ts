@@ -20,6 +20,7 @@ const CODES: Readonly<Record<ErrorCode, readonly [number, ...Mapping]>> = {
   "request.method_not_allowed": [405, "unknown", false],
   "request.invalid": [422, "unknown", false],
   "service.not_ready": [503, "unknown", true],
+  "service.unavailable": [503, "unknown", true],
   "server.internal_error": [500, "unknown", true],
 }
 

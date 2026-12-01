@@ -17,6 +17,7 @@ export const zErrorCode = z.enum([
     'request.method_not_allowed',
     'request.invalid',
     'service.not_ready',
+    'service.unavailable',
     'server.internal_error'
 ]);
 

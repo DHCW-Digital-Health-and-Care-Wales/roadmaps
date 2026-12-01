@@ -1,9 +1,11 @@
 """The engine, and the session factory a service takes.
 
 Each transaction a session begins carries its tenant and person (ADR-017 _Tenant and
-person_).
+person_), and each wait its connection meets on the network, a statement or a lock has
+a deadline (ADR-017 _CHO-049 amendments_).
 """
 
+from dataclasses import dataclass, replace
 from typing import Annotated, Final
 from uuid import UUID
 
@@ -19,12 +21,20 @@ from sqlalchemy.orm import (
 
 from roadmaps_api.models import SoftEndMixin
 
-# About two seconds for each wait a query can meet: a pooled connection, a new
-# connection (libpq's floor) and, for the readiness check, the query itself.
+# About two seconds for a pooled connection, a new connection (libpq's floor) and, for
+# the readiness check, its own queries.
 TIMEOUT_SECONDS: Final = 2
 # SQLAlchemy's defaults, named so a test can exhaust the pool.
 POOL_SIZE: Final = 5
 MAX_OVERFLOW: Final = 10
+# libpq's TCP keepalives on every connection: a probe after five idle seconds, then every
+# two, so a lost peer is noticed while a connection waits for an answer.
+KEEPALIVES: Final = {
+    "keepalives": 1,
+    "keepalives_idle": 5,
+    "keepalives_interval": 2,
+    "keepalives_count": 3,
+}
 
 # The settings ADR-015's row-level security policies read, and the keys of
 # `Session.info` they are taken from.
@@ -37,7 +47,50 @@ PERSON_KEY: Final = "person_id"
 TENANT_POLICY: Final = f"tenant_id = NULLIF(current_setting('{TENANT_SETTING}', true), '')::uuid"
 
 
-def create_database_engine(url: str) -> Engine:
+@dataclass(frozen=True)
+class Deadlines:
+    """How long each of a connection's waits may last, in ms (ADR-017 _CHO-049 amendments_).
+
+    `tcp_user_timeout` ends a connection whose sent data the peer stops acknowledging or
+    taking, as on a dropped network path; the kernel enforces it. `statement_timeout` and
+    `lock_timeout` are the session's defaults, which PostgreSQL enforces; `None` leaves
+    the server's own. A transaction may tighten either, as `/ready`'s does. Each bounds
+    one wait, not a request that waits several times; none bounds a database process
+    that freezes while its kernel still acknowledges TCP, which only `/ready`'s own thread
+    answers.
+    """
+
+    tcp_user_timeout_ms: int
+    statement_timeout_ms: int | None
+    lock_timeout_ms: int | None
+
+    def connect_args(self) -> dict[str, int | str]:
+        """Libpq's connection parameters that hold these deadlines."""
+        args: dict[str, int | str] = {
+            "connect_timeout": TIMEOUT_SECONDS,
+            "tcp_user_timeout": self.tcp_user_timeout_ms,
+            **KEEPALIVES,
+        }
+        session_defaults = {
+            "statement_timeout": self.statement_timeout_ms,
+            "lock_timeout": self.lock_timeout_ms,
+        }
+        options = [f"-c {name}={ms}" for name, ms in session_defaults.items() if ms is not None]
+        if options:
+            args["options"] = " ".join(options)
+        return args
+
+
+# A route's: each statement within ten seconds and each lock wait within five.
+ROUTE_DEADLINES: Final = Deadlines(
+    tcp_user_timeout_ms=10_000, statement_timeout_ms=10_000, lock_timeout_ms=5_000
+)
+# A scheduled job's, the retention purge's: bounded on the network alone, so a large
+# delete is never cut short mid-batch (CHO-049 D3).
+JOB_DEADLINES: Final = replace(ROUTE_DEADLINES, statement_timeout_ms=None, lock_timeout_ms=None)
+
+
+def create_database_engine(url: str, deadlines: Deadlines = ROUTE_DEADLINES) -> Engine:
     return create_engine(
         url,
         # SQL parameters never reach an exception's text, and so never a log line.
@@ -46,7 +99,7 @@ def create_database_engine(url: str) -> Engine:
         pool_size=POOL_SIZE,
         max_overflow=MAX_OVERFLOW,
         pool_timeout=TIMEOUT_SECONDS,
-        connect_args={"connect_timeout": TIMEOUT_SECONDS},
+        connect_args=deadlines.connect_args(),
     )
 
 

@@ -20,8 +20,9 @@ export function tenantQueryKey(tenantSlug: string) {
 }
 
 /**
- * Query keys for roadmap data, under the API tenant they were read from, or none in
- * Sheets mode (`null`, which keeps the keys it always had). They extend the auth-scoped
+ * Query keys for roadmap data, under the API tenant they were read from, or none
+ * (`null`: Sheets mode, which keeps the keys it always had, or API mode outside a tenant,
+ * which reads nothing under them). They extend the auth-scoped
  * root, so disconnecting drops them (ADR-003), and a tenant's data never shows under
  * another tenant's address.
  */

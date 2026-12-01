@@ -76,22 +76,19 @@ flowchart TD
     subgraph infra["infrastructure/ adapters"]
       sheets["GoogleSheetsRoadmapRepository<br/>+ Sheets HTTP client, Zod"]
       gis["Google auth client<br/>GIS token model"]
-      api["ApiRoadmapRepository<br/>(future)"]
+      api["ApiRoadmapRepository<br/>one per tenant, API mode"]
     end
   end
   ui --> hooks --> domain
   sheets -. implements .-> domain
   gis -. implements .-> domain
   api -. implements .-> domain
-  app -->|wires today| sheets
-  app -->|wires today| gis
-  app -.->|future: one-line swap| api
+  app -->|Sheets mode| sheets
+  app -->|Sheets mode| gis
+  app -->|"API mode (VITE_DATA_SOURCE=api)"| api
   sheets -->|"HTTPS, bearer token"| sheetsApi[("Google Sheets API")]
   gis -->|popup| google[("Google Identity Services")]
-  api -.-> backend[("HTTP API + PostgreSQL")]
-
-  classDef future stroke-dasharray: 5 5
-  class api,backend future
+  api -->|"same origin, session cookie"| backend[("HTTP API + PostgreSQL")]
 ```
 
 | Folder                                                                         | Holds                                                                           | May import                       |

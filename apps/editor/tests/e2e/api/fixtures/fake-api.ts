@@ -114,7 +114,7 @@ function listed(
  * DHCW's roadmaps, like the API's seeded ones (`apps/api/tools/seed/roadmaps.py`): in
  * families and in none, published and not, Welsh beside English and English alone.
  */
-export const DHCW_ROADMAPS: readonly RoadmapResponse[] = [
+const DHCW_ROADMAPS: readonly RoadmapResponse[] = [
   listed({
     id: "c0ffee00-0000-4000-8000-000000000021",
     slug: "choose-pharmacy",

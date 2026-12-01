@@ -9,10 +9,11 @@
 
 ## Summary
 
-During EPC-024 and EPC-025, the editor's optional API mode (`VITE_DATA_SOURCE=api`) runs
-sign-in, account management and tenant members/invitations against the API while its stub
-`ApiRoadmapRepository` rejects roadmap and list calls with a clear "not yet available"
-error. This epic incrementally replaces those stub methods as
+The editor's optional API mode (`VITE_DATA_SOURCE=api`) runs sign-in, account management
+and tenant members/invitations against the API. Its tenant-bound `ApiRoadmapRepository`
+lists the tenant's roadmaps (`STY-117`) and rejects every other roadmap and list call
+with a clear "not yet available" error. This epic incrementally replaces those stub
+methods as
 [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md) delivers endpoints, and
 introduces the new API-era editing experience: private server scratch, shared drafts,
 server-side three-way conflict review, co-lead assignments, read-only Views for Viewers
@@ -23,6 +24,7 @@ stays working until
 
 ## Owner decisions waiting
 
+- Story split and delivery order for the remaining `EPC-027` scope (Design below)
 - UX prototypes (`ux-prototypes`) for private scratch vs shared draft vs publish,
   roadmap assignments, retired roadmaps view, version history/restore and Viewer read-only
   states
@@ -50,8 +52,8 @@ tenant-bound `ApiRoadmapRepository.listRoadmaps` wiring and the full-stack seede
 roadmaps journey):_
 
 1. **Incremental read wiring**: wire `ApiRoadmapRepository` list reads (families,
-   categories, organisations, tags) and roadmap list/detail reads, removing the stub
-   errors slice by slice.
+   categories, organisations, tags) and a roadmap's items, removing the stub errors
+   slice by slice.
 2. **Role-aware read-only & admin lists UI**: Viewer read-only mode across roadmaps and
    lists; Product Lead read-only Families page; Admin management of families, categories,
    organisations and retiring/reinstating tags.

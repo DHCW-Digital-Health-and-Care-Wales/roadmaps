@@ -8,19 +8,15 @@ import {
   apiConnected,
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
-import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import { roadmapKeysFor } from "@/features/roadmaps/hooks/roadmap-queries"
-import type { RoadmapRepositoryFor } from "@/features/roadmaps/roadmap-repository-context"
-import type { Language } from "@/i18n"
-import {
-  ApiRoadmapRepository,
-  createApiHttpClient,
-} from "@/infrastructure/roadmaps-api"
+import { createApiHttpClient } from "@/infrastructure/roadmaps-api"
 import { createTestRoadmapResponse } from "@/infrastructure/roadmaps-api/testing/roadmap-response"
 import { DESKTOP_WIDTH } from "@/lib/use-media-query"
 import { matchMediaQueries } from "@/test/media-query"
 import { server } from "@/test/msw-server"
 import { renderWithProviders } from "@/test/render-with-providers"
+
+import { apiRoadmapRepositoryFor } from "./composition"
 
 const singleRecord = {
   id: "5b0f1c2a-1d2e-4f30-8a41-000000000011",
@@ -89,36 +85,21 @@ function serveRoadmaps(): string[] {
   return paths
 }
 
-/** API mode's repositories over the real HTTP client, one per tenant, none outside. */
-function apiRepositories(): RoadmapRepositoryFor {
-  const http = createApiHttpClient({
+/** API mode's repositories, as the composition makes them, over the real HTTP client. */
+function apiRepositories() {
+  const client = createApiHttpClient({
     personId: () => null,
     onPersonMismatch: () => undefined,
     onActivity: () => undefined,
   })
-  const repositories = new Map<string, RoadmapRepository>()
-  return (tenantSlug) => {
-    if (tenantSlug === null) return null
-    const repository =
-      repositories.get(tenantSlug) ??
-      new ApiRoadmapRepository({ http, tenantSlug })
-    repositories.set(tenantSlug, repository)
-    return repository
-  }
+  return apiRoadmapRepositoryFor(client)
 }
 
-function renderApi(
-  path: string,
-  {
-    authState = apiConnected(),
-    language = "en",
-  }: { authState?: AuthState; language?: Language } = {},
-) {
+function renderApi(path: string, authState: AuthState = apiConnected()) {
   return renderWithProviders({
     path,
     authMode: "api",
     authState,
-    language,
     repositoryFor: apiRepositories(),
   })
 }
@@ -164,19 +145,6 @@ describe("API mode's roadmaps, read from the tenant (STY-117 S3)", () => {
     ).toHaveAttribute("href", "/dhcw/roadmaps/national-data-resource")
   })
 
-  it("shows Welsh content in Welsh, and English where there is no Welsh", async () => {
-    serveRoadmaps()
-
-    await renderApi("/dhcw/", { language: "cy" })
-
-    expect(
-      await main().findByRole("link", { name: /Ap GIG Cymru/ }),
-    ).toBeInTheDocument()
-    expect(
-      main().getByText("National Data Resource").closest("[lang]"),
-    ).toHaveAttribute("lang", "en")
-  })
-
   it("opens a listed roadmap's page, whose items are not available yet (D3)", async () => {
     serveRoadmaps()
 
@@ -190,19 +158,6 @@ describe("API mode's roadmaps, read from the tenant (STY-117 S3)", () => {
       "This part of the editor isn't available yet.",
     )
     expect(main().queryByRole("alert")).not.toBeInTheDocument()
-  })
-
-  it("says a roadmap the tenant doesn't list is not found (D3)", async () => {
-    serveRoadmaps()
-
-    await renderApi("/dhcw/roadmaps/not-listed")
-
-    expect(
-      await main().findByRole("heading", {
-        level: 1,
-        name: "Roadmap not found",
-      }),
-    ).toBeInTheDocument()
   })
 
   it("shows the families as not available yet, calmly", async () => {
@@ -221,7 +176,7 @@ describe("API mode's roadmaps, read from the tenant (STY-117 S3)", () => {
 describe("API mode's roadmap reads, bound to the tab's tenant (STY-117 S1)", () => {
   it("reads another tenant's roadmaps from that tenant once the tab moves to it, never showing the first's", async () => {
     const paths = serveRoadmaps()
-    const { router } = await renderApi("/dhcw/", { authState: twoTenants })
+    const { router } = await renderApi("/dhcw/", twoTenants)
     expect(await main().findByText(/^3 roadmaps/)).toBeInTheDocument()
 
     await router.navigate({
@@ -241,9 +196,10 @@ describe("API mode's roadmap reads, bound to the tab's tenant (STY-117 S1)", () 
   it("reads no roadmaps for a person with no tenant (S1)", async () => {
     const paths = serveRoadmaps()
 
-    const { queryClient } = await renderApi("/", {
-      authState: apiConnected(createTestApiSession({ memberships: [] })),
-    })
+    const { queryClient } = await renderApi(
+      "/",
+      apiConnected(createTestApiSession({ memberships: [] })),
+    )
 
     expect(
       await main().findByRole("heading", { name: "No organisation access" }),

@@ -23,12 +23,12 @@ const FAMILY_ID = response.family?.id ?? null
 const CATEGORY_ID = response.category?.id ?? null
 
 function repositoryFor(tenantSlug = "dhcw") {
-  const http = createApiHttpClient({
+  const client = createApiHttpClient({
     personId: () => null,
     onPersonMismatch: vi.fn(),
     onActivity: vi.fn(),
   })
-  return new ApiRoadmapRepository({ http, tenantSlug })
+  return new ApiRoadmapRepository({ http: client, tenantSlug })
 }
 
 /** Answers the tenant's roadmap list with `answer`, recording each request's path. */

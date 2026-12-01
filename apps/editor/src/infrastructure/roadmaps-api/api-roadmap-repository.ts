@@ -4,6 +4,7 @@ import {
   type RoadmapResponse,
 } from "@roadmaps/api-types"
 
+import { isHexColour } from "@/domain/roadmap/colour"
 import type { FamilyEdit, FamilyInput } from "@/domain/roadmap/family-changes"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { NewRoadmapInput } from "@/domain/roadmap/new-roadmap"
@@ -18,12 +19,9 @@ import { AppError } from "@/lib/errors"
 
 import type { ApiHttpClient } from "./api-http-client"
 
-/** The domain's colour: lower-case `#rrggbb`, as the API's families hold it. */
-const HEX_COLOUR = /^#[0-9a-f]{6}$/
-
 /** A family's colour as the domain's, else none: the interface's default. */
 function toColour(colour: string | undefined): string | null {
-  return colour !== undefined && HEX_COLOUR.test(colour) ? colour : null
+  return colour !== undefined && isHexColour(colour) ? colour : null
 }
 
 /** The API's bilingual text, its missing Welsh as the domain's empty string. */

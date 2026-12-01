@@ -1,5 +1,6 @@
 import { nameKey } from "@/lib/text"
 
+import { isHexColour } from "./colour"
 import type { Family } from "./family"
 import { createItemId, createUnusedId } from "./item-id"
 import type { Roadmap } from "./roadmap"
@@ -65,8 +66,6 @@ interface Settled {
   outcome: FamilyOutcome
 }
 
-const HEX_COLOUR = /^#[0-9a-f]{6}$/
-
 /**
  * The input trimmed, its colour lower case, and what is wrong with it among `families`.
  * `ownId` is the family being changed, which may keep its own name.
@@ -80,7 +79,7 @@ export function checkFamilyInput(
   const problems: FamilyInputProblems = {}
   if (input.name === "") problems.name = "blank"
   else if (nameTaken(input.name, families, ownId)) problems.name = "taken"
-  if (!HEX_COLOUR.test(input.colour)) problems.colour = "invalid"
+  if (!isHexColour(input.colour)) problems.colour = "invalid"
   return { input, problems }
 }
 

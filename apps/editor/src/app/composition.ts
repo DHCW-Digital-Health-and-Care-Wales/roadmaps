@@ -68,7 +68,9 @@ function composeSheets(
  * same tenant always gives the same repository, and `null` outside any tenant (STY-117
  * D1). A repository is bound to its tenant for good: it never reads another's.
  */
-function apiRoadmapRepositoryFor(http: ApiHttpClient): RoadmapRepositoryFor {
+export function apiRoadmapRepositoryFor(
+  http: ApiHttpClient,
+): RoadmapRepositoryFor {
   const repositories = new Map<string, RoadmapRepository>()
   return (tenantSlug) => {
     if (tenantSlug === null) return null

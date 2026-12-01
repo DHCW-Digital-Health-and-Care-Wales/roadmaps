@@ -8,6 +8,7 @@
  */
 
 import type { Category } from "@/domain/roadmap/category"
+import { isHexColour } from "@/domain/roadmap/colour"
 import type { Family } from "@/domain/roadmap/family"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
@@ -507,7 +508,7 @@ function parseDate(value: string) {
 /** Only hex colours, so sheet text can't inject CSS; `#rgb` is expanded. */
 function parseColour(value: string) {
   const colour = value.toLowerCase()
-  if (/^#[0-9a-f]{6}$/.test(colour)) return { value: colour }
+  if (isHexColour(colour)) return { value: colour }
   if (/^#[0-9a-f]{3}$/.test(colour)) {
     const [, r = "", g = "", b = ""] = colour
     return {

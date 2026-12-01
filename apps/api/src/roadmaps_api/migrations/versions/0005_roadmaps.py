@@ -154,7 +154,10 @@ def _enable_rls_and_grant() -> None:
         "GRANT SELECT (id, tenant_id, revision) ON public.roadmaps TO roadmaps_history_definer"
     )
     op.execute("GRANT UPDATE (revision) ON public.roadmaps TO roadmaps_history_definer")
-    # One change set per revision of a roadmap, whoever writes it (D11).
+
+
+def _index_roadmap_revisions() -> None:
+    """One change set per revision of a roadmap, whoever writes it (D11)."""
     op.create_index(
         "uq_change_sets_roadmap_revision",
         "change_sets",
@@ -698,6 +701,7 @@ def _grant_attach_and_hand_over() -> None:
 def upgrade() -> None:
     _create_roadmaps_table()
     _enable_rls_and_grant()
+    _index_roadmap_revisions()
     _create_open_routines()
     _create_sign_off_routines()
     _create_trigger_routines()

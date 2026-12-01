@@ -19,7 +19,7 @@ FASTAPI_SCHEMAS: Final = ("HTTPValidationError", "ValidationError")
 _PATH_PARAMETER: Final = re.compile(r"{([^}]+)}")
 
 
-def document_refusals(app: FastAPI) -> None:
+def shape_openapi_document(app: FastAPI) -> None:
     """Shapes `app.openapi()`, which the local live document serves too."""
     build = app.openapi
 

@@ -44,7 +44,7 @@ class ChangeSetRepository:
         note: str | None = None,
         batch_ref: UUID | None = None,
     ) -> ChangeSetOpenResult:
-        """Locks the scope's row and opens (or replays) a change set of the scope."""
+        """Locks the scope and opens (or replays) a change set of it."""
         row = self._session.execute(
             self._open,
             {
@@ -104,8 +104,9 @@ type PersonRoadmapChangeKind = Literal["save", "retire"]
 class RoadmapChangeSetRepository(ChangeSetRepository):
     """One roadmap of the tenant, changed by a person: a save or a retirement (STY-116).
 
-    Opening locks the roadmap's row, when it exists, and moves its revision on; a new
-    roadmap's change set starts from revision 0 and the roadmap is inserted at 1.
+    Opening queues on the roadmap's id, locks its row when it exists and moves its revision
+    on; a new roadmap's change set starts from revision 0 and must insert the roadmap at 1,
+    since sign-off refuses a change set whose roadmap is not at its revision (STY-116 D11).
     """
 
     _open = text(

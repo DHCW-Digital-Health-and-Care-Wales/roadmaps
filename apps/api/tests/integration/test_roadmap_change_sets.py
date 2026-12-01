@@ -48,9 +48,14 @@ ROADMAP_SUMMARY_FIELDS = {
     "service_description_cy",
     "retired_at",
 }
-OPEN_ROADMAP_INTERNAL = (
-    "SELECT change_set_id FROM public.open_roadmap_change_set_internal("
+# Tenant, roadmap, kind, idempotency key and request hash, as a `'system'` actor.
+_OPEN_ROADMAP_INTERNAL_CALL = (
+    "public.open_roadmap_change_set_internal("
     " %s, %s, %s, 'system', NULL, 'test', %s, %s, NULL, NULL)"
+)
+OPEN_ROADMAP_INTERNAL = f"SELECT change_set_id FROM {_OPEN_ROADMAP_INTERNAL_CALL}"  # noqa: S608 - fixed test constant
+OPEN_ROADMAP_INTERNAL_RESULT = (
+    f"SELECT change_set_id, revision, is_replay FROM {_OPEN_ROADMAP_INTERNAL_CALL}"  # noqa: S608 - fixed test constant
 )
 SIGN_OFF_ROADMAP_INTERNAL = b"SELECT public.sign_off_roadmap_change_set_internal(%s, %s)"
 INSERT_ROADMAP = (
@@ -693,12 +698,13 @@ def test_routines_refuse_bad_input_with_static_messages(
     )
 
 
-def test_a_delete_in_a_roadmap_change_set_records_a_removed_summary(
+def test_a_delete_in_a_roadmap_change_set_is_summarised_but_never_signed_off(
     roadmaps_env: RoadmapsFixture, worker_admin: psycopg.Connection
 ) -> None:
-    # roadmaps_app holds no DELETE; the owner could delete inside a change set, and the
-    # triggers then guard it and record what was removed. Raw SQL on a psycopg
-    # transaction the test rolls back; the summary is read on it before the rollback.
+    # roadmaps_app holds no DELETE. Should the owner delete inside a change set, the
+    # triggers guard it and record what was removed, but sign-off then refuses it, since
+    # its roadmap is no longer at its revision (D11): a roadmap is retired, never deleted.
+    # Raw SQL on a psycopg transaction the test rolls back; the summary is read on it.
     with worker_admin.transaction(force_rollback=True):
         [(change_set_id,)] = worker_admin.execute(
             OPEN_ROADMAP_INTERNAL.encode(),
@@ -712,6 +718,12 @@ def test_a_delete_in_a_roadmap_change_set_records_a_removed_summary(
             " WHERE change_set_id = %s",
             (change_set_id,),
         ).fetchall()
+        with pytest.raises(psycopg.errors.RaiseException) as sign_off_exc:
+            worker_admin.execute(SIGN_OFF_ROADMAP_INTERNAL, (roadmaps_env.tenant_a, change_set_id))
+    assert (
+        sign_off_exc.value.diag.message_primary
+        == "roadmap change set has no roadmap at its revision"
+    )
     assert [(entity, entity_id, action) for entity, entity_id, action, _old in removed] == [
         ("roadmap", roadmaps_env.roadmap_a2, "removed")
     ]
@@ -726,7 +738,7 @@ def test_a_delete_in_a_roadmap_change_set_records_a_removed_summary(
     assert delete_exc.value.diag.message_primary == "roadmap write requires an open change set"
 
 
-def test_opens_on_one_new_roadmap_queue_and_its_revision_is_never_reused(
+def test_opens_on_one_roadmap_queue_and_its_revision_is_never_reused(
     roadmaps_env: RoadmapsFixture, worker_database: str
 ) -> None:
     # Two superuser connections stand for two concurrent writers; raw SQL on psycopg
@@ -735,11 +747,22 @@ def test_opens_on_one_new_roadmap_queue_and_its_revision_is_never_reused(
     tenant = roadmaps_env.tenant_a
     with harness.admin(worker_database) as first, harness.admin(worker_database) as second:
         second.execute(b"SET lock_timeout = '200ms'")
+        # An existing roadmap: a second open waits on the first's lock.
+        with first.transaction(force_rollback=True):
+            first.execute(
+                OPEN_ROADMAP_INTERNAL.encode(),
+                (tenant, roadmaps_env.roadmap_a, "save", "existing", HASH_ONE),
+            )
+            with pytest.raises(psycopg.errors.LockNotAvailable), second.transaction():
+                second.execute(
+                    OPEN_ROADMAP_INTERNAL.encode(),
+                    (tenant, roadmaps_env.roadmap_a, "save", "existing-racer", HASH_TWO),
+                )
+        # A new roadmap, which has no row to lock yet, the same.
         with first.transaction():
             [(created,)] = first.execute(
                 OPEN_ROADMAP_INTERNAL.encode(), (tenant, new_id, "import", "create", HASH_ONE)
             ).fetchall()
-            # A second open on the same new roadmap waits for the first to end.
             with pytest.raises(psycopg.errors.LockNotAvailable), second.transaction():
                 second.execute(
                     OPEN_ROADMAP_INTERNAL.encode(), (tenant, new_id, "save", "racer", HASH_TWO)
@@ -750,21 +773,19 @@ def test_opens_on_one_new_roadmap_queue_and_its_revision_is_never_reused(
                 (new_id, tenant),
             )
             first.execute(SIGN_OFF_ROADMAP_INTERNAL, (tenant, created))
-        # Once it has, a retry of its key replays it, and another key opens the next revision.
+        # Once it has ended, a retry of its key replays it, and another key opens the next
+        # revision.
         with second.transaction(force_rollback=True):
             replayed = second.execute(
-                b"SELECT change_set_id, revision, is_replay"
-                b" FROM public.open_roadmap_change_set_internal("
-                b" %s, %s, 'import', 'system', NULL, 'test', 'create', %s, NULL, NULL)",
-                (tenant, new_id, HASH_ONE),
+                OPEN_ROADMAP_INTERNAL_RESULT.encode(),
+                (tenant, new_id, "import", "create", HASH_ONE),
             ).fetchone()
-            [(next_revision,)] = second.execute(
-                b"SELECT revision FROM public.open_roadmap_change_set_internal("
-                b" %s, %s, 'save', 'system', NULL, 'test', 'racer', %s, NULL, NULL)",
-                (tenant, new_id, HASH_TWO),
-            ).fetchall()
+            next_open = second.execute(
+                OPEN_ROADMAP_INTERNAL_RESULT.encode(), (tenant, new_id, "save", "racer", HASH_TWO)
+            ).fetchone()
     assert replayed == (created, 1, True)
-    assert next_revision == 2
+    assert next_open is not None
+    assert next_open[1:] == (2, False)
 
 
 def test_a_change_set_signs_off_only_with_its_roadmap_at_its_revision(
@@ -791,7 +812,12 @@ def test_a_change_set_signs_off_only_with_its_roadmap_at_its_revision(
             worker_admin.execute(SIGN_OFF_ROADMAP_INTERNAL, (roadmaps_env.tenant_a, change_set_id))
     assert internal_exc.value.diag.message_primary == message
 
-    # And no two change sets on one roadmap share a revision, whoever writes them.
+
+def test_no_two_change_sets_on_one_roadmap_share_a_revision(
+    roadmaps_env: RoadmapsFixture, worker_admin: psycopg.Connection
+) -> None:
+    # Whoever writes it: the superuser inserts a second revision 1 on a seeded roadmap,
+    # raw SQL on a transaction the test rolls back.
     with (
         worker_admin.transaction(force_rollback=True),
         pytest.raises(psycopg.errors.UniqueViolation) as duplicate_exc,

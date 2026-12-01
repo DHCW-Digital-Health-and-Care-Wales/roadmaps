@@ -29,6 +29,9 @@ What agents delivering or reviewing this epic's stories need, beside
 - **The first roadmap write route holds what the database does not** (`STY-116` round 1
   review): a `save` change set may still change `published` and `retired_at`, either way,
   though publishing and reinstating are kinds and permissions of their own (ADR-019);
-  roadmap text has no length bound in the database; and an idempotency key reused with
-  another payload and a racing duplicate of a new roadmap's key both answer SQLSTATE
-  23505, told apart only by the constraint's name.
+  of roadmap text, only `short_name` has a length bound in the database; a retry replays
+  only with the same key on the same roadmap; and SQLSTATE 23505 answers a key reused with
+  another payload or roadmap (no constraint name, or
+  `uq_change_sets_tenant_id_idempotency_key`) as well as a revision collision
+  (`uq_change_sets_roadmap_revision`). App sessions set no lock or statement timeout, so
+  an open queued behind a stalled writer on the same roadmap waits for it.

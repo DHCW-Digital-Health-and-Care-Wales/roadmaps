@@ -188,18 +188,22 @@ pnpm worktree:reap      # reclaim slots and databases of deleted worktrees
 pnpm worktree:teardown  # stop its servers, remove its database, free the slot
 ```
 
-Slots are tracked in `~/.local/state/roadmaps/worktree-slots`. When a thread settles,
-`t3.json` stops that thread's own `Start dev server` and `Start API` terminals
-(`stopOnSettle`) and runs `scripts/worktree/worktree.sh reap` (`runOnSettle`), leaving
-live worktrees untouched so settling one thread never disrupts another sharing the same
-checkout. A worktree removed without a teardown (`git worktree remove`, or deleted and
-then `git worktree prune`d) has its slot and database reclaimed by the next settle or
-setup; after a `git worktree move`, run `pnpm worktree:setup` in the moved worktree to
-claim a slot under its new path. Real
-Google sign-in works only on an origin the OAuth client lists, so sign in from a checkout
-on 5173, or add the worktree's `http://localhost:<dev port>` to the client's origins
-([Google Cloud setup](../../docs/operations/google-cloud-setup.md)). The E2E suite fakes
-Google, so it runs on any slot.
+Slots are tracked in `~/.local/state/roadmaps/worktree-slots`. A worktree removed
+without a teardown (`git worktree remove`, or deleted and then `git worktree prune`d)
+has its slot and database reclaimed by the next settle or setup; after a
+`git worktree move`, run `pnpm worktree:setup` in the moved worktree to claim a slot
+under its new path.
+
+When a thread with its own worktree settles, `t3.json` stops only the servers that
+thread started from its _Start dev server_ and _Start API_ scripts (`stopOnSettle`) and
+runs `./scripts/worktree/worktree.sh reap` directly (`runOnSettle`, without invoking
+`pnpm`, like _Setup worktree_). `reap` leaves live worktrees untouched; a server the
+settled thread started stops even if another thread in the checkout was using it.
+
+Real Google sign-in works only on an origin the OAuth client lists, so sign in from a
+checkout on 5173, or add the worktree's `http://localhost:<dev port>` to the client's
+origins ([Google Cloud setup](../../docs/operations/google-cloud-setup.md)). The E2E
+suite fakes Google, so it runs on any slot.
 
 ### Environment configuration
 

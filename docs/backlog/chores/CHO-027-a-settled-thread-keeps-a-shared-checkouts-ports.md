@@ -84,3 +84,12 @@ or 4173; a main checkout and CI keep the canonical ports
   nothing lingers on an old thread, so a settled worktree's slot and servers now stay
   held until someone runs `pnpm worktree:teardown`; the owner may want another way to
   clear them. Q2 stays open.
+- **D2** (owner, 2026-11-30, follow-up on safe settle cleanup in `t3.json`): Keep
+  _Tear down worktree_ manual (off `runOnSettle`), add `"stopOnSettle": true` to
+  _Start dev server_ and _Start API_ in `t3.json`, and run
+  `./scripts/worktree/worktree.sh reap` via `"runOnSettle": true` to reclaim deleted
+  worktrees' slots and databases. Live worktrees keep `.env.worktree`, their slots and
+  any servers started outside the settled thread's script terminals, while a server
+  started by the settled thread's own _Start dev server_ or _Start API_ terminal now
+  stops on settle (narrowing S1's "running servers" accordingly; S1 is left unedited).
+  Q2 and S2 stay open.

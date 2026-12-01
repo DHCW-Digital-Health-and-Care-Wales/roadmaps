@@ -85,15 +85,23 @@ function worktree(name: string): string {
   return root
 }
 
-async function setup(
+function script(
   root: string,
+  command: string,
   extraEnv: NodeJS.ProcessEnv = {},
-): Promise<number> {
-  await run(join(root, "scripts", "worktree", "worktree.sh"), ["setup"], {
+) {
+  return run(join(root, "scripts", "worktree", "worktree.sh"), [command], {
     env: { ...env, ...extraEnv },
     // Kills a hung script, which would otherwise outlive the test and spin on.
     timeout: 30_000,
   })
+}
+
+async function setup(
+  root: string,
+  extraEnv: NodeJS.ProcessEnv = {},
+): Promise<number> {
+  await script(root, "setup", extraEnv)
   return slotOf(root)
 }
 
@@ -171,16 +179,6 @@ describe("worktree.sh setup", () => {
     ])
   })
 
-  it("keeps a deleted worktree's slot while its database cannot be removed", async () => {
-    const deleted = worktree("deleted-docker-down")
-    const slot = await setup(deleted)
-    rmSync(deleted, { recursive: true })
-    failDocker()
-
-    expect(await setup(worktree("after"))).not.toBe(slot)
-    expect(readdirSync(registry)).toContain(String(slot))
-  })
-
   it("stops with the fix named when a crashed setup left both of its locks", async () => {
     mkdirSync(registry, { recursive: true })
     symlinkSync(String(deadPid()), join(registry, ".lock"))
@@ -223,11 +221,7 @@ describe("worktree.sh teardown", () => {
     const slot = await setup(root)
     failDocker()
 
-    const teardown = run(
-      join(root, "scripts", "worktree", "worktree.sh"),
-      ["teardown"],
-      { env, timeout: 30_000 },
-    )
+    const teardown = script(root, "teardown")
 
     await expect(teardown).rejects.toThrow(
       /could not remove Compose project roadmaps-slot-\d+; start Docker and rerun/,
@@ -245,10 +239,7 @@ describe("worktree.sh teardown", () => {
     const root = worktree("done")
     const slot = await setup(root)
 
-    await run(join(root, "scripts", "worktree", "worktree.sh"), ["teardown"], {
-      env,
-      timeout: 30_000,
-    })
+    await script(root, "teardown")
 
     expect(called("docker")).toEqual([
       `/ compose --project-name roadmaps-slot-${String(slot)} down --volumes --remove-orphans`,
@@ -259,12 +250,7 @@ describe("worktree.sh teardown", () => {
 
 describe("worktree.sh reap", () => {
   async function reap(root: string): Promise<string> {
-    const { stdout } = await run(
-      join(root, "scripts", "worktree", "worktree.sh"),
-      ["reap"],
-      { env, timeout: 30_000 },
-    )
-    return stdout
+    return (await script(root, "reap")).stdout
   }
 
   it("reclaims deleted worktrees' slots and databases while leaving live worktrees untouched", async () => {
@@ -304,7 +290,7 @@ describe("worktree.sh reap", () => {
     expect(readdirSync(registry)).toContain(String(deletedSlot))
   })
 
-  it("succeeds when no registry or stale slots exist", async () => {
+  it("succeeds, removing nothing, when there is no registry yet", async () => {
     const root = worktree("empty")
 
     await expect(reap(root)).resolves.toBe("")
@@ -314,12 +300,7 @@ describe("worktree.sh reap", () => {
 
 describe("worktree.sh info", () => {
   async function info(root: string): Promise<string> {
-    const { stdout } = await run(
-      join(root, "scripts", "worktree", "worktree.sh"),
-      ["info"],
-      { env, timeout: 30_000 },
-    )
-    return stdout
+    return (await script(root, "info")).stdout
   }
 
   it("names each app's ports", async () => {

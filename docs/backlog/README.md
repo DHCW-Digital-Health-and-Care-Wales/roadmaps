@@ -132,6 +132,7 @@ story detail.
 | [CHO-062](_archive/chores/CHO-062-skills-and-claude-configuration-skip-the-apps-ci-jobs.md)                      | The skills and the Claude configuration skip the apps' CI jobs                                                                      | Done     |
 | [CHO-063](_archive/chores/CHO-063-align-me-membership-name-to-localised-text-object.md)                          | Align `/api/v1/me` membership name from flat `nameEn`/`nameCy` to `ADR-017`'s `{ en, cy }` wire shape                               | Done     |
 | [CHO-064](_archive/chores/CHO-064-migration-routines-live-in-checked-sql-files.md)                               | Migration routines live in paired `.sql` files that plpgsql_check checks                                                            | Done     |
+| [CHO-066](_archive/chores/CHO-066-routes-map-responses-with-explicit-typed-constructors.md)                      | Routes build response models with explicit typed constructors and a shared `LocalisedText`                                          | Done     |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

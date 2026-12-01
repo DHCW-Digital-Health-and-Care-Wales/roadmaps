@@ -13,14 +13,9 @@ from uuid import UUID
 from fastapi import Depends
 
 from roadmaps_api.authz import TenantContext
+from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import Category, Family, Roadmap
 from roadmaps_api.repositories.roadmaps import RoadmapsRepository
-
-
-@dataclass(frozen=True)
-class LocalisedText:
-    en: str
-    cy: str | None
 
 
 @dataclass(frozen=True)

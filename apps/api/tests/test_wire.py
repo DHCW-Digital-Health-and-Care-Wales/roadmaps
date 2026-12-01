@@ -9,7 +9,14 @@ from fastapi.testclient import TestClient
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import public
-from roadmaps_api.wire import ApiRequestModel, ApiResponseModel
+from roadmaps_api.localised_text import LocalisedText
+from roadmaps_api.wire import (
+    ApiRequestModel,
+    ApiResponseModel,
+    LocalisedTextResponse,
+    localised,
+    optional_localised,
+)
 from tests.support import SAME_ORIGIN_HEADERS, make_settings
 
 
@@ -175,3 +182,29 @@ def test_a_response_model_serialises_camel_case(build: Callable[[], Found]) -> N
     assert found.search_term == "a"
     assert found.model_dump() == {"searchTerm": "a", "pageSize": 1}
     assert found.model_dump_json() == '{"searchTerm":"a","pageSize":1}'
+
+
+# Each bilingual value a service holds, and the `{ en, cy }` object it puts on the wire.
+LOCALISED: dict[str, tuple[LocalisedText, dict[str, str | None]]] = {
+    "with Welsh": (
+        LocalisedText(en="Single Record", cy="Cofnod Sengl"),
+        {"en": "Single Record", "cy": "Cofnod Sengl"},
+    ),
+    "without Welsh": (
+        LocalisedText(en="Single Record", cy=None),
+        {"en": "Single Record", "cy": None},
+    ),
+}
+
+
+@pytest.mark.parametrize(("text", "wire"), LOCALISED.values(), ids=LOCALISED)
+def test_localised_text_maps_to_its_wire_object(
+    text: LocalisedText, wire: dict[str, str | None]
+) -> None:
+    for response in (localised(text), optional_localised(text)):
+        assert isinstance(response, LocalisedTextResponse)
+        assert response.model_dump() == wire
+
+
+def test_absent_localised_text_stays_absent_on_the_wire() -> None:
+    assert optional_localised(None) is None

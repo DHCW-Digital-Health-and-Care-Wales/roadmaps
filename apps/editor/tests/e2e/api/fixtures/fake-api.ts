@@ -269,10 +269,13 @@ export class FakeApi {
   }
 
   /**
-   * A tenant's roadmaps (STY-116), to a person who holds it, as a signed-in GET: it
+   * A tenant's roadmaps (STY-116), to a person who holds it, as a signed-in GET, which
    * asserts no person (D4).
    */
-  private listRoadmaps(route: Route, tenantSlug: string): Promise<void> {
+  private async listRoadmaps(route: Route, tenantSlug: string): Promise<void> {
+    if ((await route.request().headerValue(PERSON_HEADER)) !== null) {
+      this.violations.push("a GET asserted a person")
+    }
     if (!this.signedIn) return refuse(route, 401, "auth.unauthenticated")
     const held = this.me(this.signedIn).memberships.some(
       (membership) => membership.tenantSlug === tenantSlug,

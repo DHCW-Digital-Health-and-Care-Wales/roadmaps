@@ -159,8 +159,9 @@ pnpm editor:dev                                      # http://localhost:5173
 
 `pnpm editor:dev:api` runs the editor in API mode instead, with the local mock sign-in:
 start the API first (`pnpm api:dev`, [its README](../api/README.md)), which the dev server
-proxies at `/api`, and open the editor on `localhost`, not `127.0.0.1`. Until the API
-serves roadmaps, their screens say they aren't available yet.
+proxies at `/api`, and open the editor on `localhost`, not `127.0.0.1`. It lists the
+tenant's roadmaps from the API; a roadmap's items, the families page and every change
+say they aren't available yet until the API serves them.
 
 `pnpm editor:build && pnpm editor:preview` serves the production build at
 <http://localhost:4173>. Both

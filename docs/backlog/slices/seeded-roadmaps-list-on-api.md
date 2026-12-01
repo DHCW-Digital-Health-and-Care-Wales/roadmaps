@@ -2,8 +2,8 @@
 
 - **Goal**: A logged-in editor user in API mode sees their tenant's seeded roadmaps grouped
   by family on `/$tenantSlug/`, loaded from PostgreSQL through the API.
-- **Status**: Active — grilled with the owner (2026-11-30); epic-order bypass accepted and
-  `STY-115`–`STY-117` ready in sequence
+- **Status**: Active — grilled with the owner (2026-11-30); epic-order bypass accepted,
+  `STY-115` done and `STY-116`–`STY-117` ready in sequence
 - **Spans**: [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Binding ADRs**:
@@ -39,11 +39,11 @@ stories follow
 [EPC-024's delivery notes](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md);
 editor wiring follows [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
-| Step | Epic                                                              | Story                                                                                                                                | Summary                                                                                                                                                                                           |
-| ---- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-115](../EPC-026-roadmaps-lists-and-versioned-api/STY-115-tenant-families-and-categories-schema-lists-change-sets-and-seeder.md) | `families` and `categories` tables (no HTTP routes, no `position` column), forced RLS, `lists` change-set commit/summary triggers (no `snapshots` yet) and deterministic bilingual seed factories |
-| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-116](../EPC-026-roadmaps-lists-and-versioned-api/STY-116-roadmaps-schema-roadmap-change-sets-seeder-and-roadmaps-list-api.md)   | `roadmaps` table (list FKs, families-only colour, interim `published` boolean), forced RLS, `roadmap` change-set triggers, bilingual seeded roadmaps, `GET /api/v1/tenants/{tenantSlug}/roadmaps` |
-| 3    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-117](../EPC-027-editor-roadmap-editing-on-the-api/STY-117-editor-api-roadmaps-list-wiring-and-full-stack-journey.md)            | `roadmapRepositoryFor(tenantSlug)` scoping, `ApiRoadmapRepository.listRoadmaps` against generated `zod/mini` schema, `FakeApi` parity and full-stack seeded-roadmaps E2E journey                  |
+| Step | Epic                                                              | Story                                                                                                                                         | Summary                                                                                                                                                                                           |
+| ---- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-115](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-115-tenant-families-and-categories-schema-lists-change-sets-and-seeder.md) | `families` and `categories` tables (no HTTP routes, no `position` column), forced RLS, `lists` change-set commit/summary triggers (no `snapshots` yet) and deterministic bilingual seed factories |
+| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-116](../EPC-026-roadmaps-lists-and-versioned-api/STY-116-roadmaps-schema-roadmap-change-sets-seeder-and-roadmaps-list-api.md)            | `roadmaps` table (list FKs, families-only colour, interim `published` boolean), forced RLS, `roadmap` change-set triggers, bilingual seeded roadmaps, `GET /api/v1/tenants/{tenantSlug}/roadmaps` |
+| 3    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-117](../EPC-027-editor-roadmap-editing-on-the-api/STY-117-editor-api-roadmaps-list-wiring-and-full-stack-journey.md)                     | `roadmapRepositoryFor(tenantSlug)` scoping, `ApiRoadmapRepository.listRoadmaps` against generated `zod/mini` schema, `FakeApi` parity and full-stack seeded-roadmaps E2E journey                  |
 
 ## Bypassed by this slice
 

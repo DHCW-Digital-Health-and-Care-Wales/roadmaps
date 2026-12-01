@@ -1,6 +1,6 @@
 # STY-116: Roadmaps schema, roadmap change sets, seeded roadmaps and roadmaps list API
 
-- **Status**: Proposed — grilled with the owner (2026-11-30); blocked on `STY-115`
+- **Status**: Proposed — grilled with the owner (2026-11-30); ready
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
@@ -94,7 +94,7 @@ API database schema, ORM model, `roadmap`-scope change-set and roadmaps read rep
 - **D4** (owner, 2026-11-30, grilling R3 #1a, after `consult-opus`): Return wrapped `{ roadmaps: [...] }` using a shared `LocalisedTextResponse(ApiResponseModel)` (`en: str`, `cy: str | None`) across roadmap, family and category models, with every field required (`X | None` with no default), `family.colour` non-null `str`, `date` for `lastUpdated`, and `UUID` for IDs. Recorded as an `ADR-017` amendment (`STY-116 amendments`); aligning `/api/v1/me`'s flat `nameEn`/`nameCy` is tracked in [CHO-063](../chores/CHO-063-align-me-membership-name-to-localised-text-object.md).
 - **D5** (owner, 2026-11-30, grilling R2 #11a): Seed realistic bilingual roadmaps in both `dhcw` and `cwm-aur` (covering published/unpublished, grouped/ungrouped, Welsh/English-only fallback, optional fields present/absent, and 1 retired roadmap per tenant) via `system` (`seed`) plus at least one `person`-attributed roadmap edit and retirement.
 - **D6** (agent, 2026-11-30, Round 1 security review — Fable 5.2): Scope `roadmaps_app`'s `UPDATE` grant on `roadmaps` by column (excluding immutable `id`, `tenant_id`, `created_at` and definer-managed `revision`), scope `roadmaps_history_definer`'s `UPDATE` grant on `roadmaps` to `(revision)` (matching `0002`'s `tenant_scopes` precedent), and have `guard_roadmap_working_write` enforce `NEW.revision = open_change_set.revision`, proven by database tests as `roadmaps_app` failing to forge `revision` on both `INSERT` and `UPDATE` inside an open change set.
-- **D7** (agent, 2026-11-30, Round 1 security review — Fable 5.2; awaits owner confirmation on PR): Keep pre-snapshot roadmap writes bounded to the local seeder — no HTTP write route, import or non-seeder job should write `roadmaps` until the `snapshots` story lands in `EPC-026`.
+- **D7** (agent, 2026-11-30, Round 1 security review — Fable 5.2; owner confirmed 2026-11-30): Keep pre-snapshot roadmap writes bounded to the local seeder. The owner confirmed: "no HTTP write route, spreadsheet import, or non-seeder job may write `families`, `categories`, or `roadmaps` until `snapshots` lands in `EPC-026`" (recorded in `ADR-015` _STY-115 and STY-116 amendments_).
 
 ## Starting point
 

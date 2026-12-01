@@ -28,7 +28,7 @@ from roadmaps_api.models import (
     RolePermission,
     TenantScope,
 )
-from roadmaps_api.repositories.access_change_set import AccessChangeSetRepository
+from roadmaps_api.repositories.change_set import AccessChangeSetRepository
 from roadmaps_api.roles import AUTH_DEFINER_ROLE, OWNER_ROLE
 from tests import harness, seeding
 
@@ -357,13 +357,11 @@ def test_triggers_refuse_unopened_unsigned_post_sign_off_and_out_of_scope_writes
 
     # 5. Write OUTSIDE the open change set's scope (wrong scope 'lists', or wrong tenant)
     # is refused AT ONCE. SQL stays here: the roles inserts are the refused writes under
-    # test, and no routine opens a 'lists' change set yet, so its row is written directly.
+    # test, on a psycopg transaction the test rolls back.
     with worker_admin.transaction(force_rollback=True):
         worker_admin.execute(
-            "INSERT INTO public.change_sets"
-            " (tenant_id, scope, scope_id, kind, actor_kind, actor_ref,"
-            "  base_revision, revision, idempotency_key, request_hash)"
-            " VALUES (%s, 'lists', NULL, 'list_change', 'system', 'test', 0, 1, 'lists-1', %s)",
+            "SELECT change_set_id FROM public.open_lists_change_set_internal("
+            " %s, 'list_change', 'system', NULL, 'test', 'lists-1', %s, NULL, NULL)",
             (access_env.tenant_a, HASH_ONE),
         )
         with pytest.raises(psycopg.errors.RaiseException) as lists_scope_exc:

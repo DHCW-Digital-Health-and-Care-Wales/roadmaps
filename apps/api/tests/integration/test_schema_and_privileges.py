@@ -42,6 +42,8 @@ EXPECTED_TABLES = frozenset(
         "change_set_signoffs",
         "sessions",
         "sign_in_transactions",
+        "families",
+        "categories",
     }
 )
 
@@ -59,6 +61,8 @@ TABLES_WITH_UUIDV7_PK = frozenset(
         "change_summaries",
         "sessions",
         "sign_in_transactions",
+        "families",
+        "categories",
     }
 )
 
@@ -78,6 +82,8 @@ EXPECTED_APP_PRIVILEGES: dict[str, frozenset[str]] = {
     "change_set_signoffs": frozenset(),
     "sessions": frozenset(),
     "sign_in_transactions": frozenset(),
+    "families": frozenset({"SELECT", "INSERT"}),
+    "categories": frozenset({"SELECT", "INSERT"}),
 }
 
 EXPECTED_APP_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
@@ -104,6 +110,25 @@ EXPECTED_APP_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
     ("invitations", "UPDATE"): frozenset(
         {"revoked_at", "revoked_by_kind", "revoked_by_person_id", "updated_at"}
     ),
+    # A table-level INSERT lists every column (STY-115 S2); UPDATE never id, tenant_id or
+    # created_at (D5).
+    ("families", "INSERT"): frozenset(
+        {
+            "id",
+            "tenant_id",
+            "name_en",
+            "name_cy",
+            "colour",
+            "retired_at",
+            "created_at",
+            "updated_at",
+        }
+    ),
+    ("categories", "INSERT"): frozenset(
+        {"id", "tenant_id", "name_en", "name_cy", "retired_at", "created_at", "updated_at"}
+    ),
+    ("families", "UPDATE"): frozenset({"name_en", "name_cy", "colour", "retired_at", "updated_at"}),
+    ("categories", "UPDATE"): frozenset({"name_en", "name_cy", "retired_at", "updated_at"}),
 }
 
 EXPECTED_HISTORY_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
@@ -144,6 +169,8 @@ APP_CALLABLE_HISTORY_ROUTINES = frozenset(
     {
         "open_access_change_set(text,bytea,text,uuid)",
         "sign_off_access_change_set(uuid)",
+        "open_lists_change_set(text,bytea,text,uuid)",
+        "sign_off_lists_change_set(uuid)",
     }
 )
 
@@ -154,11 +181,22 @@ INTERNAL_HISTORY_DEFINER_ROUTINES = frozenset(
     }
 )
 
+# No grant lets another role open or sign off a lists change set without a person until
+# snapshots land (STY-115 D7); a migration assuming the definer is held by review.
+INTERNAL_LISTS_ROUTINES = frozenset(
+    {
+        "open_lists_change_set_internal(uuid,text,text,uuid,text,text,bytea,text,uuid)",
+        "sign_off_lists_change_set_internal(uuid,uuid)",
+    }
+)
+
 DEFINER_TRIGGER_ROUTINES = frozenset(
     {
         "guard_access_working_write()",
         "record_access_change_summary()",
         "verify_change_set_signed_off()",
+        "guard_lists_working_write()",
+        "record_lists_change_summary()",
     }
 )
 
@@ -326,7 +364,10 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> tuple[set[int],
         " ORDER BY 2"
     ).fetchall()
     expected_history_routines = (
-        APP_CALLABLE_HISTORY_ROUTINES | INTERNAL_HISTORY_DEFINER_ROUTINES | DEFINER_TRIGGER_ROUTINES
+        APP_CALLABLE_HISTORY_ROUTINES
+        | INTERNAL_HISTORY_DEFINER_ROUTINES
+        | INTERNAL_LISTS_ROUTINES
+        | DEFINER_TRIGGER_ROUTINES
     )
     expected_auth_routines = APP_CALLABLE_AUTH_ROUTINES | PURGE_CALLABLE_AUTH_ROUTINES
     assert {name for _oid, name, *_ in routine_rows} == (
@@ -347,7 +388,8 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> tuple[set[int],
             elif name in INTERNAL_HISTORY_DEFINER_ROUTINES:
                 assert grantee_set == {OWNER_ROLE, AUTH_DEFINER_ROLE, PLATFORM_DEFINER_ROLE}
             else:
-                assert grantee_set == set(), f"trigger {name} granted EXECUTE to {grantee_set}"
+                # Triggers and the internal lists routines: no grantee at all.
+                assert grantee_set == set(), f"{name} granted EXECUTE to {grantee_set}"
         else:
             assert owner == AUTH_DEFINER_ROLE, f"{name} owned by {owner}"
             if name in APP_CALLABLE_AUTH_ROUTINES:
@@ -364,6 +406,8 @@ def test_exact_privileges_and_definer_bounds_after_migration(
     worker_admin: psycopg.Connection,
 ) -> None:
     app_privs = _table_privileges(worker_admin, APP_ROLE)
+    # Every table has an entry, so a new table cannot go unasserted.
+    assert set(EXPECTED_APP_PRIVILEGES) == EXPECTED_TABLES
     for table, expected in EXPECTED_APP_PRIVILEGES.items():
         actual = app_privs.get(table, frozenset())
         assert actual == expected, f"roadmaps_app on {table}: {actual} != {expected}"
@@ -681,6 +725,31 @@ def test_check_constraints_reject_invalid_values(
             " base_revision, revision, idempotency_key, request_hash)"
             " VALUES (%(t)s, 'roadmap', NULL, 'save', 'system', 'test', 0, 1, 'bad-scope', %(h)s)",
             {"t": tenant_id, "h": b"\x07" * 32},
+        ),
+        "blank family name_en": InvalidInsert(
+            "INSERT INTO families (tenant_id, name_en, colour) VALUES (%(t)s, ' ', '#000000')",
+            {"t": tenant_id},
+        ),
+        "blank family name_cy": InvalidInsert(
+            "INSERT INTO families (tenant_id, name_en, name_cy, colour)"
+            " VALUES (%(t)s, 'Valid', ' ', '#000000')",
+            {"t": tenant_id},
+        ),
+        "uppercase family colour": InvalidInsert(
+            "INSERT INTO families (tenant_id, name_en, colour) VALUES (%(t)s, 'Valid', '#ABCDEF')",
+            {"t": tenant_id},
+        ),
+        "short family colour": InvalidInsert(
+            "INSERT INTO families (tenant_id, name_en, colour) VALUES (%(t)s, 'Valid', '#abc')",
+            {"t": tenant_id},
+        ),
+        "blank category name_en": InvalidInsert(
+            "INSERT INTO categories (tenant_id, name_en) VALUES (%(t)s, '')",
+            {"t": tenant_id},
+        ),
+        "blank category name_cy": InvalidInsert(
+            "INSERT INTO categories (tenant_id, name_en, name_cy) VALUES (%(t)s, 'Valid', ' ')",
+            {"t": tenant_id},
         ),
         "sessions short token_hash": InvalidInsert(
             "INSERT INTO sessions (token_hash, person_id, identity_id, provider,"

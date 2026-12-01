@@ -1,9 +1,10 @@
-"""Reusable ORM seed factories and access-scope change-set helpers (`STY-093` S1, S5).
+"""Reusable ORM seed factories and change-set helpers (`STY-093` S1, S5; `STY-115` S4).
 
 Every factory flushes before returning so generated primary keys and dependent rows
 (such as `TenantScope`) are immediately visible even when `autoflush=False`. Every
-tenant-owned write (`roles`, `role_permissions`, `memberships`, `invitations`) runs with
-`session_replication_role = 'origin'` and all `STY-103` triggers active through the real
+tenant-owned write (`roles`, `role_permissions`, `memberships`, `invitations` in an access
+change set; `families`, `categories` in a lists change set) runs with
+`session_replication_role = 'origin'` and all triggers active through the real
 open/sign-off routines.
 """
 
@@ -15,7 +16,7 @@ from datetime import datetime, timedelta
 from functools import partial
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import TextClause, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -28,6 +29,8 @@ from roadmaps_api.authz import (
 from roadmaps_api.database import PERSON_SETTING, TENANT_SETTING
 from roadmaps_api.models import (
     AuthSession,
+    Category,
+    Family,
     Identity,
     Invitation,
     Membership,
@@ -38,18 +41,26 @@ from roadmaps_api.models import (
     Tenant,
     TenantScope,
 )
-from roadmaps_api.repositories.access_change_set import AccessChangeSetRepository
+from roadmaps_api.repositories.change_set import AccessChangeSetRepository
 from roadmaps_api.services.sessions import hash_token
 from tools.seed.deterministic import hash_invitation_token, request_hash_for
 from tools.seed.personas import LOCAL_MOCK_ISSUER, TenantSpec
 
-_OPEN_INTERNAL = text(
+_OPEN_ACCESS_INTERNAL = text(
     "SELECT change_set_id FROM public.open_access_change_set_internal("
     " :tenant_id, 'access_change', 'system', NULL, 'seed',"
     " :idempotency_key, :request_hash, :note, NULL)"
 )
-_SIGN_OFF_INTERNAL = text(
+_SIGN_OFF_ACCESS_INTERNAL = text(
     "SELECT public.sign_off_access_change_set_internal(:tenant_id, :change_set_id)"
+)
+_OPEN_LISTS_INTERNAL = text(
+    "SELECT change_set_id FROM public.open_lists_change_set_internal("
+    " :tenant_id, 'list_change', 'system', NULL, 'seed',"
+    " :idempotency_key, :request_hash, :note, NULL)"
+)
+_SIGN_OFF_LISTS_INTERNAL = text(
+    "SELECT public.sign_off_lists_change_set_internal(:tenant_id, :change_set_id)"
 )
 _GET_LOCAL_CONFIG = text("SELECT current_setting(:setting, true)")
 _SET_LOCAL_CONFIG = text("SELECT set_config(:setting, :value, true)")
@@ -138,6 +149,27 @@ class InvitationInput:
     invitation_id: UUID | None = None
 
 
+@dataclass(frozen=True, kw_only=True)
+class FamilyInput:
+    tenant_id: UUID
+    name_en: str
+    colour: str
+    created_at: datetime
+    name_cy: str | None = None
+    retired_at: datetime | None = None
+    family_id: UUID | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class CategoryInput:
+    tenant_id: UUID
+    name_en: str
+    created_at: datetime
+    name_cy: str | None = None
+    retired_at: datetime | None = None
+    category_id: UUID | None = None
+
+
 @dataclass(frozen=True)
 class SessionInput:
     person_id: UUID
@@ -177,14 +209,16 @@ def _set_local_settings(session: Session, tenant_value: str, person_value: str) 
 
 
 @contextmanager
-def system_access_change_set(
+def _system_change_set(
     session: Session,
     tenant_id: UUID,
     request: ChangeSetRequest,
+    *,
+    open_internal: TextClause,
+    sign_off_internal: TextClause,
 ) -> Generator[UUID]:
-    """Opens and signs off an internal `'system'` (`'seed'`) access change set around writes."""
     change_set_id: UUID = session.execute(
-        _OPEN_INTERNAL,
+        open_internal,
         {
             "tenant_id": tenant_id,
             "idempotency_key": request.idempotency_key,
@@ -194,10 +228,41 @@ def system_access_change_set(
     ).scalar_one()
     yield change_set_id
     session.flush()
-    session.execute(
-        _SIGN_OFF_INTERNAL,
-        {"tenant_id": tenant_id, "change_set_id": change_set_id},
-    )
+    session.execute(sign_off_internal, {"tenant_id": tenant_id, "change_set_id": change_set_id})
+
+
+@contextmanager
+def system_access_change_set(
+    session: Session,
+    tenant_id: UUID,
+    request: ChangeSetRequest,
+) -> Generator[UUID]:
+    """Opens and signs off an internal `'system'` (`'seed'`) access change set around writes."""
+    with _system_change_set(
+        session,
+        tenant_id,
+        request,
+        open_internal=_OPEN_ACCESS_INTERNAL,
+        sign_off_internal=_SIGN_OFF_ACCESS_INTERNAL,
+    ) as change_set_id:
+        yield change_set_id
+
+
+@contextmanager
+def system_lists_change_set(
+    session: Session,
+    tenant_id: UUID,
+    request: ChangeSetRequest,
+) -> Generator[UUID]:
+    """Opens and signs off an internal `'system'` (`'seed'`) lists change set around writes."""
+    with _system_change_set(
+        session,
+        tenant_id,
+        request,
+        open_internal=_OPEN_LISTS_INTERNAL,
+        sign_off_internal=_SIGN_OFF_LISTS_INTERNAL,
+    ) as change_set_id:
+        yield change_set_id
 
 
 @contextmanager
@@ -417,6 +482,41 @@ def create_invitation(session: Session, data: InvitationInput) -> Invitation:
     session.add(invitation)
     session.flush()
     return invitation
+
+
+def create_family(session: Session, data: FamilyInput) -> Family:
+    """Creates and flushes a `Family`, retired when `retired_at` is set, in a lists change set."""
+    family = Family(
+        tenant_id=data.tenant_id,
+        name_en=data.name_en,
+        name_cy=data.name_cy,
+        colour=data.colour,
+        retired_at=data.retired_at,
+        created_at=data.created_at,
+        updated_at=data.retired_at or data.created_at,
+    )
+    if data.family_id is not None:
+        family.id = data.family_id
+    session.add(family)
+    session.flush()
+    return family
+
+
+def create_category(session: Session, data: CategoryInput) -> Category:
+    """Creates and flushes a `Category`, retired when `retired_at` is set, in a lists change set."""
+    category = Category(
+        tenant_id=data.tenant_id,
+        name_en=data.name_en,
+        name_cy=data.name_cy,
+        retired_at=data.retired_at,
+        created_at=data.created_at,
+        updated_at=data.retired_at or data.created_at,
+    )
+    if data.category_id is not None:
+        category.id = data.category_id
+    session.add(category)
+    session.flush()
+    return category
 
 
 def create_session(session: Session, data: SessionInput) -> AuthSession:

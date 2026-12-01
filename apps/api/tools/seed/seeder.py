@@ -1,4 +1,4 @@
-"""Deterministic database seeder orchestrating `STY-103`'s tables (`STY-093` S1-S4)."""
+"""Deterministic database seeder for access (`STY-093` S1-S4) and lists (`STY-115` S4)."""
 
 import os
 from collections.abc import Mapping
@@ -19,10 +19,14 @@ from tools.seed.deterministic import (
     deterministic_uuidv7,
 )
 from tools.seed.factories import (
+    CategoryInput,
     ChangeSetRequest,
+    FamilyInput,
     InvitationInput,
     MembershipInput,
     PersonInput,
+    create_category,
+    create_family,
     create_invitation,
     create_membership,
     create_person_with_identity,
@@ -30,12 +34,14 @@ from tools.seed.factories import (
     create_tenant,
     person_access_change_set,
     system_access_change_set,
+    system_lists_change_set,
 )
 from tools.seed.guards import (
     assert_superuser,
     create_pinned_admin_engine,
     validate_seed_environment,
 )
+from tools.seed.lists import TENANT_LISTS
 from tools.seed.personas import (
     CWM_AUR_SLUG,
     DHCW_SLUG,
@@ -424,6 +430,49 @@ def _seed_cwm_aur_admin_actions(
     return summary
 
 
+def _seed_tenant_lists(ctx: _SeedContext, tenant_slug: str, *, minute_offset: int) -> None:
+    """One `'system'` lists change set writing the tenant's families and categories."""
+    tenant = ctx.tenants[tenant_slug]
+    spec = TENANT_LISTS[tenant_slug]
+    created_at = ANCHOR_TIME + timedelta(hours=1, minutes=minute_offset)
+    with system_lists_change_set(
+        ctx.session,
+        tenant.id,
+        ChangeSetRequest.seeded(
+            ctx.seed,
+            f"seed:{tenant.slug}:lists",
+            note=f"Seed {tenant.slug} families and categories",
+        ),
+    ):
+        for index, family in enumerate(spec.families):
+            create_family(
+                ctx.session,
+                FamilyInput(
+                    tenant_id=tenant.id,
+                    name_en=family.name_en,
+                    name_cy=family.name_cy,
+                    colour=family.colour,
+                    created_at=created_at,
+                    family_id=deterministic_uuidv7(
+                        f"family:{tenant.slug}:{index}", created_at + timedelta(seconds=index)
+                    ),
+                ),
+            )
+        for index, category in enumerate(spec.categories):
+            create_category(
+                ctx.session,
+                CategoryInput(
+                    tenant_id=tenant.id,
+                    name_en=category.name_en,
+                    name_cy=category.name_cy,
+                    created_at=created_at,
+                    category_id=deterministic_uuidv7(
+                        f"category:{tenant.slug}:{index}", created_at + timedelta(seconds=index)
+                    ),
+                ),
+            )
+
+
 def _seed_platform_audit_log(ctx: _SeedContext) -> None:
     entries = [
         _AuditEntry(
@@ -489,7 +538,7 @@ def seed_database(
     seed: int = DEFAULT_SEED,
     now: datetime | None = None,
 ) -> SeedResult:
-    """Seeds every `STY-103` table through ORM models and real access triggers."""
+    """Seeds every access and lists table through ORM models and their real triggers."""
     effective_now = datetime.now(UTC) if now is None else now.astimezone(UTC)
 
     tenants = _seed_tenants(session)
@@ -510,6 +559,8 @@ def seed_database(
 
     dhcw_invitations = _seed_dhcw_admin_actions(ctx, dhcw_roles, dhcw_memberships)
     cwm_aur_invitation = _seed_cwm_aur_admin_actions(ctx, cwm_aur_roles, cwm_aur_memberships)
+    _seed_tenant_lists(ctx, DHCW_SLUG, minute_offset=0)
+    _seed_tenant_lists(ctx, CWM_AUR_SLUG, minute_offset=5)
     _seed_platform_audit_log(ctx)
     session.flush()
 

@@ -73,6 +73,9 @@ At commit `a0291271` (`rg -n 'model_validate|from_attributes|LocalisedText|Local
 - **Two named wire helpers, `localised()` and `optional_localised()`** (agent,
   routine), rather than one overloaded `localised()`: each call site states whether the
   field may be absent.
+- **The generated-types check is `pnpm api-types:check`** (agent, routine name drift):
+  the Measurement and S3 name `pnpm api:types:check`, a script the root `package.json`
+  does not define; S3's evidence ran `pnpm api-types:check`.
 - **`ty` checks each field under Pydantic's lax mode** (agent, routine): a missing or
   renamed keyword and an incompatible type (a category where a family goes, optional
   text where a `bool` goes) fail `ty`, but a value Pydantic would coerce (a `str` for

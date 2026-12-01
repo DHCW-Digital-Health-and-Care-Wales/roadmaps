@@ -1,9 +1,11 @@
-"""The revisions are numbered in one line (STY-091 S4, D7).
+"""The revisions are numbered in one line (STY-091 S4, D7), and their `.sql` files pair.
 
 Each revision's ID is its file's name, `0001_<slug>`, short enough for Alembic's version
 column; the numbers run from 0001 with no repeat and no gap; each revision follows the one
-numbered below it, so they have one head. `tests/test_revisions.py` runs it on the
-package's migrations.
+numbered below it, so they have one head. Each `.sql` file beside them is named for the
+revision that runs it (CHO-064 S2): Alembic discovers only `*.py`, and a missing file
+fails its revision, so a file no revision runs is the one break nothing else reports.
+`tests/test_revisions.py` runs it on the package's migrations.
 """
 
 from collections.abc import Iterable
@@ -12,7 +14,7 @@ from pathlib import Path
 
 from alembic.util import to_tuple
 
-from roadmaps_api.migrations import REVISION, REVISION_MAX_LENGTH, scripts
+from roadmaps_api.migrations import MIGRATIONS_DIR, REVISION, REVISION_MAX_LENGTH, scripts
 
 
 @dataclass(frozen=True)
@@ -34,10 +36,19 @@ def package_scripts() -> list[Script]:
     ]
 
 
-def problems(scripts: Iterable[Script]) -> list[str]:
-    """Each way the revisions break the numbering, or none."""
+def package_sql_files() -> list[str]:
+    return sorted(str(path) for path in (MIGRATIONS_DIR / "versions").glob("*.sql"))
+
+
+def problems(scripts: Iterable[Script], sql_files: Iterable[str] = ()) -> list[str]:
+    """Each way the revisions break the numbering, or a `.sql` file pairs with none."""
     scripts = list(scripts)
-    found: list[str] = []
+    revisions = {script.revision for script in scripts}
+    found = [
+        f"{path} pairs with no revision: its name is no revision's ID"
+        for path in sql_files
+        if Path(path).stem not in revisions
+    ]
     followed = {down for script in scripts for down in script.down_revisions}
     heads = sorted(script.revision for script in scripts if script.revision not in followed)
     if len(heads) > 1:

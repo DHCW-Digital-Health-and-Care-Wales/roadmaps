@@ -1,8 +1,12 @@
-"""S4: the revisions are numbered in one line, each its file's name (`tools/revisions.py`)."""
+"""The revisions' layout (`tools/revisions.py`).
+
+STY-091 S4: they are numbered in one line, each its file's name. CHO-064 S2: each `.sql`
+file beside them pairs with one.
+"""
 
 import pytest
 
-from tools.revisions import Script, package_scripts, problems
+from tools.revisions import Script, package_scripts, package_sql_files, problems
 
 
 def script(revision: str, *follows: str, path: str | None = None) -> Script:
@@ -14,6 +18,13 @@ def test_the_package_s_revisions_are_numbered_in_one_line() -> None:
 
     assert scripts
     assert problems(scripts) == []
+
+
+def test_each_of_the_package_s_sql_files_pairs_with_a_revision() -> None:
+    sql_files = package_sql_files()
+
+    assert sql_files
+    assert problems(package_scripts(), sql_files) == []
 
 
 CASES = {
@@ -62,3 +73,25 @@ CASES = {
 @pytest.mark.parametrize(("scripts", "expected"), CASES.values(), ids=CASES)
 def test_the_check_names_each_break_in_the_line(scripts: list[Script], expected: list[str]) -> None:
     assert problems(scripts) == expected
+
+
+SQL_FILE_CASES = {
+    "each paired with its revision": (["versions/0001_a.sql", "versions/0002_b.sql"], []),
+    "one named for no revision": (
+        ["versions/0001_a.sql", "versions/0003_c.sql"],
+        ["versions/0003_c.sql pairs with no revision: its name is no revision's ID"],
+    ),
+    "one named with a revision's number alone": (
+        ["versions/0002.sql"],
+        ["versions/0002.sql pairs with no revision: its name is no revision's ID"],
+    ),
+}
+
+
+@pytest.mark.parametrize(("sql_files", "expected"), SQL_FILE_CASES.values(), ids=SQL_FILE_CASES)
+def test_the_check_names_each_sql_file_no_revision_pairs_with(
+    sql_files: list[str], expected: list[str]
+) -> None:
+    scripts = [script("0001_a"), script("0002_b", "0001_a")]
+
+    assert problems(scripts, sql_files) == expected

@@ -52,11 +52,13 @@ updates:
       uv:
         patterns: ["*"]
 
-  # The API's database image, pinned by digest in apps/api/compose.yaml, which CI's API
-  # job starts as pnpm api:test does locally, so this entry's pull request is the whole
-  # update.
-  - package-ecosystem: docker-compose
-    directory: /apps/api
+  # The API's database image's base, pinned by digest in apps/api/db/Dockerfile, from
+  # which apps/api/compose.yaml builds the database CI's API and full-stack jobs start as
+  # pnpm api:test does locally, so this entry's pull request is the whole base-image
+  # update. It does not bump that file's plpgsql_check pin, whose comment says how
+  # (CHO-064).
+  - package-ecosystem: docker
+    directory: /apps/api/db
     schedule:
       interval: monthly
     cooldown:

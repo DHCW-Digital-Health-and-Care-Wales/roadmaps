@@ -7,7 +7,7 @@
 - **Depends on**: none
 - **Binding ADRs**: ADR-017 §STY-092 amendments, §STY-116 amendments
 - **Suggested model**: Sonnet — bounded wire-model reshape across `/api/v1/me`, `@roadmaps/api-types`, and a small fixed set of editor files
-- **Delivered**: _(PR URL)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/376
 
 ## Summary
 

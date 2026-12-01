@@ -194,11 +194,12 @@ has its slot and database reclaimed by the next settle or setup; after a
 `git worktree move`, run `pnpm worktree:setup` in the moved worktree to claim a slot
 under its new path.
 
-When a thread with its own worktree settles, `t3.json` stops only the servers that
-thread started from its _Start dev server_ and _Start API_ scripts (`stopOnSettle`) and
-runs `./scripts/worktree/worktree.sh reap` directly (`runOnSettle`, without invoking
-`pnpm`, like _Setup worktree_). `reap` leaves live worktrees untouched; a server the
-settled thread started stops even if another thread in the checkout was using it.
+When a thread in a worktree (shared or not) settles, `t3.json` stops only the servers
+that thread started from its _Start dev server_ and _Start API_ scripts (`stopOnSettle`)
+and runs `./scripts/worktree/worktree.sh reap` (`runOnSettle`, directly so settling does
+not invoke `pnpm` or touch dependencies). `reap` leaves live worktrees untouched; a
+server the settled thread started stops even if another thread in the checkout was using
+it.
 
 Real Google sign-in works only on an origin the OAuth client lists, so sign in from a
 checkout on 5173, or add the worktree's `http://localhost:<dev port>` to the client's

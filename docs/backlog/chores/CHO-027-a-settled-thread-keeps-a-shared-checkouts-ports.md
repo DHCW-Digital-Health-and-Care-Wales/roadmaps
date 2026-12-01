@@ -1,7 +1,7 @@
 # CHO-027: A settled thread leaves alone the ports and servers of a checkout another thread uses
 
-- **Status**: Needs grilling — raised by STY-077's retrospective; the fix is a T3 Code
-  setting or a habit of the owner's, the owner's to choose
+- **Status**: Needs grilling — raised by STY-077's retrospective; Q1 is answered
+  (D1, D2), and Q2 (S2) is the owner's to choose
 - **Type**: Chore
 - **Area**: Docs + E2E
 - **Epic**: standalone

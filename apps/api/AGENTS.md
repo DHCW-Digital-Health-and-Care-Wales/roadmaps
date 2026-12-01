@@ -67,8 +67,14 @@ the root, unversioned (ADR-017's amendments).
   new code to `ErrorCode` with its status and detail, and map it in
   `apps/editor/src/infrastructure/roadmaps-api/api-error.ts`, which fails the editor's
   typecheck until it does (ADR-017 _Errors_).
-- Never put submitted input, an exception's text or a traceback in a response, and send
-  no CORS header (`apps/api/src/roadmaps_api/middleware.py`, ADR-020).
+- Never put a submitted value, an exception's text, a traceback or the unknown key an
+  `extra_forbidden` error names in a response (`apps/api/src/roadmaps_api/middleware.py`
+  answers an unexpected error). A 422 lists only each error's `loc` and `type`, and its
+  `loc` may still hold a caller-chosen segment such as a dictionary key: ADR-020's
+  amendments on a 422's `loc` trimming, string segment truncation and error cap set that
+  pass-through and its bounds (`validation_error` in
+  `apps/api/src/roadmaps_api/errors.py`).
+- Send no CORS header (`apps/api/src/roadmaps_api/middleware.py`, ADR-020).
 
 ## Logs (ADR-018 _Records and retention_)
 

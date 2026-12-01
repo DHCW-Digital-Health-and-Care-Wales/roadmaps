@@ -1,12 +1,14 @@
 # STY-115: Tenant families and categories schema, lists change sets and deterministic seeder
 
-- **Status**: Proposed — grilled with the owner (2026-11-30); ready once selected
+- **Status**: Done — migration `0004_families_and_categories`, `Family`/`Category` models,
+  `ListsChangeSetRepository`, lists seed factories and seeded lists for both tenants
 - **Type**: Feature
 - **Area**: API
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
 - **Depends on**: STY-103 (hard, Done), STY-093 (hard, Done)
 - **Binding ADRs**: ADR-013, ADR-015 §Model the domain, not the spreadsheet, §Identity of rows, §Tenancy, §History, §STY-103 amendments, §STY-115 and STY-116 amendments; ADR-017 §Schema conventions, §Migrations, §Tests, §Operation
 - **Suggested model**: Opus — Alembic migration with forced RLS, `roadmaps_history_definer` `SECURITY DEFINER` routines and triggers, and strict database enforcement tests
+- **Delivered**: <PR URL>
 
 ## Summary
 
@@ -64,17 +66,59 @@ API database schema, ORM models, `lists`-scope change-set repository helpers, de
 - **D3** (owner, 2026-11-30, grilling R2 #8a): Enforce tenant-scoped English name uniqueness across active and retired rows with a native PostgreSQL unique expression index on `(tenant_id, lower(btrim(name_en)))`, over a stored derived `name_key` column. This is narrower than `ADR-013`'s punctuation/accent-stripping `nameKey` used by `groupRoadmaps`; seeded names are distinct under both, and aligning punctuation/accent folding (or keying `groupRoadmaps` by `familyId`) stays for the `EPC-026`/`EPC-027` family-editing stories.
 - **D4** (owner, 2026-11-30, grilling R2 #9b): Omit any `position` / ordering column on `families` and `categories`; ordering can be added in a later migration if desired.
 - **D5** (agent, 2026-11-30, Round 1 security review — Fable 5.2): Scope `roadmaps_app`'s `UPDATE` grants on `families` (`name_en`, `name_cy`, `colour`, `retired_at`, `updated_at`) and `categories` (`name_en`, `name_cy`, `retired_at`, `updated_at`) by column rather than whole-row, excluding immutable `id`, `tenant_id` and `created_at` (matching migration `0002`'s least-privilege pattern).
-- **D6** (agent, 2026-11-30, Round 1 security review — Fable 5.2; awaits owner confirmation on PR): Keep pre-snapshot list writes bounded to the local seeder — no HTTP write route, import or non-seeder job should write `families` or `categories` until the `snapshots` story lands in `EPC-026`.
+- **D6** (agent, 2026-11-30, Round 1 security review — Fable 5.2; owner confirmed 2026-11-30): Keep pre-snapshot list writes bounded to the local seeder. The owner confirmed: "no HTTP write route, spreadsheet import, or non-seeder job may write `families`, `categories`, or `roadmaps` until `snapshots` lands in `EPC-026`" (recorded in `ADR-015` _STY-115 and STY-116 amendments_).
+- **D7** (agent, 2026-12-01, delivery): Hold D6 in the database as well as in the backlog: `open_lists_change_set_internal` accepts only `kind = 'list_change'` (refusing `import` and `migration`), and neither internal `'lists'` routine grants `EXECUTE` to any role beyond its owner, `roadmaps_history_definer`, so only the local seeder's superuser and `roadmaps_app`'s person-scoped routines open a lists change set. The story that lands `snapshots` widens the kinds and grants (as `0002` grants the access routines to `roadmaps_owner` and the definers) when it needs them.
 
 ## Starting point
 
 - Audited at `44467dcb`: `tenant_scopes` already seeds both `'access'` and `'lists'` rows at `revision = 0` (`tools/seed/factories.py:create_tenant`), and `change_sets` already permits `scope = 'lists'` and `kind = 'list_change'`.
 - `apps/api/tests/integration/test_seed.py` currently asserts `tenant_scopes` `'lists'` `updated_at` stays untouched by seeding; update that expectation once `lists` seeding advances the `'lists'` scope.
 - `apps/api/tests/integration/test_schema_and_privileges.py` maintains exact allow-lists for `EXPECTED_TABLES`, `TABLES_WITH_UUIDV7_PK`, `EXPECTED_APP_PRIVILEGES`, `EXPECTED_HISTORY_DEFINER_PRIVILEGES`, `EXPECTED_COMPOSITE_TENANT_FKS` and public routines; extend them in step.
-- Follow the `SECURITY DEFINER` ownership-transfer pattern in [EPC-024's delivery notes](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) (create and attach triggers as `roadmaps_owner`, temporarily grant `CREATE ON SCHEMA public` to `roadmaps_history_definer`, `ALTER FUNCTION ... OWNER TO roadmaps_history_definer`, then revoke `CREATE` before commit).
+- Follow the `SECURITY DEFINER` ownership-transfer pattern in [EPC-024's delivery notes](../../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) (create and attach triggers as `roadmaps_owner`, temporarily grant `CREATE ON SCHEMA public` to `roadmaps_history_definer`, `ALTER FUNCTION ... OWNER TO roadmaps_history_definer`, then revoke `CREATE` before commit).
 
 ## Out of scope
 
 - `tags` and `organisations` tables, and `GET`/`POST`/`PATCH` HTTP endpoints for tenant lists (later `EPC-026` stories).
 - `snapshots` table and commit-built JSONB list snapshots (deferred by D2 and `ADR-015` _STY-115 and STY-116 amendments_; required before any write route lands in `EPC-026`).
-- `roadmaps` table and `GET /api/v1/tenants/{tenantSlug}/roadmaps` ([STY-116](STY-116-roadmaps-schema-roadmap-change-sets-seeder-and-roadmaps-list-api.md)).
+- `roadmaps` table and `GET /api/v1/tenants/{tenantSlug}/roadmaps` ([STY-116](../../EPC-026-roadmaps-lists-and-versioned-api/STY-116-roadmaps-schema-roadmap-change-sets-seeder-and-roadmaps-list-api.md)).
+
+## Delivery
+
+### Departures
+
+- **Test order** (agent): the migration was drafted before its tests. The schema, routine
+  and seeder tests were then written and observed failing against the base schema, with
+  the revision withheld (12 failed, 6 errors), before it was applied; that red shows they
+  discriminate, not that they came first.
+- **Repository module** (agent, routine path drift): `repositories/access_change_set.py`
+  became `repositories/change_set.py`, a `ChangeSetRepository` base naming its scope's
+  routines, with `AccessChangeSetRepository` and the new `ListsChangeSetRepository`, so
+  the lists scope shares the open, sign-off and summary reads rather than copying them.
+- **Seeded categories** (agent): `cwm-aur` holds the same six public-site categories as
+  `dhcw`, since list names are unique within a tenant only (D3); its two families are its
+  own.
+
+### Contract for dependents
+
+- `families` and `categories` are parents with `UNIQUE (tenant_id, id)`
+  (`uq_families_tenant_id_id`, `uq_categories_tenant_id_id`), so `STY-116`'s composite
+  foreign keys reference them directly.
+- `ListsChangeSetRepository(session, tenant_id)` (`apps/api/src/roadmaps_api/repositories/change_set.py`)
+  opens and signs off a person's `'lists'` change set; `tools.seed.system_lists_change_set`
+  and `tests/seeding.py`'s `lists_change_set`, `family` and `category` write lists rows in
+  a signed-off `'system'` (`seed`) one. A new scope subclasses `ChangeSetRepository` with
+  its two routine statements.
+- Seeding now advances each tenant's `'lists'` scope to revision 1 and sets its
+  `updated_at`, so the seeder's determinism test compares `tenant_scopes` on `tenant_id`,
+  `scope` and `revision` only.
+- D7's bound stays until `snapshots` lands: the internal lists routines accept only
+  `list_change` and have no grantee.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/integration/test_lists_change_sets.py` (`test_list_tables_hold_only_the_story_s_columns`, `test_names_stay_reserved_within_a_tenant_across_retired_rows`); `test_schema_and_privileges.py` (`test_check_constraints_reject_invalid_values`, `test_expected_tables_keys_timestamps_composite_fks_and_no_native_enums`); `test_migrations.py` (`test_the_models_match_the_migrations`, observed failing on the expression index when the model's was changed) |
+| S2       | `test_lists_change_sets.py` (`test_rls_isolates_tenants_and_the_app_cannot_delete_or_rekey_entries`); `test_schema_and_privileges.py` (`test_every_table_except_alembic_version_has_forced_rls_and_a_policy`, `test_exact_privileges_and_definer_bounds_after_migration`)                                                                                                                                                                                                   |
+| S3       | `test_lists_change_sets.py` (`test_open_write_sign_off_records_revision_change_set_and_allow_listed_summaries`, `test_guard_refuses_writes_outside_an_open_lists_change_set_of_the_tenant`, `test_idempotency_replays_the_first_result_and_refuses_any_mismatch`, `test_routines_refuse_bad_input_with_static_messages`); `test_schema_and_privileges.py` (`_assert_public_routines`)                                                                                       |
+| S4       | `apps/api/tests/integration/test_seed.py` (`test_seed_writes_each_tenant_s_bilingual_lists_in_one_signed_off_lists_change_set`, `test_repeated_runs_are_deterministic_and_alternate_seed_varies_generated_data`, `test_seeded_rows_satisfy_app_rls_isolation`, `test_factories_make_custom_roles_ended_memberships_extra_identities_and_invitation_states`)                                                                                                                 |

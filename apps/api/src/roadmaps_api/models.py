@@ -1,4 +1,4 @@
-"""SQLAlchemy models for tenancy, people, identities, roles, memberships and access history.
+"""SQLAlchemy models for tenancy, people, identities, access, tenant lists and history.
 
 Every constraint and index takes its name from `NAMING_CONVENTION` (ADR-017 _Schema
 conventions_, STY-091 D18), and every relationship uses `lazy="raise"`. `SoftEndMixin`
@@ -607,6 +607,72 @@ class ChangeSetSignoff(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     signed_off_xid: Mapped[str] = mapped_column(Text, nullable=False, server_default=XID_DEFAULT)
+
+
+class _TenantListEntry:
+    """The columns a tenant list's entry shares: bilingual name, retirement (STY-115 S1).
+
+    An entry is retired, never deleted; its English name stays reserved within its tenant
+    across active and retired entries (ADR-015 Option 31, STY-115 D3).
+    """
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=UUIDV7_DEFAULT)
+    name_en: Mapped[str] = mapped_column(Text, nullable=False)
+    name_cy: Mapped[str | None] = mapped_column(Text, nullable=True)
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+def _tenant_list_table_args(table: str) -> tuple[UniqueConstraint | CheckConstraint | Index, ...]:
+    return (
+        UniqueConstraint("tenant_id", "id", name=f"uq_{table}_tenant_id_id"),
+        CheckConstraint("btrim(name_en) <> ''", name="name_en_non_blank"),
+        CheckConstraint("name_cy IS NULL OR btrim(name_cy) <> ''", name="name_cy_non_blank"),
+        Index(
+            f"uq_{table}_tenant_id_name_en_key",
+            "tenant_id",
+            text("lower(btrim(name_en))"),
+            unique=True,
+        ),
+    )
+
+
+FAMILY_COLOUR_PATTERN: Final = "^#[0-9a-f]{6}$"
+
+
+class Family(_TenantListEntry, Base):
+    """A tenant's product family, with one `#rrggbb` colour (ADR-013, ADR-015)."""
+
+    __tablename__ = "families"
+    __table_args__ = (
+        *_tenant_list_table_args("families"),
+        CheckConstraint(f"colour ~ '{FAMILY_COLOUR_PATTERN}'", name="colour_format"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        Uuid,
+        ForeignKey("tenants.id", ondelete="RESTRICT", name="fk_families_tenant_id_tenants"),
+        nullable=False,
+    )
+    colour: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class Category(_TenantListEntry, Base):
+    """A tenant's category, an area of care a roadmap belongs to (ADR-015)."""
+
+    __tablename__ = "categories"
+    __table_args__ = _tenant_list_table_args("categories")
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        Uuid,
+        ForeignKey("tenants.id", ondelete="RESTRICT", name="fk_categories_tenant_id_tenants"),
+        nullable=False,
+    )
 
 
 class AuthSession(Base):

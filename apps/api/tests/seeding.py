@@ -4,7 +4,8 @@ Each helper calls one factory in `tools/seed/factories.py` over a harness admin 
 (`tests/integration/AGENTS.md`), filling what a test seldom cares about: a fixed
 `SEED_TIME`, an identity's subject and email from the person's name, and an invitation
 issued now for seven days, so it is still pending, under a fresh token. A test passes a
-value only when its assertions depend on it. Write access rows inside `access_change_set`.
+value only when its assertions depend on it. Write access rows inside `access_change_set`,
+and families and categories inside `lists_change_set`.
 """
 
 import re
@@ -17,14 +18,27 @@ from uuid import UUID, uuid4
 from sqlalchemy.orm import Session
 
 from roadmaps_api.authz import Permission, ShippedRoleKey
-from roadmaps_api.models import Identity, Invitation, Membership, Person, Role, Tenant
+from roadmaps_api.models import (
+    Category,
+    Family,
+    Identity,
+    Invitation,
+    Membership,
+    Person,
+    Role,
+    Tenant,
+)
 from tools.seed.factories import (
+    CategoryInput,
     ChangeSetRequest,
+    FamilyInput,
     IdentityInput,
     InvitationInput,
     MembershipInput,
     PersonInput,
     RoleInput,
+    create_category,
+    create_family,
     create_identity,
     create_invitation,
     create_membership,
@@ -33,6 +47,7 @@ from tools.seed.factories import (
     create_shipped_roles,
     create_tenant,
     system_access_change_set,
+    system_lists_change_set,
 )
 from tools.seed.personas import LOCAL_MOCK_ISSUER, TenantSpec
 
@@ -49,6 +64,15 @@ def _handle(display_name: str) -> str:
 def access_change_set(session: Session, tenant_id: UUID, key: str) -> Generator[UUID]:
     """A signed-off `'system'` access change set around the writes in its block."""
     with system_access_change_set(
+        session, tenant_id, ChangeSetRequest.seeded(TEST_SEED, key)
+    ) as change_set_id:
+        yield change_set_id
+
+
+@contextmanager
+def lists_change_set(session: Session, tenant_id: UUID, key: str) -> Generator[UUID]:
+    """A signed-off `'system'` lists change set around the writes in its block."""
+    with system_lists_change_set(
         session, tenant_id, ChangeSetRequest.seeded(TEST_SEED, key)
     ) as change_set_id:
         yield change_set_id
@@ -179,5 +203,49 @@ def invitation(  # noqa: PLR0913 - one keyword per invitation state
             revoked_by_person_id=revoked_by,
             redeemed_at=None if redeemed_by is None else now,
             redeemed_by_person_id=redeemed_by,
+        ),
+    )
+
+
+def family(  # noqa: PLR0913 - one keyword per optional column
+    session: Session,
+    tenant_id: UUID,
+    name_en: str,
+    *,
+    colour: str = "#12a3c9",
+    name_cy: str | None = None,
+    retired_at: datetime | None = None,
+) -> Family:
+    """A family, retired when `retired_at` is set; call inside `lists_change_set`."""
+    return create_family(
+        session,
+        FamilyInput(
+            tenant_id=tenant_id,
+            name_en=name_en,
+            name_cy=name_cy,
+            colour=colour,
+            created_at=SEED_TIME,
+            retired_at=retired_at,
+        ),
+    )
+
+
+def category(
+    session: Session,
+    tenant_id: UUID,
+    name_en: str,
+    *,
+    name_cy: str | None = None,
+    retired_at: datetime | None = None,
+) -> Category:
+    """A category, retired when `retired_at` is set; call inside `lists_change_set`."""
+    return create_category(
+        session,
+        CategoryInput(
+            tenant_id=tenant_id,
+            name_en=name_en,
+            name_cy=name_cy,
+            created_at=SEED_TIME,
+            retired_at=retired_at,
         ),
     )

@@ -4,7 +4,9 @@ Covers S1 (truncate + ORM seeding through real access open/sign-off triggers),
 S2 (determinism across runs and `--seed` variation), S3 (hash-only token storage,
 zero raw tokens in DB or structured logs, CLI stdout summary), S4 (non-superuser
 refusal before mutation, direct env/Cloud Run guard enforcement and `PGHOSTADDR`
-pinning on the ORM engine), and S5 (reusable factories and real `roadmaps_app` RLS).
+pinning on the ORM engine), and S5 (reusable factories and real `roadmaps_app` RLS); and
+STY-115 S4 (each tenant's bilingual families and categories in a signed-off lists change
+set, identical across runs).
 """
 
 import json
@@ -31,9 +33,11 @@ from roadmaps_api.migrations import latest_revision
 from roadmaps_api.models import (
     AuthSession,
     Base,
+    Category,
     ChangeSet,
     ChangeSetSignoff,
     ChangeSummary,
+    Family,
     Identity,
     Invitation,
     Membership,
@@ -55,7 +59,10 @@ from tools.seed import (
     DHCW_SLUG,
     LOCAL_MOCK_ISSUER,
     NAMED_PERSONAS,
+    TENANT_LISTS,
+    CategoryInput,
     ChangeSetRequest,
+    FamilyInput,
     IdentityInput,
     InvitationInput,
     MembershipInput,
@@ -64,6 +71,8 @@ from tools.seed import (
     SessionInput,
     SignInTransactionInput,
     TenantSpec,
+    create_category,
+    create_family,
     create_identity,
     create_invitation,
     create_membership,
@@ -78,6 +87,7 @@ from tools.seed import (
     person_access_change_set,
     run_seed,
     system_access_change_set,
+    system_lists_change_set,
 )
 
 API_DIR = Path(__file__).parent.parent.parent
@@ -94,6 +104,8 @@ ORM_MODELS: tuple[type[Base], ...] = (
     Membership,
     Invitation,
     PlatformAuditLog,
+    Family,
+    Category,
 )
 ALL_SEEDED_MODELS = (*ORM_MODELS, ChangeSet, ChangeSummary, ChangeSetSignoff)
 PENDING_TOKEN_PATTERN = re.compile(r"<\s*([^>\s]+)\s*>\s+token=([A-Za-z0-9_-]+)")
@@ -117,12 +129,11 @@ def _snapshot_database(connection: psycopg.Connection) -> _DatabaseSnapshot:
     orm_rows: dict[type[Base], list[tuple[Any, ...]]] = {}
     for model in ORM_MODELS:
         if model is TenantScope:
-            # open_access_change_set_internal sets updated_at = now() on the 'access' row;
-            # compare deterministic columns plus the untouched 'lists' anchor timestamp.
+            # Opening a change set sets updated_at = now() on its scope's row, and seeding
+            # opens both scopes: compare the deterministic columns only.
             orm_rows[model] = connection.execute(
-                "SELECT tenant_id, scope, revision,"
-                " CASE WHEN scope = 'lists' THEN updated_at ELSE NULL END"
-                " FROM public.tenant_scopes ORDER BY tenant_id, scope"
+                "SELECT tenant_id, scope, revision FROM public.tenant_scopes"
+                " ORDER BY tenant_id, scope"
             ).fetchall()
             continue
         orm_rows[model] = connection.execute(
@@ -290,6 +301,63 @@ def test_seed_truncates_manual_edits_populates_all_tables_via_real_triggers_and_
             )
         ).one()
         assert mismatched_disable_audit == 0
+
+
+@pytest.mark.usefixtures("database_url")
+def test_seed_writes_each_tenant_s_bilingual_lists_in_one_signed_off_lists_change_set(
+    worker_database: str,
+) -> None:
+    result = run_seed(harness.admin_url(worker_database), now=FIXED_NOW, environ=SEED_ENV)
+
+    with harness.admin_session(worker_database) as session:
+        for tenant in result.tenants:
+            spec = TENANT_LISTS[tenant.slug]
+            families = session.execute(
+                select(Family.name_en, Family.name_cy, Family.colour, Family.retired_at).where(
+                    Family.tenant_id == tenant.id
+                )
+            ).all()
+            assert sorted(families) == sorted(
+                (f.name_en, f.name_cy, f.colour, None) for f in spec.families
+            )
+            assert len({colour for _en, _cy, colour, _retired in families}) == len(families)
+            categories = session.execute(
+                select(Category.name_en, Category.name_cy).where(Category.tenant_id == tenant.id)
+            ).all()
+            assert sorted(categories) == sorted((c.name_en, c.name_cy) for c in spec.categories)
+
+            lists_change_set = session.scalars(
+                select(ChangeSet).where(
+                    ChangeSet.tenant_id == tenant.id, ChangeSet.scope == "lists"
+                )
+            ).one()
+            assert (
+                lists_change_set.kind,
+                lists_change_set.actor_kind,
+                lists_change_set.actor_person_id,
+                lists_change_set.actor_ref,
+                lists_change_set.revision,
+            ) == ("list_change", "system", None, "seed", 1)
+            assert session.get(ChangeSetSignoff, (tenant.id, lists_change_set.id)) is not None
+            assert session.get_one(TenantScope, (tenant.id, "lists")).revision == 1
+            summaries = session.execute(
+                select(ChangeSummary.entity_type, ChangeSummary.action).where(
+                    ChangeSummary.change_set_id == lists_change_set.id
+                )
+            ).all()
+            assert sorted(summaries) == sorted(
+                [("family", "added")] * len(spec.families)
+                + [("category", "added")] * len(spec.categories)
+            )
+
+    assert {slug: len(spec.families) for slug, spec in TENANT_LISTS.items()} == {
+        DHCW_SLUG: 3,
+        CWM_AUR_SLUG: 2,
+    }
+    assert {slug: len(spec.categories) for slug, spec in TENANT_LISTS.items()} == {
+        DHCW_SLUG: 6,
+        CWM_AUR_SLUG: 6,
+    }
 
 
 @pytest.mark.usefixtures("database_url")
@@ -754,6 +822,43 @@ def test_factories_make_custom_roles_ended_memberships_extra_identities_and_invi
         assert (revoked.revoked_by_kind, revoked.revoked_by_person_id) == ("person", person.id)
         assert (redeemed.redeemed_at, redeemed.redeemed_by_person_id) == (ended_at, person.id)
 
+        with system_lists_change_set(
+            admin_session,
+            tenant.id,
+            ChangeSetRequest.seeded(DEFAULT_SEED, "factory:lists"),
+        ):
+            retired_family = create_family(
+                admin_session,
+                FamilyInput(
+                    tenant_id=tenant.id,
+                    name_en="Retired Family",
+                    colour="#0a0b0c",
+                    created_at=FIXED_NOW,
+                    retired_at=ended_at,
+                ),
+            )
+            explicit_category_id = UUID("01960000-0000-7000-8000-000000000115")
+            category = create_category(
+                admin_session,
+                CategoryInput(
+                    tenant_id=tenant.id,
+                    name_en="Uncategorised",
+                    created_at=FIXED_NOW,
+                    category_id=explicit_category_id,
+                ),
+            )
+        admin_session.commit()
+        assert (retired_family.name_cy, retired_family.retired_at, retired_family.updated_at) == (
+            None,
+            ended_at,
+            ended_at,
+        )
+        assert (category.id, category.retired_at, category.updated_at) == (
+            explicit_category_id,
+            None,
+            FIXED_NOW,
+        )
+
 
 @pytest.mark.usefixtures("database_url")
 def test_seeded_rows_satisfy_app_rls_isolation(
@@ -776,6 +881,8 @@ def test_seeded_rows_satisfy_app_rls_isolation(
         assert set(session.scalars(select(Invitation.tenant_id))) == {dhcw.id}
         assert set(session.scalars(select(ChangeSet.tenant_id))) == {dhcw.id}
         assert set(session.scalars(select(ChangeSummary.tenant_id))) == {dhcw.id}
+        assert set(session.scalars(select(Family.tenant_id))) == {dhcw.id}
+        assert set(session.scalars(select(Category.tenant_id))) == {dhcw.id}
 
         dhcw_people = set(session.scalars(select(Person.id)))
         assert {dhcw_admin.id, multi_tenant.id, dhcw_ended.id} <= dhcw_people

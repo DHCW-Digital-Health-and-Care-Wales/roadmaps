@@ -42,7 +42,7 @@ from roadmaps_api.authz import (
     tenant_permission,
 )
 from roadmaps_api.models import RolePermission
-from roadmaps_api.repositories.access_change_set import AccessChangeSetRepository
+from roadmaps_api.repositories.change_set import AccessChangeSetRepository
 from roadmaps_api.wire import ApiRequestModel
 from tests import harness, seeding
 from tests.harness import PROBE_TABLE

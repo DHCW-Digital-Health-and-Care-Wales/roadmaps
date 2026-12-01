@@ -2,6 +2,8 @@ import type { MeResponse } from "@roadmaps/api-types"
 
 import type { ApiSession } from "@/domain/auth/api-session"
 
+import { toLocalisedText } from "./to-localised-text"
+
 /**
  * `/api/v1/me`'s answer as the editor's session, its times as epoch ms. The domain's
  * `Permission` and `IdentityProvider` mirror the contract's: a value the API adds fails
@@ -24,8 +26,7 @@ export function toApiSession(me: MeResponse): ApiSession {
     memberships: me.memberships.map((membership) => ({
       tenantId: membership.tenantId,
       tenantSlug: membership.tenantSlug,
-      nameEn: membership.nameEn,
-      nameCy: membership.nameCy,
+      name: toLocalisedText(membership.name),
       role: {
         id: membership.role.id,
         name: membership.role.name,

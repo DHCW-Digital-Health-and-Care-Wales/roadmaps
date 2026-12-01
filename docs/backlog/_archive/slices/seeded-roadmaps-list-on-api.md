@@ -61,6 +61,6 @@ editor wiring follows [Replacing Google Sheets](../../../operations/replacing-go
   roadmaps, private scratch and shared drafts, assignments, history/restore and Viewer
   read-only UI remain stubbed (`not-implemented`) or deferred.
 - **Standalone follow-up**:
-  [CHO-063](../../chores/CHO-063-align-me-membership-name-to-localised-text-object.md) aligns
+  [CHO-063](../chores/CHO-063-align-me-membership-name-to-localised-text-object.md) aligns
   `/api/v1/me`'s earlier flat `nameEn`/`nameCy` to `ADR-017`'s settled `{ en, cy }` wire
   shape.

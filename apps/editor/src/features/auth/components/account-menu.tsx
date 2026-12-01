@@ -28,7 +28,6 @@ import { useRequestDisconnect } from "../disconnect-request"
 import { useAuth } from "../use-auth"
 import { useConnectAction } from "../use-connect-action"
 import { roleName } from "../role-name"
-import { tenantName } from "../tenant-name"
 import { SignInAgainLink } from "./sign-in-again-link"
 
 /**
@@ -197,7 +196,7 @@ function PersonLabel({ session }: { session: ApiSession }) {
             <>
               <span>{roleName(tenant.role, t)}</span>
               <span className="text-muted-foreground">
-                <ContentText value={tenantName(tenant)} />
+                <ContentText value={tenant.name} />
               </span>
             </>
           )}

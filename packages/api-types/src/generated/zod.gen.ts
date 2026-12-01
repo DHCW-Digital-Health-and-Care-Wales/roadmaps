@@ -120,8 +120,7 @@ export const zPermission = z.enum([
  * MeMembershipResponse
  */
 export const zMeMembershipResponse = z.object({
-    nameCy: z.nullable(z.string()),
-    nameEn: z.string(),
+    name: zLocalisedTextResponse,
     permissions: z.array(zPermission),
     role: zMeRoleResponse,
     tenantId: z.uuid(),

@@ -1,3 +1,5 @@
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
+
 /** Where a person signs in (ADR-018). */
 export type IdentityProvider = "google" | "entra" | "local_mock"
 
@@ -28,9 +30,11 @@ interface PersonIdentity {
 export interface TenantMembership {
   readonly tenantId: string
   readonly tenantSlug: string
-  readonly nameEn: string
-  /** `null` when the tenant has no Welsh name. */
-  readonly nameCy: string | null
+  /**
+   * The tenant's name as content (STY-103 D3): shown through `ContentText`, the English
+   * marked as such where there is no Welsh.
+   */
+  readonly name: LocalisedText
   readonly role: {
     readonly id: string
     readonly name: string

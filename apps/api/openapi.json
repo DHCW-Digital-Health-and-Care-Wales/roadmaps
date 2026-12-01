@@ -143,20 +143,8 @@
       },
       "MeMembershipResponse": {
         "properties": {
-          "nameCy": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Namecy"
-          },
-          "nameEn": {
-            "title": "Nameen",
-            "type": "string"
+          "name": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
           },
           "permissions": {
             "items": {
@@ -181,8 +169,7 @@
         "required": [
           "tenantId",
           "tenantSlug",
-          "nameEn",
-          "nameCy",
+          "name",
           "role",
           "permissions"
         ],

@@ -400,7 +400,11 @@ def test_full_sign_in_refreshes_identity_sets_strict_cookies_and_serves_me(
         assert me_body["identities"][0]["email"] == "rhiannon.davies@dhcw.example"
         assert me_body["identities"][0]["lastSignInAt"] is not None
         assert me_body["memberships"][0]["tenantSlug"] == DHCW_SLUG
-        assert me_body["memberships"][0]["nameCy"] == "Iechyd a Gofal Digidol Cymru"
+        assert me_body["memberships"][0]["name"] == {
+            "en": "Digital Health and Care Wales",
+            "cy": "Iechyd a Gofal Digidol Cymru",
+        }
+        assert {"nameEn", "nameCy"}.isdisjoint(me_body["memberships"][0])
         assert me_body["memberships"][0]["role"]["systemKey"] == "admin"
         assert me_body["memberships"][0]["permissions"] == sorted(
             me_body["memberships"][0]["permissions"]

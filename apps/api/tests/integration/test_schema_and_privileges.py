@@ -208,6 +208,8 @@ EXPECTED_COMPOSITE_TENANT_FKS = frozenset(
     }
 )
 
+# A SECURITY DEFINER routine added to a set below also joins the threat model's closed list
+# of them (docs/analysis/identity-threat-model.md), which states each one's bounds.
 APP_CALLABLE_HISTORY_ROUTINES = frozenset(
     {
         "open_access_change_set(text,bytea,text,uuid)",
@@ -420,8 +422,6 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> tuple[set[int],
         | DEFINER_TRIGGER_ROUTINES
     )
     expected_auth_routines = APP_CALLABLE_AUTH_ROUTINES | PURGE_CALLABLE_AUTH_ROUTINES
-    # A SECURITY DEFINER routine added here also joins the threat model's closed list of
-    # them (docs/analysis/identity-threat-model.md), which states each one's bounds.
     assert {name for _oid, name, *_ in routine_rows} == (
         expected_history_routines | expected_auth_routines | INVOKER_TRIGGER_ROUTINES
     )

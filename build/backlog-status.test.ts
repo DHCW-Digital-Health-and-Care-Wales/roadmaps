@@ -2,10 +2,10 @@
  * A live record's Status and Progress state delivery and leave merge state to the PR
  * (docs/backlog/_templates/status-lifecycle.md, _Done moves with the PR_): a line waiting
  * on a merge goes stale the moment the PR merges.
- * Incident: after that rule was written in November 2026, three epics' Progress lines
- * reached main naming the next story "once" another merged, and a fourth delivery's
- * Status and Progress lines were caught only in review. Review by March 2027 whether it
- * has caught any since.
+ * Incident: after that rule was written in November 2026, three deliveries' epic Progress
+ * lines reached main naming the next story "once" another merged, and a fourth
+ * delivery's Status and Progress lines were caught only in review. Review by March 2027
+ * whether it has caught any since.
  */
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -20,7 +20,12 @@ const ARCHIVE = "docs/backlog/_archive/"
 /** A Status or Progress field, with the indented lines a long one wraps onto. */
 const STATUS_FIELD = /^- \*\*(?:Status|Progress)\*\*:.*(?:\n[ \t]+\S.*)*/gm
 
-const MERGE_STATE = /\bmerg(?:e|es|ed|ing)\b/i
+/**
+ * A clause that waits on a merge or reports one, so the product's own three-way merge,
+ * in a Status or a branch slug, passes.
+ */
+const MERGE_STATE =
+  /\b(?:once|until|after|awaits?|awaiting|pending)\b[^,;.—]*?\bmerg(?:e|es|ed|ing)\b|\bmerged (?:to|into|in)\b/i
 
 /** A record's Status and Progress fields, outside code fences and comments. */
 function statusFields(markdown: string): string[] {
@@ -50,13 +55,17 @@ describe("backlog status", () => {
     ])
   })
 
-  it("matches merge state, not delivery", () => {
-    expect(
-      MERGE_STATE.test("next selectable: `STY-002` once `STY-001` merges"),
-    ).toBe(true)
-    expect(MERGE_STATE.test("Done — `STY-001` delivered (2026-12-01)")).toBe(
-      false,
-    )
+  it.each([
+    ["next selectable: `STY-002` once `STY-001` merges", true],
+    ["next selectable: STY-002, once STY-001 is merged;", true],
+    ["Done — delivered in its PR, which awaits the owner's merge", true],
+    ["Done — in its PR, awaiting merge", true],
+    ["every story delivered, STY-001 merged to `main` in #1", true],
+    ["Done — `STY-001` delivered (2026-12-01)", false],
+    ["In progress — feat/sty-120-three-way-field-merge", false],
+    ["remaining three-way field merge stories await grilling", false],
+  ])("finds merge state in %j: %s", (field, stale) => {
+    expect(MERGE_STATE.test(field)).toBe(stale)
   })
 
   it("leaves merge state out of every live record's Status and Progress", () => {

@@ -1,6 +1,6 @@
 # CHO-054: Align the API guide's refusal rule with ADR-020's 422 `loc` rule
 
-- **Status**: Proposed — deferred from CHO-053's retrospective
+- **Status**: Done
 - **Type**: Docs
 - **Area**: API + Docs
 - **Epic**: standalone
@@ -49,3 +49,21 @@ and `pnpm format:check && pnpm test:docs` pass
   `params.errors` at 25 entries (`"truncated": true` only when more) and truncate
   remaining string `loc` segments past 128 characters to 127 characters plus `"…"`; S1's
   guide update must match both `_CHO-053 amendments_` and `_DEF-040 amendments_`.
+
+## Delivery
+
+### Departures
+
+- The refusal rule and the CORS rule, one bullet at `5430f6e8`, are now two, one rule
+  each; the CORS rule is unchanged (agent).
+- The guide names ADR-020's amendments to _The API's own responses_ rather than
+  `_CHO-053 amendments_` and `_DEF-040 amendments_` by name, since
+  `build/agent-guides.test.ts` refuses a record ID in a guide file outside `docs/`; it
+  leaves the limits (128-character segments, 25 listed errors) to the ADR and
+  `apps/api/src/roadmaps_api/errors.py` as their single source (agent).
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/AGENTS.md` (_Errors and responses_) forbids a submitted value, an exception's text, a traceback and a forbidden key, says a 422's `loc` may still hold a caller-chosen segment such as a dictionary key, and points to ADR-020's amendments for that pass-through, segment truncation and the error cap; checked against `validation_error` and `_error_location` in `apps/api/src/roadmaps_api/errors.py`; `pnpm format:check && pnpm test:docs` pass (counts in the PR) |

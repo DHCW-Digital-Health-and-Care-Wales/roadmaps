@@ -8,7 +8,7 @@
 - **Depends on**: STY-103 (hard, Done), STY-093 (hard, Done)
 - **Binding ADRs**: ADR-013, ADR-015 §Model the domain, not the spreadsheet, §Identity of rows, §Tenancy, §History, §STY-103 amendments, §STY-115 and STY-116 amendments; ADR-017 §Schema conventions, §Migrations, §Tests, §Operation
 - **Suggested model**: Opus — Alembic migration with forced RLS, `roadmaps_history_definer` `SECURITY DEFINER` routines and triggers, and strict database enforcement tests
-- **Delivered**: <PR URL>
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/370
 
 ## Summary
 

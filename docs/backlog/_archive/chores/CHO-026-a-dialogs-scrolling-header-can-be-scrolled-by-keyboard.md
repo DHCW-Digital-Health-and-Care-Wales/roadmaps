@@ -70,9 +70,13 @@ arrow keys scroll it
 - **The header stands 3px inside the popup while it scrolls** (agent, from the after
   captures): the pinned popup clips what reaches past it (`overflow-clip`, DEF-026), so
   the `focus-ring`'s outline showed only along the header's foot. A header that scrolls
-  takes a 3px margin and 3px less padding, so its text stays put and the whole ring is
-  drawn; the dialog is 6px taller then. No new focus utility, no change to a header that
-  fits.
+  takes a 3px margin at its top and sides, with as much less top padding and height, so
+  its text, its foot and the point at which it scrolls stay where they were, and the
+  whole ring is drawn. No new focus utility, no change to a header that fits. Where a
+  body follows (the conflict review), its hairline is then 3px short of the popup's
+  sides. Review found that the first inset, which took 6px of padding at an unchanged
+  height, let a header 1–6px over its two fifths stop and start scrolling every frame;
+  a pinned-dialog test now holds a header 3px over as it settles.
 - **Focus starts on the header but shows its ring once tabbed to** (agent): Base UI moves
   focus to the first stop as the dialog opens, which is now the header, but a dialog
   opened by a click gives it no `:focus-visible`, as with the first button before. The
@@ -88,7 +92,8 @@ arrow keys scroll it
 - **Tests after the code** (agent, allowed for UI behaviour): each was shown red by
   breaking each condition the change adds (height, width, the overflow style, the child
   and child-list observers, the cleanup, the region props, `aria-labelledby`, the
-  caller's title id), and the E2E tests ran red against the base build.
+  caller's title id); the E2E tests ran red against the base build, and the settling
+  test against the first inset's build.
 
 ### Contract for dependents
 
@@ -100,6 +105,6 @@ arrow keys scroll it
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `apps/editor/src/components/ui/use-scrollable-region-focus.test.ts` (each case); `apps/editor/src/components/ui/dialog.test.tsx` (`a dialog's header that scrolls (CHO-026)`); `apps/editor/tests/e2e/pinned-dialog.spec.ts` (`… a keyboard scrolls its header (S2; CHO-026 S1)`, and the laptop question whose header fits is no stop); `apps/editor/tests/e2e/accessibility.spec.ts` (`a removal question whose very long title scrolls its header, at 640×500, in en` and `in cy`) |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/editor/src/components/ui/use-scrollable-region-focus.test.ts` (each case); `apps/editor/src/components/ui/dialog.test.tsx` (`a dialog's header that scrolls (CHO-026)`); `apps/editor/tests/e2e/pinned-dialog.spec.ts` (`… a keyboard user reaches and scrolls the header a very long title makes scroll, its ring whole (CHO-026 S1)`, `… a header a few pixels taller than its two fifths stays a stop as it settles (CHO-026 S1)`, and the laptop question whose header fits is no stop); `apps/editor/tests/e2e/accessibility.spec.ts` (`a removal question whose very long title scrolls its header, at 640×500, in en` and `in cy`) |

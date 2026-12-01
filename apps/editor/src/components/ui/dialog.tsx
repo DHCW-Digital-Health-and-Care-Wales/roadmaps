@@ -16,12 +16,11 @@
 // hairline, and only the body scrolls, so the title, the close button and the buttons
 // stay in view. Narrower or shorter, the whole popup scrolls as one piece, as it did
 // before, and the padding stays the popup's. A header over two fifths of the screen (a
-// very long title) scrolls itself, so the footer stays in view, and is then a stop in the
-// tab order, since it may hold nothing focusable (CHO-026). Pinned, the popup clips its
-// overflow rather than hiding it, so it is no scroll box: the body's hidden labels reach
-// past its foot, and a scroll into view would take it there, its title out of view and
-// out of reach (DEF-026). A dialog with no body (a question: its description is in the
-// header) has one hairline between its header and its footer.
+// very long title) scrolls itself, so the footer stays in view. Pinned, the popup clips
+// its overflow rather than hiding it, so it is no scroll box: the body's hidden labels
+// reach past its foot, and a scroll into view would take it there, its title out of
+// view and out of reach (DEF-026). A dialog with no body (a question: its description
+// is in the header) has one hairline between its header and its footer.
 //
 // `position="right"` (STY-077) sets the same dialog along the screen's right edge, full
 // height and as wide, sliding in as the navigation drawer does. It is a position, not a
@@ -153,19 +152,21 @@ const DialogHeaderTitleContext = React.createContext<
 >(null)
 
 /**
- * Pinned, a header over two fifths of the screen scrolls. With nothing focusable in it, it
- * is then a stop in the tab order (CHO-026), first in the dialog, so focus starts on it as
- * the dialog opens: a region named by its title, with the `focus-ring`, that the arrow
+ * Pinned, a header over two fifths of the screen scrolls. It may hold nothing focusable, so
+ * it is then a stop in the tab order (CHO-026), first in the dialog, so focus starts on it
+ * as the dialog opens: a region named by its title, with the `focus-ring`, that the arrow
  * keys scroll. A header that fits is no stop.
  *
- * The pinned popup clips what reaches past it, the ring's outline too, so a header that
- * scrolls stands 3px inside the popup, its padding 3px less: its text stays where it was,
- * and the whole ring shows.
+ * The pinned popup clips the ring's outline at its top and sides, so a header that scrolls
+ * stands 3px inside them: as much less top padding and height, so its text, its foot and
+ * the point at which it scrolls stay where they were (a change there would make it stop
+ * and start scrolling as it measured itself). Its ring shows whole.
  */
 function DialogHeader({
   className,
   children,
   ...props
+  // Its own ref measures it: a caller's would replace it.
 }: Omit<React.ComponentProps<"div">, "ref">) {
   const headerRef = React.useRef<HTMLDivElement>(null)
   const [titleId, setTitleId] = React.useState<string>()
@@ -176,7 +177,8 @@ function DialogHeader({
       data-slot="dialog-header"
       className={cn(
         "flex flex-col gap-2 text-left outline-none focus-visible:focus-ring pinned:max-h-[40dvh] pinned:shrink-0 pinned:overflow-y-auto pinned:border-b pinned:border-border pinned:px-6 pinned:pt-6 pinned:pb-4 pinned:has-[+[data-slot=dialog-footer]]:border-b-0",
-        region && "pinned:m-0.75 pinned:px-5.25 pinned:pt-5.25 pinned:pb-3.25",
+        region &&
+          "pinned:mx-0.75 pinned:mt-0.75 pinned:max-h-[calc(40dvh-3px)] pinned:px-5.25 pinned:pt-5.25",
         className,
       )}
       {...region}

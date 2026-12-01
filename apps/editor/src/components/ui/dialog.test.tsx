@@ -177,11 +177,12 @@ describe("a dialog's header that scrolls (CHO-026)", () => {
   }
 
   it.each([
-    ["its own", undefined],
-    ["the caller's", "caller-title"],
+    ["its own", undefined, expect.stringMatching(/.+/)],
+    // A caller's id stays the title's, for whatever else it names (`FormDialog`).
+    ["the caller's", "caller-title", "caller-title"],
   ])(
     "is a stop in the tab order, a region named by its title by %s id",
-    (_, titleId) => {
+    (_, titleId, expectedId) => {
       renderHeader(100, titleId)
 
       const region = screen.getByRole("region", {
@@ -189,9 +190,7 @@ describe("a dialog's header that scrolls (CHO-026)", () => {
       })
       expect(region).toHaveAttribute("data-slot", "dialog-header")
       expect(region).toHaveAttribute("tabindex", "0")
-      // A caller's id stays the title's, for whatever else it names.
-      const { id } = screen.getByRole("heading")
-      expect(id).toBe(titleId ?? id)
+      expect(screen.getByRole("heading").id).toEqual(expectedId)
     },
   )
 

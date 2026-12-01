@@ -314,7 +314,7 @@ export async function askToRemove(
     .click()
   const dialog = removalDialog(page, title, language)
   await expect(
-    dialog.locator('[data-slot="dialog-header"][tabindex="0"], button').first(),
+    dialog.getByRole("region").or(dialog.getByRole("button")).first(),
   ).toBeFocused()
   return dialog
 }

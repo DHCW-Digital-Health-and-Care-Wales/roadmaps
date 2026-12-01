@@ -9,7 +9,7 @@
 - **Suggested model**: Opus — rewrites security-definer migrations that must leave the
   database unchanged, and changes the API's local and CI database image and its
   supply-chain checks
-- **Delivered**: _(add on delivery)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/380
 
 ## Summary
 

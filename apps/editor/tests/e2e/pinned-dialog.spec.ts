@@ -8,9 +8,10 @@ import {
   openAddRoadmapDialog,
   openEditItemDialog,
 } from "./fixtures/dialogs"
+import { tabTo } from "./fixtures/keyboard"
 import { boxOf, boxesOf } from "./fixtures/layout"
 import { words } from "./fixtures/long-fields"
-import { useDialog } from "./fixtures/look"
+import { focusColours, indicatorOf, useDialog } from "./fixtures/look"
 import { connect, expect, test } from "./fixtures/test"
 
 /**
@@ -117,6 +118,9 @@ test("on a laptop, the dialog stays its content's height and shows no scrollbar 
   // Its question has a header and a footer only: one hairline between them.
   expect((await edges(slot(dialog, "dialog-header"))).bottom).toBe("0px")
   expect((await edges(slot(dialog, "dialog-footer"))).top).toBe("1px")
+  // Its header fits, so it is no stop in the tab order (CHO-026).
+  await expect(slot(dialog, "dialog-header")).not.toHaveAttribute("tabindex")
+  await expect(slot(dialog, "dialog-header")).not.toHaveAttribute("role")
 })
 
 for (const [size, viewport] of [
@@ -242,21 +246,30 @@ test("on a laptop, the add-item dialog pins too: its buttons stay in view while 
   ).toBe(true)
 })
 
-test("on the smallest pinned screen, a removal question about an item with a very long title keeps its buttons in view (S2)", async ({
-  page,
-}) => {
+/**
+ * On the smallest pinned screen, retitles the item to `title` and opens the question its
+ * Remove asks, whose header the title makes scroll.
+ */
+async function askAboutALongTitle(
+  page: Page,
+  title = `Long ${words(80)}`,
+): Promise<{ dialog: Locator; header: Locator; title: string }> {
   await page.setViewportSize({ width: 640, height: 500 })
   await page.goto("./#/roadmaps/producta")
   await connect(page)
   const form = await openEditItemDialog(page, ITEM)
-  const title = `Long ${words(80)}`
   await form.getByRole("textbox", { name: "Title" }).fill(title)
   await form.getByRole("button", { name: "Done" }).click()
   await expect(form).toBeHidden()
-
   const dialog = await askToRemove(page, title)
+  return { dialog, header: slot(dialog, "dialog-header"), title }
+}
 
-  const header = slot(dialog, "dialog-header")
+test("on the smallest pinned screen, a removal question about an item with a very long title keeps its buttons in view (S2)", async ({
+  page,
+}) => {
+  const { dialog, header } = await askAboutALongTitle(page)
+
   expect(
     await header.evaluate(
       (element) => element.scrollHeight > element.clientHeight,
@@ -269,6 +282,81 @@ test("on the smallest pinned screen, a removal question about an item with a ver
   ]) {
     expect(await isInView(page, part)).toBe(true)
   }
+})
+
+/** The popup's 1px border, which clips, and the ring's 3px outline, drawn inside it. */
+const RING_CLEARANCE = 1 + 3
+
+/** A pinned header's padding, top and bottom, before its inset (`pt-6`, `pb-4`). */
+const HEADER_PADDING = 24 + 16
+
+/** The share of the screen's height a pinned header may take (`max-h-[40dvh]`). */
+const HEADER_SHARE = 0.4
+
+test("on the smallest pinned screen, a keyboard user reaches and scrolls the header a very long title makes scroll, its ring whole (CHO-026 S1)", async ({
+  page,
+}) => {
+  const { dialog, header, title } = await askAboutALongTitle(page)
+  // Nothing in it takes focus, so the header is the dialog's first stop, where focus
+  // starts: a region named by the title, that the arrow keys scroll.
+  const region = dialog.getByRole("region", { name: `Remove “${title}”?` })
+  await expect(region).toBeFocused()
+
+  await page.keyboard.press("ArrowDown")
+
+  await expect
+    .poll(() => header.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(0)
+
+  // Tabbed to, it shows the focus ring, clear of the popup's clipped edges.
+  await page.keyboard.press("Tab")
+  await expect(
+    dialog.getByRole("button", { name: "Move to Not doing" }),
+  ).toBeFocused()
+  await tabTo(page, region, "Shift+Tab", 1)
+  const colours = await focusColours(page)
+  await expect.poll(() => indicatorOf(region, colours)).toBe("ring")
+  const [popupBox, headerBox] = await boxesOf(dialog, header)
+  expect(headerBox.x - popupBox.x).toBeGreaterThanOrEqual(RING_CLEARANCE)
+  expect(headerBox.y - popupBox.y).toBeGreaterThanOrEqual(RING_CLEARANCE)
+  expect(popupBox.right - headerBox.right).toBeGreaterThanOrEqual(
+    RING_CLEARANCE,
+  )
+})
+
+test("on a pinned screen, a header a few pixels taller than its two fifths stays a stop as it settles (CHO-026 S1)", async ({
+  page,
+}) => {
+  const { dialog, header } = await askAboutALongTitle(page)
+  const region = dialog.getByRole("region")
+  await expect(region).toBeFocused()
+  // The header's content, without its padding: what decides whether it scrolls.
+  const content = await header.evaluate((element) => {
+    const { paddingTop, paddingBottom } = getComputedStyle(element)
+    return (
+      element.scrollHeight -
+      Number.parseFloat(paddingTop) -
+      Number.parseFloat(paddingBottom)
+    )
+  })
+
+  // A window whose two fifths leave the header, with its padding, 3px over: the inset
+  // that shows its ring must not make it fit.
+  await page.setViewportSize({
+    width: 640,
+    height: Math.round((content + HEADER_PADDING - 3) / HEADER_SHARE),
+  })
+
+  const states = await header.evaluate(async (element) => {
+    const seen: (string | null)[] = []
+    for (let frame = 0; frame < 10; frame += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      seen.push(element.getAttribute("tabindex"))
+    }
+    return seen
+  })
+  expect(states).toEqual(Array.from({ length: 10 }, () => "0"))
+  await expect(region).toBeFocused()
 })
 
 test("on the smallest pinned screen, the add-item dialog keeps its buttons in view after an item with a very long title is added (S2)", async ({

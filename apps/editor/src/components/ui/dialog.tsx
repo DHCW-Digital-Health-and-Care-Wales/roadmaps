@@ -32,6 +32,7 @@ import { XIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 import { Button } from "@/components/ui/button"
+import { useScrollableRegionFocus } from "@/components/ui/use-scrollable-region-focus"
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
@@ -142,16 +143,52 @@ function DialogContent({
   )
 }
 
-function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
+/**
+ * Where the header's `DialogTitle` gives its id, so the header can be named by it while it
+ * scrolls: the title's id is the caller's own where it sets one (`FormDialog`).
+ */
+const DialogHeaderTitleContext = React.createContext<
+  ((id: string | undefined) => void) | null
+>(null)
+
+/**
+ * Pinned, a header over two fifths of the screen scrolls. It may hold nothing focusable, so
+ * it is then a stop in the tab order (CHO-026), first in the dialog, so focus starts on it
+ * as the dialog opens: a region named by its title, with the `focus-ring`, that the arrow
+ * keys scroll. A header that fits is no stop.
+ *
+ * The pinned popup clips the ring's outline at its top and sides, so a header that scrolls
+ * stands 3px inside them: as much less top padding and height, so its text, its foot and
+ * the point at which it scrolls stay where they were (a change there would make it stop
+ * and start scrolling as it measured itself). Its ring shows whole. It takes no `ref`:
+ * its own measures it.
+ */
+function DialogHeader({
+  className,
+  children,
+  ...props
+}: Omit<React.ComponentProps<"div">, "ref">) {
+  const headerRef = React.useRef<HTMLDivElement>(null)
+  const [titleId, setTitleId] = React.useState<string>()
+  const region = useScrollableRegionFocus(headerRef)
   return (
     <div
+      ref={headerRef}
       data-slot="dialog-header"
       className={cn(
-        "flex flex-col gap-2 text-left pinned:max-h-[40dvh] pinned:shrink-0 pinned:overflow-y-auto pinned:border-b pinned:border-border pinned:px-6 pinned:pt-6 pinned:pb-4 pinned:has-[+[data-slot=dialog-footer]]:border-b-0",
+        "flex flex-col gap-2 text-left outline-none focus-visible:focus-ring pinned:max-h-[40dvh] pinned:shrink-0 pinned:overflow-y-auto pinned:border-b pinned:border-border pinned:px-6 pinned:pt-6 pinned:pb-4 pinned:has-[+[data-slot=dialog-footer]]:border-b-0",
+        region &&
+          "pinned:mx-0.75 pinned:mt-0.75 pinned:max-h-[calc(40dvh-3px)] pinned:px-5.25 pinned:pt-5.25",
         className,
       )}
+      {...region}
+      aria-labelledby={region && titleId}
       {...props}
-    />
+    >
+      <DialogHeaderTitleContext value={setTitleId}>
+        {children}
+      </DialogHeaderTitleContext>
+    </div>
   )
 }
 
@@ -199,10 +236,18 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
+function DialogTitle({ className, id, ...props }: DialogPrimitive.Title.Props) {
+  const ownId = React.useId()
+  const titleId = id ?? ownId
+  const giveHeaderTitleId = React.use(DialogHeaderTitleContext)
+  React.useLayoutEffect(() => {
+    giveHeaderTitleId?.(titleId)
+    return () => giveHeaderTitleId?.(undefined)
+  }, [giveHeaderTitleId, titleId])
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
+      id={titleId}
       className={cn("pe-10 text-heading-m text-pretty", className)}
       {...props}
     />

@@ -12,7 +12,14 @@ import {
 } from "./fixtures/dialogs"
 import { EXAMPLE_SPREADSHEET_WITH_LISTS } from "./fixtures/fake-sheets"
 import { escapeFrom, tabTo } from "./fixtures/keyboard"
-import { THEMES, tokenColour, useTheme } from "./fixtures/look"
+import {
+  type FocusColours,
+  type Indicator,
+  THEMES,
+  focusColours,
+  indicatorOf,
+  useTheme,
+} from "./fixtures/look"
 import {
   openLongRoadmap,
   placementLinks,
@@ -24,60 +31,6 @@ import { connect, expect, roadmapCards, test } from "./fixtures/test"
 // DHCW's yellow focus indicator (ADR-010). Its contrast in both themes is held by
 // src/styles/contrast.test.ts; this checks each control actually shows it, in the
 // colours of the focus tokens, read from the stylesheet rather than copied here.
-
-interface FocusColours {
-  /** `--focus`: the yellow. */
-  focus: string
-  /** `--focus-foreground`: the dark text, inner ring and bar. */
-  text: string
-}
-
-/** The three focus utilities of src/styles/globals.css. */
-type Indicator = "fill" | "link" | "ring"
-
-async function focusColours(page: Page): Promise<FocusColours> {
-  return {
-    focus: await tokenColour(page, "--focus"),
-    text: await tokenColour(page, "--focus-foreground"),
-  }
-}
-
-/**
- * Which focus utility an element's computed style matches, or null. With `ancestors`, the
- * nearest of that many ancestors may carry it instead, as a card's ring does for its
- * stretched title link.
- */
-function indicatorOf(
-  locator: Locator,
-  colours: FocusColours,
-  ancestors = 0,
-): Promise<Indicator | null> {
-  return locator.evaluate(
-    (element, { colours: { focus, text }, ancestors }) => {
-      let current: Element | null = element
-      for (let depth = 0; current && depth <= ancestors; depth += 1) {
-        const style = getComputedStyle(current)
-        const filled = style.backgroundColor === focus && style.color === text
-        // Buttons and links: yellow fill, dark text, a 2px dark bottom bar (focus-fill).
-        if (filled && style.boxShadow === `${text} 0px 2px 0px 0px`)
-          return "fill"
-        // Text links: the same fill with a 4px bar under every line (focus-link).
-        if (filled && style.boxShadow === `${text} 0px 4px 0px 0px`)
-          return "link"
-        // Cards: a 3px yellow outline outside a 2px dark inner ring (focus-ring).
-        if (
-          `${style.outlineColor} ${style.outlineStyle} ${style.outlineWidth}` ===
-            `${focus} solid 3px` &&
-          style.boxShadow === `${text} 0px 0px 0px 2px inset`
-        )
-          return "ring"
-        current = current.parentElement
-      }
-      return null
-    },
-    { colours, ancestors },
-  )
-}
 
 /**
  * `locator` has `indicator`, polled because buttons transition into the focus style.

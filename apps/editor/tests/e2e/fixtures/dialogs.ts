@@ -297,7 +297,8 @@ function removalDialog(
 
 /**
  * Chooses Remove on the item titled `title` and returns the dialog it opens, once
- * focus is on its first button: the dialog is ready then.
+ * focus is on its first stop: the dialog is ready then. That is its first button, or
+ * its header where a long title makes the header scroll (CHO-026).
  */
 export async function askToRemove(
   page: Page,
@@ -312,7 +313,9 @@ export async function askToRemove(
     })
     .click()
   const dialog = removalDialog(page, title, language)
-  await expect(dialog.getByRole("button").first()).toBeFocused()
+  await expect(
+    dialog.getByRole("region").or(dialog.getByRole("button")).first(),
+  ).toBeFocused()
   return dialog
 }
 

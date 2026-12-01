@@ -19,6 +19,7 @@ import {
 } from "./fixtures/dialogs"
 import { SESSION_WARNING_MS, sessionMs } from "./fixtures/fake-gis"
 import { scrollsSideways } from "./fixtures/layout"
+import { openWithItems, withItems, words } from "./fixtures/long-fields"
 import {
   EXAMPLE_INDEX_ROWS,
   EXAMPLE_SPREADSHEET_WITH_LISTS,
@@ -1158,3 +1159,30 @@ test("the header at 375px wide in cy: the home link's name holds what it shows (
   await expect(page.getByRole("banner")).toBeVisible()
   await expectNoAxeViolations(page, "light")
 })
+
+// A title long enough to make the removal question's header scroll on the smallest
+// pinned screen: the header is then a region named by the title and a stop in the tab
+// order (CHO-026 S1). Its copy is the only part a language changes, so in each language,
+// in the light theme alone.
+for (const language of ["en", "cy"] as const) {
+  test(`a removal question whose very long title scrolls its header, at 640×500, in ${language} (CHO-026 S1)`, async ({
+    page,
+    sheets,
+  }) => {
+    const title = `Long ${words(80)}`
+    await useTheme(page, "light")
+    await page.setViewportSize({ width: 640, height: 500 })
+    await openWithItems(
+      page,
+      sheets,
+      withItems({ Title: title, Horizon: "Next" }),
+      title,
+      language,
+    )
+
+    const dialog = await askToRemove(page, title, language)
+
+    await expect(dialog.getByRole("region")).toBeFocused()
+    await expectNoAxeViolations(page, "light")
+  })
+}

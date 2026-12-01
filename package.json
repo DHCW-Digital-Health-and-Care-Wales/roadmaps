@@ -66,6 +66,7 @@
     "postinstall": "node node_modules/lefthook/postinstall.js",
     "worktree:setup": "./scripts/worktree/worktree.sh setup",
     "worktree:info": "./scripts/worktree/worktree.sh info",
+    "worktree:reap": "./scripts/worktree/worktree.sh reap",
     "worktree:teardown": "./scripts/worktree/worktree.sh teardown"
   },
   "devDependencies": {

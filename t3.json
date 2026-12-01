@@ -12,17 +12,25 @@
     {
       "name": "Start dev server",
       "command": "pnpm editor:dev",
-      "icon": "play"
+      "icon": "play",
+      "stopOnSettle": true
     },
     {
       "name": "Start API",
       "command": "pnpm api:dev",
-      "icon": "play"
+      "icon": "play",
+      "stopOnSettle": true
     },
     {
       "name": "Worktree ports",
       "command": "pnpm worktree:info",
       "icon": "debug"
+    },
+    {
+      "name": "Reap deleted worktrees",
+      "command": "./scripts/worktree/worktree.sh reap",
+      "icon": "configure",
+      "runOnSettle": true
     },
     {
       "name": "Tear down worktree",

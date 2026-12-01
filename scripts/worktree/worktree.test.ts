@@ -257,6 +257,61 @@ describe("worktree.sh teardown", () => {
   })
 })
 
+describe("worktree.sh reap", () => {
+  async function reap(root: string): Promise<string> {
+    const { stdout } = await run(
+      join(root, "scripts", "worktree", "worktree.sh"),
+      ["reap"],
+      { env, timeout: 30_000 },
+    )
+    return stdout
+  }
+
+  it("reclaims deleted worktrees' slots and databases while leaving live worktrees untouched", async () => {
+    const deleted = worktree("deleted")
+    const deletedSlot = await setup(deleted)
+    const live = worktree("live")
+    const liveSlot = await setup(live)
+    rmSync(deleted, { recursive: true })
+
+    const output = await reap(live)
+
+    expect(output).toContain(
+      `worktree: reclaimed slot ${String(deletedSlot)} from deleted ${deleted}`,
+    )
+    expect(called("docker")).toEqual([
+      `/ compose --project-name roadmaps-slot-${String(deletedSlot)} down --volumes --remove-orphans`,
+    ])
+    expect(called("lsof")).toEqual([])
+    expect(called("fuser")).toEqual([])
+    expect(readdirSync(registry).filter((f) => /^\d+$/.test(f))).toEqual([
+      String(liveSlot),
+    ])
+    expect(readdirSync(registry)).not.toContain(".lock")
+    expect(slotOf(live)).toBe(liveSlot)
+  })
+
+  it("keeps a deleted worktree's slot when its database cannot be removed", async () => {
+    const deleted = worktree("deleted-docker-down")
+    const deletedSlot = await setup(deleted)
+    const live = worktree("live-docker-down")
+    await setup(live)
+    rmSync(deleted, { recursive: true })
+    failDocker()
+
+    await reap(live)
+
+    expect(readdirSync(registry)).toContain(String(deletedSlot))
+  })
+
+  it("succeeds when no registry or stale slots exist", async () => {
+    const root = worktree("empty")
+
+    await expect(reap(root)).resolves.toBe("")
+    expect(called("docker")).toEqual([])
+  })
+})
+
 describe("worktree.sh info", () => {
   async function info(root: string): Promise<string> {
     const { stdout } = await run(

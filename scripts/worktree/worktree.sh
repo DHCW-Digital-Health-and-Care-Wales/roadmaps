@@ -18,6 +18,9 @@
 #              t3.json runs it on create)
 #   teardown   stop whatever listens on the slot's ports, remove the slot's
 #              database container and its volume, release the slot
+#   reap       reclaim slots and remove database containers and volumes for
+#              deleted worktrees, leaving live worktrees untouched (t3.json
+#              runs it on settle)
 #   info       print this worktree's ports
 set -euo pipefail
 
@@ -246,6 +249,12 @@ teardown() {
   echo "worktree: released this worktree's slot"
 }
 
+reap() {
+  lock
+  reap_stale_slots
+  unlock
+}
+
 info() {
   require_env
   cat <<EOF
@@ -267,6 +276,7 @@ EOF
 case "${1:-}" in
   setup) setup ;;
   teardown) teardown ;;
+  reap) reap ;;
   info) info ;;
-  *) echo "usage: $0 {setup|teardown|info}" >&2; exit 2 ;;
+  *) echo "usage: $0 {setup|teardown|reap|info}" >&2; exit 2 ;;
 esac

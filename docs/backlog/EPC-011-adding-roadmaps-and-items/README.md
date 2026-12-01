@@ -324,16 +324,17 @@ flowchart LR
 - [CHO-015](../_archive/chores/CHO-015-check-adding-an-item-against-a-real-spreadsheet.md): the
   check of STY-045's write, a new item's row, against a real test spreadsheet, which
   its delivery could not run. Done: the owner ran it, 2026-11-15.
-- [CHO-019](../chores/CHO-019-check-a-published-move-against-a-real-spreadsheet.md): the
+- [CHO-019](../_archive/chores/CHO-019-check-a-published-move-against-a-real-spreadsheet.md): the
   check of STY-051's write, a moved item's row, against a real test spreadsheet, which
-  its delivery could not run. Proposed.
-- [CHO-020](../chores/CHO-020-check-a-published-order-against-a-real-spreadsheet.md): the
+  its delivery could not run. Done: the owner ran it, 2026-12-01.
+- [CHO-020](../_archive/chores/CHO-020-check-a-published-order-against-a-real-spreadsheet.md): the
   check of STY-050's write, a placement's rows reordered and a new item's row
-  inserted, against a real test spreadsheet, which its delivery could not run.
-  Proposed.
-- [CHO-025](../chores/CHO-025-check-a-published-removal-against-a-real-spreadsheet.md):
+  inserted, against a real test spreadsheet, which its delivery could not run. Done:
+  the owner ran it, 2026-12-01.
+- [CHO-025](../_archive/chores/CHO-025-check-a-published-removal-against-a-real-spreadsheet.md):
   the check of STY-070's write, a removed item's row deleted or the last one cleared,
-  against a real test spreadsheet, which its delivery could not run. Proposed.
+  against a real test spreadsheet, which its delivery could not run. Done: the owner
+  ran it, 2026-12-01.
 - [CHO-011](../_archive/chores/CHO-011-the-dialog-tests-share-their-setup.md): the
   test setup STY-041 wrote out per spec, shared before STY-043, STY-044 and STY-046
   copy it. Done.

@@ -1,7 +1,6 @@
 # CHO-023: A layout question can be prototyped in the app's own code
 
-- **Status**: Needs grilling — raised by STY-065's retrospective from one delivery; the
-  owner has not asked for it
+- **Status**: Proposed — Q1 answered (D1): document the in-code layout prototype shape only on the owner's explicit request, with guardrails
 - **Type**: Docs
 - **Area**: Docs
 - **Epic**: standalone
@@ -43,7 +42,7 @@ was never committed, so they cannot be reproduced at a commit. The second is fro
 capture it, and what that prototype must not be mistaken for: it is uncommitted, its
 tests are not updated, and a record and a delivery still follow
 
-## Open questions
+## Open questions _(answered: see Decisions)_
 
 - **Q1**: Should `ux-prototypes` offer a third shape, a prototype in the app's own code?
   For example, an owner asks to tidy one screen and wants screenshots, not a comparison
@@ -58,4 +57,4 @@ tests are not updated, and a record and a delivery still follow
 
 ## Decisions
 
-None yet.
+- **D1** (owner, 2026-12-01, backlog chore triage, after consulting Opus): Q1 (c) — `ux-prototypes` documents the in-code layout prototype shape only on the owner's explicit request, never chosen unilaterally by an agent, with two guardrails: (1) say "never merged or raised as a PR" rather than "uncommitted" (keep on a scratch branch or saved `git diff` patch so shared checkouts don't lose or sweep changes into another commit; the owner's explicit request also authorises a worktree), and (2) treat the prototype as a reference rather than the start of implementation — delivery still rebuilds from the record test-first or explicitly budgets for rewriting existing tests.

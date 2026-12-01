@@ -225,8 +225,9 @@ Nothing checks permission in advance.
   written when `Enabled` already reads `Yes`. A pending date hides the tick box and is
   published instead (D6). Unpublishing never offers it.
 - **Written as `YYYY-MM-DD` text** (D2), whatever the cell held, or an empty cell when
-  cleared. "Today" is the browser's local date (D11); the future database API takes it
-  in UTC (CHO-005).
+  cleared. "Today" is the browser's local date (D11); CHO-005 (converting to UTC for the
+  future database API) closed Won't do (owner, 2026-12-01), keeping `Last updated` a plain
+  calendar date in the API as well (ADR-015).
 
 ### STY-037 amendments
 

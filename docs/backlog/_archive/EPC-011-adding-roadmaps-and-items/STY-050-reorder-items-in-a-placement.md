@@ -296,7 +296,7 @@ false`), never as the header.
   knowing of orders.
 - **Nothing was checked against a real spreadsheet** (agent): the delivery had no
   Google account.
-  [CHO-020](../../chores/CHO-020-check-a-published-order-against-a-real-spreadsheet.md)
+  [CHO-020](../chores/CHO-020-check-a-published-order-against-a-real-spreadsheet.md)
   records the check owed, of `insertDimension` above all, which no one has seen
   Google apply.
 - **Tests.** Written before the code and run red: the move plan for an order

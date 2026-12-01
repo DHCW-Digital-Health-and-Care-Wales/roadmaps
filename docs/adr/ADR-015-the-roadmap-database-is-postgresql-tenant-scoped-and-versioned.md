@@ -492,8 +492,10 @@ interim only; the rest stands.
   change sets, of kind `import`, by a system actor: its lists, its access, then one per
   roadmap; a final export of the spreadsheet is
   archived rather than its revision history imported.
-- CHO-005 (Last updated in UTC) is settled by the API's contract; this schema keeps Last
-  updated a `date`.
+- CHO-005 (Last updated in UTC) closed Won't do (owner, 2026-12-01, CHO-005 D1): Last
+  updated stays a timezone-less calendar `date` (`YYYY-MM-DD`) in both schema and API
+  contract, with write validation bounding future dates to
+  `date <= (datetime.now(UTC) + timedelta(hours=14)).date()`.
 - STY-048 (removing a roadmap) is bound by Options 8 and 33: retired, never deleted, and
   reinstated from a retired view.
 - Follow-on records: the API stack ADR (ADR-017); an identity ADR for Microsoft and

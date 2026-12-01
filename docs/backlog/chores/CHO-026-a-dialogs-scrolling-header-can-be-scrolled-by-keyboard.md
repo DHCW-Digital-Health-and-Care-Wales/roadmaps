@@ -48,6 +48,8 @@ arrow keys scroll it
 
 ## Decisions
 
+- **D1** (owner, 2026-12-01, backlog chore triage, after consulting Opus): implement as a small generic hook (`useScrollableRegionFocus(ref)`) inside `apps/editor/src/components/ui/`, applied only to `DialogHeader` for now. Observe both the header and its children/content changes so growth while held at `max-h-[40dvh]` is not missed; set `tabIndex={0}`, `focus-ring`, and `role="region"` with `aria-labelledby` pointing to `DialogTitle`'s id only when `scrollHeight > clientHeight`. Deliberately accept and assert in `pinned-dialog.spec.ts` that when the header overflows on a body-less dialog (`RemovalDialog`), Base UI lands initial focus on the scrolling header so a keyboard user can read and scroll the truncated title first.
+
 ## Out of scope
 
 - A header that fits: it does not scroll and needs no stop in the tab order.

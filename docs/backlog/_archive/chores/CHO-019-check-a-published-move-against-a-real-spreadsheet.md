@@ -1,7 +1,6 @@
 # CHO-019: A published move is checked against a real test spreadsheet
 
-- **Status**: Proposed — STY-051's delivery ran against fakes only; the owner saw each
-  request's behaviour on a scratch copy, never the editor's own publish
+- **Status**: Done — the owner ran the checks against a real test spreadsheet, 2026-12-01; archived
 - **Type**: Chore
 - **Area**: Infrastructure + Docs
 - **Epic**: EPC-011-adding-roadmaps-and-items
@@ -9,6 +8,7 @@
 - **Binding ADRs**: ADR-012, ADR-014
 - **Suggested model**: Sonnet — a manual run with five things to look at, and a change
   to the write or the fake only if one differs
+- **Delivered**: _(add on PR creation)_
 
 ## Summary
 
@@ -57,3 +57,13 @@ are changed together, in a PR that says the format changed
 - The live spreadsheet: never used for a check.
 - Reordering a placement's items: STY-050, whose own write
   [CHO-020](CHO-020-check-a-published-order-against-a-real-spreadsheet.md) checks.
+
+## Delivery
+
+- **Owner's check** (2026-12-01): the owner ran all four required rows of the Measurement table from the editor against a real test spreadsheet (with the protected-row check run against a test spreadsheet owned by a separate Google account):
+  - **A cell write, then a move**: seen as expected — moved item landed last in its new placement with its formatting and new `Horizon`.
+  - **Several moves in one request**: seen as expected — both moved items ended in the order moved with their new `Horizon` values.
+  - **A move, then an appended row**: seen as expected — appended new item landed after the moved item.
+  - **A protected row or cell**: seen as expected — Google refused the publish, writing nothing, and the editor displayed _"Couldn't save your changes — Part of the spreadsheet is protected, so nothing was changed. Ask its owner to let this account edit it."_
+  - **A destination just after it** (optional): not run.
+- No divergence from the build's assumptions was found, so the write, the fake (`apply-batch-update.ts`) and README _What the editor writes_ stand unchanged.

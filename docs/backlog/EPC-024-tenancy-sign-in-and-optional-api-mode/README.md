@@ -2,7 +2,7 @@
 
 - **Status**: Active — decomposed from owner answers (2026-11-25: 1a, 2b, 3a, 4a, 5a);
   stories start `Needs grilling` / `Placeholder` and become selectable as each is grilled
-- **Progress**: 8 of 10 terminal; no story selectable (`STY-104` and `EPC-025`'s
+- **Progress**: 8 of 10 terminal; next selectable: `CHO-049` (`STY-104` and `EPC-025`'s
   `STY-111` still await grilling)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
@@ -28,8 +28,6 @@ roadmap and family screens fail cleanly against a stub repository until
 
 - [STY-104](STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md#open-questions) —
   CLI entrypoints, local link format and hosted Cloud Run out-of-band link mechanism
-- [CHO-049](../chores/CHO-049-every-routes-database-wait-has-a-deadline.md) — Placeholder
-  awaiting timeout policy
 
 ## Findings
 

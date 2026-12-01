@@ -344,7 +344,7 @@ finding, so those lines are left out below. Each primary PR gained its record-on
     [DEF-007](../../backlog/_archive/defects/DEF-007-status-panels-have-rounded-corners.md) is also
     still Needs triage; the last handoffs' lists dropped it.
   - Decide
-    [CHO-016](../../backlog/chores/CHO-016-the-quality-reviewer-reads-the-whole-diff.md)
+    [CHO-016](../../backlog/_archive/chores/CHO-016-the-quality-reviewer-reads-the-whole-diff.md)
     (Needs grilling).
   - Close
     [CHO-007](../../backlog/_archive/chores/CHO-007-rebase-an-open-date-form-after-marking-updated.md)?

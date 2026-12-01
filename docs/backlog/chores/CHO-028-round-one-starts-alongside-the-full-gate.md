@@ -1,7 +1,6 @@
 # CHO-028: Whether review round 1 starts while its head's full gate runs
 
-- **Status**: Needs grilling — raised by STY-080's retrospective; it changes when reviews
-  start, the owner's to accept
+- **Status**: Proposed — Q1 answered (D1): round 1 keeps waiting for the full gate; tighten wording in `delegation.md`, `validation.md` and `implement-story` step 3 Completion
 - **Type**: Docs
 - **Area**: Docs
 - **Epic**: standalone
@@ -52,7 +51,7 @@ running **When** it is ready for round 1 **Then** `delegation.md` and `validatio
 the same thing about whether it starts now, and, if it does, how a gate failure is reviewed
 and when its fix is made
 
-## Open questions
+## Open questions _(answered: see Decisions)_
 
 - **Q1**: Should round 1 start alongside the full gate?
   - (a) No, as today (recommended): round 1 waits for the whole gate, and `delegation.md`'s
@@ -69,3 +68,5 @@ and when its fix is made
     three files (`delegation.md`, `validation.md`, implement-story step 3's Completion).
 
 ## Decisions
+
+- **D1** (owner, 2026-12-01, backlog chore triage, after consulting Opus): Q1 (a) — round 1 keeps waiting for the head's full gate. Tighten the wording rather than closing Won't do, since `validation.md`'s lighter between-rounds check makes `delegation.md`'s "checks `validation.md` sets for that head" ambiguous: add one explicit sentence in `delegation.md`, `validation.md` and `implement-story` step 3's Completion stating that round 1 starts only after the head's full gate, E2E included, has finished green.

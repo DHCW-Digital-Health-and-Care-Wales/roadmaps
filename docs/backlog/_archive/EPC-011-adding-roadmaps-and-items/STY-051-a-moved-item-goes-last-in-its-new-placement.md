@@ -242,7 +242,7 @@ Audited at `881ea16`.
   names.
 - **Nothing was checked against a real spreadsheet** (agent): the delivery had no
   Google account. The owner saw one `moveDimension` on a scratch copy (#109);
-  [CHO-019](../../chores/CHO-019-check-a-published-move-against-a-real-spreadsheet.md)
+  [CHO-019](../chores/CHO-019-check-a-published-move-against-a-real-spreadsheet.md)
   records the check owed of the editor's own request: a cell write, several moves and
   an appended row together.
 - **Two older tests changed their claim** (agent): STY-031's "keeping every row where

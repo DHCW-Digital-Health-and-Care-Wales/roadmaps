@@ -1,8 +1,6 @@
 # CHO-025: A published removal is checked against a real test spreadsheet
 
-- **Status**: Proposed — STY-070's delivery ran against fakes only, and no one has
-  seen Google apply its `deleteDimension`, or its cleared last row, as the editor
-  sends them
+- **Status**: Done — the owner ran the checks against a real test spreadsheet, 2026-12-01; archived
 - **Type**: Chore
 - **Area**: Infrastructure + Docs
 - **Epic**: EPC-011-adding-roadmaps-and-items
@@ -12,6 +10,7 @@
 - **Binding ADRs**: ADR-012
 - **Suggested model**: Sonnet — a manual run with four things to look at, and a change
   to the write or the fake only if one differs
+- **Delivered**: _(add on PR creation)_
 
 ## Summary
 
@@ -60,3 +59,12 @@ are changed together, in a PR that says the format changed
 
 - The live spreadsheet: never used for a check.
 - A moved item's row: CHO-019. A reordered placement and an inserted row: CHO-020.
+
+## Delivery
+
+- **Owner's check** (2026-12-01): the owner ran all four rows of the Measurement table from the editor against a real test spreadsheet:
+  - **A row deleted after moves and inserts**: seen as expected — removing an item below a moved or inserted item in the same publish deleted only that item and left every other row intact.
+  - **Several rows deleted**: seen as expected — removing three non-contiguous items deleted exactly those three rows.
+  - **Every item of a copied tab removed**: seen as expected — on a roadmap created from the editor, publishing two items then removing both succeeded and the roadmap read with no items.
+  - **A row appended beside the removals**: seen as expected — removing every existing item and adding one new item in the same publish succeeded and read with the new item alone.
+- No divergence from the build's assumptions was found, so the write, the fake (`apply-batch-update.ts`) and README _What the editor writes_ stand unchanged.

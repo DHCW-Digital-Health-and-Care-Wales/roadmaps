@@ -16,7 +16,7 @@ const DIGEST = /@sha256:[0-9a-f]{64}$/
 
 interface Service {
   image?: string
-  build?: { context?: string }
+  build?: unknown
   pull_policy?: string
   ports?: (string | { host_ip?: string })[]
 }
@@ -67,15 +67,14 @@ describe("the API's database", () => {
     const { db } = services("apps/api/compose.yaml")
 
     // A named image would be one tag every worktree's project shares.
-    expect(db).toMatchObject({
-      build: { context: "./db" },
-      pull_policy: "build",
-    })
+    // Exactly: a dockerfile, args or another context would build past both pins.
+    expect(db?.build).toEqual({ context: "./db" })
+    expect(db?.pull_policy).toBe("build")
     expect(db?.image).toBeUndefined()
   })
 
   it("builds on postgres:18 pinned by digest", () => {
-    const from = read("apps/api/db/Dockerfile").match(/^FROM .*$/gm)
+    const from = read("apps/api/db/Dockerfile").match(/^FROM .*$/gim)
 
     expect(from, "One FROM postgres:18@sha256:<64 hex digits>.").toEqual([
       expect.stringMatching(new RegExp(`^FROM postgres:18${DIGEST.source}`)),

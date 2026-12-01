@@ -110,9 +110,9 @@ adds definer routines whose untested branches nothing else checks (STY-115 revie
   built, its image unnamed, `pull_policy: build`, the Dockerfile's `FROM` digest pin, and
   a digest pin on every image either Compose file pulls.
 - **The pin is a week old only from 2026-12-01 16:05 UTC** (agent): PGDG published
-  `2.11.1-1.pgdg13+1` on 2026-11-24, the version D2's measurement named; this PR merges no
-  earlier than the owner's review. Its comment now asks for the latest version PGDG
-  published at least a week ago, as Dependabot's cooldown waits.
+  `2.11.1-1.pgdg13+1` on 2026-11-24, the version D2's measurement named. Its comment now
+  asks for the latest version PGDG published at least a week ago, as Dependabot's
+  cooldown waits.
 - **`pull_policy: build`, not `--build`** (agent, D2's choice): the policy sits in
   `apps/api/compose.yaml`, so every command that starts the database rebuilds a stale
   image; an unchanged Dockerfile rebuilds from Docker's cache.

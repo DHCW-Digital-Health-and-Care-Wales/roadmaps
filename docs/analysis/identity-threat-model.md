@@ -267,8 +267,7 @@ constraint names from caller data per ADR-018 _STY-101 amendments_):
      revoke `EXECUTE` from `PUBLIC` and grant `EXECUTE` only to `roadmaps_owner`,
      `roadmaps_auth_definer` and `roadmaps_platform_definer`, never `roadmaps_app`,
      `roadmaps_platform` or `roadmaps_purge`; `open_lists_change_set_internal` /
-     `sign_off_lists_change_set_internal` grant `EXECUTE` to no role, ADR-015 _STY-115
-     and STY-116 amendments_)
+     `sign_off_lists_change_set_internal` grant `EXECUTE` to no role, `STY-115` D7)
    - Future redaction procedure (`roadmaps_redaction_definer` added in `EPC-026`, ADR-015
      Options 9 & 34 and _STY-103 amendments_: database itself re-verifies `content:redact`
      permission, keeping `roadmaps_history_definer` append-only)

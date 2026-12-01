@@ -13,9 +13,8 @@ What agents delivering or reviewing this epic's stories need, beside
   since `roadmaps_app` writes lists through its person-scoped routines. For lists only,
   `STY-115` D7 also narrowed the internal routines to `list_change` with no grantee; a
   later scope takes its kinds and grants from its own scenarios.
-- **List names are unbounded and `btrim` strips only spaces**: a tab-only name passes the
-  non-blank check, so the lists write-route story bounds and normalises names at its wire
-  model.
+- **The lists write-route story bounds and normalises names at its wire model**: the
+  database's non-blank check uses `btrim`, which strips only spaces, and sets no length.
 - **A new change-set scope's repository subclasses `ChangeSetRepository`**
   (`apps/api/src/roadmaps_api/repositories/change_set.py`) with its open and sign-off
   statements, and its seed helper sits beside `system_lists_change_set` in

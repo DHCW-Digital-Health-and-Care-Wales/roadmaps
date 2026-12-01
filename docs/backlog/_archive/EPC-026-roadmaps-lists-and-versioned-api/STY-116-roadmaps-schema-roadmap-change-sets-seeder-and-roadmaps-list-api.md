@@ -9,7 +9,7 @@
 - **Depends on**: STY-115 (hard, must be on the default branch), STY-105 (hard, Done), STY-106 (hard, Done)
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015 §Model the domain, not the spreadsheet, §Identity of rows, §Tenancy, §History, §STY-103 amendments, §STY-115 and STY-116 amendments; ADR-017 §Layering, §Schema conventions, §The contract with the editor, §STY-092 amendments, §STY-116 amendments; ADR-019 §What members and assigned leads may do, §Enforcement
 - **Suggested model**: Opus — migration with composite tenant FKs and `roadmap` change-set routines/triggers, new tenant-scoped route under `PolicyAPIRoute`, OpenAPI + `@roadmaps/api-types` contract and 100% branch-covered tests
-- **Delivered**: <PR URL>
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/372
 
 ## Summary
 

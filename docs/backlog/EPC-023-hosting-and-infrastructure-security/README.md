@@ -137,7 +137,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   response headers).
 - **ADR-017**: JSON logs on stdout, `/health` and `/ready`, OpenTelemetry, migrations as
   their own step under a role with DDL rights, scheduled jobs as CLI commands called by an
-  external scheduler, hosted Cloud SQL connector/wait deadlines (`_CHO-049 amendments_`), and
+  external scheduler, hosted Cloud SQL connector/wait deadlines (_CHO-049 amendments_), and
   edge caching/rate limiting for the public read.
 - **ADR-018**: Sign-in through the API with DHCW Google Workspace first, then NHS Wales
   Entra ID; local mock provider is refused on Cloud Run (`K_SERVICE`, `CLOUD_RUN_JOB`,
@@ -146,11 +146,11 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   in callback URLs reach edge request logs (restricted access); Phase 1/Phase 2 cyber
   sign-off gates in [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
   §7.
-- **ADR-019**: Fail-closed route-policy verification (`verify_app_routes`, `_STY-105
-  amendments_`) on startup; platform operations as one-command Cloud Run Jobs that only
-  named principals may start (JIT/two-person), under their own service account and database
-  role, with the invoking principal joined from Cloud Audit Logs (Data Access writes, off
-  by default).
+- **ADR-019**: Fail-closed route-policy verification (`verify_app_routes`,
+  _STY-105 amendments_) on startup; platform operations as one-command Cloud Run Jobs that
+  only named principals may start (JIT/two-person), under their own service account and
+  database role, with the invoking principal joined from Cloud Audit Logs (Data Access
+  writes, off by default).
 - **ADR-020**: Editor and API share one origin in every environment (one Cloud Run service
   serving both until the custom domain exists, routed by host from the public read); the API
   sets the editor's document headers; rate limits live at the edge; environments without the

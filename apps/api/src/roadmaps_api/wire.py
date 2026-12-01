@@ -8,6 +8,8 @@ inherit `ApiResponseModel`. `ApiError.params` keeps camelCase keys by hand.
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
+from roadmaps_api.localised_text import LocalisedText
+
 
 class ApiRequestModel(BaseModel):
     """Binds camelCase names alone, and refuses any key it does not declare.
@@ -59,3 +61,13 @@ class LocalisedTextResponse(ApiResponseModel):
 
     en: str
     cy: str | None
+
+
+def localised(text: LocalisedText) -> LocalisedTextResponse:
+    """Maps a service's bilingual text to its `{ en, cy }` object on the wire."""
+    return LocalisedTextResponse(en=text.en, cy=text.cy)
+
+
+def optional_localised(text: LocalisedText | None) -> LocalisedTextResponse | None:
+    """Maps optional bilingual text, absent as a whole, to the wire (`null` when absent)."""
+    return None if text is None else localised(text)

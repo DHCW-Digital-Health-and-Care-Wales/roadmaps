@@ -17,7 +17,7 @@ from roadmaps_api.services.auth import (
 )
 from roadmaps_api.services.me import IdentityProvider, MeSvc
 from roadmaps_api.services.sessions import SessionSvc
-from roadmaps_api.wire import ApiRequestModel, ApiResponseModel, LocalisedTextResponse
+from roadmaps_api.wire import ApiRequestModel, ApiResponseModel, LocalisedTextResponse, localised
 
 router = APIRouter(route_class=PolicyAPIRoute)
 
@@ -212,7 +212,7 @@ def get_me(principal: CurrentPrincipal, me_service: MeSvc) -> MeResponse:
             MeMembershipResponse(
                 tenant_id=m.tenant_id,
                 tenant_slug=m.tenant_slug,
-                name=LocalisedTextResponse(en=m.name_en, cy=m.name_cy),
+                name=localised(m.name),
                 role=MeRoleResponse(
                     id=m.role.id,
                     name=m.role.name,

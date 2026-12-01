@@ -6,8 +6,18 @@ from uuid import UUID
 from fastapi import APIRouter
 
 from roadmaps_api.authz import CurrentTenant, PolicyAPIRoute, tenant_member
-from roadmaps_api.services.roadmaps import RoadmapsSvc
-from roadmaps_api.wire import ApiResponseModel, LocalisedTextResponse
+from roadmaps_api.services.roadmaps import (
+    RoadmapCategory,
+    RoadmapFamily,
+    RoadmapsSvc,
+    RoadmapSummary,
+)
+from roadmaps_api.wire import (
+    ApiResponseModel,
+    LocalisedTextResponse,
+    localised,
+    optional_localised,
+)
 
 router = APIRouter(route_class=PolicyAPIRoute)
 
@@ -45,9 +55,39 @@ class RoadmapsResponse(ApiResponseModel):
     roadmaps: list[RoadmapResponse]
 
 
+def _family(family: RoadmapFamily | None) -> RoadmapFamilyResponse | None:
+    if family is None:
+        return None
+    return RoadmapFamilyResponse(id=family.id, name=localised(family.name), colour=family.colour)
+
+
+def _category(category: RoadmapCategory | None) -> RoadmapCategoryResponse | None:
+    if category is None:
+        return None
+    return RoadmapCategoryResponse(id=category.id, name=localised(category.name))
+
+
+def _roadmap(roadmap: RoadmapSummary) -> RoadmapResponse:
+    return RoadmapResponse(
+        id=roadmap.id,
+        slug=roadmap.slug,
+        short_name=roadmap.short_name,
+        title=localised(roadmap.title),
+        published=roadmap.published,
+        family=_family(roadmap.family),
+        category=_category(roadmap.category),
+        status_label=optional_localised(roadmap.status_label),
+        product_lead=roadmap.product_lead,
+        last_updated=roadmap.last_updated,
+        vision=optional_localised(roadmap.vision),
+        service_description=optional_localised(roadmap.service_description),
+        revision=roadmap.revision,
+    )
+
+
 @router.get("/roadmaps", dependencies=[tenant_member()])
 def list_roadmaps(tenant: CurrentTenant, roadmaps: RoadmapsSvc) -> RoadmapsResponse:
     """Returns the tenant's active roadmaps, ordered by slug."""
-    return RoadmapsResponse.model_validate(
-        {"roadmaps": roadmaps.list_roadmaps(tenant)}, from_attributes=True
+    return RoadmapsResponse(
+        roadmaps=[_roadmap(roadmap) for roadmap in roadmaps.list_roadmaps(tenant)]
     )

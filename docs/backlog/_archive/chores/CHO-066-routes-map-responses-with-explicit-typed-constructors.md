@@ -1,6 +1,6 @@
 # CHO-066: Routes build response models with explicit typed constructors and a shared LocalisedText
 
-- **Status**: Proposed — owner chose explicit route mappers with shared `LocalisedText` and `localised()` helper (2026-12-01, after `consult-opus`)
+- **Status**: Done
 - **Type**: Refactor
 - **Area**: API
 - **Epic**: standalone
@@ -59,3 +59,40 @@ At commit `a0291271` (`rg -n 'model_validate|from_attributes|LocalisedText|Local
 - Changing PostgreSQL `*_en`/`*_cy` storage columns (`ADR-015`).
 - Changing the HTTP wire format, `apps/api/openapi.json` or `@roadmaps/api-types`.
 - Adding a new lint rule or editing `apps/api/AGENTS.md` (leave any guide rule to a retrospective if warranted).
+
+## Delivery
+
+### Departures
+
+- **The shared type lives in `roadmaps_api/localised_text.py`** (agent, routine): a
+  module outside import-linter's `layers` contract, so services, routes and `wire.py`
+  may all import it, and it imports nothing of theirs.
+- **`_optional_text` stays private to `services/roadmaps.py`** (agent, routine): the
+  Measurement moved it only if shared, and only the roadmaps service builds optional
+  bilingual text; `services/me.py` builds a tenant name, whose English is required.
+- **Two named wire helpers, `localised()` and `optional_localised()`** (agent,
+  routine), rather than one overloaded `localised()`: each call site states whether the
+  field may be absent.
+- **`ty` checks each field under Pydantic's lax mode** (agent, routine): a missing or
+  renamed keyword and an incompatible type (a category where a family goes, optional
+  text where a `bool` goes) fail `ty`, but a value Pydantic would coerce (a `str` for
+  `revision: int`) passes it, as `ty` models Pydantic's constructors; S2's "checks every
+  field" holds to that extent.
+
+### Contract for dependents
+
+- Services hold bilingual text as `roadmaps_api.localised_text.LocalisedText`
+  (`en: str`, `cy: str | None`); `MeMembership.name` is one, in place of CHO-063's flat
+  `name_en`/`name_cy`.
+- A route maps it to the wire with `localised()` or, for a field absent as a whole,
+  `optional_localised()` (`roadmaps_api.wire`), and builds every response model by
+  explicit keyword constructors; `apps/api/src/` holds no `model_validate` or
+  `from_attributes`.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | observed run: `ty` and `lint-imports` (`pnpm api:typecheck`, `pnpm api:lint`) pass with both services on the shared type; `rg 'ApiResponseModel\|LocalisedTextResponse\|roadmaps_api.wire' apps/api/src/roadmaps_api/services/` finds nothing                                                                                                                                                                           |
+| S2       | `apps/api/tests/test_wire.py` (`test_localised_text_maps_to_its_wire_object`, with and without Welsh; `test_absent_localised_text_stays_absent_on_the_wire`), red (3 failed, `NotImplementedError`) against stub helpers before they were written; observed run: `ty` fails a dropped `slug`, a category passed as `family` and `localised(m.role)`; `rg 'model_validate\|from_attributes' apps/api/src/` finds nothing |
+| S3       | `apps/api/tests/integration/test_roadmaps_list.py` (`test_a_member_lists_the_tenant_s_active_roadmaps_in_the_wire_contract`) and `apps/api/tests/integration/test_auth.py` (`test_full_sign_in_refreshes_identity_sets_strict_cookies_and_serves_me`), unchanged and passing; observed run: `pnpm api:openapi:check` and `pnpm api-types:check` with no drift, `pnpm api:test` at 100% branch coverage                  |

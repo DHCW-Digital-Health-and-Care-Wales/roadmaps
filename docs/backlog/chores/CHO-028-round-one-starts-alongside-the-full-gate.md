@@ -40,7 +40,7 @@ squashed into `395a79ec`:
 | STY-082 gate, round 1  | Round 1 waited: the gate ran 16:34 to 16:45, all green; round 1 started 16:46, Opus and quality reports by 16:48, Sol's before 16:53                                                  | about 11 minutes waited                                                           |
 | STY-075 (EPC-018 run)  | Round 1 dispatched at 16:25, four minutes before the first full E2E run finished green (`docs/analysis/delivery-runs/2026-11-19-epc-018-moved-item.md`)                               | three observations                                                                |
 | STY-091 gate, round 1  | Round 1 waited: the gate ran 23:49:46 to 00:00:31; one guide check failed (record IDs in an edited guide), fixed and rerun from 00:00:59, green by 00:01:19; round 1 started 00:02:27 | about 13 minutes from the gate's start; its fix came before round 1 read the tree |
-| STY-116 gate, round 1  | Round 1 waited: the gate ran 01:12:40 to 01:24:20; a link check failed at 46 s (the archived record's links), fixed and rerun from 01:13:40; round 1 started 01:25:55                 | about 13 minutes from the gate's start; its fix came before round 1 read the tree |
+| STY-116 gate, round 1  | Round 1 waited: the gate started 01:12:40; a link check failed at 46 s (archived record's links), fixed and rerun from 01:13:40, green by 01:24:20; round 1 started 01:25:55          | about 13 minutes from the gate's start; its fix came before round 1 read the tree |
 
 ## Acceptance criteria
 

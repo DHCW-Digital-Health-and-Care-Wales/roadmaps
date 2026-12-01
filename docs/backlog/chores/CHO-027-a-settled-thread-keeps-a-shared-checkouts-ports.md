@@ -6,8 +6,9 @@
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: none
-- **Suggested model**: Sonnet — a few lines of skill or script, once the owner picks
-- **Delivered**: _(add on delivery)_
+- **Suggested model**: Sonnet — `scripts/worktree/dev-ports.ts`, `apps/editor/README.md`
+  and tests for S2
+- **Delivered**: _(S1 in [#369](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/369); S2 to be added on delivery)_
 
 ## Summary
 
@@ -92,4 +93,8 @@ or 4173; a main checkout and CI keep the canonical ports
   started by the settled thread's own _Start dev server_ or _Start API_ terminal now
   stops on settle (narrowing S1's "running servers" accordingly; S1 is left unedited).
   Q2 and S2 stay open.
-- **D3** (owner, 2026-12-01, backlog chore triage): Q2 answered yes — promote S2 to `Proposed`. `scripts/worktree/dev-ports.ts` refuses canonical ports (`5173`/`4173`/`8000`/etc.) in a linked git worktree (its `.git` is a file) that has no `.env.worktree`, stopping with an error naming `pnpm worktree:setup`; a main checkout and CI keep the canonical ports, and `apps/editor/README.md` (_Parallel worktrees_) updates to match.
+- **D3** (owner, 2026-12-01, backlog chore triage): Q2 answered yes — promote S2 to
+  `Proposed`. `scripts/worktree/dev-ports.ts` refuses every default port it holds in a
+  linked git worktree (`.git` is a file) with no `.env.worktree`, naming
+  `pnpm worktree:setup`; main checkouts and CI keep defaults, and `apps/editor/README.md`
+  updates to match. (`apps/api/scripts/api.sh`'s shell fallbacks stay out of scope.)

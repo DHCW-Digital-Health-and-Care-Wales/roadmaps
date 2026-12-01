@@ -38,4 +38,8 @@ _Not acceptance criteria._
 
 ## Decisions
 
-- **D1** (owner, 2026-12-01, backlog chore triage, after consulting Opus): Won't do. `Last updated` is an editorial calendar date (`YYYY-MM-DD`), not a moment in time; keeping it a timezone-less PostgreSQL `date` (as `ADR-015` and `STY-116` already do) avoids UK BST midnight flips and west-of-UTC day shifts, while `updated_at` / `committed_at` / `published_at` hold real UTC `timestamptz` moments. `EPC-026`'s write validation will bound future dates to `date <= (datetime.now(UTC) + timedelta(hours=14)).date()` so any honest client's local "today" passes worldwide. The stale `CHO-005` comment is removed from `apps/editor/src/lib/local-today.ts`. Reopen if `Last updated` ever changes from an editorial calendar date to a server-managed timestamp.
+- **D1** (owner, 2026-12-01, backlog chore triage, after consulting Opus): Won't do. `Last
+updated` stays a timezone-less calendar `date` (`YYYY-MM-DD`, `ADR-015` _CHO-005
+  amendments_), avoiding UK BST midnight flips and west-of-UTC shifts, with `EPC-026`
+  write validation `date <= (datetime.now(UTC) + timedelta(hours=14)).date()`. Stale
+  comment removed from `local-today.ts`. Reopen if it becomes a server-managed timestamp.

@@ -17,8 +17,8 @@ screenshots to iterate on, so it was built in the app's own code instead, captur
 Google faked at 375px, 820px and 1280px, and never drawn as frames. The owner settled
 it in three rounds of screenshots, and the delivery started from that code. The frames
 route had drawn the same area earlier that day (design G, four critique rounds); built, the
-owner called the result a jumble. One delivery is thin evidence, so this asks whether
-the skill should offer the shape, and when.
+owner called the result a jumble. Done: `ux-prototypes` documents the in-code layout
+prototype shape only on the owner's explicit request, with D1's guardrails.
 
 ## Measurement
 
@@ -57,4 +57,8 @@ tests are not updated, and a record and a delivery still follow
 
 ## Decisions
 
-- **D1** (owner, 2026-12-01, backlog chore triage, after consulting Opus): Q1 (c) — `ux-prototypes` documents the in-code layout prototype shape only on the owner's explicit request, never chosen unilaterally by an agent, with two guardrails: (1) say "never merged or raised as a PR" rather than "uncommitted" (keep on a scratch branch or saved `git diff` patch so shared checkouts don't lose or sweep changes into another commit; the owner's explicit request also authorises a worktree), and (2) treat the prototype as a reference rather than the start of implementation — delivery still rebuilds from the record test-first or explicitly budgets for rewriting existing tests.
+- **D1** (owner, 2026-12-01, backlog chore triage, after consulting Opus): Q1 (c). Refines
+  S1: offer the in-code shape only on the owner's explicit request; replace "uncommitted"
+  with "never merged or raised as a PR" (kept on a scratch branch or `git diff` patch, with
+  owner's request authorising a worktree); and state it is a reference, not the start of
+  implementation, so delivery rebuilds test-first or budgets for rewriting existing tests.

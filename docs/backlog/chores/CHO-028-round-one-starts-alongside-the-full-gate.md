@@ -6,8 +6,8 @@
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: none
-- **Suggested model**: Sonnet — a few lines across `delegation.md`, `validation.md` and
-  implement-story step 3's Completion, once the owner chooses
+- **Suggested model**: Sonnet — one explicit sentence across `delegation.md`,
+  `validation.md` and `implement-story` step 3's Completion (D1)
 - **Delivered**: _(add on delivery)_
 
 ## Summary
@@ -19,8 +19,9 @@ rule it has a cost: a gate failure no reviewer reported starts no re-check, so a
 test-only fix for it reaches the push unreviewed, and a fix made while reviewers read
 the checkout changes what they read. STY-081's delivery did the same 36 seconds into its
 gate, though its brief pointed it at `delegation.md`'s timing; the gate passed. Done: the
-owner has chosen whether round 1 may start alongside the gate, and on what terms, and the
-guides say so.
+owner kept the full-gate wait (D1), and `delegation.md`, `validation.md` and
+`implement-story` step 3's Completion each state explicitly that round 1 waits until the
+head's full gate finishes green.
 
 ## Measurement
 
@@ -69,4 +70,7 @@ and when its fix is made
 
 ## Decisions
 
-- **D1** (owner, 2026-12-01, backlog chore triage, after consulting Opus): Q1 (a) — round 1 keeps waiting for the head's full gate. Tighten the wording rather than closing Won't do, since `validation.md`'s lighter between-rounds check makes `delegation.md`'s "checks `validation.md` sets for that head" ambiguous: add one explicit sentence in `delegation.md`, `validation.md` and `implement-story` step 3's Completion stating that round 1 starts only after the head's full gate, E2E included, has finished green.
+- **D1** (owner, 2026-12-01, backlog chore triage, after consulting Opus): Q1 (a) — round 1
+  keeps waiting for the head's full gate. Extends S1 to cover `implement-story` step 3's
+  Completion beside `delegation.md` and `validation.md`, adding one explicit sentence that
+  round 1 starts only after the head's full gate, E2E included, has finished green.

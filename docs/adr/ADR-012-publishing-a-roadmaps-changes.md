@@ -19,7 +19,8 @@
   and what a database API's write must return;
   amended by STY-051: publishing moves a moved item's row, and a protected row refuses it;
   amended by STY-050: a placement's order is a pending edit, written as row moves;
-  amended by STY-070: a removal is a pending edit, published by deleting the item's row)
+  amended by STY-070: a removal is a pending edit, published by deleting the item's row;
+  updated by CHO-005, 2026-12-01: `Last updated` stays a calendar date in the API)
 
 ## Context
 

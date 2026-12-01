@@ -1,6 +1,6 @@
 # CHO-026: A dialog's scrolling header can be scrolled from the keyboard
 
-- **Status**: Proposed — declined in STY-076's review record; the owner has not asked for it
+- **Status**: Proposed — approach settled (D1, 2026-12-01); ready for delivery
 - **Type**: Chore
 - **Area**: Features/UI + E2E
 - **Epic**: standalone
@@ -48,7 +48,11 @@ arrow keys scroll it
 
 ## Decisions
 
-- **D1** (owner, 2026-12-01, backlog chore triage, after consulting Opus): implement as a small generic hook (`useScrollableRegionFocus(ref)`) inside `apps/editor/src/components/ui/`, applied only to `DialogHeader` for now. Observe both the header and its children/content changes so growth while held at `max-h-[40dvh]` is not missed; set `tabIndex={0}`, `focus-ring`, and `role="region"` with `aria-labelledby` pointing to `DialogTitle`'s id only when `scrollHeight > clientHeight`. Deliberately accept and assert in `pinned-dialog.spec.ts` that when the header overflows on a body-less dialog (`RemovalDialog`), Base UI lands initial focus on the scrolling header so a keyboard user can read and scroll the truncated title first.
+- **D1** (owner, 2026-12-01, backlog chore triage, after consulting Opus): settles S1 with
+  a generic `useScrollableRegionFocus(ref)` hook in `components/ui` (applied to
+  `DialogHeader` only), observing the header and child/content growth, setting
+  `tabIndex={0}`, `focus-ring` and `role="region"` (`aria-labelledby` → `DialogTitle` id)
+  when overflowing, and extending S1 to assert initial focus on it in `pinned-dialog.spec.ts`.
 
 ## Out of scope
 

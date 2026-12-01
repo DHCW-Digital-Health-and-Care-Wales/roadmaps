@@ -16,7 +16,9 @@
   person-keyed policies, and the delivered `roadmaps_history_definer` trigger list; by
   STY-106, 2026-11-27: read-only `person_select` RLS on `roles` and `role_permissions`; by
   STY-115 and STY-116, 2026-11-30: bounded interim deferral of `snapshots` and
-  `publications` for local read-only seeding ahead of any write route)
+  `publications` for local read-only seeding ahead of any write route; by CHO-005,
+  2026-12-01: `Last updated` stays a timezone-less calendar `date` with a UTC+14
+  future-date write bound)
 
 ## Context
 
@@ -472,6 +474,17 @@ interim only; the rest stands.
   `categories` or `roadmaps` until the `snapshots` table and commit-built snapshots land in
   `EPC-026`, keeping pre-snapshot rows strictly to local seeded data.
 
+### CHO-005 amendments
+
+From the owner's chore triage (2026-12-01, `CHO-005` D1, after consulting Opus):
+
+- **`Last updated` stays a timezone-less calendar `date` (`YYYY-MM-DD`)**: neither the
+  editor nor the API converts `last_updated` to UTC, keeping the column `date` and the wire
+  type `date | None` (`STY-116`). Write routes in `EPC-026` bound future dates to
+  `date <= (datetime.now(UTC) + timedelta(hours=14)).date()` so any honest client's local
+  "today" passes worldwide without a timezone database, while `updated_at`, `committed_at`
+  and `published_at` remain UTC `timestamptz` moments.
+
 ## Consequences
 
 - One write path: every draft, list and access write opens a change set and ends in the
@@ -492,10 +505,8 @@ interim only; the rest stands.
   change sets, of kind `import`, by a system actor: its lists, its access, then one per
   roadmap; a final export of the spreadsheet is
   archived rather than its revision history imported.
-- CHO-005 (Last updated in UTC) closed Won't do (owner, 2026-12-01, CHO-005 D1): Last
-  updated stays a timezone-less calendar `date` (`YYYY-MM-DD`) in both schema and API
-  contract, with write validation bounding future dates to
-  `date <= (datetime.now(UTC) + timedelta(hours=14)).date()`.
+- CHO-005 (Last updated in UTC) closed Won't do (owner, 2026-12-01, CHO-005 D1); see
+  _CHO-005 amendments_ above for the settled `date` contract and UTC+14 write bound.
 - STY-048 (removing a roadmap) is bound by Options 8 and 33: retired, never deleted, and
   reinstated from a retired view.
 - Follow-on records: the API stack ADR (ADR-017); an identity ADR for Microsoft and

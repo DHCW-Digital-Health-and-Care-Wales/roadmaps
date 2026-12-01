@@ -288,8 +288,9 @@ it writes the `Families` tab only as below.
   instead of appended: a row is put in (`insertDimension`) just before the row of the
   item that follows it there, after the row moves, and its cells are written in it.
   The request asks Google to format the new row as that row, never as the row above,
-  which may be the header (`inheritFromBefore: false`); what Google then gives it has
-  not been checked against a real spreadsheet (CHO-020). A new item that is last in
+  which may be the header (`inheritFromBefore: false`), giving the new row the fill and
+  `Horizon` dropdown of the row below it (checked against a real spreadsheet in CHO-020).
+  A new item that is last in
   its placement is appended as ever (STY-050). The row holds the item's `Item ID`,
   made when the item was added, its `Title`, its `Horizon` as the
   public site's English value, and each of `Description`, `Outcome`, `Phase`, `Labels`,

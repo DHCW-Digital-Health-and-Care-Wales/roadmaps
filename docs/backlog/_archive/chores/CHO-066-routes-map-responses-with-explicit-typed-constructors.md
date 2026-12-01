@@ -53,6 +53,7 @@ At commit `a0291271` (`rg -n 'model_validate|from_attributes|LocalisedText|Local
 ## Decisions
 
 - **D1** (owner, 2026-12-01, chat after `consult-opus`): Standardise API routes on explicit typed constructors with `-> ResponseModel` (Option C), paired with a shared `LocalisedText` domain value type across services and typed `localised()` helper(s) in `wire.py`, rather than keeping `model_validate(..., from_attributes=True)` (Option A), relying on `response_model=...` coercion (Option B), or returning wire models from services.
+- **D2** (owner, 2026-12-01, chat on PR #388): Add one concise rule stating D1 to `apps/api/AGENTS.md` in this PR rather than deferring it to a separate follow-up PR.
 
 ## Out of scope
 

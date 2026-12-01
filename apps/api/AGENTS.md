@@ -47,6 +47,11 @@ the root, unversioned (ADR-017's amendments).
   (`apps/api/src/roadmaps_api/wire.py`). A plain query parameter takes
   `Annotated[Model, Query()]` or an explicit `alias`, and `ApiError.params` keys are
   camelCase.
+- Declare each route's response via its return annotation (`-> ResponseModel`) and build
+  `ApiResponseModel`s with explicit keyword constructors rather than `model_validate`,
+  `from_attributes` or `response_model=`; carry bilingual text across services as
+  `LocalisedText` (`apps/api/src/roadmaps_api/localised_text.py`) and map it at the route
+  with `localised()` or `optional_localised()` (`apps/api/src/roadmaps_api/wire.py`).
 - For recursive shapes in `ApiRequestModel`, use discriminated unions (never
   undiscriminated recursive unions), and add an explicit depth validator if a recursive
   request model is ever introduced (ADR-020).

@@ -30,6 +30,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import SpanKind, Status, StatusCode
 from requests.adapters import BaseAdapter
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 # Imported only to raise one, as FastAPI's routing would for a status it never uses.
@@ -220,6 +221,19 @@ class FreezingProxy:
             thread.join()
         for sock in [*self._sockets, self._listener]:
             sock.close()
+
+
+@contextmanager
+def freezing_proxy(url: str, *, least_window: bool = False) -> Generator[tuple[str, FreezingProxy]]:
+    """The database URL through a `FreezingProxy`, and the proxy, closed on exit."""
+    parsed = make_url(url)
+    proxy = FreezingProxy(
+        (parsed.host or "127.0.0.1", parsed.port or 5432), least_window=least_window
+    )
+    try:
+        yield parsed.set(port=proxy.port).render_as_string(hide_password=False), proxy
+    finally:
+        proxy.close()
 
 
 def wait_until_serving(base_url: str, *, timeout: float) -> None:

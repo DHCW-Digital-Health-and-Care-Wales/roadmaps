@@ -7,7 +7,7 @@
   amendments_), STY-101 grilling (_STY-101 amendments_), STY-092 grilling (_STY-092
   amendments_), CHO-047's delivery question (_CHO-047 amendments_), STY-103 grilling
   (_STY-103 amendments_), STY-105's route authorisation (_STY-105 amendments_), STY-116
-  grilling (_STY-116 amendments_) and CHO-049's backlog triage (_CHO-049 amendments_).
+  grilling (_STY-116 amendments_) and CHO-049's decisions (_CHO-049 amendments_).
 - Date: 2026-11-21 (amended by ADR-020: CORS, serving the editor, response rules;
   STY-090: URL paths, tracing after the skeleton; STY-091: roles, migrations, `/ready`
   and the test workers; STY-101: two plain-text refusals, log messages; STY-092:
@@ -16,8 +16,9 @@
   no-login roles in `bootstrap.sql` and four local password logins; STY-105, 2026-11-27:
   the `authz` layer between services and repositories; STY-116, 2026-11-30: bilingual
   content on the wire is a `{ en, cy }` object with `cy` nullable; CHO-049, 2026-12-01:
-  every wait a query can meet has a deadline, and a route's failed wait answers 503
-  with `service.unavailable`)
+  each wait a query can meet has a deadline but a frozen database process, which only
+  `/ready`'s thread bounds, and a route's failed wait answers 503 with
+  `service.unavailable`)
 
 ## Context
 
@@ -323,22 +324,24 @@ _STY-092 amendments_ stands.
 
 ### CHO-049 amendments
 
-From the owner's CHO-049 backlog triage (2026-12-01, CHO-049 D1 to D3), refining
-_Operation_ and _Errors_; the rest of both stands.
+From CHO-049 D1 (owner, STY-101 grilling, 2026-11-24), D2 (owner, backlog chore triage,
+2026-12-01) and its acceptance criteria, with D3 (agent, Round 1 review) for the purge
+job; refining _Operation_ and _Errors_, the rest of both stands.
 
-- **Every wait a query can meet has a deadline**, set on the engine
+- **Each wait a query can meet has a deadline but one**, set on the engine
   (`create_database_engine` in `apps/api/src/roadmaps_api/database.py`), not by a thread
-  per route:
+  per route, and held by `apps/api/tests/test_database_waits.py`. Each limit bounds one
+  wait, not a request, which may wait several times:
 
-  | Wait                                                                   | What bounds it                                                                                     | A route's limit                   |
-  | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------- |
-  | A connection from the pool                                             | SQLAlchemy's `pool_timeout`                                                                        | 2 s                               |
-  | A new connection (refused, or a host that never answers)               | libpq's `connect_timeout`                                                                          | 2 s                               |
-  | Data sent that the peer stops acknowledging or taking (a dropped path) | libpq's `tcp_user_timeout`, which the kernel enforces                                              | 10 s                              |
-  | An answer awaited on a connection whose peer has gone                  | TCP keepalives (a probe after 5 idle seconds, then every 2, 3 in all), ended by `tcp_user_timeout` | about 10 s                        |
-  | A statement running                                                    | PostgreSQL's `statement_timeout`, a session default sent in libpq's `options`                      | 10 s; `/ready`'s transaction, 2 s |
-  | A lock                                                                 | PostgreSQL's `lock_timeout`, a session default sent in libpq's `options`                           | 5 s                               |
-  | A database process frozen while its kernel still acknowledges TCP      | Nothing on a route's connection: only `/ready`'s own thread bounds it                              | `/ready` answers in about 2 s     |
+  | Wait                                                                   | What bounds it                                                                | A route's limit                   |
+  | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------- |
+  | A connection from the pool                                             | SQLAlchemy's `pool_timeout`                                                   | 2 s                               |
+  | A new connection (refused, or a host that never answers)               | libpq's `connect_timeout`                                                     | 2 s                               |
+  | Data sent that the peer stops acknowledging or taking (a dropped path) | libpq's `tcp_user_timeout`, which the kernel enforces                         | 10 s                              |
+  | An answer awaited on a connection whose peer has gone                  | libpq's TCP keepalives (`KEEPALIVES`), ended by `tcp_user_timeout`            | about 10 s                        |
+  | A statement running                                                    | PostgreSQL's `statement_timeout`, a session default sent in libpq's `options` | 10 s; `/ready`'s transaction, 2 s |
+  | A lock                                                                 | PostgreSQL's `lock_timeout`, a session default sent in libpq's `options`      | 5 s                               |
+  | A database process frozen while its kernel still acknowledges TCP      | Nothing on a route's connection: only `/ready`'s own thread bounds it         | `/ready` answers in about 2 s     |
 
 - **Only `/ready` runs its check in a thread of its own**, which answers 503 with
   `service.not_ready` at its deadline whatever the connection does; no other route copies
@@ -346,7 +349,8 @@ _Operation_ and _Errors_; the rest of both stands.
 - **A scheduled job keeps the network's deadlines and not a route's statement and lock
   limits**: the retention purge's bulk delete runs to its end rather than being cut short
   mid-batch and retried (CHO-049 D3). Migrations keep libpq's defaults; the hosted
-  database's own connector and its timeouts are EPC-023's.
+  database's own connector and its timeouts are EPC-023's, and the TCP rows hold only on
+  a TCP connection, not on a Unix-domain socket.
 - **A route whose wait fails answers 503 with `service.unavailable`**: SQLAlchemy's
   `OperationalError` (a deadline met, a connection refused or lost) and the pool's
   `TimeoutError` are logged as `database.unavailable` by their codes and names, and the

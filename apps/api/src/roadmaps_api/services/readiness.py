@@ -61,10 +61,11 @@ class ReadinessService:
     Its database answers, at a revision the code serves, through a login that holds the
     application's role and nothing more.
 
-    The check runs in a thread of its own, with its own session: a database that stops
-    answering on a connection already open gives no error and no timeout from the
-    driver, so the probe answers at its deadline and leaves the thread to end when the
-    connection does.
+    The check runs in a thread of its own, with its own session: a database process that
+    freezes while its kernel still acknowledges TCP meets none of the engine's deadlines
+    on a connection already open, so the probe answers at its deadline and leaves the
+    thread to end when the connection does. No other route copies it (ADR-017 _CHO-049
+    amendments_).
     """
 
     def __init__(self, sessions: sessionmaker[Session], latest: Revision) -> None:

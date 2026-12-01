@@ -9,7 +9,7 @@ more exist (ADR-020 _CHO-053 amendments_, _DEF-040 amendments_). The two excepti
 Starlette's middleware's plain-text refusals, a 400 for a `Host` not allowed and a 413 for
 a body over the limit (`create_app`). A route whose wait on the database meets a deadline
 or a lost connection answers `service.unavailable`, not `server.internal_error`, which
-stays for the code's own faults (ADR-017 _Operation_).
+stays for the code's own faults (ADR-017 _CHO-049 amendments_).
 """
 
 import logging
@@ -163,22 +163,22 @@ def register_error_handlers(app: FastAPI) -> None:
     def api_error(_request: Request, exc: ApiError) -> JSONResponse:
         return error_response(exc.code, exc.params)
 
-    def database_unavailable(_request: Request, exc: Exception) -> JSONResponse:
-        # A deadline met or a connection lost or refused (`database.Deadlines`): logged
-        # by its codes and names, its message, which names the host and login, only where
-        # the settings allow it, and never its statement's parameters (`logs`).
+    # The driver's operational errors (a deadline met, a connection refused or lost, and
+    # the other conditions psycopg classes as operational, a deadlock among them) and the
+    # pool's timeout, as CHO-049 D2 settled. Any other database error, such as a refused
+    # value, is the code's fault and answers a 500.
+    @app.exception_handler(OperationalError)
+    @app.exception_handler(PoolTimeoutError)
+    def database_unavailable(_request: Request, exc: SQLAlchemyError) -> JSONResponse:
+        # Logged by its codes and names; its message, which names the host and login, only
+        # where the settings allow it (`logs`). `hide_parameters` on the engine keeps the
+        # statement's parameters out of that message (`database`).
         logger.error(
             "database.unavailable",
             exc_info=exc,
             extra={"code": ErrorCode.SERVICE_UNAVAILABLE.value},
         )
         return error_response(ErrorCode.SERVICE_UNAVAILABLE)
-
-    # The driver's operational errors and the pool's timeout; any other database error,
-    # a refused value or a broken statement, is the code's fault and answers a 500.
-    unavailable: tuple[type[SQLAlchemyError], ...] = (OperationalError, PoolTimeoutError)
-    for error in unavailable:
-        app.add_exception_handler(error, database_unavailable)
 
     @app.exception_handler(RequestValidationError)
     def validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:

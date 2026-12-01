@@ -1,4 +1,4 @@
-"""CHO-049: every wait on the database has a deadline, and a route that meets one answers 503.
+"""CHO-049: each wait on the database has a deadline, and a route that meets one answers 503.
 
 S1 at the engine's seam: a statement past `statement_timeout`, a lock wait past
 `lock_timeout` and a connection whose peer stops taking data past `tcp_user_timeout` each
@@ -6,15 +6,15 @@ fail within their limit, shortened here so the run stays quick, and a route's en
 holds the limits a retention purge's does not (D3). S2 at `TestClient`'s: each way a
 route's database wait fails answers `503 service.unavailable`, logged by its codes and
 names alone, while a database error that is a bug stays `500 server.internal_error`. A
-real route meeting a held lock wires the two together at the route's own limit. `/ready`'s
-own thread, for a database process that freezes while its kernel still acknowledges, is
-`test_probes.py`'s.
+real route meeting a held lock wires the two together at the route's own limit. A
+database process that freezes while its kernel still acknowledges is bounded only by
+`/ready`'s own thread, which is `test_probes.py`'s (ADR-017 _CHO-049 amendments_).
 """
 
 import socket
 import time
 from collections.abc import Callable, Generator
-from contextlib import AbstractContextManager, contextmanager, nullcontext
+from contextlib import AbstractContextManager, ExitStack, contextmanager
 from dataclasses import dataclass, replace
 from typing import cast
 
@@ -33,15 +33,14 @@ from roadmaps_api.database import (
     create_database_engine,
 )
 from roadmaps_api.purge import runner
-from roadmaps_api.settings import PURGE_DATABASE_URL, Environment
+from roadmaps_api.settings import PURGE_DATABASE_URL
 from tests import harness
 from tests.harness import PROBE_TABLE
 from tests.support import (
     DOWN_DATABASE_URL,
     PLANTED,
-    ConfigureLogging,
-    FreezingProxy,
     Lines,
+    freezing_proxy,
     make_settings,
     serving,
 )
@@ -66,17 +65,6 @@ def lock_held(database: str) -> Generator[None]:
         yield
 
 
-@contextmanager
-def through_frozen_proxy(url: str) -> Generator[tuple[str, FreezingProxy]]:
-    """The URL through a proxy that, frozen, advertises a zero window (`FreezingProxy`)."""
-    parsed = make_url(url)
-    proxy = FreezingProxy((parsed.host or "127.0.0.1", parsed.port or 5432), least_window=True)
-    try:
-        yield parsed.set(port=proxy.port).render_as_string(hide_password=False), proxy
-    finally:
-        proxy.close()
-
-
 @dataclass(frozen=True)
 class Wait:
     deadlines: Deadlines
@@ -84,6 +72,10 @@ class Wait:
     run: Callable[[Connection], object]
     # The SQLSTATE the database's own deadline reports, or None for the kernel's.
     sqlstate: str | None
+    # Another transaction holds the probe table's lock while the case runs.
+    holds_lock: bool = False
+    # The connection runs through a proxy that, frozen, advertises a zero window.
+    drops_peer: bool = False
 
 
 def payload_beyond_any_window(connection: Connection) -> object:
@@ -100,11 +92,13 @@ WAITS = {
         replace(ROUTE_DEADLINES, lock_timeout_ms=SHORT_MS),
         lambda connection: connection.execute(text(f"SELECT FROM {PROBE_TABLE}")),
         "55P03",
+        holds_lock=True,
     ),
     "a peer that stops taking data, past tcp_user_timeout": Wait(
         replace(ROUTE_DEADLINES, tcp_user_timeout_ms=SHORT_MS),
         payload_beyond_any_window,
         None,
+        drops_peer=True,
     ),
 }
 
@@ -113,12 +107,15 @@ WAITS = {
 def test_a_wait_past_its_deadline_fails_within_it(
     database_url: str, worker_database: str, wait: Wait
 ) -> None:
-    dropped_peer = wait.sqlstate is None
-    route: AbstractContextManager[tuple[str, FreezingProxy | None]] = (
-        through_frozen_proxy(database_url) if dropped_peer else nullcontext((database_url, None))
-    )
-    with route as (url, proxy), lock_held(worker_database):
-        engine = create_database_engine(url, wait.deadlines)
+    with ExitStack() as stack:
+        target, proxy = (
+            stack.enter_context(freezing_proxy(database_url, least_window=True))
+            if wait.drops_peer
+            else (database_url, None)
+        )
+        if wait.holds_lock:
+            stack.enter_context(lock_held(worker_database))
+        engine = create_database_engine(target, wait.deadlines)
         try:
             with engine.connect() as connection:
                 connection.execute(text("SELECT 1"))
@@ -136,7 +133,7 @@ def test_a_wait_past_its_deadline_fails_within_it(
     assert isinstance(orig, psycopg.OperationalError)
     assert orig.sqlstate == wait.sqlstate
     # The database's own deadline ends a wait only once it has run its course.
-    if not dropped_peer:
+    if not wait.drops_peer:
         assert elapsed >= SHORT_MS / 1000
 
 
@@ -191,7 +188,11 @@ KEPT = {
 
 @pytest.mark.parametrize("kept", KEPT.values(), ids=KEPT)
 def test_every_engine_bounds_the_network_and_only_a_route_s_its_statements_and_locks(
-    database_url: str, worker_database: str, monkeypatch: pytest.MonkeyPatch, kept: Kept
+    database_url: str,
+    worker_database: str,
+    monkeypatch: pytest.MonkeyPatch,
+    json_logging: None,  # noqa: ARG001 - the purge runner configures logging; this restores it
+    kept: Kept,
 ) -> None:
     with (
         kept.engine(database_url, worker_database, monkeypatch) as engine,
@@ -219,8 +220,6 @@ class Failure:
     # The database URL the app is given, from the worker's.
     url: Callable[[str], str]
     path: str
-    status: int
-    code: str
     # Holds the app's pool while the request is sent, where the case needs it.
     hold_pool: bool = False
 
@@ -230,37 +229,17 @@ def wrong_password(url: str) -> str:
 
 
 FAILURES = {
-    "a connection the database refuses": Failure(
-        lambda _url: DOWN_DATABASE_URL, "/test/query", 503, "service.unavailable"
-    ),
-    "a login the database refuses": Failure(
-        wrong_password, "/test/query", 503, "service.unavailable"
-    ),
-    "a statement the database cancels at its deadline": Failure(
-        lambda url: url, "/test/cancelled", 503, "service.unavailable"
-    ),
-    "no pooled connection free in time": Failure(
-        lambda url: url, "/test/query", 503, "service.unavailable", hold_pool=True
-    ),
-    # A value the database refuses is the code's fault, not the database's.
-    "a database error that is a bug": Failure(
-        lambda url: url, "/test/query", 500, "server.internal_error"
-    ),
+    "a connection the database refuses": Failure(lambda _url: DOWN_DATABASE_URL, "/test/query"),
+    "a login the database refuses": Failure(wrong_password, "/test/query"),
+    "a statement the database cancels at its deadline": Failure(lambda url: url, "/test/cancelled"),
+    "no pooled connection free in time": Failure(lambda url: url, "/test/query", hold_pool=True),
 }
 
 
-@pytest.mark.parametrize("environment", [Environment.TEST, Environment.PRODUCTION])
 @pytest.mark.parametrize("failure", FAILURES.values(), ids=FAILURES)
 def test_a_route_s_failed_database_wait_answers_503_and_logs_no_value(
-    database_url: str,
-    configure_logging: ConfigureLogging,
-    capsys: pytest.CaptureFixture[str],
-    failure: Failure,
-    environment: Environment,
+    database_url: str, lines: Lines, failure: Failure
 ) -> None:
-    configure_logging(make_settings(environment=environment))
-    lines = Lines(capsys)
-
     with serving(make_settings(failure.url(database_url))) as client:
         engine: Engine = cast("FastAPI", client.app).state.engine
         held = (
@@ -272,19 +251,24 @@ def test_a_route_s_failed_database_wait_answers_503_and_logs_no_value(
             for connection in held:
                 connection.close()
 
-    assert response.status_code == failure.status
-    assert response.json()["code"] == failure.code
-    if failure.status == 503:
-        assert response.json() == UNAVAILABLE
-    # `Lines` refuses the planted password and parameter anywhere in the log.
+    assert (response.status_code, response.json()) == (503, UNAVAILABLE)
+    # Under rules that write no message, as production's: `Lines` refuses the planted
+    # password and parameter anywhere in the log.
     [line] = [line for line in lines.read() if line.get("message") != "request"]
-    if failure.status == 503:
-        assert line["message"] == "database.unavailable"
-        assert line["code"] == "service.unavailable"
-        assert line["exception_type"].startswith("sqlalchemy.exc.")
-        assert "exception_message" not in line
-    else:
-        assert line["message"] == "request.failed"
+    assert line["message"] == "database.unavailable"
+    assert line["code"] == "service.unavailable"
+    assert line["exception_type"].startswith("sqlalchemy.exc.")
+    assert "exception_message" not in line
+
+
+def test_a_database_error_that_is_a_bug_stays_a_500(database_url: str, lines: Lines) -> None:
+    # The database refuses a value the code bound: the code's fault, not the database's.
+    with serving(make_settings(database_url)) as client:
+        response = client.get("/test/query")
+
+    assert (response.status_code, response.json()["code"]) == (500, "server.internal_error")
+    [line] = [line for line in lines.read() if line.get("message") != "request"]
+    assert line["message"] == "request.failed"
 
 
 def test_a_route_meeting_a_held_lock_answers_503_within_lock_timeout(

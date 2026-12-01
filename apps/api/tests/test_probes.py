@@ -10,11 +10,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
-from sqlalchemy.engine import make_url
 
 from roadmaps_api.database import MAX_OVERFLOW, POOL_SIZE
 from roadmaps_api.repositories.readiness import ReadinessRepository
-from tests.support import DOWN_DATABASE_URL, FreezingProxy, Lines, make_settings, serving
+from tests.support import DOWN_DATABASE_URL, Lines, freezing_proxy, make_settings, serving
 
 # About two seconds, with room for a loaded machine.
 DEADLINE = 3.5
@@ -108,21 +107,14 @@ def test_ready_gives_up_waiting_for_a_pooled_connection_within_about_two_seconds
 def test_ready_gives_up_on_a_pooled_connection_whose_database_stops_answering(
     lines: Lines, database_url: str
 ) -> None:
-    url = make_url(database_url)
-    proxy = FreezingProxy((url.host or "127.0.0.1", url.port or 5432))
-    try:
-        with serving(
-            make_settings(url.set(port=proxy.port).render_as_string(hide_password=False))
-        ) as client:
-            assert client.get("/ready").status_code == 200
-            proxy.freeze()
-            started = time.monotonic()
-            response = client.get("/ready")
+    with freezing_proxy(database_url) as (url, proxy), serving(make_settings(url)) as client:
+        assert client.get("/ready").status_code == 200
+        proxy.freeze()
+        started = time.monotonic()
+        response = client.get("/ready")
 
-            assert response.status_code == 503
-            assert time.monotonic() - started < DEADLINE
-    finally:
-        proxy.close()
+        assert response.status_code == 503
+        assert time.monotonic() - started < DEADLINE
     # The probe's own deadline, which its warning tells from a failed connection.
     [warning] = [line for line in lines.read() if line.get("message") == "readiness.failed"]
     assert (warning["exception_type"], warning["exception_causes"]) == (

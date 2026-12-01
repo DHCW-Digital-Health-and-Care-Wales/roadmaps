@@ -26,7 +26,9 @@ From the quick add orchestrated run's progress log and handoffs, outside the rep
 STY-081's on `beb0c3b`, squashed into `d6bbc69`; STY-082's on `4b88a06`, squashed into
 `93b12d4`. STY-075's row is from its run summary. STY-091's (EPC-022 run) is from that
 run's log and delivery session; its gate ran on the tree that, with the fix its row names,
-was committed as `f245a3dc`, squashed into `d38185bd`:
+was committed as `f245a3dc`, squashed into `d38185bd`. STY-116's (seeded roadmaps list run)
+is from that run's log and delivery session; its gate's rerun and round 1 ran on `6d6581ef`,
+squashed into `395a79ec`:
 
 | Area                   | Measurement                                                                                                                                                                           | Verdict                                                                           |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -38,6 +40,7 @@ was committed as `f245a3dc`, squashed into `d38185bd`:
 | STY-082 gate, round 1  | Round 1 waited: the gate ran 16:34 to 16:45, all green; round 1 started 16:46, Opus and quality reports by 16:48, Sol's before 16:53                                                  | about 11 minutes waited                                                           |
 | STY-075 (EPC-018 run)  | Round 1 dispatched at 16:25, four minutes before the first full E2E run finished green (`docs/analysis/delivery-runs/2026-11-19-epc-018-moved-item.md`)                               | three observations                                                                |
 | STY-091 gate, round 1  | Round 1 waited: the gate ran 23:49:46 to 00:00:31; one guide check failed (record IDs in an edited guide), fixed and rerun from 00:00:59, green by 00:01:19; round 1 started 00:02:27 | about 13 minutes from the gate's start; its fix came before round 1 read the tree |
+| STY-116 gate, round 1  | Round 1 waited: the gate ran 01:12:40 to 01:24:20; a link check failed at 46 s (the archived record's links), fixed and rerun from 01:13:40; round 1 started 01:25:55                 | about 13 minutes from the gate's start; its fix came before round 1 read the tree |
 
 ## Acceptance criteria
 
@@ -54,11 +57,11 @@ and when its fix is made
   - (a) No, as today (recommended): round 1 waits for the whole gate, and `delegation.md`'s
     Worker contract names the full gate, since three deliveries (STY-075, STY-080,
     STY-081) started round 1 during it. Each delivery keeps the wait, about 10 minutes in
-    STY-080 and STY-081, 11 in STY-082 and 13 in STY-091 (from the gate's start), which
-    waited. Three early-start observations, none with a gate failure that no reviewer found,
-    are too few to change when reviews start (`orchestrate`'s run-summary reference, _Evaluate
-    after real use_). STY-091's gate, which waited, failed one guide check, fixed before round 1
-    read the tree.
+    STY-080 and STY-081, 11 in STY-082 and 13 in STY-091 and STY-116 (from the gate's start),
+    which waited. Three early-start observations, none with a gate failure that no reviewer
+    found, are too few to change when reviews start (`orchestrate`'s run-summary reference,
+    _Evaluate after real use_). STY-091's and STY-116's gates, which waited, each failed one
+    root check, fixed before round 1 read the tree.
   - (b) Yes, once typecheck, lint and the unit tests pass. A gate failure counts as a finding
     above P3, so its fix gets a re-check, and it is fixed only after the round's reviewers
     have reported. This saves the wait, adds a re-check whenever the gate fails, and changes

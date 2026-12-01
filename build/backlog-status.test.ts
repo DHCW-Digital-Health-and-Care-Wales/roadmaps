@@ -1,0 +1,82 @@
+/**
+ * A live record's Status and Progress state delivery and leave merge state to the PR
+ * (docs/backlog/_templates/status-lifecycle.md, _Done moves with the PR_): a line waiting
+ * on a merge goes stale the moment the PR merges.
+ * Incident: after that rule was written in November 2026, three epics' Progress lines
+ * reached main naming the next story "once" another merged, and a fourth delivery's
+ * Status and Progress lines were caught only in review. Review by March 2027 whether it
+ * has caught any since.
+ */
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+
+import { describe, expect, it } from "vitest"
+
+import { listRepositoryFiles, ROOT, SKIPPED_PROSE } from "./markdown-helpers.ts"
+
+/** Closed records keep the history they were written with. */
+const ARCHIVE = "docs/backlog/_archive/"
+
+/** A Status or Progress field, with the indented lines a long one wraps onto. */
+const STATUS_FIELD = /^- \*\*(?:Status|Progress)\*\*:.*(?:\n[ \t]+\S.*)*/gm
+
+const MERGE_STATE = /\bmerg(?:e|es|ed|ing)\b/i
+
+/** A record's Status and Progress fields, outside code fences and comments. */
+function statusFields(markdown: string): string[] {
+  return markdown.replace(SKIPPED_PROSE, "").match(STATUS_FIELD) ?? []
+}
+
+describe("backlog status", () => {
+  it("reads each Status and Progress field, wrapped lines included", () => {
+    const markdown = [
+      "# EPC-001: An epic",
+      "",
+      "- **Status**: Active — `STY-001` done",
+      "- **Progress**: 1 of 2 terminal; next selectable:",
+      "  `STY-002` once `STY-001` merges",
+      "- **Binding ADRs**: ADR-001",
+      "",
+      "Three-way merges land later.",
+      "",
+      "```md",
+      "- **Status**: Done — awaiting merge",
+      "```",
+    ].join("\n")
+
+    expect(statusFields(markdown)).toEqual([
+      "- **Status**: Active — `STY-001` done",
+      "- **Progress**: 1 of 2 terminal; next selectable:\n  `STY-002` once `STY-001` merges",
+    ])
+  })
+
+  it("matches merge state, not delivery", () => {
+    expect(
+      MERGE_STATE.test("next selectable: `STY-002` once `STY-001` merges"),
+    ).toBe(true)
+    expect(MERGE_STATE.test("Done — `STY-001` delivered (2026-12-01)")).toBe(
+      false,
+    )
+  })
+
+  it("leaves merge state out of every live record's Status and Progress", () => {
+    const files = listRepositoryFiles("docs/backlog/*.md").filter(
+      (path) => !path.startsWith(ARCHIVE),
+    )
+    const fields = files.flatMap((path) =>
+      statusFields(readFileSync(join(ROOT, path), "utf8")).map(
+        (field) => `${path}: ${field}`,
+      ),
+    )
+    const stale = fields.filter((field) => MERGE_STATE.test(field))
+
+    expect(files, "the scan reads the live backlog").toContain(
+      "docs/backlog/README.md",
+    )
+    expect(fields.length, "the scan reads records' fields").toBeGreaterThan(0)
+    expect(
+      stale,
+      "State delivery (Done, ✅, the next selectable record) and leave merge state to the PR: words about merging go stale the moment it merges (docs/backlog/_templates/status-lifecycle.md).",
+    ).toEqual([])
+  })
+})

@@ -48,3 +48,14 @@ class ApiResponseModel(BaseModel):
         validate_by_alias=True,
         validate_by_name=True,
     )
+
+
+class LocalisedTextResponse(ApiResponseModel):
+    """Bilingual text: English always, Welsh beside it or null (ADR-017 _STY-116 amendments_).
+
+    An optional bilingual field is `LocalisedTextResponse | None` as a whole, so Welsh
+    without English cannot be sent.
+    """
+
+    en: str
+    cy: str | None

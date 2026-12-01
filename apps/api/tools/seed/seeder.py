@@ -1,4 +1,4 @@
-"""Deterministic database seeder for access (`STY-093` S1-S4) and lists (`STY-115` S4)."""
+"""Deterministic seeder for access (`STY-093`), lists (`STY-115`) and roadmaps (`STY-116`)."""
 
 import os
 from collections.abc import Mapping
@@ -10,7 +10,15 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from roadmaps_api.authz import ShippedRoleKey
-from roadmaps_api.models import Invitation, Membership, Person, PlatformAuditLog, Role, Tenant
+from roadmaps_api.models import (
+    Invitation,
+    Membership,
+    Person,
+    PlatformAuditLog,
+    Roadmap,
+    Role,
+    Tenant,
+)
 from tools.local_db import truncate_public_tables
 from tools.seed.deterministic import (
     ANCHOR_TIME,
@@ -25,16 +33,20 @@ from tools.seed.factories import (
     InvitationInput,
     MembershipInput,
     PersonInput,
+    RoadmapInput,
     create_category,
     create_family,
     create_invitation,
     create_membership,
     create_person_with_identity,
+    create_roadmap,
     create_shipped_roles,
     create_tenant,
     person_access_change_set,
+    person_roadmap_change_set,
     system_access_change_set,
     system_lists_change_set,
+    system_roadmap_change_set,
 )
 from tools.seed.guards import (
     assert_superuser,
@@ -49,6 +61,7 @@ from tools.seed.personas import (
     NAMED_PERSONAS,
     TENANT_SPECS,
 )
+from tools.seed.roadmaps import TENANT_ROADMAPS, Bilingual, RoadmapSpec
 from tools.seed.welsh import create_faker, example_email, welsh_name_parts
 
 INVITATION_LIFETIME: Final = timedelta(days=7)
@@ -130,6 +143,14 @@ class _AuditEntry:
     reason: str | None
     details: dict[str, str]
     occurred_at: datetime
+
+
+@dataclass(frozen=True)
+class _TenantListIds:
+    """A tenant's seeded families and categories by English name."""
+
+    families: dict[str, UUID]
+    categories: dict[str, UUID]
 
 
 @dataclass(frozen=True)
@@ -430,11 +451,14 @@ def _seed_cwm_aur_admin_actions(
     return summary
 
 
-def _seed_tenant_lists(ctx: _SeedContext, tenant_slug: str, *, minute_offset: int) -> None:
+def _seed_tenant_lists(
+    ctx: _SeedContext, tenant_slug: str, *, minute_offset: int
+) -> _TenantListIds:
     """One `'system'` lists change set writing the tenant's families and categories."""
     tenant = ctx.tenants[tenant_slug]
     spec = TENANT_LISTS[tenant_slug]
     created_at = ANCHOR_TIME + timedelta(hours=1, minutes=minute_offset)
+    ids = _TenantListIds(families={}, categories={})
     with system_lists_change_set(
         ctx.session,
         tenant.id,
@@ -445,7 +469,7 @@ def _seed_tenant_lists(ctx: _SeedContext, tenant_slug: str, *, minute_offset: in
         ),
     ):
         for index, family in enumerate(spec.families):
-            create_family(
+            ids.families[family.name_en] = create_family(
                 ctx.session,
                 FamilyInput(
                     tenant_id=tenant.id,
@@ -457,9 +481,9 @@ def _seed_tenant_lists(ctx: _SeedContext, tenant_slug: str, *, minute_offset: in
                         f"family:{tenant.slug}:{index}", created_at + timedelta(seconds=index)
                     ),
                 ),
-            )
+            ).id
         for index, category in enumerate(spec.categories):
-            create_category(
+            ids.categories[category.name_en] = create_category(
                 ctx.session,
                 CategoryInput(
                     tenant_id=tenant.id,
@@ -470,7 +494,97 @@ def _seed_tenant_lists(ctx: _SeedContext, tenant_slug: str, *, minute_offset: in
                         f"category:{tenant.slug}:{index}", created_at + timedelta(seconds=index)
                     ),
                 ),
+            ).id
+    return ids
+
+
+def _roadmap_input(
+    tenant: Tenant, spec: RoadmapSpec, lists: _TenantListIds, *, roadmap_id: UUID, at: datetime
+) -> RoadmapInput:
+    def pair(value: Bilingual | None) -> tuple[str | None, str | None]:
+        return (None, None) if value is None else (value.en, value.cy)
+
+    status_en, status_cy = pair(spec.status_label)
+    vision_en, vision_cy = pair(spec.vision)
+    service_en, service_cy = pair(spec.service_description)
+    return RoadmapInput(
+        tenant_id=tenant.id,
+        roadmap_id=roadmap_id,
+        short_name=spec.short_name,
+        slug=spec.slug,
+        title_en=spec.title.en,
+        title_cy=spec.title.cy,
+        published=spec.published,
+        family_id=None if spec.family is None else lists.families[spec.family],
+        category_id=None if spec.category is None else lists.categories[spec.category],
+        status_label_en=status_en,
+        status_label_cy=status_cy,
+        product_lead=spec.product_lead,
+        last_updated=spec.last_updated,
+        vision_en=vision_en,
+        vision_cy=vision_cy,
+        service_description_en=service_en,
+        service_description_cy=service_cy,
+        created_at=at,
+    )
+
+
+def _seed_tenant_roadmaps(
+    ctx: _SeedContext, tenant_slug: str, lists: _TenantListIds, *, minute_offset: int
+) -> None:
+    """Each roadmap imported in a `'system'` change set of its own, then members' changes.
+
+    A Product Lead's save and an Admin's retirement go through the person-scoped routines,
+    so their change sets name the member (`STY-116` S3).
+    """
+    tenant = ctx.tenants[tenant_slug]
+    spec = TENANT_ROADMAPS[tenant_slug]
+    created_at = ANCHOR_TIME + timedelta(hours=4, minutes=minute_offset)
+    roadmaps: dict[str, Roadmap] = {}
+    for index, roadmap in enumerate(spec.roadmaps):
+        at = created_at + timedelta(seconds=index)
+        roadmap_id = deterministic_uuidv7(f"roadmap:{tenant.slug}:{roadmap.slug}", at)
+        with system_roadmap_change_set(
+            ctx.session,
+            tenant.id,
+            roadmap_id,
+            ChangeSetRequest.seeded(
+                ctx.seed,
+                f"seed:{tenant.slug}:roadmap:{roadmap.slug}",
+                note=f"Seed {tenant.slug} roadmap {roadmap.slug}",
+            ),
+        ):
+            roadmaps[roadmap.slug] = create_roadmap(
+                ctx.session, _roadmap_input(tenant, roadmap, lists, roadmap_id=roadmap_id, at=at)
             )
+
+    changed_at = created_at + timedelta(hours=1)
+    for save in spec.saves:
+        saved = roadmaps[save.slug]
+        with person_roadmap_change_set(
+            ctx.session,
+            tenant.id,
+            ctx.named_people[save.persona_key].id,
+            saved.id,
+            ChangeSetRequest.seeded(ctx.seed, f"seed:{tenant.slug}:save:{save.slug}"),
+            kind="save",
+        ):
+            saved.status_label_en = save.status_label.en
+            saved.status_label_cy = save.status_label.cy
+            saved.last_updated = save.last_updated
+            saved.updated_at = changed_at
+
+    retired = roadmaps[spec.retired_slug]
+    with person_roadmap_change_set(
+        ctx.session,
+        tenant.id,
+        ctx.named_people[spec.retired_by].id,
+        retired.id,
+        ChangeSetRequest.seeded(ctx.seed, f"seed:{tenant.slug}:retire:{spec.retired_slug}"),
+        kind="retire",
+    ):
+        retired.retired_at = changed_at
+        retired.updated_at = changed_at
 
 
 def _seed_platform_audit_log(ctx: _SeedContext) -> None:
@@ -538,7 +652,7 @@ def seed_database(
     seed: int = DEFAULT_SEED,
     now: datetime | None = None,
 ) -> SeedResult:
-    """Seeds every access and lists table through ORM models and their real triggers."""
+    """Seeds every access, lists and roadmaps table through ORM models and real triggers."""
     effective_now = datetime.now(UTC) if now is None else now.astimezone(UTC)
 
     tenants = _seed_tenants(session)
@@ -559,8 +673,10 @@ def seed_database(
 
     dhcw_invitations = _seed_dhcw_admin_actions(ctx, dhcw_roles, dhcw_memberships)
     cwm_aur_invitation = _seed_cwm_aur_admin_actions(ctx, cwm_aur_roles, cwm_aur_memberships)
-    _seed_tenant_lists(ctx, DHCW_SLUG, minute_offset=0)
-    _seed_tenant_lists(ctx, CWM_AUR_SLUG, minute_offset=5)
+    dhcw_lists = _seed_tenant_lists(ctx, DHCW_SLUG, minute_offset=0)
+    cwm_aur_lists = _seed_tenant_lists(ctx, CWM_AUR_SLUG, minute_offset=5)
+    _seed_tenant_roadmaps(ctx, DHCW_SLUG, dhcw_lists, minute_offset=0)
+    _seed_tenant_roadmaps(ctx, CWM_AUR_SLUG, cwm_aur_lists, minute_offset=5)
     _seed_platform_audit_log(ctx)
     session.flush()
 

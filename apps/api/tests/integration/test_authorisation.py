@@ -354,6 +354,10 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         lambda _slug: "/api/v1/auth/sign-out-all",
         needs_live_session=True,
     ),
+    ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_MEMBER),
+        lambda slug: f"/api/v1/tenants/{slug}/roadmaps",
+    ),
     ("GET", "/api/v1/probe/public"): CallSpec(
         RoutePolicy(PolicyKind.PUBLIC), lambda _slug: "/api/v1/probe/public"
     ),

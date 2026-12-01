@@ -1,6 +1,6 @@
 # STY-117: Editor API-mode roadmaps list wiring and full-stack seeded journey
 
-- **Status**: Proposed — grilled with the owner (2026-11-30); blocked on `STY-116`
+- **Status**: Proposed — grilled with the owner (2026-11-30); ready
 - **Type**: Feature + Refactor
 - **Area**: Infrastructure + Features/UI + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
@@ -78,6 +78,10 @@ Editor composition (`app/`), API roadmap adapter (`infrastructure/roadmaps-api/`
 - **D1** (owner, 2026-11-30, grilling R2 #6a, refined via `consult-opus`): Pass `roadmapRepositoryFor(tenantSlug: string | null)` from `composeApp` into the single `RoadmapRepositoryProvider` above the router (caching one immutable `ApiRoadmapRepository({ http, tenantSlug })` per slug in a `Map` in API mode, encoding `tenantSlug` with `encodeURIComponent`, returning `null` when `tenantSlug === null`), have `useRoadmapRepository()` read `RoadmapScopeContext`, and disable queries in `useEnabledWhileConnected` when no repository is in scope — over adding a second provider in `RootLayout`, adding `tenantSlug` to `RepositoryReadOptions`, or using a mutable getter.
 - **D2** (owner, 2026-11-30, grilling R2 #7a, confirmed via `consult-opus`): Keep "Add a roadmap" visible on `/$tenantSlug/` (hitting the stub's calm `not-implemented` copy on submit), over hiding it behind a temporary `mode === "api"` check; real visibility gating belongs to Viewer read-only UI via `roadmaps:create` later in `EPC-027`.
 - **D3** (owner, 2026-11-30, grilling R1 #8a): Let `RoadmapDetailPage` carry on naturally once `listRoadmaps` works (seeded roadmap shows header + product details with "Not available yet" in `RoadmapItemsArea`; unknown slug shows "Roadmap not found") and update `not-available.spec.ts` row 3 accordingly, over gating the whole detail page behind "Not available yet".
+- **D4** (agent, 2026-12-01, `STY-116` delivery): The generated schema S1 calls
+  `zRoadmapsListResponse` is `zRoadmapsResponse` (`@roadmaps/api-types`), answering
+  `{ roadmaps: RoadmapResponse[] }` with bilingual fields as `zLocalisedTextResponse`
+  (`STY-116` _Contract for dependents_).
 
 ## Starting point
 

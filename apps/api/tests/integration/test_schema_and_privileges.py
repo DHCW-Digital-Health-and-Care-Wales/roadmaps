@@ -6,6 +6,7 @@ ADR-019 and STY-103 D1-D16.
 
 import uuid
 from dataclasses import dataclass
+from typing import Final
 
 import psycopg
 import pytest
@@ -44,6 +45,7 @@ EXPECTED_TABLES = frozenset(
         "sign_in_transactions",
         "families",
         "categories",
+        "roadmaps",
     }
 )
 
@@ -63,6 +65,7 @@ TABLES_WITH_UUIDV7_PK = frozenset(
         "sign_in_transactions",
         "families",
         "categories",
+        "roadmaps",
     }
 )
 
@@ -84,7 +87,34 @@ EXPECTED_APP_PRIVILEGES: dict[str, frozenset[str]] = {
     "sign_in_transactions": frozenset(),
     "families": frozenset({"SELECT", "INSERT"}),
     "categories": frozenset({"SELECT", "INSERT"}),
+    "roadmaps": frozenset({"SELECT", "INSERT"}),
 }
+
+ROADMAP_COLUMNS: Final = frozenset(
+    {
+        "id",
+        "tenant_id",
+        "short_name",
+        "slug",
+        "title_en",
+        "title_cy",
+        "published",
+        "family_id",
+        "category_id",
+        "status_label_en",
+        "status_label_cy",
+        "product_lead",
+        "last_updated",
+        "vision_en",
+        "vision_cy",
+        "service_description_en",
+        "service_description_cy",
+        "revision",
+        "retired_at",
+        "created_at",
+        "updated_at",
+    }
+)
 
 EXPECTED_APP_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
     ("memberships", "UPDATE"): frozenset({"role_id", "ended_at", "updated_at"}),
@@ -129,6 +159,9 @@ EXPECTED_APP_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
     ),
     ("families", "UPDATE"): frozenset({"name_en", "name_cy", "colour", "retired_at", "updated_at"}),
     ("categories", "UPDATE"): frozenset({"name_en", "name_cy", "retired_at", "updated_at"}),
+    # The revision is the change set's to move (STY-116 D6), the keys never change.
+    ("roadmaps", "INSERT"): ROADMAP_COLUMNS,
+    ("roadmaps", "UPDATE"): ROADMAP_COLUMNS - {"id", "tenant_id", "created_at", "revision"},
 }
 
 EXPECTED_HISTORY_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
@@ -136,6 +169,12 @@ EXPECTED_HISTORY_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
     "change_sets": frozenset({"SELECT", "INSERT"}),
     "change_summaries": frozenset({"SELECT", "INSERT"}),
     "change_set_signoffs": frozenset({"SELECT", "INSERT"}),
+}
+
+# Only what opening a roadmap change set reads, locks and moves on (STY-116 D6).
+EXPECTED_HISTORY_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
+    ("roadmaps", "SELECT"): frozenset({"id", "tenant_id", "revision"}),
+    ("roadmaps", "UPDATE"): frozenset({"revision"}),
 }
 
 EXPECTED_AUTH_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
@@ -156,6 +195,8 @@ EXPECTED_COMPOSITE_TENANT_FKS = frozenset(
         ("memberships", ("tenant_id", "role_id"), "roles", ("tenant_id", "id")),
         ("invitations", ("tenant_id", "role_id"), "roles", ("tenant_id", "id")),
         ("change_summaries", ("tenant_id", "change_set_id"), "change_sets", ("tenant_id", "id")),
+        ("roadmaps", ("tenant_id", "family_id"), "families", ("tenant_id", "id")),
+        ("roadmaps", ("tenant_id", "category_id"), "categories", ("tenant_id", "id")),
         (
             "change_set_signoffs",
             ("tenant_id", "change_set_id"),
@@ -171,6 +212,8 @@ APP_CALLABLE_HISTORY_ROUTINES = frozenset(
         "sign_off_access_change_set(uuid)",
         "open_lists_change_set(text,bytea,text,uuid)",
         "sign_off_lists_change_set(uuid)",
+        "open_roadmap_change_set(uuid,text,text,bytea,text,uuid)",
+        "sign_off_roadmap_change_set(uuid)",
     }
 )
 
@@ -181,12 +224,15 @@ INTERNAL_HISTORY_DEFINER_ROUTINES = frozenset(
     }
 )
 
-# No grant lets another role open or sign off a lists change set without a person until
-# snapshots land (STY-115 D7); a migration assuming the definer is held by review.
-INTERNAL_LISTS_ROUTINES = frozenset(
+# No grant lets another role open or sign off a lists or roadmap change set without a
+# person until snapshots land (STY-115 D7, STY-116 S2); a migration assuming the definer
+# is held by review.
+UNGRANTED_INTERNAL_ROUTINES = frozenset(
     {
         "open_lists_change_set_internal(uuid,text,text,uuid,text,text,bytea,text,uuid)",
         "sign_off_lists_change_set_internal(uuid,uuid)",
+        "open_roadmap_change_set_internal(uuid,uuid,text,text,uuid,text,text,bytea,text,uuid)",
+        "sign_off_roadmap_change_set_internal(uuid,uuid)",
     }
 )
 
@@ -197,6 +243,8 @@ DEFINER_TRIGGER_ROUTINES = frozenset(
         "verify_change_set_signed_off()",
         "guard_lists_working_write()",
         "record_lists_change_summary()",
+        "guard_roadmap_working_write()",
+        "record_roadmap_change_summary()",
     }
 )
 
@@ -366,7 +414,7 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> tuple[set[int],
     expected_history_routines = (
         APP_CALLABLE_HISTORY_ROUTINES
         | INTERNAL_HISTORY_DEFINER_ROUTINES
-        | INTERNAL_LISTS_ROUTINES
+        | UNGRANTED_INTERNAL_ROUTINES
         | DEFINER_TRIGGER_ROUTINES
     )
     expected_auth_routines = APP_CALLABLE_AUTH_ROUTINES | PURGE_CALLABLE_AUTH_ROUTINES
@@ -388,7 +436,7 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> tuple[set[int],
             elif name in INTERNAL_HISTORY_DEFINER_ROUTINES:
                 assert grantee_set == {OWNER_ROLE, AUTH_DEFINER_ROLE, PLATFORM_DEFINER_ROLE}
             else:
-                # Triggers and the internal lists routines: no grantee at all.
+                # Triggers and the internal lists and roadmap routines: no grantee at all.
                 assert grantee_set == set(), f"{name} granted EXECUTE to {grantee_set}"
         else:
             assert owner == AUTH_DEFINER_ROLE, f"{name} owned by {owner}"
@@ -433,6 +481,18 @@ def test_exact_privileges_and_definer_bounds_after_migration(
     # roadmaps_history_definer is strictly append-only on history (D6, D16).
     hist_privs = _table_privileges(worker_admin, HISTORY_DEFINER_ROLE)
     assert hist_privs == EXPECTED_HISTORY_DEFINER_PRIVILEGES
+    hist_col_rows = worker_admin.execute(
+        "SELECT table_name, privilege_type, column_name"
+        " FROM information_schema.column_privileges"
+        " WHERE table_schema = 'public' AND grantee = %s AND NOT (table_name = ANY(%s))",
+        (HISTORY_DEFINER_ROLE, list(EXPECTED_HISTORY_DEFINER_PRIVILEGES)),
+    ).fetchall()
+    actual_hist_cols: dict[tuple[str, str], set[str]] = {}
+    for table_name, priv_type, col_name in hist_col_rows:
+        actual_hist_cols.setdefault((table_name, priv_type), set()).add(col_name)
+    assert {
+        key: frozenset(cols) for key, cols in actual_hist_cols.items()
+    } == EXPECTED_HISTORY_DEFINER_COLUMN_PRIVILEGES
 
     # roadmaps_auth_definer holds only minimal table/column grants for auth & purge (STY-106).
     auth_privs = _table_privileges(worker_admin, AUTH_DEFINER_ROLE)
@@ -521,6 +581,8 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         (HISTORY_DEFINER_ROLE, "change_sets", "SELECT"),
         (HISTORY_DEFINER_ROLE, "change_summaries", "INSERT"),
         (HISTORY_DEFINER_ROLE, "change_summaries", "SELECT"),
+        (HISTORY_DEFINER_ROLE, "roadmaps", "SELECT"),
+        (HISTORY_DEFINER_ROLE, "roadmaps", "UPDATE"),
         (HISTORY_DEFINER_ROLE, "tenant_scopes", "SELECT"),
         (HISTORY_DEFINER_ROLE, "tenant_scopes", "UPDATE"),
     ]
@@ -596,6 +658,48 @@ def _seed_tenant_person_role(
             role = seeding.role(session, tenant.id, "Admin", system_key=ShippedRoleKey.ADMIN)
         session.commit()
         return tenant.id, person.id, identity.id, role.id
+
+
+def _roadmap_check_cases(tenant_id: uuid.UUID) -> dict[str, InvalidInsert]:
+    """Each roadmap CHECK (STY-116 S1): one column set beside an otherwise valid row."""
+    base = {
+        "short_name": "'Valid'",
+        "slug": "'valid'",
+        "title_en": "'Valid'",
+        "revision": "1",
+    }
+    cases = {
+        "blank roadmap short_name": {"short_name": "' '"},
+        "101-char roadmap short_name": {"short_name": f"'{'a' * 101}'"},
+        "uppercase roadmap slug": {"slug": "'Valid'"},
+        "double-hyphen roadmap slug": {"slug": "'a--b'"},
+        "trailing-hyphen roadmap slug": {"slug": "'a-'"},
+        "blank roadmap title_en": {"title_en": "''"},
+        "blank roadmap title_cy": {"title_cy": "' '"},
+        "blank roadmap product_lead": {"product_lead": "' '"},
+        "roadmap revision 0": {"revision": "0"},
+        **{
+            f"blank roadmap {field}_en": {f"{field}_en": "' '"}
+            for field in ("status_label", "vision", "service_description")
+        },
+        **{
+            f"roadmap {field}_cy without English": {f"{field}_cy": "'Cymraeg'"}
+            for field in ("status_label", "vision", "service_description")
+        },
+        **{
+            f"blank roadmap {field}_cy": {f"{field}_en": "'English'", f"{field}_cy": "' '"}
+            for field in ("status_label", "vision", "service_description")
+        },
+    }
+    invalid: dict[str, InvalidInsert] = {}
+    for name, override in cases.items():
+        row = {**base, **override}
+        invalid[name] = InvalidInsert(
+            f"INSERT INTO roadmaps (tenant_id, {', '.join(row)})"  # noqa: S608 - fixed test values
+            f" VALUES (%(t)s, {', '.join(row.values())})",
+            {"t": tenant_id},
+        )
+    return invalid
 
 
 def test_check_constraints_reject_invalid_values(
@@ -751,6 +855,7 @@ def test_check_constraints_reject_invalid_values(
             "INSERT INTO categories (tenant_id, name_en, name_cy) VALUES (%(t)s, 'Valid', ' ')",
             {"t": tenant_id},
         ),
+        **_roadmap_check_cases(tenant_id),
         "sessions short token_hash": InvalidInsert(
             "INSERT INTO sessions (token_hash, person_id, identity_id, provider,"
             " idle_expires_at, absolute_expires_at)"

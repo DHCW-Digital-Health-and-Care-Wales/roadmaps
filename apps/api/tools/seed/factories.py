@@ -1,18 +1,18 @@
-"""Reusable ORM seed factories and change-set helpers (`STY-093` S1, S5; `STY-115` S4).
+"""Reusable ORM seed factories and change-set helpers (`STY-093`, `STY-115`, `STY-116`).
 
 Every factory flushes before returning so generated primary keys and dependent rows
 (such as `TenantScope`) are immediately visible even when `autoflush=False`. Every
 tenant-owned write (`roles`, `role_permissions`, `memberships`, `invitations` in an access
-change set; `families`, `categories` in a lists change set) runs with
-`session_replication_role = 'origin'` and all triggers active through the real
-open/sign-off routines.
+change set; `families`, `categories` in a lists change set; a `roadmaps` row in its own
+roadmap change set) runs with `session_replication_role = 'origin'` and all triggers
+active through the real open/sign-off routines.
 """
 
 import contextlib
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from functools import partial
 from uuid import UUID
 
@@ -35,16 +35,31 @@ from roadmaps_api.models import (
     Invitation,
     Membership,
     Person,
+    Roadmap,
     Role,
     RolePermission,
     SignInTransaction,
     Tenant,
     TenantScope,
 )
-from roadmaps_api.repositories.change_set import AccessChangeSetRepository
+from roadmaps_api.repositories.change_set import (
+    AccessChangeSetRepository,
+    ChangeSetRepository,
+    PersonRoadmapChangeKind,
+    RoadmapChangeSetRepository,
+)
 from roadmaps_api.services.sessions import hash_token
 from tools.seed.deterministic import hash_invitation_token, request_hash_for
 from tools.seed.personas import LOCAL_MOCK_ISSUER, TenantSpec
+
+
+@dataclass(frozen=True)
+class _InternalRoutines:
+    """A scope's internal open and sign-off routines, which take a tenant and no person."""
+
+    open: TextClause
+    sign_off: TextClause
+
 
 _OPEN_ACCESS_INTERNAL = text(
     "SELECT change_set_id FROM public.open_access_change_set_internal("
@@ -62,6 +77,17 @@ _OPEN_LISTS_INTERNAL = text(
 _SIGN_OFF_LISTS_INTERNAL = text(
     "SELECT public.sign_off_lists_change_set_internal(:tenant_id, :change_set_id)"
 )
+_OPEN_ROADMAP_INTERNAL = text(
+    "SELECT change_set_id FROM public.open_roadmap_change_set_internal("
+    " :tenant_id, :roadmap_id, :kind, 'system', NULL, 'seed',"
+    " :idempotency_key, :request_hash, :note, NULL)"
+)
+_SIGN_OFF_ROADMAP_INTERNAL = text(
+    "SELECT public.sign_off_roadmap_change_set_internal(:tenant_id, :change_set_id)"
+)
+_ACCESS_INTERNAL = _InternalRoutines(_OPEN_ACCESS_INTERNAL, _SIGN_OFF_ACCESS_INTERNAL)
+_LISTS_INTERNAL = _InternalRoutines(_OPEN_LISTS_INTERNAL, _SIGN_OFF_LISTS_INTERNAL)
+_ROADMAP_INTERNAL = _InternalRoutines(_OPEN_ROADMAP_INTERNAL, _SIGN_OFF_ROADMAP_INTERNAL)
 _GET_LOCAL_CONFIG = text("SELECT current_setting(:setting, true)")
 _SET_LOCAL_CONFIG = text("SELECT set_config(:setting, :value, true)")
 
@@ -170,6 +196,30 @@ class CategoryInput:
     category_id: UUID | None = None
 
 
+@dataclass(frozen=True, kw_only=True)
+class RoadmapInput:
+    """A new roadmap; its id is known before its change set opens on it (STY-116 S2)."""
+
+    tenant_id: UUID
+    roadmap_id: UUID
+    short_name: str
+    slug: str
+    title_en: str
+    created_at: datetime
+    title_cy: str | None = None
+    published: bool = False
+    family_id: UUID | None = None
+    category_id: UUID | None = None
+    status_label_en: str | None = None
+    status_label_cy: str | None = None
+    product_lead: str | None = None
+    last_updated: date | None = None
+    vision_en: str | None = None
+    vision_cy: str | None = None
+    service_description_en: str | None = None
+    service_description_cy: str | None = None
+
+
 @dataclass(frozen=True)
 class SessionInput:
     person_id: UUID
@@ -213,13 +263,13 @@ def _system_change_set(
     session: Session,
     tenant_id: UUID,
     request: ChangeSetRequest,
-    *,
-    open_internal: TextClause,
-    sign_off_internal: TextClause,
+    routines: _InternalRoutines,
+    scope_params: Mapping[str, object] | None = None,
 ) -> Generator[UUID]:
     change_set_id: UUID = session.execute(
-        open_internal,
+        routines.open,
         {
+            **(scope_params or {}),
             "tenant_id": tenant_id,
             "idempotency_key": request.idempotency_key,
             "request_hash": request.request_hash,
@@ -228,7 +278,7 @@ def _system_change_set(
     ).scalar_one()
     yield change_set_id
     session.flush()
-    session.execute(sign_off_internal, {"tenant_id": tenant_id, "change_set_id": change_set_id})
+    session.execute(routines.sign_off, {"tenant_id": tenant_id, "change_set_id": change_set_id})
 
 
 @contextmanager
@@ -242,8 +292,7 @@ def system_access_change_set(
         session,
         tenant_id,
         request,
-        open_internal=_OPEN_ACCESS_INTERNAL,
-        sign_off_internal=_SIGN_OFF_ACCESS_INTERNAL,
+        _ACCESS_INTERNAL,
     ) as change_set_id:
         yield change_set_id
 
@@ -259,20 +308,39 @@ def system_lists_change_set(
         session,
         tenant_id,
         request,
-        open_internal=_OPEN_LISTS_INTERNAL,
-        sign_off_internal=_SIGN_OFF_LISTS_INTERNAL,
+        _LISTS_INTERNAL,
     ) as change_set_id:
         yield change_set_id
 
 
 @contextmanager
-def person_access_change_set(
+def system_roadmap_change_set(
+    session: Session,
+    tenant_id: UUID,
+    roadmap_id: UUID,
+    request: ChangeSetRequest,
+    *,
+    kind: str = "import",
+) -> Generator[UUID]:
+    """Opens and signs off an internal `'system'` (`'seed'`) change set on one roadmap."""
+    with _system_change_set(
+        session,
+        tenant_id,
+        request,
+        _ROADMAP_INTERNAL,
+        {"roadmap_id": roadmap_id, "kind": kind},
+    ) as change_set_id:
+        yield change_set_id
+
+
+@contextmanager
+def _person_change_set(
     session: Session,
     tenant_id: UUID,
     person_id: UUID,
     request: ChangeSetRequest,
+    repository: Callable[[Session], ChangeSetRepository],
 ) -> Generator[UUID]:
-    """Opens and signs off a `'person'` access change set via `AccessChangeSetRepository`."""
     prior_tenant = str(
         session.execute(_GET_LOCAL_CONFIG, {"setting": TENANT_SETTING}).scalar() or ""
     )
@@ -281,7 +349,7 @@ def person_access_change_set(
     )
     _set_local_settings(session, str(tenant_id), str(person_id))
     try:
-        repo = AccessChangeSetRepository(session, tenant_id)
+        repo = repository(session)
         opened = repo.open(
             idempotency_key=request.idempotency_key,
             request_hash=request.request_hash,
@@ -297,6 +365,49 @@ def person_access_change_set(
             _set_local_settings(session, prior_tenant, prior_person)
         raise
     _set_local_settings(session, prior_tenant, prior_person)
+
+
+@contextmanager
+def person_access_change_set(
+    session: Session,
+    tenant_id: UUID,
+    person_id: UUID,
+    request: ChangeSetRequest,
+) -> Generator[UUID]:
+    """Opens and signs off a `'person'` access change set via `AccessChangeSetRepository`."""
+    with _person_change_set(
+        session,
+        tenant_id,
+        person_id,
+        request,
+        lambda s: AccessChangeSetRepository(s, tenant_id),
+    ) as change_set_id:
+        yield change_set_id
+
+
+@contextmanager
+def person_roadmap_change_set(  # noqa: PLR0913 - the roadmap and its kind beside the four
+    session: Session,
+    tenant_id: UUID,
+    person_id: UUID,
+    roadmap_id: UUID,
+    request: ChangeSetRequest,
+    *,
+    kind: PersonRoadmapChangeKind,
+) -> Generator[UUID]:
+    """Opens and signs off a `'person'` change set on one roadmap via its repository.
+
+    Opening moves the roadmap's revision on in the database only, so a `Roadmap` loaded
+    before it holds the old revision; the ORM's update leaves the column alone.
+    """
+    with _person_change_set(
+        session,
+        tenant_id,
+        person_id,
+        request,
+        lambda s: RoadmapChangeSetRepository(s, tenant_id, roadmap_id=roadmap_id, kind=kind),
+    ) as change_set_id:
+        yield change_set_id
 
 
 def create_tenant(
@@ -517,6 +628,35 @@ def create_category(session: Session, data: CategoryInput) -> Category:
     session.add(category)
     session.flush()
     return category
+
+
+def create_roadmap(session: Session, data: RoadmapInput) -> Roadmap:
+    """Creates and flushes a `Roadmap` at revision 1, inside a change set opened on its id."""
+    roadmap = Roadmap(
+        id=data.roadmap_id,
+        tenant_id=data.tenant_id,
+        short_name=data.short_name,
+        slug=data.slug,
+        title_en=data.title_en,
+        title_cy=data.title_cy,
+        published=data.published,
+        family_id=data.family_id,
+        category_id=data.category_id,
+        status_label_en=data.status_label_en,
+        status_label_cy=data.status_label_cy,
+        product_lead=data.product_lead,
+        last_updated=data.last_updated,
+        vision_en=data.vision_en,
+        vision_cy=data.vision_cy,
+        service_description_en=data.service_description_en,
+        service_description_cy=data.service_description_cy,
+        revision=1,
+        created_at=data.created_at,
+        updated_at=data.created_at,
+    )
+    session.add(roadmap)
+    session.flush()
+    return roadmap
 
 
 def create_session(session: Session, data: SessionInput) -> AuthSession:

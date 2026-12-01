@@ -1,7 +1,7 @@
 /**
- * Every relative link in the repository's Markdown names a file that exists. A record
- * moves to `_archive/` when it closes (docs/AGENTS.md), which breaks the links into it
- * and the relative links out of it.
+ * Every relative link in the repository's Markdown names a file or directory that a
+ * checkout holds. A record moves to `_archive/` when it closes (docs/AGENTS.md), which
+ * breaks the links into it and the relative links out of it.
  * Incident: in November 2026 an epic's archive move left its stories' links to the epic
  * one directory too high, caught only in review, and earlier moves had broken 14 links
  * in two delivery-run records. Review by February 2027 whether it has caught any since.
@@ -116,7 +116,7 @@ describe("markdown links", () => {
     ])
   })
 
-  it("resolves every relative link to a file that exists", () => {
+  it("resolves every relative link to a path a checkout holds", () => {
     const files = findMarkdown()
     const isInCheckout = inCheckout(listRepositoryFiles())
     const broken = files
@@ -132,7 +132,7 @@ describe("markdown links", () => {
     )
     expect(
       broken,
-      "A moved file breaks the relative links into it and out of it: point each at the file's path now. Exempt only a template whose links are placeholders.",
+      "A moved file breaks the relative links into it and out of it: point each at the file's path now, and at no directory left empty (Git keeps none). Exempt only a template whose links are placeholders.",
     ).toEqual([])
   })
 })

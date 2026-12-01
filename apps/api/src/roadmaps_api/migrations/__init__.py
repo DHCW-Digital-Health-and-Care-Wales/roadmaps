@@ -3,6 +3,12 @@
 Revisions upgrade only and are numbered in one line, `0001_<slug>`, the revision ID
 being the file's name (`tools/revisions.py` checks both). Each runs as the owner role
 and grants the application's role exactly what it needs on each object it creates.
+
+A revision's PL/pgSQL routines live in `versions/<revision>.sql`, holding only their
+`CREATE FUNCTION` statements, which it runs with `ddl.run_routines`; `tools/revisions.py`
+fails a `.sql` file named for no revision, and `tests/integration/test_plpgsql_check.py`
+fails a routine plpgsql_check flags (CHO-064). `ddl` holds the security DDL revisions
+share, and only revisions import it.
 """
 
 import re

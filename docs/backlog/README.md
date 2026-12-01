@@ -131,6 +131,7 @@ story detail.
 | [CHO-061](_archive/chores/CHO-061-ci-runs-the-api-mode-editor-against-the-real-api.md)                           | CI runs the API-mode editor against the real API (the full-stack E2E suite)                                                         | Done     |
 | [CHO-062](_archive/chores/CHO-062-skills-and-claude-configuration-skip-the-apps-ci-jobs.md)                      | The skills and the Claude configuration skip the apps' CI jobs                                                                      | Done     |
 | [CHO-063](_archive/chores/CHO-063-align-me-membership-name-to-localised-text-object.md)                          | Align `/api/v1/me` membership name from flat `nameEn`/`nameCy` to `ADR-017`'s `{ en, cy }` wire shape                               | Done     |
+| [CHO-064](_archive/chores/CHO-064-migration-routines-live-in-checked-sql-files.md)                               | Migration routines live in paired `.sql` files that plpgsql_check checks                                                            | Done     |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

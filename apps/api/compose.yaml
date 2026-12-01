@@ -5,9 +5,12 @@
 # alone, reachable only from this machine (build/api-compose.test.ts).
 services:
   db:
-    # Pinned by digest, which Dependabot refreshes (.github/dependabot.yml). Find the
-    # digest with: docker buildx imagetools inspect postgres:18
-    image: postgres:18@sha256:f5cbc081c25690710f3fc6f4c61a7565382bae01ca0d0f2028a53d7926b85a20
+    # PostgreSQL 18, pinned by digest, with plpgsql_check (CHO-064). Built on every up,
+    # from Docker's cache unless the Dockerfile changed, so a pull that bumps the digest
+    # rebuilds it; left unnamed, so Compose names it for the slot's project.
+    build:
+      context: ./db
+    pull_policy: build
     environment:
       POSTGRES_USER: roadmaps
       POSTGRES_PASSWORD: roadmaps

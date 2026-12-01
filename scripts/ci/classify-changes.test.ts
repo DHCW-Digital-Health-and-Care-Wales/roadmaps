@@ -83,8 +83,8 @@ describe("classify-changes.sh", () => {
   it.each([
     ["the API's code", ["apps/api/src/roadmaps_api/app.py"]],
     [
-      "the API's lockfile and Compose file",
-      ["apps/api/uv.lock", "apps/api/compose.yaml"],
+      "the API's lockfile, Compose file and database image",
+      ["apps/api/uv.lock", "apps/api/compose.yaml", "apps/api/db/Dockerfile"],
     ],
   ])(
     "runs only the API's jobs and the full-stack E2E for %s",

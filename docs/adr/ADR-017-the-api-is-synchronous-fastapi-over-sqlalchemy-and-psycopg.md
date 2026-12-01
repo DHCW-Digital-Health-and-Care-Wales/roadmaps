@@ -316,8 +316,8 @@ _STY-092 amendments_ stands.
   keep `ADR-015`'s split `_en`/`_cy` columns. Optional response fields stay required keys
   (`X | None` with no default) so keys are never omitted. Future request bodies taking
   bilingual text define an `ApiRequestModel` twin. `/api/v1/me`'s membership `name`,
-  first flat `nameEn`/`nameCy` on `MeMembershipResponse`, follows it since
-  [CHO-063](../backlog/_archive/chores/CHO-063-align-me-membership-name-to-localised-text-object.md).
+  which first shipped as flat `nameEn`/`nameCy`, follows it too
+  ([CHO-063](../backlog/_archive/chores/CHO-063-align-me-membership-name-to-localised-text-object.md)).
 
 ## Consequences
 

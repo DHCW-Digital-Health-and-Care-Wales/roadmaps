@@ -30,10 +30,7 @@ interface PersonIdentity {
 export interface TenantMembership {
   readonly tenantId: string
   readonly tenantSlug: string
-  /**
-   * The tenant's name as content (STY-103 D3): shown through `ContentText`, the English
-   * marked as such where there is no Welsh.
-   */
+  /** The tenant's name as bilingual content (STY-103 D3). */
   readonly name: LocalisedText
   readonly role: {
     readonly id: string

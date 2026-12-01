@@ -81,7 +81,7 @@ SQL_FILE_CASES = {
         ["versions/0001_a.sql", "versions/0003_c.sql"],
         ["versions/0003_c.sql pairs with no revision: its name is no revision's ID"],
     ),
-    "one named for a revision but for its number": (
+    "one named with a revision's number alone": (
         ["versions/0002.sql"],
         ["versions/0002.sql pairs with no revision: its name is no revision's ID"],
     ),

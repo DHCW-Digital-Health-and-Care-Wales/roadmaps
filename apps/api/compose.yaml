@@ -5,9 +5,9 @@
 # alone, reachable only from this machine (build/api-compose.test.ts).
 services:
   db:
-    # PostgreSQL 18, pinned by digest, with plpgsql_check (CHO-064). Built on every up,
-    # from Docker's cache unless the Dockerfile changed, so a pull that bumps the digest
-    # rebuilds it; left unnamed, so Compose names it for the slot's project.
+    # PostgreSQL 18 with plpgsql_check, on a base pinned by digest (CHO-064). Built on
+    # every up, from Docker's cache unless the Dockerfile changed, so a pull that bumps
+    # the digest rebuilds it; left unnamed, so Compose names it for the slot's project.
     build:
       context: ./db
     pull_policy: build

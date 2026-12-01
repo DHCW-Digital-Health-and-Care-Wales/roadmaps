@@ -1,7 +1,7 @@
 """The DDL the revisions share (CHO-064); only revisions import it, never the API.
 
 A revision's PL/pgSQL routines live in its paired `versions/<revision>.sql`, holding
-only their `CREATE FUNCTION` statements, which `run_routines` sends to PostgreSQL as
+only their `CREATE FUNCTION` statements, which `create_routines` sends to PostgreSQL as
 written. The other helpers emit the security DDL that recurs across revisions.
 
 Frozen once hosted (D4): a helper never changes what it emits, `TENANT_POLICY` included,
@@ -17,12 +17,13 @@ from roadmaps_api.database import TENANT_POLICY
 from roadmaps_api.migrations import MIGRATIONS_DIR
 
 
-def run_routines(revision: str) -> None:
-    """Runs `versions/<revision>.sql` in the migration's transaction, exactly as written.
+def create_routines(revision: str) -> None:
+    """Creates the revision's routines by running `versions/<revision>.sql` as written.
 
-    The driver gets the text with no parameters: SQLAlchemy reads no `:name` as a bind
-    and doubles no `%`, and psycopg sends it, several statements, as one simple query,
-    as `tools/bootstrap_database.py` runs `bootstrap.sql`.
+    It runs in the migration's transaction, and the driver gets the text with no
+    parameters: SQLAlchemy reads no `:name` as a bind and doubles no `%`, and psycopg
+    sends it, several statements, as one simple query, as `tools/bootstrap_database.py`
+    runs `bootstrap.sql`.
     """
     sql = (MIGRATIONS_DIR / "versions" / f"{revision}.sql").read_text(encoding="utf-8")
     op.get_bind().exec_driver_sql(sql, execution_options={"no_parameters": True})
@@ -36,7 +37,7 @@ def force_row_level_security(*tables: str) -> None:
         )
 
 
-def tenant_policy(*tables: str) -> None:
+def create_tenant_policy(*tables: str) -> None:
     """Gives each tenant-owned table in `public` the `tenant` policy for every command."""
     for table in tables:
         op.execute(

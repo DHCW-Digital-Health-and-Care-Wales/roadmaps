@@ -43,7 +43,8 @@ PERSON_SETTING: Final = "app.person_id"
 TENANT_KEY: Final = "tenant_id"
 PERSON_KEY: Final = "person_id"
 # A tenant-owned table's policy, for `USING` and `WITH CHECK`: no row matches while the
-# tenant is unset or empty (ADR-015 _Tenancy_).
+# tenant is unset or empty (ADR-015 _Tenancy_). Migrations emit it, so it is frozen once a
+# database is hosted (`migrations/ddl.py`).
 TENANT_POLICY: Final = f"tenant_id = NULLIF(current_setting('{TENANT_SETTING}', true), '')::uuid"
 
 

@@ -24,6 +24,7 @@ depends_on: str | Sequence[str] | None = None
 
 UUIDV7 = sa.text("uuidv7()")
 NOW = sa.text("now()")
+AUTH_TABLES = ("sessions", "sign_in_transactions")
 
 
 def _create_auth_tables() -> None:
@@ -153,8 +154,8 @@ def _create_auth_tables() -> None:
 
 
 def _enable_rls_and_policies() -> None:
-    ddl.force_row_level_security("sessions", "sign_in_transactions")
-    for table in ("sessions", "sign_in_transactions"):
+    ddl.force_row_level_security(*AUTH_TABLES)
+    for table in AUTH_TABLES:
         op.execute(
             f"CREATE POLICY auth_definer_select ON public.{table}"
             " FOR SELECT TO roadmaps_auth_definer USING (true)"
@@ -226,7 +227,7 @@ def _grant_table_privileges() -> None:
 
 
 def _create_auth_definer_routines() -> None:
-    ddl.run_routines(revision)
+    ddl.create_routines(revision)
 
     app_routines = (
         (

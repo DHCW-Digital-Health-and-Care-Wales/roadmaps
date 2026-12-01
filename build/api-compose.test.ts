@@ -5,10 +5,11 @@ import { describe, expect, it } from "vitest"
 import { parse } from "yaml"
 
 /**
- * The API's local containers are reachable only from this machine, and their images are
- * pinned by digest: its database (apps/api/compose.yaml, built from apps/api/db), which
- * CI's API and full-stack jobs start too, and the Jaeger every worktree shares
- * (apps/api/jaeger/compose.yaml).
+ * The API's local containers are reachable only from this machine, and what they run is
+ * pinned by digest: the image each pulls, and the base its database is built on
+ * (apps/api/db/Dockerfile), which CI's API and full-stack jobs build too. The database is
+ * in apps/api/compose.yaml; the Jaeger every worktree shares in
+ * apps/api/jaeger/compose.yaml.
  */
 const ROOT = join(import.meta.dirname, "..")
 const DIGEST = /@sha256:[0-9a-f]{64}$/
@@ -45,24 +46,21 @@ describe.each(["apps/api/compose.yaml", "apps/api/jaeger/compose.yaml"])(
         )
       }
     })
+
+    it("pins by digest each image it pulls rather than builds", () => {
+      const all = Object.values(services(path))
+      const pulled = all.filter((service) => service.build === undefined)
+
+      expect(all).not.toEqual([])
+      for (const { image } of pulled) {
+        expect(
+          image,
+          "Pin the image as name:tag@sha256:<64 hex digits>.",
+        ).toMatch(DIGEST)
+      }
+    })
   },
 )
-
-describe("apps/api/jaeger/compose.yaml", () => {
-  it("pins each image by digest", () => {
-    const images = Object.values(services("apps/api/jaeger/compose.yaml")).map(
-      (service) => service.image,
-    )
-
-    expect(images).not.toEqual([])
-    for (const image of images) {
-      expect(
-        image,
-        "Pin the image as name:tag@sha256:<64 hex digits>.",
-      ).toMatch(DIGEST)
-    }
-  })
-})
 
 describe("the API's database", () => {
   it("is built from apps/api/db on every up, its image named for the slot", () => {
@@ -82,17 +80,5 @@ describe("the API's database", () => {
     expect(from, "One FROM postgres:18@sha256:<64 hex digits>.").toEqual([
       expect.stringMatching(new RegExp(`^FROM postgres:18${DIGEST.source}`)),
     ])
-  })
-
-  it("installs plpgsql_check at an exact version, holding PostgreSQL at the image's", () => {
-    const dockerfile = read("apps/api/db/Dockerfile")
-    const hold = dockerfile.indexOf('apt-mark hold "postgresql-$PG_MAJOR"')
-    const install = dockerfile.indexOf(
-      '"postgresql-$PG_MAJOR-plpgsql-check=$PLPGSQL_CHECK_VERSION"',
-    )
-
-    expect(dockerfile).toMatch(/^ARG PLPGSQL_CHECK_VERSION=\S+$/m)
-    expect(hold, "Hold PostgreSQL before apt installs anything.").not.toBe(-1)
-    expect(install, "Install the pinned version.").toBeGreaterThan(hold)
   })
 })

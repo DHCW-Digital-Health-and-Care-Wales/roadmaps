@@ -604,7 +604,7 @@ def _enable_rls_and_policies() -> None:
         " FOR UPDATE TO roadmaps_history_definer USING (true) WITH CHECK (true)"
     )
 
-    ddl.tenant_policy("roles", "role_permissions")
+    ddl.create_tenant_policy("roles", "role_permissions")
 
     op.execute(
         f"CREATE POLICY tenant_select ON public.memberships FOR SELECT USING ({TENANT_POLICY})"
@@ -710,7 +710,7 @@ def _grant_table_privileges() -> None:
 
 
 def _create_history_definer_routines_and_triggers() -> None:
-    ddl.run_routines(revision)
+    ddl.create_routines(revision)
 
     definer_routines = (
         (

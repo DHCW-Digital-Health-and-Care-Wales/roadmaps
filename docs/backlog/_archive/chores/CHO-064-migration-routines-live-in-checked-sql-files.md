@@ -13,14 +13,12 @@
 
 ## Summary
 
-Revisions `0002`–`0005` hold 31 PL/pgSQL routines (1,767 lines) as Python string
-constants, and repeat four short security DDL patterns. No tool reads inside those
-routine bodies: PostgreSQL checks only their syntax at `CREATE FUNCTION`, and a wrong
-column in a branch no test takes runs until a caller reaches it. STY-115's review had to
-add tests for untested routine branches. Done: each revision's routines live in a paired
-`versions/<revision>.sql` that runs exactly as written, the four patterns are helper
-calls, a migrated database is unchanged, and `pnpm api:test` fails any routine that
-plpgsql_check flags. A general SQL linter was measured and rejected (Measurement).
+Revisions `0002`–`0005` held 31 PL/pgSQL routines as Python strings and repeated four
+security DDL patterns. PostgreSQL checks only a routine's syntax at `CREATE FUNCTION`, so a
+wrong column in a branch no test takes runs until a caller reaches it. Done: each
+revision's routines live in a paired `versions/<revision>.sql`, run exactly as written,
+the four patterns are helper calls, a migrated database is unchanged, and `pnpm api:test`
+fails any routine plpgsql_check flags. General SQL linters were measured and rejected.
 
 ## Measurement
 
@@ -91,42 +89,53 @@ adds definer routines whose untested branches nothing else checks (STY-115 revie
 ### Departures
 
 - **Every routine in `0003` lacked its `;`, not four** (agent, measurement drift): the
-  extraction added a `;` to each of the 11, as S1's paired file needs; Measurement now
-  says so.
+  extraction added a `;` to each of the 11; Measurement now says so.
 - **Two loops split around a helper** (agent, routine): in `0003` and `0004` one loop
   enabled row-level security and then created each table's policies or grants. The
   helpers now force row-level security on every table first, and the loop keeps the rest,
-  so the statements run in another order to the same state (the `pg_dump` run below).
+  so the statements run in another order to the same state (S1's `pg_dump` run).
 - **The image installs `ca-certificates` too** (agent, routine):
   `apt-archive.postgresql.org` answers only over HTTPS, and the base image carries no CA
   bundle, so the Dockerfile installs Debian's before adding `trixie-pgdg-archive`. Every
   `apt-get update` runs with `--error-on=any`, so a fetch or signature failure fails the
-  build rather than skipping the suite; pointed at another keyring, the archive's update
-  fails (`The repository … trixie-pgdg-archive InRelease' is not signed`).
+  build; pointed at another keyring, the archive's update fails as unsigned.
+- **The build needs three apt hosts** (agent, residual for the owner): with no layer cache
+  in CI, `API: verify` and `Editor: full-stack E2E` build the image on every run, so an
+  outage at `deb.debian.org`, `apt.postgresql.org` or `apt-archive.postgresql.org` fails
+  them, and `CI result` with them, until a re-run. Failing closed is deliberate.
+- **The build, not a test, holds the pins** (agent, from quality review): each package's
+  installed version must equal its pin or the build fails, which catches what a text
+  check of the Dockerfile cannot (apt accepts a `2.11*` pin; the build then fails).
+  `build/api-compose.test.ts` holds what would otherwise fail silently: the database is
+  built, its image unnamed, `pull_policy: build`, the Dockerfile's `FROM` digest pin, and
+  a digest pin on every image either Compose file pulls.
+- **The pin is a week old only from 2026-12-01 16:05 UTC** (agent): PGDG published
+  `2.11.1-1.pgdg13+1` on 2026-11-24, the version D2's measurement named; this PR merges no
+  earlier than the owner's review. Its comment now asks for the latest version PGDG
+  published at least a week ago, as Dependabot's cooldown waits.
 - **`pull_policy: build`, not `--build`** (agent, D2's choice): the policy sits in
-  `apps/api/compose.yaml`, so every command that starts the database, `api.sh` or a direct
-  `docker compose`, rebuilds a stale image; an unchanged Dockerfile rebuilds from Docker's
-  cache.
-- **The plpgsql_check test asserts completeness, not a count** (agent, routine): it checks
-  that the routines it ran are every PL/pgSQL routine in `public`, so the next schema
-  story's routines join it unasked; the 31 routines (42 checks with their tables) are the
-  observed run below.
+  `apps/api/compose.yaml`, so every command that starts the database rebuilds a stale
+  image; an unchanged Dockerfile rebuilds from Docker's cache.
+- **The plpgsql_check test asserts completeness, not a count** (agent, routine): the
+  routines it checks must be every PL/pgSQL routine in `public`, so the next schema
+  story's routines join it unasked.
 - **`build/api-compose.test.ts` came after its files** (agent, departure from test-first):
-  the Dockerfile and `compose.yaml` were written first; the test was shown red by
-  withholding them (the base's `compose.yaml` and no Dockerfile: 3 failed, 3 passed),
-  which proves it discriminates, not that it came first. S2's and S3's tests came first.
-- **`classify-changes.test.ts` names the Dockerfile** (agent, routine): the API's
-  case now includes `apps/api/db/Dockerfile`, which `apps/api/*` already routes to the
-  API and full-stack jobs; `ci.yml` is unchanged.
+  it was shown red by withholding them (the base's `compose.yaml` and no Dockerfile), and
+  its digest check by unpinning an image in each Compose file, which proves it
+  discriminates, not that it came first. S2's and S3's tests came first.
+- **Files beyond the record** (agent, routine): `classify-changes.test.ts` names the
+  Dockerfile among the API's paths (`apps/api/*` already routed it; `ci.yml` is
+  unchanged); the threat model's evidence cites each revision's `.sql` beside its `.py`;
+  `TENANT_POLICY`'s comment points at D4's freeze rule.
 
 ### Contract for dependents
 
 - A revision that creates PL/pgSQL routines puts their `CREATE FUNCTION` statements, and
   nothing else, in `versions/<revision>.sql` and runs it with
-  `ddl.run_routines(revision)`; it forces row-level security, adds the `tenant` policy,
-  revokes `PUBLIC`'s `EXECUTE` and hands routines to a definer through `ddl`'s helpers.
-  `ddl.py`'s docstring holds D4's freeze rule; a check for it belongs with EPC-023's
-  first hosted database.
+  `ddl.create_routines(revision)`; it forces row-level security, creates the `tenant`
+  policy, revokes `PUBLIC`'s `EXECUTE` and hands routines to a definer through `ddl`'s
+  helpers. `ddl.py`'s docstring holds D4's freeze rule; a check for it belongs with
+  EPC-023's first hosted database.
 - `tests/integration/test_plpgsql_check.py` checks every PL/pgSQL routine in `public`,
   and each trigger routine against each table it fires on, with no list to update.
 - `apps/api/db/Dockerfile` is the API's local and CI database image, used by
@@ -139,8 +148,8 @@ adds definer routines whose untested branches nothing else checks (STY-115 revie
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | observed run: an empty database migrated on `20542ccb` and on the branch, each bootstrapped and migrated through `roadmaps_api.migrate`, then `pg_dump --schema-only` (4,319 lines each); `diff -w` shows only pg_dump's per-run random `\restrict`/`\unrestrict` key (lines 5 and 4318), so ownership, `SECURITY DEFINER`, `search_path`, forced row-level security, policies, grants and triggers match. `uv build --wheel` packages the four `versions/*.sql` beside `ddl.py`, and `walk_revisions()` still returns the five `*.py` revisions alone. `pnpm api:test`: 800 passed, 100% branch coverage, no existing assertion edited                                                               |
-| S2       | `apps/api/tests/test_revisions.py` (`test_each_of_the_package_s_sql_files_pairs_with_a_revision`; `test_the_check_names_each_sql_file_no_revision_pairs_with`), red first (3 failed) against a stub that ignored `.sql` files                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| S3       | `apps/api/tests/integration/test_plpgsql_check.py` (`test_plpgsql_check_finds_nothing_in_any_routine`; `test_a_missing_column_in_an_untaken_branch_passes_postgresql_and_fails_the_check`), red first on the stock image (`extension "plpgsql_check" is not available`); observed run in a migrated database: 31 routines, 42 checks, no finding but 4 performance warnings, and no `plpgsql_check` in `pg_extension` after the rollback. `build/api-compose.test.ts` holds the build, the unnamed image, `pull_policy`, the Dockerfile's `FROM` digest pin and the exact, held install; the image built in 16 s, fetching `postgresql-18-plpgsql-check 2.11.1-1.pgdg13+1` from `trixie-pgdg-archive` |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | observed run: an empty database migrated on `20542ccb` and on the branch, then `pg_dump --schema-only`; `diff -w` shows only pg_dump's per-run random `\restrict` key, so ownership, `SECURITY DEFINER`, `search_path`, forced row-level security, policies, grants and triggers match. `uv build --wheel` packages the four `versions/*.sql`, and Alembic's `walk_revisions()` still returns only the `*.py` revisions. `pnpm api:test` holds 100% branch coverage with no existing assertion edited                                                                                                                                                                               |
+| S2       | `apps/api/tests/test_revisions.py` (`test_each_of_the_package_s_sql_files_pairs_with_a_revision`; `test_the_check_names_each_sql_file_no_revision_pairs_with`), red first against a stub that ignored `.sql` files                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| S3       | `apps/api/tests/integration/test_plpgsql_check.py` (`test_plpgsql_check_finds_nothing_in_any_routine`; `test_a_missing_column_in_an_untaken_branch_passes_postgresql_and_fails_the_check`), red first on the stock image (`extension "plpgsql_check" is not available`); observed run in a migrated database: every one of the 31 routines checked, each trigger routine against each of its tables, no finding but plpgsql_check's performance warnings, and no extension left after the rollback. `build/api-compose.test.ts` holds the build and the digest pins; the image build fetches the pinned package from `trixie-pgdg-archive` and fails on any other installed version |

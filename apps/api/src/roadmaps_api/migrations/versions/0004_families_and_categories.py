@@ -74,7 +74,7 @@ def _create_list_tables() -> None:
 
 def _enable_rls_and_grant() -> None:
     ddl.force_row_level_security(*LIST_TABLES)
-    ddl.tenant_policy(*LIST_TABLES)
+    ddl.create_tenant_policy(*LIST_TABLES)
     for table in LIST_TABLES:
         op.execute(f"GRANT SELECT, INSERT ON public.{table} TO roadmaps_app")
     # Column-scoped: id, tenant_id and created_at never change (D5).
@@ -89,7 +89,7 @@ def _enable_rls_and_grant() -> None:
 
 
 def _create_lists_routines_and_triggers() -> None:
-    ddl.run_routines(revision)
+    ddl.create_routines(revision)
 
     definer_routines = (
         (

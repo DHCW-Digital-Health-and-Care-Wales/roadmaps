@@ -133,7 +133,7 @@ def _create_roadmaps_table() -> None:
 
 def _enable_rls_and_grant() -> None:
     ddl.force_row_level_security("roadmaps")
-    ddl.tenant_policy("roadmaps")
+    ddl.create_tenant_policy("roadmaps")
     # The internal routines run without a tenant setting, so the definer reads and moves
     # a revision by the tenant and roadmap it is given, as it does `tenant_scopes`.
     op.execute(
@@ -209,7 +209,7 @@ def upgrade() -> None:
     _create_roadmaps_table()
     _enable_rls_and_grant()
     _index_roadmap_revisions()
-    ddl.run_routines(revision)
+    ddl.create_routines(revision)
     _grant_attach_and_hand_over()
 
 

@@ -63,7 +63,7 @@ export default defineConfig({
       command: "../api/scripts/api.sh e2e",
       url: `${API}/ready`,
       reuseExistingServer: false,
-      // A cold run pulls PostgreSQL and syncs Python first.
+      // A cold run builds the database image and syncs Python first.
       timeout: 300_000,
       stdout: "ignore",
       stderr: "pipe",

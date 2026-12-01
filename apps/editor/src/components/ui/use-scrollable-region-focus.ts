@@ -1,0 +1,72 @@
+import { useLayoutEffect, useState, type RefObject } from "react"
+
+/** What a scroll box takes to be reached from the keyboard, while it scrolls. */
+export interface ScrollableRegionProps {
+  tabIndex: 0
+  role: "region"
+}
+
+const REGION: ScrollableRegionProps = { tabIndex: 0, role: "region" }
+
+/** Whether a box with this `overflow` scrolls what overflows it. */
+function scrollsOverflow(overflow: string): boolean {
+  return overflow === "auto" || overflow === "scroll"
+}
+
+/** Whether the element scrolls: its content is taller or wider than a box that scrolls. */
+function scrolls(element: HTMLElement): boolean {
+  const { overflowX, overflowY } = getComputedStyle(element)
+  return (
+    (scrollsOverflow(overflowY) &&
+      element.scrollHeight > element.clientHeight) ||
+    (scrollsOverflow(overflowX) && element.scrollWidth > element.clientWidth)
+  )
+}
+
+/**
+ * Makes a scroll box with nothing focusable in it a stop in the tab order while its
+ * content overflows it, so a keyboard user can reach it and scroll it with the arrow
+ * keys, as WCAG 2.1.1 and axe's `scrollable-region-focusable` ask: not every browser
+ * makes such a box focusable itself. Its props, spread on the element, which also takes
+ * a name (`aria-labelledby`) and a visible focus indicator; `undefined` while the
+ * content fits, so a box that does not scroll is no stop.
+ *
+ * Measured as the layout is made, so focus that moves into the box as it opens finds
+ * it; again when the box's size changes, and when a child's does or children come and
+ * go, since content that grows inside a box already at its greatest height leaves the
+ * box's own size unchanged; a change of layout that makes it a scroll box or not changes
+ * its size too. Where the browser cannot watch sizes, a single read. Content overflowing
+ * a box that does not scroll (`overflow: visible`) makes no stop: the arrow keys would
+ * move nothing.
+ */
+export function useScrollableRegionFocus(
+  elementRef: RefObject<HTMLElement | null>,
+): ScrollableRegionProps | undefined {
+  const [isScrolling, setIsScrolling] = useState(false)
+  useLayoutEffect(() => {
+    const element = elementRef.current
+    if (!element) return
+    const read = () => {
+      setIsScrolling(scrolls(element))
+    }
+    read()
+    if (typeof ResizeObserver === "undefined") return
+    const resizes = new ResizeObserver(read)
+    const observeAll = () => {
+      resizes.disconnect()
+      resizes.observe(element)
+      for (const child of element.children) resizes.observe(child)
+    }
+    observeAll()
+    const children = new MutationObserver(() => {
+      observeAll()
+      read()
+    })
+    children.observe(element, { childList: true })
+    return () => {
+      children.disconnect()
+      resizes.disconnect()
+    }
+  }, [elementRef])
+  return isScrolling ? REGION : undefined
+}

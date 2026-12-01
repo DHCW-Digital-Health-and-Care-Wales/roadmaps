@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
   AlertDialog,
@@ -147,6 +147,61 @@ describe("a dialog's header, body and footer (STY-076)", () => {
     }
 
     expect(order).toEqual(["Done", "Close"])
+  })
+})
+
+describe("a dialog's header that scrolls (CHO-026)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  /** A dialog whose header's content is `scrollHeight` tall in a box of none. */
+  function renderHeader(scrollHeight: number, titleId?: string) {
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(
+      function (this: Element) {
+        return this.getAttribute("data-slot") === "dialog-header"
+          ? scrollHeight
+          : 0
+      },
+    )
+    render(
+      <Dialog open>
+        <DialogContent closeLabel="Close">
+          {/* jsdom applies no stylesheet: the pinned header's own overflow. */}
+          <DialogHeader style={{ overflowY: "auto" }}>
+            <DialogTitle id={titleId}>Remove “A long title”?</DialogTitle>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>,
+    )
+  }
+
+  it.each([
+    ["its own", undefined],
+    ["the caller's", "caller-title"],
+  ])(
+    "is a stop in the tab order, a region named by its title by %s id",
+    (_, titleId) => {
+      renderHeader(100, titleId)
+
+      const region = screen.getByRole("region", {
+        name: "Remove “A long title”?",
+      })
+      expect(region).toHaveAttribute("data-slot", "dialog-header")
+      expect(region).toHaveAttribute("tabindex", "0")
+      // A caller's id stays the title's, for whatever else it names.
+      const { id } = screen.getByRole("heading")
+      expect(id).toBe(titleId ?? id)
+    },
+  )
+
+  it("is no stop and no region while its content fits", () => {
+    renderHeader(0)
+
+    expect(screen.queryByRole("region")).not.toBeInTheDocument()
+    expect(
+      screen.getByRole("dialog").querySelector('[data-slot="dialog-header"]'),
+    ).not.toHaveAttribute("tabindex")
   })
 })
 

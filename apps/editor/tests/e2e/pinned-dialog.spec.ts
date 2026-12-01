@@ -8,9 +8,10 @@ import {
   openAddRoadmapDialog,
   openEditItemDialog,
 } from "./fixtures/dialogs"
+import { tabTo } from "./fixtures/keyboard"
 import { boxOf, boxesOf } from "./fixtures/layout"
 import { words } from "./fixtures/long-fields"
-import { useDialog } from "./fixtures/look"
+import { focusColours, indicatorOf, useDialog } from "./fixtures/look"
 import { connect, expect, test } from "./fixtures/test"
 
 /**
@@ -117,6 +118,9 @@ test("on a laptop, the dialog stays its content's height and shows no scrollbar 
   // Its question has a header and a footer only: one hairline between them.
   expect((await edges(slot(dialog, "dialog-header"))).bottom).toBe("0px")
   expect((await edges(slot(dialog, "dialog-footer"))).top).toBe("1px")
+  // Its header fits, so it is no stop in the tab order (CHO-026).
+  await expect(slot(dialog, "dialog-header")).not.toHaveAttribute("tabindex")
+  await expect(slot(dialog, "dialog-header")).not.toHaveAttribute("role")
 })
 
 for (const [size, viewport] of [
@@ -242,7 +246,7 @@ test("on a laptop, the add-item dialog pins too: its buttons stay in view while 
   ).toBe(true)
 })
 
-test("on the smallest pinned screen, a removal question about an item with a very long title keeps its buttons in view (S2)", async ({
+test("on the smallest pinned screen, a removal question about an item with a very long title keeps its buttons in view, and a keyboard scrolls its header (S2; CHO-026 S1)", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 640, height: 500 })
@@ -269,6 +273,28 @@ test("on the smallest pinned screen, a removal question about an item with a ver
   ]) {
     expect(await isInView(page, part)).toBe(true)
   }
+
+  // Nothing in it takes focus, so the header is the dialog's first stop, where focus
+  // starts: a region named by the title, that the arrow keys scroll (CHO-026 S1).
+  const region = dialog.getByRole("region", { name: `Remove “${title}”?` })
+  await expect(region).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await expect
+    .poll(() => header.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(0)
+  // Tabbed to, it shows the focus ring.
+  await page.keyboard.press("Tab")
+  await expect(
+    dialog.getByRole("button", { name: "Move to Not doing" }),
+  ).toBeFocused()
+  await tabTo(page, region, "Shift+Tab", 1)
+  const colours = await focusColours(page)
+  await expect.poll(() => indicatorOf(region, colours)).toBe("ring")
+  // The popup clips at its 1px border: the ring's 3px outline is drawn inside it, whole.
+  const [popupBox, headerBox] = await boxesOf(dialog, header)
+  expect(headerBox.x - popupBox.x).toBeGreaterThanOrEqual(4)
+  expect(headerBox.y - popupBox.y).toBeGreaterThanOrEqual(4)
+  expect(popupBox.right - headerBox.right).toBeGreaterThanOrEqual(4)
 })
 
 test("on the smallest pinned screen, the add-item dialog keeps its buttons in view after an item with a very long title is added (S2)", async ({

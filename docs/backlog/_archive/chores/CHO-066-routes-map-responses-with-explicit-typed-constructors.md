@@ -7,7 +7,7 @@
 - **Depends on**: none
 - **Binding ADRs**: ADR-017 §Layering, §Tooling, §STY-092 amendments, §STY-116 amendments
 - **Suggested model**: Opus — requested by owner; settles the shared service-to-wire mapping pattern across `apps/api`
-- **Delivered**: _(add on delivery)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/388
 
 ## Summary
 

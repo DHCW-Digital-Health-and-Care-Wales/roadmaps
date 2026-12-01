@@ -19,7 +19,8 @@
   and what a database API's write must return;
   amended by STY-051: publishing moves a moved item's row, and a protected row refuses it;
   amended by STY-050: a placement's order is a pending edit, written as row moves;
-  amended by STY-070: a removal is a pending edit, published by deleting the item's row)
+  amended by STY-070: a removal is a pending edit, published by deleting the item's row;
+  updated by CHO-005, 2026-12-01: `Last updated` stays a calendar date in the API)
 
 ## Context
 
@@ -225,8 +226,9 @@ Nothing checks permission in advance.
   written when `Enabled` already reads `Yes`. A pending date hides the tick box and is
   published instead (D6). Unpublishing never offers it.
 - **Written as `YYYY-MM-DD` text** (D2), whatever the cell held, or an empty cell when
-  cleared. "Today" is the browser's local date (D11); the future database API takes it
-  in UTC (CHO-005).
+  cleared. "Today" is the browser's local date (D11); CHO-005 (converting to UTC for the
+  future database API) closed Won't do (owner, 2026-12-01), keeping `Last updated` a plain
+  calendar date in the API as well (ADR-015).
 
 ### STY-037 amendments
 

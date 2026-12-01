@@ -1,6 +1,6 @@
 # CHO-026: A dialog's scrolling header can be scrolled from the keyboard
 
-- **Status**: Proposed — declined in STY-076's review record; the owner has not asked for it
+- **Status**: Proposed — approach settled (D1, 2026-12-01); ready for delivery
 - **Type**: Chore
 - **Area**: Features/UI + E2E
 - **Epic**: standalone
@@ -47,6 +47,12 @@ arrow keys scroll it
 **And** the axe spec covers that state with no violation, in English and Cymraeg
 
 ## Decisions
+
+- **D1** (owner, 2026-12-01, backlog chore triage, after consulting Opus): settles S1 with
+  a generic `useScrollableRegionFocus(ref)` hook in `components/ui` (applied to
+  `DialogHeader` only), observing the header and child/content growth, setting
+  `tabIndex={0}`, `focus-ring` and `role="region"` (`aria-labelledby` → `DialogTitle` id)
+  when overflowing, and extending S1 to assert initial focus on it in `pinned-dialog.spec.ts`.
 
 ## Out of scope
 

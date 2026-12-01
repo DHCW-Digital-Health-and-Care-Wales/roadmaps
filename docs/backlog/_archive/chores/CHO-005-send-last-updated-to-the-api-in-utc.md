@@ -1,7 +1,6 @@
 # CHO-005: The database API receives a roadmap's Last updated in UTC
 
-- **Status**: Placeholder — promoted when the PostgreSQL-backed HTTP API replaces
-  Google Sheets (ADR-002) and its contract for `Last updated` is known
+- **Status**: Won't do — owner, 2026-12-01 (D1); archived
 - **Type**: Chore
 - **Area**: Infrastructure
 - **Epic**: standalone
@@ -36,3 +35,11 @@ _Not acceptance criteria._
   local "today" at the infrastructure boundary, so `domain/` and `features/` don't
   change (ADR-002).
 - Remove the comment once the conversion is in place.
+
+## Decisions
+
+- **D1** (owner, 2026-12-01, backlog chore triage, after consulting Opus): Won't do.
+  `Last updated` stays a timezone-less calendar `date` (`YYYY-MM-DD`, `ADR-015` _CHO-005
+  amendments_), avoiding UK BST midnight flips and west-of-UTC shifts, with `EPC-026`
+  write validation `date <= (datetime.now(UTC) + timedelta(hours=14)).date()`. Stale
+  comment removed from `local-today.ts`. Reopen if it becomes a server-managed timestamp.

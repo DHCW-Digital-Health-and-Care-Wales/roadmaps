@@ -1,7 +1,6 @@
 # CHO-023: A layout question can be prototyped in the app's own code
 
-- **Status**: Needs grilling — raised by STY-065's retrospective from one delivery; the
-  owner has not asked for it
+- **Status**: Proposed — Q1 answered (D1): document the in-code layout prototype shape only on the owner's explicit request, with guardrails
 - **Type**: Docs
 - **Area**: Docs
 - **Epic**: standalone
@@ -18,8 +17,8 @@ screenshots to iterate on, so it was built in the app's own code instead, captur
 Google faked at 375px, 820px and 1280px, and never drawn as frames. The owner settled
 it in three rounds of screenshots, and the delivery started from that code. The frames
 route had drawn the same area earlier that day (design G, four critique rounds); built, the
-owner called the result a jumble. One delivery is thin evidence, so this asks whether
-the skill should offer the shape, and when.
+owner called the result a jumble. Done: `ux-prototypes` documents the in-code layout
+prototype shape only on the owner's explicit request, with D1's guardrails.
 
 ## Measurement
 
@@ -43,7 +42,7 @@ was never committed, so they cannot be reproduced at a commit. The second is fro
 capture it, and what that prototype must not be mistaken for: it is uncommitted, its
 tests are not updated, and a record and a delivery still follow
 
-## Open questions
+## Open questions _(answered: see Decisions)_
 
 - **Q1**: Should `ux-prototypes` offer a third shape, a prototype in the app's own code?
   For example, an owner asks to tidy one screen and wants screenshots, not a comparison
@@ -58,4 +57,8 @@ tests are not updated, and a record and a delivery still follow
 
 ## Decisions
 
-None yet.
+- **D1** (owner, 2026-12-01, backlog chore triage, after consulting Opus): Q1 (c). Refines
+  S1: offer the in-code shape only on the owner's explicit request; replace "uncommitted"
+  with "never merged or raised as a PR" (kept on a scratch branch or `git diff` patch, with
+  owner's request authorising a worktree); and state it is a reference, not the start of
+  implementation, so delivery rebuilds test-first or budgets for rewriting existing tests.

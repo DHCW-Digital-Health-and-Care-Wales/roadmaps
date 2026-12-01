@@ -378,6 +378,6 @@ API and public-site token sequencing now lives in EPC-024–EPC-029.
 - [Replacing Google Sheets](../../../operations/replacing-google-sheets.md)
 - [STY-048](../../EPC-011-adding-roadmaps-and-items/STY-048-remove-a-roadmap.md) —
   removing a roadmap, bound by ADR-015 Option 8
-- [CHO-005](../../chores/CHO-005-send-last-updated-to-the-api-in-utc.md)
+- [CHO-005](../chores/CHO-005-send-last-updated-to-the-api-in-utc.md)
 - [CHO-031](../chores/CHO-031-supply-chain-checks-on-every-pull-request.md) —
   supply-chain checks, beside STY-087 ✅

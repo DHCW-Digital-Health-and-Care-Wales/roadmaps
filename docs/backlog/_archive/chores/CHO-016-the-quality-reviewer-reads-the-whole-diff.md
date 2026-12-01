@@ -1,8 +1,6 @@
 # CHO-016: The quality reviewer reads the whole diff in one pass
 
-- **Status**: In progress — S1 in the backlog triage PR; S2 measured STY-051 and STY-050
-  (Delivery), each read whole in one pass, and three earlier reviews over 100,000
-  characters after D1 are still unmeasured
+- **Status**: Done — owner, 2026-12-01 (D2); archived
 - **Type**: Chore
 - **Area**: Docs (agent definitions and skills)
 - **Epic**: standalone
@@ -11,7 +9,7 @@
 - **Suggested model**: Sonnet — the agent definition and each place `delegation.md`
   names the quality lane's reviewer once the owner has decided, then two deliveries
   measured
-- **Delivered**: _(add on delivery)_
+- **Delivered**: S1 in [#95](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/95); S2 measured in [#128](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/128) and [#130](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/130); closed in [#382](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/382)
 
 ## Summary
 
@@ -102,6 +100,7 @@ option of Q1 to try next
 ## Decisions
 
 - **D1** (owner, 2026-11-15, the owner's triage of the live chores and defects): Q1 (a), Sonnet at high effort, as a trial. If a first pass of either measured delivery (S2) still leaves part of the diff unread, the quality lane's reviewer becomes Opus (b), with no further owner question.
+- **D2** (owner, 2026-12-01, backlog chore triage): count `STY-051` and `STY-050` (both read whole in one pass by Sonnet at high effort) as S2's two measured deliveries in place of the three earlier unmeasured reviews (`#115`, `#118`, `#120`), and close as Done.
 
 ## Out of scope
 

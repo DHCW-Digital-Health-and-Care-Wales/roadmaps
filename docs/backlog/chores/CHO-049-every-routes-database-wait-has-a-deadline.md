@@ -1,50 +1,79 @@
 # CHO-049: Every route's wait on the database has a deadline
 
-- **Status**: Placeholder — left by STY-101's grilling (2026-11-24); promoted by the
-  first route that queries, or by EPC-023's choice of hosted database
+- **Status**: Proposed — grilled on 2026-12-01 (D2); ready for delivery now that 7 database-querying routes are live on `main`
 - **Type**: Chore
-- **Area**: API
+- **Area**: API + Infrastructure + Docs
 - **Epic**: [EPC-024-tenancy-sign-in-and-optional-api-mode](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)
 - **Depends on**: none
 - **Binding ADRs**: ADR-017 §Operation
-- **Suggested model**: Sonnet — engine settings and one test of a silent network
+- **Suggested model**: Sonnet — engine `connect_args`, a `503 service.unavailable` handler + `api-error.ts` mapping, `ADR-017` update, and tests for dropped network and timeout
+- **Delivered**: _(add on delivery)_
 
 ## Summary
 
-`/ready` answers at two seconds whatever the database does, by running its check in a
-thread of its own. No other route has that: a query on a pooled connection whose server
-goes silent waits with no limit, since the connect, pool and statement timeouts do not
-cover a connection already open, and each waiting request holds one of the server's
-worker threads. Done: the engine's connections give up on a silent server within a
-stated time, for every route, and `/ready` keeps or loses its thread by what that
-leaves uncovered.
+Only `/ready` caps how long it waits on PostgreSQL; the seven API routes now querying the
+database can hang indefinitely on a dropped network path, a slow query or a lock wait,
+pinning synchronous worker threads. Done: the API's database engine bounds dropped
+connections, statement time and lock waits for every route, returns `503
+service.unavailable` on database timeouts or connection loss, keeps `/ready`'s thread for
+frozen database processes, and documents every wait in `ADR-017`.
 
-## Why this is a placeholder
+## Measurement
 
-No route but `/ready` queries, so nothing waits today (audited at `17bcb6e8`), and the
-time to give up after, the answer a caller gets and what the hosted database's connector
-passes through are undecided. The owner asked only that the timeout be recorded
-(STY-101 D14).
+At commit `20542ccb` (`main`):
 
-## Rough shape of the work
+| Area                                                      | Measurement                                                                                                                                | Verdict                                            |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| `apps/api/src/roadmaps_api/database.py`                   | Sets `pool_timeout=2`, `connect_timeout=2`, `pool_pre_ping=True`; no keepalive, `tcp_user_timeout`, `statement_timeout`, or `lock_timeout` | Open pooled connections wait without a deadline    |
+| `apps/api/src/roadmaps_api/routes/auth.py`, `roadmaps.py` | 7 database-querying routes live (`STY-106`, `STY-116`)                                                                                     | Promotion trigger ("first route that queries") met |
+| `apps/api/src/roadmaps_api/purge/runner.py:57`            | Retention purge job calls `create_database_engine` for one bulk delete per run                                                             | Must not inherit short route statement/lock caps   |
+| `apps/api/src/roadmaps_api/services/readiness.py`         | Runs `/ready` in a daemon thread with `2s` timeout and `2s` per-transaction `statement_timeout`                                            | Only `/ready` bounds a frozen DB process           |
+| `apps/api/src/roadmaps_api/middleware.py`, `errors.py`    | Unhandled `SQLAlchemyError` falls through to `500 server.internal_error`                                                                   | DB outages indistinguishable from app bugs         |
+| Runtime driver (`apps/api`)                               | `psycopg 3.3.9` / `libpq 18.6` (`180006`)                                                                                                  | Supports `tcp_user_timeout`, keepalives, `options` |
 
-_Not acceptance criteria._
+## Acceptance criteria
 
-- psycopg 3.3.9's synchronous `execute` takes no client-side deadline. libpq's
-  `tcp_user_timeout` and keepalive settings end a connection whose peer stops
-  acknowledging (a dropped network path), for every route.
-- They do not end one whose server's kernel still acknowledges while its process is
-  frozen. STY-090's freezing proxy imitates that case, which only `/ready`'s thread
-  covers, so the proxy cannot test the network case: that needs a peer that stops
-  acknowledging.
-- ADR-017 _Operation_ would then state each wait a query can meet and what bounds it,
-  naming any that nothing bounds, with `/ready`'s thread kept only if it covers one.
+### S1: Every connection bounds dropped networks, slow queries and lock waits natively
+
+**Given** the SQLAlchemy engine built by `create_database_engine` in `apps/api/src/roadmaps_api/database.py`
+**When** any API route opens or reuses a database connection
+**Then** `connect_timeout` (`2s`) and `pool_timeout` (`2s`) remain in place
+**And** `connect_args` configures libpq `tcp_user_timeout=10000` (10 s) with TCP keepalives (`keepalives=1`, `keepalives_idle=5`, `keepalives_interval=2`, `keepalives_count=3`) and PostgreSQL session defaults `statement_timeout=10s` and `lock_timeout=5s` (via libpq `options`)
+**And** `/ready` keeps its tighter `2s` per-transaction `statement_timeout`, while the retention purge job (`apps/api/src/roadmaps_api/purge/runner.py`) uses an engine configuration without the short route `statement_timeout`/`lock_timeout` caps (keeping `connect_timeout`, `tcp_user_timeout` and keepalives) so a large retention delete is not aborted mid-batch
+**And** automated tests prove a query exceeding `statement_timeout` or `lock_timeout` fails within the configured limit, and a dropped-peer connection (a peer that stops acknowledging, distinct from STY-090's kernel-ACKing freezing proxy) fails within the configured limit
+
+### S2: Database timeouts and connection losses answer `503 service.unavailable`
+
+**Given** a regular `/api/v1/*` route whose database wait raises a SQLAlchemy `OperationalError` or pool `TimeoutError`
+**When** the request fails
+**Then** the API logs the failure cleanly (no secrets/parameters) and responds with HTTP `503` and `{ "code": "service.unavailable", "detail": ..., "params": {} }`
+**And** `pnpm api:contract` updates `apps/api/openapi.json` and `packages/api-types`
+**And** `apps/editor/src/infrastructure/roadmaps-api/api-error.ts` maps `service.unavailable` to `{ kind: "unknown", retryable: true }`
+**And** genuine unhandled Python bugs still answer `500 server.internal_error`
+
+### S3: `/ready` keeps its thread for frozen processes and `ADR-017` documents the wait matrix
+
+**Given** `ReadinessService` in `apps/api/src/roadmaps_api/services/readiness.py`
+**When** the database process freezes while its OS kernel still acknowledges TCP packets
+**Then** `/ready` still answers `503 service.not_ready` within about two seconds via its daemon thread, and no other route copies the daemon-thread pattern
+**And** `ADR-017` _Operation_ records every wait a query can meet, what bounds it, and that only `/ready`'s thread bounds a frozen DB process whose kernel still ACKs TCP
 
 ## Decisions
 
 - **D1** (owner, 2026-11-24, STY-101 grilling round 1, STY-101 D14): `/ready` keeps its
   thread for now and the pattern is copied nowhere; the general timeout is this chore.
+- **D2** (owner, 2026-12-01, backlog chore triage, Q8a/Q9a/Q10a): promoted from
+  `Placeholder` to `Proposed` without waiting on `EPC-023`. Q8a: native engine deadlines
+  as set out in S1; Q9a: `503 service.unavailable` (mapped retryable in `api-error.ts`)
+  for `OperationalError` and pool `TimeoutError` (S2); Q10a: only `/ready` keeps its
+  2-second daemon thread for frozen DB processes, with the wait matrix in `ADR-017` (S3).
+- **D3** (agent, 2026-12-01, Round 1 review): `purge/runner.py` keeps `connect_timeout`,
+  `tcp_user_timeout` and keepalives, without S1's short route `statement_timeout` and
+  `lock_timeout`, so a large retention delete is not aborted and stuck retrying; separate
+  batch-job timeout caps can be added later if needed (Out of scope).
 
 ## Out of scope
 
 - The hosted database's own connector and its timeouts (EPC-023).
+- Applying the short route `statement_timeout` / `lock_timeout` limits to the retention
+  purge job (`apps/api/src/roadmaps_api/purge/runner.py`) or migrations (`migrate.py`).

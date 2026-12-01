@@ -1,13 +1,13 @@
 # CHO-018: The publish hook's "read back" test holds when CI is slow
 
-- **Status**: Delivered
+- **Status**: Done
 - **Type**: Chore
 - **Area**: Features/UI
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: none
 - **Suggested model**: Sonnet — one test's ordering, once the cause is reproduced
-- **Delivered**: The test freezes `Date` and advances it a millisecond after the Refresh, so the Refresh's `dataUpdatedAt` is strictly older than the read-back's `since`. Cause (from reading, not reproduced): both could land in the same millisecond, and `dataUpdatedAt >= since` then counted the stale read as new. Twenty local runs pass; the loaded fifty-run check of S1 was not run.
+- **Delivered**: [#125](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/125) — the test freezes `Date` and advances it a millisecond after the Refresh, so the Refresh's `dataUpdatedAt` is strictly older than the read-back's `since`. Cause (from reading, not reproduced): both could land in the same millisecond, and `dataUpdatedAt >= since` then counted the stale read as new. Twenty local runs passed; S1's fifty-run loaded check was waived by the owner (D1).
 
 ## Summary
 
@@ -43,6 +43,8 @@ reproduced: this is a guess from reading the test.
 the test now waits on.
 
 ## Decisions
+
+- **D1** (owner, 2026-12-01, backlog chore triage): waive S1's fifty-run loaded check and close as Done — enough CI runs have passed since [#125](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/125) merged (2026-11-16) without recurrence.
 
 ## Out of scope
 

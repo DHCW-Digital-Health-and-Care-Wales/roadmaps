@@ -1,7 +1,6 @@
 # CHO-020: A published order is checked against a real test spreadsheet
 
-- **Status**: Proposed — STY-050's delivery ran against fakes only, and no one has
-  seen Google apply `insertDimension` as the editor sends it
+- **Status**: Done — the owner ran the checks against a real test spreadsheet, 2026-12-01; archived
 - **Type**: Chore
 - **Area**: Infrastructure + Docs
 - **Epic**: EPC-011-adding-roadmaps-and-items
@@ -9,6 +8,7 @@
 - **Binding ADRs**: ADR-012
 - **Suggested model**: Sonnet — a manual run with four things to look at, and a change
   to the write or the fake only if one differs
+- **Delivered**: [#382](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/382)
 
 ## Summary
 
@@ -58,3 +58,12 @@ are changed together, in a PR that says the format changed
 
 - The live spreadsheet: never used for a check.
 - A moved item's row and a protected row: CHO-019.
+
+## Delivery
+
+- **Owner's check** (2026-12-01): the owner ran all four rows of the Measurement table from the editor against a real test spreadsheet:
+  - **Several moves within one placement**: seen as expected — reordering a placement of four or more non-contiguous items left it in the new order and every other placement unchanged.
+  - **A row inserted after moves**: seen as expected — a new item placed second in a reordered placement read second after publish.
+  - **The inserted row's format**: seen as expected — the inserted row inherited the fill and `Horizon` dropdown of the item row below it, not the header's.
+  - **Cells written to an inserted row**: seen as expected — the inserted row held the new item's `Item ID`, `Title` and `Horizon`, with no other row altered.
+- No divergence from the build's assumptions was found, so the write, the fake (`apply-batch-update.ts`) and README _What the editor writes_ stand unchanged.

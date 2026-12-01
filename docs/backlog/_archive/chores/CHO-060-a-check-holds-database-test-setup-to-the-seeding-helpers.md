@@ -1,7 +1,6 @@
 # CHO-060: A check holds database test setup to the seeding helpers
 
-- **Status**: Needs grilling — decide whether a check earns its keep over review and
-  the database test guide's pointer to the seeding helpers
+- **Status**: Won't do — owner, 2026-12-01 (D1); archived
 - **Type**: Chore
 - **Area**: Infrastructure
 - **Epic**: standalone
@@ -49,7 +48,7 @@ gate is that history, not a fresh incident.
   allow-list's marker passes; the check is tested with one passing case and one negative
   probe (`docs/operations/authoring-agent-instructions.md`, _Where it goes_)
 
-## Open questions
+## Open questions _(answered: see Decisions)_
 
 - **Q1**: Does a check earn its keep over review and the guide's line?
   - (a) **Won't do (recommended until a case recurs)** — Leave the rule to quality review
@@ -68,6 +67,8 @@ gate is that history, not a fresh incident.
     custom plugin, more machinery than (b) for the same catch.
 
 ## Decisions
+
+- **D1** (owner, 2026-12-01, backlog chore triage): Q1 (a), Won't do. Keep quality review and `apps/api/tests/integration/AGENTS.md` as the control rather than maintaining a source scan with ~58 allow-list markers. Reopen if a delivery or review finds a new raw setup `INSERT` in `apps/api/tests/integration/`.
 
 ## Out of scope
 

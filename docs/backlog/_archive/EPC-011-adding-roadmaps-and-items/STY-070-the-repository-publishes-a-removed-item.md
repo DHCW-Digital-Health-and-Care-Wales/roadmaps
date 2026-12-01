@@ -191,7 +191,7 @@ Audited at `3cd6b8f`.
   code, and were shown red by breaking it (Scenario evidence).
 - **Nothing was checked against a real spreadsheet** (agent): the delivery had no
   Google account.
-  [CHO-025](../../chores/CHO-025-check-a-published-removal-against-a-real-spreadsheet.md)
+  [CHO-025](../chores/CHO-025-check-a-published-removal-against-a-real-spreadsheet.md)
   records the check owed, of the cleared last row above all.
 
 ### Contract for dependents

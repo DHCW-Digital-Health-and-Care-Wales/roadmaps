@@ -1,27 +1,23 @@
-# CHO-028: Whether review round 1 starts while its head's full gate runs
+# CHO-028: The guides say review round 1 waits for its head's full gate
 
-- **Status**: Needs grilling — raised by STY-080's retrospective; it changes when reviews
-  start, the owner's to accept
+- **Status**: Proposed — Q1 answered (D1): round 1 keeps waiting for the full gate; tighten wording in `delegation.md`, `validation.md` and `implement-story` step 3 Completion
 - **Type**: Docs
 - **Area**: Docs
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: none
-- **Suggested model**: Sonnet — a few lines across `delegation.md`, `validation.md` and
-  implement-story step 3's Completion, once the owner chooses
+- **Suggested model**: Sonnet — one explicit sentence across `delegation.md`,
+  `validation.md` and `implement-story` step 3's Completion (D1)
 - **Delivered**: _(add on delivery)_
 
 ## Summary
 
-Round 1 waits for its head's full gate (`delegation.md`, Worker contract). STY-080's
-delivery started it about 3 minutes into that gate instead; the gate's only failures
-matched a round 1 finding, so nothing was lost and about 10 minutes were saved. As a
-rule it has a cost: a gate failure no reviewer reported starts no re-check, so a
-test-only fix for it reaches the push unreviewed, and a fix made while reviewers read
-the checkout changes what they read. STY-081's delivery did the same 36 seconds into its
-gate, though its brief pointed it at `delegation.md`'s timing; the gate passed. Done: the
-owner has chosen whether round 1 may start alongside the gate, and on what terms, and the
-guides say so.
+Three deliveries (STY-075, STY-080, STY-081) started review round 1 before the head's full
+gate finished, because `validation.md`'s lighter between-rounds check makes `delegation.md`
+ambiguous. Starting early risks unreviewed test-only fixes and edits while reviewers read.
+Done: the owner kept the full-gate wait (D1), and `delegation.md`, `validation.md` and
+`implement-story` step 3's Completion each state explicitly that round 1 waits until the
+head's full gate, E2E included, finishes green.
 
 ## Measurement
 
@@ -52,7 +48,7 @@ running **When** it is ready for round 1 **Then** `delegation.md` and `validatio
 the same thing about whether it starts now, and, if it does, how a gate failure is reviewed
 and when its fix is made
 
-## Open questions
+## Open questions _(answered: see Decisions)_
 
 - **Q1**: Should round 1 start alongside the full gate?
   - (a) No, as today (recommended): round 1 waits for the whole gate, and `delegation.md`'s
@@ -69,3 +65,8 @@ and when its fix is made
     three files (`delegation.md`, `validation.md`, implement-story step 3's Completion).
 
 ## Decisions
+
+- **D1** (owner, 2026-12-01, backlog chore triage, after consulting Opus): Q1 (a) — round 1
+  keeps waiting for the head's full gate. Extends S1 to cover `implement-story` step 3's
+  Completion beside `delegation.md` and `validation.md`, adding one explicit sentence that
+  round 1 starts only after the head's full gate, E2E included, has finished green.

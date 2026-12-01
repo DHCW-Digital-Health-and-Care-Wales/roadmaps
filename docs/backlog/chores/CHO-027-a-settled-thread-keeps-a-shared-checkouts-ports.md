@@ -1,14 +1,14 @@
 # CHO-027: A settled thread leaves alone the ports and servers of a checkout another thread uses
 
-- **Status**: Needs grilling — raised by STY-077's retrospective; Q1 is answered
-  (D1, D2), and Q2 (S2) is the owner's to choose
+- **Status**: Proposed — S1 done (D1, D2, PR #369); S2 ready for delivery (D3)
 - **Type**: Chore
 - **Area**: Docs + E2E
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: none
-- **Suggested model**: Sonnet — a few lines of skill or script, once the owner picks
-- **Delivered**: _(add on delivery)_
+- **Suggested model**: Sonnet — `scripts/worktree/dev-ports.ts`, `apps/editor/README.md`
+  and tests for S2
+- **Delivered**: _(S1 in [#369](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/369); S2 to be added on delivery)_
 
 ## Summary
 
@@ -57,7 +57,7 @@ run ends
 **Then** the run stops and names `pnpm worktree:setup`, never serving or testing on 5173
 or 4173; a main checkout and CI keep the canonical ports
 
-## Open questions
+## Open questions _(answered: see Decisions)_
 
 - **Q1**: How should settling a thread stop tearing down a checkout another session
   still uses?
@@ -93,3 +93,8 @@ or 4173; a main checkout and CI keep the canonical ports
   started by the settled thread's own _Start dev server_ or _Start API_ terminal now
   stops on settle (narrowing S1's "running servers" accordingly; S1 is left unedited).
   Q2 and S2 stay open.
+- **D3** (owner, 2026-12-01, backlog chore triage): Q2 answered yes — promote S2 to
+  `Proposed`. `scripts/worktree/dev-ports.ts` refuses every default port it holds in a
+  linked git worktree (`.git` is a file) with no `.env.worktree`, naming
+  `pnpm worktree:setup`; main checkouts and CI keep defaults, and `apps/editor/README.md`
+  updates to match. (`apps/api/scripts/api.sh`'s shell fallbacks stay out of scope.)

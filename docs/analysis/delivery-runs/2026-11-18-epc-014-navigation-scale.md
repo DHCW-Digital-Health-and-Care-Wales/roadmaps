@@ -190,7 +190,7 @@ already record, appeared in STY-062's and STY-063's full E2E runs and passed alo
     file. Nothing was lost, since each was a no-op; one-off.
   - The second full gate: two data points with a base move confounding one.
 - Follow-up work: none. A chore whose scope is itself a guide change, such as
-  [CHO-016](../../backlog/chores/CHO-016-the-quality-reviewer-reads-the-whole-diff.md) or
+  [CHO-016](../../backlog/_archive/chores/CHO-016-the-quality-reviewer-reads-the-whole-diff.md) or
   [CHO-014](../../backlog/chores/CHO-014-slim-the-e2e-suite.md)'s S6, makes it in its own
   delivery.
 - Next comparison: on the next queue with an epic close or new copy, whether any delivery

@@ -27,7 +27,7 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
   per `ADR-015` _STY-115 and STY-116 amendments_; `publications` replacing `STY-116`'s
   interim `roadmaps.published` column; items and assignments; scratch/draft/save/publish;
   history/restore/retire/redaction)
-- Exact payload shapes and conflict-response contract for three-way merges (ADR-015 Option 25) and CHO-005 (Last updated date format)
+- Exact payload shapes and conflict-response contract for three-way merges (ADR-015 Option 25)
 
 ## Findings
 
@@ -81,6 +81,11 @@ Inherits the API conventions from
 authorisation and error-envelope contracts of
 [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md).
 
+- **`Last updated` date contract** (`CHO-005` D1, `ADR-015` _CHO-005 amendments_):
+  `last_updated` stays a timezone-less calendar `date` (`YYYY-MM-DD`, no UTC conversion);
+  roadmap write validation bounds future dates to
+  `date <= (datetime.now(UTC) + timedelta(hours=14)).date()`.
+
 ## Stories
 
 | ID                                                                                                                                            | Story                                                                             | Area | Depends on                      | State |
@@ -124,5 +129,5 @@ None.
   [EPC-025](../EPC-025-tenant-members-and-invitations/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md),
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)
-- [CHO-005](../chores/CHO-005-send-last-updated-to-the-api-in-utc.md)
+- [CHO-005](../_archive/chores/CHO-005-send-last-updated-to-the-api-in-utc.md)
 - [STY-048](../EPC-011-adding-roadmaps-and-items/STY-048-remove-a-roadmap.md)

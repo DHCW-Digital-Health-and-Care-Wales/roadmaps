@@ -62,10 +62,15 @@ At commit `20542ccb` (`main`):
 
 - **D1** (owner, 2026-11-24, STY-101 grilling round 1, STY-101 D14): `/ready` keeps its
   thread for now and the pattern is copied nowhere; the general timeout is this chore.
-- **D2** (owner, 2026-12-01, backlog chore triage, Q8a/Q9a/Q10a): promoted from `Placeholder` to `Proposed` without waiting on `EPC-023`'s connector choice.
-  - Engine defaults (Q8a): keep `connect_timeout=2s` and `pool_timeout=2s`; add `tcp_user_timeout=10000` (10 s), TCP keepalives (`keepalives=1`, `keepalives_idle=5`, `keepalives_interval=2`, `keepalives_count=3`), and libpq `options` setting `statement_timeout=10s` and `lock_timeout=5s` (with `/ready` keeping its `2s` per-transaction `statement_timeout`).
-  - Caller response (Q9a): return `503` with a dedicated `ErrorCode.SERVICE_UNAVAILABLE` (`service.unavailable`, mapped to `{ kind: "unknown", retryable: true }` in `api-error.ts`) for SQLAlchemy `OperationalError` and pool `TimeoutError`, keeping `500 server.internal_error` for real application bugs.
-  - `/ready` thread (Q10a): keep `ReadinessService`'s 2-second daemon thread specifically for frozen DB processes whose kernel still ACKs TCP, and document the exact wait matrix in `ADR-017` _Operation_.
+- **D2** (owner, 2026-12-01, backlog chore triage, Q8a/Q9a/Q10a): promoted from
+  `Placeholder` to `Proposed` without waiting on `EPC-023`. Q8a: native engine deadlines
+  as set out in S1; Q9a: `503 service.unavailable` (mapped retryable in `api-error.ts`)
+  for `OperationalError` and pool `TimeoutError` (S2); Q10a: only `/ready` keeps its
+  2-second daemon thread for frozen DB processes, with the wait matrix in `ADR-017` (S3).
+- **D3** (agent, 2026-12-01, Round 1 review): `purge/runner.py` keeps `connect_timeout`,
+  `tcp_user_timeout` and keepalives, without S1's short route `statement_timeout` and
+  `lock_timeout`, so a large retention delete is not aborted and stuck retrying; separate
+  batch-job timeout caps can be added later if needed (Out of scope).
 
 ## Out of scope
 

@@ -38,8 +38,8 @@ _Not acceptance criteria._
 
 ## Decisions
 
-- **D1** (owner, 2026-12-01, backlog chore triage, after consulting Opus): Won't do. `Last
-updated` stays a timezone-less calendar `date` (`YYYY-MM-DD`, `ADR-015` _CHO-005
+- **D1** (owner, 2026-12-01, backlog chore triage, after consulting Opus): Won't do.
+  `Last updated` stays a timezone-less calendar `date` (`YYYY-MM-DD`, `ADR-015` _CHO-005
   amendments_), avoiding UK BST midnight flips and west-of-UTC shifts, with `EPC-026`
   write validation `date <= (datetime.now(UTC) + timedelta(hours=14)).date()`. Stale
   comment removed from `local-today.ts`. Reopen if it becomes a server-managed timestamp.

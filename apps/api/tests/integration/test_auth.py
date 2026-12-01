@@ -81,8 +81,6 @@ from tools.seed.personas import (
 )
 
 # An Entra tenant's issuer, which bars a person holding it from signing in with Google.
-# Transaction cookies ride the provider's cross-site redirect back; session cookies never do.
-AUTH_SAMESITE = {"-tx-": "lax", "session": "strict"}
 ENTRA_ISSUER = "https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/v2.0"
 
 
@@ -287,6 +285,7 @@ def _with_cookie(
 class _SignInResult:
     callback: httpx2.Response
     session_token: str | None
+    start_headers: httpx2.Headers
     start_cookies: dict[str, str]
     tx_cookie_value: str
     state: str
@@ -336,12 +335,17 @@ def _drive_mock_sign_in(
     return _SignInResult(
         callback=callback,
         session_token=session_token,
+        start_headers=start.headers,
         start_cookies=start_cookies,
         tx_cookie_value=tx_cookie_value,
         state=auth_query["state"][0],
         nonce=auth_query["nonce"][0],
         code=cb_params.get("code", [None])[0],
     )
+
+
+# Transaction cookies ride the provider's cross-site redirect back; session cookies never do.
+AUTH_SAMESITE = {"-tx-": "lax", "session": "strict"}
 
 
 def _assert_auth_cookies(headers: httpx2.Headers, *, secure: bool) -> None:
@@ -362,21 +366,11 @@ def _assert_auth_cookies(headers: httpx2.Headers, *, secure: bool) -> None:
         assert attributes["samesite"].lower() == expected, header
 
 
-def _assert_cookie_attributes(tx_header: str, sess_header: str) -> None:
-    assert tx_header.startswith("__Host-tx-")
-    assert "HttpOnly" in tx_header
-    assert "Secure" in tx_header
-    assert "SameSite=lax" in tx_header or "SameSite=Lax" in tx_header
+def _assert_cookie_lifetimes(tx_header: str, sess_header: str) -> None:
+    """Transaction cookies last 10 minutes; session cookies carry no expiry attribute (ADR-018)."""
     assert "Max-Age=600" in tx_header
-    assert "Domain=" not in tx_header
-
-    assert "HttpOnly" in sess_header
-    assert "Secure" in sess_header
-    assert "SameSite=strict" in sess_header or "SameSite=Strict" in sess_header
-    assert "Path=/" in sess_header
     assert "Expires=" not in sess_header
     assert "Max-Age=" not in sess_header
-    assert "Domain=" not in sess_header
 
 
 def test_full_sign_in_refreshes_identity_sets_strict_cookies_and_serves_me(
@@ -399,12 +393,14 @@ def test_full_sign_in_refreshes_identity_sets_strict_cookies_and_serves_me(
         )
         assert res.callback.headers["cache-control"] == "no-store"
 
-        [tx_cookie_header] = list(res.start_cookies.values())
+        [(tx_cookie_name, tx_cookie_header)] = list(res.start_cookies.items())
+        assert tx_cookie_name.startswith("__Host-tx-")
         cb_cookies = _parse_set_cookies(res.callback.headers)
-        _assert_cookie_attributes(tx_cookie_header, cb_cookies["__Host-session"])
         # The callback both clears the transaction cookie and sets the session cookie.
         assert len(cb_cookies) == 2
+        _assert_auth_cookies(res.start_headers, secure=True)
         _assert_auth_cookies(res.callback.headers, secure=True)
+        _assert_cookie_lifetimes(tx_cookie_header, cb_cookies["__Host-session"])
         assert res.session_token is not None
         assert res.code is not None
 
@@ -503,9 +499,8 @@ def test_local_http_loopback_cookies_drop_secure_and_host_prefix_and_carry_the_p
         cb_cookies = _parse_set_cookies(res.callback.headers)
         assert len(cb_cookies) == 2
         assert "Max-Age=0" in next(h for n, h in cb_cookies.items() if "-tx-" in n)
-        session_header = cb_cookies["roadmaps-21640-session"]
-        assert "Max-Age=" not in session_header
-        assert "Expires=" not in session_header
+        [tx_cookie_header] = list(res.start_cookies.values())
+        _assert_cookie_lifetimes(tx_cookie_header, cb_cookies["roadmaps-21640-session"])
         _assert_auth_cookies(res.callback.headers, secure=False)
         assert (
             client.get(

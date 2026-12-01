@@ -78,6 +78,11 @@ class ParsedOrigin(NamedTuple):
     effective_port: int
 
 
+def is_local_machine(environment: Environment, *, on_cloud_run: bool) -> bool:
+    """Whether the API runs on a developer's own machine (local mode and off Cloud Run)."""
+    return environment is Environment.LOCAL and not on_cloud_run
+
+
 @dataclass(frozen=True, kw_only=True)
 class Settings:
     environment: Environment
@@ -123,7 +128,7 @@ class Settings:
 
     @property
     def _is_local_machine(self) -> bool:
-        return self.environment is Environment.LOCAL and not self.on_cloud_run
+        return is_local_machine(self.environment, on_cloud_run=self.on_cloud_run)
 
     @property
     def cookie_secure(self) -> bool:
@@ -138,11 +143,11 @@ class Settings:
     @property
     def _cookie_name_prefix(self) -> str:
         # `__Host-` requires `Secure`, so the two are decided together.
-        host_prefix = "__Host-" if self.cookie_secure else "roadmaps-"
+        base_prefix = "__Host-" if self.cookie_secure else "roadmaps-"
         if not self._is_local_machine:
-            return host_prefix
+            return base_prefix
         # Cookies ignore ports and parallel worktrees share `localhost` (S1, D6).
-        return f"{host_prefix}{self._editor_origin_port}-"
+        return f"{base_prefix}{self._editor_origin_port}-"
 
     @property
     def session_cookie_name(self) -> str:
@@ -267,7 +272,7 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         database_url=database_url,
         allowed_hosts=hosts,
         editor_origin=parsed_origin.canonical,
-        writes_messages=environment is Environment.LOCAL and not on_cloud_run,
+        writes_messages=is_local_machine(environment, on_cloud_run=on_cloud_run),
         otlp_endpoint=otlp_endpoint.removesuffix("/") if otlp_endpoint else None,
         service_name=service_name,
         google_client_id=google_client_id,

@@ -72,11 +72,6 @@ At commit `a0291271` (`rg -n 'session_cookie_name|transaction_cookie_prefix|tran
 
 ### Departures
 
-- **S2's helper takes no `samesite` argument** (agent, routine): `_write_host_cookie`
-  became `_write_auth_cookie(request, response, *, name, value, max_age)`, reading
-  `Secure` from `app.state.cookie_secure` and deriving `SameSite` from the name (the
-  session cookie `Strict`, a transaction cookie `Lax`), which keeps it within ruff's
-  five-argument limit without a suppression. The attributes S2 names are unchanged.
 - **An invalid `ROADMAPS_ENV` fails closed by refusing to start** (S1): `load_settings`
   raises `SettingsError` for it, as before, so no cookie is ever written under it; the
   matrix holds production rules for the unset case.
@@ -87,8 +82,9 @@ At commit `a0291271` (`rg -n 'session_cookie_name|transaction_cookie_prefix|tran
   holds that), and `__Host-` appears in a cookie name exactly when it is `True`. Only
   local, off Cloud Run, with an `http://` loopback editor origin is it `False`.
 - `create_app` puts it on `app.state.cookie_secure` beside `session_cookie_name` and
-  `transaction_cookie_prefix`; any new auth cookie is written through
-  `_write_auth_cookie` in `routes/auth.py`.
+  `transaction_cookie_prefix`; auth cookies are written through `_write_session_cookie`
+  (`SameSite=Strict`) and `_write_transaction_cookie` (`SameSite=Lax`) over
+  `_set_auth_cookie` in `routes/auth.py` so `SameSite` is always explicit.
 - Local HTTP loopback cookie names are `roadmaps-<port>-session` and
   `roadmaps-<port>-tx-<hex>`; `__Host-<port>-…` remains for local `https://` or
   non-loopback origins, and `__Host-session` / `__Host-tx-<hex>` in test, production and
@@ -102,10 +98,4 @@ At commit `a0291271` (`rg -n 'session_cookie_name|transaction_cookie_prefix|tran
 | S1       | `apps/api/tests/test_settings.py` (`test_auth_cookies_drop_secure_and_host_prefix_only_on_local_http_loopback`, `test_cookie_secure_cannot_be_set_apart_from_the_mode`, `test_local_and_test_allow_omitting_google_and_enabling_loopback_mock`)                                                                                                                                        |
 | S2       | `apps/api/tests/integration/test_auth.py` (`test_local_http_loopback_cookies_drop_secure_and_host_prefix_and_carry_the_port`, `test_full_sign_in_refreshes_identity_sets_strict_cookies_and_serves_me`, `test_sign_out_sign_out_all_and_person_disable_revoke_sessions`); local sign-in against `http://localhost:5173` confirmed working by the owner in Safari on macOS (2026-12-01) |
 | S3       | ADR-018 _CHO-067 amendments_; `docs/analysis/identity-threat-model.md` TM-03 and TM-20; `pnpm format:check && pnpm test:docs`                                                                                                                                                                                                                                                          |
-| S4       | observed run: `pnpm api:lint`, `api:typecheck`, `api:openapi:check`, `api:test` (824 passed, 100% branch coverage) and `pnpm editor:test:e2e:full-stack` (4 passed)                                                                                                                                                                                                                    |
-
-Test-first: before any code change, the settings tests failed with
-`AttributeError: 'Settings' object has no attribute 'cookie_secure'` across the matrix
-and `'__Host-80-session' == 'roadmaps-80-session'`, and the local route test failed on
-`'__Host-21640-tx-…'.startswith('roadmaps-21640-tx-')`; the hosted-mode route
-assertions already passed.
+| S4       | observed run: API checks and full-stack E2E                                                                                                                                                                                                                                                                                                                                            |

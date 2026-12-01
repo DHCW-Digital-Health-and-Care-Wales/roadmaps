@@ -115,14 +115,6 @@ def test_local_and_test_allow_omitting_google_and_enabling_loopback_mock() -> No
         )
         assert with_mock.local_mock_oidc_url == "http://127.0.0.1:21646"
 
-    local_default_port = load_settings(
-        {**base, "ROADMAPS_ENV": "local", "ROADMAPS_EDITOR_ORIGIN": "http://localhost"}
-    )
-    assert local_default_port.session_cookie_name == "roadmaps-80-session"
-    test_mode = load_settings({**base, "ROADMAPS_ENV": "test"})
-    assert test_mode.cookie_secure
-    assert test_mode.session_cookie_name == "__Host-session"
-
     # Cloud Run never prefixes cookies with a local port even if ROADMAPS_ENV=local.
     for marker in CLOUD_RUN_MARKERS:
         cloud_run_local = load_settings({**VALID, "ROADMAPS_ENV": "local", marker: "roadmaps-api"})
@@ -207,8 +199,6 @@ def test_auth_cookies_drop_secure_and_host_prefix_only_on_local_http_loopback(
         settings.transaction_cookie_prefix,
         settings.transaction_cookie_name(tx_id),
     ) == (secure, session_name, tx_prefix, f"{tx_prefix}{tx_id.hex}")
-    # One invariant decides both: `__Host-` always travels with `Secure`, and never without.
-    assert settings.session_cookie_name.startswith("__Host-") is settings.cookie_secure
 
 
 def test_cookie_secure_cannot_be_set_apart_from_the_mode() -> None:

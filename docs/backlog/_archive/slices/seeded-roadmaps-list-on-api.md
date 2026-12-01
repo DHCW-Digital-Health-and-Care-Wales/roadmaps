@@ -50,7 +50,7 @@ editor wiring follows [Replacing Google Sheets](../../../operations/replacing-go
 - **Epic-order bypass (accepted by owner, 2026-11-30, grilling R1 #1a)**:
   skips remaining `EPC-024` work
   ([STY-104](../../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md),
-  [CHO-049](../../chores/CHO-049-every-routes-database-wait-has-a-deadline.md)) and all of
+  [CHO-049](../chores/CHO-049-every-routes-database-wait-has-a-deadline.md)) and all of
   [EPC-025](../../EPC-025-tenant-members-and-invitations/README.md) (`STY-110`–`STY-114`,
   `STY-094`) ahead of `EPC-026` and `EPC-027`'s stated epic sequencing. None are
   technical prerequisites — the seeder already provides tenants, shipped roles and

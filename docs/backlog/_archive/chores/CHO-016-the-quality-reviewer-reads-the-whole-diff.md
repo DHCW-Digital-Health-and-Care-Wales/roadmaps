@@ -9,7 +9,7 @@
 - **Suggested model**: Sonnet — the agent definition and each place `delegation.md`
   names the quality lane's reviewer once the owner has decided, then two deliveries
   measured
-- **Delivered**: S1 in [#95](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/95); S2 measured in [#128](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/128) and [#130](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/130) (closed in PR TBD)
+- **Delivered**: S1 in [#95](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/95); S2 measured in [#128](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/128) and [#130](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/130); closed in [#382](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/382)
 
 ## Summary
 

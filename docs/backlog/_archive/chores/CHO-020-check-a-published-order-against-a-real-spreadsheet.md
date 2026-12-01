@@ -8,7 +8,7 @@
 - **Binding ADRs**: ADR-012
 - **Suggested model**: Sonnet — a manual run with four things to look at, and a change
   to the write or the fake only if one differs
-- **Delivered**: _(add on PR creation)_
+- **Delivered**: [#382](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/382)
 
 ## Summary
 

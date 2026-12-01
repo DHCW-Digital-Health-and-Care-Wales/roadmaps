@@ -7,6 +7,7 @@
 - **Depends on**: CHO-053 (hard), DEF-040 (hard)
 - **Binding ADRs**: ADR-020 (_CHO-053 amendments_, _DEF-040 amendments_)
 - **Suggested model**: Haiku — one-line guide correction
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/385
 
 ## Summary
 

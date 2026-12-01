@@ -67,6 +67,11 @@ CREATE ON SCHEMA public FROM <definer>` before commit. If `roadmaps_owner` itsel
   `make_principal`). The editor's `createApiHttpClient` keeps `fetch`'s default mode
   (not `no-cors` under `no-referrer`) so the browser never sends `Origin: null`; open the
   local editor (`pnpm editor:dev:api`) on `localhost:<DEV_PORT>` rather than `127.0.0.1`.
+- **The engine bounds every database wait (`CHO-049`, `ADR-017` _CHO-049 amendments_)**:
+  a route needs no thread or timeout of its own, and a service catches neither
+  `OperationalError` nor the pool's `TimeoutError`, which answer `503
+service.unavailable`; a CLI job whose bulk statement may run long builds its engine
+  with `JOB_DEADLINES`, as `run_purge` does.
 - **Retention purge runner (`STY-106`)**: `roadmaps_api.purge.runner.run_purge` is the
   shared zero-arg, fail-closed runner for retention CLIs (`roadmaps-purge-transactions`,
   `roadmaps-purge-sessions`; reuse for `STY-110`'s `roadmaps-purge-invitations`).

@@ -14,7 +14,7 @@ from collections.abc import Mapping, Sequence
 
 from sqlalchemy import TextClause
 
-from roadmaps_api.database import create_database_engine
+from roadmaps_api.database import JOB_DEADLINES, create_database_engine
 from roadmaps_api.logs import log_config
 from roadmaps_api.settings import PURGE_DATABASE_URL, SettingsError, is_database_url, refuse
 
@@ -54,7 +54,7 @@ def run_purge(
     except SettingsError:
         return 1
 
-    engine = create_database_engine(url)
+    engine = create_database_engine(url, JOB_DEADLINES)
     try:
         with engine.begin() as connection:
             deleted_count = int(connection.execute(statement).scalar_one())

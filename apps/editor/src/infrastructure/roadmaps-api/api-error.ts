@@ -24,6 +24,7 @@ const BY_CODE: Record<ErrorCode, Mapping> = {
   "request.method_not_allowed": { kind: "unknown", retryable: false },
   "request.invalid": { kind: "unknown", retryable: false },
   "service.not_ready": { kind: "unknown", retryable: true },
+  "service.unavailable": { kind: "unknown", retryable: true },
   "server.internal_error": { kind: "unknown", retryable: true },
 }
 

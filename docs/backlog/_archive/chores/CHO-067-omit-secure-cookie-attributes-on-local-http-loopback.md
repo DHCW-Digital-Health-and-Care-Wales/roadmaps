@@ -1,6 +1,6 @@
 # CHO-067: Omit `Secure` and `__Host-` from auth cookies only on local HTTP loopback
 
-- **Status**: In progress — `cho-067-local-http-auth-cookies`
+- **Status**: Done
 - **Type**: Chore
 - **Area**: API + Docs
 - **Epic**: standalone
@@ -80,7 +80,6 @@ At commit `a0291271` (`rg -n 'session_cookie_name|transaction_cookie_prefix|tran
 - **An invalid `ROADMAPS_ENV` fails closed by refusing to start** (S1): `load_settings`
   raises `SettingsError` for it, as before, so no cookie is ever written under it; the
   matrix holds production rules for the unset case.
-- Not yet observed in Safari: the owner tests local sign-in there before review.
 
 ### Contract for dependents
 
@@ -98,12 +97,12 @@ At commit `a0291271` (`rg -n 'session_cookie_name|transaction_cookie_prefix|tran
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                  |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| S1       | `apps/api/tests/test_settings.py` (`test_auth_cookies_drop_secure_and_host_prefix_only_on_local_http_loopback`, `test_cookie_secure_cannot_be_set_apart_from_the_mode`, `test_local_and_test_allow_omitting_google_and_enabling_loopback_mock`)                          |
-| S2       | `apps/api/tests/integration/test_auth.py` (`test_local_http_loopback_cookies_drop_secure_and_host_prefix_and_carry_the_port`, `test_full_sign_in_refreshes_identity_sets_strict_cookies_and_serves_me`, `test_sign_out_sign_out_all_and_person_disable_revoke_sessions`) |
-| S3       | ADR-018 _CHO-067 amendments_; `docs/analysis/identity-threat-model.md` TM-03 and TM-20; `pnpm format:check && pnpm test:docs`                                                                                                                                            |
-| S4       | observed run: `pnpm api:lint`, `api:typecheck`, `api:openapi:check`, `api:test` (824 passed, 100% branch coverage) and `pnpm editor:test:e2e:full-stack` (4 passed)                                                                                                      |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/test_settings.py` (`test_auth_cookies_drop_secure_and_host_prefix_only_on_local_http_loopback`, `test_cookie_secure_cannot_be_set_apart_from_the_mode`, `test_local_and_test_allow_omitting_google_and_enabling_loopback_mock`)                                                                                                                                        |
+| S2       | `apps/api/tests/integration/test_auth.py` (`test_local_http_loopback_cookies_drop_secure_and_host_prefix_and_carry_the_port`, `test_full_sign_in_refreshes_identity_sets_strict_cookies_and_serves_me`, `test_sign_out_sign_out_all_and_person_disable_revoke_sessions`); local sign-in against `http://localhost:5173` confirmed working by the owner in Safari on macOS (2026-12-01) |
+| S3       | ADR-018 _CHO-067 amendments_; `docs/analysis/identity-threat-model.md` TM-03 and TM-20; `pnpm format:check && pnpm test:docs`                                                                                                                                                                                                                                                          |
+| S4       | observed run: `pnpm api:lint`, `api:typecheck`, `api:openapi:check`, `api:test` (824 passed, 100% branch coverage) and `pnpm editor:test:e2e:full-stack` (4 passed)                                                                                                                                                                                                                    |
 
 Test-first: before any code change, the settings tests failed with
 `AttributeError: 'Settings' object has no attribute 'cookie_secure'` across the matrix

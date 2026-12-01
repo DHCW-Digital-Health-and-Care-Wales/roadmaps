@@ -8,6 +8,7 @@
 - **Depends on**: STY-116 (hard, must be on the default branch), STY-107 (hard, Done), STY-109 (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-017 §The contract with the editor, §STY-092 amendments, §STY-116 amendments; ADR-019 §Enforcement; ADR-020
 - **Suggested model**: Opus — refactors repository scoping across `composeApp` and `RoadmapRepositoryProvider` without leaking tenancy into `domain/`, wires the first real `ApiRoadmapRepository` read and updates both API E2E suites
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/374
 
 ## Summary
 

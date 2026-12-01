@@ -2,7 +2,7 @@
 
 - **Status**: Active — `STY-115` done (2026-12-01) and `STY-116` grilled and ready
   (2026-11-30); remaining list, item, editing and history stories await grilling
-- **Progress**: 1 of 2 terminal; next selectable: `STY-116` once `STY-115`'s PR merges
+- **Progress**: 1 of 2 terminal; next selectable: `STY-116`
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary

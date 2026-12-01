@@ -207,45 +207,24 @@ def invitation(  # noqa: PLR0913 - one keyword per invitation state
     )
 
 
-def family(  # noqa: PLR0913 - one keyword per optional column
-    session: Session,
-    tenant_id: UUID,
-    name_en: str,
-    *,
-    colour: str = "#12a3c9",
-    name_cy: str | None = None,
-    retired_at: datetime | None = None,
+def family(
+    session: Session, tenant_id: UUID, name_en: str, *, name_cy: str | None = None
 ) -> Family:
-    """A family, retired when `retired_at` is set; call inside `lists_change_set`."""
+    """An active family with a fixed colour; call inside `lists_change_set`."""
     return create_family(
         session,
         FamilyInput(
             tenant_id=tenant_id,
             name_en=name_en,
             name_cy=name_cy,
-            colour=colour,
+            colour="#12a3c9",
             created_at=SEED_TIME,
-            retired_at=retired_at,
         ),
     )
 
 
-def category(
-    session: Session,
-    tenant_id: UUID,
-    name_en: str,
-    *,
-    name_cy: str | None = None,
-    retired_at: datetime | None = None,
-) -> Category:
-    """A category, retired when `retired_at` is set; call inside `lists_change_set`."""
+def category(session: Session, tenant_id: UUID, name_en: str) -> Category:
+    """An active category with no Welsh name; call inside `lists_change_set`."""
     return create_category(
-        session,
-        CategoryInput(
-            tenant_id=tenant_id,
-            name_en=name_en,
-            name_cy=name_cy,
-            created_at=SEED_TIME,
-            retired_at=retired_at,
-        ),
+        session, CategoryInput(tenant_id=tenant_id, name_en=name_en, created_at=SEED_TIME)
     )

@@ -2,8 +2,8 @@
 
 - **Goal**: A logged-in editor user in API mode sees their tenant's seeded roadmaps grouped
   by family on `/$tenantSlug/`, loaded from PostgreSQL through the API.
-- **Status**: Active — grilled with the owner (2026-11-30); epic-order bypass accepted and
-  `STY-115`–`STY-117` ready in sequence
+- **Status**: Active — grilled with the owner (2026-11-30); epic-order bypass accepted,
+  `STY-115` done and `STY-116`–`STY-117` ready in sequence
 - **Spans**: [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Binding ADRs**:

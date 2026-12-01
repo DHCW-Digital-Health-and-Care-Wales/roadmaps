@@ -6,8 +6,9 @@ security, reserving each English name within its tenant across active and retire
 installs the `roadmaps_history_definer` `SECURITY DEFINER` routines that open and sign
 off `'lists'` change sets, guard every list write and record its change summaries.
 
-Until `snapshots` lands (ADR-015 _STY-115 and STY-116 amendments_, STY-115 D6), only the
-local seeder writes lists: the internal routines accept only `list_change` and grant
+Until `snapshots` lands, no route, import, job or data fix writes lists (ADR-015 _STY-115
+and STY-116 amendments_, STY-115 D6); that rule is held by review. The internal,
+non-person routines are narrowed to match (D7): they accept only `list_change` and grant
 `EXECUTE` to no other role.
 """
 
@@ -118,8 +119,8 @@ def _create_lists_routines_and_triggers() -> None:
             IF p_tenant_id IS NULL THEN
                 RAISE EXCEPTION 'tenant context is required' USING ERRCODE = '22023';
             END IF;
-            -- Only list changes until snapshots land: no import or data-fix job writes
-            -- lists before then (ADR-015 STY-115 and STY-116 amendments).
+            -- Only list changes until snapshots land: no import or data-fix change set
+            -- (ADR-015 STY-115 and STY-116 amendments, STY-115 D7).
             IF p_kind IS NULL OR p_kind <> 'list_change' THEN
                 RAISE EXCEPTION 'invalid lists change set kind' USING ERRCODE = '22023';
             END IF;

@@ -1,6 +1,6 @@
 # STY-116: Roadmaps schema, roadmap change sets, seeded roadmaps and roadmaps list API
 
-- **Status**: Proposed — grilled with the owner (2026-11-30); ready once `STY-115` merges
+- **Status**: Proposed — grilled with the owner (2026-11-30); ready
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)

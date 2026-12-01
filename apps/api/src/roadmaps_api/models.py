@@ -617,6 +617,10 @@ class _TenantListEntry:
     """
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=UUIDV7_DEFAULT)
+    # Named by `NAMING_CONVENTION` per table: `fk_<table>_tenant_id_tenants`.
+    tenant_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False
+    )
     name_en: Mapped[str] = mapped_column(Text, nullable=False)
     name_cy: Mapped[str | None] = mapped_column(Text, nullable=True)
     retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -654,11 +658,6 @@ class Family(_TenantListEntry, Base):
         CheckConstraint(f"colour ~ '{FAMILY_COLOUR_PATTERN}'", name="colour_format"),
     )
 
-    tenant_id: Mapped[UUID] = mapped_column(
-        Uuid,
-        ForeignKey("tenants.id", ondelete="RESTRICT", name="fk_families_tenant_id_tenants"),
-        nullable=False,
-    )
     colour: Mapped[str] = mapped_column(Text, nullable=False)
 
 
@@ -667,12 +666,6 @@ class Category(_TenantListEntry, Base):
 
     __tablename__ = "categories"
     __table_args__ = _tenant_list_table_args("categories")
-
-    tenant_id: Mapped[UUID] = mapped_column(
-        Uuid,
-        ForeignKey("tenants.id", ondelete="RESTRICT", name="fk_categories_tenant_id_tenants"),
-        nullable=False,
-    )
 
 
 class AuthSession(Base):

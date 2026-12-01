@@ -116,37 +116,39 @@ def test_list_tables_hold_only_the_story_s_columns(worker_admin: psycopg.Connect
 def test_names_stay_reserved_within_a_tenant_across_retired_rows(
     lists_env: ListsFixture, worker_admin: psycopg.Connection
 ) -> None:
-    # Raw SQL: each insert is the write the unique index admits or refuses, inside a
-    # transaction rolled back, under a lists change set opened on it.
-    with worker_admin.transaction(force_rollback=True):
-        worker_admin.execute(
-            OPEN_LISTS_INTERNAL.encode(), (lists_env.tenant_a, "list_change", "uniq", HASH_ONE)
-        )
-        worker_admin.execute(
-            "UPDATE public.families SET retired_at = now() WHERE id = %s", (lists_env.family_a,)
-        )
-        for statement, constraint in (
+    # Raw SQL, in one transaction rolled back under a lists change set opened on it: each
+    # table's seeded entry is retired, then an insert of its name differing only in case
+    # and spaces is the write the unique index refuses.
+    for table, insert in (
+        (
+            "families",
             (
-                (
-                    "INSERT INTO public.families (tenant_id, name_en, colour)"
-                    " VALUES (%s, '  single RECORD ', '#000000')"
-                ),
-                "uq_families_tenant_id_name_en_key",
+                "INSERT INTO public.families (tenant_id, name_en, colour)"
+                " VALUES (%s, '  single RECORD ', '#000000')"
             ),
+        ),
+        (
+            "categories",
             (
-                (
-                    "INSERT INTO public.categories (tenant_id, name_en)"
-                    " VALUES (%s, 'gp & community services')"
-                ),
-                "uq_categories_tenant_id_name_en_key",
+                "INSERT INTO public.categories (tenant_id, name_en)"
+                " VALUES (%s, 'gp & community services')"
             ),
-        ):
-            with (
-                pytest.raises(psycopg.errors.UniqueViolation) as exc_info,
-                worker_admin.transaction(),
-            ):
-                worker_admin.execute(statement.encode(), (lists_env.tenant_a,))
-            assert exc_info.value.diag.constraint_name == constraint
+        ),
+    ):
+        with worker_admin.transaction(force_rollback=True):
+            worker_admin.execute(
+                OPEN_LISTS_INTERNAL.encode(),
+                (lists_env.tenant_a, "list_change", f"retire-{table}", HASH_ONE),
+            )
+            retired = worker_admin.execute(
+                f"UPDATE public.{table} SET retired_at = now()"  # noqa: S608 - fixed table names
+                " WHERE tenant_id = %s RETURNING id".encode(),
+                (lists_env.tenant_a,),
+            ).fetchall()
+            assert len(retired) == 1, table
+            with pytest.raises(psycopg.errors.UniqueViolation) as exc_info:
+                worker_admin.execute(insert.encode(), (lists_env.tenant_a,))
+        assert exc_info.value.diag.constraint_name == f"uq_{table}_tenant_id_name_en_key"
 
 
 def test_open_write_sign_off_records_revision_change_set_and_allow_listed_summaries(
@@ -416,6 +418,7 @@ def test_routines_refuse_bad_input_with_static_messages(
     sessions: sessionmaker[Session],
     lists_env: ListsFixture,
     worker_admin: psycopg.Connection,
+    worker_database: str,
 ) -> None:
     secret = "SECRET-CALLER-VALUE-115"  # noqa: S105 - planted to assert static SQL exceptions
     with sessions(info=session_info(tenant_id=lists_env.tenant_a)) as session:
@@ -444,7 +447,75 @@ def test_routines_refuse_bad_input_with_static_messages(
             ListsChangeSetRepository(session, lists_env.tenant_a).sign_off(uuid.uuid4())
         assert _refusal(bad_sign_off) == "no matching open lists change set in this transaction"
 
-    # Only list changes until snapshots land (D6): no import, migration or other kind.
+    # Each malformed internal call is refused with a fixed message naming no input.
+    bad_calls: dict[str, tuple[tuple[object, ...], str]] = {
+        "no tenant": (
+            (None, "list_change", "system", None, "test", secret, HASH_ONE, None),
+            "tenant context is required",
+        ),
+        "person actor with a ref": (
+            (
+                lists_env.tenant_a,
+                "list_change",
+                "person",
+                lists_env.person_a1,
+                secret,
+                secret,
+                HASH_ONE,
+                None,
+            ),
+            "invalid change set actor",
+        ),
+        "system actor without a ref": (
+            (lists_env.tenant_a, "list_change", "system", None, " ", secret, HASH_ONE, None),
+            "invalid change set actor",
+        ),
+        "unknown actor kind": (
+            (lists_env.tenant_a, "list_change", "robot", None, "test", secret, HASH_ONE, None),
+            "invalid change set actor",
+        ),
+        "blank idempotency key": (
+            (lists_env.tenant_a, "list_change", "system", None, "test", " ", HASH_ONE, None),
+            "idempotency key is required",
+        ),
+        "short request hash": (
+            (lists_env.tenant_a, "list_change", "system", None, "test", secret, b"short", None),
+            "request hash must be 32 bytes",
+        ),
+        "blank note": (
+            (lists_env.tenant_a, "list_change", "system", None, "test", secret, HASH_ONE, " "),
+            "note must not be blank",
+        ),
+    }
+    for case, (params, message) in bad_calls.items():
+        with (
+            worker_admin.transaction(force_rollback=True),
+            pytest.raises(psycopg.errors.InvalidParameterValue) as bad_exc,
+        ):
+            worker_admin.execute(
+                b"SELECT * FROM public.open_lists_change_set_internal("
+                b"%s, %s, %s, %s, %s, %s, %s, %s, NULL)",
+                params,
+            )
+        assert bad_exc.value.diag.message_primary == message, case
+        assert secret not in (bad_exc.value.diag.message_detail or ""), case
+
+    # A tenant without its lists scope row has nothing to lock.
+    with harness.admin_session(worker_database) as session:
+        bare_tenant = seeding.tenant(session, "bare")
+        session.delete(session.get_one(TenantScope, (bare_tenant.id, "lists")))
+        session.commit()
+        bare_tenant_id = bare_tenant.id
+    with (
+        worker_admin.transaction(force_rollback=True),
+        pytest.raises(psycopg.errors.NoDataFound) as no_scope_exc,
+    ):
+        worker_admin.execute(
+            OPEN_LISTS_INTERNAL.encode(), (bare_tenant_id, "list_change", "bare", HASH_ONE)
+        )
+    assert no_scope_exc.value.diag.message_primary == "lists scope lock row not found"
+
+    # Only list changes until snapshots land (D7): no import, migration or other kind.
     for kind in ("import", "migration", "access_change"):
         with (
             worker_admin.transaction(force_rollback=True),
@@ -454,3 +525,37 @@ def test_routines_refuse_bad_input_with_static_messages(
                 OPEN_LISTS_INTERNAL.encode(), (lists_env.tenant_a, kind, secret, HASH_ONE)
             )
         assert kind_exc.value.diag.message_primary == "invalid lists change set kind"
+
+
+def test_a_delete_in_a_lists_change_set_records_a_removed_summary(
+    lists_env: ListsFixture, worker_admin: psycopg.Connection
+) -> None:
+    # roadmaps_app holds no DELETE; the owner could delete inside a change set, and the
+    # triggers then guard it and record what was removed. Raw SQL on a psycopg
+    # transaction the test rolls back; the summary is read on it before the rollback.
+    with worker_admin.transaction(force_rollback=True):
+        [(change_set_id,)] = worker_admin.execute(
+            OPEN_LISTS_INTERNAL.encode(), (lists_env.tenant_a, "list_change", "delete", HASH_ONE)
+        ).fetchall()
+        worker_admin.execute("DELETE FROM public.categories WHERE id = %s", (lists_env.category_a,))
+        removed = worker_admin.execute(
+            "SELECT entity_type, entity_id, action, old_value FROM public.change_summaries"
+            " WHERE change_set_id = %s",
+            (change_set_id,),
+        ).fetchall()
+    assert removed == [
+        (
+            "category",
+            lists_env.category_a,
+            "removed",
+            {"name_en": "GP & Community Services", "name_cy": None, "retired_at": None},
+        )
+    ]
+
+    # Outside any change set, the guard refuses the delete as it does any write.
+    with (
+        worker_admin.transaction(force_rollback=True),
+        pytest.raises(psycopg.errors.RaiseException) as delete_exc,
+    ):
+        worker_admin.execute("DELETE FROM public.families WHERE id = %s", (lists_env.family_a,))
+    assert delete_exc.value.diag.message_primary == "lists write requires an open change set"

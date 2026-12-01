@@ -470,8 +470,7 @@ interim only; the rest stands.
   2026-11-30, confirming STY-115 D6 and STY-116 D7 from the Round 1 security review): no
   HTTP write route, spreadsheet import or non-seeder job may write to `families`,
   `categories` or `roadmaps` until the `snapshots` table and commit-built snapshots land in
-  `EPC-026`, keeping pre-snapshot rows strictly to local seeded data. `STY-115`'s internal
-  `'lists'` routines accept only `list_change` and grant `EXECUTE` to no other role.
+  `EPC-026`, keeping pre-snapshot rows strictly to local seeded data.
 
 ## Consequences
 

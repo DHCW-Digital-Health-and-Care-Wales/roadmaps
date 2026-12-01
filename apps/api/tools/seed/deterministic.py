@@ -35,5 +35,5 @@ def hash_invitation_token(raw_token: str) -> bytes:
 
 
 def request_hash_for(seed: int, key: str) -> bytes:
-    """Returns a deterministic 32-byte SHA-256 request hash for a seeded access change set."""
+    """Returns a deterministic 32-byte SHA-256 request hash for a seeded change set."""
     return hashlib.sha256(f"roadmaps-seed:{seed}:request:{key}".encode()).digest()

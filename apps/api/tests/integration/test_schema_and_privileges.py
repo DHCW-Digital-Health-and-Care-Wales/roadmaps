@@ -181,8 +181,8 @@ INTERNAL_HISTORY_DEFINER_ROUTINES = frozenset(
     }
 )
 
-# Only the definer itself (and the seeder's superuser) opens a lists change set without a
-# person until snapshots land (ADR-015 _STY-115 and STY-116 amendments_, STY-115 D6).
+# No grant lets another role open or sign off a lists change set without a person until
+# snapshots land (STY-115 D7); a migration assuming the definer is held by review.
 INTERNAL_LISTS_ROUTINES = frozenset(
     {
         "open_lists_change_set_internal(uuid,text,text,uuid,text,text,bytea,text,uuid)",
@@ -406,6 +406,8 @@ def test_exact_privileges_and_definer_bounds_after_migration(
     worker_admin: psycopg.Connection,
 ) -> None:
     app_privs = _table_privileges(worker_admin, APP_ROLE)
+    # Every table has an entry, so a new table cannot go unasserted.
+    assert set(EXPECTED_APP_PRIVILEGES) == EXPECTED_TABLES
     for table, expected in EXPECTED_APP_PRIVILEGES.items():
         actual = app_privs.get(table, frozenset())
         assert actual == expected, f"roadmaps_app on {table}: {actual} != {expected}"

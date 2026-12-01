@@ -1,16 +1,19 @@
 # EPC-027: Editor roadmap editing on the API — wiring roadmaps, drafts and role-aware editing
 
-- **Status**: Active — first story (`STY-117`) grilled (2026-11-30); remaining read-only,
-  list, editing and history stories await grilling
-- **Progress**: 0 of 1 terminal; next selectable: `STY-117`
+- **Status**: Needs grilling — `STY-117` done (2026-12-01); the split and order of the
+  remaining read-only, list, editing and history stories wait on the owner (Owner
+  decisions waiting)
+- **Progress**: 1 of 1 terminal; next selectable: none until the remaining stories are
+  grilled
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019
 
 ## Summary
 
-During EPC-024 and EPC-025, the editor's optional API mode (`VITE_DATA_SOURCE=api`) runs
-sign-in, account management and tenant members/invitations against the API while its stub
-`ApiRoadmapRepository` rejects roadmap and list calls with a clear "not yet available"
-error. This epic incrementally replaces those stub methods as
+The editor's optional API mode (`VITE_DATA_SOURCE=api`) runs sign-in, account management
+and tenant members/invitations against the API. Its tenant-bound `ApiRoadmapRepository`
+lists the tenant's roadmaps (`STY-117`) and rejects every other roadmap and list call
+with a clear "not yet available" error. This epic incrementally replaces those stub
+methods as
 [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md) delivers endpoints, and
 introduces the new API-era editing experience: private server scratch, shared drafts,
 server-side three-way conflict review, co-lead assignments, read-only Views for Viewers
@@ -21,6 +24,7 @@ stays working until
 
 ## Owner decisions waiting
 
+- Story split and delivery order for the remaining `EPC-027` scope (Design below)
 - UX prototypes (`ux-prototypes`) for private scratch vs shared draft vs publish,
   roadmap assignments, retired roadmaps view, version history/restore and Viewer read-only
   states
@@ -43,13 +47,13 @@ Greenfield for the API-backed editor editing flows; audited on 2026-11-25:
 
 ## Design
 
-_Candidate scope for the remaining stories to be grilled (`STY-117` already covers
+_Candidate scope for the remaining stories to be grilled (`STY-117` covers
 tenant-bound `ApiRoadmapRepository.listRoadmaps` wiring and the full-stack seeded
 roadmaps journey):_
 
 1. **Incremental read wiring**: wire `ApiRoadmapRepository` list reads (families,
-   categories, organisations, tags) and roadmap list/detail reads, removing the stub
-   errors slice by slice.
+   categories, organisations, tags) and a roadmap's items, removing the stub errors
+   slice by slice.
 2. **Role-aware read-only & admin lists UI**: Viewer read-only mode across roadmaps and
    lists; Product Lead read-only Families page; Admin management of families, categories,
    organisations and retiring/reinstating tags.
@@ -71,9 +75,9 @@ keeping the Sheets adapter unaffected until
 
 ## Stories
 
-| ID                                                                           | Story                                                              | Area                               | Depends on                      | State |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------- | ------------------------------- | ----- |
-| [STY-117](STY-117-editor-api-roadmaps-list-wiring-and-full-stack-journey.md) | Editor API-mode roadmaps list wiring and full-stack seeded journey | Infrastructure + Features/UI + E2E | `STY-116`, `STY-107`, `STY-109` |       |
+| ID                                                                                                                                 | Story                                                              | Area                               | Depends on                      | State |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------- | ------------------------------- | ----- |
+| [STY-117](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-117-editor-api-roadmaps-list-wiring-and-full-stack-journey.md) | Editor API-mode roadmaps list wiring and full-stack seeded journey | Infrastructure + Features/UI + E2E | `STY-116`, `STY-107`, `STY-109` | ✅    |
 
 ## Sequencing
 

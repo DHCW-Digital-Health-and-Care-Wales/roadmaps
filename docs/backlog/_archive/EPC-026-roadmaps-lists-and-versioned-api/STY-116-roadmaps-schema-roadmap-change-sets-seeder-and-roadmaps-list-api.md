@@ -132,7 +132,7 @@ revision)` for `'roadmap'` change sets keeps one change set per revision of a ro
 ## Out of scope
 
 - `roadmap_items`, `tags`, `organisations`, join tables, `assignments`, `scratches`, `snapshots`, `publications` and retired-roadmaps read/write routes (later `EPC-026` stories; per `ADR-015` _STY-115 and STY-116 amendments_, `snapshots` must land before any write route or import, and `publications` will replace `roadmaps.published` across two releases per `ADR-017`).
-- Editor repository wiring and full-stack E2E ([STY-117](../../EPC-027-editor-roadmap-editing-on-the-api/STY-117-editor-api-roadmaps-list-wiring-and-full-stack-journey.md)).
+- Editor repository wiring and full-stack E2E ([STY-117](../EPC-027-editor-roadmap-editing-on-the-api/STY-117-editor-api-roadmaps-list-wiring-and-full-stack-journey.md)).
 - Aligning `/api/v1/me` `MeMembershipResponse` `nameEn`/`nameCy` to `LocalisedTextResponse` ([CHO-063](../../chores/CHO-063-align-me-membership-name-to-localised-text-object.md)).
 
 ## Delivery

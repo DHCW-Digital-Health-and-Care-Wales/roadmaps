@@ -1,7 +1,5 @@
+import { isHexColour } from "@/domain/roadmap/colour"
 import { cn } from "@/lib/utils"
-
-/** What the data source may hold in a roadmap's colour, once parsed (ADR-009). */
-const HEX_COLOUR = /^#[0-9a-f]{6}$/
 
 export interface RoadmapSwatchProps {
   /** The roadmap's own colour, `#rrggbb`; `null` shows a theme colour instead. */
@@ -15,7 +13,7 @@ export interface RoadmapSwatchProps {
  * spreadsheet and goes into a style.
  */
 export function RoadmapSwatch({ colour }: RoadmapSwatchProps) {
-  const own = colour !== null && HEX_COLOUR.test(colour)
+  const own = colour !== null && isHexColour(colour)
   return (
     <span
       aria-hidden="true"

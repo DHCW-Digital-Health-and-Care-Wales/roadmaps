@@ -32,6 +32,7 @@ import {
   discardOnSignOut,
   type HeldState,
 } from "@/features/roadmaps/editing/held-state"
+import type { RoadmapRepositoryFor } from "@/features/roadmaps/roadmap-repository-context"
 import {
   createInMemoryRoadmapRepository,
   type InMemoryRoadmapItems,
@@ -48,7 +49,10 @@ export interface TestServicesOptions {
   roadmaps?: readonly Roadmap[]
   /** Their items, by roadmap id; ignored when `repository` is given. */
   roadmapItems?: InMemoryRoadmapItems
+  /** The repository for every scope; ignored when `repositoryFor` is given. */
   repository?: RoadmapRepository
+  /** The repository for each scope, as API mode's composition gives it. */
+  repositoryFor?: RoadmapRepositoryFor
   /** The shell's version and feedback address. Defaults to version `test`, no address. */
   appInfo?: AppInfo
   /** Defaults to English. */
@@ -83,6 +87,7 @@ function createTestServices({
   roadmaps,
   roadmapItems,
   repository = createInMemoryRoadmapRepository(roadmaps, roadmapItems),
+  repositoryFor = () => repository,
   appInfo = { version: "test" },
   language,
 }: TestServicesOptions): TestServices {
@@ -115,7 +120,7 @@ function createTestServices({
       i18n,
       queryClient,
       authClient,
-      roadmapRepository: repository,
+      roadmapRepositoryFor: repositoryFor,
       heldState,
       appInfo,
     },

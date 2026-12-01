@@ -4,7 +4,8 @@
 - Date: 2026-11-10 (amended in STY-002: optional abort `signal`, contract test; STY-003: the
   `AuthClient` port in `domain/auth/`; STY-009: lint rules for `lib/`, `components/`, `i18n/`; ADR-009: the `Roadmap`
   shape and the roadmap list's source; ADR-011: `listRoadmapItems`, delivered in STY-020; ADR-012: a
-  write call, for STY-023; STY-040: a call that adds a roadmap; see below)
+  write call, for STY-023; STY-040: a call that adds a roadmap; STY-117: a repository per
+  scope; see below)
 
 ## Context
 
@@ -100,6 +101,16 @@ source with nothing usable to start a roadmap from rejects with `invalid-data`, 
 every other failure rejects as the reads do. The rules are the domain's
 (`domain/roadmap/short-name.ts`, `new-roadmap.ts`), shared by both repositories, and
 the contract test covers the call. The domain names no template, tab or row.
+
+### STY-117 amendment
+
+The provider holds a repository per scope rather than one repository (`STY-117` D1, the
+owner's): `app/` passes `roadmapRepositoryFor(tenantSlug)`, which in Sheets mode gives
+its one repository for every scope and in API mode one tenant-bound
+`ApiRoadmapRepository` per tenant, made once and kept, and none outside a tenant.
+`useRoadmapRepository()` reads the tab's scope, the one its query keys name, and is
+`null` where the scope has none, which disables reads. The port itself is unchanged, and
+features still never import `app/` or `infrastructure/`.
 
 ## Consequences
 

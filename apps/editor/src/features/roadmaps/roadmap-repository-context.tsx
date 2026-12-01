@@ -2,33 +2,52 @@ import { createContext, use, type ReactNode } from "react"
 
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 
-const RoadmapRepositoryContext = createContext<RoadmapRepository | null>(null)
+import { RoadmapScopeContext } from "./roadmap-scope"
+
+/**
+ * The roadmap repository for a scope (`RoadmapScopeContext`): Sheets mode's one whatever
+ * the scope, or, in API mode, the tenant's, and `null` outside any tenant (STY-117 D1).
+ * The same scope gives the same repository, so a query built from it is not rebuilt.
+ */
+export type RoadmapRepositoryFor = (
+  tenantSlug: string | null,
+) => RoadmapRepository | null
+
+const RoadmapRepositoryContext = createContext<RoadmapRepositoryFor | null>(
+  null,
+)
 
 export interface RoadmapRepositoryProviderProps {
-  /** Created by the composition root; tests pass an in-memory repository. */
-  repository: RoadmapRepository
+  /** Created by the composition root; tests pass an in-memory repository's. */
+  repositoryFor: RoadmapRepositoryFor
   children: ReactNode
 }
 
 export function RoadmapRepositoryProvider({
-  repository,
+  repositoryFor,
   children,
 }: RoadmapRepositoryProviderProps) {
   return (
-    <RoadmapRepositoryContext value={repository}>
+    <RoadmapRepositoryContext value={repositoryFor}>
       {children}
     </RoadmapRepositoryContext>
   )
 }
 
-/** The data source for roadmaps, without knowing which one it is (ADR-002). */
+/**
+ * The data source for the tab's roadmaps, without knowing which one it is (ADR-002): the
+ * one for the scope `useRoadmapKeys()` keys its reads under, so a tenant's data is read
+ * from that tenant and cached under it alone (ADR-019 Option 14). `null` when the scope
+ * has none, as API mode has outside any tenant: reads are then disabled
+ * (`useEnabledWhileConnected`).
+ */
 // eslint-disable-next-line react-refresh/only-export-components -- context and its hook belong together
-export function useRoadmapRepository(): RoadmapRepository {
-  const repository = use(RoadmapRepositoryContext)
-  if (!repository) {
+export function useRoadmapRepository(): RoadmapRepository | null {
+  const repositoryFor = use(RoadmapRepositoryContext)
+  if (!repositoryFor) {
     throw new Error(
       "useRoadmapRepository must be used within a RoadmapRepositoryProvider",
     )
   }
-  return repository
+  return repositoryFor(use(RoadmapScopeContext))
 }

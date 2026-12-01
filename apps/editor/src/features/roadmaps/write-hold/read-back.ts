@@ -76,7 +76,7 @@ async function fetchesSettled(queryClient: QueryClient, queryKey: QueryKey) {
  */
 export async function readNow(
   queryClient: QueryClient,
-  repository: RoadmapRepository,
+  repository: RoadmapRepository | null,
   keys: RoadmapKeys,
   reads: readonly HoldRead[],
 ): Promise<boolean> {
@@ -107,7 +107,7 @@ export async function readNow(
 
 function fetchRead(
   queryClient: QueryClient,
-  repository: RoadmapRepository,
+  repository: RoadmapRepository | null,
   keys: RoadmapKeys,
   read: HoldRead,
 ): Promise<unknown> {

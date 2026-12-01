@@ -9,6 +9,8 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import { authScopedQueryKey } from "@/features/auth/auth-scoped-queries"
 
+import { repositoryInScope } from "../repository-in-scope"
+
 /**
  * The root of a tenant's roadmap data: what the tenant's removal drops, and the prefix of
  * every key `roadmapKeysFor` builds for it (STY-109 D12).
@@ -18,8 +20,9 @@ export function tenantQueryKey(tenantSlug: string) {
 }
 
 /**
- * Query keys for roadmap data, under the API tenant they were read from, or none in
- * Sheets mode (`null`, which keeps the keys it always had). They extend the auth-scoped
+ * Query keys for roadmap data, under the API tenant they were read from, or none
+ * (`null`: Sheets mode, which keeps the keys it always had, or API mode outside a tenant,
+ * which reads nothing under them). They extend the auth-scoped
  * root, so disconnecting drops them (ADR-003), and a tenant's data never shows under
  * another tenant's address.
  */
@@ -69,46 +72,50 @@ export const JOIN_READ = { cancelRefetch: false } satisfies RefetchOptions
  * client's defaults; TanStack Query's abort signal cancels superseded requests.
  */
 export function roadmapListQueryOptions(
-  repository: RoadmapRepository,
+  repository: RoadmapRepository | null,
   keys: RoadmapKeys,
 ) {
   return queryOptions({
     queryKey: keys.list(),
-    queryFn: ({ signal }) => repository.listRoadmaps({ signal }),
+    queryFn: ({ signal }) =>
+      repositoryInScope(repository).listRoadmaps({ signal }),
   })
 }
 
 /** One roadmap's items, in source order; defaults as for the list. */
 export function roadmapItemsQueryOptions(
-  repository: RoadmapRepository,
+  repository: RoadmapRepository | null,
   keys: RoadmapKeys,
   roadmapId: string,
 ) {
   return queryOptions({
     queryKey: keys.items(roadmapId),
-    queryFn: ({ signal }) => repository.listRoadmapItems(roadmapId, { signal }),
+    queryFn: ({ signal }) =>
+      repositoryInScope(repository).listRoadmapItems(roadmapId, { signal }),
   })
 }
 
 /** The family list, in source order; `null` without one (ADR-013). Defaults as for the list. */
 export function familyListQueryOptions(
-  repository: RoadmapRepository,
+  repository: RoadmapRepository | null,
   keys: RoadmapKeys,
 ) {
   return queryOptions({
     queryKey: keys.families(),
-    queryFn: ({ signal }) => repository.listFamilies({ signal }),
+    queryFn: ({ signal }) =>
+      repositoryInScope(repository).listFamilies({ signal }),
   })
 }
 
 /** The category list, in source order; `null` without one (ADR-013). Defaults as for the list. */
 export function categoryListQueryOptions(
-  repository: RoadmapRepository,
+  repository: RoadmapRepository | null,
   keys: RoadmapKeys,
 ) {
   return queryOptions({
     queryKey: keys.categories(),
-    queryFn: ({ signal }) => repository.listCategories({ signal }),
+    queryFn: ({ signal }) =>
+      repositoryInScope(repository).listCategories({ signal }),
   })
 }
 
@@ -117,12 +124,13 @@ export function categoryListQueryOptions(
  * `sortOrganisations`. Defaults as for the list.
  */
 export function organisationListQueryOptions(
-  repository: RoadmapRepository,
+  repository: RoadmapRepository | null,
   keys: RoadmapKeys,
 ) {
   return queryOptions({
     queryKey: keys.organisations(),
-    queryFn: ({ signal }) => repository.listOrganisations({ signal }),
+    queryFn: ({ signal }) =>
+      repositoryInScope(repository).listOrganisations({ signal }),
   })
 }
 

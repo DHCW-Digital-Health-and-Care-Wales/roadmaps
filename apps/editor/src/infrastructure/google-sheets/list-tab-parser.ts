@@ -6,6 +6,7 @@
  */
 
 import type { Category } from "@/domain/roadmap/category"
+import { isHexColour } from "@/domain/roadmap/colour"
 import type { Family } from "@/domain/roadmap/family"
 import { nameKey } from "@/lib/text"
 
@@ -63,8 +64,6 @@ interface ListRow {
   skip(code: ListTabProblemCode, column: ListColumn): null
 }
 
-const HEX_COLOUR = /^#[0-9a-f]{6}$/
-
 /**
  * Parses the `Families` tab's rows, `null` when there is no such tab, into families.
  * Colours are lower case.
@@ -72,7 +71,7 @@ const HEX_COLOUR = /^#[0-9a-f]{6}$/
 export function parseFamilies(rows: Rows | null): ListTab<Family> {
   return parseListTab(rows, ["ID", "Name", "Colour"], (row) => {
     const colour = row.read("Colour").toLowerCase()
-    if (!HEX_COLOUR.test(colour)) return row.skip("invalid-colour", "Colour")
+    if (!isHexColour(colour)) return row.skip("invalid-colour", "Colour")
     return { id: row.id, name: row.name, colour }
   })
 }

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 
+import { repositoryInScope } from "../repository-in-scope"
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { useReadBackOrHold, writeAnswer } from "../write-hold/hold-after-write"
 import { useRoadmapKeys } from "../roadmap-scope"
@@ -21,7 +22,8 @@ export function useMatchRoadmap() {
   const keys = useRoadmapKeys()
   const readBackOrHold = useReadBackOrHold()
   return useMutation({
-    mutationFn: (loaded: Roadmap) => repository.matchRoadmapToLists(loaded),
+    mutationFn: (loaded: Roadmap) =>
+      repositoryInScope(repository).matchRoadmapToLists(loaded),
     retry: false,
     onSuccess: (outcome) => {
       if (outcome.status !== "changed") return

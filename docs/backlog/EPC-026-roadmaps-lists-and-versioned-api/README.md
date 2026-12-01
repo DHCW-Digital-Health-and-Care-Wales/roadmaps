@@ -10,8 +10,9 @@
 ## Summary
 
 EPC-024 and EPC-025 establish tenancy, sign-in, sessions, route authorisation,
-invitations and member management across the database, API and editor, while existing
-roadmap and family screens fail cleanly against a stub repository in API mode. This epic
+invitations and member management across the database, API and editor; in API mode the
+editor lists a tenant's roadmaps (`STY-117`) while its other roadmap and family screens
+fail cleanly against stub repository calls. This epic
 implements the roadmap domain in PostgreSQL and FastAPI (ADR-015): tenant-scoped lists
 (families, categories, tags, organisations), roadmaps, items, assignments, private
 scratches, shared drafts, three-way field merges, publications, immutable snapshots and

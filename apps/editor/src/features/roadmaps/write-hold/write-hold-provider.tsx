@@ -77,10 +77,11 @@ interface WriteHoldContentProps {
 function WriteHoldContent({ held, store }: WriteHoldContentProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  // Above the router, and so above `RoadmapScopeContext`: Sheets mode's repository and
+  // keys, and in API mode no repository, as the API serves no writes yet. A write the API
+  // serves needs the hold to carry its tenant, for that tenant's repository and keys
+  // (STY-109 and STY-117, Contract for dependents).
   const repository = useRoadmapRepository()
-  // Above the router, and so above `RoadmapScopeContext`: these are Sheets mode's keys
-  // even in API mode. Harmless while the API serves no writes; a tenant-bound repository
-  // needs the hold to carry its tenant (STY-109, Contract for dependents).
   const keys = useRoadmapKeys()
   const { mode, state, connect } = useAuth()
   const actionRef = useRef<HTMLButtonElement>(null)

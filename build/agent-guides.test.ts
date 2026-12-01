@@ -1,9 +1,14 @@
-import { existsSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { basename, dirname, extname, join } from "node:path"
 
 import { describe, expect, it } from "vitest"
 
-import { listRepositoryFiles, ROOT, SKIPPED_PROSE } from "./markdown-helpers.ts"
+import {
+  inCheckout,
+  listRepositoryFiles,
+  ROOT,
+  SKIPPED_PROSE,
+} from "./markdown-helpers.ts"
 
 /**
  * The root guide loads into every agent session, so its size is a budget and it holds
@@ -67,7 +72,7 @@ function citedRecordIds(path: string): string[] {
 }
 
 /**
- * Repo-root backticked paths in AGENTS.md files exist on disk. `markdown-links.test.ts`
+ * Repo-root backticked paths in AGENTS.md files exist in a checkout. `markdown-links.test.ts`
  * checks only Markdown links, which agent guides avoid in favour of plain code spans.
  * Incident: in November 2026 a review found broken/relative `fixtures/…` paths in
  * `apps/editor/tests/e2e/AGENTS.md` that looked like repo-root paths. Review by 2027-02-24.
@@ -189,6 +194,7 @@ function invocationPolicyMismatches(
 }
 
 const repositoryFiles = listRepositoryFiles()
+const isInCheckout = inCheckout(repositoryFiles)
 const guides = selectGuides(repositoryFiles)
 const agentsGuides = repositoryFiles.filter(
   (path) => basename(path) === "AGENTS.md",
@@ -312,11 +318,12 @@ describe("agent guides", () => {
 
   it.each(agentsGuides)("%s names only repo-root paths that exist", (path) => {
     const missing = repoRootPathsIn(read(path)).filter(
-      (target) => !existsSync(join(ROOT, target)),
+      (target) => !isInCheckout(target),
     )
     expect(
       missing,
-      `${path} cites a path that does not exist on disk: update or remove it.`,
+      `${path} cites a path that a checkout lacks (Git keeps no empty directory): ` +
+        "update or remove it.",
     ).toEqual([])
   })
 

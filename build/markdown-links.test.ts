@@ -6,7 +6,7 @@
  * one directory too high, caught only in review, and earlier moves had broken 14 links
  * in two delivery-run records. Review by February 2027 whether it has caught any since.
  */
-import { existsSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 
 import { describe, expect, it } from "vitest"
@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest"
 import {
   CODE_FENCE_SOURCE,
   HTML_COMMENT_SOURCE,
+  inCheckout,
   listRepositoryFiles,
   ROOT,
 } from "./markdown-helpers.ts"
@@ -117,11 +118,12 @@ describe("markdown links", () => {
 
   it("resolves every relative link to a file that exists", () => {
     const files = findMarkdown()
+    const isInCheckout = inCheckout(listRepositoryFiles())
     const broken = files
       .filter((path) => !EXEMPT_PATHS.has(path))
       .flatMap((path) =>
         relativeTargets(readFileSync(join(ROOT, path), "utf8"))
-          .filter((target) => !existsSync(join(ROOT, dirname(path), target)))
+          .filter((target) => !isInCheckout(join(dirname(path), target)))
           .map((target) => `${path} -> ${target}`),
       )
 

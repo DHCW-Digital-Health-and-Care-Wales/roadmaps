@@ -17,17 +17,18 @@
 
 Extends `STY-119`'s reusable Terraform modules to separate **`pre-prod`** and **`prod`**
 Google Cloud projects, introduces controlled promotion of immutable, provenance-verified
-container image digests across `dev` → `pre-prod` → `prod` with mandatory GCP-side IAM
-approval gates independent of GitHub, wires the DHCW Internal Google Workspace OAuth client
+container image digests across `dev` → `pre-prod` → `prod` with a mandatory GCP-side IAM
+approval gate, independent of GitHub, before every environment holding real data, wires the DHCW Internal Google Workspace OAuth client
 via Secret Manager, enables UK backups and point-in-time recovery with a recorded restore
 drill, and enforces the remaining project-hardening org policies. Strictly gated on Phase 1
 cyber security sign-off before any real data or Google Workspace OAuth credentials are
-provisioned.
+provisioned; real data also waits for `STY-122`'s retention purges,
+security-event export and alerting (epic Sequencing).
 
 ## Why this is a placeholder
 
 Promotes to `Needs grilling` once `dev` (`STY-119`) is proven, `STY-120`'s edge module is
-designed, and two owner decisions are ready:
+designed, and four owner decisions are ready:
 
 1. **Promotion topology under `constraints/iam.disableCrossProjectServiceAccountUsage` and
    trust-hierarchy isolation** (a `prod`-capable Cloud Deploy pipeline must **never** live
@@ -44,7 +45,17 @@ designed, and two owner decisions are ready:
    with a mandatory GCP-side manual approval gate, e.g. Cloud Build
    `approval_config.approval_required = true`, because an actor holding GitHub's ruleset
    bypass credential per `STY-087` D9 can push tags or create releases) versus manual Cloud
-   Deploy promotion (`gcloud deploy releases promote` with `requireApproval: true`).
+   Deploy promotion (`gcloud deploy releases promote` with `requireApproval: true`). A
+   GitHub tag or release trigger also publishes that project's ID on the repository's
+   public checks (`STY-119` Q4).
+3. **Who approves**: the approver on each real-data environment is a named principal
+   distinct from whoever merged or created the release, and no credential an agent session
+   can reach (`STY-087` D9) holds approver, trigger-edit, target-edit or deployer `actAs`
+   rights there, with an alert on any change to an approval setting or its IAM — or the
+   owner records the residual risk as accepted.
+4. **Real staff identities in `pre-prod`**: a production-grade pre-production environment
+   holding real identities (e.g. for the penetration test), or testing on `prod` before
+   cut-over; the local mock provider is never admitted on Cloud Run (ADR-018).
 
 ## Rough shape of the work
 
@@ -52,16 +63,27 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 
 - `infra/envs/pre-prod/` and `infra/envs/prod/` instantiating the shared Terraform modules
   (including `STY-120`'s custom domain, Load Balancer, Cloud Armor and CDN) with separate
-  remote state buckets, operator-run `terraform apply` (no auto-`apply` in `pre-prod` or
-  `prod`) and project-local user-managed service accounts whose `roles/iam.serviceAccountUser`
-  and Cloud Run deploy roles stay scoped per target resource/SA (excluding ADR-019 platform
-  operator jobs and `roadmaps_platform`/`roadmaps_purge`).
-- Enforced SLSA provenance verification (Binary Authorization or `slsa-verifier` pinned to
-  `DHCW-Digital-Health-and-Care-Wales/roadmaps`, `refs/heads/main`, the repo-tracked
-  `cloudbuild.yaml` `entryPoint` — rejecting inline build configs — and the trusted Cloud
-  Build trigger/project) before promoting any immutable image digest into `pre-prod` or
-  `prod`, running `api:migrate` per target environment before traffic shifts, and requiring
-  an independent GCP IAM approval gate before `prod` (and on any tag/release trigger).
+  remote state buckets, no auto-`apply` in `pre-prod` or `prod`, and project-local
+  user-managed service accounts whose `roles/iam.serviceAccountUser` and Cloud Run deploy
+  roles stay scoped per target resource/SA (excluding ADR-019 platform operator jobs and
+  the platform and purge SAs).
+- Bounded `terraform apply`: a dedicated infra-apply SA reached only by a just-in-time or
+  two-person grant, applying a reviewed saved plan from a commit on `main` (or in Cloud
+  Build behind the promotion approval gate), never a local working tree under a standing
+  personal credential; who can read and write each state bucket named, no secret value in
+  state, and an alert on IAM policy changes — or the residual risk recorded as
+  owner-accepted in `TM-63`.
+- Enforced SLSA provenance verification by a step of our own in the higher-trust project,
+  since Binary Authorization on Cloud Run offers attestor rules only and `slsa-verifier`
+  checks only source and builder for Cloud Build: it checks the signature and builder, then
+  asserts `buildConfigSource.repository` (`DHCW-Digital-Health-and-Care-Wales/roadmaps`),
+  `ref` (`refs/heads/main`), `path` (the repo-tracked `cloudbuild.yaml`, refusing inline
+  build configs), `triggerUri`, an allow-list of substitutions and that the commit is an
+  ancestor of `main`; Binary Authorization, if used, enforces a custom attestor only that
+  step signs. Proven by refusing a manual `--sha` trigger run and an inline-config build.
+  It runs before promoting any immutable image digest into `pre-prod` or `prod`, then
+  `api:migrate` runs per target environment before traffic shifts, behind the independent
+  GCP IAM approval gate before every environment holding real data.
 - Internal DHCW Google Workspace OAuth client (separate from ADR-003's Sheets client,
   redirect URIs for real environments only, never `localhost` in production), with the
   client secret stored in Secret Manager using per-secret IAM bindings (read only by the
@@ -71,6 +93,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   (ADR-015), customer-managed encryption key decision aligned with the data protection
   assessment, and a documented restore drill (since restore bypasses history immutability
   triggers).
-- Enforce `constraints/iam.disableServiceAccountKeyCreation` and UK-only
-  `constraints/gcp.resourceLocations` on `dev`, `pre-prod` and `prod`, plus budget alerts
+- Set `constraints/iam.disableServiceAccountKeyCreation` and UK-only
+  `constraints/gcp.resourceLocations` at project level on `dev`, `pre-prod` and `prod`,
+  whatever is inherited, plus budget alerts
   and image vulnerability scanning / SBOM attestation checks.

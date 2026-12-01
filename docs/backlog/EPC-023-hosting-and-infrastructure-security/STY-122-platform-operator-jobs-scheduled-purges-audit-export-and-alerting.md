@@ -15,11 +15,12 @@
 
 ## Summary
 
-Delivers the operational security controls required before production cut-over
+Delivers the operational security controls required before any environment holds real
+data and before production cut-over
 ([EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)):
-one-command Cloud Run Jobs for ADR-019 platform operations under a dedicated
-`roadmaps_platform` service account with just-in-time or two-person start rights,
-Cloud Scheduler jobs for ADR-018/ADR-015 retention purges under `roadmaps_purge`,
+one-command Cloud Run Jobs for ADR-019 platform operations under a dedicated platform
+service account with just-in-time or two-person start rights, Cloud Scheduler jobs for
+ADR-018/ADR-015 retention purges under the purge service account,
 retention-locked 2-year export of security events and Cloud Audit Logs (proving the
 `execution_id` → IAM principal join on a real job), hosted OpenTelemetry tracing with
 second-layer redaction, DHCW security alerting and `security.txt`.
@@ -43,8 +44,8 @@ settled and DHCW confirms:
 _Not acceptance criteria — candidate scope to grill once prerequisites settle:_
 
 - **Platform operator Cloud Run Jobs** (`create-tenant`, `invite-admin`, `disable-person`,
-  `remove-identity`) running under a dedicated `roadmaps_platform` SA with `roadmaps_platform`
-  IAM DB login (isolated from the app-deployer SA, which holds no Cloud Run or
+  `remove-identity`) running under a dedicated platform SA whose IAM DB login is granted
+  the `roadmaps_platform` caller role (isolated from the app-deployer SA, which holds no Cloud Run or
   `serviceAccountUser` rights on platform jobs); operators granted only job-execution rights
   with overrides via JIT/two-person approval, an alert on any modification to job
   definitions, and a written break-glass runbook.
@@ -56,7 +57,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   execution before real data (ADR-019 precondition).
 - **Scheduled retention jobs**: Cloud Scheduler triggering single-purpose Cloud Run Jobs
   (`roadmaps-purge-transactions`, `roadmaps-purge-sessions`, `roadmaps-purge-invitations`
-  and future scratch expiry) under the `roadmaps_purge` SA and IAM DB login.
+  and future scratch expiry) under the purge SA, whose IAM DB login is granted the
+  `roadmaps_purge` caller role.
 - **Security alerting**: log-based alerts for bursts of refused sign-ins, cross-tenant or
   policy refusals, mass session revocations, every `platform_audit_log` entry, Cloud Armor
   denials and 429 spikes.

@@ -1,7 +1,8 @@
 # STY-119: Terraform foundation and Cloud Build deployment pipeline for the dev environment
 
 - **Status**: Needs grilling — Cloud Build + Terraform chosen (owner, 2026-12-01); waiting
-  on Q1 (Phase 1 gate vs `dev`), Q2 (VPC) and Q3 (`terraform apply` boundary)
+  on Q1 (Phase 1 gate vs `dev`), Q2 (VPC), Q3 (`terraform apply` boundary) and Q4 (Cloud
+  Build data shared on public GitHub checks)
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -21,7 +22,7 @@ under separated user-managed service accounts with zero static keys while GitHub
 stays CI-only with no GCP credentials. Provisions Artifact Registry, private-IP Cloud SQL
 PostgreSQL 18 with IAM auth, the migration job, IAM-protected Cloud Run and a bootstrap
 runbook. Leaves custom domains and edge rate limits to `STY-120` and `pre-prod`/`prod`
-promotion to `STY-121`. Waiting on the owner's answers to Q1–Q3.
+promotion to `STY-121`. Waiting on the owner's answers to Q1–Q4.
 
 ## Scope
 
@@ -32,13 +33,17 @@ promotion to `STY-121`. Waiting on the owner's answers to Q1–Q3.
   VPC/Private Service Access (per `skipDefaultNetworkCreation` and `sql.restrictPublicIp`),
   Artifact Registry (`europe-west2`, `--immutable-tags`), Cloud SQL PostgreSQL 18 (private
   IP, SSL required, IAM DB auth, `bootstrap.sql` login wiring, hosted connector/wait
-  deadlines per ADR-017 `_CHO-049 amendments_`), separated user-managed service accounts
-  (builder SA, app-deployer SA, migration SA, API runtime SA), Cloud Run migration job
+  deadlines per ADR-017 _CHO-049 amendments_), separated user-managed service accounts
+  (builder SA, app-deployer SA, migration SA, API runtime SA; the migration and runtime
+  SAs' IAM database logins granted `bootstrap.sql`'s no-login caller roles
+  `roadmaps_migrator` and `roadmaps_app`), Cloud Run migration job
   (`api:migrate`), Cloud Run API+editor service (capped instances, `/ready` startup &
   readiness probes, VPC egress, IAM-only invoker under `allowedPolicyMemberDomains`),
   per-secret Secret Manager IAM bindings with Data Access audit logs enabled, and a
   two-stage Cloud Build automation for `dev` (a `^main$` GitHub push build trigger with no
   PR triggers on this public repository, followed by a separate post-build deploy stage).
+  Cloud Build step images are pinned by digest and Terraform providers by a committed
+  `.terraform.lock.hcl`, each with an update cooldown, as ADR-007 pins GitHub Actions.
 - **Two-stage Cloud Build / deploy pipeline**:
   1. **Build trigger** (`^main$` GitHub push, running as `builder SA` with zero Cloud
      Run/deploy or `serviceAccountUser` rights): builds `STY-118`'s image, runs image
@@ -48,20 +53,25 @@ promotion to `STY-121`. Waiting on the owner's answers to Q1–Q3.
      dedicated log bucket).
   2. **Deploy stage** (running as `app-deployer SA` with `roles/artifactregistry.reader`
      only — never `artifactregistry.writer` — plus per-resource Cloud Run deploy roles and
-     per-SA `roles/iam.serviceAccountUser` strictly on `roadmaps_app` and
-     `roadmaps_migrator`, never project-wide and never on `roadmaps_platform` or
-     `roadmaps_purge`): triggered after build completion (e.g. a Cloud Build Pub/Sub
-     trigger on `cloud-builds` filtered strictly to `status == SUCCESS` and the `^main$`
-     build trigger ID using a Terraform-managed deploy config, or Cloud Deploy targeting
-     `dev`) to run the `api:migrate` Cloud Run Job and deploy the exact immutable digest to
-     Cloud Run.
+     per-SA `roles/iam.serviceAccountUser` strictly on the API runtime and migration SAs,
+     never project-wide and never on the platform or purge SAs): triggered after build
+     completion (e.g. a Cloud Build Pub/Sub trigger on `cloud-builds` filtered strictly to
+     `status == SUCCESS` and the `^main$` build trigger ID using a Terraform-managed deploy
+     config, or Cloud Deploy targeting `dev`) to run the `api:migrate` Cloud Run Job and
+     deploy the exact immutable digest to Cloud Run. Because a manual trigger run can take
+     any `--branch`, `--sha` or `--tag`, the stage first checks the digest's provenance
+     names this repository, `refs/heads/main` and the repo-tracked build config.
 - **Runbook (`docs/operations/`)**: documents one-time project bootstrap, installing the
   Google Cloud Build GitHub App scoped strictly to
-  `DHCW-Digital-Health-and-Care-Wales/roadmaps` (never org-wide), narrowing
-  `gcp-sa-cloudbuild` from `roles/secretmanager.admin` to per-secret
-  `roles/secretmanager.secretAccessor` on the GitHub connection secret once setup completes,
-  running `bootstrap.sql` once under the Cloud SQL admin (with holder/audit details),
-  seeding fake data in `dev`, and accessing `dev` via `gcloud run services proxy` (or IAP).
+  `DHCW-Digital-Health-and-Care-Wales/roadmaps` (never org-wide), authorising the
+  connection with a robot GitHub account (the stored OAuth token is the authorising
+  user's) through the programmatic (`gcloud`/Terraform) flow, which grants
+  `gcp-sa-cloudbuild` only per-secret `roles/secretmanager.secretAccessor` on the GitHub
+  connection secret (never `roles/secretmanager.admin`), who can read or re-bind that
+  secret, running `bootstrap.sql` once under the Cloud SQL admin (with holder/audit
+  details), and accessing `dev` via `gcloud run services proxy` (or IAP). Hosted `dev` is
+  not seeded: the seeder's fail-closed guards (`STY-093` S4, D14) stay, and `dev` proves
+  startup, migrations, `/ready` and static asset/header serving.
 - **CI checks**: Terraform formatting (`terraform fmt -check`) and validation
   (`terraform validate`) in GitHub Actions without requiring GCP credentials.
 
@@ -74,7 +84,8 @@ promotion to `STY-121`. Waiting on the owner's answers to Q1–Q3.
 **Then** no GCP project IDs or numbers, folder IDs, billing IDs, cost codes, Workspace
 customer IDs, personal emails, unset org-policy inventories or service account keys appear
 in the repository
-**And** all environment-specific identifiers are supplied via variables/substitutions.
+**And** all environment-specific identifiers are supplied via variables/substitutions
+**And** what Cloud Build reports on GitHub's checks is only what the owner accepts in Q4.
 
 ### S2: One-time bootstrap provisions remote state, keyless user-managed service accounts and scoped GitHub connection secrets
 
@@ -86,7 +97,8 @@ and completes the Cloud Build 2nd gen GitHub connection
 **Then** the required GCP APIs are enabled, a versioned `europe-west2` GCS state bucket
 with uniform bucket-level access and public access prevention is created, least-privilege
 user-managed service accounts exist with zero service account keys created, the GitHub App
-is scoped solely to this repository, `gcp-sa-cloudbuild` holds only per-secret
+is scoped solely to this repository and authorised by a robot account, `gcp-sa-cloudbuild`
+holds only per-secret
 `roles/secretmanager.secretAccessor` on the GitHub connection secret (never project-wide
 `secretmanager.admin`), and Secret Manager Data Access audit logs are enabled.
 
@@ -103,9 +115,13 @@ provisioned cleanly
 **And** `builder SA` holds zero Cloud Run deploy or `serviceAccountUser` rights, while
 `app-deployer SA` holds `roles/artifactregistry.reader` only (no `artifactregistry.writer`),
 Cloud Run deploy roles per target resource and `roles/iam.serviceAccountUser` strictly on
-`roadmaps_app` and `roadmaps_migrator` (never project-wide and never on `roadmaps_platform`
-or `roadmaps_purge`)
-**And** no `allUsers` invoker binding is attempted (respecting `allowedPolicyMemberDomains`).
+the API runtime and migration SAs (never project-wide and never on the platform or purge
+SAs)
+**And** the `dev` service has no public endpoint: only NHS Wales (`wales.nhs.uk`)
+Workspace accounts granted `roles/run.invoker` reach it, the invoker check stays on
+(`invoker_iam_disabled = false`, `constraints/run.managed.requireInvokerIam` set at project
+level) and no `allUsers` or `allAuthenticatedUsers` binding exists, which a Terraform or CI
+check enforces (`allowedPolicyMemberDomains` bars only who may be granted access).
 
 ### S4: Merge to `main` builds and deploys `dev` in two isolated stages with no PR triggers on this public repository
 
@@ -118,7 +134,9 @@ GCP credentials) and the GitHub push trigger fires only on `^main$`
 `STY-118`'s image security checks, and exits with top-level `images:` +
 `requestedVerifyOption: VERIFIED` so Cloud Build publishes the immutable digest with signed
 SLSA provenance to Artifact Registry
-**And** Stage 2 runs separately under `app-deployer SA` after Stage 1 succeeds, runs the
+**And** Stage 2 runs separately under `app-deployer SA` after Stage 1 succeeds, refuses a
+digest whose provenance does not name this repository, `refs/heads/main` and the
+repo-tracked build config, runs the
 `api:migrate` Cloud Run Job before traffic shifts, and deploys that exact immutable digest
 to the Cloud Run service revision with `/ready` passing.
 
@@ -146,7 +164,7 @@ run and pass with zero GCP credentials in GitHub Actions.
   (_EPC-024 amendments_) and
   [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §5
   (`RR-09`) and §7 currently state that owner-recorded Phase 1 cyber security sign-off
-  gates _"any hosted deployment of the API in any environment (non-production included)"_.
+  gates _"any hosted deployment of the API in any environment"_, non-production included.
   `Phase 1` is still `Pending`.
   - (a) **Amend ADR-018 (alongside owner-only updates to `identity-threat-model.md` §5 `RR-09` and §7) so an isolated, IAM/IAP-gated `dev` project holding fake data only (zero real staff identities, no Google Workspace OAuth client) may deploy ahead of Phase 1 sign-off, enforced by a Terraform/CI check barring public ingress and real OIDC credentials on `dev`, while keeping real data, Google Workspace OAuth and `pre-prod`/`prod` strictly gated on Phase 1** (recommended if you want `dev` live immediately to prove Terraform + Cloud Build) — unblocks `dev` deployment now without putting real personal data or public attack surface online.
   - (b) **Keep the gate as written** — write and validate `infra/` and Cloud Build configs in PRs now, and wait to apply/deploy the API to `dev` until Phase 1 is signed off in §7.
@@ -162,6 +180,12 @@ run and pass with zero GCP credentials in GitHub Actions.
   `prod`.)
   - (a) **Operator-run Terraform (`plan` and `apply` by an authorised engineer via `gcloud`), while Cloud Build automates app image build, migration job and Cloud Run deploy on `^main$`** (recommended) — keeps CI's builder and app-deployer SAs narrowly scoped with zero project IAM-write or infrastructure-admin permissions.
   - (b) **Cloud Build runs `terraform apply` on `^main$` in `dev` only, using a separate infra-apply SA (never on PRs and never in `pre-prod`/`prod`)** — automates `dev` infra updates on merge, at the cost of granting an automated `dev` build SA broad infra/IAM write permissions in `dev`.
+  - Either way, real-data projects bound `terraform apply` as the [epic](README.md#projects-ci-and-deployment-owner-chose-cloud-build--cloud-deploy-2026-12-01) sets (`STY-121`).
+- **Q4**: A Cloud Build GitHub trigger sends GitHub the project ID and trigger name (and build
+  logs, if enabled) for its checks, which anyone can read on this public repository, and
+  enabling that data sharing cannot be undone. This is the one exception to S1.
+  - (a) **Accept it for `dev`** (recommended) — neutral trigger names and build logs never sent; the `dev` project ID is the only identifier published, unless `STY-121` chooses a GitHub tag or release trigger for `pre-prod`/`prod`, which would publish that project's ID too.
+  - (b) **Use a trigger path that reports nothing to GitHub** — e.g. a Pub/Sub or webhook trigger, at the cost of more setup and no build status on the commit.
 
 ## Decisions
 
@@ -183,11 +207,11 @@ run and pass with zero GCP credentials in GitHub Actions.
     `iam.allowedPolicyMemberDomains` are enforced.
   - Connecting Cloud Build (2nd gen) to `DHCW-Digital-Health-and-Care-Wales/roadmaps`
     requires installing/approving the official **Google Cloud Build** GitHub App scoped
-    solely to this repository (needs a GitHub org admin), which stores an OAuth token in
-    Secret Manager.
+    solely to this repository (needs a GitHub org admin), which stores the authorising
+    GitHub user's OAuth token in Secret Manager.
   - Because `dev` has `allowedPolicyMemberDomains` enforced (no `allUsers`), `dev` Cloud Run
     is accessed by DHCW developers via `gcloud run services proxy` or IAP.
-  - `ADR-017` `_CHO-049 amendments_` hands off hosted Cloud SQL connector choice and
+  - `ADR-017` _CHO-049 amendments_ hands off hosted Cloud SQL connector choice and
     connection/wait deadlines (TCP vs Unix socket) to `EPC-023`.
   - Under `STY-118` Q1(a) and `STY-119` Q1(a), grilling must align fake-data `dev`'s startup
     configuration with `apps/api/src/roadmaps_api/settings.py` `strict_mode` (which

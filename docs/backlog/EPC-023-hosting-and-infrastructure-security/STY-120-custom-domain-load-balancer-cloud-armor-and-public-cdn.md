@@ -23,7 +23,7 @@ load balancer.
 
 ## Why this is a placeholder
 
-Three external inputs must be confirmed before grilling scenarios:
+Four inputs must be confirmed before grilling scenarios:
 
 1. **Custom domain & DNS ownership**: the registrable domain or subdomain for the editor
    and public read API, who controls its DNS (CAA records, DNSSEC, certificate validation),
@@ -39,6 +39,9 @@ Three external inputs must be confirmed before grilling scenarios:
    proportionate for this JSON API alongside per-address rate limits (note: concrete
    rate-limit thresholds stay in DHCW's private governance record and untracked runtime
    config, never in this public repository).
+4. **Where the edge is first proven**: `dev` has no load balancer and `pre-prod` arrives in
+   `STY-121`, which depends on this story, so the owner chooses whether this story applies
+   the edge to fake-data `dev` or creates `pre-prod` (holding no real data) to prove it.
 
 ## Rough shape of the work
 

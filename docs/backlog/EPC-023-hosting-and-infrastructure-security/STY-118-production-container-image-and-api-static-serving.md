@@ -26,7 +26,8 @@ to `STY-119`. Waiting on the owner's answers to Q1 and Q2.
 
 - **Container build**: multi-stage Dockerfile building the API-mode editor static bundle and
   installing `apps/api` without `[dependency-groups].dev` and without `apps/api/tools/`,
-  running as an unprivileged non-root user.
+  running as an unprivileged non-root user, with base images pinned by digest and an update
+  cooldown, as ADR-007 pins GitHub Actions.
 - **API static serving & host routing (`apps/api`)**: serves the built editor files and
   ADR-020's document headers on the editor host (for non-`/api/v1/*`, `/health`, `/ready`
   paths) while preserving ADR-019's fail-closed `verify_app_routes` startup check so static

@@ -7,7 +7,7 @@
 - **Depends on**: none
 - **Binding ADRs**: ADR-018 (_The API runs the sign-in_, _The sign-in transaction_, _Sessions_), ADR-020
 - **Suggested model**: Opus — security-sensitive cookie-attribute boundary that must fail closed outside local HTTP loopback
-- **Delivered**: _(add on delivery)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/389
 
 ## Summary
 

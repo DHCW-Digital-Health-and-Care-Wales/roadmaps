@@ -93,31 +93,38 @@ class CallbackQuery(ApiRequestModel):
     error: str | None = None
 
 
-def _write_host_cookie(
+def _write_auth_cookie(
+    request: Request,
     response: Response,
     *,
     name: str,
     value: str,
-    samesite: Literal["lax", "strict"],
     max_age: int | None = None,
 ) -> None:
+    """Writes the session cookie or a transaction cookie with the attributes ADR-018 sets.
+
+    The session cookie is `Strict`; a transaction cookie is `Lax`, since the provider's
+    cross-site redirect back must carry it.
+    """
+    state = request.app.state
     response.set_cookie(
         key=name,
         value=value,
         max_age=max_age,
         path="/",
-        secure=True,
+        # Decided with the name's `__Host-` prefix, by one rule in `Settings` (CHO-067).
+        secure=state.cookie_secure,
         httponly=True,
-        samesite=samesite,
+        samesite="strict" if name == state.session_cookie_name else "lax",
     )
 
 
 def _clear_session_cookie(request: Request, response: Response) -> None:
-    _write_host_cookie(
+    _write_auth_cookie(
+        request,
         response,
         name=request.app.state.session_cookie_name,
         value="",
-        samesite="strict",
         max_age=0,
     )
 
@@ -131,11 +138,11 @@ def sign_in_start(
 ) -> SignInStartResponse:
     """Starts an OIDC sign-in transaction, sets its cookie and returns the provider URL."""
     started = auth.start_sign_in(provider=body.provider, return_path=body.return_path)
-    _write_host_cookie(
+    _write_auth_cookie(
+        request,
         response,
         name=request.app.state.format_transaction_cookie_name(started.transaction_id),
         value=started.cookie_token,
-        samesite="lax",
         max_age=TRANSACTION_TTL_SECONDS,
     )
     return SignInStartResponse(authorization_url=started.authorization_url)
@@ -173,20 +180,20 @@ def sign_in_callback(
     )
     redirect = RedirectResponse(url=outcome.redirect_url, status_code=302)
     if outcome.consumed_transaction_id is not None:
-        _write_host_cookie(
+        _write_auth_cookie(
+            request,
             redirect,
             name=request.app.state.format_transaction_cookie_name(outcome.consumed_transaction_id),
             value="",
-            samesite="lax",
             max_age=0,
         )
     if outcome.session_token is not None:
         # No Expires / Max-Age attribute (ADR-018 _Sessions_).
-        _write_host_cookie(
+        _write_auth_cookie(
+            request,
             redirect,
             name=request.app.state.session_cookie_name,
             value=outcome.session_token,
-            samesite="strict",
         )
     return redirect
 

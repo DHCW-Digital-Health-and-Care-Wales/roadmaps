@@ -81,6 +81,8 @@ from tools.seed.personas import (
 )
 
 # An Entra tenant's issuer, which bars a person holding it from signing in with Google.
+# Transaction cookies ride the provider's cross-site redirect back; session cookies never do.
+AUTH_SAMESITE = {"-tx-": "lax", "session": "strict"}
 ENTRA_ISSUER = "https://login.microsoftonline.com/11111111-1111-1111-1111-111111111111/v2.0"
 
 
@@ -342,6 +344,24 @@ def _drive_mock_sign_in(
     )
 
 
+def _assert_auth_cookies(headers: httpx2.Headers, *, secure: bool) -> None:
+    """Every auth `Set-Cookie` carries `__Host-` and `Secure` together, or neither (CHO-067)."""
+    set_cookies = _parse_set_cookies(headers)
+    assert set_cookies
+    for name, header in set_cookies.items():
+        attributes = {
+            part.strip().split("=", 1)[0].lower(): part.strip().partition("=")[2]
+            for part in header.split(";")[1:]
+        }
+        assert name.startswith("__Host-") is secure, header
+        assert ("secure" in attributes) is secure, header
+        assert "httponly" in attributes, header
+        assert attributes["path"] == "/", header
+        assert "domain" not in attributes, header
+        [expected] = [same for kind, same in AUTH_SAMESITE.items() if kind in name]
+        assert attributes["samesite"].lower() == expected, header
+
+
 def _assert_cookie_attributes(tx_header: str, sess_header: str) -> None:
     assert tx_header.startswith("__Host-tx-")
     assert "HttpOnly" in tx_header
@@ -382,6 +402,9 @@ def test_full_sign_in_refreshes_identity_sets_strict_cookies_and_serves_me(
         [tx_cookie_header] = list(res.start_cookies.values())
         cb_cookies = _parse_set_cookies(res.callback.headers)
         _assert_cookie_attributes(tx_cookie_header, cb_cookies["__Host-session"])
+        # The callback both clears the transaction cookie and sets the session cookie.
+        assert len(cb_cookies) == 2
+        _assert_auth_cookies(res.callback.headers, secure=True)
         assert res.session_token is not None
         assert res.code is not None
 
@@ -443,10 +466,10 @@ def test_full_sign_in_refreshes_identity_sets_strict_cookies_and_serves_me(
     assert signed_in_events[0]["provider"] == "local_mock"
 
 
-def test_local_mode_cookies_carry_editor_origin_port_and_ignore_host_headers(
+def test_local_http_loopback_cookies_drop_secure_and_host_prefix_and_carry_the_port(
     auth_env: _AuthEnv,
 ) -> None:
-    _seed_auth_world(auth_env.worker_database)
+    world = _seed_auth_world(auth_env.worker_database)
     app = auth_env.make_app(
         environment=Environment.LOCAL,
         editor_origin="http://localhost:21640",
@@ -468,20 +491,44 @@ def test_local_mode_cookies_carry_editor_origin_port_and_ignore_host_headers(
             "http://localhost:21640/api/v1/auth/callback/local_mock"
         ]
         [tx_name] = list(_parse_set_cookies(start.headers))
-        assert tx_name.startswith("__Host-21640-tx-")
+        assert tx_name.startswith("roadmaps-21640-tx-")
+        _assert_auth_cookies(start.headers, secure=False)
 
         res = _drive_mock_sign_in(
-            client, "dhcw_admin_primary", session_cookie_name="__Host-21640-session"
+            client, "dhcw_admin_primary", session_cookie_name="roadmaps-21640-session"
         )
         assert res.callback.status_code == 302
         assert res.callback.headers["location"] == "http://localhost:21640/#/auth/callback"
         assert res.session_token is not None
+        cb_cookies = _parse_set_cookies(res.callback.headers)
+        assert len(cb_cookies) == 2
+        assert "Max-Age=0" in next(h for n, h in cb_cookies.items() if "-tx-" in n)
+        session_header = cb_cookies["roadmaps-21640-session"]
+        assert "Max-Age=" not in session_header
+        assert "Expires=" not in session_header
+        _assert_auth_cookies(res.callback.headers, secure=False)
         assert (
             client.get(
-                "/api/v1/me", headers=_with_cookie("__Host-21640-session", res.session_token)
+                "/api/v1/me", headers=_with_cookie("roadmaps-21640-session", res.session_token)
             ).status_code
             == 200
         )
+
+        second = _drive_mock_sign_in(
+            client, "dhcw_admin_primary", session_cookie_name="roadmaps-21640-session"
+        )
+        assert second.session_token is not None
+        signed_in = {**SAME_ORIGIN_HEADERS, PERSON_ASSERTION_HEADER: str(world.admin_id)}
+        for path, token in (
+            ("/api/v1/auth/sign-out", res.session_token),
+            ("/api/v1/auth/sign-out-all", second.session_token),
+        ):
+            out = client.post(
+                path, headers=_with_cookie("roadmaps-21640-session", token, signed_in)
+            )
+            assert out.status_code == 200
+            assert "Max-Age=0" in _parse_set_cookies(out.headers)["roadmaps-21640-session"]
+            _assert_auth_cookies(out.headers, secure=False)
 
 
 def test_sign_in_start_rejects_disabled_provider_unreachable_provider_and_bad_requests(
@@ -1064,6 +1111,7 @@ def test_sign_out_sign_out_all_and_person_disable_revoke_sessions(auth_env: _Aut
         assert so.status_code == 200
         assert "clear-site-data" not in so.headers
         assert "Max-Age=0" in _parse_set_cookies(so.headers)["__Host-session"]
+        _assert_auth_cookies(so.headers, secure=True)
         assert (
             client.get("/api/v1/me", headers=_with_cookie("__Host-session", "token-s1")).status_code
             == 401
@@ -1083,6 +1131,7 @@ def test_sign_out_sign_out_all_and_person_disable_revoke_sessions(auth_env: _Aut
             ),
         )
         assert soa.status_code == 200
+        _assert_auth_cookies(soa.headers, secure=True)
         for tok in ("token-s2", "token-s3"):
             assert (
                 client.get("/api/v1/me", headers=_with_cookie("__Host-session", tok)).status_code

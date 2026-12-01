@@ -119,7 +119,7 @@ def _allows_activity_update(request: Request) -> bool:
 
 
 def get_current_principal(request: Request) -> AuthenticatedPrincipal:
-    """Authenticates the caller's `__Host-` session cookie via `SessionService` (D11-D12)."""
+    """Authenticates the caller's session cookie via `SessionService` (D11-D12)."""
     cookie_name: str = request.app.state.session_cookie_name
     raw_token = request.cookies.get(cookie_name)
     if not raw_token:

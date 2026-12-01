@@ -82,6 +82,7 @@ def create_app(settings: Settings, *, span_exporter: SpanExporter | None = None)
     app.state.engine = engine
     app.state.sessions = create_sessions(engine)
     app.state.editor_origin = settings.editor_origin
+    app.state.cookie_secure = settings.cookie_secure
     app.state.session_cookie_name = settings.session_cookie_name
     app.state.transaction_cookie_prefix = settings.transaction_cookie_prefix
     app.state.format_transaction_cookie_name = settings.transaction_cookie_name

@@ -64,8 +64,10 @@ promotion to `STY-121`. Waiting on the owner's answers to Q1–Q4.
 - **Runbook (`docs/operations/`)**: documents one-time project bootstrap, installing the
   Google Cloud Build GitHub App scoped strictly to
   `DHCW-Digital-Health-and-Care-Wales/roadmaps` (never org-wide), authorising the
-  connection with a robot GitHub account (the stored OAuth token is the authorising
-  user's) through the programmatic (`gcloud`/Terraform) flow, which grants
+  connection through the programmatic (`gcloud`/Terraform) flow with a robot GitHub
+  account's classic personal access token, bounded as the epic's Design 2 sets (least
+  repository role, never a bypass actor, expiry and rotation, created out of band so it
+  never enters Terraform state, an alert on reads outside Cloud Build), the flow granting
   `gcp-sa-cloudbuild` only per-secret `roles/secretmanager.secretAccessor` on the GitHub
   connection secret (never `roles/secretmanager.admin`), who can read or re-bind that
   secret, running `bootstrap.sql` once under the Cloud SQL admin (with holder/audit
@@ -97,8 +99,8 @@ and completes the Cloud Build 2nd gen GitHub connection
 **Then** the required GCP APIs are enabled, a versioned `europe-west2` GCS state bucket
 with uniform bucket-level access and public access prevention is created, least-privilege
 user-managed service accounts exist with zero service account keys created, the GitHub App
-is scoped solely to this repository and authorised by a robot account, `gcp-sa-cloudbuild`
-holds only per-secret
+is scoped solely to this repository and authorised by a robot account whose classic token
+has an expiry and never enters Terraform state, `gcp-sa-cloudbuild` holds only per-secret
 `roles/secretmanager.secretAccessor` on the GitHub connection secret (never project-wide
 `secretmanager.admin`), and Secret Manager Data Access audit logs are enabled.
 
@@ -119,9 +121,11 @@ the API runtime and migration SAs (never project-wide and never on the platform 
 SAs)
 **And** the `dev` service has no public endpoint: only NHS Wales (`wales.nhs.uk`)
 Workspace accounts granted `roles/run.invoker` reach it, the invoker check stays on
-(`invoker_iam_disabled = false`, `constraints/run.managed.requireInvokerIam` set at project
-level) and no `allUsers` or `allAuthenticatedUsers` binding exists, which a Terraform or CI
-check enforces (`allowedPolicyMemberDomains` bars only who may be granted access).
+(`invoker_iam_disabled = false`, and `constraints/run.managed.requireInvokerIam` enforced by
+DHCW's organisation-policy administrators, which the stack reads and fails closed on) and no
+`allUsers` or `allAuthenticatedUsers` binding (nor, with IAP, any IAP accessor outside that
+organisation) exists, which a Terraform or CI check enforces (`allowedPolicyMemberDomains`
+bars only who may be granted access).
 
 ### S4: Merge to `main` builds and deploys `dev` in two isolated stages with no PR triggers on this public repository
 
@@ -151,7 +155,7 @@ run and pass with zero GCP credentials in GitHub Actions.
 
 - GitHub Actions CI checks (`terraform fmt -check`, `terraform validate`, plus static
   policy/security lint such as `tflint` or `checkov` if agreed during grilling).
-- Observed run on the DHCW `dev` GCP project proving bootstrap, narrowed Secret Manager IAM
+- Observed run on the DHCW `dev` GCP project proving bootstrap, per-secret Secret Manager IAM
   on `gcp-sa-cloudbuild`, `terraform apply`, `^main$` build trigger + post-build deploy
   stage execution, `VERIFIED` SLSA provenance on the published digest, negative IAM proofs
   (`builder SA` cannot deploy Cloud Run; `app-deployer SA` cannot push to Artifact
@@ -207,8 +211,9 @@ run and pass with zero GCP credentials in GitHub Actions.
     `iam.allowedPolicyMemberDomains` are enforced.
   - Connecting Cloud Build (2nd gen) to `DHCW-Digital-Health-and-Care-Wales/roadmaps`
     requires installing/approving the official **Google Cloud Build** GitHub App scoped
-    solely to this repository (needs a GitHub org admin), which stores the authorising
-    GitHub user's OAuth token in Secret Manager.
+    solely to this repository (needs a GitHub org admin); the programmatic flow stores a
+    classic personal access token (`repo`, `read:user`, `read:org`; fine-grained tokens are
+    not supported) in Secret Manager.
   - Because `dev` has `allowedPolicyMemberDomains` enforced (no `allUsers`), `dev` Cloud Run
     is accessed by DHCW developers via `gcloud run services proxy` or IAP.
   - `ADR-017` _CHO-049 amendments_ hands off hosted Cloud SQL connector choice and

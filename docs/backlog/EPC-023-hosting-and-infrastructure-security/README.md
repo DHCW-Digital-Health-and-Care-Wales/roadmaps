@@ -53,8 +53,9 @@ address for the editor.
   — Whether to accept Cloud Build reporting the `dev` project ID and trigger name on this
   public repository's GitHub checks, or use a trigger path that reports nothing to GitHub
 - [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) — Where the
-  edge is first applied and proven (fake-data `dev`, or `pre-prod` before it holds real data),
-  since `dev` otherwise has no load balancer and `pre-prod` arrives in `STY-121`
+  edge is first applied and proven (fake-data `dev`, keeping its no-public-endpoint rule, or
+  `pre-prod` before it holds real data), since `dev` otherwise has no load balancer and
+  `pre-prod` arrives in `STY-121`
 - [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) — The
   editor's custom domain, who owns its DNS, and DHCW's pattern for public/unauthenticated
   Cloud Run backends under `constraints/iam.allowedPolicyMemberDomains`
@@ -99,9 +100,13 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   Deploy**, **Artifact Registry**, **Cloud Run** and **private-IP Cloud SQL** are all
   permitted without requiring an organisation-policy exception.
 - Exported static service account JSON keys are rejected for this repository's security
-  posture; Cloud Build + Cloud Deploy keeps CI/CD 100% keyless, and each environment's
-  stack sets `constraints/iam.disableServiceAccountKeyCreation` and UK-only
-  `constraints/gcp.resourceLocations` at project level, whatever it inherits.
+  posture; Cloud Build + Cloud Deploy holds no service account key, and its one stored
+  credential is the GitHub connection's token (Design 2). Every environment has
+  `constraints/iam.disableServiceAccountKeyCreation` and UK-only
+  `constraints/gcp.resourceLocations` enforced, whatever it inherits: each set by DHCW's
+  organisation-policy administrators as recorded runbook steps (setting one needs an
+  organisation-level role no project identity holds), and each stack reads the effective
+  policy and fails closed when it is not enforced.
 
 ### F2 — User-managed service accounts and project-local SA attachment are enforced
 
@@ -188,8 +193,9 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      it, through GCP IAM (`gcloud run services proxy`) or IAP. `allowedPolicyMemberDomains`
      bars granting access to anyone else (F4); the `dev` stack also keeps the invoker check
      on (`invoker_iam_disabled = false`, with `constraints/run.managed.requireInvokerIam`
-     set at project level, whatever is inherited), binds no `allUsers` or
-     `allAuthenticatedUsers`, and a check fails the change otherwise (`STY-119` S3).
+     enforced like the other constraints, Design 2), binds no `allUsers` or
+     `allAuthenticatedUsers` (nor, if IAP is used, any IAP accessor outside that
+     organisation), and a check fails the change otherwise (`STY-119` S3).
    - **`pre-prod`**: production's controls behind the custom domain, HTTPS Load Balancer
      and Cloud Armor (ADR-020); real staff identities and DHCW Google Workspace sign-in only
      if the owner chooses it (`STY-121`), and then gated on Phase 1 cyber security sign-off;
@@ -219,13 +225,14 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
         `roles/artifactregistry.writer`.
      2. **Deploy stage** (running as a separate **app-deployer SA** holding
         `roles/artifactregistry.reader` only — never `artifactregistry.writer` — plus
-        per-resource Cloud Run deploy roles and per-SA `roles/iam.serviceAccountUser`
-        strictly on the API runtime and migration SAs, never project-wide and never on the
-        platform or purge SAs): triggered after build completion (e.g. a Cloud Build
-        Pub/Sub trigger on `cloud-builds` filtered strictly to `status == SUCCESS` and the
-        `^main$` build trigger ID using a Terraform-managed deploy config, or Cloud Deploy
-        targeting `dev`) to run the `api:migrate` Cloud Run Job and deploy the exact
-        immutable digest. A trigger ID does not prove the ref, since a manual trigger run
+        per-resource Cloud Run deploy roles, read access to the image's provenance
+        (`roles/containeranalysis.occurrences.viewer`) and per-SA
+        `roles/iam.serviceAccountUser` strictly on the API runtime and migration SAs, never
+        project-wide and never on the platform or purge SAs): triggered after build
+        completion (e.g. a Cloud Build Pub/Sub trigger on `cloud-builds` filtered strictly
+        to `status == SUCCESS` and the `^main$` build trigger ID using a Terraform-managed
+        deploy config, or Cloud Deploy targeting `dev`) to run the `api:migrate` Cloud Run
+        Job and deploy the exact immutable digest. A trigger ID does not prove the ref, since a manual trigger run
         can take any `--branch`, `--sha` or `--tag`, so the stage first checks the digest's
         provenance names this repository, `refs/heads/main` and the repo-tracked build
         config.
@@ -249,22 +256,33 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
    - **An independent approval gate before every environment holding real data**, `pre-prod`
      included and in every promotion topology: the approver is a named principal distinct
      from whoever merged or created the release; no credential an agent session can reach
-     (`STY-087` D9: agent sessions hold the ruleset bypass credential) holds approver,
-     trigger-edit, target-edit or deployer `actAs` rights on a real-data project; and any
-     change to an approval setting or its IAM raises an alert — or the owner records the
-     residual risk as accepted (`STY-121`).
-   - **Secret Manager isolation for Cloud Build 2nd gen**: the stored GitHub OAuth token is
-     the authorising GitHub user's, so a robot account, never a person's own, authorises
-     the connection; the programmatic (`gcloud`/Terraform) connection flow grants
-     `gcp-sa-cloudbuild` only per-secret `roles/secretmanager.secretAccessor` on that
-     connection secret, never `roles/secretmanager.admin`; the runbook names who can read
-     or re-bind the secret, and Secret Manager Data Access audit logs are on from
-     `STY-119`.
+     (`STY-087` D9: agent sessions hold the ruleset bypass credential) can cause, approve
+     or grant itself a deploy or IAM change on a real-data project (approver, trigger- or
+     target-edit, project IAM admin or owner, token-creator or `actAs` on any deploy,
+     runtime, migration or infra-apply SA, direct Cloud Run deploy, or requesting and
+     approving its own just-in-time grant); and any change to an approval setting or its
+     IAM raises an alert — or the owner records the residual risk as accepted in `STY-121`'s
+     Decisions and `TM-63`.
+   - **The GitHub connection's token**: the programmatic (`gcloud`/Terraform) connection
+     flow stores a classic GitHub personal access token (`repo`, `read:user`, `read:org`;
+     Cloud Build does not take fine-grained tokens), and `repo` is full access to the
+     repository, so it is bounded: a robot account, never a person's own, holding the least
+     repository role that keeps the connection working (proven at bootstrap), never a
+     ruleset bypass actor and on no other repository; custody of its password, 2FA and
+     recovery named; the token given an expiry and a rotation runbook; its value created
+     out of band, never in Terraform state; `gcp-sa-cloudbuild` granted only per-secret
+     `roles/secretmanager.secretAccessor` on that secret, never `roles/secretmanager.admin`;
+     the runbook naming who can read or re-bind it; Secret Manager Data Access audit logs
+     on from `STY-119`, with an alert on any read of the secret outside Cloud Build.
    - **Zero service account keys**: every identity is an explicit user-managed Service
      Account inside its own project (F2), and
      `constraints/iam.disableServiceAccountKeyCreation` plus UK-only
-     `constraints/gcp.resourceLocations` are set at project level in every environment,
-     whatever is inherited.
+     `constraints/gcp.resourceLocations` (and, in `dev`,
+     `constraints/run.managed.requireInvokerIam`) are enforced in every environment,
+     whatever is inherited: each set by DHCW's organisation-policy administrators as a
+     recorded runbook step, since setting one needs an organisation-level role no project
+     identity holds, and each stack reads the effective policy and fails closed when it is
+     not enforced, with an alert on any organisation-policy change for the project.
 3. **Terraform infrastructure as code (`infra/`)** (F2, F3):
    - Reusable Terraform modules under `infra/modules/` with per-environment root stacks
      (`infra/envs/dev/`, later `pre-prod/` and `prod/`) and a minimal one-time
@@ -286,7 +304,8 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
    - Multi-stage minimal non-root image carrying both the API and the editor's production
      build (ADR-020), scanned with SBOM and build provenance attested; base images and Cloud
      Build step images pinned by digest and Terraform providers by a committed lock file,
-     each with an update cooldown, as ADR-007 pins GitHub Actions.
+     each with an update cooldown, as ADR-007 pins GitHub Actions (Dependabot does not read
+     `cloudbuild.yaml`, so its step images need their own update check).
    - Installs without `[dependency-groups].dev`, excludes `apps/api/tools/`, proves
      `import faker`, `import tools.seed` and `import tools.mock_oidc` fail in the built
      image, and runs ADR-018's test proving the image refuses any non-HTTPS or loopback
@@ -364,7 +383,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   `execution_id` joins to the invoking IAM principal (demonstrated on a real job before
   real data); alert on any change to a job definition; written break-glass procedure.
 - **Scheduled jobs**: Cloud Scheduler starts the API's retention purge jobs (transactions,
-  sessions, invitations, ADR-018) and scratch expiry (ADR-015) under `roadmaps_purge`.
+  sessions, invitations, ADR-018) and scratch expiry (ADR-015) under the purge SA.
 - **Security alerting & assurance**: alerts on bursts of refused sign-ins, cross-tenant or
   policy refusals, mass session revocations, any `platform_audit_log` entry, Cloud Armor
   denials and 429 spikes, routed to DHCW security monitoring; `security.txt` and
@@ -456,7 +475,9 @@ flowchart LR
   Workspace sign-in in any environment require the custom domain, HTTPS Load Balancer and
   Cloud Armor (`STY-120`, ADR-020), owner-recorded Phase 1 cyber security sign-off
   (`STY-102` §7), and `STY-122`'s retention purges, security-event export and alerting
-  running in that environment (ADR-018).
+  running in that environment (ADR-018). So `STY-121` proves everything short of a real
+  sign-in, and the first real Google Workspace sign-in in an environment is proven in
+  `STY-122`, once those run there.
 - **`STY-122` before real data and production cut-over**: carries a cross-epic hard dependency on
   `STY-104` ([EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md), platform
   operator CLI), and delivers ADR-019's audited platform operator jobs, scheduled retention

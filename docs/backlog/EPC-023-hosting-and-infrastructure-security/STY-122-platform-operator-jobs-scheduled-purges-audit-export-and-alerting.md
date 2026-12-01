@@ -62,6 +62,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **Security alerting**: log-based alerts for bursts of refused sign-ins, cross-tenant or
   policy refusals, mass session revocations, every `platform_audit_log` entry, Cloud Armor
   denials and 429 spikes.
+- **First real sign-in**: once purges, export and alerting run in an environment, prove
+  the first real DHCW Google Workspace sign-in there (`STY-121` stops short of it).
 - **Hosted tracing, `security.txt` and threat-model promotion**: configure OTel export and
   collector-side redaction, publish `security.txt`, and promote every verified
   `Mitigated by design` infrastructure row in

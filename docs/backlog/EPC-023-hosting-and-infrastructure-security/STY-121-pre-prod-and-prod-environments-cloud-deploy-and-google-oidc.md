@@ -18,12 +18,14 @@
 Extends `STY-119`'s reusable Terraform modules to separate **`pre-prod`** and **`prod`**
 Google Cloud projects, introduces controlled promotion of immutable, provenance-verified
 container image digests across `dev` → `pre-prod` → `prod` with a mandatory GCP-side IAM
-approval gate, independent of GitHub, before every environment holding real data, wires the DHCW Internal Google Workspace OAuth client
+approval gate, independent of GitHub, before every environment holding real data, wires
+the DHCW Internal Google Workspace OAuth client
 via Secret Manager, enables UK backups and point-in-time recovery with a recorded restore
-drill, and enforces the remaining project-hardening org policies. Strictly gated on Phase 1
-cyber security sign-off before any real data or Google Workspace OAuth credentials are
-provisioned; real data also waits for `STY-122`'s retention purges,
-security-event export and alerting (epic Sequencing).
+drill, and has the project-hardening org policies enforced in both projects. Strictly
+gated on Phase 1 cyber security sign-off before any real data or Google Workspace OAuth
+credentials are provisioned; real data also waits for `STY-122`'s retention purges,
+security-event export and alerting (epic Sequencing), so the first real sign-in is proven
+in `STY-122`, not here.
 
 ## Why this is a placeholder
 
@@ -50,9 +52,10 @@ designed, and four owner decisions are ready:
    public checks (`STY-119` Q4).
 3. **Who approves**: the approver on each real-data environment is a named principal
    distinct from whoever merged or created the release, and no credential an agent session
-   can reach (`STY-087` D9) holds approver, trigger-edit, target-edit or deployer `actAs`
-   rights there, with an alert on any change to an approval setting or its IAM — or the
-   owner records the residual risk as accepted.
+   can reach (`STY-087` D9) can cause, approve or grant itself a deploy or IAM change there
+   (the epic's Design 2 lists the rights), with an alert on any change to an approval
+   setting or its IAM — or the owner records the residual risk as accepted in Decisions
+   and `TM-63`.
 4. **Real staff identities in `pre-prod`**: a production-grade pre-production environment
    holding real identities (e.g. for the penetration test), or testing on `prod` before
    cut-over; the local mock provider is never admitted on Cloud Run (ADR-018).

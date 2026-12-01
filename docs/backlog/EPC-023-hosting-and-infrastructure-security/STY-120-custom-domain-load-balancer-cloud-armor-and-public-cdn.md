@@ -42,6 +42,9 @@ Four inputs must be confirmed before grilling scenarios:
 4. **Where the edge is first proven**: `dev` has no load balancer and `pre-prod` arrives in
    `STY-121`, which depends on this story, so the owner chooses whether this story applies
    the edge to fake-data `dev` or creates `pre-prod` (holding no real data) to prove it.
+   On `dev` the edge keeps its no-public-endpoint rule (IAP at the load balancer, the
+   invoker check on), so it cannot prove the public read or anonymous rate limits; on
+   `pre-prod`, Phase 1 sign-off comes before its first exposure.
 
 ## Rough shape of the work
 

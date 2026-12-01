@@ -161,7 +161,9 @@ EXPECTED_APP_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
     ("categories", "UPDATE"): frozenset({"name_en", "name_cy", "retired_at", "updated_at"}),
     # The revision is the change set's to move (STY-116 D6), the keys never change.
     ("roadmaps", "INSERT"): ROADMAP_COLUMNS,
-    ("roadmaps", "UPDATE"): ROADMAP_COLUMNS - {"id", "tenant_id", "created_at", "revision"},
+    # A slug and short name never change (ADR-015 _Names stay reserved_, STY-116 D10).
+    ("roadmaps", "UPDATE"): ROADMAP_COLUMNS
+    - {"id", "tenant_id", "created_at", "revision", "slug", "short_name"},
 }
 
 EXPECTED_HISTORY_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
@@ -225,7 +227,7 @@ INTERNAL_HISTORY_DEFINER_ROUTINES = frozenset(
 )
 
 # No grant lets another role open or sign off a lists or roadmap change set without a
-# person until snapshots land (STY-115 D7, STY-116 S2); a migration assuming the definer
+# person until snapshots land (STY-115 D7, STY-116 D8); a migration assuming the definer
 # is held by review.
 UNGRANTED_INTERNAL_ROUTINES = frozenset(
     {

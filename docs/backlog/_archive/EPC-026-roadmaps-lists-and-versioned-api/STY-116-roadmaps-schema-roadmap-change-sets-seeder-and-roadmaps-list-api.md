@@ -109,6 +109,17 @@ API database schema, ORM model, `roadmap`-scope change-set and roadmaps read rep
   row, as `tenant_scopes`' do, because the internal routines run without a tenant
   setting; each routine names the tenant and roadmap it locks. The definer's grants are
   `SELECT (id, tenant_id, revision)` and `UPDATE (revision)` only.
+- **D10** (agent, 2026-12-01, round 1 security review): `roadmaps_app`'s `UPDATE` on
+  `roadmaps` also leaves out `slug` and `short_name`, narrowing D6, since a short name is
+  not editable and a past address never shows another product (`ADR-015` _Names stay
+  reserved_). A story that makes them editable reserves the old ones first.
+- **D11** (agent, 2026-12-01, round 1 correctness and security reviews): opens on one
+  roadmap queue on a transaction-scoped advisory lock keyed by its tenant and id, which a
+  new roadmap has before its row exists. Signing off refuses a change set whose roadmap
+  is not at its revision, and a unique index on `change_sets (tenant_id, scope_id,
+revision)` for `'roadmap'` change sets keeps one change set per revision of a roadmap.
+  A create's change set must therefore insert its roadmap, and a retry of its key replays
+  it.
 
 ## Starting point
 
@@ -128,11 +139,13 @@ API database schema, ORM model, `roadmap`-scope change-set and roadmaps read rep
 ### Departures
 
 - **Test order** (agent): the database, route and seeder tests were written before the
-  code they test and observed failing first: against the base schema with no `0005`
-  revision (5 failed, 7 errors), against an app with no roadmaps route (the route test
-  and 4 authorisation sweeps failed), and against a seeder with no roadmaps (3 failed).
-  The `Roadmap` model, the seed factories and `RoadmapChangeSetRepository`, which those
-  tests import, were drafted first.
+  code they test and observed failing first, as were the round 1 review fixes' tests. The
+  `Roadmap` model, the seed factories and `RoadmapChangeSetRepository`, which those tests
+  import, were drafted first.
+- **The path parameter in the contract** (agent): a tenant route's policy reads
+  `{tenantSlug}` from the request, so FastAPI did not declare it and the generated
+  request type took no path. `apps/api/src/roadmaps_api/openapi.py` now declares each
+  path template parameter an operation lacks, leaving authorisation as it was.
 - **`wire.py` existed** (agent, routine path drift): `LocalisedTextResponse` was added to
   the existing `apps/api/src/roadmaps_api/wire.py`, beside `ApiRequestModel` and
   `ApiResponseModel`.
@@ -155,11 +168,12 @@ kind=…)` shares the open, sign-off and summary reads with the access and lists
 - `RoadmapChangeSetRepository(session, tenant_id, roadmap_id=…, kind="save" | "retire")`
   (`apps/api/src/roadmaps_api/repositories/change_set.py`) opens and signs off a person's
   change set on one roadmap. A new roadmap's id is chosen before its change set opens,
-  and the roadmap is inserted at the change set's revision, 1. Opening on an existing
-  roadmap locks its row and moves `revision` on in the database, so a `Roadmap` loaded
-  before it holds the old value; the ORM's update leaves the column alone.
+  and the roadmap is inserted at the change set's revision, 1; sign-off refuses the
+  change set otherwise (D11). Opening on an existing roadmap locks its row and moves
+  `revision` on in the database, so a `Roadmap` loaded before it holds the old value; the
+  ORM's update leaves the column alone. `slug` and `short_name` never change (D10).
 - `tools.seed.system_roadmap_change_set`, `person_roadmap_change_set`, `create_roadmap`
-  and `tests/seeding.py`'s `roadmap` write roadmaps through the real routines. The seeded
+  and `tests/seeding.py`'s `roadmap` and `roadmap_change_set` write roadmaps through the real routines. The seeded
   roadmaps are in `apps/api/tools/seed/roadmaps.py` (`TENANT_ROADMAPS`): `dhcw` has 6
   active and `welsh-patient-administration` retired, and `cwm-aur` has 3 active and
   `paper-referrals` retired.
@@ -168,10 +182,10 @@ kind=…)` shares the open, sign-off and summary reads with the access and lists
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| S1       | `apps/api/tests/integration/test_roadmap_change_sets.py` (`test_roadmaps_table_holds_the_story_s_columns_and_no_colour`, `test_slugs_stay_reserved_and_lists_belong_to_the_roadmap_s_tenant`, `test_rls_isolates_tenants_and_the_app_cannot_delete_rekey_or_forge`); `test_schema_and_privileges.py` (`test_check_constraints_reject_invalid_values`'s roadmap cases, `test_expected_tables_keys_timestamps_composite_fks_and_no_native_enums`, `test_every_table_except_alembic_version_has_forced_rls_and_a_policy`, `test_exact_privileges_and_definer_bounds_after_migration`); `test_migrations.py` (the models match the migrations) |
-| S2       | `test_roadmap_change_sets.py` (`test_open_write_sign_off_moves_the_roadmap_s_revision_and_records_summaries`, `test_guard_refuses_writes_outside_an_open_change_set_on_the_roadmap`, observed failing when the guard's revision check was removed; `test_idempotency_replays_the_first_result_and_refuses_any_mismatch`, `test_routines_refuse_bad_input_with_static_messages`, `test_a_delete_in_a_roadmap_change_set_records_a_removed_summary`); `test_schema_and_privileges.py` (`_assert_public_routines`, the definer's column grants and policies)                                                                                  |
-| S3       | `apps/api/tests/integration/test_seed.py` (`test_seed_writes_each_tenant_s_bilingual_roadmaps_through_roadmap_change_sets`, `test_repeated_runs_are_deterministic_and_alternate_seed_varies_generated_data`, `test_seeded_rows_satisfy_app_rls_isolation`)                                                                                                                                                                                                                                                                                                                                                                                 |
-| S4       | `apps/api/tests/integration/test_roadmaps_list.py` (`test_a_member_lists_the_tenant_s_active_roadmaps_in_the_wire_contract`, observed failing when the repository's `retired_at IS NULL` filter was removed; `test_an_unknown_tenant_answers_not_found`)                                                                                                                                                                                                                                                                                                                                                                                   |
-| S5       | `apps/api/tests/integration/test_authorisation.py` (`CALL_SPECS` entry driving the role-by-route matrix, cross-tenant sweep and read-only `GET` suite); `pnpm api:openapi:check` and `pnpm api-types:check`                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1       | `apps/api/tests/integration/test_roadmap_change_sets.py` (`test_roadmaps_table_holds_the_story_s_columns_and_no_colour`, `test_slugs_stay_reserved_and_lists_belong_to_the_roadmap_s_tenant`, `test_rls_isolates_tenants_and_the_app_cannot_delete_rekey_or_forge`); `test_schema_and_privileges.py` (`test_check_constraints_reject_invalid_values`'s roadmap cases, `test_expected_tables_keys_timestamps_composite_fks_and_no_native_enums`, `test_every_table_except_alembic_version_has_forced_rls_and_a_policy`, `test_exact_privileges_and_definer_bounds_after_migration`); `test_migrations.py` (the models match the migrations)                                                             |
+| S2       | `test_roadmap_change_sets.py` (`test_open_write_sign_off_moves_the_roadmap_s_revision_and_records_summaries`, `test_guard_refuses_writes_outside_an_open_change_set_on_the_roadmap`, observed failing when the guard's revision check was removed; `test_idempotency_replays_the_first_result_and_refuses_any_mismatch`, `test_routines_refuse_bad_input_with_static_messages`, `test_a_delete_in_a_roadmap_change_set_records_a_removed_summary`, `test_opens_on_one_new_roadmap_queue_and_its_revision_is_never_reused`, `test_a_change_set_signs_off_only_with_its_roadmap_at_its_revision`); `test_schema_and_privileges.py` (`_assert_public_routines`, the definer's column grants and policies) |
+| S3       | `apps/api/tests/integration/test_seed.py` (`test_seed_writes_each_tenant_s_bilingual_roadmaps_through_roadmap_change_sets`, `test_repeated_runs_are_deterministic_and_alternate_seed_varies_generated_data`, `test_seeded_rows_satisfy_app_rls_isolation`)                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| S4       | `apps/api/tests/integration/test_roadmaps_list.py` (`test_a_member_lists_the_tenant_s_active_roadmaps_in_the_wire_contract`, observed failing when the repository's `retired_at IS NULL` filter was removed; `test_an_unknown_tenant_answers_not_found`, the unknown slug on this route)                                                                                                                                                                                                                                                                                                                                                                                                               |
+| S5       | `apps/api/tests/integration/test_authorisation.py` (`CALL_SPECS` entry driving the role-by-route matrix, cross-tenant sweep and read-only `GET` suite); `test_roadmaps_list.py` (`test_an_unknown_tenant_answers_not_found`); `apps/api/tests/test_openapi.py` (`test_every_path_template_parameter_is_declared_on_each_operation`); `pnpm api:openapi:check` and `pnpm api-types:check`                                                                                                                                                                                                                                                                                                               |

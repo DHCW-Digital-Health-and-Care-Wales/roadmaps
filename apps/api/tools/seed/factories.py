@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from functools import partial
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import TextClause, text
@@ -52,6 +53,9 @@ from roadmaps_api.services.sessions import hash_token
 from tools.seed.deterministic import hash_invitation_token, request_hash_for
 from tools.seed.personas import LOCAL_MOCK_ISSUER, TenantSpec
 
+# The kinds a `'system'` roadmap change set takes until snapshots land (STY-116 D8).
+type SystemRoadmapChangeKind = Literal["import", "save", "retire"]
+
 
 @dataclass(frozen=True)
 class _InternalRoutines:
@@ -61,33 +65,30 @@ class _InternalRoutines:
     sign_off: TextClause
 
 
-_OPEN_ACCESS_INTERNAL = text(
-    "SELECT change_set_id FROM public.open_access_change_set_internal("
-    " :tenant_id, 'access_change', 'system', NULL, 'seed',"
-    " :idempotency_key, :request_hash, :note, NULL)"
+_ACCESS_INTERNAL = _InternalRoutines(
+    open=text(
+        "SELECT change_set_id FROM public.open_access_change_set_internal("
+        " :tenant_id, 'access_change', 'system', NULL, 'seed',"
+        " :idempotency_key, :request_hash, :note, NULL)"
+    ),
+    sign_off=text("SELECT public.sign_off_access_change_set_internal(:tenant_id, :change_set_id)"),
 )
-_SIGN_OFF_ACCESS_INTERNAL = text(
-    "SELECT public.sign_off_access_change_set_internal(:tenant_id, :change_set_id)"
+_LISTS_INTERNAL = _InternalRoutines(
+    open=text(
+        "SELECT change_set_id FROM public.open_lists_change_set_internal("
+        " :tenant_id, 'list_change', 'system', NULL, 'seed',"
+        " :idempotency_key, :request_hash, :note, NULL)"
+    ),
+    sign_off=text("SELECT public.sign_off_lists_change_set_internal(:tenant_id, :change_set_id)"),
 )
-_OPEN_LISTS_INTERNAL = text(
-    "SELECT change_set_id FROM public.open_lists_change_set_internal("
-    " :tenant_id, 'list_change', 'system', NULL, 'seed',"
-    " :idempotency_key, :request_hash, :note, NULL)"
+_ROADMAP_INTERNAL = _InternalRoutines(
+    open=text(
+        "SELECT change_set_id FROM public.open_roadmap_change_set_internal("
+        " :tenant_id, :roadmap_id, :kind, 'system', NULL, 'seed',"
+        " :idempotency_key, :request_hash, :note, NULL)"
+    ),
+    sign_off=text("SELECT public.sign_off_roadmap_change_set_internal(:tenant_id, :change_set_id)"),
 )
-_SIGN_OFF_LISTS_INTERNAL = text(
-    "SELECT public.sign_off_lists_change_set_internal(:tenant_id, :change_set_id)"
-)
-_OPEN_ROADMAP_INTERNAL = text(
-    "SELECT change_set_id FROM public.open_roadmap_change_set_internal("
-    " :tenant_id, :roadmap_id, :kind, 'system', NULL, 'seed',"
-    " :idempotency_key, :request_hash, :note, NULL)"
-)
-_SIGN_OFF_ROADMAP_INTERNAL = text(
-    "SELECT public.sign_off_roadmap_change_set_internal(:tenant_id, :change_set_id)"
-)
-_ACCESS_INTERNAL = _InternalRoutines(_OPEN_ACCESS_INTERNAL, _SIGN_OFF_ACCESS_INTERNAL)
-_LISTS_INTERNAL = _InternalRoutines(_OPEN_LISTS_INTERNAL, _SIGN_OFF_LISTS_INTERNAL)
-_ROADMAP_INTERNAL = _InternalRoutines(_OPEN_ROADMAP_INTERNAL, _SIGN_OFF_ROADMAP_INTERNAL)
 _GET_LOCAL_CONFIG = text("SELECT current_setting(:setting, true)")
 _SET_LOCAL_CONFIG = text("SELECT set_config(:setting, :value, true)")
 
@@ -320,7 +321,7 @@ def system_roadmap_change_set(
     roadmap_id: UUID,
     request: ChangeSetRequest,
     *,
-    kind: str = "import",
+    kind: SystemRoadmapChangeKind = "import",
 ) -> Generator[UUID]:
     """Opens and signs off an internal `'system'` (`'seed'`) change set on one roadmap."""
     with _system_change_set(
@@ -339,7 +340,7 @@ def _person_change_set(
     tenant_id: UUID,
     person_id: UUID,
     request: ChangeSetRequest,
-    repository: Callable[[Session], ChangeSetRepository],
+    repo: ChangeSetRepository,
 ) -> Generator[UUID]:
     prior_tenant = str(
         session.execute(_GET_LOCAL_CONFIG, {"setting": TENANT_SETTING}).scalar() or ""
@@ -349,7 +350,6 @@ def _person_change_set(
     )
     _set_local_settings(session, str(tenant_id), str(person_id))
     try:
-        repo = repository(session)
         opened = repo.open(
             idempotency_key=request.idempotency_key,
             request_hash=request.request_hash,
@@ -380,7 +380,7 @@ def person_access_change_set(
         tenant_id,
         person_id,
         request,
-        lambda s: AccessChangeSetRepository(s, tenant_id),
+        AccessChangeSetRepository(session, tenant_id),
     ) as change_set_id:
         yield change_set_id
 
@@ -405,7 +405,7 @@ def person_roadmap_change_set(  # noqa: PLR0913 - the roadmap and its kind besid
         tenant_id,
         person_id,
         request,
-        lambda s: RoadmapChangeSetRepository(s, tenant_id, roadmap_id=roadmap_id, kind=kind),
+        RoadmapChangeSetRepository(session, tenant_id, roadmap_id=roadmap_id, kind=kind),
     ) as change_set_id:
         yield change_set_id
 

@@ -428,7 +428,9 @@ export type GetMeApiV1MeGetResponse = GetMeApiV1MeGetResponses[keyof GetMeApiV1M
 
 export type ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetData = {
     body?: never;
-    path?: never;
+    path: {
+        tenantSlug: string;
+    };
     query?: never;
     url: '/api/v1/tenants/{tenantSlug}/roadmaps';
 };

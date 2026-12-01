@@ -490,6 +490,15 @@ class ChangeSet(Base):
         CheckConstraint("note IS NULL OR btrim(note) <> ''", name="note_non_blank"),
         Index("ix_change_sets_opened_xid", "opened_xid"),
         Index("ix_change_sets_tenant_id_scope_revision", "tenant_id", "scope", "revision"),
+        # One change set per revision of a roadmap (STY-116 D11).
+        Index(
+            "uq_change_sets_roadmap_revision",
+            "tenant_id",
+            "scope_id",
+            "revision",
+            unique=True,
+            postgresql_where=text("scope = 'roadmap'"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=UUIDV7_DEFAULT)
@@ -696,9 +705,10 @@ class Roadmap(Base):
     """A tenant's roadmap, with its family's colour and no colour of its own (STY-116 D3).
 
     A roadmap is retired, never deleted; its slug stays reserved within its tenant across
-    active and retired roadmaps. `revision` is written only by the `'roadmap'` change set
-    that opens on it (STY-116 D6). `published` is interim until `publications` lands
-    (ADR-015 _STY-115 and STY-116 amendments_).
+    active and retired roadmaps, and neither it nor the short name changes (STY-116 D10).
+    `revision` is written only by the `'roadmap'` change set that opens on it (STY-116 D6).
+    `published` is interim until `publications` lands (ADR-015 _STY-115 and STY-116
+    amendments_).
     """
 
     __tablename__ = "roadmaps"

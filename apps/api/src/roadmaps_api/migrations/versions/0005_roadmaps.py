@@ -5,16 +5,19 @@ and category belong to its tenant through composite foreign keys, its slug stays
 reserved within its tenant across active and retired roadmaps, Welsh text needs its
 English, and it holds no colour of its own (D3) and an interim `published` flag (D2).
 `roadmaps_app` holds `SELECT`, `INSERT` and a column-scoped `UPDATE` that leaves out the
-keys, `created_at` and `revision` (D6).
+keys, `created_at` and `revision` (D6), and the slug and short name, which never change
+(D10).
 
 Installs the `roadmaps_history_definer` `SECURITY DEFINER` routines that open and sign
 off a `'roadmap'` change set on one roadmap, guard every roadmap write and record its
-change summaries. Opening locks an existing roadmap's row and moves its revision on, the
-definer holding `UPDATE` on that column alone; the guard refuses a row whose revision is
-not its change set's (D6). A person saves or retires; the internal routines, which grant
-`EXECUTE` to no other role, also import. Until `snapshots` lands, no route, import, job
-or data fix writes roadmaps (ADR-015 _STY-115 and STY-116 amendments_, D7); that rule is
-held by review.
+change summaries. Opening takes a lock on the roadmap's id, so opens on one roadmap queue
+even before it exists, then locks an existing roadmap's row and moves its revision on,
+the definer holding `UPDATE` on that column alone. The guard refuses a row whose revision
+is not its change set's (D6), sign-off refuses a change set whose roadmap is not at its
+revision, and no two change sets on one roadmap share a revision (D11). A person saves or
+retires; the internal routines, which grant `EXECUTE` to no other role, also import.
+Until `snapshots` lands, no route, import, job or data fix writes roadmaps (ADR-015
+_STY-115 and STY-116 amendments_, D7); that rule is held by review.
 """
 
 from collections.abc import Sequence
@@ -33,10 +36,9 @@ depends_on: str | Sequence[str] | None = None
 UUIDV7 = sa.text("uuidv7()")
 NOW = sa.text("now()")
 OPTIONAL_BILINGUAL_FIELDS = ("status_label", "vision", "service_description")
-# Every column but the keys, `created_at` and the definer's `revision` (D6).
+# Every column but the keys, `created_at`, the definer's `revision` (D6) and the slug and
+# short name, which never change (ADR-015 _Names stay reserved_, D10).
 APP_UPDATABLE_COLUMNS = (
-    "short_name",
-    "slug",
     "title_en",
     "title_cy",
     "published",
@@ -152,6 +154,14 @@ def _enable_rls_and_grant() -> None:
         "GRANT SELECT (id, tenant_id, revision) ON public.roadmaps TO roadmaps_history_definer"
     )
     op.execute("GRANT UPDATE (revision) ON public.roadmaps TO roadmaps_history_definer")
+    # One change set per revision of a roadmap, whoever writes it (D11).
+    op.create_index(
+        "uq_change_sets_roadmap_revision",
+        "change_sets",
+        ["tenant_id", "scope_id", "revision"],
+        unique=True,
+        postgresql_where=sa.text("scope = 'roadmap'"),
+    )
 
 
 def _create_open_routines() -> None:
@@ -232,7 +242,11 @@ def _create_open_routines() -> None:
                     USING ERRCODE = 'P0001';
             END IF;
 
-            -- A roadmap's row is its scope's lock; a new roadmap starts from revision 0.
+            -- Opens on one roadmap queue on its id, which a new roadmap has before its row
+            -- (D11); then its row is its scope's lock, and a new roadmap starts from 0.
+            PERFORM pg_advisory_xact_lock(
+                hashtextextended('roadmap:' || p_tenant_id::text || ':' || p_roadmap_id::text, 0)
+            );
             SELECT r.revision INTO v_base_revision
             FROM public.roadmaps AS r
             WHERE r.tenant_id = p_tenant_id AND r.id = p_roadmap_id
@@ -400,6 +414,18 @@ def _create_sign_off_routines() -> None:
                     USING ERRCODE = 'P0001';
             END IF;
 
+            -- Every signed-off change set leaves its roadmap at its revision (D11).
+            IF NOT EXISTS (
+                SELECT 1
+                FROM public.change_sets AS cs
+                JOIN public.roadmaps AS r
+                  ON r.tenant_id = cs.tenant_id AND r.id = cs.scope_id AND r.revision = cs.revision
+                WHERE cs.tenant_id = p_tenant_id AND cs.id = p_change_set_id
+            ) THEN
+                RAISE EXCEPTION 'roadmap change set has no roadmap at its revision'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
             INSERT INTO public.change_set_signoffs (tenant_id, change_set_id, signed_off_xid)
             VALUES (p_tenant_id, p_change_set_id, v_xid);
         END;
@@ -444,6 +470,17 @@ def _create_sign_off_routines() -> None:
                   )
             ) THEN
                 RAISE EXCEPTION 'no matching open roadmap change set in this transaction'
+                    USING ERRCODE = 'P0001';
+            END IF;
+
+            IF NOT EXISTS (
+                SELECT 1
+                FROM public.change_sets AS cs
+                JOIN public.roadmaps AS r
+                  ON r.tenant_id = cs.tenant_id AND r.id = cs.scope_id AND r.revision = cs.revision
+                WHERE cs.tenant_id = v_tenant_id AND cs.id = p_change_set_id
+            ) THEN
+                RAISE EXCEPTION 'roadmap change set has no roadmap at its revision'
                     USING ERRCODE = 'P0001';
             END IF;
 

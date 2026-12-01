@@ -24,4 +24,11 @@ What agents delivering or reviewing this epic's stories need, beside
 - **Opening a `'roadmap'` change set moves `roadmaps.revision` in the database**, and the
   guard refuses a roadmap row at any other revision (`STY-116` D6): a `Roadmap` loaded
   before the open holds the old revision, so write it back only through changed columns,
-  and insert a new roadmap at the change set's revision, 1.
+  and insert a new roadmap at the change set's revision, 1. Opens on one roadmap queue on
+  its id, and sign-off refuses a change set whose roadmap is not at its revision (D11).
+- **The first roadmap write route holds what the database does not** (`STY-116` round 1
+  review): a `save` change set may still change `published` and `retired_at`, either way,
+  though publishing and reinstating are kinds and permissions of their own (ADR-019);
+  roadmap text has no length bound in the database; and an idempotency key reused with
+  another payload and a racing duplicate of a new roadmap's key both answer SQLSTATE
+  23505, told apart only by the constraint's name.

@@ -244,6 +244,10 @@ export const zSignOutAllApiV1AuthSignOutAllPostResponse = zSignOutResponse;
  */
 export const zGetMeApiV1MeGetResponse = zMeResponse;
 
+export const zListRoadmapsApiV1TenantsTenantSlugRoadmapsGetPath = z.object({
+    tenantSlug: z.string()
+});
+
 /**
  * Successful Response
  */

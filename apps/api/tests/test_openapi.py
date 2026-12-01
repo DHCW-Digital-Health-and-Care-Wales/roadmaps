@@ -1,5 +1,6 @@
 """The OpenAPI document: every error code and the one refusal shape (ADR-017 _Errors_)."""
 
+import re
 from collections.abc import Iterator
 from typing import Annotated, Any
 
@@ -115,3 +116,21 @@ def test_the_envelope_a_refusal_sends_is_the_documented_one(client: TestClient) 
     body = client.get("/nothing-here").json()
 
     assert ErrorResponse.model_validate(body).model_dump(mode="json") == body
+
+
+def test_every_path_template_parameter_is_declared_on_each_operation() -> None:
+    # A tenant route's policy reads `{tenantSlug}` from the request, so FastAPI would not
+    # declare it, and a generated request type would take no path (STY-116 S5).
+    paths = create_app(make_settings()).openapi()["paths"]
+    tenant_paths = [path for path in paths if "{tenantSlug}" in path]
+    assert tenant_paths
+    for path, operations in paths.items():
+        for method, operation in operations.items():
+            declared = {
+                (p["name"], p["required"], p["schema"]["type"])
+                for p in operation.get("parameters", [])
+                if p["in"] == "path"
+            }
+            assert declared == {
+                (name, True, "string") for name in re.findall(r"{([^}]+)}", path)
+            }, f"{method.upper()} {path}"

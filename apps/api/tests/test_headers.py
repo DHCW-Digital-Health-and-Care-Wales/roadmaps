@@ -8,14 +8,7 @@ from httpx2 import Response
 
 from roadmaps_api.app import create_app
 from roadmaps_api.settings import MAX_BODY_BYTES, Environment
-from tests.support import SAME_ORIGIN_HEADERS, make_settings, serving
-
-HEADERS = {
-    "cache-control": "no-store",
-    "x-content-type-options": "nosniff",
-    "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
-    "cross-origin-resource-policy": "same-origin",
-}
+from tests.support import RESPONSE_HEADERS, SAME_ORIGIN_HEADERS, make_settings, serving
 
 RESPONSES = {
     "a probe": lambda c: c.get("/health"),
@@ -38,7 +31,7 @@ def test_every_response_carries_the_headers_and_no_cors(
 ) -> None:
     response = send(client)
 
-    for name, value in HEADERS.items():
+    for name, value in RESPONSE_HEADERS.items():
         assert response.headers.get(name) == value
     assert not [name for name in response.headers if name.startswith("access-control-")]
 
@@ -56,7 +49,7 @@ def test_only_local_serves_the_live_openapi_json_and_no_docs_page() -> None:
 
         assert openapi.status_code == 200
         assert openapi.json()["info"]["title"] == "DHCW Roadmaps API"
-        for name, value in HEADERS.items():
+        for name, value in RESPONSE_HEADERS.items():
             assert openapi.headers[name] == value
         for path in ("/docs", "/redoc", "/openapi.json"):
             assert client.get(path).status_code == 404

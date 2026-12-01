@@ -48,6 +48,13 @@ SAME_ORIGIN_JSON_HEADERS: Final = {
     "Sec-Fetch-Site": "same-origin",
     "Content-Type": "application/json",
 }
+# ADR-020's headers on every response, beside which none may be a CORS header.
+RESPONSE_HEADERS: Final = {
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+    "cross-origin-resource-policy": "same-origin",
+}
 # A port where nothing listens: the database is down.
 DOWN_DATABASE_URL: Final = "postgresql+psycopg://roadmaps:roadmaps@127.0.0.1:1/roadmaps"
 PLANTED: Final = "PLANTED-VALUE-7f3a"

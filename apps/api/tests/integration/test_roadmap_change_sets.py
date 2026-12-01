@@ -68,6 +68,7 @@ class RoadmapsFixture:
     family_a: uuid.UUID
     category_a: uuid.UUID
     family_b: uuid.UUID
+    category_b: uuid.UUID
     roadmap_a: uuid.UUID
     roadmap_a2: uuid.UUID
     roadmap_b: uuid.UUID
@@ -88,6 +89,7 @@ def roadmaps_env(
             category_a = seeding.category(session, tenant_a, "GP & Community Services").id
         with seeding.lists_change_set(session, tenant_b, "lists-b"):
             family_b = seeding.family(session, tenant_b, "Single Record").id
+            category_b = seeding.category(session, tenant_b, "GP & Community Services").id
         roadmap_a = seeding.roadmap(
             session, tenant_a, "nhs-app", family_id=family_a, category_id=category_a
         ).id
@@ -103,6 +105,7 @@ def roadmaps_env(
         family_a=family_a,
         category_a=category_a,
         family_b=family_b,
+        category_b=category_b,
         roadmap_a=roadmap_a,
         roadmap_a2=roadmap_a2,
         roadmap_b=roadmap_b,
@@ -196,7 +199,7 @@ def test_slugs_stay_reserved_and_lists_belong_to_the_roadmap_s_tenant(
     # Another tenant's family or category is refused by the composite foreign keys.
     for column, list_id, constraint in (
         ("family_id", roadmaps_env.family_b, "fk_roadmaps_tenant_id_family_id_families"),
-        ("category_id", uuid.uuid7(), "fk_roadmaps_tenant_id_category_id_categories"),
+        ("category_id", roadmaps_env.category_b, "fk_roadmaps_tenant_id_category_id_categories"),
     ):
         with worker_admin.transaction(force_rollback=True):
             worker_admin.execute(
@@ -214,7 +217,6 @@ def test_slugs_stay_reserved_and_lists_belong_to_the_roadmap_s_tenant(
 def test_open_write_sign_off_moves_the_roadmap_s_revision_and_records_summaries(
     sessions: sessionmaker[Session], roadmaps_env: RoadmapsFixture
 ) -> None:
-    env = roadmaps_env
     batch_ref = uuid.uuid4()
     new_id = uuid.uuid7()
 
@@ -275,8 +277,18 @@ def test_open_write_sign_off_moves_the_roadmap_s_revision_and_records_summaries(
             )
             for cs in change_sets
         ] == [
-            ("roadmap", "save", "person", env.person_a1, None, 0, 1, "New roadmap", batch_ref),
-            ("roadmap", "retire", "person", env.person_a2, None, 1, 2, None, None),
+            (
+                "roadmap",
+                "save",
+                "person",
+                roadmaps_env.person_a1,
+                None,
+                0,
+                1,
+                "New roadmap",
+                batch_ref,
+            ),
+            ("roadmap", "retire", "person", roadmaps_env.person_a2, None, 1, 2, None, None),
         ]
 
         [added] = repo.summaries_for(created.change_set_id)
@@ -532,6 +544,9 @@ def test_rls_isolates_tenants_and_the_app_cannot_delete_rekey_or_forge(
             "UPDATE public.roadmaps SET tenant_id = :t",
             "UPDATE public.roadmaps SET created_at = now()",
             "UPDATE public.roadmaps SET revision = 1",
+            # A slug and short name never change, so an old address is never another's.
+            "UPDATE public.roadmaps SET slug = 'renamed'",
+            "UPDATE public.roadmaps SET short_name = 'Renamed'",
             (
                 "SELECT * FROM public.open_roadmap_change_set_internal("
                 " :t, :t, 'import', 'system', NULL, 'forged', 'forged', :h, NULL, NULL)"
@@ -709,3 +724,82 @@ def test_a_delete_in_a_roadmap_change_set_records_a_removed_summary(
     ):
         worker_admin.execute("DELETE FROM public.roadmaps WHERE id = %s", (roadmaps_env.roadmap_a,))
     assert delete_exc.value.diag.message_primary == "roadmap write requires an open change set"
+
+
+def test_opens_on_one_new_roadmap_queue_and_its_revision_is_never_reused(
+    roadmaps_env: RoadmapsFixture, worker_database: str
+) -> None:
+    # Two superuser connections stand for two concurrent writers; raw SQL on psycopg
+    # transactions, since the lock between them is what is under test.
+    new_id = uuid.uuid7()
+    tenant = roadmaps_env.tenant_a
+    with harness.admin(worker_database) as first, harness.admin(worker_database) as second:
+        second.execute(b"SET lock_timeout = '200ms'")
+        with first.transaction():
+            [(created,)] = first.execute(
+                OPEN_ROADMAP_INTERNAL.encode(), (tenant, new_id, "import", "create", HASH_ONE)
+            ).fetchall()
+            # A second open on the same new roadmap waits for the first to end.
+            with pytest.raises(psycopg.errors.LockNotAvailable), second.transaction():
+                second.execute(
+                    OPEN_ROADMAP_INTERNAL.encode(), (tenant, new_id, "save", "racer", HASH_TWO)
+                )
+            first.execute(
+                b"INSERT INTO public.roadmaps (id, tenant_id, short_name, slug, title_en, revision)"
+                b" VALUES (%s, %s, 'New', 'new', 'New roadmap', 1)",
+                (new_id, tenant),
+            )
+            first.execute(SIGN_OFF_ROADMAP_INTERNAL, (tenant, created))
+        # Once it has, a retry of its key replays it, and another key opens the next revision.
+        with second.transaction(force_rollback=True):
+            replayed = second.execute(
+                b"SELECT change_set_id, revision, is_replay"
+                b" FROM public.open_roadmap_change_set_internal("
+                b" %s, %s, 'import', 'system', NULL, 'test', 'create', %s, NULL, NULL)",
+                (tenant, new_id, HASH_ONE),
+            ).fetchone()
+            [(next_revision,)] = second.execute(
+                b"SELECT revision FROM public.open_roadmap_change_set_internal("
+                b" %s, %s, 'save', 'system', NULL, 'test', 'racer', %s, NULL, NULL)",
+                (tenant, new_id, HASH_TWO),
+            ).fetchall()
+    assert replayed == (created, 1, True)
+    assert next_revision == 2
+
+
+def test_a_change_set_signs_off_only_with_its_roadmap_at_its_revision(
+    sessions: sessionmaker[Session],
+    roadmaps_env: RoadmapsFixture,
+    worker_admin: psycopg.Connection,
+) -> None:
+    message = "roadmap change set has no roadmap at its revision"
+    # A person's change set on a roadmap that does not exist, with nothing written.
+    with _person_session(sessions, roadmaps_env.tenant_a, roadmaps_env.person_a1) as session:
+        repo = _repo(session, roadmaps_env, uuid.uuid7(), "retire")
+        opened = repo.open(idempotency_key="empty", request_hash=HASH_ONE)
+        with pytest.raises(ProgrammingError) as person_exc:
+            repo.sign_off(opened.change_set_id)
+        assert _refusal(person_exc) == message
+
+    # The same through the internal routine; raw SQL on a transaction the test rolls back.
+    with worker_admin.transaction(force_rollback=True):
+        [(change_set_id,)] = worker_admin.execute(
+            OPEN_ROADMAP_INTERNAL.encode(),
+            (roadmaps_env.tenant_a, uuid.uuid7(), "import", "empty", HASH_ONE),
+        ).fetchall()
+        with pytest.raises(psycopg.errors.RaiseException) as internal_exc:
+            worker_admin.execute(SIGN_OFF_ROADMAP_INTERNAL, (roadmaps_env.tenant_a, change_set_id))
+    assert internal_exc.value.diag.message_primary == message
+
+    # And no two change sets on one roadmap share a revision, whoever writes them.
+    with (
+        worker_admin.transaction(force_rollback=True),
+        pytest.raises(psycopg.errors.UniqueViolation) as duplicate_exc,
+    ):
+        worker_admin.execute(
+            b"INSERT INTO public.change_sets (tenant_id, scope, scope_id, kind, actor_kind,"
+            b" actor_ref, base_revision, revision, idempotency_key, request_hash)"
+            b" VALUES (%s, 'roadmap', %s, 'save', 'system', 'test', 0, 1, 'duplicate', %s)",
+            (roadmaps_env.tenant_a, roadmaps_env.roadmap_a, HASH_TWO),
+        )
+    assert duplicate_exc.value.diag.constraint_name == "uq_change_sets_roadmap_revision"

@@ -747,6 +747,16 @@
       "get": {
         "description": "Returns the tenant's active roadmaps, ordered by slug.",
         "operationId": "list_roadmaps_api_v1_tenants__tenantSlug__roadmaps_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

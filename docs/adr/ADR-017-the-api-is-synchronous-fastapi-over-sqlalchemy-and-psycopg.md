@@ -315,9 +315,9 @@ _STY-092 amendments_ stands.
   making Welsh-without-English states unrepresentable on the wire while database tables
   keep `ADR-015`'s split `_en`/`_cy` columns. Optional response fields stay required keys
   (`X | None` with no default) so keys are never omitted. Future request bodies taking
-  bilingual text define an `ApiRequestModel` twin. Aligning `/api/v1/me`'s earlier flat
-  `nameEn`/`nameCy` on `MeMembershipResponse` is tracked in
-  [CHO-063](../backlog/chores/CHO-063-align-me-membership-name-to-localised-text-object.md).
+  bilingual text define an `ApiRequestModel` twin. `/api/v1/me`'s membership `name`,
+  which first shipped as flat `nameEn`/`nameCy`, follows it too
+  ([CHO-063](../backlog/_archive/chores/CHO-063-align-me-membership-name-to-localised-text-object.md)).
 
 ## Consequences
 

@@ -36,8 +36,10 @@ export interface FakePerson {
 const DHCW_MEMBERSHIP = {
   tenantId: "a1b2c3d4-0000-4000-8000-000000000002",
   tenantSlug: "dhcw",
-  nameEn: "Digital Health and Care Wales",
-  nameCy: "Iechyd a Gofal Digidol Cymru",
+  name: {
+    en: "Digital Health and Care Wales",
+    cy: "Iechyd a Gofal Digidol Cymru",
+  },
   role: {
     id: "a1b2c3d4-0000-4000-8000-000000000003",
     name: "Product Lead",

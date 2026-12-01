@@ -1,12 +1,13 @@
 # CHO-063: Align `/api/v1/me` membership name to the `{ en, cy }` wire shape
 
-- **Status**: Proposed — raised from `STY-116` grilling (2026-11-30); ready whenever selected
+- **Status**: Done
 - **Type**: Refactor
 - **Area**: API + Domain + Infrastructure + Features/UI + E2E
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: ADR-017 §STY-092 amendments, §STY-116 amendments
 - **Suggested model**: Sonnet — bounded wire-model reshape across `/api/v1/me`, `@roadmaps/api-types`, and a small fixed set of editor files
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/376
 
 ## Summary
 
@@ -47,3 +48,37 @@ At commit `44467dcb` (`rg -l 'nameEn|nameCy' apps/api/tests apps/editor/src apps
 
 - Changing PostgreSQL `tenants.name_en` / `tenants.name_cy` storage columns (`ADR-015` keeps split columns in PostgreSQL).
 - Changing any user-visible tenant name copy or fallback behaviour.
+
+## Delivery
+
+### Departures
+
+- **`tenantName()` removed rather than updated** (agent, routine): with
+  `TenantMembership.name` now the domain's `LocalisedText`, `features/auth/tenant-name.ts`
+  had nothing left to map, so it is deleted and the shell's organisation band, the Account
+  menu and the Account page read `membership.name` directly. The missing-Welsh fallback
+  (`null` to the domain's `""`) moves to `toApiSession`, through `toLocalisedText`, which
+  is extracted from `api-roadmap-repository.ts` into
+  `infrastructure/roadmaps-api/to-localised-text.ts` so `/me` and the roadmaps list map
+  bilingual text one way.
+- **One call site beyond the Measurement** (agent, routine): `apps/editor/src/app/api-mode.test.tsx`
+  (added by `STY-117` after the measured commit) builds a second membership and moves to
+  `name` too.
+- **The service keeps flat names** (agent, routine): `MeMembership` in
+  `services/me.py` keeps `name_en`/`name_cy` beside the storage columns (`ADR-015`); only
+  the route builds `LocalisedTextResponse`.
+
+### Contract for dependents
+
+- `GET /api/v1/me` serves each membership's `name` as `LocalisedTextResponse`
+  (`{ en, cy }`, `cy` nullable); `nameEn`/`nameCy` are gone from the wire and
+  `@roadmaps/api-types`.
+- The editor's `TenantMembership.name` is a `LocalisedText` (`cy` `""` for no Welsh), shown
+  through `ContentText` or `useContent()`.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                   |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/integration/test_auth.py` (`test_full_sign_in_refreshes_identity_sets_strict_cookies_and_serves_me`: `name` is `{ en, cy }`, no flat keys), red (`KeyError: 'name'`) before the route changed; `pnpm api:openapi:check` and `pnpm api-types:check` with no drift          |
+| S2       | `apps/editor/src/infrastructure/roadmaps-api/api-auth-client.test.ts` (`asks who is signed in and holds the session, with no token`; `holds a tenant with no Welsh name as the domain's empty Welsh`), both red before `toApiSession` changed; the editor's API and full-stack E2E suites |

@@ -195,8 +195,10 @@ describe("createApiAuthClient: the session check on start (S2)", () => {
           {
             tenantId: "a1b2c3d4-0000-4000-8000-000000000002",
             tenantSlug: "dhcw",
-            nameEn: "Digital Health and Care Wales",
-            nameCy: "Iechyd a Gofal Digidol Cymru",
+            name: {
+              en: "Digital Health and Care Wales",
+              cy: "Iechyd a Gofal Digidol Cymru",
+            },
             role: {
               id: "a1b2c3d4-0000-4000-8000-000000000003",
               name: "Product Lead",
@@ -212,6 +214,24 @@ describe("createApiAuthClient: the session check on start (S2)", () => {
       },
     })
     expect(client?.personId()).toBe(PERSON_ID)
+  })
+
+  it("holds a tenant with no Welsh name as the domain's empty Welsh", async () => {
+    scripted.on("GET", "/me", () =>
+      me({
+        memberships: me().memberships.map((membership) => ({
+          ...membership,
+          name: { ...membership.name, cy: null },
+        })),
+      }),
+    )
+    start()
+    await settle()
+
+    expect(apiSessionOf(state())?.memberships[0]?.name).toEqual({
+      en: "Digital Health and Care Wales",
+      cy: "",
+    })
   })
 
   it("caps expiresAt at the absolute expiry", async () => {

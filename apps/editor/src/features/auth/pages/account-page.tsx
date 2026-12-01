@@ -28,7 +28,6 @@ import { cn } from "@/lib/utils"
 import { SignInAgainLink } from "../components/sign-in-again-link"
 import { useRequestDisconnect } from "../disconnect-request"
 import { roleName, roleSummary } from "../role-name"
-import { tenantName } from "../tenant-name"
 import { useApiAuth } from "../use-api-auth"
 import { useAuth } from "../use-auth"
 import { LoadingPage } from "./loading-page"
@@ -141,7 +140,7 @@ function Membership({ membership }: { membership: TenantMembership }) {
   return (
     <>
       <p>
-        <ContentText value={tenantName(membership)} />
+        <ContentText value={membership.name} />
       </p>
       <dl className="flex flex-col gap-1">
         <dt className="text-body-xs font-bold text-muted-foreground">

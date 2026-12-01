@@ -7,7 +7,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { tenantName } from "@/features/auth/tenant-name"
 
 import { ShownText } from "../components/content-text"
 import { useContent } from "../hooks/use-content"
@@ -31,7 +30,7 @@ export function OrganisationBand({ form }: { form: NavigationForm }) {
   const content = useContent()
   const tenant = useWorkspaceTenant()
   if (!tenant) return null
-  const name = content(tenantName(tenant))
+  const name = content(tenant.name)
 
   if (form === "rail") {
     const monogram = monogramOf(tenant.tenantSlug)

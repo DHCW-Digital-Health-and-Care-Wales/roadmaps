@@ -95,14 +95,7 @@ export type MeIdentityResponse = {
  * MeMembershipResponse
  */
 export type MeMembershipResponse = {
-    /**
-     * Namecy
-     */
-    nameCy: string | null;
-    /**
-     * Nameen
-     */
-    nameEn: string;
+    name: LocalisedTextResponse;
     /**
      * Permissions
      */

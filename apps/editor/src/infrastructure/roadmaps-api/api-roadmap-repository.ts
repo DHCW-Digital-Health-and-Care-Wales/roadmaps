@@ -18,15 +18,11 @@ import type {
 import { AppError } from "@/lib/errors"
 
 import type { ApiHttpClient } from "./api-http-client"
+import { toLocalisedText } from "./to-localised-text"
 
 /** A family's colour as the domain's, else none: the interface's default. */
 function toColour(colour: string | undefined): string | null {
   return colour !== undefined && isHexColour(colour) ? colour : null
-}
-
-/** The API's bilingual text, its missing Welsh as the domain's empty string. */
-function toLocalisedText({ en, cy }: LocalisedTextResponse): LocalisedText {
-  return { en, cy: cy ?? "" }
 }
 
 function toOptionalText(

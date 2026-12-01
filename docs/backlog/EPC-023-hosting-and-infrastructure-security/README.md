@@ -1,261 +1,426 @@
 # EPC-023: Hosting and infrastructure security — the protections that live outside the code
 
-- **Status**: Needs grilling — a placeholder holding the infrastructure-held protections
-  found while designing identity and authorisation, until the infrastructure epic is
-  planned (owner, 2026-11-21)
-- **Progress**: 0 of 0 terminal; next selectable: none; blocked on: EPC-024–EPC-027's API
-  (and owner-recorded DHCW cyber security Phase 1 sign-off in
+- **Status**: Needs grilling — Cloud Build + Cloud Deploy + Terraform chosen over GitHub
+  Actions WIF after GCP organisation-policy audit (owner, 2026-12-01); remaining owner
+  decisions below block grilling `STY-118` and `STY-119` to `Proposed`
+- **Progress**: 0 of 5 terminal; next selectable: none (blocked on grilling `STY-118` and
+  `STY-119`, plus owner-recorded DHCW cyber security Phase 1 sign-off in
   [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §7
-  before any hosted API deployment or Google Workspace client, and Phase 2 sign-off
-  before any hosted Entra registration or credential)
+  before any hosted API deployment or Google Workspace client unless amended for isolated
+  fake-data `dev`, and Phase 2 sign-off before any hosted Entra registration or credential)
 - **Binding ADRs**: ADR-015, ADR-016, ADR-017, ADR-018, ADR-019, ADR-020, ADR-007
 
 ## Summary
 
 EPC-022 built the monorepo and API foundation, and EPC-024–EPC-028 build the API and its
-database to run locally and in CI; provisioning the environments they run in, Google Cloud
-hosting and custom domains are left to this epic. This epic was opened early as a
-placeholder so nothing found before then is lost. Several protections the identity and authorisation
-design relies on cannot be held by application code: the editor's own domain, per-address
-rate limits, private networking for the database, the provider registrations, CI's
-cloud identity, who ran a platform job, and alerting on security events. Product Leads see none of this beyond a new
-address for the editor. Stories are written when the epic is planned; until then the
-candidate scope below is a list of findings, not a plan.
+database to run locally and in CI; this epic provisions the Google Cloud environments they
+run in, their Terraform infrastructure as code, their container image (including same-origin
+static editor serving with ADR-020 document headers) and deployment pipeline, and the
+protections that cannot live inside application code: the editor's custom domain, edge rate
+limits, private networking for PostgreSQL, identity provider registrations, keyless cloud
+deployment identities, audited platform operator jobs and security alerting.
+
+Environments progress across three separate Google Cloud projects in `europe-west2`:
+**`dev`** (fake data only, auto-deployed on merge to `main` from a pull request),
+**`pre-prod`** (real data and Google Sign-In behind the load balancer and Cloud Armor,
+promoted from immutable, provenance-verified images) and **`prod`** (live service, promoted
+through independent GCP IAM approval gates). Because DHCW's GCP organisation policy denies
+external Workload Identity Federation providers
+(`constraints/iam.workloadIdentityPoolProviders`), deployments run natively inside Google
+Cloud with **Cloud Build** (and **Cloud Deploy** for `pre-prod`/`prod` promotion) using
+dedicated user-managed service accounts and zero static keys, while GitHub Actions remains
+strictly for CI with no GCP credentials. Product Leads see none of this beyond a new
+address for the editor.
 
 ## Owner decisions waiting
 
-- The editor's domain, and who owns its DNS
-- Who in NHS Wales approves the Entra app registration, and the lead time
-- Where security alerts go: DHCW's security monitoring, and who answers them
-- How a hosted non-production environment authenticates (e.g. for the penetration test):
-  real staff identities in a named pre-production environment holding production's
-  controls (load balancer, Cloud Armor, cyber sign-off), or testing on production before
-  cut-over — the local mock provider is never admitted on Cloud Run (ADR-018)
+- [STY-118 Q1](STY-118-production-container-image-and-api-static-serving.md#open-questions)
+  — How hosted `dev` authenticates (keeping ADR-018 unchanged with no mock OIDC on Cloud
+  Run vs a separate `dev`-only mock OIDC exception)
+- [STY-118 Q2](STY-118-production-container-image-and-api-static-serving.md#open-questions)
+  — ASGI server bad-request header handling and Cloud Run probe `Host` header strategy
+- [STY-119 Q1](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md#open-questions)
+  — Whether isolated fake-data `dev` (behind GCP IAM/IAP, no real staff identities) may
+  deploy before Phase 1 cyber security sign-off (amending ADR-018 _EPC-024 amendments_ and
+  owner-only updates to `identity-threat-model.md` §5/§7), or waits for Phase 1 sign-off
+- [STY-119 Q2](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md#open-questions)
+  — Whether `dev` provisions a standalone VPC or attaches to a DHCW Shared VPC
+- [STY-119 Q3](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md#open-questions)
+  — Whether `terraform apply` for `dev` is operator-run while Cloud Build deploys the app
+  image and runs migrations, or automated inside Cloud Build on merge to `main`
+- [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) — The
+  editor's custom domain, who owns its DNS, and DHCW's pattern for public/unauthenticated
+  Cloud Run backends under `constraints/iam.allowedPolicyMemberDomains`
+- [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) — Whether
+  Cloud Armor includes preconfigured WAF rules or Adaptive Protection beside per-address
+  rate limits
+- [STY-121](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md) —
+  Cross-environment promotion topology (per-project Cloud Build/Deploy vs dedicated
+  higher-trust Cloud Deploy project) and release trigger mechanism (all options requiring
+  an independent GCP-side IAM approval gate)
+- [STY-122](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md) —
+  Where security alerts go (DHCW security monitoring destination and responder)
+- [STY-122](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md) —
+  Platform operator job-start access model (Privileged Access Manager JIT vs two-person IAM
+  grant procedure)
+- [STY-122](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md) —
+  Hosted OpenTelemetry tracing destination, sampling, retention and load-balancer trace
+  header trust
+- Phase 2 Entra registration ([EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md))
+  — Who in NHS Wales approves the Entra app registration and its lead time
 
 ## Findings
 
-Greenfield. The inputs, as of 2026-11-21 (ADR-015 to ADR-017 at `86afe40`; ADR-018 to
-ADR-020 as accepted that day):
+Greenfield for infrastructure code (`infra/` does not exist yet). Inputs from accepted ADRs
+(ADR-015 to ADR-017 at `86afe40`; ADR-018 to ADR-020 as accepted 2026-11-21) and a
+read-only audit of the DHCW `dev` Google Cloud project's binding organisation policies on
+2026-12-01 (at `f0d61ad`):
 
-- ADR-015 binds Cloud SQL for PostgreSQL 18 in `europe-west2`, backups and
-  point-in-time recovery in the UK, roles that never bypass row-level security, and
-  `pgaudit` as optional; a database restore bypasses its immutability triggers.
-- ADR-016 makes a custom domain for the editor a precondition of switching it to the
-  API, since the shared GitHub Pages origin cannot tell the editor from the public site
-  and its analytics script; GitHub Pages cannot set response headers.
-- ADR-017 binds JSON logs on stdout, `/health` and `/ready`, OpenTelemetry, migrations
-  as their own step under a role with DDL rights, scheduled jobs as CLI commands called
-  by an external scheduler, and "abuse is met by caching and rate limiting where the API
-  is hosted" for the public read.
-- ADR-018 (Accepted): sign-in through the API with Google, then Entra admitting any
-  valid NHS Wales directory user (no app-specific Conditional Access or group
-  assignment); security events to the structured log, for export; retention defaults
-  run by scheduled jobs; OIDC codes in callback URLs reach request logs.
-- ADR-019 (Accepted): platform operations as one-command Cloud Run jobs that only named
-  principals may start, under their own service account and database role, the
-  principal taken from Cloud Audit Logs.
-- ADR-020 (Accepted): the editor and API on one origin in every environment, one Cloud
-  Run service serving both until the domain exists, routed by host from the public
-  read; the API sets the editor's document headers; rate limits at the edge.
-- A Cloud Run job runs as its service account and cannot see who started it; starting
-  one is logged as a Data Access write, which is off by default.
+### F1 — External Workload Identity Federation is denied; Cloud Build and Cloud Deploy are available
+
+- `constraints/iam.workloadIdentityPoolProviders` denies external OIDC providers on the
+  project, which blocks creating a GitHub Actions Workload Identity Pool Provider without a
+  folder/org policy override.
+- **Cloud Build** (including GitHub integration and Google-hosted workers), **Cloud
+  Deploy**, **Artifact Registry**, **Cloud Run** and **private-IP Cloud SQL** are all
+  permitted without requiring an organisation-policy exception.
+- Exported static service account JSON keys are rejected for this repository's security
+  posture; Cloud Build + Cloud Deploy keeps CI/CD 100% keyless, and this epic enforces
+  `constraints/iam.disableServiceAccountKeyCreation` and UK-only
+  `constraints/gcp.resourceLocations` per environment.
+
+### F2 — User-managed service accounts and project-local SA attachment are enforced
+
+- `constraints/cloudbuild.disableCreateDefaultServiceAccount` and
+  `constraints/iam.automaticIamGrantsForDefaultServiceAccounts` are enforced: legacy default
+  service accounts are neither created for Cloud Build nor auto-granted broad roles. Every
+  build trigger, Cloud Deploy target, Cloud Run service and Cloud Run job must attach an
+  explicit, least-privilege user-managed service account and configure explicit Cloud Build
+  logging (`CLOUD_LOGGING_ONLY` or a dedicated log bucket).
+- `constraints/iam.disableCrossProjectServiceAccountUsage` is enforced, blocking attachment
+  of a service account from Project A directly to a resource in Project B. Promotion across
+  `dev`, `pre-prod` and `prod` must keep every attached execution and runtime service
+  account inside the project that owns the resource, and must preserve the trust hierarchy
+  (never hosting a `prod`-capable pipeline in the lower-trust `dev` project).
+
+### F3 — Private networking and bucket hardening are enforced by org policy
+
+- `constraints/sql.restrictPublicIp`, `constraints/compute.skipDefaultNetworkCreation`,
+  `constraints/compute.vmExternalIpAccess`, `constraints/storage.uniformBucketLevelAccess`
+  and `constraints/storage.publicAccessPrevention` are enforced.
+- Terraform cannot rely on a default VPC or public-IP Cloud SQL; it must provision a custom
+  VPC/subnet with Private Service Access peering (or attach to a DHCW Shared VPC) and route
+  Cloud Run egress (including the migration job) onto that VPC. No public-IP bastion VMs
+  can be created.
+
+### F4 — Domain Restricted Sharing blocks `allUsers` on Cloud Run
+
+- `constraints/iam.allowedPolicyMemberDomains` restricts IAM members to DHCW/NHS Workspace
+  organisations, which blocks granting `roles/run.invoker` to `allUsers`.
+- For **`dev`**, this is compatible (and protective): developers reach the service over IAM
+  (`gcloud run services proxy`) or IAP using their corporate Google accounts.
+- For **`pre-prod` and `prod`**, both the public read host (ADR-017/ADR-020) and the editor
+  host behind the External HTTPS Load Balancer + Cloud Armor (ADR-018/ADR-020, where the
+  API runs its own OIDC auth rather than GCP IAM) require clarifying DHCW's approved pattern
+  (e.g. a tag-based conditional org-policy exception on `allowedPolicyMemberDomains`, or
+  Cloud Run's `invoker_iam_disabled` where org policy permits, paired with Cloud Run ingress
+  restricted to `Internal and Cloud Load Balancing` and `default_uri_disabled = true`, or an
+  internet-facing folder).
+
+### F5 — Existing ADR constraints that bind infrastructure and deployment
+
+- **ADR-015**: Cloud SQL for PostgreSQL 18 in `europe-west2`, backups and point-in-time
+  recovery in the UK, non-superuser roles that never bypass RLS, `pgaudit` optional; a
+  database restore bypasses immutability triggers.
+- **ADR-016**: A custom domain for the editor is a precondition of switching the deployed
+  editor to the API (GitHub Pages shares an origin with the public site and cannot set
+  response headers).
+- **ADR-017**: JSON logs on stdout, `/health` and `/ready`, OpenTelemetry, migrations as
+  their own step under a role with DDL rights, scheduled jobs as CLI commands called by an
+  external scheduler, hosted Cloud SQL connector/wait deadlines (`_CHO-049 amendments_`), and
+  edge caching/rate limiting for the public read.
+- **ADR-018**: Sign-in through the API with DHCW Google Workspace first, then NHS Wales
+  Entra ID; local mock provider is refused on Cloud Run (`K_SERVICE`, `CLOUD_RUN_JOB`,
+  `CLOUD_RUN_WORKER_POOL`) and excluded from the production image; security events to
+  structured stdout logs for 2-year export; retention purges via scheduled jobs; OIDC codes
+  in callback URLs reach edge request logs (restricted access); Phase 1/Phase 2 cyber
+  sign-off gates in [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
+  §7.
+- **ADR-019**: Fail-closed route-policy verification (`verify_app_routes`, `_STY-105
+  amendments_`) on startup; platform operations as one-command Cloud Run Jobs that only
+  named principals may start (JIT/two-person), under their own service account and database
+  role, with the invoking principal joined from Cloud Audit Logs (Data Access writes, off
+  by default).
+- **ADR-020**: Editor and API share one origin in every environment (one Cloud Run service
+  serving both until the custom domain exists, routed by host from the public read); the API
+  sets the editor's document headers; rate limits live at the edge; environments without the
+  load balancer and Cloud Armor hold no real data.
 - HSTS preload applies only to a registrable domain, not a subdomain of a shared one;
   `Clear-Site-Data: "cookies"` clears every site on the registrable domain.
 
 ## Design
 
-_Written when the epic is planned. Candidate scope, grouped by where each protection
-lives:_
+### Projects, CI and deployment (owner chose Cloud Build + Cloud Deploy, 2026-12-01)
 
-### The edge
+1. **Three separate Google Cloud projects (`dev`, `pre-prod`, `prod`) in `europe-west2`**
+   (F1, F5):
+   - **`dev`**: fake data only, no real staff personal data (ADR-018, ADR-020), deployed
+     automatically on merge to `main` from a pull request; accessed via GCP IAM
+     (`gcloud run services proxy`) or IAP while `allowedPolicyMemberDomains` blocks
+     `allUsers` (F4).
+   - **`pre-prod`**: real data and DHCW Google Workspace sign-in behind the custom domain,
+     HTTPS Load Balancer and Cloud Armor (ADR-020), gated on Phase 1 cyber security
+     sign-off; receives immutable, provenance-verified image digests.
+   - **`prod`**: live production project, matching `pre-prod`'s controls with independent
+     GCP IAM approval gates before promotion.
+2. **Keyless deployment with Cloud Build and Cloud Deploy; GitHub Actions for CI only**
+   (F1, F2):
+   - GitHub Actions continues to run PR and `main` CI (lint, typecheck, unit/contract/E2E
+     tests, OpenAPI contract checks, supply-chain checks, Terraform `fmt`/`validate`) with
+     **zero GCP credentials**.
+   - **No Cloud Build PR triggers on this public repository**: Cloud Build never runs on
+     untrusted external pull requests. The `dev` Cloud Build trigger is pinned strictly to
+     pushes to `^main$` (protected by `main`'s branch ruleset), connected through Cloud
+     Build Repositories (2nd gen) with the Google Cloud Build GitHub App scoped solely to
+     this repository (`DHCW-Digital-Health-and-Care-Wales/roadmaps`).
+   - **Two-stage separated build and deploy triggers & Artifact Registry integrity**:
+     because Cloud Build attaches a single build-level `serviceAccount` and publishes
+     top-level `images:` with `VERIFIED` SLSA provenance only after all `steps:` exit,
+     `dev` splits into two distinct stages:
+     1. **Build trigger** (`^main$` GitHub push, running as a dedicated **builder SA**
+        with zero Cloud Run/deploy or `serviceAccountUser` rights): builds the image, runs
+        the image security proofs and exits with top-level `images:` and
+        `options.requestedVerifyOption: VERIFIED` so Cloud Build pushes the immutable
+        digest with signed SLSA provenance into an Artifact Registry repository configured
+        with `--immutable-tags` where only the `^main$` builder SA holds
+        `roles/artifactregistry.writer`.
+     2. **Deploy stage** (running as a separate **app-deployer SA** holding
+        `roles/artifactregistry.reader` only — never `artifactregistry.writer` — plus
+        per-resource Cloud Run deploy roles and per-SA `roles/iam.serviceAccountUser`
+        strictly on `roadmaps_app` and `roadmaps_migrator`, never project-wide and never
+        on `roadmaps_platform` or `roadmaps_purge`): triggered after build completion
+        (e.g. a Cloud Build Pub/Sub trigger on `cloud-builds` filtered strictly to
+        `status == SUCCESS` and the `^main$` build trigger ID using a Terraform-managed
+        deploy config, or Cloud Deploy targeting `dev`) to run the `api:migrate` Cloud Run
+        Job and deploy the exact immutable digest.
+   - **Trust-preserving promotion with independent GCP approval gates**: `pre-prod` and
+     `prod` never trust a Cloud Deploy pipeline hosted in lower-trust `dev` (they use
+     per-project triggers or a dedicated higher-trust release project, which can also host
+     the `pre-prod`/`prod` builder and Artifact Registry to remove `dev` from the `prod`
+     build trust chain), verify SLSA build provenance pinned to this repository,
+     `refs/heads/main`, the repo-tracked `cloudbuild.yaml` `entryPoint` (rejecting inline
+     build configs) and the trusted Cloud Build trigger/project before deploy, and enforce
+     a mandatory GCP-side manual IAM approval gate independent of GitHub's ruleset bypass
+     actor (`STY-087` D9) in every promotion topology.
+   - **Secret Manager isolation for Cloud Build 2nd gen**: the GitHub App OAuth token
+     created by Cloud Build 2nd gen is protected by per-secret Secret Manager IAM bindings;
+     once the repository connection completes, `gcp-sa-cloudbuild` is narrowed from
+     project-wide `roles/secretmanager.admin` to per-secret
+     `roles/secretmanager.secretAccessor` on that connection secret alone, with Secret
+     Manager Data Access audit logs enabled from `STY-119`.
+   - **Zero service account keys**: every identity is an explicit user-managed Service
+     Account inside its own project (F2), and
+     `constraints/iam.disableServiceAccountKeyCreation` plus UK-only
+     `constraints/gcp.resourceLocations` are enforced per environment.
+3. **Terraform infrastructure as code (`infra/`)** (F2, F3):
+   - Reusable Terraform modules under `infra/modules/` with per-environment root stacks
+     (`infra/envs/dev/`, later `pre-prod/` and `prod/`) and a minimal one-time
+     `infra/bootstrap/` root per project (run interactively via authenticated `gcloud` /
+     Cloud Shell) that enables required APIs and creates the versioned, uniform-access
+     `europe-west2` GCS Terraform state bucket and initial user-managed service accounts.
+   - **Public-repo hygiene**: this repository is public; project IDs, project numbers,
+     billing IDs, internal domains/customer IDs and OAuth client IDs are passed via
+     untracked `.tfvars` or Cloud Build trigger substitutions / Secret Manager, never
+     hardcoded in committed Terraform or docs.
+4. **Container image, static serving and production server** (`STY-118`, F5):
+   - Multi-stage minimal non-root image carrying both the API and the editor's production
+     build (ADR-020), scanned with SBOM and build provenance attested.
+   - Installs without `[dependency-groups].dev`, excludes `apps/api/tools/`, proves
+     `import faker`, `import tools.seed` and `import tools.mock_oidc` fail in the built
+     image, and runs ADR-018's test proving the image refuses any non-HTTPS or loopback
+     issuer and the local mock provider whenever `K_SERVICE`, `CLOUD_RUN_JOB` or
+     `CLOUD_RUN_WORKER_POOL` is set (handed over from `STY-093` and `STY-106`).
+   - Production ASGI server configuration settles: editor host routing (`/api/v1/*`,
+     `/health`, `/ready` to API, rest to editor files, preserving ADR-019's
+     `verify_app_routes` invariant) vs public-only host routing (ADR-020); editor document
+     headers (strict CSP, `frame-ancestors 'none'`, HSTS, COOP, Referrer-Policy,
+     Permissions-Policy); Cloud Run probe `Host` header handling (`httpHeaders` on probes
+     and public-route probe shielding, `STY-090` S5); server logger allow-listing
+     (`STY-090` S7); and bad-HTTP-request `400` header handling before ASGI middleware.
 
-- **The editor's custom domain**, with a Google-managed certificate, TLS 1.2 or later
-  under a modern SSL policy, HTTP redirected to HTTPS, and HSTS; preload only if the
-  domain is a registrable one of the editor's own. DNS ownership named, with CAA records
-  and DNSSEC.
+### The edge (`STY-120`)
+
+- **The editor's custom domain**, with a Google-managed certificate, TLS 1.2 or later under
+  a modern SSL policy, HTTP redirected to HTTPS, and HSTS; preload only if the domain is a
+  registrable one of the editor's own. DNS ownership named, with CAA records and DNSSEC.
 - **The services and the load balancer** ADR-020 describes: one Cloud Run service per
   environment for the editor and the API, and a public-only service for the public read
-  until the load balancer exists; then the load balancer fronts them, names its hosts
-  with no default backend, and the services' `run.app` addresses are disabled. **The public read's host** behind a CDN that caches
-  current publications, purged on publish, unpublish, redaction and any change to a
-  tenant's lists, so redacted content does not stay cached and a renamed family,
-  category or tag goes public at once, as ADR-015 Option 2 requires (checked by renaming
-  one without republishing).
+  until the load balancer exists; then the load balancer fronts them, names its hosts with
+  no default backend, and the services' `run.app` addresses are disabled. **The public
+  read's host** sits behind Cloud CDN that caches current publications, purged on publish,
+  unpublish, redaction and any change to a tenant's lists (ADR-015 Option 2).
 - **Cloud Armor**: per-address rate limits on the API's sign-in routes and on the public
-  read, with a global per-address ceiling; request logging on. Preconfigured WAF rules
-  and Adaptive Protection only if they earn their cost on a JSON API at this scale; if
-  adopted, evaluated in preview first, with path normalisation tested so an encoded path
-  cannot dodge a rule.
+  read, with a global per-address ceiling; request logging on. Preconfigured WAF rules and
+  Adaptive Protection evaluated in preview only if proportionate for a JSON API at this
+  scale, with path normalisation tested.
 - **Cloud Run ingress** limited to internal traffic and the load balancer once there is
-  one; a capped instance count, so abuse costs money only up to a limit; budget alerts.
-- **Egress**: the API calls only pinned provider URLs and Google Cloud; filtering by
-  name needs a paid proxy, so a VPC routing only to Google's and Microsoft's ranges, or
-  an accepted risk, is the proportionate choice.
+  one; capped instance count; budget alerts.
+- **Egress**: the API calls only pinned provider URLs and Google Cloud; VPC routing or
+  accepted risk settled as proportionate.
 
-### Identity providers
+### Identity providers (`STY-121` and EPC-028)
 
-- **The Entra app registration in the NHS Wales directory**, single-tenant, admitting
-  any valid user (no group assignment or app-specific Conditional Access, ADR-018); a
-  federated credential or certificate in place of a client secret; redirect URIs only
-  for real environments; an authentication context once ADR-018 is amended for step-up
-  with Entra.
-- **The Google OAuth client for sign-in**, Internal to DHCW's Workspace and separate
-  from ADR-003's Sheets client; redirect URIs only for real environments, never
-  `localhost` in production.
+- **The Google OAuth client for sign-in**, Internal to DHCW's Workspace and separate from
+  ADR-003's Sheets client; redirect URIs only for real environments, never `localhost` in
+  production; client secret in Secret Manager, with per-secret IAM read access for the
+  API's service account only, rotation documented and Data Access audit logs on.
+- **The Entra app registration in the NHS Wales directory** (Phase 2, after EPC-028 spike),
+  single-tenant, admitting any valid user (no group assignment or app-specific Conditional
+  Access, ADR-018); federated credential or certificate in place of a client secret;
+  redirect URIs only for real environments; authentication context once ADR-018 is amended
+  for step-up.
 
-### The database and secrets
+### The database and secrets (`STY-119` and `STY-121`)
 
-- **Cloud SQL on a private IP only**, SSL required, IAM database authentication so no
-  database password exists, the application's and the migrations' roles as separate
-  service accounts; point-in-time recovery in every environment that holds real data;
-  backups in a UK location, checked at provisioning (ADR-015); a customer-managed key
-  decided with the data protection assessment; Data Access audit logs on; request-log
-  access restricted, since callback URLs carry OIDC codes.
-- **The roles and the migration step** (STY-091 D3, D11, D24, D26, D30; STY-103 D6, D7):
-  EPC-023 creates the migration, application, platform and purge logins (IAM principals,
-  each in its own no-login caller role), never
-  with Cloud SQL's default `cloudsqlsuperuser` role, which `/ready` refuses, and runs
-  `bootstrap.sql` once to make the roles (including the dedicated definer owner roles),
-  their memberships and the database's ownership. Run by Cloud SQL's non-superuser administrator, the file grants
-  that administrator the owner role, so its credential is the owner's: who holds it and
-  what logs its use are this epic's to name. Each deploy runs `api:migrate`'s command as the
-  migration login before the new version takes traffic, while the old one keeps
-  serving, and `/ready` is the service's startup and readiness probe.
-- **A restore drill**, run and recorded before go-live and after any change to backups,
-  since a restore bypasses the history's immutability triggers.
-- **Secret Manager** for the Google client secret and any Entra certificate, read by the
-  API's service account only, with rotation documented and Data Access audit logs on.
+- **Cloud SQL for PostgreSQL 18 on a private IP only** (`europe-west2`, F3), SSL required,
+  IAM database authentication so no database password exists, with separate user-managed
+  service accounts for migration (`roadmaps_migrator`), API runtime (`roadmaps_app`),
+  platform jobs (`roadmaps_platform`) and retention purges (`roadmaps_purge`), never
+  `cloudsqlsuperuser` (which `/ready` refuses).
+- **Bootstrap and migrations** (`STY-091` D3, D11, D24, D26, D30; `STY-103` D6, D7): run
+  `bootstrap.sql` once per database under the non-superuser Cloud SQL administrator (whose
+  holder and audit trail are documented in the runbook) to create the roles, definer owner
+  roles, memberships and database ownership. Each deploy runs `api:migrate` via a Cloud Run
+  Job as the migration IAM login before the new revision takes traffic, while the old
+  revision keeps serving; `/ready` is the service's startup and readiness probe.
+- **Backups and restore drill** (`STY-121`): point-in-time recovery in every environment
+  holding real data, backups verified in UK location (ADR-015), Data Access audit logs on,
+  request-log access restricted (callback URLs carry OIDC codes), customer-managed key
+  decided with the data protection assessment, and a restore drill run and recorded before
+  go-live and after backup changes.
 
-### Projects, CI and deployment
+### Operations (`STY-122`)
 
-- **Separate Google Cloud projects for production and non-production**, with no real
-  personal data outside production.
-- **Workload Identity Federation** for GitHub Actions, its trust conditioned on the
-  repository, the ref and the GitHub environment, written in code, never left as a
-  manual step; no service account keys.
-- **Separate identities for planning and applying infrastructure**, each with
-  least-privilege custom roles; production deploys through a protected GitHub
-  environment whose required reviewers the ruleset's bypass cannot self-approve. Agent
-  sessions hold the bypass actor's credential (STY-087 D9), so the reviewer's
-  independence from it is a point for this epic's grilling.
-- **Organisation policies**: no service account keys, no public IP on Cloud SQL,
-  resource locations limited to the UK. Public access is granted only where it is meant
-  to be (the public read, and the editor's service once it is behind the load balancer),
-  by the invoker settings and ingress, not left open by default.
-- **Container images**: built from a minimal base, run as a non-root user, scanned,
-  with an SBOM and build provenance attested.
-- **The API's image and server** (owner, 2026-11-23, STY-090 D25): the Dockerfile, the
-  production server process and the hosted `Host` values arrive here, not in STY-090;
-  the image carries the editor's build (ADR-020). Found in STY-090's review, not yet
-  decided: on the editor's host, `/api/v1/*`, `/health` and `/ready` reach the API and
-  the rest the editor's files, while the public host answers only the public routes
-  (ADR-020); the `Host` that Cloud Run's probes send must pass the API's allow-list
-  (STY-090 S5); the production server's own loggers follow STY-090 S7's allow-list;
-  and the probes are anonymous and query the database, so either the load
-  balancer routes no probe path publicly or the global per-address ceiling covers them.
-  uvicorn answers a request it cannot parse (a bad header line, two `Host` headers, a
-  `Content-Length` that is no number) with its own fixed `400` text, before the API's
-  middleware, so without STY-090 S5's headers or a request ID: the edge refuses such
-  requests, or the production server is configured to. The production image build also
-  runs ADR-018's test proving the image refuses any non-HTTPS or loopback issuer and the
-  local mock provider whenever `K_SERVICE`, `CLOUD_RUN_JOB` or `CLOUD_RUN_WORKER_POOL`
-  is set (handed over from `STY-106`), installs without `[dependency-groups].dev`,
-  excludes `apps/api/tools/`, and verifies `import faker`, `import tools.seed` and
-  `import tools.mock_oidc` fail in the built image (handed over from `STY-093` and `STY-106`).
-
-### Operations
-
-- **Hosted tracing and metrics** (STY-100 D5, D6, D11 and D15, 2026-11-23 and -24): where the
-  API's traces go when hosted and how they are sampled, whether to trust the load
-  balancer's trace header (the API ignores inbound trace context until then), and any
-  metrics, which STY-100 leaves out. Spans keep only allow-listed attribute keys
-  (STY-100 S4, D15), and trace retention in the hosted backend is this epic's to set.
-- **Platform jobs** (ADR-019): the right to start each limited to named principals,
-  granted just in time (Privileged Access Manager, or a two-person IAM grant procedure
-  for named operators) rather than standing; Cloud Run's Data Access audit logs
-  enabled and exported with Admin Activity logs to a retention-locked bucket, so the
-  job's execution ID recorded in the platform audit log joins to the principal who
-  started it, shown on a real job before go-live; operators granted only the role that
-  runs a job with overrides, on each job; an alert on any change to a job, since the
-  deploy identity is in effect a platform operator; a written break-glass procedure.
-- **Scheduled jobs**: Cloud Scheduler starts the API's purge jobs (sessions, sign-in
-  transactions, invitations, ADR-018) and the scratch expiry (ADR-015).
-- **Security alerting** from the API's structured security events (ADR-018) and the
-  edge's logs: bursts of
-  refused sign-ins, cross-tenant or policy refusals, mass session revocations, any
-  platform audit entry, Cloud Armor denials, 429 spikes; routed to whoever DHCW's
-  security monitoring names.
-- **Two stores, two retentions**: the platform audit log stays in the database,
-  append-only and never purged (ADR-015, ADR-018); the API's security events and the
-  request and audit logs are exported to a log bucket with a retention lock, two years
-  until the data protection assessment sets it (ADR-018).
-- **The OpenTelemetry collector redacts** as a second layer behind the API's own
-  redaction.
-- **Mail authentication** (SPF, DKIM, DMARC) if the API comes to send invitations.
-- **A `security.txt`** and a route for reporting vulnerabilities.
-- **Assurance**: DHCW's cyber security and information governance sign-off; the
-  independent penetration test before the deployed editor switches to the API
-  (ADR-018).
+- **Hosted tracing and metrics** (`STY-100` D5, D6, D11, D15): trace destination, sampling,
+  whether to trust the load balancer's trace header, allow-listed span attributes, retention
+  and OpenTelemetry collector second-layer redaction.
+- **Platform jobs** (ADR-019): one-command Cloud Run Jobs whose start rights are limited to
+  named principals granted just in time (Privileged Access Manager or two-person IAM grant
+  procedure), never standing; Cloud Run Data Access audit logs enabled and exported with
+  Admin Activity logs to a 2-year retention-locked log bucket so `platform_audit_log`'s
+  `execution_id` joins to the invoking IAM principal (demonstrated on a real job before
+  real data); alert on any change to a job definition; written break-glass procedure.
+- **Scheduled jobs**: Cloud Scheduler starts the API's retention purge jobs (transactions,
+  sessions, invitations, ADR-018) and scratch expiry (ADR-015) under `roadmaps_purge`.
+- **Security alerting & assurance**: alerts on bursts of refused sign-ins, cross-tenant or
+  policy refusals, mass session revocations, any `platform_audit_log` entry, Cloud Armor
+  denials and 429 spikes, routed to DHCW security monitoring; `security.txt` and
+  vulnerability reporting route; mail authentication (SPF, DKIM, DMARC) if email invitations
+  are added later; cyber security & IG sign-off and independent pen test before switch-over.
 
 ## Shared assumptions and contracts
 
-- **Precondition for any hosted deployment (ADR-018 _EPC-024 amendments_, `STY-102` D4, D8, D10, D11)**:
-  - **Phase 1 (Google Workspace)**: no hosted deployment of the API in any environment
-    (non-production included), and no Google Workspace OAuth client, secret or real data
-    (real staff sign-ins store real personal data), may be provisioned or receive traffic
-    until [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
-    ([STY-102](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-102-threat-model-for-sign-in-sessions-invitations-and-linking.md))
-    records **Phase 1** as `Status: Signed off` with disposition `Approved` or
-    `Approved — conditions met` (open conditions remain `Pending`), the date and the
-    `Reviewed revision` commit SHA, entered only by the owner (never an agent); reviewer
-    names, internal ticket references and raw findings remain in DHCW's private
-    governance record.
-  - **Phase 2 (Entra & linking addendum)**: no Entra app registration with a hosted
-    redirect URI, no hosted Entra credential, and no Entra issuer in hosted settings may
-    be provisioned or configured until **Phase 2** is recorded under the same rule
-    (entered only by the owner, `Status: Signed off`, `Approved` or
-    `Approved — conditions met`, date and `Reviewed revision` commit SHA). The `EPC-028`
-    Entra spike may run before Phase 2 only with a spike-only registration, operators'
-    own accounts, and nothing persisted to a hosted database (or waits for its own
-    owner-recorded cyber approval if NHS Wales requires one).
-  - **Reopen rule**: any material change to a signed-off phase's flows or controls
-    returns that phase to `Pending` until the owner records it as reviewed or not
-    material.
-  - **Keep threat-model dispositions current**: when an `EPC-023` delivery verifies an
-    infrastructure control marked `Mitigated by design` in
-    [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md),
-    promote that row to `Mitigated` with its proof (never edit the owner-only §7 sign-off
-    table).
-- **Precondition for hosted platform operator jobs (ADR-019 _STY-102 amendments_,
-  `STY-102` D14)**: no platform operator job runs in an environment holding real data
-  until job-start rights are just-in-time or two-person, the `execution_id` → IAM
-  principal join in Cloud Audit Logs is demonstrated on a real job, and mandatory
-  alerting on every `platform_audit_log` entry is routed.
+### Public-repository infrastructure hygiene
+
+- Because this repository is public, committed files under `infra/`, `docs/` and CI/build
+  configs must never contain internal GCP project IDs or numbers, folder IDs, billing
+  account IDs, cost codes, Google Workspace customer IDs, internal service account emails
+  from other DHCW projects, personal staff emails/IDs, OAuth client secrets, internal
+  WAF/rate-limit thresholds, or inventories of unset org-wide GCP policies and live project
+  enabled APIs (`docs/analysis/identity-threat-model.md`).
+- Environment-specific GCP identifiers are supplied at deploy time via Cloud Build trigger
+  substitutions, Secret Manager or untracked operator `.tfvars` files.
+
+### Precondition for hosted deployments and cyber sign-off
+
+- **Phase 1 (Google Workspace)** (`ADR-018` _EPC-024 amendments_, `STY-102` D4, D8, D10,
+  D11): no hosted deployment of the API in any environment (non-production included — unless
+  the owner explicitly amends ADR-018 and updates `identity-threat-model.md` §5 `RR-09` and
+  §7 in `STY-119` Q1 for an isolated, IAM/IAP-gated fake-data `dev` project), and no Google
+  Workspace OAuth client, secret or real data (real staff sign-ins store real personal
+  data), may be provisioned or receive traffic until
+  [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
+  ([STY-102](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-102-threat-model-for-sign-in-sessions-invitations-and-linking.md))
+  records **Phase 1** as `Status: Signed off` with disposition `Approved` or
+  `Approved — conditions met` (open conditions remain `Pending`), the date and the
+  `Reviewed revision` commit SHA, entered only by the owner (never an agent); reviewer
+  names, internal ticket references and raw findings remain in DHCW's private governance
+  record.
+- **Phase 2 (Entra & linking addendum)**: no Entra app registration with a hosted redirect
+  URI, no hosted Entra credential, and no Entra issuer in hosted settings may be provisioned
+  or configured until **Phase 2** is recorded under the same owner-only rule. The `EPC-028`
+  Entra spike may run before Phase 2 only with a spike-only registration, operators' own
+  accounts, and nothing persisted to a hosted database (or waits for its own owner-recorded
+  cyber approval if NHS Wales requires one).
+- **Reopen rule**: any material change to a signed-off phase's flows or controls returns
+  that phase to `Pending` until the owner records it as reviewed or not material.
+- **Keep threat-model dispositions current**: when an `EPC-023` delivery verifies an
+  infrastructure control marked `Mitigated by design` in
+  [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md),
+  promote that row to `Mitigated` with its proof (never edit the owner-only §7 sign-off
+  table).
+
+### Precondition for hosted platform operator jobs
+
+- (`ADR-019` _STY-102 amendments_, `STY-102` D14): no platform operator job runs in an
+  environment holding real data until job-start rights are just-in-time or two-person, the
+  `execution_id` → IAM principal join in Cloud Audit Logs is demonstrated on a real job, and
+  mandatory alerting on every `platform_audit_log` entry is routed.
 
 ## Stories
 
-None yet: written when the epic is planned.
+| ID      | Story                                                                                                                                                                          | Area                   | Depends on                      | State |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- | ------------------------------- | ----- |
+| STY-118 | [Production container image and API static serving for editor and public hosts](STY-118-production-container-image-and-api-static-serving.md)                                  | API + CI/CD            | `STY-106`, `STY-109`, `STY-117` |       |
+| STY-119 | [Terraform foundation and Cloud Build deployment pipeline for the dev environment](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md)                               | Infrastructure + CI/CD | `STY-118`                       |       |
+| STY-120 | [Custom domain, HTTPS load balancer, Cloud Armor rate limits and public-read CDN](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md)                           | Infrastructure         | `STY-119`                       |       |
+| STY-121 | [Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)                 | Infrastructure + CI/CD | `STY-119`, `STY-120`            |       |
+| STY-122 | [Platform operator Cloud Run Jobs, scheduled purge jobs, audit log export and security alerting](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md) | Infrastructure + API   | `STY-104`, `STY-119`, `STY-121` |       |
 
 ## Sequencing
 
-After [EPC-022](../_archive/EPC-022-monorepo-and-backend-foundation/README.md)'s foundation
-and alongside [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md),
-before the deployed editor switches to the API in
-[EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)
-(ADR-015 _Consequences_, ADR-016). The Entra registration request and cyber security
-review of `STY-102` (ADR-018 _EPC-024 amendments_) can start at once, since approvals
-have their own lead time.
+```mermaid
+flowchart LR
+  S118["STY-118: Container image & static serving"] --> S119["STY-119: Terraform & Cloud Build (dev)"]
+  S119 --> S120["STY-120: Custom domain, LB, Cloud Armor & CDN"]
+  S119 --> S121["STY-121: pre-prod & prod, Cloud Deploy & Google OIDC"]
+  S120 --> S121
+  S121 --> S122["STY-122: Operator jobs, purges, audit export & alerting"]
+```
+
+- **`STY-118` first**: builds and proves the production container image and same-origin
+  static serving locally and in GitHub Actions CI before any GCP resources are provisioned
+  (depends on already-delivered `STY-106`, `STY-109` and `STY-117`).
+- **`STY-119` next**: establishes the reusable Terraform modules (`infra/`), one-time
+  bootstrap runbook and Cloud Build `dev` auto-deploy pipeline on merge to `main` (fake data
+  only, IAM/IAP-gated under `allowedPolicyMemberDomains`).
+- **`STY-120` and `STY-121` before any real data**: real data and DHCW Google Workspace
+  sign-in in `pre-prod` require the custom domain, HTTPS Load Balancer and Cloud Armor
+  (`STY-120`, ADR-020) and owner-recorded Phase 1 cyber security sign-off (`STY-102` §7).
+- **`STY-122` before production cut-over**: carries a cross-epic hard dependency on
+  `STY-104` ([EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md), platform
+  operator CLI), and delivers ADR-019's audited platform operator jobs, scheduled retention
+  purges, retention-locked audit log export, hosted tracing and DHCW security alerting ahead
+  of [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)'s
+  penetration test and switch-over.
+- Can run alongside [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md);
+  DNS ownership, the DHCW `allowedPolicyMemberDomains` edge pattern, the Entra registration
+  request and Phase 1 cyber review of `STY-102` can start in parallel because approvals
+  carry their own lead time.
 
 ## Out of scope
 
-- The API's own protections (sessions, CSRF, route policies, the invitation cap,
-  security events, the editor's document headers while it serves them): ADR-018,
-  ADR-019, ADR-020 and EPC-024–EPC-028's stories.
-- SCIM provisioning from Entra: dropped, over-built for a handful of editors per
-  tenant; the invitation is the gate and the access review (ADR-019) keeps memberships
-  current. Reconsider if a
-  tenant grows to hundreds of members.
-- Switching the deployed editor to the API:
+- The API's own application protections (sessions, CSRF, route policies, the invitation cap
+  and security events): ADR-018, ADR-019, ADR-020 and EPC-024–EPC-028's stories (note:
+  same-origin static editor serving and ADR-020's editor document headers moved into this
+  epic in `STY-118`).
+- GitHub Actions Workload Identity Federation (WIF) to GCP: blocked by DHCW's
+  `constraints/iam.workloadIdentityPoolProviders` org policy (`F1`); revisit only if DHCW
+  platform later prefers WIF over Cloud Build and grants an org-policy exception.
+- SCIM provisioning from Entra: dropped, over-built for a handful of editors per tenant;
+  the invitation is the gate and the access review (ADR-019) keeps memberships current.
+  Reconsider if a tenant grows to hundreds of members.
+- Switching the deployed editor to the API and retiring GitHub Pages / Google Sheets:
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md),
   which this epic enables.
 

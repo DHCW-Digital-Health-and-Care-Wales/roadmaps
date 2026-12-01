@@ -21,8 +21,9 @@ const ARCHIVE = "docs/backlog/_archive/"
 const STATUS_FIELD = /^- \*\*(?:Status|Progress)\*\*:.*(?:\n[ \t]+\S.*)*/gm
 
 /**
- * A clause that waits on a merge or reports one, so the product's own three-way merge,
- * in a Status or a branch slug, passes.
+ * The common wordings that wait on or report a merge, the incidents' among them: a
+ * heuristic, so other wordings pass, and a line naming the product's own three-way merge
+ * after one of these words trips it and is reworded.
  */
 const MERGE_STATE =
   /\b(?:once|until|after|awaits?|awaiting|pending)\b[^,;.—]*?\bmerg(?:e|es|ed|ing)\b|\bmerged (?:to|into|in)\b/i

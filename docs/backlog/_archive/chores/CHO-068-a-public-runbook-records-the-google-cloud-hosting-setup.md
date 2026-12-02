@@ -84,8 +84,9 @@ through IAP as `STY-119` D11 found it, each with a check that the step worked
 - Any change to the runbook is searched for identifiers before commit, as its _What
   stays out of this runbook_ says, commit message and pull request body included.
 - `STY-119` adds a failing check over `infra/` and this runbook for the same identifier
-  shapes, names who may write the private list of people IAP admits and turns on that
-  store's Data Access audit logs, and links the record IDs the runbook cites.
+  shapes, names who may write the private list of people IAP admits (by role in the
+  runbook, by account in the private record) and turns on that store's Data Access audit
+  logs, and links the record IDs the runbook cites (`STY-119` D13, PR #390).
 - The promotion approver's account is named in DHCW's private governance record, the
   store `STY-121` D2 names.
 
@@ -93,6 +94,6 @@ through IAP as `STY-119` D11 found it, each with a check that the step worked
 
 | Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | observed run: the runbook's search caught all six private shapes in a sample of real-format values and, over the changed files, matched only the two placeholder addresses                                                                                                                                                                                                                                                                                                                      |
+| S1       | observed run: the runbook's search caught every private shape in a sample of real-format values (project number, email, `run.app` host, organisation path, customer ID, billing ID with and without its prefix, a 21-digit Google account ID, an OAuth secret) and no date; over the changed files it matched only the two placeholder addresses and its own pattern line                                                                                                                       |
 | S2       | observed run, against `dev` on 2026-12-02, in the session `STY-119` D11 records: `services enable`, `beta services identity create`, `run deploy --iap`, `run services get-iam-policy`, `iap web add-iam-policy-binding` and `get-iam-policy`, `sign-jwt` with `curl`, `run services proxy` and `print-identity-token`, then read-only the compute account and project-role queries; `run services add-iam-policy-binding` is Google's documented form, not run, since `--iap` granted the role |
 | S3       | the runbook's _Changes made by hand_                                                                                                                                                                                                                                                                                                                                                                                                                                                            |

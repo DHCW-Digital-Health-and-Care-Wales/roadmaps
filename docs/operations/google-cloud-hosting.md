@@ -12,8 +12,8 @@ client the editor uses today is a separate project, set up in
 
 This repository is public, so this runbook holds only what gives an attacker little or
 nothing: a step's order, the class of a control and how to check it, as Google's own
-documentation gives them. EPC-023's _Public-repository infrastructure hygiene_ is the
-full list of what stays out; every value below is private and appears here only as a
+documentation gives them. EPC-023's _Public-repository infrastructure hygiene_ also
+binds it. Every value in the right-hand column is private and appears here only as a
 placeholder.
 
 | Here                                                                    | Private only                                                                                                              |
@@ -35,18 +35,24 @@ The private values live in two places (owner, 2026-12-02, CHO-068 D1):
 - **Values only people use** (who approves, who holds the robot account, break-glass):
   DHCW's private governance record, where the cyber security sign-off evidence lives.
 
-Before committing a change here, run this over the changed files, the commit message and
-the pull request's body, and move each match that is not a placeholder to the private
-store:
+Before committing a change here, run this search over the changed files, the commit
+message and the pull request's body, and move each match that is not a placeholder or a
+public commit trailer (`noreply@…`) to the private store:
 
 ```sh
-rg -n -i -e '\b[0-9]{10,13}\b' -e '[a-z0-9._%+-]+@[a-z0-9-]+\.[a-z.]+' -e '\.run\.app' \
-  -e '(organizations|folders|billingAccounts)/' -e '\bC0[0-9a-z]{7}\b' <files>
+ids=(-e '\b[0-9]{10,}\b' -e '[a-z0-9._%+-]+@[a-z0-9-]+\.[a-z.]+' -e '\.run\.app'
+  -e '(organizations|folders|billingAccounts)/' -e '\bC0[0-9a-z]{7}\b'
+  -e '\b[0-9a-f]{6}-[0-9a-f]{6}-[0-9a-f]{6}\b' -e 'GOCSPX-')
+rg -n -i "${ids[@]}" <changed files>
+git log -1 --format=%B | rg -n -i "${ids[@]}" -
+gh pr view --json body --jq .body | rg -n -i "${ids[@]}" -
 ```
 
-It matches project numbers, organisation, folder and billing IDs, email addresses (a
-service account's embeds its project ID), `run.app` hosts and Workspace customer IDs.
-Project IDs and custom domains have no fixed shape, so search for the ones you know too.
+It matches project numbers and Google account IDs (the `GCP_IAP_UID` value among them),
+organisation and folder IDs, billing account IDs with or without their prefix, email
+addresses (a service account's embeds its project ID), `run.app` hosts, Workspace
+customer IDs and OAuth client secrets. Project IDs and custom domains have no fixed
+shape, so search for the ones you know too.
 
 ## Placeholders
 
@@ -86,7 +92,7 @@ Terraform cannot make these; each project needs them first:
    gcloud services enable iap.googleapis.com --project=$PROJECT_ID   # dev only
    ```
 
-   The default compute service account appeared in `dev` after this step.
+   The default compute service account appeared in `dev` during this bootstrap.
    `iam.automaticIamGrantsForDefaultServiceAccounts` stops only Google's automatic Editor
    grant to it, so check that nothing else was granted:
 
@@ -136,7 +142,8 @@ A throwaway service in `dev` showed these on 2026-12-02 (STY-119 D11):
 - **Who gets in**: each person holds `roles/iap.httpsResourceAccessor`, granted on the
   service to individual users for now, and a Google group later (STY-119 D12). An
   account without it sees Google's "You don't have access" page. These list the
-  service's own grants, and the project's grants of both roles:
+  service's own grants, and the project's grants of these roles and the one that lets
+  someone sign as a service account:
 
   ```sh
   gcloud iap web get-iam-policy --resource-type=cloud-run --service=$SERVICE \
@@ -149,24 +156,28 @@ A throwaway service in `dev` showed these on 2026-12-02 (STY-119 D11):
   Neither shows a grant made on a folder or the organisation; STY-119 S3's check reads
   the effective policies, those included. Anyone who can sign as a service account
   holding the accessor role (`roles/iam.serviceAccountTokenCreator` on it, or on the
-  project) gets in too.
+  project) gets in too; list who can sign as one with
+  `gcloud iam service-accounts get-iam-policy "$SA" --project=$PROJECT_ID`.
 
 - **Browser only, for people.** `gcloud run services proxy` and a person's
   `gcloud auth print-identity-token` were refused: IAP does not accept their token's
   audience, and it would not allowlist gcloud's OAuth client, which is outside the
   organisation.
 - **A service account's signed JWT gets in.** A service account holding the accessor role
-  signs a JWT whose `aud` is the service URL followed by `/*`. Keep the token and the
-  values in it out of the checkout and off the command line:
+  signs a JWT whose `aud` is the service URL followed by `/*`. This keeps the token out
+  of the checkout and off the command line, and deletes it when the subshell ends; the
+  service account and URL still appear in the process list while it runs:
 
   ```sh
-  d=$(umask 077; mktemp -d); trap 'rm -rf "$d"' EXIT
-  now=$(date +%s)
-  printf '{"iss":"%s","sub":"%s","aud":"%s/*","iat":%d,"exp":%d}' \
-    "$SA" "$SA" "$SERVICE_URL" "$now" "$((now + 600))" > "$d/claims.json"
-  gcloud iam service-accounts sign-jwt "$d/claims.json" "$d/jwt" --iam-account="$SA"
-  printf 'Authorization: Bearer %s\n' "$(cat "$d/jwt")" > "$d/header"
-  curl -sS -H @"$d/header" "$SERVICE_URL/"
+  (
+    d=$(umask 077; mktemp -d); trap 'rm -rf "$d"' EXIT
+    now=$(date +%s)
+    printf '{"iss":"%s","sub":"%s","aud":"%s/*","iat":%d,"exp":%d}' \
+      "$SA" "$SA" "$SERVICE_URL" "$now" "$((now + 600))" > "$d/claims.json"
+    gcloud iam service-accounts sign-jwt "$d/claims.json" "$d/jwt" --iam-account="$SA"
+    printf 'Authorization: Bearer %s\n' "$(cat "$d/jwt")" > "$d/header"
+    curl -sS -H @"$d/header" "$SERVICE_URL/"
+  )
   ```
 
 - **What IAP passed to the app**: the `X-Goog-Authenticated-User-Email`,
@@ -199,9 +210,9 @@ steps.
 
 Each change made to a project outside Terraform, newest first, without identifiers:
 enabling an API, or a resource Terraform will adopt or remove. Strike an entry through
-once Terraform has. An IAM grant, a policy change or a break-glass use in `pre-prod` or
-`prod` goes in DHCW's private governance record instead, with at most a line here saying
-that one was made.
+once Terraform has. An IAM grant made by hand in any project, a policy change or a
+break-glass use goes in DHCW's private governance record while it stands; a line here
+saying that one was made, if any, waits until it has been removed.
 
 - **2026-12-02, `dev`**, the owner and an agent, for the IAP test (STY-119 D11):
   enabled `run.googleapis.com` and `iap.googleapis.com` and created IAP's service agent,

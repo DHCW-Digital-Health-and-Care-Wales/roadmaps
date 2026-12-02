@@ -65,8 +65,10 @@ _Not acceptance criteria — candidate scope to grill once the inputs above sett
   once Phase 1 is signed off), never by `ROADMAPS_ENV=dev`.
 - Reusable Terraform edge module (`infra/modules/edge/`): Global External Application Load
   Balancer, Google-managed TLS 1.2+ modern SSL policy, HTTP-to-HTTPS redirect, host-based
-  URL map naming only the editor host and public-read host with no default backend, and
-  blocking direct public routing to `/health` and `/ready` if decided in `STY-118` Q2.
+  URL map naming only the editor host and public-read host (backed by two separate Cloud
+  Run services per `STY-118` D3) with no default backend, blocking direct public routing to
+  `/health` and `/ready` (`STY-118` D2), and deciding HSTS `includeSubDomains`/`preload`
+  once the custom domain's DNS boundary is confirmed (`STY-118` D8).
 - Cloud Run ingress tightened to internal + load balancing and default `*.run.app` URLs
   disabled once fronted by the load balancer (ADR-020).
 - Cloud Armor security policy with per-address rate limits on `/api/v1/auth/*` and the

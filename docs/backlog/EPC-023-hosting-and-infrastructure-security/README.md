@@ -1,11 +1,12 @@
 # EPC-023: Hosting and infrastructure security — the protections that live outside the code
 
 - **Status**: Needs grilling — Cloud Build + Cloud Deploy + Terraform chosen over GitHub
-  Actions WIF after GCP organisation-policy audit (owner, 2026-12-01); `STY-119` grilled to
-  `Proposed` (2026-12-02); `STY-118` Q2 and remaining `STY-120`–`STY-122` owner decisions
-  below stay open
-- **Progress**: 0 of 5 terminal; next selectable: none (`STY-119` is `Proposed` but waits on
-  `STY-118`, which still needs Q2; owner-recorded DHCW cyber security Phase 1 sign-off in
+  Actions WIF after GCP organisation-policy audit (owner, 2026-12-01); `STY-118` and
+  `STY-119` grilled to `Proposed` (2026-12-02); remaining `STY-120`–`STY-122` owner
+  decisions below stay open
+- **Progress**: 0 of 5 terminal; next selectable: `STY-118` (hard deps `STY-106`,
+  `STY-109` and `STY-117` delivered; `STY-119` is also `Proposed`, waiting on `STY-118`;
+  owner-recorded DHCW cyber security Phase 1 sign-off in
   [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §7
   gates any hosted API deployment or Google Workspace client, except isolated fake-data
   `dev` (ADR-018 _EPC-023 amendments_), and Phase 2 sign-off gates any hosted Entra
@@ -37,8 +38,6 @@ address for the editor.
 
 ## Owner decisions waiting
 
-- [STY-118 Q2](STY-118-production-container-image-and-api-static-serving.md#open-questions)
-  — ASGI server bad-request header handling and Cloud Run probe `Host` header strategy
 - [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) — The
   editor's custom domain, who owns its DNS, and DHCW's pattern for public/unauthenticated
   Cloud Run backends under `constraints/iam.allowedPolicyMemberDomains`
@@ -326,13 +325,16 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      issuer and the local mock provider whenever `K_SERVICE`, `CLOUD_RUN_JOB` or
      `CLOUD_RUN_WORKER_POOL` is set with `ROADMAPS_ENV` other than `dev` (handed over from
      `STY-093` and `STY-106`; `dev`'s narrower rules are `STY-119` S7).
-   - Production ASGI server configuration settles: editor host routing (`/api/v1/*`,
-     `/health`, `/ready` to API, rest to editor files, preserving ADR-019's
-     `verify_app_routes` invariant) vs public-only host routing (ADR-020); editor document
-     headers (strict CSP, `frame-ancestors 'none'`, HSTS, COOP, Referrer-Policy,
-     Permissions-Policy); Cloud Run probe `Host` header handling (`httpHeaders` on probes
-     and public-route probe shielding, `STY-090` S5); server logger allow-listing
-     (`STY-090` S7); and bad-HTTP-request `400` header handling before ASGI middleware.
+   - Production ASGI server and static serving (`STY-118` D2–D11): two serving modes
+     (`ROADMAPS_SERVE_MODE=editor|public`, two separate Cloud Run services behind the load
+     balancer); exact `STATIC_ROUTES` + one `/assets` `StaticFiles` `Mount` preserving
+     ADR-019's `verify_app_routes` invariant; runtime provider discovery via
+     `GET /api/v1/auth/providers`; four-tier route-identity headers and caching (strict
+     document CSP, report-only Trusted Types tracked to enforcement by `CHO-069`,
+     `frame-ancestors 'none'`, HSTS without `includeSubDomains`/`preload` until `STY-120`,
+     COOP, Referrer-Policy, Permissions-Policy); pinned `uvicorn` (`h11`, `ws="none"`,
+     `workers=1`) relying on GFE/LB for malformed HTTP `400` with explicit `httpHeaders`
+     `Host` on Cloud Run probes (`STY-090` S5) and allow-listed JSON logging (`STY-090` S7).
 
 ### The edge (`STY-120`)
 
@@ -470,7 +472,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 
 | ID      | Story                                                                                                                                                                          | Area                   | Depends on                      | State |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- | ------------------------------- | ----- |
-| STY-118 | [Production container image and API static serving for editor and public hosts](STY-118-production-container-image-and-api-static-serving.md)                                  | API + CI/CD            | `STY-106`, `STY-109`, `STY-117` |       |
+| STY-118 | [Production container image and API static serving for editor and public hosts](STY-118-production-container-image-and-api-static-serving.md)                                  | API + Editor + CI/CD   | `STY-106`, `STY-109`, `STY-117` |       |
 | STY-119 | [Terraform foundation and Cloud Build deployment pipeline for the dev environment](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md)                               | Infrastructure + CI/CD | `STY-118`                       |       |
 | STY-120 | [Custom domain, HTTPS load balancer, Cloud Armor rate limits and public-read CDN](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md)                           | Infrastructure         | `STY-119`                       |       |
 | STY-121 | [Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)                 | Infrastructure + CI/CD | `STY-119`, `STY-120`            |       |

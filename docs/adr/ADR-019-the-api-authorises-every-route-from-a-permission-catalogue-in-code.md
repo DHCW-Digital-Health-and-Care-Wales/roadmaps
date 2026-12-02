@@ -8,7 +8,8 @@
   out-of-band hosted job link delivery; by STY-103, 2026-11-26: v1 role-by-route matrix
   with `NOT NULL role_id` and ended membership; by STY-105, 2026-11-27: offline code
   catalogue check at start-up with per-read fail-closed validation of `role_permissions`
-  under forced RLS)
+  under forced RLS; by STY-118, 2026-12-02: exact static editor routes and `/assets`
+  `StaticFiles` mount)
 
 ## Context
 
@@ -222,6 +223,28 @@ the rest stands.
   and any `frontend()`/low-priority route) is refused at start-up. Raw permission string
   literals outside `authz/permissions.py` are refused by `apps/api/tools/check_permissions.py`
   (wired into `pnpm api:lint` and unit-tested in `tests/test_check_permissions.py`).
+
+### STY-118 amendments
+
+From the owner's STY-118 grilling (2026-12-02, STY-118 D4). Where this refines
+_STY-105 amendments_'s default-deny start-up route verification for same-origin editor
+static serving (ADR-020), it holds; every other check stands.
+
+- **Exact static editor routes and one `/assets` `StaticFiles` mount**: when `create_app`
+  runs in `editor` mode with a static editor directory, `verify_app_routes` admits:
+  1. plain Starlette `Route`s whose every `(method, path)` is in a dedicated
+     `STATIC_ROUTES` allow-list (`GET` and `HEAD` for `/`, `/favicon.svg` and
+     `/theme-init.js`, kept separate from `PUBLIC_ROUTES` and active only when editor
+     static serving is enabled); and
+  2. at most one Starlette `Mount` at exact path `/assets` whose `app` is
+     `type(route.app) is StaticFiles` with `html=False`, `follow_symlink=False` and no
+     sub-routes.
+- **FastAPI's `router.frontend()` and root mounts stay refused**: `router.frontend()`
+  attaches a low-priority `StaticFiles(html=True)` fallback at `/` that would catch
+  unmatched `/api/v1/*` paths, whereas the editor uses hash history (ADR-004) and only
+  needs `/`, `/favicon.svg`, `/theme-init.js` and `/assets/*`. Every other `Mount`,
+  `Host`, `WebSocketRoute`, plain `APIRoute` and low-priority route remains refused at
+  start-up.
 
 ## Consequences
 

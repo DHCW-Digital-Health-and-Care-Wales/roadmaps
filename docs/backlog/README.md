@@ -135,6 +135,7 @@ story detail.
 | [CHO-066](_archive/chores/CHO-066-routes-map-responses-with-explicit-typed-constructors.md)                      | Routes build response models with explicit typed constructors and a shared `LocalisedText`                                          | Done     |
 | [CHO-067](_archive/chores/CHO-067-omit-secure-cookie-attributes-on-local-http-loopback.md)                       | Omit `Secure` and `__Host-` from auth cookies only on local HTTP loopback so Safari works in local dev                              | Done     |
 | [CHO-068](_archive/chores/CHO-068-a-public-runbook-records-the-google-cloud-hosting-setup.md)                    | A public runbook records the Google Cloud hosting setup, with its identifiers kept private                                          | Done     |
+| [CHO-069](chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md)                                          | Enforce Trusted Types on the editor document once `pre-prod` runs clean (`STY-118` D9 exit condition)                               | Proposed |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

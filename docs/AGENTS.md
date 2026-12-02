@@ -59,9 +59,10 @@ the next free number across the live tree, `docs/backlog/_archive/` and open PRs
   Where the right outcome is a product choice rather than a fault against a
   written scenario, its Open questions say so. The owner triages it before
   anyone works on it.
-- A finding a delivery declines to fix, where the owner may later pay the cost,
-  becomes a chore with Status `Proposed`. An improvement idea nobody has
-  accepted becomes a record with Status `Needs grilling`.
+- A declined finding that has caused harm, or that its delivery recommends
+  fixing later, becomes a chore with Status `Proposed`; a gap nothing has hit
+  stays in the comment or PR body that names it. An improvement idea nobody
+  has accepted becomes a record with Status `Needs grilling`.
 - **`delivery-notes.md`** beside an epic's `README.md` carries what only
   agents working on that epic need: a gotcha the next story will hit, a check
   its reviewers make, a fixture or seam its stories share. The first delivery

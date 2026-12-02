@@ -6,8 +6,9 @@
   ADR-003 stands for the Sheets adapter until the deployed editor switches to the API.
   Amended by the owner's STY-101 grilling (_STY-101 amendments_), EPC-024 planning and
   STY-102 grilling and review follow-up (_EPC-024 amendments_), STY-103 grilling and
-  review follow-up (_STY-103 amendments_), STY-108 grilling (_STY-108 amendments_), and
-  STY-106 grilling (_STY-106 amendments_).
+  review follow-up (_STY-103 amendments_), STY-108 grilling (_STY-108 amendments_),
+  STY-106 grilling (_STY-106 amendments_), and the owner's CHO-067 local testing session
+  (_CHO-067 amendments_).
 - Date: 2026-11-21 (amended in STY-101: the log allow-list's codes, local messages;
   amended in EPC-024, 2026-11-25: threat model review gates deployment and real data
   rather than local/dev identity implementation, phased by Google Workspace / Entra and
@@ -19,7 +20,9 @@
   multi-tenant switcher deferred to EPC-030; amended in STY-106, 2026-11-27: local mock
   OIDC as a separate loopback process, always sending `prompt=select_account` on Google
   sign-in start, separate retention purge entrypoints on a shared runner, and read-only
-  `person_select` RLS on `roles`/`role_permissions`)
+  `person_select` RLS on `roles`/`role_permissions`; amended in CHO-067, 2026-12-01: auth
+  cookies drop `Secure` and `__Host-` only on a local, off-Cloud-Run, plain-HTTP loopback
+  editor origin)
 
 ## Context
 
@@ -421,6 +424,30 @@ Compose"` phrasing. Local development and tests run the in-repo Python/FastAPI m
   `ROADMAPS_PURGE_DATABASE_URL` under `roadmaps_purge` and failing closed on unexpected
   `ROADMAPS_*` environment variables (with retention windows fixed in the definer
   functions).
+
+### CHO-067 amendments
+
+From the owner's CHO-067 local testing session (2026-12-01, CHO-067 D1). Where this
+refines _The API runs the sign-in_, _The sign-in transaction_ or _Sessions_ above, it
+holds; the rest stands.
+
+- **Auth cookies drop `Secure` and the `__Host-` prefix only on local plain-HTTP
+  loopback**: Safari refuses a `Secure` cookie, and so a `__Host-` one, over `http://`
+  even on `localhost`, so the editor's local dev server could not sign in there. When
+  `ROADMAPS_ENV` is `local`, no Cloud Run marker is set and the editor origin is
+  `http://` on a loopback host (`localhost`, `*.localhost` or a loopback IP), the
+  transaction and session cookies are `roadmaps-<port>-tx-<id>` and
+  `roadmaps-<port>-session`, without `Secure`; `HttpOnly`, `Path=/`, their `SameSite`
+  and the session cookie's lack of an expiry attribute are unchanged.
+- **Every other mode keeps `__Host-` and `Secure`**: production, an unset `ROADMAPS_ENV`,
+  test, any Cloud Run marker (even with `ROADMAPS_ENV=local`), any `https://` origin
+  (`https://localhost` included) and any non-loopback `http://` origin. `Settings`
+  derives the `Secure` attribute and the cookie names from that one rule
+  (`Settings.cookie_secure`, never a setting of its own), so `__Host-` never travels
+  without `Secure`; `test_settings.py` and `test_auth.py` hold the matrix.
+- **Serving the local dev server over HTTPS is the alternative the owner set aside**
+  (CHO-067 D1): it would keep `Secure` locally, at the cost of a trusted local
+  certificate.
 
 ## Consequences
 

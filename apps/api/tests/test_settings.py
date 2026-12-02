@@ -1,5 +1,6 @@
 """Settings come from environment variables only and fail closed."""
 
+from dataclasses import fields
 from pathlib import Path
 from uuid import UUID
 
@@ -39,6 +40,7 @@ def test_an_unset_environment_gets_production_rules() -> None:
     assert settings.google_client_secret == "SECRET-PASSWORD-GOOGLE"  # noqa: S105 - synthetic test
     assert settings.google_allowed_hd == ("wales.nhs.uk",)
     assert settings.local_mock_oidc_url is None
+    assert settings.cookie_secure
     assert settings.session_cookie_name == "__Host-session"
     assert settings.transaction_cookie_prefix == "__Host-tx-"
 
@@ -85,9 +87,10 @@ def test_a_local_environment_serves_the_live_openapi() -> None:
     assert settings.serves_live_openapi
     assert settings.allowed_hosts == ("localhost", "127.0.0.1")
     assert settings.editor_origin == "http://localhost:5173"
-    assert settings.session_cookie_name == "__Host-5173-session"
+    assert not settings.cookie_secure
+    assert settings.session_cookie_name == "roadmaps-5173-session"
     tx_id = UUID("01950000-0000-7000-8000-000000000001")
-    assert settings.transaction_cookie_name(tx_id) == f"__Host-5173-tx-{tx_id.hex}"
+    assert settings.transaction_cookie_name(tx_id) == f"roadmaps-5173-tx-{tx_id.hex}"
 
 
 def test_local_and_test_allow_omitting_google_and_enabling_loopback_mock() -> None:
@@ -112,17 +115,94 @@ def test_local_and_test_allow_omitting_google_and_enabling_loopback_mock() -> No
         )
         assert with_mock.local_mock_oidc_url == "http://127.0.0.1:21646"
 
-    local_default_port = load_settings(
-        {**base, "ROADMAPS_ENV": "local", "ROADMAPS_EDITOR_ORIGIN": "http://localhost"}
-    )
-    assert local_default_port.session_cookie_name == "__Host-80-session"
-    test_mode = load_settings({**base, "ROADMAPS_ENV": "test"})
-    assert test_mode.session_cookie_name == "__Host-session"
-
     # Cloud Run never prefixes cookies with a local port even if ROADMAPS_ENV=local.
-    cloud_run_local = load_settings({**VALID, "ROADMAPS_ENV": "local", "K_SERVICE": "roadmaps-api"})
-    assert cloud_run_local.session_cookie_name == "__Host-session"
-    assert cloud_run_local.transaction_cookie_prefix == "__Host-tx-"
+    for marker in CLOUD_RUN_MARKERS:
+        cloud_run_local = load_settings({**VALID, "ROADMAPS_ENV": "local", marker: "roadmaps-api"})
+        assert cloud_run_local.cookie_secure
+        assert cloud_run_local.session_cookie_name == "__Host-session"
+        assert cloud_run_local.transaction_cookie_prefix == "__Host-tx-"
+
+
+# (environment, on Cloud Run, editor origin) -> (cookie_secure, session name, tx prefix).
+# Only local, off Cloud Run, over plain HTTP to a loopback host drops `Secure` and
+# `__Host-` (CHO-067 D1); every other mode fails closed with both.
+COOKIE_MODES = {
+    "local http localhost": (
+        (Environment.LOCAL, False, "http://localhost:5173"),
+        (False, "roadmaps-5173-session", "roadmaps-5173-tx-"),
+    ),
+    "local http localhost on the default port": (
+        (Environment.LOCAL, False, "http://localhost"),
+        (False, "roadmaps-80-session", "roadmaps-80-tx-"),
+    ),
+    "local http IPv4 loopback": (
+        (Environment.LOCAL, False, "http://127.0.0.1:5173"),
+        (False, "roadmaps-5173-session", "roadmaps-5173-tx-"),
+    ),
+    "local http IPv6 loopback": (
+        (Environment.LOCAL, False, "http://[::1]:5173"),
+        (False, "roadmaps-5173-session", "roadmaps-5173-tx-"),
+    ),
+    "local http localhost subdomain": (
+        (Environment.LOCAL, False, "http://app.localhost:5173"),
+        (False, "roadmaps-5173-session", "roadmaps-5173-tx-"),
+    ),
+    "local https localhost": (
+        (Environment.LOCAL, False, "https://localhost:5173"),
+        (True, "__Host-5173-session", "__Host-5173-tx-"),
+    ),
+    "local https non-loopback": (
+        (Environment.LOCAL, False, "https://api.example"),
+        (True, "__Host-443-session", "__Host-443-tx-"),
+    ),
+    "local http non-loopback": (
+        (Environment.LOCAL, False, "http://dev.example:5173"),
+        (True, "__Host-5173-session", "__Host-5173-tx-"),
+    ),
+    "local http localhost on Cloud Run": (
+        (Environment.LOCAL, True, "http://localhost:5173"),
+        (True, "__Host-session", "__Host-tx-"),
+    ),
+    "test http localhost": (
+        (Environment.TEST, False, "http://localhost:5173"),
+        (True, "__Host-session", "__Host-tx-"),
+    ),
+    "production http localhost": (
+        (Environment.PRODUCTION, False, "http://localhost:5173"),
+        (True, "__Host-session", "__Host-tx-"),
+    ),
+    "production https": (
+        (Environment.PRODUCTION, False, "https://api.example"),
+        (True, "__Host-session", "__Host-tx-"),
+    ),
+}
+
+
+@pytest.mark.parametrize(("mode", "expected"), COOKIE_MODES.values(), ids=COOKIE_MODES)
+def test_auth_cookies_drop_secure_and_host_prefix_only_on_local_http_loopback(
+    mode: tuple[Environment, bool, str], expected: tuple[bool, str, str]
+) -> None:
+    environment, on_cloud_run, editor_origin = mode
+    secure, session_name, tx_prefix = expected
+    settings = Settings(
+        environment=environment,
+        database_url=URL,
+        allowed_hosts=("api.example",),
+        editor_origin=editor_origin,
+        on_cloud_run=on_cloud_run,
+    )
+
+    tx_id = UUID("01950000-0000-7000-8000-000000000001")
+    assert (
+        settings.cookie_secure,
+        settings.session_cookie_name,
+        settings.transaction_cookie_prefix,
+        settings.transaction_cookie_name(tx_id),
+    ) == (secure, session_name, tx_prefix, f"{tx_prefix}{tx_id.hex}")
+
+
+def test_cookie_secure_cannot_be_set_apart_from_the_mode() -> None:
+    assert "cookie_secure" not in {f.name for f in fields(Settings) if f.init}
 
 
 EDITOR_ORIGINS = {

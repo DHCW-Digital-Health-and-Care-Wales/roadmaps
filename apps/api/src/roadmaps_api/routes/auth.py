@@ -1,5 +1,6 @@
 """OIDC sign-in, callback, `/me`, extend, sign-out and sign-out-all routes (S1-S3, D9-D13)."""
 
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -93,33 +94,68 @@ class CallbackQuery(ApiRequestModel):
     error: str | None = None
 
 
-def _write_host_cookie(
+@dataclass(frozen=True, slots=True)
+class _AuthCookie:
+    name: str
+    secure: bool
+    samesite: Literal["lax", "strict"]
+
+
+def _set_auth_cookie(
     response: Response,
-    *,
-    name: str,
+    cookie: _AuthCookie,
     value: str,
-    samesite: Literal["lax", "strict"],
+    *,
     max_age: int | None = None,
 ) -> None:
+    """Writes an auth cookie with explicit `SameSite` and `Settings.cookie_secure` (ADR-018)."""
     response.set_cookie(
-        key=name,
+        key=cookie.name,
         value=value,
         max_age=max_age,
         path="/",
-        secure=True,
+        # Decided with the name's `__Host-` prefix, by one rule in `Settings` (CHO-067).
+        secure=cookie.secure,
         httponly=True,
-        samesite=samesite,
+        samesite=cookie.samesite,
+    )
+
+
+def _write_session_cookie(
+    request: Request, response: Response, value: str, *, max_age: int | None = None
+) -> None:
+    state = request.app.state
+    _set_auth_cookie(
+        response,
+        _AuthCookie(name=state.session_cookie_name, secure=state.cookie_secure, samesite="strict"),
+        value,
+        max_age=max_age,
+    )
+
+
+def _write_transaction_cookie(
+    request: Request,
+    response: Response,
+    transaction_id: UUID,
+    value: str,
+    *,
+    max_age: int,
+) -> None:
+    state = request.app.state
+    _set_auth_cookie(
+        response,
+        _AuthCookie(
+            name=state.format_transaction_cookie_name(transaction_id),
+            secure=state.cookie_secure,
+            samesite="lax",
+        ),
+        value,
+        max_age=max_age,
     )
 
 
 def _clear_session_cookie(request: Request, response: Response) -> None:
-    _write_host_cookie(
-        response,
-        name=request.app.state.session_cookie_name,
-        value="",
-        samesite="strict",
-        max_age=0,
-    )
+    _write_session_cookie(request, response, "", max_age=0)
 
 
 @router.post("/auth/sign-in", dependencies=[public()])
@@ -131,11 +167,11 @@ def sign_in_start(
 ) -> SignInStartResponse:
     """Starts an OIDC sign-in transaction, sets its cookie and returns the provider URL."""
     started = auth.start_sign_in(provider=body.provider, return_path=body.return_path)
-    _write_host_cookie(
+    _write_transaction_cookie(
+        request,
         response,
-        name=request.app.state.format_transaction_cookie_name(started.transaction_id),
-        value=started.cookie_token,
-        samesite="lax",
+        started.transaction_id,
+        started.cookie_token,
         max_age=TRANSACTION_TTL_SECONDS,
     )
     return SignInStartResponse(authorization_url=started.authorization_url)
@@ -173,21 +209,10 @@ def sign_in_callback(
     )
     redirect = RedirectResponse(url=outcome.redirect_url, status_code=302)
     if outcome.consumed_transaction_id is not None:
-        _write_host_cookie(
-            redirect,
-            name=request.app.state.format_transaction_cookie_name(outcome.consumed_transaction_id),
-            value="",
-            samesite="lax",
-            max_age=0,
-        )
+        _write_transaction_cookie(request, redirect, outcome.consumed_transaction_id, "", max_age=0)
     if outcome.session_token is not None:
         # No Expires / Max-Age attribute (ADR-018 _Sessions_).
-        _write_host_cookie(
-            redirect,
-            name=request.app.state.session_cookie_name,
-            value=outcome.session_token,
-            samesite="strict",
-        )
+        _write_session_cookie(request, redirect, outcome.session_token)
     return redirect
 
 

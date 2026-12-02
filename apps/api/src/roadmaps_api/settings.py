@@ -78,6 +78,11 @@ class ParsedOrigin(NamedTuple):
     effective_port: int
 
 
+def is_local_machine(environment: Environment, *, on_cloud_run: bool) -> bool:
+    """Whether the API runs on a developer's own machine (local mode and off Cloud Run)."""
+    return environment is Environment.LOCAL and not on_cloud_run
+
+
 @dataclass(frozen=True, kw_only=True)
 class Settings:
     environment: Environment
@@ -103,12 +108,18 @@ class Settings:
     local_mock_oidc_url: str | None = None
     on_cloud_run: bool = False
     _editor_origin_port: int = field(init=False, repr=False, compare=False)
+    _editor_origin_is_http_loopback: bool = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         parsed = parse_origin(self.editor_origin)
         if parsed is None:
             refuse([EDITOR_ORIGIN])
         object.__setattr__(self, "_editor_origin_port", parsed.effective_port)
+        object.__setattr__(
+            self,
+            "_editor_origin_is_http_loopback",
+            parsed.scheme == "http" and is_loopback_host(parsed.host),
+        )
 
     @property
     def serves_live_openapi(self) -> bool:
@@ -116,23 +127,40 @@ class Settings:
         return self.environment is Environment.LOCAL
 
     @property
-    def _cookie_port_segment(self) -> str:
-        if self.environment is not Environment.LOCAL or self.on_cloud_run:
-            return ""
-        return f"{self._editor_origin_port}-"
+    def _is_local_machine(self) -> bool:
+        return is_local_machine(self.environment, on_cloud_run=self.on_cloud_run)
+
+    @property
+    def cookie_secure(self) -> bool:
+        """Whether auth cookies carry `Secure` and the `__Host-` prefix (ADR-018, CHO-067).
+
+        Derived, never set: only local, off Cloud Run, with a plain `http://` loopback
+        editor origin drops both, since Safari refuses a `Secure` cookie over HTTP even on
+        `localhost`. Every other mode fails closed with both.
+        """
+        return not (self._is_local_machine and self._editor_origin_is_http_loopback)
+
+    @property
+    def _cookie_name_prefix(self) -> str:
+        # `__Host-` requires `Secure`, so the two are decided together.
+        base_prefix = "__Host-" if self.cookie_secure else "roadmaps-"
+        if not self._is_local_machine:
+            return base_prefix
+        # Cookies ignore ports and parallel worktrees share `localhost` (S1, D6).
+        return f"{base_prefix}{self._editor_origin_port}-"
 
     @property
     def session_cookie_name(self) -> str:
-        """The `__Host-` session cookie name, carrying the local port in local mode (S1, D6)."""
-        return f"__Host-{self._cookie_port_segment}session"
+        """The session cookie's name: `__Host-` unless `cookie_secure` is off (CHO-067)."""
+        return f"{self._cookie_name_prefix}session"
 
     @property
     def transaction_cookie_prefix(self) -> str:
-        """Prefix for per-transaction `__Host-` cookies, carrying the local port in local mode."""
-        return f"__Host-{self._cookie_port_segment}tx-"
+        """Prefix for per-transaction cookies, carrying the local port in local mode."""
+        return f"{self._cookie_name_prefix}tx-"
 
     def transaction_cookie_name(self, transaction_id: UUID) -> str:
-        """Per-transaction `__Host-` cookie name so parallel tabs never collide (ADR-018)."""
+        """Per-transaction cookie name so parallel tabs never collide (ADR-018)."""
         return f"{self.transaction_cookie_prefix}{transaction_id.hex}"
 
 
@@ -244,7 +272,7 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         database_url=database_url,
         allowed_hosts=hosts,
         editor_origin=parsed_origin.canonical,
-        writes_messages=environment is Environment.LOCAL and not on_cloud_run,
+        writes_messages=is_local_machine(environment, on_cloud_run=on_cloud_run),
         otlp_endpoint=otlp_endpoint.removesuffix("/") if otlp_endpoint else None,
         service_name=service_name,
         google_client_id=google_client_id,

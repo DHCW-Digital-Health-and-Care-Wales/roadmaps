@@ -4,7 +4,8 @@
 - **Type**: Docs
 - **Area**: Docs + Infrastructure
 - **Epic**: standalone (feeds EPC-023's `STY-119`, `STY-120` and `STY-121` runbooks)
-- **Depends on**: none; it cites `STY-119` decisions recorded in PR #390
+- **Depends on**: PR #390 (hard: merge after it), whose `STY-119`, `STY-120`, `STY-121`,
+  ADR-021, ADR-018 and threat-model §7 records the runbook follows
 - **Binding ADRs**: ADR-021, ADR-018 (_EPC-023 amendments_), both from PR #390
 - **Suggested model**: Sonnet — a runbook from steps already run and recorded
 - **Delivered**: _(added once the PR is raised)_
@@ -23,11 +24,11 @@ and logs each hand-made change, for `STY-119`, `STY-120` and `STY-121` to comple
 
 At commit `728ad266`:
 
-| Area                                | Measurement                                                                                    | Verdict |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------- | ------- |
-| Runbook for the hosting projects    | None; `docs/operations/google-cloud-setup.md` covers only the Sheets OAuth client              | Add     |
-| Record of hand-made project changes | None; the 2026-12-02 changes appear only in PR #390's body                                     | Add     |
-| Identifiers in the repository       | `rg` for the `dev` project's ID and number, the organisation ID and the customer IDs: no match | Keep    |
+| Area                                | Measurement                                                                                          | Verdict |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------- | ------- |
+| Runbook for the hosting projects    | None; `docs/operations/google-cloud-setup.md` covers only the Sheets OAuth client                    | Add     |
+| Record of hand-made project changes | None on `main`; the 2026-12-02 changes are only in PR #390 (its body and `STY-119`'s Starting point) | Add     |
+| Identifiers in the repository       | `rg` for the `dev` project's ID and number, the organisation ID and the customer IDs: no match       | Keep    |
 
 ## Acceptance criteria
 
@@ -70,8 +71,10 @@ through IAP as `STY-119` D11 found it, each with a check that the step worked
 
 ### Departures
 
-- Records that exist only on PR #390 (`STY-119`, ADR-021) are cited by ID, not linked,
-  so the link check passes on `main` before that PR merges.
+- The records PR #390 adds (`STY-119`, ADR-021) are cited by ID, not linked, since the
+  link check runs on this branch's base; the PR merges after #390.
+- The identifier search is a command in the runbook, not a failing check: a check fits
+  once `infra/` exists, so `STY-119` adds it (Contract for dependents).
 
 ### Contract for dependents
 
@@ -79,13 +82,17 @@ through IAP as `STY-119` D11 found it, each with a check that the step worked
   `docs/operations/google-cloud-hosting.md` and strike through each _Changes made by hand_
   entry once Terraform adopts or removes it.
 - Any change to the runbook is searched for identifiers before commit, as its _What
-  stays out of this runbook_ says.
+  stays out of this runbook_ says, commit message and pull request body included.
+- `STY-119` adds a failing check over `infra/` and this runbook for the same identifier
+  shapes, names who may write the private list of people IAP admits and turns on that
+  store's Data Access audit logs, and links the record IDs the runbook cites.
+- The promotion approver's account is named in DHCW's private governance record, the
+  store `STY-121` D2 names.
 
 ### Scenario evidence
 
-- **S1**: the runbook's table and D1's two stores; `rg` over the new and changed files
-  for the `dev` project's ID and number, the organisation ID, both customer IDs, `run.app`
-  hosts and `@wales.nhs.uk` addresses finds none.
-- **S2**: each command was run against `dev` on 2026-12-02 (PR #390, `STY-119` D11),
-  except the check on the default compute service account's roles, run the same day.
-- **S3**: the runbook's _Changes made by hand_.
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | observed run: the runbook's search caught all six private shapes in a sample of real-format values and, over the changed files, matched only the two placeholder addresses                                                                                                                                                                                                                                                                                                                      |
+| S2       | observed run, against `dev` on 2026-12-02, in the session `STY-119` D11 records: `services enable`, `beta services identity create`, `run deploy --iap`, `run services get-iam-policy`, `iap web add-iam-policy-binding` and `get-iam-policy`, `sign-jwt` with `curl`, `run services proxy` and `print-identity-token`, then read-only the compute account and project-role queries; `run services add-iam-policy-binding` is Google's documented form, not run, since `--iap` granted the role |
+| S3       | the runbook's _Changes made by hand_                                                                                                                                                                                                                                                                                                                                                                                                                                                            |

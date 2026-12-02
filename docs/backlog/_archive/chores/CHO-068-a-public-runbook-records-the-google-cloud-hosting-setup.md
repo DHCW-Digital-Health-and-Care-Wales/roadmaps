@@ -8,7 +8,7 @@
   ADR-021, ADR-018 and threat-model §7 records the runbook follows
 - **Binding ADRs**: ADR-021, ADR-018 (_EPC-023 amendments_), both from PR #390
 - **Suggested model**: Sonnet — a runbook from steps already run and recorded
-- **Delivered**: _(added once the PR is raised)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/394
 
 ## Summary
 

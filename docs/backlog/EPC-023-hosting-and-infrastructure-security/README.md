@@ -1,10 +1,10 @@
 # EPC-023: Hosting and infrastructure security — the protections that live outside the code
 
-- **Status**: Needs grilling — Cloud Build + Cloud Deploy + Terraform chosen over GitHub
-  Actions WIF after GCP organisation-policy audit (owner, 2026-12-01); `STY-118` and
-  `STY-119` grilled to `Proposed` (2026-12-02); remaining `STY-120`–`STY-122` owner
-  decisions below stay open
-- **Progress**: 0 of 5 terminal; next selectable: `STY-118` (hard deps `STY-106`,
+- **Status**: Active — Cloud Build + Cloud Deploy + Terraform chosen over GitHub Actions
+  WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-118`,
+  `STY-119` and `CHO-069` are `Proposed`; story-level decisions for placeholder stories
+  `STY-120`–`STY-122` stay open below
+- **Progress**: 0 of 6 terminal; next selectable: `STY-118` (hard deps `STY-106`,
   `STY-109` and `STY-117` delivered; `STY-119` is also `Proposed`, waiting on `STY-118`;
   owner-recorded DHCW cyber security Phase 1 sign-off in
   [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §7
@@ -329,7 +329,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      (`ROADMAPS_SERVE_MODE=editor|public`, two separate Cloud Run services behind the load
      balancer); exact `STATIC_ROUTES` + one `/assets` `StaticFiles` `Mount` preserving
      ADR-019's `verify_app_routes` invariant; runtime provider discovery via
-     `GET /api/v1/auth/providers`; four-tier route-identity headers and caching (strict
+     `GET /api/v1/auth/providers`; four-tier endpoint-identity headers and caching (strict
      document CSP, report-only Trusted Types tracked to enforcement by `CHO-069`,
      `frame-ancestors 'none'`, HSTS without `includeSubDomains`/`preload` until `STY-120`,
      COOP, Referrer-Policy, Permissions-Policy); pinned `uvicorn` (`h11`, `ws="none"`,
@@ -477,6 +477,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 | STY-120 | [Custom domain, HTTPS load balancer, Cloud Armor rate limits and public-read CDN](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md)                           | Infrastructure         | `STY-119`                       |       |
 | STY-121 | [Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)                 | Infrastructure + CI/CD | `STY-119`, `STY-120`            |       |
 | STY-122 | [Platform operator Cloud Run Jobs, scheduled purge jobs, audit log export and security alerting](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md) | Infrastructure + API   | `STY-104`, `STY-119`, `STY-121` |       |
+| CHO-069 | [Enforce Trusted Types on the editor document once signed-in trials run clean](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md)                                | API + E2E              | `STY-118`, `STY-119`, `STY-122` |       |
 
 ## Sequencing
 
@@ -487,6 +488,7 @@ flowchart LR
   S119 --> S121["STY-121: pre-prod & prod, Cloud Deploy & Google OIDC"]
   S120 --> S121
   S121 --> S122["STY-122: Operator jobs, purges, audit export & alerting"]
+  S122 --> C069["CHO-069: Enforce Trusted Types"]
 ```
 
 - **`STY-118` first**: builds and proves the production container image and same-origin
@@ -511,6 +513,9 @@ flowchart LR
   purges, retention-locked audit log export, hosted tracing and DHCW security alerting ahead
   of [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)'s
   penetration test and switch-over.
+- **`CHO-069` after `STY-122`**: promotes `STY-118`'s report-only Trusted Types header to
+  enforcing once signed-in editor journeys run clean in `dev` (`STY-119`) and `pre-prod`
+  (`STY-122`, where the first real Google Workspace sign-in is proven).
 - Can run alongside [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md);
   DNS ownership, the DHCW `allowedPolicyMemberDomains` edge pattern, the Entra registration
   request and Phase 1 cyber review of `STY-102` can start in parallel because approvals

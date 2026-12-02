@@ -87,9 +87,12 @@ CI-only. Cloud SQL, private networking and the migration job are first built and
      `127.0.0.1:8001`; `http_get /health` startup probe (`period = 2s`,
      `failure_threshold = 60` = 120 s max, keeping seeded cold start well under ~60 s);
   3. `app` (`512 MiB` limit, exact `STY-118` production image digest started with
+     `command = ["python", "-m", "roadmaps_api.server"]` and
      `args = ["--host", "127.0.0.1", "--port", "8000"]` per `STY-118` D7,
      `depends_on = ["dev-oidc"]`, `ROADMAPS_ENV=dev`, `/ready` startup and readiness probe
-     passing explicit `httpHeaders` `Host` per `STY-118` D2);
+     passing explicit `httpHeaders` `Host` — verified at bootstrap, falling back to a TCP
+     startup probe rather than widening `ROADMAPS_ALLOWED_HOSTS` if Cloud Run does not
+     honour `Host` override — per `STY-118` D2);
   4. `ingress` (`256 MiB` limit, from `dev` tools image, port `8080`,
      `depends_on = ["app"]`): small Python/Starlette ASGI reverse proxy in
      `apps/api/tools/dev_ingress/` (`uvicorn` with `access_log=False` + `httpx2`),

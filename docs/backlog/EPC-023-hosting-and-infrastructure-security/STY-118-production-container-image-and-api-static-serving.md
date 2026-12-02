@@ -26,52 +26,59 @@ Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
 ## Scope
 
 - **Container build (D7)**: root multi-stage `Dockerfile` and allow-list `.dockerignore`
-  building the API-mode editor static bundle (`node:26-slim`, explicit `pnpm@12.18.0`,
-  `VITE_DATA_SOURCE=api`, `VITE_BASE_PATH=/`, `ARG GITHUB_SHA`) and installing `apps/api`
-  without `[dependency-groups].dev` (`uv sync --locked --no-dev --no-editable --compile-bytecode`,
+  building the API-mode editor static bundle (`node:26-slim`, installing the pinned
+  `pnpm@12.18.0` from `package.json`'s `packageManager`, `VITE_DATA_SOURCE=api`,
+  `VITE_BASE_PATH=/`, `ARG GITHUB_SHA`) and installing `apps/api` without
+  `[dependency-groups].dev` (`uv sync --locked --no-dev --no-editable --compile-bytecode`,
   `UV_PYTHON_DOWNLOADS=never`) and without `apps/api/tools/`, running as an unprivileged
   non-root user in a `WORKDIR` that does not contain `apps/api/`, with all base images pinned
   by `@sha256:` digest and a 7-day Dependabot cooldown. Exec-form `CMD` starts
   `python -m roadmaps_api.server --host 0.0.0.0` (with `--port` defaulting to `$PORT` or
   `8080`, no restrictive `ENTRYPOINT`) so Cloud Run ingress uses `$PORT`, `STY-119`'s `dev`
-  sidecar overrides `--host`/`--port`, and Cloud Run Jobs run migrations, purges and
-  operator CLIs from the same image.
+  sidecar overrides `command = ["python", "-m", "roadmaps_api.server"]` with
+  `args = ["--host", "127.0.0.1", "--port", "8000"]`, and Cloud Run Jobs run migrations,
+  purges and operator CLIs from the same image.
 - **API serving modes, static serving & headers (D3, D4, D8, D9)**:
-  - `ROADMAPS_SERVE_MODE=editor|public` (default `editor`, failing closed on missing
-    `ROADMAPS_EDITOR_ORIGIN`), typed as distinct settings per mode with a shared `sends_hsts`
-    property; `public` mode registers only `/health` and `/ready` (and later `EPC-028`'s
-    public-read router), mounts no static files, and refuses `ROADMAPS_EDITOR_ORIGIN`,
-    `ROADMAPS_GOOGLE_*` and `ROADMAPS_LOCAL_MOCK_OIDC_URL`.
+  - `ROADMAPS_SERVE_MODE=editor|public` (default `editor`, failing closed on an invalid
+    value or missing `ROADMAPS_EDITOR_ORIGIN`), typed as distinct settings per mode with a
+    shared `sends_hsts` property; `public` mode registers only `/health` and `/ready` (and
+    later `EPC-028`'s public-read router), mounts no static files, and refuses
+    `ROADMAPS_EDITOR_ORIGIN`, `ROADMAPS_GOOGLE_*` and `ROADMAPS_LOCAL_MOCK_OIDC_URL`.
   - In `editor` mode with a static directory (`create_app(..., static_dir=...)`, fixed image
     path required on Cloud Run, unset for local `pnpm api:dev`), registers explicit
     `GET`/`HEAD` Starlette `Route`s in `STATIC_ROUTES` (`/`, `/favicon.svg`, `/theme-init.js`;
     `/index.html` returns `404`) and one reviewed `StaticFiles` `Mount` at `/assets`
-    (`html=False`, `follow_symlink=False`, no sub-routes) under ADR-019 _STY-118 amendments_,
-    logging templates in `access_log.py`.
+    (`html=False`, `follow_symlink=False`, `packages is None`, no sub-routes) under ADR-019
+    _STY-118 amendments_, logging templates in `access_log.py`.
   - Four-tier response header & caching matrix in `middleware.py`, selected at
-    `http.response.start` by matched route object identity (`scope["route"]`) on `200`/`304`
-    only (all other statuses including `404`, `405` and `206` fall back to strict API
-    headers), under ADR-020 _STY-118 amendments_.
+    `http.response.start` by matched endpoint object identity (`scope["endpoint"]` — the
+    registered static endpoint callables and the single `/assets` `StaticFiles` instance) on
+    `200`/`304` only (all other statuses including `404`, `405` and `206`, and every
+    `APIRoute`, fall back to strict API headers), under ADR-020 _STY-118 amendments_.
 - **Editor CSP readiness & runtime provider discovery (D5, D6, D10)**:
   - Moves `index.html`'s inline dark-mode script to `apps/editor/public/theme-init.js`, sets
     `build.assetsInlineLimit: 0` in `vite.config.ts`, and wraps the editor in Base UI
     `<CSPProvider disableStyleElements>`.
   - Adds public `GET /api/v1/auth/providers` (derived from `build_provider_configs(settings)`,
     omitted in `public` mode, in `PUBLIC_ROUTES` and OpenAPI), deletes build-time
-    `VITE_AUTH_PROVIDER` across `apps/editor`, fetches providers alongside `GET /api/v1/me`
-    (keeping fetch failure out of `AuthState`, with retryable sign-in card copy in `en` and
-    `cy`), and updates `signIn(provider, returnPath?)` across `SignInCard`, `connect()`,
-    `RefusalCard` and `safeAuthorizationUrl`.
+    `VITE_AUTH_PROVIDER` across `apps/editor` and live docs naming it, fetches providers
+    alongside `GET /api/v1/me` (keeping fetch failure out of `AuthState`, with retryable
+    sign-in card copy in `en` and `cy`), and updates `signIn(provider, returnPath?)` across
+    `SignInCard`, `connect()`, `RefusalCard` and `safeAuthorizationUrl`.
 - **Production ASGI server (D2, D7)**: adds `--host` (default `127.0.0.1`) and `--port`
   (default `$PORT` or `8080`) to `roadmaps_api.server`, explicitly pins `http="h11"`,
   `ws="none"`, `lifespan="on"`, `workers=1` and `timeout_graceful_shutdown` < 10 s, enforces
   ADR-018/STY-090 log allow-listing, and documents Cloud Run `httpGet` probe `Host`
-  configuration.
-- **Image verification in CI (D11)**: shared DB- and browser-free verification script (used
-  by both GitHub Actions and `STY-119`'s Cloud Build `build-prod`) plus a GitHub Actions
+  configuration (and its TCP fallback).
+- **Image verification in CI & threat-model currency (D11)**: shared DB- and browser-free
+  verification script running the ADR-018 / EPC-023 container proofs (`TM-05`, used by both
+  GitHub Actions and `STY-119`'s Cloud Build `build-prod`), plus a GitHub Actions
   `container-verify` job wired into `ci-result` running checksum-verified `trivy image`,
   Postgres `migrate` + `/ready` `200` from the built image, and a Playwright CSP/Trusted
-  Types check against the running container.
+  Types check against the running container. Delivery updates
+  `docs/analysis/identity-threat-model.md` (`TM-39`'s control text/proofs for the reviewed
+  `/assets` mount and `STATIC_ROUTES`, plus `TM-05` and `TM-20` proofs, leaving owner-only
+  §7 untouched).
 
 ## Acceptance criteria
 
@@ -124,11 +131,13 @@ Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
   headers on `/`, `/assets/*`, `/api/v1/auth/*` and `/api/v1/me` while `/health` and
   `/ready` answer), `STATIC_ROUTES` and `/assets` `StaticFiles` `Mount` verification in
   `verify_app_routes` (refusing `router.frontend()`, `html=True`, `follow_symlink=True`,
-  sub-routes, or any second mount), four-tier header selection by matched route object
-  identity (including `200`/`304` vs `404`/`405`/`206` fallback and `sends_hsts`),
-  `access_log.py` template naming for static routes, `GET /api/v1/auth/providers`, and
-  `test_server.py` (strict-mode malformed HTTP warning has no `message` field, plus
-  `--host`/`--port`/`PORT` handling).
+  `packages` set, sub-routes, or any second mount), four-tier header selection by matched
+  endpoint object identity (`scope["endpoint"]`) through the real FastAPI app (including
+  `200`/`304` vs `404`/`405`/`206` fallback, proving an `APIRoute` response and an
+  unmatched `404` never receive document/asset headers, and `sends_hsts`), `access_log.py`
+  template naming for static routes, `GET /api/v1/auth/providers`, and `test_server.py`
+  (strict-mode malformed HTTP warning has no `message` field, plus `--host`/`--port`/`PORT`
+  handling).
 - **Editor unit/component/E2E (`apps/editor/`)**: `theme-init.js` pre-paint behaviour,
   `dist/` root file allow-list check (every root file outside `assets/` is on
   `STATIC_ROUTES` or deliberately excluded), runtime provider discovery in `api-auth-client`,
@@ -137,19 +146,25 @@ Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
   `/auth/providers`) + `playwright.full-stack.config.ts`.
 - **Shared container proof script (DB- and browser-free, called by GitHub Actions and
   `STY-119`'s Cloud Build `build-prod`)**: S3 (non-root UID, `ModuleNotFoundError` on
-  `faker`/`tools.seed`/`tools.mock_oidc`), S4 (Cloud Run markers fail closed with
-  allow-listed setting names), `editor`-mode HTTP checks (`/`, `/favicon.svg`,
-  `/theme-init.js`, `/index.html` `404`, `/assets/*.{js,css,svg,woff2}` MIME types and
-  immutable cache headers, `/health` `200`, `/ready` `503` + API headers, `Host`
-  allow-list `400`, malformed HTTP JSON log check), and `public`-mode `404` isolation.
+  `faker`/`tools.seed`/`tools.mock_oidc`), S4 (in `editor` mode — `ROADMAPS_SERVE_MODE`
+  unset or `editor` — Cloud Run markers fail closed with allow-listed setting names,
+  `TM-05`), the `STY-119` explicit `command` + `args` sidecar override
+  (`python -m roadmaps_api.server --host 127.0.0.1 --port 8000`), `editor`-mode HTTP checks
+  (`/`, `/favicon.svg`, `/theme-init.js`, `/index.html` `404`, `/assets/*.{js,css,svg,woff2}`
+  MIME types and immutable cache headers, `/health` `200`, `/ready` `503` + API headers,
+  `Host` allow-list `400`, malformed HTTP JSON log check), and `public`-mode `404` isolation.
 - **GitHub Actions `container-verify` only (wired into `ci-result`, not Cloud Build)**:
   checksum-verified `trivy image` (`HIGH,CRITICAL`, `--ignore-unfixed`, dated
   `.trivyignore.yaml`), Postgres bootstrap via `pnpm api:db:up` + `python -m roadmaps_api.migrate`
   _from the built production image_ + `/ready` `200` on the running container (`--network host`),
   and a dedicated Playwright check against the container under strict `production` settings
   registering a `securitypolicyviolation` listener via `page.addInitScript` and asserting
-  light/dark boot, `theme-init.js` pre-paint, `/me` `401`, `/auth/providers`, all asset
-  loads and zero CSP or Trusted Types violations.
+  signed-out light/dark boot, `theme-init.js` pre-paint, `/me` `401`, `/auth/providers`,
+  all asset loads and zero CSP or Trusted Types violations (signed-in screens are trialled
+  in `dev` (`STY-119`) and `pre-prod` (`STY-122`) ahead of `CHO-069`).
+- **Threat model**: on delivery, update `docs/analysis/identity-threat-model.md` (`TM-39`
+  for the reviewed `/assets` mount and `STATIC_ROUTES`, plus `TM-05` and `TM-20` proofs;
+  owner-only §7 untouched).
 
 ## Decisions
 
@@ -163,29 +178,35 @@ Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
   Balancer for malformed HTTP `400`, configure Cloud Run `httpGet` probes with explicit
   `httpHeaders: [{name: "Host", value: "<allowed-host>"}]` (`STY-120` blocks public routing
   to `/health` and `/ready`; `STY-119`'s `dev` `app` probe passes its host header), and test
-  strict-mode malformed-request warnings emit no `message` field. Refines S5.
+  strict-mode malformed-request warnings emit no `message` field. Because Cloud Run's
+  container-contract docs do not explicitly state `httpHeaders` `Host` override or edge
+  malformed-HTTP filtering, `STY-119`'s `dev` bootstrap verifies them live; if Cloud Run
+  does not honour a `Host` override on `httpGet` probes, fall back to a TCP startup probe
+  (never widen `ROADMAPS_ALLOWED_HOSTS` or add a wildcard). Refines S5.
 - **D3** (owner, 2026-12-02, grilling R1 Q2, Opus consulted): add
-  `ROADMAPS_SERVE_MODE=editor|public` (default `editor`, failing closed on missing
-  `ROADMAPS_EDITOR_ORIGIN`) with distinct typed `Settings` per mode; pass the static
-  directory via a fixed image path / `create_app(..., static_dir=...)` (requiring
+  `ROADMAPS_SERVE_MODE=editor|public` (default `editor`, failing closed on an invalid value
+  or missing `ROADMAPS_EDITOR_ORIGIN`) with distinct typed `Settings` per mode; pass the
+  static directory via a fixed image path / `create_app(..., static_dir=...)` (requiring
   `index.html` on Cloud Run in `editor` mode, unused in `public` mode and local `api:dev`).
   `public` mode registers only `/health` and `/ready`, refuses `ROADMAPS_EDITOR_ORIGIN`,
   `ROADMAPS_GOOGLE_*` and `ROADMAPS_LOCAL_MOCK_OIDC_URL`, and returns `404` with API
-  headers on `/`, `/assets/*`, `/api/v1/auth/*` and `/api/v1/me`; keep two Cloud Run
-  services behind the load balancer and defer in-process dual-host routing. Refines S2.
+  headers on `/`, `/assets/*`, `/api/v1/auth/*` and `/api/v1/me`; S4's requirement to fail
+  closed without `ROADMAPS_GOOGLE_*` applies to `editor` mode (unset or `editor`), which is
+  how the proof script runs S4. Keep two Cloud Run services behind the load balancer and
+  defer in-process dual-host routing. Refines S2 and scopes S4.
 - **D4** (owner, 2026-12-02, grilling R1 Q3, Opus consulted): serve the editor through
   explicit `GET`/`HEAD` Starlette `Route`s in a separate `STATIC_ROUTES` allow-list (`/`,
   `/favicon.svg`, `/theme-init.js`; `/index.html` returns `404`) plus one reviewed `Mount`
   at `/assets` whose app is `type(...) is StaticFiles` with `html=False`,
-  `follow_symlink=False` and no sub-routes (recorded as `ADR-019` _STY-118 amendments_,
-  keeping FastAPI's `router.frontend()` refused); `access_log.py` records templates
-  (`/assets/{path:path}`, etc.), and CI smoke-tests `.js`/`.css`/`.svg`/`.woff2` MIME types
-  in the slim image. Refines S1.
+  `follow_symlink=False`, `packages is None` and no sub-routes (recorded as `ADR-019`
+  _STY-118 amendments_, keeping FastAPI's `router.frontend()` refused); `access_log.py`
+  records templates (`/assets/{path:path}`, etc.), and CI smoke-tests `.js`/`.css`/`.svg`/`.woff2`
+  MIME types in the slim image. Refines S1.
 - **D5** (owner, 2026-12-02, grilling R1 Q4, Opus consulted): add public
   `GET /api/v1/auth/providers` (in `PUBLIC_ROUTES` and OpenAPI, omitted in `public` mode)
-  and delete build-time `VITE_AUTH_PROVIDER` across `apps/editor` (fetching alongside
-  `GET /api/v1/me`) so the exact same immutable bundle serves `dev` (`local_mock`) and
-  `pre-prod`/`prod` (`google`). Adds S6.
+  and delete build-time `VITE_AUTH_PROVIDER` across `apps/editor` and live docs naming it
+  (fetching alongside `GET /api/v1/me`) so the exact same immutable bundle serves `dev`
+  (`local_mock`) and `pre-prod`/`prod` (`google`). Adds S6.
 - **D6** (owner, 2026-12-02, grilling R1 Q5, Opus consulted): move `index.html`'s inline
   dark-mode script to `apps/editor/public/theme-init.js`, set `build.assetsInlineLimit: 0`
   in `vite.config.ts`, wrap the app in Base UI `<CSPProvider disableStyleElements>`, and
@@ -193,20 +214,24 @@ Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
   (adding `style-src-attr 'unsafe-inline'` only if Playwright catches a real violation) plus
   `Content-Security-Policy-Report-Only: require-trusted-types-for 'script'`. Refines S1.
 - **D7** (owner, 2026-12-02, grilling R1 Q6, Opus consulted): root multi-stage `Dockerfile`
-  (`node:26-slim` installing `pnpm@12.18.0` explicitly since Node 25+ dropped Corepack,
-  `VITE_DATA_SOURCE=api`, `VITE_BASE_PATH=/`, `ARG GITHUB_SHA`, copying `packages/api-types`
-  and `scripts/worktree/dev-ports.ts`; `python:3.15-slim` + `uv` with
-  `uv sync --locked --no-dev --no-editable --compile-bytecode` and
-  `UV_PYTHON_DOWNLOADS=never` -> same `python:3.15-slim` non-root `USER`, `WORKDIR` not
+  (`node:26-slim` installing `pnpm@12.18.0` explicitly from `package.json`'s `packageManager`
+  since Node 25+ dropped Corepack, `VITE_DATA_SOURCE=api`, `VITE_BASE_PATH=/`,
+  `ARG GITHUB_SHA`, copying `packages/api-types` and `scripts/worktree/dev-ports.ts`;
+  `python:3.15-slim` + `uv` with `uv sync --locked --no-dev --no-editable --compile-bytecode`
+  and `UV_PYTHON_DOWNLOADS=never` -> same `python:3.15-slim` non-root `USER`, `WORKDIR` not
   containing `apps/api/`); allow-list `.dockerignore`; Dependabot `docker` on `/` (7-day
   cooldown, major/minor ignores); `server.py` keeps `--host` default `127.0.0.1` and adds
   `--port` defaulting to `$PORT` or `8080`, with `CMD ["python", "-m", "roadmaps_api.server", "--host", "0.0.0.0"]`
-  and no restrictive `ENTRYPOINT`.
-- **D8** (owner, 2026-12-02, grilling R2 Q7, Opus consulted): four-tier response header &
-  cache matrix in `middleware.py`, selected at `http.response.start` by matched route
-  object identity (`scope["route"]`) on `200`/`304` only (all other statuses including
-  `404`/`405`/`206` fall back to API headers): every response gets `nosniff`,
-  `CORP: same-origin`, `Referrer-Policy: no-referrer`, `X-Request-ID`, and
+  and no restrictive `ENTRYPOINT` (so container overrides such as `STY-119`'s `app` sidecar
+  pass `command = ["python", "-m", "roadmaps_api.server"]` alongside `args`).
+- **D8** (owner, 2026-12-02, grilling R2 Q7, Opus consulted; endpoint-identity mechanism
+  verified against FastAPI 0.165 in review): four-tier response header & cache matrix in
+  `middleware.py`, selected at `http.response.start` by matched endpoint object identity
+  (`scope["endpoint"]` — the registered static endpoint callables and the single `/assets`
+  `StaticFiles` instance — because FastAPI's `APIRouter.app` omits `scope["route"]` for
+  Starlette `Route` and `Mount`) on `200`/`304` only (all other statuses including
+  `404`/`405`/`206`, and every `APIRoute`, fall back to API headers): every response gets
+  `nosniff`, `CORP: same-origin`, `Referrer-Policy: no-referrer`, `X-Request-ID`, and
   `Strict-Transport-Security: max-age=31536000` (from one named `sends_hsts` property on
   both mode settings types, omitted only on local plain-HTTP loopback; no
   `includeSubDomains` or `preload` until `STY-120`); `/` gets `Cache-Control: no-store`,
@@ -219,21 +244,23 @@ Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
   `Content-Security-Policy-Report-Only: require-trusted-types-for 'script'` without a
   `report-to` endpoint (avoiding an unauthenticated public `POST` route before `STY-120`'s
   Cloud Armor limits); use the Playwright container check (`page.addInitScript`
-  `securitypolicyviolation` listener) and `dev`/`pre-prod` checks as the trial, with
+  `securitypolicyviolation` listener) plus signed-in `dev` (`STY-119`) and `pre-prod`
+  (`STY-122`) checks as the trial, with
   [CHO-069](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md) tracking the
-  switch to enforcing once `pre-prod` runs clean.
+  switch to enforcing once signed-in trials run clean.
 - **D10** (owner, 2026-12-02, grilling R2 Q9, Opus consulted): derive
   `GET /api/v1/auth/providers` directly from `list(build_provider_configs(settings))`
-  (`google` then `local_mock`), keeping `STY-106` D8's optional OIDC in `local`/`test`;
-  keep provider fetch failure (and empty `[]`) out of `AuthState` (retryable notice on the
-  sign-in card in `en`/`cy` via `copywriter`, never `session-check-failed`), and update
-  `signIn(provider, returnPath?)` across `SignInCard` (one button per enabled provider),
-  `connect()` (reuses expired session's provider if enabled, else navigates to `/sign-in`),
-  `RefusalCard` and `safeAuthorizationUrl(url, provider)`. Refines S6.
+  (returning provider IDs only — `google` then `local_mock` — never URLs or client IDs),
+  keeping `STY-106` D8's optional OIDC in `local`/`test`; keep provider fetch failure (and
+  empty `[]`) out of `AuthState` (retryable notice on the sign-in card in `en`/`cy` via
+  `copywriter`, never `session-check-failed`), and update `signIn(provider, returnPath?)`
+  across `SignInCard` (one button per enabled provider), `connect()` (reuses expired
+  session's provider if enabled, else navigates to `/sign-in`), `RefusalCard` and
+  `safeAuthorizationUrl(url, provider)`. Refines S6.
 - **D11** (owner, 2026-12-02, grilling R2 Q10, Opus consulted): keep the shared verification
   script DB- and browser-free for fast Cloud Build `build-prod` (`STY-119`), and in GitHub
   Actions `container-verify` (on `ubuntu-latest`, wired into `ci-result`, triggered via
-  `classify-changes.sh` on `Dockerfile`/`.dockerignore`/`apps/api`/`apps/editor`/lockfiles)
+  `classify-changes.sh` on `editor`/`api`/`packages/api-types`/`Dockerfile`/`.dockerignore`/lockfiles)
   additionally run checksum-verified `trivy image` (`HIGH,CRITICAL`, `--ignore-unfixed`,
   dated `.trivyignore.yaml`), Postgres bootstrap via `pnpm api:db:up` +
   `python -m roadmaps_api.migrate` from the built image + `/ready` `200` (`--network host`),
@@ -252,7 +279,10 @@ Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
   - `apps/api/src/roadmaps_api/authz/routing.py` runs `verify_app_routes(app)` on every
     `create_app()` call and rejects any `Mount`, `Host`, low-priority route or Starlette
     `Route` outside `PUBLIC_ROUTES` / `LOCAL_OPENAPI_ROUTES` (`ADR-019` _STY-105
-    amendments_). Starlette 1.10's `Router.app` sets `scope["route"]` before dispatch and
+    amendments_). FastAPI 0.165's `APIRouter.app` overrides Starlette's `Router.app` and
+    sets `scope["route"]` only for `APIRoute` (leaving `scope.get("route") is None` for
+    plain Starlette `Route` and `Mount`), while setting `scope["endpoint"]` to the static
+    endpoint callable or `StaticFiles` instance before dispatch. Starlette 1.10's
     `StaticFiles` accepts `html=False, follow_symlink=False` (returning `FileResponse`,
     which handles `206` Range requests).
   - `apps/api/src/roadmaps_api/middleware.py` sets `SECURITY_HEADERS` unconditionally on
@@ -267,9 +297,12 @@ Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
     `<CSPProvider disableStyleElements>`, `apps/editor/src/app/router.tsx` uses hash history
     (`createHashHistory()`, ADR-004), and `apps/editor/vite.config.ts` imports
     `scripts/worktree/dev-ports.ts`.
-  - `apps/editor/src/app/config.ts` currently bakes `VITE_AUTH_PROVIDER` (referenced in
-    `config.test.ts`, `composition.ts`, `composition.test.ts`, `apps/editor/package.json`
-    `dev:api`, `playwright.full-stack.config.ts` and `playwright.api.config.ts` / `FakeApi`).
+  - `apps/editor/src/app/config.ts` currently bakes `VITE_AUTH_PROVIDER` (used via
+    `config.authProvider` in `composition.ts`, and named directly in `config.test.ts`,
+    `composition.test.ts`, `apps/editor/src/infrastructure/roadmaps-api/api-auth-client.ts`,
+    `apps/editor/package.json` `dev:api`, `playwright.full-stack.config.ts`,
+    `playwright.api.config.ts` / `FakeApi`, `apps/editor/README.md`,
+    `docs/operations/replacing-google-sheets.md` and `EPC-024/README.md`).
   - Node 26 (`.nvmrc`) no longer bundles Corepack, so the Dockerfile installs
     `pnpm@12.18.0` explicitly; `apps/api/pyproject.toml` requires Python `3.15.*` and
     `uv >=0.13.4,<0.14` (supporting `uv sync --locked --no-dev --no-editable --compile-bytecode`).

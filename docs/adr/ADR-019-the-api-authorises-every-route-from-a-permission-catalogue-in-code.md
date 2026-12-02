@@ -237,7 +237,8 @@ static serving (ADR-020), it holds; every other check stands.
      `/theme-init.js`, kept separate from `PUBLIC_ROUTES` and active only when editor
      static serving is enabled); and
   2. at most one Starlette `Mount` at exact path `/assets` whose `app` is
-     `type(route.app) is StaticFiles` with `html=False`, `follow_symlink=False` and no
+     `type(route.app) is StaticFiles` with `html=False`, `follow_symlink=False`,
+     `packages is None` (bound to the single configured static `/assets` directory) and no
      sub-routes.
 - **FastAPI's `router.frontend()` and root mounts stay refused**: `router.frontend()`
   attaches a low-priority `StaticFiles(html=True)` fallback at `/` that would catch

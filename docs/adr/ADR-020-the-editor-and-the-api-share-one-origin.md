@@ -8,7 +8,7 @@
 - Date: 2026-11-21 (amended in STY-101: Starlette's body limit and `Host` allow-list;
   CHO-053: 422 `loc` trimming; DEF-040: 422 error cap, `loc` segment truncation and
   recursive-union rule; DEF-043: native Pydantic collection bounds; STY-118: public
-  editor asset caching, route-identity header tiers, HSTS without `includeSubDomains`
+  editor asset caching, endpoint-identity header tiers, HSTS without `includeSubDomains`
   until custom domain, and separate Cloud Run services per serving mode)
 
 ## Context
@@ -148,10 +148,13 @@ From the owner's STY-118 grilling (2026-12-02, STY-118 D3, D6, D8 and D9); the r
 _Decision_ stands.
 
 - **The built editor bundle is public static code, with four-tier headers selected by
-  matched route object identity**: `RequestContext` (`apps/api/src/roadmaps_api/middleware.py`)
-  selects response headers at `http.response.start` from `scope["route"]` identity (never
-  path prefixes) on `200`/`304` only; every other status (including `404`, `405` and `206`
-  Range responses) falls back to the strict API set (`Cache-Control: no-store`,
+  matched endpoint object identity**: `RequestContext` (`apps/api/src/roadmaps_api/middleware.py`)
+  selects response headers at `http.response.start` from `scope["endpoint"]` identity (the
+  registered static endpoint callables and the single `/assets` `StaticFiles` instance —
+  never path prefixes, and not `scope["route"]`, which FastAPI's `APIRouter.app` omits for
+  plain Starlette `Route` and `Mount`) on `200`/`304` only; every other status (including
+  `404`, `405` and `206` Range responses) and every `APIRoute` falls back to the strict API
+  set (`Cache-Control: no-store`,
   `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`). On `200`/`304`:
   `/` carries `Cache-Control: no-store` and the strict editor document headers (with
   `Content-Security-Policy-Report-Only: require-trusted-types-for 'script'`, trialled via
@@ -165,9 +168,10 @@ _Decision_ stands.
   (everywhere except local plain-HTTP loopback); `includeSubDomains` and `preload` wait
   until `STY-120` confirms the custom domain's DNS boundary.
 - **Two serving modes (`ROADMAPS_SERVE_MODE=editor|public`), two Cloud Run services**:
-  `editor` and `public` run as separate Cloud Run services from the same container image
-  behind the load balancer too, keeping OAuth secrets and session routes completely absent
-  from the public service; in-process dual-host routing is deferred unless needed.
+  refining _Decision_'s `"one service may answer on both hosts"` clause, `editor` and
+  `public` run as separate Cloud Run services from the same container image behind the
+  load balancer too, keeping OAuth secrets and session routes completely absent from the
+  public service; in-process dual-host routing is deferred unless needed.
 
 ## Consequences
 

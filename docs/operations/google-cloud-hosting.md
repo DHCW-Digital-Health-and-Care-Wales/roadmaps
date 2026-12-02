@@ -2,8 +2,9 @@
 
 How the API and the editor's Google Cloud projects, `dev`, `pre-prod` and `prod`
 (EPC-023, ADR-021), are set up by hand before Terraform manages them, and what has been
-changed in them by hand. It holds the steps proven so far; STY-119 completes it for
-`dev`, and STY-120 and STY-121 for `pre-prod` and `prod`. Where it says what a story
+changed in them by hand. It holds the steps proven so far; `STY-125` writes and `STY-126`
+proves the steps for `dev` (superseding `STY-119`), and `STY-120` and `STY-121` complete
+it for `pre-prod` and `prod`. Where it says what a story
 builds, that control does not exist until the story is delivered. The Sheets OAuth
 client the editor uses today is a separate project, set up in
 [Google Cloud setup and troubleshooting](google-cloud-setup.md).
@@ -31,7 +32,7 @@ The private values live in two places (owner, 2026-12-02, CHO-068 D1):
   a variables file in that project's dedicated private GCS config bucket (operators write;
   `dev-infra-apply` holds read-only `objectViewer` only, separate from the Terraform state
   buckets; GCS Data Access audit logs on; `STY-119` D17, D26), never a committed file and
-  never posted in a pull-request `terraform plan` comment (`STY-119` D23). STY-119 names
+  never posted in a pull-request `terraform plan` comment (`STY-119` D23). `STY-125` names
   who may write it, since whoever writes the list of people decides who reaches `dev` on
   the next apply.
 - **Values only people use** (who approves, who holds the robot account, break-glass):
@@ -105,7 +106,7 @@ Terraform cannot make these; each project needs them first:
    ```
 
    The first line shows the account with the project's number in it; the second prints
-   nothing. Terraform then declares these APIs, never disabling one on destroy. STY-119
+   nothing. Terraform then declares these APIs, never disabling one on destroy. `STY-125`
    adds the rest of the APIs it needs here.
 
 2. **Check that IAP's service agent exists, and create it if not** (`dev` only). The
@@ -116,7 +117,8 @@ Terraform cannot make these; each project needs them first:
    ```
 
 3. **Bootstrap stack (`infra/bootstrap/`), state/config buckets, service accounts, guard
-   alerts and the Cloud Build 2nd-gen GitHub connection**: STY-119 writes these steps,
+   alerts and the Cloud Build 2nd-gen GitHub connection**: `STY-125` writes these steps
+   and `STY-126` proves them live,
    within the bounds EPC-023's _Design_ and `STY-119` D14–D32 set (Cloud Build 2nd gen in
    `europe-west2` with 1st gen rejected; out-of-band GitHub App installation scoped to this
    repo only and out-of-band token creation, testing the browser flow once as the bot
@@ -129,8 +131,10 @@ Terraform cannot make these; each project needs them first:
 ## Reach `dev` through IAP
 
 `dev` is reached only through IAP in a browser, by `wales.nhs.uk` accounts given IAP's
-accessor role (STY-119 D8). Until STY-119's ingress exists, run neither the API nor the
-mock sign-in in `dev` behind IAP by hand: nothing yet strips the identity IAP passes on.
+accessor role (STY-119 D8). Never run the API or the mock sign-in in `dev` behind IAP by
+hand; wait until `STY-126` deploys `STY-124`'s ingress through `deploy-dev` with
+`STY-125`'s IAP bindings, `policy-check`, guard alerts and provenance verification live
+(until then, nothing strips the identity IAP passes on or checks the project's bindings).
 
 ### What a test service showed
 
@@ -164,7 +168,7 @@ A throwaway service in `dev` showed these on 2026-12-02 (STY-119 D11):
   ```
 
   Neither shows a grant at the higher IAP levels (`iap_web` or `iap_web/cloud_run-$REGION`)
-  or on a folder or the organisation: STY-119's bootstrap-owned `policy-check` inspects all
+  or on a folder or the organisation: `STY-125`'s bootstrap-owned `policy-check` inspects all
   three IAP levels, the service's `roles/run.invoker` policy, project IAM and SA
   signing/impersonation bindings inside `dev` on every terminal `infra-apply` status and on
   a bootstrap-owned schedule (firing a guard alert on any non-`SUCCESS` status or trigger
@@ -202,19 +206,19 @@ A throwaway service in `dev` showed these on 2026-12-02 (STY-119 D11):
   `Authorization` header moved into `x-serverless-authorization`, and the browser's
   cookies, including IAP's `GCP_IAP_UID` (the account's numeric Google ID).
 
-### What STY-119 builds
+### What `STY-124`–`STY-126` build (superseding `STY-119`)
 
-- `infra/bootstrap/` owns identities, `actAs`/project-level grants, Secret Manager / Cloud
+- `infra/bootstrap/` (`STY-125`, run live in `STY-126`) owns identities, `actAs`/project-level grants, Secret Manager / Cloud
   Build / GCS Data Access audit configs, the `infra-apply` trigger, the inline
   `policy-check` trigger (project-scoped inside `dev`), and the five log-match guard
   alerts (where DHCW permits deny policies, DHCW's organisation administrators also apply
   the project-level IAM Deny policy on `dev`); `infra/envs/dev/` owns resource-level
   infrastructure and grants the IAP accessor role from the private config bucket (`STY-119`
   D17, D26, D30, D32).
-- `dev`'s Python ingress (`/__dev-oidc/authorize`) strips IAP's identity headers and passes
+- `dev`'s Python ingress (`/__dev-oidc/authorize`, `STY-124`) strips IAP's identity headers and passes
   on only the API's own sign-in cookies imported from `Settings` (ADR-018 _EPC-023
   amendments_, `STY-119` D20, D29).
-- Cloud Build's post-deploy check (`deploy-dev`) verifies unauthenticated IAP refusal and
+- Cloud Build's post-deploy check (`deploy-dev`, `STY-125` / proven live in `STY-126`) verifies unauthenticated IAP refusal and
   calls `dev` with a JWT its service account signs, asserting `/`, `/ready`, the mock
   sign-in redirect and `404`s on blocked mock paths (`STY-119` D28).
 

@@ -1,16 +1,17 @@
 # EPC-023: Hosting and infrastructure security — the protections that live outside the code
 
 - **Status**: Active — Cloud Build + Cloud Deploy + Terraform chosen over GitHub Actions
-  WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-118`,
-  `STY-119` and `CHO-069` are `Proposed`; story-level decisions for placeholder stories
-  `STY-120`–`STY-122` stay open below
-- **Progress**: 0 of 6 terminal; next selectable: `STY-118` (hard deps `STY-106`,
-  `STY-109` and `STY-117` delivered; `STY-119` is also `Proposed`, waiting on `STY-118`;
-  owner-recorded DHCW cyber security Phase 1 sign-off in
-  [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §7
-  gates any hosted API deployment or Google Workspace client, except isolated fake-data
-  `dev` (ADR-018 _EPC-023 amendments_), and Phase 2 sign-off gates any hosted Entra
-  registration or credential)
+  WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-123`,
+  `STY-118`, `STY-124`–`STY-126` (superseding `STY-119`) and `CHO-069` are `Proposed`;
+  story-level decisions for placeholder stories `STY-120`–`STY-122` stay open below
+- **Progress**: 1 of 10 terminal (`STY-119` Superseded by `STY-124`–`STY-126`); next
+  selectable: `STY-123` (hard deps `STY-106`, `STY-109` and `STY-117` delivered; `STY-118`
+  waits on `STY-123`, `STY-124` waits on `STY-118`, `STY-125` waits on `STY-118` and
+  `STY-124`, `STY-126` waits on `STY-125`; owner-recorded DHCW cyber security Phase 1
+  sign-off in [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
+  §7 gates any hosted API deployment or Google Workspace client, except isolated
+  fake-data `dev` (ADR-018 _EPC-023 amendments_), and Phase 2 sign-off gates any hosted
+  Entra registration or credential)
 - **Binding ADRs**: ADR-021, ADR-015, ADR-016, ADR-017, ADR-018, ADR-019, ADR-020, ADR-007
 
 ## Summary
@@ -324,12 +325,14 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      image, and runs ADR-018's test proving the image refuses any non-HTTPS or loopback
      issuer and the local mock provider whenever `K_SERVICE`, `CLOUD_RUN_JOB` or
      `CLOUD_RUN_WORKER_POOL` is set with `ROADMAPS_ENV` other than `dev` (handed over from
-     `STY-093` and `STY-106`; `dev`'s narrower rules are `STY-119` S7).
-   - Production ASGI server and static serving (`STY-118` D2–D11): two serving modes
+     `STY-093` and `STY-106`; `dev`'s narrower rules are `STY-124` S1 / archived
+     `STY-119` S7).
+   - Production ASGI server and static serving (`STY-118` D2–D11, with runtime provider
+     discovery split to `STY-123` per `STY-118` D12): two serving modes
      (`ROADMAPS_SERVE_MODE=editor|public`, two separate Cloud Run services behind the load
      balancer); exact `STATIC_ROUTES` + one `/assets` `StaticFiles` `Mount` preserving
      ADR-019's `verify_app_routes` invariant; runtime provider discovery via
-     `GET /api/v1/auth/providers`; four-tier endpoint-identity headers and caching (strict
+     `GET /api/v1/auth/providers` (`STY-123`); four-tier endpoint-identity headers and caching (strict
      document CSP, report-only Trusted Types tracked to enforcement by `CHO-069`,
      `frame-ancestors 'none'`, HSTS without `includeSubDomains`/`preload` until `STY-120`,
      COOP, Referrer-Policy, Permissions-Policy); pinned `uvicorn` (`h11`, `ws="none"`,
@@ -470,34 +473,52 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 
 ## Stories
 
-| ID      | Story                                                                                                                                                                          | Area                   | Depends on                      | State |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- | ------------------------------- | ----- |
-| STY-118 | [Production container image and API static serving for editor and public hosts](STY-118-production-container-image-and-api-static-serving.md)                                  | API + Editor + CI/CD   | `STY-106`, `STY-109`, `STY-117` |       |
-| STY-119 | [Terraform foundation and Cloud Build deployment pipeline for the dev environment](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md)                               | Infrastructure + CI/CD | `STY-118`                       |       |
-| STY-120 | [Custom domain, HTTPS load balancer, Cloud Armor rate limits and public-read CDN](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md)                           | Infrastructure         | `STY-119`                       |       |
-| STY-121 | [Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)                 | Infrastructure + CI/CD | `STY-119`, `STY-120`            |       |
-| STY-122 | [Platform operator Cloud Run Jobs, scheduled purge jobs, audit log export and security alerting](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md) | Infrastructure + API   | `STY-104`, `STY-119`, `STY-121` |       |
-| CHO-069 | [Enforce Trusted Types on the editor document once signed-in trials run clean](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md)                                | API + E2E              | `STY-118`, `STY-119`, `STY-122` |       |
+| ID      | Story                                                                                                                                                                                                    | Area                                     | Depends on                                 | State        |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------ | ------------ |
+| STY-123 | [Runtime sign-in provider discovery for the API-mode editor](STY-123-runtime-sign-in-provider-discovery.md)                                                                                              | API + Features/UI + i18n (en + cy) + E2E | `STY-106`, `STY-109`, `STY-117`            |              |
+| STY-118 | [Production container image and API static serving for editor and public hosts](STY-118-production-container-image-and-api-static-serving.md)                                                            | API + Editor + CI/CD                     | `STY-106`, `STY-109`, `STY-117`, `STY-123` |              |
+| STY-119 | [Terraform foundation and Cloud Build deployment pipeline for the dev environment](../_archive/EPC-023-hosting-and-infrastructure-security/STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md) | Infrastructure + CI/CD + API             | `STY-118`                                  | ✗ Superseded |
+| STY-124 | [`dev` API mode, hosted mock OIDC, IAP-stripping ingress proxy and `dev` tools image](STY-124-dev-api-mode-hosted-mock-oidc-ingress-proxy-and-tools-image.md)                                            | API + CI/CD                              | `STY-118`                                  |              |
+| STY-125 | [Terraform foundation, Cloud Build `dev` pipeline definitions, Terraform CI and hosting runbook](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md)                                        | Infrastructure + CI/CD + Docs            | `STY-118`, `STY-124`                       |              |
+| STY-126 | [Live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end deployment proof](STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)                                        | Infrastructure + CI/CD + Docs            | `STY-125`                                  |              |
+| STY-120 | [Custom domain, HTTPS load balancer, Cloud Armor rate limits and public-read CDN](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md)                                                     | Infrastructure                           | `STY-125`, `STY-126`                       |              |
+| STY-121 | [Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)                                           | Infrastructure + CI/CD                   | `STY-125`, `STY-126`, `STY-120`            |              |
+| STY-122 | [Platform operator Cloud Run Jobs, scheduled purge jobs, audit log export and security alerting](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md)                           | Infrastructure + API                     | `STY-104`, `STY-125`, `STY-126`, `STY-121` |              |
+| CHO-069 | [Enforce Trusted Types on the editor document once signed-in trials run clean](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md)                                                          | API + E2E                                | `STY-118`, `STY-126`, `STY-122`            |              |
 
 ## Sequencing
 
 ```mermaid
 flowchart LR
-  S118["STY-118: Container image & static serving"] --> S119["STY-119: Terraform & Cloud Build (dev)"]
-  S119 --> S120["STY-120: Custom domain, LB, Cloud Armor & CDN"]
-  S119 --> S121["STY-121: pre-prod & prod, Cloud Deploy & Google OIDC"]
+  S123["STY-123: Runtime provider discovery"] --> S118["STY-118: Container image & static serving"]
+  S118 --> S124["STY-124: dev API mode, ingress & tools image"]
+  S118 --> S125["STY-125: Terraform, Cloud Build & CI"]
+  S124 --> S125
+  S125 --> S126["STY-126: Live dev bootstrap & proofs"]
+  S126 --> S120["STY-120: Custom domain, LB, Cloud Armor & CDN"]
+  S126 --> S121["STY-121: pre-prod & prod, Cloud Deploy & Google OIDC"]
   S120 --> S121
   S121 --> S122["STY-122: Operator jobs, purges, audit export & alerting"]
   S122 --> C069["CHO-069: Enforce Trusted Types"]
 ```
 
-- **`STY-118` first**: builds and proves the production container image and same-origin
-  static serving locally and in GitHub Actions CI before any GCP resources are provisioned
-  (depends on already-delivered `STY-106`, `STY-109` and `STY-117`).
-- **`STY-119` next**: establishes the reusable Terraform modules (`infra/`), one-time
-  bootstrap runbook, Cloud Build pipeline on merge to `main`, and the ephemeral `dev`
-  environment with seeded fake data and mock sign-in (IAP-gated under
-  `allowedPolicyMemberDomains`); it may deploy before Phase 1 sign-off (`STY-119` D3).
+- **`STY-123` first**: lands `GET /api/v1/auth/providers` and deletes build-time
+  `VITE_AUTH_PROVIDER` in the editor (split from `STY-118` S6 so one immutable bundle
+  serves every environment; depends on already-delivered `STY-106`, `STY-109` and
+  `STY-117`).
+- **`STY-118` next**: builds and proves the production container image and same-origin
+  static serving locally and in GitHub Actions CI before any GCP resources are provisioned.
+- **`STY-124` -> `STY-125` -> `STY-126` (superseding `STY-119`)**:
+  - **`STY-124`** delivers `ROADMAPS_ENV=dev`, discovery origin pinning, hosted
+    `mock_oidc`, `dev_start`, the IAP-stripping `dev_ingress` proxy and the `dev` tools
+    image locally and in CI with zero GCP dependencies.
+  - **`STY-125`** creates the reusable Terraform modules (`infra/`), Cloud Build `dev`
+    pipeline definitions (failing closed on an unpinned SLSA key until `STY-126`), GitHub
+    Actions Terraform/infra CI checks and bootstrap runbook without touching live GCP.
+  - **`STY-126`** runs the operator-assisted `dev` bootstrap, pins the observed
+    `europe-west2` SLSA verifying key, calibrates memory/probes (`STY-118` D2), and proves
+    the IAP-gated ephemeral `dev` environment end to end; `dev` may deploy before Phase 1
+    sign-off (`STY-119` D3).
 - **`STY-120` creates `pre-prod`**, holding no real data, with the first hosted Cloud SQL,
   private network and migration job, and proves the edge there.
 - **`STY-120`, `STY-121` and `STY-122` before any real data**: real data and DHCW Google
@@ -514,7 +535,7 @@ flowchart LR
   of [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)'s
   penetration test and switch-over.
 - **`CHO-069` after `STY-122`**: promotes `STY-118`'s report-only Trusted Types header to
-  enforcing once signed-in editor journeys run clean in `dev` (`STY-119`) and `pre-prod`
+  enforcing once signed-in editor journeys run clean in `dev` (`STY-126`) and `pre-prod`
   (`STY-122`, where the first real Google Workspace sign-in is proven).
 - Can run alongside [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md);
   DNS ownership, the DHCW `allowedPolicyMemberDomains` edge pattern, the Entra registration

@@ -1,12 +1,15 @@
 # STY-121: Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC
 
-- **Status**: Placeholder — waits on `STY-119`, `STY-120` (which creates `pre-prod`),
-  provisioning of the `prod` GCP project, and owner-recorded Phase 1 cyber security sign-off in
-  `docs/analysis/identity-threat-model.md` §7
+- **Status**: Placeholder — waits on `STY-125`, `STY-126`, `STY-120` (which creates
+  `pre-prod`), provisioning of the `prod` GCP project, and owner-recorded Phase 1 cyber
+  security sign-off in `docs/analysis/identity-threat-model.md` §7
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD
 - **Epic**: EPC-023-hosting-and-infrastructure-security
-- **Depends on**: [STY-119](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md) (hard),
+- **Depends on**:
+  [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard),
+  [STY-126](STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
+  (hard),
   [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) (hard)
 - **Binding ADRs**: ADR-021, ADR-015, ADR-017, ADR-018 §The API runs the sign-in, §EPC-024
   amendments & §EPC-023 amendments, ADR-019 §Platform operators, ADR-020
@@ -15,7 +18,7 @@
 
 ## Summary
 
-Extends `STY-119`'s reusable Terraform modules to the **`pre-prod`** project `STY-120`
+Extends `STY-125`'s reusable Terraform modules to the **`pre-prod`** project `STY-120`
 creates and a separate **`prod`** Google Cloud project, introduces controlled promotion of immutable, provenance-verified
 container image digests across `dev` → `pre-prod` → `prod` with a mandatory GCP-side IAM
 approval gate, independent of GitHub, before every environment holding real data, wires
@@ -29,7 +32,7 @@ in `STY-122`, not here.
 
 ## Why this is a placeholder
 
-Promotes to `Needs grilling` once `dev` (`STY-119`) is proven, `STY-120`'s edge module is
+Promotes to `Needs grilling` once `dev` (`STY-125`, `STY-126`) is proven, `STY-120`'s edge module is
 designed, and two owner decisions are ready (who approves and real identities in
 `pre-prod` are answered, D1–D3):
 

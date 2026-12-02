@@ -1,27 +1,28 @@
 # STY-118: Production container image and API static serving for editor and public hosts
 
-- **Status**: Proposed — grilled 2026-12-02 (D1–D11)
+- **Status**: Proposed — grilled 2026-12-02 (D1–D11); `S6` split to `STY-123` (D12)
 - **Type**: Feature + Docs
 - **Area**: API + Editor + CI/CD
 - **Epic**: EPC-023-hosting-and-infrastructure-security
-- **Depends on**: `STY-106` (hard), `STY-109` (hard), `STY-117` (hard)
+- **Depends on**: `STY-106` (hard), `STY-109` (hard), `STY-117` (hard),
+  [STY-123](STY-123-runtime-sign-in-provider-discovery.md) (hard)
 - **Binding ADRs**: ADR-017, ADR-018 §The API runs the sign-in & §STY-106 amendments,
   ADR-019 §Enforcement & §STY-105 & §STY-118 amendments, ADR-020 §Decision & §STY-101 &
   §STY-118 amendments
 - **Suggested model**: Opus — security-critical container boundary, CSP/document headers,
-  serving modes, `verify_app_routes` invariant, runtime provider discovery and ASGI edge
-  behaviour
+  serving modes, `verify_app_routes` invariant and ASGI edge behaviour
 
 ## Summary
 
-Packages the API and the editor's production build (`VITE_DATA_SOURCE=api`) into one
-minimal, non-root container image so a single Cloud Run service can serve both on one origin
-(ADR-020), with a public-only mode for the separate public-read host and runtime sign-in
-provider discovery so one immutable image serves `dev`, `pre-prod` and `prod`. Adds the
-strict document security headers the editor needs when served by the API, preserves ADR-019's
-fail-closed startup route verification, pins the production ASGI server's logging and
-request handling, and runs automated container-image security and browser CSP proofs in CI.
-Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
+Packages the API and the editor's production build (`VITE_DATA_SOURCE=api`, with runtime
+sign-in provider discovery already delivered by `STY-123`) into one minimal, non-root
+container image so a single Cloud Run service can serve both on one origin (ADR-020), with
+a public-only mode for the separate public-read host so one immutable image serves `dev`,
+`pre-prod` and `prod`. Adds the strict document security headers the editor needs when
+served by the API, preserves ADR-019's fail-closed startup route verification, pins the
+production ASGI server's logging and request handling, and runs automated container-image
+security and browser CSP proofs in CI. Deliberately leaves `dev` API mode/tools, GCP
+provisioning and Cloud Build triggers to `STY-124`–`STY-126`.
 
 ## Scope
 
@@ -34,7 +35,7 @@ Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
   non-root user in a `WORKDIR` that does not contain `apps/api/`, with all base images pinned
   by `@sha256:` digest and a 7-day Dependabot cooldown. Exec-form `CMD` starts
   `python -m roadmaps_api.server --host 0.0.0.0` (with `--port` defaulting to `$PORT` or
-  `8080`, no restrictive `ENTRYPOINT`) so Cloud Run ingress uses `$PORT`, `STY-119`'s `dev`
+  `8080`, no restrictive `ENTRYPOINT`) so Cloud Run ingress uses `$PORT`, `STY-125`'s `dev`
   sidecar overrides `command = ["python", "-m", "roadmaps_api.server"]` with
   `args = ["--host", "127.0.0.1", "--port", "8000"]`, and Cloud Run Jobs run migrations,
   purges and operator CLIs from the same image.
@@ -42,7 +43,8 @@ Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
   - `ROADMAPS_SERVE_MODE=editor|public` (default `editor`, failing closed on an invalid
     value or missing `ROADMAPS_EDITOR_ORIGIN`), typed as distinct settings per mode with a
     shared `sends_hsts` property; `public` mode registers only `/health` and `/ready` (and
-    later `EPC-028`'s public-read router), mounts no static files, and refuses
+    later `EPC-028`'s public-read router), omits `/api/v1/auth/*` (including `STY-123`'s
+    `GET /api/v1/auth/providers`), mounts no static files, and refuses
     `ROADMAPS_EDITOR_ORIGIN`, `ROADMAPS_GOOGLE_*` and `ROADMAPS_LOCAL_MOCK_OIDC_URL`.
   - In `editor` mode with a static directory (`create_app(..., static_dir=...)`, fixed image
     path required on Cloud Run, unset for local `pnpm api:dev`), registers explicit
@@ -56,16 +58,11 @@ Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
     registered static endpoint callables and the single `/assets` `StaticFiles` instance) on
     `200`/`304` only (all other statuses including `404`, `405` and `206`, and every
     `APIRoute`, fall back to strict API headers), under ADR-020 _STY-118 amendments_.
-- **Editor CSP readiness & runtime provider discovery (D5, D6, D10)**:
+- **Editor CSP readiness (D6)**:
   - Moves `index.html`'s inline dark-mode script to `apps/editor/public/theme-init.js`, sets
     `build.assetsInlineLimit: 0` in `vite.config.ts`, and wraps the editor in Base UI
-    `<CSPProvider disableStyleElements>`.
-  - Adds public `GET /api/v1/auth/providers` (derived from `build_provider_configs(settings)`,
-    omitted in `public` mode, in `PUBLIC_ROUTES` and OpenAPI), deletes build-time
-    `VITE_AUTH_PROVIDER` across `apps/editor` and live docs naming it, fetches providers
-    alongside `GET /api/v1/me` (keeping fetch failure out of `AuthState`, with retryable
-    sign-in card copy in `en` and `cy`), and updates `signIn(provider, returnPath?)` across
-    `SignInCard`, `connect()`, `RefusalCard` and `safeAuthorizationUrl`.
+    `<CSPProvider disableStyleElements>`. (Runtime provider discovery and deleting
+    `VITE_AUTH_PROVIDER` moved to `STY-123` per D12.)
 - **Production ASGI server (D2, D7)**: adds `--host` (default `127.0.0.1`) and `--port`
   (default `$PORT` or `8080`) to `roadmaps_api.server`, explicitly pins `http="h11"`,
   `ws="none"`, `lifespan="on"`, `workers=1` and `timeout_graceful_shutdown` < 10 s, enforces
@@ -73,7 +70,7 @@ Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
   configuration (and its TCP fallback).
 - **Image verification in CI & threat-model currency (D11)**: shared DB- and browser-free
   verification script running the ADR-018 / EPC-023 container proofs (`TM-05`, used by both
-  GitHub Actions and `STY-119`'s Cloud Build `build-prod`), plus a GitHub Actions
+  GitHub Actions and `STY-125`'s Cloud Build `build-prod`), plus a GitHub Actions
   `container-verify` job wired into `ci-result` running checksum-verified `trivy image`,
   Postgres `migrate` + `/ready` `200` from the built image, and a Playwright CSP/Trusted
   Types check against the running container. Delivery updates
@@ -129,27 +126,24 @@ Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
 
 - **API unit/integration (`apps/api/tests/`)**: serving modes and typed mode settings
   (including `public` mode refusing editor/OIDC settings and returning `404` with API
-  headers on `/`, `/assets/*`, `/api/v1/auth/*` and `/api/v1/me` while `/health` and
-  `/ready` answer), `STATIC_ROUTES` and `/assets` `StaticFiles` `Mount` verification in
-  `verify_app_routes` (refusing `router.frontend()`, `html=True`, `follow_symlink=True`,
-  `packages` set, wrong `directory` / `all_directories`, sub-routes, or any second mount),
-  four-tier header selection by matched endpoint object identity (`scope["endpoint"]`)
-  through the real FastAPI app (including `200`/`304` vs `404`/`405`/`206` fallback,
-  proving an `APIRoute` response and an unmatched `404` never receive document/asset
-  headers, and `sends_hsts`), `access_log.py` template naming for static routes,
-  `GET /api/v1/auth/providers`, and `test_server.py` (strict-mode malformed HTTP warning
-  has no `message` field, plus `--host`/`--port`/`PORT` handling).
-- **Editor unit/component/E2E (`apps/editor/`)**: `theme-init.js` pre-paint behaviour,
+  headers on `/`, `/assets/*`, `/api/v1/auth/*` — including `STY-123`'s
+  `/api/v1/auth/providers` — and `/api/v1/me` while `/health` and `/ready` answer),
+  `STATIC_ROUTES` and `/assets` `StaticFiles` `Mount` verification in `verify_app_routes`
+  (refusing `router.frontend()`, `html=True`, `follow_symlink=True`, `packages` set, wrong
+  `directory` / `all_directories`, sub-routes, or any second mount), four-tier header
+  selection by matched endpoint object identity (`scope["endpoint"]`) through the real
+  FastAPI app (including `200`/`304` vs `404`/`405`/`206` fallback, proving an `APIRoute`
+  response and an unmatched `404` never receive document/asset headers, and `sends_hsts`),
+  `access_log.py` template naming for static routes, and `test_server.py` (strict-mode
+  malformed HTTP warning has no `message` field, plus `--host`/`--port`/`PORT` handling).
+- **Editor unit/component (`apps/editor/`)**: `theme-init.js` pre-paint behaviour and
   `dist/` root file allow-list check (every root file outside `assets/` is on
-  `STATIC_ROUTES` or deliberately excluded), runtime provider discovery in `api-auth-client`,
-  `SignInCard` (1 provider, >1 providers, 0/error retryable state in `en` and `cy`),
-  `connect()`, `RefusalCard`, and updated `playwright.api.config.ts` (`FakeApi`
-  `/auth/providers`) + `playwright.full-stack.config.ts`.
+  `STATIC_ROUTES` or deliberately excluded).
 - **Shared container proof script (DB- and browser-free, called by GitHub Actions and
-  `STY-119`'s Cloud Build `build-prod`)**: S3 (non-root UID, `ModuleNotFoundError` on
+  `STY-125`'s Cloud Build `build-prod`)**: S3 (non-root UID, `ModuleNotFoundError` on
   `faker`/`tools.seed`/`tools.mock_oidc`), S4 (in `editor` mode — `ROADMAPS_SERVE_MODE`
   unset or `editor` — Cloud Run markers fail closed with allow-listed setting names,
-  `TM-05`), the `STY-119` explicit `command` + `args` sidecar override
+  `TM-05`), the `STY-125` explicit `command` + `args` sidecar override
   (`python -m roadmaps_api.server --host 127.0.0.1 --port 8000`), `editor`-mode HTTP checks
   (`/`, `/favicon.svg`, `/theme-init.js`, `/index.html` `404`, `/assets/*.{js,css,svg,woff2}`
   MIME types and immutable cache headers, `/health` `200`, `/ready` `503` + API headers,
@@ -162,7 +156,7 @@ Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
   registering a `securitypolicyviolation` listener via `page.addInitScript` and asserting
   signed-out light/dark boot, `theme-init.js` pre-paint, `/me` `401`, `/auth/providers`,
   all asset loads and zero CSP or Trusted Types violations (signed-in screens are trialled
-  in `dev` (`STY-119`) and `pre-prod` (`STY-122`) ahead of `CHO-069`).
+  in `dev` (`STY-126`) and `pre-prod` (`STY-122`) ahead of `CHO-069`).
 - **Threat model**: on delivery, update `docs/analysis/identity-threat-model.md` (`TM-39`
   for the reviewed `/assets` mount and `STATIC_ROUTES`, plus `TM-05` and `TM-20` proofs;
   owner-only §7 untouched).
@@ -270,6 +264,14 @@ Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
   `python -m roadmaps_api.migrate` from the built image + `/ready` `200` (`--network host`),
   and the dedicated Playwright container CSP/Trusted Types check under strict `production`
   settings.
+- **D12** (owner, 2026-12-02): split `S6` (`D5`, `D10` — `GET /api/v1/auth/providers` and
+  deleting `VITE_AUTH_PROVIDER` across the editor) out into prerequisite story
+  [STY-123](STY-123-runtime-sign-in-provider-discovery.md), so `STY-118` depends on
+  `STY-123` and delivers `S1`–`S5` only (`public` mode still omits `/api/v1/auth/providers`
+  under `S2`). Also notes that `STY-119` was superseded (`STY-119` D33) into `STY-124`
+  (`dev` API mode/tools, carrying `STY-119` S7 referenced by S4), `STY-125`
+  (Terraform/Cloud Build/CI) and `STY-126` (live `dev` bootstrap and D2's live probe
+  verification).
 
 ## Starting point
 
@@ -279,7 +281,7 @@ Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
     `K_SERVICE`, `CLOUD_RUN_JOB`, `CLOUD_RUN_WORKER_POOL`), refusing
     `ROADMAPS_LOCAL_MOCK_OIDC_URL` and requiring `ROADMAPS_EDITOR_ORIGIN` plus
     `ROADMAPS_GOOGLE_*`; `Environment` holds `local`, `test` and `production` (`dev` is
-    added by `STY-119` S7, and `sends_hsts` covers it automatically once added).
+    added by `STY-124` S1, and `sends_hsts` covers it automatically once added).
   - `apps/api/src/roadmaps_api/authz/routing.py` runs `verify_app_routes(app)` on every
     `create_app()` call and rejects any `Mount`, `Host`, low-priority route or Starlette
     `Route` outside `PUBLIC_ROUTES` / `LOCAL_OPENAPI_ROUTES` (`ADR-019` _STY-105
@@ -301,13 +303,6 @@ Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
     `<CSPProvider disableStyleElements>`, `apps/editor/src/app/router.tsx` uses hash history
     (`createHashHistory()`, ADR-004), and `apps/editor/vite.config.ts` imports
     `scripts/worktree/dev-ports.ts`.
-  - `apps/editor/src/app/config.ts` currently bakes `VITE_AUTH_PROVIDER` (used via
-    `config.authProvider` in `composition.ts`, and named directly in `config.test.ts`,
-    `composition.test.ts`, `apps/editor/src/infrastructure/roadmaps-api/api-auth-client.ts`,
-    `apps/editor/package.json` `dev:api`, `apps/editor/.env.example`,
-    `playwright.full-stack.config.ts`, `playwright.api.config.ts` / `FakeApi`,
-    `apps/editor/README.md`, `docs/operations/replacing-google-sheets.md` and
-    `EPC-024/README.md`).
   - Node 26 (`.nvmrc`) no longer bundles Corepack, so the Dockerfile installs
     `pnpm@12.18.0` explicitly; `apps/api/pyproject.toml` requires Python `3.15.*` and
     `uv >=0.13.4,<0.14` (supporting `uv sync --locked --no-dev --no-editable --compile-bytecode`).
@@ -316,11 +311,18 @@ Deliberately leaves GCP provisioning and Cloud Build triggers to `STY-119`.
 
 ## Out of scope
 
+- Runtime sign-in provider discovery (`GET /api/v1/auth/providers` and deleting
+  `VITE_AUTH_PROVIDER`):
+  [STY-123](STY-123-runtime-sign-in-provider-discovery.md) (prerequisite).
 - Switching Trusted Types from `report-only` to enforcing after `pre-prod` runs clean:
   [CHO-069](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md).
-- Provisioning Cloud Run, Cloud SQL, VPC, Artifact Registry or Cloud Build triggers, and
-  adding `ROADMAPS_ENV=dev`:
-  [STY-119](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md).
+- Adding `ROADMAPS_ENV=dev`, hosted mock OIDC, `dev_ingress` proxy and the `dev` tools
+  image:
+  [STY-124](STY-124-dev-api-mode-hosted-mock-oidc-ingress-proxy-and-tools-image.md).
+- Provisioning Cloud Run, Artifact Registry, Terraform modules, Cloud Build triggers and
+  live `dev` bootstrap:
+  [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md),
+  [STY-126](STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md).
 - Custom domain, HTTPS Load Balancer, Cloud Armor, HSTS `includeSubDomains`/`preload` and
   Cloud CDN:
   [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md).

@@ -325,6 +325,12 @@ or any cookie but the API's own auth cookies
     solely to this repository (needs a GitHub org admin); the programmatic flow stores a
     classic personal access token (`repo`, `read:user`, `read:org`; fine-grained tokens are
     not supported) in Secret Manager.
+  - Changed by hand on 2026-12-02 for the IAP test (D11): `run.googleapis.com` and
+    `iap.googleapis.com` are enabled, which also created IAP's service agent and the
+    default compute service account (no project roles, since
+    `iam.automaticIamGrantsForDefaultServiceAccounts` is enforced). The test's service,
+    bindings and service account are deleted; Terraform adopts the two APIs, never
+    disabling them on destroy.
 - `apps/api/src/roadmaps_api/settings.py` sets `strict_mode` whenever `ROADMAPS_ENV` is
   `production` or a Cloud Run marker is set, requiring the `ROADMAPS_GOOGLE_*` settings
   and refusing `ROADMAPS_LOCAL_MOCK_OIDC_URL`, which must be a loopback `http` origin

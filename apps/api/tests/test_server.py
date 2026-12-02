@@ -106,10 +106,10 @@ def test_the_server_logs_no_query_string_or_exception_text_on_either_stream(
 
     not_found = httpx2.get(f"{base}/api/v1/nothing?token={PLANTED}")
     failed = httpx2.get(f"{base}/test/boom?token={PLANTED}")
-    with socket.create_connection(("127.0.0.1", port)) as raw:
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as raw:
         raw.sendall(f"GET /?{PLANTED} HTTP/1.1\r\nHost: 127.0.0.1\r\n{PLANTED}\r\n\r\n".encode())
         raw.recv(1024)
-    with socket.create_connection(("127.0.0.1", port)) as raw:
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as raw:
         raw.sendall(f"{PLANTED} /health HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n".encode())
         raw.recv(1024)
     run = finish(process, tmp_path)

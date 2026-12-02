@@ -149,6 +149,11 @@ addopts = [
 ]
 filterwarnings = ["error"]
 xfail_strict = true
+# A test still running after 120 s, past every wait the tests bound themselves, ends its
+# process (no teardown) and, under pytest-xdist, fails by name. pytest drops the limit once
+# a setup or body has failed. Turn it off with -o faulthandler_timeout=0. Review by March 2027.
+faulthandler_timeout = 120
+faulthandler_exit_on_timeout = true
 
 [tool.coverage.run]
 branch = true

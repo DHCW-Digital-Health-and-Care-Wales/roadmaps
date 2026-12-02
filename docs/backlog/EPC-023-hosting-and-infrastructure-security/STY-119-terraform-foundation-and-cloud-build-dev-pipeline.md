@@ -1,9 +1,6 @@
 # STY-119: Terraform foundation and Cloud Build deployment pipeline for the dev environment
 
-- **Status**: Needs grilling — Cloud Build + Terraform chosen (owner, 2026-12-01); Q1–Q5
-  answered (D3–D7, 2026-12-02), with ADR-018, ADR-017 and ADR-015 amended (_EPC-023
-  amendments_); grilling turns the shape below into the build plan; `RR-10` accepted and
-  §7 updated for D3 (D9, D10); D8 confirmed (D12)
+- **Status**: Proposed — grilled 2026-12-02 (D14–D32)
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + API
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -27,101 +24,193 @@ CI-only. Cloud SQL, private networking and the migration job are first built and
 
 ## Scope
 
-- **Terraform bootstrap (`infra/bootstrap/`)**: one-time operator-run root module per GCP
-  project enabling required APIs and creating the versioned, uniform-access `europe-west2`
-  GCS Terraform state bucket and initial user-managed service accounts.
-- **Reusable Terraform modules (`infra/modules/`) & `dev` stack (`infra/envs/dev/`)**:
-  Artifact Registry (`europe-west2`, `--immutable-tags`), with a separate `dev`-only
-  repository for the `dev` tools image, also immutable and writable only by the builder
-  SA, that no other project can read; separated
-  user-managed service accounts (builder, app-deployer, `dev` runtime and `dev` infra-apply
-  SAs); the `dev` Cloud Run service (below); per-secret Secret Manager IAM bindings with
-  Data Access audit logs; and the Cloud Build triggers. Terraform ignores the images of
-  the app and tools containers, which the deploy stage sets. Cloud Build step images, the
-  PostgreSQL image and the tools image's base are pinned by digest, and Terraform providers
-  by a committed `.terraform.lock.hcl`, each with an update cooldown, as ADR-007 pins
-  GitHub Actions. The multi-container service is defined in `infra/envs/dev/` alone; the
-  shared Cloud Run module takes no extra containers (ADR-018 _EPC-023 amendments_).
-- **The `dev` service** (D7): one Cloud Run service, scaling to zero and capped at one
-  instance (each instance holds its own database), reached through IAP (below), with
-  containers started in order:
-  1. PostgreSQL 18 on in-memory storage, listening on loopback only;
-  2. from the `dev` tools image, the steps `pnpm api:dev` runs locally (`bootstrap.sql`,
-     migrations as the migration login, then the seeder), before the app starts (whether
-     it must then stay running is settled at grilling);
-  3. the app: the exact production image digest (`STY-118`), with `ROADMAPS_ENV=dev`,
-     `/ready` as its startup and readiness probe;
-  4. the ingress, from the `dev` tools image: it routes exactly the mock's sign-in page
-     (its GET and POST) under a prefix that cannot shadow `/api/`, `/health`, `/ready` or
-     an editor path, never the mock's discovery, `/token`, `/jwks` or `/_test/*`, and
-     passes everything else to the app with `Host`, `Origin` and `Sec-Fetch-Site`
-     unchanged. It strips IAP's identity headers (`X-Goog-Authenticated-User-Email`,
+- **Terraform bootstrap (`infra/bootstrap/`, its own GCS state bucket)** (D17, D26): one-time
+  operator-run root module per GCP project owning who the identities are, who can act as
+  whom, and anything that checks or watches `dev-infra-apply`:
+  - required GCP APIs (never disabled on destroy);
+  - versioned, uniform-access `europe-west2` GCS buckets: a bootstrap state bucket, a `dev`
+    state bucket, and a dedicated private config bucket for `.tfvars` (operators write;
+    `dev-infra-apply` holds `objectViewer` only; GCS Data Access audit logs on);
+  - the six user-managed service accounts (`dev-infra-apply`, `dev-prod-builder`,
+    `dev-tools-builder`, `dev-app-deployer`, `dev-runtime`, `dev-policy-checker`), all
+    project-level SA roles and SA-level `actAs` / self-sign grants;
+  - Secret Manager, Cloud Build and GCS Data Access audit configs, the token secret
+    resource and its per-secret `roles/secretmanager.secretAccessor` binding for
+    `gcp-sa-cloudbuild` (plus per-secret `roles/secretmanager.secretVersionAdder` only if
+    D14's bootstrap test proves an expiring, self-refreshing browser token needs it; token
+    value always out of band, Google-managed encryption with no CMEK, D16), the Cloud Build
+    2nd-gen GitHub connection and repo link (runbook/bootstrap, regional `europe-west2`;
+    1st gen rejected), the `infra-apply` trigger, the `policy-check` trigger with its build
+    config loaded inline from a file under `infra/bootstrap/` (never read from `main`, D32),
+    and the five Cloud Monitoring log-match guard alert policies (allowed and IAM-denied
+    secret reads outside `gcp-sa-cloudbuild` plus Cloud Build `accessReadWriteToken` /
+    `accessReadToken` calls; secret IAM changes; IAM Deny policy changes; org-policy
+    changes; any non-`SUCCESS` terminal `policy-check` status plus Cloud Build trigger
+    delete/update events on `policy-check`) wired to a private email channel from `.tfvars`
+    (D17, D30), plus a bootstrap-owned Cloud Scheduler schedule publishing to a
+    bootstrap-owned topic to run `policy-check` periodically between merges. Where DHCW
+    permits deny policies, DHCW's organisation administrators (holding org-level
+    `roles/iam.denyAdmin`) apply the project-level IAM Deny policy on `dev` blocking
+    `secretmanager.googleapis.com/versions.access` (and
+    `cloudbuild.googleapis.com/repositories.accessReadWriteToken` if accepted) for every
+    principal except `gcp-sa-cloudbuild` (D17).
+  - Because bootstrap owns those items, `dev-infra-apply` needs neither `projectIamAdmin`,
+    `serviceAccountAdmin`, `connectionAdmin` nor `denyAdmin` (D26).
+- **Reusable Terraform modules (`infra/modules/`) & `dev` stack (`infra/envs/dev/`)** (D26):
+  resource-level infrastructure only, deriving the 2nd-gen repo resource ID from
+  `project_id` and fixed connection/repo names: Artifact Registry (`europe-west2`,
+  `--immutable-tags`, writable only by `dev-prod-builder`), a separate immutable `dev`-only
+  repository for the `dev` tools image (writable only by `dev-tools-builder`, readable by no
+  other project), an Artifact Registry Docker Hub remote repository in `europe-west2` for
+  stock `postgres:18@sha256:...` (D19), the `dev` Cloud Run service (below), IAP and
+  per-resource IAM bindings, and the `build-prod`, `build-dev-tools` and `deploy-dev` Cloud
+  Build triggers and Pub/Sub wiring. Terraform sets `ignore_changes` on the `app`,
+  `dev-oidc` and `ingress` container images, which `deploy-dev` updates via
+  `gcloud run services update --container=… --image=…` (D22). Cloud Build step images live
+  with versioned tags and `@sha256:` digests in `infra/cloudbuild/step-images.compose.yaml`,
+  refreshed by Dependabot (`docker-compose`, 7-day cooldown) and kept in lockstep with
+  `infra/cloudbuild/*.yaml` and `infra/bootstrap/`'s inline `policy-check` config by CI
+  (D31, D32); Dockerfiles and `.terraform.lock.hcl` follow the same 7-day cooldown. The
+  multi-container service is defined in `infra/envs/dev/` alone; the shared Cloud Run module
+  takes no extra containers (ADR-018 _EPC-023 amendments_).
+- **The `dev` service** (D7, D19, D20, D29): one Cloud Run v2 Gen2 service
+  (`EXECUTION_ENVIRONMENT_GEN2`, `cpu_idle = true`, `startup_cpu_boost = true`, scaling to
+  zero, capped at one instance, `2 vCPU / 2 GiB` initial total calibrated to measured
+  cold-start peak plus ~30% headroom at bootstrap), reached through IAP (`iap_enabled = true`),
+  with four containers started in order via `depends_on`:
+  1. `postgres` (`768 MiB` limit, stock `postgres:18@sha256:...` via AR Docker Hub remote
+     repo, `empty_dir` `MEMORY` volume `size_limit = 256Mi`, listening on `127.0.0.1:5432`
+     only, `tcp_socket` startup probe);
+  2. `dev-oidc` (`512 MiB` limit, from `dev` tools image, `depends_on = ["postgres"]`):
+     Python entrypoint `tools.dev_start` runs `bootstrap_database`, `roadmaps_api.migrate`
+     and `tools.seed` using `local_db`'s guards, then `os.execvp`s `tools.mock_oidc` on
+     `127.0.0.1:8001`; `http_get /health` startup probe (`period = 2s`,
+     `failure_threshold = 60` = 120 s max, keeping seeded cold start well under ~60 s);
+  3. `app` (`512 MiB` limit, exact `STY-118` production image digest on `127.0.0.1:8000`,
+     `depends_on = ["dev-oidc"]`, `ROADMAPS_ENV=dev`, `/ready` startup and readiness probe);
+  4. `ingress` (`256 MiB` limit, from `dev` tools image, port `8080`,
+     `depends_on = ["app"]`): small Python/Starlette ASGI reverse proxy in
+     `apps/api/tools/dev_ingress/` (`uvicorn` with `access_log=False` + `httpx2`),
+     streaming bodies, dropping hop-by-hop headers, never following redirects (`Location`
+     unchanged), preserving `Host`, `Origin` and `Sec-Fetch-Site`. It routes only
+     `GET`/`POST /__dev-oidc/authorize` to `127.0.0.1:8001/authorize`, returns `404` for
+     everything else under `/__dev-oidc/*` (discovery, `/token`, `/jwks`, `/_test/*`) and
+     root `/_test/*`, strips IAP's identity headers (`X-Goog-Authenticated-User-Email`,
      `X-Goog-Authenticated-User-Id`, `x-goog-iap-jwt-assertion` and
-     `x-serverless-authorization`) and forwards only the API's own auth cookies (the session and transaction cookies
-     `Settings` names), dropping every other, IAP's `GCP_IAP_UID` included (D11), to the app
-     or the mock, so no developer's real identity reaches either, and logs no
-     query string, header or IAP identity. The API reaches the
-     mock over loopback.
-- **API and tools changes** (ADR-018 and ADR-017 _EPC-023 amendments_):
-  - `settings.py` gains `ROADMAPS_ENV=dev`, keeping every production rule except that,
-    on Cloud Run, it admits the mock's fixed issuer. Under `dev` it refuses any Google or
-    Entra client setting, and requires the mock URL and database URL to be literal
-    loopback IPs, the mock's token and JWKS endpoints on that origin, and its sign-in page
-    on `ROADMAPS_EDITOR_ORIGIN`. The mock stays refused on Cloud Run under any other
-    value. Every site that keys on `Environment.PRODUCTION` is checked for `dev`.
-  - `tools/mock_oidc` advertises its sign-in page on the editor's origin while answering
-    the API over loopback; when hosted it accepts only
-    `<editor origin>/api/v1/auth/callback/local_mock` as `redirect_uri`, still binds
-    `127.0.0.1`, admits a Cloud Run marker only with `ROADMAPS_ENV=dev`, and its pages
-    send `no-store`, `nosniff` and a CSP with `frame-ancestors 'none'`.
-  - The seeder and the bootstrap tool admit a Cloud Run marker only with
-    `ROADMAPS_ENV=dev`; their loopback-host and superuser guards stand (no Cloud SQL
-    login is a superuser).
-  - The `dev` tools image holds `apps/api/tools/` and the ingress; it is built from the
-    same commit as the app image, in its own build step after the production image, and is
-    never promoted. Grilling settles whether it builds in a separate build, or no step
-    after the production image's build runs dev-dependency code outside a container
-    build, since build steps share the Docker daemon that holds the unpushed production
-    image.
-- **Cloud Build pipeline on `^main$`** (no PR triggers on this public repository):
-  1. **Infra apply** (D5): the `dev` infra-apply SA runs `terraform apply` for
-     `infra/envs/dev/`, finishing before the build starts.
-  2. **Build** (builder SA, with no Cloud Run, deploy or `serviceAccountUser` rights):
-     builds the production image, then the `dev` tools image, runs `STY-118`'s image
-     proofs, and exits with both in top-level `images:` and
-     `options.requestedVerifyOption: VERIFIED`, so both digests carry signed SLSA
-     provenance (`CLOUD_LOGGING_ONLY` or a dedicated log bucket).
-  3. **Deploy** (app-deployer SA: `roles/artifactregistry.reader`, never writer; read
-     access to provenance; Cloud Run deploy rights on the `dev` service; and
-     `roles/iam.serviceAccountUser` on the `dev` runtime SA alone): triggered after the
-     build succeeds (a Cloud Build Pub/Sub trigger on `cloud-builds` filtered to
-     `status == SUCCESS` and the build trigger's ID, or Cloud Deploy targeting `dev`). It
-     takes both digests from the verified build's results and first checks that their
-     provenance names this repository, `refs/heads/main` and the repo-tracked build
-     config, since a manual trigger run can take any `--branch`, `--sha` or `--tag`, then
-     deploys them.
-- **Access**: developers reach `dev` through IAP in the browser, which gives the editor an
-  HTTPS origin. IAP's accessor role (`roles/iap.httpsResourceAccessor`) is the gate,
-  granted only to NHS Wales (`wales.nhs.uk`) accounts, and IAP's service agent alone holds
-  `roles/run.invoker`. IAP uses Google's managed OAuth client, so `dev` holds no OAuth
-  client of its own; `gcloud run services proxy` and developers' own ID tokens do not pass
-  IAP, and Cloud Build's post-deploy check calls `dev` with a JWT its service account
-  signs (D11).
+     `x-serverless-authorization`), and forwards only the API's own auth cookies imported
+     from `Settings` (`__Host-session` and `__Host-tx-*`), dropping `GCP_IAP_UID` and every
+     other cookie (D11, D20). The API reaches the mock over loopback.
+- **API and tools changes** (ADR-018 and ADR-017 _EPC-023 amendments_, D24):
+  - `settings.py` gains `Environment.DEV = "dev"` and a single derived `Settings.admits_mock`
+    predicate (true only for `local`/`test` off Cloud Run, or `dev` on Cloud Run), shared
+    across `settings.py`, `identity/providers.py`, `tools/mock_oidc`, `tools/bootstrap_database.py`
+    and `tools/seed/guards.py` (removing `local_db.py`'s optional `reject_cloud_run` flag).
+    Under `dev` on Cloud Run, every production rule holds (`writes_messages=False`,
+    `serves_live_openapi=False`, `cookie_secure=True` with `__Host-` cookies, `https://`
+    `EDITOR_ORIGIN` in `ALLOWED_HOSTS`), Google/Entra client settings are refused, and
+    `ROADMAPS_DATABASE_URL` and `ROADMAPS_LOCAL_MOCK_OIDC_URL` must be literal loopback IPs.
+    Off Cloud Run, `ROADMAPS_ENV=dev` applies full production rules.
+  - `ProviderConfig` pins expected origins for authorization, token and JWKS endpoints and
+    `jwks._fetch_discovery` enforces them in every environment (mock origin locally; mock
+    origin for token/JWKS and `ROADMAPS_EDITOR_ORIGIN/__dev-oidc` for authorization in `dev`).
+  - `tools/mock_oidc` gains `hosted=True` mode for `ROADMAPS_ENV=dev`: binds `127.0.0.1`,
+    advertises `authorization_endpoint` on `<editor origin>/__dev-oidc/authorize` and sets
+    the picker `<form action>` to `/__dev-oidc/authorize`, accepts only
+    `<editor origin>/api/v1/auth/callback/local_mock` as `redirect_uri`, sends
+    `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` and
+    `Content-Security-Policy: default-src 'none'; form-action 'self'; frame-ancestors 'none'`,
+    and leaves `/_test/*` routes and the `GET /authorize?persona=...` shortcut unregistered.
+  - The `dev` tools image holds `apps/api/tools/` (`dev_start`, `dev_ingress`, `mock_oidc`,
+    `seed`, `bootstrap_database`) and is built in its own `^main$` trigger (`build-dev-tools`)
+    completely separate from the production image (`build-prod`), never promoted (D21).
+- **Cloud Build pipeline on `^main$`** (no PR triggers on this public repository, no
+  `includedFiles` filters on triggers in the join; D5 refined by D21, D27, D28, D32):
+  1. **Three independent `^main$` GitHub push triggers** (same `COMMIT_SHA` by construction):
+     - **`infra-apply`** (bootstrap-owned trigger, `dev-infra-apply` SA): runs
+       `terraform apply` with `-lock-timeout` on `infra/envs/dev/`, enforcing the
+       older-commit refusal inside the locked apply (e.g. a Terraform precondition comparing
+       against the last applied SHA kept in state) and logging privately to Cloud Logging.
+     - **`build-prod`** (`dev-prod-builder` SA, zero dev deps touched, no Cloud Run or
+       `serviceAccountUser` rights): builds the production image, runs `STY-118`'s image
+       proofs, and exits with only the production image in top-level `images:` and
+       `options.requestedVerifyOption: VERIFIED` (canonical GitHub push SLSA v1.0 provenance
+       for `STY-121`).
+     - **`build-dev-tools`** (`dev-tools-builder` SA, writable only to the `dev`-only tools
+       repo): builds the `dev` tools image and publishes it with `VERIFIED` provenance.
+  2. **`policy-check`** (bootstrap-owned Pub/Sub trigger on **every terminal `infra-apply`
+     status** plus a bootstrap-owned periodic schedule, with its build config inline in
+     `infra/bootstrap/`, running directly as dedicated read-only `dev-policy-checker` SA
+     with zero impersonation and zero folder/org IAM read; D27, D32): a **post-apply
+     detective check** that gates `deploy-dev` (pre-merge enforcement is `terraform test`
+     in PR CI; any non-`SUCCESS` terminal status or trigger delete/update triggers the 5th
+     bootstrap guard alert). On an `infra-apply` wake-up it takes the `infra-apply` build
+     ID from the message, re-reads `infra-apply` directly from the Cloud Build API
+     (`roles/cloudbuild.builds.viewer`) to verify its trigger ID, status and `COMMIT_SHA`,
+     and tags its own build with that `infra-apply` build ID and `COMMIT_SHA`. It checks
+     strictly within `dev`:
+     - effective org policies (`requireInvokerIam`, `disableServiceAccountKeyCreation`, UK
+       `resourceLocations`);
+     - all three IAP policy levels (`iap_web`, `iap_web/cloud_run-<region>`, and the `dev`
+       service) via a narrow read-only IAP role (never `iap.admin`), allowing only the
+       `wales.nhs.uk` accounts from `.tfvars` plus the single `dev-app-deployer` SA
+       exception (D28);
+     - the `dev` Cloud Run service's own IAM policy (IAP's service agent alone holds
+       `roles/run.invoker`) and service config (no Google/Entra env vars, loopback DB,
+       `invoker_iam_disabled = false`, `iap_enabled = true`);
+     - project-level IAM and SA-level IAM across all six SAs for
+       `iap.webServiceVersions.accessViaIAP`, `run.routes.invoke`, `signJwt`, `signBlob`,
+       `getAccessToken`, `getOpenIdToken`, `actAs` and `implicitDelegation`, allowing only
+       the exact bootstrap-declared grants (D28's self-`signJwt`, `dev-app-deployer`
+       `actAs` on `dev-runtime`, `dev-infra-apply` `actAs` on the `dev`-managed triggers'
+       SAs, and standard Google service agents) and refusing any extra binding or unreadable
+       policy. Ancestor folder/org bindings are checked out of band by DHCW's organisation
+       administrators at bootstrap and whenever `dev` moves folder (D32).
+  3. **`deploy-dev`** (`dev-app-deployer` SA, Pub/Sub trigger on `cloud-builds` filtered to
+     `status == SUCCESS` on the upstream trigger names, avoiding a circular self-trigger-ID
+     reference; D18, D21, D22, D27, D28): treats the Pub/Sub message as a wake-up only,
+     re-reads `infra-apply`, `policy-check` (tied to that `infra-apply` build ID),
+     `build-prod` and `build-dev-tools` directly from the Cloud Build API — asserting each
+     build's `buildTriggerId`, `serviceAccount`, config source and `COMMIT_SHA` — and
+     deploys only when `COMMIT_SHA` is the newest `^main$` `build-prod` run and a
+     descendant of the commit recorded on the `dev` service (updating conditionally on the
+     Cloud Run v2 `etag`, or re-checking after update, and exiting cleanly as superseded
+     otherwise). It verifies the DSSE signature of each digest's SLSA v1.0 provenance
+     statement against a verifying public key **pinned in this repository** (the
+     `verified-builder` KMS resource name and public-key checksum — never resolved from the
+     envelope's `keyid`, using `gcloud`/`openssl` or a checksum-pinned maintained verifier
+     with 7-day cooldown) and asserts `buildConfigSource.repository`, `refs/heads/main`,
+     repo-tracked build config `path`, `triggerUri`, user-substitution allow-list and
+     matching commit SHA (`resolvedDependencies` `gitCommit`) from **that same verified
+     payload**, updates `dev` via `gcloud run services update --container=… --image=…`, and
+     runs the post-deploy IAP smoke check (unauthenticated request refused by IAP;
+     signed-JWT `GET /` → `200` with ADR-020 headers, `GET /ready` → `200`, mock sign-in
+     redirect to `<origin>/__dev-oidc/authorize` → `200`, and `404` on blocked mock paths).
+- **Access**: developers reach `dev` through IAP in the browser (`roles/iap.httpsResourceAccessor`
+  granted only to NHS Wales `wales.nhs.uk` accounts, plus the single `dev-app-deployer` SA
+  exception for the post-deploy smoke check, D28; IAP's service agent alone holds
+  `roles/run.invoker`, Google's managed OAuth client, no OAuth client of ours; D8, D11, D12).
 - **Runbook (`docs/operations/google-cloud-hosting.md`, started by CHO-068)**: one-time
-  project bootstrap; installing the Google Cloud
-  Build GitHub App scoped to `DHCW-Digital-Health-and-Care-Wales/roadmaps` (never
-  org-wide) and authorising the connection through the programmatic (`gcloud`/Terraform)
-  flow with a robot GitHub account's classic personal access token, bounded as the epic's
-  Design 2 sets (least repository role, never a bypass actor, expiry and rotation, created
-  out of band so it never enters Terraform state, an alert on reads outside Cloud Build);
-  the flow granting `gcp-sa-cloudbuild` only per-secret
-  `roles/secretmanager.secretAccessor` on that secret, and who can read or re-bind it;
-  reaching `dev` through IAP; that `dev`'s data is lost on every restart; and that no real
-  colleague's name, email or draft is typed into `dev` (ADR-018 _EPC-023 amendments_).
-- **CI checks**: Terraform formatting (`terraform fmt -check`) and validation
-  (`terraform validate`) in GitHub Actions without GCP credentials, and a failing check
-  over `infra/` and the hosting runbook for the identifier shapes the runbook's search
-  names (D13).
+  project bootstrap (`infra/bootstrap/`); installing the Google Cloud Build GitHub App
+  scoped to `DHCW-Digital-Health-and-Care-Wales/roadmaps` (never org-wide) and taking its
+  installation ID out of band; testing the 2nd-gen browser flow at bootstrap as the robot
+  account (adopting only if its stored token is narrower than a classic `repo` PAT,
+  **expiring and self-refreshing**, and working after revoking project-wide
+  `secretmanager.admin` to per-secret `secretAccessor`, plus `secretVersionAdder` only if
+  refresh needs it — returning to the owner if non-expiring, else classic PAT with
+  expiry/rotation, D14; 1st gen rejected); verifying at most `Read` (and testing no explicit
+  collaborator role on this public repo, D15); org-admin steps for the IAM Deny policy and
+  out-of-band ancestor-binding check (at bootstrap and folder moves, D17, D32); guard alert
+  delivery and the response action for a failed `policy-check` alert (remove/revert the bad
+  binding or scale `dev` to zero); cold-start memory/timing calibration; reaching `dev`
+  through IAP; `dev`'s ephemeral data and no-real-data rules.
+- **CI checks (GitHub Actions, zero GCP credentials, no PR `terraform plan` comment)** (D23,
+  D31): `terraform fmt -check -recursive`, `terraform validate` (`-backend=false`),
+  `terraform test` (`mock_provider` asserting S3/S4 IAM negatives), `tflint` (Google plugin),
+  checksum-verified `trivy config` binary (never `trivy-action`, inline no-CMEK suppressions),
+  the D13 public-repo identifier regex check over `infra/` and the hosting runbook, and a
+  lockstep check asserting every step `name:` in `infra/cloudbuild/*.yaml` and
+  `infra/bootstrap/`'s inline `policy-check` config appears verbatim in
+  `infra/cloudbuild/step-images.compose.yaml`.
 
 ## Acceptance criteria
 
@@ -230,16 +319,37 @@ or any cookie but the API's own auth cookies
 
 ## Tests
 
-- `apps/api/tests/` for S7: the `dev` settings rules, the mock refused on Cloud Run under
-  any other environment, the seeder's, bootstrap tool's and mock's guards, the mock's
-  browser-facing URL and `redirect_uri` rule; and the ingress's routing for S7.
-- GitHub Actions CI checks (`terraform fmt -check`, `terraform validate`, plus static
-  policy/security lint such as `tflint` or `checkov` if agreed during grilling).
-- Observed run on the DHCW `dev` GCP project proving bootstrap, per-secret Secret Manager
-  IAM on `gcp-sa-cloudbuild`, the infra-apply, build and deploy stages, `VERIFIED` SLSA
-  provenance on both published digests, a deploy refused for a tools digest without it,
-  negative IAM proofs (the builder SA cannot deploy;
-  the app-deployer SA cannot push to Artifact Registry), and S6 end to end through IAP.
+- `apps/api/tests/` for S7: `Settings.admits_mock` and `dev` settings rules (on and off
+  Cloud Run), `ProviderConfig` endpoint-origin pinning in `jwks._fetch_discovery`,
+  `bootstrap_database` and `seed` guards (refusing Cloud Run markers unless `dev`),
+  `mock_oidc` `hosted=True` mode (unregistered `/_test/*` and `?persona=`, `redirect_uri`,
+  picker `<form action>`, response headers), `tools.dev_start`, and `tools.dev_ingress`
+  (header stripping, cookie allow-list from `Settings`, body streaming, redirect
+  pass-through, `404` routes).
+- GitHub Actions CI checks (zero GCP credentials): `terraform fmt -check -recursive`,
+  `terraform validate`, `terraform test` (`mock_provider` asserting S3/S4 IAM negatives),
+  `tflint` (Google plugin), checksum-verified `trivy config`, the D13 public-repo
+  identifier regex check, and the `step-images.compose.yaml` lockstep check.
+- Observed run on the DHCW `dev` GCP project proving: bootstrap (`infra/bootstrap/`),
+  browser-flow vs PAT token test (recording token type, scopes, expiry/refresh and
+  revocation of `secretmanager.admin` if browser flow used), bot account at `Read`/no-role,
+  IAM Deny blocking secret reads outside `gcp-sa-cloudbuild` (where permitted), delivery of
+  all five guard alerts (including a failed `policy-check`, a partial `infra-apply` failure
+  leaving a test binding caught by `policy-check`, and a Cloud Build token-access audit
+  event), `infra-apply`, `policy-check` (proving refusal on test bindings at each higher
+  IAP level — `iap_web` and `iap_web/cloud_run-<region>` — on the service, and on an extra
+  `signJwt` grant, while bootstrap-declared SA grants pass), `build-prod`, `build-dev-tools`
+  and `deploy-dev`, recording which key signs `europe-west2` `VERIFIED` SLSA v1.0 provenance
+  and pinning it in the repository (proving verification on a `^main$` push and refusal on
+  a manual `--sha` run and on a tools digest without provenance), two overlapping `main`
+  commits proving `dev` neither rolls back nor corrupts state, a test principal with
+  `roles/run.invoker` and an ID token refused at `run.app` behind IAP, negative IAM proofs
+  (`dev-prod-builder` cannot deploy; `dev-app-deployer` cannot write to AR; `dev-infra-apply`
+  cannot read the token secret, edit or run `policy-check`, or delete guard alerts, while
+  deleting the `policy-check` trigger fails `deploy-dev` closed and fires alert 5),
+  cold-start timing and peak-memory calibration, post-deploy IAP smoke assertions
+  (unauthenticated refusal, `/`, `/ready`, sign-in redirect, `404`s), and S6 end to end in
+  a browser through IAP.
 
 ## Decisions
 
@@ -317,6 +427,150 @@ or any cookie but the API's own auth cookies
   has its writers named by role in the runbook and by account in DHCW's private governance
   record, and Data Access audit logs cover whichever store holds it (state bucket or
   Secret Manager), not Secret Manager alone.
+- **D14** (owner, 2026-12-02, grilling Q1): Cloud Build 2nd-gen token flow (1st gen
+  rejected because Google holds a user token outside our project's IAM/audit control;
+  ADR-021 _STY-119 amendments_) → test the console/`gcloud` browser flow once at bootstrap
+  as the bot account; adopt it only if its stored token is narrower than a classic `repo`
+  PAT, expiring and self-refreshing, and keeps working after revoking project-wide
+  `secretmanager.admin` to per-secret `secretAccessor` (plus `secretVersionAdder` only if
+  refresh needs it; return to the owner if non-expiring); otherwise keep the out-of-band
+  classic PAT with the epic's bounds. Refines S2.
+- **D15** (owner, 2026-12-02, grilling Q2): bot account GitHub repository role after
+  linking → at most `Read`, and at bootstrap also test whether no explicit collaborator role
+  works on this public repository once the org owner installs the App (proving linking, push
+  triggers and trigger edits).
+- **D16** (owner, 2026-12-02, grilling Q3): customer-managed Cloud KMS keys (CMEK) → none
+  anywhere; use Google-managed encryption across `dev`, `pre-prod` and `prod` (also recorded
+  as `STY-121` D4 and in ADR-021 _STY-119 amendments_).
+- **D17** (owner, 2026-12-02, grilling Q4): private Terraform inputs store and IAM Deny
+  policy → store private `.tfvars` in a dedicated private GCS config bucket (operators write;
+  `dev-infra-apply` holds `objectViewer` only; GCS Data Access audit logs on), keeping
+  Secret Manager token-only in `dev`. Where DHCW permits deny policies, DHCW's organisation
+  administrators (holding org-level `roles/iam.denyAdmin`) apply a project-level IAM Deny
+  policy on `dev` blocking `secretmanager.googleapis.com/versions.access` (and
+  `cloudbuild.googleapis.com/repositories.accessReadWriteToken` if accepted) with
+  `exceptionPrincipals = [gcp-sa-cloudbuild]`; bootstrap enables Cloud Build and Secret
+  Manager Data Access audit logs and alerts on secret reads, Cloud Build token-access
+  methods, secret IAM changes and deny-policy changes either way (D26, D30).
+- **D18** (owner, 2026-12-02, grilling Q5; tool-independence refined in review):
+  SLSA v1.0 provenance verification → `deploy-dev` verifies the DSSE signature of each
+  digest's SLSA v1.0 provenance statement against a verifying public key pinned in this
+  repository (`verified-builder` KMS resource name plus public-key checksum — never
+  resolved from the envelope's `keyid`, using `gcloud`/`openssl` or a checksum-pinned
+  maintained verifier with 7-day cooldown, never relying on archived `slsa-verifier`), and
+  asserts `buildConfigSource.repository`, `refs/heads/main`, repo-tracked build config
+  `path`, `triggerUri`, user-substitution allow-list and equal commit SHA
+  (`resolvedDependencies` `gitCommit`) from **that same verified payload**; bootstrap
+  records which key signs `europe-west2` v1.0 provenance, pins it, proves a `^main$` push
+  pass and manual `--sha` refusal, and records the observed schema for `STY-121`.
+- **D19** (owner, 2026-12-02, grilling Q6): `dev` Cloud Run multi-container topology →
+  4 containers in `depends_on` order: `postgres` (stock `postgres:18@sha256:...` via AR
+  Docker Hub remote repo, `empty_dir` `MEMORY` volume, `tcp_socket` probe on `127.0.0.1:5432`)
+  → `dev-oidc` (`dev` tools image running Python `tools.dev_start` for bootstrap + migrate +
+  seed then `os.execvp`ing `tools.mock_oidc` on `127.0.0.1:8001` with `/health` startup
+  probe) → `app` (unchanged `STY-118` production image on `127.0.0.1:8000`, `/ready` probe)
+  → `ingress` (`dev` tools image on port `8080`). No sleeping init container.
+- **D20** (owner, 2026-12-02, grilling Q7): `dev` ingress implementation → small
+  Python/Starlette ASGI reverse proxy in `apps/api/tools/dev_ingress/` (`uvicorn` with
+  `access_log=False` + `httpx2`), importing `Settings` directly for the forwarded-cookie
+  allow-list and unit-tested in `apps/api/tests/`; updates `mock_oidc/app.py` picker
+  `<form action>` to take the ingress prefix.
+- **D21** (owner, 2026-12-02, grilling Q8): build isolation and pipeline ordering → three
+  independent `^main$` GitHub push triggers (`infra-apply`, `build-prod` under
+  `dev-prod-builder` SA, `build-dev-tools` under `dev-tools-builder` SA with no write access
+  to the prod AR repo) plus `deploy-dev` Pub/Sub join on `COMMIT_SHA` (refining D5 from
+  "before build starts" to "before deploy starts", so all three build the exact same commit
+  and `build-prod` produces canonical GitHub push provenance for `STY-121`). `infra-apply`
+  uses `-lock-timeout` and enforces the older-commit refusal inside the locked apply;
+  `deploy-dev` deploys only when `COMMIT_SHA` is the newest `^main$` `build-prod` run and
+  a descendant of what is deployed on `dev` (updating conditionally on the Cloud Run v2
+  `etag`, or re-checking after update, else exiting superseded). Refines S4.
+- **D22** (owner, 2026-12-02, grilling Q9): `dev` deploy mechanism → Cloud Build Pub/Sub
+  trigger on `cloud-builds` running provenance checks and
+  `gcloud run services update --container=… --image=…` (paired with Terraform
+  `ignore_changes` on container images), never `services replace` and no `dev`-hosted Cloud
+  Deploy pipeline.
+- **D23** (owner, 2026-12-02, grilling Q10): Terraform CI checks → `terraform fmt -check -recursive`,
+  `terraform validate`, `terraform test` (`mock_provider` asserting S3/S4 IAM negatives),
+  `tflint` (Google plugin), checksum-verified `trivy config` binary (never `trivy-action`,
+  inline no-CMEK suppressions), plus the D13 public-repo identifier regex check. No
+  `terraform plan` PR comments (excluded by ADR-021 and public-repo hygiene). Refines S5.
+- **D24** (owner, 2026-12-02, grilling Q11): `ROADMAPS_ENV=dev` API/tools design → single
+  `Settings.admits_mock` predicate shared by `settings.py`, `providers.py`, `mock_oidc`,
+  `bootstrap_database.py` and `seed/guards.py` (removing `local_db.py`'s optional
+  `reject_cloud_run` flag); `ProviderConfig` pins endpoint origins enforced by
+  `jwks._fetch_discovery` in every environment; `create_mock_oidc_app(..., hosted=True)`
+  leaves `/_test/*` routes and `GET /authorize?persona=...` unregistered.
+- **D25** (owner, 2026-12-02, grilling Q12; superseded by D32): initially planned a
+  dedicated read-only `dev-policy-checker` SA with folder/org `roles/cloudasset.viewer`;
+  superseded after Round 1 threat review because org-wide asset read from `dev` breaks
+  isolation (D32).
+- **D26** (owner, 2026-12-02, grilling Q13): bootstrap vs `dev` stack boundary →
+  `infra/bootstrap/` (with its own state bucket) owns identities, project-level SA roles,
+  SA-level `actAs`/self-sign grants, Secret Manager/Cloud Build/GCS Data Access audit
+  configs, the token secret resource and `gcp-sa-cloudbuild` binding, the 2nd-gen GitHub
+  connection/repo link, the `infra-apply` and inline `policy-check` triggers, and the five
+  guard alerts; `infra/envs/dev/` manages only resource-level items and derives the 2nd-gen
+  repo ID from `project_id` and fixed names, so `dev-infra-apply` needs neither
+  `projectIamAdmin`, `serviceAccountAdmin`, `connectionAdmin` nor `denyAdmin`.
+- **D27** (owner, 2026-12-02, grilling Q14; refined by D32 and review): where
+  `policy-check` runs and Pub/Sub trust → bootstrap-owned inline `policy-check` Pub/Sub
+  trigger runs post-apply as `dev-policy-checker` on every terminal `infra-apply` status
+  and on a bootstrap-owned periodic schedule, re-reading `infra-apply` from the Cloud Build
+  API, tagging its own build with that `infra-apply` build ID and `COMMIT_SHA`, and
+  checking effective org policies, all three IAP levels (`iap_web`,
+  `iap_web/cloud_run-<region>`, service), the `dev` service's `roles/run.invoker` policy,
+  project and SA IAM for `accessViaIAP`, `run.routes.invoke`, `signJwt`, `signBlob`,
+  `getAccessToken`, `getOpenIdToken`, `actAs` and `implicitDelegation` (allowing only the
+  bootstrap-declared SA grants and standard Google service agents, plus `wales.nhs.uk`
+  `.tfvars` users and `dev-app-deployer` on IAP), and `dev` Cloud Run config; `deploy-dev`
+  filters its Pub/Sub subscription to `status == SUCCESS` on upstream trigger names, treats
+  Pub/Sub as wake-up only, and re-reads `infra-apply`, `policy-check`, `build-prod` and
+  `build-dev-tools` directly from the Cloud Build API (trigger ID, SA, config source,
+  `COMMIT_SHA`), with no `includedFiles` filters on join triggers.
+- **D28** (owner, 2026-12-02, grilling Q15): post-deploy IAP smoke check → grant
+  `dev-app-deployer` `roles/iap.httpsResourceAccessor` on `dev` (the single explicit SA
+  exception to S3's `wales.nhs.uk`-only accessor list; refines S3) and a narrow self-only
+  `iam.serviceAccounts.signJwt` custom role (or `serviceAccountTokenCreator` on itself
+  alone); after `gcloud run services update`, assert through IAP: (1) no-JWT request is
+  refused by IAP, (2) signed-JWT `GET /` → `200` with ADR-020 headers, (3) `GET /ready` →
+  `200`, (4) mock sign-in start redirects to `<origin>/__dev-oidc/authorize` returning `200`,
+  and (5) blocked mock paths return `404`.
+- **D29** (owner, 2026-12-02, grilling Q16): mock sign-in prefix and container sizing →
+  prefix `/__dev-oidc` (collision-free against tenant slug regex `^[a-z0-9]+(?:-[a-z0-9]+)*$`);
+  Cloud Run Gen2 with `cpu_idle = true`, `startup_cpu_boost = true`, `2 vCPU / 2 GiB`
+  initial total (`postgres` `768 MiB` with `empty_dir` `MEMORY` `size_limit = 256Mi`,
+  `dev-oidc` `512 MiB` with `/health` probe `period = 2s, failure_threshold = 60` = 120 s,
+  `app` `512 MiB`, `ingress` `256 MiB`), calibrated at bootstrap to measured cold-start peak
+  plus ~30% headroom with seeded cold start kept well under ~60 s.
+- **D30** (owner, 2026-12-02, grilling Q17; expanded in review): `dev` guard alerts → five
+  Cloud Monitoring log-match alert policies (`notification_rate_limit` and `auto_close`) in
+  `infra/bootstrap/` matching (1) allowed and IAM-denied Secret Manager reads outside
+  `gcp-sa-cloudbuild` plus Cloud Build `accessReadWriteToken` / `accessReadToken` calls,
+  (2) secret IAM changes, (3) IAM Deny policy changes, (4) org-policy changes on `dev`, and
+  (5) any non-`SUCCESS` terminal `policy-check` status plus Cloud Build trigger
+  delete/update audit events on `policy-check`, wired to a private email channel from
+  `.tfvars` and tested live at bootstrap (extended/replaced in `STY-122`).
+- **D31** (owner, 2026-12-02, grilling Q18): Cloud Build step-image freshness → list every
+  step image with a versioned tag and `@sha256:` digest (avoiding `latest`-only images) in
+  `infra/cloudbuild/step-images.compose.yaml`, register Dependabot `docker-compose` on
+  `/infra/cloudbuild` with `cooldown: 7 days` (matching Jaeger in `.github/dependabot.yml`),
+  and enforce verbatim lockstep with `infra/cloudbuild/*.yaml` and `infra/bootstrap/`'s
+  inline `policy-check` config in GitHub Actions CI (a Dependabot bump of a step image used
+  by `policy-check` also requires an operator bootstrap apply, noted in the runbook).
+- **D32** (owner, 2026-12-02, Round 1 threat-review follow-up; supersedes D25, refines S3):
+  keep `policy-check` strictly project-scoped inside `dev` (zero folder/org IAM read on any
+  `dev` SA), with its build config loaded from `infra/bootstrap/` into the trigger's inline
+  `build {}` so no `main` commit can execute arbitrary code as `dev-policy-checker` or edit
+  the check (`dev-infra-apply` could still delete the trigger via project-level
+  `cloudbuild.builds.create`, which fails `deploy-dev` closed and fires guard alert 5).
+  DHCW's organisation administrators verify folder/org ancestor IAM bindings out of band at
+  bootstrap and whenever `dev` moves folder (recorded in DHCW's private governance record;
+  org-level detection covers drift between checks). Residual risk accepted: because
+  `allowedPolicyMemberDomains` is non-retroactive and a folder can relax it, between
+  out-of-band checks only an ancestor grant made by a folder/org IAM admin (which no `dev`
+  or agent-reachable identity holds) could admit extra principals or alter `dev`'s IAP, IAM
+  or Cloud Run config — on fake data only.
 
 ## Starting point
 
@@ -350,12 +604,28 @@ or any cookie but the API's own auth cookies
   or `test`, no Cloud Run marker, a valid admin URL, a loopback host and a superuser login.
 - `apps/api/tools/local_db.py` and `apps/api/scripts/api.sh` run the local bootstrap,
   migrate and seed sequence the `dev` start reuses.
-- Grilling also settles the Cloud Run container-dependency and probe fields
-  (`google_cloud_run_v2_service`), the ingress's implementation, and how a migration that
-  takes longer than the startup probe allows is handled.
+- `apps/api/tools/bootstrap_database.py` currently calls `validated_local_admin_url(environ)`
+  without `reject_cloud_run=True` (unlike `tools/seed/guards.py`); D24 removes that flag so
+  both share the single `Settings.admits_mock` rule.
+- Verified GCP facts shaping delivery (2026-12-02): Cloud Run v2 has no run-to-completion
+  init containers (any exiting container terminates the instance), `empty_dir` `MEMORY`
+  volumes count against the mounting container's memory limit, creating/updating a Cloud
+  Build trigger with a user-managed SA requires `iam.serviceAccounts.actAs` on that SA,
+  Cloud Asset Inventory `analyze-iam-policy` does not index resource-level
+  `iap.googleapis.com/Web*` bindings and `gcloud iap web get-iam-policy` inspects only the
+  single resource named (so `dev-policy-checker` reads all three IAP levels directly:
+  `iap_web`, `iap_web/cloud_run-<region>`, and the service), `constraints/iam.allowedPolicyMemberDomains`
+  is non-retroactive (blocks new bindings only), `slsa-verifier` is archived by its
+  maintainers, and tenant/roadmap slugs match `^[a-z0-9]+(?:-[a-z0-9]+)*$`
+  (`apps/api/src/roadmaps_api/models.py:62`).
 
 ## Out of scope
 
+- Pull-request `terraform plan` comments: permanently excluded by ADR-021 and public-repo
+  hygiene (zero GCP credentials in GitHub Actions, no Cloud Build PR triggers, and live plan
+  output exposes private GCP identifiers and IAP user emails).
+- Customer-managed Cloud KMS keys (CMEK): rejected across all environments (D16, `STY-121`
+  D4).
 - Cloud SQL, the VPC and Private Service Access, the migration job, the `pre-prod` project,
   custom domain, External HTTPS Load Balancer, Cloud Armor and Cloud CDN:
   [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md).

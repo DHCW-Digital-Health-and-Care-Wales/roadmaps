@@ -27,11 +27,13 @@ placeholder.
 
 The private values live in two places (owner, 2026-12-02, CHO-068 D1):
 
-- **Values Terraform reads** (a project's ID, the people IAP admits): a variables file in
-  that project's private Terraform state bucket, or a Secret Manager secret in that
-  project, never a committed file. STY-119 names who may write it and turns on its Data
-  Access audit logs, since whoever writes the list of people decides who reaches `dev`
-  on the next apply.
+- **Values Terraform reads** (a project's ID, the people IAP admits, alert email address):
+  a variables file in that project's dedicated private GCS config bucket (operators write;
+  `dev-infra-apply` holds read-only `objectViewer` only, separate from the Terraform state
+  buckets; GCS Data Access audit logs on; `STY-119` D17, D26), never a committed file and
+  never posted in a pull-request `terraform plan` comment (`STY-119` D23). STY-119 names
+  who may write it, since whoever writes the list of people decides who reaches `dev` on
+  the next apply.
 - **Values only people use** (who approves, who holds the robot account, break-glass):
   DHCW's private governance record, where the cyber security sign-off evidence lives.
 
@@ -113,8 +115,16 @@ Terraform cannot make these; each project needs them first:
    gcloud beta services identity create --service=iap.googleapis.com --project=$PROJECT_ID
    ```
 
-3. **Terraform's state bucket, its service accounts and the Cloud Build GitHub
-   connection**: STY-119 writes these steps, within the bounds EPC-023's _Design_ sets.
+3. **Bootstrap stack (`infra/bootstrap/`), state/config buckets, service accounts, guard
+   alerts and the Cloud Build 2nd-gen GitHub connection**: STY-119 writes these steps,
+   within the bounds EPC-023's _Design_ and `STY-119` D14–D32 set (Cloud Build 2nd gen in
+   `europe-west2` with 1st gen rejected; out-of-band GitHub App installation scoped to this
+   repo only and out-of-band token creation, testing the browser flow once as the bot
+   account for an expiring, self-refreshing token before falling back to classic PAT; at
+   most `Read` or no explicit collaborator role for the bot account; Google-managed
+   encryption with no CMEK; project-level IAM Deny policy applied by DHCW's organisation
+   administrators where permitted, plus five log-match guard alerts in bootstrap including
+   Cloud Build token-access calls and failed `policy-check` runs).
 
 ## Reach `dev` through IAP
 
@@ -153,10 +163,17 @@ A throwaway service in `dev` showed these on 2026-12-02 (STY-119 D11):
     --format='table(bindings.role,bindings.members)'
   ```
 
-  Neither shows a grant made on a folder or the organisation; STY-119 S3's check reads
-  the effective policies, those included. Anyone who can sign as a service account
-  holding the accessor role (`roles/iam.serviceAccountTokenCreator` on it, or on the
-  project) gets in too; list who can sign as one with
+  Neither shows a grant at the higher IAP levels (`iap_web` or `iap_web/cloud_run-$REGION`)
+  or on a folder or the organisation: STY-119's bootstrap-owned `policy-check` inspects all
+  three IAP levels, the service's `roles/run.invoker` policy, project IAM and SA
+  signing/impersonation bindings inside `dev` on every terminal `infra-apply` status and on
+  a bootstrap-owned schedule (firing a guard alert on any non-`SUCCESS` status or trigger
+  delete/update; operator response is to remove/revert the bad binding or scale `dev` to
+  zero), while DHCW's organisation administrators verify folder/organisation ancestor
+  bindings out of band at bootstrap and whenever `dev` moves folder (STY-119 D27, D30,
+  D32). Anyone who can sign as a service account holding the accessor role
+  (`roles/iam.serviceAccountTokenCreator` or `signJwt` on it, or on the project) gets in
+  too; list who can sign as one with
   `gcloud iam service-accounts get-iam-policy "$SA" --project=$PROJECT_ID`.
 
 - **Browser only, for people.** `gcloud run services proxy` and a person's
@@ -187,11 +204,19 @@ A throwaway service in `dev` showed these on 2026-12-02 (STY-119 D11):
 
 ### What STY-119 builds
 
-- Terraform grants the accessor role from the private list of people.
-- `dev`'s ingress strips IAP's identity headers and passes on only the API's own sign-in
-  cookies (ADR-018 _EPC-023 amendments_).
-- Cloud Build's post-deploy check calls `dev` with a JWT its service account signs, as
-  above.
+- `infra/bootstrap/` owns identities, `actAs`/project-level grants, Secret Manager / Cloud
+  Build / GCS Data Access audit configs, the `infra-apply` trigger, the inline
+  `policy-check` trigger (project-scoped inside `dev`), and the five log-match guard
+  alerts (where DHCW permits deny policies, DHCW's organisation administrators also apply
+  the project-level IAM Deny policy on `dev`); `infra/envs/dev/` owns resource-level
+  infrastructure and grants the IAP accessor role from the private config bucket (`STY-119`
+  D17, D26, D30, D32).
+- `dev`'s Python ingress (`/__dev-oidc/authorize`) strips IAP's identity headers and passes
+  on only the API's own sign-in cookies imported from `Settings` (ADR-018 _EPC-023
+  amendments_, `STY-119` D20, D29).
+- Cloud Build's post-deploy check (`deploy-dev`) verifies unauthenticated IAP refusal and
+  calls `dev` with a JWT its service account signs, asserting `/`, `/ready`, the mock
+  sign-in redirect and `404`s on blocked mock paths (`STY-119` D28).
 
 ## How the projects differ
 

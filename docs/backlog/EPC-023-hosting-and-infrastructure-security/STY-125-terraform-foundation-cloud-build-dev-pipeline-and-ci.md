@@ -45,7 +45,7 @@ proofs follow in `STY-126`.
     `STY-119` D16), the Cloud Build
     2nd-gen GitHub connection and repo link in `europe-west2` (1st gen rejected), the
     `infra-apply` trigger, the `policy-check` trigger with its build config loaded inline
-    from a file under `infra/bootstrap/` (never read from `main`, D32) plus a
+    from a file under `infra/bootstrap/` (never read from `main`, `STY-119` D32) plus a
     bootstrap-owned Cloud Scheduler schedule publishing to a bootstrap-owned topic, and
     the five Cloud Monitoring log-match guard alert policies (`notification_rate_limit`
     and `auto_close`) wired to a private email channel from `.tfvars`:
@@ -78,9 +78,13 @@ proofs follow in `STY-126`.
     running `STY-118`'s image with `command`/`args` override, `ROADMAPS_ENV=dev`, `/ready`
     probes passing explicit `httpHeaders` `Host` per `STY-118` D2 -> `ingress` 256 MiB port
     `8080`; `iap_enabled = true`, `invoker_iam_disabled = false`, `ignore_changes` on
-    container images, initializing `app`, `dev-oidc` and `ingress` to a pinned non-serving
-    placeholder image until `STY-126`'s first verified `deploy-dev` replaces them so the
-    first `infra-apply` succeeds without deploying unverified API or mock code);
+    container images, initializing `app`, `dev-oidc` and `ingress` to an explicit
+    digest-pinned minimal placeholder image whose contract is documented in `infra/envs/dev/`
+    and checked by `terraform test` — answering each container's initial startup probe on
+    its configured port under its initial `command`/`args` so the first `infra-apply`
+    creates a healthy revision without deploying any API or mock code, and neither echoing
+    nor logging request headers or cookies — until `STY-126`'s first verified `deploy-dev`
+    replaces them);
   - grants `roles/iap.httpsResourceAccessor` on `dev` strictly to `wales.nhs.uk` accounts
     from `.tfvars` plus the single `dev-app-deployer` SA exception (`STY-119` D28), and
     `roles/run.invoker` to IAP's service agent alone;
@@ -110,9 +114,10 @@ proofs follow in `STY-126`.
     `infra-apply`, `policy-check` (tied to that `infra-apply` build ID), `build-prod` and
     `build-dev-tools` directly from the Cloud Build API (`buildTriggerId`,
     `serviceAccount`, config source, `COMMIT_SHA`); deploys only when `COMMIT_SHA` is the
-    newest `^main$` `build-prod` run and a descendant of the commit recorded on `dev`
-    (updating conditionally on the Cloud Run v2 `etag` or re-checking after update, else
-    exiting superseded); verifies each digest's SLSA v1.0 DSSE signature against a
+    newest `^main$` `build-prod` run and either a descendant of the commit recorded on
+    `dev` or the first verified deploy while `dev` still runs the pinned initial
+    placeholder digest (updating conditionally on the Cloud Run v2 `etag` or re-checking
+    after update, else exiting superseded); verifies each digest's SLSA v1.0 DSSE signature against a
     verifying public key pinned in the repository (`verified-builder` KMS resource name
     and public-key checksum — never resolved from the envelope's `keyid`, failing closed
     while unpinned until `STY-126` pins the observed `europe-west2` key) and asserts
@@ -129,9 +134,9 @@ proofs follow in `STY-126`.
   D13, D23, D31): `terraform fmt -check -recursive`, `terraform validate` (`-backend=false`),
   `terraform test` (`mock_provider` asserting IAM/IAP/trigger/no-sidecar negatives),
   `tflint` (Google plugin), checksum-verified `trivy config` binary (never `trivy-action`,
-  inline no-CMEK suppressions), the D13 public-repo identifier regex check over `infra/`
-  and `docs/operations/google-cloud-hosting.md`, the `step-images.compose.yaml` verbatim
-  lockstep check over `infra/cloudbuild/*.yaml` and `infra/bootstrap/`'s inline
+  inline no-CMEK suppressions), the `STY-119` D13 public-repo identifier regex check over
+  `infra/` and `docs/operations/google-cloud-hosting.md`, the `step-images.compose.yaml`
+  verbatim lockstep check over `infra/cloudbuild/*.yaml` and `infra/bootstrap/`'s inline
   `policy-check` config, and unit tests for the DSSE SLSA verifier and `policy-check`
   evaluator.
 - **Hosting runbook (`docs/operations/google-cloud-hosting.md`)**: complete step-by-step
@@ -141,8 +146,8 @@ proofs follow in `STY-126`.
   list in the config bucket (`STY-119` D13), org-admin IAM Deny policy and out-of-band
   ancestor-binding check (at bootstrap and folder moves), guard alerts and the operator
   response action for a failed `policy-check` alert (remove/revert the bad binding or
-  scale `dev` to zero), noting that a Dependabot bump to a step image used by
-  `policy-check` requires an operator bootstrap re-apply (`STY-119` D31), cold-start
+  disable `dev` via manual scaling 0), noting that a Dependabot bump to a step image used
+  by `policy-check` requires an operator bootstrap re-apply (`STY-119` D31), cold-start
   calibration, reaching `dev` through IAP, and `dev`'s ephemeral/no-real-data rules
   (marking steps awaiting `STY-126`'s first live run).
 
@@ -196,10 +201,12 @@ or any mismatched repository, ref, build config path, `triggerUri`, substitution
 
 - **GitHub Actions CI (wired into `ci-result`, zero GCP credentials)**:
   `terraform fmt -check -recursive`, `terraform validate`, `terraform test`
-  (`mock_provider` asserting S3 IAM/IAP/trigger/no-sidecar negatives), `tflint` (Google
-  plugin), checksum-verified `trivy config` binary, D13 public-repo identifier regex check
-  (with a unit test or planted-violation check proving it catches each forbidden pattern),
-  and the `step-images.compose.yaml` verbatim lockstep check.
+  (`mock_provider` asserting S3 IAM/IAP/trigger/no-sidecar negatives and that `dev`'s
+  initial `app`/`dev-oidc`/`ingress` images equal the pinned minimal placeholder digest),
+  `tflint` (Google plugin), checksum-verified `trivy config` binary, `STY-119` D13
+  public-repo identifier regex check (with a unit test or planted-violation check proving
+  it catches each forbidden pattern), and the `step-images.compose.yaml` verbatim lockstep
+  check.
 - **Verification-script unit tests**: deterministic unit tests for the DSSE SLSA v1.0
   verifier (synthetic keypair: valid pass; unpinned/missing key, tampered signature,
   envelope `keyid` ignored, wrong repo/ref/config path/triggerUri/substitution/commit all

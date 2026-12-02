@@ -17,11 +17,13 @@
 
 Runs `STY-125`'s bootstrap and `dev` stack against the live DHCW `dev` Google Cloud
 project with the operator in staged merges: first bootstrapping and observing `deploy-dev`
-fail closed while the verifying key is unpinned, then landing a small key-pinning PR so
+fail closed specifically because the verifying key is unpinned, then landing a small
+key-pinning PR (and a probe-fallback PR first if needed under `STY-118` D2) so
 `deploy-dev` deploys verified digests on `^main$`, and finally running live security,
-calibration, probe and browser sign-in proofs against that verified deployment and landing
-a final PR with calibrated settings, proven runbook updates and verified threat-model
-rows. No hand deploy or manual `deploy-dev` run supplies any measurement or proof.
+calibration, probe and browser sign-in proofs against that verified deployment, merging
+any calibrated Terraform limits before the final docs-only PR carrying proven runbook
+updates, verified threat-model rows and `Done`. No hand deploy or manual `deploy-dev` run
+supplies any positive measurement or proof.
 
 ## Scope
 
@@ -41,37 +43,45 @@ rows. No hand deploy or manual `deploy-dev` run supplies any measurement or proo
     `disableServiceAccountKeyCreation` / UK `resourceLocations`, and the out-of-band
     folder/org ancestor IAM binding check (recorded in DHCW's private governance record,
     `STY-119` D32);
-  - run the initial `infra-apply` (leaving `dev` on `STY-125`'s pinned non-serving
-    placeholder image — never a hand-deployed API or tools image) plus `build-prod` and
-    `build-dev-tools`, observing `deploy-dev` **fail closed while the verifying key is
-    unpinned**, and capture the `europe-west2` `VERIFIED` SLSA v1.0 signing KMS resource
-    name, public-key checksum and payload schema (for `STY-121`).
-- **Stage 2 — Key-pinning PR & first verified `^main$` deploy** (`STY-119` D18, D21):
+  - run the initial `infra-apply` (leaving `dev` healthy on `STY-125`'s pinned minimal
+    placeholder image — never a hand-deployed API or tools image — and creating the
+    `build-prod`, `build-dev-tools` and `deploy-dev` triggers), then trigger a `^main$`
+    push (e.g. a small docs commit) so `build-prod` and `build-dev-tools` run on `^main$`,
+    observing `deploy-dev` **fail closed specifically because the verifying key is
+    unpinned** (not an `infra-apply` failure), and capture the `europe-west2` `VERIFIED`
+    SLSA v1.0 payload schema (for `STY-121`) while fetching the verifying public key from
+    Cloud KMS by its resource name in Google's `verified-builder` project (never copying
+    key material from an envelope).
+- **Stage 2 — Key-pinning PR & first verified `^main$` deploy** (`STY-119` D18, D21;
+  `STY-118` D2):
   - open and merge a PR that **only pins the observed verifying public key** in the
-    repository (passing `STY-125`'s CI checks and `STY-119` D13 public-repo hygiene),
-    observing `deploy-dev` verify and deploy both `^main$` digests onto `dev` through the
-    normal push pipeline, and proving refusal on a manual `--sha` run and on a tools digest
-    without provenance.
+    repository (its KMS resource name and public-key checksum re-derived independently by
+    the PR's reviewer, passing `STY-125`'s CI checks and `S5`), observing `deploy-dev`
+    verify and deploy both `^main$` digests onto `dev` from the placeholder revision
+    through the normal push pipeline, and proving refusal on a manual `--sha` run and on a
+    tools digest without provenance;
+  - if Cloud Run does not honour `STY-118` D2's `httpGet` probe `Host` header override on
+    that first deploy, merge a dedicated Terraform PR switching `app` to the TCP startup
+    probe fallback (omitting the HTTP readiness probe, never widening
+    `ROADMAPS_ALLOWED_HOSTS`) so Stage 2 completes with a verified, serving `dev`
+    revision. If any stage cannot complete through the pipeline, stop and return to the
+    owner rather than bypassing `deploy-dev`.
 - **Stage 3 — Calibration, live security proofs, runbook completion & final PR**
   (`STY-119` D21, D27–D30, D32; `STY-118` D2):
   - against the verified `dev` deployment (never a hand `gcloud run services update` or
     manual `deploy-dev` run), run and record every live negative IAM, IAP, `policy-check`,
-    guard-alert, overlapping-commit, cold-start calibration, probe and browser sign-in
-    proof (see `Tests`);
-  - calibrate `dev` container limits to measured cold-start peak plus ~30% headroom
-    (seeded cold start well under ~60 s) and verify `STY-118` D2 live (Cloud Run `httpGet`
-    probe `Host` header override and edge malformed-HTTP `400` behaviour; if `Host`
-    override is unsupported, commit the TCP startup probe fallback omitting the HTTP
-    readiness probe and verifying the fallback revision serves traffic via `deploy-dev`,
-    never widening `ROADMAPS_ALLOWED_HOSTS`);
-  - land the final PR carrying calibrated Terraform settings / probe fallback (if needed),
-    proven updates to `docs/operations/google-cloud-hosting.md` (striking through hand-made
-    2026-12-02 changes Terraform adopted), threat-model promotions (`TM-05` and `TM-63` in
+    guard-alert, overlapping-commit, cold-start calibration, edge malformed-HTTP and
+    browser sign-in proof (see `Tests`);
+  - if cold-start peak-memory/timing calibration (peak plus ~30% headroom, seeded cold
+    start well under ~60 s) requires Terraform limit changes, merge that Terraform PR
+    first and confirm the final IAP smoke and browser proofs on the deployed revision it
+    produces;
+  - land the final docs-only PR carrying proven updates to
+    `docs/operations/google-cloud-hosting.md` (striking through hand-made 2026-12-02
+    changes Terraform adopted), threat-model promotions (`TM-05` and `TM-63` in
     `docs/analysis/identity-threat-model.md`, leaving owner-only §7 untouched), and
-    `STY-126` `Done` + Delivery. Every PR, commit message, PR body, Delivery entry, runbook
-    update and threat-model edit keeps zero private identifiers or control-absence / token
-    facts (`S5`, `STY-119` D13; those details live only in DHCW's private governance
-    record).
+    `STY-126` `Done` + Delivery. Every PR, commit message, PR body, Delivery entry,
+    runbook update and threat-model edit satisfies `S5` (`STY-119` D13).
 
 ## Acceptance criteria
 
@@ -144,30 +154,40 @@ data is back.
 
 **Given** every PR, commit message, PR body, `STY-126` Delivery section, runbook update
 and threat-model row written by this story
-**When** checked with `STY-125`'s identifier regex CI check and the hosting runbook's
-regex sweep (`docs/operations/google-cloud-hosting.md`, _What stays out of this runbook_)
+**When** checked with `STY-125`'s identifier regex CI check, the hosting runbook's regex
+sweep (`docs/operations/google-cloud-hosting.md`, _What stays out of this runbook_), and
+a named read by the security review lane of each Stage 2 and Stage 3 PR (changed files,
+commit messages and PR body) for control-absence and private token facts
 **Then** zero private identifiers (project IDs/numbers, `run.app` URLs, SA or staff
 emails, billing/folder/org/Workspace IDs), zero control-absence facts (such as whether IAM
-Deny was permitted), and zero token details (token type, scopes, expiry) appear in the
-repository or PR metadata; those facts are recorded only in DHCW's private governance
-record, with Delivery stating only that each proof was run, passed and recorded there.
+Deny was permitted), and zero private token facts (observed scopes, expiry dates, or which
+option `STY-119` D14's bootstrap test adopted — while public token bounds stay in the
+runbook's table) appear in the repository or PR metadata; those facts are recorded only in
+DHCW's private governance record, with Delivery stating only that each proof was run,
+passed and recorded there (and recording any S1 token departure as "the token choice under
+`STY-119` D14 is recorded in DHCW's private governance record").
 
 ## Tests
 
 - **Observed run on the DHCW `dev` GCP project** (recording only pass/fail confirmation
   and private-record pointer in this record's public Delivery; raw output, identifiers,
-  token details and whether IAM Deny was permitted go strictly in DHCW's private
+  private token facts and whether IAM Deny was permitted go strictly in DHCW's private
   governance record per S5):
   - **Stage 1**: bootstrap (`infra/bootstrap/`), browser-flow vs PAT token test (recording
-    token type, scopes, expiry/refresh and `secretmanager.admin` revocation in the private
-    governance record), bot account at `Read`/no-role, IAM Deny check (where permitted) and
-    org-admin ancestor-binding verification, initial `infra-apply` leaving `dev` on the
-    pinned non-serving placeholder image, and observing `deploy-dev` **fail closed while
-    the verifying key is unpinned**;
-  - **Stage 2**: pinning the observed `europe-west2` `VERIFIED` SLSA v1.0 verifying key
-    in its own PR and proving verification and deployment on that `^main$` push, plus
-    refusal on a manual `--sha` run and on a tools digest without provenance;
-  - **Stage 3 (against the verified `dev` deployment — never a hand deploy)**:
+    which option was adopted, observed scopes, expiry/refresh and `secretmanager.admin`
+    revocation in the private governance record), bot account at `Read`/no-role, IAM Deny
+    check (where permitted) and org-admin ancestor-binding verification, initial
+    `infra-apply` leaving `dev` healthy on `STY-125`'s pinned minimal placeholder image,
+    and a subsequent `^main$` push observing `deploy-dev` **fail closed with the refusal
+    reason recorded specifically as the unpinned verifying key**;
+  - **Stage 2**: pinning the Cloud KMS verifying key (fetched from Google's
+    `verified-builder` project, checksum re-derived by the PR reviewer) in its own PR and
+    proving verification and deployment on that `^main$` push (from the placeholder
+    revision), plus negative refusal proofs on a manual `--sha` run and on a tools digest
+    without provenance (merging the `STY-118` D2 TCP probe fallback PR before Stage 2
+    closes if Cloud Run rejects the `httpGet` `Host` override);
+  - **Stage 3 (against the verified `dev` deployment — never a hand deploy or manual
+    positive `deploy-dev` run)**:
     - delivery of all five guard alerts (including a failed `policy-check`, a partial
       `infra-apply` failure leaving a test binding caught by `policy-check`, and a Cloud
       Build token-access audit event);
@@ -181,14 +201,15 @@ record, with Delivery stating only that each proof was run, passed and recorded 
       write to AR; `dev-infra-apply` cannot read the token secret, edit or run
       `policy-check`, or delete guard alerts; deleting the `policy-check` trigger fails
       `deploy-dev` closed and fires alert 5);
-    - cold-start timing and peak-memory calibration;
-    - `STY-118` D2 probe `Host` header and edge malformed-HTTP verification (or fallback
-      revision readiness proof via `deploy-dev` if `Host` override is unsupported);
+    - cold-start timing and peak-memory calibration (merging any Terraform limit update
+      before the final docs-only PR and re-verifying on its deployed revision);
+    - `STY-118` D2 probe `Host` header and edge malformed-HTTP verification;
     - post-deploy IAP smoke assertions (unauthenticated refusal, `/`, `/ready`, sign-in
       redirect, `404`s), and S4 end to end in a browser through IAP.
-- **Follow-up PRs' CI**: every PR in Stages 2 and 3 passes all `STY-125` Terraform/infra
-  CI checks and the hosting runbook's public-repo identifier regex sweep over changed
-  files, commit messages and PR bodies (`S5`, `STY-119` D13).
+- **Follow-up PRs' CI & security check**: every PR in Stages 2 and 3 passes all `STY-125`
+  Terraform/infra CI checks, the hosting runbook's public-repo identifier regex sweep over
+  changed files, commit messages and PR bodies, and the security lane's S5 read for
+  control-absence and private token facts (`S5`, `STY-119` D13).
 
 ## Decisions
 
@@ -200,12 +221,16 @@ record, with Delivery stating only that each proof was run, passed and recorded 
   and [STY-118](STY-118-production-container-image-and-api-static-serving.md). Note on S1:
   if `STY-119` D14's live browser-flow test proves an expiring, self-refreshing App-issued
   token narrower than a classic `repo` PAT that works after revoking `secretmanager.admin`,
-  it replaces S1's classic PAT per `STY-119` D14.
+  it replaces S1's classic PAT per `STY-119` D14 (recorded privately per S5).
 - **D2** (agent, 2026-12-02, from split review): Stage 1–3 merge order is mandatory
   because `deploy-dev` fails closed while unpinned (`STY-125` D2) and triggers fire only
-  on `^main$`. Pinning the key in its own Stage 2 PR avoids any hand deploy or manual
-  `deploy-dev` bypass when running Stage 3's calibration and live proofs, keeping `TM-63`
-  evidence grounded in real pipeline-verified revisions.
+  on `^main$`. `deploy-dev` accepts an absent recorded commit SHA on `dev` only while the
+  service still runs `STY-125`'s pinned initial placeholder digest (the newest `^main$`
+  `build-prod` check still holds); if `STY-118` D2 requires the TCP probe fallback, that
+  Terraform PR merges before Stage 2 closes; any calibration limit change merges before
+  the final docs-only `Done` PR; and any stage that cannot complete through the pipeline
+  returns to the owner rather than running a hand deploy or manual positive `deploy-dev`
+  run, keeping `TM-63` evidence grounded in real pipeline-verified revisions.
 
 ## Starting point
 

@@ -134,6 +134,7 @@ story detail.
 | [CHO-064](_archive/chores/CHO-064-migration-routines-live-in-checked-sql-files.md)                               | Migration routines live in paired `.sql` files that plpgsql_check checks                                                            | Done     |
 | [CHO-066](_archive/chores/CHO-066-routes-map-responses-with-explicit-typed-constructors.md)                      | Routes build response models with explicit typed constructors and a shared `LocalisedText`                                          | Done     |
 | [CHO-067](_archive/chores/CHO-067-omit-secure-cookie-attributes-on-local-http-loopback.md)                       | Omit `Secure` and `__Host-` from auth cookies only on local HTTP loopback so Safari works in local dev                              | Done     |
+| [CHO-068](_archive/chores/CHO-068-a-public-runbook-records-the-google-cloud-hosting-setup.md)                    | A public runbook records the Google Cloud hosting setup, with its identifiers kept private                                          | Done     |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

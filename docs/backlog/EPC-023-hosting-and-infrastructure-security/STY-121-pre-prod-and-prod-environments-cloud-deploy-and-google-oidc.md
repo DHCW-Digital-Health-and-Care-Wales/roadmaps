@@ -111,7 +111,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   credential an agent session can reach can cause, approve or grant itself a deploy or IAM
   change there (the epic's Design 2 lists the rights), and any change to an approval
   setting or its IAM raises an alert.
-  Which account approves is named only in DHCW's private runbook, never in this
+  Which account approves is named only in DHCW's private governance record, never in this
   repository; an account signed in to `gcloud` or a browser on a host where agents run
   qualifies only once its credentials there are revoked.
 - **D3** (owner, 2026-12-01): `pre-prod` mirrors `prod`, real data and DHCW Google

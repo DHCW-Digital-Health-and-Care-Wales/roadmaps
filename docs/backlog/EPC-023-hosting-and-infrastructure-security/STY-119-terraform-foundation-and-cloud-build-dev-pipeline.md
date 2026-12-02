@@ -326,8 +326,8 @@ or any cookie but the API's own auth cookies
     classic personal access token (`repo`, `read:user`, `read:org`; fine-grained tokens are
     not supported) in Secret Manager.
   - Changed by hand on 2026-12-02 for the IAP test (D11): `run.googleapis.com` and
-    `iap.googleapis.com` are enabled, which also created IAP's service agent and the
-    default compute service account (no project roles, since
+    `iap.googleapis.com` are enabled and IAP's service agent created, after which the
+    default compute service account appeared (no project roles, since
     `iam.automaticIamGrantsForDefaultServiceAccounts` is enforced). The test's service,
     bindings and service account are deleted; Terraform adopts the two APIs, never
     disabling them on destroy.

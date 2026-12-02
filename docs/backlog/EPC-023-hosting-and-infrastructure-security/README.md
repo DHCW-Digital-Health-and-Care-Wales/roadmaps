@@ -396,7 +396,8 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   account IDs, cost codes, Google Workspace customer IDs, internal service account emails
   from other DHCW projects, personal staff emails/IDs, OAuth client secrets, internal
   WAF/rate-limit thresholds, or inventories of unset org-wide GCP policies and live project
-  enabled APIs (`docs/analysis/identity-threat-model.md`).
+  enabled APIs (`docs/analysis/identity-threat-model.md`); the APIs the design needs, which
+  Terraform declares in `infra/` anyway, are not such an inventory.
 - Environment-specific GCP identifiers are supplied at deploy time via Cloud Build trigger
   substitutions, Secret Manager or untracked operator `.tfvars` files.
 - A Cloud Build GitHub trigger reports its project ID and trigger name (and build logs, if

@@ -30,7 +30,8 @@ in `STY-122`, not here.
 ## Why this is a placeholder
 
 Promotes to `Needs grilling` once `dev` (`STY-119`) is proven, `STY-120`'s edge module is
-designed, and four owner decisions are ready:
+designed, and two owner decisions are ready (who approves and real identities in
+`pre-prod` are answered, D1–D3):
 
 1. **Promotion topology under `constraints/iam.disableCrossProjectServiceAccountUsage` and
    trust-hierarchy isolation** (a `prod`-capable Cloud Deploy pipeline must **never** live
@@ -50,15 +51,6 @@ designed, and four owner decisions are ready:
    Deploy promotion (`gcloud deploy releases promote` with `requireApproval: true`). A
    GitHub tag or release trigger also publishes that project's ID on the repository's
    public checks (`STY-119` Q4).
-3. **Who approves**: the approver on each real-data environment is a named principal
-   distinct from whoever merged or created the release, and no credential an agent session
-   can reach (`STY-087` D9) can cause, approve or grant itself a deploy or IAM change there
-   (the epic's Design 2 lists the rights), with an alert on any change to an approval
-   setting or its IAM — or the owner records the residual risk as accepted in Decisions
-   and `TM-63`.
-4. **Real staff identities in `pre-prod`**: a production-grade pre-production environment
-   holding real identities (e.g. for the penetration test), or testing on `prod` before
-   cut-over; the local mock provider is never admitted on Cloud Run (ADR-018).
 
 ## Rough shape of the work
 
@@ -100,3 +92,19 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   `constraints/gcp.resourceLocations` at project level on `dev`, `pre-prod` and `prod`,
   whatever is inherited, plus budget alerts
   and image vulnerability scanning / SBOM attestation checks.
+
+## Decisions
+
+- **D1** (owner, 2026-12-01): who approves promotion into a real-data environment → the
+  owner, on `pre-prod` and `prod`.
+- **D2** (agent, 2026-12-01): the owner approves only from a Google account that holds the
+  approver role and that no agent session can reach (never signed in to `gcloud` or a
+  browser on a host where agents run; hardware security key), over requiring a second
+  person, because the owner also merges through the ruleset bypass, and the threat is an
+  agent session holding that bypass (`STY-087` D9) merging and approving on its own; no
+  credential an agent session can reach can cause, approve or grant itself a deploy or IAM
+  change there (the epic's Design 2 lists the rights), and any change to an approval
+  setting or its IAM raises an alert.
+- **D3** (owner, 2026-12-01): `pre-prod` mirrors `prod`, real data and DHCW Google
+  Workspace sign-in included, behind the same edge, gate and Phase 1 sign-off; the local
+  mock provider is never admitted on Cloud Run (ADR-018).

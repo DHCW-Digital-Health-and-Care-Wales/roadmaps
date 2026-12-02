@@ -198,6 +198,9 @@ run and pass with zero GCP credentials in GitHub Actions.
   verifying `constraints/iam.workloadIdentityPoolProviders` denies external OIDC providers
   while Cloud Build and Cloud Deploy are permitted. GitHub Actions remains CI-only with zero
   GCP credentials.
+- **D2** (owner, 2026-12-01): `dev` needs no network restriction (such as internal-only
+  ingress) beyond the identity rule in S3: only NHS Wales (`wales.nhs.uk`) accounts granted
+  the invoker role reach it, and the invoker check stays on.
 
 ## Starting point
 

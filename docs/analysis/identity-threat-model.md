@@ -549,11 +549,13 @@ settled by the owner before those stories are implemented:
   Q3): Whether email mismatch uses `invitation.email_mismatch` (without echoing expected
   email) or `invitation.unavailable`. (Idempotent create retry omitting raw tokens is
   already owner-confirmed in `STY-110` D1.)
-- **Hosted non-production authentication and security alert routing**
+- **Security alert routing**
   ([EPC-023](../backlog/EPC-023-hosting-and-infrastructure-security/README.md#owner-decisions-waiting)):
-  Real staff identities in a production-grade pre-production environment holding the load
-  balancer and Cloud Armor (since local mock is never admitted on Cloud Run and ADR-020
-  bars real data without the load balancer), plus DHCW security monitoring destination.
+  DHCW security monitoring destination and responder. (Hosted non-production
+  authentication is answered: `pre-prod` mirrors `prod` with real staff identities behind
+  the load balancer and Cloud Armor,
+  [STY-121](../backlog/EPC-023-hosting-and-infrastructure-security/STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)
+  D3.)
 - **Retention period confirmation**
   ([EPC-028](../backlog/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md#owner-decisions-waiting)):
   Data protection assessment confirming default retention windows (1-day sign-in

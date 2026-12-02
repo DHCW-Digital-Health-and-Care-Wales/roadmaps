@@ -22,8 +22,8 @@ deployment identities, audited platform operator jobs and security alerting.
 
 Environments progress across three separate Google Cloud projects in `europe-west2`:
 **`dev`** (fake data only, auto-deployed on merge to `main` from a pull request),
-**`pre-prod`** (production's controls behind the load balancer and Cloud Armor; whether it
-holds real staff identities is an owner decision below) and **`prod`** (live service). Both
+**`pre-prod`** (mirrors `prod`: real data and DHCW Google Workspace sign-in behind the load
+balancer and Cloud Armor, `STY-121` D3) and **`prod`** (live service). Both
 receive only immutable, provenance-verified images through an independent GCP IAM approval
 gate. Because DHCW's GCP organisation policy denies
 external Workload Identity Federation providers
@@ -66,13 +66,6 @@ address for the editor.
   Cross-environment promotion topology (per-project Cloud Build/Deploy vs dedicated
   higher-trust Cloud Deploy project) and release trigger mechanism (all options requiring
   an independent GCP-side IAM approval gate)
-- [STY-121](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md) — Who
-  holds the approver role on each real-data environment, given an agent session holds the
-  ruleset bypass credential (`STY-087` D9), or the owner accepts the residual risk
-- [STY-121](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md) —
-  Whether `pre-prod` holds real staff identities (a production-grade pre-production
-  environment, e.g. for the penetration test) or testing happens on `prod` before cut-over;
-  the local mock provider is never admitted on Cloud Run (ADR-018)
 - [STY-122](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md) —
   Where security alerts go (DHCW security monitoring destination and responder)
 - [STY-122](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md) —
@@ -195,11 +188,13 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      on (`invoker_iam_disabled = false`, with `constraints/run.managed.requireInvokerIam`
      enforced like the other constraints, Design 2), binds no `allUsers` or
      `allAuthenticatedUsers` (nor, if IAP is used, any IAP accessor outside that
-     organisation), and a check fails the change otherwise (`STY-119` S3).
-   - **`pre-prod`**: production's controls behind the custom domain, HTTPS Load Balancer
-     and Cloud Armor (ADR-020); real staff identities and DHCW Google Workspace sign-in only
-     if the owner chooses it (`STY-121`), and then gated on Phase 1 cyber security sign-off;
-     receives immutable, provenance-verified image digests through the approval gate.
+     organisation), and a check fails the change otherwise (`STY-119` S3). The invoker
+     check is the control: `dev` needs no network restriction such as internal-only
+     ingress (`STY-119` D2).
+   - **`pre-prod`**: mirrors `prod` (`STY-121` D3): real data and DHCW Google Workspace
+     sign-in behind the custom domain, HTTPS Load Balancer and Cloud Armor (ADR-020), gated
+     on Phase 1 cyber security sign-off; receives immutable, provenance-verified image
+     digests through the approval gate.
    - **`prod`**: live production project, matching `pre-prod`'s controls behind the same
      independent GCP IAM approval gate.
 2. **Keyless deployment with Cloud Build and Cloud Deploy; GitHub Actions for CI only**
@@ -254,15 +249,15 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      of substitutions and that the commit is an ancestor of `main`; Binary Authorization,
      if used, enforces a custom attestor that only this step signs.
    - **An independent approval gate before every environment holding real data**, `pre-prod`
-     included and in every promotion topology: the approver is a named principal distinct
-     from whoever merged or created the release; no credential an agent session can reach
-     (`STY-087` D9: agent sessions hold the ruleset bypass credential) can cause, approve
+     included and in every promotion topology: the approver is the owner (`STY-121` D1),
+     approving only from a Google account no agent session can reach (`STY-121` D2); no
+     credential an agent session can reach (`STY-087` D9: agent sessions hold the ruleset
+     bypass credential) can cause, approve
      or grant itself a deploy or IAM change on a real-data project (approver, trigger- or
      target-edit, project IAM admin or owner, token-creator or `actAs` on any deploy,
      runtime, migration or infra-apply SA, direct Cloud Run deploy, or requesting and
      approving its own just-in-time grant); and any change to an approval setting or its
-     IAM raises an alert — or the owner records the residual risk as accepted in `STY-121`'s
-     Decisions and `TM-63`.
+     IAM raises an alert.
    - **The GitHub connection's token**: the programmatic (`gcloud`/Terraform) connection
      flow stores a classic GitHub personal access token (`repo`, `read:user`, `read:org`;
      Cloud Build does not take fine-grained tokens), and `repo` is full access to the

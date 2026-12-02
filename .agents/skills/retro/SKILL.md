@@ -72,12 +72,17 @@ Trace each piece of friction to its cause, checking these categories:
   largest phases, find what would start them sooner, run them in parallel, or
   remove them, and give the measurements behind each finding.
 
-Implement every justified improvement that fits one coherent PR. Do not
-manufacture a finding to ensure a PR exists; a no-op report is valid when
-nothing justified remains. Record larger or unrelated work in the owning
-backlog using `docs/AGENTS.md`, as a chore (Status `Proposed`); do not start
-an unbounded cleanup. A proposal beyond the retro's scope that the owner has
-not accepted becomes a record with Status `Needs grilling` instead.
+Implement every justified improvement that fits one coherent PR, sized to
+what the slip cost. A slip that an existing check or review caught the first
+time it happened is already handled: report it as a no-op. A new check, guard
+or helper answers a slip that reached the default branch or recurred. Record
+larger or unrelated work you recommend doing in the owning backlog using
+`docs/AGENTS.md`, as a chore (Status `Proposed`); do not start an unbounded
+cleanup. A proposal beyond the retro's scope that the owner has not accepted
+becomes a record with Status `Needs grilling` instead. A gap nothing has hit,
+which you recommend leaving, stays in the comment or PR body that names it.
+Add a measurement to an open record only when it could change that record's
+recommended answer.
 
 ## Deliver separately
 

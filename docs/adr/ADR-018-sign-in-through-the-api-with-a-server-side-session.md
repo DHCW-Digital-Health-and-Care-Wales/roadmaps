@@ -22,7 +22,9 @@
   sign-in start, separate retention purge entrypoints on a shared runner, and read-only
   `person_select` RLS on `roles`/`role_permissions`; amended in CHO-067, 2026-12-01: auth
   cookies drop `Secure` and `__Host-` only on a local, off-Cloud-Run, plain-HTTP loopback
-  editor origin)
+  editor origin; amended in EPC-023, 2026-12-02: an isolated fake-data `dev` may run
+  before Phase 1 sign-off, with the local mock provider as a loopback sidecar there
+  alone)
 
 ## Context
 

@@ -3,11 +3,13 @@
 - Status: Accepted — owner, 2026-11-21; drafted from the owner's answers in the
   identity and authorisation grilling (2026-11-21); the options chosen are marked ✅.
   Amended by the owner's STY-101 grilling (_STY-101 amendments_), CHO-053 decision
-  (_CHO-053 amendments_), DEF-040 triage and grilling (_DEF-040 amendments_) and DEF-043
-  triage (_DEF-043 amendments_).
+  (_CHO-053 amendments_), DEF-040 triage and grilling (_DEF-040 amendments_), DEF-043
+  triage (_DEF-043 amendments_) and STY-118 grilling (_STY-118 amendments_).
 - Date: 2026-11-21 (amended in STY-101: Starlette's body limit and `Host` allow-list;
   CHO-053: 422 `loc` trimming; DEF-040: 422 error cap, `loc` segment truncation and
-  recursive-union rule; DEF-043: native Pydantic collection bounds)
+  recursive-union rule; DEF-043: native Pydantic collection bounds; STY-118: public
+  editor asset caching, endpoint-identity header tiers, HSTS without `includeSubDomains`
+  until custom domain, and separate Cloud Run services per serving mode)
 
 ## Context
 
@@ -139,6 +141,37 @@ _The API's own responses_, _CHO-053 amendments_ and _DEF-040 amendments_ stands.
   `Field(max_length=M)` stops on the first failing entry or first unique excess entry; and
   bounding `dict` keys alongside `FailFast()` stops an oversize key at one
   `string_too_long` error before its value is validated.
+
+### STY-118 amendments
+
+From the owner's STY-118 grilling (2026-12-02, STY-118 D3, D6, D8 and D9); the rest of
+_Decision_ stands.
+
+- **The built editor bundle is public static code, with four-tier headers selected by
+  matched endpoint object identity**: `RequestContext` (`apps/api/src/roadmaps_api/middleware.py`)
+  selects response headers at `http.response.start` from `scope["endpoint"]` identity (the
+  registered static endpoint callables and the single `/assets` `StaticFiles` instance —
+  never path prefixes, and not `scope["route"]`, which FastAPI's `APIRouter.app` omits for
+  plain Starlette `Route` and `Mount`) on `200`/`304` only; every other status (including
+  `404`, `405` and `206` Range responses) and every `APIRoute` falls back to the strict API
+  set (`Cache-Control: no-store`,
+  `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`). On `200`/`304`:
+  `/` carries `Cache-Control: no-store` and the strict editor document headers (with
+  `Content-Security-Policy-Report-Only: require-trusted-types-for 'script'`, trialled via
+  Playwright and browser checks without a public report-ingestion endpoint until
+  `CHO-069` enforces it); content-hashed `/assets/*` files carry
+  `Cache-Control: public, max-age=31536000, immutable` and `default-src 'none'` CSP; and
+  un-hashed root static files (`/favicon.svg`, `/theme-init.js`) carry
+  `Cache-Control: public, no-cache` and `default-src 'none'` CSP.
+- **HSTS omits `includeSubDomains` and `preload` until `STY-120`**: every response sends
+  `Strict-Transport-Security: max-age=31536000` whenever `Settings.sends_hsts` is true
+  (everywhere except local plain-HTTP loopback); `includeSubDomains` and `preload` wait
+  until `STY-120` confirms the custom domain's DNS boundary.
+- **Two serving modes (`ROADMAPS_SERVE_MODE=editor|public`), two Cloud Run services**:
+  refining _Decision_'s `"one service may answer on both hosts"` clause, `editor` and
+  `public` run as separate Cloud Run services from the same container image behind the
+  load balancer too, keeping OAuth secrets and session routes completely absent from the
+  public service; in-process dual-host routing is deferred unless needed.
 
 ## Consequences
 

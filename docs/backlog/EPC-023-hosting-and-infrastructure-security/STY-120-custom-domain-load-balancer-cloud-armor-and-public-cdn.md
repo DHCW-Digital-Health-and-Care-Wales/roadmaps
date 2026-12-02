@@ -65,13 +65,19 @@ _Not acceptance criteria — candidate scope to grill once the inputs above sett
   once Phase 1 is signed off), never by `ROADMAPS_ENV=dev`.
 - Reusable Terraform edge module (`infra/modules/edge/`): Global External Application Load
   Balancer, Google-managed TLS 1.2+ modern SSL policy, HTTP-to-HTTPS redirect, host-based
-  URL map naming only the editor host and public-read host with no default backend, and
-  blocking direct public routing to `/health` and `/ready` if decided in `STY-118` Q2.
+  URL map naming only the editor host and public-read host (backed by two separate Cloud
+  Run services per `STY-118` D3) with no default backend, blocking direct public routing to
+  `/health` and `/ready` (`STY-118` D2), and deciding HSTS `includeSubDomains`/`preload`
+  once the custom domain's DNS boundary is confirmed (`STY-118` D8).
 - Cloud Run ingress tightened to internal + load balancing and default `*.run.app` URLs
   disabled once fronted by the load balancer (ADR-020).
-- Cloud Armor security policy with per-address rate limits on `/api/v1/auth/*` and the
-  public-read host plus a global per-address ceiling and request logging enabled (restricted
-  access per ADR-018, since OIDC callback URLs carry single-use `code` and `state`).
+- Cloud Armor security policy with per-address rate limits on the sign-in start and
+  callback routes (`POST /api/v1/auth/sign-in` and `GET /api/v1/auth/callback/*` — keeping
+  `GET /api/v1/auth/providers`, which every editor load calls beside `/me` per `STY-118`
+  D5, under the global ceiling only), public invitation lookup once `STY-110` lands
+  (`TM-36`), and the public-read host, plus a global per-address ceiling and request
+  logging enabled (restricted access per ADR-018, since OIDC callback URLs carry
+  single-use `code` and `state`).
 - Cloud CDN on the public-read backend caching published roadmaps, with cache invalidation
   wired for publish, unpublish, redaction and tenant-list changes (ADR-015 Option 2).
 - Egress decision recorded (VPC routing to pinned Google/Microsoft endpoints vs accepted

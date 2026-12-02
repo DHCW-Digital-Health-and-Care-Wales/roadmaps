@@ -305,7 +305,8 @@ or any cookie but the API's own auth cookies
   numeric Google ID), so the ingress strips those headers and forwards only the API's own
   auth cookies, an allow-list that holds if IAP renames or adds a cookie.
 - **D12** (owner, 2026-12-02): D8 confirmed. IAP's accessor role is granted to individual
-  `wales.nhs.uk` users for now, listed in `dev`'s Terraform; a Google group may replace them
+  `wales.nhs.uk` users for now, as a Terraform input held outside this public repository
+  (never a committed file, since it lists staff email addresses); a Google group may replace them
   later, once DHCW says where its groups are managed (Cloud Identity or synced from its
   directory).
 

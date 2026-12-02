@@ -56,8 +56,10 @@ CI-only. Cloud SQL, private networking and the migration job are first built and
      an editor path, never the mock's discovery, `/token`, `/jwks` or `/_test/*`, and
      passes everything else to the app with `Host`, `Origin` and `Sec-Fetch-Site`
      unchanged. It strips IAP's identity headers (`X-Goog-Authenticated-User-Email`,
-     `X-Goog-Authenticated-User-Id` and `x-goog-iap-jwt-assertion`) before forwarding to
-     the app or the mock, so no developer's real identity reaches either, and logs no
+     `X-Goog-Authenticated-User-Id`, `x-goog-iap-jwt-assertion` and
+     `x-serverless-authorization`) and forwards only the API's own auth cookies (the session and transaction cookies
+     `Settings` names), dropping every other, IAP's `GCP_IAP_UID` included (D11), to the app
+     or the mock, so no developer's real identity reaches either, and logs no
      query string, header or IAP identity. The API reaches the
      mock over loopback.
 - **API and tools changes** (ADR-018 and ADR-017 _EPC-023 amendments_):
@@ -101,10 +103,10 @@ CI-only. Cloud SQL, private networking and the migration job are first built and
 - **Access**: developers reach `dev` through IAP in the browser, which gives the editor an
   HTTPS origin. IAP's accessor role (`roles/iap.httpsResourceAccessor`) is the gate,
   granted only to NHS Wales (`wales.nhs.uk`) accounts, and IAP's service agent alone holds
-  `roles/run.invoker`. Grilling settles whether `gcloud run services proxy` still works
-  with IAP on, and whether `wales.nhs.uk` accounts sit in the project's Cloud
-  organisation (if not, IAP needs its own OAuth client, which the no-sign-in-client check
-  must tell apart from a sign-in client).
+  `roles/run.invoker`. IAP uses Google's managed OAuth client, so `dev` holds no OAuth
+  client of its own; `gcloud run services proxy` and developers' own ID tokens do not pass
+  IAP, and Cloud Build's post-deploy check calls `dev` with a JWT its service account
+  signs (D11).
 - **Runbook (`docs/operations/`)**: one-time project bootstrap; installing the Google Cloud
   Build GitHub App scoped to `DHCW-Digital-Health-and-Care-Wales/roadmaps` (never
   org-wide) and authorising the connection through the programmatic (`gcloud`/Terraform)
@@ -219,6 +221,7 @@ marker without `ROADMAPS_ENV=dev`
 **And** hosted, the mock refuses any `redirect_uri` but the editor's own callback, the
 ingress answers `404` for the mock's discovery, `/token`, `/jwks` and `/_test/*` under its
 prefix and at the root, and neither the app nor the mock receives IAP's identity headers
+or any cookie but the API's own auth cookies
 **And** the production image still fails `import tools.mock_oidc`, `import tools.seed` and
 `import faker` (`STY-118` S3).
 
@@ -284,9 +287,23 @@ prefix and at the root, and neither the app nor the mock receives IAP's identity
   container beside the app and point the database at loopback, which their Terraform and
   promotion checks refuse.
 - **D10** (owner, 2026-12-02): `identity-threat-model.md` §7's Phase 1 gate applies to
-  hosted deployments in environments that hold real data (`pre-prod` and `prod`), not to the
-  isolated fake-data `dev` of D3. At the owner's direction, the agent made that edit to the
-  owner-only section.
+  every hosted deployment of the API in `pre-prod` and `prod`, the environments that hold
+  real data, from the first one and before either holds real data, and to any other
+  environment holding real data; not to the isolated fake-data `dev` of D3. At the owner's
+  direction, the agent made that edit to the owner-only section.
+- **D11** (agent, 2026-12-02, tested with a throwaway service in `dev`, since deleted):
+  IAP on Cloud Run, deployed with `--iap`, grants IAP's service agent `roles/run.invoker`
+  as the only invoker and needs no OAuth client of ours: `wales.nhs.uk` is the project's
+  organisation, so Google's managed client signs developers in through the browser, and
+  a second account was admitted by granting it the accessor role. Programmatic access is
+  narrower: `gcloud run services proxy` and a user's or service account's ID token are
+  refused (wrong audience), and IAP refuses to allowlist gcloud's OAuth client because it
+  is outside the organisation; a JWT a service account with the accessor role signs, with
+  `aud` set to the service URL followed by `/*`, passes. Behind IAP the app receives the
+  three identity headers, a caller's `Authorization` moved into
+  `x-serverless-authorization`, and the browser's `GCP_IAP_UID` cookie (the account's
+  numeric Google ID), so the ingress strips those headers and forwards only the API's own
+  auth cookies, an allow-list that holds if IAP renames or adds a cookie.
 
 ## Starting point
 

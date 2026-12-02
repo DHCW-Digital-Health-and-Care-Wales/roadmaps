@@ -3,7 +3,7 @@
 - **Status**: Placeholder — waits on `STY-119`, DHCW DNS ownership for the editor's custom
   domain, DHCW's pattern for public Cloud Run backends under
   `constraints/iam.allowedPolicyMemberDomains`, and Phase 1 cyber security sign-off before
-  the `pre-prod` edge is first exposed
+  any API deployment in `pre-prod` (D2)
 - **Type**: Feature + Docs
 - **Area**: Infrastructure
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -83,3 +83,7 @@ _Not acceptance criteria — candidate scope to grill once the inputs above sett
   which this story creates holding no real data, over fake-data `dev`, whose
   no-public-endpoint rule could not prove the public read or anonymous rate limits; Phase 1
   sign-off comes before the `pre-prod` edge is first exposed (ADR-018).
+- **D2** (owner, 2026-12-02, refining D1): Phase 1 sign-off comes before `pre-prod`'s first
+  API deployment (its Cloud Run service, `api:migrate` job or any revision), not only
+  before its edge is exposed (`identity-threat-model.md` §7, `STY-119` D10). Before
+  sign-off this story may apply only infrastructure that runs no API code.

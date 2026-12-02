@@ -582,8 +582,9 @@ settled by the owner before those stories are implemented:
 - **Phase 1: Google Workspace** — must record `Status: Signed off` with `Disposition` set to
   `Approved` or `Approved — conditions met` (any open condition stays `Pending`), `Date`,
   and `Reviewed revision` (the git commit SHA of this file matching DHCW's private
-  governance record) before **any hosted deployment of the API in an environment that
-  holds real data** (`pre-prod` and `prod`, ADR-021) and before provisioning or configuring
+  governance record) before **any hosted deployment of the API in `pre-prod` or `prod`**
+  (ADR-021), from its first deployment, before either holds real data, **or in any other
+  environment that holds real data**, and before provisioning or configuring
   **the Google Workspace OAuth client, secret, or real data** (real staff sign-ins store
   real personal data regardless of environment). The isolated fake-data `dev` project is
   outside this gate while it holds no real data, no Google Workspace or Entra sign-in

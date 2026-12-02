@@ -103,7 +103,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 
 - **D1** (owner, 2026-12-01): who approves promotion into a real-data environment → the
   owner, on `pre-prod` and `prod`.
-- **D2** (agent, 2026-12-01; awaiting the owner's confirmation): the owner approves only from a Google account that holds the
+- **D2** (agent, 2026-12-01; confirmed by the owner, 2026-12-02): the owner approves only from a Google account that holds the
   approver role and that no agent session can reach (never signed in to `gcloud` or a
   browser on a host where agents run; hardware security key), over requiring a second
   person, because the owner also merges through the ruleset bypass, and the threat is an
@@ -111,6 +111,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   credential an agent session can reach can cause, approve or grant itself a deploy or IAM
   change there (the epic's Design 2 lists the rights), and any change to an approval
   setting or its IAM raises an alert.
+  Which account approves is named only in DHCW's private runbook, never in this
+  repository; an account signed in to `gcloud` or a browser on a host where agents run
+  qualifies only once its credentials there are revoked.
 - **D3** (owner, 2026-12-01): `pre-prod` mirrors `prod`, real data and DHCW Google
   Workspace sign-in included, behind the same edge, gate and Phase 1 sign-off; the local
   mock provider is never admitted outside `dev` (ADR-018 _EPC-023 amendments_).

@@ -3,7 +3,7 @@
 - **Status**: Needs grilling — Cloud Build + Terraform chosen (owner, 2026-12-01); Q1–Q5
   answered (D3–D7, 2026-12-02), with ADR-018, ADR-017 and ADR-015 amended (_EPC-023
   amendments_); grilling turns the shape below into the build plan; `RR-10` accepted and
-  §7 updated for D3 (D9, D10); D8 awaits the owner's confirmation
+  §7 updated for D3 (D9, D10); D8 confirmed (D12)
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + API
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -274,7 +274,7 @@ or any cookie but the API's own auth cookies
   `STY-120` before it holds real data. Amends ADR-018, ADR-017 and ADR-015 (_EPC-023
   amendments_); `STY-093` D14's seeder guards change as S7 sets. D4's own VPC now applies
   from `pre-prod`, since `dev` holds no Cloud SQL.
-- **D8** (agent, 2026-12-02; awaiting the owner's confirmation): developers reach `dev`
+- **D8** (agent, 2026-12-02; confirmed by the owner, D12): developers reach `dev`
   through IAP alone. IAP's accessor role (`roles/iap.httpsResourceAccessor`) is the gate,
   granted only to `wales.nhs.uk` accounts, and IAP's service agent alone holds
   `roles/run.invoker`, over granting developers the invoker role as D2 phrased it, because
@@ -304,6 +304,10 @@ or any cookie but the API's own auth cookies
   `x-serverless-authorization`, and the browser's `GCP_IAP_UID` cookie (the account's
   numeric Google ID), so the ingress strips those headers and forwards only the API's own
   auth cookies, an allow-list that holds if IAP renames or adds a cookie.
+- **D12** (owner, 2026-12-02): D8 confirmed. IAP's accessor role is granted to individual
+  `wales.nhs.uk` users for now, listed in `dev`'s Terraform; a Google group may replace them
+  later, once DHCW says where its groups are managed (Cloud Identity or synced from its
+  directory).
 
 ## Starting point
 

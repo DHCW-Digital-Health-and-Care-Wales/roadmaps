@@ -36,9 +36,6 @@ address for the editor.
 
 ## Owner decisions waiting
 
-- Confirm IAP as `dev`'s only browser gate (`STY-119` D8, refining D2)
-- Confirm the approver's account is kept from agent sessions, over a second approver
-  (`STY-121` D2; ADR-021 relies on it)
 - [STY-118 Q2](STY-118-production-container-image-and-api-static-serving.md#open-questions)
   — ASGI server bad-request header handling and Cloud Run probe `Host` header strategy
 - [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) — The

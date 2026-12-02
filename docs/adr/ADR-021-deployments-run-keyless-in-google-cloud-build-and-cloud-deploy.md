@@ -4,7 +4,7 @@
   GitHub Actions Workload Identity Federation; who approves, `pre-prod` and `dev` access)
   and 2026-12-02 (an ephemeral `dev` and where the edge is first proven), recorded at the
   owner's request in EPC-023's planning; how the approver's account is kept from agent
-  sessions (`STY-121` D2) awaits the owner's confirmation
+  sessions (`STY-121` D2) confirmed by the owner on 2026-12-02
 - Date: 2026-12-01
 
 ## Context

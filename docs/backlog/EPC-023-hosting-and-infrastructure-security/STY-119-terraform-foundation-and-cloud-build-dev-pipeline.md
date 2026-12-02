@@ -7,7 +7,7 @@
 - **Area**: Infrastructure + CI/CD
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**: [STY-118](STY-118-production-container-image-and-api-static-serving.md) (hard)
-- **Binding ADRs**: ADR-015, ADR-017 §CHO-049 amendments, ADR-018 §EPC-024 amendments,
+- **Binding ADRs**: ADR-021, ADR-015, ADR-017 §CHO-049 amendments, ADR-018 §EPC-024 amendments,
   ADR-019 §Platform operators, ADR-020
 - **Suggested model**: Opus — GCP IAM least-privilege boundaries, private Cloud SQL IAM
   auth and Terraform module architecture
@@ -197,7 +197,7 @@ run and pass with zero GCP credentials in GitHub Actions.
   in `STY-121`) with reusable **Terraform** modules rather than GitHub Actions WIF, after
   verifying `constraints/iam.workloadIdentityPoolProviders` denies external OIDC providers
   while Cloud Build and Cloud Deploy are permitted. GitHub Actions remains CI-only with zero
-  GCP credentials.
+  GCP credentials. Recorded as ADR-021.
 - **D2** (owner, 2026-12-01): `dev` needs no network restriction (such as internal-only
   ingress) beyond the identity rule in S3: only NHS Wales (`wales.nhs.uk`) accounts granted
   the invoker role reach it, and the invoker check stays on.

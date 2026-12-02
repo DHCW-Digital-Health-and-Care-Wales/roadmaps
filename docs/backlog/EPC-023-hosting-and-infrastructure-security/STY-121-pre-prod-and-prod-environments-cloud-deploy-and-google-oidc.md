@@ -1,22 +1,22 @@
 # STY-121: Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC
 
-- **Status**: Placeholder — waits on `STY-119`, `STY-120`, provisioning of the `pre-prod`
-  and `prod` GCP projects, and owner-recorded Phase 1 cyber security sign-off in
+- **Status**: Placeholder — waits on `STY-119`, `STY-120` (which creates `pre-prod`),
+  provisioning of the `prod` GCP project, and owner-recorded Phase 1 cyber security sign-off in
   `docs/analysis/identity-threat-model.md` §7
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**: [STY-119](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md) (hard),
   [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) (hard)
-- **Binding ADRs**: ADR-015, ADR-017, ADR-018 §The API runs the sign-in & §EPC-024
+- **Binding ADRs**: ADR-021, ADR-015, ADR-017, ADR-018 §The API runs the sign-in & §EPC-024
   amendments, ADR-019 §Platform operators, ADR-020
 - **Suggested model**: Opus — multi-project promotion within cross-project SA org policy,
   SLSA provenance verification, Secret Manager lifecycle and backup/restore assurance
 
 ## Summary
 
-Extends `STY-119`'s reusable Terraform modules to separate **`pre-prod`** and **`prod`**
-Google Cloud projects, introduces controlled promotion of immutable, provenance-verified
+Extends `STY-119`'s reusable Terraform modules to the **`pre-prod`** project `STY-120`
+creates and a separate **`prod`** Google Cloud project, introduces controlled promotion of immutable, provenance-verified
 container image digests across `dev` → `pre-prod` → `prod` with a mandatory GCP-side IAM
 approval gate, independent of GitHub, before every environment holding real data, wires
 the DHCW Internal Google Workspace OAuth client
@@ -56,8 +56,9 @@ designed, and two owner decisions are ready (who approves and real identities in
 
 _Not acceptance criteria — candidate scope to grill once prerequisites settle:_
 
-- `infra/envs/pre-prod/` and `infra/envs/prod/` instantiating the shared Terraform modules
-  (including `STY-120`'s custom domain, Load Balancer, Cloud Armor and CDN) with separate
+- `infra/envs/prod/`, and `infra/envs/pre-prod/` extended from `STY-120`, instantiating the
+  shared Terraform modules (including `STY-120`'s custom domain, Load Balancer, Cloud Armor
+  and CDN) with separate
   remote state buckets, no auto-`apply` in `pre-prod` or `prod`, and project-local
   user-managed service accounts whose `roles/iam.serviceAccountUser` and Cloud Run deploy
   roles stay scoped per target resource/SA (excluding ADR-019 platform operator jobs and

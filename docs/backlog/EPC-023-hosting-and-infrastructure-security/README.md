@@ -8,7 +8,7 @@
   [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §7
   before any hosted API deployment or Google Workspace client unless amended for isolated
   fake-data `dev`, and Phase 2 sign-off before any hosted Entra registration or credential)
-- **Binding ADRs**: ADR-015, ADR-016, ADR-017, ADR-018, ADR-019, ADR-020, ADR-007
+- **Binding ADRs**: ADR-021, ADR-015, ADR-016, ADR-017, ADR-018, ADR-019, ADR-020, ADR-007
 
 ## Summary
 
@@ -52,10 +52,6 @@ address for the editor.
 - [STY-119 Q4](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md#open-questions)
   — Whether to accept Cloud Build reporting the `dev` project ID and trigger name on this
   public repository's GitHub checks, or use a trigger path that reports nothing to GitHub
-- [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) — Where the
-  edge is first applied and proven (fake-data `dev`, keeping its no-public-endpoint rule, or
-  `pre-prod` before it holds real data), since `dev` otherwise has no load balancer and
-  `pre-prod` arrives in `STY-121`
 - [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) — The
   editor's custom domain, who owns its DNS, and DHCW's pattern for public/unauthenticated
   Cloud Run backends under `constraints/iam.allowedPolicyMemberDomains`
@@ -316,6 +312,10 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 
 ### The edge (`STY-120`)
 
+- **First proven on `pre-prod`** (ADR-021, `STY-120` D1): `STY-120` creates the `pre-prod`
+  project, holding no real data, and its edge; `STY-121` adds `prod`, promotion and
+  sign-in. `dev` keeps no load balancer.
+
 - **The editor's custom domain**, with a Google-managed certificate, TLS 1.2 or later under
   a modern SSL policy, HTTP redirected to HTTPS, and HSTS; preload only if the domain is a
   registrable one of the editor's own. DNS ownership named, with CAA records and DNSSEC.
@@ -514,7 +514,8 @@ None.
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md),
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)
-- [ADR-018](../../adr/ADR-018-sign-in-through-the-api-with-a-server-side-session.md),
+- [ADR-021](../../adr/ADR-021-deployments-run-keyless-in-google-cloud-build-and-cloud-deploy.md),
+  [ADR-018](../../adr/ADR-018-sign-in-through-the-api-with-a-server-side-session.md),
   [ADR-019](../../adr/ADR-019-the-api-authorises-every-route-from-a-permission-catalogue-in-code.md),
   [ADR-020](../../adr/ADR-020-the-editor-and-the-api-share-one-origin.md),
   [ADR-015](../../adr/ADR-015-the-roadmap-database-is-postgresql-tenant-scoped-and-versioned.md),

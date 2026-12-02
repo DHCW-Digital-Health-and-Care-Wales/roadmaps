@@ -14,8 +14,8 @@ unauthenticated public read API (open CORS, OGL v3.0, live list names, current
 publications only) and switches `apps/public-site` to read from it; builds the one-off
 spreadsheet quarantine import tool (ADR-015); delivers the Microsoft Entra ID spike,
 sign-in, guarded identity linking and Google sign-in retirement (ADR-018); and executes
-the cut-over after DHCW cyber sign-off (which gates any hosted deployment and real data,
-ADR-018 _EPC-024 amendments_) and the independent penetration test, removing the Sheets
+the cut-over after DHCW cyber sign-off (which gates any hosted deployment except the
+isolated fake-data `dev`, and real data, ADR-018 _EPC-024_ and _EPC-023 amendments_) and the independent penetration test, removing the Sheets
 and GIS adapters and superseding the Sheets-era ADRs (same-origin static editor serving
 with ADR-020 document headers moved to [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)
 `STY-118`).

@@ -2,7 +2,8 @@
 
 Design threat model for the Digital Health and Care Wales (DHCW) Roadmaps backend API and
 editor sign-in flows. Written for DHCW cyber security review and phased sign-off before any
-hosted API deployment, real staff data, or hosted identity provider configuration.
+hosted API deployment (except the isolated fake-data `dev`, §7), real staff data, or
+hosted identity provider configuration.
 
 - **Scope**: OpenID Connect (OIDC) sign-in (DHCW Google Workspace, local mock provider, and
   planned NHS Wales Microsoft Entra ID), opaque server-side sessions, single-use
@@ -585,9 +586,10 @@ settled by the owner before those stories are implemented:
   holds real data** (`pre-prod` and `prod`, ADR-021) and before provisioning or configuring
   **the Google Workspace OAuth client, secret, or real data** (real staff sign-ins store
   real personal data regardless of environment). The isolated fake-data `dev` project is
-  outside this gate while it holds no real data, no Google Workspace or Entra client and no
-  public endpoint (ADR-018 _EPC-023 amendments_, `STY-119` D3); real data in `dev` brings
-  it back under the gate. Per
+  outside this gate while it holds no real data, no Google Workspace or Entra sign-in
+  client, no public endpoint and no database outside the instance (ADR-018 _EPC-023
+  amendments_, `STY-119` D3); real data in `dev` brings it back under the gate. The owner
+  directed this wording on 2026-12-02 (`STY-119` D10). Per
   ADR-020, real data (including Google Workspace sign-ins) also requires the custom domain,
   load balancer and Cloud Armor per-address limits (`EPC-023`) — pre-domain `*.run.app`
   environments without the load balancer hold no real data.

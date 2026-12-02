@@ -19,7 +19,8 @@
   content on the wire is a `{ en, cy }` object with `cy` nullable; CHO-049, 2026-12-01:
   each wait a query can meet has a deadline, except on a frozen database process, which
   only `/ready`'s thread bounds, and a route's failed wait answers 503 with
-  `service.unavailable`)
+  `service.unavailable`; EPC-023, 2026-12-02: the seeder also fills `dev`'s ephemeral
+  in-memory database sidecar, under `ROADMAPS_ENV=dev`)
 
 ## Context
 

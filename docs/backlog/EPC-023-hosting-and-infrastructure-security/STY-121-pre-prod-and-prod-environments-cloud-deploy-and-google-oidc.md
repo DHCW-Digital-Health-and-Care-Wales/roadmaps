@@ -77,9 +77,11 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   checks only source and builder for Cloud Build: it checks the signature and builder, then
   asserts `buildConfigSource.repository` (`DHCW-Digital-Health-and-Care-Wales/roadmaps`),
   `ref` (`refs/heads/main`), `path` (the repo-tracked `cloudbuild.yaml`, refusing inline
-  build configs), `triggerUri`, an allow-list of substitutions and that the commit is an
-  ancestor of `main`; Binary Authorization, if used, enforces a custom attestor only that
-  step signs. Proven by refusing a manual `--sha` trigger run and an inline-config build.
+  build configs), `triggerUri`, an allow-list of substitutions, that the subject is the
+  production image's repository and name (so the `dev` tools image from the same build is
+  refused) and that the commit is an ancestor of `main`; Binary Authorization, if used, enforces a custom attestor only that
+  step signs. Proven by refusing a manual `--sha` trigger run, an inline-config build and
+  the `dev` tools image's digest.
   It runs before promoting any immutable image digest into `pre-prod` or `prod`, then
   `api:migrate` runs per target environment before traffic shifts, behind the independent
   GCP IAM approval gate before every environment holding real data.
@@ -101,7 +103,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 
 - **D1** (owner, 2026-12-01): who approves promotion into a real-data environment → the
   owner, on `pre-prod` and `prod`.
-- **D2** (agent, 2026-12-01): the owner approves only from a Google account that holds the
+- **D2** (agent, 2026-12-01; awaiting the owner's confirmation): the owner approves only from a Google account that holds the
   approver role and that no agent session can reach (never signed in to `gcloud` or a
   browser on a host where agents run; hardware security key), over requiring a second
   person, because the owner also merges through the ruleset bypass, and the threat is an

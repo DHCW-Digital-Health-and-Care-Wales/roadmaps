@@ -4,7 +4,9 @@
   (Options below, each marked ✅). Owner direction: PostgreSQL 18 (supported on Google
   Cloud); a detailed history of who changed what, where, over many versions, with all
   past content viewable; nothing may preclude a tenancy per NHS Wales organisation;
-  technical detail is settled during EPC-022.
+  technical detail is settled during EPC-022. Its _STY-115 and STY-116_ interim deferral
+  is extended to `dev`'s ephemeral database by EPC-023 planning (ADR-018 _EPC-023
+  amendments_).
 - Date: 2026-11-20 (amended by ADR-018 and ADR-019, 2026-11-21: identities, sessions,
   invitations, definer functions, permissions and platform jobs; by STY-091, 2026-11-24:
   the roles' shape and `alembic_version`; by STY-102, 2026-11-26: dedicated definer owner
@@ -18,7 +20,8 @@
   STY-115 and STY-116, 2026-11-30: bounded interim deferral of `snapshots` and
   `publications` for local read-only seeding ahead of any write route; by CHO-005,
   2026-12-01: `Last updated` stays a timezone-less calendar `date` with a UTC+14
-  future-date write bound)
+  future-date write bound; by EPC-023, 2026-12-02: the interim seeding deferral also
+  covers `dev`'s ephemeral in-memory database)
 
 ## Context
 

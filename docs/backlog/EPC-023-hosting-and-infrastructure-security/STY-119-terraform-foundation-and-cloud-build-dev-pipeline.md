@@ -76,9 +76,11 @@ CI-only. Cloud SQL, private networking and the migration job are first built and
     `ROADMAPS_ENV=dev`; their loopback-host and superuser guards stand (no Cloud SQL
     login is a superuser).
   - The `dev` tools image holds `apps/api/tools/` and the ingress; it is built from the
-    same commit as the app image, in its own build step after the production image, so
-    installing dev dependencies never touches the production image, and is never
-    promoted.
+    same commit as the app image, in its own build step after the production image, and is
+    never promoted. Grilling settles whether it builds in a separate build, or no step
+    after the production image's build runs dev-dependency code outside a container
+    build, since build steps share the Docker daemon that holds the unpushed production
+    image.
 - **Cloud Build pipeline on `^main$`** (no PR triggers on this public repository):
   1. **Infra apply** (D5): the `dev` infra-apply SA runs `terraform apply` for
      `infra/envs/dev/`, finishing before the build starts.

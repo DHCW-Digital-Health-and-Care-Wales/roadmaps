@@ -37,6 +37,8 @@ address for the editor.
 ## Owner decisions waiting
 
 - Confirm IAP as `dev`'s only browser gate (`STY-119` D8, refining D2)
+- Confirm the approver's account is kept from agent sessions, over a second approver
+  (`STY-121` D2; ADR-021 relies on it)
 - [STY-118 Q2](STY-118-production-container-image-and-api-static-serving.md#open-questions)
   — ASGI server bad-request header handling and Cloud Run probe `Host` header strategy
 - [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) — The
@@ -256,8 +258,10 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      flow stores a classic GitHub personal access token (`repo`, `read:user`, `read:org`;
      Cloud Build does not take fine-grained tokens), and `repo` is full access to the
      repository, so it is bounded: a robot account, never a person's own, holding the least
-     repository role that keeps the connection working (proven at bootstrap), never a
-     ruleset bypass actor and on no other repository; custody of its password, 2FA and
+     repository role that keeps the connection working (proven at bootstrap), at most
+     Read once linked (anything higher returns to the owner as a named residual risk, since
+     an Admin could edit the ruleset), never a ruleset bypass actor and on no other
+     repository; custody of its password, 2FA and
      recovery named; the token given an expiry and a rotation runbook; its value created
      out of band, never in Terraform state; `gcp-sa-cloudbuild` granted only per-secret
      `roles/secretmanager.secretAccessor` on that secret, never `roles/secretmanager.admin`;

@@ -501,9 +501,9 @@ or _STY-106 amendments_' mock rule, they hold; the rest stands.
   request logs (single-use, PKCE and confidential-client bound); a Google Workspace outage
   stopping new sign-ins while Google is the sole provider (existing sessions and the
   public read are unaffected); rework risk if cyber security review of STY-102 changes
-  local identity implementation built in parallel; and, awaiting the owner's explicit
-  acceptance, the production image carrying the setting that admits a loopback mock
-  provider in `dev`. A real-data environment would
+  local identity implementation built in parallel; and, accepted by the owner on
+  2026-12-02 (`STY-119` D9), the production image carrying the setting that admits a
+  loopback mock provider in `dev`. A real-data environment would
   accept mock sign-ins only if set to `ROADMAPS_ENV=dev` with a mock beside the app and its
   database on loopback, which only someone who can already deploy there could arrange,
   and which `pre-prod`/`prod`'s Terraform and promotion checks refuse.

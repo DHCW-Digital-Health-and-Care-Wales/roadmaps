@@ -1,9 +1,10 @@
 # ADR-021: Deployments run keyless in Google Cloud Build and Cloud Deploy, from Terraform, across three projects
 
 - Status: Accepted — owner, 2026-12-01 (Cloud Build, Cloud Deploy and Terraform over
-  GitHub Actions Workload Identity Federation) and 2026-12-02 (who approves, `pre-prod`,
-  `dev` access, an ephemeral `dev` and where the edge is first proven), recorded at the
-  owner's request in EPC-023's planning
+  GitHub Actions Workload Identity Federation; who approves, `pre-prod` and `dev` access)
+  and 2026-12-02 (an ephemeral `dev` and where the edge is first proven), recorded at the
+  owner's request in EPC-023's planning; how the approver's account is kept from agent
+  sessions (`STY-121` D2) awaits the owner's confirmation
 - Date: 2026-12-01
 
 ## Context

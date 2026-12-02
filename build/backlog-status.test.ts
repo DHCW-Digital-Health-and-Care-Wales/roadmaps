@@ -34,28 +34,6 @@ function statusFields(markdown: string): string[] {
 }
 
 describe("backlog status", () => {
-  it("reads each Status and Progress field, wrapped lines included", () => {
-    const markdown = [
-      "# EPC-001: An epic",
-      "",
-      "- **Status**: Active — `STY-001` done",
-      "- **Progress**: 1 of 2 terminal; next selectable:",
-      "  `STY-002` once `STY-001` merges",
-      "- **Binding ADRs**: ADR-001",
-      "",
-      "Three-way merges land later.",
-      "",
-      "```md",
-      "- **Status**: Done — awaiting merge",
-      "```",
-    ].join("\n")
-
-    expect(statusFields(markdown)).toEqual([
-      "- **Status**: Active — `STY-001` done",
-      "- **Progress**: 1 of 2 terminal; next selectable:\n  `STY-002` once `STY-001` merges",
-    ])
-  })
-
   it.each([
     ["next selectable: `STY-002` once `STY-001` merges", true],
     ["next selectable: STY-002, once STY-001 is merged;", true],

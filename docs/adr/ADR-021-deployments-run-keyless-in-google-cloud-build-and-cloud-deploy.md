@@ -26,7 +26,7 @@ chose to release.
   runs on a pull request; the `dev` build trigger fires only on pushes to `main`.
 - **Three projects in `europe-west2`**:
   - `dev` holds fake data only and has no public endpoint: only NHS Wales
-    (`wales.nhs.uk`) Workspace accounts granted the Cloud Run invoker role reach it, and
+    (`wales.nhs.uk`) Workspace accounts reach it, through Identity-Aware Proxy (IAP), and
     that identity rule is the control, with no network restriction such as internal-only
     ingress. It is ephemeral: one Cloud Run service scaling to zero, its database a
     sidecar seeded on every start, with mock sign-in (ADR-018 _EPC-023 amendments_).

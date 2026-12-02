@@ -36,6 +36,8 @@ address for the editor.
 
 ## Owner decisions waiting
 
+- Update `identity-threat-model.md` §7 (owner-only) for the isolated `dev` exception to the
+  Phase 1 gate (ADR-018 _EPC-023 amendments_) before `dev`'s first deploy (`STY-119`)
 - [STY-118 Q2](STY-118-production-container-image-and-api-static-serving.md#open-questions)
   — ASGI server bad-request header handling and Cloud Run probe `Host` header strategy
 - [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) — The
@@ -170,16 +172,16 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      and seeded on every start, with the mock sign-in provider on the service's own origin
      (both from a `dev`-only image never promoted; ADR-018 _EPC-023 amendments_). Its data
      resets on every cold start, restart and deploy, and it holds no Cloud SQL, VPC or
-     migration job. It has **no public endpoint**:
-     only NHS Wales (`wales.nhs.uk`) Workspace accounts granted `roles/run.invoker` reach
-     it, through GCP IAM (`gcloud run services proxy`) or IAP. `allowedPolicyMemberDomains`
-     bars granting access to anyone else (F4); the `dev` stack also keeps the invoker check
-     on (`invoker_iam_disabled = false`, with `constraints/run.managed.requireInvokerIam`
-     enforced like the other constraints, Design 2), binds no `allUsers` or
-     `allAuthenticatedUsers` (nor, if IAP is used, any IAP accessor outside that
-     organisation), and a check fails the change otherwise (`STY-119` S3). The invoker
-     check is the control: `dev` needs no network restriction such as internal-only
-     ingress (`STY-119` D2).
+     migration job. It has **no public endpoint**: developers reach it through IAP, whose
+     accessor role (`roles/iap.httpsResourceAccessor`) only NHS Wales (`wales.nhs.uk`)
+     Workspace accounts hold, while IAP's service agent alone holds `roles/run.invoker`.
+     `allowedPolicyMemberDomains` bars granting access to anyone else (F4); the `dev` stack
+     also keeps the invoker check on (`invoker_iam_disabled = false`, with
+     `constraints/run.managed.requireInvokerIam` enforced like the other constraints,
+     Design 2), binds no `allUsers` or `allAuthenticatedUsers`, and a check reading the
+     effective IAP and invoker policies fails the change otherwise (`STY-119` S3). That
+     identity rule is the control: `dev` needs no network restriction such as
+     internal-only ingress (`STY-119` D2).
    - **`pre-prod`**: mirrors `prod` (`STY-121` D3): real data and DHCW Google Workspace
      sign-in behind the custom domain, HTTPS Load Balancer and Cloud Armor (ADR-020), gated
      on Phase 1 cyber security sign-off; receives immutable, provenance-verified image
@@ -298,7 +300,8 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      `import faker`, `import tools.seed` and `import tools.mock_oidc` fail in the built
      image, and runs ADR-018's test proving the image refuses any non-HTTPS or loopback
      issuer and the local mock provider whenever `K_SERVICE`, `CLOUD_RUN_JOB` or
-     `CLOUD_RUN_WORKER_POOL` is set (handed over from `STY-093` and `STY-106`).
+     `CLOUD_RUN_WORKER_POOL` is set with `ROADMAPS_ENV` other than `dev` (handed over from
+     `STY-093` and `STY-106`; `dev`'s narrower rules are `STY-119` S7).
    - Production ASGI server configuration settles: editor host routing (`/api/v1/*`,
      `/health`, `/ready` to API, rest to editor files, preserving ADR-019's
      `verify_app_routes` invariant) vs public-only host routing (ADR-020); editor document

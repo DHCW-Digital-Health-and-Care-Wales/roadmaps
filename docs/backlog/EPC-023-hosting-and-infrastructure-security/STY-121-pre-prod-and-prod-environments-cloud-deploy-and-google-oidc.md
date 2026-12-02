@@ -69,6 +69,9 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   personal credential; who can read and write each state bucket named, no secret value in
   state, and an alert on IAM policy changes — or the residual risk recorded as
   owner-accepted in `TM-63`.
+- The promotion step and both stacks refuse `ROADMAPS_ENV` other than `production` or
+  unset, `ROADMAPS_LOCAL_MOCK_OIDC_URL`, and more than one container in `pre-prod` and
+  `prod` (ADR-018 _EPC-023 amendments_; the Terraform check starts in `STY-120`).
 - Enforced SLSA provenance verification by a step of our own in the higher-trust project,
   since Binary Authorization on Cloud Run offers attestor rules only and `slsa-verifier`
   checks only source and builder for Cloud Build: it checks the signature and builder, then

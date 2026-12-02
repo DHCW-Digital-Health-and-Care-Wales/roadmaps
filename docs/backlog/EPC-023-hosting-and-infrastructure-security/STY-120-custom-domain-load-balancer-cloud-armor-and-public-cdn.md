@@ -57,6 +57,12 @@ _Not acceptance criteria — candidate scope to grill once the inputs above sett
   migration SAs, whose IAM database logins hold `roadmaps_app` and `roadmaps_migrator`;
   the `api:migrate` Cloud Run job before each revision takes traffic; and Cloud Run on the
   VPC.
+- A Terraform check, first on this stack, that fails on `ROADMAPS_ENV` other than
+  `production` or unset, on `ROADMAPS_LOCAL_MOCK_OIDC_URL`, and on more than one container
+  (ADR-018 _EPC-023 amendments_). The API refuses to start on Cloud Run without the
+  `ROADMAPS_GOOGLE_*` settings, so grilling settles how `pre-prod`'s API first starts here
+  before `STY-121`'s Google client (for example, by provisioning `pre-prod`'s client here
+  once Phase 1 is signed off), never by `ROADMAPS_ENV=dev`.
 - Reusable Terraform edge module (`infra/modules/edge/`): Global External Application Load
   Balancer, Google-managed TLS 1.2+ modern SSL policy, HTTP-to-HTTPS redirect, host-based
   URL map naming only the editor host and public-read host with no default backend, and

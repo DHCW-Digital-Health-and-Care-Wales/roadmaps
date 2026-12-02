@@ -2,7 +2,8 @@
 
 - **Status**: Needs grilling — Cloud Build + Terraform chosen (owner, 2026-12-01); Q1–Q5
   answered (D3–D7, 2026-12-02), with ADR-018, ADR-017 and ADR-015 amended (_EPC-023
-  amendments_); grilling turns the shape below into the build plan
+  amendments_); grilling turns the shape below into the build plan; the owner's update of
+  `identity-threat-model.md` §7 for D3 precedes `dev`'s first deploy
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + API
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -31,53 +32,74 @@ CI-only. Cloud SQL, private networking and the migration job are first built and
   GCS Terraform state bucket and initial user-managed service accounts.
 - **Reusable Terraform modules (`infra/modules/`) & `dev` stack (`infra/envs/dev/`)**:
   Artifact Registry (`europe-west2`, `--immutable-tags`), with a separate `dev`-only
-  repository for the `dev` tools image that no other project can read; separated
+  repository for the `dev` tools image, also immutable and writable only by the builder
+  SA, that no other project can read; separated
   user-managed service accounts (builder, app-deployer, `dev` runtime and `dev` infra-apply
   SAs); the `dev` Cloud Run service (below); per-secret Secret Manager IAM bindings with
-  Data Access audit logs; and the Cloud Build triggers. Terraform ignores the app
-  container's image, which the deploy stage sets. Cloud Build step images are pinned by
-  digest and Terraform providers by a committed `.terraform.lock.hcl`, each with an update
-  cooldown, as ADR-007 pins GitHub Actions.
+  Data Access audit logs; and the Cloud Build triggers. Terraform ignores the images of
+  the app and tools containers, which the deploy stage sets. Cloud Build step images, the
+  PostgreSQL image and the tools image's base are pinned by digest, and Terraform providers
+  by a committed `.terraform.lock.hcl`, each with an update cooldown, as ADR-007 pins
+  GitHub Actions. The multi-container service is defined in `infra/envs/dev/` alone; the
+  shared Cloud Run module takes no extra containers (ADR-018 _EPC-023 amendments_).
 - **The `dev` service** (D7): one Cloud Run service, scaling to zero and capped at one
-  instance (each instance holds its own database), IAM-only invoker under
-  `allowedPolicyMemberDomains`, with containers started in order:
+  instance (each instance holds its own database), reached through IAP (below), with
+  containers started in order:
   1. PostgreSQL 18 on in-memory storage, listening on loopback only;
   2. from the `dev` tools image, the steps `pnpm api:dev` runs locally (`bootstrap.sql`,
-     migrations as the migration login, then the seeder), before the app starts;
+     migrations as the migration login, then the seeder), before the app starts (whether
+     it must then stay running is settled at grilling);
   3. the app: the exact production image digest (`STY-118`), with `ROADMAPS_ENV=dev`,
      `/ready` as its startup and readiness probe;
-  4. the ingress, from the `dev` tools image: it serves the mock provider's sign-in pages
-     under one path on the service's own origin and passes everything else to the app.
-     The API reaches the mock over loopback.
+  4. the ingress, from the `dev` tools image: it routes exactly the mock's sign-in page
+     (its GET and POST) under a prefix that cannot shadow `/api/`, `/health`, `/ready` or
+     an editor path, never the mock's discovery, `/token`, `/jwks` or `/_test/*`, and
+     passes everything else to the app with `Host`, `Origin` and `Sec-Fetch-Site`
+     unchanged. It logs no query string, header or IAP identity. The API reaches the
+     mock over loopback.
 - **API and tools changes** (ADR-018 and ADR-017 _EPC-023 amendments_):
-  - `settings.py` gains `ROADMAPS_ENV=dev`: every production rule except that it requires
-    a loopback mock URL and refuses any Google or Entra client setting; the mock stays
-    refused on Cloud Run under any other value.
-  - `tools/mock_oidc` can advertise a browser-facing sign-in URL on the service's own
-    origin while answering the API over loopback.
-  - The seeder admits a Cloud Run marker only with `ROADMAPS_ENV=dev`; its loopback-host
-    and superuser guards stand (no Cloud SQL login is a superuser).
+  - `settings.py` gains `ROADMAPS_ENV=dev`, keeping every production rule except that,
+    on Cloud Run, it admits the mock's fixed issuer. Under `dev` it refuses any Google or
+    Entra client setting, and requires the mock URL and database URL to be literal
+    loopback IPs, the mock's token and JWKS endpoints on that origin, and its sign-in page
+    on `ROADMAPS_EDITOR_ORIGIN`. The mock stays refused on Cloud Run under any other
+    value. Every site that keys on `Environment.PRODUCTION` is checked for `dev`.
+  - `tools/mock_oidc` advertises its sign-in page on the editor's origin while answering
+    the API over loopback; when hosted it accepts only
+    `<editor origin>/api/v1/auth/callback/local_mock` as `redirect_uri`, still binds
+    `127.0.0.1`, admits a Cloud Run marker only with `ROADMAPS_ENV=dev`, and its pages
+    send `no-store`, `nosniff` and a CSP with `frame-ancestors 'none'`.
+  - The seeder and the bootstrap tool admit a Cloud Run marker only with
+    `ROADMAPS_ENV=dev`; their loopback-host and superuser guards stand (no Cloud SQL
+    login is a superuser).
   - The `dev` tools image holds `apps/api/tools/` and the ingress; it is built from the
-    same commit as the app image and is never promoted.
+    same commit as the app image, in its own build step after the production image, so
+    installing dev dependencies never touches the production image, and is never
+    promoted.
 - **Cloud Build pipeline on `^main$`** (no PR triggers on this public repository):
   1. **Infra apply** (D5): the `dev` infra-apply SA runs `terraform apply` for
-     `infra/envs/dev/`.
+     `infra/envs/dev/`, finishing before the build starts.
   2. **Build** (builder SA, with no Cloud Run, deploy or `serviceAccountUser` rights):
-     builds the production image and the `dev` tools image, runs `STY-118`'s image proofs,
-     and exits with top-level `images:` and `options.requestedVerifyOption: VERIFIED`, so
-     the production digest carries signed SLSA provenance (`CLOUD_LOGGING_ONLY` or a
-     dedicated log bucket).
+     builds the production image, then the `dev` tools image, runs `STY-118`'s image
+     proofs, and exits with both in top-level `images:` and
+     `options.requestedVerifyOption: VERIFIED`, so both digests carry signed SLSA
+     provenance (`CLOUD_LOGGING_ONLY` or a dedicated log bucket).
   3. **Deploy** (app-deployer SA: `roles/artifactregistry.reader`, never writer; read
      access to provenance; Cloud Run deploy rights on the `dev` service; and
      `roles/iam.serviceAccountUser` on the `dev` runtime SA alone): triggered after the
      build succeeds (a Cloud Build Pub/Sub trigger on `cloud-builds` filtered to
      `status == SUCCESS` and the build trigger's ID, or Cloud Deploy targeting `dev`). It
-     first checks that the digest's provenance names this repository, `refs/heads/main`
-     and the repo-tracked build config, since a manual trigger run can take any
-     `--branch`, `--sha` or `--tag`, then deploys that digest with the tools image built
-     from the same commit.
-- **Access**: developers sign in through IAP in the browser, which gives the editor an
-  HTTPS origin, and use `gcloud run services proxy` for the API from the command line.
+     takes both digests from the verified build's results and first checks that their
+     provenance names this repository, `refs/heads/main` and the repo-tracked build
+     config, since a manual trigger run can take any `--branch`, `--sha` or `--tag`, then
+     deploys them.
+- **Access**: developers reach `dev` through IAP in the browser, which gives the editor an
+  HTTPS origin. IAP's accessor role (`roles/iap.httpsResourceAccessor`) is the gate,
+  granted only to NHS Wales (`wales.nhs.uk`) accounts, and IAP's service agent alone holds
+  `roles/run.invoker`. Grilling settles whether `gcloud run services proxy` still works
+  with IAP on, and whether `wales.nhs.uk` accounts sit in the project's Cloud
+  organisation (if not, IAP needs its own OAuth client, which the no-sign-in-client check
+  must tell apart from a sign-in client).
 - **Runbook (`docs/operations/`)**: one-time project bootstrap; installing the Google Cloud
   Build GitHub App scoped to `DHCW-Digital-Health-and-Care-Wales/roadmaps` (never
   org-wide) and authorising the connection through the programmatic (`gcloud`/Terraform)
@@ -86,7 +108,8 @@ CI-only. Cloud SQL, private networking and the migration job are first built and
   out of band so it never enters Terraform state, an alert on reads outside Cloud Build);
   the flow granting `gcp-sa-cloudbuild` only per-secret
   `roles/secretmanager.secretAccessor` on that secret, and who can read or re-bind it;
-  reaching `dev` through IAP; and that `dev`'s data is lost on every restart.
+  reaching `dev` through IAP; that `dev`'s data is lost on every restart; and that no real
+  colleague's name, email or draft is typed into `dev` (ADR-018 _EPC-023 amendments_).
 - **CI checks**: Terraform formatting (`terraform fmt -check`) and validation
   (`terraform validate`) in GitHub Actions without GCP credentials.
 
@@ -122,21 +145,23 @@ has an expiry and never enters Terraform state, `gcp-sa-cloudbuild` holds only p
 **Given** the bootstrapped `dev` project and untracked environment variables
 **When** `infra/envs/dev/` is applied
 **Then** an Artifact Registry repository with `--immutable-tags` (writable only by the
-builder SA, never by people), a separate `dev`-only repository for the tools image that no
-other project can read, the `dev` Cloud Run service (scale to zero, at most one instance,
+builder SA, never by people), a separate immutable `dev`-only repository for the tools
+image, writable only by the builder SA and readable by no other project, the `dev` Cloud
+Run service (scale to zero, at most one instance,
 the four containers in order) and the Cloud Build triggers exist
 **And** the builder SA holds no Cloud Run deploy or `serviceAccountUser` rights, while the
 app-deployer SA holds `roles/artifactregistry.reader` only, Cloud Run deploy rights on the
 `dev` service and `roles/iam.serviceAccountUser` on the `dev` runtime SA alone
 **And** the `dev` service has no public endpoint: only NHS Wales (`wales.nhs.uk`)
-Workspace accounts granted `roles/run.invoker` reach it, the invoker check stays on
-(`invoker_iam_disabled = false`, and `constraints/run.managed.requireInvokerIam` enforced by
-DHCW's organisation-policy administrators, which the stack reads and fails closed on) and no
-`allUsers` or `allAuthenticatedUsers` binding (nor, with IAP, any IAP accessor outside that
-organisation) exists, which a Terraform or CI check enforces (`allowedPolicyMemberDomains`
-bars only who may be granted access)
-**And** the same check refuses any Google or Entra client setting or real-data source in
-`dev` (ADR-018 _EPC-023 amendments_).
+Workspace accounts hold IAP's accessor role on it, IAP's service agent alone holds
+`roles/run.invoker`, the invoker check stays on (`invoker_iam_disabled = false`, and
+`constraints/run.managed.requireInvokerIam` enforced by DHCW's organisation-policy
+administrators, which the stack reads and fails closed on), and no `allUsers` or
+`allAuthenticatedUsers` binding exists, which a Terraform or CI check enforces by reading
+the effective IAP and invoker policies, inherited bindings included
+(`allowedPolicyMemberDomains` bars only who may be granted access)
+**And** the same check refuses any Google or Entra sign-in client setting and any database
+outside the instance in `dev` (ADR-018 _EPC-023 amendments_).
 
 ### S4: Merge to `main` applies, builds and deploys `dev` with no PR triggers on this public repository
 
@@ -171,22 +196,29 @@ seeded people, and choosing one signs them in with that person's memberships
 **And** after the service restarts or redeploys, edits made before are gone and the seeded
 data is back.
 
-### S7: The mock and the seeder stay inside `dev`
+### S7: The mock, the seeder and the bootstrap tool stay inside `dev`
 
 **Given** the production image and the API's settings
 **When** the API starts with a Cloud Run marker and `ROADMAPS_ENV` set to anything but
-`dev`, or with `ROADMAPS_ENV=dev` and any Google or Entra client setting or a
-non-loopback mock URL
+`dev`, or with `ROADMAPS_ENV=dev` and any Google or Entra client setting, a mock or
+database URL that is not a literal loopback IP, or mock endpoints off the mock's origin
+or sign-in page off the editor's origin
 **Then** startup fails closed, naming only the refused settings
-**And** the seeder refuses any non-loopback host, any non-superuser login, and a Cloud Run
+**And** with `ROADMAPS_ENV=dev` and no Cloud Run marker, every production rule still
+applies
+**And** the seeder and the bootstrap tool refuse any non-loopback host, any non-superuser
+login, and a Cloud Run marker without `ROADMAPS_ENV=dev`, and the mock refuses a Cloud Run
 marker without `ROADMAPS_ENV=dev`
+**And** hosted, the mock refuses any `redirect_uri` but the editor's own callback, and the
+ingress answers `404` for the mock's discovery, `/token`, `/jwks` and `/_test/*`
 **And** the production image still fails `import tools.mock_oidc`, `import tools.seed` and
 `import faker` (`STY-118` S3).
 
 ## Tests
 
 - `apps/api/tests/` for S7: the `dev` settings rules, the mock refused on Cloud Run under
-  any other environment, the seeder's guards, and the mock's browser-facing URL.
+  any other environment, the seeder's, bootstrap tool's and mock's guards, the mock's
+  browser-facing URL and `redirect_uri` rule; and the ingress's routing for S7.
 - GitHub Actions CI checks (`terraform fmt -check`, `terraform validate`, plus static
   policy/security lint such as `tflint` or `checkov` if agreed during grilling).
 - Observed run on the DHCW `dev` GCP project proving bootstrap, per-secret Secret Manager

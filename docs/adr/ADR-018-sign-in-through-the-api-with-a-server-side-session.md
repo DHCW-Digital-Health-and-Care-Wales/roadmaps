@@ -452,26 +452,34 @@ holds; the rest stands.
 ### EPC-023 amendments
 
 From the owner's EPC-023 planning answers (2026-12-02, `STY-119` D3 and D7). Where these
-bullets refine _EPC-024 amendments_' Phase 1 gate or _STY-106 amendments_' mock rule,
-they hold; the rest stands.
+bullets refine _The API runs the sign-in_'s mock bullet, _EPC-024 amendments_' Phase 1 gate
+or _STY-106 amendments_' mock rule, they hold; the rest stands.
 
 - **Isolated fake-data `dev` may run before Phase 1 sign-off** (`STY-119` D3): amends
   _EPC-024 amendments_' "any hosted deployment of the API in any environment". The `dev`
-  project (ADR-021) may run the API before Phase 1 only while it holds no real staff
-  identity or other real data, has no Google Workspace or Entra client, and has no public
-  endpoint; a Terraform/CI check enforces each. Real data, the Google Workspace client
-  and `pre-prod`/`prod` stay gated on Phase 1.
+  project (ADR-021) may run the API before Phase 1 while a Terraform/CI check holds it to
+  no Google Workspace or Entra sign-in client, no public endpoint and a database inside the
+  instance. That it holds no real data (no real colleague's name, email or draft typed in)
+  is a runbook rule, bounded by that database being wiped on every restart. Real data, the
+  Google Workspace client and `pre-prod`/`prod` stay gated on Phase 1, and the owner's
+  update of `identity-threat-model.md` §7 precedes `dev`'s first deploy.
 - **The local mock provider runs on Cloud Run in `dev` alone** (`STY-119` D7): amends
-  _STY-106 amendments_' "refused outside `local`/`test` or on Cloud Run".
-  - The API admits the mock only when `ROADMAPS_ENV` is `dev`, a new value that keeps every
-    other production rule, refuses any Google or Entra client setting, and requires the
-    mock's URL to be loopback. With any other value, the mock stays refused whenever a
-    Cloud Run marker is set.
-  - The mock and the seeder ship only in a `dev`-only image, never promoted; the
-    production image still excludes `apps/api/tools/` and runs unchanged beside them as a
-    sidecar, with the mock's sign-in page served on the service's own origin.
-  - `pre-prod` and `prod` refuse `ROADMAPS_ENV=dev` and any container beside the app's
-    (their Terraform and promotion checks).
+  _The API runs the sign-in_'s "can never be admitted in a deployed environment" and
+  "refuses a non-HTTPS or loopback issuer whenever it runs on Cloud Run", and _STY-106
+  amendments_' "refused outside `local`/`test` or on Cloud Run".
+  - On Cloud Run, the API admits the mock only when `ROADMAPS_ENV` is `dev`, a new value
+    that keeps every other production rule. Under `dev` it refuses any Google or Entra
+    client setting; requires the mock's URL and the database URL to be literal loopback
+    IPs; requires the mock's token and JWKS endpoints on that origin and its sign-in page
+    on the editor's origin; and admits one non-HTTPS loopback issuer, the mock's fixed
+    one. With any other value, the mock stays refused whenever a Cloud Run marker is set.
+  - The mock, the seeder and the bootstrap tool ship only in a `dev`-only image, never
+    promoted; the production image still excludes `apps/api/tools/` and runs unchanged
+    beside them. On the service's own origin, only the mock's sign-in page is reachable;
+    it redirects only to the editor's own callback.
+  - `pre-prod` and `prod` refuse `ROADMAPS_ENV=dev`, `ROADMAPS_LOCAL_MOCK_OIDC_URL` and any
+    container beside the app's, in their Terraform (`STY-120`) and promotion checks
+    (`STY-121`); only `dev`'s stack defines more than one container.
   - The mock's accounts are the seeder's fake people, in a database that lives only in
     that instance's memory.
 
@@ -490,11 +498,12 @@ they hold; the rest stands.
   request logs (single-use, PKCE and confidential-client bound); a Google Workspace outage
   stopping new sign-ins while Google is the sole provider (existing sessions and the
   public read are unaffected); rework risk if cyber security review of STY-102 changes
-  local identity implementation built in parallel; and the production image carrying the
-  setting that admits a loopback mock provider in `dev`, so a real-data environment set
-  to `ROADMAPS_ENV=dev` with a mock beside the app would accept mock sign-ins — reachable
-  only by someone who can already deploy there, and refused by `pre-prod`/`prod`'s
-  Terraform and promotion checks.
+  local identity implementation built in parallel; and, awaiting the owner's explicit
+  acceptance, the production image carrying the setting that admits a loopback mock
+  provider in `dev`. A real-data environment would
+  accept mock sign-ins only if set to `ROADMAPS_ENV=dev` with a mock beside the app and its
+  database on loopback, which only someone who can already deploy there could arrange,
+  and which `pre-prod`/`prod`'s Terraform and promotion checks refuse.
 - **ADR-015 is amended** (its _ADR-018 and ADR-019 amendments_):
   - ADR-015 Option 11: an identity is `(issuer, subject)`; only the person attaches one; the
     person (never their last) or a platform operator removes one, never a tenant admin.

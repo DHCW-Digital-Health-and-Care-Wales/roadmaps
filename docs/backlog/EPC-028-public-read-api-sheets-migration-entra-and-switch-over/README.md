@@ -67,7 +67,8 @@ _Candidate scope, to be grilled and split into stories when this epic is planned
 
 ## Shared assumptions and contracts
 
-Any hosted deployment of the API and the Google Workspace OAuth client or real data wait
+Any hosted deployment of the API (except the isolated fake-data `dev`, ADR-018 _EPC-023
+amendments_) and the Google Workspace OAuth client or real data wait
 for **Phase 1 (Google Workspace)** sign-off in
 [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
 ([STY-102](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-102-threat-model-for-sign-in-sessions-invitations-and-linking.md),

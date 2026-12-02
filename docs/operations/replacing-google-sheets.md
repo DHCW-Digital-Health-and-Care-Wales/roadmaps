@@ -125,7 +125,8 @@ options?)` seeds the fake with roadmaps, their items, and how a publish's write
 7. **Deploy.** The API serves the editor's built files on the same origin as its
    endpoints (one Cloud Run service per environment, ADR-020), so the editor's endpoints send no CORS
    headers and the editor sends no `Authorization` header: the session cookie carries the
-   sign-in (ADR-018). Any hosted API deployment and the Google Workspace client wait for
+   sign-in (ADR-018). Any hosted API deployment (except the isolated fake-data `dev`,
+   ADR-018 _EPC-023 amendments_) and the Google Workspace client wait for
    owner-recorded DHCW cyber security Phase 1 sign-off in the sign-off table of
    [docs/analysis/identity-threat-model.md](../analysis/identity-threat-model.md) §7 (and
    hosted Entra waits for Phase 2), and real data additionally waits for the custom

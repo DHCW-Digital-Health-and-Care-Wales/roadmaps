@@ -464,8 +464,8 @@ or _STY-106 amendments_' mock rule, they hold; the rest stands.
   instance. That it holds no real data (no real colleague's name, email or draft typed in)
   is a runbook rule, bounded by that database being wiped on every restart; the identity
   headers IAP adds to each request are stripped before the app or the mock sees them. Real data, the
-  Google Workspace client and `pre-prod`/`prod` stay gated on Phase 1, and the owner's
-  update of `identity-threat-model.md` §7 precedes `dev`'s first deploy.
+  Google Workspace client and `pre-prod`/`prod` stay gated on Phase 1, as
+  `identity-threat-model.md` §7 records (owner, 2026-12-02).
 - **The local mock provider runs on Cloud Run in `dev` alone** (`STY-119` D7): amends
   _The API runs the sign-in_'s "can never be admitted in a deployed environment" and
   "refuses a non-HTTPS or loopback issuer whenever it runs on Cloud Run", and _STY-106

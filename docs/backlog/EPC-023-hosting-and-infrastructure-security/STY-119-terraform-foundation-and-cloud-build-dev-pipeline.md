@@ -2,10 +2,8 @@
 
 - **Status**: Needs grilling — Cloud Build + Terraform chosen (owner, 2026-12-01); Q1–Q5
   answered (D3–D7, 2026-12-02), with ADR-018, ADR-017 and ADR-015 amended (_EPC-023
-  amendments_); grilling turns the shape below into the build plan; the owner's update of
-  `identity-threat-model.md` §7 for D3 precedes `dev`'s first deploy, the owner's
-  acceptance of `RR-10` precedes merging the `ROADMAPS_ENV=dev` setting, and D8 awaits the
-  owner's confirmation
+  amendments_); grilling turns the shape below into the build plan; `RR-10` accepted and
+  §7 updated for D3 (D9, D10); D8 awaits the owner's confirmation
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + API
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -248,8 +246,8 @@ prefix and at the root, and neither the app nor the mock receives IAP's identity
 - **D3** (owner, 2026-12-02, Q1): isolated fake-data `dev` may deploy before Phase 1 cyber
   security sign-off: no real staff identity, no Google Workspace OAuth client, no public
   endpoint, enforced by a Terraform/CI check, while real data, the Google Workspace client
-  and `pre-prod`/`prod` stay gated on Phase 1. Recorded in ADR-018 _EPC-023 amendments_;
-  the owner updates `identity-threat-model.md` §7.
+  and `pre-prod`/`prod` stay gated on Phase 1. Recorded in ADR-018 _EPC-023 amendments_
+  and `identity-threat-model.md` §7 (D10).
 - **D4** (owner, 2026-12-02, Q2): each project that holds Cloud SQL gets its own standalone
   VPC, subnet and Private Service Access in Terraform, over a DHCW Shared VPC.
 - **D5** (owner, 2026-12-02, Q3): Cloud Build runs `terraform apply` for `dev` on `^main$`
@@ -278,6 +276,15 @@ prefix and at the root, and neither the app nor the mock receives IAP's identity
   IAP gives the editor an HTTPS origin, fronts every path including `run.app`, and is the
   only way the browser reaches the mock's sign-in page. D2's rule (identity, not network)
   stands.
+- **D9** (owner, 2026-12-02): accept `RR-10` in `identity-threat-model.md`: the production
+  image carries the `ROADMAPS_ENV=dev` setting that admits the loopback mock, since abusing
+  it in `pre-prod` or `prod` needs deploy rights there to set `ROADMAPS_ENV=dev`, add a
+  container beside the app and point the database at loopback, which their Terraform and
+  promotion checks refuse.
+- **D10** (owner, 2026-12-02): `identity-threat-model.md` §7's Phase 1 gate applies to
+  hosted deployments in environments that hold real data (`pre-prod` and `prod`), not to the
+  isolated fake-data `dev` of D3. At the owner's direction, the agent made that edit to the
+  owner-only section.
 
 ## Starting point
 

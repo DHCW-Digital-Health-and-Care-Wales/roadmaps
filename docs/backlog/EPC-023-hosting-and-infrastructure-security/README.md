@@ -36,10 +36,6 @@ address for the editor.
 
 ## Owner decisions waiting
 
-- Update `identity-threat-model.md` §7 (owner-only) for the isolated `dev` exception to the
-  Phase 1 gate (ADR-018 _EPC-023 amendments_) before `dev`'s first deploy (`STY-119`)
-- Accept `RR-10` (ADR-018 _EPC-023 amendments_) before the `ROADMAPS_ENV=dev` setting
-  merges (`STY-119`)
 - Confirm IAP as `dev`'s only browser gate (`STY-119` D8, refining D2)
 - [STY-118 Q2](STY-118-production-container-image-and-api-static-serving.md#open-questions)
   — ASGI server bad-request header handling and Cloud Run probe `Host` header strategy

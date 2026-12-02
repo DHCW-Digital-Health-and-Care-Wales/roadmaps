@@ -8,8 +8,8 @@
 - **Area**: Infrastructure
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**: [STY-119](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md) (hard)
-- **Binding ADRs**: ADR-021, ADR-015 Option 2, ADR-016, ADR-017 §CHO-049 amendments,
-  ADR-020
+- **Binding ADRs**: ADR-021, ADR-018 §EPC-023 amendments, ADR-015 Option 2, ADR-016,
+  ADR-017 §CHO-049 amendments, ADR-020
 - **Suggested model**: Opus — private Cloud SQL with IAM auth, edge security architecture,
   Cloud Armor rate limits, host routing and CDN invalidation
 
@@ -23,7 +23,7 @@ per-address rate limits on sign-in and public-read routes, and Cloud CDN caching
 invalidation for the public-read host. Creates the `pre-prod` project, holding no real
 data, with the first hosted Cloud SQL, private network and migration job (`dev` is
 ephemeral, `STY-119` D7), and proves the edge there first (D1); `STY-121` adds `prod`,
-promotion and sign-in. Leaves `dev` on IAM-protected Cloud Run without a load balancer.
+promotion and sign-in. Leaves `dev` on IAP-protected Cloud Run without a load balancer.
 May split at grilling.
 
 ## Why this is a placeholder

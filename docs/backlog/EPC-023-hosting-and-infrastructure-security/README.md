@@ -38,6 +38,9 @@ address for the editor.
 
 - Update `identity-threat-model.md` §7 (owner-only) for the isolated `dev` exception to the
   Phase 1 gate (ADR-018 _EPC-023 amendments_) before `dev`'s first deploy (`STY-119`)
+- Accept `RR-10` (ADR-018 _EPC-023 amendments_) before the `ROADMAPS_ENV=dev` setting
+  merges (`STY-119`)
+- Confirm IAP as `dev`'s only browser gate (`STY-119` D8, refining D2)
 - [STY-118 Q2](STY-118-production-container-image-and-api-static-serving.md#open-questions)
   — ASGI server bad-request header handling and Cloud Run probe `Host` header strategy
 - [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) — The
@@ -113,8 +116,8 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 
 - `constraints/iam.allowedPolicyMemberDomains` restricts IAM members to DHCW/NHS Workspace
   organisations, which blocks granting `roles/run.invoker` to `allUsers`.
-- For **`dev`**, this is compatible (and protective): developers reach the service over IAM
-  (`gcloud run services proxy`) or IAP using their corporate Google accounts.
+- For **`dev`**, this is compatible (and protective): developers reach the service through
+  IAP using their corporate Google accounts (`STY-119` D8).
 - The constraint restricts who may be granted access, not the network path: a Cloud Run
   `run.app` URL resolves on the internet and refuses an unauthenticated request with `403`,
   and Cloud Run's `invoker_iam_disabled` setting skips the invoker check without any IAM
@@ -205,12 +208,11 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      runs `terraform apply` for `dev`, `STY-119` D5):
      1. **Build trigger** (`^main$` GitHub push, running as a dedicated **builder SA**
         with zero Cloud Run/deploy or `serviceAccountUser` rights): builds the production
-        image and the `dev` tools image, runs
-        the image security proofs and exits with top-level `images:` and
-        `options.requestedVerifyOption: VERIFIED` so Cloud Build pushes the immutable
-        digest with signed SLSA provenance into an Artifact Registry repository configured
-        with `--immutable-tags` where only the `^main$` builder SA holds
-        `roles/artifactregistry.writer`.
+        image and then the `dev` tools image, runs the image security proofs and exits
+        with both in top-level `images:` and `options.requestedVerifyOption: VERIFIED` so
+        Cloud Build pushes both immutable digests with signed SLSA provenance into
+        Artifact Registry repositories configured with `--immutable-tags` where only the
+        `^main$` builder SA holds `roles/artifactregistry.writer`.
      2. **Deploy stage** (running as a separate **app-deployer SA** holding
         `roles/artifactregistry.reader` only — never `artifactregistry.writer` — plus Cloud
         Run deploy rights on the `dev` service, read access to the image's provenance
@@ -218,11 +220,12 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
         on the `dev` runtime SA alone, never project-wide): triggered after build completion
         (e.g. a Cloud Build Pub/Sub trigger on `cloud-builds` filtered strictly to
         `status == SUCCESS` and the `^main$` build trigger ID using a Terraform-managed
-        deploy config, or Cloud Deploy targeting `dev`) to deploy the exact immutable digest
-        with the tools image from the same commit. A trigger ID does not prove the ref,
+        deploy config, or Cloud Deploy targeting `dev`) to deploy both immutable digests,
+        taken from the verified build's results. A trigger ID does not prove the ref,
         since a manual trigger run can take any `--branch`, `--sha` or `--tag`, so the stage
-        first checks the digest's provenance names this repository, `refs/heads/main` and
-        the repo-tracked build config. In `pre-prod` and `prod`, the deployer's
+        first checks that each digest's provenance names this repository,
+        `refs/heads/main` and the repo-tracked build config, refusing either on a
+        mismatch. In `pre-prod` and `prod`, the deployer's
         `serviceAccountUser` covers the API runtime and migration SAs only, never the
         platform or purge SAs, and the `api:migrate` Cloud Run job runs before traffic
         shifts.
@@ -467,7 +470,7 @@ flowchart LR
   (depends on already-delivered `STY-106`, `STY-109` and `STY-117`).
 - **`STY-119` next**: establishes the reusable Terraform modules (`infra/`), one-time
   bootstrap runbook, Cloud Build pipeline on merge to `main`, and the ephemeral `dev`
-  environment with seeded fake data and mock sign-in (IAM/IAP-gated under
+  environment with seeded fake data and mock sign-in (IAP-gated under
   `allowedPolicyMemberDomains`); it may deploy before Phase 1 sign-off (`STY-119` D3).
 - **`STY-120` creates `pre-prod`**, holding no real data, with the first hosted Cloud SQL,
   private network and migration job, and proves the edge there.

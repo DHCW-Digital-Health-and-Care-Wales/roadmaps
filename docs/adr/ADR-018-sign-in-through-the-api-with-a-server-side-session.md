@@ -460,7 +460,8 @@ or _STY-106 amendments_' mock rule, they hold; the rest stands.
   project (ADR-021) may run the API before Phase 1 while a Terraform/CI check holds it to
   no Google Workspace or Entra sign-in client, no public endpoint and a database inside the
   instance. That it holds no real data (no real colleague's name, email or draft typed in)
-  is a runbook rule, bounded by that database being wiped on every restart. Real data, the
+  is a runbook rule, bounded by that database being wiped on every restart; the identity
+  headers IAP adds to each request are stripped before the app or the mock sees them. Real data, the
   Google Workspace client and `pre-prod`/`prod` stay gated on Phase 1, and the owner's
   update of `identity-threat-model.md` §7 precedes `dev`'s first deploy.
 - **The local mock provider runs on Cloud Run in `dev` alone** (`STY-119` D7): amends

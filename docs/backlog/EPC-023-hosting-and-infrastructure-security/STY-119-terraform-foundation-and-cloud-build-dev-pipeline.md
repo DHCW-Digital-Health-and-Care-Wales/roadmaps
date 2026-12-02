@@ -3,7 +3,9 @@
 - **Status**: Needs grilling — Cloud Build + Terraform chosen (owner, 2026-12-01); Q1–Q5
   answered (D3–D7, 2026-12-02), with ADR-018, ADR-017 and ADR-015 amended (_EPC-023
   amendments_); grilling turns the shape below into the build plan; the owner's update of
-  `identity-threat-model.md` §7 for D3 precedes `dev`'s first deploy
+  `identity-threat-model.md` §7 for D3 precedes `dev`'s first deploy, the owner's
+  acceptance of `RR-10` precedes merging the `ROADMAPS_ENV=dev` setting, and D8 awaits the
+  owner's confirmation
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + API
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -55,7 +57,10 @@ CI-only. Cloud SQL, private networking and the migration job are first built and
      (its GET and POST) under a prefix that cannot shadow `/api/`, `/health`, `/ready` or
      an editor path, never the mock's discovery, `/token`, `/jwks` or `/_test/*`, and
      passes everything else to the app with `Host`, `Origin` and `Sec-Fetch-Site`
-     unchanged. It logs no query string, header or IAP identity. The API reaches the
+     unchanged. It strips IAP's identity headers (`X-Goog-Authenticated-User-Email`,
+     `X-Goog-Authenticated-User-Id` and `x-goog-iap-jwt-assertion`) before forwarding to
+     the app or the mock, so no developer's real identity reaches either, and logs no
+     query string, header or IAP identity. The API reaches the
      mock over loopback.
 - **API and tools changes** (ADR-018 and ADR-017 _EPC-023 amendments_):
   - `settings.py` gains `ROADMAPS_ENV=dev`, keeping every production rule except that,
@@ -140,7 +145,7 @@ has an expiry and never enters Terraform state, `gcp-sa-cloudbuild` holds only p
 `roles/secretmanager.secretAccessor` on the GitHub connection secret (never project-wide
 `secretmanager.admin`), and Secret Manager Data Access audit logs are enabled.
 
-### S3: The `dev` stack provisions an ephemeral, IAM-only Cloud Run service and immutable Artifact Registry
+### S3: The `dev` stack provisions an ephemeral, IAP-only Cloud Run service and immutable Artifact Registry
 
 **Given** the bootstrapped `dev` project and untracked environment variables
 **When** `infra/envs/dev/` is applied
@@ -158,8 +163,10 @@ Workspace accounts hold IAP's accessor role on it, IAP's service agent alone hol
 `constraints/run.managed.requireInvokerIam` enforced by DHCW's organisation-policy
 administrators, which the stack reads and fails closed on), and no `allUsers` or
 `allAuthenticatedUsers` binding exists, which a Terraform or CI check enforces by reading
-the effective IAP and invoker policies, inherited bindings included
-(`allowedPolicyMemberDomains` bars only who may be granted access)
+the effective IAP and invoker policies, folder and organisation bindings included, through
+a read grant DHCW's organisation administrators record for the checking identity, failing
+closed when it cannot read above the project (`allowedPolicyMemberDomains` bars only who
+may be granted access)
 **And** the same check refuses any Google or Entra sign-in client setting and any database
 outside the instance in `dev` (ADR-018 _EPC-023 amendments_).
 
@@ -172,12 +179,12 @@ request merges to `main`
 GCP credentials) and every GitHub push trigger fires only on `^main$`
 **And** the infra-apply SA applies `infra/envs/dev/`
 **And** the build runs under the builder SA (never the default SA), executes `STY-118`'s
-image security checks, and publishes the production digest with `VERIFIED` SLSA
-provenance and the `dev` tools image to their repositories
+image security checks, and publishes the production digest and the `dev` tools digest,
+each with `VERIFIED` SLSA provenance, to their repositories
 **And** the deploy stage runs separately under the app-deployer SA after the build
-succeeds, refuses a digest whose provenance does not name this repository,
-`refs/heads/main` and the repo-tracked build config, and deploys that digest with the
-tools image from the same commit, with `/ready` passing.
+succeeds, takes both digests from the verified build's results, refuses either whose
+provenance does not name this repository, `refs/heads/main` and the repo-tracked build
+config, and deploys both, with `/ready` passing.
 
 ### S5: `terraform fmt` and `terraform validate` pass in GitHub Actions CI without GCP access
 
@@ -209,8 +216,9 @@ applies
 **And** the seeder and the bootstrap tool refuse any non-loopback host, any non-superuser
 login, and a Cloud Run marker without `ROADMAPS_ENV=dev`, and the mock refuses a Cloud Run
 marker without `ROADMAPS_ENV=dev`
-**And** hosted, the mock refuses any `redirect_uri` but the editor's own callback, and the
-ingress answers `404` for the mock's discovery, `/token`, `/jwks` and `/_test/*`
+**And** hosted, the mock refuses any `redirect_uri` but the editor's own callback, the
+ingress answers `404` for the mock's discovery, `/token`, `/jwks` and `/_test/*` under its
+prefix and at the root, and neither the app nor the mock receives IAP's identity headers
 **And** the production image still fails `import tools.mock_oidc`, `import tools.seed` and
 `import faker` (`STY-118` S3).
 
@@ -223,7 +231,8 @@ ingress answers `404` for the mock's discovery, `/token`, `/jwks` and `/_test/*`
   policy/security lint such as `tflint` or `checkov` if agreed during grilling).
 - Observed run on the DHCW `dev` GCP project proving bootstrap, per-secret Secret Manager
   IAM on `gcp-sa-cloudbuild`, the infra-apply, build and deploy stages, `VERIFIED` SLSA
-  provenance on the published digest, negative IAM proofs (the builder SA cannot deploy;
+  provenance on both published digests, a deploy refused for a tools digest without it,
+  negative IAM proofs (the builder SA cannot deploy;
   the app-deployer SA cannot push to Artifact Registry), and S6 end to end through IAP.
 
 ## Decisions
@@ -262,6 +271,13 @@ ingress answers `404` for the mock's discovery, `/token`, `/jwks` and `/_test/*`
   `STY-120` before it holds real data. Amends ADR-018, ADR-017 and ADR-015 (_EPC-023
   amendments_); `STY-093` D14's seeder guards change as S7 sets. D4's own VPC now applies
   from `pre-prod`, since `dev` holds no Cloud SQL.
+- **D8** (agent, 2026-12-02; awaiting the owner's confirmation): developers reach `dev`
+  through IAP alone. IAP's accessor role (`roles/iap.httpsResourceAccessor`) is the gate,
+  granted only to `wales.nhs.uk` accounts, and IAP's service agent alone holds
+  `roles/run.invoker`, over granting developers the invoker role as D2 phrased it, because
+  IAP gives the editor an HTTPS origin, fronts every path including `run.app`, and is the
+  only way the browser reaches the mock's sign-in page. D2's rule (identity, not network)
+  stands.
 
 ## Starting point
 

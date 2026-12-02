@@ -131,8 +131,11 @@ Terraform cannot make these; each project needs them first:
 ## Reach `dev` through IAP
 
 `dev` is reached only through IAP in a browser, by `wales.nhs.uk` accounts given IAP's
-accessor role (STY-119 D8). Until `STY-124`'s ingress exists, run neither the API nor the
-mock sign-in in `dev` behind IAP by hand: nothing yet strips the identity IAP passes on.
+accessor role (STY-119 D8). Until `STY-126` has deployed `STY-124`'s ingress to `dev`
+through `deploy-dev` (with `STY-125`'s IAP bindings, `policy-check`, guard alerts and
+provenance verification live), run neither the API nor the mock sign-in in `dev` behind
+IAP by hand: nothing yet strips the identity IAP passes on or checks the project's
+bindings.
 
 ### What a test service showed
 

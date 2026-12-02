@@ -39,9 +39,10 @@ proofs follow in `STY-126`.
     and `denyAdmin`);
   - Secret Manager, Cloud Build and GCS Data Access audit configs, the token secret
     resource and per-secret `roles/secretmanager.secretAccessor` for `gcp-sa-cloudbuild`
-    (with an opt-in variable for per-secret `secretVersionAdder` only if `STY-126`'s D14
-    bootstrap test proves an expiring, self-refreshing browser token needs it; token value
-    always out of band; Google-managed encryption with no CMEK, D16), the Cloud Build
+    (with an opt-in variable for per-secret `secretVersionAdder` only if `STY-126`'s live
+    bootstrap test under archived `STY-119` D14 proves an expiring, self-refreshing browser
+    token needs it; token value always out of band; Google-managed encryption with no CMEK,
+    `STY-119` D16), the Cloud Build
     2nd-gen GitHub connection and repo link in `europe-west2` (1st gen rejected), the
     `infra-apply` trigger, the `policy-check` trigger with its build config loaded inline
     from a file under `infra/bootstrap/` (never read from `main`, D32) plus a
@@ -71,20 +72,22 @@ proofs follow in `STY-126`.
     `postgres:18@sha256:...`;
   - defines the ephemeral four-container Gen2 Cloud Run v2 `dev` service
     (`EXECUTION_ENVIRONMENT_GEN2`, `cpu_idle = true`, `startup_cpu_boost = true`, scale to
-    zero, max 1 instance, `2 vCPU / 2 GiB` initial total: `postgres` 768 MiB with
-    `empty_dir` `MEMORY` `256Mi` & `tcp_socket` probe -> `dev-oidc` 512 MiB with `/health`
-    `period = 2s, failure_threshold = 60` -> `app` 512 MiB running `STY-118`'s image with
-    `command`/`args` override, `ROADMAPS_ENV=dev`, `/ready` probes passing explicit
-    `httpHeaders` `Host` per `STY-118` D2 -> `ingress` 256 MiB port `8080`;
-    `iap_enabled = true`, `invoker_iam_disabled = false`, `ignore_changes` on container
-    images);
+    zero, max 1 instance, `2 vCPU / 2 GiB` initial total: `postgres` 768 MiB listening on
+    `127.0.0.1:5432` only with `empty_dir` `MEMORY` `256Mi` & `tcp_socket` probe ->
+    `dev-oidc` 512 MiB with `/health` `period = 2s, failure_threshold = 60` -> `app` 512 MiB
+    running `STY-118`'s image with `command`/`args` override, `ROADMAPS_ENV=dev`, `/ready`
+    probes passing explicit `httpHeaders` `Host` per `STY-118` D2 -> `ingress` 256 MiB port
+    `8080`; `iap_enabled = true`, `invoker_iam_disabled = false`, `ignore_changes` on
+    container images, initializing `app`, `dev-oidc` and `ingress` to a pinned non-serving
+    placeholder image until `STY-126`'s first verified `deploy-dev` replaces them so the
+    first `infra-apply` succeeds without deploying unverified API or mock code);
   - grants `roles/iap.httpsResourceAccessor` on `dev` strictly to `wales.nhs.uk` accounts
-    from `.tfvars` plus the single `dev-app-deployer` SA exception (D28), and
+    from `.tfvars` plus the single `dev-app-deployer` SA exception (`STY-119` D28), and
     `roles/run.invoker` to IAP's service agent alone;
   - defines `build-prod`, `build-dev-tools` and `deploy-dev` triggers and Pub/Sub wiring
     (no PR triggers, every GitHub push trigger pinned to `^main$`, no `includedFiles`
-    filters on join triggers) and enforces the locked `infra-apply` older-commit refusal
-    inside state.
+    filters on join triggers) and runs `infra-apply` with `-lock-timeout` enforcing the
+    older-commit refusal inside the locked apply (`STY-119` D21).
 - **Cloud Build pipeline configs & verification scripts (`infra/cloudbuild/`,
   `infra/bootstrap/`)** (`STY-119` D18, D21, D22, D27, D28, D31, D32):
   - `infra-apply`, `build-prod` (runs `STY-118`'s shared proof script, publishes only the
@@ -132,12 +135,16 @@ proofs follow in `STY-126`.
   `policy-check` config, and unit tests for the DSSE SLSA verifier and `policy-check`
   evaluator.
 - **Hosting runbook (`docs/operations/google-cloud-hosting.md`)**: complete step-by-step
-  instructions for `infra/bootstrap/`, repo-scoped GitHub App install, D14 browser-flow vs
-  classic PAT test, D15 bot `Read`/no-role check, org-admin IAM Deny policy and
-  out-of-band ancestor-binding check (at bootstrap and folder moves), guard alerts and
-  failed `policy-check` operator response, cold-start calibration, reaching `dev` through
-  IAP, and `dev`'s ephemeral/no-real-data rules (marking steps awaiting `STY-126`'s first
-  live run).
+  instructions for `infra/bootstrap/`, installing the repo-scoped GitHub App and taking
+  its installation ID out of band, `STY-119` D14 browser-flow vs classic PAT test,
+  `STY-119` D15 bot `Read`/no-role check, naming by role who may write the private IAP
+  list in the config bucket (`STY-119` D13), org-admin IAM Deny policy and out-of-band
+  ancestor-binding check (at bootstrap and folder moves), guard alerts and the operator
+  response action for a failed `policy-check` alert (remove/revert the bad binding or
+  scale `dev` to zero), noting that a Dependabot bump to a step image used by
+  `policy-check` requires an operator bootstrap re-apply (`STY-119` D31), cold-start
+  calibration, reaching `dev` through IAP, and `dev`'s ephemeral/no-real-data rules
+  (marking steps awaiting `STY-126`'s first live run).
 
 ## Acceptance criteria
 
@@ -170,8 +177,9 @@ Build verification scripts
 fixtures and test keypairs
 **Then** the shared Cloud Run module accepts no extra containers, `dev` binds no
 `allUsers`/`allAuthenticatedUsers` or PR triggers, `dev-prod-builder` holds no deploy or
-`serviceAccountUser` rights, `dev-app-deployer` holds `artifactregistry.reader` only and
-`serviceAccountUser` on `dev-runtime` alone, and `dev-infra-apply` holds none of
+`serviceAccountUser` rights, `dev-app-deployer` holds `roles/artifactregistry.reader`
+only (never `artifactregistry.writer`), Cloud Run deploy rights on the `dev` service and
+`roles/iam.serviceAccountUser` on `dev-runtime` alone, and `dev-infra-apply` holds none of
 `projectIamAdmin`, `serviceAccountAdmin`, `connectionAdmin` or `denyAdmin`
 **And** `policy-check`'s evaluator rejects any extra IAP binding at `iap_web`,
 `iap_web/cloud_run-<region>` or service level, any extra `run.invoker`/signing/impersonation
@@ -179,8 +187,10 @@ binding, any Google/Entra env var, non-loopback DB, `invoker_iam_disabled = true
 unreadable policy
 **And** the DSSE SLSA v1.0 verifier accepts a validly signed `refs/heads/main` payload
 matching the pinned key and rejects a missing/unpinned key (failing closed until `STY-126`
-pins the real `europe-west2` key), a tampered signature, an untrusted `keyid`, or any
-mismatched repository, ref, build config path, `triggerUri`, substitution or `gitCommit`.
+pins the real `europe-west2` key), a tampered signature, an envelope signed by any key
+other than the pinned verifying key (ignoring the envelope's `keyid`, per `STY-119` D18),
+or any mismatched repository, ref, build config path, `triggerUri`, substitution or
+`gitCommit`.
 
 ## Tests
 

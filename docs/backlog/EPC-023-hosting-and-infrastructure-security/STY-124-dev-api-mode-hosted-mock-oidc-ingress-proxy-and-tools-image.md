@@ -97,7 +97,9 @@ or any cookie but the API's own auth cookies
 ### S2: The `dev` tools image runs `dev_start` and `dev_ingress` beside the unchanged production image (`STY-119` D7, D19, D20, D29)
 
 **Given** the built `dev` tools image and the unchanged `STY-118` production image running
-beside a local PostgreSQL 18 instance
+beside a local PostgreSQL 18 instance, with a Cloud Run marker (e.g. `K_SERVICE`) set
+beside `ROADMAPS_ENV=dev` on `dev-oidc` and `app` (matching hosted `dev` so `Settings.admits_mock`
+admits the loopback mock without weakening S1's off-Cloud-Run production rule)
 **When** `tools.dev_start` boots, migrates, seeds and execs hosted `tools.mock_oidc`, and
 `tools.dev_ingress` fronts the production container (`ROADMAPS_ENV=dev`, loopback DB and
 mock)
@@ -121,9 +123,11 @@ mock)
   body streaming, redirect pass-through, `404` routes).
 - **Container & CI proof for S2**: build the `dev` tools image in GitHub Actions
   (`container-verify`, wired into `ci-result`), verify non-root UID, run `dev_start` +
-  `dev_ingress` + `STY-118`'s production image against local Postgres asserting `/health`,
-  `/ready`, IAP header/cookie stripping, `/__dev-oidc/authorize` sign-in redirect and
-  `404`s on blocked mock paths, and re-verify `STY-118` S3 on the production image.
+  `dev_ingress` + `STY-118`'s production image against local Postgres with `ROADMAPS_ENV=dev`
+  and a Cloud Run marker (e.g. `K_SERVICE`) set on `dev-oidc` and `app`, asserting
+  `/health`, `/ready`, IAP header/cookie stripping, `/__dev-oidc/authorize` sign-in
+  redirect and `404`s on blocked mock paths, and re-verify `STY-118` S3 on the production
+  image.
 
 ## Decisions
 

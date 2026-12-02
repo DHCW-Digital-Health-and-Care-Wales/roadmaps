@@ -22,7 +22,7 @@ do not search unrelated personal sessions or secrets. For orchestrated work,
 read the run summary and collection rules in
 `.agents/skills/orchestrate/references/run-summary.md`. Inspect currently
 available reviews/comments on the primary PR, including bot findings; record
-actionable unresolved findings in the owning backlog. This is a snapshot, not
+unresolved findings in the owning backlog as `docs/AGENTS.md` sets. This is a snapshot, not
 a promise to monitor indefinitely for later findings.
 Trace each piece of friction to its cause, checking these categories:
 
@@ -73,16 +73,12 @@ Trace each piece of friction to its cause, checking these categories:
   remove them, and give the measurements behind each finding.
 
 Implement every justified improvement that fits one coherent PR, sized to
-what the slip cost. A slip that an existing check or review caught the first
-time it happened is already handled: report it as a no-op. A new check, guard
-or helper answers a slip that reached the default branch or recurred. Record
-larger or unrelated work you recommend doing in the owning backlog using
-`docs/AGENTS.md`, as a chore (Status `Proposed`); do not start an unbounded
-cleanup. A proposal beyond the retro's scope that the owner has not accepted
-becomes a record with Status `Needs grilling` instead. A gap nothing has hit,
-which you recommend leaving, stays in the comment or PR body that names it.
-Add a measurement to an open record only when it could change that record's
-recommended answer.
+what the slip cost: a slip that an existing check or the delivery's own review
+rounds caught the first time is a no-op, and a new check, guard or helper
+answers one that escaped them or recurred. Record larger or unrelated work in
+the owning backlog as `docs/AGENTS.md` sets; do not start an unbounded cleanup.
+Add a measurement only to an unanswered question, and only when it could
+change its recommended answer.
 
 ## Deliver separately
 

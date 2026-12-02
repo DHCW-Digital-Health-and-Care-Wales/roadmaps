@@ -203,8 +203,8 @@ pass.
   - otherwise _decline_ with a one-line reason, on its thread where one
     exists and else in the PR body's Review record: no realistic trigger in
     this repository, belongs to a later feature, or the cost exceeds the
-    impact. A decline with a cost the owner may want to pay later also gets a
-    chore record (`docs/backlog/chores/`, Status `Proposed`) in the same PR.
+    impact. A decline that `docs/AGENTS.md` sends to the backlog gets its
+    chore record in the same PR.
 
   Fix a must-fix or should-fix that is in scope and easily reversed (a
   one-commit revert with no external effect), rerun the affected checks and

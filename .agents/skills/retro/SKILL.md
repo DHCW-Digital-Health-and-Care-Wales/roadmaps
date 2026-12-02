@@ -22,8 +22,8 @@ do not search unrelated personal sessions or secrets. For orchestrated work,
 read the run summary and collection rules in
 `.agents/skills/orchestrate/references/run-summary.md`. Inspect currently
 available reviews/comments on the primary PR, including bot findings; record
-actionable unresolved findings in the owning backlog as `docs/AGENTS.md` sets. This is a snapshot, not
-a promise to monitor indefinitely for later findings.
+actionable unresolved findings in the owning backlog as `docs/AGENTS.md` sets.
+This is a snapshot, not a promise to monitor indefinitely for later findings.
 Trace each piece of friction to its cause, checking these categories:
 
 - **Navigation**: did finding the right file take long? Is there a hidden

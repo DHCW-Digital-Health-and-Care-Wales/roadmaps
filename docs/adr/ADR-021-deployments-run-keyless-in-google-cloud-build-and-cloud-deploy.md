@@ -2,10 +2,14 @@
 
 - Status: Accepted — owner, 2026-12-01 (Cloud Build, Cloud Deploy and Terraform over
   GitHub Actions Workload Identity Federation; who approves, `pre-prod` and `dev` access)
-  and 2026-12-02 (an ephemeral `dev` and where the edge is first proven), recorded at the
-  owner's request in EPC-023's planning; how the approver's account is kept from agent
-  sessions (`STY-121` D2) confirmed by the owner on 2026-12-02
-- Date: 2026-12-01
+  and 2026-12-02 (an ephemeral `dev`, where the edge is first proven, and `STY-119`
+  grilling amendments), recorded at the owner's request in EPC-023's planning; how the
+  approver's account is kept from agent sessions (`STY-121` D2) confirmed by the owner on
+  2026-12-02
+- Date: 2026-12-01 (amended in `STY-119`, 2026-12-02: Cloud Build repositories 2nd gen with
+  1st gen rejected, no CMEK across all environments, no PR `terraform plan` comments,
+  bootstrap-vs-`dev` IAM boundary, parallel per-commit triggers with overlapping-merge
+  guards, and project-scoped inline `policy-check`)
 
 ## Context
 
@@ -43,17 +47,70 @@ chose to release.
   - GitHub Actions Workload Identity Federation: denied by the organisation policy, and an
     exception would put a cloud credential in the CI that runs on pull requests.
   - A service account key stored as a GitHub secret: a long-lived static credential.
+  - **Cloud Build repositories 1st gen** (`STY-119` grilling, 2026-12-02): its authorisation
+    mints a GitHub user token ("act on your behalf") that Google holds out of our sight;
+    2nd gen stores the token in Secret Manager inside our project, where we control IAM,
+    IAM Deny policies, audit logs and read alerts.
+  - **Customer-managed Cloud KMS keys (CMEK)** (`STY-119` D16, `STY-121` D4): Google-managed
+    encryption covers encryption at rest across `dev`, `pre-prod` and `prod` without
+    non-destroyable KMS key-lifecycle and key-IAM lock-out overhead (superseding the earlier
+    data-protection CMEK deferral).
+  - **Pull-request `terraform plan` comments** (`STY-119` D23): incompatible with zero GCP
+    credentials in GitHub Actions, no Cloud Build PR triggers, and public-repository
+    hygiene (live plans expose project IDs, SA emails, `run.app` URLs and IAP user emails).
 
 The controls that carry this out (separate build and deploy identities, the provenance
 check, the approval account kept out of agents' reach, the GitHub connection's token)
 are EPC-023's stories: `STY-119` for `dev`, `STY-120` for the edge, `STY-121` for
 `pre-prod` and `prod`.
 
+### STY-119 amendments
+
+From the owner's `STY-119` grilling and Round 1 security-review follow-up (2026-12-02,
+`STY-119` D14–D32); the rest of _Decision_ stands.
+
+- **Cloud Build repositories 2nd gen in `europe-west2`**: the connection and every trigger
+  live in `europe-west2`. Installing the Cloud Build GitHub App (scoped solely to this
+  repository) and creating the token stay out of band of Terraform (never in `secret_data`
+  or Terraform state). The console/`gcloud` browser flow is tested once at bootstrap as the
+  bot account and adopted only if narrower than a classic `repo` PAT, expiring and
+  self-refreshing, and functional after revoking `secretmanager.admin` to per-secret
+  `secretAccessor` (plus `secretVersionAdder` only if refresh needs it; returning to the
+  owner if non-expiring); otherwise the out-of-band classic PAT stands (`STY-119` D14).
+- **Bootstrap owns identities and guardrails**: `infra/bootstrap/` (with its own state
+  bucket) owns user-managed SAs, project-level SA roles, SA-level `actAs`/self-sign grants,
+  Secret Manager/Cloud Build/GCS Data Access audit configs, the `infra-apply` trigger, the
+  inline `policy-check` trigger (loaded from `infra/bootstrap/`, never read from `main`),
+  and the five guard alerts, while `infra/envs/dev/` holds only resource-level
+  infrastructure — so `dev`'s automated `infra-apply` SA holds neither `projectIamAdmin`,
+  `serviceAccountAdmin`, `connectionAdmin` nor `denyAdmin`. Where DHCW permits deny
+  policies, DHCW's organisation administrators apply the project-level IAM Deny policy on
+  `dev` (`STY-119` D17, D26, D32).
+- **Project-scoped `policy-check`, out-of-band ancestor check**: `policy-check` stays
+  strictly inside `dev` (zero folder/org IAM read on any `dev` SA), while DHCW's
+  organisation administrators verify ancestor folder/org IAM bindings out of band at
+  bootstrap and whenever `dev` moves folder (`STY-119` D32).
+- **`dev` builds and checks run in parallel per commit**: three independent `^main$` push
+  triggers (`infra-apply`, `build-prod` and `build-dev-tools`) run on the same commit SHA
+  (`infra-apply` with `-lock-timeout` and an in-lock older-commit guard), `policy-check`
+  runs post-apply on every terminal `infra-apply` status plus a bootstrap-owned schedule,
+  and `deploy-dev` re-reads all four builds (`infra-apply`, `policy-check`, `build-prod`
+  and `build-dev-tools`) directly from the Cloud Build API, deploys only the newest
+  `^main$` descendant commit (conditional on Cloud Run v2 `etag` or post-update check), and
+  verifies each digest's SLSA v1.0 DSSE signature against a verifying public key pinned in
+  the repository (never resolved from the envelope's `keyid`) and asserts fields from that
+  same verified payload before updating `dev` (`STY-119` D18, D21, D27).
+
 ## Consequences
 
-- The Cloud Build GitHub connection holds one stored credential, a classic GitHub token,
-  bounded in EPC-023's Design. Cloud Build reports the `dev` project ID and trigger name
-  on the repository's public checks, which the owner accepted (`STY-119` D6).
+- The Cloud Build 2nd-gen GitHub connection holds one stored credential (an expiring,
+  self-refreshing App-issued token via the browser flow if proven narrower at bootstrap,
+  else a classic GitHub token), bounded in EPC-023's Design and `STY-119` (D14–D17). Cloud
+  Build reports the `dev` project ID and trigger name on the repository's public checks,
+  which the owner accepted (`STY-119` D6).
+- Rejecting CMEK accepts Google-managed encryption keys across `dev`, `pre-prod` and `prod`
+  (`STY-119` D16, `STY-121` D4); DHCW's org-level controls and per-secret IAM carry key
+  access control.
 - The owner both merges and approves, so the approval account's separation from agent
   sessions is the control (`STY-121` D2).
 - `pre-prod` carries production's cost and controls. It waits for Phase 1 sign-off

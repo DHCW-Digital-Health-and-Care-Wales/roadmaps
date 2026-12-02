@@ -72,16 +72,18 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - The promotion step and both stacks refuse `ROADMAPS_ENV` other than `production` or
   unset, `ROADMAPS_LOCAL_MOCK_OIDC_URL`, and more than one container in `pre-prod` and
   `prod` (ADR-018 _EPC-023 amendments_; the Terraform check starts in `STY-120`).
-- Enforced SLSA provenance verification by a step of our own in the higher-trust project,
-  since Binary Authorization on Cloud Run offers attestor rules only and `slsa-verifier`
-  checks only source and builder for Cloud Build: it checks the signature and builder, then
-  asserts `buildConfigSource.repository` (`DHCW-Digital-Health-and-Care-Wales/roadmaps`),
-  `ref` (`refs/heads/main`), `path` (the repo-tracked `cloudbuild.yaml`, refusing inline
-  build configs), `triggerUri`, an allow-list of substitutions, that the subject is the
-  production image's repository and name (so the `dev` tools image from the same build is
-  refused) and that the commit is an ancestor of `main`; Binary Authorization, if used, enforces a custom attestor only that
-  step signs. Proven by refusing a manual `--sha` trigger run, an inline-config build and
-  the `dev` tools image's digest.
+- Enforced SLSA v1.0 provenance verification by a step of our own in the higher-trust
+  project (verifying the DSSE signature against a verifying public key pinned in this
+  repository — never resolved from the envelope's `keyid` and never relying on archived
+  `slsa-verifier`, `STY-119` D18): it checks the signature and builder, then asserts from
+  that same verified payload `buildConfigSource.repository`
+  (`DHCW-Digital-Health-and-Care-Wales/roadmaps`), `ref` (`refs/heads/main`), `path` (the
+  repo-tracked `cloudbuild.yaml`, refusing inline build configs), `triggerUri`, an
+  allow-list of substitutions, that the subject is the production image's repository and
+  name (so the `dev` tools image, built by its own trigger per `STY-119` D21, is refused)
+  and that the commit is an ancestor of `main`; Binary Authorization, if used, enforces a
+  custom attestor only that step signs. Proven by refusing a manual `--sha` trigger run, an
+  inline-config build and the `dev` tools image's digest.
   It runs before promoting any immutable image digest into `pre-prod` or `prod`, then
   `api:migrate` runs per target environment before traffic shifts, behind the independent
   GCP IAM approval gate before every environment holding real data.
@@ -91,9 +93,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   API runtime SA; `gcp-sa-cloudbuild` never holds `roles/secretmanager.admin`), Data Access
   audit logs on and rotation runbook documented.
 - Cloud SQL PostgreSQL 18 UK backups and point-in-time recovery verified in `europe-west2`
-  (ADR-015), customer-managed encryption key decision aligned with the data protection
-  assessment, and a documented restore drill (since restore bypasses history immutability
-  triggers).
+  (ADR-015), Google-managed encryption with no CMEK (D4), and a documented restore drill
+  (since restore bypasses history immutability triggers).
 - Set `constraints/iam.disableServiceAccountKeyCreation` and UK-only
   `constraints/gcp.resourceLocations` at project level on `dev`, `pre-prod` and `prod`,
   whatever is inherited, plus budget alerts
@@ -117,3 +118,6 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **D3** (owner, 2026-12-01): `pre-prod` mirrors `prod`, real data and DHCW Google
   Workspace sign-in included, behind the same edge, gate and Phase 1 sign-off; the local
   mock provider is never admitted outside `dev` (ADR-018 _EPC-023 amendments_).
+- **D4** (owner, 2026-12-02, `STY-119` grilling Q3): no customer-managed Cloud KMS keys
+  (CMEK) anywhere; use Google-managed encryption across `dev`, `pre-prod` and `prod`
+  (`STY-119` D16, ADR-021 _STY-119 amendments_).

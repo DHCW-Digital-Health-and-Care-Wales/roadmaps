@@ -1,13 +1,14 @@
 # EPC-023: Hosting and infrastructure security — the protections that live outside the code
 
 - **Status**: Needs grilling — Cloud Build + Cloud Deploy + Terraform chosen over GitHub
-  Actions WIF after GCP organisation-policy audit (owner, 2026-12-01); remaining owner
-  decisions below block grilling `STY-118` and `STY-119` to `Proposed`
-- **Progress**: 0 of 5 terminal; next selectable: none (blocked on grilling `STY-118` and
-  `STY-119`, plus owner-recorded DHCW cyber security Phase 1 sign-off in
+  Actions WIF after GCP organisation-policy audit (owner, 2026-12-01); `STY-119` grilled to
+  `Proposed` (2026-12-02); `STY-118` Q2 and remaining `STY-120`–`STY-122` owner decisions
+  below stay open
+- **Progress**: 0 of 5 terminal; next selectable: none (`STY-119` is `Proposed` but waits on
+  `STY-118`, which still needs Q2; owner-recorded DHCW cyber security Phase 1 sign-off in
   [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §7
-  before any hosted API deployment or Google Workspace client, except isolated fake-data
-  `dev` (ADR-018 _EPC-023 amendments_), and Phase 2 sign-off before any hosted Entra
+  gates any hosted API deployment or Google Workspace client, except isolated fake-data
+  `dev` (ADR-018 _EPC-023 amendments_), and Phase 2 sign-off gates any hosted Entra
   registration or credential)
 - **Binding ADRs**: ADR-021, ADR-015, ADR-016, ADR-017, ADR-018, ADR-019, ADR-020, ADR-007
 
@@ -172,14 +173,19 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      resets on every cold start, restart and deploy, and it holds no Cloud SQL, VPC or
      migration job. It has **no public endpoint**: developers reach it through IAP, whose
      accessor role (`roles/iap.httpsResourceAccessor`) only NHS Wales (`wales.nhs.uk`)
-     Workspace accounts hold, while IAP's service agent alone holds `roles/run.invoker`.
-     `allowedPolicyMemberDomains` bars granting access to anyone else (F4); the `dev` stack
-     also keeps the invoker check on (`invoker_iam_disabled = false`, with
-     `constraints/run.managed.requireInvokerIam` enforced like the other constraints,
-     Design 2), binds no `allUsers` or `allAuthenticatedUsers`, and a check reading the
-     effective IAP and invoker policies fails the change otherwise (`STY-119` S3). That
-     identity rule is the control: `dev` needs no network restriction such as
-     internal-only ingress (`STY-119` D2).
+     Workspace accounts hold (plus the single `dev-app-deployer` SA exception for the
+     post-deploy smoke check, `STY-119` D28), while IAP's service agent alone holds
+     `roles/run.invoker`. `allowedPolicyMemberDomains` bars new grants to anyone outside
+     the organisation (F4); the `dev` stack also keeps the invoker check on
+     (`invoker_iam_disabled = false`, with `constraints/run.managed.requireInvokerIam`
+     enforced like the other constraints, Design 2) and binds no `allUsers` or
+     `allAuthenticatedUsers`. A bootstrap-owned inline `policy-check` verifies `dev`'s
+     project IAM, all three IAP levels, SA signing/impersonation bindings and effective org
+     policies post-apply (failing closed, blocking deploy and firing a guard alert), while
+     DHCW's organisation administrators verify folder/organisation ancestor bindings out of
+     band at bootstrap and on folder moves (`STY-119` S3, D27, D30, D32). That identity
+     rule is the control: `dev` needs no network restriction such as internal-only ingress
+     (`STY-119` D2).
    - **`pre-prod`**: mirrors `prod` (`STY-121` D3): real data and DHCW Google Workspace
      sign-in behind the custom domain, HTTPS Load Balancer and Cloud Armor (ADR-020), gated
      on Phase 1 cyber security sign-off; receives immutable, provenance-verified image
@@ -196,31 +202,35 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      pushes to `^main$` (protected by `main`'s branch ruleset), connected through Cloud
      Build Repositories (2nd gen) with the Google Cloud Build GitHub App scoped solely to
      this repository (`DHCW-Digital-Health-and-Care-Wales/roadmaps`).
-   - **Two-stage separated build and deploy triggers & Artifact Registry integrity**:
+   - **Separated build, policy-check and deploy stages & Artifact Registry integrity**:
      because Cloud Build attaches a single build-level `serviceAccount` and publishes
      top-level `images:` with `VERIFIED` SLSA provenance only after all `steps:` exit,
-     `dev` splits build and deploy into separate stages (after a `dev`-only infra-apply SA
-     runs `terraform apply` for `dev`, `STY-119` D5):
-     1. **Build trigger** (`^main$` GitHub push, running as a dedicated **builder SA**
-        with zero Cloud Run/deploy or `serviceAccountUser` rights): builds the production
-        image and then the `dev` tools image, runs the image security proofs and exits
-        with both in top-level `images:` and `options.requestedVerifyOption: VERIFIED` so
-        Cloud Build pushes both immutable digests with signed SLSA provenance into
-        Artifact Registry repositories configured with `--immutable-tags` where only the
-        `^main$` builder SA holds `roles/artifactregistry.writer`.
-     2. **Deploy stage** (running as a separate **app-deployer SA** holding
-        `roles/artifactregistry.reader` only — never `artifactregistry.writer` — plus Cloud
-        Run deploy rights on the `dev` service, read access to the image's provenance
-        (`roles/containeranalysis.occurrences.viewer`) and `roles/iam.serviceAccountUser`
-        on the `dev` runtime SA alone, never project-wide): triggered after build completion
-        (e.g. a Cloud Build Pub/Sub trigger on `cloud-builds` filtered strictly to
-        `status == SUCCESS` and the `^main$` build trigger ID using a Terraform-managed
-        deploy config, or Cloud Deploy targeting `dev`) to deploy both immutable digests,
-        taken from the verified build's results. A trigger ID does not prove the ref,
-        since a manual trigger run can take any `--branch`, `--sha` or `--tag`, so the stage
-        first checks that each digest's provenance names this repository,
-        `refs/heads/main` and the repo-tracked build config, refusing either on a
-        mismatch. In `pre-prod` and `prod`, the deployer's
+     `dev` runs three independent `^main$` push triggers on the exact same commit SHA
+     (`infra-apply`, `build-prod` under `dev-prod-builder` SA, and `build-dev-tools` under
+     `dev-tools-builder` SA; `STY-119` D21), followed by `policy-check` (on every terminal
+     `infra-apply` status plus a bootstrap-owned schedule, as dedicated read-only
+     `dev-policy-checker` SA; `STY-119` D27, D32) and `deploy-dev` (`dev-app-deployer` SA):
+     1. **`build-prod` & `build-dev-tools` triggers** (`^main$` GitHub push, each under its
+        own builder SA with zero Cloud Run/deploy or `serviceAccountUser` rights): `build-prod`
+        builds only the production image, runs `STY-118`'s image security proofs, and exits
+        with `options.requestedVerifyOption: VERIFIED` so Cloud Build pushes the immutable
+        digest with canonical GitHub push SLSA v1.0 provenance into an `--immutable-tags`
+        Artifact Registry repository writable only by `dev-prod-builder`; `build-dev-tools`
+        publishes the `dev` tools image separately into its own immutable `dev`-only repo.
+     2. **`deploy-dev` stage** (`dev-app-deployer` SA holding `roles/artifactregistry.reader`
+        only — never `artifactregistry.writer` — plus Cloud Run update rights on `dev`,
+        provenance read access and `roles/iam.serviceAccountUser` on `dev-runtime` SA
+        alone): woken by `cloud-builds` Pub/Sub (filtered to `status == SUCCESS` on
+        upstream trigger names), re-reads `infra-apply`, `policy-check`, `build-prod` and
+        `build-dev-tools` directly from the Cloud Build API for the same `COMMIT_SHA`
+        (deploying only the newest `^main$` descendant commit, exiting superseded
+        otherwise), verifies each digest's SLSA v1.0 DSSE signature against a verifying
+        public key pinned in the repository (never resolved from the envelope's `keyid`)
+        and asserts repository, `refs/heads/main`, repo-tracked build config path,
+        `triggerUri`, substitution allow-list and matching `gitCommit` from that same
+        verified payload (`STY-119` D18, D21, D27), updates `dev` via
+        `gcloud run services update --container=… --image=…` (`STY-119` D22), and runs an
+        IAP smoke check (`STY-119` D28). In `pre-prod` and `prod`, the deployer's
         `serviceAccountUser` covers the API runtime and migration SAs only, never the
         platform or purge SAs, and the `api:migrate` Cloud Run job runs before traffic
         shifts.
@@ -234,13 +244,15 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      the `pre-prod`/`prod` builder and Artifact Registry to remove `dev` from the `prod`
      build trust chain).
    - **Provenance verified by a step of our own**: neither Binary Authorization on Cloud
-     Run (attestor rules only) nor `slsa-verifier` (source and builder only, for Cloud
-     Build) checks the ref or build config, so a verification step in the higher-trust
-     project checks the provenance signature and builder, then asserts
-     `buildConfigSource.repository`, `ref` (`refs/heads/main`) and `path` (the repo-tracked
-     `cloudbuild.yaml`, so an inline build config is refused), `triggerUri`, an allow-list
-     of substitutions and that the commit is an ancestor of `main`; Binary Authorization,
-     if used, enforces a custom attestor that only this step signs.
+     Run (attestor rules only) nor `slsa-verifier` (archived, and source/builder only for
+     Cloud Build) checks the ref or build config, so a verification step in the
+     higher-trust project verifies the SLSA v1.0 DSSE signature against a verifying public
+     key pinned in the repository (never resolved from the envelope's `keyid`), then
+     asserts from that same verified payload `buildConfigSource.repository`, `ref`
+     (`refs/heads/main`) and `path` (the repo-tracked `cloudbuild.yaml`, so an inline build
+     config is refused), `triggerUri`, an allow-list of substitutions and that the commit
+     is an ancestor of `main`; Binary Authorization, if used, enforces a custom attestor
+     that only this step signs.
    - **An independent approval gate before every environment holding real data**, `pre-prod`
      included and in every promotion topology: the approver is the owner (`STY-121` D1),
      approving only from a Google account no agent session can reach (`STY-121` D2); no
@@ -251,19 +263,29 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      runtime, migration or infra-apply SA, direct Cloud Run deploy, or requesting and
      approving its own just-in-time grant); and any change to an approval setting or its
      IAM raises an alert.
-   - **The GitHub connection's token**: the programmatic (`gcloud`/Terraform) connection
-     flow stores a classic GitHub personal access token (`repo`, `read:user`, `read:org`;
-     Cloud Build does not take fine-grained tokens), and `repo` is full access to the
-     repository, so it is bounded: a robot account, never a person's own, holding the least
-     repository role that keeps the connection working (proven at bootstrap), at most
-     Read once linked (anything higher returns to the owner as a named residual risk, since
-     an Admin could edit the ruleset), never a ruleset bypass actor and on no other
-     repository; custody of its password, 2FA and
-     recovery named; the token given an expiry and a rotation runbook; its value created
-     out of band, never in Terraform state; `gcp-sa-cloudbuild` granted only per-secret
-     `roles/secretmanager.secretAccessor` on that secret, never `roles/secretmanager.admin`;
-     the runbook naming who can read or re-bind it; Secret Manager Data Access audit logs
-     on from `STY-119`, with an alert on any read of the secret outside Cloud Build.
+   - **The GitHub connection's token** (Cloud Build 2nd gen in `europe-west2`; 1st gen
+     rejected, ADR-021 _STY-119 amendments_): the console/`gcloud` browser flow is tested
+     once at bootstrap as a robot account and adopted only if its App-issued token is
+     narrower than a classic `repo` PAT, expiring and self-refreshing, and keeps working
+     after revoking project-wide `secretmanager.admin` to per-secret `secretAccessor` (plus
+     `secretVersionAdder` only if refresh needs it; returning to the owner if non-expiring);
+     otherwise the programmatic flow stores a classic personal access token (`repo`,
+     `read:user`, `read:org`; Cloud Build does not take fine-grained tokens) with an expiry
+     and rotation runbook (`STY-119` D14). Either way, the robot account holds at most
+     `Read` after linking (testing no explicit collaborator role on this public repo at
+     bootstrap; anything higher returns to the owner as a named residual risk, since an
+     Admin could edit the ruleset), is never a ruleset bypass actor and is on no other
+     repository (`STY-119` D15); custody of its password, 2FA and recovery is named; the
+     token value is created out of band, never in Terraform state; Google-managed encryption
+     is used (no CMEK anywhere, `STY-119` D16); `gcp-sa-cloudbuild` holds only per-secret
+     `roles/secretmanager.secretAccessor` (plus `secretVersionAdder` only if browser refresh
+     needs it); where DHCW permits deny policies, DHCW's organisation administrators apply a
+     project-level IAM Deny policy blocking `secretmanager.googleapis.com/versions.access`
+     (and `accessReadWriteToken` if accepted) for everyone else (`STY-119` D17); and Secret
+     Manager + Cloud Build Data Access audit logs plus bootstrap-owned log-match guard
+     alerts catch allowed and denied secret reads outside Cloud Build, Cloud Build
+     token-access calls, secret IAM changes, deny-policy changes and failed `policy-check`
+     runs (`STY-119` D26, D30).
    - **Zero service account keys**: every identity is an explicit user-managed Service
      Account inside its own project (F2), and
      `constraints/iam.disableServiceAccountKeyCreation` plus UK-only
@@ -294,8 +316,10 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
    - Multi-stage minimal non-root image carrying both the API and the editor's production
      build (ADR-020), scanned with SBOM and build provenance attested; base images and Cloud
      Build step images pinned by digest and Terraform providers by a committed lock file,
-     each with an update cooldown, as ADR-007 pins GitHub Actions (Dependabot does not read
-     `cloudbuild.yaml`, so its step images need their own update check).
+     each with a 7-day update cooldown, as ADR-007 pins GitHub Actions (Cloud Build step
+     images live with versioned tags and digests in `infra/cloudbuild/step-images.compose.yaml`
+     for Dependabot `docker-compose`, kept in lockstep with `infra/cloudbuild/*.yaml` and
+     `infra/bootstrap/`'s inline `policy-check` config by CI, `STY-119` D31, D32).
    - Installs without `[dependency-groups].dev`, excludes `apps/api/tools/`, proves
      `import faker`, `import tools.seed` and `import tools.mock_oidc` fail in the built
      image, and runs ADR-018's test proving the image refuses any non-HTTPS or loopback
@@ -364,9 +388,9 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   revision keeps serving; `/ready` is the service's startup and readiness probe.
 - **Backups and restore drill** (`STY-121`): point-in-time recovery in every environment
   holding real data, backups verified in UK location (ADR-015), Data Access audit logs on,
-  request-log access restricted (callback URLs carry OIDC codes), customer-managed key
-  decided with the data protection assessment, and a restore drill run and recorded before
-  go-live and after backup changes.
+  request-log access restricted (callback URLs carry OIDC codes), Google-managed encryption
+  (no CMEK across any environment, `STY-119` D16 / `STY-121` D4), and a restore drill run
+  and recorded before go-live and after backup changes.
 
 ### Operations (`STY-122`)
 

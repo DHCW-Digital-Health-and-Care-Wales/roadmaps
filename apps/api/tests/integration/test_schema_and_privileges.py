@@ -208,6 +208,8 @@ EXPECTED_COMPOSITE_TENANT_FKS = frozenset(
     }
 )
 
+# A SECURITY DEFINER routine added to a set below also joins the threat model's closed list
+# of them (docs/analysis/identity-threat-model.md), which states each one's bounds.
 APP_CALLABLE_HISTORY_ROUTINES = frozenset(
     {
         "open_access_change_set(text,bytea,text,uuid)",

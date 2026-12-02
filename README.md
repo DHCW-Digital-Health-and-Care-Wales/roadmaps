@@ -79,7 +79,7 @@ pnpm api:contract   # regenerate apps/api/openapi.json, then packages/api-types 
 pnpm api:openapi:check  # fail if openapi.json differs from the API's code
 pnpm api-types:check    # fail if packages/api-types differs from openapi.json
 pnpm test           # Vitest, every package, and the API's pytest (starts its database)
-pnpm test:docs      # the Markdown tests alone (links, agent guides)
+pnpm test:docs      # the Markdown tests alone (links, agent guides, backlog status)
 pnpm build          # every app's production build
 ```
 

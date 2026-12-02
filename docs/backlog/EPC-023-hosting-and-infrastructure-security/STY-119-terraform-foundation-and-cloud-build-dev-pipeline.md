@@ -91,8 +91,9 @@ CI-only. Cloud SQL, private networking and the migration job are first built and
      `args = ["--host", "127.0.0.1", "--port", "8000"]` per `STY-118` D7,
      `depends_on = ["dev-oidc"]`, `ROADMAPS_ENV=dev`, `/ready` startup and readiness probe
      passing explicit `httpHeaders` `Host` — verified at bootstrap, falling back to a TCP
-     startup probe rather than widening `ROADMAPS_ALLOWED_HOSTS` if Cloud Run does not
-     honour `Host` override — per `STY-118` D2);
+     startup probe and omitting the HTTP readiness probe while verifying the fallback
+     revision becomes ready and serves traffic, never widening `ROADMAPS_ALLOWED_HOSTS` —
+     per `STY-118` D2);
   4. `ingress` (`256 MiB` limit, from `dev` tools image, port `8080`,
      `depends_on = ["app"]`): small Python/Starlette ASGI reverse proxy in
      `apps/api/tools/dev_ingress/` (`uvicorn` with `access_log=False` + `httpx2`),
@@ -352,7 +353,9 @@ or any cookie but the API's own auth cookies
   (`dev-prod-builder` cannot deploy; `dev-app-deployer` cannot write to AR; `dev-infra-apply`
   cannot read the token secret, edit or run `policy-check`, or delete guard alerts, while
   deleting the `policy-check` trigger fails `deploy-dev` closed and fires alert 5),
-  cold-start timing and peak-memory calibration, post-deploy IAP smoke assertions
+  cold-start timing and peak-memory calibration, `STY-118` D2 probe `Host` header and edge
+  malformed-HTTP verification (or fallback revision readiness proof if `Host` override is
+  unsupported), post-deploy IAP smoke assertions
   (unauthenticated refusal, `/`, `/ready`, sign-in redirect, `404`s), and S6 end to end in
   a browser through IAP.
 

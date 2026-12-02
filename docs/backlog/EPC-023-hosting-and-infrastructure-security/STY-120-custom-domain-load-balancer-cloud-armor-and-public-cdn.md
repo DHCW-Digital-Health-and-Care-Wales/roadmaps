@@ -8,9 +8,10 @@
 - **Area**: Infrastructure
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**: [STY-119](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md) (hard)
-- **Binding ADRs**: ADR-021, ADR-015 Option 2, ADR-016, ADR-017, ADR-020
-- **Suggested model**: Opus — edge security architecture, Cloud Armor rate limits, host
-  routing and CDN invalidation
+- **Binding ADRs**: ADR-021, ADR-015 Option 2, ADR-016, ADR-017 §CHO-049 amendments,
+  ADR-020
+- **Suggested model**: Opus — private Cloud SQL with IAM auth, edge security architecture,
+  Cloud Armor rate limits, host routing and CDN invalidation
 
 ## Summary
 
@@ -20,8 +21,10 @@ real data (`pre-prod` and `prod`): the editor's custom domain with a Google-mana
 host with no default backend (and Cloud Run `*.run.app` addresses disabled), Cloud Armor
 per-address rate limits on sign-in and public-read routes, and Cloud CDN caching with
 invalidation for the public-read host. Creates the `pre-prod` project, holding no real
-data, and proves the edge there first (D1); `STY-121` adds `prod`, promotion and sign-in.
-Leaves `dev` on IAM-protected Cloud Run without a load balancer.
+data, with the first hosted Cloud SQL, private network and migration job (`dev` is
+ephemeral, `STY-119` D7), and proves the edge there first (D1); `STY-121` adds `prod`,
+promotion and sign-in. Leaves `dev` on IAM-protected Cloud Run without a load balancer.
+May split at grilling.
 
 ## Why this is a placeholder
 
@@ -46,8 +49,14 @@ Three external inputs must be confirmed before grilling scenarios:
 
 _Not acceptance criteria — candidate scope to grill once the inputs above settle:_
 
-- `infra/envs/pre-prod/` (bootstrap, network, Cloud SQL and Cloud Run from `STY-119`'s
-  modules, holding no real data) to apply the edge to.
+- `infra/envs/pre-prod/`, holding no real data, with the modules `dev` does not need:
+  a standalone VPC, subnet and Private Service Access (`STY-119` D4); private-IP Cloud SQL
+  PostgreSQL 18 (SSL required, IAM database authentication, `bootstrap.sql` run once
+  under the Cloud SQL administrator, whose holder and audit trail the runbook names, and
+  connector/wait deadlines per ADR-017 _CHO-049 amendments_); the API runtime and
+  migration SAs, whose IAM database logins hold `roadmaps_app` and `roadmaps_migrator`;
+  the `api:migrate` Cloud Run job before each revision takes traffic; and Cloud Run on the
+  VPC.
 - Reusable Terraform edge module (`infra/modules/edge/`): Global External Application Load
   Balancer, Google-managed TLS 1.2+ modern SSL policy, HTTP-to-HTTPS redirect, host-based
   URL map naming only the editor host and public-read host with no default backend, and

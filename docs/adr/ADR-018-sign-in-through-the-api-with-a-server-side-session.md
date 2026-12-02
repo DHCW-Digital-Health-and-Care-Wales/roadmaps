@@ -7,8 +7,8 @@
   Amended by the owner's STY-101 grilling (_STY-101 amendments_), EPC-024 planning and
   STY-102 grilling and review follow-up (_EPC-024 amendments_), STY-103 grilling and
   review follow-up (_STY-103 amendments_), STY-108 grilling (_STY-108 amendments_),
-  STY-106 grilling (_STY-106 amendments_), and the owner's CHO-067 local testing session
-  (_CHO-067 amendments_).
+  STY-106 grilling (_STY-106 amendments_), the owner's CHO-067 local testing session
+  (_CHO-067 amendments_), and EPC-023 planning (_EPC-023 amendments_).
 - Date: 2026-11-21 (amended in STY-101: the log allow-list's codes, local messages;
   amended in EPC-024, 2026-11-25: threat model review gates deployment and real data
   rather than local/dev identity implementation, phased by Google Workspace / Entra and
@@ -449,9 +449,36 @@ holds; the rest stands.
   (CHO-067 D1): it would keep `Secure` locally, at the cost of a trusted local
   certificate.
 
+### EPC-023 amendments
+
+From the owner's EPC-023 planning answers (2026-12-02, `STY-119` D3 and D7). Where these
+bullets refine _EPC-024 amendments_' Phase 1 gate or _STY-106 amendments_' mock rule,
+they hold; the rest stands.
+
+- **Isolated fake-data `dev` may run before Phase 1 sign-off** (`STY-119` D3): amends
+  _EPC-024 amendments_' "any hosted deployment of the API in any environment". The `dev`
+  project (ADR-021) may run the API before Phase 1 only while it holds no real staff
+  identity or other real data, has no Google Workspace or Entra client, and has no public
+  endpoint; a Terraform/CI check enforces each. Real data, the Google Workspace client
+  and `pre-prod`/`prod` stay gated on Phase 1.
+- **The local mock provider runs on Cloud Run in `dev` alone** (`STY-119` D7): amends
+  _STY-106 amendments_' "refused outside `local`/`test` or on Cloud Run".
+  - The API admits the mock only when `ROADMAPS_ENV` is `dev`, a new value that keeps every
+    other production rule, refuses any Google or Entra client setting, and requires the
+    mock's URL to be loopback. With any other value, the mock stays refused whenever a
+    Cloud Run marker is set.
+  - The mock and the seeder ship only in a `dev`-only image, never promoted; the
+    production image still excludes `apps/api/tools/` and runs unchanged beside them as a
+    sidecar, with the mock's sign-in page served on the service's own origin.
+  - `pre-prod` and `prod` refuse `ROADMAPS_ENV=dev` and any container beside the app's
+    (their Terraform and promotion checks).
+  - The mock's accounts are the seeder's fake people, in a database that lives only in
+    that instance's memory.
+
 ## Consequences
 
-- **Accepted risks** (owner, 2026-11-21; 2026-11-25; 2026-11-26, `STY-102` D14, D16):
+- **Accepted risks** (owner, 2026-11-21; 2026-11-25; 2026-11-26, `STY-102` D14, D16;
+  2026-12-02, _EPC-023 amendments_):
   no MFA evidence required on sign-in, for every role; up to 10 hours of access for a
   leaver whose session is open; no step-up on Google; on a shared browser after signing
   out of Google, the last person's Google account remains one click away behind
@@ -463,7 +490,11 @@ holds; the rest stands.
   request logs (single-use, PKCE and confidential-client bound); a Google Workspace outage
   stopping new sign-ins while Google is the sole provider (existing sessions and the
   public read are unaffected); rework risk if cyber security review of STY-102 changes
-  local identity implementation built in parallel.
+  local identity implementation built in parallel; and the production image carrying the
+  setting that admits a loopback mock provider in `dev`, so a real-data environment set
+  to `ROADMAPS_ENV=dev` with a mock beside the app would accept mock sign-ins — reachable
+  only by someone who can already deploy there, and refused by `pre-prod`/`prod`'s
+  Terraform and promotion checks.
 - **ADR-015 is amended** (its _ADR-018 and ADR-019 amendments_):
   - ADR-015 Option 11: an identity is `(issuer, subject)`; only the person attaches one; the
     person (never their last) or a platform operator removes one, never a tenant admin.

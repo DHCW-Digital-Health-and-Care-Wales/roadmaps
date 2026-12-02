@@ -2,8 +2,8 @@
 
 - Status: Accepted — owner, 2026-12-01 (Cloud Build, Cloud Deploy and Terraform over
   GitHub Actions Workload Identity Federation) and 2026-12-02 (who approves, `pre-prod`,
-  `dev` access and where the edge is first proven), recorded at the owner's request in
-  EPC-023's planning
+  `dev` access, an ephemeral `dev` and where the edge is first proven), recorded at the
+  owner's request in EPC-023's planning
 - Date: 2026-12-01
 
 ## Context
@@ -28,7 +28,8 @@ chose to release.
   - `dev` holds fake data only and has no public endpoint: only NHS Wales
     (`wales.nhs.uk`) Workspace accounts granted the Cloud Run invoker role reach it, and
     that identity rule is the control, with no network restriction such as internal-only
-    ingress.
+    ingress. It is ephemeral: one Cloud Run service scaling to zero, its database a
+    sidecar seeded on every start, with mock sign-in (ADR-018 _EPC-023 amendments_).
   - `pre-prod` mirrors `prod`, real data and DHCW Google Workspace sign-in included,
     behind the same edge, approval gate and Phase 1 cyber security sign-off (ADR-018).
   - `prod` is the live service.

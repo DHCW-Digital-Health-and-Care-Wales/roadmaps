@@ -6,8 +6,9 @@
 - **Progress**: 0 of 5 terminal; next selectable: none (blocked on grilling `STY-118` and
   `STY-119`, plus owner-recorded DHCW cyber security Phase 1 sign-off in
   [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §7
-  before any hosted API deployment or Google Workspace client unless amended for isolated
-  fake-data `dev`, and Phase 2 sign-off before any hosted Entra registration or credential)
+  before any hosted API deployment or Google Workspace client, except isolated fake-data
+  `dev` (ADR-018 _EPC-023 amendments_), and Phase 2 sign-off before any hosted Entra
+  registration or credential)
 - **Binding ADRs**: ADR-021, ADR-015, ADR-016, ADR-017, ADR-018, ADR-019, ADR-020, ADR-007
 
 ## Summary
@@ -35,15 +36,8 @@ address for the editor.
 
 ## Owner decisions waiting
 
-- [STY-118 Q1](STY-118-production-container-image-and-api-static-serving.md#open-questions)
-  — How hosted `dev` authenticates; the owner wants mock sign-in there, settled with
-  `STY-119` Q5
 - [STY-118 Q2](STY-118-production-container-image-and-api-static-serving.md#open-questions)
   — ASGI server bad-request header handling and Cloud Run probe `Host` header strategy
-- [STY-119 Q5](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md#open-questions)
-  — How `dev` gets seeded fake data and mock sign-in: an ephemeral, self-contained service
-  (PostgreSQL sidecar seeded on start) or a prod-like one (Cloud SQL with a reset job); the
-  ADR-018 amendment for `STY-119` D3 waits on it
 - [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) — The
   editor's custom domain, who owns its DNS, and DHCW's pattern for public/unauthenticated
   Cloud Run backends under `constraints/iam.allowedPolicyMemberDomains`
@@ -144,8 +138,9 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   external scheduler, hosted Cloud SQL connector/wait deadlines (_CHO-049 amendments_), and
   edge caching/rate limiting for the public read.
 - **ADR-018**: Sign-in through the API with DHCW Google Workspace first, then NHS Wales
-  Entra ID; local mock provider is refused on Cloud Run (`K_SERVICE`, `CLOUD_RUN_JOB`,
-  `CLOUD_RUN_WORKER_POOL`) and excluded from the production image; security events to
+  Entra ID; local mock provider is refused on Cloud Run outside `dev` (`K_SERVICE`,
+  `CLOUD_RUN_JOB`, `CLOUD_RUN_WORKER_POOL`) and excluded from the production image
+  (ADR-018 _EPC-023 amendments_); security events to
   structured stdout logs for 2-year export; retention purges via scheduled jobs; OIDC codes
   in callback URLs reach edge request logs (restricted access); Phase 1/Phase 2 cyber
   sign-off gates in [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
@@ -169,7 +164,13 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 1. **Three separate Google Cloud projects (`dev`, `pre-prod`, `prod`) in `europe-west2`**
    (F1, F5):
    - **`dev`**: fake data only, no real staff personal data (ADR-018, ADR-020), deployed
-     automatically on merge to `main` from a pull request, with **no public endpoint**:
+     automatically on merge to `main` from a pull request, and **ephemeral** (`STY-119`
+     D7): one Cloud Run service scaling to zero and capped at one instance, running the
+     production image beside a PostgreSQL sidecar on in-memory storage that is migrated
+     and seeded on every start, with the mock sign-in provider on the service's own origin
+     (both from a `dev`-only image never promoted; ADR-018 _EPC-023 amendments_). Its data
+     resets on every cold start, restart and deploy, and it holds no Cloud SQL, VPC or
+     migration job. It has **no public endpoint**:
      only NHS Wales (`wales.nhs.uk`) Workspace accounts granted `roles/run.invoker` reach
      it, through GCP IAM (`gcloud run services proxy`) or IAP. `allowedPolicyMemberDomains`
      bars granting access to anyone else (F4); the `dev` stack also keeps the invoker check
@@ -198,27 +199,31 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
    - **Two-stage separated build and deploy triggers & Artifact Registry integrity**:
      because Cloud Build attaches a single build-level `serviceAccount` and publishes
      top-level `images:` with `VERIFIED` SLSA provenance only after all `steps:` exit,
-     `dev` splits into two distinct stages:
+     `dev` splits build and deploy into separate stages (after a `dev`-only infra-apply SA
+     runs `terraform apply` for `dev`, `STY-119` D5):
      1. **Build trigger** (`^main$` GitHub push, running as a dedicated **builder SA**
-        with zero Cloud Run/deploy or `serviceAccountUser` rights): builds the image, runs
+        with zero Cloud Run/deploy or `serviceAccountUser` rights): builds the production
+        image and the `dev` tools image, runs
         the image security proofs and exits with top-level `images:` and
         `options.requestedVerifyOption: VERIFIED` so Cloud Build pushes the immutable
         digest with signed SLSA provenance into an Artifact Registry repository configured
         with `--immutable-tags` where only the `^main$` builder SA holds
         `roles/artifactregistry.writer`.
      2. **Deploy stage** (running as a separate **app-deployer SA** holding
-        `roles/artifactregistry.reader` only — never `artifactregistry.writer` — plus
-        per-resource Cloud Run deploy roles, read access to the image's provenance
-        (`roles/containeranalysis.occurrences.viewer`) and per-SA
-        `roles/iam.serviceAccountUser` strictly on the API runtime and migration SAs, never
-        project-wide and never on the platform or purge SAs): triggered after build
-        completion (e.g. a Cloud Build Pub/Sub trigger on `cloud-builds` filtered strictly
-        to `status == SUCCESS` and the `^main$` build trigger ID using a Terraform-managed
-        deploy config, or Cloud Deploy targeting `dev`) to run the `api:migrate` Cloud Run
-        Job and deploy the exact immutable digest. A trigger ID does not prove the ref, since a manual trigger run
-        can take any `--branch`, `--sha` or `--tag`, so the stage first checks the digest's
-        provenance names this repository, `refs/heads/main` and the repo-tracked build
-        config.
+        `roles/artifactregistry.reader` only — never `artifactregistry.writer` — plus Cloud
+        Run deploy rights on the `dev` service, read access to the image's provenance
+        (`roles/containeranalysis.occurrences.viewer`) and `roles/iam.serviceAccountUser`
+        on the `dev` runtime SA alone, never project-wide): triggered after build completion
+        (e.g. a Cloud Build Pub/Sub trigger on `cloud-builds` filtered strictly to
+        `status == SUCCESS` and the `^main$` build trigger ID using a Terraform-managed
+        deploy config, or Cloud Deploy targeting `dev`) to deploy the exact immutable digest
+        with the tools image from the same commit. A trigger ID does not prove the ref,
+        since a manual trigger run can take any `--branch`, `--sha` or `--tag`, so the stage
+        first checks the digest's provenance names this repository, `refs/heads/main` and
+        the repo-tracked build config. In `pre-prod` and `prod`, the deployer's
+        `serviceAccountUser` covers the API runtime and migration SAs only, never the
+        platform or purge SAs, and the `api:migrate` Cloud Run job runs before traffic
+        shifts.
    - **Service accounts and database logins**: the API runtime, migration, platform and
      purge SAs are user-managed SAs whose IAM database logins are each granted exactly one
      of `bootstrap.sql`'s no-login caller roles (`roadmaps_app`, `roadmaps_migrator`,
@@ -338,7 +343,9 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   redirect URIs only for real environments; authentication context once ADR-018 is amended
   for step-up.
 
-### The database and secrets (`STY-119` and `STY-121`)
+### The database and secrets (`STY-120` and `STY-121`)
+
+`dev` holds no Cloud SQL (`STY-119` D7); `pre-prod` is the first environment with it.
 
 - **Cloud SQL for PostgreSQL 18 on a private IP only** (`europe-west2`, F3), SSL required,
   IAM database authentication so no database password exists, with separate user-managed
@@ -390,17 +397,17 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 - Environment-specific GCP identifiers are supplied at deploy time via Cloud Build trigger
   substitutions, Secret Manager or untracked operator `.tfvars` files.
 - A Cloud Build GitHub trigger reports its project ID and trigger name (and build logs, if
-  enabled) on GitHub's checks, which are public here, and enabling that data sharing cannot
-  be undone: the owner accepted it for `dev` (`STY-119` D6), triggers keep neutral names and build
-  logs are never sent; a GitHub tag or release trigger for `pre-prod`/`prod` (`STY-121`)
-  would publish that project's ID too.
+  enabled) on GitHub's checks, which are public here, and enabling that data sharing
+  cannot be undone: the owner accepted it for `dev` (`STY-119` D6), triggers keep neutral
+  names and build logs are never sent; a GitHub tag or release trigger for
+  `pre-prod`/`prod` (`STY-121`) would publish that project's ID too.
 
 ### Precondition for hosted deployments and cyber sign-off
 
 - **Phase 1 (Google Workspace)** (`ADR-018` _EPC-024 amendments_, `STY-102` D4, D8, D10,
-  D11): no hosted deployment of the API in any environment (non-production included — unless
-  the owner explicitly amends ADR-018 and updates `identity-threat-model.md` §5 `RR-09` and
-  §7, as `STY-119` D3 decides, for an isolated, IAM/IAP-gated fake-data `dev` project), and no Google
+  D11): no hosted deployment of the API in any environment (non-production included,
+  except the isolated fake-data `dev` project, ADR-018 _EPC-023 amendments_, `STY-119` D3),
+  and no Google
   Workspace OAuth client, secret or real data (real staff sign-ins store real personal
   data), may be provisioned or receive traffic until
   [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
@@ -456,8 +463,11 @@ flowchart LR
   static serving locally and in GitHub Actions CI before any GCP resources are provisioned
   (depends on already-delivered `STY-106`, `STY-109` and `STY-117`).
 - **`STY-119` next**: establishes the reusable Terraform modules (`infra/`), one-time
-  bootstrap runbook and Cloud Build `dev` auto-deploy pipeline on merge to `main` (fake data
-  only, IAM/IAP-gated under `allowedPolicyMemberDomains`).
+  bootstrap runbook, Cloud Build pipeline on merge to `main`, and the ephemeral `dev`
+  environment with seeded fake data and mock sign-in (IAM/IAP-gated under
+  `allowedPolicyMemberDomains`); it may deploy before Phase 1 sign-off (`STY-119` D3).
+- **`STY-120` creates `pre-prod`**, holding no real data, with the first hosted Cloud SQL,
+  private network and migration job, and proves the edge there.
 - **`STY-120`, `STY-121` and `STY-122` before any real data**: real data and DHCW Google
   Workspace sign-in in any environment require the custom domain, HTTPS Load Balancer and
   Cloud Armor (`STY-120`, ADR-020), owner-recorded Phase 1 cyber security sign-off

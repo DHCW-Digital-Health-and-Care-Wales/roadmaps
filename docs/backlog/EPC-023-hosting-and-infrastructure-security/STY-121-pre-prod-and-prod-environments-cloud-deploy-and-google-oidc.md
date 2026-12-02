@@ -108,4 +108,4 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   setting or its IAM raises an alert.
 - **D3** (owner, 2026-12-01): `pre-prod` mirrors `prod`, real data and DHCW Google
   Workspace sign-in included, behind the same edge, gate and Phase 1 sign-off; the local
-  mock provider is never admitted on Cloud Run (ADR-018).
+  mock provider is never admitted outside `dev` (ADR-018 _EPC-023 amendments_).

@@ -50,8 +50,8 @@ are EPC-023's stories: `STY-119` for `dev`, `STY-120` for the edge, `STY-121` fo
 ## Consequences
 
 - The Cloud Build GitHub connection holds one stored credential, a classic GitHub token,
-  bounded in EPC-023's Design. Cloud Build reports the project ID and trigger name on the
-  repository's public checks unless `STY-119` Q4 chooses a trigger path that does not.
+  bounded in EPC-023's Design. Cloud Build reports the `dev` project ID and trigger name
+  on the repository's public checks, which the owner accepted (`STY-119` D6).
 - The owner both merges and approves, so the approval account's separation from agent
   sessions is the control (`STY-121` D2).
 - `pre-prod` carries production's cost and controls, and waits for Phase 1 sign-off and

@@ -50,7 +50,7 @@ designed, and two owner decisions are ready (who approves and real identities in
    bypass credential per `STY-087` D9 can push tags or create releases) versus manual Cloud
    Deploy promotion (`gcloud deploy releases promote` with `requireApproval: true`). A
    GitHub tag or release trigger also publishes that project's ID on the repository's
-   public checks (`STY-119` Q4).
+   public checks (`STY-119` D6).
 
 ## Rough shape of the work
 

@@ -36,22 +36,14 @@ address for the editor.
 ## Owner decisions waiting
 
 - [STY-118 Q1](STY-118-production-container-image-and-api-static-serving.md#open-questions)
-  — How hosted `dev` authenticates (keeping ADR-018 unchanged with no mock OIDC on Cloud
-  Run vs a separate `dev`-only mock OIDC exception)
+  — How hosted `dev` authenticates; the owner wants mock sign-in there, settled with
+  `STY-119` Q5
 - [STY-118 Q2](STY-118-production-container-image-and-api-static-serving.md#open-questions)
   — ASGI server bad-request header handling and Cloud Run probe `Host` header strategy
-- [STY-119 Q1](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md#open-questions)
-  — Whether isolated fake-data `dev` (behind GCP IAM/IAP, no real staff identities) may
-  deploy before Phase 1 cyber security sign-off (amending ADR-018 _EPC-024 amendments_ and
-  owner-only updates to `identity-threat-model.md` §5/§7), or waits for Phase 1 sign-off
-- [STY-119 Q2](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md#open-questions)
-  — Whether `dev` provisions a standalone VPC or attaches to a DHCW Shared VPC
-- [STY-119 Q3](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md#open-questions)
-  — Whether `terraform apply` for `dev` is operator-run while Cloud Build deploys the app
-  image and runs migrations, or automated inside Cloud Build on merge to `main`
-- [STY-119 Q4](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md#open-questions)
-  — Whether to accept Cloud Build reporting the `dev` project ID and trigger name on this
-  public repository's GitHub checks, or use a trigger path that reports nothing to GitHub
+- [STY-119 Q5](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md#open-questions)
+  — How `dev` gets seeded fake data and mock sign-in: an ephemeral, self-contained service
+  (PostgreSQL sidecar seeded on start) or a prod-like one (Cloud SQL with a reset job); the
+  ADR-018 amendment for `STY-119` D3 waits on it
 - [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) — The
   editor's custom domain, who owns its DNS, and DHCW's pattern for public/unauthenticated
   Cloud Run backends under `constraints/iam.allowedPolicyMemberDomains`
@@ -399,7 +391,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   substitutions, Secret Manager or untracked operator `.tfvars` files.
 - A Cloud Build GitHub trigger reports its project ID and trigger name (and build logs, if
   enabled) on GitHub's checks, which are public here, and enabling that data sharing cannot
-  be undone: it is an owner decision (`STY-119` Q4), triggers keep neutral names and build
+  be undone: the owner accepted it for `dev` (`STY-119` D6), triggers keep neutral names and build
   logs are never sent; a GitHub tag or release trigger for `pre-prod`/`prod` (`STY-121`)
   would publish that project's ID too.
 
@@ -408,7 +400,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 - **Phase 1 (Google Workspace)** (`ADR-018` _EPC-024 amendments_, `STY-102` D4, D8, D10,
   D11): no hosted deployment of the API in any environment (non-production included — unless
   the owner explicitly amends ADR-018 and updates `identity-threat-model.md` §5 `RR-09` and
-  §7 in `STY-119` Q1 for an isolated, IAM/IAP-gated fake-data `dev` project), and no Google
+  §7, as `STY-119` D3 decides, for an isolated, IAM/IAP-gated fake-data `dev` project), and no Google
   Workspace OAuth client, secret or real data (real staff sign-ins store real personal
   data), may be provisioned or receive traffic until
   [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)

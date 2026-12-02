@@ -1,8 +1,8 @@
 # STY-119: Terraform foundation and Cloud Build deployment pipeline for the dev environment
 
-- **Status**: Needs grilling — Cloud Build + Terraform chosen (owner, 2026-12-01); waiting
-  on Q1 (Phase 1 gate vs `dev`), Q2 (VPC), Q3 (`terraform apply` boundary) and Q4 (Cloud
-  Build data shared on public GitHub checks)
+- **Status**: Needs grilling — Cloud Build + Terraform chosen (owner, 2026-12-01); Q1–Q4
+  answered (D3–D6, 2026-12-02); waiting on Q5 (a usable `dev`: seeded data and mock
+  sign-in) and the ADR-018 amendment D3 needs
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -22,7 +22,7 @@ under separated user-managed service accounts with zero static keys while GitHub
 stays CI-only with no GCP credentials. Provisions Artifact Registry, private-IP Cloud SQL
 PostgreSQL 18 with IAM auth, the migration job, IAM-protected Cloud Run and a bootstrap
 runbook. Leaves custom domains and edge rate limits to `STY-120` and `pre-prod`/`prod`
-promotion to `STY-121`. Waiting on the owner's answers to Q1–Q4.
+promotion to `STY-121`. Waiting on the owner's answer to Q5.
 
 ## Scope
 
@@ -87,7 +87,7 @@ promotion to `STY-121`. Waiting on the owner's answers to Q1–Q4.
 customer IDs, personal emails, unset org-policy inventories or service account keys appear
 in the repository
 **And** all environment-specific identifiers are supplied via variables/substitutions
-**And** what Cloud Build reports on GitHub's checks is only what the owner accepts in Q4.
+**And** what Cloud Build reports on GitHub's checks is only what the owner accepted in D6.
 
 ### S2: One-time bootstrap provisions remote state, keyless user-managed service accounts and scoped GitHub connection secrets
 
@@ -164,32 +164,26 @@ run and pass with zero GCP credentials in GitHub Actions.
 
 ## Open questions
 
-- **Q1**: [ADR-018](../../adr/ADR-018-sign-in-through-the-api-with-a-server-side-session.md)
-  (_EPC-024 amendments_) and
-  [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md) §5
-  (`RR-09`) and §7 currently state that owner-recorded Phase 1 cyber security sign-off
-  gates _"any hosted deployment of the API in any environment"_, non-production included.
-  `Phase 1` is still `Pending`.
-  - (a) **Amend ADR-018 (alongside owner-only updates to `identity-threat-model.md` §5 `RR-09` and §7) so an isolated, IAM/IAP-gated `dev` project holding fake data only (zero real staff identities, no Google Workspace OAuth client) may deploy ahead of Phase 1 sign-off, enforced by a Terraform/CI check barring public ingress and real OIDC credentials on `dev`, while keeping real data, Google Workspace OAuth and `pre-prod`/`prod` strictly gated on Phase 1** (recommended if you want `dev` live immediately to prove Terraform + Cloud Build) — unblocks `dev` deployment now without putting real personal data or public attack surface online.
-  - (b) **Keep the gate as written** — write and validate `infra/` and Cloud Build configs in PRs now, and wait to apply/deploy the API to `dev` until Phase 1 is signed off in §7.
-- **Q2**: Networking for private-IP Cloud SQL (`skipDefaultNetworkCreation`,
-  `sql.restrictPublicIp`): does DHCW want `dev` to create its own standalone VPC inside the
-  project, or attach to an existing DHCW Shared VPC?
-  - (a) **Standalone VPC + subnet + Private Service Access per project in Terraform** (recommended default unless DHCW platform provides a Shared VPC) — self-contained per environment, zero cross-project networking dependencies, and permitted by org policy.
-  - (b) **Attach to a DHCW Shared VPC host project** — requires host-project subnet names and `compute.networkUser` grants from the platform team.
-- **Q3**: Should `terraform apply` for `dev` be operator-run (`gcloud` / Cloud Shell) while
-  Cloud Build deploys only the application image, migrations and Cloud Run revision, or
-  automated inside Cloud Build on merge to `main`? (In both options, `terraform plan` never
-  runs in Cloud Build on untrusted public PRs, and auto-`apply` is barred in `pre-prod` and
-  `prod`.)
-  - (a) **Operator-run Terraform (`plan` and `apply` by an authorised engineer via `gcloud`), while Cloud Build automates app image build, migration job and Cloud Run deploy on `^main$`** (recommended) — keeps CI's builder and app-deployer SAs narrowly scoped with zero project IAM-write or infrastructure-admin permissions.
-  - (b) **Cloud Build runs `terraform apply` on `^main$` in `dev` only, using a separate infra-apply SA (never on PRs and never in `pre-prod`/`prod`)** — automates `dev` infra updates on merge, at the cost of granting an automated `dev` build SA broad infra/IAM write permissions in `dev`.
-  - Either way, real-data projects bound `terraform apply` as the [epic](README.md#projects-ci-and-deployment-owner-chose-cloud-build--cloud-deploy-2026-12-01) sets (`STY-121`).
-- **Q4**: A Cloud Build GitHub trigger sends GitHub the project ID and trigger name (and build
-  logs, if enabled) for its checks, which anyone can read on this public repository, and
-  enabling that data sharing cannot be undone. This is the one exception to S1.
-  - (a) **Accept it for `dev`** (recommended) — neutral trigger names and build logs never sent; the `dev` project ID is the only identifier published, unless `STY-121` chooses a GitHub tag or release trigger for `pre-prod`/`prod`, which would publish that project's ID too.
-  - (b) **Use a trigger path that reports nothing to GitHub** — e.g. a Pub/Sub or webhook trigger, at the cost of more setup and no build status on the commit.
+- **Q5**: The owner wants `dev` usable: seeded fake data and mock sign-in (2026-12-02).
+  The local mock provider only answers on a loopback `http` origin, and the browser is
+  sent to that same origin to sign in, so either option below needs the mock to serve its
+  sign-in page on the service's own origin, an ADR-018 amendment admitting it on Cloud Run
+  in `dev` alone (changing `TM-05`), and a `STY-093` D14 amendment admitting the seeder
+  there; the production image stays free of `tools/` (`STY-118` S3).
+  - (a) **Ephemeral, self-contained `dev`** (recommended): one Cloud Run service scaling
+    to zero, capped at one instance, with the app container running the exact image digest
+    later promoted to `pre-prod`; a PostgreSQL sidecar on in-memory storage; a container
+    from a `dev`-only tools image, never promoted, that migrates and seeds that database on
+    every start and serves the mock provider behind a `dev`-only ingress container. Data
+    resets on every cold start, restart and deploy, not only after idling. `dev` holds no
+    Cloud SQL, VPC or migration job, so those are first proven on `pre-prod` before it
+    holds real data (`STY-120` D1); it costs nothing while idle, and nothing in it can
+    reach a real-data database.
+  - (b) **Prod-like `dev`**: Cloud SQL and the VPC as planned, plus a scheduled `dev`-only
+    Cloud Run job that resets and reseeds it under a `dev`-only service account whose
+    database login exists only there, and the mock provider as a `dev`-only service. It
+    proves Cloud SQL, private networking and the migration job before `pre-prod`, at the
+    cost of Cloud SQL billing while idle and more parts to run.
 
 ## Decisions
 
@@ -201,6 +195,24 @@ run and pass with zero GCP credentials in GitHub Actions.
 - **D2** (owner, 2026-12-01): `dev` needs no network restriction (such as internal-only
   ingress) beyond the identity rule in S3: only NHS Wales (`wales.nhs.uk`) accounts granted
   the invoker role reach it, and the invoker check stays on.
+- **D3** (owner, 2026-12-02, Q1): isolated fake-data `dev` may deploy before Phase 1 cyber
+  security sign-off: no real staff identity, no Google Workspace OAuth client, no public
+  endpoint, enforced by a Terraform/CI check, while real data, the Google Workspace client
+  and `pre-prod`/`prod` stay gated on Phase 1. This amends ADR-018 _EPC-024 amendments_,
+  written once Q5 settles how `dev` signs in, so one amendment covers both; the owner
+  updates `identity-threat-model.md` §5 `RR-09` and §7.
+- **D4** (owner, 2026-12-02, Q2): each project that holds Cloud SQL gets its own standalone
+  VPC, subnet and Private Service Access in Terraform, over a DHCW Shared VPC.
+- **D5** (owner, 2026-12-02, Q3): Cloud Build runs `terraform apply` for `dev` on `^main$`
+  as a separate `dev`-only infra-apply SA, never on pull requests and never in
+  `pre-prod`/`prod` (which bound apply as the
+  [epic](README.md#projects-ci-and-deployment-owner-chose-cloud-build--cloud-deploy-2026-12-01)
+  sets). The cost: that SA can change any IAM in `dev`, the GitHub connection secret
+  included, so the token's bounds (least repository role, expiry, read alert) and pinned
+  Terraform providers carry that risk.
+- **D6** (owner, 2026-12-02, Q4): accept Cloud Build reporting the `dev` project ID and
+  trigger name on the repository's public GitHub checks; trigger names stay neutral and
+  build logs are never sent.
 
 ## Starting point
 
@@ -221,7 +233,7 @@ run and pass with zero GCP credentials in GitHub Actions.
     is accessed by DHCW developers via `gcloud run services proxy` or IAP.
   - `ADR-017` _CHO-049 amendments_ hands off hosted Cloud SQL connector choice and
     connection/wait deadlines (TCP vs Unix socket) to `EPC-023`.
-  - Under `STY-118` Q1(a) and `STY-119` Q1(a), grilling must align fake-data `dev`'s startup
+  - Whichever way Q5 is answered, grilling must align fake-data `dev`'s startup
     configuration with `apps/api/src/roadmaps_api/settings.py` `strict_mode` (which
     requires non-empty `ROADMAPS_GOOGLE_*` env vars whenever `K_SERVICE` is set) without
     weakening `strict_mode`, and verify Terraform `google_cloud_run_v2_service` probe

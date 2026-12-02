@@ -89,6 +89,9 @@ to `STY-119`. Waiting on the owner's answers to Q1 and Q2.
   the production image, while also counting real DHCW Google Workspace sign-ins as real
   personal data (which ADR-020 forbids without the load balancer and Cloud Armor).
   - (a) **Keep ADR-018 unchanged — no mock OIDC on Cloud Run anywhere** (recommended) — keeps `TM-05` and immutable `dev` → `pre-prod` → `prod` image digest promotion intact; `dev` validates container startup, migrations, `/health`, `/ready` and static asset/header serving behind GCP IAM (`gcloud run services proxy`), while interactive sign-in is tested locally (`pnpm editor:dev:api`) and in `pre-prod` once the load balancer, Cloud Armor and Phase 1 cyber sign-off are in place (note: grilling must also settle how fake-data `dev` satisfies `settings.py`'s `strict_mode` check for non-empty `ROADMAPS_GOOGLE_*` env vars without weakening `strict_mode` — e.g. non-real dummy placeholder values in `dev` only or `public-only` mode).
+  - The owner wants mock sign-in in hosted `dev` (2026-12-02); `STY-119` Q5 settles how,
+    including a mock beside the unchanged production image, which keeps digest promotion
+    intact.
   - (b) **Separate `dev`-only mock OIDC image/service + explicit ADR-018 amendment** — enables clickable fake-data sign-in in hosted `dev`, but breaks immutable digest promotion from `dev` → `pre-prod` (requiring a separate `dev`-only image repository blocked from promotion), introduces a back-channel IAM/IAP authentication mismatch because `OidcClient` does not send GCP identity tokens to an IAM-gated `mock_oidc` service, and requires amending ADR-018 and `TM-05` in `docs/analysis/identity-threat-model.md`.
 - **Q2**: How should we handle uvicorn's fixed plain-text `400` on unparseable HTTP requests
   (bad header line, duplicate `Host`, non-numeric `Content-Length`) and Cloud Run's probe

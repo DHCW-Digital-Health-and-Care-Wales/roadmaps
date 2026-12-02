@@ -4,8 +4,8 @@
   (Done, Won't do, Superseded) move to `docs/backlog/_archive/chores/`.
 - The common rules of `story.md` apply.
 - **A chore is work with no user-facing change**: a refactor, a dependency or
-  tooling change, a CI fix, or a finding a delivery declined to fix where the
-  owner may pay the cost later (Status `Proposed`).
+  tooling change, a CI fix, or a declined finding `docs/AGENTS.md` sends to
+  the backlog (Status `Proposed`).
 - **A chore measures before it proposes.** The Summary gives the measurement
   at a named commit, so the agent that picks it up can tell which parts are
   still worth doing. Where measuring is the chore, say so and give the search

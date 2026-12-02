@@ -3,8 +3,8 @@
 The service that will replace the Google spreadsheet behind the editor and the public
 site: synchronous FastAPI on Python 3.15, over PostgreSQL 18 through SQLAlchemy and
 psycopg 3 ([ADR-017](../../docs/adr/ADR-017-the-api-is-synchronous-fastapi-over-sqlalchemy-and-psycopg.md)).
-It runs locally and in CI; it holds only the roadmaps `pnpm api:seed` writes, and nothing
-deployed calls it.
+It runs locally and in CI; it holds only local data, what `pnpm api:seed` writes and the
+sessions its own sign-in makes, and nothing deployed calls it.
 
 ## Run locally
 
@@ -40,12 +40,12 @@ its own ports (`pnpm worktree:info`), and `pnpm worktree:teardown` removes its d
 and the data in it. The editor's dev server (`pnpm editor:dev`) proxies `/api` to the API,
 so the browser sees both on one origin.
 
-| Path                   | Answers                                                                                                                   |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `/health`              | 200 while the process runs                                                                                                |
-| `/ready`               | 200 once the database is served, else 503 `service.not_ready`                                                             |
-| `/api/v1/…`            | the contract's routes (OIDC sign-in/session routes, `/me` and a tenant's roadmaps list, `/tenants/{tenantSlug}/roadmaps`) |
-| `/api/v1/openapi.json` | the live OpenAPI document, locally only                                                                                   |
+| Path                   | Answers                                                             |
+| ---------------------- | ------------------------------------------------------------------- |
+| `/health`              | 200 while the process runs                                          |
+| `/ready`               | 200 once the database is served, else 503 `service.not_ready`       |
+| `/api/v1/…`            | the contract's routes, each named in [`openapi.json`](openapi.json) |
+| `/api/v1/openapi.json` | the live OpenAPI document, locally only                             |
 
 `/ready` serves the database when it answers within about two seconds, at the code's
 latest revision or one numbered above it, through a login that holds the application's
@@ -57,9 +57,9 @@ The API traces each request with OpenTelemetry. Every request starts its own tra
 whatever trace headers it carries, and the trace's ID is its request ID: in
 `X-Request-ID` and in each log line written while serving it, beside the line's
 `trace_id` and `span_id`. A request's span is named by its route's template
-(`GET /api/v1/roadmaps/{id}`), or by its method alone when no route matched, with a
-child span for each database query, which holds the statement's text with its
-placeholders and never a value. Spans keep only an allow-list of fields
+(`GET /api/v1/tenants/{tenantSlug}/roadmaps`), or by its method alone when no route
+matched, with a child span for each database query, which holds the statement's text
+with its placeholders and never a value. Spans keep only an allow-list of fields
 ([`src/roadmaps_api/tracing.py`](src/roadmaps_api/tracing.py)): no query string, header,
 client address, exception message or bound value. A successful `/health` or `/ready`
 exports none.

@@ -198,7 +198,10 @@ def end_server_span(
 
 
 def server_span_name(method: str, route: str | None) -> str:
-    """`GET /api/v1/roadmaps/{id}`, or the method alone; `HTTP` for a method not defined."""
+    """`GET /api/v1/tenants/{tenantSlug}/roadmaps`, or the method alone.
+
+    `HTTP` stands for a method not defined.
+    """
     name = "HTTP" if method == OTHER_METHOD else method
     return name if route is None else f"{name} {route}"
 

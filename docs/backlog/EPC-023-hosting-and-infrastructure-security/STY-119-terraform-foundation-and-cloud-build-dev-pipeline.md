@@ -107,7 +107,8 @@ CI-only. Cloud SQL, private networking and the migration job are first built and
   client of its own; `gcloud run services proxy` and developers' own ID tokens do not pass
   IAP, and Cloud Build's post-deploy check calls `dev` with a JWT its service account
   signs (D11).
-- **Runbook (`docs/operations/`)**: one-time project bootstrap; installing the Google Cloud
+- **Runbook (`docs/operations/google-cloud-hosting.md`, started by CHO-068)**: one-time
+  project bootstrap; installing the Google Cloud
   Build GitHub App scoped to `DHCW-Digital-Health-and-Care-Wales/roadmaps` (never
   org-wide) and authorising the connection through the programmatic (`gcloud`/Terraform)
   flow with a robot GitHub account's classic personal access token, bounded as the epic's
@@ -118,7 +119,9 @@ CI-only. Cloud SQL, private networking and the migration job are first built and
   reaching `dev` through IAP; that `dev`'s data is lost on every restart; and that no real
   colleague's name, email or draft is typed into `dev` (ADR-018 _EPC-023 amendments_).
 - **CI checks**: Terraform formatting (`terraform fmt -check`) and validation
-  (`terraform validate`) in GitHub Actions without GCP credentials.
+  (`terraform validate`) in GitHub Actions without GCP credentials, and a failing check
+  over `infra/` and the hosting runbook for the identifier shapes the runbook's search
+  names (D13).
 
 ## Acceptance criteria
 
@@ -309,6 +312,11 @@ or any cookie but the API's own auth cookies
   (never a committed file, since it lists staff email addresses); a Google group may replace them
   later, once DHCW says where its groups are managed (Cloud Identity or synced from its
   directory).
+- **D13** (agent, 2026-12-02, from CHO-068's review): the hosting runbook's identifier
+  search becomes a failing check (CI checks above); the private list of people IAP admits
+  has its writers named by role in the runbook and by account in DHCW's private governance
+  record, and Data Access audit logs cover whichever store holds it (state bucket or
+  Secret Manager), not Secret Manager alone.
 
 ## Starting point
 
@@ -327,8 +335,9 @@ or any cookie but the API's own auth cookies
     not supported) in Secret Manager.
   - Changed by hand on 2026-12-02 for the IAP test (D11): `run.googleapis.com` and
     `iap.googleapis.com` are enabled and IAP's service agent created, after which the
-    default compute service account appeared (no project roles, since
-    `iam.automaticIamGrantsForDefaultServiceAccounts` is enforced). The test's service,
+    default compute service account appeared (no project roles; the enforced
+    `iam.automaticIamGrantsForDefaultServiceAccounts` stops only Google's automatic Editor
+    grant, so the runbook checks for any other). The test's service,
     bindings and service account are deleted; Terraform adopts the two APIs, never
     disabling them on destroy.
 - `apps/api/src/roadmaps_api/settings.py` sets `strict_mode` whenever `ROADMAPS_ENV` is

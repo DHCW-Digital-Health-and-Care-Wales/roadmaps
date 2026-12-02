@@ -1,4 +1,5 @@
 import {
+  zAuthProvidersResponse,
   zErrorResponse,
   zExtendSessionResponse,
   zMeResponse,
@@ -8,6 +9,7 @@ import {
   zSignOutResponse,
   type ErrorCode,
   type MeResponse,
+  type OidcProviderId,
   type RoadmapResponse,
 } from "@roadmaps/api-types"
 import type { BrowserContext, Request, Route } from "@playwright/test"
@@ -175,6 +177,11 @@ export class FakeApi {
   nextPerson: FakePerson = CARYS
   /** A refusal the provider's callback answers with, in place of signing in. */
   nextRefusal: Refusal | null = null
+  /**
+   * The sign-in providers the API enables (STY-123): the local mock provider, as the
+   * API's own E2E setup enables. A sign-in with any other is a violation.
+   */
+  providers: readonly OidcProviderId[] = ["local_mock"]
   /** A session's idle limit, from each answer that sets it. */
   idleMs = 60 * MINUTE
   /** Each tenant's roadmaps, by slug: the API's answer to a person who holds it. */
@@ -247,6 +254,8 @@ export class FakeApi {
         return this.signedIn
           ? route.fulfill({ json: this.me(this.signedIn) })
           : refuse(route, 401, "auth.unauthenticated")
+      case "GET /auth/providers":
+        return this.listProviders(route)
       case "POST /auth/sign-in":
         return this.startSignIn(route, request)
       case "POST /auth/extend":
@@ -292,9 +301,19 @@ export class FakeApi {
     return route.fulfill({ json: zRoadmapsResponse.parse({ roadmaps }) })
   }
 
+  /** The enabled providers, as a public GET, which asserts no person (STY-123). */
+  private async listProviders(route: Route): Promise<void> {
+    if ((await route.request().headerValue(PERSON_HEADER)) !== null) {
+      this.violations.push("a GET asserted a person")
+    }
+    return route.fulfill({
+      json: zAuthProvidersResponse.parse({ providers: this.providers }),
+    })
+  }
+
   private async startSignIn(route: Route, request: Request): Promise<void> {
     const body = zSignInStartRequest.safeParse(request.postDataJSON())
-    if (!body.success || body.data.provider !== "local_mock") {
+    if (!body.success || !this.providers.includes(body.data.provider)) {
       this.violations.push(`sign-in body ${String(request.postData())}`)
       return refuse(route, 422, "request.invalid")
     }

@@ -230,6 +230,10 @@ export const cy = {
         "Wnaeth y mewngofnodi ddim gorffen. Rhowch gynnig arall arni.",
     },
     cancelled: "Cafodd y mewngofnodi ei ganslo cyn iddo orffen.",
+    unavailable: {
+      title: "Dydy mewngofnodi ddim ar gael",
+      description: "Rhowch gynnig arall arni ymhen ychydig funudau.",
+    },
     backToRoadmaps: "Yn ôl i'r mapiau trywydd",
     backToSignIn: "Yn ôl i fewngofnodi",
     tryDifferentAccount: "Rhoi cynnig ar gyfrif gwahanol",

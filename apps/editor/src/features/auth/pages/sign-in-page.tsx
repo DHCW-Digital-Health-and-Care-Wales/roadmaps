@@ -1,16 +1,17 @@
 import { Link, useNavigate } from "@tanstack/react-router"
 import { CircleAlertIcon, InfoIcon, LoaderCircleIcon } from "lucide-react"
-import { useId } from "react"
+import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import { textLinkClasses } from "@/components/layout/text-link-classes"
 import { Button } from "@/components/ui/button"
+import type { SignInProvider } from "@/domain/auth/api-session"
 
 import { GateCard } from "../components/gate-card"
 import { safeReturnPath } from "../return-path"
 import type { SignInSearch } from "../route-guards"
-import { useApiAuth } from "../use-api-auth"
+import { useApiAuth, useSignInProviders } from "../use-api-auth"
 import { useAuth } from "../use-auth"
 
 /**
@@ -43,9 +44,10 @@ export interface SignInPageProps {
 }
 
 /**
- * API mode's sign-in (STY-109 Design 2B, D11, D13): a centred card with the provider's
- * button, a refusal's own card, or the card with a calm notice for a sign-in that failed
- * or was cancelled. Signing in, or dismissing the notice, clears `?error=` from the URL.
+ * API mode's sign-in (STY-109 Design 2B, D11, D13): a centred card with a button for each
+ * provider the API enables (STY-123), a refusal's own card, or the card with a calm
+ * notice for a sign-in that failed or was cancelled. Signing in, or dismissing the
+ * notice, clears `?error=` from the URL.
  */
 export function SignInPage({ search }: SignInPageProps) {
   const outcome = outcomeOf(search.error)
@@ -56,13 +58,17 @@ export function SignInPage({ search }: SignInPageProps) {
   )
 }
 
-/** Signs in, coming back to `returnTo` once validated, after clearing `?error=`. */
-function useSignIn(search: SignInSearch): () => void {
+/**
+ * Signs in with a provider, coming back to `returnTo` once validated, after clearing
+ * `?error=`.
+ */
+function useSignIn(search: SignInSearch): (provider: SignInProvider) => void {
   const navigate = useNavigate()
   const { signIn } = useApiAuth()
-  return () => {
+  return (provider) => {
     if (search.error !== undefined) void clearError(navigate, search)
     void signIn(
+      provider,
       search.returnTo === undefined
         ? undefined
         : safeReturnPath(search.returnTo),
@@ -89,10 +95,12 @@ interface SignInCardProps {
 function SignInCard({ outcome, search }: SignInCardProps) {
   const { t } = useTranslation()
   const { state } = useAuth()
-  const { provider } = useApiAuth()
+  const providers = useSignInProviders()
   const navigate = useNavigate()
   const signIn = useSignIn(search)
   const titleId = useId()
+  /** The provider pressed, whose button shows the sign-in under way. */
+  const [chosen, setChosen] = useState<SignInProvider>()
   const busy = state.status === "connecting"
 
   return (
@@ -118,27 +126,69 @@ function SignInCard({ outcome, search }: SignInCardProps) {
             : t("signIn.cancelled")}
         </DismissibleNotice>
       )}
-      <Button
-        className="w-full"
-        disabled={busy}
-        focusableWhenDisabled
-        aria-busy={busy}
-        onClick={signIn}
-      >
-        {busy && (
-          <LoaderCircleIcon
-            data-icon="inline-start"
-            aria-hidden="true"
-            className="animate-spin"
-          />
-        )}
-        {t(`signIn.withProvider.${provider}`)}
-      </Button>
+      {providers.status === "unavailable" && <ProvidersUnavailable />}
+      {providers.status === "loaded" &&
+        providers.providers.map((provider) => {
+          // Each, when the sign-in under way was not started here.
+          const pressed = busy && (chosen === undefined || provider === chosen)
+          return (
+            <Button
+              key={provider}
+              className="w-full"
+              disabled={busy}
+              focusableWhenDisabled
+              aria-busy={pressed}
+              onClick={() => {
+                setChosen(provider)
+                signIn(provider)
+              }}
+            >
+              {pressed && (
+                <LoaderCircleIcon
+                  data-icon="inline-start"
+                  aria-hidden="true"
+                  className="animate-spin"
+                />
+              )}
+              {t(`signIn.withProvider.${provider}`)}
+            </Button>
+          )
+        })}
       <p className="text-body-xs text-pretty text-muted-foreground">
         {t("signIn.accessNote")}
       </p>
       <BackToRoadmaps search={search} />
     </GateCard>
+  )
+}
+
+/**
+ * The API couldn't say which providers it enables, or enables none (STY-123): Try again
+ * asks it again. Never the session check's card: whoever is signed in carries on.
+ */
+function ProvidersUnavailable() {
+  const { t } = useTranslation()
+  const { refreshProviders } = useApiAuth()
+  return (
+    <DismissibleNotice
+      role="alert"
+      variant="destructive"
+      Icon={CircleAlertIcon}
+      title={t("signIn.unavailable.title")}
+      action={
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            void refreshProviders()
+          }}
+        >
+          {t("common.tryAgain")}
+        </Button>
+      }
+    >
+      {t("signIn.unavailable.description")}
+    </DismissibleNotice>
   )
 }
 
@@ -150,12 +200,16 @@ interface RefusalCardProps {
 /**
  * A refusal's own card (STY-109 D13): what happened and who can help. Only an uninvited
  * person may try another account: Google always asks which (`STY-106` D10), while a
- * disabled person or one who must use Microsoft would only be refused again.
+ * disabled person or one who must use Microsoft would only be refused again. With one
+ * provider enabled the card offers to try another account with it, and with several a
+ * button for each (STY-123); with none known it offers none, and Back to sign in says why.
  */
 function RefusalCard({ refusal, search }: RefusalCardProps) {
   const { t } = useTranslation()
+  const providers = useSignInProviders()
   const signIn = useSignIn(search)
   const titleId = useId()
+  const offered = providers.status === "loaded" ? providers.providers : []
 
   return (
     <GateCard aria-labelledby={titleId}>
@@ -168,11 +222,20 @@ function RefusalCard({ refusal, search }: RefusalCardProps) {
         {t(`signIn.${refusal}.title`)}
       </h1>
       <p className="text-pretty">{t(`signIn.${refusal}.description`)}</p>
-      {refusal === "notInvited" && (
-        <Button className="w-full" onClick={signIn}>
-          {t("signIn.tryDifferentAccount")}
-        </Button>
-      )}
+      {refusal === "notInvited" &&
+        offered.map((provider) => (
+          <Button
+            key={provider}
+            className="w-full"
+            onClick={() => {
+              signIn(provider)
+            }}
+          >
+            {offered.length === 1
+              ? t("signIn.tryDifferentAccount")
+              : t(`signIn.withProvider.${provider}`)}
+          </Button>
+        ))}
       <p>
         <Link
           to="/sign-in"

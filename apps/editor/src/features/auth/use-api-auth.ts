@@ -1,6 +1,6 @@
-import { use } from "react"
+import { use, useSyncExternalStore } from "react"
 
-import type { ApiAuthClient } from "@/domain/auth/auth-client"
+import type { ApiAuthClient, SignInProviders } from "@/domain/auth/auth-client"
 
 import { AuthContext } from "./auth-context"
 
@@ -15,4 +15,10 @@ export function useApiAuth(): ApiAuthClient {
     throw new Error("useApiAuth must be used within an API mode AuthProvider")
   }
   return client
+}
+
+/** The sign-in providers the API enables, re-rendering on change (STY-123). API mode only. */
+export function useSignInProviders(): SignInProviders {
+  const { subscribeProviders, getProviders } = useApiAuth()
+  return useSyncExternalStore(subscribeProviders, getProviders)
 }

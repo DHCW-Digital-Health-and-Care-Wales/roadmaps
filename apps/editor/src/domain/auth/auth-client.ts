@@ -1,4 +1,4 @@
-import type { ApiSession, IdentityProvider } from "./api-session"
+import type { ApiSession, SignInProvider } from "./api-session"
 
 /** Where the editor's data comes from, chosen at build time (`VITE_DATA_SOURCE`). */
 export type AuthMode = "sheets" | "api"
@@ -95,6 +95,20 @@ export type AuthState =
   | ApiExpiredState
   | { readonly status: "error"; readonly error: AuthFailureCode }
 
+/**
+ * The sign-in providers the API has enabled, which it is asked for on start, beside the
+ * session check (STY-123). Kept apart from `AuthState`: not knowing them leaves the
+ * session as it is. `unavailable` when the API couldn't say, or enabled none.
+ */
+export type SignInProviders =
+  | { readonly status: "loading" }
+  | {
+      readonly status: "loaded"
+      /** In the API's order, never empty. */
+      readonly providers: readonly SignInProvider[]
+    }
+  | { readonly status: "unavailable" }
+
 /** The API session a state holds: only an API mode `connected` state has one. */
 export function apiSessionOf(state: AuthState): ApiSession | null {
   return state.status === "connected" && "session" in state
@@ -157,20 +171,29 @@ export interface SheetsAuthClient extends AuthClientBase {
 }
 
 /**
- * The API's sign-in and session (ADR-018). `connect()` signs in, or extends a `connected`
- * session; `disconnect()` signs out. Each action settles its outcome on the state and
- * never rejects.
+ * The API's sign-in and session (ADR-018). `connect()` extends a `connected` session, or
+ * signs in again with the provider of the session the tab holds while the API still
+ * enables it, or else leaves for the sign-in page to choose one (STY-123);
+ * `disconnect()` signs out. Each action settles its outcome on the state and never
+ * rejects.
  */
 export interface ApiAuthClient extends AuthClientBase {
   readonly mode: "api"
-  /** The provider `signIn()` leaves for, fixed for the build. */
-  readonly provider: IdentityProvider
+  /** The sign-in providers the API has enabled (STY-123). */
+  readonly getProviders: () => SignInProviders
+  /** Registers a listener for `getProviders` and returns its unsubscribe function. */
+  readonly subscribeProviders: (listener: () => void) => () => void
+  /** Asks the API again which providers it enables. */
+  readonly refreshProviders: () => Promise<void>
   /**
-   * Starts the sign-in, leaving the page for the provider's sign-in. `returnPath`, a
+   * Starts the sign-in with `provider`, leaving the page for its sign-in. `returnPath`, a
    * relative path the caller has validated, is where the API sends the tab back to once
    * it is signed in; the API's default is `/`.
    */
-  readonly signIn: (returnPath?: string) => Promise<void>
+  readonly signIn: (
+    provider: SignInProvider,
+    returnPath?: string,
+  ) => Promise<void>
   /** Asks the API who is signed in, and moves to what it says. */
   readonly refreshSession: () => Promise<void>
   /** Extends a `connected` session's idle expiry. */

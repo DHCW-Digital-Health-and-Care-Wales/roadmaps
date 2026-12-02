@@ -18,8 +18,6 @@ describe("parseConfig, Google Sheets mode (S1)", () => {
       const config = parseConfig({
         ...validEnv,
         ...dataSource,
-        // Ignored in Sheets mode, even when it is not a provider (D6).
-        VITE_AUTH_PROVIDER: "nonsense",
         MODE: "production",
       })
 
@@ -62,20 +60,16 @@ describe("parseConfig, Google Sheets mode (S1)", () => {
 })
 
 describe("parseConfig, API mode (S1)", () => {
-  it.each([
-    ["unset", {}, "google"],
-    ["blank", { VITE_AUTH_PROVIDER: "  " }, "google"],
-    ['"google"', { VITE_AUTH_PROVIDER: "google" }, "google"],
-    ['"local_mock"', { VITE_AUTH_PROVIDER: " local_mock " }, "local_mock"],
-  ] as const)(
-    "needs no Google variables, and takes VITE_AUTH_PROVIDER %s as %s",
-    (_name, provider, authProvider) => {
-      const config = parseConfig({ VITE_DATA_SOURCE: " api ", ...provider })
+  it("needs nothing else: it asks the API for its sign-in providers (STY-123 D1)", () => {
+    const config = parseConfig({
+      VITE_DATA_SOURCE: " api ",
+      // Gone: a build no longer names its provider.
+      VITE_AUTH_PROVIDER: "entra",
+    })
 
-      expect(config).toEqual({ dataSource: "api", authProvider })
-      expect(Object.isFrozen(config)).toBe(true)
-    },
-  )
+    expect(config).toEqual({ dataSource: "api" })
+    expect(Object.isFrozen(config)).toBe(true)
+  })
 
   it("ignores Google variables, valid or not (D15)", () => {
     expect(
@@ -84,13 +78,7 @@ describe("parseConfig, API mode (S1)", () => {
         VITE_GOOGLE_CLIENT_ID: "not-a-client-id",
         VITE_GOOGLE_SPREADSHEET_ID: validEnv.VITE_GOOGLE_SPREADSHEET_ID,
       }),
-    ).toEqual({ dataSource: "api", authProvider: "google" })
-  })
-
-  it("rejects a provider that is neither google nor local_mock (D6)", () => {
-    expect(() =>
-      parseConfig({ VITE_DATA_SOURCE: "api", VITE_AUTH_PROVIDER: "entra" }),
-    ).toThrow(/Invalid app configuration[\s\S]*VITE_AUTH_PROVIDER/)
+    ).toEqual({ dataSource: "api" })
   })
 })
 

@@ -1,17 +1,18 @@
 import {
-  type OidcProviderId,
+  zAuthProvidersResponse,
   zExtendSessionResponse,
   zMeResponse,
   zSignInStartResponse,
   zSignOutResponse,
 } from "@roadmaps/api-types"
 
-import type { ApiSession } from "@/domain/auth/api-session"
+import type { ApiSession, SignInProvider } from "@/domain/auth/api-session"
 import {
   apiSessionOf,
   type ApiAuthClient,
   type AuthErrorCode,
   type AuthState,
+  type SignInProviders,
 } from "@/domain/auth/auth-client"
 import { isAppError } from "@/lib/errors"
 import { createExternalStore } from "@/lib/external-store"
@@ -32,16 +33,23 @@ const ACTIVITY_THROTTLE_MS = 60_000
  */
 const COMEBACK_COOLDOWN_MS = 3_000
 
+/**
+ * The sign-in page, as a hash-history address relative to the page, so it keeps the
+ * page's own path: where `connect()` goes when it can't sign in again by itself.
+ */
+const SIGN_IN_ADDRESS = "#/sign-in"
+
 export interface ApiAuthClientOptions {
   http: ApiHttpClient
-  /** The provider `signIn()` starts (`VITE_AUTH_PROVIDER`). */
-  provider: OidcProviderId
   /**
    * Called when the tab treats itself as signed out: a confirmed sign-out, or another
    * person's session found in its place (D8). Drops the data fetched with the session.
    */
   onSignOut?: (() => void) | undefined
-  /** Leaves for the provider's sign-in. Defaults to `window.location.assign`. */
+  /**
+   * Leaves for the provider's sign-in, or for the sign-in page. Defaults to
+   * `window.location.assign`.
+   */
   navigate?: ((url: string) => void) | undefined
 }
 
@@ -63,18 +71,23 @@ export interface ApiAuthClientHandle extends ApiAuthClient {
 /**
  * `AuthClient` on the API's sign-in and server-side session (ADR-018). It never sees a
  * token: the session is an `HttpOnly` cookie, and the state comes from `GET /api/v1/me`,
- * asked once on start. Local expiry is advisory: only a 401 or a sign-out proves the
- * API's session has ended (D14).
+ * asked once on start, beside `GET /api/v1/auth/providers` for the providers it may sign
+ * in with (STY-123). Local expiry is advisory: only a 401 or a sign-out proves the API's
+ * session has ended (D14).
  */
 export function createApiAuthClient({
   http,
-  provider,
   onSignOut,
   navigate = (url) => {
     window.location.assign(url)
   },
 }: ApiAuthClientOptions): ApiAuthClientHandle {
   const store = createExternalStore<AuthState>({ status: "initializing" })
+  const providersStore = createExternalStore<SignInProviders>({
+    status: "loading",
+  })
+  /** The latest read of the providers; an older one's answer is ignored. */
+  let latestProvidersRead = 0
   let confirmedPersonId: string | null = null
   /** The session last published, which an `expired` state keeps on screen. */
   let heldSession: ApiSession | null = null
@@ -243,6 +256,41 @@ export function createApiAuthClient({
     }
   }
 
+  async function refreshProviders(): Promise<void> {
+    if (disposed) return
+    const read = (latestProvidersRead += 1)
+    const isCurrent = () => !disposed && read === latestProvidersRead
+    providersStore.setSnapshot({ status: "loading" })
+    let next: SignInProviders
+    try {
+      // Public: the sign-in page asks before anyone is signed in.
+      const { providers } = await http.get(
+        "/auth/providers",
+        zAuthProvidersResponse,
+        { access: "public", activity: false },
+      )
+      next =
+        providers.length === 0
+          ? { status: "unavailable" }
+          : { status: "loaded", providers }
+    } catch {
+      next = { status: "unavailable" }
+    }
+    if (isCurrent()) providersStore.setSnapshot(next)
+  }
+
+  /**
+   * The provider of the session the tab holds, expired, if the API still enables it: a
+   * sign-in again needs no choice (STY-123).
+   */
+  function reusableProvider(): SignInProvider | undefined {
+    const current = state()
+    const providers = providersStore.getSnapshot()
+    if (current.status !== "expired" || providers.status !== "loaded") return
+    const held = heldSession?.provider
+    return providers.providers.find((provider) => provider === held)
+  }
+
   async function extendSession(): Promise<void> {
     const session = apiSessionOf(state())
     if (disposed || !session || extending) return
@@ -275,7 +323,10 @@ export function createApiAuthClient({
     }
   }
 
-  async function signIn(returnPath?: string): Promise<void> {
+  async function signIn(
+    provider: SignInProvider,
+    returnPath?: string,
+  ): Promise<void> {
     const { status } = state()
     if (disposed || status === "initializing" || status === "connecting") return
     // A session check sent before now must not answer over the sign-in.
@@ -375,16 +426,24 @@ export function createApiAuthClient({
   window.addEventListener("focus", onComeBack)
   window.addEventListener("pageshow", onPageShow)
   void refreshSession()
+  void refreshProviders()
 
   return {
     mode: "api",
-    provider,
     getSnapshot: state,
     subscribe: store.subscribe,
+    getProviders: providersStore.getSnapshot,
+    subscribeProviders: providersStore.subscribe,
+    refreshProviders,
 
     connect() {
-      if (state().status === "connected") void extendSession()
-      else void signIn()
+      if (state().status === "connected") {
+        void extendSession()
+        return
+      }
+      const provider = reusableProvider()
+      if (provider === undefined) navigate(SIGN_IN_ADDRESS)
+      else void signIn(provider)
     },
     disconnect() {
       void signOut(false)

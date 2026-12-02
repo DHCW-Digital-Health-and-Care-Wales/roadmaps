@@ -79,16 +79,13 @@ const sheetsSchema = z.pipe(
   })),
 )
 
-/** The API needs no address: the editor calls `/api/v1` on its own origin (ADR-020). */
+/**
+ * The API needs nothing: the editor calls `/api/v1` on its own origin (ADR-020) and asks
+ * it which sign-in providers it enables (STY-123), so one build serves every environment.
+ */
 const apiSchema = z.pipe(
-  z.object({
-    /** Which sign-in the editor starts; the API refuses one it hasn't enabled. */
-    VITE_AUTH_PROVIDER: choiceSchema(["google", "local_mock"], "google"),
-  }),
-  z.transform((env) => ({
-    dataSource: "api" as const,
-    authProvider: env.VITE_AUTH_PROVIDER,
-  })),
+  z.object({}),
+  z.transform(() => ({ dataSource: "api" as const })),
 )
 
 export type AppConfig = Readonly<

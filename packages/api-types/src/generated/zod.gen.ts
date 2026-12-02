@@ -102,6 +102,13 @@ export const zMeSessionResponse = z.object({
 export const zOidcProviderId = z.enum(['google', 'local_mock']);
 
 /**
+ * AuthProvidersResponse
+ */
+export const zAuthProvidersResponse = z.object({
+    providers: z.array(zOidcProviderId)
+});
+
+/**
  * Permission
  */
 export const zPermission = z.enum([
@@ -221,6 +228,11 @@ export const zSignInCallbackApiV1AuthCallbackProviderGetQuery = z.object({
  * Successful Response
  */
 export const zExtendSessionApiV1AuthExtendPostResponse = zExtendSessionResponse;
+
+/**
+ * Successful Response
+ */
+export const zListAuthProvidersApiV1AuthProvidersGetResponse = zAuthProvidersResponse;
 
 export const zSignInStartApiV1AuthSignInPostBody = zSignInStartRequest;
 

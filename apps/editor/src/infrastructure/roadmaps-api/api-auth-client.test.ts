@@ -112,7 +112,6 @@ const onSignOut = vi.fn()
 function start(options: Partial<ApiAuthClientOptions> = {}) {
   client = createApiAuthClient({
     http: scripted.http,
-    provider: "local_mock",
     navigate,
     onSignOut,
     ...options,
@@ -276,37 +275,115 @@ describe("createApiAuthClient: the session check on start (S2)", () => {
   })
 })
 
-describe("createApiAuthClient: signing in (S2, D14)", () => {
-  it.each<[string, AuthState["status"], Answer]>([
-    ["ready", "ready", refusal(401)],
-    ["error", "error", networkFailure],
+describe("createApiAuthClient: the enabled providers (STY-123 S1)", () => {
+  it("asks for them on start, beside the session check, as a public read", async () => {
+    scripted.on("GET", "/me", refusal(401))
+    scripted.on("GET", "/auth/providers", () => ({
+      providers: ["google", "local_mock"],
+    }))
+    start()
+
+    expect(client?.getProviders()).toEqual({ status: "loading" })
+    expect(
+      scripted.calls.map(({ method, path }) => `${method} ${path}`),
+    ).toEqual(["GET /me", "GET /auth/providers"])
+    expect(scripted.calls[1]?.options).toEqual({
+      access: "public",
+      activity: false,
+    })
+    await settle()
+
+    expect(client?.getProviders()).toEqual({
+      status: "loaded",
+      providers: ["google", "local_mock"],
+    })
+  })
+
+  it.each([
+    ["a network failure", networkFailure],
+    ["a 5xx", refusal(503)],
+    ["no provider enabled", () => ({ providers: [] })],
   ])(
-    "connect() from %s posts the provider and leaves for the address returned",
-    async (_name, from, check) => {
-      scripted.on("GET", "/me", check)
-      scripted.on("POST", "/auth/sign-in", () => ({
-        authorizationUrl: "http://127.0.0.1:8010/authorize?state=s",
-      }))
-      start()
-      await settle()
-      expect(state().status).toBe(from)
+    "is unavailable on %s, leaving the session as it is",
+    async (_name, answer) => {
+      scripted.on("GET", "/auth/providers", answer)
+      await startConnected()
 
-      client?.connect()
-      expect(state()).toEqual({ status: "connecting" })
-      await settle()
-
-      expect(scripted.calls.at(-1)).toEqual({
-        method: "POST",
-        path: "/auth/sign-in",
-        options: { access: "public", body: { provider: "local_mock" } },
-      })
-      expect(navigate).toHaveBeenCalledWith(
-        "http://127.0.0.1:8010/authorize?state=s",
-      )
+      expect(client?.getProviders()).toEqual({ status: "unavailable" })
+      expect(state().status).toBe("connected")
+      expect(state()).not.toHaveProperty("lastError")
     },
   )
 
-  it("sends the path to come back to, when given one (STY-109 D14)", async () => {
+  it("asks again when refreshed, telling its listeners", async () => {
+    scripted.on("GET", "/me", refusal(401))
+    scripted.on("GET", "/auth/providers", networkFailure, () => ({
+      providers: ["google"],
+    }))
+    start()
+    await settle()
+    expect(client?.getProviders()).toEqual({ status: "unavailable" })
+    const listener = vi.fn()
+    client?.subscribeProviders(listener)
+
+    const refreshing = client?.refreshProviders()
+    expect(client?.getProviders()).toEqual({ status: "loading" })
+    await refreshing
+
+    expect(client?.getProviders()).toEqual({
+      status: "loaded",
+      providers: ["google"],
+    })
+    expect(listener).toHaveBeenCalledTimes(2)
+  })
+
+  it("keeps the latest answer when an earlier read answers last", async () => {
+    scripted.on("GET", "/me", refusal(401))
+    const first = deferred()
+    scripted.on("GET", "/auth/providers", first.answer, () => ({
+      providers: ["local_mock"],
+    }))
+    start()
+    await settle()
+
+    await client?.refreshProviders()
+    first.settle(networkFailure)
+    await settle()
+
+    expect(client?.getProviders()).toEqual({
+      status: "loaded",
+      providers: ["local_mock"],
+    })
+  })
+})
+
+describe("createApiAuthClient: signing in (S2, D14)", () => {
+  it("posts the provider chosen and the path to come back to, and leaves for the address returned (STY-109 D14, STY-123)", async () => {
+    scripted.on("GET", "/me", refusal(401))
+    scripted.on("POST", "/auth/sign-in", () => ({
+      authorizationUrl: "https://accounts.example.test/authorize?state=s",
+    }))
+    start()
+    await settle()
+
+    const signingIn = client?.signIn("google", "/dhcw/families")
+    expect(state()).toEqual({ status: "connecting" })
+    await signingIn
+
+    expect(scripted.calls.at(-1)).toEqual({
+      method: "POST",
+      path: "/auth/sign-in",
+      options: {
+        access: "public",
+        body: { provider: "google", returnPath: "/dhcw/families" },
+      },
+    })
+    expect(navigate).toHaveBeenCalledWith(
+      "https://accounts.example.test/authorize?state=s",
+    )
+  })
+
+  it("checks the address against the provider chosen: loopback http is the local mock's alone (D14)", async () => {
     scripted.on("GET", "/me", refusal(401))
     scripted.on("POST", "/auth/sign-in", () => ({
       authorizationUrl: "http://127.0.0.1:8010/authorize",
@@ -314,14 +391,77 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     start()
     await settle()
 
-    await client?.signIn("/dhcw/families")
+    await client?.signIn("google")
 
-    expect(client?.provider).toBe("local_mock")
-    expect(scripted.calls.at(-1)?.options).toEqual({
-      access: "public",
-      body: { provider: "local_mock", returnPath: "/dhcw/families" },
-    })
+    expect(navigate).not.toHaveBeenCalled()
+    expect(state()).toEqual({ status: "error", error: "sign-in-failed" })
   })
+
+  it.each<[string, Answer]>([
+    ["ready", refusal(401)],
+    ["error", networkFailure],
+  ])(
+    "connect() from %s, with no session to sign in to again, leaves for the sign-in page (STY-123)",
+    async (from, check) => {
+      scripted.on("GET", "/me", check)
+      scripted.on("GET", "/auth/providers", () => ({
+        providers: ["local_mock"],
+      }))
+      start()
+      await settle()
+      expect(state().status).toBe(from)
+
+      client?.connect()
+      await settle()
+
+      expect(navigate).toHaveBeenCalledWith("#/sign-in")
+      expect(scripted.calls.map(({ path }) => path)).not.toContain(
+        "/auth/sign-in",
+      )
+      expect(state().status).toBe(from)
+    },
+  )
+
+  it("connect() from expired signs in again with the session's provider while the API enables it (STY-123)", async () => {
+    scripted.on("GET", "/auth/providers", () => ({
+      providers: ["google", "local_mock"],
+    }))
+    await startConnected()
+    client?.reportUnauthenticated()
+    scripted.on("POST", "/auth/sign-in", () => ({
+      authorizationUrl: "http://127.0.0.1:8010/authorize",
+    }))
+
+    client?.connect()
+    expect(state()).toEqual({ status: "connecting" })
+    await settle()
+
+    expect(scripted.calls.at(-1)?.options.body).toEqual({
+      provider: "local_mock",
+    })
+    expect(navigate).toHaveBeenCalledWith("http://127.0.0.1:8010/authorize")
+  })
+
+  it.each<[string, Answer]>([
+    ["no longer enables it", () => ({ providers: ["google"] })],
+    ["couldn't say", networkFailure],
+  ])(
+    "connect() from expired leaves for the sign-in page when the API %s (STY-123)",
+    async (_name, providers) => {
+      scripted.on("GET", "/auth/providers", providers)
+      await startConnected()
+      client?.reportUnauthenticated()
+
+      client?.connect()
+      await settle()
+
+      expect(navigate).toHaveBeenCalledWith("#/sign-in")
+      expect(scripted.calls.map(({ path }) => path)).not.toContain(
+        "/auth/sign-in",
+      )
+      expect(state()).toEqual(expired())
+    },
+  )
 
   it("refuses to leave for an address that isn't safe (D14)", async () => {
     scripted.on("GET", "/me", refusal(401))
@@ -331,7 +471,7 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     start()
     await settle()
 
-    await client?.signIn()
+    await client?.signIn("local_mock")
 
     expect(navigate).not.toHaveBeenCalled()
     expect(state()).toEqual({ status: "error", error: "sign-in-failed" })
@@ -343,7 +483,7 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     start()
     await settle()
 
-    await client?.signIn()
+    await client?.signIn("local_mock")
 
     expect(state()).toEqual({ status: "error", error: "sign-in-failed" })
   })
@@ -355,7 +495,7 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     }))
     start()
     await settle()
-    await client?.signIn()
+    await client?.signIn("local_mock")
 
     window.dispatchEvent(
       new PageTransitionEvent("pageshow", { persisted: true }),
@@ -376,7 +516,7 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
 
     const checking = client?.refreshSession()
     await settle()
-    const signingIn = client?.signIn()
+    const signingIn = client?.signIn("local_mock")
     await settle()
     check.settle(refusal(401))
     await checking
@@ -395,7 +535,7 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     }))
     start()
     await settle()
-    await client?.signIn()
+    await client?.signIn("local_mock")
 
     window.dispatchEvent(
       new PageTransitionEvent("pageshow", { persisted: true }),
@@ -412,7 +552,7 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     scripted.on("POST", "/auth/sign-in", () => ({
       authorizationUrl: "http://127.0.0.1:8010/authorize",
     }))
-    await client?.signIn()
+    await client?.signIn("local_mock")
 
     window.dispatchEvent(
       new PageTransitionEvent("pageshow", { persisted: true }),

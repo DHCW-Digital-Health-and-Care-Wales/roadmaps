@@ -5,7 +5,7 @@
 - **Area**: API + Editor + CI/CD
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**: `STY-106` (hard), `STY-109` (hard), `STY-117` (hard),
-  [STY-123](STY-123-runtime-sign-in-provider-discovery.md) (hard)
+  [STY-123](../_archive/EPC-023-hosting-and-infrastructure-security/STY-123-runtime-sign-in-provider-discovery.md) (hard)
 - **Binding ADRs**: ADR-017, ADR-018 §The API runs the sign-in & §STY-106 amendments,
   ADR-019 §Enforcement & §STY-105 & §STY-118 amendments, ADR-020 §Decision & §STY-101 &
   §STY-118 amendments
@@ -266,7 +266,7 @@ provisioning and Cloud Build triggers to `STY-124`–`STY-126`.
   settings.
 - **D12** (owner, 2026-12-02): split `S6` (`D5`, `D10` — `GET /api/v1/auth/providers` and
   deleting `VITE_AUTH_PROVIDER` across the editor) out into prerequisite story
-  [STY-123](STY-123-runtime-sign-in-provider-discovery.md), so `STY-118` depends on
+  [STY-123](../_archive/EPC-023-hosting-and-infrastructure-security/STY-123-runtime-sign-in-provider-discovery.md), so `STY-118` depends on
   `STY-123` and delivers `S1`–`S5` only (`public` mode still omits `/api/v1/auth/providers`
   under `S2`). Also notes that `STY-119` was superseded (`STY-119` D33) into `STY-124`
   (`dev` API mode/tools, carrying `STY-119` S7 referenced by S4), `STY-125`
@@ -313,7 +313,7 @@ provisioning and Cloud Build triggers to `STY-124`–`STY-126`.
 
 - Runtime sign-in provider discovery (`GET /api/v1/auth/providers` and deleting
   `VITE_AUTH_PROVIDER`):
-  [STY-123](STY-123-runtime-sign-in-provider-discovery.md) (prerequisite).
+  [STY-123](../_archive/EPC-023-hosting-and-infrastructure-security/STY-123-runtime-sign-in-provider-discovery.md) (prerequisite).
 - Switching Trusted Types from `report-only` to enforcing after `pre-prod` runs clean:
   [CHO-069](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md).
 - Adding `ROADMAPS_ENV=dev`, hosted mock OIDC, `dev_ingress` proxy and the `dev` tools

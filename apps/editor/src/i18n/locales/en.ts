@@ -262,6 +262,11 @@ export const en = {
       description: "Sign-in didn't finish. Try signing in again.",
     },
     cancelled: "Sign-in was cancelled before it finished.",
+    /** The API couldn't say which providers it enables, or enables none (STY-123). */
+    unavailable: {
+      title: "Sign-in isn't available",
+      description: "Try again in a few minutes.",
+    },
     backToRoadmaps: "Back to roadmaps",
     backToSignIn: "Back to sign in",
     tryDifferentAccount: "Try a different account",

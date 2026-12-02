@@ -157,8 +157,8 @@ cp apps/editor/.env.example apps/editor/.env.local   # required: dev does not re
 pnpm editor:dev                                      # http://localhost:5173
 ```
 
-`pnpm editor:dev:api` runs the editor in API mode instead, with the local mock sign-in:
-start the API first (`pnpm api:dev`, [its README](../api/README.md)), which the dev server
+`pnpm editor:dev:api` runs the editor in API mode instead, offering the sign-ins the API
+enables (the local mock provider's, under `pnpm api:dev`): start the API first (`pnpm api:dev`, [its README](../api/README.md)), which the dev server
 proxies at `/api`, and open the editor on `localhost`, not `127.0.0.1`. It lists the
 tenant's roadmaps from the API; a roadmap's items, the families page and every change
 say they aren't available yet until the API serves them.
@@ -215,7 +215,6 @@ variable.
 | Variable                     | Purpose                                                                           | Where it is set                                                                   |
 | ---------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `VITE_DATA_SOURCE`           | Optional: `sheets` (the default, when unset or blank) or `api`                    | `pnpm editor:dev:api` sets `api`; shell for an API-mode build                     |
-| `VITE_AUTH_PROVIDER`         | Optional, API mode only: `google` (the default) or `local_mock`                   | `pnpm editor:dev:api` sets `local_mock`                                           |
 | `VITE_GOOGLE_CLIENT_ID`      | Sheets mode: OAuth client ID (`….apps.googleusercontent.com`)                     | `.env.production` (committed, used by builds); `.env.local` for `pnpm editor:dev` |
 | `VITE_GOOGLE_SPREADSHEET_ID` | Sheets mode: the `<ID>` in `docs.google.com/spreadsheets/d/<ID>/edit`             | same                                                                              |
 | `VITE_FEEDBACK_URL`          | Optional `https://` address for the phase banner's feedback link; none when unset | `.env.production` or `.env.local`                                                 |

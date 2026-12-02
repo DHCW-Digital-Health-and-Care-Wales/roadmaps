@@ -60,13 +60,11 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
   async function composeSignedIn() {
     server.use(
       http.get("/api/v1/me", () => HttpResponse.json(createTestMeResponse())),
+      http.get("/api/v1/auth/providers", () =>
+        HttpResponse.json({ providers: ["local_mock"] }),
+      ),
     )
-    services = composeApp(
-      parseConfig({
-        VITE_DATA_SOURCE: "api",
-        VITE_AUTH_PROVIDER: "local_mock",
-      }),
-    )
+    services = composeApp(parseConfig({ VITE_DATA_SOURCE: "api" }))
     const { authClient } = services
     await vi.waitFor(() => {
       expect(authClient.getSnapshot().status).toBe("connected")
@@ -74,11 +72,17 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     return services
   }
 
-  it("wires the API's client on the editor's origin", async () => {
+  it("wires the API's client on the editor's origin, reading its sign-in providers there (STY-123)", async () => {
     const { authClient } = await composeSignedIn()
 
     expect(authClient.mode).toBe("api")
     expect(apiSessionOf(authClient.getSnapshot())?.personId).toBe(me.personId)
+    await vi.waitFor(() => {
+      expect(authClient.mode === "api" && authClient.getProviders()).toEqual({
+        status: "loaded",
+        providers: ["local_mock"],
+      })
+    })
   })
 
   it("reads each tenant's roadmaps from that tenant's one repository, and none outside a tenant (STY-117 S1)", async () => {

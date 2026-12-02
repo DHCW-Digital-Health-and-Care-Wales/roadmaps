@@ -17,10 +17,10 @@ const baseURL = `http://localhost:${String(PORT)}/`
 const ci = Boolean(process.env.CI)
 
 /**
- * The full-stack E2E suite (CHO-061): the production build with `VITE_DATA_SOURCE=api`
- * and the local mock provider, served by `vite preview`, whose `/api` proxy reaches the
- * real API, over a database of its own seeded afresh each run (`apps/api/scripts/api.sh
- * e2e`). Nothing is faked: each API-backed journey adds its round trip here.
+ * The full-stack E2E suite (CHO-061): the production build with `VITE_DATA_SOURCE=api`,
+ * served by `vite preview`, whose `/api` proxy reaches the real API, enabling the local
+ * mock provider, over a database of its own seeded afresh each run
+ * (`apps/api/scripts/api.sh e2e`). Nothing is faked: each API-backed journey adds its round trip here.
  */
 export default defineConfig({
   testDir: "tests/e2e/full-stack",
@@ -74,7 +74,6 @@ export default defineConfig({
       env: {
         VITE_BASE_PATH: "/",
         VITE_DATA_SOURCE: "api",
-        VITE_AUTH_PROVIDER: "local_mock",
       },
       url: baseURL,
       reuseExistingServer: !ci,

@@ -1,10 +1,13 @@
 # STY-119: Terraform foundation and Cloud Build deployment pipeline for the dev environment
 
-- **Status**: Proposed — grilled 2026-12-02 (D14–D32)
+- **Status**: Superseded — split into `STY-124`, `STY-125` and `STY-126` by owner
+  decision on 2026-12-02 (D33)
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + API
 - **Epic**: EPC-023-hosting-and-infrastructure-security
-- **Depends on**: [STY-118](STY-118-production-container-image-and-api-static-serving.md) (hard)
+- **Depends on**:
+  [STY-118](../../EPC-023-hosting-and-infrastructure-security/STY-118-production-container-image-and-api-static-serving.md)
+  (hard)
 - **Binding ADRs**: ADR-021, ADR-018 §EPC-023 amendments, ADR-017 §EPC-023 amendments,
   ADR-015, ADR-019 §Platform operators, ADR-020
 - **Suggested model**: Opus — GCP IAM least-privilege boundaries, a multi-container Cloud
@@ -379,7 +382,7 @@ or any cookie but the API's own auth cookies
 - **D5** (owner, 2026-12-02, Q3): Cloud Build runs `terraform apply` for `dev` on `^main$`
   as a separate `dev`-only infra-apply SA, never on pull requests and never in
   `pre-prod`/`prod` (which bound apply as the
-  [epic](README.md#projects-ci-and-deployment-owner-chose-cloud-build--cloud-deploy-2026-12-01)
+  [epic](../../EPC-023-hosting-and-infrastructure-security/README.md#projects-ci-and-deployment-owner-chose-cloud-build--cloud-deploy-2026-12-01)
   sets). The cost: that SA can change any IAM in `dev`, the GitHub connection secret
   included, so the token's bounds (least repository role, expiry, read alert) and pinned
   Terraform providers carry that risk.
@@ -579,11 +582,23 @@ or any cookie but the API's own auth cookies
   out-of-band checks only an ancestor grant made by a folder/org IAM admin (which no `dev`
   or agent-reachable identity holds) could admit extra principals or alter `dev`'s IAP, IAM
   or Cloud Run config — on fake data only.
+- **D33** (owner, 2026-12-02): supersede `STY-119` into three agent-sized stories so each
+  delivery and review stays inside a single context without mixing local code, greenfield
+  IaC and human-gated live GCP execution:
+  [STY-124](../../EPC-023-hosting-and-infrastructure-security/STY-124-dev-api-mode-hosted-mock-oidc-ingress-proxy-and-tools-image.md)
+  (`S7`, `dev` API mode, hosted mock OIDC, `dev_start`, `dev_ingress` proxy and `dev`
+  tools image),
+  [STY-125](../../EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md)
+  (`S1`, `S5`, and the IaC, Cloud Build configs, static/unit verification and hosting
+  runbook for `S2`–`S4`), and
+  [STY-126](../../EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
+  (live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end proofs of `S2`–`S4`
+  and `S6`). Every decision `D1`–`D32` stands and is inherited by its successor stories.
 
 ## Starting point
 
 - Audited against the DHCW `dev` GCP project on 2026-12-01 (see
-  [EPC-023 Findings](README.md#findings) F1–F4):
+  [EPC-023 Findings](../../EPC-023-hosting-and-infrastructure-security/README.md#findings) F1–F4):
   - `cloudbuild.disableCreateDefaultServiceAccount`,
     `iam.automaticIamGrantsForDefaultServiceAccounts`,
     `iam.disableCrossProjectServiceAccountUsage`, `sql.restrictPublicIp`,
@@ -636,10 +651,10 @@ or any cookie but the API's own auth cookies
   D4).
 - Cloud SQL, the VPC and Private Service Access, the migration job, the `pre-prod` project,
   custom domain, External HTTPS Load Balancer, Cloud Armor and Cloud CDN:
-  [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md).
+  [STY-120](../../EPC-023-hosting-and-infrastructure-security/STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md).
 - The `prod` GCP project, Cloud Deploy promotion pipeline and Google Workspace
   OIDC client/Secret Manager:
-  [STY-121](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md).
+  [STY-121](../../EPC-023-hosting-and-infrastructure-security/STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md).
 - Platform operator Cloud Run Jobs, Cloud Scheduler retention purges, 2-year retention-locked
   audit log export, hosted tracing and DHCW security alerting:
-  [STY-122](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md).
+  [STY-122](../../EPC-023-hosting-and-infrastructure-security/STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md).

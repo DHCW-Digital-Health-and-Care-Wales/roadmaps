@@ -1,13 +1,16 @@
 # STY-120: Custom domain, HTTPS load balancer, Cloud Armor rate limits and public-read CDN
 
-- **Status**: Placeholder — waits on `STY-119`, DHCW DNS ownership for the editor's custom
-  domain, DHCW's pattern for public Cloud Run backends under
+- **Status**: Placeholder — waits on `STY-125` and `STY-126`, DHCW DNS ownership for the
+  editor's custom domain, DHCW's pattern for public Cloud Run backends under
   `constraints/iam.allowedPolicyMemberDomains`, and Phase 1 cyber security sign-off before
   any API deployment in `pre-prod` (D2)
 - **Type**: Feature + Docs
 - **Area**: Infrastructure
 - **Epic**: EPC-023-hosting-and-infrastructure-security
-- **Depends on**: [STY-119](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md) (hard)
+- **Depends on**:
+  [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard),
+  [STY-126](STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
+  (hard)
 - **Binding ADRs**: ADR-021, ADR-018 §EPC-023 amendments, ADR-015 Option 2, ADR-016,
   ADR-017 §CHO-049 amendments, ADR-020
 - **Suggested model**: Opus — private Cloud SQL with IAM auth, edge security architecture,
@@ -73,8 +76,8 @@ _Not acceptance criteria — candidate scope to grill once the inputs above sett
   disabled once fronted by the load balancer (ADR-020).
 - Cloud Armor security policy with per-address rate limits on the sign-in start and
   callback routes (`POST /api/v1/auth/sign-in` and `GET /api/v1/auth/callback/*` — keeping
-  `GET /api/v1/auth/providers`, which every editor load calls beside `/me` per `STY-118`
-  D5, under the global ceiling only), public invitation lookup once `STY-110` lands
+  `GET /api/v1/auth/providers`, which every editor load calls beside `/me` per `STY-123` /
+  `STY-118` D5, under the global ceiling only), public invitation lookup once `STY-110` lands
   (`TM-36`), and the public-read host, plus a global per-address ceiling and request
   logging enabled (restricted access per ADR-018, since OIDC callback URLs carry
   single-use `code` and `state`).

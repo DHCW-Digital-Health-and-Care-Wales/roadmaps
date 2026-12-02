@@ -1,0 +1,199 @@
+# STY-126: Live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end deployment proof
+
+- **Status**: Proposed — split from `STY-119` (live execution of `S2`–`S4` and `S6`,
+  `D14`–`D18`, `D21`, `D27`–`D30`, `D32`; plus `STY-118` D2 probe check) by owner
+  decision on 2026-12-02
+- **Type**: Feature + Docs
+- **Area**: Infrastructure + CI/CD + Docs
+- **Epic**: EPC-023-hosting-and-infrastructure-security
+- **Depends on**:
+  [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard)
+- **Binding ADRs**: ADR-021 §Decision & §STY-119 amendments, ADR-018 §EPC-023 amendments,
+  ADR-020
+- **Suggested model**: Opus — live GCP bootstrap verification, SLSA key pinning, negative
+  IAM/IAP security proofs and threat-model evidence
+
+## Summary
+
+Runs `STY-125`'s bootstrap and `dev` stack against the live DHCW `dev` Google Cloud
+project with the operator (completing the out-of-band GitHub App link, org-admin IAM Deny
+and ancestor checks), observes and pins the `europe-west2` `VERIFIED` SLSA v1.0 signing
+key in the repository, calibrates cold-start memory and Cloud Run probes, and proves every
+live security boundary and developer sign-in journey end to end. Lands a small follow-up
+PR with the pinned verifying key, calibrated Terraform settings, proven runbook updates
+and verified threat-model rows.
+
+## Scope
+
+- **Live bootstrap & out-of-band governance steps** (`STY-119` D14–D17, D26, D32):
+  - run `infra/bootstrap/` interactively using authenticated `gcloud` credentials;
+  - install the Google Cloud Build GitHub App scoped solely to
+    `DHCW-Digital-Health-and-Care-Wales/roadmaps`, test the 2nd-gen browser flow once as
+    the robot account per `STY-119` D14 (adopting only if its stored token is narrower
+    than a classic `repo` PAT, expiring and self-refreshing, and working after revoking
+    `secretmanager.admin` to per-secret `secretAccessor` + optional `secretVersionAdder`;
+    returning to the owner if non-expiring, else classic PAT with expiry/rotation), and
+    verify the bot account works at `Read` or with no explicit collaborator role (D15);
+  - coordinate with DHCW's organisation administrators for the project-level IAM Deny
+    policy (where permitted, D17), enforcement of `requireInvokerIam` /
+    `disableServiceAccountKeyCreation` / UK `resourceLocations`, and the out-of-band
+    folder/org ancestor IAM binding check (recorded in DHCW's private governance record,
+    D32).
+- **SLSA v1.0 verifying-key pinning & pipeline calibration** (`STY-119` D18, D21, D29;
+  `STY-118` D2):
+  - observe the first `europe-west2` `VERIFIED` `build-prod` run, record the signing KMS
+    resource name, public-key checksum and payload schema (for `STY-121`), and commit the
+    pinned verifying key into the repository so `deploy-dev` succeeds on `^main$` pushes;
+  - measure `dev` cold-start peak memory and timing and calibrate container limits to peak
+    plus ~30% headroom (seeded cold start well under ~60 s);
+  - verify `STY-118` D2 live (Cloud Run `httpGet` probe `Host` header override and edge
+    malformed-HTTP `400` behaviour); if `Host` override is unsupported, commit the TCP
+    startup probe fallback (omitting the HTTP readiness probe and verifying the fallback
+    revision serves traffic, never widening `ROADMAPS_ALLOWED_HOSTS`).
+- **Live security proofs, runbook completion & threat-model currency**:
+  - execute and record all live negative IAM, IAP, `policy-check`, guard-alert,
+    provenance, overlapping-commit and browser sign-in proofs (see `Tests`);
+  - update `docs/operations/google-cloud-hosting.md` with proven steps (striking through
+    hand-made 2026-12-02 changes Terraform has adopted) while keeping zero private
+    identifiers in the repository (`STY-125` D13 check);
+  - update `docs/analysis/identity-threat-model.md` (`TM-05` and `TM-63` proofs where live
+    controls are verified, leaving owner-only §7 untouched).
+
+## Acceptance criteria
+
+### S1: One-time bootstrap provisions remote state, keyless user-managed service accounts and scoped GitHub connection secrets (`STY-119` S2)
+
+**Given** a fresh GCP project in `europe-west2` with DHCW's enforced organisation policies
+(`disableCreateDefaultServiceAccount`, `automaticIamGrantsForDefaultServiceAccounts`,
+`uniformBucketLevelAccess`, `publicAccessPrevention`)
+**When** an operator runs `infra/bootstrap/` using their authenticated `gcloud` credentials
+and completes the Cloud Build 2nd gen GitHub connection
+**Then** the required GCP APIs are enabled, a versioned `europe-west2` GCS state bucket
+with uniform bucket-level access and public access prevention is created, least-privilege
+user-managed service accounts exist with zero service account keys created, the GitHub App
+is scoped solely to this repository and authorised by a robot account whose classic token
+has an expiry and never enters Terraform state, `gcp-sa-cloudbuild` holds only per-secret
+`roles/secretmanager.secretAccessor` on the GitHub connection secret (never project-wide
+`secretmanager.admin`), and Secret Manager Data Access audit logs are enabled.
+
+### S2: The `dev` stack provisions an ephemeral, IAP-only Cloud Run service and immutable Artifact Registry (`STY-119` S3, refined by D28 & D32)
+
+**Given** the bootstrapped `dev` project and untracked environment variables
+**When** `infra/envs/dev/` is applied
+**Then** an Artifact Registry repository with `--immutable-tags` (writable only by the
+builder SA, never by people), a separate immutable `dev`-only repository for the tools
+image, writable only by the builder SA and readable by no other project, the `dev` Cloud
+Run service (scale to zero, at most one instance, the four containers in order) and the
+Cloud Build triggers exist
+**And** the builder SA holds no Cloud Run deploy or `serviceAccountUser` rights, while the
+app-deployer SA holds `roles/artifactregistry.reader` only, Cloud Run deploy rights on the
+`dev` service and `roles/iam.serviceAccountUser` on the `dev` runtime SA alone
+**And** the `dev` service has no public endpoint: only NHS Wales (`wales.nhs.uk`)
+Workspace accounts hold IAP's accessor role on it (plus the single `dev-app-deployer` SA
+exception per `STY-119` D28), IAP's service agent alone holds `roles/run.invoker`, the
+invoker check stays on (`invoker_iam_disabled = false`, and
+`constraints/run.managed.requireInvokerIam` enforced by DHCW's organisation-policy
+administrators, which the stack reads and fails closed on), and no `allUsers` or
+`allAuthenticatedUsers` binding exists, verified inside `dev` by bootstrap-owned
+`policy-check` and above `dev` by DHCW's organisation administrators out of band
+(`STY-119` D32)
+**And** `policy-check` refuses any Google or Entra sign-in client setting and any database
+outside the instance in `dev` (ADR-018 _EPC-023 amendments_).
+
+### S3: Merge to `main` applies, builds and deploys `dev` with no PR triggers on this public repository (`STY-119` S4)
+
+**Given** the Cloud Build GitHub App is connected strictly to this repository and a pull
+request merges to `main`
+**When** the `dev` triggers run
+**Then** no Cloud Build PR trigger exists (all PR checks remain in GitHub Actions with zero
+GCP credentials) and every GitHub push trigger fires only on `^main$`
+**And** the infra-apply SA applies `infra/envs/dev/`
+**And** the build runs under the builder SA (never the default SA), executes `STY-118`'s
+image security checks, and publishes the production digest and the `dev` tools digest,
+each with `VERIFIED` SLSA provenance, to their repositories
+**And** the deploy stage runs separately under the app-deployer SA after the build
+succeeds, takes both digests from the verified build's results, refuses either whose
+provenance does not name this repository, `refs/heads/main` and the repo-tracked build
+config, and deploys both, with `/ready` passing.
+
+### S4: A developer signs in to `dev` as a seeded person and uses the editor, and a restart resets the data (`STY-119` S6)
+
+**Given** a developer in the NHS Wales Workspace granted access to `dev`
+**When** they open `dev` through IAP after a cold start
+**Then** the editor shows the seeded tenants and roadmaps
+**And** signing in shows the mock provider's page on the service's own origin, listing the
+seeded people, and choosing one signs them in with that person's memberships
+**And** after the service restarts or redeploys, edits made before are gone and the seeded
+data is back.
+
+## Tests
+
+- **Observed run on the DHCW `dev` GCP project** (recording outcomes without private
+  identifiers in this record's Delivery, and raw evidence in DHCW's private governance
+  record):
+  - bootstrap (`infra/bootstrap/`), browser-flow vs PAT token test (recording token type,
+    scopes, expiry/refresh and revocation of `secretmanager.admin` if browser flow used),
+    bot account at `Read`/no-role;
+  - IAM Deny blocking secret reads outside `gcp-sa-cloudbuild` (where permitted) and
+    org-admin ancestor-binding verification;
+  - delivery of all five guard alerts (including a failed `policy-check`, a partial
+    `infra-apply` failure leaving a test binding caught by `policy-check`, and a Cloud
+    Build token-access audit event);
+  - `infra-apply`, `policy-check` (proving refusal on test bindings at `iap_web`,
+    `iap_web/cloud_run-<region>`, the service, and an extra `signJwt` grant, while
+    bootstrap-declared SA grants pass), `build-prod`, `build-dev-tools` and `deploy-dev`;
+  - recording which key signs `europe-west2` `VERIFIED` SLSA v1.0 provenance, pinning it
+    in the repository, and proving verification on a `^main$` push plus refusal on a
+    manual `--sha` run and on a tools digest without provenance;
+  - two overlapping `main` commits proving `dev` neither rolls back nor corrupts state;
+  - a test principal with `roles/run.invoker` and an ID token refused at `run.app` behind
+    IAP;
+  - negative IAM proofs (`dev-prod-builder` cannot deploy; `dev-app-deployer` cannot write
+    to AR; `dev-infra-apply` cannot read the token secret, edit or run `policy-check`, or
+    delete guard alerts; deleting the `policy-check` trigger fails `deploy-dev` closed and
+    fires alert 5);
+  - cold-start timing and peak-memory calibration;
+  - `STY-118` D2 probe `Host` header and edge malformed-HTTP verification (or fallback
+    revision readiness proof if `Host` override is unsupported);
+  - post-deploy IAP smoke assertions (unauthenticated refusal, `/`, `/ready`, sign-in
+    redirect, `404`s), and S4 end to end in a browser through IAP.
+- **Follow-up PR CI**: passes all `STY-125` Terraform/infra CI checks (including the D13
+  public-repo identifier regex check) on the commit that pins the verifying key and
+  records calibrated settings and runbook updates.
+
+## Decisions
+
+- **D1** (owner, 2026-12-02, from archived `STY-119` D2–D3, D6–D8, D11–D12, D14–D18,
+  D21–D22, D26–D30, D32, D33, and `STY-118` D2): inherits the live-proof, token-flow test,
+  robot-role, IAM Deny, out-of-band ancestor check, SLSA key-pinning, probe-verification
+  and IAP smoke decisions recorded in archived
+  [STY-119](../_archive/EPC-023-hosting-and-infrastructure-security/STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md)
+  and [STY-118](STY-118-production-container-image-and-api-static-serving.md). Note on S1:
+  if D14's live browser-flow test proves an expiring, self-refreshing App-issued token
+  narrower than a classic `repo` PAT that works after revoking `secretmanager.admin`, it
+  replaces S1's classic PAT per `STY-119` D14.
+
+## Starting point
+
+- Changed by hand in `dev` on 2026-12-02 for the IAP test (`STY-119` D11,
+  `docs/operations/google-cloud-hosting.md`): `run.googleapis.com` and
+  `iap.googleapis.com` are enabled and IAP's service agent created, after which the
+  default compute service account appeared (no project roles); the throwaway service, its
+  bindings and temporary SA were deleted. Terraform adopts the two APIs without disabling
+  them on destroy.
+- Prerequisites provided by DHCW's platform team before starting: see
+  `docs/operations/google-cloud-hosting.md` (_What DHCW's platform team provides_).
+
+## Out of scope
+
+- Writing the Terraform modules, Cloud Build configs and Terraform CI checks themselves:
+  [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md).
+- `pre-prod` and `prod` environments, Cloud SQL, VPC, custom domain, Load Balancer, Cloud
+  Armor, CDN and Google Workspace OIDC:
+  [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md),
+  [STY-121](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md).
+- Platform operator jobs, scheduled purges, 2-year audit export and DHCW security
+  alerting:
+  [STY-122](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md).
+- Enforcing Trusted Types after signed-in `dev` and `pre-prod` trials:
+  [CHO-069](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md).

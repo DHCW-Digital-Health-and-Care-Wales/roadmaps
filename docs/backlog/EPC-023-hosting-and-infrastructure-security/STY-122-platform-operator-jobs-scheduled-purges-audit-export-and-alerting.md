@@ -1,12 +1,15 @@
 # STY-122: Platform operator Cloud Run Jobs, scheduled purge jobs, audit log export and security alerting
 
-- **Status**: Placeholder — waits on `STY-104`, `STY-119`, `STY-121`, and owner confirmation
-  of DHCW's security monitoring alert destination and JIT/two-person operator procedure
+- **Status**: Placeholder — waits on `STY-104`, `STY-125`, `STY-126`, `STY-121`, and owner
+  confirmation of DHCW's security monitoring alert destination and JIT/two-person operator
+  procedure
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + API
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**: `STY-104` (hard),
-  [STY-119](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md) (hard),
+  [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard),
+  [STY-126](STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
+  (hard),
   [STY-121](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018 §Records and retention, ADR-019 §Platform
   operators & §STY-102 amendments, ADR-020
@@ -27,7 +30,7 @@ second-layer redaction, DHCW security alerting and `security.txt`.
 
 ## Why this is a placeholder
 
-Promotes to `Needs grilling` once `STY-104` (platform CLI), `STY-119` and `STY-121` are
+Promotes to `Needs grilling` once `STY-104` (platform CLI), `STY-125`, `STY-126` and `STY-121` are
 settled and DHCW confirms:
 
 1. **Security alert routing**: which DHCW security monitoring system/team receives alerts

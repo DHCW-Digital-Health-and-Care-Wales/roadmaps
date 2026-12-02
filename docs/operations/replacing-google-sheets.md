@@ -112,7 +112,7 @@ options?)` seeds the fake with roadmaps, their items, and how a publish's write
    the signed-in state comes from a "who am I" call. What remains is to replace
    `ApiRoadmapRepository`'s other stub methods (EPC-027), each calling the API through
    `createApiHttpClient`, which keeps the session in its `HttpOnly` cookie, so pass no
-   token. ADR-018 also requires a state-changing request to name the person the editor believes is signed in. Whenever a tab holds a confirmed person, returning to focus, visibility or a back/forward-cache restore re-checks "who am I", and a confirmed sign-out, a different person or a removed URL tenant discards held forms unsent and drops that session's cached data (_Sessions_ and _The editor_; `STY-107` D10 & D13, `STY-109` S4 & D8–D10). In API mode the session warning (STY-017) and the reconnect flow (STY-057) already take the API's shape: "Stay signed in", and "Sign in again" in a new tab (STY-109). Owner-recorded DHCW cyber security sign-off of ADR-018's threat model (`STY-102`) gates any hosted deployment and the Google Workspace client or real data (Phase 1) and any hosted Entra registration, credential or issuer (Phase 2; ADR-018 _EPC-024 amendments_).
+   token. ADR-018 also requires a state-changing request to name the person the editor believes is signed in. Whenever a tab holds a confirmed person, returning to focus, visibility or a back/forward-cache restore re-checks "who am I", and a confirmed sign-out, a different person or a removed URL tenant discards held forms unsent and drops that session's cached data (_Sessions_ and _The editor_; `STY-107` D10 & D13, `STY-109` S4 & D8–D10). In API mode the session warning (STY-017) and the reconnect flow (STY-057) already take the API's shape: "Stay signed in", and "Sign in again" in a new tab (STY-109). Owner-recorded DHCW cyber security sign-off of ADR-018's threat model (`STY-102`) gates any hosted deployment except the isolated fake-data `dev` (ADR-018 _EPC-023 amendments_) and the Google Workspace client or real data (Phase 1) and any hosted Entra registration, credential or issuer (Phase 2; ADR-018 _EPC-024 amendments_).
 5. **Copy.** Some strings name the spreadsheet or Google Sheets, because that is what
    users must act on today. Search `apps/editor/src/i18n/locales/en.ts` for "spreadsheet" and
    "Google Sheets", and reword them in `en.ts` and `cy.ts`; no component changes.
@@ -125,7 +125,8 @@ options?)` seeds the fake with roadmaps, their items, and how a publish's write
 7. **Deploy.** The API serves the editor's built files on the same origin as its
    endpoints (one Cloud Run service per environment, ADR-020), so the editor's endpoints send no CORS
    headers and the editor sends no `Authorization` header: the session cookie carries the
-   sign-in (ADR-018). Any hosted API deployment and the Google Workspace client wait for
+   sign-in (ADR-018). Any hosted API deployment (except the isolated fake-data `dev`,
+   ADR-018 _EPC-023 amendments_) and the Google Workspace client wait for
    owner-recorded DHCW cyber security Phase 1 sign-off in the sign-off table of
    [docs/analysis/identity-threat-model.md](../analysis/identity-threat-model.md) §7 (and
    hosted Entra waits for Phase 2), and real data additionally waits for the custom

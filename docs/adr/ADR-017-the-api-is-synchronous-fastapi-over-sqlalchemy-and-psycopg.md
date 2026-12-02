@@ -7,7 +7,8 @@
   amendments_), STY-101 grilling (_STY-101 amendments_), STY-092 grilling (_STY-092
   amendments_), CHO-047's delivery question (_CHO-047 amendments_), STY-103 grilling
   (_STY-103 amendments_), STY-105's route authorisation (_STY-105 amendments_), STY-116
-  grilling (_STY-116 amendments_) and CHO-049's decisions (_CHO-049 amendments_).
+  grilling (_STY-116 amendments_), CHO-049's decisions (_CHO-049 amendments_) and EPC-023
+  planning (_EPC-023 amendments_).
 - Date: 2026-11-21 (amended by ADR-020: CORS, serving the editor, response rules;
   STY-090: URL paths, tracing after the skeleton; STY-091: roles, migrations, `/ready`
   and the test workers; STY-101: two plain-text refusals, log messages; STY-092:
@@ -18,7 +19,8 @@
   content on the wire is a `{ en, cy }` object with `cy` nullable; CHO-049, 2026-12-01:
   each wait a query can meet has a deadline, except on a frozen database process, which
   only `/ready`'s thread bounds, and a route's failed wait answers 503 with
-  `service.unavailable`)
+  `service.unavailable`; EPC-023, 2026-12-02: the seeder also fills `dev`'s ephemeral
+  in-memory database sidecar, under `ROADMAPS_ENV=dev`)
 
 ## Context
 
@@ -358,6 +360,14 @@ job; refining _Operation_ and _Errors_, the rest of both stands.
   `TimeoutError` are logged as `database.unavailable` by their codes and names, and the
   editor maps the code to a retryable `unknown`. Any other database error, and any other
   unhandled exception, stays `500 server.internal_error`.
+
+### EPC-023 amendments
+
+- **The seeder also fills `dev`'s ephemeral database** (owner, 2026-12-02, `STY-119` D7):
+  amends _Operation_'s "fills a local database". In the `dev` environment (ADR-021) it
+  seeds an in-memory PostgreSQL sidecar on every start, from a `dev`-only image; its
+  loopback-host and superuser guards stand, and since no Cloud SQL login is a superuser,
+  it cannot reach a Cloud SQL database (ADR-018 _EPC-023 amendments_).
 
 ## Consequences
 

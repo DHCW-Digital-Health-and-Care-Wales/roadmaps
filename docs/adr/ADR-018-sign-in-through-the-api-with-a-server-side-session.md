@@ -7,8 +7,8 @@
   Amended by the owner's STY-101 grilling (_STY-101 amendments_), EPC-024 planning and
   STY-102 grilling and review follow-up (_EPC-024 amendments_), STY-103 grilling and
   review follow-up (_STY-103 amendments_), STY-108 grilling (_STY-108 amendments_),
-  STY-106 grilling (_STY-106 amendments_), and the owner's CHO-067 local testing session
-  (_CHO-067 amendments_).
+  STY-106 grilling (_STY-106 amendments_), the owner's CHO-067 local testing session
+  (_CHO-067 amendments_), and EPC-023 planning (_EPC-023 amendments_).
 - Date: 2026-11-21 (amended in STY-101: the log allow-list's codes, local messages;
   amended in EPC-024, 2026-11-25: threat model review gates deployment and real data
   rather than local/dev identity implementation, phased by Google Workspace / Entra and
@@ -22,7 +22,9 @@
   sign-in start, separate retention purge entrypoints on a shared runner, and read-only
   `person_select` RLS on `roles`/`role_permissions`; amended in CHO-067, 2026-12-01: auth
   cookies drop `Secure` and `__Host-` only on a local, off-Cloud-Run, plain-HTTP loopback
-  editor origin)
+  editor origin; amended in EPC-023, 2026-12-02: an isolated fake-data `dev` may run
+  before Phase 1 sign-off, with the local mock provider as a loopback sidecar there
+  alone)
 
 ## Context
 
@@ -449,9 +451,46 @@ holds; the rest stands.
   (CHO-067 D1): it would keep `Secure` locally, at the cost of a trusted local
   certificate.
 
+### EPC-023 amendments
+
+From the owner's EPC-023 planning answers (2026-12-02, `STY-119` D3 and D7). Where these
+bullets refine _The API runs the sign-in_'s mock bullet, _EPC-024 amendments_' Phase 1 gate
+or _STY-106 amendments_' mock rule, they hold; the rest stands.
+
+- **Isolated fake-data `dev` may run before Phase 1 sign-off** (`STY-119` D3): amends
+  _EPC-024 amendments_' "any hosted deployment of the API in any environment". The `dev`
+  project (ADR-021) may run the API before Phase 1 while a Terraform/CI check holds it to
+  no Google Workspace or Entra sign-in client, no public endpoint and a database inside the
+  instance. That it holds no real data (no real colleague's name, email or draft typed in)
+  is a runbook rule, bounded by that database being wiped on every restart; the identity
+  headers IAP adds to each request are stripped, and only the API's own auth cookies are
+  forwarded, before the app or the mock sees them. Real data, the
+  Google Workspace client and `pre-prod`/`prod` stay gated on Phase 1, as
+  `identity-threat-model.md` §7 records (owner, 2026-12-02).
+- **The local mock provider runs on Cloud Run in `dev` alone** (`STY-119` D7): amends
+  _The API runs the sign-in_'s "can never be admitted in a deployed environment" and
+  "refuses a non-HTTPS or loopback issuer whenever it runs on Cloud Run", and _STY-106
+  amendments_' "refused outside `local`/`test` or on Cloud Run".
+  - On Cloud Run, the API admits the mock only when `ROADMAPS_ENV` is `dev`, a new value
+    that keeps every other production rule. Under `dev` it refuses any Google or Entra
+    client setting; requires the mock's URL and the database URL to be literal loopback
+    IPs; requires the mock's token and JWKS endpoints on that origin and its sign-in page
+    on the editor's origin; and admits one non-HTTPS loopback issuer, the mock's fixed
+    one. With any other value, the mock stays refused whenever a Cloud Run marker is set.
+  - The mock, the seeder and the bootstrap tool ship only in a `dev`-only image, never
+    promoted; the production image still excludes `apps/api/tools/` and runs unchanged
+    beside them. On the service's own origin, only the mock's sign-in page is reachable;
+    it redirects only to the editor's own callback.
+  - `pre-prod` and `prod` refuse `ROADMAPS_ENV=dev`, `ROADMAPS_LOCAL_MOCK_OIDC_URL` and any
+    container beside the app's, in their Terraform (`STY-120`) and promotion checks
+    (`STY-121`); only `dev`'s stack defines more than one container.
+  - The mock's accounts are the seeder's fake people, in a database that lives only in
+    that instance's memory.
+
 ## Consequences
 
-- **Accepted risks** (owner, 2026-11-21; 2026-11-25; 2026-11-26, `STY-102` D14, D16):
+- **Accepted risks** (owner, 2026-11-21; 2026-11-25; 2026-11-26, `STY-102` D14, D16;
+  2026-12-02, _EPC-023 amendments_):
   no MFA evidence required on sign-in, for every role; up to 10 hours of access for a
   leaver whose session is open; no step-up on Google; on a shared browser after signing
   out of Google, the last person's Google account remains one click away behind
@@ -463,7 +502,12 @@ holds; the rest stands.
   request logs (single-use, PKCE and confidential-client bound); a Google Workspace outage
   stopping new sign-ins while Google is the sole provider (existing sessions and the
   public read are unaffected); rework risk if cyber security review of STY-102 changes
-  local identity implementation built in parallel.
+  local identity implementation built in parallel; and, accepted by the owner on
+  2026-12-02 (`STY-119` D9), the production image carrying the setting that admits a
+  loopback mock provider in `dev`. A real-data environment would
+  accept mock sign-ins only if set to `ROADMAPS_ENV=dev` with a mock beside the app and its
+  database on loopback, which only someone who can already deploy there could arrange,
+  and which `pre-prod`/`prod`'s Terraform and promotion checks refuse.
 - **ADR-015 is amended** (its _ADR-018 and ADR-019 amendments_):
   - ADR-015 Option 11: an identity is `(issuer, subject)`; only the person attaches one; the
     person (never their last) or a platform operator removes one, never a tenant admin.

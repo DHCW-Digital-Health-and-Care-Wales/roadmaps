@@ -1,0 +1,119 @@
+# STY-121: Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC
+
+- **Status**: Placeholder — waits on `STY-119`, `STY-120` (which creates `pre-prod`),
+  provisioning of the `prod` GCP project, and owner-recorded Phase 1 cyber security sign-off in
+  `docs/analysis/identity-threat-model.md` §7
+- **Type**: Feature + Docs
+- **Area**: Infrastructure + CI/CD
+- **Epic**: EPC-023-hosting-and-infrastructure-security
+- **Depends on**: [STY-119](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md) (hard),
+  [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md) (hard)
+- **Binding ADRs**: ADR-021, ADR-015, ADR-017, ADR-018 §The API runs the sign-in, §EPC-024
+  amendments & §EPC-023 amendments, ADR-019 §Platform operators, ADR-020
+- **Suggested model**: Opus — multi-project promotion within cross-project SA org policy,
+  SLSA provenance verification, Secret Manager lifecycle and backup/restore assurance
+
+## Summary
+
+Extends `STY-119`'s reusable Terraform modules to the **`pre-prod`** project `STY-120`
+creates and a separate **`prod`** Google Cloud project, introduces controlled promotion of immutable, provenance-verified
+container image digests across `dev` → `pre-prod` → `prod` with a mandatory GCP-side IAM
+approval gate, independent of GitHub, before every environment holding real data, wires
+the DHCW Internal Google Workspace OAuth client
+via Secret Manager, enables UK backups and point-in-time recovery with a recorded restore
+drill, and has the project-hardening org policies enforced in both projects. Strictly
+gated on Phase 1 cyber security sign-off before any real data or Google Workspace OAuth
+credentials are provisioned; real data also waits for `STY-122`'s retention purges,
+security-event export and alerting (epic Sequencing), so the first real sign-in is proven
+in `STY-122`, not here.
+
+## Why this is a placeholder
+
+Promotes to `Needs grilling` once `dev` (`STY-119`) is proven, `STY-120`'s edge module is
+designed, and two owner decisions are ready (who approves and real identities in
+`pre-prod` are answered, D1–D3):
+
+1. **Promotion topology under `constraints/iam.disableCrossProjectServiceAccountUsage` and
+   trust-hierarchy isolation** (a `prod`-capable Cloud Deploy pipeline must **never** live
+   in the lower-trust `dev` project):
+   - Per-project Cloud Build/Deploy triggers (each project runs with its own separated
+     app-deployer SA and read-only `roles/artifactregistry.reader` on the immutable,
+     provenance-verified image repository), versus
+   - One Cloud Deploy delivery pipeline hosted in a dedicated higher-trust release project
+     whose execution SA lives in that release project and holds scoped deploy IAM roles on
+     `pre-prod`/`prod` while each target Cloud Run service attaches its own project's
+     runtime SA (hosting the `pre-prod`/`prod` image builder and Artifact Registry in that
+     dedicated release project removes `dev` from the `prod` build trust chain altogether).
+2. **Release trigger convention**: GitHub Releases / semantic tags (which **must** pair
+   with a mandatory GCP-side manual approval gate, e.g. Cloud Build
+   `approval_config.approval_required = true`, because an actor holding GitHub's ruleset
+   bypass credential per `STY-087` D9 can push tags or create releases) versus manual Cloud
+   Deploy promotion (`gcloud deploy releases promote` with `requireApproval: true`). A
+   GitHub tag or release trigger also publishes that project's ID on the repository's
+   public checks (`STY-119` D6).
+
+## Rough shape of the work
+
+_Not acceptance criteria — candidate scope to grill once prerequisites settle:_
+
+- `infra/envs/prod/`, and `infra/envs/pre-prod/` extended from `STY-120`, instantiating the
+  shared Terraform modules (including `STY-120`'s custom domain, Load Balancer, Cloud Armor
+  and CDN) with separate
+  remote state buckets, no auto-`apply` in `pre-prod` or `prod`, and project-local
+  user-managed service accounts whose `roles/iam.serviceAccountUser` and Cloud Run deploy
+  roles stay scoped per target resource/SA (excluding ADR-019 platform operator jobs and
+  the platform and purge SAs).
+- Bounded `terraform apply`: a dedicated infra-apply SA reached only by a just-in-time or
+  two-person grant, applying a reviewed saved plan from a commit on `main` (or in Cloud
+  Build behind the promotion approval gate), never a local working tree under a standing
+  personal credential; who can read and write each state bucket named, no secret value in
+  state, and an alert on IAM policy changes — or the residual risk recorded as
+  owner-accepted in `TM-63`.
+- The promotion step and both stacks refuse `ROADMAPS_ENV` other than `production` or
+  unset, `ROADMAPS_LOCAL_MOCK_OIDC_URL`, and more than one container in `pre-prod` and
+  `prod` (ADR-018 _EPC-023 amendments_; the Terraform check starts in `STY-120`).
+- Enforced SLSA provenance verification by a step of our own in the higher-trust project,
+  since Binary Authorization on Cloud Run offers attestor rules only and `slsa-verifier`
+  checks only source and builder for Cloud Build: it checks the signature and builder, then
+  asserts `buildConfigSource.repository` (`DHCW-Digital-Health-and-Care-Wales/roadmaps`),
+  `ref` (`refs/heads/main`), `path` (the repo-tracked `cloudbuild.yaml`, refusing inline
+  build configs), `triggerUri`, an allow-list of substitutions, that the subject is the
+  production image's repository and name (so the `dev` tools image from the same build is
+  refused) and that the commit is an ancestor of `main`; Binary Authorization, if used, enforces a custom attestor only that
+  step signs. Proven by refusing a manual `--sha` trigger run, an inline-config build and
+  the `dev` tools image's digest.
+  It runs before promoting any immutable image digest into `pre-prod` or `prod`, then
+  `api:migrate` runs per target environment before traffic shifts, behind the independent
+  GCP IAM approval gate before every environment holding real data.
+- Internal DHCW Google Workspace OAuth client (separate from ADR-003's Sheets client,
+  redirect URIs for real environments only, never `localhost` in production), with the
+  client secret stored in Secret Manager using per-secret IAM bindings (read only by the
+  API runtime SA; `gcp-sa-cloudbuild` never holds `roles/secretmanager.admin`), Data Access
+  audit logs on and rotation runbook documented.
+- Cloud SQL PostgreSQL 18 UK backups and point-in-time recovery verified in `europe-west2`
+  (ADR-015), customer-managed encryption key decision aligned with the data protection
+  assessment, and a documented restore drill (since restore bypasses history immutability
+  triggers).
+- Set `constraints/iam.disableServiceAccountKeyCreation` and UK-only
+  `constraints/gcp.resourceLocations` at project level on `dev`, `pre-prod` and `prod`,
+  whatever is inherited, plus budget alerts
+  and image vulnerability scanning / SBOM attestation checks.
+
+## Decisions
+
+- **D1** (owner, 2026-12-01): who approves promotion into a real-data environment → the
+  owner, on `pre-prod` and `prod`.
+- **D2** (agent, 2026-12-01; confirmed by the owner, 2026-12-02): the owner approves only from a Google account that holds the
+  approver role and that no agent session can reach (never signed in to `gcloud` or a
+  browser on a host where agents run; hardware security key), over requiring a second
+  person, because the owner also merges through the ruleset bypass, and the threat is an
+  agent session holding that bypass (`STY-087` D9) merging and approving on its own; no
+  credential an agent session can reach can cause, approve or grant itself a deploy or IAM
+  change there (the epic's Design 2 lists the rights), and any change to an approval
+  setting or its IAM raises an alert.
+  Which account approves is named only in DHCW's private governance record, never in this
+  repository; an account signed in to `gcloud` or a browser on a host where agents run
+  qualifies only once its credentials there are revoked.
+- **D3** (owner, 2026-12-01): `pre-prod` mirrors `prod`, real data and DHCW Google
+  Workspace sign-in included, behind the same edge, gate and Phase 1 sign-off; the local
+  mock provider is never admitted outside `dev` (ADR-018 _EPC-023 amendments_).

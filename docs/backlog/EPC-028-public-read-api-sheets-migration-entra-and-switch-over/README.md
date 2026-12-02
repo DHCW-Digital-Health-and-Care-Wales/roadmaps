@@ -11,13 +11,14 @@
 
 Brings the full platform to production cut-over and retires Google Sheets. Delivers the
 unauthenticated public read API (open CORS, OGL v3.0, live list names, current
-publications only) and switches `apps/public-site` to read from it; has the API serve the
-editor's built static files with strict document headers (ADR-020); builds the one-off
+publications only) and switches `apps/public-site` to read from it; builds the one-off
 spreadsheet quarantine import tool (ADR-015); delivers the Microsoft Entra ID spike,
 sign-in, guarded identity linking and Google sign-in retirement (ADR-018); and executes
-the cut-over after DHCW cyber sign-off (which gates any hosted deployment and real data,
-ADR-018 _EPC-024 amendments_) and the independent penetration test, removing the Sheets
-and GIS adapters and superseding the Sheets-era ADRs.
+the cut-over after DHCW cyber sign-off (which gates any hosted deployment except the
+isolated fake-data `dev`, and real data, ADR-018 _EPC-024_ and _EPC-023 amendments_) and the independent penetration test, removing the Sheets
+and GIS adapters and superseding the Sheets-era ADRs (same-origin static editor serving
+with ADR-020 document headers moved to [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)
+`STY-118`).
 
 ## Owner decisions waiting
 
@@ -51,17 +52,14 @@ _Candidate scope, to be grilled and split into stories when this epic is planned
    (current publications, live list names, OGL v3.0 notice, open CORS), plus updating
    `apps/public-site` to consume the API and `classify-changes.sh` to route
    `packages/api-types` to `site`.
-2. **Same-origin static editor serving**: FastAPI serving the editor's built bundle with
-   ADR-020's document headers (strict CSP, Trusted Types report-only first, HSTS,
-   `frame-ancestors 'none'`, COOP, Referrer-Policy, Permissions-Policy).
-3. **Spreadsheet quarantine import**: CLI importing an exported spreadsheet into a
+2. **Spreadsheet quarantine import**: CLI importing an exported spreadsheet into a
    tenant's first `import` change sets, quarantining constraint-violating rows for owner
    remediation.
-4. **Microsoft Entra ID, identity linking and Google retirement**: Entra spike, Entra OIDC
+3. **Microsoft Entra ID, identity linking and Google retirement**: Entra spike, Entra OIDC
    provider, guarded `link` flow (under-10-minute session, 7-day removal hold, revoking
    other sessions, refusing Google once Entra is linked), Account page linking UI, step-up
    amendment to ADR-018, and cut-over revoking Google sessions and disabling Google sign-in.
-5. **Assurance, switch-over and cleanup**: close DHCW cyber threat-model review and
+4. **Assurance, switch-over and cleanup**: close DHCW cyber threat-model review and
    independent penetration test; switch deployed editor off GitHub Pages/Sheets; record
    superseding ADR amending ADR-002 and superseding ADR-007, ADR-009, ADR-011, ADR-012,
    ADR-013, ADR-014; remove Sheets copy, `google-sheets/`, `google-identity/` and the
@@ -69,7 +67,8 @@ _Candidate scope, to be grilled and split into stories when this epic is planned
 
 ## Shared assumptions and contracts
 
-Any hosted deployment of the API and the Google Workspace OAuth client or real data wait
+Any hosted deployment of the API (except the isolated fake-data `dev`, ADR-018 _EPC-023
+amendments_) and the Google Workspace OAuth client or real data wait
 for **Phase 1 (Google Workspace)** sign-off in
 [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
 ([STY-102](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-102-threat-model-for-sign-in-sessions-invitations-and-linking.md),
@@ -110,8 +109,9 @@ run earlier once the NHS Wales Entra app registration lead time starts (EPC-023)
 
 ## Out of scope
 
-- Provisioning Google Cloud infrastructure, DNS, Cloud Armor and log buckets:
-  [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md).
+- Provisioning Google Cloud infrastructure, DNS, Cloud Armor, log buckets and same-origin
+  static editor serving with ADR-020 document headers:
+  [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) (`STY-118`–`STY-122`).
 
 ## Defects
 

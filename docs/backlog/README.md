@@ -136,7 +136,8 @@ story detail.
 | [CHO-067](_archive/chores/CHO-067-omit-secure-cookie-attributes-on-local-http-loopback.md)                       | Omit `Secure` and `__Host-` from auth cookies only on local HTTP loopback so Safari works in local dev                              | Done     |
 | [CHO-068](_archive/chores/CHO-068-a-public-runbook-records-the-google-cloud-hosting-setup.md)                    | A public runbook records the Google Cloud hosting setup, with its identifiers kept private                                          | Done     |
 | [CHO-069](chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md)                                          | Enforce Trusted Types on the editor document once signed-in `dev` and `pre-prod` trials run clean (`STY-118` D9 exit condition)     | Proposed |
-| [CHO-070](chores/CHO-070-run-full-stack-e2e-against-the-production-image.md)                                     | Consolidate CI full-stack E2E onto the production image in `test` mode with CSP/Trusted Types checks and split Trivy gating         | Proposed |
+| [CHO-070](_archive/chores/CHO-070-run-full-stack-e2e-against-the-production-image.md)                            | Consolidate CI full-stack E2E onto the production image in `test` mode with CSP/Trusted Types checks and split Trivy gating         | Done     |
+| [CHO-071](chores/CHO-071-move-api-script-polling-and-probing-to-python.md)                                       | Move `api.sh` readiness polling and host-network probing into Python once the next change adds polling or probing logic             | Proposed |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

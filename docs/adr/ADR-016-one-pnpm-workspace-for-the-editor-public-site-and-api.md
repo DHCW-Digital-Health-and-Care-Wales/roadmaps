@@ -10,7 +10,8 @@
   shared conventions file, one package per job; STY-096: the public site's text without
   i18next; STY-089: where shared config, data and code live; CHO-045 and CHO-046: the
   ESLint base's focus handlers and one owner per React rule; STY-092: workspace-wide
-  knip and `packages/api-types` CI routing)
+  knip and `packages/api-types` CI routing; CHO-070: the dependency audit scans the
+  images with Trivy, and CI only a pull request that can change one)
 
 ## Context
 
@@ -232,6 +233,19 @@ rest of _Workspace tooling_ and _CI_ stands.
   CI's `repository` job runs `knip`, `@roadmaps/api-types` typecheck and lint, and
   generated-schema drift; `api-verify` runs OpenAPI drift; `lefthook.yml` stays fast
   without `knip` or drift checks.
+
+### CHO-070 amendments
+
+From the owner's answers in CHO-070's grilling (2026-12-03, CHO-070 D3); the CHO-031
+amendments stand.
+
+- **`dependency-audit.yml` also scans the production and `dev` tools images with
+  Trivy**, on each push to `main` and weekly, outside the _CI result_ gate, so a
+  vulnerability disclosed in an image already merged fails that run and holds back no
+  merge or deploy. In `ci.yml`, the same scan (`scripts/container/trivy-scan.sh`) runs
+  only on a pull request or manual run that can change an image (`classify-changes.sh`'s
+  `image-deps`, which fails closed), and feeds the gate; blocking scans before
+  promotion are STY-121's.
 
 ## Consequences
 

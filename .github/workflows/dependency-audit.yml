@@ -1,11 +1,13 @@
-# Audits every lockfile the repository holds against the OSV database, weekly and on
-# each push to main, so a vulnerability disclosed in a dependency already merged is
-# found; a pull request's new dependencies are dependency review's, in ci.yml (CHO-031
-# S2). A workflow of its own, outside CI result (CHO-031 D4, ADR-016's CHO-031
-# amendment): a finding fails this run, which GitHub reports, by their notification
-# settings, to whoever merged or, on the schedule, whoever last changed the cron, but
-# blocks no merge and holds back no deploy. A finding accepted for a while is ignored in
-# osv-scanner.toml, with its reason and an expiry.
+# Audits every lockfile the repository holds against the OSV database, and the
+# production and `dev` tools images with Trivy, weekly and on each push to main, so a
+# vulnerability disclosed in a dependency or image already merged is found; a pull
+# request's new dependencies are dependency review's, and its image changes the Trivy
+# scan's, in ci.yml (CHO-031 S2, CHO-070 S4). A workflow of its own, outside CI result
+# (CHO-031 D4, CHO-070 D3, ADR-016's CHO-031 and CHO-070 amendments): a finding fails
+# this run, which GitHub reports, by their notification settings, to whoever merged or,
+# on the schedule, whoever last changed the cron, but blocks no merge and holds back no
+# deploy. A finding accepted for a while is ignored in osv-scanner.toml or
+# .trivyignore.yaml, with its reason and an expiry.
 name: Dependency audit
 
 on:
@@ -44,3 +46,25 @@ jobs:
           echo "${OSV_SCANNER_SHA256}  ${RUNNER_TEMP}/osv-scanner" | sha256sum --check --strict
           chmod +x "${RUNNER_TEMP}/osv-scanner"
           "${RUNNER_TEMP}/osv-scanner" scan source --recursive --config osv-scanner.toml .
+
+  # The images ci.yml's container-verify job builds, scanned by the same script, whatever
+  # a pull request changed, so a finding disclosed after it merged, or in a path whose
+  # pull request skipped the scan, fails here (CHO-070 D3); promotion's blocking scan is
+  # STY-121's.
+  trivy:
+    name: Image audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      IMAGE: roadmaps:audit
+      DEV_TOOLS_IMAGE: roadmaps-dev-tools:audit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the production image
+        run: docker build --build-arg "GITHUB_SHA=${GITHUB_SHA}" --tag "${IMAGE}" .
+      - name: Build the dev tools image
+        run: docker build --file apps/api/dev-tools.Dockerfile --tag "${DEV_TOOLS_IMAGE}" apps/api
+      - name: Scan the images with Trivy
+        run: scripts/container/trivy-scan.sh "${IMAGE}" "${DEV_TOOLS_IMAGE}"

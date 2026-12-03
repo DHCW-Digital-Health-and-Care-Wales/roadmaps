@@ -537,7 +537,7 @@ flowchart LR
 - **`CHO-069` after `STY-122` and `CHO-070`**: promotes `STY-118`'s report-only Trusted
   Types header to enforcing once signed-in editor journeys run clean in `dev` (`STY-126`)
   and `pre-prod` (`STY-122`, where the first real Google Workspace sign-in is proven),
-  reusing [CHO-070](../chores/CHO-070-run-full-stack-e2e-against-the-production-image.md)'s
+  reusing [CHO-070](../_archive/chores/CHO-070-run-full-stack-e2e-against-the-production-image.md)'s
   containerised `ROADMAPS_ENV=test` full-stack harness (`CHO-069` D2).
 - Can run alongside [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md);
   DNS ownership, the DHCW `allowedPolicyMemberDomains` edge pattern, the Entra registration

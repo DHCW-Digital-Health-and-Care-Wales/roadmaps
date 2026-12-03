@@ -1,6 +1,6 @@
 # CHO-070: CI runs full-stack E2E against the production image
 
-- **Status**: Proposed — owner settled Q1–Q4 (2026-12-03); depends on STY-124
+- **Status**: Done
 - **Type**: Chore
 - **Area**: E2E + CI/CD + API
 - **Epic**: standalone
@@ -9,6 +9,7 @@
   ADR-020 §Decision & §STY-118 amendments
 - **Suggested model**: Opus — CI job consolidation, containerised `ROADMAPS_ENV=test` E2E
   harness, CSP/Trusted Types listener and Trivy gating
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/410
 
 ## Summary
 
@@ -154,3 +155,65 @@ host` rather than Docker bridge networking.
 - **Retiring the Sheets `editor-e2e` suite** (435 s): belongs to `EPC-028` switch-over.
 - **Enforcing Trusted Types in `Content-Security-Policy`**: stays in `CHO-069`.
 - **Cloud Build / Cloud Deploy promotion-time image scanning**: stays in `STY-121`.
+
+## Delivery
+
+### Departures
+
+- **S1, S3 — one port for both image stages** (agent): the production smoke and the
+  full-stack suite both bind `127.0.0.1:$EDITOR_FULL_STACK_PORT` (4176 in CI), one after
+  the other, the smoke's container removed first (`api.sh image-smoke-stop`), rather than
+  a new slot port. `playwright.container.config.ts` defaults `CONTAINER_URL` to that
+  port, so neither CI nor `pnpm image:verify` passes it.
+- **S1 — the smoke migrates `roadmaps_e2e`** (agent): `api.sh image-smoke` recreates and
+  migrates the suite's own database from the image, as `e2e-image` does, where CI
+  migrated `roadmaps` before; a local `pnpm image:verify` so never touches the
+  developer's database.
+- **S3 — the host-network check is a probe from the host** (agent): this delivery's
+  host runs rootless Docker, whose `--network host` is its own namespace, where a
+  container still reaches Docker's published ports, so a container-to-database probe
+  passed falsely. `require_host_network` instead starts the image's `python -m
+http.server` on `127.0.0.1:$EDITOR_FULL_STACK_PORT` and fails, naming rootless Docker
+  and Docker Desktop's setting, unless the host reaches it; it also refuses a port
+  already taken. It needs an image with Python, so `pnpm image:verify` runs it after the
+  build, then the smoke and its CSP check, then `verify-image.sh`, failing on host
+  networking before the 30 s proof; CI keeps S1's order.
+- **S2 — the focused test runs against the image only** (agent): `vite preview` serves no
+  CSP, so `policy-violations.spec.ts` is skipped without `FULL_STACK_IMAGE`; it is
+  `test.fail()`, so a guard that misses the violation turns it red ("Expected to fail,
+  but passed").
+- **S4 — Trivy's mirrors** (agent): Trivy 0.76.2's defaults are already Aqua's
+  `mirror.gcr.io/aquasec` then `ghcr.io/aquasecurity` (its `--help`); the script names
+  them anyway, for the DB and the Java DB, so a later Trivy cannot change them.
+- **S3 — `api.sh`'s tests came after the script** (agent): `apps/api/tests/test_api_script.py`
+  gained the image commands' cases once the script worked; each condition was shown red
+  by breaking it (Scenario evidence).
+- **Local verification ran in Docker's namespace** (agent): with rootless Docker, the
+  image suites ran under `nsenter -U --preserve-credentials -n -t <dockerd pid>`, where
+  the host loopback is Docker's; outside it, the harness failed fast as S3 asks.
+
+### Contract for dependents
+
+- `FULL_STACK_IMAGE=<image> pnpm editor:test:e2e:full-stack` runs the suite against any
+  built image (`api.sh e2e-image`): `ROADMAPS_ENV=test`, off Cloud Run, the editor and the
+  API on `http://localhost:$EDITOR_FULL_STACK_PORT`, the mock on the host. `CHO-069`
+  reuses it to enforce Trusted Types.
+- Every full-stack test fails at teardown on any `securitypolicyviolation` in any document
+  of its context, enforced or report-only (`fixtures/test.ts`); `AGAINST_THE_IMAGE` says
+  whether the policy is served.
+- `scripts/container/trivy-scan.sh <image>...` is the one Trivy scan; `STY-121`'s
+  promotion scan can call it. `classify-changes.sh`'s `image-deps` names the paths that
+  change an image.
+- The image commands need Docker host networking reachable from the host: rootless Docker
+  and Docker Desktop without host networking cannot run them (`pnpm image:verify` and the
+  image suite), and fail before migrating.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `build/ci-workflow.test.ts` (_CI result_'s `needs`, now without `editor-full-stack-e2e`). Locally, in Docker's namespace: `FULL_STACK_IMAGE=roadmaps:cho070 playwright test --config playwright.full-stack.config.ts` passed 4 and failed the focused test as expected; the container was gone afterwards. CI run 47097556681 (manual, on `f7c3609d`): _Image: verify_ passed every stage in S1's order in 149 s, against 120 s and 83 s for the two jobs it replaces (build 19 s, `verify-image.sh` 22 s, dev tools and dev stack 30 s, smoke 22 s and CSP 2 s, full-stack suite 13 s, Trivy 10 s). |
+| S2       | `full-stack/policy-violations.spec.ts`: its one failure is the fixture's teardown, listing `report require-trusted-types-for (trusted-types-sink) on http://localhost:21228/` after the navigation to the provider. Red: renaming the listener's event made it "Expected to fail, but passed". Its sink is caught in the page, so the step cannot fail by itself once `CHO-069` enforces the policy. The signed-in journeys raised no violation against the image.                                                                                                                                   |
+| S3       | `apps/api/tests/test_api_script.py` (`e2e-image`, `image-smoke`, the image argument, missing ports) holds the wiring CI cannot tell apart: `test` and production settings, worktree ports and container names, `roadmaps_e2e` isolation, the `127.0.0.1` bind, migration from the image and container removal (`CHO-071` records the trigger to extract polling/probing into Python if it grows). `pnpm image:verify` passed (build, CSP 3/3, `verify-image.sh`); outside Docker's namespace `api.sh e2e-image` failed with "Docker host networking is unavailable" before migrating.                |
+| S4       | `scripts/ci/classify-changes.test.ts`, red by dropping `image-deps` from each branch and `--all`; `build/ci-workflow.test.ts` (_the images' Trivy scan_), red by `continue-on-error` on either step, the condition's terms, the `image-deps` output and the audit's push trigger. `scripts/container/trivy-scan.sh` passed both images locally, in CI run 47097556681 and in the dependency audit's _Image audit_ (run 47097561479). `apps/api/dev-tools.Dockerfile.dockerignore` sets `image-deps` too (review).                                                                                    |
+| S5       | `ADR-016`/`ADR-007` _CHO-070 amendments_, `.trivyignore.yaml`, `TM-63`, and the guides and comments S5 lists.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |

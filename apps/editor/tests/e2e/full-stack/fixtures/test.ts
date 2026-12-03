@@ -9,7 +9,7 @@ import { hermeticTest } from "../../fixtures/hermetic"
 export { expect }
 
 /** The local mock provider's origin, where sign-in leaves the app for its persona page. */
-const PROVIDER_ORIGIN = `http://127.0.0.1:${String(resolveServicePort(OIDC_PORT))}`
+export const PROVIDER_ORIGIN = `http://127.0.0.1:${String(resolveServicePort(OIDC_PORT))}`
 
 /**
  * A person the API's seed makes and the provider's page offers
@@ -23,12 +23,54 @@ export interface SeededPerson {
 export const LOWRI: SeededPerson = { displayName: "Lowri Williams" }
 
 /**
- * The full-stack suite's `test`: the app, the real API behind its `/api` proxy and the
- * local mock provider are its whole world (`hermeticTest`). Its tests run in parallel
- * over one database, seeded once per run: a test reads the seed and what it writes
- * itself, never another test's writes.
+ * Whether the suite runs against the production image (`FULL_STACK_IMAGE`), whose
+ * Content Security Policy `vite preview` does not serve.
  */
-export const test = hermeticTest([PROVIDER_ORIGIN])
+export const AGAINST_THE_IMAGE = (process.env.FULL_STACK_IMAGE ?? "") !== ""
+
+declare global {
+  interface Window {
+    /** The test process's binding, which records one policy violation. */
+    __reportPolicyViolation?: (violation: string) => Promise<void>
+  }
+}
+
+/**
+ * The full-stack suite's `test`: the app, the real API on its origin and the local mock
+ * provider are its whole world (`hermeticTest`). Its tests run in parallel over one
+ * database, seeded once per run: a test reads the seed and what it writes itself, never
+ * another test's writes.
+ *
+ * Any Content Security Policy violation, enforced or report-only (Trusted Types, until
+ * CHO-069 enforces it), in any document of the context fails the test at teardown
+ * (CHO-070 D2). A listener installed before each document's own scripts reports each
+ * violation to the test process as it fires, so a navigation, to another origin
+ * included, loses none. Remove a sink a violation names; never loosen this guard.
+ */
+export const test = hermeticTest([PROVIDER_ORIGIN]).extend({
+  context: async ({ context }, use) => {
+    const violations: string[] = []
+    await context.exposeBinding(
+      "__reportPolicyViolation",
+      (_source, violation: string) => {
+        violations.push(violation)
+      },
+    )
+    await context.addInitScript(() => {
+      document.addEventListener("securitypolicyviolation", (event) => {
+        void window.__reportPolicyViolation?.(
+          `${event.disposition} ${event.effectiveDirective} (${event.blockedURI || "inline"}) on ${event.documentURI}`,
+        )
+      })
+    })
+
+    await use(context)
+
+    expect
+      .soft(violations, "Content Security Policy and Trusted Types violations")
+      .toEqual([])
+  },
+})
 
 /**
  * Signs `person` in from the sign-in page the app is on, through the provider's persona

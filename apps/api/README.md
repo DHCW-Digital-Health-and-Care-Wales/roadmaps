@@ -31,8 +31,9 @@ pnpm api:jaeger:stop  # stop it, forgetting its traces
 ```
 
 `pnpm editor:test:e2e:full-stack` runs the editor's API-mode build against this API, which
-`scripts/api.sh e2e` serves from a `roadmaps_e2e` database seeded afresh on each run
-(`apps/editor/README.md`).
+`scripts/api.sh e2e` serves from a `roadmaps_e2e` database seeded afresh on each run, or,
+with `FULL_STACK_IMAGE=<image>`, against a built production image, which
+`scripts/api.sh e2e-image` serves (`apps/editor/README.md`).
 
 Outside a worktree the API listens on <http://127.0.0.1:8000>, the local mock OIDC
 provider on <http://127.0.0.1:8001> and its database on `127.0.0.1:15432`; a worktree has
@@ -162,8 +163,17 @@ mode serves at `/`, `/favicon.svg`, `/theme-init.js` and `/assets/*` with the ed
 document headers (`roadmaps_api.editor_files`, `middleware.py`). A checkout has no such
 directory, so `pnpm api:dev` serves no editor file; on Cloud Run, editor mode refuses to
 start without it. `scripts/container/verify-image.sh <image>` proves the image's boundary
-with Docker alone, and CI's `container-verify` job runs it beside a Trivy scan, the
-migrations from the image and a browser check of the editor's CSP.
+with Docker alone. CI's `container-verify` job runs it, then, each stage's containers
+removed before the next, hosted `dev`'s stack, the migrations from the image with a
+browser check of the editor's CSP under production's settings (`scripts/api.sh
+image-smoke`), the editor's full-stack suite against the image under `ROADMAPS_ENV=test`
+(`scripts/api.sh e2e-image`), and, on a pull request that can change an image, a Trivy
+scan (`scripts/container/trivy-scan.sh`), which the dependency audit also runs on `main`
+and weekly (CHO-070). `pnpm image:verify` builds the image and runs `verify-image.sh` and
+the production smoke with its CSP check locally, on the worktree's
+`EDITOR_FULL_STACK_PORT`, bound to `127.0.0.1`. The image commands need Docker's host
+networking reachable from the host, which rootless Docker may not give, nor Docker
+Desktop without it enabled, and fail first when it is missing.
 
 `python -m roadmaps_api.server` listens on `--host` (`127.0.0.1` unless given; the
 image's command gives `0.0.0.0`) and `--port` (else Cloud Run's `PORT`, else `8080`), as

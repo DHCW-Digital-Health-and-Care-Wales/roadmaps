@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 # Prints which apps' CI jobs run as GitHub Actions outputs (`editor=true`), one line per
-# app, then `full-stack`, the editor's E2E against the real API, which runs when the
-# editor or the API can be affected (CHO-061); ci.yml's changes job runs it. With --all,
-# every app's jobs run (a push to main, a manual run). Otherwise it reads a pull
-# request's changed paths on stdin, one per line, and fails closed: a path it cannot
-# place in documentation, the agents' configuration, one app's directory or the API's
-# generated package runs every app's jobs, the root's configuration, the lockfile and the
-# workflows included (STY-087 S5, STY-088 S4, STY-090 S10, STY-092 S8, CHO-062).
+# app, then `full-stack`, the production image's job with the editor's E2E against the
+# real API, which runs when the editor or the API can be affected (CHO-061, CHO-070), then
+# `image-deps`, whether that job scans the images with Trivy (CHO-070 S4); ci.yml's
+# changes job runs it. With --all, every app's jobs run (a push to main, a manual run).
+# Otherwise it reads a pull request's changed paths on stdin, one per line, and fails
+# closed: a path it cannot place in documentation, the agents' configuration, one app's
+# directory or the API's generated package runs every app's jobs, the root's
+# configuration, the lockfile and the workflows included (STY-087 S5, STY-088 S4, STY-090
+# S10, STY-092 S8, CHO-062). `image-deps` fails closed too: it is false only for
+# documentation, the agents' configuration and paths under apps/ and packages/api-types/
+# other than an image's Dockerfile, ignore file, manifest, lockfile or Python version, so
+# source an image copies leaves it false, the dependency audit's to scan after merge; any
+# other path, the default branch's included, sets it, and so `full-stack`.
 set -euo pipefail
 
 if [ "${1:-}" = "--all" ]; then
@@ -14,18 +20,39 @@ if [ "${1:-}" = "--all" ]; then
   echo "site=true"
   echo "api=true"
   echo "full-stack=true"
+  echo "image-deps=true"
   exit 0
 fi
 
 editor=false
 site=false
 api=false
+image_deps=false
 while IFS= read -r path || [ -n "$path" ]; do
   case "$path" in
     "" | docs/* | *.md) ;;
     # The skills and the Claude configuration: no app reads them, and the Repository
     # job, which runs on every pull request, holds what checks them (CHO-062).
     .agents/* | .claude/*) ;;
+    # What the images install from: the editor's and the generated package's manifests,
+    # which the production image's editor stage installs, and the API's Python, its
+    # manifest, lockfile and the `dev` tools image's Dockerfile and ignore file. The root's
+    # (Dockerfile, .dockerignore, .trivyignore.yaml, .nvmrc, package.json, the pnpm
+    # lockfile and workspace) take the default branch below.
+    apps/editor/package.json)
+      editor=true
+      image_deps=true
+      ;;
+    apps/api/dev-tools.Dockerfile | apps/api/dev-tools.Dockerfile.dockerignore | \
+      apps/api/pyproject.toml | apps/api/uv.lock | apps/api/.python-version)
+      api=true
+      image_deps=true
+      ;;
+    packages/api-types/package.json)
+      editor=true
+      api=true
+      image_deps=true
+      ;;
     apps/editor/*) editor=true ;;
     apps/public-site/*) site=true ;;
     apps/api/*) api=true ;;
@@ -40,6 +67,7 @@ while IFS= read -r path || [ -n "$path" ]; do
       editor=true
       site=true
       api=true
+      image_deps=true
       ;;
   esac
 done
@@ -52,3 +80,4 @@ if [ "$editor" = true ] || [ "$api" = true ]; then
 else
   echo "full-stack=false"
 fi
+echo "image-deps=$image_deps"

@@ -17,13 +17,23 @@ const AFTER_THE_GATE = new Set([GATE, "deploy"])
 /** GitHub Actions' app, so a status posted by anything else cannot pass the check. */
 const GITHUB_ACTIONS_INTEGRATION_ID = 15368
 
+interface Step {
+  name?: string
+  if?: string
+  run?: string
+  "continue-on-error"?: boolean | string
+}
 interface Job {
   name?: string
   needs?: string | string[]
   if?: string
   container?: { image?: string }
+  outputs?: Record<string, string>
+  steps?: Step[]
+  "continue-on-error"?: boolean | string
 }
 interface Workflow {
+  on: Record<string, unknown>
   jobs: Record<string, Job>
 }
 interface Ruleset {
@@ -139,6 +149,66 @@ describe("ci.yml's E2E jobs", () => {
       new Set(images).size,
       "Give every E2E job in .github/workflows/ci.yml the same Playwright image tag and digest.",
     ).toBe(1)
+  })
+})
+
+/**
+ * One script scans the images with Trivy (CHO-070 S4, D3): CI's container-verify job on a
+ * pull request or manual run that can change an image, after the browser checks and
+ * whatever they did, and the dependency audit on each push to main and weekly. Neither
+ * may let a finding pass by `continue-on-error`.
+ */
+describe("the images' Trivy scan", () => {
+  const SCRIPT = "scripts/container/trivy-scan.sh"
+  /** The one step, and its job, that runs the script; fails unless there is exactly one. */
+  function theScan(jobs: Record<string, Job>): { job: Job; step: Step } {
+    const found = Object.values(jobs).flatMap((job) =>
+      (job.steps ?? [])
+        .filter((step) => step.run?.includes(SCRIPT))
+        .map((step) => ({ job, step })),
+    )
+    const [scan] = found
+    if (found.length !== 1 || !scan) {
+      throw new Error(
+        `Expected one step running ${SCRIPT}, found ${String(found.length)}.`,
+      )
+    }
+    return scan
+  }
+
+  it("runs on a pull request or manual run that can change an image, in container-verify", () => {
+    expect(workflow.jobs.changes?.outputs?.["image-deps"]).toBe(
+      "${{ steps.classify.outputs.image-deps }}",
+    )
+    const { job, step } = theScan(workflow.jobs)
+    expect(job).toBe(workflow.jobs["container-verify"])
+    expect(step.if).toBe(
+      "${{ !cancelled() && steps.build.outcome == 'success' && steps.build-dev-tools.outcome == 'success' && github.event_name != 'push' && needs.changes.outputs.image-deps != 'false' }}",
+    )
+    expect(step["continue-on-error"]).toBeUndefined()
+    expect(job["continue-on-error"]).toBeUndefined()
+  })
+
+  it("runs on each push to main and weekly in the dependency audit", () => {
+    const audit = parse(
+      read(".github/workflows/dependency-audit.yml"),
+    ) as Workflow
+    expect(audit.on.push).toEqual({ branches: ["main"] })
+    expect(audit.on.schedule).toBeDefined()
+    const { job, step } = theScan(audit.jobs)
+    expect(job.if).toBeUndefined()
+    expect(step.if).toBeUndefined()
+    expect(step["continue-on-error"]).toBeUndefined()
+    expect(job["continue-on-error"]).toBeUndefined()
+  })
+
+  it("is the one place Trivy is fetched", () => {
+    for (const path of [
+      ".github/workflows/ci.yml",
+      ".github/workflows/dependency-audit.yml",
+    ]) {
+      expect(read(path)).not.toContain("aquasecurity/trivy")
+    }
   })
 })
 

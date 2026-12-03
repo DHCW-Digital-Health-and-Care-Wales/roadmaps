@@ -12,6 +12,7 @@
   ADR-020
 - **Suggested model**: Opus — `dev`-only mock OIDC boundary, discovery origin pinning,
   IAP header/cookie-stripping ASGI proxy and production-vs-tools image separation
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/404
 
 ## Summary
 

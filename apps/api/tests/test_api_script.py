@@ -1,13 +1,16 @@
 """Tests `apps/api/scripts/api.sh`'s `dev`, `e2e`, image and `test` commands.
 
 `dev` wires `.env.worktree` into settings; `e2e` serves the editor's full-stack suite from
-its own database (CHO-061), and `e2e-image` from a built image under `test`, as
-`image-smoke` serves it under production's settings, each on 127.0.0.1 alone and only
-where the host reaches a container on Docker's host network (CHO-070); `test` holds the
-coverage floor only on a run given no pytest arguments.
+its own database (CHO-061); `e2e-image` serves a built image under `test`, and
+`image-smoke` under production's settings, each from that database on 127.0.0.1 and the
+slot's port (CHO-070); `test` holds the coverage floor only on a run given no pytest
+arguments. CI's `container-verify` runs the image commands against real Docker, so these
+tests hold only the wiring it cannot tell apart, such as which database, port, container
+name and settings each command passes.
 """
 
 import os
+import shlex
 import shutil
 import stat
 import subprocess
@@ -21,7 +24,6 @@ from tests.support import load_editor_settings
 
 API_DIR = Path(__file__).parent.parent
 BASH = shutil.which("bash") or "/bin/bash"
-SLEEP = shutil.which("sleep") or "/bin/sleep"
 WORKTREE_ENV = (
     "WORKTREE_SLOT=64\nDEV_PORT=21640\nAPI_PORT=21644\nDB_PORT=21645\nOIDC_PORT=21646\n"
     "EDITOR_FULL_STACK_PORT=21648\nAPI_DB_PROJECT=roadmaps-slot-64\n"
@@ -29,15 +31,14 @@ WORKTREE_ENV = (
 
 
 def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tuple[Path, Path]:
-    """Stages a copy of `api.sh` with stub `docker`/`uv`/`curl`/`sleep` executables.
+    """Stages a copy of `api.sh` with stub `docker`/`uv`/`curl` executables.
 
     The `uv` stub's `coverage report` fails, as a total under the floor would, unless
-    given `--fail-under=0`. With `STUB_LOG` set, `docker` and `uv` append each call, and
-    `uv` the database URLs and `ROADMAPS_ENV` it was given, to that file. A container the
-    `docker` stub starts detached serves on the host, so `curl` reaches it, until removed by
-    name, unless `STUB_NO_HOST_NETWORK` is set; a `serving-<name>` file in `tmp_path` is one
-    serving, and `STUB_EXITED` makes `docker inspect` report it stopped. `curl` always
-    reaches the mock's `/health`.
+    given `--fail-under=0`. With `STUB_LOG` set, `docker` and `uv` append each call, its
+    arguments joined by spaces, and `uv` the database URLs and `ROADMAPS_ENV` it was given,
+    to that file. Once `docker` has started any container detached, `curl` reaches the
+    port, so the host-network probe finds it free and then reachable; `curl` always
+    reaches `/health` and `/ready`, and `docker inspect` reports a container running.
     """
     script_dir = tmp_path / "apps" / "api" / "scripts"
     script_dir.mkdir(parents=True)
@@ -48,6 +49,7 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
 
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
+    serving = tmp_path / "serving"
     uv_stub = (
         "#!/usr/bin/env bash\n"
         'if [ -n "${STUB_LOG:-}" ]; then\n'
@@ -55,7 +57,7 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
         ' "${ROADMAPS_MIGRATION_DATABASE_URL:-}" "${ROADMAPS_ENV:-}" >> "$STUB_LOG"\n'
         "fi\n"
         'if [[ "$*" == *"tools.mock_oidc"* ]]; then\n'
-        f"  exec {SLEEP} 10\n"
+        "  exec sleep 10\n"
         "fi\n"
         'if [[ "$*" == *"roadmaps_api.server"* ]]; then\n'
         '  printf "ORIGIN=%s\\n" "${ROADMAPS_EDITOR_ORIGIN:-}"\n'
@@ -76,19 +78,9 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
             (
                 "#!/usr/bin/env bash\n"
                 '[ -n "${STUB_LOG:-}" ] && printf "docker %s\\n" "$*" >> "$STUB_LOG"\n'
-                # Each container serving, by name, until removed.
-                'name=""; prev=""\n'
-                'for arg in "$@"; do [ "$prev" = --name ] && name="$arg"; prev="$arg"; done\n'
                 'case "$*" in\n'
-                '  "run --detach"*)\n'
-                '    if [[ "$*" != *http.server* || -z "${STUB_NO_HOST_NETWORK:-}" ]]; then\n'
-                f'      touch "{tmp_path}/serving-$name"\n'
-                "    fi\n"
-                "    echo container-id ;;\n"
-                f'  "rm --force"*) rm -f "{tmp_path}/serving-$3" ;;\n'
-                "  inspect*)\n"
-                f'    if [ -e "{tmp_path}/serving-${{!#}}" ] && [ -z "${{STUB_EXITED:-}}" ]; then'
-                " echo true; else echo false; fi ;;\n"
+                f'  "run --detach"*) touch "{serving}"; echo container-id ;;\n'
+                "  inspect*) echo true ;;\n"
                 "esac\n"
                 "exit 0\n"
             ),
@@ -97,11 +89,10 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
             "curl",
             (
                 "#!/usr/bin/env bash\n"
-                'if [[ "$*" == */health* ]]; then exit 0; fi\n'
-                f'compgen -G "{tmp_path}/serving-*" > /dev/null\n'
+                'if [[ "$*" == */health* || "$*" == */ready* ]]; then exit 0; fi\n'
+                f'[ -e "{serving}" ]\n'
             ),
         ),
-        ("sleep", "#!/usr/bin/env bash\nexit 0\n"),
         ("uv", uv_stub),
     ):
         exe = bin_dir / name
@@ -111,21 +102,16 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
 
 
 def _run_script(
-    script: Path,
-    bin_dir: Path,
-    *args: str,
-    stub_log: Path | None = None,
-    stub_env: dict[str, str] | None = None,
+    script: Path, bin_dir: Path, *args: str, stub_log: Path | None = None
 ) -> subprocess.CompletedProcess[str]:
     env = {
         k: v
         for k, v in os.environ.items()
-        if not k.startswith(("ROADMAPS_", "STUB_")) and k not in CLOUD_RUN_MARKERS
+        if not k.startswith("ROADMAPS_") and k not in CLOUD_RUN_MARKERS
     }
     env["PATH"] = f"{bin_dir}:{env.get('PATH', '')}"
     if stub_log is not None:
         env["STUB_LOG"] = str(stub_log)
-    env.update(stub_env or {})
     return subprocess.run(  # noqa: S603 - staged repo script with controlled PATH
         [BASH, str(script), *args],
         capture_output=True,
@@ -227,13 +213,59 @@ def test_api_script_e2e_serves_the_full_stack_editor_from_its_own_database(
 IMAGE = "roadmaps:test"
 
 
-def _image_runs(calls: list[str]) -> list[str]:
-    """The `docker run` calls of the image under test, the host-network probe's aside."""
-    return [
-        call
-        for call in calls
-        if call.startswith("docker run") and IMAGE in call and "http.server" not in call
+def _logged_calls(stub_log: Path) -> list[str]:
+    return stub_log.read_text(encoding="utf-8").splitlines()
+
+
+@dataclass(frozen=True)
+class _DockerRun:
+    """One logged `docker run`: its valued flags, then the image and the command it runs."""
+
+    call: str
+    options: dict[str, list[str]]
+    image: str
+    command: tuple[str, ...]
+
+    def option(self, flag: str) -> str:
+        """The value of a flag given once, such as `--name`."""
+        [value] = self.options[flag]
+        return value
+
+    @property
+    def env(self) -> dict[str, str]:
+        """The `--env` settings, by name."""
+        return dict(pair.split("=", 1) for pair in self.options.get("--env", []))
+
+
+# The `docker run` flags `api.sh` gives a value; any other flag is a switch.
+_DOCKER_RUN_VALUED_FLAGS = frozenset({"--env", "--name", "--network"})
+
+
+def _parse_docker_run(call: str) -> _DockerRun:
+    """Parses a logged `docker run`, its arguments split as the shell would."""
+    tokens = iter(shlex.split(call)[2:])
+    options: dict[str, list[str]] = {}
+    for token in tokens:
+        if token in _DOCKER_RUN_VALUED_FLAGS:
+            options.setdefault(token, []).append(next(tokens))
+        elif not token.startswith("--"):
+            return _DockerRun(call, options, token, tuple(tokens))
+    pytest.fail(f"no image in {call!r}")
+
+
+def _image_run(calls: list[str], module: str) -> _DockerRun:
+    """The one `docker run` of the image under test that runs `python -m <module>`."""
+    [run] = [
+        run
+        for run in (_parse_docker_run(call) for call in calls if call.startswith("docker run "))
+        if run.image == IMAGE and run.command[:3] == ("python", "-m", module)
     ]
+    return run
+
+
+def _removes(call: str, container: str) -> bool:
+    """Whether a logged call is `docker rm --force <container>`, and nothing more."""
+    return shlex.split(call) == ["docker", "rm", "--force", container]
 
 
 @pytest.mark.parametrize(
@@ -253,41 +285,44 @@ def test_api_script_e2e_image_serves_the_image_under_test_over_its_own_database(
     result = _run_script(script, bin_dir, "e2e-image", IMAGE, stub_log=stub_log)
 
     assert result.returncode == 0, result.stderr
-    calls = stub_log.read_text(encoding="utf-8").splitlines()
+    calls = _logged_calls(stub_log)
     e2e_database = f"@127.0.0.1:{expected.db}/roadmaps_e2e"
-    probe = next(call for call in calls if "http.server" in call)
-    assert f"--network host {IMAGE} python -m http.server --bind 127.0.0.1 {expected.api}" in (
-        probe
-    )
     recreate = next(call for call in calls if "DROP DATABASE" in call)
-    migrate, serve = _image_runs(calls)
-    assert "--network host --env ROADMAPS_MIGRATION_DATABASE_URL=" in migrate
-    assert f"roadmaps_migrator_login:roadmaps{e2e_database} {IMAGE}" in migrate
-    assert migrate.endswith("python -m roadmaps_api.migrate")
+    migrate = _image_run(calls, "roadmaps_api.migrate")
+    assert migrate.env == {
+        "ROADMAPS_MIGRATION_DATABASE_URL": f"postgresql+psycopg://roadmaps_migrator_login:roadmaps{e2e_database}"
+    }
     seed = next(call for call in calls if "tools.seed" in call)
     assert e2e_database in seed
     mock = next(call for call in calls if "tools.mock_oidc" in call)
     assert mock.endswith("ENV=test")
-    # `test`, off Cloud Run, for the suite's origin and the mock, on 127.0.0.1 alone; no
-    # privileged login reaches it.
-    for setting in (
-        "--network host",
-        "--env ROADMAPS_ENV=test",
-        f"--env ROADMAPS_DATABASE_URL=postgresql+psycopg://roadmaps_app_login:roadmaps{e2e_database}",
-        "--env ROADMAPS_ALLOWED_HOSTS=localhost",
-        f"--env ROADMAPS_EDITOR_ORIGIN={expected.editor_origin}",
-        f"--env ROADMAPS_LOCAL_MOCK_OIDC_URL={expected.mock_url}",
-    ):
-        assert setting in serve
-    assert serve.endswith(
-        f"{IMAGE} python -m roadmaps_api.server --host 127.0.0.1 --port {expected.api}"
-    )
-    assert not any(marker in serve for marker in (*CLOUD_RUN_MARKERS, "MIGRATION", "ADMIN"))
-    order = [probe, recreate, migrate, seed, mock, serve]
-    assert [calls.index(call) for call in order] == sorted(calls.index(call) for call in order)
+    # `test`, for the suite's origin and the mock, on 127.0.0.1 alone.
+    serve = _image_run(calls, "roadmaps_api.server")
+    assert serve.command[3:] == ("--host", "127.0.0.1", "--port", str(expected.api))
+    assert {
+        key: serve.env.get(key)
+        for key in (
+            "ROADMAPS_ENV",
+            "ROADMAPS_DATABASE_URL",
+            "ROADMAPS_ALLOWED_HOSTS",
+            "ROADMAPS_EDITOR_ORIGIN",
+            "ROADMAPS_LOCAL_MOCK_OIDC_URL",
+        )
+    } == {
+        "ROADMAPS_ENV": "test",
+        "ROADMAPS_DATABASE_URL": f"postgresql+psycopg://roadmaps_app_login:roadmaps{e2e_database}",
+        "ROADMAPS_ALLOWED_HOSTS": "localhost",
+        "ROADMAPS_EDITOR_ORIGIN": expected.editor_origin,
+        "ROADMAPS_LOCAL_MOCK_OIDC_URL": expected.mock_url,
+    }
+    # Made afresh, then migrated from the image, then seeded, then served.
+    order = [calls.index(call) for call in (recreate, migrate.call, seed, serve.call)]
+    assert order == sorted(order)
     # The container is removed once it stops, whatever stopped it.
     project = "roadmaps-slot-64" if env_worktree else "roadmaps-api"
-    assert f"docker rm --force {project}-image-e2e" in calls[calls.index(serve) + 1 :]
+    container = f"{project}-image-e2e"
+    assert serve.option("--name") == container
+    assert any(_removes(call, container) for call in calls[calls.index(serve.call) + 1 :])
 
 
 def test_api_script_image_smoke_serves_the_image_under_productions_settings(
@@ -299,67 +334,23 @@ def test_api_script_image_smoke_serves_the_image_under_productions_settings(
     result = _run_script(script, bin_dir, "image-smoke", IMAGE, stub_log=stub_log)
 
     assert result.returncode == 0, result.stderr
-    calls = stub_log.read_text(encoding="utf-8").splitlines()
-    migrate, serve = _image_runs(calls)
-    assert "/roadmaps_e2e" in migrate
-    assert migrate.endswith("python -m roadmaps_api.migrate")
-    for setting in (
-        "--detach --name roadmaps-slot-64-image-smoke --network host",
-        "--env ROADMAPS_ENV=production --env K_SERVICE=roadmaps-editor",
-        "@127.0.0.1:21645/roadmaps_e2e",
-        "--env ROADMAPS_EDITOR_ORIGIN=https://localhost",
-    ):
-        assert setting in serve
-    assert serve.endswith(f"{IMAGE} python -m roadmaps_api.server --host 127.0.0.1 --port 21648")
-    # Left running for the browser's check, after checking it is what answered.
-    assert calls[-1] == "docker inspect --format {{.State.Running}} roadmaps-slot-64-image-smoke"
+    calls = _logged_calls(stub_log)
+    e2e_database = "@127.0.0.1:21645/roadmaps_e2e"
+    migrate = _image_run(calls, "roadmaps_api.migrate")
+    assert migrate.env["ROADMAPS_MIGRATION_DATABASE_URL"].endswith(e2e_database)
+    # Production's settings, as Cloud Run sets them, on 127.0.0.1 alone.
+    serve = _image_run(calls, "roadmaps_api.server")
+    assert serve.option("--name") == "roadmaps-slot-64-image-smoke"
+    assert serve.command[3:] == ("--host", "127.0.0.1", "--port", "21648")
+    assert serve.env["ROADMAPS_ENV"] == "production"
+    assert serve.env["K_SERVICE"] == "roadmaps-editor"
+    assert serve.env["ROADMAPS_EDITOR_ORIGIN"] == "https://localhost"
+    assert serve.env["ROADMAPS_DATABASE_URL"].endswith(e2e_database)
 
     stopped = _run_script(script, bin_dir, "image-smoke-stop", stub_log=stub_log)
 
     assert stopped.returncode == 0, stopped.stderr
-    last = stub_log.read_text(encoding="utf-8").splitlines()[-1]
-    assert last == "docker rm --force roadmaps-slot-64-image-smoke"
-
-
-def test_api_script_image_smoke_fails_when_its_container_is_not_what_answers(
-    tmp_path: Path,
-) -> None:
-    script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
-
-    result = _run_script(script, bin_dir, "image-smoke", IMAGE, stub_env={"STUB_EXITED": "1"})
-
-    assert result.returncode == 1
-    assert "roadmaps-slot-64-image-smoke is not running" in result.stderr
-
-
-@pytest.mark.parametrize("command", ["e2e-image", "image-smoke"])
-@pytest.mark.parametrize(
-    ("no_host_network", "taken", "named"),
-    [
-        (True, False, "Docker host networking is unavailable"),
-        # Another server, not a probe a run left behind, already serves on the port.
-        (False, True, "127.0.0.1:21648 is already taken"),
-    ],
-    ids=["no host network", "port taken"],
-)
-def test_api_script_image_commands_fail_before_migrating_unless_the_host_reaches_the_image(
-    tmp_path: Path, command: str, *, no_host_network: bool, taken: bool, named: str
-) -> None:
-    script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
-    if taken:
-        (tmp_path / "serving-another-server").touch()
-    # A probe an interrupted run left behind, which the command removes first.
-    (tmp_path / "serving-roadmaps-slot-64-host-network-probe").touch()
-    stub_log = tmp_path / "calls.log"
-    stub_env = {"STUB_NO_HOST_NETWORK": "1"} if no_host_network else {}
-
-    result = _run_script(script, bin_dir, command, IMAGE, stub_log=stub_log, stub_env=stub_env)
-
-    assert result.returncode == 1
-    assert named in result.stderr
-    calls = stub_log.read_text(encoding="utf-8")
-    assert "DROP DATABASE" not in calls
-    assert "roadmaps_api.migrate" not in calls
+    assert _removes(_logged_calls(stub_log)[-1], "roadmaps-slot-64-image-smoke")
 
 
 @pytest.mark.parametrize("command", ["e2e-image", "image-smoke"])

@@ -9,9 +9,10 @@
 # directory or the API's generated package runs every app's jobs, the root's
 # configuration, the lockfile and the workflows included (STY-087 S5, STY-088 S4, STY-090
 # S10, STY-092 S8, CHO-062). `image-deps` fails closed too: it is false only for
-# documentation, the agents' configuration and each app's paths but those an image is
-# built or installed from; any other path, the default branch's included, sets it, and
-# so `full-stack`.
+# documentation, the agents' configuration and paths under apps/ and packages/api-types/
+# other than an image's Dockerfile, ignore file, manifest, lockfile or Python version, so
+# source an image copies leaves it false, the dependency audit's to scan after merge; any
+# other path, the default branch's included, sets it, and so `full-stack`.
 set -euo pipefail
 
 if [ "${1:-}" = "--all" ]; then

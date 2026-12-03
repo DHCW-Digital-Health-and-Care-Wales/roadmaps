@@ -171,9 +171,9 @@ image-smoke`), the editor's full-stack suite against the image under `ROADMAPS_E
 scan (`scripts/container/trivy-scan.sh`), which the dependency audit also runs on `main`
 and weekly (CHO-070). `pnpm image:verify` builds the image and runs `verify-image.sh` and
 the production smoke with its CSP check locally, on the worktree's
-`EDITOR_FULL_STACK_PORT`, bound to `127.0.0.1`. The image
-commands need Docker's host networking, which rootless Docker and Docker Desktop
-without it enabled lack, and fail first when it is missing.
+`EDITOR_FULL_STACK_PORT`, bound to `127.0.0.1`. The image commands need Docker's host
+networking reachable from the host, which rootless Docker may not give, nor Docker
+Desktop without it enabled, and fail first when it is missing.
 
 `python -m roadmaps_api.server` listens on `--host` (`127.0.0.1` unless given; the
 image's command gives `0.0.0.0`) and `--port` (else Cloud Run's `PORT`, else `8080`), as

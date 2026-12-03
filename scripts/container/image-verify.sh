@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs CI's production-image checks, hosted dev's stack aside, locally (CHO-070 S3, D4):
+# Runs the image's boundary proof and production smoke locally (CHO-070 S3, D4):
 # `pnpm image:verify` builds the image from this checkout, then serves it under
 # production's settings on this worktree's EDITOR_FULL_STACK_PORT, bound to 127.0.0.1
 # (apps/api/scripts/api.sh image-smoke, as CI's container-verify job runs it), runs the

@@ -217,12 +217,14 @@ E2E_CONTAINER="$DB_PROJECT-image-e2e"
 
 # Fails, before anything migrates, unless the host reaches a container from image $1 on
 # Docker's host network at 127.0.0.1:EDITOR_FULL_STACK_PORT, where the image commands serve:
-# rootless Docker's host network and Docker Desktop's without host networking enabled are
-# their own, so a browser on the host could never reach the image, nor the image the mock.
+# where that network is Docker's own, as rootless Docker's can be and Docker Desktop's is
+# without host networking enabled, a browser on the host could never reach the image, nor
+# the image the mock.
 require_host_network() {
   local probe="$DB_PROJECT-host-network-probe" reached=""
-  # A probe an interrupted run left behind would otherwise hold the port.
-  docker rm --force "$probe" >/dev/null 2>&1 || true
+  # The image commands' containers an interrupted run left behind would otherwise hold
+  # the port.
+  docker rm --force "$probe" "$SMOKE_CONTAINER" "$E2E_CONTAINER" >/dev/null 2>&1 || true
   if curl --noproxy '*' -sS --max-time 1 "http://127.0.0.1:$FULL_STACK_PORT/" >/dev/null 2>&1; then
     echo "api: 127.0.0.1:$FULL_STACK_PORT is already taken: stop the server there first" >&2
     exit 1
@@ -238,7 +240,7 @@ require_host_network() {
   done
   docker rm --force "$probe" >/dev/null 2>&1 || true
   if [ -z "$reached" ]; then
-    echo "api: Docker host networking is unavailable: this machine cannot reach a container on --network host at 127.0.0.1:$FULL_STACK_PORT (rootless Docker has its own; Docker Desktop needs host networking enabled in Settings → Resources → Network)" >&2
+    echo "api: Docker host networking is unavailable: this machine cannot reach a container on --network host at 127.0.0.1:$FULL_STACK_PORT (rootless Docker may keep its own; Docker Desktop needs host networking enabled in Settings → Resources → Network)" >&2
     exit 1
   fi
 }
@@ -272,7 +274,7 @@ wait_for_container() {
     exit 1
   fi
   if [ -z "$ready" ]; then
-    echo "api: container $1 never answered /ready on http://localhost:$FULL_STACK_PORT" >&2
+    echo "api: container $1 never answered /ready on 127.0.0.1:$FULL_STACK_PORT" >&2
     docker logs "$1" >&2 2>&1 || true
     exit 1
   fi

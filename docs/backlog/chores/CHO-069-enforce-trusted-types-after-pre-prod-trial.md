@@ -9,8 +9,8 @@
   the containerised `ROADMAPS_ENV=test` full-stack Playwright harness and CSP/Trusted Types
   listener)
 - **Binding ADRs**: ADR-020 §Decision & §STY-118 amendments
-- **Suggested model**: Sonnet — header promotion plus a small signed-in container Playwright
-  check
+- **Suggested model**: Sonnet — header promotion and assertion updates reusing `CHO-070`'s
+  containerised full-stack harness
 
 ## Summary
 

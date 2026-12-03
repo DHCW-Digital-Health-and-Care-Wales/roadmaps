@@ -11,7 +11,12 @@ from typing import Final
 
 from sqlalchemy import Connection
 
-from roadmaps_api.settings import database_loopback_ip, mock_refusals, refuse
+from roadmaps_api.settings import (
+    database_loopback_ip,
+    libpq_address_overrides,
+    mock_refusals,
+    refuse,
+)
 
 ADMIN_DATABASE_URL: Final = "ROADMAPS_ADMIN_DATABASE_URL"
 VERSION_TABLE: Final = "alembic_version"
@@ -24,12 +29,13 @@ PUBLIC_TABLES_QUERY: Final = (
 )
 
 
-def validated_local_admin_url(environ: Mapping[str, str]) -> str:
+def validated_admin_url(environ: Mapping[str, str]) -> str:
     """The admin URL where `admits_mock` holds and its host is a literal loopback IP.
 
-    Refuses otherwise, naming only the settings (`mock_refusals`, `ADMIN_DATABASE_URL`).
+    Refuses otherwise, naming only the settings (`mock_refusals`, a libpq variable that could
+    take the connection elsewhere, `ADMIN_DATABASE_URL`).
     """
-    invalid = mock_refusals(environ)
+    invalid = mock_refusals(environ) + libpq_address_overrides(environ)
     url = environ.get(ADMIN_DATABASE_URL, "").strip()
     if database_loopback_ip(url) is None:
         invalid.append(ADMIN_DATABASE_URL)

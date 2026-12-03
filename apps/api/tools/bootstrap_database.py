@@ -38,7 +38,7 @@ from roadmaps_api.settings import SettingsError, refuse
 from tools.local_db import (
     ADMIN_DATABASE_URL,
     SUPERUSER_QUERY,
-    validated_local_admin_url,
+    validated_admin_url,
 )
 
 logger = logging.getLogger("roadmaps_api.bootstrap")
@@ -60,7 +60,7 @@ LOGINS: Final = {
 
 def admin_url(environ: Mapping[str, str]) -> str:
     """The admin URL, or logs and raises `SettingsError` naming each refused setting."""
-    return validated_local_admin_url(environ)
+    return validated_admin_url(environ)
 
 
 def libpq_url(url: str) -> str:

@@ -16,7 +16,8 @@
 #   /__dev-oidc/authorize and its 200 with the hosted mock's headers, and 404 for every
 #   other mock path and /_test/* (dev_stack_checks.py).
 # - A second ingress, in front of an echo of each request in place of the app and the
-#   mock, passes on neither IAP's identity headers nor any cookie but the API's own.
+#   mock, passes on none of IAP's identity headers, and no cookie but the API's own to
+#   the app and none to the mock.
 set -euo pipefail
 
 if [ "$#" -ne 2 ]; then
@@ -107,8 +108,9 @@ start "$run-dev-oidc" "${shared[@]}" "${dev_env[@]}" \
   --env ROADMAPS_ADMIN_DATABASE_URL=postgresql+psycopg://postgres:dev-superuser@127.0.0.1:5432/roadmaps \
   "$tools"
 checks_in "$run-dev-oidc" health || fail "dev-oidc"
-docker logs "$run-dev-oidc" 2>&1 | grep -qF '"dev_start.ready"' \
-  || fail "dev-oidc never logged dev_start.ready"
+# Read whole before searching: `grep -q` leaving a pipe early fails it under pipefail.
+dev_oidc_log="$(docker logs "$run-dev-oidc" 2>&1)"
+grep -qF '"dev_start.ready"' <<< "$dev_oidc_log" || fail "dev-oidc never logged dev_start.ready"
 echo "ok: dev_start bootstrapped, migrated and seeded, then exec'd the mock"
 
 start "$run-app" "${shared[@]}" "${app_env[@]}" "$prod" \

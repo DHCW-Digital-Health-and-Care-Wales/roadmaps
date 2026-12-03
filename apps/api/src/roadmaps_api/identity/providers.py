@@ -33,7 +33,8 @@ DEV_OIDC_PREFIX: Final = "/__dev-oidc"
 DEV_OIDC_AUTHORIZE_PATH: Final = f"{DEV_OIDC_PREFIX}/authorize"
 
 # Fixed non-HTTPS loopback issuer so both ADR-018's mock-provider guard and its
-# non-HTTPS/loopback issuer guard independently refuse it outside local/test, without
+# non-HTTPS/loopback issuer guard independently refuse it wherever `admits_mock` does not
+# hold (hosted `dev` admits this issuer alone: `validate_deployed_providers`), without
 # coupling the issuer to any worktree port (re-exported by `tools.seed.personas`).
 LOCAL_MOCK_ISSUER: Final = "http://127.0.0.1/local-mock-oidc"
 LOCAL_MOCK_CLIENT_ID: Final = "roadmaps-local-mock"

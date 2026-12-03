@@ -15,7 +15,7 @@ from roadmaps_api.settings import (
     admits_mock,
     load_settings,
     mock_refusals,
-    parse_loopback_http_origin,
+    parse_loopback_ip_http_origin,
 )
 from tests.support import load_editor_settings
 
@@ -377,6 +377,14 @@ BAD = {
         for env in ("local", "test")
         for marker in CLOUD_RUN_MARKERS
     },
+    # The mock's URL names a literal loopback IP, where its endpoints are pinned (STY-124 D3).
+    "a mock URL named localhost in local": (
+        {
+            "ROADMAPS_ENV": "local",
+            "ROADMAPS_LOCAL_MOCK_OIDC_URL": "http://localhost:8001",
+        },
+        ["ROADMAPS_LOCAL_MOCK_OIDC_URL"],
+    ),
     # The local mock provider refused where `admits_mock` does not hold (S4, D5, D8; STY-124).
     **{
         f"local mock OIDC URL with ROADMAPS_ENV {environment or 'unset'}": (
@@ -606,7 +614,7 @@ def test_the_settings_repr_leaves_out_the_database_url_and_the_otlp_endpoint() -
     ("raw_origin", "expected"),
     [
         ("http://127.0.0.1:8001", "http://127.0.0.1:8001"),
-        ("http://localhost:8001", "http://localhost:8001"),
+        ("http://localhost:8001", None),
         ("http://[::1]:8001", "http://[::1]:8001"),
         ("http://0.0.0.0:8001", None),
         ("http://[::]:8001", None),
@@ -615,10 +623,10 @@ def test_the_settings_repr_leaves_out_the_database_url_and_the_otlp_endpoint() -
         ("https://127.0.0.1:8001", None),
     ],
 )
-def test_parse_loopback_http_origin_allows_loopback_and_rejects_unspecified_hosts(
+def test_the_mock_s_origin_is_a_literal_loopback_ip_never_a_name_or_unspecified(
     raw_origin: str, expected: str | None
 ) -> None:
-    assert parse_loopback_http_origin(raw_origin) == expected
+    assert parse_loopback_ip_http_origin(raw_origin) == expected
 
 
 def test_blank_local_mock_oidc_url_is_treated_as_unset() -> None:
@@ -787,6 +795,11 @@ DEV_BAD = {
             "on another host": "http://mock.example:8001",
             "with a path": "http://127.0.0.1:8001/SECRET-PASSWORD",
         }.items()
+    },
+    # libpq would take another address from its environment than the URL's (STY-124 S1).
+    **{
+        f"{name} in hosted dev": ({name: "SECRET-PASSWORD"}, [name])
+        for name in ("PGHOSTADDR", "PGSERVICE")
     },
     "an http editor origin in hosted dev": (
         {"ROADMAPS_EDITOR_ORIGIN": "http://dev.example"},

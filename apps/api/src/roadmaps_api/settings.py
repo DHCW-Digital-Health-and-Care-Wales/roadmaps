@@ -37,8 +37,8 @@ MIGRATION_DATABASE_URL: Final = "ROADMAPS_MIGRATION_DATABASE_URL"
 # Only the retention purge CLIs read it (`purge.runner`): an API process that holds it
 # refuses to start, in every environment (STY-106 D15).
 PURGE_DATABASE_URL: Final = "ROADMAPS_PURGE_DATABASE_URL"
-# Google Workspace OIDC settings: required in production/unset/invalid/Cloud Run,
-# all-or-nothing optional in local and test (STY-106 D8).
+# Google Workspace OIDC settings: required wherever production's rules hold but hosted
+# `dev`, which refuses them, and all-or-nothing optional in local and test (STY-106 D8).
 GOOGLE_CLIENT_ID: Final = "ROADMAPS_GOOGLE_CLIENT_ID"
 GOOGLE_CLIENT_SECRET: Final = "ROADMAPS_GOOGLE_CLIENT_SECRET"  # noqa: S105 - env var name
 GOOGLE_ALLOWED_HD: Final = "ROADMAPS_GOOGLE_ALLOWED_HD"
@@ -49,6 +49,9 @@ LOCAL_MOCK_OIDC_URL: Final = "ROADMAPS_LOCAL_MOCK_OIDC_URL"
 # provider's client never reaches it, today's Google settings or a later Entra one's
 # (ADR-018 _EPC-023 amendments_).
 SIGN_IN_CLIENT_PREFIXES: Final = ("ROADMAPS_GOOGLE_", "ROADMAPS_ENTRA_")
+# libpq's variables that give a connection another address than its URL's host: refused
+# wherever the database must be the loopback one (`database_loopback_ip`, STY-124 S1).
+LIBPQ_ADDRESS_OVERRIDES: Final = ("PGHOSTADDR", "PGSERVICE")
 # The base URL of an OTLP/HTTP receiver, Jaeger's locally (`pnpm api:dev`).
 OTLP_ENDPOINT: Final = "OTEL_EXPORTER_OTLP_ENDPOINT"
 # The service its traces are filed under: `roadmaps-api-<slot>` in a worktree.
@@ -200,7 +203,8 @@ class EditorSettings(Settings):
     google_client_id: str | None = None
     google_client_secret: str | None = field(default=None, repr=False)
     google_allowed_hd: tuple[str, ...] = ()
-    # Local loopback mock OIDC provider base URL (D5); None outside local/test.
+    # The loopback mock OIDC provider's base URL (D5): only where `admits_mock` holds, and
+    # always in hosted `dev`.
     local_mock_oidc_url: str | None = None
     _editor_origin_port: int = field(init=False, repr=False, compare=False)
     _editor_origin_is_http_loopback: bool = field(init=False, repr=False, compare=False)
@@ -270,8 +274,12 @@ class SettingsError(Exception):
 
 
 def _load_google_oidc_settings(
-    environ: Mapping[str, str], *, strict_mode: bool, invalid: list[str]
+    environ: Mapping[str, str], *, strict_mode: bool, hosted_dev: bool, invalid: list[str]
 ) -> tuple[str | None, str | None, tuple[str, ...]]:
+    if hosted_dev:
+        # The mock is hosted `dev`'s only provider (ADR-018 _EPC-023 amendments_).
+        invalid.extend(key for key in sorted(environ) if key.startswith(SIGN_IN_CLIENT_PREFIXES))
+        return None, None, ()
     raw_id = environ.get(GOOGLE_CLIENT_ID, "").strip()
     raw_secret = environ.get(GOOGLE_CLIENT_SECRET, "").strip()
     raw_hd = environ.get(GOOGLE_ALLOWED_HD, "").strip()
@@ -291,10 +299,25 @@ def _load_google_oidc_settings(
     return raw_id or None, raw_secret or None, parsed_hd or ()
 
 
+def _load_database_url(environ: Mapping[str, str], *, hosted_dev: bool, invalid: list[str]) -> str:
+    """The database URL; in hosted `dev`, the sidecar's beside the app, never another."""
+    database_url = environ.get(DATABASE_URL, "").strip()
+    if not is_database_url(database_url) or (
+        hosted_dev and database_loopback_ip(database_url) is None
+    ):
+        invalid.append(DATABASE_URL)
+    if hosted_dev:
+        invalid.extend(libpq_address_overrides(environ))
+    return database_url
+
+
 def _load_local_mock_url(
     environ: Mapping[str, str], *, admitted: bool, hosted_dev: bool, invalid: list[str]
 ) -> str | None:
-    """The mock's origin: a loopback one locally, a literal loopback IP and required in `dev`."""
+    """The mock's origin, a literal loopback IP.
+
+    Admitted where `admits_mock` holds, and required in hosted `dev`.
+    """
     if LOCAL_MOCK_OIDC_URL not in environ and not hosted_dev:
         return None
     if not admitted:
@@ -303,8 +326,8 @@ def _load_local_mock_url(
     raw_mock = environ.get(LOCAL_MOCK_OIDC_URL, "").strip()
     if not raw_mock and not hosted_dev:
         return None
-    parse = parse_loopback_ip_http_origin if hosted_dev else parse_loopback_http_origin
-    parsed_mock = parse(raw_mock)
+    # A literal IP, as the mock advertises its endpoints on, where they are pinned.
+    parsed_mock = parse_loopback_ip_http_origin(raw_mock)
     if parsed_mock is None:
         invalid.append(LOCAL_MOCK_OIDC_URL)
         return None
@@ -364,12 +387,7 @@ def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | 
     strict_mode = takes_production_rules(environment, on_cloud_run=on_cloud_run)
     hosted_dev = is_hosted_dev(environment, on_cloud_run=on_cloud_run)
 
-    database_url = environ.get(DATABASE_URL, "").strip()
-    # Hosted `dev`'s database is the sidecar beside the app, never another (STY-124 S1).
-    if not is_database_url(database_url) or (
-        hosted_dev and database_loopback_ip(database_url) is None
-    ):
-        invalid.append(DATABASE_URL)
+    database_url = _load_database_url(environ, hosted_dev=hosted_dev, invalid=invalid)
 
     invalid.extend(key for key in (MIGRATION_DATABASE_URL, PURGE_DATABASE_URL) if key in environ)
 
@@ -398,17 +416,9 @@ def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | 
             )
         ):
             invalid.append(EDITOR_ORIGIN)
-        if hosted_dev:
-            # The mock is hosted `dev`'s only provider (ADR-018 _EPC-023 amendments_).
-            invalid.extend(
-                key for key in sorted(environ) if key.startswith(SIGN_IN_CLIENT_PREFIXES)
-            )
-            google_client_id = google_client_secret = None
-            google_allowed_hd = ()
-        else:
-            google_client_id, google_client_secret, google_allowed_hd = _load_google_oidc_settings(
-                environ, strict_mode=strict_mode, invalid=invalid
-            )
+        google_client_id, google_client_secret, google_allowed_hd = _load_google_oidc_settings(
+            environ, strict_mode=strict_mode, hosted_dev=hosted_dev, invalid=invalid
+        )
         local_mock_oidc_url = _load_local_mock_url(
             environ,
             admitted=admits_mock(environment, on_cloud_run=on_cloud_run),
@@ -496,16 +506,6 @@ def is_loopback_host(hostname: str) -> bool:
     return ip.is_loopback
 
 
-def parse_loopback_http_origin(raw: str) -> str | None:
-    """Parses a bare `http://<loopback-host>[:port]` origin for the local mock OIDC server."""
-    parsed = parse_origin(raw)
-    if parsed is None or parsed.scheme != "http":
-        return None
-    if not is_loopback_host(parsed.host):
-        return None
-    return parsed.canonical
-
-
 def is_loopback_ip(host: str) -> bool:
     """Whether `host` is a literal loopback IP (bracketed or not), never a name."""
     try:
@@ -520,6 +520,11 @@ def parse_loopback_ip_http_origin(raw: str) -> str | None:
     if parsed is None or parsed.scheme != "http" or not is_loopback_ip(parsed.host):
         return None
     return parsed.canonical
+
+
+def libpq_address_overrides(environ: Mapping[str, str]) -> list[str]:
+    """The libpq variables present that could take a connection off its URL's host."""
+    return [name for name in LIBPQ_ADDRESS_OVERRIDES if name in environ]
 
 
 def database_loopback_ip(url: str) -> str | None:

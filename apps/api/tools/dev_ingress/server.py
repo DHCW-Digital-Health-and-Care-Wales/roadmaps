@@ -6,10 +6,9 @@ Cloud Run's `PORT`, else 8080. It writes no access line: a request's query strin
 one to write (ADR-018 _Records and retention_).
 """
 
-import argparse
 import logging.config
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import Final
 
 import uvicorn
@@ -20,7 +19,9 @@ from tools.dev_ingress.app import CookieAllowList, create_ingress_app
 
 # Cloud Run's ingress port: every interface of the instance, as its own container's.
 INGRESS_HOST: Final = "0.0.0.0"  # noqa: S104
+PORT: Final = "PORT"
 DEFAULT_PORT: Final = "8080"
+MAX_PORT: Final = 65536
 
 
 def hosted_dev_settings(environ: Mapping[str, str]) -> EditorSettings:
@@ -31,26 +32,27 @@ def hosted_dev_settings(environ: Mapping[str, str]) -> EditorSettings:
     return settings
 
 
-def hosted_dev_cookies(environ: Mapping[str, str]) -> CookieAllowList:
-    """The API's own auth cookies under hosted `dev`'s settings."""
-    return CookieAllowList.from_settings(hosted_dev_settings(environ))
+def port(environ: Mapping[str, str]) -> int:
+    """Cloud Run's `PORT`, else 8080, or refused by name."""
+    raw = environ.get(PORT, DEFAULT_PORT)
+    if not raw.isdigit() or not 0 < int(raw) < MAX_PORT:
+        refuse([PORT])
+    return int(raw)
 
 
-def main(argv: Sequence[str] | None = None, environ: Mapping[str, str] | None = None) -> int:
+def main(environ: Mapping[str, str] | None = None) -> int:
     logging.config.dictConfig(log_config())
     env = os.environ if environ is None else environ
-    parser = argparse.ArgumentParser(prog="python -m tools.dev_ingress")
-    parser.add_argument("--port", type=int, default=int(env.get("PORT", DEFAULT_PORT)))
-    args = parser.parse_args(argv)
     try:
         settings = hosted_dev_settings(env)
+        listen_on = port(env)
     except SettingsError:
         # The settings' names are logged.
         return 1
     uvicorn.run(
         create_ingress_app(cookies=CookieAllowList.from_settings(settings)),
         host=INGRESS_HOST,
-        port=args.port,
+        port=listen_on,
         http="h11",
         ws="none",
         log_config=log_config(settings),

@@ -13,8 +13,12 @@ Checks:
             mock's headers; every other mock path and `/_test/*` answer 404
   echo      serves, in place of the app (8000) and the mock (8001), each request's
             method, path and headers back as JSON (the `stripping` check's upstreams)
-  stripping through the ingress, in front of `echo`: IAP's identity headers and every
-            cookie but the API's own auth cookies reach neither the app nor the mock
+  stripping through the ingress, in front of `echo`: IAP's identity headers reach
+            neither the app nor the mock, the app gets only the API's own auth cookies,
+            and the mock none
+
+Its helpers mirror http_checks.py's rather than import them: each file reaches its
+container on stdin alone.
 """
 
 import http.client
@@ -39,7 +43,8 @@ IAP_HEADERS = {
     "X-Goog-Authenticated-User-Email": "accounts.google.com:dev@example.com",
     "X-Goog-Authenticated-User-Id": "accounts.google.com:1234567890",
     "X-Goog-IAP-JWT-Assertion": "eyJ.iap.assertion",
-    "X-Serverless-Authorization": "Bearer caller-token",
+    "X-Serverless-Authorization": "Bearer iap-token",
+    "Authorization": "Bearer caller-token",
 }
 AUTH_COOKIES = "__Host-session=s3ss10n; __Host-tx-0195abcd=tx"
 COOKIES = "GCP_IAP_UID=1234567890; __Host-session=s3ss10n; other=1; __Host-tx-0195abcd=tx"
@@ -51,6 +56,8 @@ BLOCKED = (
     ("POST", "/__dev-oidc/_test/fault"),
     ("POST", "/_test/reset"),
     ("POST", "/_test/rotate-key"),
+    # A request-target that is not a path must not name the upstream's host.
+    ("GET", "%2F@127.0.0.1:8001/token"),
 )
 
 
@@ -165,9 +172,9 @@ def echo() -> None:
 
 def stripping() -> None:
     sent = {**IAP_HEADERS, "Cookie": COOKIES, "Origin": ORIGIN, "Sec-Fetch-Site": "same-origin"}
-    for method, path, port, upstream_path in (
-        ("GET", "/api/v1/me?x=1", APP, "/api/v1/me?x=1"),
-        ("POST", "/__dev-oidc/authorize", MOCK, "/authorize"),
+    for method, path, port, upstream_path, expected_cookies in (
+        ("GET", "/api/v1/me?x=1", APP, "/api/v1/me?x=1", [AUTH_COOKIES]),
+        ("POST", "/__dev-oidc/authorize", MOCK, "/authorize", []),
     ):
         status, _, body = request(INGRESS, path, method=method, headers=sent, body=b"")
         check(status == 200, f"{method} {path} through the ingress answered {status}")
@@ -178,12 +185,12 @@ def stripping() -> None:
         leaked = names & {name.lower() for name in IAP_HEADERS}
         check(not leaked, f"{path} passed on IAP's {sorted(leaked)}")
         cookies = [value for name, value in seen["headers"] if name == "cookie"]
-        check(cookies == [AUTH_COOKIES], f"{path} passed on the cookies {cookies}")
+        check(cookies == expected_cookies, f"{path} passed on the cookies {cookies}")
         kept = dict(seen["headers"])
         check(kept.get("host") == HOST, f"{path} passed on Host {kept.get('host')}")
         check(kept.get("origin") == ORIGIN, f"{path} passed on Origin {kept.get('origin')}")
         check(kept.get("sec-fetch-site") == "same-origin", f"{path} lost Sec-Fetch-Site")
-        print(f"ok: {method} {path} reaches port {port} with only the API's own auth cookies")
+        print(f"ok: {method} {path} reaches port {port} with the cookies {expected_cookies}")
 
 
 CHECKS = {

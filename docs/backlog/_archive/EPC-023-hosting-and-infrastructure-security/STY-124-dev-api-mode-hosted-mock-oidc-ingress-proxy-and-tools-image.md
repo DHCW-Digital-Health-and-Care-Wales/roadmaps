@@ -199,12 +199,20 @@ mock)
 - **Hosted `dev` requires the mock** (agent, D3): with no other provider admitted, a
   hosted `dev` without `ROADMAPS_LOCAL_MOCK_OIDC_URL` refuses to start rather than serve a
   sign-in with no provider. Its database URL must also be query-free, as the seeder's has
-  been, since libpq could take another host from a query.
+  been, and `PGHOSTADDR` and `PGSERVICE` are refused there and by the seeder's and
+  bootstrap tool's guard, since libpq could take another address from a query or from
+  them (review).
+- **The mock's URL is a literal loopback IP everywhere** (agent, review): the mock
+  advertises its endpoints on `127.0.0.1`, where the API now pins them, so a
+  `http://localhost:…` mock URL, which `parse_loopback_http_origin` used to admit locally,
+  is refused at start-up rather than failing every sign-in; that function is gone.
 - **One guard for the tools** (agent, D3): `settings.mock_refusals(environ)` names what
   `admits_mock` refuses, for the mock, the seeder, the bootstrap tool and `dev_start`; the
   bootstrap tool, which ignored Cloud Run markers before, now refuses `local` or `test` on
   Cloud Run as the seeder did. `tools.local_db.loopback_host` moved to
-  `settings.database_loopback_ip`, which hosted `dev`'s database check shares.
+  `settings.database_loopback_ip`, which hosted `dev`'s database check shares, and
+  `validated_local_admin_url` is now `validated_admin_url`, the seeder's own alias gone,
+  since it admits hosted `dev` too.
 - **The mock's logs** (agent): the mock server, local or hosted, now writes the API's JSON
   lines without messages and no access line, since a sign-in's query string is not one to
   write; locally it wrote only uvicorn's warnings before.
@@ -219,7 +227,14 @@ mock)
   `/srv/roadmaps-dev/tools` on `PYTHONPATH`. Its default command is `tools.dev_start`.
 - **The ingress's methods** (agent, D2): it forwards `GET`, `HEAD`, `POST`, `PUT`,
   `PATCH`, `DELETE` and `OPTIONS`; Starlette answers `405` for any other. An unreachable
-  upstream answers `502`.
+  upstream answers `502`, and a `PORT` that is not a port is refused by name.
+- **What the ingress strips** (agent, review): IAP's identity headers by prefix
+  (`X-Goog-Authenticated-User-*`, `X-Goog-IAP-*`) and by name (`X-Serverless-Authorization`,
+  IAP's own token to Cloud Run, and `Authorization`), so a header IAP adds later under
+  those prefixes is dropped too. The mock, which reads no cookie, gets none, the API's own
+  included. A request-target that is not a path (`%2F@host/…`) answers `404`, and the
+  upstream URL is built from the fixed origin with the target as its path, so no target
+  can change the upstream's host.
 - **The stack's proof** (agent, S2): `scripts/container/verify-dev-stack.sh` runs the
   stock `postgres:18` that `apps/api/db/Dockerfile` pins (read from that file, so
   Dependabot's refresh reaches it) and every container in its network namespace, as one
@@ -231,7 +246,8 @@ mock)
   `dev_start` and ingress tests first failed only at collection (`ModuleNotFoundError`).
   The mock's log configuration was tested in the same step as its code, and the
   subprocess run of `python -m tools.dev_start` and the malformed-URL pin case were added
-  for coverage after the code.
+  for coverage after the code. The review fixes' tests failed first: the request-target
+  cases (3 red), the `localhost` mock URL and the libpq variables (5 red).
 
 ### Contract for dependents
 
@@ -257,14 +273,14 @@ mock)
 
 ### Scenario evidence
 
-| Scenario               | Held by                                                                                                                                                                                                                                                                                                                                                                                                         |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1 (settings)          | `apps/api/tests/test_settings.py`: `ADMITS_MOCK` (each environment on and off Cloud Run), `MOCK_REFUSALS` (what the tools name), hosted `dev` keeping every production rule, `dev` off Cloud Run taking production's, `DEV_BAD` (each Google or Entra setting, a database off loopback, named `localhost` or with a query, each bad or missing mock URL, an `http` or unlisted editor origin), cookies and HSTS |
-| S1 (providers)         | `apps/api/tests/test_identity.py`: `PINS` (Google, the local mock, the hosted mock), `PIN_CASES` (origin, default port, prefix host, userinfo, scheme, port, path, dot segments, malformed), discovery failing closed on each endpoint off its pin, hosted `dev` admitting the mock's issuer and refusing Google, `dev` off Cloud Run refusing the mock                                                         |
-| S1 (tools' guards)     | `apps/api/tests/test_local_db.py`, `apps/api/tests/test_seed.py`, `apps/api/tests/integration/test_bootstrap.py` (hosted `dev` admitted, a Cloud Run marker outside it refused); `apps/api/tests/test_dev_start.py` (each refusal before the database is touched)                                                                                                                                               |
-| S1 (hosted mock)       | `apps/api/tests/test_mock_oidc.py`: sign-in page on the editor's origin, picker posting to `/__dev-oidc/authorize`, the hosted headers, every other `redirect_uri` refused on `GET`, `POST` and cancel, no `?persona=` shortcut, `/_test/*` `404`, the server running hosted in `dev` with no access line, and refusing without an HTTPS editor origin                                                          |
-| S1 (ingress)           | `apps/api/tests/test_dev_ingress.py`: IAP's headers and every other cookie stripped on the way to the app and the mock, `Host`, `Origin` and `Sec-Fetch-Site` kept, hop-by-hop headers dropped both ways, `Set-Cookie` kept whole, redirects unfollowed, bodies streamed, each blocked path `404` (encoded ones included), `502`, the cookie allow-list from `Settings`, hosted `dev` alone                     |
-| S1 (production image)  | `scripts/container/verify-image.sh`: unchanged S3 (`ModuleNotFoundError` on `faker`, `tools.seed`, `tools.mock_oidc`) and S4 checks, plus `dev` on Cloud Run refusing a Google setting and `dev` off it refusing the mock: passed every check                                                                                                                                                                   |
-| S2                     | `scripts/container/verify-dev-stack.sh` on the two built images: UID 10001, the tools present and `pytest` absent; `/health` after `dev_start.ready`, `/ready`, the sign-in start's redirect and the page's `200` with the hosted headers, seven `404`s, and stripping at both upstreams: passed every check in 23 s. With IAP-header stripping removed from the ingress, it failed naming the four headers     |
-| `dev_start` (D1)       | `apps/api/tests/test_dev_start.py`: bootstrap, migrate as the migration login, seed, then exec the mock without the admin URL; a failed step stops before the mock; `python -m tools.dev_start` runs `main`                                                                                                                                                                                                     |
-| Trivy and CI (D1, D19) | Trivy 0.76.2 on the tools image: exit 0, no HIGH or CRITICAL finding. `actionlint` 1.7.12 clean; the `container-verify` job's run on the PR is its evidence                                                                                                                                                                                                                                                     |
+| Scenario               | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 (settings)          | `apps/api/tests/test_settings.py`: `ADMITS_MOCK` (each environment on and off Cloud Run), `MOCK_REFUSALS` (what the tools name), hosted `dev` keeping every production rule, `dev` off Cloud Run taking production's, `DEV_BAD` (each Google or Entra setting, a database off loopback, named `localhost` or with a query, each bad or missing mock URL, an `http` or unlisted editor origin), cookies and HSTS                                                                                                                                                           |
+| S1 (providers)         | `apps/api/tests/test_identity.py`: `PINS` (Google, the local mock, the hosted mock), `PIN_CASES` (origin, default port, prefix host, userinfo, scheme, port, path, dot segments, malformed), discovery failing closed on each endpoint off its pin, hosted `dev` admitting the mock's issuer and refusing Google, `dev` off Cloud Run refusing the mock                                                                                                                                                                                                                   |
+| S1 (tools' guards)     | `apps/api/tests/test_local_db.py`, `apps/api/tests/test_seed.py`, `apps/api/tests/integration/test_bootstrap.py` (hosted `dev` admitted, a Cloud Run marker outside it refused); `apps/api/tests/test_dev_start.py` (each refusal before the database is touched)                                                                                                                                                                                                                                                                                                         |
+| S1 (hosted mock)       | `apps/api/tests/test_mock_oidc.py`: sign-in page on the editor's origin, picker posting to `/__dev-oidc/authorize`, the hosted headers, every other `redirect_uri` refused on `GET`, `POST` and cancel, no `?persona=` shortcut, `/_test/*` `404`, the server running hosted in `dev` with no access line, and refusing without an HTTPS editor origin                                                                                                                                                                                                                    |
+| S1 (ingress)           | `apps/api/tests/test_dev_ingress.py`: IAP's headers and every other cookie stripped on the way to the app and the mock, `Host`, `Origin` and `Sec-Fetch-Site` kept, hop-by-hop headers dropped both ways, `Set-Cookie` kept whole, redirects unfollowed, bodies streamed, each blocked path `404` (encoded ones included), `502`, the cookie allow-list from `Settings`, hosted `dev` alone and a bad `PORT` refused, a request-target that is not a path `404` with the upstream's host fixed, IAP's prefixed headers and `Authorization` dropped, no cookie to the mock |
+| S1 (production image)  | `scripts/container/verify-image.sh`: unchanged S3 (`ModuleNotFoundError` on `faker`, `tools.seed`, `tools.mock_oidc`) and S4 checks, plus `dev` on Cloud Run refusing a Google setting and `dev` off it refusing the mock: passed every check                                                                                                                                                                                                                                                                                                                             |
+| S2                     | `scripts/container/verify-dev-stack.sh` on the two built images: UID 10001, the tools present and `pytest` absent; `/health` after `dev_start.ready`, `/ready`, the sign-in start's redirect and the page's `200` with the hosted headers, eight `404`s (a `%2F@` request-target among them), and stripping at both upstreams: passed every check in 23 s. With IAP-header stripping removed from the ingress, it failed naming the four headers                                                                                                                          |
+| `dev_start` (D1)       | `apps/api/tests/test_dev_start.py`: bootstrap, migrate as the migration login, seed, then exec the mock without the admin URL; a failed step stops before the mock; `python -m tools.dev_start` runs `main`                                                                                                                                                                                                                                                                                                                                                               |
+| Trivy and CI (D1, D19) | Trivy 0.76.2 on the tools image: exit 0, no HIGH or CRITICAL finding. `actionlint` 1.7.12 clean; the `container-verify` job's run on the PR is its evidence                                                                                                                                                                                                                                                                                                                                                                                                               |

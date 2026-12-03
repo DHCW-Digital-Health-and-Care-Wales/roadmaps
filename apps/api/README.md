@@ -134,8 +134,9 @@ for state-changing calls), `ROADMAPS_SERVICE_NAME` (its traces' service, `roadma
 `ROADMAPS_GOOGLE_ALLOWED_HD` (Google Workspace OIDC, required in production or `dev`,
 when `ROADMAPS_ENV` is unset or invalid, or on Cloud Run, all-or-nothing optional in
 `local`/`test`, and refused in hosted `dev`), `ROADMAPS_LOCAL_MOCK_OIDC_URL` (the
-loopback mock OIDC provider URL, allowed only in `local`/`test` off Cloud Run, exported
-by `pnpm api:dev`, and required in hosted `dev`) and
+mock OIDC provider's `http://` URL on a literal loopback IP, allowed in `local`/`test`
+off Cloud Run, where `pnpm api:dev` exports it, required in hosted `dev`, and refused
+everywhere else) and
 OpenTelemetry's `OTEL_EXPORTER_OTLP_ENDPOINT` (see _Traces_). `ROADMAPS_DATABASE_URL`,
 `ROADMAPS_ALLOWED_HOSTS` and `ROADMAPS_EDITOR_ORIGIN` are required: any one missing, or
 any setting invalid, stops start-up, naming it, as do `ROADMAPS_MIGRATION_DATABASE_URL`
@@ -186,8 +187,8 @@ production image runs the app on `127.0.0.1:8000`; `dev-tools.Dockerfile` builds
 `dev` tools image, never promoted, whose `python -m tools.dev_start` bootstraps,
 migrates and seeds the sidecar, then becomes the mock on `127.0.0.1:8001`, and whose
 `python -m tools.dev_ingress` takes Cloud Run's requests on `PORT`. The ingress strips
-the identity IAP adds and every cookie but the API's own auth cookies, forwards only the
-mock's sign-in page (`/__dev-oidc/authorize` on the editor's origin) to the mock, and
+the identity IAP adds, and every cookie but the API's own auth cookies (the mock gets
+none), forwards only the mock's sign-in page (`/__dev-oidc/authorize` on the editor's origin) to the mock, and
 answers `404` for the mock's other paths and `/_test/*`. Build the tools image from
 `apps/api` (`docker build --file apps/api/dev-tools.Dockerfile apps/api`);
 `scripts/container/verify-dev-stack.sh <production image> <dev tools image>` runs the

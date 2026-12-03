@@ -1,15 +1,18 @@
 """Hosted `dev`'s ingress, the one container Cloud Run sends requests to (STY-124 D2).
 
 IAP signs each developer in before a request reaches it, and adds that person's Google
-identity to it: three headers, a caller's `Authorization` moved into
-`x-serverless-authorization`, and the `GCP_IAP_UID` cookie. The app and the mock must
-never see them (ADR-018 _EPC-023 amendments_), so the ingress drops those headers and
-every cookie but the API's own auth cookies, an allow-list that holds whatever IAP adds.
+identity to it: the `X-Goog-Authenticated-User-*` and `X-Goog-IAP-JWT-Assertion`
+headers, its own token to Cloud Run in `X-Serverless-Authorization`, any `Authorization`
+a caller sent, and the `GCP_IAP_UID` cookie. The app and the mock must never see them
+(ADR-018 _EPC-023 amendments_), so the ingress drops those headers by name or prefix, and
+every cookie but the API's own auth cookies, an allow-list that holds whatever IAP adds;
+the mock, which reads no cookie, gets none.
 
 It forwards `GET` and `POST /__dev-oidc/authorize`, the mock's sign-in page on the
 editor's origin, to the mock's `/authorize`, answers `404` for anything else under
-`/__dev-oidc` and for `/_test`, and forwards everything else to the app, both on the
-instance's loopback. It streams bodies, drops hop-by-hop headers, follows no redirect
+`/__dev-oidc`, for `/_test` and for a request-target that is not a path, and forwards
+everything else to the app, both on the instance's loopback, whose host and port the
+request cannot change. It streams bodies, drops hop-by-hop headers, follows no redirect
 and keeps `Host`, `Origin` and `Sec-Fetch-Site`, which the app checks.
 """
 
@@ -52,15 +55,11 @@ HOP_BY_HOP: Final = frozenset(
         "upgrade",
     }
 )
-# What IAP adds to name the person it signed in (STY-119 D11, archived).
-IAP_IDENTITY_HEADERS: Final = frozenset(
-    {
-        "x-goog-authenticated-user-email",
-        "x-goog-authenticated-user-id",
-        "x-goog-iap-jwt-assertion",
-        "x-serverless-authorization",
-    }
-)
+# What IAP adds to name the person it signed in, and the credentials it passes on
+# (STY-119 D11, archived): dropped by name, or by prefix, so a header IAP adds later under
+# one of them is dropped too.
+IAP_IDENTITY_HEADERS: Final = frozenset({"authorization", "x-serverless-authorization"})
+IAP_IDENTITY_PREFIXES: Final = ("x-goog-authenticated-user-", "x-goog-iap-")
 COOKIE: Final = "cookie"
 TIMEOUT: Final = httpx2.Timeout(60.0, connect=5.0)
 
@@ -104,29 +103,45 @@ def _hop_by_hop(headers: Iterable[tuple[str, str]]) -> frozenset[str]:
     return HOP_BY_HOP | named
 
 
-def _request_headers(request: Request, cookies: CookieAllowList) -> list[tuple[str, str]]:
+def _request_headers(request: Request, cookies: CookieAllowList | None) -> list[tuple[str, str]]:
+    """The headers passed on: none of IAP's, and the allowed cookies, if any are allowed."""
     received = request.headers.items()
     dropped = _hop_by_hop(received) | IAP_IDENTITY_HEADERS | {COOKIE}
-    headers = [(name, value) for name, value in received if name.lower() not in dropped]
-    cookie = cookies.filter(request.headers.getlist(COOKIE))
+    headers = [
+        (name, value)
+        for name, value in received
+        if name.lower() not in dropped and not name.lower().startswith(IAP_IDENTITY_PREFIXES)
+    ]
+    cookie = None if cookies is None else cookies.filter(request.headers.getlist(COOKIE))
     if cookie is not None:
         headers.append((COOKIE, cookie))
     return headers
 
 
-def _upstream_url(request: Request) -> str | None:
+@dataclass(frozen=True)
+class _Upstream:
+    url: httpx2.URL
+    is_mock: bool
+
+
+def _upstream(request: Request) -> _Upstream | None:
     """Where the request goes, or `None` when it must answer `404`."""
     path: str = request.url.path
+    # As the client sent it, still encoded, so the app routes what the browser asked.
+    raw_path: bytes = request.scope.get("raw_path") or path.encode()
+    # Only a path: a request-target such as `%2F@host` must not become an authority.
+    if not raw_path.startswith(b"/"):
+        return None
+    query: bytes = request.scope.get("query_string", b"")
     if path == DEV_OIDC_AUTHORIZE_PATH and request.method in SIGN_IN_METHODS:
-        target = f"{MOCK_ORIGIN}{MOCK_AUTHORIZE_PATH}"
+        origin, raw_path, is_mock = MOCK_ORIGIN, MOCK_AUTHORIZE_PATH.encode(), True
     elif _under(path, DEV_OIDC_PREFIX) or _under(path, TEST_HOOKS_PREFIX):
         return None
     else:
-        # As the client sent it, still encoded, so the app routes what the browser asked.
-        raw_path = request.scope.get("raw_path") or path.encode()
-        target = f"{APP_ORIGIN}{raw_path.decode('latin-1')}"
-    query = request.url.query
-    return f"{target}?{query}" if query else target
+        origin, is_mock = APP_ORIGIN, False
+    target = raw_path + b"?" + query if query else raw_path
+    # The origin's host and port, whatever the target holds.
+    return _Upstream(url=httpx2.URL(origin).copy_with(raw_path=target), is_mock=is_mock)
 
 
 def _under(path: str, prefix: str) -> bool:
@@ -149,13 +164,13 @@ def create_ingress_app(
             yield
 
     async def forward(request: Request) -> Response:
-        url = _upstream_url(request)
-        if url is None:
+        target = _upstream(request)
+        if target is None:
             return PlainTextResponse("Not Found", status_code=404)
         upstream_request = client.build_request(
             request.method,
-            url,
-            headers=_request_headers(request, cookies),
+            target.url,
+            headers=_request_headers(request, None if target.is_mock else cookies),
             content=request.stream() if _has_body(request) else None,
         )
         try:

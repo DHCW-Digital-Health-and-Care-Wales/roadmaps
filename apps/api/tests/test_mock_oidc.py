@@ -15,7 +15,7 @@ from roadmaps_api.identity.providers import (
 )
 from roadmaps_api.settings import CLOUD_RUN_MARKERS, ENV, SettingsError
 from tools.mock_oidc.app import create_mock_oidc_app
-from tools.mock_oidc.server import validate_mock_environment
+from tools.mock_oidc.server import hosted_editor_origin, validate_mock_environment
 from tools.seed.personas import NAMED_PERSONAS, UNINVITED_PERSONA
 
 
@@ -362,5 +362,5 @@ def test_the_hosted_mock_server_refuses_without_an_https_editor_origin(
     environ = {**HOSTED_ENV, "ROADMAPS_EDITOR_ORIGIN": editor_origin}
     environ = {name: value for name, value in environ.items() if value is not None}
     with pytest.raises(SettingsError) as raised:
-        validate_mock_environment(environ)
+        hosted_editor_origin(environ)
     assert raised.value.invalid == ["ROADMAPS_EDITOR_ORIGIN"]

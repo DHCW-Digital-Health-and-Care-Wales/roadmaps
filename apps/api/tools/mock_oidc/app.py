@@ -254,17 +254,17 @@ class _SignInPage:
     # The `GET /authorize?persona=` shortcut the E2E suites take, locally alone.
     serves_persona_shortcut: bool
 
-    def refuses(self, redirect_uri: str) -> bool:
-        return self.callback is not None and redirect_uri != self.callback
+    def admits_redirect_uri(self, redirect_uri: str) -> bool:
+        return self.callback is None or redirect_uri == self.callback
 
-    def admits(self, query: Mapping[str, str]) -> bool:
+    def admits_authorize_query(self, query: Mapping[str, str]) -> bool:
         """Whether a `GET /authorize`'s query is a PKCE code request this page serves."""
         return (
             query.get("client_id") == LOCAL_MOCK_CLIENT_ID
             and query.get("response_type") == "code"
             and query.get("code_challenge_method") == "S256"
             and all(query.get(name) for name in ("code_challenge", "state", "nonce"))
-            and not self.refuses(query.get("redirect_uri", ""))
+            and self.admits_redirect_uri(query.get("redirect_uri", ""))
         )
 
 
@@ -272,11 +272,13 @@ def _invalid_request() -> JSONResponse:
     return JSONResponse({"error": "invalid_request"}, status_code=400)
 
 
-def _register_discovery_routes(app: FastAPI, state: MockOidcState, page: _SignInPage) -> None:
+def _register_health_route(app: FastAPI) -> None:
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+
+def _register_discovery_routes(app: FastAPI, state: MockOidcState, page: _SignInPage) -> None:
     @app.get("/.well-known/openid-configuration")
     def discovery() -> dict[str, Any]:
         return {
@@ -312,7 +314,7 @@ def _register_authorize_routes(app: FastAPI, state: MockOidcState, page: _SignIn
         code_challenge = qp.get("code_challenge", "")
         code_challenge_method = qp.get("code_challenge_method", "")
         persona = qp.get("persona")
-        if not page.admits(qp):
+        if not page.admits_authorize_query(qp):
             return _invalid_request()
         if persona is not None and page.serves_persona_shortcut:
             return _issue_authorize_redirect(
@@ -348,7 +350,7 @@ def _register_authorize_routes(app: FastAPI, state: MockOidcState, page: _SignIn
         client_id = form.get("client_id", "")
         if client_id != LOCAL_MOCK_CLIENT_ID:
             return JSONResponse({"error": "invalid_client"}, status_code=400)
-        if page.refuses(form.get("redirect_uri", "")):
+        if not page.admits_redirect_uri(form.get("redirect_uri", "")):
             return _invalid_request()
         return _issue_authorize_redirect(
             state,
@@ -459,6 +461,7 @@ def create_mock_oidc_app(
             callback=None,
             serves_persona_shortcut=True,
         )
+    _register_health_route(app)
     _register_discovery_routes(app, state, page)
     _register_authorize_routes(app, state, page)
     _register_token_route(app, state)

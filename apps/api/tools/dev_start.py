@@ -28,8 +28,8 @@ from roadmaps_api.logs import log_config
 from roadmaps_api.migrate import upgrade
 from roadmaps_api.settings import SettingsError
 from tools.bootstrap_database import LOCAL_PASSWORD, MIGRATION_LOGIN, bootstrap
-from tools.local_db import ADMIN_DATABASE_URL, validated_local_admin_url
-from tools.mock_oidc.server import DEFAULT_OIDC_PORT, validate_mock_environment
+from tools.local_db import ADMIN_DATABASE_URL, validated_admin_url
+from tools.mock_oidc.server import DEFAULT_OIDC_PORT, hosted_editor_origin
 from tools.seed.seeder import run_seed
 
 logger = logging.getLogger("roadmaps_api.dev_start")
@@ -49,8 +49,9 @@ def main(environ: Mapping[str, str] | None = None, *, execute: Execute = os.exec
     logging.config.dictConfig(log_config())
     env = os.environ if environ is None else environ
     try:
-        admin_url = validated_local_admin_url(env)
-        validate_mock_environment(env)
+        # Both before the database is touched: the mock it execs needs the editor's origin.
+        admin_url = validated_admin_url(env)
+        hosted_editor_origin(env)
     except SettingsError:
         # The settings' names are logged.
         return 1

@@ -27,14 +27,18 @@ LOOPBACK_HOST: Final = "127.0.0.1"
 DEFAULT_OIDC_PORT: Final = 8001
 
 
-def validate_mock_environment(environ: Mapping[str, str]) -> str | None:
-    """Refuses to run where `admits_mock` does not hold.
-
-    Returns hosted `dev`'s HTTPS editor origin, or `None` on a developer's machine.
-    """
+def validate_mock_environment(environ: Mapping[str, str]) -> None:
+    """Refuses to run where `admits_mock` does not hold, naming each refused setting."""
     invalid = mock_refusals(environ)
     if invalid:
         refuse(invalid)
+
+
+def hosted_editor_origin(environ: Mapping[str, str]) -> str | None:
+    """Hosted `dev`'s HTTPS editor origin, the hosted mock's sign-in page's; `None` locally.
+
+    Refuses, naming `ROADMAPS_EDITOR_ORIGIN`, a missing or non-HTTPS one in `dev`.
+    """
     if environ.get(ENV) != Environment.DEV:
         return None
     origin = parse_origin(environ.get(EDITOR_ORIGIN, "").strip())
@@ -49,7 +53,8 @@ def main(
 ) -> int:
     env = os.environ if environ is None else environ
     try:
-        editor_origin = validate_mock_environment(env)
+        validate_mock_environment(env)
+        editor_origin = hosted_editor_origin(env)
     except SettingsError:
         return 1
     parser = argparse.ArgumentParser(prog="mock_oidc")

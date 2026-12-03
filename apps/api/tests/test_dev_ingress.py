@@ -4,6 +4,7 @@ The ingress is driven through Starlette's `TestClient`, its upstreams through an
 `httpx2.MockTransport` that records what reaches the app and the mock.
 """
 
+import asyncio
 from collections.abc import AsyncIterator, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -11,9 +12,11 @@ from dataclasses import dataclass, field
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
+from starlette.types import Message, Scope
 
 import tools.dev_ingress.server as ingress_server
-from roadmaps_api.settings import ENV, SettingsError
+from roadmaps_api.settings import ENV
+from tests.support import Lines
 from tools.dev_ingress.app import (
     APP_ORIGIN,
     MOCK_ORIGIN,
@@ -22,13 +25,26 @@ from tools.dev_ingress.app import (
 )
 
 COOKIES = CookieAllowList(session="__Host-session", transaction_prefix="__Host-tx-")
+# Hosted `dev`'s settings, as its Cloud Run service gives the ingress and the app.
+HOSTED_DEV = {
+    ENV: "dev",
+    "K_SERVICE": "roadmaps-dev",
+    "ROADMAPS_DATABASE_URL": "postgresql+psycopg://a:b@127.0.0.1:5432/roadmaps",
+    "ROADMAPS_ALLOWED_HOSTS": "dev.example",
+    "ROADMAPS_EDITOR_ORIGIN": "https://dev.example",
+    "ROADMAPS_LOCAL_MOCK_OIDC_URL": "http://127.0.0.1:8001",
+}
 SESSION = "__Host-session=s3ss10n"
 TRANSACTION = "__Host-tx-0195abcd=tx-value"
 IAP_HEADERS = {
-    "X-Goog-Authenticated-User-Email": "accounts.google.com:dev@wales.nhs.uk",
+    "X-Goog-Authenticated-User-Email": "accounts.google.com:dev@example.com",
     "X-Goog-Authenticated-User-Id": "accounts.google.com:1234567890",
     "x-goog-iap-jwt-assertion": "eyJ.iap.assertion",
     "x-serverless-authorization": "Bearer caller-token",
+    # A header IAP might add later under one of its prefixes, and a caller's credential.
+    "X-Goog-Authenticated-User-Groups": "developers",
+    "X-Goog-IAP-Something-New": "1",
+    "Authorization": "Bearer caller-token",
 }
 
 
@@ -160,7 +176,8 @@ def test_the_sign_in_page_alone_reaches_the_mock(method: str) -> None:
     assert response.status_code == 200
     [request] = upstreams.seen
     assert str(request.url) == f"{MOCK_ORIGIN}/authorize?client_id=c&state=s"
-    assert request.headers.get_list("cookie") == [SESSION]
+    # The mock reads no cookie, so it gets none, the API's own included.
+    assert "cookie" not in request.headers
     assert not {name.lower() for name in IAP_HEADERS} & set(request.headers.keys())
 
 
@@ -202,48 +219,43 @@ def test_an_unreachable_upstream_answers_502() -> None:
 
 
 def test_the_cookie_allow_list_is_the_api_s_own() -> None:
-    environ = {
-        ENV: "dev",
-        "K_SERVICE": "roadmaps-dev",
-        "ROADMAPS_DATABASE_URL": "postgresql+psycopg://a:b@127.0.0.1:5432/roadmaps",
-        "ROADMAPS_ALLOWED_HOSTS": "dev.example",
-        "ROADMAPS_EDITOR_ORIGIN": "https://dev.example",
-        "ROADMAPS_LOCAL_MOCK_OIDC_URL": "http://127.0.0.1:8001",
-    }
-    assert ingress_server.hosted_dev_cookies(environ) == COOKIES
+    settings = ingress_server.hosted_dev_settings(HOSTED_DEV)
+    assert CookieAllowList.from_settings(settings) == COOKIES
 
 
-@pytest.mark.parametrize(
-    ("changes", "named"),
-    [
-        ({"K_SERVICE": None}, ["ROADMAPS_LOCAL_MOCK_OIDC_URL"]),
-        ({ENV: "local", "K_SERVICE": None}, [ENV]),
-    ],
-    ids=["dev off Cloud Run", "a developer's machine"],
-)
-@pytest.mark.usefixtures("json_logging")
+GOOGLE = {
+    "ROADMAPS_GOOGLE_CLIENT_ID": "x",
+    "ROADMAPS_GOOGLE_CLIENT_SECRET": "y",
+    "ROADMAPS_GOOGLE_ALLOWED_HD": "example.com",
+}
+NOT_HOSTED_DEV = {
+    "dev off Cloud Run": (
+        {**HOSTED_DEV, **GOOGLE, "K_SERVICE": None},
+        ["ROADMAPS_LOCAL_MOCK_OIDC_URL"],
+    ),
+    "a developer's machine": (
+        {
+            **HOSTED_DEV,
+            ENV: "local",
+            "K_SERVICE": None,
+            "ROADMAPS_ALLOWED_HOSTS": "localhost",
+            "ROADMAPS_EDITOR_ORIGIN": "http://localhost:5173",
+        },
+        [ENV],
+    ),
+    "a port that is not one": ({**HOSTED_DEV, "PORT": "SECRET-80"}, ["PORT"]),
+}
+
+
+@pytest.mark.parametrize(("environ", "named"), NOT_HOSTED_DEV.values(), ids=NOT_HOSTED_DEV)
 def test_the_ingress_runs_only_in_hosted_dev(
-    changes: dict[str, str | None], named: list[str]
+    lines: Lines, environ: dict[str, str | None], named: list[str]
 ) -> None:
-    environ = {
-        ENV: "dev",
-        "K_SERVICE": "roadmaps-dev",
-        "ROADMAPS_DATABASE_URL": "postgresql+psycopg://a:b@127.0.0.1:5432/roadmaps",
-        "ROADMAPS_ALLOWED_HOSTS": "dev.example",
-        "ROADMAPS_EDITOR_ORIGIN": "https://dev.example",
-        "ROADMAPS_LOCAL_MOCK_OIDC_URL": "http://127.0.0.1:8001",
-        "ROADMAPS_GOOGLE_CLIENT_ID": "x",
-        "ROADMAPS_GOOGLE_CLIENT_SECRET": "y",
-        "ROADMAPS_GOOGLE_ALLOWED_HD": "wales.nhs.uk",
-    }
-    environ = {key: value for key, value in {**environ, **changes}.items() if value is not None}
-    if environ[ENV] == "local":
-        environ["ROADMAPS_EDITOR_ORIGIN"] = "http://localhost:5173"
-        environ["ROADMAPS_ALLOWED_HOSTS"] = "localhost"
-    with pytest.raises(SettingsError) as raised:
-        ingress_server.hosted_dev_cookies(environ)
-    assert raised.value.invalid == named
-    assert ingress_server.main([], environ=environ) == 1
+    present = {key: value for key, value in environ.items() if value is not None}
+    assert ingress_server.main(environ=present) == 1
+    [line] = lines.read()
+    assert line["invalid_settings"] == named
+    assert "SECRET" not in str(line)
 
 
 def test_the_ingress_server_serves_on_cloud_run_s_port(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -253,14 +265,83 @@ def test_the_ingress_server_serves_on_cloud_run_s_port(monkeypatch: pytest.Monke
         "run",
         lambda _app, *, host, port, **kw: calls.append((host, port, kw["access_log"])),
     )
-    environ = {
-        ENV: "dev",
-        "K_SERVICE": "roadmaps-dev",
-        "PORT": "8080",
-        "ROADMAPS_DATABASE_URL": "postgresql+psycopg://a:b@127.0.0.1:5432/roadmaps",
-        "ROADMAPS_ALLOWED_HOSTS": "dev.example",
-        "ROADMAPS_EDITOR_ORIGIN": "https://dev.example",
-        "ROADMAPS_LOCAL_MOCK_OIDC_URL": "http://127.0.0.1:8001",
+    assert ingress_server.main(environ={**HOSTED_DEV, "PORT": "9090"}) == 0
+    assert ingress_server.main(environ=HOSTED_DEV) == 0
+    assert calls == [("0.0.0.0", 9090, False), ("0.0.0.0", 8080, False)]  # noqa: S104
+
+
+async def _send_raw(raw_path: bytes, upstreams: Upstreams) -> int:
+    """Sends one request straight to the ingress's ASGI app; returns the answer's status.
+
+    As uvicorn passes on a request-target `TestClient` cannot write.
+    """
+    app = create_ingress_app(cookies=COOKIES, transport=httpx2.MockTransport(upstreams.handle))
+    scope: Scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": raw_path.decode("latin-1").replace("%2F", "/").replace("%2f", "/"),
+        "raw_path": raw_path,
+        "query_string": b"",
+        "root_path": "",
+        "headers": [(b"host", b"dev.example")],
+        "client": ("127.0.0.1", 1),
+        "server": ("127.0.0.1", 8080),
     }
-    assert ingress_server.main([], environ=environ) == 0
-    assert calls == [("0.0.0.0", 8080, False)]  # noqa: S104 - Cloud Run's ingress port
+    messages: list[Message] = []
+    requested = False
+    answered = asyncio.Event()
+
+    async def receive() -> Message:
+        nonlocal requested
+        if not requested:
+            requested = True
+            return {"type": "http.request", "body": b"", "more_body": False}
+        await answered.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: Message) -> None:
+        messages.append(message)
+        if message["type"] == "http.response.body" and not message.get("more_body"):
+            answered.set()
+
+    await app(scope, receive, send)
+    [start] = [message for message in messages if message["type"] == "http.response.start"]
+    status = start["status"]
+    assert isinstance(status, int)
+    return status
+
+
+@pytest.mark.parametrize(
+    "raw_path",
+    [
+        b"%2F@evil.example/x",
+        b"%2f@127.0.0.1:8001/token",
+        b"%2F@metadata.google.internal/computeMetadata/v1/",
+    ],
+)
+def test_a_request_target_cannot_change_the_upstream_host(raw_path: bytes) -> None:
+    upstreams = Upstreams()
+    status = asyncio.run(_send_raw(raw_path, upstreams))
+    assert status == 404
+    assert upstreams.seen == []
+
+
+@pytest.mark.parametrize(
+    ("raw_path", "upstream"),
+    [
+        (b"/ready", "http://127.0.0.1:8000/ready"),
+        (b"/%2F@evil.example/x", "http://127.0.0.1:8000/%2F@evil.example/x"),
+        (b"//evil.example/x", "http://127.0.0.1:8000//evil.example/x"),
+    ],
+)
+def test_every_other_request_target_stays_on_the_app(raw_path: bytes, upstream: str) -> None:
+    upstreams = Upstreams()
+    status = asyncio.run(_send_raw(raw_path, upstreams))
+    assert status == 200
+    [request] = upstreams.seen
+    assert request.url.host == "127.0.0.1"
+    assert request.url.port == 8000
+    assert str(request.url) == upstream

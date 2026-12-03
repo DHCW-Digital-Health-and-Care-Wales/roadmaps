@@ -17,11 +17,7 @@ from sqlalchemy import Connection, Engine, create_engine, text
 from sqlalchemy.pool import NullPool
 
 from roadmaps_api.settings import database_loopback_ip, mock_refusals, refuse
-from tools.local_db import (
-    ADMIN_DATABASE_URL,
-    SUPERUSER_QUERY,
-    validated_local_admin_url,
-)
+from tools.local_db import ADMIN_DATABASE_URL, SUPERUSER_QUERY
 
 
 def validate_seed_environment(environ: Mapping[str, str]) -> None:
@@ -29,11 +25,6 @@ def validate_seed_environment(environ: Mapping[str, str]) -> None:
     invalid = mock_refusals(environ)
     if invalid:
         refuse(invalid)
-
-
-def validated_admin_url(environ: Mapping[str, str]) -> str:
-    """Validates guards 1-4 and returns the admin URL, or refuses naming only setting names."""
-    return validated_local_admin_url(environ)
 
 
 def pinned_host(url: str) -> str:

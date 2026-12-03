@@ -14,7 +14,7 @@ import pytest
 from roadmaps_api.authz import ShippedRoleKey
 from roadmaps_api.settings import ENV, SettingsError
 from tests.support import DOWN_DATABASE_URL, Lines
-from tools.local_db import ADMIN_DATABASE_URL
+from tools.local_db import ADMIN_DATABASE_URL, validated_admin_url
 from tools.seed.cli import format_summary, main, parse_args
 from tools.seed.deterministic import (
     DEFAULT_SEED,
@@ -23,7 +23,7 @@ from tools.seed.deterministic import (
     hash_invitation_token,
     request_hash_for,
 )
-from tools.seed.guards import pinned_host, validated_admin_url
+from tools.seed.guards import pinned_host
 from tools.seed.personas import (
     CWM_AUR_SLUG,
     DHCW_SLUG,

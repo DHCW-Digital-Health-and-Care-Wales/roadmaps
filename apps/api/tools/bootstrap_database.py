@@ -8,10 +8,11 @@ migration, application, platform and purge logins, with fixed local passwords, r
 caller roles. A second run changes nothing, so an existing volume is brought up to date in
 place.
 
-It refuses, naming the setting and never its value, unless `ROADMAPS_ENV` is local or
-test, the admin URL's host is a loopback address and its login is a superuser, which no
-Cloud SQL login is (STY-091 D3, D30): where the API is hosted, EPC-023 creates the logins
-and runs the file.
+It refuses, naming the setting and never its value, unless `ROADMAPS_ENV` and the Cloud
+Run markers admit the mock (`local` or `test` off Cloud Run, or hosted `dev`, whose
+in-memory sidecar `tools.dev_start` bootstraps: STY-124 D3), the admin URL's host is a
+loopback address and its login is a superuser, which no Cloud SQL login is (STY-091 D3,
+D30): where the API is hosted on Cloud SQL, EPC-023 creates the logins and runs the file.
 """
 
 import logging
@@ -37,7 +38,7 @@ from roadmaps_api.settings import SettingsError, refuse
 from tools.local_db import (
     ADMIN_DATABASE_URL,
     SUPERUSER_QUERY,
-    validated_local_admin_url,
+    validated_admin_url,
 )
 
 logger = logging.getLogger("roadmaps_api.bootstrap")
@@ -59,7 +60,7 @@ LOGINS: Final = {
 
 def admin_url(environ: Mapping[str, str]) -> str:
     """The admin URL, or logs and raises `SettingsError` naming each refused setting."""
-    return validated_local_admin_url(environ)
+    return validated_admin_url(environ)
 
 
 def libpq_url(url: str) -> str:

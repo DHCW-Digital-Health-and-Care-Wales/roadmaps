@@ -8,8 +8,8 @@ from collections.abc import Mapping, Sequence
 
 from roadmaps_api.logs import log_config
 from roadmaps_api.settings import SettingsError
+from tools.local_db import validated_admin_url
 from tools.seed.deterministic import DEFAULT_SEED
-from tools.seed.guards import validated_admin_url
 from tools.seed.seeder import SeedResult, run_seed
 
 logger = logging.getLogger("roadmaps_api.seed")

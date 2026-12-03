@@ -857,6 +857,10 @@ dev = [
     { name = "ruff" },
     { name = "ty" },
 ]
+dev-tools = [
+    { name = "faker" },
+    { name = "httpx2" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -883,6 +887,10 @@ dev = [
     { name = "pytest-xdist", specifier = ">=3.8" },
     { name = "ruff", specifier = "==0.17.6" },
     { name = "ty", specifier = "==0.0.110" },
+]
+dev-tools = [
+    { name = "faker", specifier = ">=40.63.0" },
+    { name = "httpx2", specifier = ">=2.16" },
 ]
 
 [[package]]

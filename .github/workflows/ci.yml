@@ -447,8 +447,11 @@ jobs:
   # one Cloud Run service per serving mode runs it. It builds the image, then runs the
   # proof Cloud Build runs too (scripts/container/verify-image.sh), a scan of the image,
   # the migrations from the image against the API's database with /ready answering, and
-  # the browser's check of the CSP the image serves the editor with. It runs when the
-  # editor or the API can be affected, the Dockerfile and lockfiles included.
+  # the browser's check of the CSP the image serves the editor with. Beside it, it builds
+  # the `dev` tools image (apps/api/dev-tools.Dockerfile, STY-124) and proves hosted
+  # `dev`'s stack of both (scripts/container/verify-dev-stack.sh), then scans it too. It
+  # runs when the editor or the API can be affected, the Dockerfiles and lockfiles
+  # included.
   container-verify:
     name: "Image: verify"
     needs: changes
@@ -459,6 +462,7 @@ jobs:
     timeout-minutes: 25
     env:
       IMAGE: roadmaps:ci
+      DEV_TOOLS_IMAGE: roadmaps-dev-tools:ci
       # The database `pnpm api:db:up` starts outside a worktree (apps/api/scripts/api.sh),
       # with the fixed local logins its bootstrap makes.
       MIGRATION_URL: postgresql+psycopg://roadmaps_migrator_login:roadmaps@127.0.0.1:15432/roadmaps
@@ -471,9 +475,13 @@ jobs:
         run: docker build --build-arg "GITHUB_SHA=${GITHUB_SHA}" --tag "${IMAGE}" .
       - name: Prove the image's container boundary
         run: scripts/container/verify-image.sh "${IMAGE}"
+      - name: Build the dev tools image
+        run: docker build --file apps/api/dev-tools.Dockerfile --tag "${DEV_TOOLS_IMAGE}" apps/api
+      - name: Prove hosted dev's stack
+        run: scripts/container/verify-dev-stack.sh "${IMAGE}" "${DEV_TOOLS_IMAGE}"
       # Pinned by version and checksum. HIGH and CRITICAL findings with a fix fail the
       # job, but for those .trivyignore.yaml lets pass until their date.
-      - name: Scan the image with Trivy
+      - name: Scan the images with Trivy
         env:
           TRIVY_VERSION: 0.76.2
           TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
@@ -482,8 +490,10 @@ jobs:
           curl -sSfLO "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${archive}"
           echo "${TRIVY_SHA256}  ${archive}" | sha256sum --check --strict
           tar -xzf "${archive}" trivy
-          ./trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
-            --ignorefile .trivyignore.yaml --no-progress --skip-version-check "${IMAGE}"
+          for image in "${IMAGE}" "${DEV_TOOLS_IMAGE}"; do
+            ./trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+              --ignorefile .trivyignore.yaml --no-progress --skip-version-check "${image}"
+          done
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

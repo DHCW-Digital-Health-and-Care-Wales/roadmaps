@@ -12,12 +12,16 @@ from roadmaps_api.settings import (
     Environment,
     PublicSettings,
     SettingsError,
+    admits_mock,
     load_settings,
-    parse_loopback_http_origin,
+    mock_refusals,
+    parse_loopback_ip_http_origin,
 )
-from tests.support import load_editor_settings
+from tests.support import DEV_DATABASE_URL, HOSTED_DEV_ENVIRON, load_editor_settings
 
 URL = "postgresql+psycopg://roadmaps:SECRET-PASSWORD@db.example:5432/roadmaps"
+DATABASE = "ROADMAPS_DATABASE_URL"
+MOCK = "ROADMAPS_LOCAL_MOCK_OIDC_URL"
 VALID = {
     "ROADMAPS_DATABASE_URL": URL,
     "ROADMAPS_ALLOWED_HOSTS": "api.example",
@@ -177,6 +181,14 @@ COOKIE_MODES = {
     ),
     "production https": (
         (Environment.PRODUCTION, False, "https://api.example"),
+        (True, "__Host-session", "__Host-tx-"),
+    ),
+    "dev http localhost": (
+        (Environment.DEV, False, "http://localhost:5173"),
+        (True, "__Host-session", "__Host-tx-"),
+    ),
+    "dev https on Cloud Run": (
+        (Environment.DEV, True, "https://api.example"),
         (True, "__Host-session", "__Host-tx-"),
     ),
 }
@@ -365,7 +377,15 @@ BAD = {
         for env in ("local", "test")
         for marker in CLOUD_RUN_MARKERS
     },
-    # Local mock provider strictly refused outside local/test or on Cloud Run (S4, D5, D8).
+    # The mock's URL names a literal loopback IP, where its endpoints are pinned (STY-124 D3).
+    "a mock URL named localhost in local": (
+        {
+            "ROADMAPS_ENV": "local",
+            "ROADMAPS_LOCAL_MOCK_OIDC_URL": "http://localhost:8001",
+        },
+        ["ROADMAPS_LOCAL_MOCK_OIDC_URL"],
+    ),
+    # The local mock provider refused where `admits_mock` does not hold (S4, D5, D8; STY-124).
     **{
         f"local mock OIDC URL with ROADMAPS_ENV {environment or 'unset'}": (
             {
@@ -594,7 +614,7 @@ def test_the_settings_repr_leaves_out_the_database_url_and_the_otlp_endpoint() -
     ("raw_origin", "expected"),
     [
         ("http://127.0.0.1:8001", "http://127.0.0.1:8001"),
-        ("http://localhost:8001", "http://localhost:8001"),
+        ("http://localhost:8001", None),
         ("http://[::1]:8001", "http://[::1]:8001"),
         ("http://0.0.0.0:8001", None),
         ("http://[::]:8001", None),
@@ -603,10 +623,10 @@ def test_the_settings_repr_leaves_out_the_database_url_and_the_otlp_endpoint() -
         ("https://127.0.0.1:8001", None),
     ],
 )
-def test_parse_loopback_http_origin_allows_loopback_and_rejects_unspecified_hosts(
+def test_the_mock_s_origin_is_a_literal_loopback_ip_never_a_name_or_unspecified(
     raw_origin: str, expected: str | None
 ) -> None:
-    assert parse_loopback_http_origin(raw_origin) == expected
+    assert parse_loopback_ip_http_origin(raw_origin) == expected
 
 
 def test_blank_local_mock_oidc_url_is_treated_as_unset() -> None:
@@ -631,6 +651,176 @@ def test_direct_settings_construction_refuses_invalid_editor_origin() -> None:
             editor_origin="not-an-origin",
         )
     assert raised.value.invalid == ["ROADMAPS_EDITOR_ORIGIN"]
+
+
+# (environment, on Cloud Run) -> whether the loopback mock provider, the seeder and the
+# bootstrap tool are admitted: a developer's machine, or hosted `dev` (STY-124 D3).
+ADMITS_MOCK = {
+    "local": ((Environment.LOCAL, False), True),
+    "test": ((Environment.TEST, False), True),
+    "dev": ((Environment.DEV, False), False),
+    "production": ((Environment.PRODUCTION, False), False),
+    "local on Cloud Run": ((Environment.LOCAL, True), False),
+    "test on Cloud Run": ((Environment.TEST, True), False),
+    "dev on Cloud Run": ((Environment.DEV, True), True),
+    "production on Cloud Run": ((Environment.PRODUCTION, True), False),
+}
+
+
+@pytest.mark.parametrize(("mode", "expected"), ADMITS_MOCK.values(), ids=ADMITS_MOCK)
+def test_only_a_developer_s_machine_or_hosted_dev_admits_the_mock(
+    mode: tuple[Environment, bool], *, expected: bool
+) -> None:
+    environment, on_cloud_run = mode
+    assert admits_mock(environment, on_cloud_run=on_cloud_run) is expected
+    settings = EditorSettings(
+        environment=environment,
+        database_url=URL,
+        allowed_hosts=("api.example",),
+        editor_origin="https://api.example",
+        on_cloud_run=on_cloud_run,
+    )
+    assert settings.admits_mock is expected
+
+
+# An environment's variables -> the settings named when the mock, the seeder or the
+# bootstrap tool refuses to run there; none where `admits_mock` holds (STY-124 S1).
+MOCK_REFUSALS = {
+    "local": ({"ROADMAPS_ENV": "local"}, []),
+    "test": ({"ROADMAPS_ENV": "test"}, []),
+    "dev on Cloud Run": ({"ROADMAPS_ENV": "dev", "K_SERVICE": "x"}, []),
+    "unset": ({}, ["ROADMAPS_ENV"]),
+    "unknown": ({"ROADMAPS_ENV": "SECRET-PASSWORD"}, ["ROADMAPS_ENV"]),
+    "production": ({"ROADMAPS_ENV": "production"}, ["ROADMAPS_ENV"]),
+    "dev off Cloud Run": ({"ROADMAPS_ENV": "dev"}, ["ROADMAPS_ENV"]),
+    "production on Cloud Run": (
+        {"ROADMAPS_ENV": "production", "CLOUD_RUN_JOB": "SECRET-PASSWORD"},
+        ["ROADMAPS_ENV", "CLOUD_RUN_JOB"],
+    ),
+    **{
+        f"{environment} with {marker}": (
+            {"ROADMAPS_ENV": environment, marker: value},
+            [marker],
+        )
+        for environment in ("local", "test")
+        for marker in CLOUD_RUN_MARKERS
+        for value in ("SECRET-PASSWORD", "")
+    },
+}
+
+
+@pytest.mark.parametrize(("environ", "named"), MOCK_REFUSALS.values(), ids=MOCK_REFUSALS)
+def test_the_mock_s_tools_name_what_refuses_them(environ: dict[str, str], named: list[str]) -> None:
+    assert mock_refusals(environ) == named
+
+
+def test_hosted_dev_admits_the_loopback_mock_and_keeps_every_production_rule() -> None:
+    settings = load_editor_settings(HOSTED_DEV_ENVIRON)
+
+    assert settings.environment is Environment.DEV
+    assert settings.admits_mock
+    assert settings.local_mock_oidc_url == "http://127.0.0.1:8001"
+    assert settings.google_client_id is None
+    assert not settings.writes_messages
+    assert not settings.serves_live_openapi
+    assert settings.cookie_secure
+    assert settings.sends_hsts
+    assert settings.session_cookie_name == "__Host-session"
+    assert settings.transaction_cookie_prefix == "__Host-tx-"
+
+
+def test_dev_off_cloud_run_takes_production_s_rules() -> None:
+    settings = load_editor_settings({**VALID, "ROADMAPS_ENV": "dev"})
+
+    assert settings.environment is Environment.DEV
+    assert not settings.admits_mock
+    assert settings.google_client_id == "test-google-client-id"
+    assert not settings.writes_messages
+    assert not settings.serves_live_openapi
+    assert settings.cookie_secure
+    assert settings.sends_hsts
+
+
+DEV_BAD = {
+    **{
+        f"{name} in hosted dev": ({name: value}, [name])
+        for name, value in {
+            "ROADMAPS_GOOGLE_CLIENT_ID": "SECRET-PASSWORD",
+            "ROADMAPS_GOOGLE_CLIENT_SECRET": "SECRET-PASSWORD",
+            "ROADMAPS_GOOGLE_ALLOWED_HD": "wales.nhs.uk",
+            # No Entra setting exists yet; any the API gains is refused in `dev` too.
+            "ROADMAPS_ENTRA_CLIENT_ID": "SECRET-PASSWORD",
+        }.items()
+    },
+    "every Google setting in hosted dev": (
+        {key: value for key, value in VALID.items() if key.startswith("ROADMAPS_GOOGLE_")},
+        [
+            "ROADMAPS_GOOGLE_ALLOWED_HD",
+            "ROADMAPS_GOOGLE_CLIENT_ID",
+            "ROADMAPS_GOOGLE_CLIENT_SECRET",
+        ],
+    ),
+    "an empty Google setting in hosted dev": (
+        {"ROADMAPS_GOOGLE_CLIENT_ID": ""},
+        ["ROADMAPS_GOOGLE_CLIENT_ID"],
+    ),
+    **{
+        f"a database {what} in hosted dev": ({"ROADMAPS_DATABASE_URL": url}, [DATABASE])
+        for what, url in {
+            "on another host": URL,
+            "named localhost": DEV_DATABASE_URL.replace("127.0.0.1", "localhost"),
+            "with a query": f"{DEV_DATABASE_URL}?host=db.example",
+        }.items()
+    },
+    **{
+        f"a mock URL {what} in hosted dev": ({"ROADMAPS_LOCAL_MOCK_OIDC_URL": url}, [MOCK])
+        for what, url in {
+            "unset": None,
+            "empty": " ",
+            "named localhost": "http://localhost:8001",
+            "over HTTPS": "https://127.0.0.1:8001",
+            "on another host": "http://mock.example:8001",
+            "with a path": "http://127.0.0.1:8001/SECRET-PASSWORD",
+        }.items()
+    },
+    # libpq would take another address from its environment than the URL's (STY-124 S1).
+    **{
+        f"{name} in hosted dev": ({name: "SECRET-PASSWORD"}, [name])
+        for name in ("PGHOSTADDR", "PGSERVICE")
+    },
+    "an http editor origin in hosted dev": (
+        {"ROADMAPS_EDITOR_ORIGIN": "http://dev.example"},
+        ["ROADMAPS_EDITOR_ORIGIN"],
+    ),
+    "an editor origin outside the allowed hosts in hosted dev": (
+        {"ROADMAPS_EDITOR_ORIGIN": "https://other.example"},
+        ["ROADMAPS_EDITOR_ORIGIN"],
+    ),
+    # Off Cloud Run, `dev` is production: no mock, and every Google setting required.
+    "dev off Cloud Run": (
+        {"K_SERVICE": None},
+        [
+            "ROADMAPS_GOOGLE_CLIENT_ID",
+            "ROADMAPS_GOOGLE_CLIENT_SECRET",
+            "ROADMAPS_GOOGLE_ALLOWED_HD",
+            MOCK,
+        ],
+    ),
+}
+
+
+@pytest.mark.parametrize(("changes", "named"), DEV_BAD.values(), ids=DEV_BAD)
+def test_dev_refuses_naming_each_bad_setting_never_its_value(
+    changes: dict[str, str | None], named: list[str]
+) -> None:
+    environ = {**HOSTED_DEV_ENVIRON, **changes}
+    environ = {name: value for name, value in environ.items() if value is not None}
+
+    with pytest.raises(SettingsError) as raised:
+        load_settings(environ)
+
+    assert raised.value.invalid == named
+    assert "SECRET-PASSWORD" not in str(raised.value)
 
 
 PUBLIC = {
@@ -702,6 +892,10 @@ PUBLIC_HSTS = {
     "local": ({"ROADMAPS_ENV": "local"}, False),
     "local on Cloud Run": ({"ROADMAPS_ENV": "local", "K_SERVICE": "public"}, True),
     "test": ({"ROADMAPS_ENV": "test"}, True),
+    "dev on Cloud Run": (
+        {"ROADMAPS_ENV": "dev", "K_SERVICE": "public", "ROADMAPS_DATABASE_URL": DEV_DATABASE_URL},
+        True,
+    ),
     "production": ({}, True),
 }
 

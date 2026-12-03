@@ -42,9 +42,13 @@ from roadmaps_api.identity.jwks import (
     UNKNOWN_KID_REFETCH_INTERVAL_SECONDS,
     JwksCache,
 )
-from roadmaps_api.identity.providers import GOOGLE_DISCOVERY_URL
+from roadmaps_api.identity.providers import (
+    DEV_OIDC_AUTHORIZE_PATH,
+    GOOGLE_DISCOVERY_URL,
+    EndpointPin,
+)
 from roadmaps_api.settings import EditorSettings, Environment, SettingsError
-from tests.support import RecordingAdapter
+from tests.support import DEV_DATABASE_URL, DEV_EDITOR_ORIGIN, DEV_MOCK_URL, RecordingAdapter
 
 GOOGLE_CLIENT_ID = "google-client-123"
 GOOGLE_CLIENT_SECRET = "google-secret-456"  # noqa: S105 - synthetic test secret
@@ -930,11 +934,15 @@ def test_build_provider_configs_refuses_local_mock_in_production_or_cloud_run() 
 def test_deployed_provider_guard_names_the_setting_enabling_an_unsafe_issuer(
     provider: OidcProviderId, issuer: str, expected_invalid: list[str]
 ) -> None:
+    pin = EndpointPin(origin=issuer)
     config = ProviderConfig(
         provider=provider,
         canonical_issuer=issuer,
         accepted_issuers=frozenset({issuer}),
         discovery_url=f"{issuer}/.well-known/openid-configuration",
+        authorization_pin=pin,
+        token_pin=pin,
+        jwks_pin=pin,
         client_id="c",
         client_secret="s",  # noqa: S106 - synthetic test secret
     )
@@ -1034,3 +1042,154 @@ def test_missing_id_token_and_unknown_kid_refetch_failures_fail_closed() -> None
         cache.refetch_on_unknown_kid(google_cfg, discovery=discovery, previous_key_set=current)
         is None
     )
+
+
+def _dev_settings(*, on_cloud_run: bool = True, **changes: Any) -> EditorSettings:  # noqa: ANN401
+    return EditorSettings(
+        environment=Environment.DEV,
+        database_url=DEV_DATABASE_URL,
+        allowed_hosts=("dev.example",),
+        editor_origin=DEV_EDITOR_ORIGIN,
+        local_mock_oidc_url=DEV_MOCK_URL,
+        on_cloud_run=on_cloud_run,
+        **changes,
+    )
+
+
+def _local_mock_settings() -> EditorSettings:
+    return EditorSettings(
+        environment=Environment.LOCAL,
+        database_url=DEV_DATABASE_URL,
+        allowed_hosts=("localhost",),
+        editor_origin="http://localhost:5173",
+        local_mock_oidc_url=DEV_MOCK_URL,
+    )
+
+
+# What each provider's discovery document may name for its sign-in page, token endpoint
+# and keys (STY-124 S1, D3): Google's own origins; the mock's origin locally; in hosted
+# `dev`, the mock's origin for its token and keys, and the editor's for the sign-in page
+# the ingress serves under `/__dev-oidc`.
+PINS = {
+    "Google": (
+        lambda: build_provider_configs(_google_settings())[OidcProviderId.GOOGLE],
+        (
+            EndpointPin(origin="https://accounts.google.com"),
+            EndpointPin(origin="https://oauth2.googleapis.com"),
+            EndpointPin(origin="https://www.googleapis.com"),
+        ),
+    ),
+    "the local mock": (
+        lambda: build_provider_configs(_local_mock_settings())[OidcProviderId.LOCAL_MOCK],
+        (EndpointPin(origin=DEV_MOCK_URL),) * 3,
+    ),
+    "the hosted dev mock": (
+        lambda: build_provider_configs(_dev_settings())[OidcProviderId.LOCAL_MOCK],
+        (
+            EndpointPin(origin=DEV_EDITOR_ORIGIN, path=DEV_OIDC_AUTHORIZE_PATH),
+            EndpointPin(origin=DEV_MOCK_URL),
+            EndpointPin(origin=DEV_MOCK_URL),
+        ),
+    ),
+}
+
+
+@pytest.mark.parametrize(("build", "expected"), PINS.values(), ids=PINS)
+def test_each_provider_pins_where_its_endpoints_may_be(
+    build: Callable[[], ProviderConfig], expected: tuple[EndpointPin, ...]
+) -> None:
+    config = build()
+    assert (config.authorization_pin, config.token_pin, config.jwks_pin) == expected
+
+
+# (pin, URL) -> whether the pin admits it: the origin exactly, by its canonical form,
+# and the path exactly where the pin names one.
+PIN_CASES = {
+    "the origin with any path": (
+        EndpointPin(origin="https://a.example"),
+        "https://a.example/x",
+        True,
+    ),
+    "the origin with its default port": (
+        EndpointPin(origin="https://a.example"),
+        "https://A.example:443/x",
+        True,
+    ),
+    "another host": (EndpointPin(origin="https://a.example"), "https://b.example/x", False),
+    "a host the origin's is a prefix of": (
+        EndpointPin(origin="https://a.example"),
+        "https://a.example.evil.example/x",
+        False,
+    ),
+    "userinfo naming the origin": (
+        EndpointPin(origin="https://a.example"),
+        "https://a.example@evil.example/x",
+        False,
+    ),
+    "another scheme": (EndpointPin(origin="https://a.example"), "http://a.example/x", False),
+    "another port": (
+        EndpointPin(origin="http://127.0.0.1:8001"),
+        "http://127.0.0.1:8002/token",
+        False,
+    ),
+    "the pinned path": (
+        EndpointPin(origin="https://a.example", path="/__dev-oidc/authorize"),
+        "https://a.example/__dev-oidc/authorize",
+        True,
+    ),
+    "another path": (
+        EndpointPin(origin="https://a.example", path="/__dev-oidc/authorize"),
+        "https://a.example/__dev-oidc/token",
+        False,
+    ),
+    "dot segments leaving the pinned path": (
+        EndpointPin(origin="https://a.example", path="/__dev-oidc/authorize"),
+        "https://a.example/__dev-oidc/authorize/../../api",
+        False,
+    ),
+    "no URL at all": (EndpointPin(origin="https://a.example"), "not a url", False),
+    "a URL urlsplit refuses": (EndpointPin(origin="https://[::1]"), "https://[::1/x", False),
+}
+
+
+@pytest.mark.parametrize(("pin", "url", "expected"), PIN_CASES.values(), ids=PIN_CASES)
+def test_an_endpoint_pin_admits_only_its_origin_and_path(
+    pin: EndpointPin, url: str, *, expected: bool
+) -> None:
+    assert pin.admits(url) is expected
+
+
+@pytest.mark.parametrize("endpoint", ["authorization_endpoint", "token_endpoint", "jwks_uri"])
+def test_discovery_fails_closed_on_an_endpoint_off_its_pin(endpoint: str) -> None:
+    google_cfg = build_provider_configs(_google_settings())[OidcProviderId.GOOGLE]
+    discovery = {**_standard_discovery(), endpoint: "https://evil.example/endpoint"}
+
+    def handler(
+        _req: requests.PreparedRequest, _timeout: object
+    ) -> tuple[int, dict[str, str], bytes]:
+        return _json_response(discovery)
+
+    with pytest.raises(OidcProviderError, match="discovery_invalid_endpoints"):
+        JwksCache(adapter=RecordingAdapter(handler)).get_discovery(google_cfg)
+
+
+def test_hosted_dev_admits_the_mock_s_loopback_issuer_and_no_real_provider() -> None:
+    configs = build_provider_configs(_dev_settings())
+    assert list(configs) == [OidcProviderId.LOCAL_MOCK]
+    assert configs[OidcProviderId.LOCAL_MOCK].canonical_issuer == LOCAL_MOCK_ISSUER
+
+    # Re-verified from the settings alone, as load_settings already refuses it.
+    with pytest.raises(SettingsError) as google_in_dev:
+        build_provider_configs(
+            _dev_settings(
+                google_client_id=GOOGLE_CLIENT_ID,
+                google_client_secret=GOOGLE_CLIENT_SECRET,
+                google_allowed_hd=("dhcw.example",),
+            )
+        )
+    assert google_in_dev.value.invalid == ["ROADMAPS_GOOGLE_CLIENT_ID"]
+
+    # Off Cloud Run, `dev` is production: the mock is refused.
+    with pytest.raises(SettingsError) as dev_off_cloud_run:
+        build_provider_configs(_dev_settings(on_cloud_run=False))
+    assert dev_off_cloud_run.value.invalid == ["ROADMAPS_LOCAL_MOCK_OIDC_URL"]

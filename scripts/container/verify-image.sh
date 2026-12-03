@@ -10,7 +10,9 @@
 #   editor's, and has no pip, faker, tools.seed or tools.mock_oidc.
 # - S4: editor mode (ROADMAPS_SERVE_MODE unset, then `editor`) with any Cloud Run marker
 #   and ROADMAPS_ENV other than `dev` refuses to start with the mock provider's URL, or
-#   without a Google setting, naming each setting, never its value.
+#   without a Google setting, naming each setting, never its value; with `dev`, it
+#   refuses any Google setting on Cloud Run and the mock off it (STY-124 S1).
+#   scripts/container/verify-dev-stack.sh proves hosted `dev` starting.
 # - The default command serves editor mode on 0.0.0.0:$PORT with the editor's files and
 #   their header tiers; STY-125's sidecar override serves on 127.0.0.1:8000 alone;
 #   public mode answers 404 on every editor and session path (S1, S2; http_checks.py).
@@ -112,6 +114,11 @@ refuses ROADMAPS_LOCAL_MOCK_OIDC_URL "${on_cloud_run[@]}" \
   --env "ROADMAPS_LOCAL_MOCK_OIDC_URL=https://mock.example"
 refuses ROADMAPS_GOOGLE_CLIENT_SECRET "${on_cloud_run[@]}" --env ROADMAPS_GOOGLE_CLIENT_SECRET=
 refuses ROADMAPS_GOOGLE_ALLOWED_HD "${on_cloud_run[@]}" --env ROADMAPS_GOOGLE_ALLOWED_HD=
+# `dev` (STY-124 S1): on Cloud Run, the mock is its only provider; off it, `dev` is
+# production, so the mock is refused there.
+refuses ROADMAPS_GOOGLE_CLIENT_ID --env K_SERVICE=roadmaps --env ROADMAPS_ENV=dev \
+  --env "$mock_loopback"
+refuses ROADMAPS_LOCAL_MOCK_OIDC_URL --env ROADMAPS_ENV=dev --env "$mock_loopback"
 
 # Starts a container in the background, remembered for clean-up, and sets `started` to
 # its ID: called in this shell, never in a `$(...)` subshell, which would forget it.

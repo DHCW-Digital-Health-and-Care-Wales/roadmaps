@@ -1,0 +1,19 @@
+# An allow-list: the build context holds only what dev-tools.Dockerfile reads, the API's
+# package and the tools hosted `dev` runs, never a local .env file, a virtual
+# environment or the rest of apps/api/tools/.
+*
+
+!pyproject.toml
+!uv.lock
+!.python-version
+!src/
+
+!tools/__init__.py
+!tools/local_db.py
+!tools/bootstrap_database.py
+!tools/dev_start.py
+!tools/dev_ingress/
+!tools/mock_oidc/
+!tools/seed/
+
+**/__pycache__

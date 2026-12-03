@@ -9,6 +9,7 @@
   ADR-020 §Decision & §STY-118 amendments
 - **Suggested model**: Opus — CI job consolidation, containerised `ROADMAPS_ENV=test` E2E
   harness, CSP/Trusted Types listener and Trivy gating
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/410
 
 ## Summary
 

@@ -8,17 +8,19 @@ const SCRIPT = join(import.meta.dirname, "classify-changes.sh")
 
 /**
  * The classifier's outputs: one per app, then the full-stack E2E's, which runs the editor
- * against the API (CHO-061 D5).
+ * against the API (CHO-061 D5), then whether the images' Trivy scan runs (CHO-070 S4),
+ * false unless given.
  */
 function outputs(
   editor: boolean,
   site: boolean,
   api: boolean,
   fullStack: boolean,
+  imageDeps = false,
 ): string {
   return (
     `editor=${String(editor)}\nsite=${String(site)}\napi=${String(api)}\n` +
-    `full-stack=${String(fullStack)}\n`
+    `full-stack=${String(fullStack)}\nimage-deps=${String(imageDeps)}\n`
   )
 }
 
@@ -83,8 +85,8 @@ describe("classify-changes.sh", () => {
   it.each([
     ["the API's code", ["apps/api/src/roadmaps_api/app.py"]],
     [
-      "the API's lockfile, Compose file and database image",
-      ["apps/api/uv.lock", "apps/api/compose.yaml", "apps/api/db/Dockerfile"],
+      "the API's Compose file and database image",
+      ["apps/api/compose.yaml", "apps/api/db/Dockerfile"],
     ],
   ])(
     "runs only the API's jobs and the full-stack E2E for %s",
@@ -98,7 +100,6 @@ describe("classify-changes.sh", () => {
       "the API's generated schemas",
       ["packages/api-types/src/generated/zod.gen.ts"],
     ],
-    ["the generated package's manifest", ["packages/api-types/package.json"]],
   ])(
     "runs the editor's and the API's jobs and the full-stack E2E for %s",
     (_case, paths) => {
@@ -115,22 +116,49 @@ describe("classify-changes.sh", () => {
       ["package.json", "pnpm-workspace.yaml", ".nvmrc"],
     ],
     ["a workflow", [".github/workflows/ci.yml"]],
+    ["the CI scripts", ["scripts/ci/classify-changes.sh"]],
+    ["the container scripts", ["scripts/container/verify-image.sh"]],
+    [
+      "the production image's build",
+      ["Dockerfile", ".dockerignore", ".trivyignore.yaml"],
+    ],
     ["the shared example sheets", ["fixtures/sheets/ProductA.csv"]],
     ["a file directly under apps/", ["apps/editor"]],
     ["a directory whose name starts as .agents", [".agents-old/a.ts"]],
     ["a directory whose name starts as .claude", [".claudex/a.ts"]],
     ["one code file among documentation", ["docs/a.md", "eslint.config.ts"]],
-    [
-      "every app's code",
-      [
+  ])("runs every app's jobs and the images' scan for %s", (_case, paths) => {
+    expect(classify(...paths)).toBe(outputs(true, true, true, true, true))
+  })
+
+  it("runs every app's jobs, but not the images' scan, for every app's code", () => {
+    expect(
+      classify(
         "apps/editor/src/main.tsx",
         "apps/public-site/src/main.tsx",
         "apps/api/src/roadmaps_api/app.py",
-      ],
-    ],
-  ])("runs every app's jobs for %s", (_case, paths) => {
-    expect(classify(...paths)).toBe(outputs(true, true, true, true))
+      ),
+    ).toBe(outputs(true, true, true, true))
   })
+
+  it.each([
+    ["the editor's manifest", ["apps/editor/package.json"], true, false],
+    ["the API's manifest", ["apps/api/pyproject.toml"], false, true],
+    ["the API's lockfile", ["apps/api/uv.lock"], false, true],
+    ["the API's Python version", ["apps/api/.python-version"], false, true],
+    ["the dev tools image", ["apps/api/dev-tools.Dockerfile"], false, true],
+    [
+      "the generated package's manifest",
+      ["packages/api-types/package.json"],
+      true,
+      true,
+    ],
+  ])(
+    "runs the images' scan, with its app's jobs, for %s",
+    (_case, paths, editor, api) => {
+      expect(classify(...paths)).toBe(outputs(editor, false, api, true, true))
+    },
+  )
 
   it("reads a last path with no newline after it", () => {
     const result = spawnSync(SCRIPT, {
@@ -141,6 +169,8 @@ describe("classify-changes.sh", () => {
   })
 
   it("runs every app's jobs with --all, whatever the paths", () => {
-    expect(run(["--all"], ["docs/a.md"])).toBe(outputs(true, true, true, true))
+    expect(run(["--all"], ["docs/a.md"])).toBe(
+      outputs(true, true, true, true, true),
+    )
   })
 })

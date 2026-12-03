@@ -54,7 +54,9 @@ End-to-end tests of the production build, with Google faked (ADR-006).
 
 `apps/editor/tests/e2e/full-stack/` runs the API-mode build against the real API, with
 nothing faked. A story that moves a journey onto the API adds its round trip here,
-replacing that page's _Not available yet_ case.
+replacing that page's _Not available yet_ case. Against the production image
+(`FULL_STACK_IMAGE`, as CI runs it), any CSP or Trusted Types violation fails the test:
+remove the sink, never loosen the guard.
 
 ## What earns an E2E test
 

@@ -15,13 +15,12 @@ repository ───────────────────────
 dependency-review ─────────────────────┤   not on a push to main: a dependency added at a known vulnerable version
           ┌──► editor-verify ──────────┤   typecheck · lint · test · build
           ├──► editor-e2e ─────────────┤   Playwright, in Playwright's pinned image
-          ├──► editor-full-stack-e2e ──┤   API mode's Playwright against the real API, on the runner
 changes ──┤                            │
           ├──► site-verify ────────────┤   the public site: typecheck · lint · test · build (example data)
           ├──► site-e2e ───────────────┤   the public site's Playwright, in the same image
           ├──► site-lighthouse ────────┤   the public site's Lighthouse budgets
           ├──► api-verify ─────────────┤   the API: lint · typecheck · OpenAPI drift · tests against PostgreSQL
-          └──► container-verify ───────┤   the production image: its proof · Trivy · migrations from it · the editor's CSP in Playwright
+          └──► container-verify ───────┤   the production image: its proof · hosted dev's stack · the editor's CSP · full-stack Playwright against it · Trivy
                                        ▼
                                    ci-result ──► deploy   (push to main only: deploy-pages → github-pages environment)
 ```
@@ -30,19 +29,22 @@ changes ──┤                            │
   app's jobs skip only when every changed file is Markdown, under `docs/`, `.agents/` or
   `.claude/`, or in another app's directory; any other file, a push to `main` or a
   manual run runs them.
-  `editor-full-stack-e2e` runs when the editor's or the API's would, since it runs the
-  editor's API-mode build against the API, PostgreSQL in Docker Compose and the local
-  mock provider. `container-verify` runs on the same `full-stack` output, since the
-  production image holds both (STY-118).
+  `container-verify` runs when the editor's or the API's would (the `full-stack`
+  output), since the production image holds both (STY-118): it runs the editor's
+  full-stack Playwright suite against the image under `ROADMAPS_ENV=test`, with
+  PostgreSQL in Docker Compose and the local mock provider, after its production smoke
+  (CHO-070). Its Trivy scan of the images runs only on a pull request or manual run
+  whose files can change an image (the `image-deps` output, which fails closed).
 - `repository` runs on every run, whatever changed.
 - `dependency-review` runs on every pull request, and on a manual run against `main`,
   and fails when it adds or changes a dependency, development ones included, to a
   version with a known vulnerability. A
   vulnerability disclosed later in a merged dependency is found by the weekly
   **Dependency audit** (`.github/workflows/dependency-audit.yml`), an OSV-Scanner run
-  over every lockfile, also on each push to `main`; it is outside the gate, so a
-  finding there fails its own run but blocks no merge or deploy. A finding accepted for
-  a while goes in `osv-scanner.toml`, with its reason and an expiry.
+  over every lockfile and a Trivy scan of the production and `dev` tools images, also
+  on each push to `main`; it is outside the gate, so a finding there fails its own run
+  but blocks no merge or deploy. A finding accepted for a while goes in
+  `osv-scanner.toml` or `.trivyignore.yaml`, with its reason and an expiry.
 - `pnpm install --frozen-lockfile` fails when the lockfile holds a version published
   less than a week ago (`minimumReleaseAge` in `pnpm-workspace.yaml`), so a security
   update younger than that needs its versions in `minimumReleaseAgeExclude` first.

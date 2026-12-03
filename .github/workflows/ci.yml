@@ -43,6 +43,7 @@ jobs:
       site: ${{ steps.classify.outputs.site }}
       api: ${{ steps.classify.outputs.api }}
       full-stack: ${{ steps.classify.outputs.full-stack }}
+      image-deps: ${{ steps.classify.outputs.image-deps }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -260,51 +261,6 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # The editor's API-mode build against the real API, its database and the local mock
-  # provider, with nothing faked (CHO-061): on the runner, not in the Playwright image,
-  # since apps/api/scripts/api.sh runs PostgreSQL in Docker Compose, as API: verify's
-  # tests do. It runs when the editor or the API can be affected.
-  editor-full-stack-e2e:
-    name: "Editor: full-stack E2E (Playwright)"
-    needs: changes
-    # Skips only on an explicit false, so a missing output runs the job.
-    if: needs.changes.outputs.full-stack != 'false'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # The uv version apps/api/pyproject.toml pins (required-version), which fetches the
-      # Python of apps/api/.python-version.
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          working-directory: apps/api
-      # The Chromium of the installed @playwright/test; the runner's image already has
-      # the system packages Chrome needs, so nothing is installed from apt.
-      - name: Install Playwright's Chromium
-        working-directory: apps/editor
-        run: ./node_modules/.bin/playwright install chromium
-      # The Playwright web servers start the API over a fresh seeded database, then
-      # build the editor and serve it with `vite preview`.
-      - run: pnpm editor:test:e2e:full-stack
-      - name: Upload the Playwright report
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: full-stack-playwright-report-attempt-${{ github.run_attempt }}
-          path: |
-            apps/editor/playwright-report-full-stack/
-            apps/editor/test-results-full-stack/
-          retention-days: 14
-          if-no-files-found: ignore
-
   # The public site (apps/public-site), checked here and published by product-roadmaps'
   # deploy from main (ADR-016, The public site). It builds from the example data in
   # e2e/fixtures/roadmaps.json, so a pull request never depends on the live sheet.
@@ -444,14 +400,19 @@ jobs:
       - run: pnpm api:test
 
   # The production image (STY-118, ADR-020): the API with the editor's API-mode build, as
-  # one Cloud Run service per serving mode runs it. It builds the image, then runs the
-  # proof Cloud Build runs too (scripts/container/verify-image.sh), a scan of the image,
-  # the migrations from the image against the API's database with /ready answering, and
-  # the browser's check of the CSP the image serves the editor with. Beside it, it builds
-  # the `dev` tools image (apps/api/dev-tools.Dockerfile, STY-124) and proves hosted
-  # `dev`'s stack of both (scripts/container/verify-dev-stack.sh), then scans it too. It
-  # runs when the editor or the API can be affected, the Dockerfiles and lockfiles
-  # included.
+  # one Cloud Run service per serving mode runs it, proved in stages, each stopping its
+  # containers before the next starts (CHO-070). It builds the image and the `dev` tools
+  # image (apps/api/dev-tools.Dockerfile, STY-124) once, proves the image's container
+  # boundary (scripts/container/verify-image.sh) and hosted `dev`'s stack of both
+  # (scripts/container/verify-dev-stack.sh), then serves the image under production's
+  # settings over a database migrated from it for the browser's check of the CSP it
+  # serves the editor with, then runs the editor's full-stack E2E suite against it under
+  # `ROADMAPS_ENV=test` (CHO-070 D1), each on 127.0.0.1 alone, with Docker's host
+  # networking (apps/api/scripts/api.sh image-smoke, e2e-image). Last, on a pull request
+  # or manual run that can change either image, it scans both with Trivy; a push to main,
+  # and the week's newly disclosed findings, are the dependency audit's
+  # (.github/workflows/dependency-audit.yml, CHO-070 D3). It runs when the editor or the
+  # API can be affected, the Dockerfiles and lockfiles included.
   container-verify:
     name: "Image: verify"
     needs: changes
@@ -459,87 +420,68 @@ jobs:
     # this job is. Skips only on an explicit false, so a missing output runs the job.
     if: needs.changes.outputs.full-stack != 'false'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       IMAGE: roadmaps:ci
       DEV_TOOLS_IMAGE: roadmaps-dev-tools:ci
-      # The database `pnpm api:db:up` starts outside a worktree (apps/api/scripts/api.sh),
-      # with the fixed local logins its bootstrap makes.
-      MIGRATION_URL: postgresql+psycopg://roadmaps_migrator_login:roadmaps@127.0.0.1:15432/roadmaps
-      APP_URL: postgresql+psycopg://roadmaps_app_login:roadmaps@127.0.0.1:15432/roadmaps
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Build the production image
+        id: build
         run: docker build --build-arg "GITHUB_SHA=${GITHUB_SHA}" --tag "${IMAGE}" .
       - name: Prove the image's container boundary
         run: scripts/container/verify-image.sh "${IMAGE}"
       - name: Build the dev tools image
+        id: build-dev-tools
         run: docker build --file apps/api/dev-tools.Dockerfile --tag "${DEV_TOOLS_IMAGE}" apps/api
       - name: Prove hosted dev's stack
         run: scripts/container/verify-dev-stack.sh "${IMAGE}" "${DEV_TOOLS_IMAGE}"
-      # Pinned by version and checksum. HIGH and CRITICAL findings with a fix fail the
-      # job, but for those .trivyignore.yaml lets pass until their date.
-      - name: Scan the images with Trivy
-        env:
-          TRIVY_VERSION: 0.76.2
-          TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
-        run: |
-          archive="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
-          curl -sSfLO "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${archive}"
-          echo "${TRIVY_SHA256}  ${archive}" | sha256sum --check --strict
-          tar -xzf "${archive}" trivy
-          for image in "${IMAGE}" "${DEV_TOOLS_IMAGE}"; do
-            ./trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
-              --ignorefile .trivyignore.yaml --no-progress --skip-version-check "${image}"
-          done
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The uv version apps/api/pyproject.toml pins, for the database's bootstrap.
+      # The uv version apps/api/pyproject.toml pins (required-version), which fetches the
+      # Python of apps/api/.python-version, for the database's bootstrap, the seed and the
+      # mock provider, which the image does not hold.
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           working-directory: apps/api
-      - run: pnpm api:db:up
-      - name: Migrate the database from the image
-        run: |
-          docker run --rm --network host --env "ROADMAPS_MIGRATION_DATABASE_URL=${MIGRATION_URL}" \
-            "${IMAGE}" python -m roadmaps_api.migrate
-      # Production's settings, as Cloud Run sets them, for the editor on localhost.
-      - name: Serve the image
-        run: |
-          docker run --detach --name roadmaps --network host \
-            --env ROADMAPS_ENV=production --env K_SERVICE=roadmaps-editor \
-            --env "ROADMAPS_DATABASE_URL=${APP_URL}" --env ROADMAPS_ALLOWED_HOSTS=localhost \
-            --env ROADMAPS_EDITOR_ORIGIN=https://localhost \
-            --env ROADMAPS_GOOGLE_CLIENT_ID=container-verify \
-            --env ROADMAPS_GOOGLE_CLIENT_SECRET=container-verify \
-            --env ROADMAPS_GOOGLE_ALLOWED_HD=wales.nhs.uk "${IMAGE}"
-      - name: Wait for /ready to answer 200 over the migrated database
-        run: |
-          for _ in $(seq 60); do
-            if curl -sSf http://localhost:8080/ready; then
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "::error title=Not ready::/ready never answered 200"
-          exit 1
+      # The Chromium of the installed @playwright/test; the runner's image already has
+      # the system packages Chrome needs, so nothing is installed from apt.
       - name: Install Playwright's Chromium
         working-directory: apps/editor
         run: ./node_modules/.bin/playwright install chromium
+      # Production's settings, as Cloud Run sets them, for the editor on localhost, over a
+      # database migrated from the image; it returns once /ready answers 200.
+      - name: Serve the image under production's settings
+        run: apps/api/scripts/api.sh image-smoke "${IMAGE}"
       - name: Check the editor's CSP in the browser
-        env:
-          CONTAINER_URL: http://localhost:8080/
         run: pnpm editor:test:e2e:container
-      - name: Show the container's log
+      - name: Show the production container's log
         if: ${{ failure() }}
-        run: docker logs roadmaps
-      - name: Upload the Playwright report
+        run: apps/api/scripts/api.sh image-smoke-stop --log
+      - name: Stop the production container
+        if: ${{ !cancelled() }}
+        run: apps/api/scripts/api.sh image-smoke-stop
+      # The Playwright web server serves the image under `ROADMAPS_ENV=test` over a fresh
+      # seeded database, with the mock provider beside it, and fails each test on any CSP
+      # or Trusted Types violation (CHO-070 D2).
+      - name: Run the full-stack E2E suite against the image
+        env:
+          FULL_STACK_IMAGE: ${{ env.IMAGE }}
+        run: pnpm editor:test:e2e:full-stack
+      # After the browser checks, which run whatever it finds, and whatever they did.
+      # HIGH and CRITICAL findings with a fix fail the job, but for those
+      # .trivyignore.yaml lets pass until their date (CHO-070 D3);
+      # build/ci-workflow.test.ts holds this condition.
+      - name: Scan the images with Trivy
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.build-dev-tools.outcome == 'success' && github.event_name != 'push' && needs.changes.outputs.image-deps != 'false' }}
+        run: scripts/container/trivy-scan.sh "${IMAGE}" "${DEV_TOOLS_IMAGE}"
+      - name: Upload the Playwright reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -547,6 +489,8 @@ jobs:
           path: |
             apps/editor/playwright-report-container/
             apps/editor/test-results-container/
+            apps/editor/playwright-report-full-stack/
+            apps/editor/test-results-full-stack/
           retention-days: 14
           if-no-files-found: ignore
 
@@ -562,7 +506,6 @@ jobs:
       - dependency-review
       - editor-verify
       - editor-e2e
-      - editor-full-stack-e2e
       - site-verify
       - site-e2e
       - site-lighthouse

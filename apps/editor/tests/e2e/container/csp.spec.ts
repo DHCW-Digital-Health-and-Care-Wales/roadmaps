@@ -2,11 +2,12 @@ import { expect, test, type Page } from "@playwright/test"
 
 // The editor as the production image serves it (STY-118 S1, D6, D9): the strict CSP, with
 // Trusted Types trialled report-only, refuses nothing the signed-out editor loads, in
-// light or dark, and the theme applies before first paint. Signed-in screens are trialled
-// in `dev` (STY-126) and `pre-prod` (STY-122) before CHO-069 enforces Trusted Types.
+// light or dark, and the theme applies before first paint. Signed-in screens are held to
+// the same policy by the full-stack suite against the image (CHO-070 D2), and trialled in
+// `dev` (STY-126) and `pre-prod` (STY-122), before CHO-069 enforces Trusted Types.
 // Nothing is faked here, so it takes Playwright's own `test`, not the fakes' fixtures:
-// the image under test answers every request (`pnpm editor:test:e2e:container`, with
-// `CONTAINER_URL` naming a running container).
+// the image under test answers every request (`pnpm editor:test:e2e:container`, against
+// the container `apps/api/scripts/api.sh image-smoke` runs, or `CONTAINER_URL`'s).
 
 interface Violation {
   readonly directive: string

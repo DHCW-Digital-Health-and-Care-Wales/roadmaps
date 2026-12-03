@@ -15,11 +15,27 @@
 #            roadmaps_e2e database beside the dev one, migrated and seeded, then the
 #            mock OIDC server and the API on dev's ports, without reload or traces,
 #            for the editor served on EDITOR_FULL_STACK_PORT
+#   e2e-image <image>
+#            the same suite against a built production image (CHO-070): db-up, then a
+#            fresh roadmaps_e2e database, migrated from the image and seeded, then the
+#            mock OIDC server and the image under ROADMAPS_ENV=test, serving the editor
+#            and the API together on 127.0.0.1:EDITOR_FULL_STACK_PORT
+#   image-smoke <image>
+#            the image's production smoke (CHO-070): db-up, then a fresh roadmaps_e2e
+#            database migrated from the image, then the image in the background under
+#            production's settings, as Cloud Run sets them, on
+#            127.0.0.1:EDITOR_FULL_STACK_PORT, until image-smoke-stop
+#   image-smoke-stop
+#            print the smoke container's log when asked (--log), then remove it
 #   test     db-up, then pytest under coverage against it, locally and in CI, holding
 #            the 100% floor only on a run given no pytest arguments
 #   jaeger, jaeger-stop
 #            start or stop the Jaeger every worktree shares (jaeger/compose.yaml),
 #            on fixed ports
+#
+# The image commands run it with Docker's host networking, since the mock provider
+# advertises its own 127.0.0.1 origin and the API takes only a loopback one, and fail
+# before migrating when this machine cannot reach a container there.
 #
 # Ports and the Compose project come from the .env.worktree that
 # scripts/worktree/worktree.sh writes; outside a worktree the API takes 8000, the
@@ -131,6 +147,38 @@ recreate_e2e_database() {
   bootstrap "$E2E_DATABASE"
 }
 
+# Starts the local mock OIDC server on OIDC_PORT in the background, as MOCK_OIDC_PID, in
+# the environment the caller exports, and returns once it answers /health.
+MOCK_OIDC_PID=""
+start_mock_oidc() {
+  uv run --locked python -m tools.mock_oidc --port "$OIDC_PORT" &
+  MOCK_OIDC_PID=$!
+  for _ in $(seq 1 50); do
+    if ! kill -0 "$MOCK_OIDC_PID" 2>/dev/null; then
+      echo "api: mock OIDC exited before becoming ready on 127.0.0.1:$OIDC_PORT" >&2
+      exit 1
+    fi
+    if curl --noproxy '*' -fsS --max-time 1 "http://127.0.0.1:$OIDC_PORT/health" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 0.1
+  done
+  if ! kill -0 "$MOCK_OIDC_PID" 2>/dev/null; then
+    echo "api: mock OIDC exited before becoming ready on 127.0.0.1:$OIDC_PORT" >&2
+    exit 1
+  fi
+  if ! curl --noproxy '*' -fsS --max-time 1 "http://127.0.0.1:$OIDC_PORT/health" >/dev/null 2>&1; then
+    echo "api: mock OIDC did not become ready on 127.0.0.1:$OIDC_PORT" >&2
+    exit 1
+  fi
+}
+
+stop_mock_oidc() {
+  [ -n "$MOCK_OIDC_PID" ] || return 0
+  kill "$MOCK_OIDC_PID" 2>/dev/null || true
+  wait "$MOCK_OIDC_PID" 2>/dev/null || true
+}
+
 # Runs the local mock OIDC server on OIDC_PORT, then the API on API_PORT, as the
 # application's login of database $1, for the editor at origin $2, until the API exits;
 # any further arguments go to the API's server.
@@ -147,39 +195,140 @@ serve() {
   export ROADMAPS_EDITOR_ORIGIN="$editor_origin"
   export ROADMAPS_LOCAL_MOCK_OIDC_URL="http://127.0.0.1:$OIDC_PORT"
   export ROADMAPS_SERVICE_NAME="$SERVICE_NAME"
-  uv run --locked python -m tools.mock_oidc --port "$OIDC_PORT" &
-  MOCK_OIDC_PID=$!
   API_PID=""
   cleanup_serve() {
     if [ -n "$API_PID" ]; then
       kill "$API_PID" 2>/dev/null || true
       wait "$API_PID" 2>/dev/null || true
     fi
-    kill "$MOCK_OIDC_PID" 2>/dev/null || true
-    wait "$MOCK_OIDC_PID" 2>/dev/null || true
+    stop_mock_oidc
   }
   trap cleanup_serve EXIT INT TERM
-  for _ in $(seq 1 50); do
-    if ! kill -0 "$MOCK_OIDC_PID" 2>/dev/null; then
-      echo "api: mock OIDC exited before becoming ready on 127.0.0.1:$OIDC_PORT" >&2
-      exit 1
-    fi
-    if curl --noproxy '*' -fsS --max-time 1 "http://127.0.0.1:$OIDC_PORT/health" >/dev/null 2>&1; then
-      break
-    fi
-    sleep 0.1
-  done
-  if ! kill -0 "$MOCK_OIDC_PID" 2>/dev/null; then
-    echo "api: mock OIDC exited before becoming ready on 127.0.0.1:$OIDC_PORT" >&2
-    exit 1
-  fi
-  if ! curl --noproxy '*' -fsS --max-time 1 "http://127.0.0.1:$OIDC_PORT/health" >/dev/null 2>&1; then
-    echo "api: mock OIDC did not become ready on 127.0.0.1:$OIDC_PORT" >&2
-    exit 1
-  fi
+  start_mock_oidc
   uv run --locked python -m roadmaps_api.server --port "$API_PORT" "$@" &
   API_PID=$!
   wait "$API_PID"
+}
+
+# The image commands' container names, one per slot's Compose project, so worktrees never
+# remove each other's.
+SMOKE_CONTAINER="$DB_PROJECT-image-smoke"
+E2E_CONTAINER="$DB_PROJECT-image-e2e"
+
+# Fails, before anything migrates, unless the host reaches a container from image $1 on
+# Docker's host network at 127.0.0.1:EDITOR_FULL_STACK_PORT, where the image commands serve:
+# rootless Docker's host network and Docker Desktop's without host networking enabled are
+# their own, so a browser on the host could never reach the image, nor the image the mock.
+require_host_network() {
+  local probe="$DB_PROJECT-host-network-probe" reached=""
+  if curl --noproxy '*' -sS --max-time 1 "http://127.0.0.1:$FULL_STACK_PORT/" >/dev/null 2>&1; then
+    echo "api: 127.0.0.1:$FULL_STACK_PORT is already taken: stop the server there first" >&2
+    exit 1
+  fi
+  docker rm --force "$probe" >/dev/null 2>&1 || true
+  docker run --detach --rm --name "$probe" --network host "$1" \
+    python -m http.server --bind 127.0.0.1 "$FULL_STACK_PORT" >/dev/null
+  for _ in $(seq 20); do
+    if curl --noproxy '*' -fsS --max-time 1 "http://127.0.0.1:$FULL_STACK_PORT/" >/dev/null 2>&1; then
+      reached=yes
+      break
+    fi
+    sleep 0.5
+  done
+  docker rm --force "$probe" >/dev/null 2>&1 || true
+  if [ -z "$reached" ]; then
+    echo "api: Docker host networking is unavailable: this machine cannot reach a container on --network host at 127.0.0.1:$FULL_STACK_PORT (rootless Docker has its own; Docker Desktop needs host networking enabled in Settings → Resources → Network)" >&2
+    exit 1
+  fi
+}
+
+# Migrates database $2, already bootstrapped, from image $1, as the migration login.
+migrate_from_image() {
+  docker run --rm --network host \
+    --env "ROADMAPS_MIGRATION_DATABASE_URL=$(migration_url "$2")" \
+    "$1" python -m roadmaps_api.migrate
+}
+
+# Waits for the container named $1 to answer /ready on localhost:EDITOR_FULL_STACK_PORT,
+# and fails unless that container, not another server on the port, is what answered.
+wait_for_container() {
+  local ready=""
+  for _ in $(seq 60); do
+    if curl --noproxy '*' -fsS --max-time 1 "http://localhost:$FULL_STACK_PORT/ready" >/dev/null 2>&1; then
+      ready=yes
+      break
+    fi
+    if [ "$(docker inspect --format '{{.State.Running}}' "$1" 2>/dev/null)" != true ]; then
+      break
+    fi
+    sleep 1
+  done
+  if [ "$(docker inspect --format '{{.State.Running}}' "$1" 2>/dev/null)" != true ]; then
+    echo "api: container $1 is not running (is 127.0.0.1:$FULL_STACK_PORT already taken?)" >&2
+    docker logs "$1" >&2 2>&1 || true
+    exit 1
+  fi
+  if [ -z "$ready" ]; then
+    echo "api: container $1 never answered /ready on http://localhost:$FULL_STACK_PORT" >&2
+    docker logs "$1" >&2 2>&1 || true
+    exit 1
+  fi
+}
+
+# Starts the image's production smoke in the background: production's settings, as
+# Cloud Run sets them, over database $2, migrated from image $1.
+image_smoke() {
+  docker rm --force "$SMOKE_CONTAINER" >/dev/null 2>&1 || true
+  docker run --detach --name "$SMOKE_CONTAINER" --network host \
+    --env ROADMAPS_ENV=production --env K_SERVICE=roadmaps-editor \
+    --env "ROADMAPS_DATABASE_URL=$(app_url "$2")" --env ROADMAPS_ALLOWED_HOSTS=localhost \
+    --env ROADMAPS_EDITOR_ORIGIN=https://localhost \
+    --env ROADMAPS_GOOGLE_CLIENT_ID=image-smoke \
+    --env ROADMAPS_GOOGLE_CLIENT_SECRET=image-smoke \
+    --env ROADMAPS_GOOGLE_ALLOWED_HD=wales.nhs.uk \
+    "$1" python -m roadmaps_api.server --host 127.0.0.1 --port "$FULL_STACK_PORT" >/dev/null
+  wait_for_container "$SMOKE_CONTAINER"
+  echo "==> image $1 under production's settings on http://localhost:$FULL_STACK_PORT/ (stop with image-smoke-stop)" >&2
+}
+
+# Runs the mock OIDC server on OIDC_PORT, then image $1 under ROADMAPS_ENV=test, off Cloud
+# Run, over database $2, serving the editor and the API on 127.0.0.1:EDITOR_FULL_STACK_PORT,
+# until either is stopped. `test` keeps production's `__Host-` cookies, HSTS and closed
+# live OpenAPI, and still admits the loopback mock.
+serve_image() {
+  local image="$1" database="$2" origin="http://localhost:$FULL_STACK_PORT"
+  echo "==> image $image on $origin, mock OIDC on http://127.0.0.1:$OIDC_PORT, database $database on 127.0.0.1:$DB_PORT" >&2
+  docker rm --force "$E2E_CONTAINER" >/dev/null 2>&1 || true
+  IMAGE_PID=""
+  cleanup_serve_image() {
+    docker rm --force "$E2E_CONTAINER" >/dev/null 2>&1 || true
+    if [ -n "$IMAGE_PID" ]; then
+      wait "$IMAGE_PID" 2>/dev/null || true
+    fi
+    stop_mock_oidc
+  }
+  trap cleanup_serve_image EXIT INT TERM
+  # The mock's only setting; the image takes its own through --env alone.
+  export ROADMAPS_ENV=test
+  start_mock_oidc
+  docker run --rm --name "$E2E_CONTAINER" --network host \
+    --env ROADMAPS_ENV=test \
+    --env "ROADMAPS_DATABASE_URL=$(app_url "$database")" \
+    --env ROADMAPS_ALLOWED_HOSTS=localhost \
+    --env "ROADMAPS_EDITOR_ORIGIN=$origin" \
+    --env "ROADMAPS_LOCAL_MOCK_OIDC_URL=http://127.0.0.1:$OIDC_PORT" \
+    --env "ROADMAPS_SERVICE_NAME=$SERVICE_NAME" \
+    "$image" python -m roadmaps_api.server --host 127.0.0.1 --port "$FULL_STACK_PORT" &
+  IMAGE_PID=$!
+  wait "$IMAGE_PID"
+}
+
+# The image argument of an image command, named $1 in its usage.
+require_image() {
+  if [ -z "$2" ]; then
+    echo "usage: $0 $1 <image>" >&2
+    exit 2
+  fi
 }
 
 cd "$API_DIR"
@@ -210,6 +359,32 @@ case "${1:-}" in
     seed_database "$E2E_DATABASE"
     serve "$E2E_DATABASE" "http://localhost:$FULL_STACK_PORT"
     ;;
+  e2e-image)
+    require_image e2e-image "${2:-}"
+    require_port OIDC_PORT "$OIDC_PORT"
+    require_port EDITOR_FULL_STACK_PORT "$FULL_STACK_PORT"
+    db_up
+    require_host_network "$2"
+    recreate_e2e_database
+    migrate_from_image "$2" "$E2E_DATABASE"
+    seed_database "$E2E_DATABASE"
+    serve_image "$2" "$E2E_DATABASE"
+    ;;
+  image-smoke)
+    require_image image-smoke "${2:-}"
+    require_port EDITOR_FULL_STACK_PORT "$FULL_STACK_PORT"
+    db_up
+    require_host_network "$2"
+    recreate_e2e_database
+    migrate_from_image "$2" "$E2E_DATABASE"
+    image_smoke "$2" "$E2E_DATABASE"
+    ;;
+  image-smoke-stop)
+    if [ "${2:-}" = --log ]; then
+      docker logs "$SMOKE_CONTAINER" 2>&1 || true
+    fi
+    docker rm --force "$SMOKE_CONTAINER" >/dev/null 2>&1 || true
+    ;;
   jaeger)
     jaeger up --detach --wait --quiet-pull
     echo "==> Jaeger on http://127.0.0.1:16686; a pnpm api:dev started before it sends traces once restarted" >&2
@@ -237,7 +412,7 @@ case "${1:-}" in
     fi
     ;;
   *)
-    echo "usage: $0 {db-up|db-down|migrate|seed [--seed <int>]|dev|e2e|test [pytest args]|jaeger|jaeger-stop}" >&2
+    echo "usage: $0 {db-up|db-down|migrate|seed [--seed <int>]|dev|e2e|e2e-image <image>|image-smoke <image>|image-smoke-stop [--log]|test [pytest args]|jaeger|jaeger-stop}" >&2
     exit 2
     ;;
 esac

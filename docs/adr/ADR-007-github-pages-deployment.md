@@ -6,7 +6,8 @@
   STY-085: the base path `/roadmaps/`; STY-087: CI as jobs per app behind one gate, in
   place of the Docs job; STY-088: the public site's jobs, and its publishing from
   `product-roadmaps`; STY-097: `engines` accepts Node 26 and later only; CHO-062: the
-  skills and the Claude configuration skip the apps' jobs)
+  skills and the Claude configuration skip the apps' jobs; CHO-070: the images' Trivy
+  scan leaves the deploy's gate on `main`)
 
 ## Decision
 
@@ -138,6 +139,14 @@
   reads them and the Repository job, which runs on every run, holds what checks them
   (Prettier, the root's lint and tests, the skills' script tests, knip). Any other path
   still fails closed.
+
+### CHO-070 amendment
+
+- **The images' Trivy scan holds back no deploy** (ADR-016's CHO-070 amendments, CHO-070
+  D3): `container-verify` scans the production and `dev` tools images only on a pull
+  request or manual run that can change one, so a newly disclosed image finding on
+  `main`, which the editor's Pages build does not ship, fails `dependency-audit.yml`'s
+  image audit instead of _CI result_ and the deploy behind it.
 
 ## Consequences
 

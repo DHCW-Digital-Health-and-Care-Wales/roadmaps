@@ -12,7 +12,7 @@
   §STY-118 amendments
 - **Suggested model**: Opus — security-critical container boundary, CSP/document headers,
   serving modes, `verify_app_routes` invariant and ASGI edge behaviour
-- **Delivered**: <PR URL>
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/400
 
 ## Summary
 

@@ -18,7 +18,12 @@ read `.agents/skills/playwright-cli/SKILL.md`. Fake Google with `page.route`: se
 `apps/editor/tests/e2e/fixtures/` directly. Do not use `apps/editor/tests/e2e/fixtures/test.ts` against
 the dev server: its hermetic guard rejects Vite's HMR WebSocket. StrictMode in
 dev aborts and repeats the first fetch, consuming a queued Sheets reply, so
-route Sheets yourself or capture against `pnpm editor:build && pnpm editor:preview`. Keep
+route Sheets yourself or capture against `pnpm editor:build && pnpm editor:preview`. An
+API-mode screen needs no Google: build and serve it as `apps/editor/playwright.api.config.ts`'s
+`webServer` command does, with its `--outDir` in your scratch directory and
+`--port <free port> --strictPort`, and fake the API with `FakeApi`
+(`apps/editor/tests/e2e/api/fixtures/fake-api.ts`, `install(context)`) or your own
+`page.route` of `**/api/v1/**`. Keep
 capture scripts in a scratch directory, not in the repository, unless they are
 proper E2E tests. A scratch Playwright spec that imports the repository's
 fixtures loads only once that directory holds a `package.json` of

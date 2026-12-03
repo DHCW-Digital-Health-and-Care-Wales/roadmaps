@@ -63,9 +63,10 @@ Cross-epic vertical slices in `slices/`, pointing one-way to the stories to sele
 from their epics (epics and stories never reference slices) without duplicating epic or
 story detail.
 
-| Slice                                                                             | Spans            | Status |
-| --------------------------------------------------------------------------------- | ---------------- | ------ |
-| [Seeded roadmaps list on the API](_archive/slices/seeded-roadmaps-list-on-api.md) | EPC-026, EPC-027 | Done   |
+| Slice                                                                             | Spans            | Status         |
+| --------------------------------------------------------------------------------- | ---------------- | -------------- |
+| [Seeded roadmaps list on the API](_archive/slices/seeded-roadmaps-list-on-api.md) | EPC-026, EPC-027 | Done           |
+| [Add a roadmap on the API](slices/add-a-roadmap-on-api.md)                        | EPC-026, EPC-027 | Needs grilling |
 
 ## Chores
 

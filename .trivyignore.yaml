@@ -1,8 +1,11 @@
 # Findings CI's image scan (ci.yml, container-verify) lets pass, each until a date: past
 # its `expired_at`, the finding fails the scan again. Add one only for a fix the image
 # cannot take yet, such as a Debian fix newer than the pinned base image's digest, with
-# a statement of why it may wait and an expiry no later than the next monthly
-# Dependabot refresh of that digest (.github/dependabot.yml) (STY-118 D11).
+# a statement of why it may wait and an expiry about two weeks past the next monthly
+# Dependabot refresh of that digest (.github/dependabot.yml) (STY-118 D11). The scan is
+# part of CI result on every pull request and on main, whose deploy waits on it, so a
+# scan that a new finding turns red is cleared in the pull request it blocks: by the fix,
+# or by an entry here.
 vulnerabilities:
   - id: CVE-2026-124851
     statement: >-
@@ -10,4 +13,4 @@ vulnerabilities:
       pinned digest's build. The API reads zstd only in a response from a service it calls
       itself (a sign-in provider, a trace collector), never from a caller; the next base
       image digest carries the fix.
-    expired_at: 2027-01-04
+    expired_at: 2027-01-15

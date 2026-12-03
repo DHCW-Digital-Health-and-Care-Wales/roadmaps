@@ -69,7 +69,11 @@ refuses() {
   local named="$1"
   shift
   local output status=0
-  output="$(timeout 60 docker run --rm "${base_env[@]}" "$@" "$image" 2>&1)" || status=$?
+  # Named and remembered, so a run that does start is removed whatever the timeout kills.
+  local name="verify-image-$$-${#containers[@]}"
+  containers+=("$name")
+  output="$(timeout 60 docker run --rm --name "$name" "${base_env[@]}" "$@" "$image" 2>&1)" \
+    || status=$?
   [ "$status" = 1 ] || fail "started with exit status $status ($*)"
   if grep -qF "$planted" <<< "$output"; then
     fail "a log line holds a value ($*)"
@@ -100,16 +104,16 @@ refuses ROADMAPS_LOCAL_MOCK_OIDC_URL "${on_cloud_run[@]}" \
 refuses ROADMAPS_GOOGLE_CLIENT_SECRET "${on_cloud_run[@]}" --env ROADMAPS_GOOGLE_CLIENT_SECRET=
 refuses ROADMAPS_GOOGLE_ALLOWED_HD "${on_cloud_run[@]}" --env ROADMAPS_GOOGLE_ALLOWED_HD=
 
-# Starts a container in the background, remembered for clean-up, and prints its ID.
+# Starts a container in the background, remembered for clean-up, and sets `started` to
+# its ID: called in this shell, never in a `$(...)` subshell, which would forget it.
 start() {
-  local container
-  container="$(docker run --detach "$@")"
-  containers+=("$container")
-  echo "$container"
+  started="$(docker run --detach "$@")"
+  containers+=("$started")
 }
 
 echo "== S1, S5: the default command in editor mode"
-editor="$(start "${editor_env[@]}" --env K_SERVICE=roadmaps-editor "$image")"
+start "${editor_env[@]}" --env K_SERVICE=roadmaps-editor "$image"
+editor="$started"
 docker exec --interactive "$editor" python - editor < "$checks" || fail "editor mode"
 docker stop "$editor" > /dev/null
 logs="$(docker logs "$editor" 2>&1)"
@@ -128,14 +132,16 @@ assert not [line for line in uvicorn if "message" in line], "a uvicorn line hold
 echo "ok: the server's log lines are JSON, with no message from uvicorn"
 
 echo "== STY-125's sidecar override"
-sidecar="$(start "${editor_env[@]}" --env K_SERVICE=roadmaps-editor "$image" \
-  python -m roadmaps_api.server --host 127.0.0.1 --port 8000)"
+start "${editor_env[@]}" --env K_SERVICE=roadmaps-editor "$image" \
+  python -m roadmaps_api.server --host 127.0.0.1 --port 8000
+sidecar="$started"
 docker exec --interactive "$sidecar" python - sidecar < "$checks" || fail "the sidecar override"
 
 echo "== S2: public mode"
-public="$(start --env ROADMAPS_SERVE_MODE=public --env K_SERVICE=roadmaps-public \
+start --env ROADMAPS_SERVE_MODE=public --env K_SERVICE=roadmaps-public \
   --env ROADMAPS_DATABASE_URL=postgresql+psycopg://roadmaps:roadmaps@127.0.0.1:1/roadmaps \
-  --env ROADMAPS_ALLOWED_HOSTS=public.example "$image")"
+  --env ROADMAPS_ALLOWED_HOSTS=public.example "$image"
+public="$started"
 docker exec --interactive "$public" python - public < "$checks" || fail "public mode"
 
 echo "The image passed every check."

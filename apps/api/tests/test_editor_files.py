@@ -6,6 +6,7 @@ _STY-118 amendments_). Each response's headers are chosen by the endpoint that
 answered, on a `200` or `304` alone; everything else gets the API's own.
 """
 
+import os
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from roadmaps_api.settings import Environment
 from tests.support import (
     PLANTED,
     RESPONSE_HEADERS,
+    SERVER_ENVIRONMENT,
     Lines,
     make_settings,
     write_editor_files,
@@ -56,7 +58,10 @@ DOCUMENT_ONLY = ("content-security-policy-report-only", "cross-origin-opener-pol
 
 @pytest.fixture
 def static_dir(tmp_path: Path) -> Path:
-    return write_editor_files(tmp_path / "editor")
+    directory = write_editor_files(tmp_path / "editor")
+    # A link out of `assets/`, which the mount never follows.
+    (directory / "assets" / "outside.html").symlink_to(directory / "index.html")
+    return directory
 
 
 @pytest.fixture
@@ -109,7 +114,9 @@ FALLBACKS: dict[str, Callable[[TestClient], Response]] = {
     "/index.html, which only / serves": lambda c: c.get("/index.html"),
     "a missing asset": lambda c: c.get("/assets/missing.js"),
     "the assets directory itself": lambda c: c.get("/assets/"),
-    "a path out of the assets directory": lambda c: c.get("/assets/../index.html"),
+    # Encoded, so the client sends the dots as they are rather than resolving them.
+    "a path out of the assets directory": lambda c: c.get("/assets/%2e%2e/index.html"),
+    "a symlink out of the assets directory": lambda c: c.get("/assets/outside.html"),
     "a POST to the document": lambda c: c.post("/"),
     "a range of an asset": lambda c: c.get(
         "/assets/index-abc123.js", headers={"Range": "bytes=0-3"}
@@ -161,6 +168,18 @@ ACCESS_ROUTES = {
     "an asset": (f"/assets/{PLANTED}.js", "/assets/{path:path}"),
     "/index.html": ("/index.html", "unmatched"),
 }
+# Refused before routing: no route answered, whatever the path would have matched.
+REFUSED_HOST = {"Host": "elsewhere.example"}
+
+
+@pytest.mark.parametrize("path", ["/", "/favicon.svg", "/assets/index-abc123.js"])
+def test_a_request_refused_before_routing_is_unmatched(
+    editor: TestClient, lines: Lines, path: str
+) -> None:
+    assert editor.get(path, headers=REFUSED_HOST).status_code == 400
+
+    [access] = [line for line in lines.read() if line.get("message") == "request"]
+    assert access["route"] == "unmatched"
 
 
 @pytest.mark.parametrize(("path", "route"), ACCESS_ROUTES.values(), ids=ACCESS_ROUTES)
@@ -211,20 +230,18 @@ def test_the_factory_refuses_to_start_on_cloud_run_without_the_editor_s_files(
     assert '"message": "app.no_editor_files"' in capsys.readouterr().out
 
 
-@pytest.mark.usefixtures("json_logging", "server_environment")
+@pytest.mark.usefixtures("json_logging")
 def test_the_factory_serves_no_editor_files_in_public_mode(
     image_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     write_editor_files(image_dir)
+    # Public mode refuses any `ROADMAPS_` setting it does not read, a test run's included.
+    for name in [name for name in os.environ if name.startswith("ROADMAPS_")]:
+        monkeypatch.delenv(name)
     monkeypatch.setenv("K_SERVICE", "roadmaps-public")
     monkeypatch.setenv("ROADMAPS_SERVE_MODE", "public")
-    for name in (
-        "ROADMAPS_EDITOR_ORIGIN",
-        "ROADMAPS_GOOGLE_CLIENT_ID",
-        "ROADMAPS_GOOGLE_CLIENT_SECRET",
-        "ROADMAPS_GOOGLE_ALLOWED_HD",
-    ):
-        monkeypatch.delenv(name)
+    monkeypatch.setenv("ROADMAPS_DATABASE_URL", SERVER_ENVIRONMENT["ROADMAPS_DATABASE_URL"])
+    monkeypatch.setenv("ROADMAPS_ALLOWED_HOSTS", "localhost")
 
     with TestClient(factory(), base_url="https://localhost") as client:
         assert client.get("/").status_code == 404

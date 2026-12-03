@@ -44,7 +44,14 @@ def route_template(entry: Scope, routed: Scope) -> str:
     # API, and the path the request arrived with matches no Starlette route of the API's,
     # which would have taken it first.
     app_routes = getattr(entry.get("app"), "routes", ())
-    return _fastapi_template(routed) or _starlette_template(app_routes, entry) or UNMATCHED
+    # Only once routing chose an endpoint: a request refused before it (a `Host` not
+    # allowed) still matches a Starlette route's path.
+    routed_to_starlette = routed.get("endpoint") is not None
+    return (
+        _fastapi_template(routed)
+        or (_starlette_template(app_routes, entry) if routed_to_starlette else None)
+        or UNMATCHED
+    )
 
 
 def _fastapi_template(routed: Scope) -> str | None:

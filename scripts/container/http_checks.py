@@ -1,8 +1,9 @@
 """HTTP checks of a running production container, run inside it by verify-image.sh.
 
 Run as `docker exec -i <container> python - <check> < http_checks.py`, with the image's
-own Python and standard library alone, so the proof needs nothing on the host but
-Docker and reaches the server on the container's loopback whatever the network.
+own Python, its standard library and the API's own declarations of what it serves, so
+the proof needs nothing on the host but Docker and reaches the server on the
+container's loopback whatever the network.
 
 Checks:
   editor   the default command in editor mode on 0.0.0.0:8080: each editor file, its
@@ -19,47 +20,53 @@ import socket
 import sys
 import time
 
-EDITOR_DIR = "/srv/roadmaps/editor"
+from roadmaps_api.app import EDITOR_STATIC_DIR
+from roadmaps_api.editor_files import DOCUMENT_FILE
+from roadmaps_api.editor_files import ROOT_FILES as SERVED_ROOT_FILES
+from roadmaps_api.middleware import (
+    API_HEADERS as API_TIER,
+)
+from roadmaps_api.middleware import (
+    ASSET_HEADERS as ASSET_TIER,
+)
+from roadmaps_api.middleware import (
+    DOCUMENT_HEADERS as DOCUMENT_TIER,
+)
+from roadmaps_api.middleware import (
+    HSTS_HEADERS,
+)
+from roadmaps_api.middleware import (
+    ROOT_FILE_HEADERS as ROOT_FILE_TIER,
+)
+from roadmaps_api.middleware import (
+    SHARED_HEADERS as SHARED_TIER,
+)
+
 EDITOR_HOST = "editor.example"
 PUBLIC_HOST = "public.example"
 PLANTED = "PLANTED-VALUE-7f3a"
-API_HEADERS = {
-    "cache-control": "no-store",
-    "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
-}
-SHARED_HEADERS = {
-    "x-content-type-options": "nosniff",
-    "cross-origin-resource-policy": "same-origin",
-    "referrer-policy": "no-referrer",
-    "strict-transport-security": "max-age=31536000",
-}
-DOCUMENT_HEADERS = {
-    "cache-control": "no-store",
-    "content-security-policy": (
-        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
-        "font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; "
-        "object-src 'none'; frame-ancestors 'none'"
-    ),
-    "content-security-policy-report-only": "require-trusted-types-for 'script'",
-    "cross-origin-opener-policy": "same-origin",
-    "permissions-policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
-}
-ROOT_FILE_HEADERS = {
-    "cache-control": "public, no-cache",
-    "content-security-policy": "default-src 'none'",
-}
-ASSET_HEADERS = {
-    "cache-control": "public, max-age=31536000, immutable",
-    "content-security-policy": "default-src 'none'",
-}
+
+
+def lower(headers: object) -> dict[str, str]:
+    return {name.lower(): value for name, value in dict(headers).items()}
+
+
+# What the code declares (`roadmaps_api.middleware`, `roadmaps_api.editor_files`), which
+# the API's tests pin: here the image is held to serving it.
+SHARED_HEADERS = lower({**SHARED_TIER, **HSTS_HEADERS})
+API_HEADERS = lower(API_TIER)
+DOCUMENT_HEADERS = lower(DOCUMENT_TIER)
+ROOT_FILE_HEADERS = lower(ROOT_FILE_TIER)
+ASSET_HEADERS = lower(ASSET_TIER)
+EDITOR_DIR = str(EDITOR_STATIC_DIR)
+ROOT_FILES = {DOCUMENT_FILE, *SERVED_ROOT_FILES.values()}
+# The MIME types the slim image's Python names for each kind of asset (STY-118 D4).
 ASSET_TYPES = {
     ".js": "text/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
     ".svg": "image/svg+xml",
     ".woff2": "font/woff2",
 }
-# The editor's root files the API serves (`roadmaps_api.editor_files`), beside `assets/`.
-ROOT_FILES = {"index.html", "favicon.svg", "theme-init.js"}
 
 
 class CheckError(Exception):

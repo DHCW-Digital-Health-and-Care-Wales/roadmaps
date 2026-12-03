@@ -24,6 +24,7 @@
     "editor:test:e2e": "pnpm --filter @roadmaps/editor test:e2e",
     "editor:test:e2e:api": "pnpm --filter @roadmaps/editor test:e2e:api",
     "editor:test:e2e:full-stack": "pnpm --filter @roadmaps/editor test:e2e:full-stack",
+    "editor:test:e2e:container": "pnpm --filter @roadmaps/editor test:e2e:container",
     "site:sync": "pnpm --filter @roadmaps/public-site sync",
     "site:dev": "pnpm --filter @roadmaps/public-site dev",
     "site:build": "pnpm --filter @roadmaps/public-site build",

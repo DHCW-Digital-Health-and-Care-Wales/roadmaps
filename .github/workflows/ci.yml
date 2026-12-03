@@ -523,10 +523,9 @@ jobs:
         working-directory: apps/editor
         run: ./node_modules/.bin/playwright install chromium
       - name: Check the editor's CSP in the browser
-        working-directory: apps/editor
         env:
           CONTAINER_URL: http://localhost:8080/
-        run: ./node_modules/.bin/playwright test --config playwright.container.config.ts
+        run: pnpm editor:test:e2e:container
       - name: Show the container's log
         if: ${{ failure() }}
         run: docker logs roadmaps

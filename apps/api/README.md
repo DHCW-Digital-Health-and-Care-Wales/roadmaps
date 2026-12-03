@@ -147,9 +147,10 @@ stdout; only a local API's lines carry an exception's or another library's messa
 `ROADMAPS_SERVE_MODE` picks what a process serves (STY-118): `editor`, the default, serves
 the sign-in, session and tenant routes, and the editor's built files where it has them;
 `public`, the public read's host, serves only `/health` and `/ready` (and later EPC-028's
-public read), and refuses to start with `ROADMAPS_EDITOR_ORIGIN`, any
-`ROADMAPS_GOOGLE_*` or `ROADMAPS_LOCAL_MOCK_OIDC_URL` set, so `ROADMAPS_EDITOR_ORIGIN` is
-required in editor mode alone. Each mode is its own Cloud Run service from the same image
+public read), and refuses to start with any `ROADMAPS_` variable set but
+`ROADMAPS_ENV`, `ROADMAPS_SERVE_MODE`, `ROADMAPS_DATABASE_URL`, `ROADMAPS_ALLOWED_HOSTS`
+and `ROADMAPS_SERVICE_NAME` (`PUBLIC_SETTINGS`), so no editor or sign-in setting reaches
+it, and `ROADMAPS_EDITOR_ORIGIN` is required in editor mode alone. Each mode is its own Cloud Run service from the same image
 (ADR-020 _STY-118 amendments_).
 
 The root `Dockerfile` builds that image: the API without its dev dependencies or

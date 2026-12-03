@@ -282,15 +282,11 @@ def _load_serve_mode(environ: Mapping[str, str], invalid: list[str]) -> ServeMod
         return ServeMode.EDITOR
 
 
-# The editor's and the sign-in's settings, which public mode refuses whenever present, even
-# empty, so none reaches the public host's service (STY-118 D3).
-EDITOR_ONLY_SETTINGS: Final = (
-    EDITOR_ORIGIN,
-    GOOGLE_CLIENT_ID,
-    GOOGLE_CLIENT_SECRET,
-    GOOGLE_ALLOWED_HD,
-    LOCAL_MOCK_OIDC_URL,
-)
+# The API's own settings public mode reads: every other `ROADMAPS_` variable present, even
+# empty, stops it, so no editor, session or sign-in setting, today's or a later one's,
+# reaches the public host's service (STY-118 D3). A new setting both modes read joins it.
+PUBLIC_SETTINGS: Final = frozenset({ENV, SERVE_MODE, DATABASE_URL, ALLOWED_HOSTS, SERVICE_NAME})
+_ROADMAPS_PREFIX: Final = "ROADMAPS_"
 
 
 def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | PublicSettings:
@@ -316,7 +312,13 @@ def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | 
     strict_mode = environment is Environment.PRODUCTION or on_cloud_run
 
     if mode is ServeMode.PUBLIC:
-        invalid.extend(key for key in EDITOR_ONLY_SETTINGS if key in environ)
+        invalid.extend(
+            key
+            for key in sorted(environ)
+            if key.startswith(_ROADMAPS_PREFIX)
+            and key not in PUBLIC_SETTINGS
+            and key not in invalid
+        )
         parsed_origin = None
         google_client_id = google_client_secret = local_mock_oidc_url = None
         google_allowed_hd: tuple[str, ...] = ()
@@ -356,8 +358,9 @@ def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | 
         service_name=service_name,
         on_cloud_run=on_cloud_run,
     )
-    if parsed_origin is None:
+    if mode is ServeMode.PUBLIC:
         return PublicSettings(**shared)
+    assert parsed_origin is not None  # noqa: S101 - guaranteed in editor mode when valid
     return EditorSettings(
         **shared,
         editor_origin=parsed_origin.canonical,

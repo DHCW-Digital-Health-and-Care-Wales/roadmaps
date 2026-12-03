@@ -657,25 +657,36 @@ def test_public_mode_needs_neither_the_editor_s_origin_nor_a_sign_in_provider() 
     assert settings.sends_hsts
 
 
-# Public mode holds no editor, session or sign-in setting, so none can reach the public
-# host's service (STY-118 D3); it names each one present, even empty, never its value.
+# Public mode holds only the settings every mode shares, so no editor, session or sign-in
+# setting, today's or a later one's, can reach the public host's service (STY-118 D3); it
+# names each other `ROADMAPS_` one present, even empty, never its value.
 PUBLIC_REFUSED = [
     "ROADMAPS_EDITOR_ORIGIN",
     "ROADMAPS_GOOGLE_CLIENT_ID",
     "ROADMAPS_GOOGLE_CLIENT_SECRET",
     "ROADMAPS_GOOGLE_ALLOWED_HD",
     "ROADMAPS_LOCAL_MOCK_OIDC_URL",
+    "ROADMAPS_ENTRA_CLIENT_SECRET",
 ]
 
 
 @pytest.mark.parametrize("name", PUBLIC_REFUSED)
 @pytest.mark.parametrize("value", ["SECRET-PASSWORD", ""])
-def test_public_mode_refuses_every_editor_and_sign_in_setting(name: str, value: str) -> None:
+def test_public_mode_refuses_every_setting_it_does_not_share(name: str, value: str) -> None:
     with pytest.raises(SettingsError) as raised:
         load_settings({**PUBLIC, name: value})
 
     assert raised.value.invalid == [name]
     assert "SECRET-PASSWORD" not in str(raised.value)
+
+
+def test_public_mode_takes_every_setting_it_shares() -> None:
+    settings = load_settings(
+        {**PUBLIC, "ROADMAPS_ENV": "test", "ROADMAPS_SERVICE_NAME": "roadmaps-public"}
+    )
+
+    assert isinstance(settings, PublicSettings)
+    assert settings.service_name == "roadmaps-public"
 
 
 def test_public_mode_still_checks_the_settings_every_mode_shares() -> None:

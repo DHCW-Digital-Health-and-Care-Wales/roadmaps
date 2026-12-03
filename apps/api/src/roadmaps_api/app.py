@@ -4,7 +4,7 @@ import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Final
+from typing import Final, NamedTuple
 
 from fastapi import FastAPI
 from opentelemetry.sdk.trace.export import SpanExporter
@@ -87,16 +87,16 @@ def create_app(
     In editor mode it serves the sign-in, session and tenant routes, and the editor's
     built files from `static_dir` when given; in public mode only the probes (STY-118).
     """
-    if static_dir is not None and not isinstance(settings, EditorSettings):
-        msg = "Only editor mode serves the editor's files"
-        raise ValueError(msg)
     validate_shipped_roles()
-    # Before anything holds a resource: a refused provider stops the start here.
-    oidc_client = (
-        OidcClient(build_provider_configs(settings))
+    # Built before anything holds a resource, so a refused provider stops the start here.
+    editor = (
+        _Editor(settings, OidcClient(build_provider_configs(settings)))
         if isinstance(settings, EditorSettings)
         else None
     )
+    if static_dir is not None and editor is None:
+        msg = "Only editor mode serves the editor's files"
+        raise ValueError(msg)
     tracer_provider = create_tracer_provider(settings, span_exporter)
     tracer = tracer_provider.get_tracer(INSTRUMENTATION)
     engine = create_database_engine(settings.database_url)
@@ -117,7 +117,7 @@ def create_app(
         docs_url=None,
         redoc_url=None,
         openapi_url=f"{api_v1.router.prefix}/openapi.json"
-        if isinstance(settings, EditorSettings) and settings.serves_live_openapi
+        if editor is not None and editor.settings.serves_live_openapi
         else None,
         # Off, whatever the environment holds: FastAPI's own spans carry the query string
         # and the path as sent, and it would export by OpenTelemetry's variables; the
@@ -132,11 +132,9 @@ def create_app(
     app.state.latest_revision = latest_revision()
     register_error_handlers(app)
     app.include_router(probes.router)
-    endpoint_headers: EndpointHeaders = ()
-    if isinstance(settings, EditorSettings) and oidc_client is not None:
-        endpoint_headers = _serve_editor(app, settings, oidc_client, static_dir)
     # Public mode: the public read's routes join the probes here (EPC-028), never a
     # session or editor one.
+    endpoint_headers = () if editor is None else _serve_editor(app, editor, static_dir)
     verify_app_routes(app)
     shape_openapi_document(app)
     # Added innermost first: a request meets RequestContext, then the Host allow-list,
@@ -159,16 +157,22 @@ def create_app(
     return app
 
 
-def _serve_editor(
-    app: FastAPI, settings: EditorSettings, oidc_client: OidcClient, static_dir: Path | None
-) -> EndpointHeaders:
+class _Editor(NamedTuple):
+    """Editor mode's settings and the sign-in providers built from them."""
+
+    settings: EditorSettings
+    oidc_client: OidcClient
+
+
+def _serve_editor(app: FastAPI, editor: _Editor, static_dir: Path | None) -> EndpointHeaders:
     """Adds the editor's API routes and, from `static_dir`, its files; their header tiers."""
+    settings = editor.settings
     app.state.editor_origin = settings.editor_origin
     app.state.cookie_secure = settings.cookie_secure
     app.state.session_cookie_name = settings.session_cookie_name
     app.state.transaction_cookie_prefix = settings.transaction_cookie_prefix
     app.state.format_transaction_cookie_name = settings.transaction_cookie_name
-    app.state.oidc_client = oidc_client
+    app.state.oidc_client = editor.oidc_client
     app.state.make_session_authenticator = SessionService
     app.state.serves_live_openapi = settings.serves_live_openapi
     app.include_router(api_v1.router)

@@ -4,6 +4,9 @@ import { expect, test, type Page } from "@playwright/test"
 // Trusted Types trialled report-only, refuses nothing the signed-out editor loads, in
 // light or dark, and the theme applies before first paint. Signed-in screens are trialled
 // in `dev` (STY-126) and `pre-prod` (STY-122) before CHO-069 enforces Trusted Types.
+// Nothing is faked here, so it takes Playwright's own `test`, not the fakes' fixtures:
+// the image under test answers every request (`pnpm editor:test:e2e:container`, with
+// `CONTAINER_URL` naming a running container).
 
 interface Violation {
   readonly directive: string

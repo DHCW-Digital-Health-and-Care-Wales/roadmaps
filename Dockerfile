@@ -15,7 +15,9 @@
 # Build from the repository's root, whose `.dockerignore` lets in only what this reads:
 #   docker build --build-arg GITHUB_SHA="$(git rev-parse HEAD)" -t roadmaps .
 
-FROM ghcr.io/astral-sh/uv:0.13.4@sha256:9f130421e930bfbdc563c00740466603f8723158e90297d07957c2294640262b AS uv
+# Inside apps/api/pyproject.toml's `uv_build` range, so uv builds the API's package with
+# its own bundled backend, never one fetched from the index outside the lock.
+FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
 
 # The editor, built for the API (`VITE_DATA_SOURCE=api`) and served from the root.
 FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS editor
@@ -48,7 +50,9 @@ WORKDIR /build/apps/api
 COPY apps/api/pyproject.toml apps/api/uv.lock apps/api/.python-version ./
 RUN uv sync --locked --no-dev --no-editable --compile-bytecode --no-install-project
 COPY apps/api/src src
-RUN uv sync --locked --no-dev --no-editable --compile-bytecode
+# Offline: every dependency is installed above, and the build backend is uv's own, so a
+# backend uv would have to fetch fails the build instead.
+RUN uv sync --locked --offline --no-dev --no-editable --compile-bytecode
 
 FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
 ENV PATH=/opt/roadmaps/venv/bin:$PATH \

@@ -7,7 +7,7 @@ working order, and grade and report findings as it sets.
   links are `#/roadmaps/<id>`; the router, `Link`s and E2E use relative URLs,
   never an absolute `/path` that ignores the base. The build base path comes
   from `resolveBasePath` (`/roadmaps/` in CI, `/` locally); assets,
-  `apps/editor/index.html` references, the inline theme script and any `fetch` of a static
+  `apps/editor/index.html` references, the theme script (`public/theme-init.js`) and any `fetch` of a static
   file must work under both. Route modules stay thin and delegate to feature
   pages; `apps/editor/src/routeTree.gen.ts` is regenerated and committed when routes
   change; files in `apps/editor/src/routes/` become routes, so tests do not live there.

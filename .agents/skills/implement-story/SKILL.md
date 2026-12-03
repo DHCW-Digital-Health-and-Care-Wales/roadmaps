@@ -139,10 +139,14 @@ departure.
 
 A value with no behaviour of its own to assert (a retry count, a chunk group,
 a CI job graph) is evidenced by an observed run showing its effect, recorded in
-Delivery's Scenario evidence, not by a test that restates it. A
-security-relevant value (an OAuth scope, a token never reaching storage) gets a
-test of the property. Work that completes a migration, a rename or a one-off
-verification deletes its one-off scripts and rename guards in the same PR.
+Delivery's Scenario evidence, not by a test that restates it. A condition only a
+real external tool can exercise (a container's lifecycle, a host-network probe)
+is evidenced by the CI job that runs it, cited in Scenario evidence; its
+standing test holds only the wiring that run cannot tell apart, through stubs
+that log calls and return fixed results. A security-relevant value (an OAuth
+scope, a token never reaching storage) gets a test of the property. Work that
+completes a migration, a rename or a one-off verification deletes its one-off
+scripts and rename guards in the same PR.
 
 Follow the owning guide and existing patterns; invoke `copywriter` before
 writing user-facing copy and `domain-modeling` for terminology or ADRs when

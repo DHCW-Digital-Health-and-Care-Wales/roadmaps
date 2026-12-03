@@ -362,8 +362,8 @@ provisioning and Cloud Build triggers to `STY-124`–`STY-126`.
   first scan found pip's vendored msgpack, setuptools and urllib3 in the base image's pip
   and ensurepip, which the runtime image now deletes (the API's own urllib3 is 2.8.0),
   and `libzstd1` CVE-2026-124851, fixed by Debian after the pinned `python:3.15-slim`
-  digest: `.trivyignore.yaml` lets it pass until 2027-01-04, the next monthly digest
-  refresh.
+  digest: `.trivyignore.yaml` lets it pass until 2027-01-15, two weeks past the next
+  monthly digest refresh, for `libzstd1` alone (`purls`).
 - **Base UI's style elements** (agent, D6): the editor uses neither part that renders one
   (scroll area, select), but `globals.css` carries their one rule, so
   `disableStyleElements` stays safe when one is added.
@@ -375,7 +375,9 @@ provisioning and Cloud Build triggers to `STY-124`–`STY-126`.
 - **The image's build backend** (agent, review): the `uv` stage is 0.13.10, inside
   `apps/api/pyproject.toml`'s `uv_build` range, so uv builds the API's wheel with its own
   backend; the project's `uv sync` runs `--offline`, which fails the build if a backend
-  would be fetched (shown with uv 0.13.4).
+  would be fetched (shown with uv 0.13.4). The environment's world-writable `.lock`, uv's,
+  is deleted, and the proof checks that nothing under `/opt/roadmaps` or `/srv/roadmaps` is
+  writable by the API's user and that the image has no pip.
 - **A red scan blocks main** (agent, review): D11 puts the Trivy scan in CI result, which
   `deploy` needs, so a newly published fixable HIGH or CRITICAL finding in the image, or
   an unreachable vulnerability database, stops every editor or API pull request and the

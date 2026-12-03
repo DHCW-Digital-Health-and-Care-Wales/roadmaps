@@ -6,7 +6,8 @@
 #
 #   scripts/container/verify-image.sh <image>
 #
-# - S3: the image runs as a non-root UID, and has no faker, tools.seed or tools.mock_oidc.
+# - S3: the image runs as a non-root UID that can write nothing of the API's or the
+#   editor's, and has no pip, faker, tools.seed or tools.mock_oidc.
 # - S4: editor mode (ROADMAPS_SERVE_MODE unset, then `editor`) with any Cloud Run marker
 #   and ROADMAPS_ENV other than `dev` refuses to start with the mock provider's URL, or
 #   without a Google setting, naming each setting, never its value.
@@ -61,6 +62,14 @@ for module in faker tools.seed tools.mock_oidc; do
   grep -q "^ModuleNotFoundError: " <<< "$output" || fail "import $module: $output"
   echo "ok: import $module fails with ModuleNotFoundError"
 done
+# Nothing the API's user can write where the API and the editor live, and no installer.
+writable="$(docker run --rm "$image" find /opt/roadmaps /srv/roadmaps -writable)"
+[ -z "$writable" ] || fail "writable by the API's user: $writable"
+echo "ok: nothing under /opt/roadmaps or /srv/roadmaps is writable by the API's user"
+if docker run --rm "$image" python -c "import pip" > /dev/null 2>&1; then
+  fail "the image has pip"
+fi
+echo "ok: the image has no pip"
 
 # Starts the image's default command with the editor's settings and those given, and
 # expects it to stop with exit status 1, having logged `settings.invalid` naming $1 and

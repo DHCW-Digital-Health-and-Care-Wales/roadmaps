@@ -52,7 +52,8 @@ RUN uv sync --locked --no-dev --no-editable --compile-bytecode --no-install-proj
 COPY apps/api/src src
 # Offline: every dependency is installed above, and the build backend is uv's own, so a
 # backend uv would have to fetch fails the build instead.
-RUN uv sync --locked --offline --no-dev --no-editable --compile-bytecode
+RUN uv sync --locked --offline --no-dev --no-editable --compile-bytecode \
+    && rm -f /opt/roadmaps/venv/.lock
 
 FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
 ENV PATH=/opt/roadmaps/venv/bin:$PATH \
@@ -65,7 +66,8 @@ RUN rm -rf /usr/local/bin/pip* /usr/local/lib/python3.15/site-packages/pip* \
     && groupadd --system --gid 10001 roadmaps \
     && useradd --system --uid 10001 --gid roadmaps --no-create-home \
        --home-dir /nonexistent --shell /usr/sbin/nologin roadmaps
-# Owned by root and read-only to the user the API runs as.
+# Owned by root and read-only to the user the API runs as (uv's world-writable lock
+# file is left behind above); verify-image.sh checks nothing there is writable.
 COPY --from=api /opt/roadmaps/venv /opt/roadmaps/venv
 # The fixed path `roadmaps_api.app.EDITOR_STATIC_DIR` serves in editor mode.
 COPY --from=editor /build/apps/editor/dist /srv/roadmaps/editor

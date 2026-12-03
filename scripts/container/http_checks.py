@@ -20,27 +20,9 @@ import socket
 import sys
 import time
 
+from roadmaps_api import middleware
 from roadmaps_api.app import EDITOR_STATIC_DIR
-from roadmaps_api.editor_files import DOCUMENT_FILE
-from roadmaps_api.editor_files import ROOT_FILES as SERVED_ROOT_FILES
-from roadmaps_api.middleware import (
-    API_HEADERS as API_TIER,
-)
-from roadmaps_api.middleware import (
-    ASSET_HEADERS as ASSET_TIER,
-)
-from roadmaps_api.middleware import (
-    DOCUMENT_HEADERS as DOCUMENT_TIER,
-)
-from roadmaps_api.middleware import (
-    HSTS_HEADERS,
-)
-from roadmaps_api.middleware import (
-    ROOT_FILE_HEADERS as ROOT_FILE_TIER,
-)
-from roadmaps_api.middleware import (
-    SHARED_HEADERS as SHARED_TIER,
-)
+from roadmaps_api.editor_files import DOCUMENT_FILE, ROOT_FILES
 
 EDITOR_HOST = "editor.example"
 PUBLIC_HOST = "public.example"
@@ -53,14 +35,17 @@ def lower(headers: object) -> dict[str, str]:
 
 # What the code declares (`roadmaps_api.middleware`, `roadmaps_api.editor_files`), which
 # the API's tests pin: here the image is held to serving it.
-SHARED_HEADERS = lower({**SHARED_TIER, **HSTS_HEADERS})
-API_HEADERS = lower(API_TIER)
-DOCUMENT_HEADERS = lower(DOCUMENT_TIER)
-ROOT_FILE_HEADERS = lower(ROOT_FILE_TIER)
-ASSET_HEADERS = lower(ASSET_TIER)
+SHARED_HEADERS = lower({**middleware.SHARED_HEADERS, **middleware.HSTS_HEADERS})
+API_HEADERS = lower(middleware.API_HEADERS)
+DOCUMENT_HEADERS = lower(middleware.DOCUMENT_HEADERS)
+ROOT_FILE_HEADERS = lower(middleware.ROOT_FILE_HEADERS)
+ASSET_HEADERS = lower(middleware.ASSET_HEADERS)
 EDITOR_DIR = str(EDITOR_STATIC_DIR)
-ROOT_FILES = {DOCUMENT_FILE, *SERVED_ROOT_FILES.values()}
-# The MIME types the slim image's Python names for each kind of asset (STY-118 D4).
+# The editor's files at its root, beside `assets/`, and the paths serving all but the
+# document, which `/` serves.
+EDITOR_ROOT = {DOCUMENT_FILE, *ROOT_FILES.values()}
+ROOT_FILE_PATHS = tuple(ROOT_FILES)
+# The MIME types the slim image's Python names for each kind of file (STY-118 D4).
 ASSET_TYPES = {
     ".js": "text/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -159,7 +144,7 @@ def check_editor() -> None:
     wait_until_serving(port, host)
     check(("0.0.0.0", port) in listeners(), "not listening on 0.0.0.0:8080")  # noqa: S104
     root = set(os.listdir(EDITOR_DIR)) - {"assets"}
-    check(root == ROOT_FILES, f"the editor's root files are {sorted(root)}")
+    check(root == EDITOR_ROOT, f"the editor's root files are {sorted(root)}")
     print("ok: the editor's root files are the ones the API serves")
     for method in ("GET", "HEAD"):
         expect(
@@ -171,22 +156,15 @@ def check_editor() -> None:
             media_type="text/html; charset=utf-8",
             method=method,
         )
-    expect(
-        port,
-        "/favicon.svg",
-        host,
-        status=200,
-        headers=ROOT_FILE_HEADERS,
-        media_type="image/svg+xml",
-    )
-    expect(
-        port,
-        "/theme-init.js",
-        host,
-        status=200,
-        headers=ROOT_FILE_HEADERS,
-        media_type="text/javascript; charset=utf-8",
-    )
+    for path in ROOT_FILE_PATHS:
+        expect(
+            port,
+            path,
+            host,
+            status=200,
+            headers=ROOT_FILE_HEADERS,
+            media_type=ASSET_TYPES[os.path.splitext(path)[1]],  # noqa: PTH122
+        )
     for extension, name in one_asset_per_type().items():
         expect(
             port,
@@ -219,8 +197,7 @@ def check_public() -> None:
     asset = one_asset_per_type()[".js"]
     for path in (
         "/",
-        "/favicon.svg",
-        "/theme-init.js",
+        *ROOT_FILE_PATHS,
         f"/assets/{asset}",
         "/api/v1/auth/providers",
         "/api/v1/me",

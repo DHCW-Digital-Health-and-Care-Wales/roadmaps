@@ -132,9 +132,9 @@ def create_app(
     app.state.latest_revision = latest_revision()
     register_error_handlers(app)
     app.include_router(probes.router)
-    # Public mode: the public read's routes join the probes here (EPC-028), never a
-    # session or editor one.
     endpoint_headers = () if editor is None else _serve_editor(app, editor, static_dir)
+    # In public mode nothing joins the probes yet: EPC-028's public read will, here, and
+    # never a session or editor route.
     verify_app_routes(app)
     shape_openapi_document(app)
     # Added innermost first: a request meets RequestContext, then the Host allow-list,

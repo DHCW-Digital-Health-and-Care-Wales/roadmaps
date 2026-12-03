@@ -2,12 +2,16 @@
 # its `expired_at`, the finding fails the scan again. Add one only for a fix the image
 # cannot take yet, such as a Debian fix newer than the pinned base image's digest, with
 # a statement of why it may wait and an expiry about two weeks past the next monthly
-# Dependabot refresh of that digest (.github/dependabot.yml) (STY-118 D11). The scan is
-# part of CI result on every pull request and on main, whose deploy waits on it, so a
+# Dependabot refresh of that digest (.github/dependabot.yml) (STY-118 D11), scoped by
+# `purls` to the package its statement is about. The scan is part of CI result on main,
+# whose deploy waits on it, and on every pull request that can affect the editor or the
+# API, so a
 # scan that a new finding turns red is cleared in the pull request it blocks: by the fix,
 # or by an entry here.
 vulnerabilities:
   - id: CVE-2026-124851
+    purls:
+      - pkg:deb/debian/libzstd1
     statement: >-
       libzstd1 1.5.7+dfsg-1 in python:3.15-slim, fixed by Debian in +deb13u1 after the
       pinned digest's build. The API reads zstd only in a response from a service it calls

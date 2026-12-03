@@ -9,6 +9,7 @@
   §Enforcement & §STY-105 amendments, ADR-020 §Decision
 - **Suggested model**: Sonnet — bounded public auth-discovery route, editor startup
   wiring, Welsh/English copy and E2E fake updates; design decisions already settled
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/398
 
 ## Summary
 

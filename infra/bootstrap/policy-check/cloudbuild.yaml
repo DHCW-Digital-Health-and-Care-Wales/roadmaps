@@ -2,17 +2,26 @@
 # an operator applies infra/bootstrap/, never read from main, so no merged commit can
 # change what runs as dev-policy-checker (STY-119 D32). Its step image is listed in
 # infra/cloudbuild/step-images.compose.yaml; a bump there takes effect on the next
-# bootstrap apply. Terraform fills in the evaluator and its expectations, base64-encoded;
-# Cloud Build fills in the substitutions.
+# bootstrap apply. Terraform fills in the evaluator and its expectations, each gzipped
+# and base64-encoded as its own argument, under Cloud Build's 10,000 characters per
+# argument. The wake-up message's values reach the evaluator as environment variables
+# alone, never as shell text, and it validates them before any use: anyone who can start
+# a build can choose them.
 steps:
   - name: gcr.io/google.com/cloudsdktool/google-cloud-cli:594.0.0-slim@sha256:6795669175125b3556f19ebd3ba4ff2d1ae01d51b72af920c4573c372a52ef2d
     id: policy-check
     entrypoint: bash
+    env:
+      - INFRA_BUILD_ID=$_INFRA_BUILD_ID
+      - CHECKED_COMMIT=$_COMMIT_SHA
     args:
       - -c
       - |
         set -euo pipefail
-        printf '%s' '${evaluator}' | base64 -d > /workspace/policy_check.py
-        printf '%s' '${expected}' | base64 -d > /workspace/expected.json
+        printf '%s' "$$1" | base64 -d | gunzip > /workspace/policy_check.py
+        printf '%s' "$$2" | base64 -d | gunzip > /workspace/expected.json
         exec /usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3 /workspace/policy_check.py \
-          --expected /workspace/expected.json --infra-build "$_INFRA_BUILD_ID" --commit "$_COMMIT_SHA"
+          --expected /workspace/expected.json
+      - policy-check
+      - ${evaluator}
+      - ${expected}

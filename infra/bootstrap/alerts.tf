@@ -22,9 +22,10 @@ locals {
     secret-access = {
       name = "dev: the GitHub token read outside Cloud Build"
       # Allowed and IAM-denied reads alike, and Cloud Build's token-access methods,
-      # by anyone but Cloud Build's own service agent.
+      # by anyone but Cloud Build's own service agent. NOT matches an entry whose caller
+      # is redacted, as a denied read's can be, where != would not.
       filter = <<-EOT
-        protoPayload.authenticationInfo.principalEmail!="${local.cloud_build_agent_email}"
+        NOT protoPayload.authenticationInfo.principalEmail="${local.cloud_build_agent_email}"
         (
           (protoPayload.serviceName="secretmanager.googleapis.com"
             protoPayload.methodName="google.cloud.secretmanager.v1.SecretManagerService.AccessSecretVersion")
@@ -65,7 +66,7 @@ locals {
       filter = <<-EOT
         (resource.type="build"
           resource.labels.build_trigger_id=~"^(${local.policy_check_trigger_ids})$"
-          textPayload=~"^(ERROR|TIMEOUT|CANCELLED|EXPIRED)")
+          textPayload=~"^(ERROR|INTERNAL_ERROR|TIMEOUT|CANCELLED|EXPIRED)")
         OR
         (protoPayload.serviceName="cloudbuild.googleapis.com"
           protoPayload.methodName=~"(UpdateBuildTrigger|DeleteBuildTrigger)$"

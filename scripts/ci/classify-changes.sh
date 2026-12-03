@@ -3,18 +3,18 @@
 # app, then `full-stack`, the production image's job with the editor's E2E against the
 # real API, which runs when the editor or the API can be affected (CHO-061, CHO-070), then
 # `image-deps`, whether that job scans the images with Trivy (CHO-070 S4), then `infra`,
-# the Infrastructure job's checks of infra/ (STY-125 S2); ci.yml's changes job runs it. With --all, every app's jobs run (a push to main, a manual run).
-# Otherwise it reads a pull request's changed paths on stdin, one per line, and fails
-# closed: a path it cannot place in documentation, the agents' configuration, one app's
-# directory or the API's generated package runs every app's jobs, the root's
-# configuration, the lockfile and the workflows included (STY-087 S5, STY-088 S4, STY-090
-# S10, STY-092 S8, CHO-062). `image-deps` fails closed too: it is false only for
-# documentation, the agents' configuration and paths under apps/ and packages/api-types/
-# other than an image's Dockerfile, ignore file, manifest, lockfile or Python version, so
-# source an image copies leaves it false, the dependency audit's to scan after merge; any
-# other path, the default branch's included, sets it, and so `full-stack`. `infra` is set
-# by infra/ and the hosting runbook alone, which run no app's jobs, and by the default
-# branch.
+# the Infrastructure job's checks of infra/ (STY-125 S2); ci.yml's changes job runs it.
+# With --all, every job runs (a push to main, a manual run). Otherwise it reads a pull
+# request's changed paths on stdin, one per line, and fails closed: a path it cannot place
+# in documentation, the agents' configuration, one app's directory or the API's generated
+# package runs every app's jobs, the root's configuration, the lockfile and the workflows
+# included (STY-087 S5, STY-088 S4, STY-090 S10, STY-092 S8, CHO-062). `image-deps` fails
+# closed too: it is false only for documentation, the agents' configuration and paths
+# under apps/ and packages/api-types/ other than an image's Dockerfile, ignore file,
+# manifest, lockfile or Python version, so source an image copies leaves it false, the
+# dependency audit's to scan after merge; any other path, the default branch's included,
+# sets it, and so `full-stack`. `infra` is set by infra/ and the hosting runbook alone,
+# which run no app's jobs, and by the default branch.
 set -euo pipefail
 
 if [ "${1:-}" = "--all" ]; then

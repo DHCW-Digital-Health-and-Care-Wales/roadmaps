@@ -34,7 +34,8 @@ const PLACEHOLDERS = [
   /^noreply@/i,
   // Service accounts and agents of the test fixtures' invented projects.
   /@(p|example-project)\.iam\.gserviceaccount\.com$/i,
-  /^service-(0|123|999)@gcp-sa-[a-z-]+\.iam\.gserviceaccount\.com$/i,
+  /^service-(0|123|999)@(gcp-sa-[a-z-]+|serverless-robot-prod)\.iam\.gserviceaccount\.com$/i,
+  /^123@cloudservices\.gserviceaccount\.com$/i,
   // The test fixtures' people.
   /^(developer|developers|operator|operators|outsider|anyone)@wales\.nhs\.uk$/i,
   // A database URL's login on the loopback sidecar.
@@ -87,7 +88,7 @@ describe("the identifier check", () => {
     ["a personal email elsewhere", "contact someone.else@gmail.com"],
     [
       "a service account in a real project",
-      "dev-runtime@dhcw-roadmaps-dev.iam.gserviceaccount.com",
+      "dev-runtime@acme-widgets-dev.iam.gserviceaccount.com",
     ],
     [
       "a real project's service agent",

@@ -31,7 +31,8 @@ resource "google_storage_bucket_iam_member" "dev_state" {
   depends_on = [google_service_account.this]
 }
 
-# The config bucket: named people write it; infra-apply and policy-check only read it.
+# The config bucket: named people write it; infra-apply and policy-check only read
+# `dev`'s variables file, never the bootstrap's (STY-119 D17).
 resource "google_storage_bucket_iam_member" "config_writer" {
   for_each = toset(var.config_writers)
 
@@ -46,6 +47,11 @@ resource "google_storage_bucket_iam_member" "config_reader" {
   bucket = google_storage_bucket.this["config"].name
   role   = "roles/storage.objectViewer"
   member = local.sa_member[each.value]
+
+  condition {
+    title      = "dev-variables-only"
+    expression = "resource.name == \"projects/_/buckets/${local.buckets.config}/objects/${local.dev_variables_object}\""
+  }
 
   depends_on = [google_service_account.this]
 }

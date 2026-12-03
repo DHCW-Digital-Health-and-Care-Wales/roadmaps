@@ -1,11 +1,13 @@
 # Every image a Cloud Build config here or infra/bootstrap/policy-check/ runs as a step,
-# and the stock images infra/envs/dev/containers.json pulls through Artifact Registry,
+# and the stock PostgreSQL infra/envs/dev/containers.json pulls through Artifact Registry,
 # each by versioned tag and digest, so Dependabot's docker-compose ecosystem refreshes
 # them (.github/dependabot.yml, a week's cooldown; STY-119 D31). Nothing runs this file.
 # build/infra-step-images.test.ts fails unless each image here appears verbatim where it
 # is used and each one used appears here: a bump changes both in the same pull request.
 # A bump to policy-check's image takes effect only when an operator next applies
-# infra/bootstrap/ (docs/operations/google-cloud-hosting.md).
+# infra/bootstrap/ (docs/operations/google-cloud-hosting.md). The placeholder is left out:
+# `deploy-dev` knows `dev` was never deployed by its exact digest, so a bump after the
+# first apply would stop every deploy until the first.
 services:
   gcloud:
     image: gcr.io/google.com/cloudsdktool/google-cloud-cli:594.0.0-slim@sha256:6795669175125b3556f19ebd3ba4ff2d1ae01d51b72af920c4573c372a52ef2d
@@ -15,5 +17,3 @@ services:
     image: gcr.io/cloud-builders/docker:29@sha256:7ba597a11d6949079edc340293a228c604aaec837f718189328d3c9fdf9cbca7
   dev-postgres:
     image: postgres:18@sha256:f5cbc081c25690710f3fc6f4c61a7565382bae01ca0d0f2028a53d7926b85a20
-  dev-placeholder:
-    image: python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e

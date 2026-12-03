@@ -9,7 +9,11 @@ permission that bootstrap did not declare, any grant to allUsers or
 allAuthenticatedUsers, and any policy it cannot read. Ancestor folder and organisation
 grants are DHCW's organisation administrators' to check, out of band (STY-119 D32).
 
-    policy_check.py --expected expected.json [--infra-build <id> --commit <sha>]
+    INFRA_BUILD_ID=<id> CHECKED_COMMIT=<sha> policy_check.py --expected expected.json
+
+The two variables name the infra-apply build that woke the check and its commit, both
+empty for a scheduled run; anyone who can start a build can choose them, so they are
+validated before any use.
 
 Standard library only: it runs on the gcloud image's bundled Python, and its unit tests
 (infra/tests/test_policy_check.py) on any Python 3.12 or later.
@@ -19,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -43,19 +48,30 @@ WATCHED = frozenset(
 )
 PUBLIC = frozenset({"allUsers", "allAuthenticatedUsers"})
 SIGN_IN_SETTING = re.compile(r"^ROADMAPS_(GOOGLE|ENTRA)_")
-LOOPBACK_DATABASE = re.compile(r"^[a-z0-9+]+://[^@/]+@127\.0\.0\.1(:[0-9]+)?/")
-TERMINAL = frozenset({"SUCCESS", "FAILURE", "INTERNAL_ERROR", "TIMEOUT", "CANCELLED", "EXPIRED"})
+# No query: libpq's `host` or `hostaddr` parameter would name another server.
+LOOPBACK_DATABASE = re.compile(r"^[a-z0-9+]+://[^@/]+@127\.0\.0\.1(:[0-9]+)?/[^?]*$")
+# Who IAP may admit: individual NHS Wales accounts alone (STY-119 D8, D12).
+IAP_MEMBER = re.compile(r"^user:[A-Za-z0-9._%+-]+@wales\.nhs\.uk$")
+BUILD_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+COMMIT = re.compile(r"^[0-9a-f]{40}$")
 
 Policy = Mapping[str, Any]
 # (method, url, JSON body or None) -> the decoded answer, or None when it is not 200.
 Fetch = Callable[[str, str, Any], Any]
 
 
+# Google's own service agents' domains: `gcp-sa-<service>`, and the older names of the
+# agents a project already holds (Cloud Run's, Container Registry's, Compute's). A
+# user-managed account's domain is its project's ID, so an account named
+# `service-<number>` in another project matches none of these.
+SERVICE_AGENT_DOMAINS = r"(gcp-sa-[a-z0-9-]+|serverless-robot-prod|containerregistry|compute-system)"
+
+
 def is_service_agent(member: str, project_number: str) -> bool:
     """Google's own agents for this project, which hold their roles by design."""
     return bool(
         re.fullmatch(
-            rf"serviceAccount:service-{project_number}@gcp-sa-[a-z0-9-]+\.iam\.gserviceaccount\.com",
+            rf"serviceAccount:service-{project_number}@{SERVICE_AGENT_DOMAINS}\.iam\.gserviceaccount\.com",
             member,
         )
     ) or member == f"serviceAccount:{project_number}@cloudservices.gserviceaccount.com"
@@ -147,6 +163,8 @@ def evaluate(observed: Mapping[str, Any], expected: Mapping[str, Any]) -> list[s
     iap_members = observed.get("iap_members")
     if iap_members is None:
         return ["cannot read the IAP accessors from the dev variables file"]
+    if not all(isinstance(m, str) and IAP_MEMBER.match(m) for m in iap_members):
+        return ["the dev variables file lists an IAP accessor who is not an individual wales.nhs.uk account"]
     allowed["iap_service"] = [
         *allowed["iap_service"],
         *({"role": "roles/iap.httpsResourceAccessor", "member": m} for m in iap_members),
@@ -163,6 +181,8 @@ def check_infra_apply(fetch: Fetch, expected: Mapping[str, Any], build_id: str, 
 
     The Pub/Sub message is only a wake-up: its build is read again from Cloud Build.
     """
+    if not BUILD_ID.match(build_id) or not COMMIT.match(commit):
+        return ["the wake-up message names a malformed build ID or commit"]
     base = f"https://cloudbuild.googleapis.com/v1/projects/{expected['project']}/locations/{expected['region']}"
     trigger = fetch("GET", f"{base}/triggers/{expected['infra_apply']['trigger']}", None)
     build = fetch("GET", f"{base}/builds/{urllib.parse.quote(build_id, safe='')}", None)
@@ -175,7 +195,7 @@ def check_infra_apply(fetch: Fetch, expected: Mapping[str, Any], build_id: str, 
         violations.append(f"build {build_id} did not run as dev-infra-apply")
     if build.get("substitutions", {}).get("COMMIT_SHA") != commit:
         violations.append(f"build {build_id} did not apply {commit}")
-    if build.get("status") not in TERMINAL:
+    if build.get("status") not in expected["terminal_statuses"]:
         violations.append(f"build {build_id} has not finished")
     return violations
 
@@ -256,9 +276,9 @@ def http_fetch(token: str) -> Fetch:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--expected", required=True)
-    parser.add_argument("--infra-build", default="")
-    parser.add_argument("--commit", default="")
     args = parser.parse_args(argv)
+    infra_build = os.environ.get("INFRA_BUILD_ID", "")
+    commit = os.environ.get("CHECKED_COMMIT", "")
     with open(args.expected, encoding="utf-8") as file:
         expected = json.load(file)
 
@@ -268,8 +288,8 @@ def main(argv: list[str] | None = None) -> int:
     fetch = http_fetch(token)
 
     violations = []
-    if args.infra_build:
-        violations += check_infra_apply(fetch, expected, args.infra_build, args.commit)
+    if infra_build or commit:
+        violations += check_infra_apply(fetch, expected, infra_build, commit)
     violations += evaluate(gather(fetch, expected), expected)
     for violation in violations:
         print(f"policy-check: FAIL: {violation}")

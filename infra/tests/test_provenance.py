@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from dataclasses import replace
 
-import support  # noqa: F401 - puts the scripts on the path
+import support  # puts the scripts on the path
 from provenance import Expectation, PinnedKey, ProvenanceError, pae, verify
 
 REPOSITORY = "git+https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps"

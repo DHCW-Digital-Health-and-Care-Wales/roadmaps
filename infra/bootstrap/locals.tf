@@ -3,6 +3,9 @@ locals {
   github_repository = "roadmaps"
   connected         = var.github_app_installation_id != ""
 
+  # The pipeline's trigger names, accounts and configs, which deploy-dev reads too.
+  pipeline = jsondecode(file("${path.module}/../cloudbuild/pipeline.json"))
+
   cloud_build_agent = "serviceAccount:service-${var.project_number}@gcp-sa-cloudbuild.iam.gserviceaccount.com"
 
   # Bucket names derive from the project's ID, so none is committed.
@@ -11,6 +14,10 @@ locals {
     dev-state       = "${var.project_id}-dev-state"
     config          = "${var.project_id}-config"
   }
+
+  # The `dev` stack's private variables file in the config bucket, which infra-apply
+  # applies and policy-check reads IAP's accessors from.
+  dev_variables_object = "dev.tfvars.json"
 
   # The six user-managed service accounts (STY-119 D26), and every project-level role
   # each holds. dev-infra-apply holds no role that administers IAM, service accounts,

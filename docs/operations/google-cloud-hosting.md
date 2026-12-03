@@ -125,7 +125,7 @@ Terraform cannot make these; each project needs them first:
    `constraints/iam.disableServiceAccountKeyCreation` and UK-only
    `constraints/gcp.resourceLocations` on the project, whatever it inherits. Check each
    with `gcloud org-policies describe <constraint> --project=$PROJECT_ID --effective`.
-   Both stacks and `policy-check` read the same three
+   The `dev` stack and `policy-check` read the same three
    ([`infra/org-policies.json`](../../infra/org-policies.json)) and refuse to go on while
    one is not enforced.
 
@@ -152,6 +152,7 @@ Terraform cannot make these; each project needs them first:
    terraform -chdir=infra/bootstrap apply -var-file="$vars"
    gcloud storage cp "$vars" "gs://$PROJECT_ID-config/bootstrap.tfvars.json"
    rm -r "$(dirname "$vars")"
+   gcloud auth application-default revoke   # leave no owner's credential on the host
    ```
 
    It enables the APIs; creates the `dev` state and config buckets; the six service
@@ -161,7 +162,8 @@ Terraform cannot make these; each project needs them first:
    Manager, Cloud Build and Cloud Storage; the token's empty secret, readable by Cloud
    Build's service agent alone; `policy-check`, its schedule, and the five guard alerts.
    `dev-infra-apply` holds no role over IAM, service accounts, connections or deny
-   policies (`STY-119` D26). Every later bootstrap apply starts by copying the variables
+   policies (`STY-119` D26). `policy-check`'s schedule stays paused until step 8. Every
+   later bootstrap apply starts by copying the variables
    file back from the config bucket into a private temporary directory. _Awaiting
    `STY-126`._
 
@@ -217,7 +219,11 @@ Terraform cannot make these; each project needs them first:
    accounts, `STY-119` D12) to `gs://$PROJECT_ID-config/dev.tfvars.json`. The next push
    to `main` runs `infra-apply`, which creates the repositories, `dev` on the
    [placeholder](../../infra/envs/dev/README.md) and its triggers; `policy-check` follows
-   it. `deploy-dev` then fails closed until `STY-126` pins the provenance verifying key in
+   it. Once it has, set `dev_applied` in `bootstrap.tfvars.json` and apply the bootstrap
+   again, which starts `policy-check`'s schedule: until `dev` exists every scheduled
+   check would fail and alert. Merge no bump of `containers.json`'s placeholder digest
+   before the first deploy, which knows a never-deployed `dev` by it. `deploy-dev` then
+   fails closed until `STY-126` pins the provenance verifying key in
    [`infra/cloudbuild/provenance-key.json`](../../infra/cloudbuild/provenance-key.json),
    taken from Cloud KMS by its resource name in Google's `verified-builder` project, never
    from an envelope. _Awaiting `STY-126`._

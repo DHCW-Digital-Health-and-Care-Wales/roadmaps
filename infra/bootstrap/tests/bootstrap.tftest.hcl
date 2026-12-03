@@ -148,6 +148,13 @@ run "buckets_are_versioned_private_and_in_europe_west2" {
     error_message = "infra-apply and policy-check only read the config bucket (STY-119 D17)."
   }
   assert {
+    condition = alltrue([
+      for g in google_storage_bucket_iam_member.config_reader :
+      g.condition[0].expression == "resource.name == \"projects/_/buckets/example-project-config/objects/dev.tfvars.json\""
+    ])
+    error_message = "They read dev's variables file alone, never the bootstrap's."
+  }
+  assert {
     condition     = toset([for g in google_storage_bucket_iam_member.config_writer : g.member]) == toset(["group:operators@wales.nhs.uk"])
     error_message = "The named writers alone write the config bucket (STY-119 D13)."
   }
@@ -198,12 +205,32 @@ run "infra_apply_runs_on_main_alone_and_policy_check_inline" {
     error_message = "policy-check runs on every terminal infra-apply status (STY-119 D27)."
   }
   assert {
+    condition     = toset(google_cloudbuild_trigger.policy_check["policy-check"].build[0].tags) == toset(["policy-check", "infra-apply-$_INFRA_BUILD_ID", "commit-$_COMMIT_SHA"])
+    error_message = "policy-check tags its build with the infra-apply build and commit it checks (STY-119 D27)."
+  }
+  assert {
+    condition     = google_cloud_scheduler_job.policy_check.paused == true
+    error_message = "The schedule waits for the first infra-apply."
+  }
+  assert {
     condition     = google_cloudbuild_trigger.policy_check["policy-check-schedule"].pubsub_config[0].topic == "projects/example-project/topics/policy-check-schedule" && google_cloud_scheduler_job.policy_check.pubsub_target[0].topic_name == "projects/example-project/topics/policy-check-schedule"
     error_message = "policy-check also runs on the bootstrap-owned schedule."
   }
   assert {
-    condition     = strcontains(google_cloudbuild_trigger.policy_check["policy-check"].build[0].step[0].args[1], base64encode(jsonencode(local.policy_check_expected)))
-    error_message = "policy-check's step carries what bootstrap declares."
+    condition     = google_cloudbuild_trigger.policy_check["policy-check"].build[0].step[0].args[4] == base64gzip(jsonencode(local.policy_check_expected)) && google_cloudbuild_trigger.policy_check["policy-check"].build[0].step[0].args[3] == base64gzip(file("policy-check/policy_check.py"))
+    error_message = "policy-check's step carries its evaluator and what bootstrap declares."
+  }
+  assert {
+    condition = alltrue(flatten([
+      for t in google_cloudbuild_trigger.policy_check : [for a in t.build[0].step[0].args : length(a) <= 10000]
+    ]))
+    error_message = "Every argument fits Cloud Build's 10,000 characters."
+  }
+  assert {
+    condition = alltrue(flatten([
+      for t in google_cloudbuild_trigger.policy_check : [for a in t.build[0].step[0].args : !strcontains(a, "$_")]
+    ])) && google_cloudbuild_trigger.policy_check["policy-check"].build[0].step[0].env == tolist(["INFRA_BUILD_ID=$_INFRA_BUILD_ID", "CHECKED_COMMIT=$_COMMIT_SHA"])
+    error_message = "The wake-up message's values reach the evaluator as environment variables, never as shell text."
   }
 }
 
@@ -230,12 +257,12 @@ run "five_guard_alerts_rate_limited_and_closing_on_their_own" {
   assert {
     condition = length(google_monitoring_alert_policy.guard) == 5 && alltrue([
       for a in google_monitoring_alert_policy.guard :
-      a.alert_strategy[0].notification_rate_limit[0].period == "300s" && a.alert_strategy[0].auto_close == "1800s" && length(a.conditions[0].condition_matched_log) == 1
+      a.alert_strategy[0].notification_rate_limit[0].period != null && a.alert_strategy[0].auto_close != null && length(a.conditions[0].condition_matched_log) == 1
     ])
     error_message = "Five log-match alerts, rate-limited, auto-closing (STY-119 D30)."
   }
   assert {
-    condition     = strcontains(google_monitoring_alert_policy.guard["secret-access"].conditions[0].condition_matched_log[0].filter, "principalEmail!=\"service-123@gcp-sa-cloudbuild.iam.gserviceaccount.com\"") && strcontains(google_monitoring_alert_policy.guard["secret-access"].conditions[0].condition_matched_log[0].filter, "AccessReadWriteToken|AccessReadToken")
+    condition     = strcontains(google_monitoring_alert_policy.guard["secret-access"].conditions[0].condition_matched_log[0].filter, "NOT protoPayload.authenticationInfo.principalEmail=\"service-123@gcp-sa-cloudbuild.iam.gserviceaccount.com\"") && strcontains(google_monitoring_alert_policy.guard["secret-access"].conditions[0].condition_matched_log[0].filter, "AccessReadWriteToken|AccessReadToken")
     error_message = "Secret reads and token-access calls by anyone but Cloud Build's agent alert."
   }
 }

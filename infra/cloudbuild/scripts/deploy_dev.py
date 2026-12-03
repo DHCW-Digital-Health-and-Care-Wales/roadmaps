@@ -11,9 +11,10 @@ wake-up alone and reads everything again from the Cloud Build API:
 2. The commit `dev` runs, from the service's label: the target must be on main and
    descend from it, or `dev` must still run the pinned placeholder (first deploy).
 3. Each digest's SLSA v1.0 provenance, verified against the pinned key (provenance.py).
-4. `gcloud run services update`, only if the service is unchanged since it was read;
-   then the newest commit is read again, and deployed in turn if it moved meanwhile.
-5. The post-deploy check through IAP, with a JWT dev-app-deployer signs as itself.
+4. The update, sent with the etag of the service as it was read, so Cloud Run refuses it
+   if anything changed the service since: then everything is read again.
+5. The post-deploy check through IAP, with a JWT dev-app-deployer signs as itself, after
+   each update; then the newest commit is read again, and deployed in turn if main moved.
 
     deploy_dev.py --project <id> --project-number <number> --region <region>
 
@@ -41,26 +42,28 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "scripts" / "container"))
 
-from dev_stack_checks import BLOCKED  # noqa: E402 - STY-124's paths, one list for both checks
-from provenance import Expectation, PinnedKey, ProvenanceError, verify  # noqa: E402
+# Imported after the path is set: STY-124's blocked paths, one list for both checks.
+from dev_stack_checks import BLOCKED
+from provenance import Expectation, PinnedKey, ProvenanceError, verify
 
 GITHUB = "https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps.git"
 PROVENANCE_REPOSITORY = "git+https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps"
-SERVICE = "roadmaps"
 COMMIT_LABEL = "roadmaps-commit"
 CONTAINERS = ROOT / "infra" / "envs" / "dev" / "containers.json"
 PINNED_KEY = ROOT / "infra" / "cloudbuild" / "provenance-key.json"
 
+# The pipeline's names, which the Terraform that makes the triggers reads too.
+PIPELINE = json.loads((ROOT / "infra" / "cloudbuild" / "pipeline.json").read_text(encoding="utf-8"))
+SERVICE = PIPELINE["service"]
+TERMINAL = frozenset(PIPELINE["terminal_statuses"])
 # Each upstream trigger, the service account it runs as and its repo-tracked config.
 REPO_TRIGGERS = {
-    "infra-apply": ("dev-infra-apply", "infra/cloudbuild/infra-apply.yaml"),
-    "build-prod": ("dev-prod-builder", "infra/cloudbuild/build-prod.yaml"),
-    "build-dev-tools": ("dev-tools-builder", "infra/cloudbuild/build-dev-tools.yaml"),
+    name: (PIPELINE["triggers"][name]["service_account"], PIPELINE["triggers"][name]["config"])
+    for name in ("infra-apply", "build-prod", "build-dev-tools")
 }
 POLICY_TRIGGERS = ("policy-check", "policy-check-schedule")
-POLICY_CHECKER = "dev-policy-checker"
+POLICY_CHECKER = PIPELINE["triggers"]["policy-check"]["service_account"]
 IMAGES = {"prod": ("build-prod", "roadmaps", "roadmaps"), "tools": ("build-dev-tools", "roadmaps-dev-tools", "roadmaps-dev-tools")}
-TERMINAL = frozenset({"SUCCESS", "FAILURE", "INTERNAL_ERROR", "TIMEOUT", "CANCELLED", "EXPIRED"})
 MAX_ROUNDS = 3
 
 Build = Mapping[str, Any]
@@ -72,6 +75,10 @@ class NotReady(Exception):
 
 class Refused(Exception):
     """deploy-dev refuses to deploy: `dev` stays as it is, and the build fails."""
+
+
+class Conflict(Exception):
+    """The service changed since it was read, so Cloud Run refused the update."""
 
 
 @dataclass(frozen=True)
@@ -200,6 +207,8 @@ class Deployed:
     commit: str | None
     images: Mapping[str, str]
     etag: str
+    # Whether the revision the template last made is the one ready to serve.
+    ready: bool = True
 
 
 def deployed(service: Mapping[str, Any]) -> Deployed:
@@ -208,6 +217,7 @@ def deployed(service: Mapping[str, Any]) -> Deployed:
         commit=service.get("labels", {}).get(COMMIT_LABEL),
         images={c.get("name"): c.get("image", "") for c in containers},
         etag=str(service.get("etag", "")),
+        ready=service.get("latestReadyRevision") == service.get("latestCreatedRevision"),
     )
 
 
@@ -218,6 +228,8 @@ def wanted_images(target: Target, context: Context, containers: Mapping[str, Any
 def gate(target: Target, current: Deployed, wanted: Mapping[str, str], placeholder: str, is_ancestor: Callable[[str, str], bool]) -> bool:
     """Whether to deploy: False when `dev` already runs the target; Refused when it may not."""
     if current.commit == target.commit and all(current.images.get(n) == ref for n, ref in wanted.items()):
+        if not current.ready:
+            raise Refused(f"dev's revision for {target.commit} never became ready; it serves an older one")
         return False
     if not is_ancestor(target.commit, "main"):
         raise Refused(f"{target.commit} is not on main")
@@ -230,16 +242,62 @@ def gate(target: Target, current: Deployed, wanted: Mapping[str, str], placehold
     return True
 
 
-def update_command(target: Target, context: Context, containers: Mapping[str, Any]) -> list[str]:
-    command = ["gcloud", "run", "services", "update", SERVICE, f"--project={context.project}", f"--region={context.region}"]
-    for name, spec in containers["deployed"].items():
-        command += [
-            f"--container={name}",
-            f"--image={target.ref(context, spec['image'])}",
-            f"--command={','.join(spec['command'])}",
-            f"--args={','.join(spec['args'])}",
-        ]
-    return [*command, f"--update-labels={COMMIT_LABEL}={target.commit}"]
+def updated_service(service: Mapping[str, Any], target: Target, context: Context, containers: Mapping[str, Any]) -> dict[str, Any]:
+    """The service as read, with each application container's verified image, command and
+    arguments from containers.json and the commit's label, and the etag it was read with.
+    Everything Terraform set stays as it was read."""
+    body = json.loads(json.dumps(service))
+    # A revision named in the template would be named twice; Cloud Run names the new one.
+    body.get("template", {}).pop("revision", None)
+    for container in body.get("template", {}).get("containers", []):
+        spec = containers["deployed"].get(container.get("name"))
+        if spec:
+            container.update(image=target.ref(context, spec["image"]), command=spec["command"], args=spec["args"])
+    body.setdefault("labels", {})[COMMIT_LABEL] = target.commit
+    return body
+
+
+def deploy(
+    context: Context,
+    containers: Mapping[str, Any],
+    *,
+    read_builds: Callable[[], Mapping[str, Sequence[Build]]],
+    read_service: Callable[[], Mapping[str, Any]],
+    verify_images: Callable[[Target], None],
+    update: Callable[[Mapping[str, Any]], None],
+    is_ancestor: Callable[[str, str], bool],
+    check: Callable[[], list[str]],
+) -> int:
+    """Deploys main's newest ready commit, checking `dev` after each update; Refused
+    propagates. Returns the build's exit status."""
+    for _ in range(MAX_ROUNDS):
+        try:
+            target = choose(read_builds(), context)
+        except NotReady as reason:
+            print(f"deploy-dev: nothing to deploy: {reason}")
+            return 0
+        service = read_service()
+        wanted = wanted_images(target, context, containers)
+        if not gate(target, deployed(service), wanted, containers["placeholder"], is_ancestor):
+            print(f"deploy-dev: dev already runs {target.commit}")
+            return 0
+        verify_images(target)
+        try:
+            update(updated_service(service, target, context, containers))
+        except Conflict:
+            print("deploy-dev: dev changed since it was read; reading everything again")
+            continue
+        after = deployed(read_service())
+        if after.commit != target.commit or any(after.images.get(n) != ref for n, ref in wanted.items()):
+            raise Refused(f"dev does not run {target.commit} after its update")
+        print(f"deploy-dev: deployed {target.commit}")
+        problems = check()
+        for problem in problems:
+            print(f"deploy-dev: post-deploy check FAILED: {problem}", file=sys.stderr)
+        if problems:
+            return 1
+        print("deploy-dev: the post-deploy check through IAP passed")
+    raise Refused(f"dev or main moved {MAX_ROUNDS} times while deploy-dev deployed")
 
 
 # The post-deploy check (STY-119 D28) ------------------------------------------------
@@ -332,8 +390,27 @@ def read_builds(google: Google, context: Context) -> dict[str, list[Build]]:
     return builds
 
 
-def read_service(google: Google, context: Context) -> Mapping[str, Any]:
-    return google.call("GET", f"https://run.googleapis.com/v2/projects/{context.project}/locations/{context.region}/services/{SERVICE}")
+def service_url(context: Context) -> str:
+    return f"https://run.googleapis.com/v2/projects/{context.project}/locations/{context.region}/services/{SERVICE}"
+
+
+def update_service(google: Google, context: Context, body: Mapping[str, Any]) -> None:
+    """Cloud Run v2's update, refused when the body's etag is not the service's own; waits
+    for the new revision."""
+    try:
+        operation = google.call("PATCH", service_url(context), body)
+    except urllib.error.HTTPError as error:
+        if error.code in (409, 412):
+            raise Conflict from None
+        raise
+    deadline = time.monotonic() + 900
+    while not operation.get("done"):
+        if time.monotonic() > deadline:
+            raise Refused(f"the update {operation.get('name')} did not finish in 15 minutes")
+        time.sleep(5)
+        operation = google.call("GET", f"https://run.googleapis.com/v2/{operation['name']}")
+    if "error" in operation:
+        raise Refused(f"the update failed: {operation['error']}")
 
 
 def git_is_ancestor() -> Callable[[str, str], bool]:
@@ -410,42 +487,19 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         check_triggers(context)
-        is_ancestor = git_is_ancestor()
-        deployed_any = False
-        for _ in range(MAX_ROUNDS):
-            target = choose(read_builds(google, context), context)
-            service = read_service(google, context)
-            wanted = wanted_images(target, context, containers)
-            if not gate(target, deployed(service), wanted, containers["placeholder"], is_ancestor):
-                print(f"deploy-dev: dev already runs {target.commit}")
-                break
-            verify_images(target, context, key)
-            if deployed(read_service(google, context)).etag != deployed(service).etag:
-                raise NotReady("dev changed while deploy-dev verified; a later run deploys")
-            subprocess.run(update_command(target, context, containers), check=True)
-            after = deployed(read_service(google, context))
-            if after.commit != target.commit or any(after.images.get(n) != ref for n, ref in wanted.items()):
-                raise Refused(f"dev does not run {target.commit} after its update")
-            print(f"deploy-dev: deployed {target.commit}")
-            deployed_any = True
-        else:
-            raise Refused(f"main moved {MAX_ROUNDS} times while deploy-dev deployed")
-    except NotReady as reason:
-        print(f"deploy-dev: nothing to deploy: {reason}")
-        return 0
+        return deploy(
+            context,
+            containers,
+            read_builds=lambda: read_builds(google, context),
+            read_service=lambda: google.call("GET", service_url(context)),
+            verify_images=lambda target: verify_images(target, context, key),
+            update=lambda body: update_service(google, context, body),
+            is_ancestor=git_is_ancestor(),
+            check=lambda: smoke(context.origin, sign_jwt(google, context, context.origin), http_request),
+        )
     except Refused as reason:
         print(f"deploy-dev: REFUSED: {reason}", file=sys.stderr)
         return 1
-
-    if deployed_any:
-        problems = smoke(context.origin, sign_jwt(google, context, context.origin), http_request)
-        for problem in problems:
-            print(f"deploy-dev: post-deploy check FAILED: {problem}", file=sys.stderr)
-        if problems:
-            return 1
-        print("deploy-dev: the post-deploy check through IAP passed")
-    return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

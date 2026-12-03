@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { parse } from "yaml"
 
-import { ROOT } from "./markdown-helpers.ts"
+import { listRepositoryFiles, ROOT } from "./markdown-helpers.ts"
 
 /**
  * Every image the Cloud Build pipeline runs is pinned by versioned tag and digest in
@@ -48,14 +48,13 @@ const stepImages = CONFIGS.flatMap((path) =>
     image: step.name,
   })),
 )
+// The placeholder stays out: deploy-dev knows a never-deployed dev by its exact digest.
 const containers = JSON.parse(read("infra/envs/dev/containers.json")) as {
   postgres: string
-  placeholder: string
 }
 const used = [
   ...stepImages,
   { path: "infra/envs/dev/containers.json", image: containers.postgres },
-  { path: "infra/envs/dev/containers.json", image: containers.placeholder },
 ]
 
 const pinned = (name: string, path: string): string => {
@@ -102,6 +101,11 @@ describe("the Cloud Build pipeline's images", () => {
 describe("the infrastructure tools' versions", () => {
   const terraform = pinned("TERRAFORM_VERSION", "scripts/ci/pinned-tools.sh")
 
+  /** Every stack and module: each directory with a versions.tf, as infra/ci/verify.sh finds them. */
+  const terraformDirs = listRepositoryFiles("infra")
+    .filter((path) => path.endsWith("/versions.tf"))
+    .map((path) => path.slice(0, -"/versions.tf".length))
+
   it("runs one Terraform in infra-apply and CI, and each stack requires at least it", () => {
     expect(
       listed.filter((image) => image.startsWith("hashicorp/terraform:")),
@@ -110,16 +114,24 @@ describe("the infrastructure tools' versions", () => {
         new RegExp(`^hashicorp/terraform:${terraform.replaceAll(".", "\\.")}@`),
       ),
     ])
-    for (const dir of [
-      "infra/bootstrap",
-      "infra/envs/dev",
-      "infra/modules/artifact-registry",
-      "infra/modules/cloud-run-service",
-    ]) {
+    expect(terraformDirs).toContain("infra/envs/dev")
+    for (const dir of terraformDirs) {
       expect(read(`${dir}/versions.tf`), dir).toContain(
         `required_version = ">= ${terraform}, < 2.0.0"`,
       )
     }
+  })
+
+  it("has Dependabot refresh every stack's and module's providers", () => {
+    const dependabot = parse(read(".github/dependabot.yml")) as {
+      updates: { "package-ecosystem": string; directories?: string[] }[]
+    }
+    const terraformUpdate = dependabot.updates.find(
+      (update) => update["package-ecosystem"] === "terraform",
+    )
+    expect(new Set(terraformUpdate?.directories)).toEqual(
+      new Set(terraformDirs.map((dir) => `/${dir}`)),
+    )
   })
 
   it("lints with the Google ruleset CI installs", () => {

@@ -10,7 +10,8 @@
 # until their date; Trivy's default scanners run, its vulnerabilities and secrets. Its
 # database comes fresh from Aqua's official mirrors, in Trivy's own default order, named
 # here so a later Trivy cannot change them: never from a cache or a skipped update, so a
-# scan is never staler than the database (CHO-070 D3). Every image is scanned, and the scan fails if any failed.
+# scan is never staler than the database (CHO-070 D3). Every image is scanned, and the
+# scan fails if any failed.
 set -euo pipefail
 
 if [ "$#" -eq 0 ]; then

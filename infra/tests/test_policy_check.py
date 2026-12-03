@@ -8,7 +8,7 @@ import copy
 import unittest
 from typing import Any
 
-import support  # noqa: F401 - puts the scripts on the path
+import support  # puts the scripts on the path
 from policy_check import WATCHED, check_infra_apply, evaluate, gather
 
 PN = "123"
@@ -32,6 +32,7 @@ EXPECTED: dict[str, Any] = {
         "locations": {"constraint": "gcp.resourceLocations", "allowed": ["in:europe-west2-locations", "europe-west2"]},
     },
     "infra_apply": {"trigger": "infra-apply", "service_account": "dev-infra-apply@p.iam.gserviceaccount.com"},
+    "terminal_statuses": ["SUCCESS", "FAILURE", "INTERNAL_ERROR", "TIMEOUT", "CANCELLED", "EXPIRED"],
     "service_accounts": [RUNTIME, "dev-app-deployer@p.iam.gserviceaccount.com"],
     "allowed": {
         "project": [{"role": "roles/run.admin", "member": INFRA}, {"role": "roles/owner", "member": OPERATOR}],
@@ -56,6 +57,8 @@ ROLE_PERMISSIONS: dict[str, list[str] | None] = {
     "roles/iam.serviceAccountUser": ["iam.serviceAccounts.actAs"],
     "roles/iam.serviceAccountTokenCreator": ["iam.serviceAccounts.signJwt", "iam.serviceAccounts.getAccessToken"],
     "roles/run.serviceAgent": ["iam.serviceAccounts.actAs", "run.routes.invoke"],
+    "roles/cloudbuild.serviceAgent": ["iam.serviceAccounts.getAccessToken"],
+    "roles/editor": ["iam.serviceAccounts.actAs"],
     "roles/logging.viewer": ["logging.logEntries.list"],
     SELF_SIGN: ["iam.serviceAccounts.signJwt"],
 }
@@ -82,7 +85,9 @@ def observed() -> dict[str, Any]:
                 "bindings": [
                     binding("roles/run.admin", INFRA),
                     binding("roles/owner", OPERATOR),
-                    binding("roles/run.serviceAgent", f"serviceAccount:service-{PN}@gcp-sa-run.iam.gserviceaccount.com"),
+                    binding("roles/run.serviceAgent", f"serviceAccount:service-{PN}@serverless-robot-prod.iam.gserviceaccount.com"),
+                    binding("roles/cloudbuild.serviceAgent", f"serviceAccount:service-{PN}@gcp-sa-cloudbuild.iam.gserviceaccount.com"),
+                    binding("roles/editor", f"serviceAccount:{PN}@cloudservices.gserviceaccount.com"),
                     binding("roles/logging.viewer", "user:anyone@wales.nhs.uk"),
                 ]
             },
@@ -131,8 +136,9 @@ class EvaluateTest(unittest.TestCase):
             "actAs on a service account": (f"service_account:{RUNTIME}", binding("roles/iam.serviceAccountUser", "serviceAccount:dev-prod-builder@p.iam.gserviceaccount.com")),
             "project-level actAs": ("project", binding("roles/iam.serviceAccountUser", outsider)),
             "a declared role to another member": ("project", binding("roles/run.admin", "serviceAccount:dev-prod-builder@p.iam.gserviceaccount.com")),
-            "a service agent at an IAP level": ("iap_service", binding("roles/iap.httpsResourceAccessor", f"serviceAccount:service-{PN}@gcp-sa-run.iam.gserviceaccount.com")),
-            "another project's service agent": ("project", binding("roles/run.serviceAgent", "serviceAccount:service-999@gcp-sa-run.iam.gserviceaccount.com")),
+            "a service agent at an IAP level": ("iap_service", binding("roles/iap.httpsResourceAccessor", f"serviceAccount:service-{PN}@serverless-robot-prod.iam.gserviceaccount.com")),
+            "another project's service agent": ("project", binding("roles/run.serviceAgent", "serviceAccount:service-999@serverless-robot-prod.iam.gserviceaccount.com")),
+            "an account posing as a service agent in another project": ("project", binding("roles/run.serviceAgent", f"serviceAccount:service-{PN}@example-project.iam.gserviceaccount.com")),
         }
         for case, (resource, extra) in cases.items():
             with self.subTest(case=case):
@@ -178,6 +184,13 @@ class EvaluateTest(unittest.TestCase):
         state["iap_members"] = None
         self.assertEqual(evaluate(state, EXPECTED), ["cannot read the IAP accessors from the dev variables file"])
 
+    def test_iap_accessors_other_than_individual_nhs_wales_accounts_fail(self) -> None:
+        for member in ("domain:wales.nhs.uk", "group:developers@wales.nhs.uk", "user:someone@example.com", "allAuthenticatedUsers", 1):
+            with self.subTest(member=member):
+                state = observed()
+                state["iap_members"] = [DEVELOPER, member]
+                self.assertEqual(evaluate(state, EXPECTED), ["the dev variables file lists an IAP accessor who is not an individual wales.nhs.uk account"])
+
     def test_each_service_setting_fails(self) -> None:
         def with_env(name: str, value: str) -> dict[str, Any]:
             state = observed()
@@ -195,6 +208,8 @@ class EvaluateTest(unittest.TestCase):
             "a Google client": (with_env("ROADMAPS_GOOGLE_CLIENT_ID", "x"), "app sets the sign-in setting ROADMAPS_GOOGLE_CLIENT_ID"),
             "an Entra client": (with_env("ROADMAPS_ENTRA_CLIENT_ID", "x"), "app sets the sign-in setting ROADMAPS_ENTRA_CLIENT_ID"),
             "a database off loopback": (with_env("ROADMAPS_DATABASE_URL", "postgresql+psycopg://u:p@db.example:5432/db"), "app's ROADMAPS_DATABASE_URL is not the loopback sidecar"),
+            "a database server named in the query": (with_env("ROADMAPS_DATABASE_URL", "postgresql+psycopg://u:p@127.0.0.1:5432/db?host=db.example"), "app's ROADMAPS_DATABASE_URL is not the loopback sidecar"),
+            "a database address in the query": (with_env("ROADMAPS_DATABASE_URL", "postgresql+psycopg://u:p@127.0.0.1:5432/db?hostaddr=192.0.2.1"), "app's ROADMAPS_DATABASE_URL is not the loopback sidecar"),
             "a database named localhost": (with_env("ROADMAPS_DATABASE_URL", "postgresql+psycopg://u:p@localhost:5432/db"), "app's ROADMAPS_DATABASE_URL is not the loopback sidecar"),
             "a database from a secret": (with_env("ROADMAPS_DATABASE_URL", ""), "app's ROADMAPS_DATABASE_URL is not the loopback sidecar"),
             "the invoker check off": (with_service(invokerIamDisabled=True), "the dev service skips the invoker check"),
@@ -276,10 +291,13 @@ class GatherTest(unittest.TestCase):
         )
 
 
+BUILD_ID = "0f5e2c3a-1b2c-4d5e-8f90-a1b2c3d4e5f6"
+
+
 class InfraApplyTest(unittest.TestCase):
     BASE = "https://cloudbuild.googleapis.com/v1/projects/p/locations/europe-west2"
     BUILD = {
-        "id": "b1",
+        "id": BUILD_ID,
         "buildTriggerId": "t-infra",
         "serviceAccount": "projects/p/serviceAccounts/dev-infra-apply@p.iam.gserviceaccount.com",
         "substitutions": {"COMMIT_SHA": "a" * 40},
@@ -289,9 +307,9 @@ class InfraApplyTest(unittest.TestCase):
     def check(self, **change: object) -> list[str]:
         fetch = FakeGoogle({
             f"{self.BASE}/triggers/infra-apply": {"id": "t-infra"},
-            f"{self.BASE}/builds/b1": {**self.BUILD, **change},
+            f"{self.BASE}/builds/{BUILD_ID}": {**self.BUILD, **change},
         })
-        return check_infra_apply(fetch, EXPECTED, "b1", "a" * 40)
+        return check_infra_apply(fetch, EXPECTED, BUILD_ID, "a" * 40)
 
     def test_infra_applys_finished_build_on_the_commit_passes_whatever_its_status(self) -> None:
         self.assertEqual(self.check(), [])
@@ -305,10 +323,18 @@ class InfraApplyTest(unittest.TestCase):
         }
         for case, (change, violation) in cases.items():
             with self.subTest(case=case):
-                self.assertEqual(self.check(**change), [f"build b1 {violation}"])
+                self.assertEqual(self.check(**change), [f"build {BUILD_ID} {violation}"])
 
     def test_an_unreadable_build_fails_closed(self) -> None:
-        self.assertEqual(check_infra_apply(FakeGoogle({}), EXPECTED, "b1", "a" * 40), ["cannot read infra-apply's trigger or build b1"])
+        self.assertEqual(check_infra_apply(FakeGoogle({}), EXPECTED, BUILD_ID, "a" * 40), [f"cannot read infra-apply's trigger or build {BUILD_ID}"])
+
+    def test_a_malformed_wake_up_is_refused_before_any_read(self) -> None:
+        # Anyone who can start a build chooses the message's values.
+        for build_id, commit in (("$(id)", "a" * 40), (BUILD_ID, "$(id)"), ("../builds/x", "a" * 40), (BUILD_ID, "")):
+            with self.subTest(build_id=build_id, commit=commit):
+                fetch = FakeGoogle({})
+                self.assertEqual(check_infra_apply(fetch, EXPECTED, build_id, commit), ["the wake-up message names a malformed build ID or commit"])
+                self.assertEqual(fetch.calls, [])
 
 
 if __name__ == "__main__":

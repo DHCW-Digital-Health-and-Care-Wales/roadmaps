@@ -21,6 +21,8 @@ resource "google_cloud_scheduler_job" "policy_check" {
   name     = "policy-check"
   region   = var.region
   schedule = var.policy_check_schedule
+  # Until the first infra-apply makes `dev`, every check would fail and alert.
+  paused = !var.dev_applied
 
   pubsub_target {
     topic_name = google_pubsub_topic.policy_check_schedule.id
@@ -37,15 +39,16 @@ locals {
     project        = var.project_id
     project_number = var.project_number
     region         = var.region
-    service        = "roadmaps"
+    service        = local.pipeline.service
     config_bucket  = local.buckets.config
-    config_object  = "dev.tfvars.json"
+    config_object  = local.dev_variables_object
     org_policies   = jsondecode(file("${path.module}/../org-policies.json"))
     infra_apply = {
       trigger         = "infra-apply"
-      service_account = local.sa_email["dev-infra-apply"]
+      service_account = local.sa_email[local.pipeline.triggers.infra-apply.service_account]
     }
-    service_accounts = values(local.sa_email)
+    terminal_statuses = local.pipeline.terminal_statuses
+    service_accounts  = values(local.sa_email)
     allowed = merge(
       {
         project = concat(
@@ -71,8 +74,8 @@ locals {
   }
 
   policy_check_build = yamldecode(templatefile("${path.module}/policy-check/cloudbuild.yaml", {
-    evaluator = filebase64("${path.module}/policy-check/policy_check.py")
-    expected  = base64encode(jsonencode(local.policy_check_expected))
+    evaluator = base64gzip(file("${path.module}/policy-check/policy_check.py"))
+    expected  = base64gzip(jsonencode(local.policy_check_expected))
   }))
 
   # One trigger per wake-up: infra-apply's terminal statuses, and the schedule.
@@ -85,8 +88,8 @@ locals {
         _UPSTREAM_TRIGGER = "$(body.message.data.substitutions.TRIGGER_NAME)"
         _UPSTREAM_STATUS  = "$(body.message.data.status)"
       }
-      filter = "_UPSTREAM_TRIGGER == \"infra-apply\" && _UPSTREAM_STATUS.matches(\"^(SUCCESS|FAILURE|INTERNAL_ERROR|TIMEOUT|CANCELLED|EXPIRED)$\")"
-      tags   = ["policy-check", "infra-apply-$_INFRA_BUILD_ID"]
+      filter = "_UPSTREAM_TRIGGER == \"infra-apply\" && _UPSTREAM_STATUS.matches(\"^(${join("|", local.pipeline.terminal_statuses)})$\")"
+      tags   = ["policy-check", "infra-apply-$_INFRA_BUILD_ID", "commit-$_COMMIT_SHA"]
     }
     policy-check-schedule = {
       topic = google_pubsub_topic.policy_check_schedule.id
@@ -106,7 +109,7 @@ resource "google_cloudbuild_trigger" "policy_check" {
   name            = each.key
   location        = var.region
   description     = "Checks dev's IAM, IAP, service and organisation policies against what bootstrap declares."
-  service_account = google_service_account.this["dev-policy-checker"].id
+  service_account = google_service_account.this[local.pipeline.triggers[each.key].service_account].id
   substitutions   = each.value.substitutions
   filter          = each.value.filter
 
@@ -124,6 +127,7 @@ resource "google_cloudbuild_trigger" "policy_check" {
         id         = step.value.id
         name       = step.value.name
         entrypoint = step.value.entrypoint
+        env        = step.value.env
         args       = step.value.args
       }
     }

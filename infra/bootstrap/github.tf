@@ -66,8 +66,8 @@ resource "google_cloudbuild_trigger" "infra_apply" {
   name            = "infra-apply"
   location        = var.region
   description     = "Applies the dev stack from main."
-  service_account = google_service_account.this["dev-infra-apply"].id
-  filename        = "infra/cloudbuild/infra-apply.yaml"
+  service_account = google_service_account.this[local.pipeline.triggers.infra-apply.service_account].id
+  filename        = local.pipeline.triggers.infra-apply.config
 
   repository_event_config {
     repository = google_cloudbuildv2_repository.roadmaps[0].id

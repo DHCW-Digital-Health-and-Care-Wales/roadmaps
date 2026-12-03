@@ -31,6 +31,8 @@ variable "region" {
 variable "iap_members" {
   description = "The people IAP admits to `dev`: individual NHS Wales accounts as `user:<name>@wales.nhs.uk` (STY-119 D8, D12)."
   type        = list(string)
+  # Staff email addresses: kept out of plans and infra-apply's build logs.
+  sensitive = true
 
   validation {
     condition     = alltrue([for m in var.iap_members : can(regex("^user:[A-Za-z0-9._%+-]+@wales\\.nhs\\.uk$", m))])

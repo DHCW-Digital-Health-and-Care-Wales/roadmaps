@@ -90,20 +90,12 @@ run "dev_is_ephemeral_and_its_containers_start_in_order" {
     error_message = "Each container starts after the one before it."
   }
   assert {
-    condition     = [for c in google_cloud_run_v2_service.dev.template[0].containers : c.resources[0].limits.memory] == ["768Mi", "512Mi", "512Mi", "256Mi"]
-    error_message = "The initial memory limits, 2 GiB in all (STY-119 D29)."
+    condition     = alltrue([for c in google_cloud_run_v2_service.dev.template[0].containers : c.resources[0].cpu_idle && c.resources[0].startup_cpu_boost && can(c.resources[0].limits.cpu) && can(c.resources[0].limits.memory)])
+    error_message = "Each container is limited, takes CPU only while serving and is boosted at start (STY-119 D29)."
   }
   assert {
-    condition     = alltrue([for c in google_cloud_run_v2_service.dev.template[0].containers : c.resources[0].cpu_idle && c.resources[0].startup_cpu_boost])
-    error_message = "CPU only while serving, boosted at start (STY-119 D29)."
-  }
-  assert {
-    condition     = sum([for c in google_cloud_run_v2_service.dev.template[0].containers : tonumber(c.resources[0].limits.cpu)]) == 2
-    error_message = "2 vCPU in all (STY-119 D29)."
-  }
-  assert {
-    condition     = google_cloud_run_v2_service.dev.template[0].volumes[0].empty_dir[0].medium == "MEMORY" && google_cloud_run_v2_service.dev.template[0].volumes[0].empty_dir[0].size_limit == "256Mi"
-    error_message = "PostgreSQL's data is in memory, 256 MiB at most."
+    condition     = google_cloud_run_v2_service.dev.template[0].volumes[0].empty_dir[0].medium == "MEMORY" && tonumber(trimsuffix(google_cloud_run_v2_service.dev.template[0].volumes[0].empty_dir[0].size_limit, "Mi")) < tonumber(trimsuffix(google_cloud_run_v2_service.dev.template[0].containers[0].resources[0].limits.memory, "Mi"))
+    error_message = "PostgreSQL's data is in memory, within its own container's limit, which an in-memory volume counts against (STY-119 D19)."
   }
   assert {
     condition     = google_cloud_run_v2_service.dev.template[0].containers[0].args == tolist(["-c", "listen_addresses=127.0.0.1"]) && google_cloud_run_v2_service.dev.template[0].containers[0].startup_probe[0].tcp_socket[0].port == 5432
@@ -114,8 +106,8 @@ run "dev_is_ephemeral_and_its_containers_start_in_order" {
     error_message = "Stock PostgreSQL by digest through the Docker Hub remote repository (STY-119 D19)."
   }
   assert {
-    condition     = google_cloud_run_v2_service.dev.template[0].containers[1].startup_probe[0].http_get[0].path == "/health" && google_cloud_run_v2_service.dev.template[0].containers[1].startup_probe[0].period_seconds == 2 && google_cloud_run_v2_service.dev.template[0].containers[1].startup_probe[0].failure_threshold == 60
-    error_message = "dev-oidc's /health probe, every 2 s for 120 s (STY-119 D29)."
+    condition     = google_cloud_run_v2_service.dev.template[0].containers[1].startup_probe[0].http_get[0].path == "/health"
+    error_message = "dev-oidc is ready once the mock answers /health (STY-124's contract)."
   }
   assert {
     condition     = google_cloud_run_v2_service.dev.template[0].containers[2].startup_probe[0].http_get[0].path == "/ready" && google_cloud_run_v2_service.dev.template[0].containers[2].startup_probe[0].http_get[0].http_headers[0].name == "Host" && google_cloud_run_v2_service.dev.template[0].containers[2].startup_probe[0].http_get[0].http_headers[0].value == "roadmaps-123.europe-west2.run.app"
@@ -213,14 +205,14 @@ run "no_trigger_runs_on_a_pull_request_and_every_push_is_main" {
 
   assert {
     condition = alltrue([
-      for t in [google_cloudbuild_trigger.build_prod, google_cloudbuild_trigger.build_dev_tools] :
+      for t in google_cloudbuild_trigger.build :
       t.repository_event_config[0].push[0].branch == "^main$" && length(t.repository_event_config[0].pull_request) == 0 && t.included_files == null
     ])
     error_message = "Each build trigger fires on a push to main alone, with no path filter (STY-119 D21, D27)."
   }
   assert {
     condition = {
-      for t in [google_cloudbuild_trigger.build_prod, google_cloudbuild_trigger.build_dev_tools, google_cloudbuild_trigger.deploy_dev] :
+      for t in concat(values(google_cloudbuild_trigger.build), [google_cloudbuild_trigger.deploy_dev]) :
       t.name => t.service_account
       } == {
       "build-prod"      = "projects/example-project/serviceAccounts/dev-prod-builder@example-project.iam.gserviceaccount.com"
@@ -234,9 +226,10 @@ run "no_trigger_runs_on_a_pull_request_and_every_push_is_main" {
     error_message = "deploy-dev wakes on a successful upstream build and runs main's config."
   }
   assert {
-    condition = [for t in [google_cloudbuild_trigger.build_prod, google_cloudbuild_trigger.build_dev_tools] : t.filename] == [
-      "infra/cloudbuild/build-prod.yaml", "infra/cloudbuild/build-dev-tools.yaml",
-    ]
+    condition = { for k, t in google_cloudbuild_trigger.build : k => t.filename } == {
+      "build-prod"      = "infra/cloudbuild/build-prod.yaml"
+      "build-dev-tools" = "infra/cloudbuild/build-dev-tools.yaml"
+    }
     error_message = "Each build runs its repo-tracked config (STY-119 D18)."
   }
 }

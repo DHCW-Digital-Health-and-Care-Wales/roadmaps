@@ -69,3 +69,9 @@ variable "policy_check_schedule" {
   type        = string
   default     = "0 */6 * * *"
 }
+
+variable "dev_applied" {
+  description = "Whether infra-apply has made `dev`: until then policy-check's schedule stays paused, since every check would fail on a project with no `dev` to check (docs/operations/google-cloud-hosting.md, step 8)."
+  type        = bool
+  default     = false
+}

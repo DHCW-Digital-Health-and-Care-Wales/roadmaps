@@ -4,6 +4,9 @@ locals {
   github_repository = "https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps.git"
   repository_id     = "projects/${var.project_id}/locations/${var.region}/connections/github/repositories/roadmaps"
 
+  # The pipeline's trigger names, accounts and configs, which deploy-dev reads too.
+  pipeline = jsondecode(file("${path.module}/../../cloudbuild/pipeline.json"))
+
   # The user-managed service accounts infra/bootstrap/ creates.
   service_accounts = {
     for name in ["dev-prod-builder", "dev-tools-builder", "dev-app-deployer", "dev-runtime"] :
@@ -12,7 +15,7 @@ locals {
   iap_service_agent = "serviceAccount:service-${var.project_number}@gcp-sa-iap.iam.gserviceaccount.com"
 
   # The service's own HTTPS origin, the editor's and the mock's (STY-124's contract).
-  service_name  = "roadmaps"
+  service_name  = local.pipeline.service
   editor_host   = "${local.service_name}-${var.project_number}.${var.region}.run.app"
   editor_origin = "https://${local.editor_host}"
 

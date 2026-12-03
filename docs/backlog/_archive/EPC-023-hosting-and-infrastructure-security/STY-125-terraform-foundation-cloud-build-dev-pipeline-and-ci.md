@@ -277,14 +277,24 @@ or any mismatched repository, ref, build config path, `triggerUri`, substitution
 
 ### Departures
 
+- **`deploy-dev` updates `dev` through Cloud Run v2's API, not `gcloud run services
+update`** (agent, D21, D22; review): it reads the service, changes only the three
+  application containers' image, command and arguments and the commit label, and sends
+  the result with the etag it read, so Cloud Run refuses the update if anything changed
+  the service meanwhile (D21's conditional update), then waits for the revision. `gcloud`
+  takes no etag, so an update between its last read and its write could overwrite a newer
+  deploy. Everything else Terraform set is written back as read, so this is no
+  `services replace` (D22).
 - **`deploy-dev` also owns the three application containers' commands and arguments**
   (agent, Scope's `dev` service): a stock placeholder cannot answer a probe under `app`'s
-  real command (`python -m roadmaps_api.server …` needs the API), so Terraform starts
-  `dev-oidc`, `app` and `ingress` on the placeholder with its own `python -c` command and
-  ignores each one's image, command and arguments, and `deploy-dev` sets all three from
+  real command, which needs the API, so Terraform starts `dev-oidc`, `app` and `ingress`
+  on the placeholder with its own `python -c` command and ignores each one's image,
+  command and arguments; `deploy-dev` sets all three from
   `infra/envs/dev/containers.json` (STY-124's contract) once their provenance verifies.
-  The placeholder's contract is `infra/envs/dev/README.md`; `tests/dev.tftest.hcl` holds
-  it.
+  The placeholder's contract is `infra/envs/dev/README.md`; `tests/dev.tftest.hcl`
+  holds it. The placeholder is not in `step-images.compose.yaml`: `deploy-dev` knows a
+  never-deployed `dev` by its exact digest, so a Dependabot bump before the first deploy
+  would stop every deploy.
 - **`app`'s `/ready` is its startup probe alone** (agent, `STY-118` D2): Cloud Run's
   readiness probe takes no headers, so it would fail the API's `Host` allow-list; the
   startup probe passes `Host`, and no readiness probe is set, as `STY-118` D2's fallback
@@ -292,19 +302,36 @@ or any mismatched repository, ref, build config path, `triggerUri`, substitution
 - **Effective organisation policies are read by an external data source** (agent): an
   `http` data source would store its bearer token in state, so
   `infra/envs/dev/scripts/effective-org-policy.sh` fetches each policy with a token that
-  stays in its process and returns the policy alone, which Terraform judges.
-- **`policy-check` has two triggers** (agent, D27): a Cloud Build trigger takes one
-  topic, so `policy-check` (infra-apply's terminal statuses on `cloud-builds`) and
-  `policy-check-schedule` (the bootstrap's Cloud Scheduler topic) share one inline build;
-  `deploy-dev` reads both, and guard alert 5 covers both.
+  stays in its process and returns the policy alone, which Terraform judges. The
+  bootstrap stack reads none; the `dev` stack and `policy-check` do.
+- **`policy-check` has two triggers, and its schedule starts after the first apply**
+  (agent, D27): a Cloud Build trigger takes one topic, so `policy-check`
+  (`infra-apply`'s terminal statuses on `cloud-builds`) and `policy-check-schedule` (the
+  bootstrap's Cloud Scheduler topic) share one inline build, and `deploy-dev` reads both.
+  The schedule stays paused until `dev_applied` is set after the first `infra-apply`,
+  since every check fails on a project with no `dev`.
+- **`policy-check`'s inline build takes the wake-up message's values as environment
+  variables** (agent, D32; review): Cloud Build substitutes a step's arguments as text, so
+  a substitution in the shell script would run a value anyone starting a build can choose
+  as code. The evaluator reads them from the environment and refuses a malformed build ID
+  or commit before any read. The evaluator and its expectations are gzipped arguments of
+  their own, under Cloud Build's 10,000 characters per argument.
 - **Guard alert 5 matches build-log lines** (agent, D30): Cloud Build writes no audit
   entry when a build ends, so the alert matches a `policy-check` build's `ERROR`,
-  `TIMEOUT`, `CANCELLED` or `EXPIRED` line, beside trigger update and delete audit
-  events. That every non-success status writes such a line is `STY-126`'s live alert test
-  to show.
+  `INTERNAL_ERROR`, `TIMEOUT`, `CANCELLED` or `EXPIRED` line, beside trigger update and
+  delete audit events. A run that never starts, or is cancelled or expires while queued,
+  may write no line: `deploy-dev` still deploys nothing then, but no alert fires. Whether
+  to alert on a missing pass as well is the owner's question (below); that every
+  non-success status writes such a line is `STY-126`'s live alert test.
 - **`dev-infra-apply` sets IAP policy on services alone** (agent, D26): a custom role
   (`iap.webServices.getIamPolicy`, `setIamPolicy`) in place of `roles/iap.admin`, so it
   cannot grant at `iap_web` or `iap_web/cloud_run-<region>`.
+- **`dev-infra-apply` administers Artifact Registry** (agent, residual risk, review): to
+  create the repositories and their grants, as Scope puts them in `infra/envs/dev/`, it
+  holds `roles/artifactregistry.admin`, which can also write and delete images or turn
+  immutability off. A merged commit runs as it anyway (D5); what stops an image it pushes
+  from reaching `dev` is `deploy-dev`'s provenance check, and `STY-121` verifies again
+  before promotion.
 - **The identifier and lockstep checks run with the repository's tests** (agent, S2):
   `build/public-identifiers.test.ts` (patterns in `build/public-identifier-patterns.txt`,
   which the runbook's search of a commit message and PR body reads too) and
@@ -313,18 +340,18 @@ or any mismatched repository, ref, build config path, `triggerUri`, substitution
   which runs when `infra/` or the runbook changes. Both jobs are in `ci-result`'s
   `needs`. Trivy's, Terraform's and TFLint's pins moved to `scripts/ci/pinned-tools.sh`,
   shared with the image scan.
-- **`docker` step image pinned on today's digest** (agent, D31): Google rebuilds
+- **`docker` step image pinned on the day's digest** (agent, D31): Google rebuilds
   `gcr.io/cloud-builders/docker`'s tags daily, so no digest under `29` is a week old;
-  Dependabot's cooldown holds from the next bump. Every other pin is at least a week old.
-- **The `dev` stack's four containers take 0.5 vCPU each** (agent, D29): D29 sets the
-  2 vCPU total and each memory limit, not the split; `STY-126` calibrates both.
+  Dependabot's cooldown holds from the next bump.
 
 ### Contract for dependents
 
 - **`STY-126`'s live run** follows `docs/operations/google-cloud-hosting.md`'s steps 3–9,
   each marked _awaiting `STY-126`_. The service accounts' roles are designed least
   privilege from documentation; a live apply refused for a missing permission adds that
-  permission narrowly (a custom role, never an admin role), in its own reviewed PR.
+  permission narrowly (a custom role, never an admin role), in its own reviewed PR. It
+  also records the project's actual service-agent bindings against `policy_check.py`'s
+  `SERVICE_AGENT_DOMAINS`.
 - **Pinning the key**: `infra/cloudbuild/provenance-key.json`'s three fields (the KMS key
   version's resource name, the PEM and its SHA-256). Empty, `deploy-dev` refuses every
   image (`provenance.py`). The statement's fields `check_statement` asserts
@@ -335,22 +362,26 @@ or any mismatched repository, ref, build config path, `triggerUri`, substitution
 describe --show-provenance`'s shape are Google's documented ones; `STY-126` records the
   observed payload and corrects `provenance.py` and `deploy_dev.py` if they differ.
 - **`deploy-dev`** records the commit it deployed in the service's `roadmaps-commit`
-  label, and treats a `dev` whose three application containers all run
-  `containers.json`'s placeholder digest, with no label, as never deployed.
+  label, treats a `dev` whose three application containers all run `containers.json`'s
+  placeholder digest, with no label, as never deployed, and refuses a target whose
+  revision never became ready rather than calling it deployed.
+- **The pipeline's names** (trigger, service account, config path, service, terminal
+  statuses) are `infra/cloudbuild/pipeline.json`, which both stacks and `deploy-dev`
+  read.
 - **`policy-check`'s allow-list** is generated by the bootstrap from its own grants,
   `operator_bindings` and the fixed `dev` service grants in
   `infra/bootstrap/policy-check.tf`; a new service-level grant in `infra/envs/dev/`
   needs its entry there and a bootstrap apply, or `policy-check` refuses it.
 - **Private inputs**: `bootstrap.tfvars.json` and `dev.tfvars.json` in the config bucket
   (`infra/README.md`, the runbook); `config_writers` names who writes them (`STY-119`
-  D13).
+  D13); `dev-infra-apply` and `dev-policy-checker` read `dev.tfvars.json` alone.
 
 ### Scenario evidence
 
-| Scenario       | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1             | `build/public-identifiers.test.ts`: every file under `infra/` and the runbook scanned; each forbidden shape caught (a project number, a Google account ID, personal emails, a real project's service account and service agent, a `run.app` host, organisation, folder and billing IDs, a Workspace customer ID, an OAuth secret, a private key and a key file), each placeholder let pass. Every value an environment needs is a variable or substitution (`infra/*/variables.tf`, the triggers' substitutions). Build logs are never sent to GitHub (`include_build_logs` unset)                                                                                                                                                                                                                                                                                      |
-| S2             | `infra/ci/verify.sh` locally, all passing: `terraform fmt`, `validate` and `test` in four directories (36 runs), TFLint with the Google ruleset, `trivy config` (one inline no-CMEK suppression; the two Artifact Registry suppressions first written were dead and removed), 42 unit tests; `build/infra-step-images.test.ts` (every step image and `containers.json` image verbatim in the compose file and back, pinned by tag and digest, one Terraform version, one ruleset version); `scripts/ci/classify-changes.test.ts` (`infra` output); `build/ci-workflow.test.ts` (`infra-verify` in `ci-result`); `actionlint`, `shellcheck` and `zizmor` clean. The job's run on this PR is its CI evidence                                                                                                                                                              |
-| S3 (Terraform) | `infra/bootstrap/tests/bootstrap.tftest.hcl` (13 runs: `dev-infra-apply` without IAM, service-account, connection, deny or IAP admin; builders with no deploy or `actAs`; `dev-app-deployer` acting as `dev-runtime` alone and signing as itself; the token's per-secret reader; buckets; audit logs; `infra-apply` on `^main$`; inline `policy-check` on every terminal status; five rate-limited alerts), `infra/envs/dev/tests/dev.tftest.hcl` (14: IAP alone invokes, the accessor list, no `allUsers`, the four containers in order with D29's sizing, loopback database, no sign-in client, the placeholder's contract, builders writing their repository alone, no PR trigger, each failing-closed organisation policy, an older commit refused), and the modules' (9: no extra container, no public invoker, digest-pinned image, service accounts alone write) |
-| S3 (scripts)   | `infra/tests/test_provenance.py` (synthetic P-256 keypairs: valid pass; unpinned or missing key, checksum mismatch, tampered payload and signature, another key whatever `keyid` names, each mismatched field), `test_policy_check.py` (every IAP level, service and project invoker, each watched permission through any role, `allUsers`, service-agent scope, each service setting, each organisation policy, every unreadable policy and role, the `infra-apply` build's identity), `test_deploy_dev.py`, `test_commit_guard.py`, `test_effective_org_policy.py`                                                                                                                                                                                                                                                                                                    |
-| Red checks     | Tests followed the code, so each was shown to discriminate by a harness breaking each condition the change adds, one at a time, and running its test. The first pass turned 119 of 121 red; the two left green were redundant conditions (`deploy-dev`'s second status check of the newest `build-prod`; `allowAll`, which lists no values, in both organisation-policy evaluators) and were removed. On the final code all 119 turn red. `test_effective_org_policy.py` also found an empty constraint passing the script's name check, fixed before commit                                                                                                                                                                                                                                                                                                            |
+| Scenario       | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1             | `build/public-identifiers.test.ts`: every file under `infra/` and the runbook scanned; each forbidden shape caught (a project number, a Google account ID, personal emails, a real project's service account and service agent, a `run.app` host, organisation, folder and billing IDs, a Workspace customer ID, an OAuth secret, a private key and a key file), each placeholder let pass. Every value an environment needs is a variable or substitution (`infra/*/variables.tf`, the triggers' substitutions); `iap_members` is sensitive, so no plan or build log prints it. Build logs are never sent to GitHub (`include_build_logs` unset)                                                                                                                                                                                                                                                                                |
+| S2             | `infra/ci/verify.sh` (every directory with a `versions.tf`: `terraform fmt`, `validate`, `test`; TFLint with the Google ruleset; `trivy config`, with one inline no-CMEK suppression; the scripts' unit tests); `build/infra-step-images.test.ts` (every step image and `containers.json`'s PostgreSQL verbatim in the compose file and back, pinned by tag and digest, one Terraform version, one ruleset version, Dependabot covering every Terraform directory); `scripts/ci/classify-changes.test.ts` (`infra` output); `build/ci-workflow.test.ts` (`infra-verify` in `ci-result`). The job's run on this PR is its CI evidence                                                                                                                                                                                                                                                                                             |
+| S3 (Terraform) | `infra/bootstrap/tests/bootstrap.tftest.hcl` (`dev-infra-apply` without IAM, service-account, connection, deny or IAP admin; builders with no deploy or `actAs`; `dev-app-deployer` acting as `dev-runtime` alone and signing as itself; the token's per-secret reader; buckets; the config bucket read per object; audit logs; `infra-apply` on `^main$`; inline `policy-check` on every terminal status, its arguments' size and the message's values kept out of its script; five alerts), `infra/envs/dev/tests/dev.tftest.hcl` (IAP alone invokes, the accessor list, no `allUsers`, the four containers in order, loopback database, no sign-in client, the placeholder's contract, builders writing their repository alone, no PR trigger, each failing-closed organisation policy, an older commit refused), and the modules' (no extra container, no public invoker, digest-pinned image, service accounts alone write) |
+| S3 (scripts)   | `infra/tests/test_provenance.py` (synthetic P-256 keypairs: valid pass; unpinned or missing key, checksum mismatch, tampered payload and signature, another key whatever `keyid` names, each mismatched field), `test_policy_check.py` (every IAP level, service and project invoker, each watched permission through any role, `allUsers`, this project's service agents alone, each service setting, a database named in the query, the IAP list's shape, each organisation policy, every unreadable policy and role, a malformed or foreign `infra-apply` build), `test_deploy_dev.py` (target choice, the rollback gate, an unready revision, the update body, and `deploy()`'s interleavings: a service changed since it was read, a newer build unfinished after a deploy, main moving mid-deploy, a failed check), `test_commit_guard.py`, `test_effective_org_policy.py`                                                 |
+| Red checks     | Tests followed the code, so each was shown to discriminate by breaking each condition the change adds, one at a time, and running its test; see the PR's verification                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |

@@ -27,12 +27,14 @@ export PATH="$work:$PATH" TFLINT_PLUGIN_DIR="$work/plugins" TF_IN_AUTOMATION=1
 echo "== terraform fmt"
 terraform fmt -check -recursive -diff "$infra"
 
-for dir in bootstrap envs/dev modules/artifact-registry modules/cloud-run-service; do
-  echo "== terraform validate and test: $dir"
-  terraform -chdir="$infra/$dir" init -backend=false -input=false -lockfile=readonly > /dev/null
-  terraform -chdir="$infra/$dir" validate
-  terraform -chdir="$infra/$dir" test
-done
+# Every stack and module: each directory with a versions.tf.
+find "$infra" -name versions.tf -not -path '*/.terraform/*' -printf '%h\n' | sort \
+  | while IFS= read -r dir; do
+    echo "== terraform validate and test: ${dir#"$infra"/}"
+    terraform -chdir="$dir" init -backend=false -input=false -lockfile=readonly > /dev/null
+    terraform -chdir="$dir" validate
+    terraform -chdir="$dir" test
+  done
 
 echo "== tflint"
 tflint --chdir="$infra" --config="$infra/.tflint.hcl" --init

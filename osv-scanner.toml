@@ -3,3 +3,9 @@
 # effectiveUntil, after which the audit fails on it again. Remove an entry once its fix
 # lands. Keep the file when it holds none: the audit reads it with --config, which fails
 # when the file is missing.
+
+[[IgnoredVulns]]
+id = "GHSA-ghv9-86vm-4v8m"
+effectiveUntil = 2026-12-07
+reason = "Windows-only batch-file command injection in transitive dev tooling (eslint, @hey-api/openapi-ts, shadcn). Waiting for cross-spawn 7.1.2 to clear pnpm's 7-day minimumReleaseAge cooldown (2026-12-06)."
+

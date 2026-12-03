@@ -22,6 +22,7 @@ from roadmaps_api.identity import (
     TokenExchangeRequest,
     VerifiedIdentity,
 )
+from roadmaps_api.identity.providers import callback_url
 from roadmaps_api.repositories.auth import (
     AuthRepository,
     ConsumedTransaction,
@@ -140,7 +141,7 @@ class AuthService:
 
     def _redirect_uri(self, provider: OidcProviderId) -> str:
         # Built strictly from ROADMAPS_EDITOR_ORIGIN, never Host / X-Forwarded-Host (D6).
-        return f"{self._editor_origin}/api/v1/auth/callback/{provider.value}"
+        return callback_url(self._editor_origin, provider)
 
     def start_sign_in(self, *, provider: OidcProviderId, return_path: str) -> StartedSignIn:
         """Creates a single-use transaction and returns the provider authorisation URL (S1)."""

@@ -3,6 +3,11 @@
 Imports `LOCAL_MOCK_ISSUER`, `NAMED_PERSONAS` and `UNINVITED_PERSONA` directly from
 `tools.seed.personas` (D3, D5) and lives strictly under `tools/` (excluded from production
 images and forbidden from `roadmaps_api` by `import-linter`).
+
+Hosted, in `dev` (STY-124 D3), the browser reaches only its sign-in page, which
+`tools.dev_ingress` serves on the editor's origin under `/__dev-oidc`: it redirects only to
+the editor's own callback, sends no-store and a locked-down CSP, and serves neither the
+`/_test/*` hooks nor the `GET /authorize?persona=` shortcut.
 """
 
 import base64
@@ -12,18 +17,23 @@ import html
 import json
 import secrets
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import parse_qs, urlencode
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from joserfc import jwt
 from joserfc.jwk import OctKey, RSAKey
+from starlette.middleware.base import RequestResponseEndpoint
 
 from roadmaps_api.identity.providers import (
+    DEV_OIDC_AUTHORIZE_PATH,
     LOCAL_MOCK_CLIENT_ID,
     LOCAL_MOCK_CLIENT_SECRET,
+    OidcProviderId,
+    callback_url,
 )
 from tools.seed.personas import (
     LOCAL_MOCK_ISSUER,
@@ -34,6 +44,13 @@ from tools.seed.personas import (
 
 ALL_PERSONAS: dict[str, PersonaSpec] = {
     persona.key: persona for persona in (*NAMED_PERSONAS, UNINVITED_PERSONA)
+}
+
+# Every hosted response's: nothing cached, sniffed, framed, loaded or posted elsewhere.
+HOSTED_HEADERS: dict[str, str] = {
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": ("default-src 'none'; form-action 'self'; frame-ancestors 'none'"),
 }
 
 
@@ -141,7 +158,7 @@ class MockOidcState:
         return jwt.encode(header, claims, self.active_key)
 
 
-def _render_picker_html(params: dict[str, str]) -> str:
+def _render_picker_html(params: dict[str, str], *, form_action: str) -> str:
     hidden = "\n".join(
         f'<input type="hidden" name="{html.escape(k)}" value="{html.escape(v)}" />'
         for k, v in params.items()
@@ -170,7 +187,7 @@ def _render_picker_html(params: dict[str, str]) -> str:
         "<!doctype html>"
         '<html lang="en"><head><meta charset="utf-8"><title>Local Mock OIDC</title></head>'
         "<body><h1>Local Mock OIDC — Choose Persona</h1>"
-        f'<form method="post" action="/authorize">{hidden}<ul>{rows}</ul></form>'
+        f'<form method="post" action="{html.escape(form_action)}">{hidden}<ul>{rows}</ul></form>'
         "</body></html>"
     )
 
@@ -226,7 +243,36 @@ def _issue_authorize_redirect(
     return RedirectResponse(f"{auth_req.redirect_uri}?{query}", status_code=302)
 
 
-def _register_oidc_routes(app: FastAPI, state: MockOidcState) -> None:
+@dataclass(frozen=True, kw_only=True)
+class _SignInPage:
+    """Where the browser reaches the sign-in page, and where it may be sent back to."""
+
+    authorization_endpoint: str
+    form_action: str
+    # Hosted, the editor's own callback, the only `redirect_uri` accepted; locally, any.
+    callback: str | None
+    # The `GET /authorize?persona=` shortcut the E2E suites take, locally alone.
+    serves_persona_shortcut: bool
+
+    def refuses(self, redirect_uri: str) -> bool:
+        return self.callback is not None and redirect_uri != self.callback
+
+    def admits(self, query: Mapping[str, str]) -> bool:
+        """Whether a `GET /authorize`'s query is a PKCE code request this page serves."""
+        return (
+            query.get("client_id") == LOCAL_MOCK_CLIENT_ID
+            and query.get("response_type") == "code"
+            and query.get("code_challenge_method") == "S256"
+            and all(query.get(name) for name in ("code_challenge", "state", "nonce"))
+            and not self.refuses(query.get("redirect_uri", ""))
+        )
+
+
+def _invalid_request() -> JSONResponse:
+    return JSONResponse({"error": "invalid_request"}, status_code=400)
+
+
+def _register_discovery_routes(app: FastAPI, state: MockOidcState, page: _SignInPage) -> None:
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -235,7 +281,7 @@ def _register_oidc_routes(app: FastAPI, state: MockOidcState) -> None:
     def discovery() -> dict[str, Any]:
         return {
             "issuer": LOCAL_MOCK_ISSUER,
-            "authorization_endpoint": f"{state.base_url}/authorize",
+            "authorization_endpoint": page.authorization_endpoint,
             "token_endpoint": f"{state.base_url}/token",
             "jwks_uri": f"{state.base_url}/jwks",
             "response_types_supported": ["code"],
@@ -252,6 +298,8 @@ def _register_oidc_routes(app: FastAPI, state: MockOidcState) -> None:
             return JSONResponse({"error": "mock_jwks_fault"}, status_code=status)
         return JSONResponse({"keys": [k.as_dict(private=False) for k in state.keys]})
 
+
+def _register_authorize_routes(app: FastAPI, state: MockOidcState, page: _SignInPage) -> None:
     @app.get("/authorize", response_model=None)
     def authorize_get(request: Request) -> HTMLResponse | RedirectResponse | JSONResponse:
         qp = request.query_params
@@ -264,16 +312,9 @@ def _register_oidc_routes(app: FastAPI, state: MockOidcState) -> None:
         code_challenge = qp.get("code_challenge", "")
         code_challenge_method = qp.get("code_challenge_method", "")
         persona = qp.get("persona")
-        if (
-            client_id != LOCAL_MOCK_CLIENT_ID
-            or response_type != "code"
-            or code_challenge_method != "S256"
-            or not code_challenge
-            or not auth_state
-            or not nonce
-        ):
-            return JSONResponse({"error": "invalid_request"}, status_code=400)
-        if persona is not None:
+        if not page.admits(qp):
+            return _invalid_request()
+        if persona is not None and page.serves_persona_shortcut:
             return _issue_authorize_redirect(
                 state,
                 _AuthorizeRequest(
@@ -296,7 +337,8 @@ def _register_oidc_routes(app: FastAPI, state: MockOidcState) -> None:
                     "nonce": nonce,
                     "code_challenge": code_challenge,
                     "code_challenge_method": code_challenge_method,
-                }
+                },
+                form_action=page.form_action,
             )
         )
 
@@ -306,6 +348,8 @@ def _register_oidc_routes(app: FastAPI, state: MockOidcState) -> None:
         client_id = form.get("client_id", "")
         if client_id != LOCAL_MOCK_CLIENT_ID:
             return JSONResponse({"error": "invalid_client"}, status_code=400)
+        if page.refuses(form.get("redirect_uri", "")):
+            return _invalid_request()
         return _issue_authorize_redirect(
             state,
             _AuthorizeRequest(
@@ -319,7 +363,7 @@ def _register_oidc_routes(app: FastAPI, state: MockOidcState) -> None:
         )
 
 
-def _register_token_and_test_routes(app: FastAPI, state: MockOidcState) -> None:
+def _register_token_route(app: FastAPI, state: MockOidcState) -> None:
     @app.post("/token")
     async def token(request: Request) -> JSONResponse:
         if state.fault is not None and state.fault.token_status is not None:
@@ -353,6 +397,8 @@ def _register_token_and_test_routes(app: FastAPI, state: MockOidcState) -> None:
             }
         )
 
+
+def _register_test_routes(app: FastAPI, state: MockOidcState) -> None:
     @app.post("/_test/rotate-key")
     def test_rotate_key(payload: dict[str, Any] | None = None) -> dict[str, Any]:
         drop_previous = bool((payload or {}).get("dropPrevious", False))
@@ -377,11 +423,45 @@ def _register_token_and_test_routes(app: FastAPI, state: MockOidcState) -> None:
         return {"status": "ok"}
 
 
-def create_mock_oidc_app(*, base_url: str) -> FastAPI:
-    """Builds the local mock OIDC ASGI app bound to `base_url`."""
+def _send_hosted_headers(app: FastAPI) -> None:
+    @app.middleware("http")
+    async def hosted_headers(request: Request, call_next: RequestResponseEndpoint) -> Response:
+        response = await call_next(request)
+        response.headers.update(HOSTED_HEADERS)
+        return response
+
+
+def create_mock_oidc_app(
+    *, base_url: str, hosted: bool = False, editor_origin: str | None = None
+) -> FastAPI:
+    """Builds the mock OIDC ASGI app bound to `base_url`.
+
+    Hosted (`dev`), its sign-in page is `editor_origin`'s `/__dev-oidc/authorize`.
+    """
     state = MockOidcState(base_url=base_url)
     app = FastAPI(title="Local Mock OIDC Provider", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.mock = state
-    _register_oidc_routes(app, state)
-    _register_token_and_test_routes(app, state)
+    if hosted:
+        if not editor_origin:
+            msg = "a hosted mock needs the editor_origin its sign-in page is served on"
+            raise ValueError(msg)
+        page = _SignInPage(
+            authorization_endpoint=f"{editor_origin}{DEV_OIDC_AUTHORIZE_PATH}",
+            form_action=DEV_OIDC_AUTHORIZE_PATH,
+            callback=callback_url(editor_origin, OidcProviderId.LOCAL_MOCK),
+            serves_persona_shortcut=False,
+        )
+        _send_hosted_headers(app)
+    else:
+        page = _SignInPage(
+            authorization_endpoint=f"{state.base_url}/authorize",
+            form_action="/authorize",
+            callback=None,
+            serves_persona_shortcut=True,
+        )
+    _register_discovery_routes(app, state, page)
+    _register_authorize_routes(app, state, page)
+    _register_token_route(app, state)
+    if not hosted:
+        _register_test_routes(app, state)
     return app

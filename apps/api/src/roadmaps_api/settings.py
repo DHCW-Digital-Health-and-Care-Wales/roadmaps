@@ -42,9 +42,13 @@ PURGE_DATABASE_URL: Final = "ROADMAPS_PURGE_DATABASE_URL"
 GOOGLE_CLIENT_ID: Final = "ROADMAPS_GOOGLE_CLIENT_ID"
 GOOGLE_CLIENT_SECRET: Final = "ROADMAPS_GOOGLE_CLIENT_SECRET"  # noqa: S105 - env var name
 GOOGLE_ALLOWED_HD: Final = "ROADMAPS_GOOGLE_ALLOWED_HD"
-# Local loopback mock OIDC provider URL: strictly refused outside local/test or on Cloud Run
-# (ADR-018, STY-106 S4, D5, D8).
+# Local loopback mock OIDC provider URL: admitted only where `admits_mock` holds, a
+# developer's machine or hosted `dev` (ADR-018, STY-106 S4, D5, D8; STY-124 D3).
 LOCAL_MOCK_OIDC_URL: Final = "ROADMAPS_LOCAL_MOCK_OIDC_URL"
+# Every sign-in client setting's prefix: hosted `dev` refuses any of them, so a real
+# provider's client never reaches it, today's Google settings or a later Entra one's
+# (ADR-018 _EPC-023 amendments_).
+SIGN_IN_CLIENT_PREFIXES: Final = ("ROADMAPS_GOOGLE_", "ROADMAPS_ENTRA_")
 # The base URL of an OTLP/HTTP receiver, Jaeger's locally (`pnpm api:dev`).
 OTLP_ENDPOINT: Final = "OTEL_EXPORTER_OTLP_ENDPOINT"
 # The service its traces are filed under: `roadmaps-api-<slot>` in a worktree.
@@ -69,6 +73,7 @@ MAX_BODY_BYTES: Final = 1024 * 1024
 class Environment(StrEnum):
     LOCAL = "local"
     TEST = "test"
+    DEV = "dev"
     PRODUCTION = "production"
 
 
@@ -89,6 +94,47 @@ class ParsedOrigin(NamedTuple):
 def is_local_machine(environment: Environment, *, on_cloud_run: bool) -> bool:
     """Whether the API runs on a developer's own machine (local mode and off Cloud Run)."""
     return environment is Environment.LOCAL and not on_cloud_run
+
+
+def admits_mock(environment: Environment, *, on_cloud_run: bool) -> bool:
+    """Whether the loopback mock provider, the seeder and the bootstrap tool may run.
+
+    Only on a developer's machine (`local` or `test`, off Cloud Run) or in hosted `dev`
+    (`dev` on Cloud Run), the one rule each of them asks (STY-124 D3, ADR-018 _EPC-023
+    amendments_).
+    """
+    if on_cloud_run:
+        return environment is Environment.DEV
+    return environment in {Environment.LOCAL, Environment.TEST}
+
+
+def mock_refusals(environ: Mapping[str, str]) -> list[str]:
+    """The settings to name when `admits_mock` refuses `environ`, none when it admits it.
+
+    For the mock, the seeder and the bootstrap tool, which read no other setting of the
+    API's: `ROADMAPS_ENV` when it is not one they run in, and each Cloud Run marker when
+    it is `local` or `test` there.
+    """
+    markers = [marker for marker in CLOUD_RUN_MARKERS if marker in environ]
+    try:
+        environment = Environment(environ.get(ENV, ""))
+    except ValueError:
+        return [ENV, *markers]
+    if admits_mock(environment, on_cloud_run=bool(markers)):
+        return []
+    if environment in {Environment.LOCAL, Environment.TEST}:
+        return markers
+    return [ENV, *markers]
+
+
+def takes_production_rules(environment: Environment, *, on_cloud_run: bool) -> bool:
+    """Whether production's rules hold: everywhere but `local` or `test` off Cloud Run."""
+    return on_cloud_run or environment in {Environment.PRODUCTION, Environment.DEV}
+
+
+def is_hosted_dev(environment: Environment, *, on_cloud_run: bool) -> bool:
+    """Hosted `dev`: production's rules, with the loopback mock as its only provider."""
+    return environment is Environment.DEV and on_cloud_run
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -113,6 +159,21 @@ class Settings:
     @property
     def _is_local_machine(self) -> bool:
         return is_local_machine(self.environment, on_cloud_run=self.on_cloud_run)
+
+    @property
+    def admits_mock(self) -> bool:
+        """Whether the loopback mock provider may run beside this API (`admits_mock`)."""
+        return admits_mock(self.environment, on_cloud_run=self.on_cloud_run)
+
+    @property
+    def takes_production_rules(self) -> bool:
+        """Whether production's rules hold (`takes_production_rules`)."""
+        return takes_production_rules(self.environment, on_cloud_run=self.on_cloud_run)
+
+    @property
+    def is_hosted_dev(self) -> bool:
+        """Whether this is hosted `dev` (`is_hosted_dev`)."""
+        return is_hosted_dev(self.environment, on_cloud_run=self.on_cloud_run)
 
     @property
     def sends_hsts(self) -> bool:
@@ -231,17 +292,19 @@ def _load_google_oidc_settings(
 
 
 def _load_local_mock_url(
-    environ: Mapping[str, str], *, strict_mode: bool, invalid: list[str]
+    environ: Mapping[str, str], *, admitted: bool, hosted_dev: bool, invalid: list[str]
 ) -> str | None:
-    if LOCAL_MOCK_OIDC_URL not in environ:
+    """The mock's origin: a loopback one locally, a literal loopback IP and required in `dev`."""
+    if LOCAL_MOCK_OIDC_URL not in environ and not hosted_dev:
         return None
-    if strict_mode:
+    if not admitted:
         invalid.append(LOCAL_MOCK_OIDC_URL)
         return None
-    raw_mock = environ[LOCAL_MOCK_OIDC_URL].strip()
-    if not raw_mock:
+    raw_mock = environ.get(LOCAL_MOCK_OIDC_URL, "").strip()
+    if not raw_mock and not hosted_dev:
         return None
-    parsed_mock = parse_loopback_http_origin(raw_mock)
+    parse = parse_loopback_ip_http_origin if hosted_dev else parse_loopback_http_origin
+    parsed_mock = parse(raw_mock)
     if parsed_mock is None:
         invalid.append(LOCAL_MOCK_OIDC_URL)
         return None
@@ -297,8 +360,15 @@ def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | 
     environment = _load_environment(environ, invalid)
     mode = _load_serve_mode(environ, invalid)
 
+    on_cloud_run = any(marker in environ for marker in CLOUD_RUN_MARKERS)
+    strict_mode = takes_production_rules(environment, on_cloud_run=on_cloud_run)
+    hosted_dev = is_hosted_dev(environment, on_cloud_run=on_cloud_run)
+
     database_url = environ.get(DATABASE_URL, "").strip()
-    if not is_database_url(database_url):
+    # Hosted `dev`'s database is the sidecar beside the app, never another (STY-124 S1).
+    if not is_database_url(database_url) or (
+        hosted_dev and database_loopback_ip(database_url) is None
+    ):
         invalid.append(DATABASE_URL)
 
     invalid.extend(key for key in (MIGRATION_DATABASE_URL, PURGE_DATABASE_URL) if key in environ)
@@ -307,9 +377,6 @@ def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | 
     hosts_valid = bool(all(hosts) and not any("*" in host for host in hosts))
     if not hosts_valid:
         invalid.append(ALLOWED_HOSTS)
-
-    on_cloud_run = any(marker in environ for marker in CLOUD_RUN_MARKERS)
-    strict_mode = environment is Environment.PRODUCTION or on_cloud_run
 
     if mode is ServeMode.PUBLIC:
         invalid.extend(
@@ -331,11 +398,22 @@ def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | 
             )
         ):
             invalid.append(EDITOR_ORIGIN)
-        google_client_id, google_client_secret, google_allowed_hd = _load_google_oidc_settings(
-            environ, strict_mode=strict_mode, invalid=invalid
-        )
+        if hosted_dev:
+            # The mock is hosted `dev`'s only provider (ADR-018 _EPC-023 amendments_).
+            invalid.extend(
+                key for key in sorted(environ) if key.startswith(SIGN_IN_CLIENT_PREFIXES)
+            )
+            google_client_id = google_client_secret = None
+            google_allowed_hd = ()
+        else:
+            google_client_id, google_client_secret, google_allowed_hd = _load_google_oidc_settings(
+                environ, strict_mode=strict_mode, invalid=invalid
+            )
         local_mock_oidc_url = _load_local_mock_url(
-            environ, strict_mode=strict_mode, invalid=invalid
+            environ,
+            admitted=admits_mock(environment, on_cloud_run=on_cloud_run),
+            hosted_dev=hosted_dev,
+            invalid=invalid,
         )
 
     # Empty is unset, as OpenTelemetry reads it; checked before its trailing slash goes.
@@ -426,6 +504,36 @@ def parse_loopback_http_origin(raw: str) -> str | None:
     if not is_loopback_host(parsed.host):
         return None
     return parsed.canonical
+
+
+def is_loopback_ip(host: str) -> bool:
+    """Whether `host` is a literal loopback IP (bracketed or not), never a name."""
+    try:
+        return ipaddress.ip_address(host.strip("[]")).is_loopback
+    except ValueError:
+        return False
+
+
+def parse_loopback_ip_http_origin(raw: str) -> str | None:
+    """Parses a bare `http://<literal loopback IP>[:port]` origin, hosted `dev`'s mock."""
+    parsed = parse_origin(raw)
+    if parsed is None or parsed.scheme != "http" or not is_loopback_ip(parsed.host):
+        return None
+    return parsed.canonical
+
+
+def database_loopback_ip(url: str) -> str | None:
+    """The literal loopback IP a query-free psycopg URL names as its host, else `None`.
+
+    No query is allowed, since libpq could take another host, `hostaddr` or service from
+    one.
+    """
+    if not is_database_url(url):
+        return None
+    parsed = make_url(url)
+    if parsed.query or parsed.host is None or not is_loopback_ip(parsed.host):
+        return None
+    return parsed.host
 
 
 def parse_allowed_hd(raw: str) -> tuple[str, ...] | None:

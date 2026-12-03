@@ -12,15 +12,25 @@ from roadmaps_api.settings import (
     GOOGLE_CLIENT_SECRET,
     LOCAL_MOCK_OIDC_URL,
     EditorSettings,
-    Environment,
     has_space_or_control,
     is_loopback_host,
+    parse_origin,
     refuse,
 )
 
 GOOGLE_CANONICAL_ISSUER: Final = "https://accounts.google.com"
 GOOGLE_ACCEPTED_ISSUERS: Final = frozenset({"https://accounts.google.com", "accounts.google.com"})
 GOOGLE_DISCOVERY_URL: Final = "https://accounts.google.com/.well-known/openid-configuration"
+# Where Google's discovery document places its endpoints (STY-124 D3).
+GOOGLE_AUTHORIZATION_ORIGIN: Final = "https://accounts.google.com"
+GOOGLE_TOKEN_ORIGIN: Final = "https://oauth2.googleapis.com"  # noqa: S105 - an origin
+GOOGLE_JWKS_ORIGIN: Final = "https://www.googleapis.com"
+
+# Hosted `dev`'s mock sign-in page, on the editor's origin: `tools.dev_ingress` forwards
+# this path alone to the mock's `/authorize`. No tenant or roadmap slug
+# (`^[a-z0-9]+(?:-[a-z0-9]+)*$`) can start with `__` (STY-124 D2).
+DEV_OIDC_PREFIX: Final = "/__dev-oidc"
+DEV_OIDC_AUTHORIZE_PATH: Final = f"{DEV_OIDC_PREFIX}/authorize"
 
 # Fixed non-HTTPS loopback issuer so both ADR-018's mock-provider guard and its
 # non-HTTPS/loopback issuer guard independently refuse it outside local/test, without
@@ -39,6 +49,33 @@ class OidcProviderId(StrEnum):
     LOCAL_MOCK = "local_mock"
 
 
+def callback_url(editor_origin: str, provider: OidcProviderId) -> str:
+    """The editor's own callback for `provider`, the only `redirect_uri` the API sends."""
+    return f"{editor_origin}/api/v1/auth/callback/{provider.value}"
+
+
+@dataclass(frozen=True, kw_only=True)
+class EndpointPin:
+    """Where a provider's discovery document may place one endpoint (STY-124 D3).
+
+    `origin` is canonical (`parse_origin`); `path`, when set, is the only path admitted.
+    """
+
+    origin: str
+    path: str | None = None
+
+    def admits(self, url: str) -> bool:
+        """Whether `url` is on this origin (no userinfo) and, if pinned, at this path."""
+        try:
+            parts = urlsplit(url)
+        except ValueError:
+            return False
+        origin = parse_origin(f"{parts.scheme}://{parts.netloc}")
+        if origin is None or origin.canonical != self.origin:
+            return False
+        return self.path is None or parts.path == self.path
+
+
 @dataclass(frozen=True, kw_only=True)
 class ProviderConfig:
     """Immutable configuration for one allow-listed OIDC provider."""
@@ -47,6 +84,10 @@ class ProviderConfig:
     canonical_issuer: str
     accepted_issuers: frozenset[str]
     discovery_url: str
+    # Where discovery may place each endpoint, enforced in every environment.
+    authorization_pin: EndpointPin
+    token_pin: EndpointPin
+    jwks_pin: EndpointPin
     client_id: str
     client_secret: str = field(repr=False)
     allowed_hd: frozenset[str] | None = None
@@ -83,24 +124,61 @@ _ENABLING_SETTING: Final = {
 }
 
 
-def validate_deployed_providers(configs: dict[OidcProviderId, ProviderConfig]) -> None:
-    """Fails closed if any configured provider uses a non-HTTPS or loopback issuer (S4)."""
+def validate_deployed_providers(
+    configs: dict[OidcProviderId, ProviderConfig], *, hosted_dev: bool = False
+) -> None:
+    """Fails closed if any configured provider uses a non-HTTPS or loopback issuer (S4).
+
+    Hosted `dev` admits one such issuer, the mock's fixed one (ADR-018 _EPC-023
+    amendments_).
+    """
     unsafe = [
         _ENABLING_SETTING[provider]
         for provider, config in configs.items()
         if not is_safe_deployed_issuer(config.canonical_issuer)
+        and not (hosted_dev and config.canonical_issuer == LOCAL_MOCK_ISSUER)
     ]
     if unsafe:
         refuse(unsafe)
 
 
+def _local_mock_config(settings: EditorSettings, mock_url: str) -> ProviderConfig:
+    """The mock's config, its endpoints pinned where it serves them.
+
+    Locally, all on its own origin; in hosted `dev`, its sign-in page on the editor's
+    origin, where the ingress serves it, and its token and keys on loopback.
+    """
+    mock_pin = EndpointPin(origin=mock_url)
+    authorization_pin = (
+        EndpointPin(origin=settings.editor_origin, path=DEV_OIDC_AUTHORIZE_PATH)
+        if settings.is_hosted_dev
+        else mock_pin
+    )
+    return ProviderConfig(
+        provider=OidcProviderId.LOCAL_MOCK,
+        canonical_issuer=LOCAL_MOCK_ISSUER,
+        accepted_issuers=frozenset({LOCAL_MOCK_ISSUER}),
+        discovery_url=f"{mock_url}/.well-known/openid-configuration",
+        authorization_pin=authorization_pin,
+        token_pin=mock_pin,
+        jwks_pin=mock_pin,
+        client_id=LOCAL_MOCK_CLIENT_ID,
+        client_secret=LOCAL_MOCK_CLIENT_SECRET,
+        allowed_hd=None,
+        require_email_verified=True,
+        require_https_endpoints=False,
+        extra_auth_params=(),
+    )
+
+
 def build_provider_configs(settings: EditorSettings) -> dict[OidcProviderId, ProviderConfig]:
     """Builds enabled provider configs and re-verifies S4/D8 invariants from the settings alone."""
-    strict_mode = settings.environment is Environment.PRODUCTION or settings.on_cloud_run
-
     configs: dict[OidcProviderId, ProviderConfig] = {}
 
     if settings.google_client_id is not None:
+        # The mock is hosted `dev`'s only provider (ADR-018 _EPC-023 amendments_).
+        if settings.is_hosted_dev:
+            refuse([GOOGLE_CLIENT_ID])
         if not settings.google_client_secret:
             refuse([GOOGLE_CLIENT_SECRET])
         if not settings.google_allowed_hd:
@@ -110,6 +188,9 @@ def build_provider_configs(settings: EditorSettings) -> dict[OidcProviderId, Pro
             canonical_issuer=GOOGLE_CANONICAL_ISSUER,
             accepted_issuers=GOOGLE_ACCEPTED_ISSUERS,
             discovery_url=GOOGLE_DISCOVERY_URL,
+            authorization_pin=EndpointPin(origin=GOOGLE_AUTHORIZATION_ORIGIN),
+            token_pin=EndpointPin(origin=GOOGLE_TOKEN_ORIGIN),
+            jwks_pin=EndpointPin(origin=GOOGLE_JWKS_ORIGIN),
             client_id=settings.google_client_id,
             client_secret=settings.google_client_secret,
             allowed_hd=frozenset(settings.google_allowed_hd),
@@ -120,22 +201,13 @@ def build_provider_configs(settings: EditorSettings) -> dict[OidcProviderId, Pro
         )
 
     if settings.local_mock_oidc_url is not None:
-        if strict_mode:
+        if not settings.admits_mock:
             refuse([LOCAL_MOCK_OIDC_URL])
-        configs[OidcProviderId.LOCAL_MOCK] = ProviderConfig(
-            provider=OidcProviderId.LOCAL_MOCK,
-            canonical_issuer=LOCAL_MOCK_ISSUER,
-            accepted_issuers=frozenset({LOCAL_MOCK_ISSUER}),
-            discovery_url=f"{settings.local_mock_oidc_url}/.well-known/openid-configuration",
-            client_id=LOCAL_MOCK_CLIENT_ID,
-            client_secret=LOCAL_MOCK_CLIENT_SECRET,
-            allowed_hd=None,
-            require_email_verified=True,
-            require_https_endpoints=False,
-            extra_auth_params=(),
+        configs[OidcProviderId.LOCAL_MOCK] = _local_mock_config(
+            settings, settings.local_mock_oidc_url
         )
 
-    if strict_mode:
-        validate_deployed_providers(configs)
+    if settings.takes_production_rules:
+        validate_deployed_providers(configs, hosted_dev=settings.is_hosted_dev)
 
     return configs

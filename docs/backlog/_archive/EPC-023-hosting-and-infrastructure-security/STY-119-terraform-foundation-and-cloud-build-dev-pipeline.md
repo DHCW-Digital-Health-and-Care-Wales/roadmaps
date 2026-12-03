@@ -585,7 +585,7 @@ or any cookie but the API's own auth cookies
 - **D33** (owner, 2026-12-02): supersede `STY-119` into three agent-sized stories so each
   delivery and review stays inside a single context without mixing local code, greenfield
   IaC and human-gated live GCP execution:
-  [STY-124](../../EPC-023-hosting-and-infrastructure-security/STY-124-dev-api-mode-hosted-mock-oidc-ingress-proxy-and-tools-image.md)
+  [STY-124](STY-124-dev-api-mode-hosted-mock-oidc-ingress-proxy-and-tools-image.md)
   (`S7`, `dev` API mode, hosted mock OIDC, `dev_start`, `dev_ingress` proxy and `dev`
   tools image),
   [STY-125](../../EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md)

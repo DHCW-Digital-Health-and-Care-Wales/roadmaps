@@ -1,11 +1,13 @@
 # STY-124: `dev` API mode, hosted mock OIDC, IAP-stripping ingress proxy and `dev` tools image
 
-- **Status**: Proposed — split from `STY-119` (`S7`, `D7`, `D9`, `D11`, `D19`, `D20`,
-  `D24`, `D29`) by owner decision on 2026-12-02
+- **Status**: Done — `ROADMAPS_ENV=dev`, endpoint pinning, the hosted mock, `dev_start`,
+  `dev_ingress` and the `dev` tools image delivered, with their proofs in CI; split from
+  `STY-119` (`S7`, `D7`, `D9`, `D11`, `D19`, `D20`, `D24`, `D29`) by owner decision on
+  2026-12-02
 - **Type**: Feature + Docs
 - **Area**: API + CI/CD
 - **Epic**: EPC-023-hosting-and-infrastructure-security
-- **Depends on**: [STY-118](../_archive/EPC-023-hosting-and-infrastructure-security/STY-118-production-container-image-and-api-static-serving.md) (hard)
+- **Depends on**: [STY-118](STY-118-production-container-image-and-api-static-serving.md) (hard)
 - **Binding ADRs**: ADR-018 §EPC-023 amendments, ADR-017 §EPC-023 amendments, ADR-015,
   ADR-020
 - **Suggested model**: Opus — `dev`-only mock OIDC boundary, discovery origin pinning,
@@ -175,6 +177,94 @@ mock)
 
 - Terraform modules, Cloud Build trigger/pipeline configs, Terraform CI checks and hosting
   runbook updates:
-  [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md).
+  [STY-125](../../EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md).
 - Live `dev` GCP bootstrap, SLSA verifying-key pinning and live IAP/browser proofs:
-  [STY-126](STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md).
+  [STY-126](../../EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md).
+
+## Delivery
+
+### Departures
+
+- **Sign-in endpoints are checked at discovery, not at start-up** (agent, S1): the API
+  fetches a provider's discovery document only when a sign-in starts, so a mock whose
+  token or JWKS endpoint is off the mock's origin, or whose sign-in page is off the
+  editor's `/__dev-oidc/authorize`, fails that sign-in closed (`discovery_invalid_endpoints`)
+  rather than the process's start. What start-up can check, it does: hosted `dev` refuses
+  a mock URL that is not a literal loopback IP, any Google setting and a database off
+  loopback. Each `ProviderConfig` carries an `EndpointPin` per endpoint (an origin, and in
+  hosted `dev` the sign-in page's exact path), Google's on its three published origins.
+- **No Entra setting exists yet** (agent, S1): hosted `dev` refuses every variable whose
+  name starts `ROADMAPS_GOOGLE_` or `ROADMAPS_ENTRA_` (`SIGN_IN_CLIENT_PREFIXES`), set or
+  empty, so EPC-028's Entra settings are refused there when they arrive.
+- **Hosted `dev` requires the mock** (agent, D3): with no other provider admitted, a
+  hosted `dev` without `ROADMAPS_LOCAL_MOCK_OIDC_URL` refuses to start rather than serve a
+  sign-in with no provider. Its database URL must also be query-free, as the seeder's has
+  been, since libpq could take another host from a query.
+- **One guard for the tools** (agent, D3): `settings.mock_refusals(environ)` names what
+  `admits_mock` refuses, for the mock, the seeder, the bootstrap tool and `dev_start`; the
+  bootstrap tool, which ignored Cloud Run markers before, now refuses `local` or `test` on
+  Cloud Run as the seeder did. `tools.local_db.loopback_host` moved to
+  `settings.database_loopback_ip`, which hosted `dev`'s database check shares.
+- **The mock's logs** (agent): the mock server, local or hosted, now writes the API's JSON
+  lines without messages and no access line, since a sign-in's query string is not one to
+  write; locally it wrote only uvicorn's warnings before.
+- **`dev_start`'s migration login** (agent, D1): it derives the migration URL from the
+  admin URL with the bootstrap's fixed local password, so `dev-oidc` needs only
+  `ROADMAPS_ADMIN_DATABASE_URL` and `ROADMAPS_EDITOR_ORIGIN`; the admin URL is not passed
+  on to the mock, and the seed's summary, which holds invitation tokens, is never written.
+- **The `dev` tools image's files** (agent, D1): `apps/api/dev-tools.Dockerfile`, built
+  from `apps/api` with its own allow-list (`dev-tools.Dockerfile.dockerignore`), installs
+  the runtime dependencies and a new `dev-tools` dependency group (faker, httpx2), which
+  the `dev` group includes, and only the tools hosted `dev` runs, at
+  `/srv/roadmaps-dev/tools` on `PYTHONPATH`. Its default command is `tools.dev_start`.
+- **The ingress's methods** (agent, D2): it forwards `GET`, `HEAD`, `POST`, `PUT`,
+  `PATCH`, `DELETE` and `OPTIONS`; Starlette answers `405` for any other. An unreachable
+  upstream answers `502`.
+- **The stack's proof** (agent, S2): `scripts/container/verify-dev-stack.sh` runs the
+  stock `postgres:18` that `apps/api/db/Dockerfile` pins (read from that file, so
+  Dependabot's refresh reaches it) and every container in its network namespace, as one
+  Cloud Run instance shares a loopback. Header and cookie stripping is proven by a second
+  ingress in front of an echo of each request in place of the app and the mock, since
+  neither echoes what it receives. CI's Trivy step scans the tools image too.
+- **Test order** (agent): the settings, provider, tool-guard and hosted-mock tests were
+  written first and observed failing per case (22, 3, 5 and 12 red) before their code; the
+  `dev_start` and ingress tests first failed only at collection (`ModuleNotFoundError`).
+  The mock's log configuration was tested in the same step as its code, and the
+  subprocess run of `python -m tools.dev_start` and the malformed-URL pin case were added
+  for coverage after the code.
+
+### Contract for dependents
+
+- **Hosted `dev`'s containers** (`STY-125`'s Terraform, `STY-126`): every container takes
+  `ROADMAPS_ENV=dev` with Cloud Run's own `K_SERVICE` and `ROADMAPS_EDITOR_ORIGIN` (the
+  service's HTTPS origin).
+  - `dev-oidc`: the tools image's default command (`python -m tools.dev_start`), with
+    `ROADMAPS_ADMIN_DATABASE_URL` (the sidecar's superuser on `127.0.0.1:5432`); startup
+    probe `GET 127.0.0.1:8001/health`.
+  - `app`: the production image with STY-118's sidecar command (`--host 127.0.0.1`,
+    `--port 8000`), `ROADMAPS_DATABASE_URL` as `roadmaps_app_login` (password `roadmaps`) on
+    `127.0.0.1:5432`, `ROADMAPS_ALLOWED_HOSTS` holding the origin's host and
+    `ROADMAPS_LOCAL_MOCK_OIDC_URL=http://127.0.0.1:8001`; no Google setting.
+  - `ingress`: the tools image with `python -m tools.dev_ingress` and the app's own
+    settings, on `PORT` (8080), whose cookie allow-list it reads from them.
+- **The proof** (`STY-125`'s `build-dev-tools`): `scripts/container/verify-dev-stack.sh`,
+  given the production and the tools images, needs only bash and Docker, and runs its
+  checks (`scripts/container/dev_stack_checks.py`) with the tools image's Python.
+- **The sign-in page's path**: `roadmaps_api.identity.providers.DEV_OIDC_AUTHORIZE_PATH`
+  (`/__dev-oidc/authorize`), which the API pins, the mock advertises and the ingress
+  forwards; `STY-125`'s post-deploy check asserts the same redirect and `404`s as
+  `dev_stack_checks.py`'s `ingress` check.
+
+### Scenario evidence
+
+| Scenario               | Held by                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 (settings)          | `apps/api/tests/test_settings.py`: `ADMITS_MOCK` (each environment on and off Cloud Run), `MOCK_REFUSALS` (what the tools name), hosted `dev` keeping every production rule, `dev` off Cloud Run taking production's, `DEV_BAD` (each Google or Entra setting, a database off loopback, named `localhost` or with a query, each bad or missing mock URL, an `http` or unlisted editor origin), cookies and HSTS |
+| S1 (providers)         | `apps/api/tests/test_identity.py`: `PINS` (Google, the local mock, the hosted mock), `PIN_CASES` (origin, default port, prefix host, userinfo, scheme, port, path, dot segments, malformed), discovery failing closed on each endpoint off its pin, hosted `dev` admitting the mock's issuer and refusing Google, `dev` off Cloud Run refusing the mock                                                         |
+| S1 (tools' guards)     | `apps/api/tests/test_local_db.py`, `apps/api/tests/test_seed.py`, `apps/api/tests/integration/test_bootstrap.py` (hosted `dev` admitted, a Cloud Run marker outside it refused); `apps/api/tests/test_dev_start.py` (each refusal before the database is touched)                                                                                                                                               |
+| S1 (hosted mock)       | `apps/api/tests/test_mock_oidc.py`: sign-in page on the editor's origin, picker posting to `/__dev-oidc/authorize`, the hosted headers, every other `redirect_uri` refused on `GET`, `POST` and cancel, no `?persona=` shortcut, `/_test/*` `404`, the server running hosted in `dev` with no access line, and refusing without an HTTPS editor origin                                                          |
+| S1 (ingress)           | `apps/api/tests/test_dev_ingress.py`: IAP's headers and every other cookie stripped on the way to the app and the mock, `Host`, `Origin` and `Sec-Fetch-Site` kept, hop-by-hop headers dropped both ways, `Set-Cookie` kept whole, redirects unfollowed, bodies streamed, each blocked path `404` (encoded ones included), `502`, the cookie allow-list from `Settings`, hosted `dev` alone                     |
+| S1 (production image)  | `scripts/container/verify-image.sh`: unchanged S3 (`ModuleNotFoundError` on `faker`, `tools.seed`, `tools.mock_oidc`) and S4 checks, plus `dev` on Cloud Run refusing a Google setting and `dev` off it refusing the mock: passed every check                                                                                                                                                                   |
+| S2                     | `scripts/container/verify-dev-stack.sh` on the two built images: UID 10001, the tools present and `pytest` absent; `/health` after `dev_start.ready`, `/ready`, the sign-in start's redirect and the page's `200` with the hosted headers, seven `404`s, and stripping at both upstreams: passed every check in 23 s. With IAP-header stripping removed from the ingress, it failed naming the four headers     |
+| `dev_start` (D1)       | `apps/api/tests/test_dev_start.py`: bootstrap, migrate as the migration login, seed, then exec the mock without the admin URL; a failed step stops before the mock; `python -m tools.dev_start` runs `main`                                                                                                                                                                                                     |
+| Trivy and CI (D1, D19) | Trivy 0.76.2 on the tools image: exit 0, no HIGH or CRITICAL finding. `actionlint` 1.7.12 clean; the `container-verify` job's run on the PR is its evidence                                                                                                                                                                                                                                                     |

@@ -2,9 +2,9 @@
 
 import pytest
 
-from roadmaps_api.settings import CLOUD_RUN_MARKERS, ENV, SettingsError
+from roadmaps_api.settings import CLOUD_RUN_MARKERS, ENV, SettingsError, database_loopback_ip
 from tests.support import Lines
-from tools.local_db import ADMIN_DATABASE_URL, loopback_host, validated_local_admin_url
+from tools.local_db import ADMIN_DATABASE_URL, validated_local_admin_url
 
 SECRET = "SECRET-PASSWORD-91e2"  # noqa: S105 - planted, to prove no secret leaks
 LOCAL_URL = f"postgresql+psycopg://roadmaps:{SECRET}@127.0.0.1:5432/roadmaps"
@@ -12,6 +12,7 @@ LOCAL_URL = f"postgresql+psycopg://roadmaps:{SECRET}@127.0.0.1:5432/roadmaps"
 BAD_LOCAL_RUNS: dict[str, tuple[dict[str, str], list[str]]] = {
     "unset ROADMAPS_ENV": ({ADMIN_DATABASE_URL: LOCAL_URL}, [ENV]),
     "production ROADMAPS_ENV": ({ENV: "production", ADMIN_DATABASE_URL: LOCAL_URL}, [ENV]),
+    "dev ROADMAPS_ENV off Cloud Run": ({ENV: "dev", ADMIN_DATABASE_URL: LOCAL_URL}, [ENV]),
     "unknown ROADMAPS_ENV": ({ENV: SECRET, ADMIN_DATABASE_URL: LOCAL_URL}, [ENV]),
     "bad ROADMAPS_ENV and bad admin URL": (
         {ENV: "production", ADMIN_DATABASE_URL: LOCAL_URL.replace("127.0.0.1", "db.example")},
@@ -78,19 +79,21 @@ def test_validated_local_admin_url_accepts_loopback_ips_in_local_and_test(
     url = LOCAL_URL.replace("127.0.0.1", host)
     assert validated_local_admin_url({ENV: "local", ADMIN_DATABASE_URL: url}) == url
     assert validated_local_admin_url({ENV: "test", ADMIN_DATABASE_URL: url}) == url
-    assert loopback_host(url) == expected_host
+    assert database_loopback_ip(url) == expected_host
+
+
+def test_validated_local_admin_url_accepts_hosted_dev() -> None:
+    environ = {ENV: "dev", "K_SERVICE": "roadmaps-dev", ADMIN_DATABASE_URL: LOCAL_URL}
+    assert validated_local_admin_url(environ) == LOCAL_URL
 
 
 @pytest.mark.parametrize("marker", [*CLOUD_RUN_MARKERS])
-@pytest.mark.parametrize("value", [SECRET, ""], ids=["non-empty", "empty"])
-def test_reject_cloud_run_flag_refuses_every_cloud_run_marker(
-    lines: Lines,
-    marker: str,
-    value: str,
+def test_validated_local_admin_url_refuses_a_cloud_run_marker_outside_dev(
+    lines: Lines, marker: str
 ) -> None:
-    environ = {ENV: "local", ADMIN_DATABASE_URL: LOCAL_URL, marker: value}
+    environ = {ENV: "local", ADMIN_DATABASE_URL: LOCAL_URL, marker: SECRET}
     with pytest.raises(SettingsError) as raised:
-        validated_local_admin_url(environ, reject_cloud_run=True)
+        validated_local_admin_url(environ)
     assert raised.value.invalid == [marker]
     [line] = lines.read()
     assert line["invalid_settings"] == [marker]

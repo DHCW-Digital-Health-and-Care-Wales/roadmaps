@@ -139,9 +139,10 @@ def test_mock_oidc_serves_discovery_jwks_picker_and_single_use_pkce_code() -> No
         {ENV: "staging"},
         *({ENV: "local", marker: "1"} for marker in CLOUD_RUN_MARKERS),
         *({ENV: "test", marker: "1"} for marker in CLOUD_RUN_MARKERS),
+        {ENV: "dev"},
     ],
 )
-def test_mock_oidc_server_refuses_outside_local_test_or_on_cloud_run(
+def test_mock_oidc_server_refuses_outside_local_test_or_hosted_dev(
     bad_env: dict[str, str],
 ) -> None:
     with pytest.raises(SettingsError):
@@ -215,3 +216,151 @@ def test_mock_oidc_fault_presets_and_server_entrypoint(
     assert mock_server.main(["--port", "21646"], environ={ENV: "local"}) == 0
     assert calls == [("127.0.0.1", 21646)]
     assert mock_server.main([], environ={ENV: "production"}) == 1
+
+
+DEV_EDITOR_ORIGIN = "https://dev.example"
+DEV_CALLBACK = f"{DEV_EDITOR_ORIGIN}/api/v1/auth/callback/local_mock"
+HOSTED_HEADERS = {
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": "default-src 'none'; form-action 'self'; frame-ancestors 'none'",
+}
+
+
+def _hosted_client() -> TestClient:
+    return TestClient(
+        create_mock_oidc_app(
+            base_url="http://127.0.0.1:8001", hosted=True, editor_origin=DEV_EDITOR_ORIGIN
+        )
+    )
+
+
+def _auth_params(redirect_uri: str = DEV_CALLBACK) -> dict[str, str]:
+    return {
+        "client_id": LOCAL_MOCK_CLIENT_ID,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": "st-dev",
+        "nonce": "no-dev",
+        "code_challenge": _pkce_challenge("v" * 43),
+        "code_challenge_method": "S256",
+    }
+
+
+def test_hosted_mock_puts_its_sign_in_page_on_the_editor_s_origin() -> None:
+    with _hosted_client() as client:
+        discovery = client.get("/.well-known/openid-configuration").json()
+        picker = client.get("/authorize", params=_auth_params())
+        health = client.get("/health")
+
+    assert discovery["authorization_endpoint"] == f"{DEV_EDITOR_ORIGIN}/__dev-oidc/authorize"
+    assert discovery["token_endpoint"] == "http://127.0.0.1:8001/token"  # noqa: S105 - a URL
+    assert discovery["jwks_uri"] == "http://127.0.0.1:8001/jwks"
+    assert picker.status_code == 200
+    assert '<form method="post" action="/__dev-oidc/authorize">' in picker.text
+    assert health.status_code == 200
+    for response in (picker, health):
+        assert HOSTED_HEADERS.items() <= response.headers.items()
+
+
+def test_the_local_mock_s_picker_posts_to_its_own_authorize() -> None:
+    app = create_mock_oidc_app(base_url="http://127.0.0.1:21646")
+    with TestClient(app) as client:
+        picker = client.get("/authorize", params=_auth_params())
+    assert '<form method="post" action="/authorize">' in picker.text
+    assert "content-security-policy" not in picker.headers
+
+
+@pytest.mark.parametrize(
+    "redirect_uri",
+    [
+        "https://evil.example/api/v1/auth/callback/local_mock",
+        f"{DEV_EDITOR_ORIGIN}/api/v1/auth/callback/google",
+        f"{DEV_CALLBACK}?next=x",
+        "",
+    ],
+)
+def test_hosted_mock_redirects_only_to_the_editor_s_callback(redirect_uri: str) -> None:
+    params = _auth_params(redirect_uri)
+    with _hosted_client() as client:
+        shown = client.get("/authorize", params=params)
+        chosen = client.post(
+            "/authorize",
+            data={**params, "persona": NAMED_PERSONAS[0].key},
+            follow_redirects=False,
+        )
+        cancelled = client.post(
+            "/authorize", data={**params, "persona": "__cancel__"}, follow_redirects=False
+        )
+
+    for response in (shown, chosen, cancelled):
+        assert response.status_code == 400
+        assert response.json() == {"error": "invalid_request"}
+        assert "location" not in response.headers
+
+
+def test_hosted_mock_signs_in_through_its_picker_alone() -> None:
+    params = _auth_params()
+    with _hosted_client() as client:
+        # The `?persona=` shortcut is not served: the picker is.
+        shortcut = client.get(
+            "/authorize",
+            params={**params, "persona": NAMED_PERSONAS[0].key},
+            follow_redirects=False,
+        )
+        chosen = client.post(
+            "/authorize",
+            data={**params, "persona": NAMED_PERSONAS[0].key},
+            follow_redirects=False,
+        )
+        test_routes = [
+            client.post(path, json={})
+            for path in ("/_test/rotate-key", "/_test/fault", "/_test/reset")
+        ]
+
+    assert shortcut.status_code == 200
+    assert "location" not in shortcut.headers
+    assert chosen.status_code == 302
+    assert chosen.headers["location"].startswith(f"{DEV_CALLBACK}?code=")
+    assert [response.status_code for response in test_routes] == [404, 404, 404]
+
+
+def test_a_hosted_mock_needs_the_editor_s_origin() -> None:
+    with pytest.raises(ValueError, match="editor_origin"):
+        create_mock_oidc_app(base_url="http://127.0.0.1:8001", hosted=True)
+
+
+HOSTED_ENV = {
+    ENV: "dev",
+    "K_SERVICE": "roadmaps-dev",
+    "ROADMAPS_EDITOR_ORIGIN": "https://dev.example",
+}
+
+
+def test_the_mock_server_runs_hosted_in_dev(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[tuple[str, int, str, object]] = []
+
+    def run(app: object, *, host: str, port: int, **kw: object) -> None:
+        with TestClient(app) as client:  # ty: ignore[invalid-argument-type]
+            discovery = client.get("/.well-known/openid-configuration").json()
+        calls.append((host, port, discovery["authorization_endpoint"], kw["access_log"]))
+
+    monkeypatch.setattr(mock_server.uvicorn, "run", run)
+
+    assert mock_server.main([], environ=HOSTED_ENV) == 0
+    # No access line: a sign-in's query string is not one to write (ADR-018).
+    assert calls == [("127.0.0.1", 8001, "https://dev.example/__dev-oidc/authorize", False)]
+
+
+@pytest.mark.parametrize(
+    "editor_origin", [None, "", "http://dev.example", "https://dev.example/path"]
+)
+def test_the_hosted_mock_server_refuses_without_an_https_editor_origin(
+    editor_origin: str | None,
+) -> None:
+    environ = {**HOSTED_ENV, "ROADMAPS_EDITOR_ORIGIN": editor_origin}
+    environ = {name: value for name, value in environ.items() if value is not None}
+    with pytest.raises(SettingsError) as raised:
+        validate_mock_environment(environ)
+    assert raised.value.invalid == ["ROADMAPS_EDITOR_ORIGIN"]

@@ -320,7 +320,7 @@ provisioning and Cloud Build triggers to `STY-124`–`STY-126`.
   [CHO-069](../../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md).
 - Adding `ROADMAPS_ENV=dev`, hosted mock OIDC, `dev_ingress` proxy and the `dev` tools
   image:
-  [STY-124](../../EPC-023-hosting-and-infrastructure-security/STY-124-dev-api-mode-hosted-mock-oidc-ingress-proxy-and-tools-image.md).
+  [STY-124](STY-124-dev-api-mode-hosted-mock-oidc-ingress-proxy-and-tools-image.md).
 - Provisioning Cloud Run, Artifact Registry, Terraform modules, Cloud Build triggers and
   live `dev` bootstrap:
   [STY-125](../../EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md),

@@ -21,10 +21,15 @@ roadmaps-purge-transactions = "roadmaps_api.purge.transactions:main"
 roadmaps-purge-sessions = "roadmaps_api.purge.sessions:main"
 
 [dependency-groups]
-dev = [
-  "coverage>=7.17.5",
+# What the `dev` tools image adds to the runtime dependencies (dev-tools.Dockerfile): the
+# seeder's faker and hosted `dev`'s ingress's httpx2 (STY-124 D1, D2).
+dev-tools = [
   "faker>=40.63.0",
   "httpx2>=2.16",
+]
+dev = [
+  { include-group = "dev-tools" },
+  "coverage>=7.17.5",
   "import-linter>=2.17",
   "pytest>=9.2",
   "pytest-xdist>=3.8",

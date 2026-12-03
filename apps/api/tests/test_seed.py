@@ -40,13 +40,14 @@ SECRET = "SECRET-SEED-VALUE-91e2"  # noqa: S105 - planted, to prove no secret le
 LOCAL_URL = f"postgresql+psycopg://roadmaps:{SECRET}@127.0.0.1:5432/roadmaps"
 
 
-def test_faker_is_declared_only_in_dev_dependency_group() -> None:
+def test_faker_is_declared_only_in_the_dev_tools_group_the_dev_group_includes() -> None:
     pyproject = tomllib.loads((API_DIR / "pyproject.toml").read_text(encoding="utf-8"))
     runtime_deps: list[str] = pyproject["project"]["dependencies"]
-    dev_deps: list[str] = pyproject["dependency-groups"]["dev"]
+    groups = pyproject["dependency-groups"]
 
     assert not any(dep.lower().startswith("faker") for dep in runtime_deps)
-    assert any(dep.lower().startswith("faker") for dep in dev_deps)
+    assert any(dep.lower().startswith("faker") for dep in groups["dev-tools"])
+    assert {"include-group": "dev-tools"} in groups["dev"]
 
 
 def test_deterministic_uuidv7_is_rfc9562_stable_and_time_ordered() -> None:
@@ -159,7 +160,7 @@ def test_tenants_and_named_persona_roster_match_story_and_adr_018_contracts() ->
     assert any(p.disabled for p in NAMED_PERSONAS)
 
 
-def test_seed_guard_wiring_rejects_cloud_run_markers_and_accepts_loopback(lines: Lines) -> None:
+def test_seed_guard_wiring_rejects_cloud_run_outside_dev_and_accepts_loopback(lines: Lines) -> None:
     assert validated_admin_url({ENV: "local", ADMIN_DATABASE_URL: LOCAL_URL}) == LOCAL_URL
     assert pinned_host(LOCAL_URL) == "127.0.0.1"
 
@@ -168,6 +169,9 @@ def test_seed_guard_wiring_rejects_cloud_run_markers_and_accepts_loopback(lines:
     assert raised.value.invalid == ["K_SERVICE"]
     [line] = lines.read()
     assert line["invalid_settings"] == ["K_SERVICE"]
+
+    hosted_dev = {ENV: "dev", "K_SERVICE": "dev", ADMIN_DATABASE_URL: LOCAL_URL}
+    assert validated_admin_url(hosted_dev) == LOCAL_URL
 
 
 def test_cli_main_refuses_bad_environment_without_leaking_secret(lines: Lines) -> None:

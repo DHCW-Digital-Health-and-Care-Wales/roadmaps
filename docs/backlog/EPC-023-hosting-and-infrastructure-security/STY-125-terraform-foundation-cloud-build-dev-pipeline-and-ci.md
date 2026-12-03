@@ -7,7 +7,7 @@
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**: [STY-118](../_archive/EPC-023-hosting-and-infrastructure-security/STY-118-production-container-image-and-api-static-serving.md)
   (hard),
-  [STY-124](STY-124-dev-api-mode-hosted-mock-oidc-ingress-proxy-and-tools-image.md) (hard)
+  [STY-124](../_archive/EPC-023-hosting-and-infrastructure-security/STY-124-dev-api-mode-hosted-mock-oidc-ingress-proxy-and-tools-image.md) (hard)
 - **Binding ADRs**: ADR-021 §Decision & §STY-119 amendments, ADR-018 §EPC-023 amendments,
   ADR-017 §EPC-023 amendments, ADR-015, ADR-019 §Platform operators, ADR-020
 - **Suggested model**: Opus — GCP IAM least-privilege boundaries, bootstrap-vs-`dev`

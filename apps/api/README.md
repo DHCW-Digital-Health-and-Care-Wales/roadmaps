@@ -121,19 +121,21 @@ needs. To draft one, set `ROADMAPS_MIGRATION_DATABASE_URL` and run
 `apps/api`, where `NNNN` is the next free number, then finish it by hand.
 
 Settings come from environment variables only, which `pnpm api:dev` sets for the slot:
-`ROADMAPS_ENV` (`local`, `test` or `production`, the default),
+`ROADMAPS_ENV` (`local`, `test`, `dev` or `production`, the default; `dev` is
+production's rules but for hosted `dev`, described under _Hosted `dev`_ below),
 `ROADMAPS_DATABASE_URL` (`postgresql+psycopg://…`), `ROADMAPS_ALLOWED_HOSTS` (the
 `Host` names served, comma-separated, never a wildcard), `ROADMAPS_EDITOR_ORIGIN` (the
 editor's bare `scheme://host[:port]` origin with no path, query, fragment, userinfo or
-wildcard; under `production`, an unset or invalid `ROADMAPS_ENV`, or Cloud Run it must use
+wildcard; under `production` or `dev`, an unset or invalid `ROADMAPS_ENV`, or Cloud Run it must use
 `https` and a host in `ROADMAPS_ALLOWED_HOSTS`; `pnpm api:dev` sets it to
 `http://localhost:<DEV_PORT>`, so open the editor on `localhost` rather than `127.0.0.1`
 for state-changing calls), `ROADMAPS_SERVICE_NAME` (its traces' service, `roadmaps-api` by default),
 `ROADMAPS_GOOGLE_CLIENT_ID`, `ROADMAPS_GOOGLE_CLIENT_SECRET` and
-`ROADMAPS_GOOGLE_ALLOWED_HD` (Google Workspace OIDC, required in production, when
-`ROADMAPS_ENV` is unset or invalid, or on Cloud Run, and all-or-nothing optional in
-`local`/`test`), `ROADMAPS_LOCAL_MOCK_OIDC_URL` (the loopback mock OIDC provider URL,
-allowed only in `local`/`test` off Cloud Run, exported by `pnpm api:dev`) and
+`ROADMAPS_GOOGLE_ALLOWED_HD` (Google Workspace OIDC, required in production or `dev`,
+when `ROADMAPS_ENV` is unset or invalid, or on Cloud Run, all-or-nothing optional in
+`local`/`test`, and refused in hosted `dev`), `ROADMAPS_LOCAL_MOCK_OIDC_URL` (the
+loopback mock OIDC provider URL, allowed only in `local`/`test` off Cloud Run, exported
+by `pnpm api:dev`, and required in hosted `dev`) and
 OpenTelemetry's `OTEL_EXPORTER_OTLP_ENDPOINT` (see _Traces_). `ROADMAPS_DATABASE_URL`,
 `ROADMAPS_ALLOWED_HOSTS` and `ROADMAPS_EDITOR_ORIGIN` are required: any one missing, or
 any setting invalid, stops start-up, naming it, as do `ROADMAPS_MIGRATION_DATABASE_URL`
@@ -171,3 +173,22 @@ since the probe's own `Host` is refused:
 `/ready` (readiness). Where Cloud Run does not honour that header (`STY-126` verifies it
 live), use a TCP startup probe on the port and no HTTP readiness probe instead; never
 widen `ROADMAPS_ALLOWED_HOSTS` or add a wildcard for a probe (STY-118 D2).
+
+## Hosted `dev`
+
+The `dev` environment (ADR-021) runs on one Cloud Run instance, from two images beside a
+PostgreSQL sidecar that starts empty on every start (STY-124, ADR-018 _EPC-023
+amendments_). Each container takes `ROADMAPS_ENV=dev`, which on Cloud Run keeps every
+production rule but admits the loopback mock as the only sign-in provider: any
+`ROADMAPS_GOOGLE_*` or `ROADMAPS_ENTRA_*` variable is refused, and the database and mock
+URLs must name a literal loopback IP. Off Cloud Run, `dev` is production. The
+production image runs the app on `127.0.0.1:8000`; `dev-tools.Dockerfile` builds the
+`dev` tools image, never promoted, whose `python -m tools.dev_start` bootstraps,
+migrates and seeds the sidecar, then becomes the mock on `127.0.0.1:8001`, and whose
+`python -m tools.dev_ingress` takes Cloud Run's requests on `PORT`. The ingress strips
+the identity IAP adds and every cookie but the API's own auth cookies, forwards only the
+mock's sign-in page (`/__dev-oidc/authorize` on the editor's origin) to the mock, and
+answers `404` for the mock's other paths and `/_test/*`. Build the tools image from
+`apps/api` (`docker build --file apps/api/dev-tools.Dockerfile apps/api`);
+`scripts/container/verify-dev-stack.sh <production image> <dev tools image>` runs the
+stack with Docker alone, as CI's `container-verify` does.

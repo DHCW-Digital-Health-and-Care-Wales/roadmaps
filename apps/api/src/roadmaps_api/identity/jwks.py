@@ -1,13 +1,15 @@
 """Cached OIDC discovery and JWKS fetcher with stale-key retention and failure backoff.
 
 Every outbound HTTP request carries explicit `(connect, read)` timeouts and
-`allow_redirects=False` (D4). Discovery documents and keys are retained across a provider
-outage once cached; a failed fetch backs off for `FAILURE_BACKOFF_SECONDS`, an unknown
-`kid` refetches at most once per `UNKNOWN_KID_REFETCH_INTERVAL_SECONDS`, and a cold cache
-fails closed (TM-09). Each provider's discovery document and key set has its own lock,
-held across its fetch: a caller needing that entry waits behind its refresh, so sign-ins
-are serialised during the refresh (requests bounds each connect and read, not the whole
-fetch), while fresh reads of every other entry carry on.
+`allow_redirects=False` (D4), and a discovery document's endpoints must sit where the
+provider's config pins them (STY-124 D3). Discovery documents and keys are retained
+across a provider outage once cached; a failed fetch backs off for
+`FAILURE_BACKOFF_SECONDS`, an unknown `kid` refetches at most once per
+`UNKNOWN_KID_REFETCH_INTERVAL_SECONDS`, and a cold cache fails closed (TM-09). Each
+provider's discovery document and key set has its own lock, held across its fetch: a
+caller needing that entry waits behind its refresh, so sign-ins are serialised during
+the refresh (requests bounds each connect and read, not the whole fetch), while fresh
+reads of every other entry carry on.
 """
 
 import logging
@@ -26,6 +28,7 @@ from requests.adapters import BaseAdapter
 
 from roadmaps_api.identity.errors import OidcProviderError
 from roadmaps_api.identity.providers import (
+    EndpointPin,
     OidcProviderId,
     ProviderConfig,
     is_safe_deployed_issuer,
@@ -75,12 +78,12 @@ def build_http_session(adapter: BaseAdapter | None = None) -> requests.Session:
     return session
 
 
-def _valid_endpoint_url(value: object, *, require_https: bool) -> str | None:
+def _valid_endpoint_url(value: object, *, require_https: bool, pin: EndpointPin) -> str | None:
+    """`value` if it is an endpoint URL where the provider's config pins it, else `None`."""
     if not isinstance(value, str) or not value:
         return None
-    if require_https:
-        return value if is_safe_deployed_issuer(value) else None
-    return value if is_http_url(value) else None
+    valid = is_safe_deployed_issuer(value) if require_https else is_http_url(value)
+    return value if valid and pin.admits(value) else None
 
 
 class JwksCache:
@@ -214,14 +217,17 @@ class JwksCache:
         if payload.get("issuer") != config.canonical_issuer:
             msg = "discovery_issuer_mismatch"
             raise OidcProviderError(msg)
+        require_https = config.require_https_endpoints
         auth_endpoint = _valid_endpoint_url(
-            payload.get("authorization_endpoint"), require_https=config.require_https_endpoints
+            payload.get("authorization_endpoint"),
+            require_https=require_https,
+            pin=config.authorization_pin,
         )
         token_endpoint = _valid_endpoint_url(
-            payload.get("token_endpoint"), require_https=config.require_https_endpoints
+            payload.get("token_endpoint"), require_https=require_https, pin=config.token_pin
         )
         jwks_uri = _valid_endpoint_url(
-            payload.get("jwks_uri"), require_https=config.require_https_endpoints
+            payload.get("jwks_uri"), require_https=require_https, pin=config.jwks_pin
         )
         if auth_endpoint is None or token_endpoint is None or jwks_uri is None:
             msg = "discovery_invalid_endpoints"

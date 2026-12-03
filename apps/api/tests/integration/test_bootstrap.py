@@ -619,3 +619,9 @@ def test_the_runner_wires_local_admin_url_guards_without_leaking_secrets(
     assert (raised.value.invalid, code) == (["ROADMAPS_ENV"], 1)
     assert SECRET not in str(raised.value) + captured.out + captured.err
     assert admin_url({"ROADMAPS_ENV": "local", ADMIN_DATABASE_URL: LOCAL_URL}) == LOCAL_URL
+    # The one rule the mock and the seeder share: hosted `dev`, never Cloud Run outside it.
+    hosted_dev = {"ROADMAPS_ENV": "dev", "K_SERVICE": "dev", ADMIN_DATABASE_URL: LOCAL_URL}
+    assert admin_url(hosted_dev) == LOCAL_URL
+    with pytest.raises(SettingsError) as on_cloud_run:
+        admin_url({"ROADMAPS_ENV": "local", "K_SERVICE": "dev", ADMIN_DATABASE_URL: LOCAL_URL})
+    assert on_cloud_run.value.invalid == ["K_SERVICE"]

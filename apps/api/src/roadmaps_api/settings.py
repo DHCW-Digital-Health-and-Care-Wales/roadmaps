@@ -274,7 +274,7 @@ class SettingsError(Exception):
 
 
 def _load_google_oidc_settings(
-    environ: Mapping[str, str], *, strict_mode: bool, hosted_dev: bool, invalid: list[str]
+    environ: Mapping[str, str], *, production_rules: bool, hosted_dev: bool, invalid: list[str]
 ) -> tuple[str | None, str | None, tuple[str, ...]]:
     if hosted_dev:
         # The mock is hosted `dev`'s only provider (ADR-018 _EPC-023 amendments_).
@@ -286,7 +286,7 @@ def _load_google_oidc_settings(
     any_google_set = any(
         key in environ for key in (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_ALLOWED_HD)
     )
-    if not strict_mode and not any_google_set:
+    if not production_rules and not any_google_set:
         return None, None, ()
 
     if not raw_id:
@@ -384,7 +384,7 @@ def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | 
     mode = _load_serve_mode(environ, invalid)
 
     on_cloud_run = any(marker in environ for marker in CLOUD_RUN_MARKERS)
-    strict_mode = takes_production_rules(environment, on_cloud_run=on_cloud_run)
+    production_rules = takes_production_rules(environment, on_cloud_run=on_cloud_run)
     hosted_dev = is_hosted_dev(environment, on_cloud_run=on_cloud_run)
 
     database_url = _load_database_url(environ, hosted_dev=hosted_dev, invalid=invalid)
@@ -410,14 +410,14 @@ def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | 
     else:
         parsed_origin = parse_origin(environ.get(EDITOR_ORIGIN, "").strip())
         if parsed_origin is None or (
-            strict_mode
+            production_rules
             and (
                 parsed_origin.scheme != "https" or (hosts_valid and parsed_origin.host not in hosts)
             )
         ):
             invalid.append(EDITOR_ORIGIN)
         google_client_id, google_client_secret, google_allowed_hd = _load_google_oidc_settings(
-            environ, strict_mode=strict_mode, hosted_dev=hosted_dev, invalid=invalid
+            environ, production_rules=production_rules, hosted_dev=hosted_dev, invalid=invalid
         )
         local_mock_oidc_url = _load_local_mock_url(
             environ,
@@ -515,7 +515,7 @@ def is_loopback_ip(host: str) -> bool:
 
 
 def parse_loopback_ip_http_origin(raw: str) -> str | None:
-    """Parses a bare `http://<literal loopback IP>[:port]` origin, hosted `dev`'s mock."""
+    """Parses a bare `http://<literal loopback IP>[:port]` origin, the mock provider's."""
     parsed = parse_origin(raw)
     if parsed is None or parsed.scheme != "http" or not is_loopback_ip(parsed.host):
         return None

@@ -9,8 +9,9 @@ on `127.0.0.1:8001` (`tools.mock_oidc`), whose `/health` the container's startup
 reads, so the app, which starts after it, finds a seeded database and a running mock.
 
 It runs only where the mock may (`admits_mock`), with `ROADMAPS_ADMIN_DATABASE_URL`, the
-sidecar's superuser on a literal loopback IP, and `ROADMAPS_EDITOR_ORIGIN`; it refuses
-before touching the database, naming each refused setting, never its value. The admin
+sidecar's superuser on a literal loopback IP, and, in `dev`, `ROADMAPS_EDITOR_ORIGIN`; it
+refuses before touching the database, naming each refused setting, never its value. On a
+developer's machine it readies their database the same way and execs the local mock. The admin
 URL is not passed on to the mock. No line holds a message, and the seed's summary, with
 its invitation tokens, is never written.
 """

@@ -10,20 +10,14 @@ from pathlib import Path
 import pytest
 
 from roadmaps_api.settings import EDITOR_ORIGIN, ENV
-from tests.support import Lines
+from tests.support import DEV_OIDC_ENVIRON, Lines
 from tools import dev_start
 from tools.local_db import ADMIN_DATABASE_URL
 
 SECRET = "SECRET-PASSWORD-24d1"  # noqa: S105 - planted, to show it is never written
 ADMIN_URL = f"postgresql+psycopg://postgres:{SECRET}@127.0.0.1:5432/roadmaps"
 API_DIR = Path(__file__).parent.parent
-HOSTED_DEV = {
-    ENV: "dev",
-    "K_SERVICE": "roadmaps-dev",
-    ADMIN_DATABASE_URL: ADMIN_URL,
-    EDITOR_ORIGIN: "https://dev.example",
-    "PATH": "/usr/bin",
-}
+HOSTED_DEV = {**DEV_OIDC_ENVIRON, ADMIN_DATABASE_URL: ADMIN_URL, "PATH": "/usr/bin"}
 
 
 class Steps:

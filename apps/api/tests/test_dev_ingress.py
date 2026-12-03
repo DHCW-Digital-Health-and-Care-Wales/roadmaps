@@ -5,6 +5,7 @@ The ingress is driven through Starlette's `TestClient`, its upstreams through an
 """
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -16,7 +17,7 @@ from starlette.types import Message, Scope
 
 import tools.dev_ingress.server as ingress_server
 from roadmaps_api.settings import ENV
-from tests.support import Lines
+from tests.support import HOSTED_DEV_ENVIRON, Lines
 from tools.dev_ingress.app import (
     APP_ORIGIN,
     MOCK_ORIGIN,
@@ -25,15 +26,6 @@ from tools.dev_ingress.app import (
 )
 
 COOKIES = CookieAllowList(session="__Host-session", transaction_prefix="__Host-tx-")
-# Hosted `dev`'s settings, as its Cloud Run service gives the ingress and the app.
-HOSTED_DEV = {
-    ENV: "dev",
-    "K_SERVICE": "roadmaps-dev",
-    "ROADMAPS_DATABASE_URL": "postgresql+psycopg://a:b@127.0.0.1:5432/roadmaps",
-    "ROADMAPS_ALLOWED_HOSTS": "dev.example",
-    "ROADMAPS_EDITOR_ORIGIN": "https://dev.example",
-    "ROADMAPS_LOCAL_MOCK_OIDC_URL": "http://127.0.0.1:8001",
-}
 SESSION = "__Host-session=s3ss10n"
 TRANSACTION = "__Host-tx-0195abcd=tx-value"
 IAP_HEADERS = {
@@ -44,6 +36,7 @@ IAP_HEADERS = {
     # A header IAP might add later under one of its prefixes, and a caller's credential.
     "X-Goog-Authenticated-User-Groups": "developers",
     "X-Goog-IAP-Something-New": "1",
+    "X-Goog-Authenticated-Something-Else": "1",
     "Authorization": "Bearer caller-token",
 }
 
@@ -219,7 +212,7 @@ def test_an_unreachable_upstream_answers_502() -> None:
 
 
 def test_the_cookie_allow_list_is_the_api_s_own() -> None:
-    settings = ingress_server.hosted_dev_settings(HOSTED_DEV)
+    settings = ingress_server.hosted_dev_settings(HOSTED_DEV_ENVIRON)
     assert CookieAllowList.from_settings(settings) == COOKIES
 
 
@@ -228,14 +221,14 @@ GOOGLE = {
     "ROADMAPS_GOOGLE_CLIENT_SECRET": "y",
     "ROADMAPS_GOOGLE_ALLOWED_HD": "example.com",
 }
-NOT_HOSTED_DEV = {
+REFUSED_RUNS = {
     "dev off Cloud Run": (
-        {**HOSTED_DEV, **GOOGLE, "K_SERVICE": None},
+        {**HOSTED_DEV_ENVIRON, **GOOGLE, "K_SERVICE": None},
         ["ROADMAPS_LOCAL_MOCK_OIDC_URL"],
     ),
     "a developer's machine": (
         {
-            **HOSTED_DEV,
+            **HOSTED_DEV_ENVIRON,
             ENV: "local",
             "K_SERVICE": None,
             "ROADMAPS_ALLOWED_HOSTS": "localhost",
@@ -243,12 +236,15 @@ NOT_HOSTED_DEV = {
         },
         [ENV],
     ),
-    "a port that is not one": ({**HOSTED_DEV, "PORT": "SECRET-80"}, ["PORT"]),
+    **{
+        f"PORT {value}": ({**HOSTED_DEV_ENVIRON, "PORT": value}, ["PORT"])
+        for value in ("SECRET-80", "0", "65536", "²")
+    },
 }
 
 
-@pytest.mark.parametrize(("environ", "named"), NOT_HOSTED_DEV.values(), ids=NOT_HOSTED_DEV)
-def test_the_ingress_runs_only_in_hosted_dev(
+@pytest.mark.parametrize(("environ", "named"), REFUSED_RUNS.values(), ids=REFUSED_RUNS)
+def test_the_ingress_refuses_to_run_but_in_hosted_dev_on_a_port(
     lines: Lines, environ: dict[str, str | None], named: list[str]
 ) -> None:
     present = {key: value for key, value in environ.items() if value is not None}
@@ -265,9 +261,11 @@ def test_the_ingress_server_serves_on_cloud_run_s_port(monkeypatch: pytest.Monke
         "run",
         lambda _app, *, host, port, **kw: calls.append((host, port, kw["access_log"])),
     )
-    assert ingress_server.main(environ={**HOSTED_DEV, "PORT": "9090"}) == 0
-    assert ingress_server.main(environ=HOSTED_DEV) == 0
+    assert ingress_server.main(environ={**HOSTED_DEV_ENVIRON, "PORT": "9090"}) == 0
+    assert ingress_server.main(environ=HOSTED_DEV_ENVIRON) == 0
     assert calls == [("0.0.0.0", 9090, False), ("0.0.0.0", 8080, False)]  # noqa: S104
+    # httpx2's per-request line would hold only a time and a logger.
+    assert logging.getLogger("httpx2").level == logging.WARNING
 
 
 async def _send_raw(raw_path: bytes, upstreams: Upstreams) -> int:
@@ -320,6 +318,8 @@ async def _send_raw(raw_path: bytes, upstreams: Upstreams) -> int:
         b"%2F@evil.example/x",
         b"%2f@127.0.0.1:8001/token",
         b"%2F@metadata.google.internal/computeMetadata/v1/",
+        # httpx2 refuses a fragment in a path: a 404, not an error.
+        b"/x#y",
     ],
 )
 def test_a_request_target_cannot_change_the_upstream_host(raw_path: bytes) -> None:
@@ -345,3 +345,11 @@ def test_every_other_request_target_stays_on_the_app(raw_path: bytes, upstream: 
     assert request.url.host == "127.0.0.1"
     assert request.url.port == 8000
     assert str(request.url) == upstream
+
+
+def test_the_ingress_adds_no_header_the_caller_did_not_send() -> None:
+    upstreams = Upstreams()
+    asyncio.run(_send_raw(b"/ready", upstreams))
+    [request] = upstreams.seen
+    # Its own `Connection` aside, for its hop to the upstream.
+    assert set(request.headers.keys()) == {"host", "connection"}

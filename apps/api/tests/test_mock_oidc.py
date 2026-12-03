@@ -14,6 +14,7 @@ from roadmaps_api.identity.providers import (
     LOCAL_MOCK_ISSUER,
 )
 from roadmaps_api.settings import CLOUD_RUN_MARKERS, ENV, SettingsError
+from tests.support import DEV_EDITOR_ORIGIN, DEV_OIDC_ENVIRON
 from tools.mock_oidc.app import create_mock_oidc_app
 from tools.mock_oidc.server import hosted_editor_origin, validate_mock_environment
 from tools.seed.personas import NAMED_PERSONAS, UNINVITED_PERSONA
@@ -218,7 +219,6 @@ def test_mock_oidc_fault_presets_and_server_entrypoint(
     assert mock_server.main([], environ={ENV: "production"}) == 1
 
 
-DEV_EDITOR_ORIGIN = "https://dev.example"
 DEV_CALLBACK = f"{DEV_EDITOR_ORIGIN}/api/v1/auth/callback/local_mock"
 HOSTED_HEADERS = {
     "cache-control": "no-store",
@@ -331,13 +331,6 @@ def test_a_hosted_mock_needs_the_editor_s_origin() -> None:
         create_mock_oidc_app(base_url="http://127.0.0.1:8001", hosted=True)
 
 
-HOSTED_ENV = {
-    ENV: "dev",
-    "K_SERVICE": "roadmaps-dev",
-    "ROADMAPS_EDITOR_ORIGIN": "https://dev.example",
-}
-
-
 def test_the_mock_server_runs_hosted_in_dev(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[tuple[str, int, str, object]] = []
 
@@ -348,7 +341,7 @@ def test_the_mock_server_runs_hosted_in_dev(monkeypatch: pytest.MonkeyPatch) -> 
 
     monkeypatch.setattr(mock_server.uvicorn, "run", run)
 
-    assert mock_server.main([], environ=HOSTED_ENV) == 0
+    assert mock_server.main([], environ=DEV_OIDC_ENVIRON) == 0
     # No access line: a sign-in's query string is not one to write (ADR-018).
     assert calls == [("127.0.0.1", 8001, "https://dev.example/__dev-oidc/authorize", False)]
 
@@ -359,7 +352,7 @@ def test_the_mock_server_runs_hosted_in_dev(monkeypatch: pytest.MonkeyPatch) -> 
 def test_the_hosted_mock_server_refuses_without_an_https_editor_origin(
     editor_origin: str | None,
 ) -> None:
-    environ = {**HOSTED_ENV, "ROADMAPS_EDITOR_ORIGIN": editor_origin}
+    environ = {**DEV_OIDC_ENVIRON, "ROADMAPS_EDITOR_ORIGIN": editor_origin}
     environ = {name: value for name, value in environ.items() if value is not None}
     with pytest.raises(SettingsError) as raised:
         hosted_editor_origin(environ)

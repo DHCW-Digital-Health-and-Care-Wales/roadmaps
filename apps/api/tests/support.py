@@ -82,6 +82,26 @@ SERVER_ENVIRONMENT: Final = {
 }
 PLANTED: Final = "PLANTED-VALUE-7f3a"
 
+# Hosted `dev` as its Cloud Run service sets the app and the ingress: the loopback
+# database and mock beside them, the editor's own HTTPS origin, no Google setting
+# (STY-124). The `dev-oidc` container takes its editor origin and markers.
+DEV_EDITOR_ORIGIN: Final = "https://dev.example"
+DEV_MOCK_URL: Final = "http://127.0.0.1:8001"
+DEV_DATABASE_URL: Final = (
+    "postgresql+psycopg://roadmaps_app_login:SECRET-PASSWORD@127.0.0.1:5432/roadmaps"
+)
+HOSTED_DEV_ENVIRON: Final = {
+    "ROADMAPS_ENV": "dev",
+    "K_SERVICE": "roadmaps-dev",
+    "ROADMAPS_DATABASE_URL": DEV_DATABASE_URL,
+    "ROADMAPS_ALLOWED_HOSTS": "dev.example",
+    "ROADMAPS_EDITOR_ORIGIN": DEV_EDITOR_ORIGIN,
+    "ROADMAPS_LOCAL_MOCK_OIDC_URL": DEV_MOCK_URL,
+}
+DEV_OIDC_ENVIRON: Final = {
+    key: HOSTED_DEV_ENVIRON[key] for key in ("ROADMAPS_ENV", "K_SERVICE", "ROADMAPS_EDITOR_ORIGIN")
+}
+
 # Applies the API's log configuration for the settings (`configure_logging` in conftest).
 type ConfigureLogging = Callable[[Settings | None], None]
 

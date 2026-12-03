@@ -438,7 +438,8 @@ def create_mock_oidc_app(
 ) -> FastAPI:
     """Builds the mock OIDC ASGI app bound to `base_url`.
 
-    Hosted (`dev`), its sign-in page is `editor_origin`'s `/__dev-oidc/authorize`.
+    Hosted (`dev`), its sign-in page is `editor_origin`'s `/__dev-oidc/authorize`, and
+    `editor_origin` is required; otherwise it is ignored.
     """
     state = MockOidcState(base_url=base_url)
     app = FastAPI(title="Local Mock OIDC Provider", docs_url=None, redoc_url=None, openapi_url=None)

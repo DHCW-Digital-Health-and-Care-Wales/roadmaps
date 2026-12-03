@@ -17,7 +17,7 @@ from roadmaps_api.settings import (
     mock_refusals,
     parse_loopback_ip_http_origin,
 )
-from tests.support import load_editor_settings
+from tests.support import DEV_DATABASE_URL, HOSTED_DEV_ENVIRON, load_editor_settings
 
 URL = "postgresql+psycopg://roadmaps:SECRET-PASSWORD@db.example:5432/roadmaps"
 DATABASE = "ROADMAPS_DATABASE_URL"
@@ -714,21 +714,8 @@ def test_the_mock_s_tools_name_what_refuses_them(environ: dict[str, str], named:
     assert mock_refusals(environ) == named
 
 
-# Hosted `dev` as its Cloud Run service sets it: the loopback database and mock beside
-# the app, the editor's own HTTPS origin, and no Google setting (STY-124 S1).
-DEV_URL = "postgresql+psycopg://roadmaps_app_login:SECRET-PASSWORD@127.0.0.1:5432/roadmaps"
-DEV_HOSTED = {
-    "ROADMAPS_ENV": "dev",
-    "K_SERVICE": "roadmaps-dev",
-    "ROADMAPS_DATABASE_URL": DEV_URL,
-    "ROADMAPS_ALLOWED_HOSTS": "dev.example",
-    "ROADMAPS_EDITOR_ORIGIN": "https://dev.example",
-    "ROADMAPS_LOCAL_MOCK_OIDC_URL": "http://127.0.0.1:8001",
-}
-
-
 def test_hosted_dev_admits_the_loopback_mock_and_keeps_every_production_rule() -> None:
-    settings = load_editor_settings(DEV_HOSTED)
+    settings = load_editor_settings(HOSTED_DEV_ENVIRON)
 
     assert settings.environment is Environment.DEV
     assert settings.admits_mock
@@ -781,8 +768,8 @@ DEV_BAD = {
         f"a database {what} in hosted dev": ({"ROADMAPS_DATABASE_URL": url}, [DATABASE])
         for what, url in {
             "on another host": URL,
-            "named localhost": DEV_URL.replace("127.0.0.1", "localhost"),
-            "with a query": f"{DEV_URL}?host=db.example",
+            "named localhost": DEV_DATABASE_URL.replace("127.0.0.1", "localhost"),
+            "with a query": f"{DEV_DATABASE_URL}?host=db.example",
         }.items()
     },
     **{
@@ -826,7 +813,7 @@ DEV_BAD = {
 def test_dev_refuses_naming_each_bad_setting_never_its_value(
     changes: dict[str, str | None], named: list[str]
 ) -> None:
-    environ = {**DEV_HOSTED, **changes}
+    environ = {**HOSTED_DEV_ENVIRON, **changes}
     environ = {name: value for name, value in environ.items() if value is not None}
 
     with pytest.raises(SettingsError) as raised:
@@ -906,7 +893,7 @@ PUBLIC_HSTS = {
     "local on Cloud Run": ({"ROADMAPS_ENV": "local", "K_SERVICE": "public"}, True),
     "test": ({"ROADMAPS_ENV": "test"}, True),
     "dev on Cloud Run": (
-        {"ROADMAPS_ENV": "dev", "K_SERVICE": "public", "ROADMAPS_DATABASE_URL": DEV_URL},
+        {"ROADMAPS_ENV": "dev", "K_SERVICE": "public", "ROADMAPS_DATABASE_URL": DEV_DATABASE_URL},
         True,
     ),
     "production": ({}, True),

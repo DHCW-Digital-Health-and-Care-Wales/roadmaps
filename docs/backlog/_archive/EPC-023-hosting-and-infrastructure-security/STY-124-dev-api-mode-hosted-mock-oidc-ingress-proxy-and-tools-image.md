@@ -216,10 +216,13 @@ mock)
 - **The mock's logs** (agent): the mock server, local or hosted, now writes the API's JSON
   lines without messages and no access line, since a sign-in's query string is not one to
   write; locally it wrote only uvicorn's warnings before.
-- **`dev_start`'s migration login** (agent, D1): it derives the migration URL from the
-  admin URL with the bootstrap's fixed local password, so `dev-oidc` needs only
-  `ROADMAPS_ADMIN_DATABASE_URL` and `ROADMAPS_EDITOR_ORIGIN`; the admin URL is not passed
-  on to the mock, and the seed's summary, which holds invitation tokens, is never written.
+- **`dev_start`'s migration login and exec** (agent, D1): it derives the migration URL
+  from the admin URL with the bootstrap's fixed local password, so `dev-oidc` needs only
+  `ROADMAPS_ADMIN_DATABASE_URL` and `ROADMAPS_EDITOR_ORIGIN`. It replaces itself with
+  `os.execve` (D1 says `os.execvp`) on `sys.executable` with an explicit environment, so
+  the admin URL is not passed on to the mock; the seed's summary, which holds invitation
+  tokens, is never written. Like the seeder, it also runs on a developer's machine, where
+  it execs the local mock.
 - **The `dev` tools image's files** (agent, D1): `apps/api/dev-tools.Dockerfile`, built
   from `apps/api` with its own allow-list (`dev-tools.Dockerfile.dockerignore`), installs
   the runtime dependencies and a new `dev-tools` dependency group (faker, httpx2), which
@@ -229,12 +232,14 @@ mock)
   `PATCH`, `DELETE` and `OPTIONS`; Starlette answers `405` for any other. An unreachable
   upstream answers `502`, and a `PORT` that is not a port is refused by name.
 - **What the ingress strips** (agent, review): IAP's identity headers by prefix
-  (`X-Goog-Authenticated-User-*`, `X-Goog-IAP-*`) and by name (`X-Serverless-Authorization`,
+  (`X-Goog-Authenticated-*`, `X-Goog-IAP-*`, the family Google documents) and by name (`X-Serverless-Authorization`,
   IAP's own token to Cloud Run, and `Authorization`), so a header IAP adds later under
   those prefixes is dropped too. The mock, which reads no cookie, gets none, the API's own
-  included. A request-target that is not a path (`%2F@host/…`) answers `404`, and the
-  upstream URL is built from the fixed origin with the target as its path, so no target
-  can change the upstream's host.
+  included. A request-target that is not a path (`%2F@host/…`), or one httpx2 cannot send
+  (holding `#`), answers `404`, and the upstream URL is built from the fixed origin with
+  the target as its path, so no target can change the upstream's host. It adds none of
+  httpx2's own `Accept`, `Accept-Encoding` or `User-Agent`, so an upstream never answers in
+  an encoding the caller did not accept, and silences httpx2's per-request log line.
 - **The stack's proof** (agent, S2): `scripts/container/verify-dev-stack.sh` runs the
   stock `postgres:18` that `apps/api/db/Dockerfile` pins (read from that file, so
   Dependabot's refresh reaches it) and every container in its network namespace, as one
@@ -247,7 +252,8 @@ mock)
   The mock's log configuration was tested in the same step as its code, and the
   subprocess run of `python -m tools.dev_start` and the malformed-URL pin case were added
   for coverage after the code. The review fixes' tests failed first: the request-target
-  cases (3 red), the `localhost` mock URL and the libpq variables (5 red).
+  cases (3 red), the `localhost` mock URL and the libpq variables (5 red), then the
+  widened IAP prefix, a `#` target, httpx2's own headers and a non-ASCII `PORT` (6 red).
 
 ### Contract for dependents
 
@@ -281,6 +287,6 @@ mock)
 | S1 (hosted mock)       | `apps/api/tests/test_mock_oidc.py`: sign-in page on the editor's origin, picker posting to `/__dev-oidc/authorize`, the hosted headers, every other `redirect_uri` refused on `GET`, `POST` and cancel, no `?persona=` shortcut, `/_test/*` `404`, the server running hosted in `dev` with no access line, and refusing without an HTTPS editor origin                                                                                                                                                                                                                    |
 | S1 (ingress)           | `apps/api/tests/test_dev_ingress.py`: IAP's headers and every other cookie stripped on the way to the app and the mock, `Host`, `Origin` and `Sec-Fetch-Site` kept, hop-by-hop headers dropped both ways, `Set-Cookie` kept whole, redirects unfollowed, bodies streamed, each blocked path `404` (encoded ones included), `502`, the cookie allow-list from `Settings`, hosted `dev` alone and a bad `PORT` refused, a request-target that is not a path `404` with the upstream's host fixed, IAP's prefixed headers and `Authorization` dropped, no cookie to the mock |
 | S1 (production image)  | `scripts/container/verify-image.sh`: unchanged S3 (`ModuleNotFoundError` on `faker`, `tools.seed`, `tools.mock_oidc`) and S4 checks, plus `dev` on Cloud Run refusing a Google setting and `dev` off it refusing the mock: passed every check                                                                                                                                                                                                                                                                                                                             |
-| S2                     | `scripts/container/verify-dev-stack.sh` on the two built images: UID 10001, the tools present and `pytest` absent; `/health` after `dev_start.ready`, `/ready`, the sign-in start's redirect and the page's `200` with the hosted headers, eight `404`s (a `%2F@` request-target among them), and stripping at both upstreams: passed every check in 23 s. With IAP-header stripping removed from the ingress, it failed naming the four headers                                                                                                                          |
+| S2                     | `scripts/container/verify-dev-stack.sh` on the two built images: UID 10001, the tools present and `pytest` absent; `/health` after `dev_start.ready`, `/ready`, the sign-in start's redirect and the page's `200` with the hosted headers, eight `404`s (a `%2F@` request-target among them), and stripping at both upstreams: passed every check in 23 s on the final code. With IAP-header stripping removed from the ingress, it failed naming the five headers it sends                                                                                               |
 | `dev_start` (D1)       | `apps/api/tests/test_dev_start.py`: bootstrap, migrate as the migration login, seed, then exec the mock without the admin URL; a failed step stops before the mock; `python -m tools.dev_start` runs `main`                                                                                                                                                                                                                                                                                                                                                               |
 | Trivy and CI (D1, D19) | Trivy 0.76.2 on the tools image: exit 0, no HIGH or CRITICAL finding. `actionlint` 1.7.12 clean; the `container-verify` job's run on the PR is its evidence                                                                                                                                                                                                                                                                                                                                                                                                               |

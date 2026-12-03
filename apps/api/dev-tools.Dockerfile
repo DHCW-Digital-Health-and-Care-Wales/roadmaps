@@ -13,8 +13,9 @@
 # httpx2) and the tools those containers run, never the rest of its dev group or of
 # `apps/api/tools/` (dev-tools.Dockerfile.dockerignore), and runs as an unprivileged user.
 #
-# Every base image is pinned by digest, as the root Dockerfile's are, which Dependabot
-# refreshes after a week's cooldown (.github/dependabot.yml). Build from apps/api:
+# Every base image is pinned by digest, to the root Dockerfile's own digests, which
+# Dependabot refreshes after a week's cooldown in separate pull requests for the two
+# files (.github/dependabot.yml); bump them together. Build from apps/api:
 #   docker build --file apps/api/dev-tools.Dockerfile --tag roadmaps-dev-tools apps/api
 
 FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv

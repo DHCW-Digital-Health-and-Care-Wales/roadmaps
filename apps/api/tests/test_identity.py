@@ -48,7 +48,7 @@ from roadmaps_api.identity.providers import (
     EndpointPin,
 )
 from roadmaps_api.settings import EditorSettings, Environment, SettingsError
-from tests.support import RecordingAdapter
+from tests.support import DEV_DATABASE_URL, DEV_EDITOR_ORIGIN, DEV_MOCK_URL, RecordingAdapter
 
 GOOGLE_CLIENT_ID = "google-client-123"
 GOOGLE_CLIENT_SECRET = "google-secret-456"  # noqa: S105 - synthetic test secret
@@ -1042,11 +1042,6 @@ def test_missing_id_token_and_unknown_kid_refetch_failures_fail_closed() -> None
         cache.refetch_on_unknown_kid(google_cfg, discovery=discovery, previous_key_set=current)
         is None
     )
-
-
-DEV_DATABASE_URL = "postgresql+psycopg://roadmaps_app_login:roadmaps@127.0.0.1:5432/roadmaps"
-DEV_EDITOR_ORIGIN = "https://dev.example"
-DEV_MOCK_URL = "http://127.0.0.1:8001"
 
 
 def _dev_settings(*, on_cloud_run: bool = True, **changes: Any) -> EditorSettings:  # noqa: ANN401

@@ -59,7 +59,10 @@ HOP_BY_HOP: Final = frozenset(
 # (STY-119 D11, archived): dropped by name, or by prefix, so a header IAP adds later under
 # one of them is dropped too.
 IAP_IDENTITY_HEADERS: Final = frozenset({"authorization", "x-serverless-authorization"})
-IAP_IDENTITY_PREFIXES: Final = ("x-goog-authenticated-user-", "x-goog-iap-")
+IAP_IDENTITY_PREFIXES: Final = ("x-goog-authenticated-", "x-goog-iap-")
+# What httpx2 sends of its own unless told otherwise; the ingress passes on only what the
+# caller sent, so an upstream never answers in an encoding the caller did not accept.
+CLIENT_DEFAULT_HEADERS: Final = ("accept", "accept-encoding", "user-agent")
 COOKIE: Final = "cookie"
 TIMEOUT: Final = httpx2.Timeout(60.0, connect=5.0)
 
@@ -121,27 +124,34 @@ def _request_headers(request: Request, cookies: CookieAllowList | None) -> list[
 @dataclass(frozen=True)
 class _Upstream:
     url: httpx2.URL
-    is_mock: bool
+    # The cookies it is given: the API's own for the app, none for the mock.
+    cookies: CookieAllowList | None
 
 
-def _upstream(request: Request) -> _Upstream | None:
+def _upstream(request: Request, cookies: CookieAllowList) -> _Upstream | None:
     """Where the request goes, or `None` when it must answer `404`."""
     path: str = request.url.path
-    # As the client sent it, still encoded, so the app routes what the browser asked.
-    raw_path: bytes = request.scope.get("raw_path") or path.encode()
+    # The target's path as the client sent it, still encoded (httpx2 removes its dot
+    # segments, which the app serves nothing under either way).
+    client_path: bytes = request.scope.get("raw_path") or path.encode()
     # Only a path: a request-target such as `%2F@host` must not become an authority.
-    if not raw_path.startswith(b"/"):
+    if not client_path.startswith(b"/"):
         return None
-    query: bytes = request.scope.get("query_string", b"")
     if path == DEV_OIDC_AUTHORIZE_PATH and request.method in SIGN_IN_METHODS:
-        origin, raw_path, is_mock = MOCK_ORIGIN, MOCK_AUTHORIZE_PATH.encode(), True
+        origin, upstream_path, upstream_cookies = MOCK_ORIGIN, MOCK_AUTHORIZE_PATH.encode(), None
     elif _under(path, DEV_OIDC_PREFIX) or _under(path, TEST_HOOKS_PREFIX):
         return None
     else:
-        origin, is_mock = APP_ORIGIN, False
-    target = raw_path + b"?" + query if query else raw_path
-    # The origin's host and port, whatever the target holds.
-    return _Upstream(url=httpx2.URL(origin).copy_with(raw_path=target), is_mock=is_mock)
+        origin, upstream_path, upstream_cookies = APP_ORIGIN, client_path, cookies
+    query: bytes = request.scope.get("query_string", b"")
+    target = upstream_path + b"?" + query if query else upstream_path
+    try:
+        # The origin's host and port, whatever the target holds.
+        url = httpx2.URL(origin).copy_with(raw_path=target)
+    except httpx2.InvalidURL:
+        # A target httpx2 cannot send, such as one holding `#`.
+        return None
+    return _Upstream(url=url, cookies=upstream_cookies)
 
 
 def _under(path: str, prefix: str) -> bool:
@@ -157,6 +167,8 @@ def create_ingress_app(
 ) -> Starlette:
     """The ingress ASGI app; `transport` stands in for the loopback upstreams in tests."""
     client = httpx2.AsyncClient(transport=transport, timeout=TIMEOUT, follow_redirects=False)
+    for name in CLIENT_DEFAULT_HEADERS:
+        del client.headers[name]
 
     @asynccontextmanager
     async def lifespan(_app: Starlette) -> AsyncGenerator[None]:
@@ -164,13 +176,13 @@ def create_ingress_app(
             yield
 
     async def forward(request: Request) -> Response:
-        target = _upstream(request)
+        target = _upstream(request, cookies)
         if target is None:
             return PlainTextResponse("Not Found", status_code=404)
         upstream_request = client.build_request(
             request.method,
             target.url,
-            headers=_request_headers(request, None if target.is_mock else cookies),
+            headers=_request_headers(request, target.cookies),
             content=request.stream() if _has_body(request) else None,
         )
         try:

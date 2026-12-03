@@ -21,7 +21,7 @@ from tools.dev_ingress.app import CookieAllowList, create_ingress_app
 INGRESS_HOST: Final = "0.0.0.0"  # noqa: S104
 PORT: Final = "PORT"
 DEFAULT_PORT: Final = "8080"
-MAX_PORT: Final = 65536
+HIGHEST_PORT: Final = 65535
 
 
 def hosted_dev_settings(environ: Mapping[str, str]) -> EditorSettings:
@@ -35,13 +35,15 @@ def hosted_dev_settings(environ: Mapping[str, str]) -> EditorSettings:
 def port(environ: Mapping[str, str]) -> int:
     """Cloud Run's `PORT`, else 8080, or refused by name."""
     raw = environ.get(PORT, DEFAULT_PORT)
-    if not raw.isdigit() or not 0 < int(raw) < MAX_PORT:
+    if not (raw.isascii() and raw.isdigit()) or not 0 < int(raw) <= HIGHEST_PORT:
         refuse([PORT])
     return int(raw)
 
 
 def main(environ: Mapping[str, str] | None = None) -> int:
     logging.config.dictConfig(log_config())
+    # httpx2's line for each request it sends would hold only a time and a logger here.
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
     env = os.environ if environ is None else environ
     try:
         settings = hosted_dev_settings(env)

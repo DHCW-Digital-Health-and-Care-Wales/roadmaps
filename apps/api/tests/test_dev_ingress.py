@@ -318,8 +318,6 @@ async def _send_raw(raw_path: bytes, upstreams: Upstreams) -> int:
         b"%2F@evil.example/x",
         b"%2f@127.0.0.1:8001/token",
         b"%2F@metadata.google.internal/computeMetadata/v1/",
-        # httpx2 refuses a fragment in a path: a 404, not an error.
-        b"/x#y",
     ],
 )
 def test_a_request_target_cannot_change_the_upstream_host(raw_path: bytes) -> None:
@@ -347,7 +345,15 @@ def test_every_other_request_target_stays_on_the_app(raw_path: bytes, upstream: 
     assert str(request.url) == upstream
 
 
-def test_the_ingress_adds_no_header_the_caller_did_not_send() -> None:
+def test_a_target_httpx2_cannot_send_answers_404() -> None:
+    upstreams = Upstreams()
+    # httpx2 refuses a fragment in a path: a 404, not an error.
+    status = asyncio.run(_send_raw(b"/x#y", upstreams))
+    assert status == 404
+    assert upstreams.seen == []
+
+
+def test_the_ingress_sends_only_the_caller_s_headers_and_its_own_connection() -> None:
     upstreams = Upstreams()
     asyncio.run(_send_raw(b"/ready", upstreams))
     [request] = upstreams.seen

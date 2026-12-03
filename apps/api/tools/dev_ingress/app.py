@@ -1,19 +1,20 @@
 """Hosted `dev`'s ingress, the one container Cloud Run sends requests to (STY-124 D2).
 
 IAP signs each developer in before a request reaches it, and adds that person's Google
-identity to it: the `X-Goog-Authenticated-User-*` and `X-Goog-IAP-JWT-Assertion`
-headers, its own token to Cloud Run in `X-Serverless-Authorization`, any `Authorization`
-a caller sent, and the `GCP_IAP_UID` cookie. The app and the mock must never see them
-(ADR-018 _EPC-023 amendments_), so the ingress drops those headers by name or prefix, and
-every cookie but the API's own auth cookies, an allow-list that holds whatever IAP adds;
-the mock, which reads no cookie, gets none.
+identity to it: the `X-Goog-Authenticated-*` and `X-Goog-IAP-*` headers, its own token
+to Cloud Run in `X-Serverless-Authorization`, any `Authorization` a caller sent, and the
+`GCP_IAP_UID` cookie. The app and the mock must never see them (ADR-018 _EPC-023
+amendments_), so the ingress drops those headers by name or prefix, and every cookie but
+the API's own auth cookies, an allow-list that holds whatever IAP adds; the mock, which
+reads no cookie, gets none.
 
 It forwards `GET` and `POST /__dev-oidc/authorize`, the mock's sign-in page on the
 editor's origin, to the mock's `/authorize`, answers `404` for anything else under
-`/__dev-oidc`, for `/_test` and for a request-target that is not a path, and forwards
-everything else to the app, both on the instance's loopback, whose host and port the
-request cannot change. It streams bodies, drops hop-by-hop headers, follows no redirect
-and keeps `Host`, `Origin` and `Sec-Fetch-Site`, which the app checks.
+`/__dev-oidc`, for `/_test` and for a request-target that is not a path or that httpx2
+cannot send (one holding `#`), and forwards everything else to the app, both on the
+instance's loopback, whose host and port the request cannot change. It streams bodies,
+drops hop-by-hop headers, follows no redirect and keeps `Host`, `Origin` and
+`Sec-Fetch-Site`, which the app checks.
 """
 
 from collections.abc import AsyncGenerator, Iterable

@@ -588,7 +588,7 @@ or any cookie but the API's own auth cookies
   [STY-124](STY-124-dev-api-mode-hosted-mock-oidc-ingress-proxy-and-tools-image.md)
   (`S7`, `dev` API mode, hosted mock OIDC, `dev_start`, `dev_ingress` proxy and `dev`
   tools image),
-  [STY-125](../../EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md)
+  [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md)
   (`S1`, `S5`, and the IaC, Cloud Build configs, static/unit verification and hosting
   runbook for `S2`–`S4`), and
   [STY-126](../../EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)

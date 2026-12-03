@@ -9,7 +9,7 @@ const SCRIPT = join(import.meta.dirname, "classify-changes.sh")
 /**
  * The classifier's outputs: one per app, then the full-stack E2E's, which runs the editor
  * against the API (CHO-061 D5), then whether the images' Trivy scan runs (CHO-070 S4),
- * false unless given.
+ * then whether the Infrastructure job runs (STY-125 S2), each false unless given.
  */
 function outputs(
   editor: boolean,
@@ -17,10 +17,12 @@ function outputs(
   api: boolean,
   fullStack: boolean,
   imageDeps = false,
+  infra = false,
 ): string {
   return (
     `editor=${String(editor)}\nsite=${String(site)}\napi=${String(api)}\n` +
-    `full-stack=${String(fullStack)}\nimage-deps=${String(imageDeps)}\n`
+    `full-stack=${String(fullStack)}\nimage-deps=${String(imageDeps)}\n` +
+    `infra=${String(infra)}\n`
   )
 }
 
@@ -127,8 +129,27 @@ describe("classify-changes.sh", () => {
     ["a directory whose name starts as .agents", [".agents-old/a.ts"]],
     ["a directory whose name starts as .claude", [".claudex/a.ts"]],
     ["one code file among documentation", ["docs/a.md", "eslint.config.ts"]],
-  ])("runs every app's jobs and the images' scan for %s", (_case, paths) => {
-    expect(classify(...paths)).toBe(outputs(true, true, true, true, true))
+  ])(
+    "runs every app's jobs, the images' scan and the infrastructure's checks for %s",
+    (_case, paths) => {
+      expect(classify(...paths)).toBe(
+        outputs(true, true, true, true, true, true),
+      )
+    },
+  )
+
+  it.each([
+    ["the Terraform", ["infra/envs/dev/service.tf", "infra/.tflint.hcl"]],
+    [
+      "the Cloud Build configs and scripts",
+      ["infra/cloudbuild/deploy-dev.yaml"],
+    ],
+    ["the infrastructure's Markdown", ["infra/envs/dev/README.md"]],
+    ["the hosting runbook", ["docs/operations/google-cloud-hosting.md"]],
+  ])("runs only the infrastructure's checks for %s", (_case, paths) => {
+    expect(classify(...paths)).toBe(
+      outputs(false, false, false, false, false, true),
+    )
   })
 
   it("runs every app's jobs, but not the images' scan, for every app's code", () => {
@@ -174,9 +195,9 @@ describe("classify-changes.sh", () => {
     expect(result.stdout).toBe(outputs(false, true, false, false))
   })
 
-  it("runs every app's jobs with --all, whatever the paths", () => {
+  it("runs every job with --all, whatever the paths", () => {
     expect(run(["--all"], ["docs/a.md"])).toBe(
-      outputs(true, true, true, true, true),
+      outputs(true, true, true, true, true, true),
     )
   })
 })

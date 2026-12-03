@@ -1,0 +1,31 @@
+{
+  "service": "roadmaps",
+  "terminal_statuses": [
+    "SUCCESS",
+    "FAILURE",
+    "INTERNAL_ERROR",
+    "TIMEOUT",
+    "CANCELLED",
+    "EXPIRED"
+  ],
+  "triggers": {
+    "infra-apply": {
+      "service_account": "dev-infra-apply",
+      "config": "infra/cloudbuild/infra-apply.yaml"
+    },
+    "build-prod": {
+      "service_account": "dev-prod-builder",
+      "config": "infra/cloudbuild/build-prod.yaml"
+    },
+    "build-dev-tools": {
+      "service_account": "dev-tools-builder",
+      "config": "infra/cloudbuild/build-dev-tools.yaml"
+    },
+    "deploy-dev": {
+      "service_account": "dev-app-deployer",
+      "config": "infra/cloudbuild/deploy-dev.yaml"
+    },
+    "policy-check": { "service_account": "dev-policy-checker" },
+    "policy-check-schedule": { "service_account": "dev-policy-checker" }
+  }
+}

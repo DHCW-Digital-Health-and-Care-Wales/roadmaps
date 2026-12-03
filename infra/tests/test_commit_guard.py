@@ -1,0 +1,114 @@
+"""infra-apply's commit-order guard (STY-119 D21): infra/envs/dev/scripts/commit-guard.sh
+against a local repository with main and a side branch. Stubs stand in for gcloud and
+for wget's reads of the state bucket; the bucket's real answers are STY-126's live apply
+to show."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import support
+
+GUARD = support.INFRA / "envs" / "dev" / "scripts" / "commit-guard.sh"
+GIT_ENV = {
+    **os.environ,
+    "GIT_AUTHOR_NAME": "t",
+    "GIT_AUTHOR_EMAIL": "t@example.com",
+    "GIT_COMMITTER_NAME": "t",
+    "GIT_COMMITTER_EMAIL": "t@example.com",
+}
+OBJECT = "dev/default.tfstate"
+NO_STATE = object()
+
+
+def state_with(applied_commit: str | None) -> str:
+    """A state file as Terraform writes it, pretty-printed, with or without the output."""
+    outputs = {"applied_commit": {"value": applied_commit, "type": "string"}} if applied_commit is not None else {}
+    return json.dumps({"version": 4, "outputs": outputs, "resources": []}, indent=2)
+
+
+class CommitGuardTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.repo = cls.tmp.name
+
+        def git(*args: str) -> str:
+            return subprocess.run(["git", "-C", cls.repo, *args], check=True, capture_output=True, text=True, env=GIT_ENV).stdout.strip()
+
+        git("init", "-q", "-b", "main")
+        git("commit", "-q", "--allow-empty", "-m", "first")
+        cls.first = git("rev-parse", "HEAD")
+        git("commit", "-q", "--allow-empty", "-m", "second")
+        cls.second = git("rev-parse", "HEAD")
+        git("checkout", "-q", "-b", "side", cls.first)
+        git("commit", "-q", "--allow-empty", "-m", "side")
+        cls.side = git("rev-parse", "HEAD")
+        git("checkout", "-q", "main")
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.tmp.cleanup()
+
+    def guard(self, state: object, commit: str, failing_read: bool = False) -> subprocess.CompletedProcess[str]:
+        """Runs the guard with the bucket holding `state` (a state file's text, or NO_STATE)."""
+        with tempfile.TemporaryDirectory() as stubs:
+            bin_dir = Path(stubs)
+            (bin_dir / "state").write_text("" if state is NO_STATE else str(state))
+            listing = {} if state is NO_STATE else {"items": [{"name": OBJECT}]}
+            (bin_dir / "listing").write_text(json.dumps(listing))
+            (bin_dir / "gcloud").write_text("#!/bin/sh\necho token\n")
+            (bin_dir / "wget").write_text(
+                "#!/bin/sh\n"
+                + ("exit 1\n" if failing_read else "")
+                + f'case "$*" in *"Authorization: Bearer token"*) ;; *) exit 1 ;; esac\n'
+                + f'case "$*" in *"?prefix=dev%2Fdefault.tfstate"*) cat {bin_dir}/listing ;; '
+                + f'*"/o/dev%2Fdefault.tfstate?alt=media"*) cat {bin_dir}/state ;; *) exit 1 ;; esac\n'
+            )
+            for stub in ("gcloud", "wget"):
+                (bin_dir / stub).chmod(0o755)
+            query = json.dumps({"repository": self.repo, "state_bucket": "b", "state_object": OBJECT, "commit": commit})
+            env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+            return subprocess.run(["sh", str(GUARD)], input=query, capture_output=True, text=True, env=env, check=False)
+
+    def verdict(self, state: object, commit: str) -> dict[str, str]:
+        result = self.guard(state, commit)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_a_commit_on_main_that_descends_from_the_last_applied_passes(self) -> None:
+        for case, state in (
+            ("no state yet: the first apply", NO_STATE),
+            ("a state with no applied commit", state_with(None)),
+            ("the same commit", state_with(self.second)),
+            ("a descendant", state_with(self.first)),
+        ):
+            with self.subTest(case=case):
+                self.assertEqual(self.verdict(state, self.second)["ok"], "true")
+
+    def test_an_older_commit_a_side_commit_or_a_malformed_one_is_refused(self) -> None:
+        cases = {
+            "older than the last applied": (state_with(self.second), self.first, "does not descend"),
+            "off main": (NO_STATE, self.side, "not on main"),
+            "off main after an apply": (state_with(self.first), self.side, "not on main"),
+            "a short SHA": (NO_STATE, self.second[:12], "not a full SHA"),
+            "a malformed last applied": (state_with("HEAD"), self.second, "last applied is not a full SHA"),
+        }
+        for case, (state, commit, reason) in cases.items():
+            with self.subTest(case=case):
+                verdict = self.verdict(state, commit)
+                self.assertEqual(verdict["ok"], "false")
+                self.assertIn(reason, verdict["reason"])
+
+    def test_a_failed_read_of_the_state_bucket_fails_the_plan(self) -> None:
+        result = self.guard(state_with(self.first), self.second, failing_read=True)
+        self.assertNotEqual(result.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

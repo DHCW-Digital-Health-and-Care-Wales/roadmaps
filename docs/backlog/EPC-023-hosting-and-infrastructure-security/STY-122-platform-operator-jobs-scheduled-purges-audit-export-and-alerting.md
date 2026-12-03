@@ -7,7 +7,7 @@
 - **Area**: Infrastructure + API
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**: `STY-104` (hard),
-  [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard),
+  [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard),
   [STY-126](STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
   (hard),
   [STY-121](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md) (hard)

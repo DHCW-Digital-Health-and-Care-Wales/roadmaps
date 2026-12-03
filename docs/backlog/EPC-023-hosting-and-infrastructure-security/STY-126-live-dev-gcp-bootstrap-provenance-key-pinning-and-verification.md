@@ -7,7 +7,7 @@
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
-  [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard)
+  [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard)
 - **Binding ADRs**: ADR-021 §Decision & §STY-119 amendments, ADR-018 §EPC-023 amendments,
   ADR-017 §EPC-023 amendments, ADR-015, ADR-020
 - **Suggested model**: Opus — live GCP bootstrap verification, SLSA key pinning, negative
@@ -246,7 +246,7 @@ passed and recorded there (and recording any S1 token departure as "the token ch
 ## Out of scope
 
 - Writing the Terraform modules, Cloud Build configs and Terraform CI checks themselves:
-  [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md).
+  [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md).
 - `pre-prod` and `prod` environments, Cloud SQL, VPC, custom domain, Load Balancer, Cloud
   Armor, CDN and Google Workspace OIDC:
   [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md),

@@ -36,3 +36,14 @@ test-results
 
 # Agent tooling output
 .playwright-cli
+
+# Terraform's working directories, and its private inputs and state, which live in the
+# project's private buckets, never here (docs/operations/google-cloud-hosting.md)
+.terraform
+*.tfvars
+*.tfvars.json
+*.tfstate
+*.tfstate.*
+
+# Python bytecode (infra/tests)
+__pycache__

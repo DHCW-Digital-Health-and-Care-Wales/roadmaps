@@ -1,0 +1,9 @@
+\b[0-9]{10,}\b
+[a-z0-9._%+-]+@[a-z0-9-]+\.[a-z0-9.-]+
+[a-z0-9.-]*\.run\.app
+\b(organizations|folders|billingAccounts)/[0-9a-f-]{6,}
+\bC0[0-9a-z]{7}\b
+\b[0-9a-f]{6}-[0-9a-f]{6}-[0-9a-f]{6}\b
+GOCSPX-[a-z0-9_-]{10,}
+-----BEGIN [A-Z ]*PRIVATE KEY-----
+"private_key_id"

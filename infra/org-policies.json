@@ -1,0 +1,10 @@
+{
+  "enforced": [
+    "run.managed.requireInvokerIam",
+    "iam.disableServiceAccountKeyCreation"
+  ],
+  "locations": {
+    "constraint": "gcp.resourceLocations",
+    "allowed": ["in:europe-west2-locations", "europe-west2"]
+  }
+}

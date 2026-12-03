@@ -1,0 +1,33 @@
+# build-dev-tools (as dev-tools-builder, on each push to main): builds the dev tools
+# image and proves hosted dev's stack with it beside a production image built here for
+# the proof alone and never pushed, then publishes the tools image alone, tagged with its
+# commit, with VERIFIED SLSA provenance (STY-119 D21; STY-124's contract). Every step
+# image is pinned in step-images.compose.yaml.
+steps:
+  - name: gcr.io/cloud-builders/docker:29@sha256:7ba597a11d6949079edc340293a228c604aaec837f718189328d3c9fdf9cbca7
+    id: build-prod-for-the-proof
+    args:
+      - build
+      - --build-arg=GITHUB_SHA=$COMMIT_SHA
+      - --tag=roadmaps:proof
+      - .
+  - name: gcr.io/cloud-builders/docker:29@sha256:7ba597a11d6949079edc340293a228c604aaec837f718189328d3c9fdf9cbca7
+    id: build
+    args:
+      - build
+      - --file=apps/api/dev-tools.Dockerfile
+      - --tag=$LOCATION-docker.pkg.dev/$PROJECT_ID/roadmaps-dev-tools/roadmaps-dev-tools:$COMMIT_SHA
+      - apps/api
+  - name: gcr.io/cloud-builders/docker:29@sha256:7ba597a11d6949079edc340293a228c604aaec837f718189328d3c9fdf9cbca7
+    id: prove
+    entrypoint: bash
+    args:
+      - scripts/container/verify-dev-stack.sh
+      - roadmaps:proof
+      - $LOCATION-docker.pkg.dev/$PROJECT_ID/roadmaps-dev-tools/roadmaps-dev-tools:$COMMIT_SHA
+images:
+  - $LOCATION-docker.pkg.dev/$PROJECT_ID/roadmaps-dev-tools/roadmaps-dev-tools:$COMMIT_SHA
+options:
+  requestedVerifyOption: VERIFIED
+  logging: CLOUD_LOGGING_ONLY
+timeout: 3600s

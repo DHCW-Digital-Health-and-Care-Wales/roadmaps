@@ -1,7 +1,8 @@
 # CI for pull requests and main; deploys the editor from main to GitHub Pages once every
 # check passes (ADR-007), and checks the public site, which product-roadmaps publishes
-# from main, and the API. The Repository job runs every time, Dependency review on all
-# but a push to main, each app's jobs when the app can be affected, and CI result, the
+# from main, the API and the infrastructure. The Repository job runs every time,
+# Dependency review on all but a push to main, each app's jobs when the app can be
+# affected, the Infrastructure job when infra/ or its runbook can, and CI result, the
 # one check main's ruleset requires, fails when any of them fails
 # (.github/rulesets/main.json). Actions are pinned to commit SHAs; Dependabot keeps them
 # current.
@@ -44,6 +45,7 @@ jobs:
       api: ${{ steps.classify.outputs.api }}
       full-stack: ${{ steps.classify.outputs.full-stack }}
       image-deps: ${{ steps.classify.outputs.image-deps }}
+      infra: ${{ steps.classify.outputs.infra }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,8 +70,10 @@ jobs:
 
   # The checks of the repository as a whole, on every run: formatting, the root
   # package's own code and tests (the Markdown links, the agent-guide budget, the
-  # backlog's status lines, the worktree and CI scripts, and that CI result needs every
-  # job), the skills' script tests, knip, the API's generated package and the workflows.
+  # backlog's status lines, the worktree and CI scripts, that CI result needs every job,
+  # and that infra/ and the hosting runbook hold no internal identifier and pin their
+  # step images in lockstep), the skills' script tests, knip, the API's generated package
+  # and the workflows.
   repository:
     name: Repository
     runs-on: ubuntu-latest
@@ -494,6 +498,24 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # The infrastructure (infra/, STY-125): terraform fmt, validate and test with mocked
+  # providers, TFLint with its Google ruleset, Trivy's configuration scan and the unit
+  # tests of the pipeline's scripts, each tool pinned by version and checksum
+  # (infra/ci/verify.sh). It holds no Google Cloud credential and posts no plan
+  # (ADR-021; STY-119 D23): Cloud Build applies infra/ from main alone.
+  infra-verify:
+    name: "Infrastructure: verify"
+    needs: changes
+    # Skips only on an explicit false, so a missing output runs the job.
+    if: needs.changes.outputs.infra != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: infra/ci/verify.sh
+
   # The one check main's ruleset requires. It needs every job but deploy, runs whatever
   # they did, and fails when any failed or was cancelled; a job skipped by its paths or
   # its event passes, as no job would if the ruleset required each by name (STY-087 D5).
@@ -511,6 +533,7 @@ jobs:
       - site-lighthouse
       - api-verify
       - container-verify
+      - infra-verify
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

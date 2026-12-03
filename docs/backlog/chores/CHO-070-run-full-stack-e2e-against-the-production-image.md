@@ -62,10 +62,10 @@ At commit `4e51d0bc` (GitHub Actions run `47067904017` on `main`):
 
 **Given** a pull request, manual `ci.yml` run, push to `main` or weekly `dependency-audit.yml` schedule
 **When** GitHub Actions runs
-**Then** `scripts/ci/classify-changes.sh` exposes an `image-deps` output defined by exclusion so it fails closed: `--all` sets `image-deps=true`; `image-deps=false` only for `docs/*`, `*.md`, `.agents/*`, `.claude/*`, `apps/public-site/*`, non-manifest paths under `apps/editor/`, `apps/api/` and `packages/api-types/`, and unknown `apps/*/*` directories (keeping `image-deps=true` ⇒ `full-stack=true`); every image-affecting manifest/lockfile (`Dockerfile`, `.dockerignore`, `.trivyignore.yaml`, `.nvmrc`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `apps/editor/package.json`, `packages/api-types/package.json`, `apps/api/pyproject.toml`, `apps/api/uv.lock`, `apps/api/.python-version`) and every path caught by the classifier's default `*)` branch (`.github/workflows/*`, `scripts/ci/*`, `scripts/container/*`, and any other unclassified path) sets `image-deps=true`, with `scripts/ci/classify-changes.test.ts` table cases covering `--all`, `.github/workflows/*.yml`, `scripts/ci/*`, `scripts/container/*`, manifests, source-only paths and `apps/*/*`
+**Then** `scripts/ci/classify-changes.sh` exposes an `image-deps` output defined by exclusion so it fails closed: `--all` sets `image-deps=true`; `image-deps=false` only for `docs/*`, `*.md`, `.agents/*`, `.claude/*`, `apps/public-site/*`, non-manifest paths under `apps/editor/`, `apps/api/` and `packages/api-types/`, and unknown `apps/*/*` directories (keeping `image-deps=true` ⇒ `full-stack=true`); every image-affecting Dockerfile/manifest/lockfile (`Dockerfile`, `.dockerignore`, `.trivyignore.yaml`, `.nvmrc`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `apps/editor/package.json`, `packages/api-types/package.json`, `apps/api/dev-tools.Dockerfile`, `apps/api/pyproject.toml`, `apps/api/uv.lock`, `apps/api/.python-version`) and every path caught by the classifier's default `*)` branch (`.github/workflows/*`, `scripts/ci/*`, `scripts/container/*`, and any other unclassified path) sets `image-deps=true`, with `scripts/ci/classify-changes.test.ts` table cases covering `--all`, `.github/workflows/*.yml`, `scripts/ci/*`, `scripts/container/*`, `apps/api/dev-tools.Dockerfile`, manifests, source-only paths and `apps/*/*`
 **And** a single shared checksum-verified Trivy script under `scripts/container/` holds the pinned Trivy version, SHA-256, official Aqua DB mirror order (confirming Trivy 0.76.2's default `mirror.gcr.io/aquasec` → `ghcr.io/aquasecurity` fallback and setting Aqua's official mirrors explicitly if needed, never `--skip-db-update` and never a GitHub Actions DB cache) and scan flags (`--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --ignorefile .trivyignore.yaml`, keeping Trivy's default scanners with GitHub secret scanning and push protection — `CHO-031` S1 — plus the post-merge audit covering source-only PRs)
-**And** inside `container-verify`, the Trivy step runs after the browser suites with `if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'push' && needs.changes.outputs.image-deps != 'false' }}` (no `continue-on-error`), held by a `build/ci-workflow.test.ts` invariant asserting `changes` exports `image-deps`, `container-verify`'s Trivy step runs the shared script under that condition without `continue-on-error`, and `.github/workflows/dependency-audit.yml` runs the shared script on pushes to `main` and on schedule without `continue-on-error`
-**And** `.github/workflows/dependency-audit.yml` (push to `main`, Mondays 06:23 UTC, `workflow_dispatch`, outside `ci-result`) builds the production image and runs that same shared Trivy script, mirroring `CHO-031` D4 / `ADR-016` for OSV while promotion-time blocking image scanning sits in `STY-121` (D5).
+**And** inside `container-verify`, the Trivy step scans both the production image and the `dev` tools image after the browser suites with `if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.build-dev-tools.outcome == 'success' && github.event_name != 'push' && needs.changes.outputs.image-deps != 'false' }}` (no `continue-on-error`), held by a `build/ci-workflow.test.ts` invariant asserting `changes` exports `image-deps`, `container-verify`'s Trivy step runs the shared script under that condition without `continue-on-error`, and `.github/workflows/dependency-audit.yml` runs the shared script on pushes to `main` and on schedule without `continue-on-error`
+**And** `.github/workflows/dependency-audit.yml` (push to `main`, Mondays 06:23 UTC, `workflow_dispatch`, outside `ci-result`) builds both the production image and the `dev` tools image and runs that same shared Trivy script on both, mirroring `CHO-031` D4 / `ADR-016` for OSV while promotion-time blocking image scanning sits in `STY-121` (D5).
 
 ### S5: Dependent records, ADRs, threat model and guides stay aligned
 
@@ -109,13 +109,17 @@ At commit `4e51d0bc` (GitHub Actions run `47067904017` on `main`):
 
 ## Starting point
 
-- Audited at `4e51d0bc` (2026-12-03):
+- Audited at `4e51d0bc` and refreshed after `STY-124` at `a1f949d6` (2026-12-03):
+  - `STY-124` (`a1f949d6`, Done) landed `Environment.DEV`, `settings.mock_refusals`,
+    `apps/api/dev-tools.Dockerfile`, `scripts/container/verify-dev-stack.sh` (running its
+    containers in a private shared network namespace with exit cleanup) and Trivy scanning
+    of both `${IMAGE}` and `${DEV_TOOLS_IMAGE}` in `container-verify`.
   - `apps/api/src/roadmaps_api/settings.py`: only `Environment.LOCAL` off Cloud Run with an
     `http://` loopback origin drops `cookie_secure` and `sends_hsts` (`CHO-067`, `STY-118`
     D8). Under `Environment.TEST` off Cloud Run, `cookie_secure=True` (`__Host-` cookies,
     which Chromium accepts on `http://localhost`), `sends_hsts=True`,
     `serves_live_openapi=False` and `writes_messages=False`, while `_load_local_mock_url`
-    (and `STY-124`'s `Settings.admits_mock`) still admits the loopback mock OIDC URL.
+    (via `mock_refusals`) still admits the loopback mock OIDC URL.
   - `apps/api/src/roadmaps_api/server.py`: `--port` overrides `PORT` (which sets only the
     default), so `python -m roadmaps_api.server --host 127.0.0.1 --port <slot port>` binds
     safely under `--network host` without exposing `0.0.0.0:8080` or colliding across

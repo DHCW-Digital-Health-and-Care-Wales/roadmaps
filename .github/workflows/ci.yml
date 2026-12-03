@@ -443,6 +443,104 @@ jobs:
       - run: pnpm api:openapi:check
       - run: pnpm api:test
 
+  # The production image (STY-118, ADR-020): the API with the editor's API-mode build, as
+  # one Cloud Run service per serving mode runs it. It builds the image, then runs the
+  # proof Cloud Build runs too (scripts/container/verify-image.sh), a scan of the image,
+  # the migrations from the image against the API's database with /ready answering, and
+  # the browser's check of the CSP the image serves the editor with. It runs when the
+  # editor or the API can be affected, the Dockerfile and lockfiles included.
+  container-verify:
+    name: "Image: verify"
+    needs: changes
+    # The full-stack output is true whenever the editor or the API can be affected, as
+    # this job is. Skips only on an explicit false, so a missing output runs the job.
+    if: needs.changes.outputs.full-stack != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      IMAGE: roadmaps:ci
+      # The database `pnpm api:db:up` starts outside a worktree (apps/api/scripts/api.sh),
+      # with the fixed local logins its bootstrap makes.
+      MIGRATION_URL: postgresql+psycopg://roadmaps_migrator_login:roadmaps@127.0.0.1:15432/roadmaps
+      APP_URL: postgresql+psycopg://roadmaps_app_login:roadmaps@127.0.0.1:15432/roadmaps
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the production image
+        run: docker build --build-arg "GITHUB_SHA=${GITHUB_SHA}" --tag "${IMAGE}" .
+      - name: Prove the image's container boundary
+        run: scripts/container/verify-image.sh "${IMAGE}"
+      # Pinned by version and checksum. HIGH and CRITICAL findings with a fix fail the
+      # job, but for those .trivyignore.yaml lets pass until their date.
+      - name: Scan the image with Trivy
+        env:
+          TRIVY_VERSION: 0.76.2
+          TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+        run: |
+          archive="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -sSfLO "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${archive}"
+          echo "${TRIVY_SHA256}  ${archive}" | sha256sum --check --strict
+          tar -xzf "${archive}" trivy
+          ./trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            --ignorefile .trivyignore.yaml --no-progress --skip-version-check "${IMAGE}"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The uv version apps/api/pyproject.toml pins, for the database's bootstrap.
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          working-directory: apps/api
+      - run: pnpm api:db:up
+      - name: Migrate the database from the image
+        run: |
+          docker run --rm --network host --env "ROADMAPS_MIGRATION_DATABASE_URL=${MIGRATION_URL}" \
+            "${IMAGE}" python -m roadmaps_api.migrate
+      # Production's settings, as Cloud Run sets them, for the editor on localhost.
+      - name: Serve the image
+        run: |
+          docker run --detach --name roadmaps --network host \
+            --env ROADMAPS_ENV=production --env K_SERVICE=roadmaps-editor \
+            --env "ROADMAPS_DATABASE_URL=${APP_URL}" --env ROADMAPS_ALLOWED_HOSTS=localhost \
+            --env ROADMAPS_EDITOR_ORIGIN=https://localhost \
+            --env ROADMAPS_GOOGLE_CLIENT_ID=container-verify \
+            --env ROADMAPS_GOOGLE_CLIENT_SECRET=container-verify \
+            --env ROADMAPS_GOOGLE_ALLOWED_HD=wales.nhs.uk "${IMAGE}"
+      - name: Wait for /ready to answer 200 over the migrated database
+        run: |
+          for _ in $(seq 60); do
+            if curl -sSf http://localhost:8080/ready; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error title=Not ready::/ready never answered 200"
+          exit 1
+      - name: Install Playwright's Chromium
+        working-directory: apps/editor
+        run: ./node_modules/.bin/playwright install chromium
+      - name: Check the editor's CSP in the browser
+        working-directory: apps/editor
+        env:
+          CONTAINER_URL: http://localhost:8080/
+        run: ./node_modules/.bin/playwright test --config playwright.container.config.ts
+      - name: Show the container's log
+        if: ${{ failure() }}
+        run: docker logs roadmaps
+      - name: Upload the Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: container-playwright-report-attempt-${{ github.run_attempt }}
+          path: |
+            apps/editor/playwright-report-container/
+            apps/editor/test-results-container/
+          retention-days: 14
+          if-no-files-found: ignore
+
   # The one check main's ruleset requires. It needs every job but deploy, runs whatever
   # they did, and fails when any failed or was cancelled; a job skipped by its paths or
   # its event passes, as no job would if the ruleset required each by name (STY-087 D5).
@@ -460,6 +558,7 @@ jobs:
       - site-e2e
       - site-lighthouse
       - api-verify
+      - container-verify
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

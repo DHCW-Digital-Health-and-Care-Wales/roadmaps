@@ -181,7 +181,7 @@ def test_an_error_after_the_response_started_is_logged_and_sends_nothing_more(
         sent.append(message)
 
     tracer = create_tracer_provider(make_settings(), spans).get_tracer("test")
-    asyncio.run(RequestContext(app, tracer)(SCOPE, messages(), send))
+    asyncio.run(RequestContext(app, tracer, sends_hsts=True)(SCOPE, messages(), send))
 
     assert [message["type"] for message in sent] == ["http.response.start"]
     assert sent[0]["status"] == 200
@@ -205,7 +205,7 @@ def test_a_probe_that_fails_after_its_response_started_exports_its_span(
 
     tracer = create_tracer_provider(make_settings(), spans).get_tracer("test")
     probe = {**SCOPE, "method": "GET", "path": "/health"}
-    asyncio.run(RequestContext(app, tracer)(probe, messages(), send))
+    asyncio.run(RequestContext(app, tracer, sends_hsts=True)(probe, messages(), send))
 
     [span] = spans.get_finished_spans()
     assert span.name == "GET /health"
@@ -226,7 +226,7 @@ def test_a_probe_cancelled_after_its_response_started_exports_its_span(
     tracer = create_tracer_provider(make_settings(), spans).get_tracer("test")
     probe = {**SCOPE, "method": "GET", "path": "/health"}
     with pytest.raises(asyncio.CancelledError):
-        asyncio.run(RequestContext(app, tracer)(probe, messages(), send))
+        asyncio.run(RequestContext(app, tracer, sends_hsts=True)(probe, messages(), send))
 
     [span] = spans.get_finished_spans()
     assert span.name == "GET /health"

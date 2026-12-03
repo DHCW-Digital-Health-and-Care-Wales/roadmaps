@@ -1,0 +1,13 @@
+# Findings CI's image scan (ci.yml, container-verify) lets pass, each until a date: past
+# its `expired_at`, the finding fails the scan again. Add one only for a fix the image
+# cannot take yet, such as a Debian fix newer than the pinned base image's digest, with
+# a statement of why it may wait and an expiry no later than the next monthly
+# Dependabot refresh of that digest (.github/dependabot.yml) (STY-118 D11).
+vulnerabilities:
+  - id: CVE-2026-124851
+    statement: >-
+      libzstd1 1.5.7+dfsg-1 in python:3.15-slim, fixed by Debian in +deb13u1 after the
+      pinned digest's build. The API reads zstd only in a response from a service it calls
+      itself (a sign-in provider, a trace collector), never from a caller; the next base
+      image digest carries the fix.
+    expired_at: 2027-01-04

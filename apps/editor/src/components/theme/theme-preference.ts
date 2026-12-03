@@ -4,7 +4,7 @@ export type Theme = (typeof themes)[number]
 /** Light unless the user chose otherwise (ADR-005). */
 const defaultTheme: Theme = "light"
 
-/** Also read by the no-flash script in `index.html`; keep the two in step. */
+/** Also read by the no-flash script `public/theme-init.js`; keep the two in step. */
 export const THEME_STORAGE_KEY = "roadmaps.theme"
 
 function isTheme(value: unknown): value is Theme {

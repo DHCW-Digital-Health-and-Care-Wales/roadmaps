@@ -10,14 +10,16 @@ template of the route it chose, with every prefix its routers were included unde
 interface, so `apps/api/tests/test_logs.py` pins each case and a FastAPI bump that
 changes it fails there); the app's own Starlette routes are matched against the path the
 request arrived with. A request a mounted app handled is `unmatched`, whatever its
-routes, until a story mounts one.
+routes, but for the editor's `/assets` `StaticFiles` mount (STY-118), whose files are
+named by one template, `/assets/{path:path}`.
 """
 
 from collections.abc import Sequence
 from http import HTTPMethod
 from typing import Final
 
-from starlette.routing import BaseRoute, Match, Route
+from starlette.routing import BaseRoute, Match, Mount, Route
+from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
 UNMATCHED: Final = "unmatched"
@@ -35,8 +37,8 @@ def route_template(entry: Scope, routed: Scope) -> str:
 
     `entry` is the request's scope before routing, `routed` after it. A request refused
     before routing (a `Host` not allowed), an unknown path, a redirect to the path with
-    or without its trailing slash and a request a mounted app handled are `unmatched`; a
-    FastAPI route's 405 names the route that takes the path.
+    or without its trailing slash and a request a mounted app other than static files
+    handled are `unmatched`; a FastAPI route's 405 names the route that takes the path.
     """
     # A mounted app, wherever it is mounted, leaves no template FastAPI recorded for the
     # API, and the path the request arrived with matches no Starlette route of the API's,
@@ -57,8 +59,18 @@ def _fastapi_template(routed: Scope) -> str | None:
 
 
 def _starlette_template(routes: Sequence[BaseRoute], entry: Scope) -> str | None:
-    """A Starlette `Route`'s template (the live OpenAPI JSON's), which FastAPI does not record."""
+    """A Starlette route's template, which FastAPI does not record.
+
+    A `Route` (the live OpenAPI JSON's, the editor's root files) by its path; a mount of
+    static files by its path and one template for every file under it.
+    """
     for route in routes:
         if type(route) is Route and route.matches(dict(entry))[0] is Match.FULL:
             return route.path
+        if (
+            type(route) is Mount
+            and type(route.app) is StaticFiles
+            and route.matches(dict(entry))[0] is Match.FULL
+        ):
+            return f"{route.path}/{{path:path}}"
     return None

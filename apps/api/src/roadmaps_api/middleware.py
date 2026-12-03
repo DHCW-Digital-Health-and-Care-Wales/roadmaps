@@ -1,7 +1,8 @@
 """The API's own ASGI middleware, outermost in `create_app`, for ADR-020's response rules.
 
 `RequestContext` starts each request's trace, whose ID is its request ID (`tracing`),
-sets the headers on every response, writes the access line (named as `access_log` names
+sets the headers on every response (the tier its endpoint earns, ADR-020 _STY-118
+amendments_), writes the access line (named as `access_log` names
 it), names and ends the request's span, and answers an unexpected error itself, so
 nothing reaches Starlette's or uvicorn's own error handling, which would log the
 exception's message. Inside it, Starlette's own middleware holds the `Host`
@@ -10,6 +11,7 @@ allow-list and the body limit (`create_app`), so their refusals carry the header
 
 import logging
 import time
+from collections.abc import Mapping, Sequence
 from http import HTTPStatus
 from typing import Final
 
@@ -26,13 +28,53 @@ logger = logging.getLogger(__name__)
 
 REQUEST_ID_HEADER: Final = "X-Request-ID"
 
-# ADR-020: nothing is public yet, so nothing is cached; no CORS header is ever sent.
-SECURITY_HEADERS: Final = {
-    "Cache-Control": "no-store",
+type Headers = Mapping[str, str]
+
+# ADR-020 and its _STY-118 amendments_: every response carries these; no CORS header is
+# ever sent.
+SHARED_HEADERS: Final[Headers] = {
     "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
     "Cross-Origin-Resource-Policy": "same-origin",
+    "Referrer-Policy": "no-referrer",
 }
+# Beside them wherever `Settings.sends_hsts`: no `includeSubDomains` or `preload` until
+# the custom domain's DNS boundary is confirmed (STY-120).
+HSTS_HEADERS: Final[Headers] = {"Strict-Transport-Security": "max-age=31536000"}
+# The API's own answers, and every answer that is not a static file's 200 or 304: nothing
+# the API answers is cached.
+API_HEADERS: Final[Headers] = {
+    "Cache-Control": "no-store",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+}
+# The editor's document at `/` (STY-118 D6, D8, D9): no inline script or style, Trusted
+# Types trialled report-only with no report endpoint (CHO-069 enforces it).
+DOCUMENT_HEADERS: Final[Headers] = {
+    "Cache-Control": "no-store",
+    "Content-Security-Policy": (
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+        "font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; "
+        "object-src 'none'; frame-ancestors 'none'"
+    ),
+    "Content-Security-Policy-Report-Only": "require-trusted-types-for 'script'",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
+}
+# The content-hashed files under `/assets`: public code, never changed under its name.
+ASSET_HEADERS: Final[Headers] = {
+    "Cache-Control": "public, max-age=31536000, immutable",
+    "Content-Security-Policy": "default-src 'none'",
+}
+# The un-hashed root files (`/favicon.svg`, `/theme-init.js`): public, revalidated.
+ROOT_FILE_HEADERS: Final[Headers] = {
+    "Cache-Control": "public, no-cache",
+    "Content-Security-Policy": "default-src 'none'",
+}
+# Only these answers of a static endpoint get its tier: a 206 range, a 404 or a 405
+# falls back to the API's.
+STATIC_STATUSES: Final = frozenset({HTTPStatus.OK, HTTPStatus.NOT_MODIFIED})
+
+# A static endpoint (a route's endpoint callable or the mounted app) and its tier.
+type EndpointHeaders = Sequence[tuple[object, Headers]]
 
 # Platform probes: a success writes no access line and exports no span (a failure does).
 PROBE_PATHS: Final = frozenset({"/health", "/ready"})
@@ -40,9 +82,32 @@ SUCCESS: Final = range(HTTPStatus.OK, HTTPStatus.MULTIPLE_CHOICES)
 
 
 class RequestContext:
-    def __init__(self, app: ASGIApp, tracer: Tracer) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        tracer: Tracer,
+        *,
+        sends_hsts: bool,
+        endpoint_headers: EndpointHeaders = (),
+    ) -> None:
         self.app = app
         self.tracer = tracer
+        self.shared_headers: Headers = {**SHARED_HEADERS, **(HSTS_HEADERS if sends_hsts else {})}
+        self.endpoint_headers = endpoint_headers
+
+    def tier(self, scope: Scope, status: int) -> Headers:
+        """The headers of the endpoint that answered, by identity, else the API's.
+
+        Read from `scope["endpoint"]`, which Starlette's routing sets for a `Route` and a
+        `Mount` alike (FastAPI sets `scope["route"]` only for its own routes); never from
+        the path, so no prefix can earn a static file's headers.
+        """
+        if status in STATIC_STATUSES:
+            endpoint = scope.get("endpoint")
+            for candidate, headers in self.endpoint_headers:
+                if endpoint is candidate:
+                    return headers
+        return API_HEADERS
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -62,7 +127,7 @@ class RequestContext:
             if message["type"] == "http.response.start":
                 status = message["status"]
                 headers = MutableHeaders(scope=message)
-                for name, value in SECURITY_HEADERS.items():
+                for name, value in {**self.shared_headers, **self.tier(scope, status)}.items():
                     headers[name] = value
                 headers[REQUEST_ID_HEADER] = request_id
             await send(message)

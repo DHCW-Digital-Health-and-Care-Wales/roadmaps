@@ -1,16 +1,18 @@
 # STY-118: Production container image and API static serving for editor and public hosts
 
-- **Status**: Proposed — grilled 2026-12-02 (D1–D11); `S6` split to `STY-123` (D12)
+- **Status**: Done — production image, serving modes, static editor serving with header
+  tiers, production server and the image's CI proofs delivered
 - **Type**: Feature + Docs
 - **Area**: API + Editor + CI/CD
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**: `STY-106` (hard), `STY-109` (hard), `STY-117` (hard),
-  [STY-123](../_archive/EPC-023-hosting-and-infrastructure-security/STY-123-runtime-sign-in-provider-discovery.md) (hard)
+  [STY-123](STY-123-runtime-sign-in-provider-discovery.md) (hard)
 - **Binding ADRs**: ADR-017, ADR-018 §The API runs the sign-in & §STY-106 amendments,
   ADR-019 §Enforcement & §STY-105 & §STY-118 amendments, ADR-020 §Decision & §STY-101 &
   §STY-118 amendments
 - **Suggested model**: Opus — security-critical container boundary, CSP/document headers,
   serving modes, `verify_app_routes` invariant and ASGI edge behaviour
+- **Delivered**: <PR URL>
 
 ## Summary
 
@@ -243,7 +245,7 @@ provisioning and Cloud Build triggers to `STY-124`–`STY-126`.
   Cloud Armor limits); use the Playwright container check (`page.addInitScript`
   `securitypolicyviolation` listener) plus signed-in `dev` (`STY-119`) and `pre-prod`
   (`STY-122`) checks as the trial, with
-  [CHO-069](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md) tracking the
+  [CHO-069](../../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md) tracking the
   switch to enforcing once signed-in trials run clean.
 - **D10** (owner, 2026-12-02, grilling R2 Q9, Opus consulted): derive
   `GET /api/v1/auth/providers` directly from `list(build_provider_configs(settings))`
@@ -266,7 +268,7 @@ provisioning and Cloud Build triggers to `STY-124`–`STY-126`.
   settings.
 - **D12** (owner, 2026-12-02): split `S6` (`D5`, `D10` — `GET /api/v1/auth/providers` and
   deleting `VITE_AUTH_PROVIDER` across the editor) out into prerequisite story
-  [STY-123](../_archive/EPC-023-hosting-and-infrastructure-security/STY-123-runtime-sign-in-provider-discovery.md), so `STY-118` depends on
+  [STY-123](STY-123-runtime-sign-in-provider-discovery.md), so `STY-118` depends on
   `STY-123` and delivers `S1`–`S5` only (`public` mode still omits `/api/v1/auth/providers`
   under `S2`). Also notes that `STY-119` was superseded (`STY-119` D33) into `STY-124`
   (`dev` API mode/tools, carrying `STY-119` S7 referenced by S4), `STY-125`
@@ -313,18 +315,103 @@ provisioning and Cloud Build triggers to `STY-124`–`STY-126`.
 
 - Runtime sign-in provider discovery (`GET /api/v1/auth/providers` and deleting
   `VITE_AUTH_PROVIDER`):
-  [STY-123](../_archive/EPC-023-hosting-and-infrastructure-security/STY-123-runtime-sign-in-provider-discovery.md) (prerequisite).
+  [STY-123](STY-123-runtime-sign-in-provider-discovery.md) (prerequisite).
 - Switching Trusted Types from `report-only` to enforcing after `pre-prod` runs clean:
-  [CHO-069](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md).
+  [CHO-069](../../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md).
 - Adding `ROADMAPS_ENV=dev`, hosted mock OIDC, `dev_ingress` proxy and the `dev` tools
   image:
-  [STY-124](STY-124-dev-api-mode-hosted-mock-oidc-ingress-proxy-and-tools-image.md).
+  [STY-124](../../EPC-023-hosting-and-infrastructure-security/STY-124-dev-api-mode-hosted-mock-oidc-ingress-proxy-and-tools-image.md).
 - Provisioning Cloud Run, Artifact Registry, Terraform modules, Cloud Build triggers and
   live `dev` bootstrap:
-  [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md),
-  [STY-126](STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md).
+  [STY-125](../../EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md),
+  [STY-126](../../EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md).
 - Custom domain, HTTPS Load Balancer, Cloud Armor, HSTS `includeSubDomains`/`preload` and
   Cloud CDN:
-  [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md).
+  [STY-120](../../EPC-023-hosting-and-infrastructure-security/STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md).
 - Public read API endpoints themselves:
-  [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md).
+  [EPC-028](../../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md).
+
+## Delivery
+
+### Departures
+
+- **Settings types** (agent, D3): `Settings` holds what both modes share, with
+  `EditorSettings` (the editor origin, sign-in providers, cookies, live OpenAPI) and
+  `PublicSettings` beneath it; `load_settings` returns either. Public mode refuses each
+  of `EDITOR_ONLY_SETTINGS` whenever present, even empty.
+- **The image's editor directory** (agent, D3): the fixed path is
+  `roadmaps_api.app.EDITOR_STATIC_DIR` (`/srv/roadmaps/editor`). Where it has no
+  `index.html`, editor mode serves no editor file, or on Cloud Run refuses to start,
+  logging `app.no_editor_files`. `verify_app_routes` reads the directory from
+  `app.state.static_dir`, as it reads `serves_live_openapi`, and matches the mount by
+  its effective path format, `/assets/{path}`.
+- **Root files** (agent, D4): `/favicon.svg` and `/theme-init.js` are served whole
+  (`FileResponse`), so only `/assets/*` answers `304` (`StaticFiles`); the root files'
+  `Cache-Control: public, no-cache` revalidates to a `200`. The static routes declare
+  `GET`, to which Starlette adds `HEAD`.
+- **HSTS in public mode** (agent, D8): with no editor origin to read the scheme from,
+  `PublicSettings.sends_hsts` leaves HSTS out only on a developer's own machine;
+  `EditorSettings.sends_hsts` is `cookie_secure`.
+- **Graceful shutdown** (agent, D2): 8 s, inside Cloud Run's 10.
+- **CI condition** (agent, D11): `container-verify` runs on the `full-stack` output,
+  which `classify-changes.sh` sets exactly when the editor or the API can be affected,
+  since `build/ci-workflow.test.ts` holds every app job to one output's explicit false.
+- **The image's scan** (agent, D11): Trivy 0.76.2 (0.77.0 was under a week old). The
+  first scan found pip's vendored msgpack, setuptools and urllib3 in the base image's pip
+  and ensurepip, which the runtime image now deletes (the API's own urllib3 is 2.8.0),
+  and `libzstd1` CVE-2026-124851, fixed by Debian after the pinned `python:3.15-slim`
+  digest: `.trivyignore.yaml` lets it pass until 2027-01-04, the next monthly digest
+  refresh.
+- **Base UI's style elements** (agent, D6): the editor uses neither part that renders one
+  (scroll area, select), but `globals.css` carries their one rule, so
+  `disableStyleElements` stays safe when one is added.
+- **Test order** (agent): the API's settings, static-serving, public-mode, route
+  verification and server tests were written first and observed failing, though only at
+  collection (`ImportError` on `EditorSettings`), not per case. The editor's
+  `theme-init.test.ts` was observed failing against the inline script; each other new
+  test was shown failing by breaking the condition it holds (below).
+- **Local runs of the browser check** (agent): this host's Docker daemon has no host
+  network, so the container ran with `-p 127.0.0.1:<port>:8080`; CI runs it with
+  `--network host`, beside the migrated database.
+
+### Contract for dependents
+
+- **The image** (`STY-124`, `STY-125`, `STY-126`): the root `Dockerfile`, built from the
+  root with `--build-arg GITHUB_SHA`; UID 10001; `WORKDIR /srv/roadmaps`; the API's
+  virtual environment at `/opt/roadmaps/venv` on `PATH`; no pip. Its command is
+  `python -m roadmaps_api.server --host 0.0.0.0` (port: `--port`, else `PORT`, else
+  8080); a sidecar passes `command = ["python", "-m", "roadmaps_api.server"]` and
+  `args = ["--host", "127.0.0.1", "--port", "8000"]`; jobs run
+  `python -m roadmaps_api.migrate` or `roadmaps-purge-*`.
+- **The proof** (`STY-125`'s `build-prod`): `scripts/container/verify-image.sh <image>`
+  needs only bash, `timeout` and Docker, and runs its HTTP checks
+  (`scripts/container/http_checks.py`) with the image's own Python over the container's
+  loopback, whatever the network.
+- **Serving modes** (`STY-120`, EPC-028): `ROADMAPS_SERVE_MODE=editor|public`; EPC-028's
+  public read router joins the probes in `create_app`'s public branch. A new setting only
+  the editor or the sign-in reads goes on `EditorSettings` and into
+  `EDITOR_ONLY_SETTINGS`.
+- **`dev`** (`STY-124`): a new `Environment.DEV` takes HSTS and `__Host-` cookies from
+  the existing rules; the proof's S4 loop names the environments other than `dev`.
+- **Probes** (`STY-125`, `STY-126`): `httpGet` probes pass
+  `httpHeaders: [{ name: "Host", value: "<allowed host>" }]`, else the TCP fallback
+  (`apps/api/README.md`, _Serving modes and the production image_).
+- **Trusted Types** (`CHO-069`): `DOCUMENT_HEADERS` in `middleware.py` holds the
+  report-only header; `apps/editor/tests/e2e/container/csp.spec.ts` records every
+  violation, enforced or reported.
+
+### Scenario evidence
+
+| Scenario                        | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 (static serving and headers) | `apps/api/tests/test_editor_files.py`: each editor file by `GET` and `HEAD` with its MIME type and tier, an asset's `304`, the API's headers on `/index.html`, a missing asset, `/assets/`, a path out of it, a `POST` to `/`, a range, an API route, a probe, an unknown path and a refused `Host`; no editor file without a static directory; HSTS left out on local plain-HTTP loopback; access-line templates; the factory serving the image's files, none without them, refusing on Cloud Run without them, none in public mode. `apps/api/tests/test_headers.py` with `RESPONSE_HEADERS` (`Referrer-Policy`, HSTS) on every API answer |
+| S1 (route verification)         | `apps/api/tests/test_route_policies.py`: `ILLICIT_STATIC` (a route for `/index.html`, a `POST` to a static path, a second mount, a mount elsewhere or at the root, `html`, symlinks, packages, another directory, a `StaticFiles` subclass, another app, a mount with routes) and `WITHOUT_STATIC_DIR` (each static route and the mount refused without a directory); the standing `ILLICIT_ROUTES` unchanged                                                                                                                                                                                                                                |
+| S1 (editor CSP readiness)       | `apps/editor/src/components/theme/theme-init.test.ts` (dark from storage, light otherwise, no error with storage blocked, the first script in `<head>`, blocking, no inline script left), observed failing against the inline script; a renamed key and a rethrow in `theme-init.js` each turned a case red. `apps/editor/build/served-root-files.test.ts` (every file of `public/` is in the API's `ROOT_FILES`), red with `theme-init.js` missing. `vite build` of API mode: no `data:` URI in any asset                                                                                                                                   |
+| S1 (browser)                    | `apps/editor/tests/e2e/container/csp.spec.ts` against the built image: light and dark boots with zero CSP or Trusted Types violations, the theme applied before `<body>`, `/me` `401`, `/auth/providers`, no failed load; a third case proves the listener sees an enforced inline-script refusal and a reported Trusted Types sink. 3 of 3 runs passed; the pre-paint assertion failed while its observer watched too late (`null`), before the fix                                                                                                                                                                                         |
+| S1, S2, S3, S4, S5 (image)      | `scripts/container/verify-image.sh` on the built image: passed every check; red on a derived image running as root (`the image runs as root`) and on one with an extra root file (`the editor's root files are [...]`)                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| S2                              | `apps/api/tests/test_public_mode.py`: `404` with the API's headers and no cookie on the editor's files, `/api/v1/auth/*` (providers, sign-in, callback, sign-out), `/api/v1/me`, a tenant route and the live OpenAPI; probes answer; only `/health` and `/ready` registered; no static directory taken. `apps/api/tests/test_settings.py`: public mode refuses each editor and sign-in setting, set or empty                                                                                                                                                                                                                                 |
+| S3                              | `scripts/container/verify-image.sh` (UID 10001; `ModuleNotFoundError` on `faker`, `tools.seed`, `tools.mock_oidc`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| S4                              | `scripts/container/verify-image.sh` (each Cloud Run marker; `production`, `local`, `test` and unset; `ROADMAPS_SERVE_MODE` unset and `editor`; loopback and HTTPS mock URLs; each empty Google setting: exit 1, `settings.invalid` naming it, no planted value); `apps/api/tests/test_settings.py` (unknown or empty serve mode)                                                                                                                                                                                                                                                                                                             |
+| S5                              | `apps/api/tests/test_server.py`: the production server's malformed requests leave uvicorn lines with no `message`; `--host`/`--port`/`PORT` table; uvicorn pinned to h11, no WebSockets, lifespan on, one worker, an 8 s drain. `verify-image.sh`: the image's log lines are JSON with no uvicorn message and no planted value; `Host` outside the allow-list `400`; the sidecar listens on `127.0.0.1:8000` alone                                                                                                                                                                                                                           |
+| Trivy (D11)                     | Trivy 0.76.2 on the image: exit 0 with `.trivyignore.yaml`; before pip's removal, five HIGH findings in pip's vendored packages and one in `libzstd1`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| CI job (D11)                    | `actionlint` 1.7.12 clean; `build/ci-workflow.test.ts` (`container-verify` in `ci-result`'s `needs`, its condition an explicit false); the job's run on the PR is its evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                               |

@@ -13,7 +13,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from roadmaps_api.logs import log_config
 from roadmaps_api.settings import MIGRATION_DATABASE_URL, PURGE_DATABASE_URL
 from tests import harness
-from tests.support import ConfigureLogging, Lines, make_settings, serving
+from tests.support import SERVER_ENVIRONMENT, ConfigureLogging, Lines, make_settings, serving
 
 # The template database's name, from the controller to each worker.
 TEMPLATE: pytest.StashKey[str] = pytest.StashKey()
@@ -116,6 +116,13 @@ def no_trace_export(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in os.environ:
         if name.startswith(("OTEL_", "FASTAPI_OTEL_")) or name.lower() in PROXY_VARIABLES:
             monkeypatch.delenv(name)
+
+
+@pytest.fixture
+def server_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Production's settings for the editor on `localhost`, in the environment."""
+    for name, value in SERVER_ENVIRONMENT.items():
+        monkeypatch.setenv(name, value)
 
 
 @pytest.fixture

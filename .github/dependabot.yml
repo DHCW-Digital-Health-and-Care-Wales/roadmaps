@@ -87,3 +87,28 @@ updates:
     ignore:
       - dependency-name: jaegertracing/jaeger
         update-types: ["version-update:semver-major"]
+
+  # The production image's bases, pinned by digest in the root Dockerfile (STY-118 D7):
+  # Node's for the editor's build, Python's for the API and uv's for its install. Their
+  # versions are decisions of their own (.nvmrc, apps/api/pyproject.toml's Python and
+  # uv ranges), so only each version's digest, and a patch release, is refreshed here.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      production-image:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: node
+        update-types:
+          ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: python
+        update-types:
+          ["version-update:semver-major", "version-update:semver-minor"]
+      # With or without its registry in the name.
+      - dependency-name: "*astral-sh/uv"
+        update-types:
+          ["version-update:semver-major", "version-update:semver-minor"]

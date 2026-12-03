@@ -1,0 +1,72 @@
+# The production image (STY-118, ADR-020): the API, with the editor's API-mode build that
+# it serves on its own origin. One immutable image serves `dev`, `pre-prod` and `prod`, a
+# Cloud Run service per serving mode (`ROADMAPS_SERVE_MODE`), and the Cloud Run Jobs that
+# migrate and purge (`python -m roadmaps_api.migrate`, `roadmaps-purge-*`), which override
+# the command; no restrictive ENTRYPOINT stands in their way.
+#
+# It holds none of the API's dev dependencies and none of `apps/api/tools/` (the mock
+# provider, the seeder and the local tools: STY-118 S3), and runs as an unprivileged user
+# from a directory without `apps/api/`, so `import tools` finds nothing.
+# `scripts/container/verify-image.sh` proves both on the built image.
+#
+# Every base image is pinned by digest, which Dependabot refreshes after a week's
+# cooldown (.github/dependabot.yml). Find a digest with:
+#   docker buildx imagetools inspect <image>:<tag>
+# Build from the repository's root, whose `.dockerignore` lets in only what this reads:
+#   docker build --build-arg GITHUB_SHA="$(git rev-parse HEAD)" -t roadmaps .
+
+FROM ghcr.io/astral-sh/uv:0.13.4@sha256:9f130421e930bfbdc563c00740466603f8723158e90297d07957c2294640262b AS uv
+
+# The editor, built for the API (`VITE_DATA_SOURCE=api`) and served from the root.
+FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS editor
+# Node 25 and later ship no Corepack, so pnpm is installed as package.json's
+# `packageManager` names it. CI=true keeps lefthook's postinstall from installing hooks.
+ENV CI=true
+RUN npm install --global --no-fund --no-audit pnpm@12.18.0
+WORKDIR /build
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/editor/package.json apps/editor/
+COPY packages/api-types/package.json packages/api-types/
+RUN pnpm install --frozen-lockfile --filter "@roadmaps/editor..."
+COPY tsconfig.base.json ./
+COPY scripts/worktree/dev-ports.ts scripts/worktree/
+COPY packages/api-types/src packages/api-types/src
+COPY apps/editor apps/editor
+# The commit the footer names; a build without it says "dev".
+ARG GITHUB_SHA
+RUN VITE_DATA_SOURCE=api VITE_BASE_PATH=/ GITHUB_SHA="${GITHUB_SHA}" \
+    pnpm --filter @roadmaps/editor build
+
+# The API's runtime dependencies and its package, compiled, into a virtual environment;
+# never its dev dependency group, and never its tools, which its package does not hold.
+FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS api
+COPY --from=uv /uv /usr/local/bin/uv
+ENV UV_PYTHON_DOWNLOADS=never \
+    UV_LINK_MODE=copy \
+    UV_PROJECT_ENVIRONMENT=/opt/roadmaps/venv
+WORKDIR /build/apps/api
+COPY apps/api/pyproject.toml apps/api/uv.lock apps/api/.python-version ./
+RUN uv sync --locked --no-dev --no-editable --compile-bytecode --no-install-project
+COPY apps/api/src src
+RUN uv sync --locked --no-dev --no-editable --compile-bytecode
+
+FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+ENV PATH=/opt/roadmaps/venv/bin:$PATH \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+# No package installer at run time: the base image's pip, and the copy ensurepip bundles,
+# go (their vendored libraries are what the image scan would otherwise report).
+RUN rm -rf /usr/local/bin/pip* /usr/local/lib/python3.15/site-packages/pip* \
+       /usr/local/lib/python3.15/ensurepip \
+    && groupadd --system --gid 10001 roadmaps \
+    && useradd --system --uid 10001 --gid roadmaps --no-create-home \
+       --home-dir /nonexistent --shell /usr/sbin/nologin roadmaps
+# Owned by root and read-only to the user the API runs as.
+COPY --from=api /opt/roadmaps/venv /opt/roadmaps/venv
+# The fixed path `roadmaps_api.app.EDITOR_STATIC_DIR` serves in editor mode.
+COPY --from=editor /build/apps/editor/dist /srv/roadmaps/editor
+USER 10001:10001
+WORKDIR /srv/roadmaps
+EXPOSE 8080
+# Cloud Run's PORT, else 8080; a sidecar passes its own `--host` and `--port`.
+CMD ["python", "-m", "roadmaps_api.server", "--host", "0.0.0.0"]

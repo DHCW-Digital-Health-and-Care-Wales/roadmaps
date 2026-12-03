@@ -1,0 +1,36 @@
+# An allow-list: the build context holds only what the root Dockerfile reads, so no
+# secret, local .env file, node_modules or virtual environment can reach an image layer.
+*
+
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!scripts/worktree/dev-ports.ts
+
+!packages/api-types/package.json
+!packages/api-types/src/
+
+!apps/editor/package.json
+!apps/editor/index.html
+!apps/editor/vite.config.ts
+!apps/editor/tsconfig.json
+!apps/editor/tsconfig.app.json
+!apps/editor/tsconfig.node.json
+# Referenced by apps/editor/tsconfig.json, which Vite's path resolution reads.
+!apps/editor/tests/e2e/tsconfig.json
+# The committed production values (the repository's link); never `.env.local`.
+!apps/editor/.env.production
+!apps/editor/build/*.ts
+!apps/editor/public/
+!apps/editor/src/
+
+!apps/api/pyproject.toml
+!apps/api/uv.lock
+!apps/api/.python-version
+!apps/api/src/
+
+# Tests and caches inside what is let in.
+**/*.test.ts
+**/*.test.tsx
+**/__pycache__

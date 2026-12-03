@@ -14,7 +14,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Final, NamedTuple, NoReturn
+from typing import Final, NamedTuple, NoReturn, TypedDict, override
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -24,6 +24,9 @@ from sqlalchemy.exc import ArgumentError
 logger = logging.getLogger(__name__)
 
 ENV: Final = "ROADMAPS_ENV"
+# What the process serves: `editor` (the editor's files and the session routes) or
+# `public` (the public read's host); unset is `editor` (STY-118 D3).
+SERVE_MODE: Final = "ROADMAPS_SERVE_MODE"
 DATABASE_URL: Final = "ROADMAPS_DATABASE_URL"
 ALLOWED_HOSTS: Final = "ROADMAPS_ALLOWED_HOSTS"
 EDITOR_ORIGIN: Final = "ROADMAPS_EDITOR_ORIGIN"
@@ -69,6 +72,11 @@ class Environment(StrEnum):
     PRODUCTION = "production"
 
 
+class ServeMode(StrEnum):
+    EDITOR = "editor"
+    PUBLIC = "public"
+
+
 class ParsedOrigin(NamedTuple):
     """Canonicalised bare origin (`scheme://host[:port]`) split for policy checks."""
 
@@ -85,13 +93,13 @@ def is_local_machine(environment: Environment, *, on_cloud_run: bool) -> bool:
 
 @dataclass(frozen=True, kw_only=True)
 class Settings:
+    """What every serving mode shares; a process holds `EditorSettings` or `PublicSettings`."""
+
     environment: Environment
     # Out of the repr, so it never reaches an error's text.
     database_url: str = field(repr=False)
     # Host names without a port, never a wildcard.
     allowed_hosts: tuple[str, ...]
-    # Canonical `scheme://host[:port]` origin of the editor, for same-origin checks (ADR-020).
-    editor_origin: str
     max_body_bytes: int = MAX_BODY_BYTES
     # Whether log lines carry an exception's and a third party's message: only a
     # developer's own machine, never test, production or Cloud Run (ADR-018).
@@ -100,13 +108,39 @@ class Settings:
     # credential.
     otlp_endpoint: str | None = field(default=None, repr=False)
     service_name: str = DEFAULT_SERVICE_NAME
+    on_cloud_run: bool = False
+
+    @property
+    def _is_local_machine(self) -> bool:
+        return is_local_machine(self.environment, on_cloud_run=self.on_cloud_run)
+
+    @property
+    def sends_hsts(self) -> bool:
+        """Whether every response carries `Strict-Transport-Security` (ADR-020 _STY-118_).
+
+        Public mode has no origin of its own to read the scheme from, so only a
+        developer's own machine, served over plain HTTP, leaves it out.
+        """
+        return not self._is_local_machine
+
+
+@dataclass(frozen=True, kw_only=True)
+class PublicSettings(Settings):
+    """The public read's host: no editor origin, session or sign-in setting (STY-118 D3)."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class EditorSettings(Settings):
+    """The editor's host: its files, the session routes and the sign-in providers."""
+
+    # Canonical `scheme://host[:port]` origin of the editor, for same-origin checks (ADR-020).
+    editor_origin: str
     # Google Workspace OIDC configuration (D8).
     google_client_id: str | None = None
     google_client_secret: str | None = field(default=None, repr=False)
     google_allowed_hd: tuple[str, ...] = ()
     # Local loopback mock OIDC provider base URL (D5); None outside local/test.
     local_mock_oidc_url: str | None = None
-    on_cloud_run: bool = False
     _editor_origin_port: int = field(init=False, repr=False, compare=False)
     _editor_origin_is_http_loopback: bool = field(init=False, repr=False, compare=False)
 
@@ -127,10 +161,6 @@ class Settings:
         return self.environment is Environment.LOCAL
 
     @property
-    def _is_local_machine(self) -> bool:
-        return is_local_machine(self.environment, on_cloud_run=self.on_cloud_run)
-
-    @property
     def cookie_secure(self) -> bool:
         """Whether auth cookies carry `Secure` and the `__Host-` prefix (ADR-018, CHO-067).
 
@@ -139,6 +169,12 @@ class Settings:
         `localhost`. Every other mode fails closed with both.
         """
         return not (self._is_local_machine and self._editor_origin_is_http_loopback)
+
+    @property
+    @override
+    def sends_hsts(self) -> bool:
+        """Left out exactly where `cookie_secure` is: local plain-HTTP loopback (STY-118 D8)."""
+        return self.cookie_secure
 
     @property
     def _cookie_name_prefix(self) -> str:
@@ -223,12 +259,47 @@ def _load_environment(environ: Mapping[str, str], invalid: list[str]) -> Environ
         return Environment.PRODUCTION
 
 
-def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
+class _SharedFields(TypedDict):
+    """The fields of `Settings`, which both modes' settings take."""
+
+    environment: Environment
+    database_url: str
+    allowed_hosts: tuple[str, ...]
+    writes_messages: bool
+    otlp_endpoint: str | None
+    service_name: str
+    on_cloud_run: bool
+
+
+def _load_serve_mode(environ: Mapping[str, str], invalid: list[str]) -> ServeMode:
+    raw_mode = environ.get(SERVE_MODE)
+    if raw_mode is None:
+        return ServeMode.EDITOR
+    try:
+        return ServeMode(raw_mode)
+    except ValueError:
+        invalid.append(SERVE_MODE)
+        return ServeMode.EDITOR
+
+
+# The editor's and the sign-in's settings, which public mode refuses whenever present, even
+# empty, so none reaches the public host's service (STY-118 D3).
+EDITOR_ONLY_SETTINGS: Final = (
+    EDITOR_ORIGIN,
+    GOOGLE_CLIENT_ID,
+    GOOGLE_CLIENT_SECRET,
+    GOOGLE_ALLOWED_HD,
+    LOCAL_MOCK_OIDC_URL,
+)
+
+
+def load_settings(environ: Mapping[str, str] | None = None) -> EditorSettings | PublicSettings:
     """Reads the settings, or logs and raises `SettingsError` naming each bad one."""
     environ = os.environ if environ is None else environ
     invalid: list[str] = []
 
     environment = _load_environment(environ, invalid)
+    mode = _load_serve_mode(environ, invalid)
 
     database_url = environ.get(DATABASE_URL, "").strip()
     if not is_database_url(database_url):
@@ -243,17 +314,27 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
 
     on_cloud_run = any(marker in environ for marker in CLOUD_RUN_MARKERS)
     strict_mode = environment is Environment.PRODUCTION or on_cloud_run
-    parsed_origin = parse_origin(environ.get(EDITOR_ORIGIN, "").strip())
-    if parsed_origin is None or (
-        strict_mode
-        and (parsed_origin.scheme != "https" or (hosts_valid and parsed_origin.host not in hosts))
-    ):
-        invalid.append(EDITOR_ORIGIN)
 
-    google_client_id, google_client_secret, google_allowed_hd = _load_google_oidc_settings(
-        environ, strict_mode=strict_mode, invalid=invalid
-    )
-    local_mock_oidc_url = _load_local_mock_url(environ, strict_mode=strict_mode, invalid=invalid)
+    if mode is ServeMode.PUBLIC:
+        invalid.extend(key for key in EDITOR_ONLY_SETTINGS if key in environ)
+        parsed_origin = None
+        google_client_id = google_client_secret = local_mock_oidc_url = None
+        google_allowed_hd: tuple[str, ...] = ()
+    else:
+        parsed_origin = parse_origin(environ.get(EDITOR_ORIGIN, "").strip())
+        if parsed_origin is None or (
+            strict_mode
+            and (
+                parsed_origin.scheme != "https" or (hosts_valid and parsed_origin.host not in hosts)
+            )
+        ):
+            invalid.append(EDITOR_ORIGIN)
+        google_client_id, google_client_secret, google_allowed_hd = _load_google_oidc_settings(
+            environ, strict_mode=strict_mode, invalid=invalid
+        )
+        local_mock_oidc_url = _load_local_mock_url(
+            environ, strict_mode=strict_mode, invalid=invalid
+        )
 
     # Empty is unset, as OpenTelemetry reads it; checked before its trailing slash goes.
     otlp_endpoint = environ.get(OTLP_ENDPOINT, "").strip() or None
@@ -266,20 +347,24 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
 
     if invalid:
         refuse(invalid)
-    assert parsed_origin is not None  # noqa: S101 - guaranteed when invalid is empty
-    return Settings(
+    shared = _SharedFields(
         environment=environment,
         database_url=database_url,
         allowed_hosts=hosts,
-        editor_origin=parsed_origin.canonical,
         writes_messages=is_local_machine(environment, on_cloud_run=on_cloud_run),
         otlp_endpoint=otlp_endpoint.removesuffix("/") if otlp_endpoint else None,
         service_name=service_name,
+        on_cloud_run=on_cloud_run,
+    )
+    if parsed_origin is None:
+        return PublicSettings(**shared)
+    return EditorSettings(
+        **shared,
+        editor_origin=parsed_origin.canonical,
         google_client_id=google_client_id,
         google_client_secret=google_client_secret,
         google_allowed_hd=google_allowed_hd,
         local_mock_oidc_url=local_mock_oidc_url,
-        on_cloud_run=on_cloud_run,
     )
 
 

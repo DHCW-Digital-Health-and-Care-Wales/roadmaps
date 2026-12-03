@@ -495,3 +495,13 @@
     animation-duration: 0.7s;
   }
 }
+
+/* Base UI's scroll area and select hide their own scrollbar with a `<style>` element,
+   which `<CSPProvider disableStyleElements>` (src/app/providers.tsx) leaves out so the
+   editor's CSP holds `style-src 'self'` (STY-118 D6): their rule is here instead. */
+.base-ui-disable-scrollbar {
+  scrollbar-width: none;
+}
+.base-ui-disable-scrollbar::-webkit-scrollbar {
+  display: none;
+}

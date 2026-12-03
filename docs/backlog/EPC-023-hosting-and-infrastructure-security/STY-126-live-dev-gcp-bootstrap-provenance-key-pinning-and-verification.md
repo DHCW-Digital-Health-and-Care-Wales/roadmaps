@@ -218,7 +218,7 @@ passed and recorded there (and recording any S1 token departure as "the token ch
   robot-role, IAM Deny, out-of-band ancestor check, SLSA key-pinning, probe-verification
   and IAP smoke decisions recorded in archived
   [STY-119](../_archive/EPC-023-hosting-and-infrastructure-security/STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md)
-  and [STY-118](STY-118-production-container-image-and-api-static-serving.md). Note on S1:
+  and [STY-118](../_archive/EPC-023-hosting-and-infrastructure-security/STY-118-production-container-image-and-api-static-serving.md). Note on S1:
   if `STY-119` D14's live browser-flow test proves an expiring, self-refreshing App-issued
   token narrower than a classic `repo` PAT that works after revoking `secretmanager.admin`,
   it replaces S1's classic PAT per `STY-119` D14 (recorded privately per S5).

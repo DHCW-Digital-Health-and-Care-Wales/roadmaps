@@ -1,0 +1,127 @@
+import { expect, test, type Page } from "@playwright/test"
+
+// The editor as the production image serves it (STY-118 S1, D6, D9): the strict CSP, with
+// Trusted Types trialled report-only, refuses nothing the signed-out editor loads, in
+// light or dark, and the theme applies before first paint. Signed-in screens are trialled
+// in `dev` (STY-126) and `pre-prod` (STY-122) before CHO-069 enforces Trusted Types.
+
+interface Violation {
+  readonly directive: string
+  readonly blocked: string
+  readonly disposition: string
+}
+
+interface Recorded {
+  readonly violations: Violation[]
+  /** Whether `<html>` was dark when the parser first created `<body>`, before paint. */
+  darkBeforeBody: boolean | null
+}
+
+declare global {
+  interface Window {
+    __recorded: Recorded
+  }
+}
+
+/** Records every CSP and Trusted Types violation, enforced or reported, from the start. */
+async function recordFromTheStart(page: Page, storedTheme?: "dark") {
+  await page.addInitScript((theme: string) => {
+    if (theme) localStorage.setItem("roadmaps.theme", theme)
+    const recorded: Recorded = { violations: [], darkBeforeBody: null }
+    window.__recorded = recorded
+    document.addEventListener("securitypolicyviolation", (event) => {
+      recorded.violations.push({
+        directive: event.effectiveDirective,
+        blocked: event.blockedURI,
+        disposition: event.disposition,
+      })
+    })
+    new MutationObserver((_mutations, observer) => {
+      // None until the parser reaches `<body>`.
+      if (document.querySelector("body")) {
+        recorded.darkBeforeBody =
+          document.documentElement.classList.contains("dark")
+        observer.disconnect()
+      }
+    }).observe(document, { childList: true, subtree: true })
+  }, storedTheme ?? "")
+}
+
+const recorded = (page: Page) => page.evaluate(() => window.__recorded)
+
+for (const theme of ["light", "dark"] as const) {
+  test(`the signed-out editor boots in ${theme} with no CSP or Trusted Types violation (S1)`, async ({
+    page,
+  }) => {
+    await recordFromTheStart(page, theme === "dark" ? "dark" : undefined)
+    const failed: string[] = []
+    page.on("response", (response) => {
+      const path = new URL(response.url()).pathname
+      // Signed out, the session check is refused; nothing else is.
+      if (response.status() >= 400 && path !== "/api/v1/me") {
+        failed.push(`${String(response.status())} ${path}`)
+      }
+    })
+    page.on("requestfailed", (request) =>
+      failed.push(`failed ${request.url()}`),
+    )
+    const me = page.waitForResponse((r) => r.url().endsWith("/api/v1/me"))
+    const providers = page.waitForResponse((r) =>
+      r.url().endsWith("/api/v1/auth/providers"),
+    )
+
+    const served = await page.goto("./")
+
+    expect(served?.headers()["content-security-policy"]).toContain(
+      "script-src 'self'",
+    )
+    expect(served?.headers()["content-security-policy-report-only"]).toBe(
+      "require-trusted-types-for 'script'",
+    )
+    expect((await me).status()).toBe(401)
+    expect(await (await providers).json()).toEqual({ providers: ["google"] })
+    await expect(
+      page.getByRole("button", { name: "Sign in with Google" }),
+    ).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const { violations, darkBeforeBody } = await recorded(page)
+    expect(violations).toEqual([])
+    expect(darkBeforeBody).toBe(theme === "dark")
+    await expect(page.locator("html")).toHaveClass(
+      theme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/,
+    )
+    expect(failed).toEqual([])
+  })
+}
+
+test("the policy refuses an inline script and reports a Trusted Types sink", async ({
+  page,
+}) => {
+  await recordFromTheStart(page)
+  await page.goto("./")
+  await expect(
+    page.getByRole("button", { name: "Sign in with Google" }),
+  ).toBeVisible()
+
+  await page.evaluate(() => {
+    const script = document.createElement("script")
+    script.textContent = "window.__inline = true"
+    document.head.append(script)
+    document.createElement("div").innerHTML = "<b>x</b>"
+  })
+
+  await expect
+    .poll(async () =>
+      (await recorded(page)).violations.map(
+        ({ directive, disposition }) => `${directive} ${disposition}`,
+      ),
+    )
+    // The script's text and the `innerHTML` are each a Trusted Types sink, reported; the
+    // inline script is refused.
+    .toEqual([
+      "require-trusted-types-for report",
+      "script-src-elem enforce",
+      "require-trusted-types-for report",
+    ])
+  expect(await page.evaluate(() => "__inline" in window)).toBe(false)
+})

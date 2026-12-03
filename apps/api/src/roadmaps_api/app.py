@@ -3,6 +3,8 @@
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Final
 
 from fastapi import FastAPI
 from opentelemetry.sdk.trace.export import SpanExporter
@@ -11,17 +13,34 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from roadmaps_api.authz import PolicyAPIRoute, validate_shipped_roles, verify_app_routes
 from roadmaps_api.database import create_database_engine, create_sessions
+from roadmaps_api.editor_files import editor_files
 from roadmaps_api.errors import register_error_handlers
 from roadmaps_api.identity import OidcClient, build_provider_configs
-from roadmaps_api.middleware import RequestContext
+from roadmaps_api.middleware import (
+    ASSET_HEADERS,
+    DOCUMENT_HEADERS,
+    ROOT_FILE_HEADERS,
+    EndpointHeaders,
+    RequestContext,
+)
 from roadmaps_api.migrations import latest_revision
 from roadmaps_api.openapi import shape_openapi_document
 from roadmaps_api.routes import api_v1, probes
 from roadmaps_api.services.sessions import SessionService
-from roadmaps_api.settings import Settings, SettingsError, load_settings
+from roadmaps_api.settings import (
+    EditorSettings,
+    Settings,
+    SettingsError,
+    load_settings,
+)
 from roadmaps_api.tracing import INSTRUMENTATION, create_tracer_provider, trace_queries
 
 logger = logging.getLogger(__name__)
+
+# Where the production image holds the editor's built files (the root `Dockerfile`): a
+# fixed path, not a setting (STY-118 D3). A checkout has none, so `pnpm api:dev` serves no
+# editor file; on Cloud Run, editor mode refuses to start without them.
+EDITOR_STATIC_DIR: Final = Path("/srv/roadmaps/editor")
 
 
 def factory() -> FastAPI:
@@ -34,7 +53,8 @@ def factory() -> FastAPI:
     # the process uvicorn runs, not in `create_app`, which tests and scripts call too.
     logging.captureWarnings(capture=True)
     try:
-        return create_app(load_settings())
+        settings = load_settings()
+        return create_app(settings, static_dir=image_static_dir(settings))
     except SettingsError:
         # load_settings has logged each bad setting's name.
         raise SystemExit(1) from None
@@ -43,13 +63,40 @@ def factory() -> FastAPI:
         raise SystemExit(1) from None
 
 
-def create_app(settings: Settings, *, span_exporter: SpanExporter | None = None) -> FastAPI:
+def image_static_dir(settings: Settings) -> Path | None:
+    """The image's editor files for editor mode, if it holds them; else exit 1 on Cloud Run."""
+    if not isinstance(settings, EditorSettings):
+        return None
+    if (EDITOR_STATIC_DIR / "index.html").is_file():
+        return EDITOR_STATIC_DIR
+    if settings.on_cloud_run:
+        logger.error("app.no_editor_files")
+        raise SystemExit(1)
+    return None
+
+
+def create_app(
+    settings: Settings,
+    *,
+    span_exporter: SpanExporter | None = None,
+    static_dir: Path | None = None,
+) -> FastAPI:
     """The API; it never migrates its database, whose revision `/ready` reads.
 
     Its spans go to `span_exporter`, a test's, else to the settings' OTLP endpoint, if any.
+    In editor mode it serves the sign-in, session and tenant routes, and the editor's
+    built files from `static_dir` when given; in public mode only the probes (STY-118).
     """
+    if static_dir is not None and not isinstance(settings, EditorSettings):
+        msg = "Only editor mode serves the editor's files"
+        raise ValueError(msg)
     validate_shipped_roles()
-    oidc_client = OidcClient(build_provider_configs(settings))
+    # Before anything holds a resource: a refused provider stops the start here.
+    oidc_client = (
+        OidcClient(build_provider_configs(settings))
+        if isinstance(settings, EditorSettings)
+        else None
+    )
     tracer_provider = create_tracer_provider(settings, span_exporter)
     tracer = tracer_provider.get_tracer(INSTRUMENTATION)
     engine = create_database_engine(settings.database_url)
@@ -70,7 +117,7 @@ def create_app(settings: Settings, *, span_exporter: SpanExporter | None = None)
         docs_url=None,
         redoc_url=None,
         openapi_url=f"{api_v1.router.prefix}/openapi.json"
-        if settings.serves_live_openapi
+        if isinstance(settings, EditorSettings) and settings.serves_live_openapi
         else None,
         # Off, whatever the environment holds: FastAPI's own spans carry the query string
         # and the path as sent, and it would export by OpenTelemetry's variables; the
@@ -81,19 +128,15 @@ def create_app(settings: Settings, *, span_exporter: SpanExporter | None = None)
     app.state.tracer = tracer
     app.state.engine = engine
     app.state.sessions = create_sessions(engine)
-    app.state.editor_origin = settings.editor_origin
-    app.state.cookie_secure = settings.cookie_secure
-    app.state.session_cookie_name = settings.session_cookie_name
-    app.state.transaction_cookie_prefix = settings.transaction_cookie_prefix
-    app.state.format_transaction_cookie_name = settings.transaction_cookie_name
-    app.state.oidc_client = oidc_client
-    app.state.make_session_authenticator = SessionService
-    app.state.serves_live_openapi = settings.serves_live_openapi
     # Read once, from the package's own migrations, for `/ready` to compare.
     app.state.latest_revision = latest_revision()
     register_error_handlers(app)
     app.include_router(probes.router)
-    app.include_router(api_v1.router)
+    endpoint_headers: EndpointHeaders = ()
+    if isinstance(settings, EditorSettings) and oidc_client is not None:
+        endpoint_headers = _serve_editor(app, settings, oidc_client, static_dir)
+    # Public mode: the public read's routes join the probes here (EPC-028), never a
+    # session or editor one.
     verify_app_routes(app)
     shape_openapi_document(app)
     # Added innermost first: a request meets RequestContext, then the Host allow-list,
@@ -107,5 +150,36 @@ def create_app(settings: Settings, *, span_exporter: SpanExporter | None = None)
     app.add_middleware(
         TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts, www_redirect=False
     )
-    app.add_middleware(RequestContext, tracer=tracer)
+    app.add_middleware(
+        RequestContext,
+        tracer=tracer,
+        sends_hsts=settings.sends_hsts,
+        endpoint_headers=endpoint_headers,
+    )
     return app
+
+
+def _serve_editor(
+    app: FastAPI, settings: EditorSettings, oidc_client: OidcClient, static_dir: Path | None
+) -> EndpointHeaders:
+    """Adds the editor's API routes and, from `static_dir`, its files; their header tiers."""
+    app.state.editor_origin = settings.editor_origin
+    app.state.cookie_secure = settings.cookie_secure
+    app.state.session_cookie_name = settings.session_cookie_name
+    app.state.transaction_cookie_prefix = settings.transaction_cookie_prefix
+    app.state.format_transaction_cookie_name = settings.transaction_cookie_name
+    app.state.oidc_client = oidc_client
+    app.state.make_session_authenticator = SessionService
+    app.state.serves_live_openapi = settings.serves_live_openapi
+    app.include_router(api_v1.router)
+    # Read by `verify_app_routes`, which admits the static routes only with it.
+    app.state.static_dir = static_dir
+    if static_dir is None:
+        return ()
+    files = editor_files(static_dir)
+    app.router.routes.extend(files.routes)
+    return (
+        (files.document, DOCUMENT_HEADERS),
+        *((endpoint, ROOT_FILE_HEADERS) for endpoint in files.root_files),
+        (files.assets, ASSET_HEADERS),
+    )

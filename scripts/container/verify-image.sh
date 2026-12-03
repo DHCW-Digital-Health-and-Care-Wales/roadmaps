@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# Proves the production image's container boundary (STY-118 S1-S5; TM-05, TM-20, TM-39 in
+# docs/analysis/identity-threat-model.md) with Docker alone: no database, no browser, no
+# network but the container's own loopback, so GitHub Actions' container-verify job and
+# STY-125's Cloud Build build-prod step run the same proof.
+#
+#   scripts/container/verify-image.sh <image>
+#
+# - S3: the image runs as a non-root UID, and has no faker, tools.seed or tools.mock_oidc.
+# - S4: editor mode (ROADMAPS_SERVE_MODE unset, then `editor`) with any Cloud Run marker
+#   and ROADMAPS_ENV other than `dev` refuses to start with the mock provider's URL, or
+#   without a Google setting, naming each setting, never its value.
+# - The default command serves editor mode on 0.0.0.0:$PORT with the editor's files and
+#   their header tiers; STY-125's sidecar override serves on 127.0.0.1:8000 alone;
+#   public mode answers 404 on every editor and session path (S1, S2; http_checks.py).
+# - S5: a request uvicorn cannot parse leaves only JSON lines, with no message and no
+#   value from the request.
+set -euo pipefail
+
+if [ "$#" -ne 1 ]; then
+  echo "usage: $0 <image>" >&2
+  exit 2
+fi
+image="$1"
+checks="$(dirname "$0")/http_checks.py"
+planted="PLANTED-VALUE-7f3a"
+containers=()
+
+cleanup() {
+  for container in "${containers[@]}"; do
+    docker rm --force "$container" > /dev/null 2>&1 || true
+  done
+}
+trap cleanup EXIT
+
+fail() {
+  echo "FAILED: $*" >&2
+  exit 1
+}
+
+# The editor's settings on its own host, with a Google client whose secret no log line
+# may hold; no database answers. `editor_env` adds production's ROADMAPS_ENV.
+base_env=(
+  --env ROADMAPS_DATABASE_URL=postgresql+psycopg://roadmaps:roadmaps@127.0.0.1:1/roadmaps
+  --env ROADMAPS_ALLOWED_HOSTS=editor.example
+  --env ROADMAPS_EDITOR_ORIGIN=https://editor.example
+  --env ROADMAPS_GOOGLE_CLIENT_ID=verify-client-id
+  --env "ROADMAPS_GOOGLE_CLIENT_SECRET=$planted"
+  --env ROADMAPS_GOOGLE_ALLOWED_HD=wales.nhs.uk
+)
+editor_env=("${base_env[@]}" --env ROADMAPS_ENV=production)
+
+echo "== S3: non-root, no dev dependency or local tool"
+uid="$(docker run --rm "$image" id -u)"
+[ "$uid" != 0 ] || fail "the image runs as root"
+echo "ok: runs as UID $uid"
+for module in faker tools.seed tools.mock_oidc; do
+  if output="$(docker run --rm "$image" python -c "import $module" 2>&1)"; then
+    fail "import $module succeeded"
+  fi
+  grep -q "^ModuleNotFoundError: " <<< "$output" || fail "import $module: $output"
+  echo "ok: import $module fails with ModuleNotFoundError"
+done
+
+# Starts the image's default command with the editor's settings and those given, and
+# expects it to stop with exit status 1, having logged `settings.invalid` naming $1 and
+# no planted value.
+refuses() {
+  local named="$1"
+  shift
+  local output status=0
+  output="$(timeout 60 docker run --rm "${base_env[@]}" "$@" "$image" 2>&1)" || status=$?
+  [ "$status" = 1 ] || fail "started with exit status $status ($*)"
+  if grep -qF "$planted" <<< "$output"; then
+    fail "a log line holds a value ($*)"
+  fi
+  grep -F '"settings.invalid"' <<< "$output" | grep -qF "\"$named\"" \
+    || fail "no settings.invalid naming $named ($*): $output"
+  echo "ok: refused, naming $named ($*)"
+}
+
+echo "== S4: Cloud Run refuses the mock provider and a missing Google setting"
+mock_loopback="ROADMAPS_LOCAL_MOCK_OIDC_URL=http://127.0.0.1:9"
+for marker in K_SERVICE CLOUD_RUN_JOB CLOUD_RUN_WORKER_POOL; do
+  refuses ROADMAPS_LOCAL_MOCK_OIDC_URL --env "$marker=roadmaps" --env "$mock_loopback"
+done
+# Each ROADMAPS_ENV but `dev` (STY-124), unset included, which takes production's rules.
+for environment in production local test unset; do
+  settings=(--env K_SERVICE=roadmaps)
+  [ "$environment" = unset ] || settings+=(--env "ROADMAPS_ENV=$environment")
+  refuses ROADMAPS_LOCAL_MOCK_OIDC_URL "${settings[@]}" --env "$mock_loopback"
+  refuses ROADMAPS_GOOGLE_CLIENT_ID "${settings[@]}" --env ROADMAPS_GOOGLE_CLIENT_ID=
+done
+# Editor mode named, not only by default; a non-loopback HTTPS mock; each Google setting.
+on_cloud_run=(--env K_SERVICE=roadmaps --env ROADMAPS_ENV=production)
+refuses ROADMAPS_LOCAL_MOCK_OIDC_URL "${on_cloud_run[@]}" --env ROADMAPS_SERVE_MODE=editor \
+  --env "$mock_loopback"
+refuses ROADMAPS_LOCAL_MOCK_OIDC_URL "${on_cloud_run[@]}" \
+  --env "ROADMAPS_LOCAL_MOCK_OIDC_URL=https://mock.example"
+refuses ROADMAPS_GOOGLE_CLIENT_SECRET "${on_cloud_run[@]}" --env ROADMAPS_GOOGLE_CLIENT_SECRET=
+refuses ROADMAPS_GOOGLE_ALLOWED_HD "${on_cloud_run[@]}" --env ROADMAPS_GOOGLE_ALLOWED_HD=
+
+# Starts a container in the background, remembered for clean-up, and prints its ID.
+start() {
+  local container
+  container="$(docker run --detach "$@")"
+  containers+=("$container")
+  echo "$container"
+}
+
+echo "== S1, S5: the default command in editor mode"
+editor="$(start "${editor_env[@]}" --env K_SERVICE=roadmaps-editor "$image")"
+docker exec --interactive "$editor" python - editor < "$checks" || fail "editor mode"
+docker stop "$editor" > /dev/null
+logs="$(docker logs "$editor" 2>&1)"
+if grep -qF "$planted" <<< "$logs"; then
+  fail "a log line holds a value from a request"
+fi
+# Every line is one JSON object; uvicorn's warning for the request it could not parse
+# has no message.
+docker run --rm --interactive "$image" python -c '
+import json, sys
+lines = [json.loads(line) for line in sys.stdin if line.strip()]
+uvicorn = [line for line in lines if line["logger"].startswith("uvicorn")]
+assert uvicorn, "no uvicorn warning for the malformed request"
+assert not [line for line in uvicorn if "message" in line], "a uvicorn line holds a message"
+' <<< "$logs" || fail "the server's log lines"
+echo "ok: the server's log lines are JSON, with no message from uvicorn"
+
+echo "== STY-125's sidecar override"
+sidecar="$(start "${editor_env[@]}" --env K_SERVICE=roadmaps-editor "$image" \
+  python -m roadmaps_api.server --host 127.0.0.1 --port 8000)"
+docker exec --interactive "$sidecar" python - sidecar < "$checks" || fail "the sidecar override"
+
+echo "== S2: public mode"
+public="$(start --env ROADMAPS_SERVE_MODE=public --env K_SERVICE=roadmaps-public \
+  --env ROADMAPS_DATABASE_URL=postgresql+psycopg://roadmaps:roadmaps@127.0.0.1:1/roadmaps \
+  --env ROADMAPS_ALLOWED_HOSTS=public.example "$image")"
+docker exec --interactive "$public" python - public < "$checks" || fail "public mode"
+
+echo "The image passed every check."

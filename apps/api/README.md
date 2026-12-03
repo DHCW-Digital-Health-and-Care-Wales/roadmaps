@@ -141,3 +141,32 @@ any setting invalid, stops start-up, naming it, as do `ROADMAPS_MIGRATION_DATABA
 and `ROADMAPS_PURGE_DATABASE_URL` (read only by the retention purge CLIs
 `roadmaps-purge-transactions` and `roadmaps-purge-sessions`). Every log line is JSON on
 stdout; only a local API's lines carry an exception's or another library's message.
+
+## Serving modes and the production image
+
+`ROADMAPS_SERVE_MODE` picks what a process serves (STY-118): `editor`, the default, serves
+the sign-in, session and tenant routes, and the editor's built files where it has them;
+`public`, the public read's host, serves only `/health` and `/ready` (and later EPC-028's
+public read), and refuses to start with `ROADMAPS_EDITOR_ORIGIN`, any
+`ROADMAPS_GOOGLE_*` or `ROADMAPS_LOCAL_MOCK_OIDC_URL` set, so `ROADMAPS_EDITOR_ORIGIN` is
+required in editor mode alone. Each mode is its own Cloud Run service from the same image
+(ADR-020 _STY-118 amendments_).
+
+The root `Dockerfile` builds that image: the API without its dev dependencies or
+`apps/api/tools/`, and the editor's API-mode build at `/srv/roadmaps/editor`, which editor
+mode serves at `/`, `/favicon.svg`, `/theme-init.js` and `/assets/*` with the editor's
+document headers (`roadmaps_api.editor_files`, `middleware.py`). A checkout has no such
+directory, so `pnpm api:dev` serves no editor file; on Cloud Run, editor mode refuses to
+start without it. `scripts/container/verify-image.sh <image>` proves the image's boundary
+with Docker alone, and CI's `container-verify` job runs it beside a Trivy scan, the
+migrations from the image and a browser check of the editor's CSP.
+
+`python -m roadmaps_api.server` listens on `--host` (`127.0.0.1` unless given; the
+image's command gives `0.0.0.0`) and `--port` (else Cloud Run's `PORT`, else `8080`), as
+one h11 worker without WebSockets that drains for 8 s after `SIGTERM`. Cloud Run's
+`httpGet` startup and readiness probes must name a host in `ROADMAPS_ALLOWED_HOSTS`,
+since the probe's own `Host` is refused:
+`httpHeaders: [{ name: "Host", value: "<allowed host>" }]` on `/health` (startup) and
+`/ready` (readiness). Where Cloud Run does not honour that header (`STY-126` verifies it
+live), use a TCP startup probe on the port and no HTTP readiness probe instead; never
+widen `ROADMAPS_ALLOWED_HOSTS` or add a wildcard for a probe (STY-118 D2).

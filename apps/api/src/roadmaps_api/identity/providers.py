@@ -11,8 +11,8 @@ from roadmaps_api.settings import (
     GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET,
     LOCAL_MOCK_OIDC_URL,
+    EditorSettings,
     Environment,
-    Settings,
     has_space_or_control,
     is_loopback_host,
     refuse,
@@ -94,8 +94,8 @@ def validate_deployed_providers(configs: dict[OidcProviderId, ProviderConfig]) -
         refuse(unsafe)
 
 
-def build_provider_configs(settings: Settings) -> dict[OidcProviderId, ProviderConfig]:
-    """Builds enabled provider configs and re-verifies S4/D8 invariants from `Settings` alone."""
+def build_provider_configs(settings: EditorSettings) -> dict[OidcProviderId, ProviderConfig]:
+    """Builds enabled provider configs and re-verifies S4/D8 invariants from the settings alone."""
     strict_mode = settings.environment is Environment.PRODUCTION or settings.on_cloud_run
 
     configs: dict[OidcProviderId, ProviderConfig] = {}

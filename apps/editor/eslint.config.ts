@@ -72,6 +72,8 @@ export default reactAppConfig(
     "test-results-api",
     "playwright-report-full-stack",
     "test-results-full-stack",
+    "playwright-report-container",
+    "test-results-container",
     "src/routeTree.gen.ts",
     // Deliberately off-brand: linted by build/design-token-lint.test.ts.
     "build/fixtures",

@@ -138,6 +138,8 @@ story detail.
 | [CHO-069](chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md)                                          | Enforce Trusted Types on the editor document once signed-in `dev` and `pre-prod` trials run clean (`STY-118` D9 exit condition)     | Proposed |
 | [CHO-070](_archive/chores/CHO-070-run-full-stack-e2e-against-the-production-image.md)                            | Consolidate CI full-stack E2E onto the production image in `test` mode with CSP/Trusted Types checks and split Trivy gating         | Done     |
 | [CHO-071](chores/CHO-071-move-api-script-polling-and-probing-to-python.md)                                       | Move `api.sh` readiness polling and host-network probing into Python once the next change adds polling or probing logic             | Proposed |
+| [CHO-072](chores/CHO-072-run-no-app-jobs-for-root-package-tests.md)                                              | A pull request that changes only the root package's tests runs no app's jobs                                                        | Proposed |
+| [CHO-073](chores/CHO-073-guard-cloud-build-configs-against-substitutions-in-shell.md)                            | No Cloud Build config puts a substitution into shell text                                                                           | Proposed |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

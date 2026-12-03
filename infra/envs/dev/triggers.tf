@@ -42,7 +42,7 @@ resource "google_cloudbuild_trigger" "deploy_dev" {
     _UPSTREAM_TRIGGER = "$(body.message.data.substitutions.TRIGGER_NAME)"
     _UPSTREAM_STATUS  = "$(body.message.data.status)"
   }
-  filter = "_UPSTREAM_STATUS == \"SUCCESS\" && _UPSTREAM_TRIGGER.matches(\"^(${join("|", ["infra-apply", "policy-check", "build-prod", "build-dev-tools"])})$\")"
+  filter = "_UPSTREAM_STATUS == \"SUCCESS\" && _UPSTREAM_TRIGGER.matches(\"^(${join("|", [for name in keys(local.pipeline.triggers) : name if !contains(["deploy-dev", "policy-check-schedule"], name)])})$\")"
 
   source_to_build {
     repository = local.repository_id

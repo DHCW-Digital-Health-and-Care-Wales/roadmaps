@@ -2,22 +2,17 @@
 # runs inside the apply, under the state lock infra-apply waits for (-lock-timeout), so
 # two overlapping merges apply in commit order: the commit last applied, kept in this
 # state, must be an ancestor of (or the same as) the one being applied, and that one
-# must be on main.
-
-data "terraform_remote_state" "applied" {
-  backend = "gcs"
-  config = {
-    bucket = var.state_bucket
-    prefix = "dev"
-  }
-}
+# must be on main. The script reads the state object itself: terraform_remote_state
+# fails when no state exists yet, as on the first apply.
 
 data "external" "commit_order" {
   program = ["sh", "${path.module}/scripts/commit-guard.sh"]
   query = {
-    repository = local.github_repository
-    previous   = try(data.terraform_remote_state.applied.outputs.applied_commit, "")
-    commit     = var.commit_sha
+    repository   = local.github_repository
+    state_bucket = var.state_bucket
+    # The gcs backend's object for this stack's default workspace (versions.tf).
+    state_object = "dev/default.tfstate"
+    commit       = var.commit_sha
   }
 }
 

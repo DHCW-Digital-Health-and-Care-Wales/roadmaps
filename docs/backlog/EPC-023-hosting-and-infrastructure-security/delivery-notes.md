@@ -5,18 +5,18 @@ What agents delivering or reviewing this epic's stories need; see `docs/AGENTS.m
 - **The production image's proof is one script**: `scripts/container/verify-image.sh`,
   which GitHub Actions' `container-verify` and Cloud Build's `build-prod`
   (`infra/cloudbuild/build-prod.yaml`) run. Extend it for a new image property rather
-  than adding a parallel check; its HTTP checks (`scripts/container/http_checks.py`) run inside the container with the
-  image's own Python, since Cloud Build's Docker step has none (STY-118's _Contract for
-  dependents_, archived).
+  than adding a parallel check; its HTTP checks (`scripts/container/http_checks.py`) run
+  inside the container with the image's own Python, since Cloud Build's Docker step has
+  none (STY-118's _Contract for dependents_, archived).
 - **Hosted `dev`'s stack has its own proof**: `scripts/container/verify-dev-stack.sh`,
   given the production and the `dev` tools images, which `container-verify` and Cloud
   Build's `build-dev-tools` (`infra/cloudbuild/build-dev-tools.yaml`) run; each
-  container's command and settings are STY-124's _Contract for dependents_ (archived). Extend it, not a parallel
-  check, for a new property of the stack or the tools image.
+  container's command and settings are STY-124's _Contract for dependents_ (archived).
+  Extend it, not a parallel check, for a new property of the stack or the tools image.
 - **`infra/` is checked without Google credentials**: `infra/ci/verify.sh` runs CI's
   _Infrastructure: verify_ job locally (fmt, validate, mocked `terraform test`, TFLint,
-  Trivy, the scripts' unit tests); the identifier and step-image checks run with
-  `pnpm repo:test`. A test fixture's email, project or `run.app` host must be one
+  Trivy, the scripts' unit tests); the identifier and step-image checks run with `pnpm
+repo:test`. A test fixture's email, project or `run.app` host must be one
   `build/public-identifiers.test.ts`'s placeholders admit.
 - **A change to `infra/bootstrap/` reaches GCP only when an operator applies it**, and
   `policy-check`'s allow-list is generated there: a new grant in `infra/envs/dev/` that

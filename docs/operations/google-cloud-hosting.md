@@ -152,7 +152,7 @@ Terraform cannot make these; each project needs them first:
    terraform -chdir=infra/bootstrap apply -var-file="$vars"
    gcloud storage cp "$vars" "gs://$PROJECT_ID-config/bootstrap.tfvars.json"
    rm -r "$(dirname "$vars")"
-   gcloud auth application-default revoke   # leave no owner's credential on the host
+   gcloud auth application-default revoke && gcloud auth revoke   # leave no credential on the host
    ```
 
    It enables the APIs; creates the `dev` state and config buckets; the six service
@@ -163,7 +163,7 @@ Terraform cannot make these; each project needs them first:
    Build's service agent alone; `policy-check`, its schedule, and the five guard alerts.
    `dev-infra-apply` holds no role over IAM, service accounts, connections or deny
    policies (`STY-119` D26). `policy-check`'s schedule stays paused until step 8. Every
-   later bootstrap apply starts by copying the variables
+   later bootstrap apply ends with the same two revocations, and starts by copying the variables
    file back from the config bucket into a private temporary directory. _Awaiting
    `STY-126`._
 
@@ -221,7 +221,8 @@ Terraform cannot make these; each project needs them first:
    [placeholder](../../infra/envs/dev/README.md) and its triggers; `policy-check` follows
    it. Once it has, set `dev_applied` in `bootstrap.tfvars.json` and apply the bootstrap
    again, which starts `policy-check`'s schedule: until `dev` exists every scheduled
-   check would fail and alert. Merge no bump of `containers.json`'s placeholder digest
+   check would fail and alert. Check it runs: `gcloud scheduler jobs describe policy-check
+--location=$REGION --project=$PROJECT_ID --format='value(state)'` prints `ENABLED`. Merge no bump of `containers.json`'s placeholder digest
    before the first deploy, which knows a never-deployed `dev` by it. `deploy-dev` then
    fails closed until `STY-126` pins the provenance verifying key in
    [`infra/cloudbuild/provenance-key.json`](../../infra/cloudbuild/provenance-key.json),
@@ -241,17 +242,18 @@ status, and every six hours. It fails on any grant of a permission that admits s
 to `dev` or lets them act or sign as its service accounts that the bootstrap did not
 declare, at the project, on each service account, on the service and at each IAP level;
 on any grant to `allUsers` or `allAuthenticatedUsers`; on a Google or Entra sign-in
-setting or a database off loopback in `dev`; on an organisation policy not enforced; and
-on any policy it cannot read. `deploy-dev` deploys nothing while the latest
+setting or a database off loopback in `dev`; on an organisation policy not enforced; on
+a Cloud Build trigger the pipeline does not name or one on a pull request, and any Cloud
+Run service in `dev`'s region but `dev`; and on any policy it cannot read. `deploy-dev` deploys nothing while the latest
 `policy-check` has not passed.
 
-| Alert                                               | Fires on                                                                                                                          |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| The GitHub token read outside Cloud Build           | Any read of a secret's value, allowed or denied, and any Cloud Build token-access call, by anyone but Cloud Build's service agent |
-| A secret's IAM changed                              | `SetIamPolicy` on any secret                                                                                                      |
-| An IAM deny policy changed                          | A deny policy created, changed or deleted                                                                                         |
-| An organisation policy changed                      | A project-level organisation policy created, changed or deleted                                                                   |
-| `policy-check` did not pass, or its trigger changed | A `policy-check` build ending other than in success, or a change to or deletion of either trigger                                 |
+| Alert                                               | Fires on                                                                                                                                                                                                                                        |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The GitHub token read outside Cloud Build           | Any read of a secret's value, allowed or denied, and any fetch of a Cloud Build repository token (`FetchReadToken`, `FetchReadWriteToken`), by anyone but Cloud Build's service agent                                                           |
+| A secret's IAM changed                              | `SetIamPolicy` on any secret                                                                                                                                                                                                                    |
+| An IAM deny policy changed                          | A deny policy created, changed or deleted                                                                                                                                                                                                       |
+| An organisation policy changed                      | A project-level organisation policy created, changed or deleted                                                                                                                                                                                 |
+| `policy-check` did not pass, or its trigger changed | A `policy-check` build that logs its failure (`ERROR`, `INTERNAL_ERROR`, `TIMEOUT`, `CANCELLED`, `EXPIRED`), a change to or deletion of either trigger, or any build cancelled in `dev`; not a run that never starts or expires queued unlogged |
 
 Each email names the alert; the build or audit log entry it links to says which
 principal and resource. The response:

@@ -7,6 +7,7 @@ import contextlib
 import io
 import json
 import unittest
+import urllib.error
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,7 @@ from deploy_dev import (
     choose,
     deploy,
     deployed,
+    update_service,
     gate,
     smoke,
     updated_service,
@@ -155,6 +157,13 @@ class ChooseTest(unittest.TestCase):
             with self.subTest(case=case), self.assertRaises(Refused):
                 choose(builds, CONTEXT)
 
+    def test_builds_are_ordered_by_time_whatever_the_fractions_digits(self) -> None:
+        builds = builds_for(NEW)
+        # As strings, "…00Z" sorts after "…00.1Z", though it is the earlier.
+        builds["build-prod"][0]["createTime"] = "2026-12-03T10:10:00Z"
+        builds["build-prod"][1]["createTime"] = "2026-12-03T10:10:00.1Z"
+        self.assertEqual(choose(builds, CONTEXT).commit, NEW)
+
     def test_a_failed_scheduled_policy_check_after_the_tied_one_is_refused(self) -> None:
         builds = builds_for(NEW)
         builds["policy-check-schedule"].append(run("policy-check-schedule", "", "30", "FAILURE", tags=["policy-check", "scheduled"]))
@@ -222,12 +231,15 @@ class GateTest(unittest.TestCase):
             "latestReadyRevision": "r1",
         }
         self.assertEqual(deployed(service), Deployed(OLD, {"postgres": "pg", "app": "a"}, "e1", ready=False))
+        self.assertFalse(deployed({"template": {"containers": []}}).ready, "a service naming no revision is not ready")
 
 
 def service_running(commit: str | None, images: Mapping[str, str], etag: str = "e1") -> dict[str, Any]:
     """dev as Cloud Run v2 describes it: PostgreSQL, then the three containers deploy-dev sets."""
     return {
         "etag": etag,
+        "latestCreatedRevision": "roadmaps-00001-abc",
+        "latestReadyRevision": "roadmaps-00001-abc",
         "labels": {"roadmaps-commit": commit} if commit else {"managed-by": "terraform"},
         "template": {
             "revision": "roadmaps-00001-abc",
@@ -290,7 +302,7 @@ class FakeCloud:
             self.conflicts = max(0, self.conflicts - 1)
             raise Conflict
         self.updates.append(body)
-        self.service = {**body, "etag": body["etag"] + "+"}
+        self.service = {**body, "etag": body["etag"] + "+", "latestCreatedRevision": f"r{len(self.updates)}", "latestReadyRevision": f"r{len(self.updates)}"}
 
     def check(self) -> list[str]:
         self.checked += 1
@@ -313,14 +325,19 @@ class FakeCloud:
         )
 
 
-def builds_for_newer() -> dict[str, list[dict[str, Any]]]:
-    builds = builds_for(NEW)
-    infra = run("infra-apply", NEWER, "30")
+def builds_then(builds: dict[str, list[dict[str, Any]]], commit: str, minute: int) -> dict[str, list[dict[str, Any]]]:
+    """`builds`, then every build for `commit` succeeding at `minute`."""
+    builds = json.loads(json.dumps(builds))
+    infra = run("infra-apply", commit, f"{minute}")
     builds["infra-apply"].append(infra)
-    builds["build-prod"].append(run("build-prod", NEWER, "30"))
-    builds["build-dev-tools"].append(run("build-dev-tools", NEWER, "30"))
-    builds["policy-check"].append(policy(infra, "40"))
+    builds["build-prod"].append(run("build-prod", commit, f"{minute}"))
+    builds["build-dev-tools"].append(run("build-dev-tools", commit, f"{minute}"))
+    builds["policy-check"].append(policy(infra, f"{minute + 1}"))
     return builds
+
+
+def builds_for_newer() -> dict[str, list[dict[str, Any]]]:
+    return builds_then(builds_for(NEW), NEWER, 30)
 
 
 def deployed_commit(cloud: FakeCloud) -> str | None:
@@ -340,7 +357,33 @@ class DeployTest(unittest.TestCase):
         newer = choose(builds_for_newer(), CONTEXT)
         cloud.on_update = lambda c: setattr(c, "service", service_running(NEWER, wanted_images(newer, CONTEXT, CONTAINERS), etag="e2"))
         self.assertEqual(cloud.deploy(), 0)
-        self.assertEqual([deployed_commit(cloud), len(cloud.updates), cloud.checked], [NEWER, 0, 0])
+        self.assertEqual([deployed_commit(cloud), len(cloud.updates), cloud.checked], [NEWER, 0, 1])
+
+    def test_dev_already_running_the_target_is_checked_again(self) -> None:
+        # A run that failed after its update leaves dev on the target unchecked.
+        cloud = FakeCloud([builds_for(NEW)], service_running(NEW, WANTED))
+        self.assertEqual(cloud.deploy(), 0)
+        self.assertEqual([len(cloud.updates), cloud.checked], [0, 1])
+        cloud = FakeCloud([builds_for(NEW)], service_running(NEW, WANTED), checks=[["/ready answered 503"]])
+        self.assertEqual(cloud.deploy(), 1)
+
+    def test_a_rollout_in_progress_is_left_for_a_later_wake_up(self) -> None:
+        cloud = FakeCloud([builds_for(NEW)], {**service_running(NEW, WANTED), "reconciling": True, "latestCreatedRevision": "r2", "latestReadyRevision": "r1"})
+        self.assertEqual(cloud.deploy(), 0)
+        self.assertEqual([len(cloud.updates), cloud.checked], [0, 0])
+
+    def test_a_newer_deploy_landing_after_this_update_supersedes_it(self) -> None:
+        cloud = FakeCloud([builds_for(NEW), builds_for_newer()], PLACEHOLDER_SERVICE)
+        newer = choose(builds_for_newer(), CONTEXT)
+        original = cloud.update
+
+        def update_then_newer_lands(body: dict[str, Any]) -> None:
+            original(body)
+            cloud.service = service_running(NEWER, wanted_images(newer, CONTEXT, CONTAINERS), etag="e9")
+
+        cloud.update = update_then_newer_lands  # type: ignore[method-assign]
+        self.assertEqual(cloud.deploy(), 0)
+        self.assertEqual([deployed_commit(cloud), len(cloud.updates), cloud.checked], [NEWER, 1, 1])
 
     def test_dev_is_checked_after_a_deploy_even_when_a_newer_build_is_unfinished(self) -> None:
         working = builds_for_newer()
@@ -353,6 +396,12 @@ class DeployTest(unittest.TestCase):
         cloud = FakeCloud([builds_for(NEW), builds_for_newer()], PLACEHOLDER_SERVICE)
         self.assertEqual(cloud.deploy(), 0)
         self.assertEqual([deployed_commit(cloud), len(cloud.updates), cloud.checked], [NEWER, 2, 2])
+
+    def test_main_moving_every_round_ends_deployed_and_checked(self) -> None:
+        newest = "d" * 40
+        cloud = FakeCloud([builds_for(NEW), builds_for_newer(), builds_then(builds_for_newer(), newest, 50)], PLACEHOLDER_SERVICE)
+        self.assertEqual(cloud.deploy(ancestry((NEW, NEWER), (OLD, NEWER), (NEWER, "main"), (NEWER, newest), (newest, "main"))), 0)
+        self.assertEqual([deployed_commit(cloud), len(cloud.updates), cloud.checked], [newest, 3, 3])
 
     def test_a_failed_check_fails_the_build(self) -> None:
         cloud = FakeCloud([builds_for(NEW)], PLACEHOLDER_SERVICE, checks=[["/ready answered 503"]])
@@ -375,6 +424,51 @@ class DeployTest(unittest.TestCase):
         with self.assertRaisesRegex(Refused, "moved 3 times"):
             cloud.deploy()
         self.assertEqual(cloud.updates, [])
+
+
+class FakeRunApi:
+    """Cloud Run v2's PATCH and GET of the service: the PATCH answers `patch` (an HTTP
+    status to refuse with, or None), each GET the next service in `reads`."""
+
+    def __init__(self, reads: list[dict[str, Any]], patch: int | None = None) -> None:
+        self.reads, self.patch = reads, patch
+        self.calls: list[str] = []
+
+    def call(self, method: str, url: str, body: Any = None) -> Any:
+        self.calls.append(f"{method} {url}")
+        if method == "PATCH":
+            if self.patch:
+                raise urllib.error.HTTPError(url, self.patch, "refused", None, None)  # type: ignore[arg-type]
+            return {"name": "projects/p/locations/europe-west2/operations/o1", "done": False}
+        return self.reads.pop(0) if len(self.reads) > 1 else self.reads[0]
+
+
+ROLLED_OUT = {"reconciling": False, "terminalCondition": {"state": "CONDITION_SUCCEEDED"}, "latestCreatedRevision": "r2", "latestReadyRevision": "r2"}
+
+
+class UpdateServiceTest(unittest.TestCase):
+    def update(self, api: FakeRunApi) -> None:
+        update_service(api, CONTEXT, {"etag": "e1"}, sleep=lambda _: None)  # type: ignore[arg-type]
+
+    def test_waits_for_the_rollout_by_reading_the_service_alone(self) -> None:
+        api = FakeRunApi([{"reconciling": True}, {"reconciling": True}, ROLLED_OUT])
+        self.update(api)
+        service = "https://run.googleapis.com/v2/projects/p/locations/europe-west2/services/roadmaps"
+        self.assertEqual(api.calls, [f"PATCH {service}", f"GET {service}", f"GET {service}", f"GET {service}"])
+
+    def test_a_stale_etag_is_a_conflict(self) -> None:
+        for status in (409, 412):
+            with self.subTest(status=status), self.assertRaises(Conflict):
+                self.update(FakeRunApi([ROLLED_OUT], patch=status))
+
+    def test_a_revision_that_failed_or_never_finished_is_refused(self) -> None:
+        for case, reads in (
+            ("failed", [{**ROLLED_OUT, "terminalCondition": {"state": "CONDITION_FAILED", "message": "probe failed"}}]),
+            ("an older revision serves", [{**ROLLED_OUT, "latestReadyRevision": "r1"}]),
+            ("never finished", [{"reconciling": True}]),
+        ):
+            with self.subTest(case=case), self.assertRaises(Refused):
+                self.update(FakeRunApi(reads))
 
 
 ORIGIN = "https://roadmaps-123.europe-west2.run.app"

@@ -12,9 +12,12 @@ wake-up alone and reads everything again from the Cloud Build API:
    descend from it, or `dev` must still run the pinned placeholder (first deploy).
 3. Each digest's SLSA v1.0 provenance, verified against the pinned key (provenance.py).
 4. The update, sent with the etag of the service as it was read, so Cloud Run refuses it
-   if anything changed the service since: then everything is read again.
+   if anything changed the service since: then everything is read again. It waits by
+   reading the service, which dev-app-deployer may, until Cloud Run has rolled out.
 5. The post-deploy check through IAP, with a JWT dev-app-deployer signs as itself, after
-   each update; then the newest commit is read again, and deployed in turn if main moved.
+   each update, and whenever `dev` already runs the target, so a run that failed after
+   its update is checked by the next; then the newest commit is read again, and deployed
+   in turn if main moved.
 
     deploy_dev.py --project <id> --project-number <number> --region <region>
 
@@ -127,8 +130,15 @@ def check_triggers(context: Context) -> None:
         raise Refused("; ".join(problems))
 
 
+def _created(build: Build) -> tuple[str, int]:
+    """createTime, ordered: the seconds as written, then the fraction, whatever its digits."""
+    stamp = str(build.get("createTime", "")).removesuffix("Z")
+    seconds, _, fraction = stamp.partition(".")
+    return seconds, int((fraction + "000000000")[:9])
+
+
 def _newest(builds: Iterable[Build]) -> list[Build]:
-    return sorted(builds, key=lambda b: b.get("createTime", ""), reverse=True)
+    return sorted(builds, key=_created, reverse=True)
 
 
 def _commit(build: Build) -> str:
@@ -207,8 +217,10 @@ class Deployed:
     commit: str | None
     images: Mapping[str, str]
     etag: str
-    # Whether the revision the template last made is the one ready to serve.
+    # Whether the revision the template last made is the one ready to serve, once Cloud
+    # Run has finished rolling out (both fields are transient while it reconciles).
     ready: bool = True
+    reconciling: bool = False
 
 
 def deployed(service: Mapping[str, Any]) -> Deployed:
@@ -217,7 +229,8 @@ def deployed(service: Mapping[str, Any]) -> Deployed:
         commit=service.get("labels", {}).get(COMMIT_LABEL),
         images={c.get("name"): c.get("image", "") for c in containers},
         etag=str(service.get("etag", "")),
-        ready=service.get("latestReadyRevision") == service.get("latestCreatedRevision"),
+        ready=bool(service.get("latestReadyRevision")) and service.get("latestReadyRevision") == service.get("latestCreatedRevision"),
+        reconciling=service.get("reconciling") is True,
     )
 
 
@@ -226,7 +239,10 @@ def wanted_images(target: Target, context: Context, containers: Mapping[str, Any
 
 
 def gate(target: Target, current: Deployed, wanted: Mapping[str, str], placeholder: str, is_ancestor: Callable[[str, str], bool]) -> bool:
-    """Whether to deploy: False when `dev` already runs the target; Refused when it may not."""
+    """Whether to deploy: False when `dev` already runs the target; Refused when it may not;
+    NotReady while Cloud Run is still rolling a revision out."""
+    if current.reconciling:
+        raise NotReady("Cloud Run is still rolling out a revision of dev")
     if current.commit == target.commit and all(current.images.get(n) == ref for n, ref in wanted.items()):
         if not current.ready:
             raise Refused(f"dev's revision for {target.commit} never became ready; it serves an older one")
@@ -257,6 +273,16 @@ def updated_service(service: Mapping[str, Any], target: Target, context: Context
     return body
 
 
+def _checked(check: Callable[[], list[str]]) -> int:
+    problems = check()
+    for problem in problems:
+        print(f"deploy-dev: post-deploy check FAILED: {problem}", file=sys.stderr)
+    if problems:
+        return 1
+    print("deploy-dev: the post-deploy check through IAP passed")
+    return 0
+
+
 def deploy(
     context: Context,
     containers: Mapping[str, Any],
@@ -270,6 +296,7 @@ def deploy(
 ) -> int:
     """Deploys main's newest ready commit, checking `dev` after each update; Refused
     propagates. Returns the build's exit status."""
+    checked = None
     for _ in range(MAX_ROUNDS):
         try:
             target = choose(read_builds(), context)
@@ -278,9 +305,16 @@ def deploy(
             return 0
         service = read_service()
         wanted = wanted_images(target, context, containers)
-        if not gate(target, deployed(service), wanted, containers["placeholder"], is_ancestor):
-            print(f"deploy-dev: dev already runs {target.commit}")
+        try:
+            deploying = gate(target, deployed(service), wanted, containers["placeholder"], is_ancestor)
+        except NotReady as reason:
+            print(f"deploy-dev: nothing to deploy yet: {reason}")
             return 0
+        if not deploying:
+            if target.commit == checked:
+                return 0
+            print(f"deploy-dev: dev already runs {target.commit}; checking it")
+            return _checked(check)
         verify_images(target)
         try:
             update(updated_service(service, target, context, containers))
@@ -289,14 +323,17 @@ def deploy(
             continue
         after = deployed(read_service())
         if after.commit != target.commit or any(after.images.get(n) != ref for n, ref in wanted.items()):
+            if after.commit and after.commit != target.commit and is_ancestor(target.commit, after.commit):
+                print(f"deploy-dev: superseded: dev already runs {after.commit}, which descends from {target.commit}")
+                continue
             raise Refused(f"dev does not run {target.commit} after its update")
         print(f"deploy-dev: deployed {target.commit}")
-        problems = check()
-        for problem in problems:
-            print(f"deploy-dev: post-deploy check FAILED: {problem}", file=sys.stderr)
-        if problems:
+        if _checked(check):
             return 1
-        print("deploy-dev: the post-deploy check through IAP passed")
+        checked = target.commit
+    if checked is not None:
+        # Deployed and checked, while main kept moving: a later wake-up deploys the rest.
+        return 0
     raise Refused(f"dev or main moved {MAX_ROUNDS} times while deploy-dev deployed")
 
 
@@ -394,23 +431,25 @@ def service_url(context: Context) -> str:
     return f"https://run.googleapis.com/v2/projects/{context.project}/locations/{context.region}/services/{SERVICE}"
 
 
-def update_service(google: Google, context: Context, body: Mapping[str, Any]) -> None:
+def update_service(google: Google, context: Context, body: Mapping[str, Any], sleep: Callable[[float], None] = time.sleep) -> None:
     """Cloud Run v2's update, refused when the body's etag is not the service's own; waits
-    for the new revision."""
+    for the rollout by reading the service, which dev-app-deployer's grant on it allows,
+    where the operation's own resource would need a project-wide grant."""
     try:
-        operation = google.call("PATCH", service_url(context), body)
+        google.call("PATCH", service_url(context), body)
     except urllib.error.HTTPError as error:
         if error.code in (409, 412):
             raise Conflict from None
         raise
-    deadline = time.monotonic() + 900
-    while not operation.get("done"):
-        if time.monotonic() > deadline:
-            raise Refused(f"the update {operation.get('name')} did not finish in 15 minutes")
-        time.sleep(5)
-        operation = google.call("GET", f"https://run.googleapis.com/v2/{operation['name']}")
-    if "error" in operation:
-        raise Refused(f"the update failed: {operation['error']}")
+    for _ in range(180):
+        service = google.call("GET", service_url(context))
+        if not service.get("reconciling"):
+            condition = service.get("terminalCondition", {})
+            if condition.get("state") != "CONDITION_SUCCEEDED" or not deployed(service).ready:
+                raise Refused(f"the new revision did not become ready: {condition.get('message', condition)}")
+            return
+        sleep(5)
+    raise Refused("Cloud Run did not finish rolling out the update in 15 minutes")
 
 
 def git_is_ancestor() -> Callable[[str, str], bool]:
@@ -500,6 +539,11 @@ def main(argv: list[str] | None = None) -> int:
     except Refused as reason:
         print(f"deploy-dev: REFUSED: {reason}", file=sys.stderr)
         return 1
+    except urllib.error.URLError as error:
+        # Google's answer to a read or the update; the next wake-up checks dev again.
+        print(f"deploy-dev: FAILED: {error}", file=sys.stderr)
+        return 1
+
 
 if __name__ == "__main__":
     sys.exit(main())

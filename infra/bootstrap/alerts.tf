@@ -31,7 +31,7 @@ locals {
             protoPayload.methodName="google.cloud.secretmanager.v1.SecretManagerService.AccessSecretVersion")
           OR
           (protoPayload.serviceName="cloudbuild.googleapis.com"
-            protoPayload.methodName=~"AccessReadWriteToken|AccessReadToken")
+            protoPayload.methodName=~"RepositoryManager\.(FetchReadToken|FetchReadWriteToken)$")
         )
       EOT
     }
@@ -59,8 +59,9 @@ locals {
           protoPayload.methodName=~"(SetOrgPolicy|ClearOrgPolicy)$")
       EOT
     }
-    # Any policy-check build that ends other than in success, and any change to or
-    # deletion of its triggers.
+    # Any policy-check build that logs its failure, any change to or deletion of its
+    # triggers, and any build cancelled in `dev`, which nothing does in the pipeline's
+    # own course and which could otherwise stop a check unlogged.
     policy-check = {
       name   = "dev: policy-check did not pass, or its trigger changed"
       filter = <<-EOT
@@ -70,7 +71,10 @@ locals {
         OR
         (protoPayload.serviceName="cloudbuild.googleapis.com"
           protoPayload.methodName=~"(UpdateBuildTrigger|DeleteBuildTrigger)$"
-          protoPayload.resourceName=~"triggers/(${local.policy_check_trigger_ids})$")
+          protoPayload.resourceName=~"triggers/(${local.policy_check_trigger_ids}|policy-check|policy-check-schedule)$")
+        OR
+        (protoPayload.serviceName="cloudbuild.googleapis.com"
+          protoPayload.methodName=~"CancelBuild$")
       EOT
     }
   }

@@ -22,6 +22,7 @@ resource "google_project_iam_member" "service_account" {
     google_service_account.this,
     google_project_iam_custom_role.iap_policy_reader,
     google_project_iam_custom_role.iap_service_policy_admin,
+    google_project_iam_custom_role.infra_apply_cloud_build,
   ]
 }
 
@@ -67,5 +68,21 @@ resource "google_project_iam_custom_role" "iap_service_policy_admin" {
   permissions = [
     "iap.webServices.getIamPolicy",
     "iap.webServices.setIamPolicy",
+  ]
+}
+
+# What infra-apply needs of Cloud Build to manage the `dev` stack's triggers (create,
+# update and delete map to builds.create) and link them to the repository, and nothing
+# that cancels a build or reads the connection (STY-119 D26, D30).
+resource "google_project_iam_custom_role" "infra_apply_cloud_build" {
+  role_id     = "roadmapsInfraApplyCloudBuild"
+  title       = "Manage dev's Cloud Build triggers"
+  description = "For infra-apply: the dev stack's triggers, never a build's cancellation."
+  permissions = [
+    "cloudbuild.builds.create",
+    "cloudbuild.builds.get",
+    "cloudbuild.builds.list",
+    "cloudbuild.repositories.get",
+    "cloudbuild.repositories.list",
   ]
 }

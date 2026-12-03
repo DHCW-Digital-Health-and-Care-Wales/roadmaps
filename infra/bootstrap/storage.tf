@@ -32,7 +32,9 @@ resource "google_storage_bucket_iam_member" "dev_state" {
 }
 
 # The config bucket: named people write it; infra-apply and policy-check only read
-# `dev`'s variables file, never the bootstrap's (STY-119 D17).
+# `dev`'s variables file, never the bootstrap's (STY-119 D17). policy-check's own
+# expectations, operator_bindings among them, sit in its trigger, which Cloud Build's
+# readers can see.
 resource "google_storage_bucket_iam_member" "config_writer" {
   for_each = toset(var.config_writers)
 

@@ -25,10 +25,6 @@ override_data {
   values = { result = { policy = "{\"spec\":{\"rules\":[{\"values\":{\"allowedValues\":[\"in:europe-west2-locations\"]}}]}}" } }
 }
 override_data {
-  target = data.terraform_remote_state.applied
-  values = { outputs = { applied_commit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" } }
-}
-override_data {
   target = data.external.commit_order
   values = { result = { ok = "true", reason = "it descends from the commit last applied" } }
 }
@@ -222,7 +218,7 @@ run "no_trigger_runs_on_a_pull_request_and_every_push_is_main" {
     error_message = "Each trigger runs as its own service account."
   }
   assert {
-    condition     = strcontains(google_cloudbuild_trigger.deploy_dev.filter, "_UPSTREAM_STATUS == \"SUCCESS\"") && google_cloudbuild_trigger.deploy_dev.git_file_source[0].revision == "refs/heads/main" && google_cloudbuild_trigger.deploy_dev.source_to_build[0].ref == "refs/heads/main"
+    condition     = strcontains(google_cloudbuild_trigger.deploy_dev.filter, "_UPSTREAM_STATUS == \"SUCCESS\"") && strcontains(google_cloudbuild_trigger.deploy_dev.filter, "matches(\"^(build-dev-tools|build-prod|infra-apply|policy-check)$\")") && google_cloudbuild_trigger.deploy_dev.git_file_source[0].revision == "refs/heads/main" && google_cloudbuild_trigger.deploy_dev.source_to_build[0].ref == "refs/heads/main"
     error_message = "deploy-dev wakes on a successful upstream build and runs main's config."
   }
   assert {

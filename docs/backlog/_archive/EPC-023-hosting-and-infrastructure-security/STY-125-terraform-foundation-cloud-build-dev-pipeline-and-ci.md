@@ -281,10 +281,16 @@ or any mismatched repository, ref, build config path, `triggerUri`, substitution
 update`** (agent, D21, D22; review): it reads the service, changes only the three
   application containers' image, command and arguments and the commit label, and sends
   the result with the etag it read, so Cloud Run refuses the update if anything changed
-  the service meanwhile (D21's conditional update), then waits for the revision. `gcloud`
+  the service meanwhile (D21's conditional update), then waits by reading the service
+  until Cloud Run has rolled out, which its grant on the service allows. `gcloud`
   takes no etag, so an update between its last read and its write could overwrite a newer
   deploy. Everything else Terraform set is written back as read, so this is no
   `services replace` (D22).
+- **The older-commit refusal reads the state object itself** (agent, D21; review):
+  `terraform_remote_state` fails when no state exists, as on the first apply, so
+  `infra/envs/dev/scripts/commit-guard.sh` reads `dev/default.tfstate`'s
+  `applied_commit` from the state bucket under the apply's lock: no object, or no such
+  output, is the first apply, and any other failed read fails the plan.
 - **`deploy-dev` also owns the three application containers' commands and arguments**
   (agent, Scope's `dev` service): a stock placeholder cannot answer a probe under `app`'s
   real command, which needs the API, so Terraform starts `dev-oidc`, `app` and `ingress`
@@ -320,18 +326,34 @@ update`** (agent, D21, D22; review): it reads the service, changes only the thre
   entry when a build ends, so the alert matches a `policy-check` build's `ERROR`,
   `INTERNAL_ERROR`, `TIMEOUT`, `CANCELLED` or `EXPIRED` line, beside trigger update and
   delete audit events. A run that never starts, or is cancelled or expires while queued,
-  may write no line: `deploy-dev` still deploys nothing then, but no alert fires. Whether
-  to alert on a missing pass as well is the owner's question (below); that every
-  non-success status writes such a line is `STY-126`'s live alert test.
-- **`dev-infra-apply` sets IAP policy on services alone** (agent, D26): a custom role
-  (`iap.webServices.getIamPolicy`, `setIamPolicy`) in place of `roles/iap.admin`, so it
-  cannot grant at `iap_web` or `iap_web/cloud_run-<region>`.
+  may write no line: `deploy-dev` still deploys nothing then, but no alert fires. Open
+  for the owner (asked 2026-12-03, unanswered): whether alert 5 should also fire when no
+  `policy-check` build has passed within the schedule's period and a margin, which would
+  catch those, beyond D30's five log matches. That every non-success status writes a
+  line is `STY-126`'s live alert test.
+- **`dev-infra-apply` holds custom roles for IAP and Cloud Build** (agent, D26; review):
+  one setting IAP policy on services alone, in place of `roles/iap.admin`, so it cannot
+  grant at `iap_web` or `iap_web/cloud_run-<region>`; and one with
+  `cloudbuild.builds.create`, `get` and `list` and `cloudbuild.repositories.get` and
+  `list`, in place of `roles/cloudbuild.builds.editor` and `connectionViewer`, so it can
+  manage the `dev` stack's triggers but cannot cancel a `policy-check` build or read the
+  connection. Alert 5 also fires on any build cancelled in `dev`.
+- **`policy-check` also checks `dev`'s inventory** (agent, D27; review): it fails on a
+  Cloud Build trigger the pipeline does not name or one on a pull request, and on any
+  Cloud Run service in `dev`'s region but `dev`, which a merged commit running as
+  `dev-infra-apply` could otherwise add unseen after merge.
 - **`dev-infra-apply` administers Artifact Registry** (agent, residual risk, review): to
   create the repositories and their grants, as Scope puts them in `infra/envs/dev/`, it
   holds `roles/artifactregistry.admin`, which can also write and delete images or turn
   immutability off. A merged commit runs as it anyway (D5); what stops an image it pushes
   from reaching `dev` is `deploy-dev`'s provenance check, and `STY-121` verifies again
   before promotion.
+- **`operator_bindings` is readable beside the trigger** (agent, residual risk, review):
+  `policy-check`'s expectations, the operators' declared grants among them, sit in its
+  inline build, which any identity with `cloudbuild.builds.get` can read
+  (`dev-app-deployer`, `dev-policy-checker` and `dev-infra-apply`), though the config
+  bucket keeps `bootstrap.tfvars.json` from them. Naming groups there rather than people
+  keeps it to role names.
 - **The identifier and lockstep checks run with the repository's tests** (agent, S2):
   `build/public-identifiers.test.ts` (patterns in `build/public-identifier-patterns.txt`,
   which the runbook's search of a commit message and PR body reads too) and
@@ -360,11 +382,16 @@ update`** (agent, D21, D22; review): it reads the service, changes only the thre
   `projects/<number>/locations/<region>/triggers/<id>`, user substitutions with a leading
   `_`, `resolvedDependencies[].digest.gitCommit`) and `gcloud artifacts docker images
 describe --show-provenance`'s shape are Google's documented ones; `STY-126` records the
-  observed payload and corrects `provenance.py` and `deploy_dev.py` if they differ.
+  observed payload and corrects `provenance.py` and `deploy_dev.py` if they differ. It
+  also proves Cloud Run v2 refuses a PATCH carrying a stale etag (`deploy-dev` maps 409
+  and 412 to a conflict; any other refusal fails the build) and accepts the read-back
+  body.
 - **`deploy-dev`** records the commit it deployed in the service's `roadmaps-commit`
   label, treats a `dev` whose three application containers all run `containers.json`'s
-  placeholder digest, with no label, as never deployed, and refuses a target whose
-  revision never became ready rather than calling it deployed.
+  placeholder digest, with no label, as never deployed, refuses a target whose revision
+  never became ready rather than calling it deployed, leaves a rollout in progress for a
+  later wake-up, and runs the IAP check again whenever it finds `dev` already on the
+  target.
 - **The pipeline's names** (trigger, service account, config path, service, terminal
   statuses) are `infra/cloudbuild/pipeline.json`, which both stacks and `deploy-dev`
   read.

@@ -114,7 +114,14 @@ describe("the infrastructure tools' versions", () => {
         new RegExp(`^hashicorp/terraform:${terraform.replaceAll(".", "\\.")}@`),
       ),
     ])
-    expect(terraformDirs).toContain("infra/envs/dev")
+    // Every directory with Terraform in it, so a stack whose versions.tf is renamed is
+    // not dropped from CI's checks unnoticed.
+    const withTerraform = new Set(
+      listRepositoryFiles("infra")
+        .filter((path) => path.endsWith(".tf"))
+        .map((path) => path.slice(0, path.lastIndexOf("/"))),
+    )
+    expect(new Set(terraformDirs)).toEqual(withTerraform)
     for (const dir of terraformDirs) {
       expect(read(`${dir}/versions.tf`), dir).toContain(
         `required_version = ">= ${terraform}, < 2.0.0"`,

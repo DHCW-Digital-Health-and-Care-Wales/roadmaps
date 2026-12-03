@@ -7,11 +7,10 @@
 #
 #   echo '{"project": "...", "constraint": "iam.disableServiceAccountKeyCreation"}' | effective-org-policy.sh
 set -eu
+# shellcheck source=infra/envs/dev/scripts/google.sh
+. "$(dirname "$0")/google.sh"
 
 query="$(cat)"
-field() {
-  printf '%s' "$query" | sed -n "s/.*\"$1\" *: *\"\\([^\"]*\\)\".*/\\1/p"
-}
 project="$(field project)"
 constraint="$(field constraint)"
 for name in "$project" "$constraint"; do
@@ -23,13 +22,7 @@ for name in "$project" "$constraint"; do
   esac
 done
 
-if command -v gcloud > /dev/null 2>&1; then
-  token="$(gcloud auth print-access-token)"
-else
-  token="$(wget -q -O - --header 'Metadata-Flavor: Google' \
-    'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token' \
-    | sed -n 's/.*"access_token" *: *"\([^"]*\)".*/\1/p')"
-fi
+token="$(access_token)"
 [ -n "$token" ] || {
   echo "effective-org-policy: no access token" >&2
   exit 1

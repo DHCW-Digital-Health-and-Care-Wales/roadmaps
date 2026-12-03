@@ -31,8 +31,10 @@ locals {
       "roles/artifactregistry.admin",
       # IAP's policy on the `dev` service alone, never at a higher IAP level.
       local.custom_roles.iap_service_policy_admin,
-      "roles/cloudbuild.builds.editor",
-      "roles/cloudbuild.connectionViewer",
+      # Managing triggers needs builds.create, get and list alone; no role that can
+      # cancel a build (builds.update), so it cannot stop a policy-check, nor read the
+      # connection's details.
+      local.custom_roles.infra_apply_cloud_build,
       "roles/orgpolicy.policyViewer",
       "roles/serviceusage.serviceUsageConsumer",
       "roles/logging.logWriter",
@@ -78,6 +80,7 @@ locals {
     self_sign_jwt            = "projects/${var.project_id}/roles/roadmapsSelfSignJwt"
     iap_policy_reader        = "projects/${var.project_id}/roles/roadmapsIapPolicyReader"
     iap_service_policy_admin = "projects/${var.project_id}/roles/roadmapsIapServicePolicyAdmin"
+    infra_apply_cloud_build  = "projects/${var.project_id}/roles/roadmapsInfraApplyCloudBuild"
   }
 
   # Named from the project's ID, so each grant is known at plan; each grant waits for

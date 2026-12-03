@@ -33,6 +33,7 @@ EXPECTED: dict[str, Any] = {
     },
     "infra_apply": {"trigger": "infra-apply", "service_account": "dev-infra-apply@p.iam.gserviceaccount.com"},
     "terminal_statuses": ["SUCCESS", "FAILURE", "INTERNAL_ERROR", "TIMEOUT", "CANCELLED", "EXPIRED"],
+    "triggers": ["infra-apply", "build-prod", "build-dev-tools", "deploy-dev", "policy-check", "policy-check-schedule"],
     "service_accounts": [RUNTIME, "dev-app-deployer@p.iam.gserviceaccount.com"],
     "allowed": {
         "project": [{"role": "roles/run.admin", "member": INFRA}, {"role": "roles/owner", "member": OPERATOR}],
@@ -115,6 +116,11 @@ def observed() -> dict[str, Any]:
             },
         },
         "iap_members": [DEVELOPER],
+        "triggers": [
+            {"name": "build-prod", "repositoryEventConfig": {"push": {"branch": "^main$"}}},
+            {"name": "policy-check", "pubsubConfig": {}},
+        ],
+        "services": [{"name": "projects/p/locations/europe-west2/services/roadmaps"}],
     }
 
 
@@ -138,6 +144,7 @@ class EvaluateTest(unittest.TestCase):
             "a declared role to another member": ("project", binding("roles/run.admin", "serviceAccount:dev-prod-builder@p.iam.gserviceaccount.com")),
             "a service agent at an IAP level": ("iap_service", binding("roles/iap.httpsResourceAccessor", f"serviceAccount:service-{PN}@serverless-robot-prod.iam.gserviceaccount.com")),
             "another project's service agent": ("project", binding("roles/run.serviceAgent", "serviceAccount:service-999@serverless-robot-prod.iam.gserviceaccount.com")),
+            "an agent domain not on the list": ("project", binding("roles/run.serviceAgent", f"serviceAccount:service-{PN}@gcp-sa-unlisted.iam.gserviceaccount.com")),
             "an account posing as a service agent in another project": ("project", binding("roles/run.serviceAgent", f"serviceAccount:service-{PN}@example-project.iam.gserviceaccount.com")),
         }
         for case, (resource, extra) in cases.items():
@@ -220,6 +227,27 @@ class EvaluateTest(unittest.TestCase):
             with self.subTest(case=case):
                 self.assertEqual(evaluate(state, EXPECTED), [violation])
 
+    def test_a_trigger_or_service_beyond_the_pipelines_fails(self) -> None:
+        def with_(key: str, item: dict[str, Any]) -> dict[str, Any]:
+            state = observed()
+            state[key].append(item)
+            return state
+
+        cases = {
+            "another trigger": (with_("triggers", {"name": "debug"}), "the trigger debug is not the pipeline's"),
+            "a pull-request trigger": (with_("triggers", {"name": "build-prod", "repositoryEventConfig": {"pullRequest": {"branch": ".*"}}}), "the trigger build-prod runs on a pull request"),
+            "a 1st-gen pull-request trigger": (with_("triggers", {"name": "deploy-dev", "github": {"pullRequest": {}}}), "the trigger deploy-dev runs on a pull request"),
+            "another service": (with_("services", {"name": "projects/p/locations/europe-west2/services/other"}), "the Cloud Run service other is not dev's"),
+        }
+        for case, (state, violation) in cases.items():
+            with self.subTest(case=case):
+                self.assertEqual(evaluate(state, EXPECTED), [violation])
+        for key in ("triggers", "services"):
+            with self.subTest(unreadable=key):
+                state = observed()
+                state[key] = None
+                self.assertEqual(evaluate(state, EXPECTED), ["cannot list dev's Cloud Build triggers or Cloud Run services"])
+
     def test_each_organisation_policy_fails_closed(self) -> None:
         def with_policy(constraint: str, policy: object) -> dict[str, Any]:
             state = observed()
@@ -275,6 +303,9 @@ class GatherTest(unittest.TestCase):
             },
             **{f"https://iam.googleapis.com/v1/{role}": {"includedPermissions": perms} for role, perms in ROLE_PERMISSIONS.items()},
             run: state["service"],
+            "https://cloudbuild.googleapis.com/v1/projects/p/locations/europe-west2/triggers?pageSize=200": {"triggers": state["triggers"]},
+            "https://cloudbuild.googleapis.com/v1/projects/p/locations/global/triggers?pageSize=200": {},
+            "https://run.googleapis.com/v2/projects/p/locations/europe-west2/services?pageSize=200": {"services": state["services"]},
             "https://storage.googleapis.com/storage/v1/b/p-config/o/dev.tfvars.json?alt=media": {"iap_members": [DEVELOPER], "project_id": "p"},
         }
         fetch = FakeGoogle(answers)

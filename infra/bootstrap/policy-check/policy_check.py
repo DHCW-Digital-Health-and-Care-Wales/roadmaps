@@ -60,11 +60,26 @@ Policy = Mapping[str, Any]
 Fetch = Callable[[str, str, Any], Any]
 
 
-# Google's own service agents' domains: `gcp-sa-<service>`, and the older names of the
-# agents a project already holds (Cloud Run's, Container Registry's, Compute's). A
-# user-managed account's domain is its project's ID, so an account named
-# `service-<number>` in another project matches none of these.
-SERVICE_AGENT_DOMAINS = r"(gcp-sa-[a-z0-9-]+|serverless-robot-prod|containerregistry|compute-system)"
+# The domains of Google's own service agents for the APIs infra/bootstrap/ enables, each
+# named: a user-managed account's domain is its project's ID, and no reserved prefix
+# keeps another project's ID from looking like one. STY-126 records the agents `dev`
+# actually holds; one missing here fails the check closed until it is added.
+SERVICE_AGENT_DOMAINS = "(" + "|".join(
+    [
+        "gcp-sa-artifactregistry",
+        "gcp-sa-cloudbuild",
+        "gcp-sa-cloudscheduler",
+        "gcp-sa-containerscanning",
+        "gcp-sa-iap",
+        "gcp-sa-logging",
+        "gcp-sa-monitoring-notification",
+        "gcp-sa-pubsub",
+        "gcp-sa-secretmanager",
+        "serverless-robot-prod",
+        "containerregistry",
+        "compute-system",
+    ]
+) + ")"
 
 
 def is_service_agent(member: str, project_number: str) -> bool:
@@ -157,6 +172,26 @@ def check_service(service: Policy | None) -> list[str]:
     return violations
 
 
+def check_inventory(triggers: list[Policy] | None, services: list[Policy] | None, expected: Mapping[str, Any]) -> list[str]:
+    """No trigger beyond the pipeline's, none on a pull request, and no Cloud Run service
+    in `dev`'s region but `dev` itself: a merged commit runs as dev-infra-apply, which
+    could add either."""
+    if triggers is None or services is None:
+        return ["cannot list dev's Cloud Build triggers or Cloud Run services"]
+    violations = []
+    for trigger in triggers:
+        name = trigger.get("name", "")
+        if name not in expected["triggers"]:
+            violations.append(f"the trigger {name} is not the pipeline's")
+        if "pullRequest" in trigger.get("repositoryEventConfig", {}) or "pullRequest" in trigger.get("github", {}):
+            violations.append(f"the trigger {name} runs on a pull request")
+    for service in services:
+        name = service.get("name", "").rsplit("/", 1)[-1]
+        if name != expected["service"]:
+            violations.append(f"the Cloud Run service {name} is not dev's")
+    return violations
+
+
 def evaluate(observed: Mapping[str, Any], expected: Mapping[str, Any]) -> list[str]:
     """Every violation in what was read, against what bootstrap declares."""
     allowed = dict(expected["allowed"])
@@ -173,6 +208,7 @@ def evaluate(observed: Mapping[str, Any], expected: Mapping[str, Any]) -> list[s
         *check_org_policies(observed["org_policies"], expected["org_policies"]),
         *check_policies(observed["policies"], observed["role_permissions"], allowed, expected["project_number"]),
         *check_service(observed["service"]),
+        *check_inventory(observed["triggers"], observed["services"], expected),
     ]
 
 
@@ -236,7 +272,12 @@ def gather(fetch: Fetch, expected: Mapping[str, Any]) -> dict[str, Any]:
         None,
     )
     members = variables.get("iap_members") if isinstance(variables, dict) else None
+    builds = f"https://cloudbuild.googleapis.com/v1/projects/{project}/locations"
+    trigger_lists = [fetch("GET", f"{builds}/{location}/triggers?pageSize=200", None) for location in (region, "global")]
+    service_list = fetch("GET", f"https://run.googleapis.com/v2/projects/{project}/locations/{region}/services?pageSize=200", None)
     return {
+        "triggers": None if None in trigger_lists else [t for found in trigger_lists for t in found.get("triggers", [])],
+        "services": None if service_list is None else service_list.get("services", []),
         "org_policies": org_policies,
         "policies": policies,
         "role_permissions": role_permissions,

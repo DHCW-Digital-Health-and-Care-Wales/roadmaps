@@ -16,6 +16,7 @@ run "dev_infra_apply_administers_no_iam_service_account_connection_or_deny_polic
   assert {
     condition = length(setintersection(toset(local.project_roles["dev-infra-apply"]), toset([
       "roles/owner", "roles/editor", "roles/iap.admin",
+      "roles/cloudbuild.builds.editor", "roles/cloudbuild.builds.builder", "roles/cloudbuild.connectionViewer",
       "roles/resourcemanager.projectIamAdmin", "roles/iam.securityAdmin",
       "roles/iam.serviceAccountAdmin", "roles/iam.serviceAccountTokenCreator",
       "roles/cloudbuild.connectionAdmin", "roles/iam.denyAdmin",
@@ -30,6 +31,10 @@ run "dev_infra_apply_administers_no_iam_service_account_connection_or_deny_polic
   assert {
     condition     = google_project_iam_custom_role.iap_service_policy_admin.permissions == toset(["iap.webServices.getIamPolicy", "iap.webServices.setIamPolicy"])
     error_message = "dev-infra-apply sets IAP policy on services alone, never at iap_web or iap_web/cloud_run-<region>."
+  }
+  assert {
+    condition     = !contains(google_project_iam_custom_role.infra_apply_cloud_build.permissions, "cloudbuild.builds.update")
+    error_message = "dev-infra-apply cannot cancel a build, a policy-check's included (STY-119 D30)."
   }
 }
 
@@ -254,15 +259,26 @@ run "policy_check_allows_no_one_at_the_higher_iap_levels" {
 run "five_guard_alerts_rate_limited_and_closing_on_their_own" {
   command = plan
 
+  override_resource {
+    target          = google_cloudbuild_trigger.policy_check["policy-check"]
+    override_during = plan
+    values          = { trigger_id = "t-policy-check" }
+  }
+  override_resource {
+    target          = google_cloudbuild_trigger.policy_check["policy-check-schedule"]
+    override_during = plan
+    values          = { trigger_id = "t-policy-check-schedule" }
+  }
+
   assert {
     condition = length(google_monitoring_alert_policy.guard) == 5 && alltrue([
       for a in google_monitoring_alert_policy.guard :
       a.alert_strategy[0].notification_rate_limit[0].period != null && a.alert_strategy[0].auto_close != null && length(a.conditions[0].condition_matched_log) == 1
-    ])
+    ]) && strcontains(google_monitoring_alert_policy.guard["policy-check"].conditions[0].condition_matched_log[0].filter, "CancelBuild$")
     error_message = "Five log-match alerts, rate-limited, auto-closing (STY-119 D30)."
   }
   assert {
-    condition     = strcontains(google_monitoring_alert_policy.guard["secret-access"].conditions[0].condition_matched_log[0].filter, "NOT protoPayload.authenticationInfo.principalEmail=\"service-123@gcp-sa-cloudbuild.iam.gserviceaccount.com\"") && strcontains(google_monitoring_alert_policy.guard["secret-access"].conditions[0].condition_matched_log[0].filter, "AccessReadWriteToken|AccessReadToken")
+    condition     = strcontains(google_monitoring_alert_policy.guard["secret-access"].conditions[0].condition_matched_log[0].filter, "NOT protoPayload.authenticationInfo.principalEmail=\"service-123@gcp-sa-cloudbuild.iam.gserviceaccount.com\"") && strcontains(google_monitoring_alert_policy.guard["secret-access"].conditions[0].condition_matched_log[0].filter, "RepositoryManager\\.(FetchReadToken|FetchReadWriteToken)$")
     error_message = "Secret reads and token-access calls by anyone but Cloud Build's agent alert."
   }
 }
@@ -288,4 +304,33 @@ run "a_service_account_cannot_write_the_config_bucket" {
   }
 
   expect_failures = [var.config_writers]
+}
+
+run "the_schedule_runs_once_dev_is_applied" {
+  command = plan
+
+  variables {
+    dev_applied = true
+  }
+
+  assert {
+    condition     = google_cloud_scheduler_job.policy_check.paused == false
+    error_message = "dev_applied starts policy-check's schedule."
+  }
+}
+
+run "bootstrap_owned_triggers_run_as_their_own_accounts" {
+  command = plan
+
+  assert {
+    condition = {
+      for name in ["infra-apply", "policy-check", "policy-check-schedule"] :
+      name => local.pipeline.triggers[name].service_account
+      } == {
+      "infra-apply"           = "dev-infra-apply"
+      "policy-check"          = "dev-policy-checker"
+      "policy-check-schedule" = "dev-policy-checker"
+    }
+    error_message = "pipeline.json names each bootstrap-owned trigger's own account: a change here changes who the bootstrap's triggers run as."
+  }
 }

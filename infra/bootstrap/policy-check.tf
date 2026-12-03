@@ -48,6 +48,7 @@ locals {
       service_account = local.sa_email[local.pipeline.triggers.infra-apply.service_account]
     }
     terminal_statuses = local.pipeline.terminal_statuses
+    triggers          = keys(local.pipeline.triggers)
     service_accounts  = values(local.sa_email)
     allowed = merge(
       {

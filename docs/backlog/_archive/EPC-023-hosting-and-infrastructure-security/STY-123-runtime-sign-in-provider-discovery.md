@@ -1,6 +1,6 @@
 # STY-123: Runtime sign-in provider discovery for the API-mode editor
 
-- **Status**: Done — runtime provider discovery delivered on `feat/implement-sty-123`
+- **Status**: Done — runtime provider discovery delivered
 - **Type**: Feature + Copy + Docs
 - **Area**: API + Features/UI + i18n (en + cy) + E2E
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -84,7 +84,9 @@ headers to `STY-118`.
 - **D5** (agent, 2026-12-02): `connect()` from `ready` or `error`, holding no session,
   leaves for `#/sign-in` as an expired session whose provider is gone does, over
   guessing a provider; no API-mode control reaches it today (STY-109 D12's
-  Sign in again link stands in for it).
+  Sign in again link stands in for it). Either way it leaves the tab, which ADR-018
+  Option 15 keeps for an expired session: a control that later calls it from `expired`
+  opens a new tab instead.
 - **D6** (agent, 2026-12-02): `RefusalCard` keeps STY-109's "Try a different account"
   when one provider is enabled and names each provider when several are; while none is
   known it offers none, and Back to sign in leads to the notice.
@@ -119,7 +121,8 @@ headers to `STY-118`.
   `unavailable` state as a failed read, so the sign-in card has one notice for both, as
   S1 asks; `SignInProviders`' `loaded` list is never empty.
 - **While loading** (agent): the sign-in card shows no provider button until the API
-  answers; the route guard already waits for the session check sent beside it.
+  answers; the route guard already waits for the session check sent beside it. After
+  Try again, the notice stays, its button busy, until the API answers.
 - **Test order** (agent): the API route's test, the auth client's provider, `signIn`
   and `connect()` tests were written first and observed failing. The sign-in page's,
   config's and composition's tests followed the code; each was shown failing by breaking
@@ -130,7 +133,7 @@ headers to `STY-118`.
 - `GET /api/v1/auth/providers` is public (`PUBLIC_ROUTES`), safe and session-free; it
   answers `AuthProvidersResponse` (`providers: OidcProviderId[]`, `build_provider_configs`'
   order) from `OidcClient.enabled_providers()`. `STY-118`'s `public` serving mode omits
-  it with the rest of `/api/v1/auth/*`; the editor then shows the unavailable notice.
+  it with the rest of `/api/v1/auth/*`, and serves no editor to ask for it.
 - The editor's build names no provider: `ApiAuthClient` adds `getProviders`,
   `subscribeProviders` and `refreshProviders` (`SignInProviders`: `loading`, `loaded`
   with a non-empty list, `unavailable`), and `signIn(provider, returnPath?)` takes the
@@ -148,6 +151,6 @@ headers to `STY-118`.
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S1 (API)                                                | `apps/api/tests/test_auth_providers.py` (`test_providers_lists_enabled_provider_ids_only_in_order`: none, each, both in order, IDs alone, public), observed failing (404) before the route; `apps/api/tests/test_route_policies.py` (public routes match `PUBLIC_ROUTES`); `apps/api/tests/integration/test_authorisation.py` (`CALL_SPECS` registers it public: the route matrix, no domain write, nothing written cross-site); `pnpm api:openapi:check`, `pnpm api-types:check`                                       |
 | S1 (discovery)                                          | `apps/editor/src/infrastructure/roadmaps-api/api-auth-client.test.ts` (_the enabled providers_: read on start beside `/me` as a public read; unavailable on a network failure, a 5xx or none, the session untouched; refreshed; the latest read wins), observed failing first; `apps/editor/src/app/composition.test.ts` (`wires the API's client on the editor's origin, reading its sign-in providers there`); `apps/editor/src/app/config.test.ts` (`needs nothing else: it asks the API for its sign-in providers`) |
-| S1 (sign-in card)                                       | `apps/editor/src/features/auth/pages/sign-in-page.test.tsx` (a button per provider in order, signing in with the one pressed; nothing while loading; the unavailable notice with Try again, in English and Welsh; the busy button pressed alone)                                                                                                                                                                                                                                                                        |
+| S1 (sign-in card)                                       | `apps/editor/src/features/auth/pages/sign-in-page.test.tsx` (a button per provider in order, signing in with the one pressed; nothing while loading; the "Couldn't load sign-in" notice with Try again, kept busy while it asks again, in English and Welsh; the busy button pressed alone)                                                                                                                                                                                                                             |
 | S1 (`connect()`, `RefusalCard`, `safeAuthorizationUrl`) | `api-auth-client.test.ts` (`connect()` from expired with its provider enabled, no longer enabled or unknown, and from `ready`/`error`; the address checked against the provider chosen), observed failing first; `sign-in-page.test.tsx` (_a refusal_: one provider, several, none)                                                                                                                                                                                                                                     |
 | S1 (built bundle)                                       | `apps/editor/tests/e2e/api/sign-in.spec.ts` and `re-sign-in.spec.ts`: the build has no provider setting, and its "Sign in with the test provider" button comes from `FakeApi`'s `/auth/providers`                                                                                                                                                                                                                                                                                                                       |

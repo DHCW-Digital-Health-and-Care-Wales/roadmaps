@@ -117,20 +117,32 @@ describe("the sign-in card (STY-109 D11)", () => {
     expect(main().queryByRole("alert")).not.toBeInTheDocument()
   })
 
-  it("says sign-in isn't available, with Try again, when the API can't say which providers it enables, or enables none (STY-123 S1)", async () => {
+  it("says it couldn't load sign-in, with Try again, when the API can't say which providers it enables, or enables none (STY-123 S1)", async () => {
     const { user, authClient } = await renderSignIn("", {
       providers: { status: "unavailable" },
     })
 
     const alert = main().getByRole("alert")
-    expect(alert).toHaveTextContent("Sign-in isn't available")
-    expect(alert).toHaveTextContent("Try again in a few minutes.")
+    expect(alert).toHaveTextContent("Couldn't load sign-in")
+    expect(alert).toHaveTextContent(
+      "Check your internet connection and try again. If it keeps happening, contact Digital Health and Care Wales support.",
+    )
     expect(
       main().queryByRole("button", { name: /^Sign in with/ }),
     ).not.toBeInTheDocument()
 
     await user.click(within(alert).getByRole("button", { name: "Try again" }))
     expect(authClient.refreshProviders).toHaveBeenCalledOnce()
+
+    // Asking again: the notice stays, its Try again busy, until the API answers.
+    act(() => {
+      authClient.setProviders({ status: "loading" })
+    })
+    const retry = within(main().getByRole("alert")).getByRole("button", {
+      name: "Try again",
+    })
+    expect(retry).toHaveAttribute("aria-busy", "true")
+    expect(retry).toHaveAttribute("aria-disabled", "true")
 
     act(() => {
       authClient.setProviders({ status: "loaded", providers: ["google"] })
@@ -379,16 +391,16 @@ describe("a sign-in that did not finish (STY-109 D13)", () => {
 })
 
 describe("the sign-in page in Welsh (STY-109 D13)", () => {
-  it("says in Welsh that sign-in isn't available (STY-123 S1)", async () => {
+  it("says in Welsh that it couldn't load sign-in (STY-123 S1)", async () => {
     await renderSignIn("", {
       language: "cy",
       providers: { status: "unavailable" },
     })
 
     const alert = main().getByRole("alert")
-    expect(alert).toHaveTextContent("Dydy mewngofnodi ddim ar gael")
+    expect(alert).toHaveTextContent("Doedd dim modd llwytho'r mewngofnodi")
     expect(alert).toHaveTextContent(
-      "Rhowch gynnig arall arni ymhen ychydig funudau.",
+      "Gwiriwch eich cysylltiad â'r rhyngrwyd a rhowch gynnig arall arni. Os yw hyn yn dal i ddigwydd, cysylltwch â thîm cymorth Iechyd a Gofal Digidol Cymru.",
     )
     expect(
       within(alert).getByRole("button", { name: "Rhoi cynnig arall arni" }),

@@ -264,8 +264,9 @@ export const en = {
     cancelled: "Sign-in was cancelled before it finished.",
     /** The API couldn't say which providers it enables, or enables none (STY-123). */
     unavailable: {
-      title: "Sign-in isn't available",
-      description: "Try again in a few minutes.",
+      title: "Couldn't load sign-in",
+      description:
+        "Check your internet connection and try again. If it keeps happening, contact Digital Health and Care Wales support.",
     },
     backToRoadmaps: "Back to roadmaps",
     backToSignIn: "Back to sign in",

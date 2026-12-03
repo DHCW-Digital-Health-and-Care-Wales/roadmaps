@@ -101,6 +101,8 @@ function SignInCard({ outcome, search }: SignInCardProps) {
   const titleId = useId()
   /** The provider pressed, whose button shows the sign-in under way. */
   const [chosen, setChosen] = useState<SignInProvider>()
+  /** Try again was pressed: the notice stays, busy, until the API answers. */
+  const [retrying, setRetrying] = useState(false)
   const busy = state.status === "connecting"
 
   return (
@@ -126,34 +128,29 @@ function SignInCard({ outcome, search }: SignInCardProps) {
             : t("signIn.cancelled")}
         </DismissibleNotice>
       )}
-      {providers.status === "unavailable" && <ProvidersUnavailable />}
+      {(providers.status === "unavailable" ||
+        (retrying && providers.status === "loading")) && (
+        <ProvidersUnavailable
+          retrying={providers.status === "loading"}
+          onRetry={() => {
+            setRetrying(true)
+          }}
+        />
+      )}
       {providers.status === "loaded" &&
-        providers.providers.map((provider) => {
-          // Each, when the sign-in under way was not started here.
-          const pressed = busy && (chosen === undefined || provider === chosen)
-          return (
-            <Button
-              key={provider}
-              className="w-full"
-              disabled={busy}
-              focusableWhenDisabled
-              aria-busy={pressed}
-              onClick={() => {
-                setChosen(provider)
-                signIn(provider)
-              }}
-            >
-              {pressed && (
-                <LoaderCircleIcon
-                  data-icon="inline-start"
-                  aria-hidden="true"
-                  className="animate-spin"
-                />
-              )}
-              {t(`signIn.withProvider.${provider}`)}
-            </Button>
-          )
-        })}
+        providers.providers.map((provider) => (
+          <ProviderButton
+            key={provider}
+            provider={provider}
+            disabled={busy}
+            // No button pressed here started the sign-in under way: each shows it.
+            busy={busy && (chosen === undefined || provider === chosen)}
+            onSignIn={() => {
+              setChosen(provider)
+              signIn(provider)
+            }}
+          />
+        ))}
       <p className="text-body-xs text-pretty text-muted-foreground">
         {t("signIn.accessNote")}
       </p>
@@ -162,11 +159,57 @@ function SignInCard({ outcome, search }: SignInCardProps) {
   )
 }
 
+interface ProviderButtonProps {
+  provider: SignInProvider
+  disabled: boolean
+  /** Shows the sign-in under way. */
+  busy: boolean
+  onSignIn: () => void
+}
+
+/** Sign in with one provider. */
+function ProviderButton({
+  provider,
+  disabled,
+  busy,
+  onSignIn,
+}: ProviderButtonProps) {
+  const { t } = useTranslation()
+  return (
+    <Button
+      className="w-full"
+      disabled={disabled}
+      focusableWhenDisabled
+      aria-busy={busy}
+      onClick={onSignIn}
+    >
+      {busy && (
+        <LoaderCircleIcon
+          data-icon="inline-start"
+          aria-hidden="true"
+          className="animate-spin"
+        />
+      )}
+      {t(`signIn.withProvider.${provider}`)}
+    </Button>
+  )
+}
+
+interface ProvidersUnavailableProps {
+  /** Try again was pressed and the API hasn't answered yet. */
+  retrying: boolean
+  /** Called as Try again asks the API again. */
+  onRetry: () => void
+}
+
 /**
  * The API couldn't say which providers it enables, or enables none (STY-123): Try again
  * asks it again. Never the session check's card: whoever is signed in carries on.
  */
-function ProvidersUnavailable() {
+function ProvidersUnavailable({
+  retrying,
+  onRetry,
+}: ProvidersUnavailableProps) {
   const { t } = useTranslation()
   const { refreshProviders } = useApiAuth()
   return (
@@ -179,10 +222,21 @@ function ProvidersUnavailable() {
         <Button
           variant="secondary"
           size="sm"
+          disabled={retrying}
+          focusableWhenDisabled
+          aria-busy={retrying}
           onClick={() => {
+            onRetry()
             void refreshProviders()
           }}
         >
+          {retrying && (
+            <LoaderCircleIcon
+              data-icon="inline-start"
+              aria-hidden="true"
+              className="animate-spin"
+            />
+          )}
           {t("common.tryAgain")}
         </Button>
       }
@@ -202,7 +256,8 @@ interface RefusalCardProps {
  * person may try another account: Google always asks which (`STY-106` D10), while a
  * disabled person or one who must use Microsoft would only be refused again. With one
  * provider enabled the card offers to try another account with it, and with several a
- * button for each (STY-123); with none known it offers none, and Back to sign in says why.
+ * button for each (STY-123); with none known it offers none, and Back to sign in shows
+ * why.
  */
 function RefusalCard({ refusal, search }: RefusalCardProps) {
   const { t } = useTranslation()

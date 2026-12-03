@@ -5,9 +5,9 @@
   Done; `STY-118`, `STY-124`–`STY-126` (superseding `STY-119`) and `CHO-069` are `Proposed`;
   story-level decisions for placeholder stories `STY-120`–`STY-122` stay open below
 - **Progress**: 2 of 10 terminal (`STY-123` Done; `STY-119` Superseded by
-  `STY-124`–`STY-126`); next selectable: `STY-118` once `STY-123` is on the default branch
-  (its other hard deps `STY-106`, `STY-109` and `STY-117` delivered; `STY-124` waits on `STY-118`, `STY-125` waits on `STY-118` and
-  `STY-124`, `STY-126` waits on `STY-125`; owner-recorded DHCW cyber security Phase 1
+  `STY-124`–`STY-126`); next selectable: `STY-118` (hard deps `STY-106`, `STY-109`,
+  `STY-117` and `STY-123` delivered; `STY-124` waits on `STY-118`, `STY-125` waits on
+  `STY-118` and `STY-124`, `STY-126` waits on `STY-125`; owner-recorded DHCW cyber security Phase 1
   sign-off in [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
   §7 gates any hosted API deployment or Google Workspace client, except isolated
   fake-data `dev` (ADR-018 _EPC-023 amendments_), and Phase 2 sign-off gates any hosted

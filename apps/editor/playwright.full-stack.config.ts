@@ -20,7 +20,8 @@ const ci = Boolean(process.env.CI)
  * The full-stack E2E suite (CHO-061): the production build with `VITE_DATA_SOURCE=api`,
  * served by `vite preview`, whose `/api` proxy reaches the real API, enabling the local
  * mock provider, over a database of its own seeded afresh each run
- * (`apps/api/scripts/api.sh e2e`). Nothing is faked: each API-backed journey adds its round trip here.
+ * (`apps/api/scripts/api.sh e2e`). Nothing is faked: each API-backed journey adds its
+ * round trip here.
  */
 export default defineConfig({
   testDir: "tests/e2e/full-stack",

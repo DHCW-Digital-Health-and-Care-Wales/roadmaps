@@ -5,10 +5,12 @@
 - **Area**: API + E2E
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**: STY-118 (hard), STY-126 (hard — `dev` mock sign-in live and available),
-  STY-122 (hard — `pre-prod` Google Workspace sign-in available)
+  STY-122 (hard — `pre-prod` Google Workspace sign-in available), CHO-070 (hard — provides
+  the containerised `ROADMAPS_ENV=test` full-stack Playwright harness and CSP/Trusted Types
+  listener)
 - **Binding ADRs**: ADR-020 §Decision & §STY-118 amendments
-- **Suggested model**: Sonnet — header promotion plus a small signed-in container Playwright
-  check
+- **Suggested model**: Sonnet — header promotion and assertion updates reusing `CHO-070`'s
+  containerised full-stack harness
 
 ## Summary
 
@@ -44,3 +46,9 @@ console / `securitypolicyviolation` listener and confirming zero Trusted Types v
   Trusted Types trial — enforce `require-trusted-types-for 'script'` once signed-in editor
   journeys run clean on `dev` and `pre-prod` without adding an unauthenticated public CSP
   report-ingestion endpoint.
+- **D2** (owner, 2026-12-03, `CHO-070` D1–D2, Opus consulted): reuse `CHO-070`'s
+  containerised `ROADMAPS_ENV=test` full-stack Playwright harness and cross-navigation
+  `securitypolicyviolation` fixture instead of building a parallel container harness here;
+  this chore shrinks to the signed-in `dev`/`pre-prod` trial passes, moving
+  `require-trusted-types-for 'script'` into the enforced `Content-Security-Policy` header
+  (removing `Content-Security-Policy-Report-Only`) and updating the header assertions.

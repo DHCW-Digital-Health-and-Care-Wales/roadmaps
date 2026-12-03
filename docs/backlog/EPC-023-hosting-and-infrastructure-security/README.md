@@ -484,7 +484,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 | STY-120 | [Custom domain, HTTPS load balancer, Cloud Armor rate limits and public-read CDN](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md)                                                                  | Infrastructure                           | `STY-125`, `STY-126`                       |              |
 | STY-121 | [Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)                                                        | Infrastructure + CI/CD                   | `STY-125`, `STY-126`, `STY-120`            |              |
 | STY-122 | [Platform operator Cloud Run Jobs, scheduled purge jobs, audit log export and security alerting](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md)                                        | Infrastructure + API                     | `STY-104`, `STY-125`, `STY-126`, `STY-121` |              |
-| CHO-069 | [Enforce Trusted Types on the editor document once signed-in trials run clean](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md)                                                                       | API + E2E                                | `STY-118`, `STY-126`, `STY-122`            |              |
+| CHO-069 | [Enforce Trusted Types on the editor document once signed-in trials run clean](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md)                                                                       | API + E2E                                | `STY-118`, `STY-126`, `STY-122`, `CHO-070` |              |
 
 ## Sequencing
 
@@ -534,9 +534,11 @@ flowchart LR
   purges, retention-locked audit log export, hosted tracing and DHCW security alerting ahead
   of [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)'s
   penetration test and switch-over.
-- **`CHO-069` after `STY-122`**: promotes `STY-118`'s report-only Trusted Types header to
-  enforcing once signed-in editor journeys run clean in `dev` (`STY-126`) and `pre-prod`
-  (`STY-122`, where the first real Google Workspace sign-in is proven).
+- **`CHO-069` after `STY-122` and `CHO-070`**: promotes `STY-118`'s report-only Trusted
+  Types header to enforcing once signed-in editor journeys run clean in `dev` (`STY-126`)
+  and `pre-prod` (`STY-122`, where the first real Google Workspace sign-in is proven),
+  reusing [CHO-070](../chores/CHO-070-run-full-stack-e2e-against-the-production-image.md)'s
+  containerised `ROADMAPS_ENV=test` full-stack harness (`CHO-069` D2).
 - Can run alongside [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md)–[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md);
   DNS ownership, the DHCW `allowedPolicyMemberDomains` edge pattern, the Entra registration
   request and Phase 1 cyber review of `STY-102` can start in parallel because approvals

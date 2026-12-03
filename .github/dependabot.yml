@@ -133,3 +133,46 @@ updates:
       - dependency-name: "*astral-sh/uv"
         update-types:
           ["version-update:semver-major", "version-update:semver-minor"]
+
+  # Terraform's providers, pinned exactly in each stack's and module's versions.tf and
+  # its committed lock file (STY-119 D31). A bump changes both in each directory, and CI's
+  # Infrastructure job checks every one of them.
+  - package-ecosystem: terraform
+    directories:
+      - /infra/bootstrap
+      - /infra/envs/dev
+      - /infra/modules/artifact-registry
+      - /infra/modules/cloud-run-service
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      terraform:
+        patterns: ["*"]
+
+  # The Cloud Build pipeline's step images and dev's stock images, pinned by tag and
+  # digest in infra/cloudbuild/step-images.compose.yaml (STY-119 D31).
+  # build/infra-step-images.test.ts fails this entry's pull request until each image also
+  # changes where it is used, and a bump to policy-check's takes effect only on the next
+  # bootstrap apply (docs/operations/google-cloud-hosting.md).
+  - package-ecosystem: docker-compose
+    directory: /infra/cloudbuild
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      cloud-build:
+        patterns: ["*"]
+    # PostgreSQL's and Python's versions are decisions of their own (ADR-015, ADR-017),
+    # and Terraform's moves with scripts/ci/pinned-tools.sh.
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+      - dependency-name: python
+        update-types:
+          ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: hashicorp/terraform
+        update-types:
+          ["version-update:semver-major", "version-update:semver-minor"]

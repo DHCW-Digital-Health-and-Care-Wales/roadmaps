@@ -2,8 +2,8 @@
 # Prints which apps' CI jobs run as GitHub Actions outputs (`editor=true`), one line per
 # app, then `full-stack`, the production image's job with the editor's E2E against the
 # real API, which runs when the editor or the API can be affected (CHO-061, CHO-070), then
-# `image-deps`, whether that job scans the images with Trivy (CHO-070 S4); ci.yml's
-# changes job runs it. With --all, every app's jobs run (a push to main, a manual run).
+# `image-deps`, whether that job scans the images with Trivy (CHO-070 S4), then `infra`,
+# the Infrastructure job's checks of infra/ (STY-125 S2); ci.yml's changes job runs it. With --all, every app's jobs run (a push to main, a manual run).
 # Otherwise it reads a pull request's changed paths on stdin, one per line, and fails
 # closed: a path it cannot place in documentation, the agents' configuration, one app's
 # directory or the API's generated package runs every app's jobs, the root's
@@ -12,7 +12,9 @@
 # documentation, the agents' configuration and paths under apps/ and packages/api-types/
 # other than an image's Dockerfile, ignore file, manifest, lockfile or Python version, so
 # source an image copies leaves it false, the dependency audit's to scan after merge; any
-# other path, the default branch's included, sets it, and so `full-stack`.
+# other path, the default branch's included, sets it, and so `full-stack`. `infra` is set
+# by infra/ and the hosting runbook alone, which run no app's jobs, and by the default
+# branch.
 set -euo pipefail
 
 if [ "${1:-}" = "--all" ]; then
@@ -21,6 +23,7 @@ if [ "${1:-}" = "--all" ]; then
   echo "api=true"
   echo "full-stack=true"
   echo "image-deps=true"
+  echo "infra=true"
   exit 0
 fi
 
@@ -28,8 +31,11 @@ editor=false
 site=false
 api=false
 image_deps=false
+infra=false
 while IFS= read -r path || [ -n "$path" ]; do
   case "$path" in
+    # The infrastructure and its runbook, which the identifier check also reads.
+    infra/* | docs/operations/google-cloud-hosting.md) infra=true ;;
     "" | docs/* | *.md) ;;
     # The skills and the Claude configuration: no app reads them, and the Repository
     # job, which runs on every pull request, holds what checks them (CHO-062).
@@ -68,6 +74,7 @@ while IFS= read -r path || [ -n "$path" ]; do
       site=true
       api=true
       image_deps=true
+      infra=true
       ;;
   esac
 done
@@ -81,3 +88,4 @@ else
   echo "full-stack=false"
 fi
 echo "image-deps=$image_deps"
+echo "infra=$infra"

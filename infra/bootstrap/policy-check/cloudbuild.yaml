@@ -1,0 +1,18 @@
+# policy-check's build, loaded into its triggers' inline config by policy-check.tf when
+# an operator applies infra/bootstrap/, never read from main, so no merged commit can
+# change what runs as dev-policy-checker (STY-119 D32). Its step image is listed in
+# infra/cloudbuild/step-images.compose.yaml; a bump there takes effect on the next
+# bootstrap apply. Terraform fills in the evaluator and its expectations, base64-encoded;
+# Cloud Build fills in the substitutions.
+steps:
+  - name: gcr.io/google.com/cloudsdktool/google-cloud-cli:594.0.0-slim@sha256:6795669175125b3556f19ebd3ba4ff2d1ae01d51b72af920c4573c372a52ef2d
+    id: policy-check
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        printf '%s' '${evaluator}' | base64 -d > /workspace/policy_check.py
+        printf '%s' '${expected}' | base64 -d > /workspace/expected.json
+        exec /usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3 /workspace/policy_check.py \
+          --expected /workspace/expected.json --infra-build "$_INFRA_BUILD_ID" --commit "$_COMMIT_SHA"

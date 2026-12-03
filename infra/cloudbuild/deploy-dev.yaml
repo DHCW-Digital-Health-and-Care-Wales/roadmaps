@@ -1,0 +1,19 @@
+# deploy-dev (as dev-app-deployer, woken by Cloud Build's topic when an upstream build
+# succeeds): scripts/deploy_dev.py reads every build again from the Cloud Build API,
+# verifies the images' provenance and deploys main's newest commit to dev, then checks it
+# through IAP (STY-119 D18, D21, D22, D27, D28). The trigger's substitutions only filter
+# its wake-ups, so loose substitution lets them go unused here. Every step image is pinned
+# in step-images.compose.yaml.
+steps:
+  - name: gcr.io/google.com/cloudsdktool/google-cloud-cli:594.0.0-slim@sha256:6795669175125b3556f19ebd3ba4ff2d1ae01d51b72af920c4573c372a52ef2d
+    id: deploy
+    entrypoint: /usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3
+    args:
+      - infra/cloudbuild/scripts/deploy_dev.py
+      - --project=$PROJECT_ID
+      - --project-number=$PROJECT_NUMBER
+      - --region=$LOCATION
+options:
+  logging: CLOUD_LOGGING_ONLY
+  substitutionOption: ALLOW_LOOSE
+timeout: 1800s

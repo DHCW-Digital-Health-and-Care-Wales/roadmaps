@@ -1,0 +1,71 @@
+# Every value comes from the bootstrap variables file in the project's private config
+# bucket, never a committed file (docs/operations/google-cloud-hosting.md).
+
+variable "project_id" {
+  description = "The `dev` project's ID."
+  type        = string
+}
+
+variable "project_number" {
+  description = "The `dev` project's number, which names its service agents."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9]+$", var.project_number))
+    error_message = "A project number is digits alone."
+  }
+}
+
+variable "region" {
+  description = "Every regional resource's region (ADR-021)."
+  type        = string
+  default     = "europe-west2"
+
+  validation {
+    condition     = var.region == "europe-west2"
+    error_message = "Every resource lives in europe-west2 (ADR-021)."
+  }
+}
+
+variable "github_app_installation_id" {
+  description = "The Google Cloud Build GitHub App's installation on this repository alone, taken out of band. Empty until the App is installed and the token's first version added; the connection, its repository link and the infra-apply trigger wait for it."
+  type        = string
+  default     = ""
+}
+
+variable "secret_version_adder" {
+  description = "Whether Cloud Build's service agent may add versions to the token's secret: only if STY-126's bootstrap test shows an expiring, self-refreshing browser-flow token needs it (STY-119 D14)."
+  type        = bool
+  default     = false
+}
+
+variable "config_writers" {
+  description = "Who may write the config bucket, by role in the runbook and by account in DHCW's private governance record: whoever writes the IAP list decides who reaches `dev` on the next apply (STY-119 D13)."
+  type        = list(string)
+
+  validation {
+    condition     = length(var.config_writers) > 0 && alltrue([for m in var.config_writers : can(regex("^(user|group):", m))])
+    error_message = "Named people or groups write the config bucket."
+  }
+}
+
+variable "operator_bindings" {
+  description = "The project's own grants that policy-check allows beside this stack's, as role and member: the operators' and the platform team's, from DHCW's private governance record (STY-119 D27)."
+  type = list(object({
+    role   = string
+    member = string
+  }))
+  default = []
+}
+
+variable "alert_email" {
+  description = "Where the guard alerts go (STY-119 D30)."
+  type        = string
+  sensitive   = true
+}
+
+variable "policy_check_schedule" {
+  description = "How often policy-check runs between merges, as a cron schedule in UTC (STY-119 D27)."
+  type        = string
+  default     = "0 */6 * * *"
+}

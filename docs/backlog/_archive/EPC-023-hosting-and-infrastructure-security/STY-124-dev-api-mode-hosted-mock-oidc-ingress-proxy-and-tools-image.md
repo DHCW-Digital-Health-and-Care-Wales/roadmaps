@@ -178,7 +178,7 @@ mock)
 
 - Terraform modules, Cloud Build trigger/pipeline configs, Terraform CI checks and hosting
   runbook updates:
-  [STY-125](../../EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md).
+  [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md).
 - Live `dev` GCP bootstrap, SLSA verifying-key pinning and live IAP/browser proofs:
   [STY-126](../../EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md).
 

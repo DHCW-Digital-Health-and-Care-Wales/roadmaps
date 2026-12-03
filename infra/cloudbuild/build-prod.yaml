@@ -1,0 +1,25 @@
+# build-prod (as dev-prod-builder, on each push to main): builds the production image,
+# proves it with STY-118's one proof, and publishes it alone, tagged with its commit, with
+# VERIFIED SLSA provenance (STY-119 D21). It names no substitution of its own, so the
+# provenance's allow-list is empty. Every step image is pinned in
+# step-images.compose.yaml.
+steps:
+  - name: gcr.io/cloud-builders/docker:29@sha256:7ba597a11d6949079edc340293a228c604aaec837f718189328d3c9fdf9cbca7
+    id: build
+    args:
+      - build
+      - --build-arg=GITHUB_SHA=$COMMIT_SHA
+      - --tag=$LOCATION-docker.pkg.dev/$PROJECT_ID/roadmaps/roadmaps:$COMMIT_SHA
+      - .
+  - name: gcr.io/cloud-builders/docker:29@sha256:7ba597a11d6949079edc340293a228c604aaec837f718189328d3c9fdf9cbca7
+    id: prove
+    entrypoint: bash
+    args:
+      - scripts/container/verify-image.sh
+      - $LOCATION-docker.pkg.dev/$PROJECT_ID/roadmaps/roadmaps:$COMMIT_SHA
+images:
+  - $LOCATION-docker.pkg.dev/$PROJECT_ID/roadmaps/roadmaps:$COMMIT_SHA
+options:
+  requestedVerifyOption: VERIFIED
+  logging: CLOUD_LOGGING_ONLY
+timeout: 3600s

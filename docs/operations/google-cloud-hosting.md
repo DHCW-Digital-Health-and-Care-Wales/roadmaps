@@ -2,12 +2,12 @@
 
 How the API and the editor's Google Cloud projects, `dev`, `pre-prod` and `prod`
 (EPC-023, ADR-021), are set up by hand before Terraform manages them, and what has been
-changed in them by hand. It holds the steps proven so far; `STY-125` writes and `STY-126`
-proves the steps for `dev` (superseding `STY-119`), and `STY-120` and `STY-121` complete
-it for `pre-prod` and `prod`. Where it says what a story
-builds, that control does not exist until the story is delivered. The Sheets OAuth
-client the editor uses today is a separate project, set up in
-[Google Cloud setup and troubleshooting](google-cloud-setup.md).
+changed in them by hand. `STY-125` wrote the steps for `dev` and the Terraform under
+[`infra/`](../../infra/README.md) they run; `STY-126` runs them live, so each step marked
+_awaiting `STY-126`_ is written but not yet proven. `STY-120` and `STY-121` complete it
+for `pre-prod` and `prod`. Where it says what a story builds, that control does not exist
+until the story is delivered. The Sheets OAuth client the editor uses today is a separate
+project, set up in [Google Cloud setup and troubleshooting](google-cloud-setup.md).
 
 ## What stays out of this runbook
 
@@ -28,34 +28,38 @@ placeholder.
 
 The private values live in two places (owner, 2026-12-02, CHO-068 D1):
 
-- **Values Terraform reads** (a project's ID, the people IAP admits, alert email address):
-  a variables file in that project's dedicated private GCS config bucket (operators write;
-  `dev-infra-apply` holds read-only `objectViewer` only, separate from the Terraform state
-  buckets; GCS Data Access audit logs on; `STY-119` D17, D26), never a committed file and
-  never posted in a pull-request `terraform plan` comment (`STY-119` D23). `STY-125` names
-  who may write it, since whoever writes the list of people decides who reaches `dev` on
-  the next apply.
+- **Values Terraform reads**: a variables file per stack in that project's dedicated
+  private config bucket (`STY-119` D17, D26): `bootstrap.tfvars.json` (the project's ID
+  and number, who writes the config bucket, the operators' own grants, where alerts go,
+  the GitHub App's installation) and `dev.tfvars.json` (the project's ID and number, and
+  the people IAP admits). Operators write it; `dev-infra-apply` and `dev-policy-checker`
+  hold read-only `objectViewer` alone, the state buckets are separate, and GCS Data
+  Access audit logs are on. It is never a committed file and never posted in a
+  pull-request `terraform plan` comment (`STY-119` D23).
 - **Values only people use** (who approves, who holds the robot account, break-glass):
   DHCW's private governance record, where the cyber security sign-off evidence lives.
 
-Before committing a change here, run this search over the changed files, the commit
-message and the pull request's body, and move each match that is not a placeholder or a
-public commit trailer (`noreply@…`) to the private store:
+**Who writes the config bucket** (`STY-119` D13): whoever writes `dev.tfvars.json`'s
+`iap_members` decides who reaches `dev` on the next apply, so only the operators who run
+this bootstrap, DHCW platform engineers, write it. The bootstrap's `config_writers` grants
+them `objectAdmin` on that bucket alone, and DHCW's private governance record names each
+account; `policy-check` refuses any IAP accessor the file does not list.
+
+CI fails a pull request whose `infra/` or this runbook holds an internal identifier
+(`build/public-identifiers.test.ts`). Before committing, run the same patterns over the
+commit message and the pull request's body, and move each match that is not a
+placeholder or a public commit trailer (`noreply@…`) to the private store:
 
 ```sh
-ids=(-e '\b[0-9]{10,}\b' -e '[a-z0-9._%+-]+@[a-z0-9-]+\.[a-z.]+' -e '\.run\.app'
-  -e '(organizations|folders|billingAccounts)/' -e '\bC0[0-9a-z]{7}\b'
-  -e '\b[0-9a-f]{6}-[0-9a-f]{6}-[0-9a-f]{6}\b' -e 'GOCSPX-')
-rg -n -i "${ids[@]}" <changed files>
-git log -1 --format=%B | rg -n -i "${ids[@]}" -
-gh pr view --json body --jq .body | rg -n -i "${ids[@]}" -
+git log -1 --format=%B | rg -n -i -f build/public-identifier-patterns.txt -
+gh pr view --json body --jq .body | rg -n -i -f build/public-identifier-patterns.txt -
 ```
 
-It matches project numbers and Google account IDs (the `GCP_IAP_UID` value among them),
-organisation and folder IDs, billing account IDs with or without their prefix, email
-addresses (a service account's embeds its project ID), `run.app` hosts, Workspace
-customer IDs and OAuth client secrets. Project IDs and custom domains have no fixed
-shape, so search for the ones you know too.
+They match project numbers and Google account IDs (the `GCP_IAP_UID` value among them),
+organisation, folder and billing account IDs, email addresses (a service account's embeds
+its project ID), `run.app` hosts, Workspace customer IDs, OAuth client secrets and private
+keys. Project IDs and custom domains have no fixed shape, so search for the ones you know
+too.
 
 ## Placeholders
 
@@ -106,8 +110,8 @@ Terraform cannot make these; each project needs them first:
    ```
 
    The first line shows the account with the project's number in it; the second prints
-   nothing. Terraform then declares these APIs, never disabling one on destroy. `STY-125`
-   adds the rest of the APIs it needs here.
+   nothing. `infra/bootstrap/` then declares these APIs with the rest the design needs,
+   never disabling one on destroy.
 
 2. **Check that IAP's service agent exists, and create it if not** (`dev` only). The
    command is safe to repeat and prints the agent's address:
@@ -116,25 +120,166 @@ Terraform cannot make these; each project needs them first:
    gcloud beta services identity create --service=iap.googleapis.com --project=$PROJECT_ID
    ```
 
-3. **Bootstrap stack (`infra/bootstrap/`), state/config buckets, service accounts, guard
-   alerts and the Cloud Build 2nd-gen GitHub connection**: `STY-125` writes these steps
-   and `STY-126` proves them live,
-   within the bounds EPC-023's _Design_ and `STY-119` D14–D32 set (Cloud Build 2nd gen in
-   `europe-west2` with 1st gen rejected; out-of-band GitHub App installation scoped to this
-   repo only and out-of-band token creation, testing the browser flow once as the bot
-   account for an expiring, self-refreshing token before falling back to classic PAT; at
-   most `Read` or no explicit collaborator role for the bot account; Google-managed
-   encryption with no CMEK; project-level IAM Deny policy applied by DHCW's organisation
-   administrators where permitted, plus five log-match guard alerts in bootstrap including
-   Cloud Build token-access calls and failed `policy-check` runs).
+3. **Have the organisation policies enforced** (`dev`; EPC-023 F1). DHCW's
+   organisation-policy administrators enforce `constraints/run.managed.requireInvokerIam`,
+   `constraints/iam.disableServiceAccountKeyCreation` and UK-only
+   `constraints/gcp.resourceLocations` on the project, whatever it inherits. Check each
+   with `gcloud org-policies describe <constraint> --project=$PROJECT_ID --effective`.
+   Both stacks and `policy-check` read the same three
+   ([`infra/org-policies.json`](../../infra/org-policies.json)) and refuse to go on while
+   one is not enforced.
+
+4. **Create the bootstrap stack's state bucket by hand**, the one resource Terraform
+   cannot make before it has state, then let Terraform adopt it:
+
+   ```sh
+   gcloud storage buckets create "gs://$PROJECT_ID-bootstrap-state" --project=$PROJECT_ID \
+     --location=$REGION --uniform-bucket-level-access --public-access-prevention
+   gcloud storage buckets update "gs://$PROJECT_ID-bootstrap-state" --versioning
+   ```
+
+5. **Apply `infra/bootstrap/`** from an authenticated `gcloud` session in a clean checkout
+   of `main` (`gcloud auth application-default login`). Write its variables in a private
+   temporary directory, never the checkout, with `project_id`, `project_number`,
+   `config_writers`, `operator_bindings` (the project's own grants of a watched role, such
+   as its owners', which `policy-check` would otherwise refuse) and `alert_email`, then:
+
+   ```sh
+   vars="$(umask 077; mktemp -d)/bootstrap.tfvars.json"   # write the variables here
+   terraform -chdir=infra/bootstrap init -backend-config="bucket=$PROJECT_ID-bootstrap-state"
+   terraform -chdir=infra/bootstrap import -var-file="$vars" \
+     'google_storage_bucket.this["bootstrap-state"]' "$PROJECT_ID-bootstrap-state"
+   terraform -chdir=infra/bootstrap apply -var-file="$vars"
+   gcloud storage cp "$vars" "gs://$PROJECT_ID-config/bootstrap.tfvars.json"
+   rm -r "$(dirname "$vars")"
+   ```
+
+   It enables the APIs; creates the `dev` state and config buckets; the six service
+   accounts (`dev-infra-apply`, `dev-prod-builder`, `dev-tools-builder`,
+   `dev-app-deployer`, `dev-runtime`, `dev-policy-checker`) with every project-level role
+   and service-account grant, none of them a key; Data Access audit logs for Secret
+   Manager, Cloud Build and Cloud Storage; the token's empty secret, readable by Cloud
+   Build's service agent alone; `policy-check`, its schedule, and the five guard alerts.
+   `dev-infra-apply` holds no role over IAM, service accounts, connections or deny
+   policies (`STY-119` D26). Every later bootstrap apply starts by copying the variables
+   file back from the config bucket into a private temporary directory. _Awaiting
+   `STY-126`._
+
+6. **Connect GitHub** (Cloud Build repositories 2nd gen in `europe-west2`; 1st gen
+   rejected, ADR-021). _Awaiting `STY-126`._
+   1. A GitHub organisation owner installs the **Google Cloud Build** GitHub App on
+      `DHCW-Digital-Health-and-Care-Wales/roadmaps` alone, never organisation-wide, and
+      passes its installation ID (in the installation's settings URL) out of band.
+   2. The robot GitHub account that authorises the connection holds at most `Read` on
+      this repository: first test whether it works with no explicit collaborator role
+      once the App is installed (linking, push triggers and trigger edits), and keep that
+      if so (`STY-119` D15). It is never a ruleset bypass actor and is on no other
+      repository; DHCW's private governance record names who holds its password, 2FA and
+      recovery. Anything above `Read` returns to the owner as a named residual risk.
+   3. The token (`STY-119` D14): test the console's browser flow once, as the robot
+      account. Adopt it only if the token it stores is narrower than a classic `repo`
+      token, expires and refreshes itself, and still works after Cloud Build's service
+      agent's project-wide `secretmanager.admin` is revoked down to this stack's grant on
+      the one secret (set `secret_version_adder` only if its refresh needs it); a token
+      that never expires returns to the owner. Otherwise create a classic personal access
+      token as the robot account (`repo`, `read:user`, `read:org`; Cloud Build takes no
+      fine-grained token) with an expiry, and add it without it reaching the terminal's
+      history, a file or Terraform's state:
+
+      ```sh
+      read -rs token
+      printf '%s' "$token" | gcloud secrets versions add github-token \
+        --project=$PROJECT_ID --data-file=-
+      unset token
+      ```
+
+      Record its scopes and expiry in DHCW's private governance record. Before it
+      expires, add a new version the same way, re-apply, then disable the old version.
+
+   4. Set `github_app_installation_id` in `bootstrap.tfvars.json` and apply again: it
+      creates the connection, its link to this repository and `infra-apply`.
+
+7. **Ask DHCW's organisation administrators for the out-of-band controls** (`STY-119`
+   D17, D32), recorded in DHCW's private governance record, not here:
+   - where DHCW permits deny policies, a project-level IAM Deny policy denying
+     `secretmanager.googleapis.com/versions.access` (and
+     `cloudbuild.googleapis.com/repositories.accessReadWriteToken`, if accepted) to every
+     principal but Cloud Build's service agent
+     (`principal://iam.googleapis.com/projects/-/serviceAccounts/service-$PROJECT_NUMBER@gcp-sa-cloudbuild.iam.gserviceaccount.com`);
+     the guard alerts fire on secret reads and deny-policy changes either way;
+   - a check of every folder and the organisation above `dev` for grants that admit
+     anyone to it or let anyone sign or act as its service accounts (IAP's accessor,
+     `run.invoker`, token creator, service account user), at bootstrap and whenever `dev`
+     moves folder. `policy-check` reads inside the project alone, so it cannot see them.
+
+8. **Write `dev`'s variables and run the first apply.** Upload `dev.tfvars.json` with
+   `project_id`, `project_number` and `iap_members` (individual `user:…@wales.nhs.uk`
+   accounts, `STY-119` D12) to `gs://$PROJECT_ID-config/dev.tfvars.json`. The next push
+   to `main` runs `infra-apply`, which creates the repositories, `dev` on the
+   [placeholder](../../infra/envs/dev/README.md) and its triggers; `policy-check` follows
+   it. `deploy-dev` then fails closed until `STY-126` pins the provenance verifying key in
+   [`infra/cloudbuild/provenance-key.json`](../../infra/cloudbuild/provenance-key.json),
+   taken from Cloud KMS by its resource name in Google's `verified-builder` project, never
+   from an envelope. _Awaiting `STY-126`._
+
+9. **Calibrate `dev`'s cold start** once it serves (`STY-119` D29): measure each
+   container's peak memory and the seeded cold start, and set each limit to the peak plus
+   about 30%, keeping the cold start well under a minute. If Cloud Run does not honour the
+   `app` startup probe's `Host` header, switch it to a TCP probe rather than widening
+   `ROADMAPS_ALLOWED_HOSTS` (`STY-118` D2). _Awaiting `STY-126`._
+
+## Guard alerts and `policy-check`
+
+`policy-check` runs as `dev-policy-checker` after every `infra-apply`, whatever its
+status, and every six hours. It fails on any grant of a permission that admits someone
+to `dev` or lets them act or sign as its service accounts that the bootstrap did not
+declare, at the project, on each service account, on the service and at each IAP level;
+on any grant to `allUsers` or `allAuthenticatedUsers`; on a Google or Entra sign-in
+setting or a database off loopback in `dev`; on an organisation policy not enforced; and
+on any policy it cannot read. `deploy-dev` deploys nothing while the latest
+`policy-check` has not passed.
+
+| Alert                                               | Fires on                                                                                                                          |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| The GitHub token read outside Cloud Build           | Any read of a secret's value, allowed or denied, and any Cloud Build token-access call, by anyone but Cloud Build's service agent |
+| A secret's IAM changed                              | `SetIamPolicy` on any secret                                                                                                      |
+| An IAM deny policy changed                          | A deny policy created, changed or deleted                                                                                         |
+| An organisation policy changed                      | A project-level organisation policy created, changed or deleted                                                                   |
+| `policy-check` did not pass, or its trigger changed | A `policy-check` build ending other than in success, or a change to or deletion of either trigger                                 |
+
+Each email names the alert; the build or audit log entry it links to says which
+principal and resource. The response:
+
+- **`policy-check` failed**: read the build's log, whose `FAIL` lines name each grant or
+  setting. Remove or revert it (a grant Terraform made is reverted by fixing the code and
+  merging; one made by hand is removed by hand and recorded in DHCW's private governance
+  record), then run `gcloud builds triggers run policy-check-schedule --region=$REGION
+--project=$PROJECT_ID` to see it pass. If it cannot be removed at once, stop `dev`
+  serving until it is: `gcloud run services update $SERVICE --region=$REGION
+--project=$PROJECT_ID --scaling=0`. _Awaiting `STY-126`._
+- **Any other alert**: find the principal in the audit log entry; if the change or read
+  was not an operator's recorded step, treat the GitHub token as exposed: disable its
+  secret's versions, revoke the token on GitHub, and tell the owner.
+
+**Step-image bumps**: Dependabot refreshes every Cloud Build step image in
+[`infra/cloudbuild/step-images.compose.yaml`](../../infra/cloudbuild/step-images.compose.yaml).
+`policy-check`'s build is loaded by the bootstrap, so a bump to its image reaches it only
+when an operator next applies `infra/bootstrap/` (`STY-119` D31); so does any change to
+`infra/bootstrap/policy-check/`.
 
 ## Reach `dev` through IAP
 
 `dev` is reached only through IAP in a browser, by `wales.nhs.uk` accounts given IAP's
-accessor role (STY-119 D8). Never run the API or the mock sign-in in `dev` behind IAP by
-hand; wait until `STY-126` deploys `STY-124`'s ingress through `deploy-dev` with
-`STY-125`'s IAP bindings, `policy-check`, guard alerts and provenance verification live
-(until then, nothing strips the identity IAP passes on or checks the project's bindings).
+accessor role (STY-119 D8): open the service's URL and sign in with that account. Never
+run the API or the mock sign-in in `dev` behind IAP by hand; only `deploy-dev` deploys
+them, once their provenance verifies, with the IAP bindings, `policy-check` and guard
+alerts live (`STY-126`).
+
+`dev` holds fake data alone and keeps none of it: its database lives in memory, migrated
+and seeded on every start, so a cold start, restart or deploy resets it. Never enter real
+data or a real person's details there, never add a Google or Entra sign-in client to it,
+and never give it a database outside its own instance: `policy-check` refuses the last
+two (ADR-018 _EPC-023 amendments_).
 
 ### What a test service showed
 
@@ -168,7 +313,7 @@ A throwaway service in `dev` showed these on 2026-12-02 (STY-119 D11):
   ```
 
   Neither shows a grant at the higher IAP levels (`iap_web` or `iap_web/cloud_run-$REGION`)
-  or on a folder or the organisation: `STY-125`'s bootstrap-owned `policy-check` inspects all
+  or on a folder or the organisation: the bootstrap-owned `policy-check` inspects all
   three IAP levels, the service's `roles/run.invoker` policy, project IAM and SA
   signing/impersonation bindings inside `dev` on every terminal `infra-apply` status and on
   a bootstrap-owned schedule (firing a guard alert on any non-`SUCCESS` status or trigger
@@ -206,21 +351,15 @@ A throwaway service in `dev` showed these on 2026-12-02 (STY-119 D11):
   `Authorization` header moved into `x-serverless-authorization`, and the browser's
   cookies, including IAP's `GCP_IAP_UID` (the account's numeric Google ID).
 
-### What `STY-124`–`STY-126` build (superseding `STY-119`)
+### What else guards `dev`
 
-- `infra/bootstrap/` (`STY-125`, run live in `STY-126`) owns identities, `actAs`/project-level grants, Secret Manager / Cloud
-  Build / GCS Data Access audit configs, the `infra-apply` trigger, the inline
-  `policy-check` trigger (project-scoped inside `dev`), and the five log-match guard
-  alerts (where DHCW permits deny policies, DHCW's organisation administrators also apply
-  the project-level IAM Deny policy on `dev`); `infra/envs/dev/` owns resource-level
-  infrastructure and grants the IAP accessor role from the private config bucket (`STY-119`
-  D17, D26, D30, D32).
-- `dev`'s Python ingress (`/__dev-oidc/authorize`, `STY-124`) strips IAP's identity headers and passes
-  on only the API's own sign-in cookies imported from `Settings` (ADR-018 _EPC-023
-  amendments_, `STY-119` D20, D29).
-- Cloud Build's post-deploy check (`deploy-dev`, `STY-125` / proven live in `STY-126`) verifies unauthenticated IAP refusal and
-  calls `dev` with a JWT its service account signs, asserting `/`, `/ready`, the mock
-  sign-in redirect and `404`s on blocked mock paths (`STY-119` D28).
+- `dev`'s Python ingress (`/__dev-oidc/authorize`, `STY-124`) strips IAP's identity
+  headers and passes on only the API's own sign-in cookies imported from `Settings`
+  (ADR-018 _EPC-023 amendments_, `STY-119` D20, D29).
+- `deploy-dev`'s post-deploy check calls `dev` through IAP with a JWT its service account
+  signs as itself, asserting IAP's refusal without one, `/` with ADR-020's headers,
+  `/ready`, the mock sign-in redirect and `404` on every blocked mock path (`STY-119`
+  D28).
 
 ## How the projects differ
 

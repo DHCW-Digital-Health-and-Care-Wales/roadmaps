@@ -1,0 +1,35 @@
+# infra-apply (bootstrap's trigger, as dev-infra-apply, on each push to main): applies
+# infra/envs/dev/ with the private variables file from the config bucket. The apply waits
+# for the state lock, and refuses a commit older than the one last applied inside it
+# (infra/envs/dev/commit-guard.tf, STY-119 D21). policy-check runs after it, whatever its
+# status. Every step image is pinned in step-images.compose.yaml.
+steps:
+  - name: gcr.io/google.com/cloudsdktool/google-cloud-cli:594.0.0-slim@sha256:6795669175125b3556f19ebd3ba4ff2d1ae01d51b72af920c4573c372a52ef2d
+    id: config
+    entrypoint: gcloud
+    args:
+      - storage
+      - cp
+      - gs://${_CONFIG_BUCKET}/dev.tfvars.json
+      - infra/envs/dev/private.auto.tfvars.json
+  - name: hashicorp/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475
+    id: init
+    dir: infra/envs/dev
+    args:
+      - init
+      - -input=false
+      - -lockfile=readonly
+      - -backend-config=bucket=${_STATE_BUCKET}
+  - name: hashicorp/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475
+    id: apply
+    dir: infra/envs/dev
+    args:
+      - apply
+      - -input=false
+      - -auto-approve
+      - -lock-timeout=30m
+      - -var=commit_sha=${COMMIT_SHA}
+      - -var=state_bucket=${_STATE_BUCKET}
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 3600s

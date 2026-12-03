@@ -15,6 +15,7 @@
   ADR-017 §EPC-023 amendments, ADR-015, ADR-019 §Platform operators, ADR-020
 - **Suggested model**: Opus — GCP IAM least-privilege boundaries, bootstrap-vs-`dev`
   separation, DSSE SLSA v1.0 verification logic and multi-container Cloud Run IaC
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/413
 
 ## Summary
 

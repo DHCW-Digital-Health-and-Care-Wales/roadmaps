@@ -124,3 +124,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
 - **D4** (owner, 2026-12-02, `STY-119` grilling Q3): no customer-managed Cloud KMS keys
   (CMEK) anywhere; use Google-managed encryption across `dev`, `pre-prod` and `prod`
   (`STY-119` D16, ADR-021 _STY-119 amendments_).
+- **D5** (owner, 2026-12-03, `CHO-070` D3, Opus consulted): promotion-time image
+  vulnerability scanning before `pre-prod` and `prod` blocks promoting any digest with
+  fixable `HIGH` or `CRITICAL` findings under the same threshold and `.trivyignore.yaml`
+  policy as GitHub Actions (covering newly disclosed CVEs after merge once `CHO-070` moves
+  post-merge GitHub Actions scanning to notify-only `dependency-audit.yml`).

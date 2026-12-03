@@ -5,23 +5,22 @@
 - **Area**: E2E + CI/CD + API
 - **Epic**: standalone
 - **Depends on**: STY-124 (hard — `dev` tools image and `container-verify` proof)
-- **Binding ADRs**: ADR-016 §CHO-031 amendments, ADR-018, ADR-020 §Decision & §STY-118
-  amendments
+- **Binding ADRs**: ADR-007 §CHO-031 amendment, ADR-016 §CHO-031 amendments, ADR-018,
+  ADR-020 §Decision & §STY-118 amendments
 - **Suggested model**: Opus — CI job consolidation, containerised `ROADMAPS_ENV=test` E2E
   harness, CSP/Trusted Types listener and Trivy gating
 
 ## Summary
 
-Now that `STY-118` serves the API-mode editor from the production container image, CI
-duplicates toolchain setup across two jobs (`editor-full-stack-e2e` and `container-verify`)
-while leaving a gap between them: signed-in full-stack journeys run on `vite preview`
-without the API's static serving, CSP or Trusted Types headers, and the container check
-covers signed-out screens only. Done consolidates them into one job that proves the built
-image end to end (including signed-in full-stack E2E in `test` mode failing on enforced CSP
-and report-only Trusted Types violations), shares one container harness between CI and
-local runs while keeping local dev native, and splits Trivy image scanning between
-image-affecting PRs and scheduled post-merge audits. Deliberately omits Docker Buildx
-caching (22 s build) and Chromium caching (~9 s).
+Now that the production container image serves the API-mode editor directly, CI runs two
+overlapping jobs (120 s and 83 s at `4e51d0bc`) while signed-in browser journeys still run
+on a local preview proxy without the API's static serving, CSP or Trusted Types headers, and
+the image's browser check covers signed-out screens only. Done merges them into one job
+running signed-in full-stack E2E against the built image in `test` mode (failing on enforced
+CSP and report-only Trusted Types violations), shares one container harness between CI and
+local runs while keeping daily dev native, and splits Trivy scans between image-affecting
+PRs and scheduled post-merge audits. Deliberately omits Docker Buildx caching (22 s build)
+and Chromium caching (~9 s).
 
 ## Measurement
 
@@ -41,37 +40,38 @@ At commit `4e51d0bc` (GitHub Actions run `47067904017` on `main`):
 
 **Given** a pull request or push to `main` where `needs.changes.outputs.full-stack != 'false'`
 **When** CI runs `container-verify`
-**Then** it builds the production image once, runs `scripts/container/verify-image.sh`, runs `STY-124`'s `dev`-tools and `dev_ingress` proof, migrates PostgreSQL from the image and runs the signed-out `ROADMAPS_ENV=production` smoke (`apps/editor/tests/e2e/container/csp.spec.ts`), then runs the full-stack Playwright suite against that same built image under `ROADMAPS_ENV=test` (off Cloud Run, `--host 127.0.0.1 --port <slot port>`, `--network host`, against `roadmaps_e2e` and host `tools.mock_oidc`) exercising real static serving, `__Host-`/`Secure` cookies, HSTS, disabled live OpenAPI, same-origin CSRF, CSP and report-only Trusted Types
+**Then** it builds the production image once and runs each container stage sequentially, stopping and removing each stage's containers (or using non-colliding loopback ports) before the next stage starts: `scripts/container/verify-image.sh`, `STY-124`'s `dev`-tools and `dev_ingress` proof, PostgreSQL migration from the image plus the signed-out `ROADMAPS_ENV=production` smoke (`apps/editor/tests/e2e/container/csp.spec.ts`, bound to `--host 127.0.0.1` on a dedicated/slot port), and then the full-stack Playwright suite against that same built image under `ROADMAPS_ENV=test` (off Cloud Run, `--host 127.0.0.1 --port <slot port>`, `--network host`, against `roadmaps_e2e` and host `tools.mock_oidc`) exercising real static serving, `__Host-`/`Secure` cookies, HSTS, disabled live OpenAPI, same-origin CSRF, CSP and report-only Trusted Types
 **And** the separate `editor-full-stack-e2e` job is removed from `.github/workflows/ci.yml` and `ci-result`'s `needs`, with `timeout-minutes` sized for the combined job (including `STY-124`'s proof).
 
-### S2: Every full-stack E2E journey asserts zero CSP and Trusted Types violations
+### S2: Every full-stack E2E journey asserts zero CSP and Trusted Types violations across navigations
 
 **Given** the full-stack Playwright fixture (`apps/editor/tests/e2e/full-stack/fixtures/test.ts`)
-**When** any full-stack spec runs against the production container image
-**Then** a `securitypolicyviolation` listener installed from navigation start records both enforced CSP and report-only Trusted Types violations and fails the test if any occur.
+**When** any full-stack spec runs against the production container image (including cross-origin redirects through the mock provider during sign-in)
+**Then** a `securitypolicyviolation` listener installed from navigation start reports each enforced CSP and report-only Trusted Types violation to the Playwright test process as it fires (for example via `exposeBinding`, never relying solely on an in-page array read after navigations) and fails the test in teardown if any occurred
+**And** one focused test proves a violation fired before a cross-origin navigation still fails the test.
 
 ### S3: One reusable harness serves CI and local container runs while local dev stays native
 
 **Given** a checkout with Docker host networking available
 **When** a developer or CI runs `FULL_STACK_IMAGE=<image> pnpm editor:test:e2e:full-stack`
-**Then** `apps/editor/playwright.full-stack.config.ts` skips `vite build` / `vite preview` and launches `apps/api/scripts/api.sh e2e-image <image>` (reusing `db_up`, `recreate_e2e_database`, image-based `migrate`, host `tools.seed`, host `tools.mock_oidc` and `docker run --network host` bound to `127.0.0.1:$EDITOR_FULL_STACK_PORT`, failing fast with a clear message if host networking is unavailable)
+**Then** `apps/editor/playwright.full-stack.config.ts` skips `vite build` / `vite preview` and launches `apps/api/scripts/api.sh e2e-image <image>` (reusing `db_up`, `recreate_e2e_database`, image-based `migrate`, host `tools.seed`, host `tools.mock_oidc` and `docker run --network host` bound to `--host 127.0.0.1 --port $EDITOR_FULL_STACK_PORT`, failing fast with a clear message if host networking is unavailable)
 **And** running `pnpm editor:test:e2e:full-stack` without `FULL_STACK_IMAGE` keeps the fast native `uvicorn` + `vite preview` workflow unchanged
-**And** a thin root script (`pnpm image:verify`) runs build, `verify-image.sh` and `csp.spec.ts` locally without copying `docker run` flags by hand (failing fast if Docker host networking is unavailable).
+**And** a thin root script (`pnpm image:verify`) runs build, `verify-image.sh` and `csp.spec.ts` locally without copying `docker run` flags by hand, binding its production smoke container to `--host 127.0.0.1` on the worktree's slot port (never `0.0.0.0:8080`), deriving `CONTAINER_URL` from that port, verifying its own container is still running before invoking Playwright, and failing fast if Docker host networking is unavailable.
 
-### S4: Trivy image scanning gates image-affecting PRs, runs post-merge/weekly outside `ci-result` and never hides functional failures
+### S4: Trivy image scanning gates image-affecting PRs, runs post-merge/weekly outside `ci-result` and stays fail-closed
 
 **Given** a pull request, manual `ci.yml` run, push to `main` or weekly `dependency-audit.yml` schedule
 **When** GitHub Actions runs
-**Then** `scripts/ci/classify-changes.sh` exposes a fail-closed `image-deps` output (true on `--all`, `Dockerfile`, `.dockerignore`, `.trivyignore.yaml`, `.nvmrc`, workspace/editor/api/api-types manifests and lockfiles, `apps/api/.python-version`, and unclassified root files)
-**And** inside `container-verify`, the Trivy image scan runs only when `github.event_name != 'push'` and `needs.changes.outputs.image-deps != 'false'`, after the browser suites with `if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'push' && needs.changes.outputs.image-deps != 'false' }}` so an upstream OS CVE never masks functional test results or blocks `main`'s GitHub Pages deploy of the Sheets editor
-**And** `.github/workflows/dependency-audit.yml` (push to `main`, Mondays 06:23 UTC, `workflow_dispatch`, outside `ci-result`) builds the production image and runs the same checksum-verified Trivy scan (`--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --ignorefile .trivyignore.yaml`), mirroring `CHO-031` D4 / `ADR-016` for OSV while promotion-time image vulnerability scanning stays with `STY-121`
-**And** both workflows harden Trivy vulnerability DB retrieval against transient registry outages (mirror fallback or cached DB).
+**Then** `scripts/ci/classify-changes.sh` exposes an `image-deps` output defined by exclusion so it fails closed: `image-deps=false` only for `docs/*`, `*.md`, `.agents/*`, `.claude/*`, `apps/public-site/*`, and non-manifest paths under `apps/editor/`, `apps/api/` and `packages/api-types/`; every image-affecting manifest/lockfile (`Dockerfile`, `.dockerignore`, `.trivyignore.yaml`, `.nvmrc`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `apps/editor/package.json`, `packages/api-types/package.json`, `apps/api/pyproject.toml`, `apps/api/uv.lock`, `apps/api/.python-version`) and every path caught by the classifier's default `*)` branch (`.github/workflows/*`, `scripts/ci/*`, `scripts/container/*`, and any other unclassified path) sets `image-deps=true` (and `image-deps=true` implies `full-stack=true`), with `scripts/ci/classify-changes.test.ts` table cases covering `.github/workflows/*.yml`, `scripts/ci/*`, `scripts/container/*`, manifests and source-only paths
+**And** a single shared checksum-verified Trivy script under `scripts/container/` holds the pinned Trivy version, SHA-256, official Aqua DB mirror order (confirming Trivy 0.76.2's default `mirror.gcr.io/aquasec` → `ghcr.io/aquasecurity` fallback and setting Aqua's official mirrors explicitly if needed, never `--skip-db-update` and never a GitHub Actions DB cache) and scan flags (`--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --ignorefile .trivyignore.yaml`)
+**And** inside `container-verify`, the Trivy step runs after the browser suites with `if: ${{ !cancelled() && steps.build.outcome == 'success' && github.event_name != 'push' && needs.changes.outputs.image-deps != 'false' }}` (no `continue-on-error`), held by a `build/ci-workflow.test.ts` invariant asserting `changes` exports `image-deps` and `container-verify`'s Trivy step carries that condition without `continue-on-error`
+**And** `.github/workflows/dependency-audit.yml` (push to `main`, Mondays 06:23 UTC, `workflow_dispatch`, outside `ci-result`) builds the production image and runs that same shared Trivy script, mirroring `CHO-031` D4 / `ADR-016` for OSV while promotion-time blocking image scanning sits in `STY-121` (D5).
 
-### S5: Dependent records and guides stay aligned
+### S5: Dependent records, ADRs, threat model and guides stay aligned
 
-**Given** the consolidated job and containerised full-stack harness
+**Given** the consolidated job, containerised full-stack harness and split Trivy gating
 **When** this chore is delivered
-**Then** `docs/backlog/chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md` is updated to reuse the containerised full-stack harness (shrinking `CHO-069` to `dev`/`pre-prod` trials and header enforcement), `docs/operations/github-pages-deployment.md` is updated for the consolidated CI job graph and Trivy split, `apps/editor/tests/e2e/AGENTS.md` documents CI container execution, the `FULL_STACK_IMAGE` switch and the CSP/Trusted Types fixture, `apps/editor/tests/e2e/container/csp.spec.ts`'s top comment reflects signed-in coverage, and `apps/api/scripts/api.sh`'s header documents `e2e-image`.
+**Then** `ADR-016` (_CHO-070 amendments_) and `ADR-007` (_CHO-070 amendment_) record `dependency-audit.yml`'s Trivy image audit job, `.trivyignore.yaml`'s header reflects the PR + audit + `STY-121` promotion gates, `docs/analysis/identity-threat-model.md` updates `TM-63`'s control text for where image scanning gates (leaving owner-only §7 untouched), and every live doc/comment naming `editor-full-stack-e2e`, `vite preview` in CI or the Trivy step is updated (`docs/operations/github-pages-deployment.md`, `apps/api/README.md`, `apps/editor/README.md`, `apps/editor/tests/e2e/AGENTS.md`, `apps/editor/tests/e2e/container/csp.spec.ts`, `apps/editor/playwright.container.config.ts`, `.github/workflows/dependency-audit.yml`, `scripts/ci/classify-changes.sh` and `apps/api/scripts/api.sh`).
 
 ## Decisions
 
@@ -82,23 +82,30 @@ At commit `4e51d0bc` (GitHub Actions run `47067904017` on `main`):
   `playwright.full-stack.config.ts` while keeping native `uvicorn` + `vite preview` as the
   local default. Over keeping two jobs or running CI full-stack on `vite preview`, because
   `test` mode exercises real static serving, `__Host-`/`Secure` cookies, HSTS, disabled live
-  OpenAPI and CSP while still admitting the loopback mock (`settings.py`).
+  OpenAPI and CSP while still admitting the loopback mock (`settings.py`). Recorded in
+  `CHO-069` D2.
 - **D2** (owner, 2026-12-03, chat grilling Q2, Opus consulted): the full-stack Playwright
   fixture fails tests on both enforced CSP and report-only Trusted Types violations now
-  (ahead of `CHO-069`), so any dependency adding an unsafe DOM sink (`innerHTML`, etc.) turns
-  CI red immediately and generates continuous signed-in evidence for `CHO-069`.
+  (ahead of `CHO-069`), collected in the test process across navigations, so any dependency
+  adding an unsafe DOM sink (`innerHTML`, etc.) turns CI red immediately and generates
+  continuous signed-in evidence for `CHO-069`. Recorded in `CHO-069` D2.
 - **D3** (owner, 2026-12-03, chat grilling Q3, Opus consulted): gate PR Trivy image scans on
-  image-affecting changes (`image-deps` output, `github.event_name != 'push'`, running after
-  browser checks) and move post-merge + weekly full-image Trivy scanning to
+  image-affecting changes (`image-deps` defined by exclusion, `github.event_name != 'push'`,
+  running after browser checks) and move post-merge + weekly full-image Trivy scanning to
   `.github/workflows/dependency-audit.yml` (outside `ci-result`, matching `CHO-031` D4 /
-  `ADR-016` for OSV), with Trivy DB-availability resilience, leaving promotion-time scanning
-  to `STY-121`. Over keeping Trivy blocking `ci-result` on every PR and `main`, because an
+  `ADR-016` for OSV), using Aqua's official DB mirrors only (no GHA cache, no
+  `--skip-db-update`, staying fail-closed), with promotion-time blocking scans recorded in
+  `STY-121` D5. Over keeping Trivy blocking `ci-result` on every PR and `main`, because an
   upstream Debian CVE on `main` otherwise blocks the GitHub Pages deploy of the Sheets
-  editor, which does not ship the image.
+  editor, which does not ship the image. Accepted residual: ephemeral fake-data `dev`
+  (IAP-gated, no real data) has no blocking Trivy gate on `^main$` deploys (`STY-118` D11),
+  so newly disclosed CVEs on `main` are signalled by a red `dependency-audit.yml` run until
+  cleared or blocked at `STY-121` promotion.
 - **D4** (owner, 2026-12-03, chat grilling Q4, Opus consulted): add both
   `apps/api/scripts/api.sh e2e-image <image>` (shared by CI and local `FULL_STACK_IMAGE`
   runs) and a thin root `pnpm image:verify` wrapper (build + `verify-image.sh` +
-  `csp.spec.ts`), requiring Docker host networking and failing fast when unavailable.
+  `csp.spec.ts` bound to `127.0.0.1` on the worktree's slot port with container-liveness
+  check), requiring Docker host networking and failing fast when unavailable.
 
 ## Starting point
 
@@ -117,16 +124,16 @@ At commit `4e51d0bc` (GitHub Actions run `47067904017` on `main`):
     enforces `parse_loopback_http_origin`, so containerised `e2e-image` requires `--network
 host` rather than Docker bridge networking.
   - `build/ci-workflow.test.ts` checks `ci-result`'s `needs` dynamically against all jobs
-    before it and checks **job-level** `if:` conditions on `needs.changes.outputs.*` against
-    `^needs\.changes\.outputs\.[\w-]+ != 'false'$`, so removing `editor-full-stack-e2e` and
-    using a step-level `if:` for Trivy inside `container-verify` fit existing invariants;
-    `scripts/ci/classify-changes.test.ts` holds classifier path coverage.
+    before it and currently checks only job-level `if:` conditions on
+    `needs.changes.outputs.*`; S4 extends it to hold the step-level Trivy condition and
+    `image-deps` export, alongside `scripts/ci/classify-changes.test.ts`.
   - `.github/workflows/dependency-audit.yml` runs on pushes to `main`, Mondays 06:23 UTC
     and `workflow_dispatch` with `permissions: contents: read` outside `ci-result`,
     notifying on failure without blocking merges or deploys (`CHO-031` D4, `ADR-016`
     _CHO-031 amendments_).
-  - `STY-121` owns promotion-time image vulnerability scanning and SBOM attestation checks
-    before `pre-prod` and `prod` deploys.
+  - `STY-121` (D5) owns blocking promotion-time image vulnerability scanning before
+    `pre-prod` and `prod` deploys; `CHO-069` (D2) reuses this chore's containerised
+    full-stack harness.
 
 ## Out of scope
 
@@ -134,6 +141,8 @@ host` rather than Docker bridge networking.
   (well off the 498 s critical path) and Buildx + `type=gha` adds new pinned actions,
   `load: true` plumbing and cache surface. Revisit if the image build exceeds ~60 s or
   enters the critical path after `EPC-028` retires Sheets E2E.
+- **GitHub Actions caching of the Trivy DB or `--skip-db-update`**: opens cache-poisoning
+  and stale-DB bypass paths; stay fail-closed on official Aqua DB mirrors.
 - **Replacing `@playwright/test`'s pinned Chromium** (~9 s once consolidated) with the
   runner's unpinned `/usr/bin/google-chrome` or custom `~/.cache/ms-playwright` plumbing.
 - **Running unit/API/Sheets suites in the production container** or replacing native local

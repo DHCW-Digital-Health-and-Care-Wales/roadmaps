@@ -15,7 +15,11 @@ import type { ReactNode } from "react"
 import { AppProviders, type AppServices } from "@/app/providers"
 import { createAppRouter } from "@/app/router"
 import type { AppInfo } from "@/components/layout/app-info"
-import type { AuthMode, AuthState } from "@/domain/auth/auth-client"
+import type {
+  AuthMode,
+  AuthState,
+  SignInProviders,
+} from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import {
@@ -45,6 +49,8 @@ export interface TestServicesOptions {
   authState?: AuthState
   /** Which mode's auth client the fake stands in for. Defaults to `sheets`. */
   authMode?: AuthMode
+  /** API mode: the sign-in providers the fake's API enables. Defaults to Google alone. */
+  signInProviders?: SignInProviders | undefined
   /** Roadmaps in the in-memory repository; ignored when `repository` is given. */
   roadmaps?: readonly Roadmap[]
   /** Their items, by roadmap id; ignored when `repository` is given. */
@@ -84,6 +90,7 @@ interface TestServices {
 function createTestServices({
   authState,
   authMode,
+  signInProviders,
   roadmaps,
   roadmapItems,
   repository = createInMemoryRoadmapRepository(roadmaps, roadmapItems),
@@ -102,6 +109,7 @@ function createTestServices({
   const heldState = createAppHeldState(queryClient)
   const authClient = createFakeAuthClient(authState, {
     mode: authMode,
+    providers: signInProviders,
     onDisconnect: () => {
       removeAuthScopedQueries(queryClient)
       // API mode lets go of what the tab held for the session (STY-109 D10).

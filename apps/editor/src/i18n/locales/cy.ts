@@ -230,6 +230,11 @@ export const cy = {
         "Wnaeth y mewngofnodi ddim gorffen. Rhowch gynnig arall arni.",
     },
     cancelled: "Cafodd y mewngofnodi ei ganslo cyn iddo orffen.",
+    unavailable: {
+      title: "Doedd dim modd llwytho'r mewngofnodi",
+      description:
+        "Gwiriwch eich cysylltiad â'r rhyngrwyd a rhowch gynnig arall arni. Os yw hyn yn dal i ddigwydd, cysylltwch â thîm cymorth Iechyd a Gofal Digidol Cymru.",
+    },
     backToRoadmaps: "Yn ôl i'r mapiau trywydd",
     backToSignIn: "Yn ôl i fewngofnodi",
     tryDifferentAccount: "Rhoi cynnig ar gyfrif gwahanol",

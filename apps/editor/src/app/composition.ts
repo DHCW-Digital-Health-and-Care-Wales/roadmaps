@@ -32,7 +32,6 @@ import { config as defaultConfig, type AppConfig } from "./config"
 import type { AppServices } from "./providers"
 
 type SheetsConfig = Extract<AppConfig, { dataSource: "sheets" }>
-type ApiConfig = Extract<AppConfig, { dataSource: "api" }>
 
 interface DataSource {
   readonly authClient: AuthClient & { readonly dispose: () => void }
@@ -92,7 +91,6 @@ export function apiRoadmapRepositoryFor(
  * for it, unsent (STY-109 D10).
  */
 function composeApi(
-  config: ApiConfig,
   queryClient: QueryClient,
   heldState: HeldState,
 ): DataSource {
@@ -109,7 +107,6 @@ function composeApi(
   })
   const authClient = createApiAuthClient({
     http,
-    provider: config.authProvider,
     // Data fetched with the session must not outlive it, nor reach another person, and
     // nor must the changes held for it.
     onSignOut: () => {
@@ -140,7 +137,7 @@ export function composeApp(config: AppConfig = defaultConfig): AppServices {
   const heldState = createAppHeldState(queryClient)
   const { authClient, roadmapRepositoryFor } =
     config.dataSource === "api"
-      ? composeApi(config, queryClient, heldState)
+      ? composeApi(queryClient, heldState)
       : composeSheets(config, queryClient)
   invalidateAuthScopedQueriesOnSessionEnd(authClient, queryClient)
   import.meta.hot?.dispose(() => {

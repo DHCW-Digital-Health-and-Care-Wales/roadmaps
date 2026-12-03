@@ -1,14 +1,14 @@
 # EPC-023: Hosting and infrastructure security — the protections that live outside the code
 
 - **Status**: Active — Cloud Build + Cloud Deploy + Terraform chosen over GitHub Actions
-  WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-123`,
-  `STY-118`, `STY-124`–`STY-126` (superseding `STY-119`) and `CHO-069` are `Proposed`;
+  WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-123` is
+  Done; `STY-118`, `STY-124`–`STY-126` (superseding `STY-119`) and `CHO-069` are `Proposed`;
   story-level decisions for placeholder stories `STY-120`–`STY-122` stay open below
-- **Progress**: 1 of 10 terminal (`STY-119` Superseded by `STY-124`–`STY-126`); next
-  selectable: `STY-123` (hard deps `STY-106`, `STY-109` and `STY-117` delivered; `STY-118`
-  waits on `STY-123`, `STY-124` waits on `STY-118`, `STY-125` waits on `STY-118` and
-  `STY-124`, `STY-126` waits on `STY-125`; owner-recorded DHCW cyber security Phase 1
-  sign-off in [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
+- **Progress**: 2 of 10 terminal (`STY-123` Done; `STY-119` Superseded by
+  `STY-124`–`STY-126`); next selectable: `STY-118` (hard deps `STY-106`, `STY-109`,
+  `STY-117` and `STY-123` delivered; `STY-124` waits on `STY-118`, `STY-125` waits on
+  `STY-118` and `STY-124`, `STY-126` waits on `STY-125`; owner-recorded DHCW cyber
+  security Phase 1 sign-off in [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
   §7 gates any hosted API deployment or Google Workspace client, except isolated
   fake-data `dev` (ADR-018 _EPC-023 amendments_), and Phase 2 sign-off gates any hosted
   Entra registration or credential)
@@ -475,7 +475,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 
 | ID      | Story                                                                                                                                                                                                    | Area                                     | Depends on                                 | State        |
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------ | ------------ |
-| STY-123 | [Runtime sign-in provider discovery for the API-mode editor](STY-123-runtime-sign-in-provider-discovery.md)                                                                                              | API + Features/UI + i18n (en + cy) + E2E | `STY-106`, `STY-109`, `STY-117`            |              |
+| STY-123 | [Runtime sign-in provider discovery for the API-mode editor](../_archive/EPC-023-hosting-and-infrastructure-security/STY-123-runtime-sign-in-provider-discovery.md)                                      | API + Features/UI + i18n (en + cy) + E2E | `STY-106`, `STY-109`, `STY-117`            | ✅           |
 | STY-118 | [Production container image and API static serving for editor and public hosts](STY-118-production-container-image-and-api-static-serving.md)                                                            | API + Editor + CI/CD                     | `STY-106`, `STY-109`, `STY-117`, `STY-123` |              |
 | STY-119 | [Terraform foundation and Cloud Build deployment pipeline for the dev environment](../_archive/EPC-023-hosting-and-infrastructure-security/STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md) | Infrastructure + CI/CD + API             | `STY-118`                                  | ✗ Superseded |
 | STY-124 | [`dev` API mode, hosted mock OIDC, IAP-stripping ingress proxy and `dev` tools image](STY-124-dev-api-mode-hosted-mock-oidc-ingress-proxy-and-tools-image.md)                                            | API + CI/CD                              | `STY-118`                                  |              |

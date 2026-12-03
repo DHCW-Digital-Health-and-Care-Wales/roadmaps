@@ -13,10 +13,11 @@ const baseURL = `http://localhost:${String(PORT)}${resolveBasePath(process.env)}
 const ci = Boolean(process.env.CI)
 
 /**
- * API mode's E2E suite (STY-109 D20): the production build with `VITE_DATA_SOURCE=api`
- * and the local mock provider, served by `vite preview` from its own directory, with the
- * API and the provider faked in the browser (`tests/e2e/api/fixtures`). Thin: what jsdom
- * cannot see of API mode's sign-in, shell and session.
+ * API mode's E2E suite (STY-109 D20): the production build with `VITE_DATA_SOURCE=api`,
+ * served by `vite preview` from its own directory, with the API, which enables the local
+ * mock provider (STY-123), and the provider faked in the browser
+ * (`tests/e2e/api/fixtures`). Thin: what jsdom cannot see of API mode's sign-in, shell
+ * and session.
  */
 export default defineConfig({
   testDir: "tests/e2e/api",
@@ -47,7 +48,7 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `VITE_DATA_SOURCE=api VITE_AUTH_PROVIDER=local_mock pnpm build --outDir dist-api && pnpm preview --outDir dist-api --port ${String(PORT)} --strictPort`,
+    command: `VITE_DATA_SOURCE=api pnpm build --outDir dist-api && pnpm preview --outDir dist-api --port ${String(PORT)} --strictPort`,
     url: baseURL,
     reuseExistingServer: !ci,
     timeout: 180_000,

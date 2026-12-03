@@ -176,6 +176,7 @@ describe("API mode's sign-in round trip (STY-109 D7, D11, D14, D16)", () => {
     main().getByRole("button", { name: "Sign in with Google" }).click()
 
     expect(authClient.mode === "api" && authClient.signIn).toHaveBeenCalledWith(
+      "google",
       "/dhcw/families",
     )
   })

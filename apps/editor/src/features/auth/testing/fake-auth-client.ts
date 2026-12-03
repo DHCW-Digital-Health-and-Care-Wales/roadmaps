@@ -5,6 +5,7 @@ import type {
   AuthMode,
   AuthState,
   SheetsAuthClient,
+  SignInProviders,
 } from "@/domain/auth/auth-client"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import {
@@ -27,14 +28,23 @@ interface FakeControls {
   readonly reportUnauthenticated: Mock<() => void>
 }
 
+/** What a fake adds to API mode's client. */
+interface FakeApiControls {
+  /** Moves the fake's sign-in providers to any state and notifies subscribers. */
+  readonly setProviders: (providers: SignInProviders) => void
+}
+
 export type FakeAuthClient =
-  (SheetsAuthClient & FakeControls) | (ApiAuthClient & FakeControls)
+  | (SheetsAuthClient & FakeControls)
+  | (ApiAuthClient & FakeControls & FakeApiControls)
 
 export interface FakeAuthClientOptions {
   /** Called after `disconnect()`, like the real clients' `onDisconnect` and `onSignOut`. */
   onDisconnect?: (() => void) | undefined
   /** Which mode's client it stands in for. Defaults to `sheets`. */
   mode?: AuthMode | undefined
+  /** API mode: the sign-in providers the API enables. Defaults to Google alone. */
+  providers?: SignInProviders | undefined
 }
 
 /**
@@ -45,7 +55,11 @@ export interface FakeAuthClientOptions {
  */
 export function createFakeAuthClient(
   initialState: AuthState = { status: "ready" },
-  { onDisconnect, mode = "sheets" }: FakeAuthClientOptions = {},
+  {
+    onDisconnect,
+    mode = "sheets",
+    providers = { status: "loaded", providers: ["google"] },
+  }: FakeAuthClientOptions = {},
 ): FakeAuthClient {
   const store = createExternalStore(initialState)
   const isConnected = () => store.getSnapshot().status === "connected"
@@ -76,10 +90,14 @@ export function createFakeAuthClient(
   }
   if (mode === "sheets") return { mode, ...controls }
   const settled = () => Promise.resolve()
+  const providersStore = createExternalStore(providers)
   return {
     mode,
-    provider: "google",
     ...controls,
+    getProviders: providersStore.getSnapshot,
+    subscribeProviders: providersStore.subscribe,
+    setProviders: providersStore.setSnapshot,
+    refreshProviders: vi.fn(settled),
     signIn: vi.fn(settled),
     refreshSession: vi.fn(settled),
     extendSession: vi.fn(settled),

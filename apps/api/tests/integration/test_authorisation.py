@@ -328,6 +328,9 @@ class CallSpec:
 CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
     ("GET", "/health"): CallSpec(RoutePolicy(PolicyKind.PUBLIC), lambda _slug: "/health"),
     ("GET", "/ready"): CallSpec(RoutePolicy(PolicyKind.PUBLIC), lambda _slug: "/ready"),
+    ("GET", "/api/v1/auth/providers"): CallSpec(
+        RoutePolicy(PolicyKind.PUBLIC), lambda _slug: "/api/v1/auth/providers"
+    ),
     ("POST", "/api/v1/auth/sign-in"): CallSpec(
         RoutePolicy(PolicyKind.PUBLIC),
         lambda _slug: "/api/v1/auth/sign-in",

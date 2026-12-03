@@ -3,6 +3,9 @@ import type { LocalisedText } from "@/domain/roadmap/localised-text"
 /** Where a person signs in (ADR-018). */
 export type IdentityProvider = "google" | "entra" | "local_mock"
 
+/** A provider the editor can start a sign-in with: Entra is not one yet (ADR-018). */
+export type SignInProvider = Exclude<IdentityProvider, "entra">
+
 /** What a role lets a member do in a tenant (ADR-019). */
 type Permission =
   | "roadmaps:create"

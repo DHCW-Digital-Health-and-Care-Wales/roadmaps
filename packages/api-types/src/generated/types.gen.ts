@@ -5,6 +5,16 @@ export type ClientOptions = {
 };
 
 /**
+ * AuthProvidersResponse
+ */
+export type AuthProvidersResponse = {
+    /**
+     * Providers
+     */
+    providers: Array<OidcProviderId>;
+};
+
+/**
  * ErrorCode
  */
 export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
@@ -345,6 +355,22 @@ export type ExtendSessionApiV1AuthExtendPostResponses = {
 };
 
 export type ExtendSessionApiV1AuthExtendPostResponse = ExtendSessionApiV1AuthExtendPostResponses[keyof ExtendSessionApiV1AuthExtendPostResponses];
+
+export type ListAuthProvidersApiV1AuthProvidersGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/providers';
+};
+
+export type ListAuthProvidersApiV1AuthProvidersGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuthProvidersResponse;
+};
+
+export type ListAuthProvidersApiV1AuthProvidersGetResponse = ListAuthProvidersApiV1AuthProvidersGetResponses[keyof ListAuthProvidersApiV1AuthProvidersGetResponses];
 
 export type SignInStartApiV1AuthSignInPostData = {
     body: SignInStartRequest;

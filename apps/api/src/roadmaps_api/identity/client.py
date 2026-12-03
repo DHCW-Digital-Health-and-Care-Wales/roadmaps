@@ -152,6 +152,10 @@ class OidcClient:
     def get_provider(self, provider: OidcProviderId) -> ProviderConfig | None:
         return self._providers.get(provider)
 
+    def enabled_providers(self) -> list[OidcProviderId]:
+        """The enabled providers' IDs, in `build_provider_configs`' order (STY-123 D2)."""
+        return list(self._providers)
+
     def _require_provider(self, provider: OidcProviderId) -> ProviderConfig:
         config = self._providers.get(provider)
         if config is None:

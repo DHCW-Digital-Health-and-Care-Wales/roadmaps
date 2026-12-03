@@ -1,4 +1,7 @@
-"""OIDC sign-in, callback, `/me`, extend, sign-out and sign-out-all routes (S1-S3, D9-D13)."""
+"""OIDC providers, sign-in, callback, `/me`, extend, sign-out and sign-out-all routes.
+
+STY-106 S1-S3, D9-D13; the providers route, STY-123.
+"""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -21,6 +24,10 @@ from roadmaps_api.services.sessions import SessionSvc
 from roadmaps_api.wire import ApiRequestModel, ApiResponseModel, LocalisedTextResponse, localised
 
 router = APIRouter(route_class=PolicyAPIRoute)
+
+
+class AuthProvidersResponse(ApiResponseModel):
+    providers: list[OidcProviderId]
 
 
 class SignInStartRequest(ApiRequestModel):
@@ -156,6 +163,12 @@ def _write_transaction_cookie(
 
 def _clear_session_cookie(request: Request, response: Response) -> None:
     _write_session_cookie(request, response, "", max_age=0)
+
+
+@router.get("/auth/providers", dependencies=[public()])
+def list_auth_providers(auth: AuthSvc) -> AuthProvidersResponse:
+    """The enabled providers' IDs, never their addresses or clients (STY-123 D2)."""
+    return AuthProvidersResponse(providers=auth.enabled_providers())
 
 
 @router.post("/auth/sign-in", dependencies=[public()])

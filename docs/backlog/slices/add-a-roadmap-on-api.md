@@ -51,16 +51,16 @@ editor wiring follows
 [EPC-027's delivery notes](../EPC-027-editor-roadmap-editing-on-the-api/delivery-notes.md)
 and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
-| Step | Epic                                                              | Story  | Scope to cover when grilled                                                                                                                                                                                                                                            |
-| ---- | ----------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | To add | `snapshots` table under forced RLS and commit-built `'lists'` and `'roadmap'` JSONB snapshots in `roadmaps_history_definer` sign-off routines (clearing `ADR-015`'s pre-snapshot write bound), plus `roadmap_assignments` schema and `'access'` change-set triggers    |
-| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | To add | `GET /api/v1/tenants/{tenantSlug}/families` and `/categories` (`tenant_member()`), `POST /api/v1/tenants/{tenantSlug}/roadmaps` (`tenant_permission(Permission.ROADMAPS_CREATE)`, idempotent `'roadmap'` change set, creator auto-assignment, error codes) and OpenAPI |
-| 3    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | To add | Wire `ApiRoadmapRepository.listFamilies`, `listCategories` and `addRoadmap` (`zod/mini` + `NewRoadmapOutcome`), key `WriteHoldProvider` and `PendingChangesStore` by tenant, gate "Add a roadmap" on `roadmaps:create`, update `FakeApi` and add full-stack E2E        |
+| Step | Epic                                                              | Story  | Scope to cover when grilled                                                                                                                                                                                                                                                                     |
+| ---- | ----------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | To add | `snapshots` table under forced RLS and commit-built `'lists'` and `'roadmap'` JSONB snapshots in `roadmaps_history_definer` sign-off routines (clearing `ADR-015`'s pre-snapshot write bound), plus `roadmap_assignments` schema and `'access'` change-set triggers                             |
+| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | To add | `GET /api/v1/tenants/{tenantSlug}/families` and `/categories` (`tenant_member()`), `POST /api/v1/tenants/{tenantSlug}/roadmaps` (`tenant_permission(Permission.ROADMAPS_CREATE)`, idempotent `'roadmap'` change set, auto-assigning a creator holding `roadmaps:edit`, error codes) and OpenAPI |
+| 3    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | To add | Wire `ApiRoadmapRepository.listFamilies`, `listCategories` and `addRoadmap` (`zod/mini` + `NewRoadmapOutcome`), key `WriteHoldProvider` and `PendingChangesStore` by tenant, gate "Add a roadmap" on `roadmaps:create`, update `FakeApi` and add full-stack E2E                                 |
 
 ## Bypassed by this slice
 
-- **Epic-order bypass (proposed — accepted by the owner when grilling this slice)**: skips
-  remaining `EPC-024` work
+- **Epic-order bypass (proposed — requires owner acceptance when grilling this slice)**:
+  skips remaining `EPC-024` work
   ([STY-104](../EPC-024-tenancy-sign-in-and-optional-api-mode/STY-104-platform-operator-cli-for-tenants-bootstrap-invitations-and-person-control.md))
   and all of [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) (`STY-094`,
   `STY-110`–`STY-114`) ahead of `EPC-026` and `EPC-027`'s stated epic sequencing. None are
@@ -80,8 +80,12 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
   and [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) for this slice
   (recorded in `## Bypassed by this slice` once accepted).
 - Steps 1–2 (`roadmap_assignments` and change-set kind): whether to land minimal
-  `roadmap_assignments` and creator auto-assignment (`ADR-019` Option 5 / `ADR-015` Option 17) in this slice or defer assignments via an interim `ADR-019` note, and whether roadmap
-  creation uses change-set kind `'save'` or adds a `'create'` kind (`STY-116` D8).
+  `roadmap_assignments` and auto-assigning a creator who holds `roadmaps:edit` (not an
+  `Admin`; `ADR-019` _The catalogue and the shipped roles_ `roadmaps:create` row and
+  `ADR-015` Option 17) in this slice or defer assignments via an interim `ADR-019` note; and
+  whether roadmap creation uses change-set kind `'save'` (amending `ADR-015` to exempt
+  initial creation from Option 28's scratch-only save rule) or adds `'create'` (widening
+  `ADR-015` _History_, `change_sets`'s `kind` `CHECK` constraint and `STY-116` D8).
 - Steps 2–3 (family/category reads and `/families` page): whether to include read-only
   `families`/`categories` `GET` routes and `listFamilies`/`listCategories` wiring here (so a
   new roadmap can choose a family and category, replacing the product families row in
@@ -89,6 +93,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
   new roadmaps start ungrouped.
 - Step 3 (post-add destination and Viewer gating): whether adding a roadmap in API mode
   keeps `STY-041`'s navigation to `/#/$tenantSlug/roadmaps/$slug` (showing the unpublished
-  notice while also appearing on `/#/$tenantSlug/` and in the navigation) or stays on
+  notice above an items area that still says "Not available yet" until items are wired per
+  `STY-117` D3, while also appearing on `/#/$tenantSlug/` and in the navigation) or stays on
   `/#/$tenantSlug/`, and whether `roadmaps:create` button gating (`STY-117` D2) lands here
   or with the broader Viewer read-only story.

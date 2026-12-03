@@ -1,12 +1,12 @@
 # CHO-072: A pull request that changes only the root package's tests runs no app's jobs
 
-- **Status**: Proposed — from STY-125's retrospective; needs the owner's word on amending
-  ADR-007's list of paths that skip app jobs
+- **Status**: Proposed — from STY-125's retrospective; amends ADR-007's list of paths that
+  skip app jobs in place, as CHO-062 did
 - **Type**: Chore
 - **Area**: CI/CD
 - **Epic**: standalone
 - **Depends on**: none
-- **Binding ADRs**: ADR-007
+- **Binding ADRs**: ADR-007, ADR-016
 - **Suggested model**: Haiku — one case in `scripts/ci/classify-changes.sh`, its test and
   the two documents that list the skipping paths
 - **Delivered**: _(add on delivery)_
@@ -27,11 +27,11 @@ ADR-007's list of skipping paths amended to match.
 
 At `c86c2b83` (`main`), over its last 200 commits (from 2026-11-20):
 
-| Area                                | Measurement                                                                                                                                                                                                                                                      | Verdict                                                    |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Commits touching `build/`           | 17; in 2 of them every other changed file was documentation or the agents' configuration                                                                                                                                                                         | Those 2 ran every app's jobs that a classifier case skips  |
-| STY-125's last pushed head (PR 413) | Its full local gate took 13 m 29 s across 28 steps, every app's E2E included; its round-2 diff changed only `infra/`, documentation and `build/infra-step-images.test.ts`, and without `build/` its gate is the root checks and `infra/ci/verify.sh` (about 2 m) | Recurs whenever a delivery adds or edits a repository test |
-| Readers of root `build/`            | `tsconfig.json`'s `include` and `vitest.config.ts`'s `test.include` at the root; no app or package imports it                                                                                                                                                    | Safe to place                                              |
+| Area                      | Measurement                                                                                                                                                                                                                                                                                                                                                                                                                     | Verdict                                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Commits touching `build/` | 17; in 2 of them every other changed file was documentation or the agents' configuration                                                                                                                                                                                                                                                                                                                                        | Those 2 ran every app's jobs that a classifier case skips                                                     |
+| STY-125, PR 413           | Its full local gate on `b0ed7115` took 13 m 29 s across 28 steps, every app's E2E included. Its round-2 diff changed only `infra/`, documentation and `build/infra-step-images.test.ts`, but the branch as a whole also changes the CI workflow and scripts, so this chore would not have shortened that gate. A pull request changing only `build/` and documentation would run the root checks alone, about 90 s on this host | Recurs whenever a pull request adds or edits a repository test and nothing outside `build/` and documentation |
+| Readers of root `build/`  | `tsconfig.json`'s `include` and `vitest.config.ts`'s `test.include` at the root; no app or package imports it                                                                                                                                                                                                                                                                                                                   | Safe to place                                                                                                 |
 
 ## Acceptance criteria
 

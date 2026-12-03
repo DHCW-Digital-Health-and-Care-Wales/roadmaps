@@ -1,7 +1,8 @@
 # CHO-073: No Cloud Build config puts a substitution into shell text
 
-- **Status**: Proposed — from STY-125's retrospective; select after STY-125 and before
-  STY-121 adds the `pre-prod` and `prod` promotion configs
+- **Status**: Needs grilling — from STY-125's retrospective: a standing guard for a slip
+  seen once, which that delivery's review caught; worth it before STY-121 adds the
+  promotion configs that run against real data?
 - **Type**: Chore
 - **Area**: Infrastructure + CI/CD
 - **Epic**: standalone (guards EPC-023's Cloud Build configs)
@@ -34,12 +35,16 @@ caught that finding before review, and STY-121 adds the next configs.
 
 ## Acceptance criteria
 
-### S1: A user substitution in a shell step's script fails the repository's tests
+### S1: A user substitution in a shell's script text fails the repository's tests
 
-**Given** a Cloud Build config under `infra/` with a step whose entrypoint is `bash` or `sh`
-**When** an argument of that step holds `$_NAME` or `${_NAME}`
+**Given** a Cloud Build config under `infra/` with a step that runs a shell script given as
+text: its entrypoint is `bash`, `sh` or a path ending in either, with `-c` and the script
+as the argument after it; or it has no entrypoint and its arguments start with such a
+shell and `-c`
+**When** that script argument holds `$_NAME` or `${_NAME}`
 **Then** the repository's tests fail, naming the config and the step
-**And** a substitution in the step's `env`, or in a step whose entrypoint is not a shell,
-passes.
+**And** a substitution in the step's `env`, in an argument after the script (which the
+shell receives as `$1`), in a step running a script file (`bash scripts/x.sh $_NAME`),
+or in a step whose entrypoint is not a shell, passes.
 
 ## Decisions

@@ -43,8 +43,7 @@ as the argument after it; or it has no entrypoint and its arguments start with s
 shell and `-c`
 **When** that script argument holds `$_NAME` or `${_NAME}`
 **Then** the repository's tests fail, naming the config and the step
-**And** a substitution in the step's `env`, in an argument after the script (which the
-shell receives as `$1`), in a step running a script file (`bash scripts/x.sh $_NAME`),
+**And** a substitution in the step's `env`, in an argument after the script (which the shell receives as a positional parameter, not as script text), in a step running a script file (`bash scripts/x.sh $_NAME`),
 or in a step whose entrypoint is not a shell, passes.
 
 ## Decisions

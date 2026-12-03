@@ -7,8 +7,8 @@
 - **Progress**: 2 of 10 terminal (`STY-123` Done; `STY-119` Superseded by
   `STY-124`–`STY-126`); next selectable: `STY-118` (hard deps `STY-106`, `STY-109`,
   `STY-117` and `STY-123` delivered; `STY-124` waits on `STY-118`, `STY-125` waits on
-  `STY-118` and `STY-124`, `STY-126` waits on `STY-125`; owner-recorded DHCW cyber security Phase 1
-  sign-off in [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
+  `STY-118` and `STY-124`, `STY-126` waits on `STY-125`; owner-recorded DHCW cyber
+  security Phase 1 sign-off in [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
   §7 gates any hosted API deployment or Google Workspace client, except isolated
   fake-data `dev` (ADR-018 _EPC-023 amendments_), and Phase 2 sign-off gates any hosted
   Entra registration or credential)

@@ -5,7 +5,7 @@
 - **Type**: Feature + Docs
 - **Area**: API + CI/CD
 - **Epic**: EPC-023-hosting-and-infrastructure-security
-- **Depends on**: [STY-118](STY-118-production-container-image-and-api-static-serving.md) (hard)
+- **Depends on**: [STY-118](../_archive/EPC-023-hosting-and-infrastructure-security/STY-118-production-container-image-and-api-static-serving.md) (hard)
 - **Binding ADRs**: ADR-018 §EPC-023 amendments, ADR-017 §EPC-023 amendments, ADR-015,
   ADR-020
 - **Suggested model**: Opus — `dev`-only mock OIDC boundary, discovery origin pinning,

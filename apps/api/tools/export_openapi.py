@@ -13,11 +13,11 @@ from pathlib import Path
 from typing import Any, Final
 
 from roadmaps_api.app import create_app
-from roadmaps_api.settings import Environment, Settings
+from roadmaps_api.settings import EditorSettings, Environment
 
 DOCUMENT: Final = Path(__file__).parent.parent / "openapi.json"
 # Nothing connects to the database or answers a host, so both are placeholders.
-SETTINGS: Final = Settings(
+SETTINGS: Final = EditorSettings(
     environment=Environment.PRODUCTION,
     database_url="postgresql+psycopg://openapi@database.invalid/openapi",
     allowed_hosts=("openapi.invalid",),

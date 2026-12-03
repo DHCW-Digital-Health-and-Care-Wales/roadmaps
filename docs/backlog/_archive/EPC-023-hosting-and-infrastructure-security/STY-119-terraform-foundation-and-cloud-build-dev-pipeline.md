@@ -6,7 +6,7 @@
 - **Area**: Infrastructure + CI/CD + API
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
-  [STY-118](../../EPC-023-hosting-and-infrastructure-security/STY-118-production-container-image-and-api-static-serving.md)
+  [STY-118](STY-118-production-container-image-and-api-static-serving.md)
   (hard)
 - **Binding ADRs**: ADR-021, ADR-018 §EPC-023 amendments, ADR-017 §EPC-023 amendments,
   ADR-015, ADR-019 §Platform operators, ADR-020

@@ -20,7 +20,8 @@ changes ──┤                            │
           ├──► site-verify ────────────┤   the public site: typecheck · lint · test · build (example data)
           ├──► site-e2e ───────────────┤   the public site's Playwright, in the same image
           ├──► site-lighthouse ────────┤   the public site's Lighthouse budgets
-          └──► api-verify ─────────────┤   the API: lint · typecheck · OpenAPI drift · tests against PostgreSQL
+          ├──► api-verify ─────────────┤   the API: lint · typecheck · OpenAPI drift · tests against PostgreSQL
+          └──► container-verify ───────┤   the production image: its proof · Trivy · migrations from it · the editor's CSP in Playwright
                                        ▼
                                    ci-result ──► deploy   (push to main only: deploy-pages → github-pages environment)
 ```
@@ -31,7 +32,8 @@ changes ──┤                            │
   manual run runs them.
   `editor-full-stack-e2e` runs when the editor's or the API's would, since it runs the
   editor's API-mode build against the API, PostgreSQL in Docker Compose and the local
-  mock provider.
+  mock provider. `container-verify` runs on the same `full-stack` output, since the
+  production image holds both (STY-118).
 - `repository` runs on every run, whatever changed.
 - `dependency-review` runs on every pull request, and on a manual run against `main`,
   and fails when it adds or changes a dependency, development ones included, to a

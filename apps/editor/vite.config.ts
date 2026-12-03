@@ -49,6 +49,9 @@ export default defineConfig({
   },
   preview: { port: ports.preview, strictPort: true },
   build: {
+    // Every asset a file of its own, never a `data:` URI, so the CSP the API serves the
+    // editor with holds `img-src 'self'` and `font-src 'self'` (STY-118 D6).
+    assetsInlineLimit: 0,
     // Long-lived chunks: app code changes on every deploy, React and the other
     // dependencies only when upgraded, so returning visitors re-download only the app.
     rolldownOptions: {

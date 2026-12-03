@@ -6,6 +6,7 @@ person-assertion (D5) and fixed evaluation order before DB-backed tenant resolut
 """
 
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import cast
 from uuid import UUID
 
@@ -15,7 +16,8 @@ from fastapi.responses import PlainTextResponse
 from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 from starlette.datastructures import Headers
-from starlette.routing import BaseRoute, Route
+from starlette.routing import BaseRoute, Mount, Route
+from starlette.staticfiles import StaticFiles
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import (
@@ -49,6 +51,7 @@ from tests.support import (
     TEST_EDITOR_ORIGIN,
     make_principal,
     make_settings,
+    write_editor_files,
 )
 
 PERSON_A = UUID("01950000-0000-7000-8000-000000000001")
@@ -397,6 +400,111 @@ def test_verify_app_routes_refuses_every_illicit_route(
     app = create_app(make_settings())
     try:
         tamper(app)
+        with pytest.raises(RoutePolicyError):
+            verify_app_routes(app)
+    finally:
+        app.state.engine.dispose()
+
+
+# STY-118 (ADR-019 _STY-118 amendments_): with a static editor directory, the exact
+# static routes and one reviewed `/assets` mount are admitted, and nothing more.
+
+
+def _static_route(path: str) -> Route:
+    return Route(path, lambda _req: PlainTextResponse("x"), methods=["GET"])
+
+
+def _assets_mount(app: FastAPI) -> Mount:
+    [mount] = [route for route in app.router.routes if isinstance(route, Mount)]
+    return mount
+
+
+def _replace_assets(app: FastAPI, mount: Mount) -> None:
+    routes = app.router.routes
+    routes[routes.index(_assets_mount(app))] = mount
+
+
+def _assets_dir(app: FastAPI) -> Path:
+    return cast("Path", app.state.static_dir) / "assets"
+
+
+class _OwnStaticFiles(StaticFiles):
+    pass
+
+
+ILLICIT_STATIC: dict[str, Callable[[FastAPI], None]] = {
+    "a static route for /index.html": lambda app: app.router.routes.append(
+        _static_route("/index.html")
+    ),
+    "a POST to a static path": lambda app: app.router.routes.append(
+        Route("/", lambda _req: PlainTextResponse("x"), methods=["POST"])
+    ),
+    "a second /assets mount": lambda app: app.router.routes.append(
+        Mount("/assets", StaticFiles(directory=_assets_dir(app)))
+    ),
+    "a StaticFiles mount at another path": lambda app: _replace_assets(
+        app, Mount("/static", StaticFiles(directory=_assets_dir(app)))
+    ),
+    "a StaticFiles mount at the root": lambda app: _replace_assets(
+        app, Mount("/", StaticFiles(directory=_assets_dir(app)))
+    ),
+    "an /assets mount serving html": lambda app: _replace_assets(
+        app, Mount("/assets", StaticFiles(directory=_assets_dir(app), html=True))
+    ),
+    "an /assets mount following symlinks": lambda app: _replace_assets(
+        app, Mount("/assets", StaticFiles(directory=_assets_dir(app), follow_symlink=True))
+    ),
+    "an /assets mount serving packages": lambda app: _replace_assets(
+        app,
+        Mount("/assets", StaticFiles(directory=_assets_dir(app), packages=[("roadmaps_api", ".")])),
+    ),
+    "an /assets mount of another directory": lambda app: _replace_assets(
+        app, Mount("/assets", StaticFiles(directory=_assets_dir(app).parent))
+    ),
+    "an /assets mount of a StaticFiles subclass": lambda app: _replace_assets(
+        app, Mount("/assets", _OwnStaticFiles(directory=_assets_dir(app)))
+    ),
+    "an /assets mount of another app": lambda app: _replace_assets(
+        app, Mount("/assets", FastAPI())
+    ),
+    "an /assets mount with routes": lambda app: _replace_assets(
+        app, Mount("/assets", routes=[_static_route("/x")])
+    ),
+}
+
+
+@pytest.mark.parametrize("tamper", ILLICIT_STATIC.values(), ids=ILLICIT_STATIC)
+def test_verify_app_routes_refuses_every_illicit_static_route(
+    tamper: Callable[[FastAPI], None], tmp_path: Path
+) -> None:
+    app = create_app(make_settings(), static_dir=write_editor_files(tmp_path))
+    try:
+        verify_app_routes(app)
+        tamper(app)
+        with pytest.raises(RoutePolicyError):
+            verify_app_routes(app)
+    finally:
+        app.state.engine.dispose()
+
+
+WITHOUT_STATIC_DIR: dict[str, Callable[[FastAPI, Path], None]] = {
+    "the document route": lambda app, _dir: app.router.routes.append(_static_route("/")),
+    "the theme script route": lambda app, _dir: app.router.routes.append(
+        _static_route("/theme-init.js")
+    ),
+    "the /assets mount": lambda app, directory: app.router.routes.append(
+        Mount("/assets", StaticFiles(directory=directory / "assets"))
+    ),
+}
+
+
+@pytest.mark.parametrize("tamper", WITHOUT_STATIC_DIR.values(), ids=WITHOUT_STATIC_DIR)
+def test_without_a_static_directory_no_static_route_is_admitted(
+    tamper: Callable[[FastAPI, Path], None], tmp_path: Path
+) -> None:
+    app = create_app(make_settings())
+    try:
+        tamper(app, write_editor_files(tmp_path))
         with pytest.raises(RoutePolicyError):
             verify_app_routes(app)
     finally:

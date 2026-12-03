@@ -14,6 +14,7 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
+from pathlib import Path
 from typing import Annotated, Any, Final, override
 from uuid import UUID
 
@@ -38,7 +39,13 @@ from starlette.exceptions import HTTPException  # noqa: TID251
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import AuthenticatedPrincipal, PolicyAPIRoute, public
-from roadmaps_api.settings import Environment, Settings, load_settings
+from roadmaps_api.settings import (
+    EditorSettings,
+    Environment,
+    PublicSettings,
+    Settings,
+    load_settings,
+)
 from roadmaps_api.wire import ApiRequestModel
 from tools.mock_oidc.app import create_mock_oidc_app
 
@@ -49,15 +56,30 @@ SAME_ORIGIN_JSON_HEADERS: Final = {
     "Sec-Fetch-Site": "same-origin",
     "Content-Type": "application/json",
 }
-# ADR-020's headers on every response, beside which none may be a CORS header.
+# ADR-020's headers on every response the API answers itself (its _STY-118 amendments'
+# API tier), beside which none may be a CORS header. HSTS is left out only on local
+# plain-HTTP loopback.
 RESPONSE_HEADERS: Final = {
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
     "cross-origin-resource-policy": "same-origin",
+    "referrer-policy": "no-referrer",
+    "strict-transport-security": "max-age=31536000",
 }
 # A port where nothing listens: the database is down.
 DOWN_DATABASE_URL: Final = "postgresql+psycopg://roadmaps:roadmaps@127.0.0.1:1/roadmaps"
+# Production's settings for the editor on `localhost`, as a server test or the factory
+# reads them from the environment.
+SERVER_ENVIRONMENT: Final = {
+    "ROADMAPS_ENV": "production",
+    "ROADMAPS_DATABASE_URL": DOWN_DATABASE_URL,
+    "ROADMAPS_ALLOWED_HOSTS": "127.0.0.1,localhost",
+    "ROADMAPS_EDITOR_ORIGIN": "https://localhost",
+    "ROADMAPS_GOOGLE_CLIENT_ID": "test-google-client-id",
+    "ROADMAPS_GOOGLE_CLIENT_SECRET": "test-google-client-secret",
+    "ROADMAPS_GOOGLE_ALLOWED_HD": "wales.nhs.uk",
+}
 PLANTED: Final = "PLANTED-VALUE-7f3a"
 
 # Applies the API's log configuration for the settings (`configure_logging` in conftest).
@@ -277,14 +299,43 @@ def make_settings(
     editor_origin: str = TEST_EDITOR_ORIGIN,
     *,
     local_mock_oidc_url: str | None = None,
-) -> Settings:
-    return Settings(
+) -> EditorSettings:
+    return EditorSettings(
         environment=environment,
         database_url=url,
         allowed_hosts=hosts,
         editor_origin=editor_origin,
         local_mock_oidc_url=local_mock_oidc_url,
     )
+
+
+def make_public_settings(
+    environment: Environment = Environment.TEST, hosts: tuple[str, ...] = (TEST_HOST,)
+) -> PublicSettings:
+    return PublicSettings(
+        environment=environment, database_url=DOWN_DATABASE_URL, allowed_hosts=hosts
+    )
+
+
+def load_editor_settings(environ: dict[str, str] | None = None) -> EditorSettings:
+    """`load_settings` for a test of the editor mode's own settings."""
+    settings = load_settings(environ)
+    assert isinstance(settings, EditorSettings)
+    return settings
+
+
+def write_editor_files(directory: Path) -> Path:
+    """A built editor's files, as the image holds them, in `directory`."""
+    (directory / "assets").mkdir(parents=True)
+    (directory / "index.html").write_text(
+        '<!doctype html><script src="/theme-init.js"></script>'
+        '<script type="module" src="/assets/index-abc123.js"></script>'
+    )
+    (directory / "favicon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    (directory / "theme-init.js").write_text("document.documentElement;\n")
+    (directory / "assets" / "index-abc123.js").write_text("export {};\n")
+    (directory / "assets" / "index-abc123.css").write_text("body{}\n")
+    return directory
 
 
 class Echo(ApiRequestModel):

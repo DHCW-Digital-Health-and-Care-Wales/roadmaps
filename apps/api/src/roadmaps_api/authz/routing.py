@@ -1,12 +1,14 @@
 """Fail-closed `PolicyAPIRoute` and default-deny startup route verification (ADR-019, D6, D10)."""
 
 from collections.abc import Callable, Coroutine
+from pathlib import Path
 from typing import Any, Final, override
 
 from fastapi import FastAPI, Request, Response
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute, RouteContext, iter_route_contexts
-from starlette.routing import Route
+from starlette.routing import BaseRoute, Mount, Route
+from starlette.staticfiles import StaticFiles
 
 from roadmaps_api.authz.guards import SAFE_METHODS, enforce_json_media_type, enforce_same_origin
 from roadmaps_api.authz.policies import POLICY_ATTR, PolicyKind, RoutePolicy, RoutePolicyError
@@ -30,6 +32,16 @@ LOCAL_OPENAPI_ROUTES: Final[frozenset[tuple[str, str]]] = frozenset(
         ("HEAD", "/api/v1/openapi.json"),
     }
 )
+
+# Reviewed allow-list of the editor's static routes, active only when `create_app` serves
+# a static editor directory in editor mode (ADR-019 _STY-118 amendments_). Kept apart
+# from `PUBLIC_ROUTES`, which hold in every mode.
+STATIC_ROUTES: Final[frozenset[tuple[str, str]]] = frozenset(
+    (method, path) for method in ("GET", "HEAD") for path in ("/", "/favicon.svg", "/theme-init.js")
+)
+# The one mount admitted, under the same condition: the built editor's hashed files, by
+# its effective path format (a mount's `/{path}` tail included).
+ASSETS_MOUNT_PATH_FORMAT: Final = "/assets/{path}"
 
 _MISSING: Final = object()
 
@@ -109,8 +121,25 @@ def _verify_policy_route(ctx: RouteContext, methods: set[str] | None, path_forma
         raise RoutePolicyError(msg)
 
 
+def _verify_assets_mount(route: BaseRoute, path_format: str, static_dir: Path | None) -> None:
+    """Admits only the reviewed `/assets` `StaticFiles` mount (ADR-019 _STY-118_)."""
+    app = getattr(route, "app", None)
+    if (
+        static_dir is None
+        or path_format != ASSETS_MOUNT_PATH_FORMAT
+        or type(app) is not StaticFiles
+        or app.html
+        or app.follow_symlink
+        or app.packages is not None
+        or [Path(directory) for directory in app.all_directories] != [static_dir / "assets"]
+        or getattr(route, "routes", None)
+    ):
+        msg = f"Mount at {path_format!r} is not the reviewed /assets StaticFiles mount"
+        raise RoutePolicyError(msg)
+
+
 def verify_app_routes(app: FastAPI) -> None:
-    """Default-deny startup verification of every route on `app` (STY-105 D10).
+    """Default-deny startup verification of every route on `app` (STY-105 D10, STY-118 D4).
 
     Admits only:
     1. A `PolicyAPIRoute` with non-empty methods within `ALLOWED_METHODS`, one valid
@@ -118,14 +147,22 @@ def verify_app_routes(app: FastAPI) -> None:
        include-time dependency running ahead of it), `{tenantSlug}` on tenant policies,
        and `PUBLIC_ROUTES` membership for `public()` routes.
     2. A plain Starlette `Route` with a non-`None`, non-empty method set whose every
-       `(method, path)` is in the active public allow-list (local `/api/v1/openapi.json`
-       only when `serves_live_openapi` is enabled).
+       `(method, path)` is in the active allow-list: `PUBLIC_ROUTES`, local
+       `/api/v1/openapi.json` only when `serves_live_openapi` is enabled, and
+       `STATIC_ROUTES` only when the app serves a static editor directory
+       (`app.state.static_dir`).
+    3. With that directory, one `Mount` at `/assets` of a plain `StaticFiles` serving
+       exactly its `assets/`, with no index page, symlink or package.
 
-    Every other route (`Mount`, `Host`, `WebSocketRoute`, plain `APIRoute`, unknown classes)
-    and any low-priority `frontend()` route is refused.
+    Every other route (any other `Mount`, `Host`, `WebSocketRoute`, plain `APIRoute`,
+    unknown classes) and any low-priority `frontend()` route is refused.
     """
     serves_live_openapi = bool(getattr(app.state, "serves_live_openapi", False))
+    static_dir: Path | None = getattr(app.state, "static_dir", None)
     allowed_public = PUBLIC_ROUTES | LOCAL_OPENAPI_ROUTES if serves_live_openapi else PUBLIC_ROUTES
+    if static_dir is not None:
+        allowed_public |= STATIC_ROUTES
+    mounts = 0
 
     if any(True for _ in app.router._iter_low_priority_routes()):  # noqa: SLF001 - D10
         msg = "Low-priority frontend routes are not permitted"
@@ -144,6 +181,12 @@ def verify_app_routes(app: FastAPI) -> None:
             ):
                 msg = f"Plain Starlette Route {path_format!r} is not in the public allow-list"
                 raise RoutePolicyError(msg)
+        elif type(original) is Mount:
+            mounts += 1
+            if mounts > 1:
+                msg = "Only one /assets mount is permitted"
+                raise RoutePolicyError(msg)
+            _verify_assets_mount(original, path_format, static_dir)
         else:
             msg = f"Disallowed route class {type(original).__name__} at {path_format!r}"
             raise RoutePolicyError(msg)

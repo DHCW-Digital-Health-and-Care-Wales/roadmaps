@@ -2,7 +2,8 @@
 
 - Status: Accepted; the _Visual direction_ bullet is superseded by ADR-010, and the rest
   stands
-- Date: 2026-11-10 (amended in STY-017: no toasts)
+- Date: 2026-11-10 (amended in STY-017: no toasts; in STY-118: the no-flash theme script
+  is a file, not inline, per STY-118 D6)
 
 ## Decision
 
@@ -17,8 +18,10 @@
   while it is hovered or focused. The rule for copy is the copywriter skill's "Page
   notice" pattern.
 - Theme: light by default; a small `ThemeProvider` toggles the `dark` class on
-  `<html>`, persists the preference (non-sensitive) in `localStorage`, and an inline
-  script in `apps/editor/index.html` avoids a flash of the wrong theme.
+  `<html>`, persists the preference (non-sensitive) in `localStorage`, and a blocking
+  script, `apps/editor/public/theme-init.js`, which `apps/editor/index.html` loads first,
+  avoids a flash of the wrong theme (a file, not inline, so the CSP allows no inline
+  script: STY-118 D6).
 - Visual direction (superseded by ADR-010): clean SaaS, neutral palette, a single restrained accent, subtle
   borders, visible focus rings, responsive grid, minimal animation (respect
   `prefers-reduced-motion`).

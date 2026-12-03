@@ -43,7 +43,7 @@ from roadmaps_api.identity.jwks import (
     JwksCache,
 )
 from roadmaps_api.identity.providers import GOOGLE_DISCOVERY_URL
-from roadmaps_api.settings import Environment, Settings, SettingsError
+from roadmaps_api.settings import EditorSettings, Environment, SettingsError
 from tests.support import RecordingAdapter
 
 GOOGLE_CLIENT_ID = "google-client-123"
@@ -62,8 +62,8 @@ def _json_response(payload: dict[str, Any], status: int = 200) -> tuple[int, dic
     return status, {"Content-Type": "application/json"}, json.dumps(payload).encode("utf-8")
 
 
-def _google_settings() -> Settings:
-    return Settings(
+def _google_settings() -> EditorSettings:
+    return EditorSettings(
         environment=Environment.TEST,
         database_url="postgresql+psycopg://roadmaps:roadmaps@127.0.0.1:1/roadmaps",
         allowed_hosts=("roadmaps.dhcw.example",),
@@ -868,7 +868,7 @@ def test_unknown_kid_refetch_reuses_keys_another_callback_already_refetched() ->
 
 
 def test_build_provider_configs_refuses_local_mock_in_production_or_cloud_run() -> None:
-    prod_with_mock = Settings(
+    prod_with_mock = EditorSettings(
         environment=Environment.PRODUCTION,
         database_url="postgresql+psycopg://roadmaps:roadmaps@127.0.0.1:1/roadmaps",
         allowed_hosts=("roadmaps.dhcw.example",),
@@ -882,7 +882,7 @@ def test_build_provider_configs_refuses_local_mock_in_production_or_cloud_run() 
         build_provider_configs(prod_with_mock)
     assert "ROADMAPS_LOCAL_MOCK_OIDC_URL" in exc_info.value.invalid
 
-    missing_secret = Settings(
+    missing_secret = EditorSettings(
         environment=Environment.TEST,
         database_url="postgresql+psycopg://roadmaps:roadmaps@127.0.0.1:1/roadmaps",
         allowed_hosts=("roadmaps.dhcw.example",),
@@ -894,7 +894,7 @@ def test_build_provider_configs_refuses_local_mock_in_production_or_cloud_run() 
         build_provider_configs(missing_secret)
     assert missing_secret_exc.value.invalid == ["ROADMAPS_GOOGLE_CLIENT_SECRET"]
 
-    missing_hd = Settings(
+    missing_hd = EditorSettings(
         environment=Environment.TEST,
         database_url="postgresql+psycopg://roadmaps:roadmaps@127.0.0.1:1/roadmaps",
         allowed_hosts=("roadmaps.dhcw.example",),
@@ -907,7 +907,7 @@ def test_build_provider_configs_refuses_local_mock_in_production_or_cloud_run() 
         build_provider_configs(missing_hd)
     assert missing_hd_exc.value.invalid == ["ROADMAPS_GOOGLE_ALLOWED_HD"]
 
-    local_on_cloud_run = Settings(
+    local_on_cloud_run = EditorSettings(
         environment=Environment.LOCAL,
         database_url="postgresql+psycopg://roadmaps:roadmaps@127.0.0.1:1/roadmaps",
         allowed_hosts=("localhost",),

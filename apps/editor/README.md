@@ -301,9 +301,10 @@ its own Chromium build, and TypeScript stays on 6.0 because typescript-eslint 8 
 - **No Content Security Policy yet.** GitHub Pages cannot send response headers, so a
   CSP would be a `<meta http-equiv>` tag. It would have to allow at least
   `https://accounts.google.com` (script, frame, style), `https://sheets.googleapis.com`
-  and `https://oauth2.googleapis.com` (connect), and the theme script in `apps/editor/index.html`
-  (by hash). Add it only together with a manual sign-in on the deployed site, since the
-  hermetic E2E suite cannot prove it leaves the real Google flow working.
+  and `https://oauth2.googleapis.com` (connect); the theme script is a file of its own
+  (`apps/editor/public/theme-init.js`, STY-118), which `script-src 'self'` covers. Add
+  it only together with a manual sign-in on the deployed site, since the hermetic E2E
+  suite cannot prove it leaves the real Google flow working.
 - **The full `spreadsheets` scope is sensitive.** It is requested deliberately, because
   the editor writes a roadmap's changes back (ADR-003, ADR-012;
   [what it writes](../../README.md#spreadsheet-format)); it lets the app read and write _every_ spreadsheet

@@ -12,6 +12,8 @@ playwright-report-api
 test-results-api
 playwright-report-full-stack
 test-results-full-stack
+playwright-report-container
+test-results-container
 blob-report
 test-results
 .artifacts

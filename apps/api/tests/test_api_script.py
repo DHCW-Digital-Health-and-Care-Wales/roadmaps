@@ -14,7 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from roadmaps_api.settings import CLOUD_RUN_MARKERS, load_settings
+from roadmaps_api.settings import CLOUD_RUN_MARKERS
+from tests.support import load_editor_settings
 
 API_DIR = Path(__file__).parent.parent
 BASH = shutil.which("bash") or "/bin/bash"
@@ -122,7 +123,7 @@ def test_api_script_dev_exports_editor_origin_from_worktree_dev_port(
     exported = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
     assert exported["ORIGIN"] == expected_origin
     assert exported["MOCK_URL"] == expected_mock_url
-    loaded = load_settings(
+    loaded = load_editor_settings(
         {
             "ROADMAPS_ENV": exported["ENV"],
             "ROADMAPS_DATABASE_URL": exported["DB"],

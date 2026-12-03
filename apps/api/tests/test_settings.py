@@ -8,12 +8,14 @@ import pytest
 
 from roadmaps_api.settings import (
     CLOUD_RUN_MARKERS,
+    EditorSettings,
     Environment,
-    Settings,
+    PublicSettings,
     SettingsError,
     load_settings,
     parse_loopback_http_origin,
 )
+from tests.support import load_editor_settings
 
 URL = "postgresql+psycopg://roadmaps:SECRET-PASSWORD@db.example:5432/roadmaps"
 VALID = {
@@ -27,7 +29,7 @@ VALID = {
 
 
 def test_an_unset_environment_gets_production_rules() -> None:
-    settings = load_settings(VALID)
+    settings = load_editor_settings(VALID)
 
     assert settings.environment is Environment.PRODUCTION
     assert not settings.serves_live_openapi
@@ -68,14 +70,14 @@ TRACING = {
 def test_tracing_exports_to_the_otlp_endpoint_under_the_service_s_name(
     changes: dict[str, str], endpoint: str | None, service: str
 ) -> None:
-    settings = load_settings({**VALID, **changes})
+    settings = load_editor_settings({**VALID, **changes})
 
     assert settings.otlp_endpoint == endpoint
     assert settings.service_name == service
 
 
 def test_a_local_environment_serves_the_live_openapi() -> None:
-    settings = load_settings(
+    settings = load_editor_settings(
         {
             **VALID,
             "ROADMAPS_ENV": "local",
@@ -100,13 +102,13 @@ def test_local_and_test_allow_omitting_google_and_enabling_loopback_mock() -> No
         "ROADMAPS_EDITOR_ORIGIN": "http://localhost:21640",
     }
     for env in ("local", "test"):
-        without_providers = load_settings({**base, "ROADMAPS_ENV": env})
+        without_providers = load_editor_settings({**base, "ROADMAPS_ENV": env})
         assert without_providers.google_client_id is None
         assert without_providers.google_client_secret is None
         assert without_providers.google_allowed_hd == ()
         assert without_providers.local_mock_oidc_url is None
 
-        with_mock = load_settings(
+        with_mock = load_editor_settings(
             {
                 **base,
                 "ROADMAPS_ENV": env,
@@ -117,7 +119,9 @@ def test_local_and_test_allow_omitting_google_and_enabling_loopback_mock() -> No
 
     # Cloud Run never prefixes cookies with a local port even if ROADMAPS_ENV=local.
     for marker in CLOUD_RUN_MARKERS:
-        cloud_run_local = load_settings({**VALID, "ROADMAPS_ENV": "local", marker: "roadmaps-api"})
+        cloud_run_local = load_editor_settings(
+            {**VALID, "ROADMAPS_ENV": "local", marker: "roadmaps-api"}
+        )
         assert cloud_run_local.cookie_secure
         assert cloud_run_local.session_cookie_name == "__Host-session"
         assert cloud_run_local.transaction_cookie_prefix == "__Host-tx-"
@@ -184,7 +188,7 @@ def test_auth_cookies_drop_secure_and_host_prefix_only_on_local_http_loopback(
 ) -> None:
     environment, on_cloud_run, editor_origin = mode
     secure, session_name, tx_prefix = expected
-    settings = Settings(
+    settings = EditorSettings(
         environment=environment,
         database_url=URL,
         allowed_hosts=("api.example",),
@@ -193,6 +197,8 @@ def test_auth_cookies_drop_secure_and_host_prefix_only_on_local_http_loopback(
     )
 
     tx_id = UUID("01950000-0000-7000-8000-000000000001")
+    # HSTS is left out exactly where `Secure` is: on local plain-HTTP loopback (STY-118 D8).
+    assert settings.sends_hsts == secure
     assert (
         settings.cookie_secure,
         settings.session_cookie_name,
@@ -202,7 +208,7 @@ def test_auth_cookies_drop_secure_and_host_prefix_only_on_local_http_loopback(
 
 
 def test_cookie_secure_cannot_be_set_apart_from_the_mode() -> None:
-    assert "cookie_secure" not in {f.name for f in fields(Settings) if f.init}
+    assert "cookie_secure" not in {f.name for f in fields(EditorSettings) if f.init}
 
 
 EDITOR_ORIGINS = {
@@ -250,13 +256,15 @@ EDITOR_ORIGINS = {
 
 @pytest.mark.parametrize(("changes", "expected"), EDITOR_ORIGINS.values(), ids=EDITOR_ORIGINS)
 def test_editor_origin_is_canonicalised(changes: dict[str, str], expected: str) -> None:
-    settings = load_settings({**VALID, **changes})
+    settings = load_editor_settings({**VALID, **changes})
 
     assert settings.editor_origin == expected
 
 
 BAD = {
     "an unknown environment": ({"ROADMAPS_ENV": "staging"}, ["ROADMAPS_ENV"]),
+    "an unknown serve mode": ({"ROADMAPS_SERVE_MODE": "staging"}, ["ROADMAPS_SERVE_MODE"]),
+    "an empty serve mode": ({"ROADMAPS_SERVE_MODE": ""}, ["ROADMAPS_SERVE_MODE"]),
     "an empty environment": ({"ROADMAPS_ENV": ""}, ["ROADMAPS_ENV"]),
     "an unset database URL": ({"ROADMAPS_DATABASE_URL": None}, ["ROADMAPS_DATABASE_URL"]),
     "an empty database URL": ({"ROADMAPS_DATABASE_URL": " "}, ["ROADMAPS_DATABASE_URL"]),
@@ -565,11 +573,11 @@ def test_settings_come_from_the_environment_never_a_dotenv_file(
         monkeypatch.setenv(name, value)
     monkeypatch.delenv("ROADMAPS_ENV", raising=False)
 
-    assert load_settings().environment is Environment.PRODUCTION
+    assert load_editor_settings().environment is Environment.PRODUCTION
 
 
 def test_the_settings_repr_leaves_out_the_database_url_and_the_otlp_endpoint() -> None:
-    settings = load_settings(
+    settings = load_editor_settings(
         {
             **VALID,
             "OTEL_EXPORTER_OTLP_ENDPOINT": "https://u:SECRET-PASSWORD@collector.example",
@@ -602,7 +610,7 @@ def test_parse_loopback_http_origin_allows_loopback_and_rejects_unspecified_host
 
 
 def test_blank_local_mock_oidc_url_is_treated_as_unset() -> None:
-    local_empty_mock = load_settings(
+    local_empty_mock = load_editor_settings(
         {
             "ROADMAPS_ENV": "local",
             "ROADMAPS_DATABASE_URL": VALID["ROADMAPS_DATABASE_URL"],
@@ -616,10 +624,91 @@ def test_blank_local_mock_oidc_url_is_treated_as_unset() -> None:
 
 def test_direct_settings_construction_refuses_invalid_editor_origin() -> None:
     with pytest.raises(SettingsError) as raised:
-        Settings(
+        EditorSettings(
             environment=Environment.TEST,
             database_url=URL,
             allowed_hosts=("api.example",),
             editor_origin="not-an-origin",
         )
     assert raised.value.invalid == ["ROADMAPS_EDITOR_ORIGIN"]
+
+
+PUBLIC = {
+    "ROADMAPS_SERVE_MODE": "public",
+    "ROADMAPS_DATABASE_URL": URL,
+    "ROADMAPS_ALLOWED_HOSTS": "public.example",
+}
+
+
+@pytest.mark.parametrize("mode", [None, "editor"])
+def test_editor_is_the_default_serve_mode(mode: str | None) -> None:
+    environ = VALID if mode is None else {**VALID, "ROADMAPS_SERVE_MODE": mode}
+
+    assert isinstance(load_settings(environ), EditorSettings)
+
+
+def test_public_mode_needs_neither_the_editor_s_origin_nor_a_sign_in_provider() -> None:
+    settings = load_settings(PUBLIC)
+
+    assert isinstance(settings, PublicSettings)
+    assert settings.environment is Environment.PRODUCTION
+    assert settings.allowed_hosts == ("public.example",)
+    assert settings.database_url == URL
+    assert settings.sends_hsts
+
+
+# Public mode holds only the settings every mode shares, so no editor, session or sign-in
+# setting, today's or a later one's, can reach the public host's service (STY-118 D3); it
+# names each other `ROADMAPS_` one present, even empty, never its value.
+PUBLIC_REFUSED = [
+    "ROADMAPS_EDITOR_ORIGIN",
+    "ROADMAPS_GOOGLE_CLIENT_ID",
+    "ROADMAPS_GOOGLE_CLIENT_SECRET",
+    "ROADMAPS_GOOGLE_ALLOWED_HD",
+    "ROADMAPS_LOCAL_MOCK_OIDC_URL",
+    "ROADMAPS_ENTRA_CLIENT_SECRET",
+]
+
+
+@pytest.mark.parametrize("name", PUBLIC_REFUSED)
+@pytest.mark.parametrize("value", ["SECRET-PASSWORD", ""])
+def test_public_mode_refuses_every_setting_it_does_not_share(name: str, value: str) -> None:
+    with pytest.raises(SettingsError) as raised:
+        load_settings({**PUBLIC, name: value})
+
+    assert raised.value.invalid == [name]
+    assert "SECRET-PASSWORD" not in str(raised.value)
+
+
+def test_public_mode_takes_every_setting_it_shares() -> None:
+    settings = load_settings(
+        {**PUBLIC, "ROADMAPS_ENV": "test", "ROADMAPS_SERVICE_NAME": "roadmaps-public"}
+    )
+
+    assert isinstance(settings, PublicSettings)
+    assert settings.service_name == "roadmaps-public"
+
+
+def test_public_mode_still_checks_the_settings_every_mode_shares() -> None:
+    with pytest.raises(SettingsError) as raised:
+        load_settings({**PUBLIC, "ROADMAPS_ALLOWED_HOSTS": "*", "ROADMAPS_DATABASE_URL": ""})
+
+    assert raised.value.invalid == ["ROADMAPS_DATABASE_URL", "ROADMAPS_ALLOWED_HOSTS"]
+
+
+# (environment, Cloud Run marker) -> whether public mode sends HSTS: it has no editor
+# origin, so it leaves HSTS out only on a developer's own machine.
+PUBLIC_HSTS = {
+    "local": ({"ROADMAPS_ENV": "local"}, False),
+    "local on Cloud Run": ({"ROADMAPS_ENV": "local", "K_SERVICE": "public"}, True),
+    "test": ({"ROADMAPS_ENV": "test"}, True),
+    "production": ({}, True),
+}
+
+
+@pytest.mark.parametrize("case", PUBLIC_HSTS.values(), ids=PUBLIC_HSTS)
+def test_public_mode_sends_hsts_everywhere_but_a_developer_s_machine(
+    case: tuple[dict[str, str], bool],
+) -> None:
+    changes, expected = case
+    assert load_settings({**PUBLIC, **changes}).sends_hsts is expected

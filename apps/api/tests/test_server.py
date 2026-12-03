@@ -23,18 +23,9 @@ import pytest
 
 from roadmaps_api import app, server
 from roadmaps_api.settings import Settings, load_settings
-from tests.support import DOWN_DATABASE_URL, PLANTED, free_port, wait_until_serving
+from tests.support import PLANTED, SERVER_ENVIRONMENT, free_port, wait_until_serving
 
 API_DIR = Path(__file__).parent.parent
-SERVER_ENVIRONMENT = {
-    "ROADMAPS_ENV": "production",
-    "ROADMAPS_DATABASE_URL": DOWN_DATABASE_URL,
-    "ROADMAPS_ALLOWED_HOSTS": "127.0.0.1,localhost",
-    "ROADMAPS_EDITOR_ORIGIN": "https://localhost",
-    "ROADMAPS_GOOGLE_CLIENT_ID": "test-google-client-id",
-    "ROADMAPS_GOOGLE_CLIENT_SECRET": "test-google-client-secret",
-    "ROADMAPS_GOOGLE_ALLOWED_HD": "wales.nhs.uk",
-}
 
 
 @dataclass
@@ -79,7 +70,7 @@ def serving_with_reload(
     serve = (
         "from roadmaps_api.server import serve; "
         "from roadmaps_api.settings import load_settings; "
-        f"serve(port={port}, reload=True, app='tests.support:create_test_app', "
+        f"serve(host='127.0.0.1', port={port}, reload=True, app='tests.support:create_test_app', "
         "settings=load_settings())"
     )
     process = run_server(["-c", serve], environment, tmp_path)
@@ -132,6 +123,9 @@ def test_the_server_logs_no_query_string_or_exception_text_on_either_stream(
     uvicorn = [line for line in lines if str(line["logger"]).startswith("uvicorn")]
     assert uvicorn
     assert {line["level"] for line in uvicorn} <= {"warning", "error", "critical"}
+    # Its warning for a request it could not parse carries no message, which may hold
+    # what the caller sent (S5).
+    assert not [line for line in uvicorn if "message" in line]
 
 
 def test_a_local_server_writes_messages_and_uvicorn_s_information_lines(
@@ -178,20 +172,89 @@ def test_bad_settings_stop_the_server_naming_each_one_never_its_value(
     assert invalid["invalid_settings"] == ["ROADMAPS_ENV", "ROADMAPS_DATABASE_URL"]
 
 
-@pytest.mark.usefixtures("json_logging")
-def test_the_command_line_starts_the_server_on_its_port_with_reload(
-    monkeypatch: pytest.MonkeyPatch,
+# (arguments, PORT) -> (host, port): loopback unless told otherwise; the port named,
+# else Cloud Run's PORT, else 8080 (STY-118 D7).
+COMMAND_LINES = {
+    "the defaults": ([], None, ("127.0.0.1", 8080)),
+    "Cloud Run's PORT": ([], "9090", ("127.0.0.1", 9090)),
+    "a named port over PORT": (["--port", "8123"], "9090", ("127.0.0.1", 8123)),
+    "the image's command": (["--host", "0.0.0.0"], "9090", ("0.0.0.0", 9090)),  # noqa: S104
+    "a sidecar's override": (
+        ["--host", "127.0.0.1", "--port", "8000"],
+        "9090",
+        ("127.0.0.1", 8000),
+    ),
+}
+
+
+@pytest.mark.parametrize(("args", "port", "expected"), COMMAND_LINES.values(), ids=COMMAND_LINES)
+@pytest.mark.usefixtures("json_logging", "server_environment")
+def test_the_command_line_picks_the_host_and_port(
+    monkeypatch: pytest.MonkeyPatch, args: list[str], port: str | None, expected: tuple[str, int]
 ) -> None:
     started: list[dict[str, object]] = []
     monkeypatch.setattr(server, "serve", lambda **options: started.append(options))
-    for name, value in SERVER_ENVIRONMENT.items():
-        monkeypatch.setenv(name, value)
+    if port is None:
+        monkeypatch.delenv("PORT", raising=False)
+    else:
+        monkeypatch.setenv("PORT", port)
+
+    server.main(args)
+
+    [options] = started
+    assert (options["host"], options["port"], options["reload"]) == (*expected, False)
+    assert options["settings"] == load_settings()
+
+
+@pytest.mark.usefixtures("json_logging", "server_environment")
+def test_reload_is_asked_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    started: list[dict[str, object]] = []
+    monkeypatch.setattr(server, "serve", lambda **options: started.append(options))
 
     server.main(["--port", "8123", "--reload"])
 
     [options] = started
-    assert (options["port"], options["reload"]) == (8123, True)
-    assert options["settings"] == load_settings()
+    assert options["reload"] is True
+
+
+@pytest.mark.usefixtures("json_logging", "server_environment")
+def test_a_port_that_is_not_a_number_stops_the_command(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(server, "serve", lambda **_options: pytest.fail("served"))
+    monkeypatch.setenv("PORT", "eighty")
+
+    with pytest.raises(SystemExit) as exited:
+        server.main([])
+
+    assert exited.value.code == 2
+
+
+@pytest.mark.usefixtures("server_environment")
+def test_uvicorn_runs_one_h11_worker_with_no_websockets_and_a_short_drain(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runs: list[dict[str, object]] = []
+    monkeypatch.setattr(server.uvicorn, "run", lambda _app, **options: runs.append(options))
+
+    server.serve(host="0.0.0.0", port=8080, reload=False, settings=load_settings())  # noqa: S104
+
+    [options] = runs
+    assert {name: options[name] for name in ("host", "port", "http", "ws", "lifespan")} == {
+        "host": "0.0.0.0",  # noqa: S104
+        "port": 8080,
+        "http": "h11",
+        "ws": "none",
+        "lifespan": "on",
+    }
+    assert options["workers"] == 1
+    # Cloud Run sends SIGTERM and kills the instance 10 s later.
+    graceful = options["timeout_graceful_shutdown"]
+    assert isinstance(graceful, int)
+    assert 0 < graceful < 10
+    assert (options["proxy_headers"], options["server_header"], options["access_log"]) == (
+        False,
+        False,
+        False,
+    )
 
 
 @pytest.mark.usefixtures("json_logging")

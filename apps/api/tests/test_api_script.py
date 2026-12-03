@@ -34,9 +34,10 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
     The `uv` stub's `coverage report` fails, as a total under the floor would, unless
     given `--fail-under=0`. With `STUB_LOG` set, `docker` and `uv` append each call, and
     `uv` the database URLs and `ROADMAPS_ENV` it was given, to that file. A container the
-    `docker` stub starts detached serves on the host, so `curl` reaches it, until removed,
-    unless `STUB_NO_HOST_NETWORK` is set; `STUB_EXITED` makes `docker inspect` report it
-    stopped. `curl` always reaches the mock's `/health`.
+    `docker` stub starts detached serves on the host, so `curl` reaches it, until removed by
+    name, unless `STUB_NO_HOST_NETWORK` is set; a `serving-<name>` file in `tmp_path` is one
+    serving, and `STUB_EXITED` makes `docker inspect` report it stopped. `curl` always
+    reaches the mock's `/health`.
     """
     script_dir = tmp_path / "apps" / "api" / "scripts"
     script_dir.mkdir(parents=True)
@@ -75,17 +76,19 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
             (
                 "#!/usr/bin/env bash\n"
                 '[ -n "${STUB_LOG:-}" ] && printf "docker %s\\n" "$*" >> "$STUB_LOG"\n'
-                f'serving="{tmp_path}/serving"\n'
+                # Each container serving, by name, until removed.
+                'name=""; prev=""\n'
+                'for arg in "$@"; do [ "$prev" = --name ] && name="$arg"; prev="$arg"; done\n'
                 'case "$*" in\n'
                 '  "run --detach"*)\n'
                 '    if [[ "$*" != *http.server* || -z "${STUB_NO_HOST_NETWORK:-}" ]]; then\n'
-                '      touch "$serving"\n'
+                f'      touch "{tmp_path}/serving-$name"\n'
                 "    fi\n"
                 "    echo container-id ;;\n"
-                '  "rm --force"*) rm -f "$serving" ;;\n'
+                f'  "rm --force"*) rm -f "{tmp_path}/serving-$3" ;;\n'
                 "  inspect*)\n"
-                '    if [ -e "$serving" ] && [ -z "${STUB_EXITED:-}" ]; then echo true;'
-                " else echo false; fi ;;\n"
+                f'    if [ -e "{tmp_path}/serving-${{!#}}" ] && [ -z "${{STUB_EXITED:-}}" ]; then'
+                " echo true; else echo false; fi ;;\n"
                 "esac\n"
                 "exit 0\n"
             ),
@@ -95,7 +98,7 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
             (
                 "#!/usr/bin/env bash\n"
                 'if [[ "$*" == */health* ]]; then exit 0; fi\n'
-                f'[ -e "{tmp_path}/serving" ]\n'
+                f'compgen -G "{tmp_path}/serving-*" > /dev/null\n'
             ),
         ),
         ("sleep", "#!/usr/bin/env bash\nexit 0\n"),
@@ -283,11 +286,8 @@ def test_api_script_e2e_image_serves_the_image_under_test_over_its_own_database(
     order = [probe, recreate, migrate, seed, mock, serve]
     assert [calls.index(call) for call in order] == sorted(calls.index(call) for call in order)
     # The container is removed once it stops, whatever stopped it.
-    assert calls[calls.index(serve) + 1 :].count(
-        "docker rm --force roadmaps-slot-64-image-e2e"
-        if env_worktree
-        else "docker rm --force roadmaps-api-image-e2e"
-    )
+    project = "roadmaps-slot-64" if env_worktree else "roadmaps-api"
+    assert f"docker rm --force {project}-image-e2e" in calls[calls.index(serve) + 1 :]
 
 
 def test_api_script_image_smoke_serves_the_image_under_productions_settings(
@@ -334,21 +334,24 @@ def test_api_script_image_smoke_fails_when_its_container_is_not_what_answers(
 
 @pytest.mark.parametrize("command", ["e2e-image", "image-smoke"])
 @pytest.mark.parametrize(
-    ("stub_env", "named"),
+    ("no_host_network", "taken", "named"),
     [
-        ({"STUB_NO_HOST_NETWORK": "1"}, "Docker host networking is unavailable"),
-        # Something already serves on the suite's port.
-        ({"STUB_TAKEN": "1"}, "127.0.0.1:21648 is already taken"),
+        (True, False, "Docker host networking is unavailable"),
+        # Another server, not a probe a run left behind, already serves on the port.
+        (False, True, "127.0.0.1:21648 is already taken"),
     ],
     ids=["no host network", "port taken"],
 )
 def test_api_script_image_commands_fail_before_migrating_unless_the_host_reaches_the_image(
-    tmp_path: Path, command: str, stub_env: dict[str, str], named: str
+    tmp_path: Path, command: str, *, no_host_network: bool, taken: bool, named: str
 ) -> None:
     script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
-    if "STUB_TAKEN" in stub_env:
-        (tmp_path / "serving").touch()
+    if taken:
+        (tmp_path / "serving-another-server").touch()
+    # A probe an interrupted run left behind, which the command removes first.
+    (tmp_path / "serving-roadmaps-slot-64-host-network-probe").touch()
     stub_log = tmp_path / "calls.log"
+    stub_env = {"STUB_NO_HOST_NETWORK": "1"} if no_host_network else {}
 
     result = _run_script(script, bin_dir, command, IMAGE, stub_log=stub_log, stub_env=stub_env)
 

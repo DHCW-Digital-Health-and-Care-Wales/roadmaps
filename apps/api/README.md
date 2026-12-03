@@ -169,8 +169,9 @@ browser check of the editor's CSP under production's settings (`scripts/api.sh
 image-smoke`), the editor's full-stack suite against the image under `ROADMAPS_ENV=test`
 (`scripts/api.sh e2e-image`), and, on a pull request that can change an image, a Trivy
 scan (`scripts/container/trivy-scan.sh`), which the dependency audit also runs on `main`
-and weekly (CHO-070). `pnpm image:verify` builds the image and runs the first three
-locally on the worktree's `EDITOR_FULL_STACK_PORT`, bound to `127.0.0.1`. The image
+and weekly (CHO-070). `pnpm image:verify` builds the image and runs `verify-image.sh` and
+the production smoke with its CSP check locally, on the worktree's
+`EDITOR_FULL_STACK_PORT`, bound to `127.0.0.1`. The image
 commands need Docker's host networking, which rootless Docker and Docker Desktop
 without it enabled lack, and fail first when it is missing.
 

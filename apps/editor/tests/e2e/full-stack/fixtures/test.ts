@@ -26,7 +26,7 @@ export const LOWRI: SeededPerson = { displayName: "Lowri Williams" }
  * Whether the suite runs against the production image (`FULL_STACK_IMAGE`), whose
  * Content Security Policy `vite preview` does not serve.
  */
-export const AGAINST_THE_IMAGE = Boolean(process.env.FULL_STACK_IMAGE)
+export const AGAINST_THE_IMAGE = (process.env.FULL_STACK_IMAGE ?? "") !== ""
 
 declare global {
   interface Window {
@@ -45,7 +45,7 @@ declare global {
  * CHO-069 enforces it), in any document of the context fails the test at teardown
  * (CHO-070 D2). A listener installed before each document's own scripts reports each
  * violation to the test process as it fires, so a navigation, to another origin
- * included, loses none.
+ * included, loses none. Remove a sink a violation names; never loosen this guard.
  */
 export const test = hermeticTest([PROVIDER_ORIGIN]).extend({
   context: async ({ context }, use) => {

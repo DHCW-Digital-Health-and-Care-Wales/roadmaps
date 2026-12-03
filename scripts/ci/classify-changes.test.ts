@@ -148,6 +148,12 @@ describe("classify-changes.sh", () => {
     ["the API's Python version", ["apps/api/.python-version"], false, true],
     ["the dev tools image", ["apps/api/dev-tools.Dockerfile"], false, true],
     [
+      "the dev tools image's ignore file",
+      ["apps/api/dev-tools.Dockerfile.dockerignore"],
+      false,
+      true,
+    ],
+    [
       "the generated package's manifest",
       ["packages/api-types/package.json"],
       true,

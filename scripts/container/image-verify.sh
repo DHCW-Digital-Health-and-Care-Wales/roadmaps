@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Runs CI's production-image checks locally (CHO-070 S3, D4): `pnpm image:verify` builds
-# the image from this checkout, then serves it under production's settings on this
-# worktree's EDITOR_FULL_STACK_PORT, bound to 127.0.0.1 (apps/api/scripts/api.sh
-# image-smoke, as CI's container-verify job runs it), runs the browser's CSP check
-# against it (`pnpm editor:test:e2e:container`, whose CONTAINER_URL defaults to that
-# port), then stops it and proves the image's container boundary
+# Runs CI's production-image checks, hosted dev's stack aside, locally (CHO-070 S3, D4):
+# `pnpm image:verify` builds the image from this checkout, then serves it under
+# production's settings on this worktree's EDITOR_FULL_STACK_PORT, bound to 127.0.0.1
+# (apps/api/scripts/api.sh image-smoke, as CI's container-verify job runs it), runs the
+# browser's CSP check against it (`pnpm editor:test:e2e:container`, whose CONTAINER_URL
+# defaults to that port), then stops it and proves the image's container boundary
 # (scripts/container/verify-image.sh). It needs Docker with host networking, and fails
-# before migrating when a container there cannot reach the host's loopback.
+# before migrating when this machine cannot reach a container there.
 #
 # The signed-in full-stack suite runs against an image with
 # `FULL_STACK_IMAGE=<image> pnpm editor:test:e2e:full-stack`.

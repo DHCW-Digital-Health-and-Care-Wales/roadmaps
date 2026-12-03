@@ -3,13 +3,13 @@
 # the image cannot take yet, such as a Debian fix newer than the pinned base image's
 # digest, with a statement of why it may wait and an expiry about two weeks past the
 # next monthly Dependabot refresh of that digest (.github/dependabot.yml) (STY-118 D11),
-# scoped by `purls` to the package its statement is about. The scan gates three places
+# scoped by `purls` to the package its statement is about. The scan runs in two places
 # (CHO-070 D3): CI result on a pull request that can change an image (ci.yml,
 # container-verify), whose finding is cleared in the pull request it blocks, by the fix
-# or an entry here; the dependency audit on each push to main and weekly
+# or an entry here; and the dependency audit on each push to main and weekly
 # (.github/workflows/dependency-audit.yml), outside CI result, whose red run is cleared
-# the same way in a pull request of its own; and promotion to pre-prod and prod
-# (STY-121).
+# the same way in a pull request of its own. STY-121 adds a blocking scan at promotion
+# to pre-prod and prod.
 vulnerabilities:
   - id: CVE-2026-124851
     purls:

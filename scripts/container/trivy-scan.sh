@@ -45,7 +45,7 @@ for image in "$@"; do
 done
 
 if [ "${#failed[@]}" -gt 0 ]; then
-  echo "FAILED: Trivy found HIGH or CRITICAL findings with a fix in ${failed[*]}" >&2
+  echo "FAILED: Trivy found HIGH or CRITICAL findings with a fix in, or could not scan, ${failed[*]}" >&2
   exit 1
 fi
 echo "Every image passed Trivy."

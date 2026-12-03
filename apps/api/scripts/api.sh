@@ -221,11 +221,12 @@ E2E_CONTAINER="$DB_PROJECT-image-e2e"
 # their own, so a browser on the host could never reach the image, nor the image the mock.
 require_host_network() {
   local probe="$DB_PROJECT-host-network-probe" reached=""
+  # A probe an interrupted run left behind would otherwise hold the port.
+  docker rm --force "$probe" >/dev/null 2>&1 || true
   if curl --noproxy '*' -sS --max-time 1 "http://127.0.0.1:$FULL_STACK_PORT/" >/dev/null 2>&1; then
     echo "api: 127.0.0.1:$FULL_STACK_PORT is already taken: stop the server there first" >&2
     exit 1
   fi
-  docker rm --force "$probe" >/dev/null 2>&1 || true
   docker run --detach --rm --name "$probe" --network host "$1" \
     python -m http.server --bind 127.0.0.1 "$FULL_STACK_PORT" >/dev/null
   for _ in $(seq 20); do
@@ -249,12 +250,14 @@ migrate_from_image() {
     "$1" python -m roadmaps_api.migrate
 }
 
-# Waits for the container named $1 to answer /ready on localhost:EDITOR_FULL_STACK_PORT,
-# and fails unless that container, not another server on the port, is what answered.
+# Waits for the container named $1 to answer /ready on 127.0.0.1:EDITOR_FULL_STACK_PORT,
+# where it binds, as the allowed host `localhost`, and fails unless that container, not
+# another server on the port, is what answered.
 wait_for_container() {
   local ready=""
   for _ in $(seq 60); do
-    if curl --noproxy '*' -fsS --max-time 1 "http://localhost:$FULL_STACK_PORT/ready" >/dev/null 2>&1; then
+    if curl --noproxy '*' -fsS --max-time 1 --header "Host: localhost:$FULL_STACK_PORT" \
+      "http://127.0.0.1:$FULL_STACK_PORT/ready" >/dev/null 2>&1; then
       ready=yes
       break
     fi

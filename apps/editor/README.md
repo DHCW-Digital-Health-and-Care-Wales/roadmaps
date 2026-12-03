@@ -279,7 +279,8 @@ migrates the `roadmaps_e2e` database from the image, seeds it, starts the mock p
 and runs the image with Docker's host networking under `ROADMAPS_ENV=test`, serving the
 editor and the API together on `127.0.0.1` at the same port, with production's static
 serving, headers, CSP and `__Host-` cookies. There, any CSP or Trusted Types violation
-fails the test. `pnpm image:verify` builds the image and runs its other checks locally.
+fails the test. `pnpm image:verify` builds the image and runs `verify-image.sh` and the
+production smoke with its CSP check locally.
 
 ## Operations
 

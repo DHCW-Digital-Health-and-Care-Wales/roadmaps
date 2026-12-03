@@ -8,9 +8,10 @@
 # closed: a path it cannot place in documentation, the agents' configuration, one app's
 # directory or the API's generated package runs every app's jobs, the root's
 # configuration, the lockfile and the workflows included (STY-087 S5, STY-088 S4, STY-090
-# S10, STY-092 S8, CHO-062). `image-deps` fails closed too: only those places' paths that
-# no image's Dockerfile, manifest or lockfile is leave it false, and any other path,
-# the default branch's among them, sets it, and so `full-stack`.
+# S10, STY-092 S8, CHO-062). `image-deps` fails closed too: it is false only for
+# documentation, the agents' configuration and each app's paths but those an image is
+# built or installed from; any other path, the default branch's included, sets it, and
+# so `full-stack`.
 set -euo pipefail
 
 if [ "${1:-}" = "--all" ]; then
@@ -34,14 +35,15 @@ while IFS= read -r path || [ -n "$path" ]; do
     .agents/* | .claude/*) ;;
     # What the images install from: the editor's and the generated package's manifests,
     # which the production image's editor stage installs, and the API's Python, its
-    # manifest, lockfile and the `dev` tools image's Dockerfile. The root's
+    # manifest, lockfile and the `dev` tools image's Dockerfile and ignore file. The root's
     # (Dockerfile, .dockerignore, .trivyignore.yaml, .nvmrc, package.json, the pnpm
     # lockfile and workspace) take the default branch below.
     apps/editor/package.json)
       editor=true
       image_deps=true
       ;;
-    apps/api/dev-tools.Dockerfile | apps/api/pyproject.toml | apps/api/uv.lock | apps/api/.python-version)
+    apps/api/dev-tools.Dockerfile | apps/api/dev-tools.Dockerfile.dockerignore | \
+      apps/api/pyproject.toml | apps/api/uv.lock | apps/api/.python-version)
       api=true
       image_deps=true
       ;;

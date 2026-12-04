@@ -621,9 +621,6 @@ class ChangeSetSignoff(Base):
     signed_off_xid: Mapped[str] = mapped_column(Text, nullable=False, server_default=XID_DEFAULT)
 
 
-SNAPSHOT_SCHEMA_VERSION: Final = 1
-
-
 class Snapshot(Base):
     """A scope's content as one change set left it, built by its sign-off (ADR-015 _History_).
 

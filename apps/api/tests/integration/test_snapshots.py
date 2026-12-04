@@ -10,13 +10,12 @@ tenant's snapshots and writes none; and that nobody updates, deletes or truncate
 import hashlib
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 import psycopg
 import pytest
 from sqlalchemy import select, text
-from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.database import session_info
@@ -280,7 +279,7 @@ def test_a_roadmap_sign_off_snapshots_the_roadmap_naming_its_lists_by_key(
                 title_cy="Ap GIG Cymru",
                 family_id=env.family_a,
                 category_id=env.category_a,
-                last_updated=datetime(2025, 1, 14, tzinfo=UTC).date(),
+                last_updated=date(2025, 1, 14),
                 revision=created.revision,
             )
         )
@@ -382,18 +381,7 @@ def test_the_app_reads_its_tenant_s_snapshots_and_nobody_rewrites_one(
             "lists",
             "roadmap",
         }
-        for statement in (
-            (
-                "INSERT INTO public.snapshots (tenant_id, change_set_id, scope, schema_version,"
-                " content) VALUES (:t, :c, 'lists', 1, '{}')"
-            ),
-            "UPDATE public.snapshots SET content = '{}'",
-            "DELETE FROM public.snapshots",
-            "TRUNCATE public.snapshots",
-        ):
-            with pytest.raises(ProgrammingError) as exc_info, session.begin_nested():
-                session.execute(text(statement), {"t": env.tenant_b, "c": env.lists_b_change_set})
-            assert isinstance(exc_info.value.orig, psycopg.errors.InsufficientPrivilege), statement
+        # Its only privilege is `SELECT` (`test_schema_and_privileges.py`).
 
     # Even the superuser: raw SQL on transactions the test rolls back.
     for statement in (

@@ -72,6 +72,8 @@ ACCESS_TRIGGER_ROUTINES = (
 
 
 def _allow_the_create_kind() -> None:
+    # The full name, which Alembic prefixes again, finds the constraint under the doubled
+    # name `0002` gave it (DEF-045); a bare `kind` would not.
     op.drop_constraint("ck_change_sets_kind", "change_sets", type_="check")
     op.create_check_constraint(
         "ck_change_sets_kind",

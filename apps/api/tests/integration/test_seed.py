@@ -517,8 +517,8 @@ def test_seed_snapshots_every_lists_and_roadmap_change_set_and_assigns_leads_bef
                 Roadmap.slug,
                 RoadmapAssignment.person_id,
                 RoadmapAssignment.ended_at.is_not(None),
-                RoadmapAssignment.created_at,
-                Roadmap.updated_at,
+                RoadmapAssignment.id,
+                Roadmap.id,
             )
             .join(
                 Roadmap,
@@ -531,7 +531,7 @@ def test_seed_snapshots_every_lists_and_roadmap_change_set_and_assigns_leads_bef
         ).all()
         assert {
             (tenant_slugs[tenant_id], slug, persona_keys[person_id], ended)
-            for tenant_id, slug, person_id, ended, _created, _updated in assignments
+            for tenant_id, slug, person_id, ended, _assignment, _roadmap in assignments
         } == {
             (DHCW_SLUG, "choose-pharmacy", "dhcw_product_lead", False),
             (DHCW_SLUG, "nhs-wales-app", "dhcw_product_lead", False),
@@ -539,13 +539,26 @@ def test_seed_snapshots_every_lists_and_roadmap_change_set_and_assigns_leads_bef
             (DHCW_SLUG, "laboratory-information-network", "multi_tenant_member", True),
             (CWM_AUR_SLUG, "district-nursing", "cwm_aur_product_lead", False),
         }
-        # Lowri is assigned to the roadmap before she saves it (ADR-019).
-        [(assigned_at, saved_at)] = [
-            (created, updated)
-            for _tenant, slug, person_id, _ended, created, updated in assignments
+        # Lowri is assigned to the roadmap before she saves it (ADR-019): the seeder writes
+        # on one connection, whose `uuidv7()` ids rise in the order the change sets open.
+        [(assignment_id, roadmap_id)] = [
+            (assignment, roadmap)
+            for _tenant, slug, person_id, _ended, assignment, roadmap in assignments
             if (slug, persona_keys[person_id]) == ("choose-pharmacy", "dhcw_product_lead")
         ]
-        assert assigned_at < saved_at
+        assigned_in = session.scalars(
+            select(ChangeSummary.change_set_id).where(
+                ChangeSummary.entity_id == assignment_id, ChangeSummary.action == "added"
+            )
+        ).one()
+        saved_in = session.scalars(
+            select(ChangeSet.id).where(
+                ChangeSet.scope == "roadmap",
+                ChangeSet.scope_id == roadmap_id,
+                ChangeSet.kind == "save",
+            )
+        ).one()
+        assert assigned_in < saved_in
 
         # Written by each tenant's admin in person-scoped access change sets.
         assignment_change_sets = session.execute(

@@ -1,7 +1,7 @@
 """The DDL the revisions share (CHO-064); only revisions import it, never the API.
 
 A revision's PL/pgSQL routines live in its paired `versions/<revision>.sql`, holding
-only their `CREATE FUNCTION` statements, which `create_routines` sends to PostgreSQL as
+only their `CREATE [OR REPLACE] FUNCTION` statements, which `create_routines` sends to PostgreSQL as
 written. The other helpers emit the security DDL that recurs across revisions.
 
 Frozen once hosted (D4): a helper never changes what it emits, `TENANT_POLICY` included,

@@ -28,7 +28,9 @@ What agents delivering or reviewing this epic's stories need, beside
   (`apps/api/src/roadmaps_api/repositories/change_set.py`) with its open and sign-off
   statements, and `_scope_params` for any further open parameter, as
   `RoadmapChangeSetRepository` passes its roadmap and kind; its seed helper sits beside
-  `system_roadmap_change_set` in `tools/seed/factories.py`.
+  `system_roadmap_change_set` in `tools/seed/factories.py`. A scope the tenant holds one
+  of, locked by its `tenant_scopes` row, subclasses `TenantScopeChangeSetRepository`
+  for `lock()`.
 - **Opening a `'roadmap'` change set moves `roadmaps.revision` in the database**, and the
   guard refuses a roadmap row at any other revision (`STY-116` D6): a `Roadmap` loaded
   before the open holds the old revision, so write it back only through changed columns,

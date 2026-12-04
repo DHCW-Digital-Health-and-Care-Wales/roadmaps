@@ -227,34 +227,7 @@ def test_the_app_writes_only_the_granted_columns_of_its_tenant_s_active_assignme
             )
         assert isinstance(other_tenant.value.orig, psycopg.errors.InsufficientPrivilege)
 
-        # No key, timestamp of record or end date on insert, no rekey, and no delete.
-        refused = (
-            (
-                "INSERT INTO public.roadmap_assignments"
-                " (tenant_id, roadmap_id, person_id, ended_at) VALUES (:t, :r, :p, now())"
-            ),
-            (
-                "INSERT INTO public.roadmap_assignments (id, tenant_id, roadmap_id, person_id)"
-                " VALUES (uuidv7(), :t, :r, :p)"
-            ),
-            (
-                "INSERT INTO public.roadmap_assignments"
-                " (tenant_id, roadmap_id, person_id, created_at) VALUES (:t, :r, :p, now())"
-            ),
-            "UPDATE public.roadmap_assignments SET person_id = :p",
-            "UPDATE public.roadmap_assignments SET roadmap_id = :r",
-            "UPDATE public.roadmap_assignments SET tenant_id = :t",
-            "UPDATE public.roadmap_assignments SET created_at = now()",
-            "DELETE FROM public.roadmap_assignments",
-            "TRUNCATE public.roadmap_assignments",
-        )
-        for statement in refused:
-            with pytest.raises(ProgrammingError) as exc_info, session.begin_nested():
-                session.execute(
-                    text(statement),
-                    {"t": env.tenant_a, "r": env.roadmap_a, "p": env.co_lead_a},
-                )
-            assert isinstance(exc_info.value.orig, psycopg.errors.InsufficientPrivilege), statement
+        # What else the app may not write, `test_schema_and_privileges.py` pins.
         access.sign_off(opened.change_set_id)
         session.commit()
 

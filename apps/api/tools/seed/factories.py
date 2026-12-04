@@ -230,7 +230,6 @@ class RoadmapAssignmentInput:
     roadmap_id: UUID
     person_id: UUID
     created_at: datetime
-    ended_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -672,18 +671,14 @@ def create_roadmap(session: Session, data: RoadmapInput) -> Roadmap:
 
 
 def create_roadmap_assignment(session: Session, data: RoadmapAssignmentInput) -> RoadmapAssignment:
-    """Creates and flushes a `RoadmapAssignment`, ended when `ended_at` is set.
-
-    Call it inside an access change set.
-    """
+    """Creates and flushes an active `RoadmapAssignment`; call it inside an access change set."""
     assignment = RoadmapAssignment(
         id=data.assignment_id,
         tenant_id=data.tenant_id,
         roadmap_id=data.roadmap_id,
         person_id=data.person_id,
-        ended_at=data.ended_at,
         created_at=data.created_at,
-        updated_at=data.ended_at or data.created_at,
+        updated_at=data.created_at,
     )
     session.add(assignment)
     session.flush()

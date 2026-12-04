@@ -17,8 +17,7 @@
 ADR-017 names every CHECK constraint `ck_<table>_<name>`, as the models declare. Most of
 the database's CHECK constraints are named `ck_<table>_ck_<table>_<name>` instead, so an
 error or log line naming one does not match the name in the models or the records, and a
-name past PostgreSQL's 63 bytes is cut short with a hash, as one of STY-127's first
-draft was. The models-to-migrations drift check compares no
+name past PostgreSQL's 63 bytes is cut short with a hash. The models-to-migrations drift check compares no
 CHECK constraints, so nothing has caught it. No one outside the API's developers sees
 these names.
 
@@ -45,9 +44,9 @@ prefix again. `0003` passes the bare name (`name="provider"`), as do `0006`'s ne
 Alembic's `compare_metadata` (`apps/api/tests/integration/test_migrations.py`, `drift`)
 leaves CHECK constraints out, so the drift check passes.
 
-- `rg -n 'name=f?"ck_' apps/api/src/roadmaps_api/migrations/versions` — 54 sites, in
-  `0002`, `0004`, `0005` and `0006` (`ck_change_sets_kind`, which `0006` re-creates under
-  its existing doubled name).
+- `rg -n 'name=f?"ck_' apps/api/src/roadmaps_api/migrations/versions` — 54 sites: 42 in
+  `0002`, 3 in `0004` and 9 in `0005`. `0006` passes `ck_change_sets_kind` positionally
+  to drop and re-create it under its existing doubled name.
 
 ## Open questions _(while Needs grilling)_
 

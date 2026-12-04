@@ -172,8 +172,9 @@ Terraform cannot make these; each project needs them first:
    project-level role and service-account grant, none of them a key; the relay that copies
    each finished build from Cloud Build's `cloud-builds` topic, which no trigger may
    listen on, to the wake topics of `policy-check` and `deploy-dev` (`DEF-047`); Data
-   Access audit logs for Secret Manager, Cloud Build, Cloud Storage and Eventarc; the token's empty secret, readable by Cloud
-   Build's service agent alone; `policy-check`, its schedule, and the six guard alerts.
+   Access audit logs for Secret Manager, Cloud Build, Cloud Storage and Eventarc; the
+   token's empty secret, readable by Cloud Build's service agent alone; `policy-check`,
+   its schedule, and the six guard alerts.
    `dev-infra-apply` holds no role over IAM, service accounts, connections or deny
    policies (`STY-119` D26). `policy-check`'s schedule stays paused until step 8. Every
    later bootstrap apply ends with the same two revocations, and starts by copying the variables
@@ -425,12 +426,14 @@ saying that one was made, if any, waits until it has been removed.
     `policy-check`'s trigger, which Cloud Build refused (`DEF-047`).
   - Published one message to `policy-check`'s schedule topic, which ran it once.
   - Enabled `eventarc.googleapis.com` and `workflows.googleapis.com`, which
-    `infra/bootstrap/` now declares, and created their and Pub/Sub's service agents, as
+    `infra/bootstrap/` now declares (Google enabled `workflowexecutions.googleapis.com`
+    with them), and created their and Pub/Sub's service agents, as
     step 2 now does.
   - To test the relay, made a throwaway service account, topic, workflow, Eventarc
     trigger, Cloud Build trigger and two builds, and a project grant of
     `roles/workflows.invoker` to that account. Then ran this change's workflow with crafted
-    messages, twice. All of these were deleted, the grant and the account included.
+    messages three times, as `dev-policy-checker`, which could publish to no topic. All of
+    these were deleted, the grant and the account included.
 - **2026-12-04, `dev`**, an agent at the owner's request (`STY-126`): enabled
   `orgpolicy.googleapis.com`, which `infra/bootstrap/` declares, to read the effective
   organisation policies; deployed a throwaway Cloud Run service running Google's sample

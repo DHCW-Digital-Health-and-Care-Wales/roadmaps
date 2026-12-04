@@ -22,7 +22,7 @@ before a live apply. There is no workaround within the existing design.
 
 ## Reproduce
 
-At commit `a3e23a8d` on the default branch, with the owner's waivers and values:
+At commit `a3e23a8d` on the default branch, with the owner's private variables files:
 
 1. Apply `infra/bootstrap/` as the runbook's step 5 says.
 
@@ -83,7 +83,15 @@ trigger, and of no trigger that wakes on its own builds.
   `infra/cloudbuild/pipeline.json`). A trigger's binding to a field its message lacks
   fails the downstream build (seen live). A `policy-check` build carries no `COMMIT_SHA`,
   which `policy-check`'s trigger binds. So one shared topic could have turned each check
-  into a failing one, and that one into the next.
+  into a failing one, and that one into the next. The relay tries each topic even when
+  another fails, then fails the run, naming the topics it could not reach, so
+  `deploy-dev`'s route cannot stop `policy-check`'s.
+- **D5** (owner, 2026-12-04, delivery chat, from review): accept the relay's residual
+  risk as ADR-021's _DEF-047 amendments_ state it. Nothing alerts when a finished
+  `infra-apply`'s notification does not reach `policy-check`, and a failed relay run is
+  not retried; `deploy-dev` stays closed, and the next scheduled `policy-check` reads
+  `dev`'s state. Not done, unless the owner asks: an alert on a failed relay run, or
+  `policy-check` failing when a wake trigger's subscription is gone.
 
 ## Delivery
 
@@ -91,10 +99,9 @@ trigger, and of no trigger that wakes on its own builds.
 
 - **A seventh service account**: `STY-119` D26 named six; `dev-build-relay` is the
   seventh (D2), recorded in ADR-021's _DEF-047 amendments_.
-- **A residual risk, recorded in ADR-021**: nothing alerts when the relay fails to wake
-  `policy-check`, and a merged build config can send its own notifications elsewhere, as
-  it could before. `deploy-dev` then stays closed, and that `infra-apply` goes unchecked
-  until the next scheduled run.
+- **A residual risk, accepted by the owner (D5)**: nothing alerts when a finished
+  `infra-apply`'s notification does not reach `policy-check`. `deploy-dev` then stays
+  closed, and that `infra-apply` goes unchecked until the next scheduled run.
 
 ### Contract for dependents
 
@@ -106,9 +113,9 @@ trigger, and of no trigger that wakes on its own builds.
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `infra/bootstrap/tests/bootstrap.tftest.hcl` (`no_trigger_listens_on_cloud_builds_and_the_relay_wakes_each_on_its_upstreams`; the alert's relay clause in `six_guard_alerts_rate_limited_and_closing_on_their_own`; Eventarc's writes in `audit_logs_cover_the_secret_cloud_build_storage_and_eventarc`) and `infra/envs/dev/tests/dev.tftest.hcl` (`deploy-dev`'s topic), each seen failing before the fix. Letting `policy-check` wake on its own builds fails the first. |
-| S1       | `infra/tests/test_policy_check.py`: the two agents as live failed until `policy-check` listed them                                                                                                                                                                                                                                                                                                                                                                          |
-| S1       | observed run, 2026-12-04, with throwaway resources since deleted: an Eventarc trigger on `cloud-builds`, a workflow, a topic and a Cloud Build Pub/Sub trigger started the downstream build about 75 seconds after the upstream one finished, with its status. The upstream build ran as a user-managed account, and its message still reached `cloud-builds`.                                                                                                              |
-| S1       | observed run, 2026-12-04: this change's workflow, deployed and run with crafted messages. A working build, a build from no trigger and a `policy-check-schedule` build woke nothing. A `policy-check` build went to `deploy-dev`'s topic alone, and a failed `infra-apply` build reached the publish call. The first deploy caught a `{}` literal, which Workflows rejects and the mocked tests cannot see.                                                                 |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `infra/bootstrap/tests/bootstrap.tftest.hcl` (`no_trigger_listens_on_cloud_builds_and_the_relay_wakes_each_on_its_upstreams`; the alert's relay clause in `six_guard_alerts_rate_limited_and_closing_on_their_own`; Eventarc's writes in `audit_logs_cover_the_secret_cloud_build_storage_and_eventarc`) and `infra/envs/dev/tests/dev.tftest.hcl` (`deploy-dev`'s topic), each seen failing before the fix. Letting `policy-check` wake on its own builds fails the first.                                                                                                                                   |
+| S1       | `infra/tests/test_policy_check.py`: the two agents as live failed until `policy-check` listed them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| S1       | observed run, 2026-12-04, with throwaway resources since deleted: an Eventarc trigger on `cloud-builds`, a workflow, a topic and a Cloud Build Pub/Sub trigger started the downstream build about 75 seconds after the upstream one finished, with its status. The upstream build ran as a user-managed account, and its message still reached `cloud-builds`.                                                                                                                                                                                                                                                |
+| S1       | observed run, 2026-12-04: this change's workflow, deployed and run with crafted messages. A working build, a build from no trigger and a `policy-check-schedule` build woke nothing. A `policy-check` build went to `deploy-dev`'s topic alone, and a failed `infra-apply` build reached the publish call. The first deploy caught a `{}` literal, which Workflows rejects and the mocked tests cannot see. Run again after review, with each topic tried on its own: a failed `infra-apply` build still reached `policy-check`'s topic after `deploy-dev`'s publish failed, and the run failed, naming both. |

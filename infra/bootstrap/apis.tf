@@ -19,6 +19,7 @@ resource "google_project_service" "this" {
     "secretmanager.googleapis.com",
     "serviceusage.googleapis.com",
     "storage.googleapis.com",
+    "workflowexecutions.googleapis.com",
     "workflows.googleapis.com",
   ])
 

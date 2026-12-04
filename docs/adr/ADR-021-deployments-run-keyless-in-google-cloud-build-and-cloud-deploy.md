@@ -143,12 +143,12 @@ and the amendments above stands.
   or Eventarc trigger, whose writes Eventarc logs.
 - **A seventh service account**: the relay runs as `dev-build-relay`, which can start
   workflows and publish to the wake topics alone, and acts as no one.
-- **The relay's residual risk**: nothing alerts when the relay fails to wake
-  `policy-check`. That happens if an operator deletes a topic, a subscription or a grant
-  it needs, or a build's message is too large for Workflows. A merged build config can
-  also send its own notifications elsewhere (`options.pubsubTopic`, as before the relay).
-  `deploy-dev` then stays closed, and that `infra-apply` goes unchecked until the next
-  scheduled `policy-check`.
+- **The relay's residual risk, which the owner accepted (`DEF-047` D5)**: nothing alerts
+  when a finished `infra-apply`'s notification does not reach `policy-check`, through an
+  operator's change to the relay's Pub/Sub resources or through the build itself, and a
+  failed relay run is not retried. The relay tries each wake topic even when another
+  fails, so `deploy-dev`'s route cannot stop `policy-check`'s. `deploy-dev` then stays
+  closed, and that `infra-apply` goes unchecked until the next scheduled `policy-check`.
 
 ## Consequences
 

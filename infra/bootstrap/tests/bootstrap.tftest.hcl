@@ -206,7 +206,7 @@ run "infra_apply_runs_on_main_alone_and_policy_check_inline" {
     error_message = "policy-check's config is inline, never read from main (STY-119 D32)."
   }
   assert {
-    condition     = strcontains(google_cloudbuild_trigger.policy_check["policy-check"].filter, "_UPSTREAM_TRIGGER == \"infra-apply\"") && alltrue([for s in ["SUCCESS", "FAILURE", "INTERNAL_ERROR", "TIMEOUT", "CANCELLED", "EXPIRED"] : strcontains(google_cloudbuild_trigger.policy_check["policy-check"].filter, s)])
+    condition     = strcontains(google_cloudbuild_trigger.policy_check["policy-check"].filter, "_UPSTREAM_TRIGGER.matches(\"^(infra-apply)$\")") && alltrue([for s in ["SUCCESS", "FAILURE", "INTERNAL_ERROR", "TIMEOUT", "CANCELLED", "EXPIRED"] : strcontains(google_cloudbuild_trigger.policy_check["policy-check"].filter, s)])
     error_message = "policy-check runs on every terminal infra-apply status (STY-119 D27)."
   }
   assert {
@@ -313,6 +313,26 @@ run "no_trigger_listens_on_cloud_builds_and_the_relay_wakes_each_on_its_upstream
     error_message = "The relay workflow runs its committed source."
   }
   assert {
+    condition     = alltrue([for api in ["eventarc.googleapis.com", "workflows.googleapis.com", "workflowexecutions.googleapis.com"] : contains(keys(google_project_service.this), api)])
+    error_message = "Eventarc, Workflows and Workflow Executions are enabled."
+  }
+}
+
+run "dev_build_relay_starts_workflows_and_acts_as_no_one" {
+  command = plan
+
+  override_resource {
+    target          = google_pubsub_topic.wake["policy-check"]
+    override_during = plan
+    values          = { id = "projects/example-project/topics/policy-check-wake" }
+  }
+  override_resource {
+    target          = google_pubsub_topic.wake["deploy-dev"]
+    override_during = plan
+    values          = { id = "projects/example-project/topics/deploy-dev-wake" }
+  }
+
+  assert {
     condition     = local.project_roles["dev-build-relay"] == ["roles/workflows.invoker"] && length([for k, g in google_service_account_iam_member.this : k if g.member == "serviceAccount:dev-build-relay@example-project.iam.gserviceaccount.com"]) == 0
     error_message = "dev-build-relay starts workflows and acts as no one."
   }
@@ -324,10 +344,6 @@ run "no_trigger_listens_on_cloud_builds_and_the_relay_wakes_each_on_its_upstream
       "projects/example-project/topics/deploy-dev-wake"   = "roles/pubsub.publisher serviceAccount:dev-build-relay@example-project.iam.gserviceaccount.com"
     }
     error_message = "dev-build-relay publishes to the wake topics alone."
-  }
-  assert {
-    condition     = alltrue([for api in ["eventarc.googleapis.com", "workflows.googleapis.com"] : contains(keys(google_project_service.this), api)])
-    error_message = "Eventarc and Workflows are enabled."
   }
 }
 

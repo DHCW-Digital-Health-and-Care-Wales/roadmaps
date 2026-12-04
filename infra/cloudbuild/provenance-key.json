@@ -1,5 +1,5 @@
 {
-  "kms_key": "",
-  "public_key_sha256": "",
-  "public_key_pem": ""
+  "kms_key": "projects/verified-builder/locations/global/keyRings/attestor/cryptoKeys/google-hosted-worker/cryptoKeyVersions/1",
+  "public_key_sha256": "f210fd55df9c83fccc07bbd10c615ebcf695da79f6a2a3213abc4ad0f89e9877",
+  "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEg9KII7kzr/30HBluf00y9WwtMFkE\nqc3oCcFVH3QJ37IBLUv/MUApbnNHFfD75ayJ/a0F45xa+MLv5zoep+GxsA==\n-----END PUBLIC KEY-----\n"
 }

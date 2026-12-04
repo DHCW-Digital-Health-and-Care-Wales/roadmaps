@@ -347,9 +347,10 @@ export class GoogleSheetsRoadmapRepository implements RoadmapRepository {
     const written = [...read.tabs.values()].some(
       (tab) => tab.sheetId === sheetId,
     )
+    // A roadmap's items are kept under its short name.
     const settled = settleLostNewRoadmap(
-      roadmap,
-      written,
+      written ? roadmap : null,
+      roadmap.itemsLocation,
       shortNamesInUse(read),
     )
     if (settled === null) throw lost

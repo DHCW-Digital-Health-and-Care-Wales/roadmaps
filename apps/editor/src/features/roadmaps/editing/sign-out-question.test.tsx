@@ -27,9 +27,11 @@ async function renderWorkspace({ pending }: { pending: boolean }) {
   })
   if (pending) {
     act(() => {
-      rendered.heldState.pendingChanges.update("producta", () =>
-        editRoadmap(NO_CHANGES, roadmap, { title: "Product A edited" }),
-      )
+      rendered.heldState.pendingChanges
+        .storeFor("dhcw")
+        .update("producta", () =>
+          editRoadmap(NO_CHANGES, roadmap, { title: "Product A edited" }),
+        )
     })
   }
   return { ...rendered, user: userEvent.setup() }
@@ -37,7 +39,7 @@ async function renderWorkspace({ pending }: { pending: boolean }) {
 
 const pendingCount = (
   heldState: Awaited<ReturnType<typeof renderWorkspace>>["heldState"],
-) => heldState.pendingChanges.getSnapshot().changes.size
+) => heldState.pendingChanges.changedRoadmapCount()
 
 describe("Sign out with changes pending (STY-109 D10)", () => {
   it("asks whether to discard them, naming each roadmap as a link, with no way to keep them", async () => {
@@ -112,6 +114,56 @@ describe("Sign out with changes pending (STY-109 D10)", () => {
       expect(pendingCount(heldState)).toBe(0)
     })
     expect(authClient.getSnapshot().status).toBe("ready")
+  })
+})
+
+describe("Sign out with changes pending in two tenants (STY-129 S3)", () => {
+  const [dhcw] = createTestApiSession().memberships
+  if (!dhcw) throw new Error("No DHCW membership")
+  const session = createTestApiSession({
+    memberships: [dhcw, { ...dhcw, tenantSlug: "cwm-aur" }],
+  })
+
+  it("counts every tenant's changes in the tab, naming only the open workspace's roadmaps", async () => {
+    const rendered = await renderWithProviders({
+      authMode: "api",
+      authState: apiConnected(session),
+      path: "/cwm-aur/",
+      roadmaps: [roadmap],
+    })
+    act(() => {
+      // The same roadmap id in another tenant is another roadmap.
+      rendered.heldState.pendingChanges
+        .storeFor("dhcw")
+        .update("producta", () =>
+          editRoadmap(NO_CHANGES, roadmap, { title: "DHCW's edit" }),
+        )
+    })
+    const user = userEvent.setup()
+
+    await signOutFromHeader(user)
+
+    const dialog = await screen.findByRole("alertdialog", { name: QUESTION })
+    expect(dialog).toHaveAccessibleDescription(
+      "1 roadmap has unpublished changes in this tab. Signing out discards them, and this can't be undone.",
+    )
+    expect(within(dialog).queryByRole("link")).not.toBeInTheDocument()
+
+    act(() => {
+      rendered.heldState.pendingChanges
+        .storeFor("cwm-aur")
+        .update("producta", () =>
+          editRoadmap(NO_CHANGES, roadmap, { title: "Cwm Aur's edit" }),
+        )
+    })
+
+    expect(dialog).toHaveAccessibleDescription(
+      "2 roadmaps have unpublished changes in this tab. Signing out discards them, and this can't be undone.",
+    )
+    expect(within(dialog).getAllByRole("link")).toHaveLength(1)
+    expect(
+      within(dialog).getByRole("link", { name: "Product A roadmap" }),
+    ).toHaveAttribute("href", "/cwm-aur/roadmaps/producta")
   })
 })
 

@@ -434,9 +434,10 @@ export function createInMemoryRoadmapRepository(
           rereadFails = true
           return { status: "unconfirmed" }
         }
+        // A roadmap's items are kept under its short name, as in Sheets.
         const settled = settleLostNewRoadmap(
-          plan.roadmap,
-          list.includes(row),
+          list.includes(row) ? plan.roadmap : null,
+          plan.roadmap.itemsLocation,
           inUse(),
         )
         if (settled === null) throw new AppError("network")

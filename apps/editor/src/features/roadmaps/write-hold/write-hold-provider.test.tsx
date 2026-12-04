@@ -9,8 +9,7 @@ import { renderHookWithProviders } from "@/test/render-with-providers"
 import { holdCall } from "../testing/held-call"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { expectWriteHold } from "../testing/write-hold"
-import { useWriteHold } from "./write-hold-context"
-import type { WriteHoldRequest } from "./write-hold-store"
+import { useWriteHold, type ScopeWriteHoldRequest } from "./write-hold-context"
 
 describe("WriteHoldProvider", () => {
   it("reads again before it ends when a write is held during a Refresh (DEF-015 S3)", async () => {
@@ -27,7 +26,7 @@ describe("WriteHoldProvider", () => {
     })
 
     const ended: string[] = []
-    const holdFor = (request: WriteHoldRequest) => {
+    const holdFor = (request: ScopeWriteHoldRequest) => {
       act(() => {
         void result.current(request).then(() => ended.push(request.write))
       })

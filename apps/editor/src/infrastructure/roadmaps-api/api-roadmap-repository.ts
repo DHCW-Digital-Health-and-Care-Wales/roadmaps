@@ -1,13 +1,25 @@
 import {
+  zCategoriesResponse,
+  zFamiliesResponse,
+  zRoadmapResponse,
   zRoadmapsResponse,
+  type CreateRoadmapRequest,
   type LocalisedTextResponse,
   type RoadmapResponse,
 } from "@roadmaps/api-types"
+import { z } from "zod/mini"
 
 import { isHexColour } from "@/domain/roadmap/colour"
 import type { FamilyEdit, FamilyInput } from "@/domain/roadmap/family-changes"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
-import type { NewRoadmapInput } from "@/domain/roadmap/new-roadmap"
+import type { Category } from "@/domain/roadmap/category"
+import type { Family } from "@/domain/roadmap/family"
+import {
+  checkNewRoadmapInput,
+  settleLostNewRoadmap,
+  type NewRoadmapInput,
+  type NewRoadmapOutcome,
+} from "@/domain/roadmap/new-roadmap"
 import type { PublishedStateChange } from "@/domain/roadmap/published-state"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapChanges } from "@/domain/roadmap/roadmap-changes"
@@ -15,10 +27,12 @@ import type {
   RepositoryReadOptions,
   RoadmapRepository,
 } from "@/domain/roadmap/roadmap-repository"
-import { AppError } from "@/lib/errors"
+import { AppError, isAppError } from "@/lib/errors"
 
+import { ApiError } from "./api-error"
 import type { ApiHttpClient } from "./api-http-client"
 import { toLocalisedText } from "./to-localised-text"
+import { createUuid7 } from "./uuid7"
 
 /** A family's colour as the domain's, else none: the interface's default. */
 function toColour(colour: string | undefined): string | null {
@@ -66,6 +80,38 @@ function toRoadmap(roadmap: RoadmapResponse): Roadmap {
 }
 
 /**
+ * `roadmap.choice_not_listed`'s params (STY-128): the fields whose choice is no longer
+ * listed, at least one. Read here, so the API's codes and shapes stay in infrastructure.
+ */
+const zChoiceNotListedParams = z.object({
+  fields: z
+    .array(z.enum(["familyId", "categoryId"]))
+    .check(z.minLength(1), z.maxLength(2)),
+})
+
+/**
+ * What a refused create came to, when it was one of the outcomes the domain names: its
+ * short name in use, or a choice no longer listed. `null` for any other refusal.
+ */
+function refusedOutcome(error: unknown): NewRoadmapOutcome | null {
+  if (!(error instanceof ApiError)) return null
+  if (error.code === "roadmap.short_name_taken") {
+    return { status: "short-name-taken" }
+  }
+  if (error.code !== "roadmap.choice_not_listed") return null
+  const params = zChoiceNotListedParams.safeParse(error.params)
+  if (!params.success) {
+    throw new AppError("invalid-response", {
+      message: "Roadmaps API refusal roadmap.choice_not_listed names no field",
+    })
+  }
+  return {
+    status: "choice-not-listed",
+    fields: [...new Set(params.data.fields)],
+  }
+}
+
+/**
  * Rejects a call the API does not serve yet: with the abort reason once cancelled, as
  * every repository call does, otherwise with `not-implemented`, which is never retried.
  */
@@ -92,9 +138,10 @@ interface ApiRoadmapRepositoryOptions {
 
 /**
  * The roadmap repository in API mode, bound to one tenant (STY-117 D1). It lists the
- * tenant's roadmaps; every other call is still a stub (STY-107 D1), rejecting with
- * `not-implemented`, so each screen shows its calm "not available yet" panel until
- * EPC-026 and EPC-027 serve it from the API.
+ * tenant's roadmaps, families and categories, and adds a roadmap (STY-129); every other
+ * call is still a stub (STY-107 D1), rejecting with `not-implemented`, so each screen
+ * shows its calm "not available yet" panel until EPC-026 and EPC-027 serve it from the
+ * API.
  */
 export class ApiRoadmapRepository implements RoadmapRepository {
   readonly #http: ApiHttpClient
@@ -116,12 +163,37 @@ export class ApiRoadmapRepository implements RoadmapRepository {
     return roadmaps.map(toRoadmap)
   }
 
-  listFamilies(options?: RepositoryReadOptions) {
-    return notImplemented("listFamilies", options)
+  /**
+   * The tenant's families that are not retired, in the API's order (STY-128). A family
+   * whose colour is not lower-case `#rrggbb` is left out, as the Sheets family list's is:
+   * nothing could show it.
+   */
+  async listFamilies({ signal }: RepositoryReadOptions = {}) {
+    const { families } = await this.#http.get(
+      `${this.#tenantPath}/families`,
+      zFamiliesResponse,
+      { signal },
+    )
+    return families
+      .filter(({ colour }) => isHexColour(colour))
+      .map(({ id, name, colour }): Family => ({
+        id,
+        name: toLocalisedText(name),
+        colour,
+      }))
   }
 
-  listCategories(options?: RepositoryReadOptions) {
-    return notImplemented("listCategories", options)
+  /** The tenant's categories that are not retired, in the API's order (STY-128). */
+  async listCategories({ signal }: RepositoryReadOptions = {}) {
+    const { categories } = await this.#http.get(
+      `${this.#tenantPath}/categories`,
+      zCategoriesResponse,
+      { signal },
+    )
+    return categories.map(({ id, name }): Category => ({
+      id,
+      name: toLocalisedText(name),
+    }))
   }
 
   listOrganisations(options?: RepositoryReadOptions) {
@@ -140,8 +212,75 @@ export class ApiRoadmapRepository implements RoadmapRepository {
     return notImplemented("publishRoadmapChanges", options)
   }
 
-  addRoadmap(_input: NewRoadmapInput, options?: RepositoryReadOptions) {
-    return notImplemented("addRoadmap", options)
+  /**
+   * Creates the roadmap (STY-128), under an id and an idempotency key new to this call:
+   * the API checks the short name and the choices as it writes, so nothing is read first.
+   * `signal` cancels only until the write is sent. A write whose answer is lost is
+   * settled by one read of the roadmaps, never sent again: its id listed is the roadmap
+   * added (STY-040 S7).
+   */
+  async addRoadmap(
+    unchecked: NewRoadmapInput,
+    { signal }: RepositoryReadOptions = {},
+  ): Promise<NewRoadmapOutcome> {
+    const { input, problems } = checkNewRoadmapInput(unchecked)
+    if (Object.keys(problems).length > 0) {
+      throw new AppError("unknown", {
+        message: "A new roadmap's input was not checked",
+      })
+    }
+    signal?.throwIfAborted()
+
+    const id = createUuid7()
+    const body: CreateRoadmapRequest = {
+      id,
+      shortName: input.shortName,
+      title: { en: input.title, cy: null },
+      familyId: input.familyId,
+      categoryId: input.categoryId,
+      productLead: input.productLead === "" ? null : input.productLead,
+    }
+    try {
+      const created = await this.#http.post(
+        `${this.#tenantPath}/roadmaps`,
+        zRoadmapResponse,
+        { body, idempotencyKey: crypto.randomUUID() },
+      )
+      return { status: "added", roadmap: toRoadmap(created) }
+    } catch (error) {
+      if (isAppError(error) && error.kind === "network") {
+        return this.#settleLostRoadmap(id, input.shortName, error)
+      }
+      const refused = refusedOutcome(error)
+      if (refused) return refused
+      throw error
+    }
+  }
+
+  /**
+   * Reads the roadmaps once after a create whose answer was lost: `id` listed is the
+   * roadmap added; else its short name in use is another's; else `lost` is rethrown. A
+   * failed read is unconfirmed.
+   */
+  async #settleLostRoadmap(
+    id: string,
+    shortName: string,
+    lost: AppError,
+  ): Promise<NewRoadmapOutcome> {
+    let roadmaps: Roadmap[]
+    try {
+      roadmaps = await this.listRoadmaps()
+    } catch {
+      return { status: "unconfirmed" }
+    }
+    const written = roadmaps.find(({ itemsLocation }) => itemsLocation === id)
+    // The API keeps no name but a roadmap's: its address is all that is in use.
+    const settled = settleLostNewRoadmap(written ?? null, shortName, {
+      roadmaps,
+      names: [],
+    })
+    if (settled === null) throw lost
+    return settled
   }
 
   addFamily(_input: FamilyInput, options?: RepositoryReadOptions) {

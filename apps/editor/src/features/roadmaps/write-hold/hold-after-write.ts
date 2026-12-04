@@ -2,8 +2,7 @@ import { useQueryClient } from "@tanstack/react-query"
 
 import { useRoadmapKeys } from "../roadmap-scope"
 import { readBackAfterWrite } from "./read-back"
-import { useWriteHold } from "./write-hold-context"
-import type { WriteHoldRequest } from "./write-hold-store"
+import { useWriteHold, type ScopeWriteHoldRequest } from "./write-hold-context"
 
 /**
  * What a write's answer said: it landed; it didn't (refused, failed, or there was
@@ -24,7 +23,7 @@ export function writeAnswer<S extends string>(
 }
 
 /** The write a hold names, and what its Refresh reads. */
-export type WriteToHold = Pick<WriteHoldRequest, "write" | "reads">
+export type WriteToHold = Pick<ScopeWriteHoldRequest, "write" | "reads">
 
 /**
  * Holds the app after a write (DEF-015): once its answer was lost, or once it landed and
@@ -32,7 +31,7 @@ export type WriteToHold = Pick<WriteHoldRequest, "write" | "reads">
  * settles once a Refresh ends it, or `null` when none is needed.
  */
 export function holdAfterWrite(
-  hold: (request: WriteHoldRequest) => Promise<void>,
+  hold: (request: ScopeWriteHoldRequest) => Promise<void>,
   write: WriteToHold,
   answer: WriteAnswer,
   readBack: boolean,

@@ -16,9 +16,10 @@ import {
   type WriteHoldStore,
 } from "../write-hold/write-hold-store"
 import {
-  createPendingChangesStore,
-  type PendingChangesStore,
-} from "./pending-changes-store"
+  createPendingChangesRegistry,
+  type PendingChangesRegistry,
+} from "./pending-changes-registry"
+import { createPendingChangesStore } from "./pending-changes-store"
 
 /**
  * Why the tab let go of what it held: the person's own sign-out (confirmed first, when
@@ -40,8 +41,8 @@ export interface HeldStateSnapshot {
 }
 
 export interface HeldState {
-  /** The pending edits, which the providers render from. */
-  readonly pendingChanges: PendingChangesStore
+  /** The pending edits, a store per tenant, which the providers render from. */
+  readonly pendingChanges: PendingChangesRegistry
   /** The hold after a write the app couldn't read back. */
   readonly writeHold: WriteHoldStore
   readonly getSnapshot: () => HeldStateSnapshot
@@ -49,16 +50,20 @@ export interface HeldState {
   /** Notes that the tab holds `tenantSlug` in its URL, as one of the person's tenants. */
   readonly holdTenant: (tenantSlug: string) => void
   /**
-   * Lets go, unsent, of the pending changes, their notices and any write hold, for
-   * `reason`. A sign-out or another person forgets every tenant held; a removed tenant
-   * (`tenantSlug`) forgets that one and its cached data.
+   * Lets go, unsent, of the pending changes, their notices and the writes held, for
+   * `reason`. A sign-out or another person lets go of every tenant's, and forgets every
+   * tenant held; a removed tenant (`tenantSlug`) lets go of that tenant's alone, and
+   * forgets it and its cached data (STY-129 S3).
    */
-  readonly discard: (reason: DiscardReason, tenantSlug?: string) => void
+  readonly discard: {
+    (reason: Exclude<DiscardReason, "tenant-removed">): void
+    (reason: "tenant-removed", tenantSlug: string): void
+  }
   readonly dismissNotice: () => void
 }
 
 export interface HeldStateOptions {
-  readonly pendingChanges: PendingChangesStore
+  readonly pendingChanges: PendingChangesRegistry
   readonly writeHold: WriteHoldStore
   /** Drops the data cached for one tenant. */
   readonly forgetTenantData: (tenantSlug: string) => void
@@ -69,43 +74,46 @@ export function createHeldState({
   writeHold,
   forgetTenantData,
 }: HeldStateOptions): HeldState {
-  const store = createExternalStore<HeldStateSnapshot>({
+  const held = createExternalStore<HeldStateSnapshot>({
     notice: null,
     tenants: new Set(),
   })
   const update = (next: Partial<HeldStateSnapshot>) => {
-    store.setSnapshot({ ...store.getSnapshot(), ...next })
+    held.setSnapshot({ ...held.getSnapshot(), ...next })
   }
 
   return {
     pendingChanges,
     writeHold,
-    getSnapshot: store.getSnapshot,
-    subscribe: store.subscribe,
+    getSnapshot: held.getSnapshot,
+    subscribe: held.subscribe,
     holdTenant(tenantSlug) {
-      const { tenants } = store.getSnapshot()
+      const { tenants } = held.getSnapshot()
       if (!tenants.has(tenantSlug)) {
         update({ tenants: new Set([...tenants, tenantSlug]) })
       }
     },
-    discard(reason, tenantSlug) {
-      const changesDiscarded = pendingChanges.getSnapshot().changes.size > 0
+    discard(reason: DiscardReason, tenantSlug?: string) {
+      if (reason === "tenant-removed" && tenantSlug !== undefined) {
+        const store = pendingChanges.storeFor(tenantSlug)
+        const changesDiscarded = store.getSnapshot().changes.size > 0
+        store.discardAll()
+        store.clearNotices()
+        writeHold.discardTenant(tenantSlug)
+        forgetTenantData(tenantSlug)
+        const tenants = new Set(held.getSnapshot().tenants)
+        tenants.delete(tenantSlug)
+        update({ notice: { reason, changesDiscarded }, tenants })
+        return
+      }
+      const changesDiscarded = pendingChanges.changedRoadmapCount() > 0
       pendingChanges.discardAll()
       pendingChanges.clearNotices()
       const hold = writeHold.getSnapshot()
       if (hold) writeHold.release(hold.writes)
-
-      if (reason === "tenant-removed") {
-        const tenants = new Set(store.getSnapshot().tenants)
-        if (tenantSlug !== undefined) {
-          tenants.delete(tenantSlug)
-          forgetTenantData(tenantSlug)
-        }
-        update({ notice: { reason, changesDiscarded }, tenants })
-        return
-      }
       update({
-        notice: reason === "sign-out" ? null : { reason, changesDiscarded },
+        notice:
+          reason === "person-mismatch" ? { reason, changesDiscarded } : null,
         tenants: new Set(),
       })
     },
@@ -118,10 +126,12 @@ export function createHeldState({
 /** The app's one held state, over the query cache its tenants' data lives in. */
 export function createAppHeldState(queryClient: QueryClient): HeldState {
   return createHeldState({
-    // Pending orders settle against a roadmap's items as cached, under whichever tenant
-    // read them (STY-050).
-    pendingChanges: createPendingChangesStore((roadmapId) =>
-      cachedRoadmapItems(queryClient, roadmapId),
+    // Pending orders settle against a roadmap's items as cached under its own tenant
+    // (STY-050, STY-129 S3).
+    pendingChanges: createPendingChangesRegistry((tenantSlug) =>
+      createPendingChangesStore((roadmapId) =>
+        cachedRoadmapItems(queryClient, tenantSlug, roadmapId),
+      ),
     ),
     writeHold: createWriteHoldStore(),
     forgetTenantData: (tenantSlug) => {

@@ -231,10 +231,10 @@ describe("settleLostNewRoadmap (STY-040 S7)", () => {
     published: false,
   })
 
-  it("is added when the data source holds what this write made", () => {
+  it("is added, as the data source lists it, when it holds what this write made", () => {
     // Its own short name is then in use: by itself.
     expect(
-      settleLostNewRoadmap(roadmap, true, {
+      settleLostNewRoadmap(roadmap, "Community Nursing", {
         roadmaps: [outpatients, roadmap],
         names: ["Community Nursing"],
       }),
@@ -243,16 +243,30 @@ describe("settleLostNewRoadmap (STY-040 S7)", () => {
 
   it("is in use when another's roadmap now has the short name, even with the same values", () => {
     expect(
-      settleLostNewRoadmap(roadmap, false, {
+      settleLostNewRoadmap(null, "Community Nursing", {
         roadmaps: [outpatients, structuredClone(roadmap)],
         names: ["Community Nursing"],
       }),
     ).toEqual({ status: "short-name-taken" })
   })
 
+  it("checks the short name, not where a roadmap keeps its items, which may be an ID (STY-129)", () => {
+    // An API roadmap keeps its items under its UUID, and is known by its slug.
+    const listed = createTestRoadmap("community-nursing", "Community Nursing", {
+      itemsLocation: "0193a1b2-0000-7000-8000-000000000001",
+    })
+
+    expect(
+      settleLostNewRoadmap(null, "Community Nursing", {
+        roadmaps: [listed],
+        names: [],
+      }),
+    ).toEqual({ status: "short-name-taken" })
+  })
+
   it("is not written when nothing has the short name", () => {
     expect(
-      settleLostNewRoadmap(roadmap, false, {
+      settleLostNewRoadmap(null, "Community Nursing", {
         roadmaps: [outpatients],
         names: ["Outpatient Booking"],
       }),

@@ -168,17 +168,18 @@ export function planNewRoadmap(
 
 /**
  * How an add whose answer was lost is settled, from one re-read (STY-040 S7). `written`
- * says whether the data source holds what this very write made: then the roadmap was
- * added, as its entry and its empty roadmap are one write. Otherwise a short name now in
- * use is another's roadmap, whatever it holds; and `null` means nothing was written.
+ * is the roadmap this very write made, as the data source now holds it, or `null`: then
+ * the roadmap was added, as its entry and its empty roadmap are one write. Otherwise
+ * `shortName`, the one it was sent with, now in use is another's roadmap, whatever it
+ * holds; and `null` means nothing was written.
  */
 export function settleLostNewRoadmap(
-  roadmap: Roadmap,
-  written: boolean,
+  written: Roadmap | null,
+  shortName: string,
   current: ShortNamesInUse,
 ): NewRoadmapOutcome | null {
-  if (written) return { status: "added", roadmap }
-  return shortNameInUse(roadmap.itemsLocation, current)
+  if (written) return { status: "added", roadmap: written }
+  return shortNameInUse(shortName, current)
     ? { status: "short-name-taken" }
     : null
 }

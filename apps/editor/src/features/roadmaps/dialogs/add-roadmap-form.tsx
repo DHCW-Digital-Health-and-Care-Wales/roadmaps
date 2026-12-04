@@ -16,6 +16,13 @@ import {
   SHORT_NAME_MAX_LENGTH,
   shortNameAddress,
 } from "@/domain/roadmap/short-name"
+
+/**
+ * The longest product name and product lead the API takes (STY-128), so a longer one
+ * can't be typed. The short name has none: its own check says how long it may be.
+ */
+const TITLE_MAX_LENGTH = 300
+const PRODUCT_LEAD_MAX_LENGTH = 200
 import { useSessionAction } from "@/features/auth/session-action"
 
 import { FormField } from "../components/form-field"
@@ -103,6 +110,7 @@ export function AddRoadmapForm({
               ref={controlRef("title")}
               value={values.title}
               required
+              maxLength={TITLE_MAX_LENGTH}
               autoComplete="off"
               // What is being added stays what the form shows.
               readOnly={busy}
@@ -179,6 +187,7 @@ export function AddRoadmapForm({
           {(control) => (
             <Input
               value={values.productLead}
+              maxLength={PRODUCT_LEAD_MAX_LENGTH}
               autoComplete="off"
               readOnly={busy}
               {...control}

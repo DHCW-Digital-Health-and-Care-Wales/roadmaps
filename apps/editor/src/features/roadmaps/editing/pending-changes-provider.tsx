@@ -15,15 +15,15 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { DisconnectRequestContext } from "@/features/auth/disconnect-request"
 import { useAuth } from "@/features/auth/use-auth"
 
-import { isKey, roadmapKeyTail } from "../hooks/roadmap-queries"
+import { isKey, roadmapKeyScope } from "../hooks/roadmap-queries"
 import { DisconnectQuestionContext } from "./disconnect-question-context"
 import { reconcileItems, reconcileRoadmap } from "./pending-changes"
 import { PendingChangesContext } from "./pending-changes-context"
-import type { PendingChangesStore } from "./pending-changes-store"
+import type { PendingChangesRegistry } from "./pending-changes-registry"
 
 export interface PendingChangesProviderProps {
-  /** The app's one store, from `createAppHeldState`. */
-  store: PendingChangesStore
+  /** The app's stores, one per scope, from `createAppHeldState`. */
+  registry: PendingChangesRegistry
   children: ReactNode
 }
 
@@ -34,28 +34,33 @@ export interface PendingChangesProviderProps {
  * is pending; and holds the question Disconnect asks, whether to keep them, which
  * `DisconnectQuestion` puts to the Product Lead from inside the router. In API mode, Sign
  * out asks only whether to discard them (STY-109 D10): another person may sign in next,
- * so they can't be kept, and they go once the sign-out is confirmed, not before.
+ * so they can't be kept, and they go once the sign-out is confirmed, not before. Each
+ * tenant's roadmaps have a store of their own (STY-129 S3); what Disconnect and leaving
+ * the tab ask about is every store's.
  */
 export function PendingChangesProvider({
-  store,
+  registry,
   children,
 }: PendingChangesProviderProps) {
   const queryClient = useQueryClient()
   const [asking, setAsking] = useState(false)
   const { mode, disconnect } = useAuth()
 
-  useEffect(() => reconcileOnRead(queryClient, store), [queryClient, store])
-  useLeaveWarning(store)
+  useEffect(
+    () => reconcileOnRead(queryClient, registry),
+    [queryClient, registry],
+  )
+  useLeaveWarning(registry)
 
   const leave = () => {
     setAsking(false)
     // In API mode the session's end lets go of the changes and their notices; a
     // sign-out that fails keeps both.
-    if (mode === "sheets") store.clearNotices()
+    if (mode === "sheets") registry.clearNotices()
     disconnect()
   }
   const requestDisconnect = () => {
-    if (store.getSnapshot().changes.size === 0) {
+    if (registry.changedRoadmapCount() === 0) {
       leave()
       return
     }
@@ -63,14 +68,14 @@ export function PendingChangesProvider({
   }
 
   return (
-    <PendingChangesContext value={store}>
+    <PendingChangesContext value={registry}>
       <DisconnectRequestContext value={requestDisconnect}>
         <DisconnectQuestionContext
           value={{
             open: asking,
             onKeep: leave,
             onDiscard: () => {
-              if (mode === "sheets") store.discardAll()
+              if (mode === "sheets") registry.discardAll()
               leave()
             },
             onCancel: () => {
@@ -87,20 +92,24 @@ export function PendingChangesProvider({
 
 /**
  * After each successful read of the roadmap list or of a roadmap's items, drops from the
- * pending edits whatever the data source already holds, and moves each item's edits to
- * where its item now is. A roadmap gone from the list loses its edits (STY-026 S6), and
- * only a read brings it back: data set by hand, such as a refusal's text, may still hold
- * a roadmap a publish found removed (DEF-003). Returns the unsubscribe.
+ * pending edits of the scope it was read under whatever the data source already holds,
+ * and moves each item's edits to where its item now is. A roadmap gone from the list
+ * loses its edits (STY-026 S6), and only a read brings it back: data set by hand, such as
+ * a refusal's text, may still hold a roadmap a publish found removed (DEF-003). Another
+ * tenant's list or items never touch them (STY-129 S3). Returns the unsubscribe.
  */
 function reconcileOnRead(
   queryClient: QueryClient,
-  store: PendingChangesStore,
+  registry: PendingChangesRegistry,
 ): () => void {
   return queryClient.getQueryCache().subscribe((event) => {
     if (event.type !== "updated" || event.action.type !== "success") return
     const { queryKey: key } = event.query as Query
-    const tail = roadmapKeyTail(key)
-    if (tail && isKey(tail, ["roadmaps", "list"])) {
+    const scope = roadmapKeyScope(key)
+    if (!scope) return
+    const { tenantSlug, tail } = scope
+    const store = registry.storeFor(tenantSlug)
+    if (isKey(tail, ["roadmaps", "list"])) {
       const roadmaps = event.action.data as unknown as readonly Roadmap[]
       // `setQueryData` dispatches `success` too, with `manual`: it is no read.
       if (!event.action.manual) {
@@ -117,7 +126,7 @@ function reconcileOnRead(
       return
     }
     const roadmapId =
-      tail?.length === 3 && tail[1] === "items" ? tail[2] : undefined
+      tail.length === 3 && tail[1] === "items" ? tail[2] : undefined
     if (typeof roadmapId === "string") {
       const items = event.action.data as unknown as readonly RoadmapItem[]
       store.update(roadmapId, (changes) => reconcileItems(changes, items))
@@ -126,10 +135,10 @@ function reconcileOnRead(
 }
 
 /** The browser's "Leave site?" question, only while any change is pending (S8). */
-function useLeaveWarning(store: PendingChangesStore) {
+function useLeaveWarning(registry: PendingChangesRegistry) {
   const pending = useSyncExternalStore(
-    store.subscribe,
-    () => store.getSnapshot().changes.size > 0,
+    registry.subscribe,
+    () => registry.changedRoadmapCount() > 0,
   )
   useEffect(() => {
     if (!pending) return

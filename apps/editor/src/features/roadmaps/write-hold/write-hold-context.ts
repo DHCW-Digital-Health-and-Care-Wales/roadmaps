@@ -1,5 +1,6 @@
-import { createContext, use } from "react"
+import { createContext, use, useCallback } from "react"
 
+import { RoadmapScopeContext } from "../roadmap-scope"
 import type { WriteHoldRequest, WriteHoldStore } from "./write-hold-store"
 
 /** Provided by `WriteHoldProvider`; read it through `useWriteHold`. */
@@ -13,10 +14,21 @@ function useWriteHoldStore(): WriteHoldStore {
   return store
 }
 
+/** A write to hold the app for, made in the tab's scope. */
+export type ScopeWriteHoldRequest = Omit<WriteHoldRequest, "tenantSlug">
+
 /**
  * Holds the whole app after a write it couldn't read back, until a Refresh reads it
- * (DEF-015); what it returns settles once the hold ends.
+ * (DEF-015); what it returns settles once the hold ends. The write is held under the
+ * tab's scope, so the Refresh reads that tenant's data (STY-129 S3).
  */
-export function useWriteHold(): (request: WriteHoldRequest) => Promise<void> {
-  return useWriteHoldStore().hold
+export function useWriteHold(): (
+  request: ScopeWriteHoldRequest,
+) => Promise<void> {
+  const { hold } = useWriteHoldStore()
+  const tenantSlug = use(RoadmapScopeContext)
+  return useCallback(
+    (request) => hold({ ...request, tenantSlug }),
+    [hold, tenantSlug],
+  )
 }

@@ -2,6 +2,11 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent, { type UserEvent } from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
+import type { ApiSession, TenantMembership } from "@/domain/auth/api-session"
+import {
+  apiConnected,
+  createTestApiSession,
+} from "@/domain/auth/testing/test-api-session"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import {
@@ -1159,5 +1164,174 @@ describe("adding a roadmap from the list (STY-041)", () => {
       await findRoadmapPage()
       expect(addRoadmap).toHaveBeenCalledTimes(2)
     })
+  })
+})
+
+describe("adding a roadmap in API mode (STY-129)", () => {
+  const [membership] = createTestApiSession().memberships
+  if (!membership) throw new Error("No DHCW membership")
+
+  /** A session whose DHCW role holds `permissions`. */
+  const sessionWith = (permissions: TenantMembership["permissions"]) =>
+    createTestApiSession({ memberships: [{ ...membership, permissions }] })
+  const productLead = sessionWith([
+    "roadmaps:create",
+    "roadmaps:edit",
+    "roadmaps:publish",
+    "tags:edit",
+  ])
+  const viewer = sessionWith([])
+
+  async function renderTenantList(
+    session: ApiSession,
+    repository: RoadmapRepository = repositoryWith(),
+  ) {
+    const user = userEvent.setup()
+    const rendered = await renderWithProviders({
+      authMode: "api",
+      authState: apiConnected(session),
+      path: "/dhcw/",
+      repository,
+    })
+    return { user, ...rendered }
+  }
+
+  /** Every "Add a roadmap" button the page shows, once its list has loaded. */
+  async function addButtons(listed: readonly Roadmap[]) {
+    await (listed.length > 0
+      ? main().findAllByRole("list")
+      : main().findByRole("heading", { name: "No roadmaps yet" }))
+    return main().queryAllByRole("button", { name: "Add a roadmap" })
+  }
+
+  describe("the action, for a member who may create roadmaps (S4)", () => {
+    it.each([
+      ["a listed roadmap", roadmaps, 1],
+      ["none", [], 2],
+    ])(
+      "is offered with %s, connected and expired",
+      async (_name, listed, count) => {
+        const { authClient } = await renderTenantList(
+          productLead,
+          repositoryWith({}, listed),
+        )
+        expect(await addButtons(listed)).toHaveLength(count)
+
+        act(() => {
+          authClient.setState({ status: "expired", session: productLead })
+        })
+
+        expect(
+          main().getAllByRole("button", { name: "Add a roadmap" }),
+        ).toHaveLength(count)
+      },
+    )
+  })
+
+  describe("the action, for a member who may not (S4)", () => {
+    it.each([
+      ["a listed roadmap", roadmaps],
+      ["none", []],
+    ])(
+      "is not offered with %s, connected and expired",
+      async (_name, listed) => {
+        const { authClient } = await renderTenantList(
+          viewer,
+          repositoryWith({}, listed),
+        )
+        expect(await addButtons(listed)).toEqual([])
+        expect(
+          main().getByRole("button", { name: "Refresh" }),
+        ).toBeInTheDocument()
+
+        act(() => {
+          authClient.setState({ status: "expired", session: viewer })
+        })
+
+        expect(
+          main().queryByRole("button", { name: "Add a roadmap" }),
+        ).toBeNull()
+      },
+    )
+  })
+
+  it("bounds the product name and the product lead as the API does, leaving the short name to its own check (S2)", async () => {
+    const { user } = await renderTenantList(productLead)
+
+    const form = await openDialog(user)
+
+    expect(form.getByRole("textbox", { name: "Product name" })).toHaveAttribute(
+      "maxlength",
+      "300",
+    )
+    expect(form.getByRole("textbox", { name: "Product lead" })).toHaveAttribute(
+      "maxlength",
+      "200",
+    )
+    expect(
+      form.getByRole("textbox", { name: /^Short name/ }),
+    ).not.toHaveAttribute("maxlength")
+  })
+
+  it("opens the new roadmap in the tenant's workspace (S2)", async () => {
+    const { user, router } = await renderTenantList(productLead)
+    await openDialog(user)
+    await fillIn(user)
+
+    await submit(user)
+
+    const page = await findRoadmapPage()
+    expect(page.getByText(/was added/)).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(
+      "/dhcw/roadmaps/community-nursing",
+    )
+  })
+
+  it("says a role that lost roadmaps:create since the page opened can't add, keeping what was typed (S4)", async () => {
+    const inMemory = repositoryWith()
+    const addRoadmap = vi
+      .fn<RoadmapRepository["addRoadmap"]>()
+      .mockRejectedValue(new AppError("forbidden"))
+    const { user } = await renderTenantList(productLead, {
+      ...inMemory,
+      addRoadmap,
+    })
+    const form = await openDialog(user)
+    await fillIn(user)
+
+    await submit(user)
+
+    expect(
+      within(await form.findByRole("alert")).getByText(/isn't allowed to/),
+    ).toBeInTheDocument()
+    expect(form.getByRole("textbox", { name: "Product name" })).toHaveValue(
+      "Community Nursing roadmap",
+    )
+  })
+
+  it("holds a lost answer, and Refresh reads the tenant's roadmaps through its repository (S3)", async () => {
+    const inMemory = repositoryWith()
+    // Written, but its answer lost and the check after it unable to read.
+    const addRoadmap = vi.fn<RoadmapRepository["addRoadmap"]>(
+      async (input, options) => {
+        await inMemory.addRoadmap(input, options)
+        return { status: "unconfirmed" }
+      },
+    )
+    const repository = { ...inMemory, addRoadmap }
+    const listRoadmaps = vi.spyOn(repository, "listRoadmaps")
+    const { user } = await renderTenantList(productLead, repository)
+    await openDialog(user)
+    await fillIn(user)
+    listRoadmaps.mockClear()
+
+    await submit(user)
+
+    const hold = await expectWriteHold("The roadmap may have been added")
+    await refreshHold(user, hold)
+    expect(listRoadmaps).toHaveBeenCalled()
+    expect(
+      await main().findByRole("link", { name: /Community Nursing roadmap/ }),
+    ).toBeInTheDocument()
   })
 })

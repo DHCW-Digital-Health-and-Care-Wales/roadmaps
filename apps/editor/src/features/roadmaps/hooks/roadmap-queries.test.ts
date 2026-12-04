@@ -8,10 +8,11 @@ import { authScopedQueryKey } from "@/features/auth/auth-scoped-queries"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import {
   categoryListQueryOptions,
+  cachedRoadmapItems,
   familyListQueryOptions,
   organisationListQueryOptions,
   roadmapItemsQueryOptions,
-  roadmapKeyTail,
+  roadmapKeyScope,
   roadmapKeysFor,
   roadmapListQueryOptions,
   tenantQueryKey,
@@ -103,33 +104,56 @@ describe("removing one tenant's cache", () => {
   })
 })
 
-describe("roadmapKeyTail", () => {
+describe("roadmapKeyScope", () => {
   it.each([
-    ["a Sheets list", sheetsKeys.list(), ["roadmaps", "list"]],
+    ["a Sheets list", sheetsKeys.list(), null, ["roadmaps", "list"]],
     [
       "a Sheets roadmap's items",
       sheetsKeys.items("producta"),
+      null,
       ["roadmaps", "items", "producta"],
     ],
-    ["a tenant's list", roadmapKeysFor("dhcw").list(), ["roadmaps", "list"]],
+    [
+      "a tenant's list",
+      roadmapKeysFor("dhcw").list(),
+      "dhcw",
+      ["roadmaps", "list"],
+    ],
     [
       "a tenant's roadmap items",
       roadmapKeysFor("dhcw").items("producta"),
+      "dhcw",
       ["roadmaps", "items", "producta"],
     ],
-    [
-      "a key of another feature under the root",
-      ["auth-scoped", "families"],
-      undefined,
-    ],
-    ["a key outside the auth-scoped root", ["roadmaps", "list"], undefined],
+  ])("reads the tenant and tail of %s", (_name, key, tenantSlug, tail) => {
+    expect(roadmapKeyScope(key)).toEqual({ tenantSlug, tail })
+  })
+
+  it.each([
+    ["a key of another feature under the root", ["auth-scoped", "families"]],
+    ["a key outside the auth-scoped root", ["roadmaps", "list"]],
     [
       "a tenant key that is not a roadmap's",
       ["auth-scoped", "tenant", "dhcw", "other"],
-      undefined,
     ],
-  ])("reads the tail of %s", (_name, key, tail) => {
-    expect(roadmapKeyTail(key)).toEqual(tail)
+  ])("reads nothing of %s", (_name, key) => {
+    expect(roadmapKeyScope(key)).toBeUndefined()
+  })
+})
+
+describe("cachedRoadmapItems (STY-129 S3)", () => {
+  it("gives a roadmap's items as cached under its own scope alone", () => {
+    const queryClient = new QueryClient()
+    const dhcw = [createTestRoadmapItem("DHCW's")]
+    const sheets = [createTestRoadmapItem("Sheets'")]
+    queryClient.setQueryData(roadmapKeysFor("dhcw").items("producta"), dhcw)
+    queryClient.setQueryData(sheetsKeys.items("producta"), sheets)
+
+    expect(cachedRoadmapItems(queryClient, "dhcw", "producta")).toBe(dhcw)
+    expect(cachedRoadmapItems(queryClient, null, "producta")).toBe(sheets)
+    expect(
+      cachedRoadmapItems(queryClient, "cwm-aur", "producta"),
+    ).toBeUndefined()
   })
 })
 

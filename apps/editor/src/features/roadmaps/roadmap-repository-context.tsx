@@ -35,6 +35,21 @@ export function RoadmapRepositoryProvider({
 }
 
 /**
+ * The repository for each scope, for what reads a scope other than the tab's, such as the
+ * write hold above the router, whose writes name their tenant (STY-129 S3).
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- context and its hooks belong together
+export function useRoadmapRepositoryFor(): RoadmapRepositoryFor {
+  const repositoryFor = use(RoadmapRepositoryContext)
+  if (!repositoryFor) {
+    throw new Error(
+      "useRoadmapRepository must be used within a RoadmapRepositoryProvider",
+    )
+  }
+  return repositoryFor
+}
+
+/**
  * The data source for the tab's roadmaps, without knowing which one it is (ADR-002): the
  * one for the scope `useRoadmapKeys()` keys its reads under, so a tenant's data is read
  * from that tenant and cached under it alone (ADR-019 Option 14). `null` when the scope
@@ -43,11 +58,5 @@ export function RoadmapRepositoryProvider({
  */
 // eslint-disable-next-line react-refresh/only-export-components -- context and its hook belong together
 export function useRoadmapRepository(): RoadmapRepository | null {
-  const repositoryFor = use(RoadmapRepositoryContext)
-  if (!repositoryFor) {
-    throw new Error(
-      "useRoadmapRepository must be used within a RoadmapRepositoryProvider",
-    )
-  }
-  return repositoryFor(use(RoadmapScopeContext))
+  return useRoadmapRepositoryFor()(use(RoadmapScopeContext))
 }

@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import type { AuthState } from "@/domain/auth/auth-client"
 import {
@@ -10,6 +10,7 @@ import {
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { editRoadmap } from "@/features/roadmaps/editing/pending-changes"
+import { createInMemoryRoadmapRepository } from "@/features/roadmaps/testing/in-memory-roadmap-repository"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import { QueryClient } from "@tanstack/react-query"
@@ -313,9 +314,11 @@ describe("API mode, when the session moves the tab (STY-109 D10, D14, D17)", () 
     const { authClient, heldState, location } =
       await renderApi("/dhcw/families")
     act(() => {
-      heldState.pendingChanges.update("producta", () =>
-        editRoadmap(NO_CHANGES, roadmap, { title: "Product A2" }),
-      )
+      heldState.pendingChanges
+        .storeFor("dhcw")
+        .update("producta", () =>
+          editRoadmap(NO_CHANGES, roadmap, { title: "Product A2" }),
+        )
     })
 
     act(() => {
@@ -332,13 +335,89 @@ describe("API mode, when the session moves the tab (STY-109 D10, D14, D17)", () 
     await waitFor(() => {
       expect(location().pathname).toBe("/")
     })
-    expect(heldState.pendingChanges.getSnapshot().changes.size).toBe(0)
+    expect(heldState.pendingChanges.changedRoadmapCount()).toBe(0)
     const alert = main().getByRole("alert")
     expect(alert).toHaveTextContent(
       "You're no longer a member of that organisation",
     )
     expect(alert).toHaveTextContent("Your changes in this tab were discarded.")
     expect(alert).toHaveAttribute("data-variant", "destructive")
+  })
+
+  it("lets go of a removed tenant's changes alone, keeping another tenant's (STY-129 S3)", async () => {
+    const [dhcw] = createTestApiSession().memberships
+    if (!dhcw) throw new Error("No DHCW membership")
+    const cwmAur = { ...dhcw, tenantSlug: "cwm-aur" }
+    const { authClient, heldState, location } = await renderApi(
+      "/cwm-aur/families",
+      apiConnected(createTestApiSession({ memberships: [dhcw, cwmAur] })),
+    )
+    act(() => {
+      for (const tenantSlug of ["dhcw", "cwm-aur"]) {
+        heldState.pendingChanges
+          .storeFor(tenantSlug)
+          .update("producta", () =>
+            editRoadmap(NO_CHANGES, roadmap, { title: "Product A2" }),
+          )
+      }
+    })
+
+    act(() => {
+      authClient.setState(
+        apiConnected(
+          createTestApiSession({
+            memberships: [dhcw],
+            idleExpiresAt: Date.now() + 3_600_000,
+          }),
+        ),
+      )
+    })
+
+    await waitFor(() => {
+      expect(location().pathname).not.toBe("/cwm-aur/families")
+    })
+    expect(
+      heldState.pendingChanges.storeFor("cwm-aur").getSnapshot().changes.size,
+    ).toBe(0)
+    expect(
+      heldState.pendingChanges.storeFor("dhcw").getSnapshot().changes.size,
+    ).toBe(1)
+    expect([...heldState.getSnapshot().tenants]).toEqual(["dhcw"])
+  })
+
+  it("keeps a tenant's changes when another tenant's list lacks the roadmap (STY-129 S3)", async () => {
+    const [dhcw] = createTestApiSession().memberships
+    if (!dhcw) throw new Error("No DHCW membership")
+    const repositories = {
+      dhcw: createInMemoryRoadmapRepository([]),
+      "cwm-aur": createInMemoryRoadmapRepository([roadmap]),
+    }
+    const listed = vi.spyOn(repositories.dhcw, "listRoadmaps")
+    const rendered = await renderWithProviders({
+      authMode: "api",
+      authState: apiConnected(
+        createTestApiSession({
+          memberships: [dhcw, { ...dhcw, tenantSlug: "cwm-aur" }],
+        }),
+      ),
+      path: "/dhcw/",
+      repositoryFor: (tenantSlug) =>
+        tenantSlug === "dhcw" || tenantSlug === "cwm-aur"
+          ? repositories[tenantSlug]
+          : null,
+    })
+    const cwmAur = rendered.heldState.pendingChanges.storeFor("cwm-aur")
+    act(() => {
+      cwmAur.update("producta", () =>
+        editRoadmap(NO_CHANGES, roadmap, { title: "Product A2" }),
+      )
+    })
+
+    await act(() => rendered.queryClient.refetchQueries())
+
+    expect(listed).toHaveBeenCalled()
+    expect(cwmAur.getSnapshot().changes.size).toBe(1)
+    expect(cwmAur.getSnapshot().removed.size).toBe(0)
   })
 
   it("signs out to sign-in, coming back to the page it left (D10, D14)", async () => {
@@ -364,9 +443,11 @@ describe("API mode, when the session moves the tab (STY-109 D10, D14, D17)", () 
         await renderApi("/dhcw/families")
       if (changed) {
         act(() => {
-          heldState.pendingChanges.update("producta", () =>
-            editRoadmap(NO_CHANGES, roadmap, { title: "Product A2" }),
-          )
+          heldState.pendingChanges
+            .storeFor("dhcw")
+            .update("producta", () =>
+              editRoadmap(NO_CHANGES, roadmap, { title: "Product A2" }),
+            )
         })
       }
 

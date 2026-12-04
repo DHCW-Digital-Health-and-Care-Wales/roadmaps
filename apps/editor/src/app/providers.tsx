@@ -62,7 +62,7 @@ export function AppProviders({ services, children }: AppProvidersProps) {
                   >
                     <HeldStateContext value={services.heldState}>
                       <PendingChangesProvider
-                        store={services.heldState.pendingChanges}
+                        registry={services.heldState.pendingChanges}
                       >
                         <WriteHoldProvider store={services.heldState.writeHold}>
                           <AppInfoProvider info={services.appInfo}>

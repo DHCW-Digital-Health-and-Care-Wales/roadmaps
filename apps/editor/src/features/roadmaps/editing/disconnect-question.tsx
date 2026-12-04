@@ -21,13 +21,17 @@ import { isPlainClick } from "@/lib/plain-click"
 import { ContentText } from "../components/content-text"
 import { useRoadmaps } from "../hooks/use-roadmaps"
 import { useDisconnectQuestion } from "./disconnect-question-context"
-import { usePendingChanges } from "./pending-changes-context"
+import {
+  useChangedRoadmapCountInTab,
+  usePendingChanges,
+} from "./pending-changes-context"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
 
 /** The roadmaps with changes, and how many there are. */
 interface ChangedRoadmaps {
+  /** Every tenant's, in the tab (STY-129 S3). */
   count: number
-  /** Those of them the roadmap list holds, none while it is unread. */
+  /** Those of them the scope's roadmap list holds, none while it is unread. */
   roadmaps: readonly Roadmap[]
 }
 
@@ -39,14 +43,15 @@ function useChangedRoadmaps(open: boolean): {
   shown: ChangedRoadmaps
   current: ChangedRoadmaps
 } {
+  const count = useChangedRoadmapCountInTab()
   const { changes } = usePendingChanges()
   const { data: listed } = useRoadmaps()
   const current = useMemo(
     () => ({
-      count: changes.size,
+      count,
       roadmaps: (listed ?? []).filter(({ id }) => changes.has(id)),
     }),
-    [changes, listed],
+    [count, changes, listed],
   )
   const [shown, setShown] = useState(current)
   if (open && shown !== current) setShown(current)
@@ -55,7 +60,8 @@ function useChangedRoadmaps(open: boolean): {
 
 /**
  * Disconnect with pending edits: keep them for the next connection, discard, or stay. It
- * names each roadmap with changes, as a link to it (STY-055 D2); choosing one closes the
+ * counts every tenant's in the tab, and names each roadmap with changes in the
+ * workspace open, as a link to it (STY-055 D2, STY-129 S3); choosing one closes the
  * question, leaving the changes and the connection as they are, and moves focus to the
  * page it opens. Should a read leave nothing to keep while it is open, it disconnects, as
  * Disconnect does at once with nothing pending. In API mode, Sign out offers no Keep: the

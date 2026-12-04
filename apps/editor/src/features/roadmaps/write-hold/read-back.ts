@@ -3,14 +3,17 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import { isAppError } from "@/lib/errors"
 
+import type { RoadmapRepositoryFor } from "../roadmap-repository-context"
+
 import {
   familyListQueryOptions,
   organisationListQueryOptions,
   roadmapItemsQueryOptions,
+  roadmapKeysFor,
   roadmapListQueryOptions,
   type RoadmapKeys,
 } from "../hooks/roadmap-queries"
-import type { HoldRead } from "./write-hold-store"
+import type { HoldRead, ScopedHoldRead } from "./write-hold-store"
 
 /** What a roadmap's page reads, so what a hold after a write from it reads. */
 export function roadmapPageReads(roadmapId: string): HoldRead[] {
@@ -68,23 +71,24 @@ async function fetchesSettled(queryClient: QueryClient, queryKey: QueryKey) {
 }
 
 /**
- * Reads each of `reads` from the data source now, whether or not a page shows it: a
- * hold's Refresh, which the reader can press again, so a failure is not retried. Rejects
- * with the first failure; otherwise tells whether every read answered, as one cancelled
- * as the session ended comes back with what was cached before. A roadmap's items that
- * are gone count as read, as the roadmap list read with them says so.
+ * Reads each of `reads` from the data source now, each through its own tenant's
+ * repository and under its keys (STY-129 S3), whether or not a page shows it: a hold's
+ * Refresh, which the reader can press again, so a failure is not retried. Rejects with
+ * the first failure; otherwise tells whether every read answered, as one cancelled as
+ * the session ended comes back with what was cached before. A roadmap's items that are
+ * gone count as read, as the roadmap list read with them says so.
  */
 export async function readNow(
   queryClient: QueryClient,
-  repository: RoadmapRepository | null,
-  keys: RoadmapKeys,
-  reads: readonly HoldRead[],
+  repositoryFor: RoadmapRepositoryFor,
+  reads: readonly ScopedHoldRead[],
 ): Promise<boolean> {
   const since = Date.now()
   const results = await Promise.allSettled(
-    reads.map(async (read) => {
+    reads.map(async ({ tenantSlug, read }) => {
+      const keys = roadmapKeysFor(tenantSlug)
       try {
-        await fetchRead(queryClient, repository, keys, read)
+        await fetchRead(queryClient, repositoryFor(tenantSlug), keys, read)
       } catch (error) {
         const gone =
           typeof read === "object" &&

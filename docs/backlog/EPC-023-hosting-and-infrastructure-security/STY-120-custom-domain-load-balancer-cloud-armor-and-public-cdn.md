@@ -1,6 +1,6 @@
 # STY-120: Custom domain, HTTPS load balancer, Cloud Armor rate limits and public-read CDN
 
-- **Status**: Placeholder — waits on `STY-125` and `STY-126`, DHCW DNS ownership for the
+- **Status**: Placeholder — waits on DHCW DNS ownership for the
   editor's custom domain, DHCW's pattern for public Cloud Run backends under
   `constraints/iam.allowedPolicyMemberDomains`, and Phase 1 cyber security sign-off before
   any API deployment in `pre-prod` (D2)
@@ -9,7 +9,7 @@
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
   [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard),
-  [STY-126](STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
+  [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
   (hard)
 - **Binding ADRs**: ADR-021, ADR-018 §EPC-023 amendments, ADR-015 Option 2, ADR-016,
   ADR-017 §CHO-049 amendments, ADR-020

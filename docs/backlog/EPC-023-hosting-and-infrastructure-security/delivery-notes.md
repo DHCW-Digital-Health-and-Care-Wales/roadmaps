@@ -35,10 +35,6 @@ repo:test`. A test fixture's email, project or `run.app` host must be one
   takes its own wake topic and upstream triggers from `wakes` in
   `infra/cloudbuild/pipeline.json`, which the bootstrap's relay reads, and never wakes on
   its own builds (`DEF-047`).
-- **Runbook step 6's connection comes from the token test**: sub-step 3's token test makes the
-  connection by hand, so sub-step 4's apply must import it into `infra/bootstrap/` (or the
-  test connection is deleted first), never create a second. `STY-126` Stage 3's runbook
-  update writes that in; it is general to the always-run test, not to its outcome.
 - **Cloud Run's probes do not reach loopback**: a sidecar with a startup probe listens on
   `0.0.0.0`, and its clients reach it on `127.0.0.1`; only the container with `ports`
   takes requests (`DEF-048`). The container proofs in `scripts/container/` run the same
@@ -57,3 +53,11 @@ repo:test`. A test fixture's email, project or `run.app` host must be one
   normally the next push's. Images are tagged by commit under immutable tags: a manual
   run of a commit already built fails at its push, and one of a commit not yet built
   takes that commit's tag for good.
+- **A manual run of `deploy-dev` was answered with an error** once, by Cloud Build (while
+  `policy-check`'s trigger was deleted), though manual runs of `build-prod` and
+  `policy-check-schedule` work. To wake `deploy-dev` outside a push, publish to its wake
+  topic: once the message passes its trigger's filter, it reads every build from the API
+  and deploys only a verified, policy-checked commit. Never use such a wake as positive
+  evidence (`STY-126` D2).
+- **Cloud Run checks a template without changing the service**: a v2 `services.patch`
+  with `validateOnly=true` answers as an update would, where a `terraform plan` cannot.

@@ -262,7 +262,7 @@ or any mismatched repository, ref, build config path, `triggerUri`, substitution
 - Executing `infra/bootstrap/` against the live `dev` project, pinning the observed
   `europe-west2` SLSA verifying key, calibrating live cold-start memory/probes and running
   live IAM/IAP/alert proofs:
-  [STY-126](../../EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md).
+  [STY-126](STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md).
 - Pull-request `terraform plan` comments and CMEK: permanently excluded (`ADR-021`,
   `STY-119` D16, D23).
 - Cloud SQL, VPC, Private Service Access, migration job, `pre-prod`, custom domain, HTTPS

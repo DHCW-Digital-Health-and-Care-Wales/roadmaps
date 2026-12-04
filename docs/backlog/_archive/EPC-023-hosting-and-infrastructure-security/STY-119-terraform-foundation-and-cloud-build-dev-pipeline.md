@@ -591,7 +591,7 @@ or any cookie but the API's own auth cookies
   [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md)
   (`S1`, `S5`, and the IaC, Cloud Build configs, static/unit verification and hosting
   runbook for `S2`–`S4`), and
-  [STY-126](../../EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
+  [STY-126](STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
   (live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end proofs of `S2`–`S4`
   and `S6`). Every decision `D1`–`D32` stands and is inherited by its successor stories.
 

@@ -732,6 +732,21 @@ test("knows the API's pytest suite, and a run scoped by path as targeted, not by
   )
 })
 
+test("counts pnpm test in the API's package as pytest, carrying cd to later calls", () => {
+  assert.deepEqual(
+    kindsOf(
+      "cd /home/x/.t3/worktrees/r/apps/api; pnpm test tests/integration/test_seed.py -q",
+      "pnpm test",
+      "cd ../..; pnpm test",
+    ),
+    [
+      ["Vitest suite (full)", 1],
+      ["pytest suite (full)", 1],
+      ["pytest tests (targeted)", 1],
+    ],
+  )
+})
+
 test("takes no pytest run from a command that only names pytest", () => {
   assert.deepEqual(
     kindsOf(

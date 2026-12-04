@@ -171,22 +171,34 @@ function isScoped(command) {
     .some((word) => word.includes("/") && !/^[-@]/.test(word))
 }
 
+/** A `cd` into the API's package, where `pnpm test` runs its pytest suite. */
+const INTO_API = /^\s*cd\s+(?:\S*\/)?apps\/api(?:\/\S*)?\s*$/
+
 /**
- * The kinds a call ran, matching each command of its chain on its own. A
- * suite run scoped to some tests is targeted, so a suite's median is a whole
- * run's.
+ * The kinds a call ran, matching each command of its chain on its own, and
+ * whether it ends in the API's package: the harness keeps a call's `cd` for
+ * the next. A suite run scoped to some tests is targeted, so a suite's median
+ * is a whole run's.
  */
-function kindsOf(words) {
+function kindsOf(words, inApi) {
   const ran = new Set()
   for (const command of words.split(/&&|\|\||[;|\n]/)) {
-    for (const [kind, pattern] of KINDS) {
+    if (/^\s*cd\b/.test(command)) inApi = INTO_API.test(command)
+    for (const [matched, pattern] of KINDS) {
       if (!pattern.test(command)) continue
+      const kind =
+        inApi && matched === "Vitest suite (full)"
+          ? "pytest suite (full)"
+          : matched
       ran.add(
         Object.hasOwn(SCOPED, kind) && isScoped(command) ? SCOPED[kind] : kind,
       )
     }
   }
-  return KINDS.map(([kind]) => kind).filter((kind) => ran.has(kind))
+  return {
+    kinds: KINDS.map(([kind]) => kind).filter((kind) => ran.has(kind)),
+    inApi,
+  }
 }
 
 /** The log's entries that carry a valid time, in order. */
@@ -265,6 +277,7 @@ export function collectCalls(entries) {
   const milestones = []
   const runners = []
   const linked = new Set()
+  let inApi = false
   for (const entry of entries) {
     if (entry.type === "pr-link" && !linked.has(entry.prNumber)) {
       linked.add(entry.prNumber)
@@ -279,11 +292,14 @@ export function collectCalls(entries) {
     for (const block of blocks(entry)) {
       if (entry.type === "assistant" && block.type === "tool_use") {
         const words = commandWords(block.input?.command ?? "")
+        const ran =
+          block.name === "Bash" ? kindsOf(words, inApi) : { kinds: [], inApi }
+        inApi = ran.inApi
         calls.set(block.id, {
           name: block.name,
           label: describe(block.name, block.input),
           words,
-          kinds: block.name === "Bash" ? kindsOf(words) : [],
+          kinds: ran.kinds,
           start: entry.at,
           background:
             block.input?.run_in_background === true ||

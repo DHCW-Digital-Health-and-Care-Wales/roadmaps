@@ -60,6 +60,7 @@ run "dev_is_reached_through_iap_alone" {
         google_iap_web_cloud_run_service_iam_binding.accessor.members,
         module.prod_images.writers, module.prod_images.readers,
         module.dev_tools_images.writers, module.dev_tools_images.readers,
+        toset([google_artifact_registry_repository_iam_member.docker_hub_reader.member]),
       ),
     )) == 0
     error_message = "No grant to allUsers or allAuthenticatedUsers."
@@ -179,7 +180,7 @@ run "the_first_revision_runs_the_pinned_placeholder" {
   }
 }
 
-run "registries_are_written_by_their_builder_alone" {
+run "registries_are_read_and_written_by_named_accounts_alone" {
   command = plan
 
   assert {
@@ -193,6 +194,10 @@ run "registries_are_written_by_their_builder_alone" {
   assert {
     condition     = module.prod_images.readers == toset(["serviceAccount:dev-app-deployer@example-project.iam.gserviceaccount.com"]) && module.dev_tools_images.readers == module.prod_images.readers
     error_message = "dev-app-deployer reads both, and writes neither."
+  }
+  assert {
+    condition     = google_artifact_registry_repository_iam_member.docker_hub_reader.member == "serviceAccount:dev-app-deployer@example-project.iam.gserviceaccount.com" && google_artifact_registry_repository_iam_member.docker_hub_reader.role == "roles/artifactregistry.reader"
+    error_message = "dev-app-deployer reads the Docker Hub remote repository, as Cloud Run requires of whoever updates dev (DEF-050)."
   }
 }
 

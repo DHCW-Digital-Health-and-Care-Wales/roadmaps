@@ -47,3 +47,7 @@ repo:test`. A test fixture's email, project or `run.app` host must be one
   lowercase, and an alias as its primary address, so a member a variables file declares
   (`iap_members`, `operator_bindings`) is written that way and validated where its stack
   takes it (`DEF-049`).
+- **Whoever updates a Cloud Run service reads all its images**: Cloud Run checks every
+  image in the template as the caller, including sidecars an update keeps, so a deploying
+  account reads each repository the service pulls from, the Docker Hub remote one too
+  (`DEF-050`).

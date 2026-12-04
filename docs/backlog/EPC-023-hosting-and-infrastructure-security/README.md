@@ -569,11 +569,12 @@ flowchart LR
 
 ## Defects
 
-| ID                                                                                                    | Defect                                                                                        | Status |
-| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------ |
-| [DEF-047](../_archive/defects/DEF-047-cloud-build-refuses-the-pipelines-triggers-on-its-own-topic.md) | Cloud Build refuses the pipeline's triggers on its own topic, so `dev` cannot be bootstrapped | Done   |
-| [DEF-048](../_archive/defects/DEF-048-dev-s-sidecars-listen-where-cloud-run-s-probes-cannot-reach.md) | `dev`'s sidecars listen where Cloud Run's startup probes cannot reach, so `dev` never starts  | Done   |
-| [DEF-049](../_archive/defects/DEF-049-an-iap-accessor-with-a-capital-letter-fails-policy-check.md)    | An IAP accessor with a capital letter fails `policy-check`, so `deploy-dev` stays closed      | Done   |
+| ID                                                                                                          | Defect                                                                                        | Status |
+| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------ |
+| [DEF-047](../_archive/defects/DEF-047-cloud-build-refuses-the-pipelines-triggers-on-its-own-topic.md)       | Cloud Build refuses the pipeline's triggers on its own topic, so `dev` cannot be bootstrapped | Done   |
+| [DEF-048](../_archive/defects/DEF-048-dev-s-sidecars-listen-where-cloud-run-s-probes-cannot-reach.md)       | `dev`'s sidecars listen where Cloud Run's startup probes cannot reach, so `dev` never starts  | Done   |
+| [DEF-049](../_archive/defects/DEF-049-an-iap-accessor-with-a-capital-letter-fails-policy-check.md)          | An IAP accessor with a capital letter fails `policy-check`, so `deploy-dev` stays closed      | Done   |
+| [DEF-050](../_archive/defects/DEF-050-deploy-dev-cannot-update-dev-without-reading-its-postgresql-image.md) | `deploy-dev` cannot update `dev`, since it cannot read `dev`'s PostgreSQL image               | Done   |
 
 ## Related
 

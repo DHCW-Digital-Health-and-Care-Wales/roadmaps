@@ -12,6 +12,8 @@
   ADR-017 §EPC-023 amendments, ADR-015, ADR-020
 - **Suggested model**: Opus — live GCP bootstrap verification, SLSA key pinning, negative
   IAM/IAP security proofs and threat-model evidence
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/424
+  (pre-Stage-1 PR)
 
 ## Summary
 

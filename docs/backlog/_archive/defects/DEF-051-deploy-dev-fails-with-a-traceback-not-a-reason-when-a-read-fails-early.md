@@ -7,7 +7,7 @@
 - **Depends on**: none
 - **Binding ADRs**: ADR-021
 - **Suggested model**: Sonnet — one error path in one script, and its tests
-- **Delivered**: _(add on delivery)_
+- **Delivered**: [#436](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/436)
 
 ## Summary
 

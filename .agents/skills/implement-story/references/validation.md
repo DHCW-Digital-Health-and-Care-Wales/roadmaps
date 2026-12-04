@@ -20,6 +20,7 @@ file keeps its old path), so a root file that runs every CI job runs every gate:
 | `site`       | `pnpm site:typecheck && pnpm site:lint && pnpm site:test && ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:build && pnpm site:test:e2e && pnpm site:lighthouse` |
 | `api`        | `pnpm api:lint && pnpm api:typecheck && pnpm api:openapi:check && pnpm api:test`; `api:test` starts the slot's database in Docker, as `api:dev` does                |
 | `full-stack` | `pnpm editor:test:e2e:full-stack`; starts the slot's database, API and mock provider on `API_PORT` and `OIDC_PORT`, so stop `pnpm api:dev` first                    |
+| `infra`      | `infra/ci/verify.sh`; runs the Terraform, TFLint, Trivy and `infra/tests/` checks with no Google credentials                                                        |
 
 Whatever the change, the full gate also runs the rest of CI's Repository job on the
 workspace: `pnpm knip && pnpm api-types:typecheck && pnpm api-types:lint &&

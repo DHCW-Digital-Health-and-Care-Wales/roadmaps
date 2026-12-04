@@ -8,7 +8,7 @@
 - **Depends on**: none
 - **Binding ADRs**: ADR-021 (_STY-119 amendments_, _DEF-047 amendments_)
 - **Suggested model**: Opus — a security-relevant pipeline change across both stacks
-- **Delivered**: _(add on delivery)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/425
 
 ## Summary
 

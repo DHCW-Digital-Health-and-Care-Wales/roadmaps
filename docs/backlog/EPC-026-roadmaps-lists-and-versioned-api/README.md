@@ -1,9 +1,9 @@
 # EPC-026: Roadmaps, lists and versioned API — the full data model behind the API
 
-- **Status**: Active — `STY-115` and `STY-116` done (2026-12-01); `STY-127` and `STY-128`
-  grilled and proposed (2026-12-04); remaining list, item, editing and history stories
-  require owner grilling
-- **Progress**: 2 of 4 terminal; next selectable: `STY-127` (`STY-128` depends on `STY-127`)
+- **Status**: Active — `STY-115` and `STY-116` done (2026-12-01); `STY-127` done
+  (2026-12-04); `STY-128` grilled and proposed (2026-12-04); remaining list, item, editing
+  and history stories require owner grilling
+- **Progress**: 3 of 4 terminal; next selectable: `STY-128`
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -91,7 +91,7 @@ authorisation and error-envelope contracts of
 | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------- | ------------------------------- | ----- |
 | [STY-115](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-115-tenant-families-and-categories-schema-lists-change-sets-and-seeder.md) | Tenant families and categories schema, lists change sets and deterministic seeder      | API                  | `STY-103`, `STY-093`            | ✅    |
 | [STY-116](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-116-roadmaps-schema-roadmap-change-sets-seeder-and-roadmaps-list-api.md)   | Roadmaps schema, roadmap change sets, seeded roadmaps and roadmaps list API            | API                  | `STY-115`, `STY-105`, `STY-106` | ✅    |
-| [STY-127](STY-127-snapshots-create-kind-roadmap-assignments-and-seeder.md)                                                                    | Immutable snapshots, roadmap creation kind, roadmap assignments schema and seeded data | API                  | `STY-115`, `STY-116`            |       |
+| [STY-127](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-127-snapshots-create-kind-roadmap-assignments-and-seeder.md)               | Immutable snapshots, roadmap creation kind, roadmap assignments schema and seeded data | API                  | `STY-115`, `STY-116`            | ✅    |
 | [STY-128](STY-128-families-categories-and-create-roadmap-api.md)                                                                              | Tenant families and categories read API and roadmap creation API                       | API + Infrastructure | `STY-127`                       |       |
 
 ## Sequencing
@@ -121,7 +121,9 @@ replaces its editor stub.
 
 ## Defects
 
-None.
+| ID                                                                               | Defect                                          | Status       |
+| -------------------------------------------------------------------------------- | ----------------------------------------------- | ------------ |
+| [DEF-045](../defects/DEF-045-most-check-constraints-carry-their-prefix-twice.md) | Most CHECK constraints carry their prefix twice | Needs triage |
 
 ## Related
 

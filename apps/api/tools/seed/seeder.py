@@ -1,4 +1,8 @@
-"""Deterministic seeder for access (`STY-093`), lists (`STY-115`) and roadmaps (`STY-116`)."""
+"""Deterministic seeder for access, lists, roadmaps and roadmap assignments.
+
+Access (`STY-093`), lists (`STY-115`), roadmaps (`STY-116`) and roadmap assignments
+(`STY-127`), each lists and roadmap change set storing its snapshot.
+"""
 
 import os
 from collections.abc import Mapping
@@ -16,6 +20,7 @@ from roadmaps_api.models import (
     Person,
     PlatformAuditLog,
     Roadmap,
+    RoadmapAssignment,
     Role,
     Tenant,
 )
@@ -33,6 +38,7 @@ from tools.seed.factories import (
     InvitationInput,
     MembershipInput,
     PersonInput,
+    RoadmapAssignmentInput,
     RoadmapInput,
     create_category,
     create_family,
@@ -40,6 +46,7 @@ from tools.seed.factories import (
     create_membership,
     create_person_with_identity,
     create_roadmap,
+    create_roadmap_assignment,
     create_shipped_roles,
     create_tenant,
     person_access_change_set,
@@ -61,7 +68,7 @@ from tools.seed.personas import (
     NAMED_PERSONAS,
     TENANT_SPECS,
 )
-from tools.seed.roadmaps import TENANT_ROADMAPS, Bilingual, RoadmapSpec
+from tools.seed.roadmaps import TENANT_ROADMAPS, Bilingual, RoadmapSpec, TenantRoadmapsSpec
 from tools.seed.welsh import create_faker, example_email, welsh_name_parts
 
 INVITATION_LIFETIME: Final = timedelta(days=7)
@@ -529,13 +536,71 @@ def _roadmap_input(
     )
 
 
+def _seed_roadmap_assignments(
+    ctx: _SeedContext,
+    tenant: Tenant,
+    spec: TenantRoadmapsSpec,
+    roadmaps: dict[str, Roadmap],
+    *,
+    at: datetime,
+) -> None:
+    """The tenant's admin assigns each lead, then ends those the spec ends.
+
+    Each in a person-scoped access change set of its own, so an ended assignment was once
+    active (`STY-127` S4, D4).
+    """
+    admin_id = ctx.named_people[spec.assigned_by].id
+    ended: list[RoadmapAssignment] = []
+    with person_access_change_set(
+        ctx.session,
+        tenant.id,
+        admin_id,
+        ChangeSetRequest.seeded(
+            ctx.seed, f"seed:{tenant.slug}:assignments", note=f"Assign {tenant.slug} leads"
+        ),
+    ):
+        for index, assignment in enumerate(spec.assignments):
+            assigned_at = at + timedelta(seconds=index)
+            row = create_roadmap_assignment(
+                ctx.session,
+                RoadmapAssignmentInput(
+                    tenant_id=tenant.id,
+                    roadmap_id=roadmaps[assignment.slug].id,
+                    person_id=ctx.named_people[assignment.persona_key].id,
+                    created_at=assigned_at,
+                    assignment_id=deterministic_uuidv7(
+                        f"roadmap-assignment:{tenant.slug}:{assignment.slug}:"
+                        f"{assignment.persona_key}",
+                        assigned_at,
+                    ),
+                ),
+            )
+            if assignment.ended:
+                ended.append(row)
+    if not ended:
+        return
+    ended_at = at + timedelta(minutes=15)
+    with person_access_change_set(
+        ctx.session,
+        tenant.id,
+        admin_id,
+        ChangeSetRequest.seeded(
+            ctx.seed, f"seed:{tenant.slug}:end-assignments", note=f"End {tenant.slug} leads"
+        ),
+    ):
+        for row in ended:
+            row.ended_at = ended_at
+            row.updated_at = ended_at
+
+
 def _seed_tenant_roadmaps(
     ctx: _SeedContext, tenant_slug: str, lists: _TenantListIds, *, minute_offset: int
 ) -> None:
     """Each roadmap imported in a `'system'` change set of its own, then members' changes.
 
-    A Product Lead's save and an Admin's retirement go through the person-scoped routines,
-    so their change sets name the member (`STY-116` S3).
+    The tenant's admin assigns the leads before a Product Lead's save and an Admin's
+    retirement, which go through the person-scoped routines, so their change sets name
+    the member (`STY-116` S3, `STY-127` S4).
     """
     tenant = ctx.tenants[tenant_slug]
     spec = TENANT_ROADMAPS[tenant_slug]
@@ -558,6 +623,7 @@ def _seed_tenant_roadmaps(
                 ctx.session, _roadmap_input(tenant, roadmap, lists, roadmap_id=roadmap_id, at=at)
             )
 
+    _seed_roadmap_assignments(ctx, tenant, spec, roadmaps, at=created_at + timedelta(minutes=30))
     changed_at = created_at + timedelta(hours=1)
     for save in spec.saves:
         saved = roadmaps[save.slug]

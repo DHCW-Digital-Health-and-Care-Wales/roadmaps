@@ -1,11 +1,12 @@
-"""STY-116 S1-S2: roadmaps, their row-level security and `'roadmap'` change sets.
+"""STY-116 S1-S2, STY-127 S2: roadmaps, their row-level security and `'roadmap'` change sets.
 
 Proves against real PostgreSQL 18, as `roadmaps_app` unless a case needs the superuser,
 that a roadmap's slug stays reserved within its tenant, its family and category belong
 to its tenant, tenants are isolated, the app cannot delete a roadmap, rewrite its keys or
 forge its revision, and every roadmap write needs an open, unsigned-off `'roadmap'`
 change set on that roadmap, signed off before commit, with allow-listed change summaries
-and idempotent replays.
+and idempotent replays; and that a `'create'` or `'import'` opens only on a new roadmap and
+a `'save'` or `'retire'` only on an existing one, after any replay is answered.
 """
 
 import hashlib
@@ -227,7 +228,7 @@ def test_open_write_sign_off_moves_the_roadmap_s_revision_and_records_summaries(
 
     # A new roadmap: base revision 0, inserted at revision 1.
     with _person_session(sessions, roadmaps_env.tenant_a, roadmaps_env.person_a1) as session:
-        repo = _repo(session, roadmaps_env, new_id)
+        repo = _repo(session, roadmaps_env, new_id, "create")
         created = repo.open(
             idempotency_key="create", request_hash=HASH_ONE, note="New roadmap", batch_ref=batch_ref
         )
@@ -284,7 +285,7 @@ def test_open_write_sign_off_moves_the_roadmap_s_revision_and_records_summaries(
         ] == [
             (
                 "roadmap",
-                "save",
+                "create",
                 "person",
                 roadmaps_env.person_a1,
                 None,
@@ -357,7 +358,9 @@ def test_guard_refuses_writes_outside_an_open_change_set_on_the_roadmap(
     # A new roadmap inserted at another revision than its change set's (D6).
     new_id = uuid.uuid7()
     with _person_session(sessions, roadmaps_env.tenant_a, roadmaps_env.person_a1) as session:
-        _repo(session, roadmaps_env, new_id).open(idempotency_key="forge", request_hash=HASH_ONE)
+        _repo(session, roadmaps_env, new_id, "create").open(
+            idempotency_key="forge", request_hash=HASH_ONE
+        )
         with pytest.raises(ProgrammingError) as insert_exc:
             session.execute(
                 text(INSERT_ROADMAP),
@@ -516,7 +519,8 @@ def test_rls_isolates_tenants_and_the_app_cannot_delete_rekey_or_forge(
             roadmaps_env.roadmap_a,
             roadmaps_env.roadmap_a2,
         }
-        _repo(session, roadmaps_env, roadmaps_env.roadmap_b).open(
+        # Tenant B's roadmap does not exist in tenant A, so only a creation opens on its id.
+        _repo(session, roadmaps_env, roadmaps_env.roadmap_b, "create").open(
             idempotency_key="rls", request_hash=HASH_ONE
         )
         # Tenant B's roadmap is invisible to update...
@@ -588,7 +592,8 @@ def test_routines_refuse_bad_input_with_static_messages(
         assert isinstance(no_tenant.value.orig, psycopg.errors.InvalidParameterValue)
         assert no_tenant.value.orig.diag.message_primary == "tenant context is required"
 
-    # A person saves or retires: an import, a publish or another scope's kind is refused.
+    # A person creates, saves or retires: an import, a publish or another scope's kind is
+    # refused.
     for kind in ("import", "publish", "list_change"):
         with (
             _person_session(sessions, roadmaps_env.tenant_a, roadmaps_env.person_a1) as session,
@@ -628,7 +633,7 @@ def test_routines_refuse_bad_input_with_static_messages(
             (tenant, roadmap, "list_change", "system", None, "test", secret, HASH_ONE, None),
             "invalid roadmap change set kind",
         ),
-        "a kind snapshots must land for": (
+        "a kind no story opens yet": (
             (tenant, roadmap, "publish", "system", None, "test", secret, HASH_ONE, None),
             "invalid roadmap change set kind",
         ),
@@ -794,9 +799,9 @@ def test_a_change_set_signs_off_only_with_its_roadmap_at_its_revision(
     worker_admin: psycopg.Connection,
 ) -> None:
     message = "roadmap change set has no roadmap at its revision"
-    # A person's change set on a roadmap that does not exist, with nothing written.
+    # A person's change set creating a roadmap, with nothing written.
     with _person_session(sessions, roadmaps_env.tenant_a, roadmaps_env.person_a1) as session:
-        repo = _repo(session, roadmaps_env, uuid.uuid7(), "retire")
+        repo = _repo(session, roadmaps_env, uuid.uuid7(), "create")
         opened = repo.open(idempotency_key="empty", request_hash=HASH_ONE)
         with pytest.raises(ProgrammingError) as person_exc:
             repo.sign_off(opened.change_set_id)
@@ -829,3 +834,84 @@ def test_no_two_change_sets_on_one_roadmap_share_a_revision(
             (roadmaps_env.tenant_a, roadmaps_env.roadmap_a, HASH_TWO),
         )
     assert duplicate_exc.value.diag.constraint_name == "uq_change_sets_roadmap_revision"
+
+
+def test_create_and_import_open_a_new_roadmap_and_save_and_retire_an_existing_one(
+    sessions: sessionmaker[Session],
+    roadmaps_env: RoadmapsFixture,
+    worker_admin: psycopg.Connection,
+) -> None:
+    env = roadmaps_env
+    # An existing roadmap is never created again: as a reused key, naming no constraint.
+    with _person_session(sessions, env.tenant_a, env.person_a1) as session:
+        with pytest.raises(IntegrityError) as exists:
+            _repo(session, env, env.roadmap_a, "create").open(
+                idempotency_key="again", request_hash=HASH_ONE
+            )
+        orig = exists.value.orig
+        assert isinstance(orig, psycopg.errors.UniqueViolation)
+        assert (orig.diag.message_primary, orig.diag.constraint_name) == (
+            "roadmap already exists",
+            None,
+        )
+    # Raw SQL on transactions the test rolls back: the internal routine is under test.
+    with (
+        worker_admin.transaction(force_rollback=True),
+        pytest.raises(psycopg.errors.UniqueViolation) as imported,
+    ):
+        worker_admin.execute(
+            OPEN_ROADMAP_INTERNAL.encode(), (env.tenant_a, env.roadmap_a, "import", "im", HASH_ONE)
+        )
+    assert (imported.value.diag.message_primary, imported.value.diag.constraint_name) == (
+        "roadmap already exists",
+        None,
+    )
+
+    # A missing roadmap is never saved or retired.
+    missing = uuid.uuid7()
+    for kind in ("save", "retire"):
+        with _person_session(sessions, env.tenant_a, env.person_a1) as session:
+            with pytest.raises(ProgrammingError) as absent:
+                _repo(session, env, missing, kind).open(idempotency_key=kind, request_hash=HASH_ONE)
+            assert _refusal(absent) == "roadmap does not exist", kind
+        with (
+            worker_admin.transaction(force_rollback=True),
+            pytest.raises(psycopg.errors.RaiseException) as internal_absent,
+        ):
+            worker_admin.execute(
+                OPEN_ROADMAP_INTERNAL.encode(), (env.tenant_a, missing, kind, kind, HASH_ONE)
+            )
+        assert internal_absent.value.diag.message_primary == "roadmap does not exist", kind
+
+    # A person creates a new roadmap at revision 1, and a retry of the request replays it
+    # once the roadmap exists; anything else under its key, or another key, is refused.
+    with _person_session(sessions, env.tenant_a, env.person_a1) as session:
+        repo = _repo(session, env, missing, "create")
+        created = repo.open(idempotency_key="create", request_hash=HASH_ONE)
+        assert (created.revision, created.is_replay) == (1, False)
+        session.execute(
+            text(INSERT_ROADMAP),
+            {"id": missing, "tenant_id": env.tenant_a, "slug": "created", "revision": 1},
+        )
+        repo.sign_off(created.change_set_id)
+        session.commit()
+    with _person_session(sessions, env.tenant_a, env.person_a1) as session:
+        replay = _repo(session, env, missing, "create").open(
+            idempotency_key="create", request_hash=HASH_ONE
+        )
+        assert (replay.change_set_id, replay.revision, replay.is_replay) == (
+            created.change_set_id,
+            1,
+            True,
+        )
+    for key, request_hash, message in (
+        ("create", HASH_TWO, "idempotency key already used with another payload or actor"),
+        ("create-again", HASH_ONE, "roadmap already exists"),
+    ):
+        with _person_session(sessions, env.tenant_a, env.person_a1) as session:
+            with pytest.raises(IntegrityError) as conflict:
+                _repo(session, env, missing, "create").open(
+                    idempotency_key=key, request_hash=request_hash
+                )
+            assert isinstance(conflict.value.orig, psycopg.errors.UniqueViolation)
+            assert conflict.value.orig.diag.message_primary == message, key

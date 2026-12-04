@@ -129,6 +129,15 @@ NAMED_PERSONAS: Final[tuple[PersonaSpec, ...]] = (
         memberships=((DHCW_SLUG, ShippedRoleKey.VIEWER),),
         disabled=True,
     ),
+    # Last, so no earlier persona's deterministic ids move (STY-127 D4).
+    PersonaSpec(
+        key="cwm_aur_product_lead",
+        display_name="Carys Lewis",
+        email="carys.lewis@cwm-aur.example",
+        issuer=LOCAL_MOCK_ISSUER,
+        subject="local-cwm-aur-product-lead",
+        memberships=((CWM_AUR_SLUG, ShippedRoleKey.PRODUCT_LEAD),),
+    ),
 )
 
 # Exported for STY-106's local mock OIDC provider; never seeded into PostgreSQL.

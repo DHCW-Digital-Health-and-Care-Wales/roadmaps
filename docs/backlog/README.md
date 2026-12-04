@@ -190,6 +190,7 @@ Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status toke
 | [DEF-042](defects/DEF-042-the-editors-fields-hold-english-with-no-lang.md)                                          | The editor's fields hold English with no lang                                                    | Needs triage |
 | [DEF-043](_archive/defects/DEF-043-unbounded-collections-in-request-models-can-exhaust-memory-during-validation.md) | Unbounded collections in request models can exhaust memory during validation (EPC-022)           | Done         |
 | [DEF-044](defects/DEF-044-the-api-mode-editor-describes-itself-as-a-google-account-tool.md)                         | The API-mode editor describes itself as a tool for a connected Google account                    | Needs triage |
+| [DEF-045](defects/DEF-045-most-check-constraints-carry-their-prefix-twice.md)                                       | Most CHECK constraints carry their prefix twice (EPC-026)                                        | Needs triage |
 
 A defect found during delivery is recorded in `defects/` with
 Status `Needs triage` and listed here until the owner triages it.

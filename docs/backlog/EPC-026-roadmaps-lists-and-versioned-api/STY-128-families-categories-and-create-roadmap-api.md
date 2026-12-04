@@ -4,7 +4,7 @@
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-127](STY-127-snapshots-create-kind-roadmap-assignments-and-seeder.md) (hard, must be on the default branch)
+- **Depends on**: [STY-127](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-127-snapshots-create-kind-roadmap-assignments-and-seeder.md) (hard, must be on the default branch)
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015 §Model the domain, not the spreadsheet, §Identity of rows, §People, access and permissions, §History, §STY-115 and STY-116 amendments, §STY-127 and STY-128 amendments; ADR-017 §Layering, §Errors, §The contract with the editor, §STY-092 amendments, §STY-116 amendments, §STY-128 amendments; ADR-018 §Sessions; ADR-019 §The catalogue and the shipped roles, §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Opus — multi-scope transactional write with `FOR SHARE` list locking, `ADR-015` lock ordering, `Idempotency-Key` replay, `diag.constraint_name` conflict mapping, OpenAPI regeneration and 100% branch coverage
 

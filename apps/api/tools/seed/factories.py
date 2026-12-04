@@ -1,11 +1,12 @@
-"""Reusable ORM seed factories and change-set helpers (`STY-093`, `STY-115`, `STY-116`).
+"""Reusable ORM seed factories and change-set helpers (`STY-093`, `STY-115` to `STY-127`).
 
 Every factory flushes before returning so generated primary keys and dependent rows
 (such as `TenantScope`) are immediately visible even when `autoflush=False`. Every
-tenant-owned write (`roles`, `role_permissions`, `memberships`, `invitations` in an access
-change set; `families`, `categories` in a lists change set; a `roadmaps` row in its own
-roadmap change set) runs with `session_replication_role = 'origin'` and all triggers
-active through the real open/sign-off routines.
+tenant-owned write (`roles`, `role_permissions`, `memberships`, `invitations`,
+`roadmap_assignments` in an access change set; `families`, `categories` in a lists change
+set; a `roadmaps` row in its own roadmap change set) runs with
+`session_replication_role = 'origin'` and all triggers active through the real
+open/sign-off routines, whose lists and roadmap sign-offs store their snapshots.
 """
 
 import contextlib
@@ -37,6 +38,7 @@ from roadmaps_api.models import (
     Membership,
     Person,
     Roadmap,
+    RoadmapAssignment,
     Role,
     RolePermission,
     SignInTransaction,
@@ -53,7 +55,7 @@ from roadmaps_api.services.sessions import hash_token
 from tools.seed.deterministic import hash_invitation_token, request_hash_for
 from tools.seed.personas import LOCAL_MOCK_ISSUER, TenantSpec
 
-# The kinds a `'system'` roadmap change set takes until snapshots land (STY-116 D8).
+# The kinds a `'system'` roadmap change set takes (STY-116 D8); a person creates (STY-127).
 type SystemRoadmapChangeKind = Literal["import", "save", "retire"]
 
 
@@ -219,6 +221,15 @@ class RoadmapInput:
     vision_cy: str | None = None
     service_description_en: str | None = None
     service_description_cy: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class RoadmapAssignmentInput:
+    assignment_id: UUID
+    tenant_id: UUID
+    roadmap_id: UUID
+    person_id: UUID
+    created_at: datetime
 
 
 @dataclass(frozen=True)
@@ -657,6 +668,21 @@ def create_roadmap(session: Session, data: RoadmapInput) -> Roadmap:
     session.add(roadmap)
     session.flush()
     return roadmap
+
+
+def create_roadmap_assignment(session: Session, data: RoadmapAssignmentInput) -> RoadmapAssignment:
+    """Creates and flushes an active `RoadmapAssignment`; call it inside an access change set."""
+    assignment = RoadmapAssignment(
+        id=data.assignment_id,
+        tenant_id=data.tenant_id,
+        roadmap_id=data.roadmap_id,
+        person_id=data.person_id,
+        created_at=data.created_at,
+        updated_at=data.created_at,
+    )
+    session.add(assignment)
+    session.flush()
+    return assignment
 
 
 def create_session(session: Session, data: SessionInput) -> AuthSession:

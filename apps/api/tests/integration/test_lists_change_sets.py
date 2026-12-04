@@ -515,7 +515,7 @@ def test_routines_refuse_bad_input_with_static_messages(
         )
     assert no_scope_exc.value.diag.message_primary == "lists scope lock row not found"
 
-    # Only list changes until snapshots land (D7): no import, migration or other kind.
+    # Only list changes (D7): no import, migration or other kind.
     for kind in ("import", "migration", "access_change"):
         with (
             worker_admin.transaction(force_rollback=True),

@@ -50,12 +50,17 @@ variable "config_writers" {
 }
 
 variable "operator_bindings" {
-  description = "The project's own grants that policy-check allows beside this stack's, as role and member: the operators' and the platform team's, from DHCW's private governance record (STY-119 D27)."
+  description = "The project's own grants that policy-check allows beside this stack's, as role and member: the operators' and the platform team's, from DHCW's private governance record, each member's primary address in lowercase (STY-119 D27; DEF-049)."
   type = list(object({
     role   = string
     member = string
   }))
   default = []
+
+  validation {
+    condition     = alltrue([for b in var.operator_bindings : can(regex("^[A-Za-z]+:[^A-Z]+$", b.member))])
+    error_message = "Each operator binding's member is a type and an address in lowercase, as IAM stores it, so policy-check can match its grant (DEF-049)."
+  }
 }
 
 variable "alert_email" {

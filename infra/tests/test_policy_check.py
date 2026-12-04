@@ -209,12 +209,23 @@ class EvaluateTest(unittest.TestCase):
         state["iap_members"] = None
         self.assertEqual(evaluate(state, EXPECTED), ["cannot read the IAP accessors from the dev variables file"])
 
-    def test_iap_accessors_other_than_individual_nhs_wales_accounts_fail(self) -> None:
-        for member in ("domain:wales.nhs.uk", "group:developers@wales.nhs.uk", "user:someone@example.com", "allAuthenticatedUsers", 1):
+    def test_iap_accessors_other_than_individual_nhs_wales_accounts_in_lowercase_fail(self) -> None:
+        for member in (
+            "domain:wales.nhs.uk",
+            "group:developers@wales.nhs.uk",
+            "user:someone@example.com",
+            "allAuthenticatedUsers",
+            1,
+            "user:Developer@wales.nhs.uk",
+            "user:developer@wales.nhs.uk\n",
+        ):
             with self.subTest(member=member):
                 state = observed()
                 state["iap_members"] = [DEVELOPER, member]
-                self.assertEqual(evaluate(state, EXPECTED), ["the dev variables file lists an IAP accessor who is not an individual wales.nhs.uk account"])
+                self.assertEqual(
+                    evaluate(state, EXPECTED),
+                    ["the dev variables file lists an IAP accessor who is not an individual wales.nhs.uk account in lowercase"],
+                )
 
     def test_each_service_setting_fails(self) -> None:
         def with_env(name: str, value: str) -> dict[str, Any]:

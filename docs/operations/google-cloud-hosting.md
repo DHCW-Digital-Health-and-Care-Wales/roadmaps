@@ -152,7 +152,8 @@ Terraform cannot make these; each project needs them first:
    of `main` (`gcloud auth application-default login`). Write its variables in a private
    temporary directory, never the checkout, with `project_id`, `project_number`,
    `config_writers`, `operator_bindings` (the project's own grants of a watched role, such
-   as its owners', which `policy-check` would otherwise refuse), `alert_email` and any
+   as its owners', which `policy-check` would otherwise refuse; each member's primary
+   address in lowercase, as IAM stores it, `DEF-049`), `alert_email` and any
    `waived_org_policies` (step 3), then:
 
    ```sh
@@ -236,8 +237,9 @@ Terraform cannot make these; each project needs them first:
 
 8. **Write `dev`'s variables and run the first apply.** Upload `dev.tfvars.json` with
    `project_id`, `project_number`, `iap_members` (individual `user:…@wales.nhs.uk`
-   accounts, `STY-119` D12) and the same `waived_org_policies` as the bootstrap's, if any,
-   to `gs://$PROJECT_ID-config/dev.tfvars.json`. The next push
+   accounts, each by its primary address in lowercase, as IAM stores it; `STY-119` D12,
+   `DEF-049`) and the same `waived_org_policies` as the bootstrap's, if any, to
+   `gs://$PROJECT_ID-config/dev.tfvars.json`. The next push
    to `main` runs `infra-apply`, which creates the repositories, `dev` on the
    [placeholder](../../infra/envs/dev/README.md) and its triggers; `policy-check` follows
    it. Once it has, set `dev_applied` in `bootstrap.tfvars.json` and apply the bootstrap

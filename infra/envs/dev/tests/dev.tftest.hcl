@@ -244,6 +244,18 @@ run "an_account_outside_nhs_wales_is_refused" {
   expect_failures = [var.iap_members]
 }
 
+# IAM stores a `user:` member's address in lowercase, so a capital letter here
+# would be a grant policy-check cannot match to this list (DEF-049).
+run "an_account_with_a_capital_letter_is_refused" {
+  command = plan
+
+  variables {
+    iap_members = ["user:developer@wales.nhs.uk", "user:Developer@wales.nhs.uk"]
+  }
+
+  expect_failures = [var.iap_members]
+}
+
 run "a_group_is_refused" {
   command = plan
 

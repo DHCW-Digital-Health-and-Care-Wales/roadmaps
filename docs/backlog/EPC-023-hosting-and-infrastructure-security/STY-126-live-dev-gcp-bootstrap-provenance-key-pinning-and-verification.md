@@ -1,9 +1,10 @@
 # STY-126: Live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end deployment proof
 
-- **Status**: In progress — Stage 1, after `DEF-048`'s fix: bootstrap applied and GitHub
-  connected; next, `infra-apply` and `deploy-dev` failing closed on the unpinned key
-  (split from `STY-119` by owner decision on 2026-12-02: live execution of `S2`–`S4` and
-  `S6`, `D14`–`D18`, `D21`, `D27`–`D30`, `D32`; plus `STY-118` D2 probe check)
+- **Status**: In progress — Stage 1: `dev` created, `policy-check` passing and
+  `deploy-dev` failing closed on the unpinned key; next, the bootstrap's re-apply with
+  `dev_applied` and the key's capture (split from `STY-119` by owner decision on
+  2026-12-02: live execution of `S2`–`S4` and `S6`, `D14`–`D18`, `D21`, `D27`–`D30`,
+  `D32`; plus `STY-118` D2 probe check)
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -265,6 +266,10 @@ passed and recorded there (and recording any S1 token departure as "the token ch
   Cloud Run's startup probes cannot reach `dev`'s sidecars on loopback. They listen on the
   instance's interfaces instead, reached on loopback alone, delivered as `DEF-048`
   (`DEF-048` D1).
+- **D10** (owner, 2026-12-04, delivery chat): the second `infra-apply` created `dev`, but
+  `policy-check` failed on an IAP accessor written with a capital letter, which IAM stores
+  in lowercase. `dev`'s variables file was lowercased by hand, and both the stack and
+  `policy-check` now require lowercase, delivered as `DEF-049` (`DEF-049` D1).
 
 ## Starting point
 
@@ -299,6 +304,9 @@ Stage 1 so far: the bootstrap, re-applied with `DEF-047`'s relay, created `polic
 trigger and the six guard alerts. The GitHub connection exists, managed by
 `infra/bootstrap/`, which linked this repository and created `infra-apply`. The
 subscription Cloud Build made for `policy-check`'s wake topic never expires (checked live).
+After `DEF-048`, `infra-apply` created `dev`, which starts on the placeholder. After
+`DEF-049`'s accessors were lowercased, `policy-check` passed, and `deploy-dev` refused the
+first images built on `main`, whose provenance no pinned key verifies (S3).
 
 ### Departures
 
@@ -325,3 +333,6 @@ subscription Cloud Build made for `policy-check`'s wake topic never expires (che
 - **Stage 1's first `infra-apply` failed** on `DEF-048` (D9): it made everything but the
   `dev` service, and the relay woke `policy-check`, which passed. S2's sidecars listen on
   the instance's interfaces, reached on loopback alone.
+- **Stage 1's second `infra-apply` created `dev`, and `policy-check` failed** on
+  `DEF-049` (D10): `deploy-dev` stayed closed, as S3 requires. IAP accessors are written
+  in lowercase.

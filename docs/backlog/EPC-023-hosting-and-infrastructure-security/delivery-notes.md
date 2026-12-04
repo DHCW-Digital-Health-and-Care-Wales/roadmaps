@@ -43,3 +43,7 @@ repo:test`. A test fixture's email, project or `run.app` host must be one
   `0.0.0.0`, and its clients reach it on `127.0.0.1`; only the container with `ports`
   takes requests (`DEF-048`). The container proofs in `scripts/container/` run the same
   commands as `dev`, so keep them in step.
+- **`policy-check` matches members exactly**: IAM returns an account's address in
+  lowercase, and an alias as its primary address, so a member a variables file declares
+  (`iap_members`, `operator_bindings`) is written that way and validated where its stack
+  takes it (`DEF-049`).

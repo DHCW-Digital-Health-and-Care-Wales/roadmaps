@@ -36,5 +36,6 @@ commit it deployed. Adding a container before them shifts those indexes:
 ## Inputs
 
 `infra-apply` copies `dev.tfvars.json` from the config bucket and passes `commit_sha` and
-`state_bucket`. The file holds `project_id`, `project_number` and `iap_members`, and
+`state_bucket`. The file holds `project_id`, `project_number` and `iap_members`, each a
+`user:…@wales.nhs.uk` primary address in lowercase, as IAM stores it (`DEF-049`), and
 `policy-check` reads `iap_members` from it too; nothing in it is ever committed.

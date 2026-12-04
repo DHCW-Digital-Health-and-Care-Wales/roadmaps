@@ -22,8 +22,11 @@ export function writeAnswer<S extends string>(
   return status === "unconfirmed" ? "lost" : "not-landed"
 }
 
-/** The write a hold names, and what its Refresh reads. */
-export type WriteToHold = Pick<ScopeWriteHoldRequest, "write" | "reads">
+/** The write a hold names, what its Refresh reads, and when it began. */
+export type WriteToHold = Pick<
+  ScopeWriteHoldRequest,
+  "write" | "reads" | "since"
+>
 
 /**
  * Holds the app after a write (DEF-015): once its answer was lost, or once it landed and

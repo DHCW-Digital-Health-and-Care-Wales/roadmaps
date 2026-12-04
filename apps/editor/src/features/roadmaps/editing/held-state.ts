@@ -109,8 +109,7 @@ export function createHeldState({
       const changesDiscarded = pendingChanges.changedRoadmapCount() > 0
       pendingChanges.discardAll()
       pendingChanges.clearNotices()
-      const hold = writeHold.getSnapshot()
-      if (hold) writeHold.release(hold.writes)
+      writeHold.discardAll()
       update({
         notice:
           reason === "person-mismatch" ? { reason, changesDiscarded } : null,

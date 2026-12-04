@@ -1206,17 +1206,14 @@ describe("adding a roadmap in API mode (STY-129)", () => {
 
   // Connected or expired alike: `use-tenant-permission.test.tsx` holds the rule.
   it.each([
-    ["may create roadmaps, with a listed roadmap", "productLead", roadmaps, 1],
-    ["may create roadmaps, with none", "productLead", [], 2],
-    ["may not, with a listed roadmap", "viewer", roadmaps, 0],
-    ["may not, with none", "viewer", [], 0],
-  ] as const)(
+    ["may create roadmaps, with a listed roadmap", productLead, roadmaps, 1],
+    ["may create roadmaps, with none", productLead, [], 2],
+    ["may not, with a listed roadmap", viewer, roadmaps, 0],
+    ["may not, with none", viewer, [], 0],
+  ])(
     "offers the action as the role says, to a member who %s (S4)",
-    async (_name, role, listed, count) => {
-      await renderTenantList(
-        role === "productLead" ? productLead : viewer,
-        repositoryWith({}, listed),
-      )
+    async (_name, session, listed, count) => {
+      await renderTenantList(session, repositoryWith({}, listed))
 
       expect(await addButtons(listed)).toHaveLength(count)
       expect(
@@ -1310,6 +1307,58 @@ describe("adding a roadmap in API mode (STY-129)", () => {
     ).toBeInTheDocument()
   })
 
+  it.each([
+    [
+      "the session ended",
+      (
+        authClient: Awaited<ReturnType<typeof renderTenantList>>["authClient"],
+      ) => {
+        authClient.disconnect()
+      },
+    ],
+    [
+      "its tenant was removed",
+      (
+        authClient: Awaited<ReturnType<typeof renderTenantList>>["authClient"],
+      ) => {
+        authClient.setState(
+          apiConnected(createTestApiSession({ memberships: [] })),
+        )
+      },
+    ],
+  ])(
+    "holds nothing for a lost answer that comes once %s (S3)",
+    async (_name, letGo) => {
+      const { held, release, released } = holdCall(() =>
+        Promise.resolve({ status: "unconfirmed" as const }),
+      )
+      const { user, authClient, heldState, queryClient } =
+        await renderTenantList(productLead, {
+          ...repositoryWith(),
+          addRoadmap: held,
+        })
+      await openDialog(user)
+      await fillIn(user)
+      await submit(user)
+      await waitFor(() => {
+        expect(held).toHaveBeenCalledOnce()
+      })
+
+      act(() => {
+        letGo(authClient)
+      })
+      await act(async () => {
+        release()
+        await released
+      })
+
+      await waitFor(() => {
+        expect(queryClient.isMutating()).toBe(0)
+      })
+      expect(heldState.writeHold.getSnapshot()).toBeNull()
+    },
+  )
+
   describe("an add answered once the tab has moved to another tenant (S3)", () => {
     const both = createTestApiSession({
       memberships: [
@@ -1327,9 +1376,7 @@ describe("adding a roadmap in API mode (STY-129)", () => {
      * Adds a roadmap in DHCW, its answer held until the tab is back on Cwm Aur's list,
      * read before; then lets the answer, `outcome`, come.
      */
-    async function addThenMove(
-      outcome: Awaited<ReturnType<RoadmapRepository["addRoadmap"]>>["status"],
-    ) {
+    async function addThenMove(outcome: "added" | "unconfirmed") {
       const dhcw = repositoryWith()
       const { held, release, released } = holdCall(
         async (...args: Parameters<RoadmapRepository["addRoadmap"]>) => {

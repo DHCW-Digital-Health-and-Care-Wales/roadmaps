@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { createWriteHoldStore, type WriteHoldRequest } from "./write-hold-store"
+import {
+  createWriteHoldStore,
+  type WriteHoldRequest,
+  type WriteHoldStore,
+} from "./write-hold-store"
 
 const request = (
   tenantSlug: string | null,
@@ -104,4 +108,69 @@ describe("createWriteHoldStore (DEF-015, STY-129 S3)", () => {
     expect(store.getSnapshot()).toBeNull()
     expect(ended).toEqual(["dhcw added"])
   })
+
+  it("lets go of every write held once the session ends", async () => {
+    const store = createWriteHoldStore()
+    const { ended, hold } = settled(store)
+    hold(request("dhcw"))
+    hold(request("cwm-aur"))
+
+    store.discardAll()
+    await Promise.resolve()
+
+    expect(store.getSnapshot()).toBeNull()
+    expect(ended).toEqual(["dhcw added", "cwm-aur added"])
+  })
+
+  it.each([
+    [
+      "the session ended",
+      "dhcw",
+      (store: WriteHoldStore) => {
+        store.discardAll()
+      },
+      false,
+    ],
+    [
+      "its tenant was removed",
+      "dhcw",
+      (store: WriteHoldStore) => {
+        store.discardTenant("dhcw")
+      },
+      false,
+    ],
+    [
+      "another tenant was removed",
+      "dhcw",
+      (store: WriteHoldStore) => {
+        store.discardTenant("cwm-aur")
+      },
+      true,
+    ],
+    [
+      "the session ended, in Sheets mode",
+      null,
+      (store: WriteHoldStore) => {
+        store.discardAll()
+      },
+      false,
+    ],
+    ["nothing was let go of", null, () => undefined, true],
+  ])(
+    "%s since a write began: it holds the app, %s",
+    async (_name, tenantSlug, letGo, holds) => {
+      const store = createWriteHoldStore()
+      const since = store.stamp(tenantSlug)
+      letGo(store)
+      let ended = false
+
+      void store.hold(request(tenantSlug, { since })).then(() => {
+        ended = true
+      })
+      await Promise.resolve()
+
+      expect(store.getSnapshot() !== null).toBe(holds)
+      expect(ended).toBe(!holds)
+    },
+  )
 })

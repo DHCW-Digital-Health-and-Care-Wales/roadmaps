@@ -40,6 +40,17 @@ export interface WriteHoldRequest {
   readonly tenantSlug: string | null
   /** What a Refresh must read before the hold ends. */
   readonly reads: readonly HoldRead[]
+  /**
+   * When the write began (`WriteHoldStore.stamp`), for a write that can answer after
+   * its session or tenant was let go of: one begun before that holds nothing.
+   */
+  readonly since?: WriteStamp | undefined
+}
+
+/** When a write began, as the hold counts the sessions and tenants let go of. */
+export interface WriteStamp {
+  readonly sessions: number
+  readonly tenant: number
 }
 
 /** One read a Refresh makes, under the tenant whose data it reads. */
@@ -71,9 +82,12 @@ export interface WriteHoldStore {
   readonly subscribe: (listener: () => void) => () => void
   /**
    * Holds the app for `request`, or adds its reads to the hold under way; settles once
-   * the hold ends, or once its tenant is let go of.
+   * the hold ends, or once its tenant is let go of. A write begun before its session or
+   * tenant was let go of (`since`) holds nothing, and settles at once (STY-129 S3).
    */
   readonly hold: (request: WriteHoldRequest) => Promise<void>
+  /** Marks a write beginning in `tenantSlug`'s scope, for its `since`. */
+  readonly stamp: (tenantSlug: string | null) => WriteStamp
   readonly setRefresh: (refresh: HoldRefresh) => void
   /**
    * Ends the hold, settling every `hold` made, unless more than `writes` are held: a
@@ -86,6 +100,11 @@ export interface WriteHoldStore {
    * tenant is no longer the person's (D14). The hold ends once nothing else is held.
    */
   readonly discardTenant: (tenantSlug: string) => void
+  /**
+   * Lets go of every write held, settling them, and of any begun before: the session
+   * ended, or another person signed in (STY-109 D10).
+   */
+  readonly discardAll: () => void
 }
 
 interface Held {
@@ -96,6 +115,18 @@ interface Held {
 export function createWriteHoldStore(): WriteHoldStore {
   const store = createExternalStore<WriteHold | null>(null)
   let held: Held[] = []
+  // How many times every session's writes, or one tenant's, were let go of.
+  let sessions = 0
+  const tenants = new Map<string, number>()
+  const stamp = (tenantSlug: string | null): WriteStamp => ({
+    sessions,
+    tenant: tenantSlug === null ? 0 : (tenants.get(tenantSlug) ?? 0),
+  })
+  const stale = ({ since, tenantSlug }: WriteHoldRequest) => {
+    if (!since) return false
+    const now = stamp(tenantSlug)
+    return since.sessions !== now.sessions || since.tenant !== now.tenant
+  }
 
   /** The hold for what is `held`, keeping the count and the Refresh's status. */
   const show = (writes: number, refresh: HoldRefresh) => {
@@ -118,6 +149,7 @@ export function createWriteHoldStore(): WriteHoldStore {
     getSnapshot: store.getSnapshot,
     subscribe: store.subscribe,
     hold(request) {
+      if (stale(request)) return Promise.resolve()
       const current = store.getSnapshot()
       return new Promise((resolve) => {
         held = [...held, { request, settle: resolve }]
@@ -136,7 +168,9 @@ export function createWriteHoldStore(): WriteHoldStore {
       for (const { settle } of released) settle()
       return true
     },
+    stamp,
     discardTenant(tenantSlug) {
+      tenants.set(tenantSlug, (tenants.get(tenantSlug) ?? 0) + 1)
       const current = store.getSnapshot()
       if (!current) return
       const discarded = held.filter(
@@ -146,6 +180,13 @@ export function createWriteHoldStore(): WriteHoldStore {
       held = held.filter(({ request }) => request.tenantSlug !== tenantSlug)
       show(current.writes, current.refresh)
       for (const { settle } of discarded) settle()
+    },
+    discardAll() {
+      sessions += 1
+      const released = held
+      held = []
+      store.setSnapshot(null)
+      for (const { settle } of released) settle()
     },
   }
 }

@@ -133,7 +133,9 @@ Editor API HTTP client (`Idempotency-Key` header option) and `ApiRoadmapReposito
 - **An add's tenant** (agent, from review): `useAddRoadmap` binds the keys, read-back and
   hold of the scope a write is made in when it starts (`onMutate`), as TanStack Query
   hands a pending mutation the newest options; an answer that comes once the tab is on
-  another tenant patches, reads and holds the tenant it was made in.
+  another tenant patches, reads and holds the tenant it was made in. A lost answer that
+  comes once its session ended or its tenant was removed holds nothing: the hold store
+  counts each let-go and refuses a hold for a write begun before it (`since`).
 - **An open form outlives the permission** (agent, from review): only the two "Add a
   roadmap" buttons are gated on `roadmaps:create`; a form already open when a session
   check finds the role lost it stays, with what was typed, and the write's `forbidden`
@@ -174,7 +176,10 @@ Editor API HTTP client (`Idempotency-Key` header option) and `ApiRoadmapReposito
   `ScopedHoldRead`s, and its Refresh (`readNow(queryClient, repositoryFor, reads)`) reads
   each through `roadmapRepositoryFor(tenantSlug)` under `roadmapKeysFor(tenantSlug)`.
   `useRoadmapRepositoryFor()` gives the per-scope function above the router.
-  `WriteHoldStore.discardTenant(tenantSlug)` lets go of that tenant's writes alone.
+  `WriteHoldStore.discardTenant(tenantSlug)` lets go of that tenant's writes alone, and
+  `discardAll()` of every write. A write that can answer after either passes `since`
+  (`useWriteStamp()`, taken when it begins, through `WriteToHold`), and its hold is then
+  refused.
 - `HeldState.discard("tenant-removed", tenantSlug)` takes the slug; a sign-out or
   `person-mismatch` lets go of every tenant's changes, notices and holds.
 - `cachedRoadmapItems(queryClient, tenantSlug, roadmapId)` reads one scope's items;
@@ -184,8 +189,8 @@ Editor API HTTP client (`Idempotency-Key` header option) and `ApiRoadmapReposito
   `true` in Sheets mode and, in API mode, whether the held session's membership of the
   tenant, connected or expired, has the permission; `Permission` is exported from
   `apps/editor/src/domain/auth/api-session.ts`. `RoadmapsPage` gates both "Add a roadmap"
-  buttons and the dialog on `roadmaps:create`; `RoadmapDetailPage` and `FamiliesPage`
-  are ungated.
+  buttons on `roadmaps:create`, and a form already open stays; `RoadmapDetailPage` and
+  `FamiliesPage` are ungated.
 - `FakeApi` lists `families` and `categories` per tenant (DHCW's by default) and creates
   a roadmap for a member with `roadmaps:create`, refusing in the API's order (`401`,
   person mismatch `409`, `404` for a tenant not held, `403`, then the body's `422`), a

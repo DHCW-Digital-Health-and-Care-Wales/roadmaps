@@ -13,7 +13,9 @@ What agents delivering or reviewing this epic's stories need, beside
 - **A write to the API** passes `idempotencyKey` to `ApiHttpClient.post`, no `signal`,
   and settles only a lost answer (`AppError("network")`) by one re-read, never by
   sending again (`STY-129`, `ApiRoadmapRepository.addRoadmap`).
-- **A write's hook binds its scope when it starts**: TanStack Query hands a pending
-  mutation the newest render's options, so keys, read-back and hold taken from the
-  render would follow the tab to another tenant. Return them from `onMutate` and use
-  them in `onSuccess` and `onSettled`, as `useAddRoadmap` does (`STY-129`).
+- **A write served on the API binds its scope when it starts**: TanStack Query hands a
+  pending mutation the newest render's options, so keys, read-back and hold taken from
+  the render would follow the tab to another tenant. Return them from `onMutate`, with
+  `since: useWriteStamp()()` so an answer after a sign-out or the tenant's removal holds
+  nothing, and use them in `onSuccess` and `onSettled`, as `useAddRoadmap` does
+  (`STY-129`). The Sheets-mode write hooks predate this and don't.

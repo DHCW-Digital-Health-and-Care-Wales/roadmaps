@@ -1,7 +1,8 @@
 # STY-126: Live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end deployment proof
 
-- **Status**: In progress — Stage 1, after `DEF-047`'s fix on
-  `fix/def-047-cloud-builds-relay` (split from
+- **Status**: In progress — Stage 1 on `sty-126-stage-1`: bootstrap applied and GitHub
+  connected; next, the first `infra-apply` and `deploy-dev` failing closed on the unpinned
+  key (split from
   `STY-119` by owner decision on 2026-12-02: live execution of `S2`–`S4` and `S6`,
   `D14`–`D18`, `D21`, `D27`–`D30`, `D32`; plus `STY-118` D2 probe check)
 - **Type**: Feature + Docs
@@ -258,6 +259,9 @@ passed and recorded there (and recording any S1 token departure as "the token ch
 - **D7** (owner, 2026-12-04, delivery chat): Stage 1's first bootstrap apply found that
   Cloud Build refuses the pipeline's triggers on its own `cloud-builds` topic. The fix is
   a relay, delivered as `DEF-047` before Stage 1 resumes (`DEF-047` D1).
+- **D8** (agent, 2026-12-04, Stage 1, per S5): `STY-119` D14's token test and D15's
+  robot-account check have run for `dev`. Which option was adopted, the account, and any
+  residual risk the owner accepted are recorded in DHCW's private governance record alone.
 
 ## Starting point
 
@@ -288,6 +292,11 @@ passed and recorded there (and recording any S1 token departure as "the token ch
 
 _In progress: written up as each stage lands._
 
+Stage 1 so far: the bootstrap, re-applied with `DEF-047`'s relay, created `policy-check`'s
+trigger and the six guard alerts. The GitHub connection exists, managed by
+`infra/bootstrap/`, which linked this repository and created `infra-apply`. The
+subscription Cloud Build made for `policy-check`'s wake topic never expires (checked live).
+
 ### Departures
 
 - **A pre-Stage-1 PR** (agent, from D3): adds `waived_org_policies` to both stacks, the
@@ -308,3 +317,5 @@ _In progress: written up as each stage lands._
   `deploy-dev` now wake on a relay of Cloud Build's notifications, which the bootstrap
   owns, and S2's and S3's wake-ups come from it. The bootstrap gains a seventh service
   account, `dev-build-relay`.
+- **S1's token**: the token choice under `STY-119` D14 is recorded in DHCW's private
+  governance record (D8).

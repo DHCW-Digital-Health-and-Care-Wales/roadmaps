@@ -277,8 +277,10 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      bootstrap; anything higher returns to the owner as a named residual risk, since an
      Admin could edit the ruleset), is never a ruleset bypass actor and is on no other
      repository (`STY-119` D15); custody of its password, 2FA and recovery is named; the
-     token value is created out of band, never in Terraform state; Google-managed encryption
-     is used (no CMEK anywhere, `STY-119` D16); `gcp-sa-cloudbuild` holds only per-secret
+     token value is created out of band, never in Terraform state (for `dev`, the outcome
+     of `STY-119` D14's test and D15's check is recorded in DHCW's private governance
+     record, `STY-126` D8); Google-managed encryption is used (no CMEK anywhere,
+     `STY-119` D16); `gcp-sa-cloudbuild` holds only per-secret
      `roles/secretmanager.secretAccessor` (plus `secretVersionAdder` only if browser refresh
      needs it); where DHCW permits deny policies, DHCW's organisation administrators apply a
      project-level IAM Deny policy blocking `secretmanager.googleapis.com/versions.access`

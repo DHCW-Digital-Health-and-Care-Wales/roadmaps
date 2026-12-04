@@ -1,0 +1,333 @@
+[
+  {
+    "case": "words and spaces",
+    "input": "Community Nursing",
+    "shortName": "Community Nursing",
+    "slug": "community-nursing",
+    "problem": null
+  },
+  {
+    "case": "trimmed, with digits and a hyphen",
+    "input": "  Community Nursing 2-b ",
+    "shortName": "Community Nursing 2-b",
+    "slug": "community-nursing-2-b",
+    "problem": null
+  },
+  {
+    "case": "capitals folded",
+    "input": "NHS Wales App",
+    "shortName": "NHS Wales App",
+    "slug": "nhs-wales-app",
+    "problem": null
+  },
+  {
+    "case": "no space between words",
+    "input": "ProductA",
+    "shortName": "ProductA",
+    "slug": "producta",
+    "problem": null
+  },
+  {
+    "case": "runs of spaces and hyphens become one hyphen",
+    "input": "Ward 2 -- b",
+    "shortName": "Ward 2 -- b",
+    "slug": "ward-2-b",
+    "problem": null
+  },
+  {
+    "case": "leading and trailing hyphens dropped from the slug",
+    "input": "-Ward-",
+    "shortName": "-Ward-",
+    "slug": "ward",
+    "problem": null
+  },
+  {
+    "case": "digits only",
+    "input": "2027",
+    "shortName": "2027",
+    "slug": "2027",
+    "problem": null
+  },
+  {
+    "case": "a final roadmap is kept: only a title's suggestion drops it",
+    "input": "Nursing roadmap",
+    "shortName": "Nursing roadmap",
+    "slug": "nursing-roadmap",
+    "problem": null
+  },
+  {
+    "case": "Welsh accent, precomposed",
+    "input": "Môn",
+    "shortName": "Môn",
+    "slug": "mon",
+    "problem": null
+  },
+  {
+    "case": "Welsh accent typed as a combining mark, joined (NFC)",
+    "input": "Mo\u0302n",
+    "shortName": "Môn",
+    "slug": "mon",
+    "problem": null
+  },
+  {
+    "case": "Welsh w circumflex",
+    "input": "Ŵyl",
+    "shortName": "Ŵyl",
+    "slug": "wyl",
+    "problem": null
+  },
+  {
+    "case": "sharp s has no a-z form",
+    "input": "Straße",
+    "shortName": "Straße",
+    "slug": "stra-e",
+    "problem": null
+  },
+  {
+    "case": "dotted capital I folds to i",
+    "input": "İstanbul",
+    "shortName": "İstanbul",
+    "slug": "istanbul",
+    "problem": null
+  },
+  {
+    "case": "Kelvin sign is K once joined (NFC)",
+    "input": "\u212aelvin",
+    "shortName": "Kelvin",
+    "slug": "kelvin",
+    "problem": null
+  },
+  {
+    "case": "Roman numeral is a number, folded to letters",
+    "input": "Ward Ⅻ",
+    "shortName": "Ward Ⅻ",
+    "slug": "ward-xii",
+    "problem": null
+  },
+  {
+    "case": "superscript digit folds to its digit",
+    "input": "Ward ²",
+    "shortName": "Ward ²",
+    "slug": "ward-2",
+    "problem": null
+  },
+  {
+    "case": "no-break and ideographic spaces trimmed",
+    "input": "\u00a0Nursing\u3000",
+    "shortName": "Nursing",
+    "slug": "nursing",
+    "problem": null
+  },
+  {
+    "case": "byte order mark trimmed",
+    "input": "\ufeffNursing",
+    "shortName": "Nursing",
+    "slug": "nursing",
+    "problem": null
+  },
+  {
+    "case": "empty",
+    "input": "",
+    "shortName": "",
+    "slug": "",
+    "problem": "blank"
+  },
+  {
+    "case": "spaces only",
+    "input": "   ",
+    "shortName": "",
+    "slug": "",
+    "problem": "blank"
+  },
+  {
+    "case": "a tab only",
+    "input": "\u0009",
+    "shortName": "",
+    "slug": "",
+    "problem": "blank"
+  },
+  {
+    "case": "line breaks only",
+    "input": "\u000a\u000d\u2028",
+    "shortName": "",
+    "slug": "",
+    "problem": "blank"
+  },
+  {
+    "case": "ampersand",
+    "input": "Nursing & Care",
+    "shortName": "Nursing & Care",
+    "slug": "nursing-care",
+    "problem": "invalid-character"
+  },
+  {
+    "case": "underscore",
+    "input": "Nursing_2027",
+    "shortName": "Nursing_2027",
+    "slug": "nursing-2027",
+    "problem": "invalid-character"
+  },
+  {
+    "case": "full stop",
+    "input": "Nursing.",
+    "shortName": "Nursing.",
+    "slug": "nursing",
+    "problem": "invalid-character"
+  },
+  {
+    "case": "apostrophe",
+    "input": "Nursing's",
+    "shortName": "Nursing's",
+    "slug": "nursing-s",
+    "problem": "invalid-character"
+  },
+  {
+    "case": "line break inside",
+    "input": "Nursing\u000aCare",
+    "shortName": "Nursing\u000aCare",
+    "slug": "nursing-care",
+    "problem": "invalid-character"
+  },
+  {
+    "case": "tab inside",
+    "input": "Nursing\u0009Care",
+    "shortName": "Nursing\u0009Care",
+    "slug": "nursing-care",
+    "problem": "invalid-character"
+  },
+  {
+    "case": "en dash is not a hyphen",
+    "input": "Nursing–Care",
+    "shortName": "Nursing–Care",
+    "slug": "nursing-care",
+    "problem": "invalid-character"
+  },
+  {
+    "case": "next line is not trimmed",
+    "input": "\u0085Nursing",
+    "shortName": "\u0085Nursing",
+    "slug": "nursing",
+    "problem": "invalid-character"
+  },
+  {
+    "case": "information separator is not trimmed",
+    "input": "\u001cNursing",
+    "shortName": "\u001cNursing",
+    "slug": "nursing",
+    "problem": "invalid-character"
+  },
+  {
+    "case": "a combining mark with no letter to join",
+    "input": "Nursing \u0301",
+    "shortName": "Nursing \u0301",
+    "slug": "nursing",
+    "problem": "invalid-character"
+  },
+  {
+    "case": "emoji",
+    "input": "Nursing 😀",
+    "shortName": "Nursing 😀",
+    "slug": "nursing",
+    "problem": "invalid-character"
+  },
+  {
+    "case": "invalid character before length",
+    "input": "&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&",
+    "shortName": "&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&&",
+    "slug": "",
+    "problem": "invalid-character"
+  },
+  {
+    "case": "sharp s alone",
+    "input": "ß",
+    "shortName": "ß",
+    "slug": "",
+    "problem": "no-address"
+  },
+  {
+    "case": "hyphens only",
+    "input": "---",
+    "shortName": "---",
+    "slug": "",
+    "problem": "no-address"
+  },
+  {
+    "case": "hyphens and spaces only",
+    "input": "- -",
+    "shortName": "- -",
+    "slug": "",
+    "problem": "no-address"
+  },
+  {
+    "case": "letters with no a-z form",
+    "input": "日本",
+    "shortName": "日本",
+    "slug": "",
+    "problem": "no-address"
+  },
+  {
+    "case": "digits with no 0-9 form",
+    "input": "٢٠٢٧",
+    "shortName": "٢٠٢٧",
+    "slug": "",
+    "problem": "no-address"
+  },
+  {
+    "case": "100 letters",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "shortName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "slug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "problem": null
+  },
+  {
+    "case": "101 letters",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "shortName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "slug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "problem": "too-long"
+  },
+  {
+    "case": "100 letters, trimmed before measuring",
+    "input": " aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ",
+    "shortName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "slug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "problem": null
+  },
+  {
+    "case": "too long before no address",
+    "input": "-----------------------------------------------------------------------------------------------------",
+    "shortName": "-----------------------------------------------------------------------------------------------------",
+    "slug": "",
+    "problem": "too-long"
+  },
+  {
+    "case": "50 astral letters: 50 code points, 100 UTF-16 units",
+    "input": "𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀",
+    "shortName": "𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀",
+    "slug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "problem": null
+  },
+  {
+    "case": "99 letters and an astral one: 100 code points, 101 UTF-16 units",
+    "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa𝐀",
+    "shortName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa𝐀",
+    "slug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "problem": null,
+    "editorProblem": "too-long"
+  },
+  {
+    "case": "51 astral letters: 51 code points, 102 UTF-16 units",
+    "input": "𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀",
+    "shortName": "𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀",
+    "slug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "problem": null,
+    "editorProblem": "too-long"
+  },
+  {
+    "case": "101 astral letters",
+    "input": "𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀",
+    "shortName": "𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀𝐀",
+    "slug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "problem": "too-long"
+  }
+]

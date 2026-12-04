@@ -17,6 +17,85 @@
         "title": "AuthProvidersResponse",
         "type": "object"
       },
+      "CategoriesResponse": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapCategoryResponse"
+            },
+            "title": "Categories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "categories"
+        ],
+        "title": "CategoriesResponse",
+        "type": "object"
+      },
+      "CreateRoadmapRequest": {
+        "additionalProperties": false,
+        "description": "A new roadmap: its slug is derived from its short name here, never sent (D3).",
+        "properties": {
+          "categoryId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categoryid"
+          },
+          "familyId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Familyid"
+          },
+          "id": {
+            "format": "uuid7",
+            "title": "Id",
+            "type": "string"
+          },
+          "productLead": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Productlead"
+          },
+          "shortName": {
+            "maxLength": 100,
+            "title": "Shortname",
+            "type": "string"
+          },
+          "title": {
+            "$ref": "#/components/schemas/LocalisedTextRequest"
+          }
+        },
+        "required": [
+          "id",
+          "shortName",
+          "title"
+        ],
+        "title": "CreateRoadmapRequest",
+        "type": "object"
+      },
       "ErrorCode": {
         "enum": [
           "auth.unauthenticated",
@@ -29,6 +108,9 @@
           "request.not_found",
           "request.method_not_allowed",
           "request.invalid",
+          "request.idempotency_conflict",
+          "roadmap.short_name_taken",
+          "roadmap.choice_not_listed",
           "service.not_ready",
           "service.unavailable",
           "server.internal_error"
@@ -80,6 +162,22 @@
         "title": "ExtendSessionResponse",
         "type": "object"
       },
+      "FamiliesResponse": {
+        "properties": {
+          "families": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapFamilyResponse"
+            },
+            "title": "Families",
+            "type": "array"
+          }
+        },
+        "required": [
+          "families"
+        ],
+        "title": "FamiliesResponse",
+        "type": "object"
+      },
       "IdentityProvider": {
         "description": "Closed set of identity providers surfaced by `/api/v1/me` (D13).",
         "enum": [
@@ -89,6 +187,36 @@
         ],
         "title": "IdentityProvider",
         "type": "string"
+      },
+      "LocalisedTextRequest": {
+        "additionalProperties": false,
+        "description": "`LocalisedTextResponse`'s twin in a request (ADR-017 _STY-116 amendments_).\n\nEnglish always, Welsh optional (absent or `null`); each trimmed, non-blank and at\nmost 300 code points.",
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en"
+        ],
+        "title": "LocalisedTextRequest",
+        "type": "object"
       },
       "LocalisedTextResponse": {
         "description": "Bilingual text: English always, Welsh beside it or null (ADR-017 _STY-116 amendments_).\n\nAn optional bilingual field is `LocalisedTextResponse | None` as a whole, so Welsh\nwithout English cannot be sent.",
@@ -766,6 +894,64 @@
         "summary": "Get Me"
       }
     },
+    "/api/v1/tenants/{tenantSlug}/categories": {
+      "get": {
+        "description": "Returns the tenant's active categories, by English name.",
+        "operationId": "list_categories_api_v1_tenants__tenantSlug__categories_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoriesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Categories"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/families": {
+      "get": {
+        "description": "Returns the tenant's active families, by English name.",
+        "operationId": "list_families_api_v1_tenants__tenantSlug__families_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamiliesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Families"
+      }
+    },
     "/api/v1/tenants/{tenantSlug}/roadmaps": {
       "get": {
         "description": "Returns the tenant's active roadmaps, ordered by slug.",
@@ -793,6 +979,63 @@
           }
         },
         "summary": "List Roadmaps"
+      },
+      "post": {
+        "description": "Adds an unpublished roadmap, or answers the one an exact retry added (STY-128 S2, S3).\n\nA replay answers the roadmap as it is now, with `201` again and no `Location`.",
+        "operationId": "create_roadmap_api_v1_tenants__tenantSlug__roadmaps_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoadmapRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Roadmap"
       }
     }
   }

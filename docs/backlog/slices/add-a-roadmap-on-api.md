@@ -3,7 +3,7 @@
 - **Goal**: A signed-in Admin or Product Lead in API mode adds a new unpublished roadmap from
   `/$tenantSlug/` and sees it appear in the tenant's roadmap list and navigation.
 - **Status**: Active — grilled with the owner (2026-12-04); epic-order bypass accepted;
-  `STY-127` done; `STY-128` and `STY-129` proposed
+  `STY-127` and `STY-128` done; `STY-129` proposed
 - **Spans**: [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Binding ADRs**:
@@ -56,7 +56,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | Step | Epic                                                              | Story                                                                                                                           | Summary                                                                                                                                                                                                              |
 | ---- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-127](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-127-snapshots-create-kind-roadmap-assignments-and-seeder.md) | Append-only `snapshots` and sign-off builders, `'create'` roadmap change-set kind, soft-ended `roadmap_assignments` with `'access'` triggers and `lock_tenant_scope`, `cwm_aur_product_lead` and seeded assignments  |
-| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-128](../EPC-026-roadmaps-lists-and-versioned-api/STY-128-families-categories-and-create-roadmap-api.md)                    | `GET /families` and `/categories` (`tenant_member()`), `POST /roadmaps` (`roadmaps:create`, `Idempotency-Key` + `UUID7` `id`, `roadmaps:edit` auto-assignment, `409` codes), shared slug vectors and OpenAPI         |
+| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-128](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-128-families-categories-and-create-roadmap-api.md)           | `GET /families` and `/categories` (`tenant_member()`), `POST /roadmaps` (`roadmaps:create`, `Idempotency-Key` + `UUID7` `id`, `roadmaps:edit` auto-assignment, `409` codes), shared slug vectors and OpenAPI         |
 | 3    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-129](../EPC-027-editor-roadmap-editing-on-the-api/STY-129-editor-api-add-roadmap-wiring-store-scoping-and-e2e.md)          | Wire `ApiRoadmapRepository.listFamilies`, `listCategories` and `addRoadmap`, scope `WriteHoldStore`, `PendingChangesStore` and `cachedRoadmapItems` by tenant, gate "Add a roadmap" on `roadmaps:create` and run E2E |
 
 ## Bypassed by this slice

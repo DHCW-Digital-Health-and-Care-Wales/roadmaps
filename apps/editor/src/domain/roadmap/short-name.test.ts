@@ -1,11 +1,27 @@
 import { describe, expect, it } from "vitest"
 
+import vectorsJson from "../../../../../fixtures/short-names/vectors.json?raw"
 import {
   checkShortName,
   SHORT_NAME_MAX_LENGTH,
+  type ShortNameProblem,
   shortNameAddress,
   suggestShortName,
 } from "./short-name"
+
+/** A case of `fixtures/short-names/vectors.json`, which the API's tests also hold. */
+interface ShortNameVector {
+  case: string
+  input: string
+  shortName: string
+  slug: string
+  problem: ShortNameProblem | null
+  /** Where the editor differs, counting UTF-16 units where the API counts code points. */
+  editorProblem?: ShortNameProblem | null
+}
+
+// The file is the repository's own, typed by hand here as the API's test reads it.
+const VECTORS = JSON.parse(vectorsJson) as readonly ShortNameVector[]
 
 describe("checkShortName (STY-040 S1)", () => {
   it("trims a short name of letters, numbers, spaces and hyphens", () => {
@@ -71,6 +87,21 @@ describe("shortNameAddress (STY-040 S1)", () => {
     expect(shortNameAddress("community nursing")).toBe(
       shortNameAddress("Community-Nursing"),
     )
+  })
+})
+
+describe("the short-name vectors the API shares (STY-128 S4)", () => {
+  it.each(VECTORS)("$case", (vector) => {
+    const problem =
+      vector.editorProblem === undefined ? vector.problem : vector.editorProblem
+    const checked = checkShortName(vector.input)
+
+    expect(checked).toEqual(
+      problem === null
+        ? { shortName: vector.shortName }
+        : { shortName: vector.shortName, problem },
+    )
+    expect(shortNameAddress(checked.shortName)).toBe(vector.slug)
   })
 })
 

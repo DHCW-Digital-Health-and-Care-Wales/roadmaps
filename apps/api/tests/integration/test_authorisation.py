@@ -67,6 +67,11 @@ PROBE_INSERT: Final = text(
 )
 PROBE_SELECT: Final = text(f"SELECT tenant_id FROM {PROBE_TABLE}")  # noqa: S608 - harness constant
 PROBE_COUNT_SQL: Final = f"SELECT count(*) FROM {PROBE_TABLE}".encode()  # noqa: S608 - harness constant
+# The rows a tenant write leaves, counted in one read beside the probe table's.
+WRITE_COUNTS_SQL: Final = (
+    f"SELECT (SELECT count(*) FROM {PROBE_TABLE}),"  # noqa: S608 - harness constant
+    " (SELECT count(*) FROM public.change_sets), (SELECT count(*) FROM public.roadmaps)"
+).encode()
 PROBE_CTE_INSERT: Final = text(
     f"WITH inserted AS (INSERT INTO {PROBE_TABLE} (tenant_id)"  # noqa: S608 - harness constant
     " VALUES (:tenant_id) RETURNING tenant_id)"
@@ -316,13 +321,34 @@ def _headers_for(method: str, person_id: uuid.UUID | None) -> dict[str, str]:
 
 @dataclass(frozen=True)
 class CallSpec:
-    """How the standing matrix, sweeps and read-only GET suite call and expect one route."""
+    """How the standing matrix, sweeps and read-only GET suite call and expect one route.
+
+    `new_request` gives a write that must differ on each call its body and headers, such
+    as a new roadmap's id and idempotency key.
+    """
 
     policy: RoutePolicy
     path_for: Callable[[str], str]
     json_body: dict[str, Any] | None = None
     success_status: int = 200
     needs_live_session: bool = False
+    new_request: Callable[[], tuple[dict[str, Any], dict[str, str]]] | None = None
+
+    def request(self) -> tuple[dict[str, Any] | None, dict[str, str]]:
+        """The body and extra headers of one call."""
+        if self.new_request is None:
+            return self.json_body, {}
+        return self.new_request()
+
+
+def _new_roadmap() -> tuple[dict[str, Any], dict[str, str]]:
+    roadmap_id = uuid.uuid7()
+    body = {
+        "id": str(roadmap_id),
+        "shortName": f"Matrix {roadmap_id.hex}",
+        "title": {"en": "Matrix roadmap"},
+    }
+    return body, {"Idempotency-Key": str(uuid.uuid4())}
 
 
 CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
@@ -357,9 +383,23 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         lambda _slug: "/api/v1/auth/sign-out-all",
         needs_live_session=True,
     ),
+    ("GET", "/api/v1/tenants/{tenantSlug}/families"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_MEMBER),
+        lambda slug: f"/api/v1/tenants/{slug}/families",
+    ),
+    ("GET", "/api/v1/tenants/{tenantSlug}/categories"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_MEMBER),
+        lambda slug: f"/api/v1/tenants/{slug}/categories",
+    ),
     ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
         lambda slug: f"/api/v1/tenants/{slug}/roadmaps",
+    ),
+    ("POST", "/api/v1/tenants/{tenantSlug}/roadmaps"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.ROADMAPS_CREATE),
+        lambda slug: f"/api/v1/tenants/{slug}/roadmaps",
+        success_status=201,
+        new_request=_new_roadmap,
     ),
     ("GET", "/api/v1/probe/public"): CallSpec(
         RoutePolicy(PolicyKind.PUBLIC), lambda _slug: "/api/v1/probe/public"
@@ -694,11 +734,12 @@ def test_generated_role_by_route_matrix_exercises_every_route_and_principal(
                     role_key=role_key,
                     signed_in_caller=person_id is not None,
                 )
+                body, headers = spec.request()
                 response = client.request(
                     method,
                     path,
-                    headers=_headers_for(method, person_id),
-                    json=spec.json_body,
+                    headers=_headers_for(method, person_id) | headers,
+                    json=body,
                     follow_redirects=False,
                 )
                 assert response.status_code == expected, (
@@ -725,16 +766,48 @@ def test_every_non_get_route_refuses_missing_same_origin_proof(
     with TestClient(authz_app) as client:
         for method, template in write_routes:
             spec = CALL_SPECS[(method, template)]
+            body, headers = spec.request()
             response = client.request(
                 method,
                 spec.path_for(authz_data.tenant_a_slug),
-                headers={PERSON_ASSERTION_HEADER: str(authz_data.admin_a)},
-                json=spec.json_body,
+                headers={PERSON_ASSERTION_HEADER: str(authz_data.admin_a)} | headers,
+                json=body,
             )
             assert (response.status_code, response.json()["code"]) == (
                 403,
                 "request.origin_not_allowed",
             )
+
+
+def test_every_signed_in_non_get_route_refuses_a_missing_or_other_person(
+    authz_app: FastAPI, authz_data: AuthzFixture
+) -> None:
+    discovered = _discover_policy_routes(authz_app)
+    _assert_call_specs_cover_all_routes(discovered, CALL_SPECS)
+    write_routes = [
+        (method, template)
+        for (method, template), policy in sorted(discovered.items())
+        if method != "GET" and policy.kind is not PolicyKind.PUBLIC
+    ]
+    assert write_routes
+
+    _set_principal(authz_app, authz_data.admin_a)
+    with TestClient(authz_app) as client:
+        for method, template in write_routes:
+            spec = CALL_SPECS[(method, template)]
+            for asserted in (None, str(authz_data.lead_a)):
+                body, headers = spec.request()
+                person = {} if asserted is None else {PERSON_ASSERTION_HEADER: asserted}
+                response = client.request(
+                    method,
+                    spec.path_for(authz_data.tenant_a_slug),
+                    headers=SAME_ORIGIN_HEADERS | person | headers,
+                    json=body,
+                )
+                assert (response.status_code, response.json()["code"]) == (
+                    409,
+                    "auth.person_mismatch",
+                ), (method, template, asserted)
 
 
 def test_cross_tenant_sweep_returns_404_and_changes_nothing(
@@ -749,22 +822,23 @@ def test_cross_tenant_sweep_returns_404_and_changes_nothing(
     ]
     assert tenant_routes
 
-    before_count = worker_admin.execute(PROBE_COUNT_SQL).fetchone()
+    before_count = worker_admin.execute(WRITE_COUNTS_SQL).fetchone()
     assert before_count is not None
 
     _set_principal(authz_app, authz_data.admin_b)
     with TestClient(authz_app) as client:
         for method, template in tenant_routes:
             spec = CALL_SPECS[(method, template)]
+            body, headers = spec.request()
             response = client.request(
                 method,
                 spec.path_for(authz_data.tenant_a_slug),
-                headers=_headers_for(method, authz_data.admin_b),
-                json=spec.json_body,
+                headers=_headers_for(method, authz_data.admin_b) | headers,
+                json=body,
             )
             assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
 
-    after_count = worker_admin.execute(PROBE_COUNT_SQL).fetchone()
+    after_count = worker_admin.execute(WRITE_COUNTS_SQL).fetchone()
     assert after_count == before_count
 
 

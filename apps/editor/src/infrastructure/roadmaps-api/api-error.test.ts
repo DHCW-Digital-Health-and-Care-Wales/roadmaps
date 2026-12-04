@@ -19,14 +19,21 @@ const CODES: Readonly<Record<ErrorCode, readonly [number, ...Mapping]>> = {
   "request.not_found": [404, "not-found", false],
   "request.method_not_allowed": [405, "unknown", false],
   "request.invalid": [422, "unknown", false],
+  "request.idempotency_conflict": [409, "unknown", false],
+  "roadmap.short_name_taken": [409, "unknown", false],
+  "roadmap.choice_not_listed": [409, "unknown", false],
   "service.not_ready": [503, "unknown", true],
   "service.unavailable": [503, "unknown", true],
   "server.internal_error": [500, "unknown", true],
 }
 
-function envelope(status: number, code: string): Response {
+function envelope(
+  status: number,
+  code: string,
+  params: Record<string, unknown> = {},
+): Response {
   return Response.json(
-    { detail: "A sentence about the refusal.", code, params: {} },
+    { detail: "A sentence about the refusal.", code, params },
     { status },
   )
 }
@@ -56,6 +63,23 @@ describe("toApiError", () => {
       expect(error.message).toContain(code)
     },
   )
+
+  it("keeps the envelope's params for infrastructure to read (STY-128 S4)", async () => {
+    const error = await toApiError(
+      envelope(409, "roadmap.choice_not_listed", {
+        fields: ["familyId", "categoryId"],
+      }),
+    )
+
+    expect(error.params).toEqual({ fields: ["familyId", "categoryId"] })
+    expect(error.message).not.toContain("familyId")
+  })
+
+  it("has no params for an answer that is no envelope", async () => {
+    const error = await toApiError(html(409))
+
+    expect(error.params).toBeUndefined()
+  })
 
   it("maps an envelope by its code, whatever its status", async () => {
     const error = await toApiError(envelope(401, "server.internal_error"))

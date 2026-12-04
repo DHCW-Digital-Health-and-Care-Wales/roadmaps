@@ -39,3 +39,7 @@ repo:test`. A test fixture's email, project or `run.app` host must be one
   connection by hand, so sub-step 4's apply must import it into `infra/bootstrap/` (or the
   test connection is deleted first), never create a second. `STY-126` Stage 3's runbook
   update writes that in; it is general to the always-run test, not to its outcome.
+- **Cloud Run's probes do not reach loopback**: a sidecar with a startup probe listens on
+  `0.0.0.0`, and its clients reach it on `127.0.0.1`; only the container with `ports`
+  takes requests (`DEF-048`). The container proofs in `scripts/container/` run the same
+  commands as `dev`, so keep them in step.

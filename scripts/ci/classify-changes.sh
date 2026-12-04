@@ -13,8 +13,9 @@
 # under apps/ and packages/api-types/ other than an image's Dockerfile, ignore file,
 # manifest, lockfile or Python version, so source an image copies leaves it false, the
 # dependency audit's to scan after merge; any other path, the default branch's included,
-# sets it, and so `full-stack`. `infra` is set by infra/ and the hosting runbook alone,
-# which run no app's jobs, and by the default branch.
+# sets it, and so `full-stack`. `infra` is set by infra/, the hosting runbook and the
+# default branch. Of those, only infra/envs/dev/containers.json also runs an app's jobs:
+# it sets `api`, and so `full-stack`, whose image job runs `dev`'s containers (DEF-048).
 set -euo pipefail
 
 if [ "${1:-}" = "--all" ]; then
@@ -34,6 +35,11 @@ image_deps=false
 infra=false
 while IFS= read -r path || [ -n "$path" ]; do
   case "$path" in
+    # `dev`'s containers: `api` reaches `full-stack`, whose image job runs them.
+    infra/envs/dev/containers.json)
+      api=true
+      infra=true
+      ;;
     # The infrastructure and its runbook, which the identifier check also reads.
     infra/* | docs/operations/google-cloud-hosting.md) infra=true ;;
     "" | docs/* | *.md) ;;

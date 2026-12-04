@@ -1,12 +1,13 @@
 """Hosted `dev`'s sign-in container: readies its database, then becomes the mock provider.
 
 `python -m tools.dev_start`, the `dev-oidc` container's command in the `dev` tools image
-(STY-124 D1). Beside it on the instance's loopback, a PostgreSQL sidecar starts empty, in
+(STY-124 D1). Beside it, reached on loopback, a PostgreSQL sidecar starts empty, in
 memory, on every start. This bootstraps its roles and the fixed local logins
 (`tools.bootstrap_database`), migrates it as the migration login (`roadmaps_api.migrate`)
 and seeds it (`tools.seed`), then replaces its own process with the hosted mock provider
-on `127.0.0.1:8001` (`tools.mock_oidc`), whose `/health` the container's startup probe
-reads, so the app, which starts after it, finds a seeded database and a running mock.
+on port 8001 (`tools.mock_oidc`), reached at `127.0.0.1:8001`, whose `/health` the
+container's startup probe reads, so the app, which starts after it, finds a seeded
+database and a running mock.
 
 It runs only where the mock may (`admits_mock`), with `ROADMAPS_ADMIN_DATABASE_URL`, the
 sidecar's superuser on a literal loopback IP, and, in `dev`, `ROADMAPS_EDITOR_ORIGIN`; it

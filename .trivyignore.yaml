@@ -20,3 +20,26 @@ vulnerabilities:
       itself (a sign-in provider, a trace collector), never from a caller; the next base
       image digest carries the fix.
     expired_at: 2027-01-15
+  - id: CVE-2026-107494
+    purls:
+      - pkg:deb/debian/libssl3t64
+      - pkg:deb/debian/openssl
+      - pkg:deb/debian/openssl-provider-legacy
+    statement: >-
+      OpenSSL 3.5.9-1~deb13u1 in python:3.15-slim, fixed by Debian in 3.5.10-1~deb13u1
+      after the pinned digest's build. A denial of service in OpenSSL's QUIC stack, which
+      nothing in either image uses: Python's ssl module offers TLS over TCP alone, the
+      API's lockfile holds no QUIC or HTTP/3 library, and the API serves plain HTTP behind
+      Cloud Run's front end. The next base image digest carries the fix.
+    expired_at: 2027-01-15
+  - id: CVE-2026-124709
+    purls:
+      - pkg:deb/debian/libssl3t64
+      - pkg:deb/debian/openssl
+      - pkg:deb/debian/openssl-provider-legacy
+    statement: >-
+      OpenSSL 3.5.9-1~deb13u1 in python:3.15-slim, fixed by Debian in 3.5.10-1~deb13u1
+      after the pinned digest's build. A memory leak in OpenSSL's QUIC stream handling,
+      which nothing in either image uses, as CVE-2026-107494's entry sets out. The next
+      base image digest carries the fix.
+    expired_at: 2027-01-15

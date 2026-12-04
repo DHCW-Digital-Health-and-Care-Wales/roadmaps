@@ -152,6 +152,12 @@ describe("classify-changes.sh", () => {
     )
   })
 
+  it("runs the API's jobs, the full-stack E2E and the infrastructure's checks for dev's container commands", () => {
+    expect(classify("infra/envs/dev/containers.json")).toBe(
+      outputs(false, false, true, true, false, true),
+    )
+  })
+
   it("runs every app's jobs, but not the images' scan, for every app's code", () => {
     expect(
       classify(

@@ -32,7 +32,7 @@ from starlette.routing import Route
 from roadmaps_api.identity.providers import DEV_OIDC_AUTHORIZE_PATH, DEV_OIDC_PREFIX
 from roadmaps_api.settings import EditorSettings
 
-# The app and the mock, beside the ingress on the instance's loopback (STY-124 D1).
+# The app and the mock, beside the ingress, reached on the instance's loopback (STY-124 D1).
 APP_ORIGIN: Final = "http://127.0.0.1:8000"
 MOCK_ORIGIN: Final = "http://127.0.0.1:8001"
 MOCK_AUTHORIZE_PATH: Final = "/authorize"

@@ -26,9 +26,10 @@ resource "google_cloudbuild_trigger" "build" {
   depends_on = [terraform_data.org_policies_enforced]
 }
 
-# Woken through bootstrap's relay of Cloud Build's own topic (DEF-047: Cloud Build refuses
-# a trigger on `cloud-builds` itself) when an upstream build succeeds. The message is a
-# wake-up alone: deploy-dev re-reads every build it relies on from the Cloud Build API.
+# Woken on its topic from bootstrap's relay of Cloud Build's own (DEF-047: Cloud Build
+# refuses a trigger on `cloud-builds` itself) when an upstream build succeeds. The message
+# is a wake-up alone: deploy-dev re-reads every build it relies on from the Cloud Build
+# API.
 resource "google_cloudbuild_trigger" "deploy_dev" {
   name            = "deploy-dev"
   location        = var.region
@@ -36,14 +37,14 @@ resource "google_cloudbuild_trigger" "deploy_dev" {
   service_account = "projects/${var.project_id}/serviceAccounts/${local.service_accounts[local.pipeline.triggers.deploy-dev.service_account]}"
 
   pubsub_config {
-    topic = "projects/${var.project_id}/topics/${local.pipeline.relay_topic}"
+    topic = "projects/${var.project_id}/topics/${local.pipeline.wakes.deploy-dev.topic}"
   }
 
   substitutions = {
     _UPSTREAM_TRIGGER = "$(body.message.data.substitutions.TRIGGER_NAME)"
     _UPSTREAM_STATUS  = "$(body.message.data.status)"
   }
-  filter = "_UPSTREAM_STATUS == \"SUCCESS\" && _UPSTREAM_TRIGGER.matches(\"^(${join("|", [for name in keys(local.pipeline.triggers) : name if !contains(["deploy-dev", "policy-check-schedule"], name)])})$\")"
+  filter = "_UPSTREAM_STATUS == \"SUCCESS\" && _UPSTREAM_TRIGGER.matches(\"^(${join("|", local.pipeline.wakes.deploy-dev.upstream)})$\")"
 
   source_to_build {
     repository = local.repository_id

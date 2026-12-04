@@ -5,15 +5,7 @@
 # and services in every region and every service account's keys, and fails on anything
 # this stack did not declare.
 # deploy-dev deploys only after it passes for the same infra-apply; a failure alerts.
-
-# Cloud Build publishes each build's status here; Cloud Build's own name for it. No
-# trigger may listen on it (DEF-047): relay.tf copies the pipeline's finished builds' to
-# the relay topic, which policy-check and deploy-dev wake on.
-resource "google_pubsub_topic" "cloud_builds" {
-  name = "cloud-builds"
-
-  depends_on = [google_project_service.this]
-}
+# After an infra-apply, it wakes on its topic from relay.tf (DEF-047).
 
 resource "google_pubsub_topic" "policy_check_schedule" {
   name = "policy-check-schedule"
@@ -88,7 +80,7 @@ locals {
   # One trigger per wake-up: infra-apply's terminal statuses, and the schedule.
   policy_check_triggers = {
     policy-check = {
-      topic = google_pubsub_topic.cloud_builds_relay.id
+      topic = google_pubsub_topic.wake["policy-check"].id
       substitutions = {
         _INFRA_BUILD_ID   = "$(body.message.data.id)"
         _COMMIT_SHA       = "$(body.message.data.substitutions.COMMIT_SHA)"

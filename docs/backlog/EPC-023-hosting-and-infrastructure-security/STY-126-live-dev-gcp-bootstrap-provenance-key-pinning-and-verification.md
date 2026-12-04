@@ -1,6 +1,7 @@
 # STY-126: Live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end deployment proof
 
-- **Status**: In progress — Stage 1, resuming after `DEF-047`'s fix (split from
+- **Status**: In progress — Stage 1, after `DEF-047`'s fix on
+  `fix/def-047-cloud-builds-relay` (split from
   `STY-119` by owner decision on 2026-12-02: live execution of `S2`–`S4` and `S6`,
   `D14`–`D18`, `D21`, `D27`–`D30`, `D32`; plus `STY-118` D2 probe check)
 - **Type**: Feature + Docs

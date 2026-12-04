@@ -11,7 +11,8 @@
   bootstrap-vs-`dev` IAM boundary, parallel per-commit triggers with overlapping-merge
   guards, and project-scoped inline `policy-check`; amended in `STY-126`, 2026-12-04: an
   organisation policy the owner waives for `dev` alone, and service account keys checked
-  and alerted on)
+  and alerted on; amended in `DEF-047`, 2026-12-04: a relay of Cloud Build's topic wakes
+  `policy-check` and `deploy-dev`, and a seventh service account)
 
 ## Context
 
@@ -134,15 +135,20 @@ trigger on its own `cloud-builds` topic (2026-12-04, `DEF-047` D1); the rest of 
 and the amendments above stands.
 
 - **A relay wakes the pipeline's chained triggers**: an Eventarc trigger on
-  `cloud-builds` hands each message to a workflow, which copies the pipeline's own
-  triggers' finished builds to a relay topic. `policy-check` and `deploy-dev` wake on that
-  topic; no trigger listens on `cloud-builds`. The bootstrap owns the relay, and the
-  `policy-check` guard alert fires on any change to it.
+  `cloud-builds` hands each message to a workflow. The workflow copies each finished
+  build to the wake topic of every trigger that wakes on that build's trigger:
+  `policy-check`'s on `infra-apply`, and `deploy-dev`'s on its upstream builds. No
+  trigger listens on `cloud-builds`, nor wakes on its own builds. The bootstrap owns the
+  relay. The `policy-check` guard alert fires on any change to or deletion of its workflow
+  or Eventarc trigger, whose writes Eventarc logs.
 - **A seventh service account**: the relay runs as `dev-build-relay`, which can start
-  workflows and publish to the relay topic alone, and acts as no one.
-- A Cloud Build Pub/Sub trigger does not run inside a VPC Service Controls perimeter that
-  covers Cloud Build, nor does a build on the default pool. A project put in such a
-  perimeter needs a private pool and another wake-up than Pub/Sub.
+  workflows and publish to the wake topics alone, and acts as no one.
+- **The relay's residual risk**: nothing alerts when the relay fails to wake
+  `policy-check`. That happens if an operator deletes a topic, a subscription or a grant
+  it needs, or a build's message is too large for Workflows. A merged build config can
+  also send its own notifications elsewhere (`options.pubsubTopic`, as before the relay).
+  `deploy-dev` then stays closed, and that `infra-apply` goes unchecked until the next
+  scheduled `policy-check`.
 
 ## Consequences
 

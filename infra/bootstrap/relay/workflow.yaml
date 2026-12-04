@@ -1,0 +1,46 @@
+# The relay (DEF-047): Cloud Build refuses a trigger on its own `cloud-builds` topic, so
+# this workflow copies each finished build's message to the wake topic of every trigger
+# that wakes on that build's trigger (ROUTES: topic -> upstream trigger names, from
+# infra/cloudbuild/pipeline.json's `wakes`). Every other message (a queued or working
+# build, a build no upstream trigger started) is dropped. So each downstream trigger
+# meets only builds of its own upstream triggers, which carry every field its bindings
+# read. The copy keeps the message's data and attributes as Cloud Build wrote them.
+main:
+  params: [event]
+  steps:
+    - read:
+        assign:
+          - message: ${event.data.message}
+          - build: ${json.decode(base64.decode(message.data))}
+          - status: ${default(map.get(build, "status"), "")}
+          - trigger: ${default(map.get(build, ["substitutions", "TRIGGER_NAME"]), "")}
+          - routes: ${json.decode(sys.get_env("ROUTES"))}
+          - woken: 0
+    - drop_unfinished_builds:
+        switch:
+          - condition: ${not(status in text.split(sys.get_env("TERMINAL_STATUSES"), ","))}
+            return: 0
+    - wake_each_downstream_trigger:
+        for:
+          value: topic
+          in: ${keys(routes)}
+          steps:
+            - when_it_wakes_on_this_build:
+                switch:
+                  - condition: ${trigger in routes[topic]}
+                    steps:
+                      - publish:
+                          call: googleapis.pubsub.v1.projects.topics.publish
+                          args:
+                            topic: ${topic}
+                            body:
+                              messages:
+                                - data: ${message.data}
+                                  # Workflows' expressions reject a {} literal, which
+                                  # the mocked tests cannot see.
+                                  attributes: ${default(map.get(message, "attributes"), json.decode("{}"))}
+                      - count:
+                          assign:
+                            - woken: ${woken + 1}
+    - done:
+        return: ${woken}

@@ -58,13 +58,13 @@ ROLE_PERMISSIONS: dict[str, list[str] | None] = {
     "roles/run.developer": ["run.services.update", "run.routes.invoke"],
     "roles/iap.httpsResourceAccessor": ["iap.webServiceVersions.accessViaIAP"],
     "roles/iam.serviceAccountUser": ["iam.serviceAccounts.actAs"],
-    # As live (DEF-047): the relay's agents hold watched permissions by Google's design.
-    "roles/eventarc.serviceAgent": ["iam.serviceAccounts.actAs", "iam.serviceAccounts.getOpenIdToken"],
-    "roles/workflows.serviceAgent": ["iam.serviceAccounts.getAccessToken", "iam.serviceAccounts.getOpenIdToken"],
     "roles/iam.serviceAccountTokenCreator": ["iam.serviceAccounts.signJwt", "iam.serviceAccounts.getAccessToken"],
     "roles/iam.serviceAccountKeyAdmin": ["iam.serviceAccountKeys.create", "iam.serviceAccountKeys.list"],
     "roles/run.serviceAgent": ["iam.serviceAccounts.actAs", "run.routes.invoke"],
     "roles/cloudbuild.serviceAgent": ["iam.serviceAccounts.getAccessToken"],
+    # As live (DEF-047): the relay's agents hold watched permissions by Google's design.
+    "roles/eventarc.serviceAgent": ["iam.serviceAccounts.actAs", "iam.serviceAccounts.getOpenIdToken"],
+    "roles/workflows.serviceAgent": ["iam.serviceAccounts.getAccessToken", "iam.serviceAccounts.getOpenIdToken"],
     "roles/editor": ["iam.serviceAccounts.actAs"],
     "roles/logging.viewer": ["logging.logEntries.list"],
     SELF_SIGN: ["iam.serviceAccounts.signJwt"],

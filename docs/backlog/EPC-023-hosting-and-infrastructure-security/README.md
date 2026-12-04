@@ -221,8 +221,8 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      2. **`deploy-dev` stage** (`dev-app-deployer` SA holding `roles/artifactregistry.reader`
         only — never `artifactregistry.writer` — plus Cloud Run update rights on `dev`,
         provenance read access and `roles/iam.serviceAccountUser` on `dev-runtime` SA
-        alone): woken by the bootstrap's relay of Cloud Build's `cloud-builds` topic
-        (`DEF-047`; filtered to `status == SUCCESS` on upstream trigger names), re-reads `infra-apply`, `policy-check`, `build-prod` and
+        alone): woken through the bootstrap's relay of Cloud Build's `cloud-builds`
+        topic (`DEF-047`; filtered to `status == SUCCESS` on upstream trigger names), re-reads `infra-apply`, `policy-check`, `build-prod` and
         `build-dev-tools` directly from the Cloud Build API for the same `COMMIT_SHA`
         (deploying only the newest `^main$` descendant commit, exiting superseded
         otherwise), verifies each digest's SLSA v1.0 DSSE signature against a verifying

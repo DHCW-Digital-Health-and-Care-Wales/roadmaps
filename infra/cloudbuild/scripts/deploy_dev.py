@@ -1,7 +1,7 @@
 """deploy-dev: deploys main's newest verified images to `dev` (STY-119 D18, D21, D22, D27, D28).
 
-Woken by Cloud Build's topic when an upstream build succeeds, it treats the message as a
-wake-up alone and reads everything again from the Cloud Build API:
+Woken by the relay of Cloud Build's topic (DEF-047) when an upstream build succeeds, it
+treats the message as a wake-up alone and reads everything again from the Cloud Build API:
 
 1. The newest build-prod run, as main's commit to deploy, and the same commit's
    build-dev-tools and infra-apply runs, each from its own trigger, as its own service

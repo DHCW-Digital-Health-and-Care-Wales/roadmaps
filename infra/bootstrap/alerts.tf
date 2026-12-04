@@ -86,11 +86,11 @@ locals {
         OR
         (protoPayload.serviceName="workflows.googleapis.com"
           protoPayload.methodName=~"(UpdateWorkflow|DeleteWorkflow)$"
-          protoPayload.resourceName=~"workflows/${local.pipeline.relay_topic}$")
+          protoPayload.resourceName=~"workflows/${local.pipeline.relay}$")
         OR
         (protoPayload.serviceName="eventarc.googleapis.com"
           protoPayload.methodName=~"(UpdateTrigger|DeleteTrigger)$"
-          protoPayload.resourceName=~"triggers/${local.pipeline.relay_topic}$")
+          protoPayload.resourceName=~"triggers/${local.pipeline.relay}$")
         OR
         (protoPayload.serviceName="cloudbuild.googleapis.com"
           protoPayload.methodName=~"CancelBuild$")

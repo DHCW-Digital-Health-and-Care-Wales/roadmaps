@@ -1,5 +1,5 @@
-# deploy-dev (as dev-app-deployer, woken by Cloud Build's topic when an upstream build
-# succeeds): scripts/deploy_dev.py reads every build again from the Cloud Build API,
+# deploy-dev (as dev-app-deployer, woken by the relay of Cloud Build's topic when an
+# upstream build succeeds): scripts/deploy_dev.py reads every build again from the Cloud Build API,
 # verifies the images' provenance and deploys main's newest commit to dev, then checks it
 # through IAP (STY-119 D18, D21, D22, D27, D28). The trigger's substitutions only filter
 # its wake-ups, so loose substitution lets them go unused here. Every step image is pinned

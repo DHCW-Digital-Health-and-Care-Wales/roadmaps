@@ -450,6 +450,31 @@ run "nothing_connects_until_the_app_is_installed" {
   }
 }
 
+# IAM stores an address in lowercase, so policy-check could never match this grant
+# (DEF-049); a type's own capitals, as in `serviceAccount:`, are IAM's.
+run "an_operator_binding_with_a_capital_letter_is_refused" {
+  command = plan
+
+  variables {
+    operator_bindings = [
+      { role = "roles/owner", member = "group:operators@wales.nhs.uk" },
+      { role = "roles/viewer", member = "user:Developer@wales.nhs.uk" },
+    ]
+  }
+
+  expect_failures = [var.operator_bindings]
+}
+
+run "an_operator_binding_for_a_service_account_is_accepted" {
+  command = plan
+
+  variables {
+    operator_bindings = [
+      { role = "roles/owner", member = "serviceAccount:operator-deployer@example-project.iam.gserviceaccount.com" },
+    ]
+  }
+}
+
 run "a_service_account_cannot_write_the_config_bucket" {
   command = plan
 

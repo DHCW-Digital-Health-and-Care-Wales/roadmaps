@@ -29,14 +29,14 @@ variable "region" {
 }
 
 variable "iap_members" {
-  description = "The people IAP admits to `dev`: individual NHS Wales accounts as `user:<name>@wales.nhs.uk` (STY-119 D8, D12)."
+  description = "The people IAP admits to `dev`: individual NHS Wales accounts as `user:<name>@wales.nhs.uk`, by primary address in lowercase, as IAM stores them (STY-119 D8, D12; DEF-049)."
   type        = list(string)
   # Staff email addresses: kept out of plans and infra-apply's build logs.
   sensitive = true
 
   validation {
-    condition     = alltrue([for m in var.iap_members : can(regex("^user:[A-Za-z0-9._%+-]+@wales\\.nhs\\.uk$", m))])
-    error_message = "IAP admits only individual wales.nhs.uk accounts (STY-119 D8, D12)."
+    condition     = alltrue([for m in var.iap_members : can(regex("^user:[a-z0-9._%+-]+@wales\\.nhs\\.uk$", m))])
+    error_message = "IAP admits only individual wales.nhs.uk accounts, written in lowercase as IAM stores them, so policy-check can match each grant (STY-119 D8, D12; DEF-049)."
   }
 }
 

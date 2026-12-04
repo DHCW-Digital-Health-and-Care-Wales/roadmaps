@@ -57,7 +57,9 @@ SIGN_IN_SETTING = re.compile(r"^ROADMAPS_(GOOGLE|ENTRA)_")
 # No query: libpq's `host` or `hostaddr` parameter would name another server.
 LOOPBACK_DATABASE = re.compile(r"^[a-z0-9+]+://[^@/]+@127\.0\.0\.1(:[0-9]+)?/[^?]*$")
 # Who IAP may admit: individual NHS Wales accounts alone (STY-119 D8, D12).
-IAP_MEMBER = re.compile(r"^user:[A-Za-z0-9._%+-]+@wales\.nhs\.uk$")
+# In lowercase, as IAM stores a `user:` member's address, so each matches its
+# grant exactly; matched whole, so no trailing newline slips through (DEF-049).
+IAP_MEMBER = re.compile(r"^user:[a-z0-9._%+-]+@wales\.nhs\.uk$")
 BUILD_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 # A list this long is not `dev`'s: one that never ends fails closed rather than hanging.
@@ -231,8 +233,8 @@ def evaluate(observed: Mapping[str, Any], expected: Mapping[str, Any]) -> list[s
     iap_members = observed.get("iap_members")
     if iap_members is None:
         return ["cannot read the IAP accessors from the dev variables file"]
-    if not all(isinstance(m, str) and IAP_MEMBER.match(m) for m in iap_members):
-        return ["the dev variables file lists an IAP accessor who is not an individual wales.nhs.uk account"]
+    if not all(isinstance(m, str) and IAP_MEMBER.fullmatch(m) for m in iap_members):
+        return ["the dev variables file lists an IAP accessor who is not an individual wales.nhs.uk account in lowercase"]
     if observed.get("waived_org_policies") != expected["waived_org_policies"]:
         return ["the dev variables file waives other organisation policies than bootstrap does"]
     allowed["iap_service"] = [

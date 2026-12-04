@@ -194,6 +194,7 @@ Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status toke
 | [DEF-046](defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md)          | The API-mode editor names Google and the spreadsheet in its roadmap messages (EPC-027)                  | Needs triage |
 | [DEF-047](_archive/defects/DEF-047-cloud-build-refuses-the-pipelines-triggers-on-its-own-topic.md)                  | Cloud Build refuses the pipeline's triggers on its own topic, so `dev` cannot be bootstrapped (EPC-023) | Done         |
 | [DEF-048](_archive/defects/DEF-048-dev-s-sidecars-listen-where-cloud-run-s-probes-cannot-reach.md)                  | `dev`'s sidecars listen where Cloud Run's startup probes cannot reach, so `dev` never starts (EPC-023)  | Done         |
+| [DEF-049](_archive/defects/DEF-049-an-iap-accessor-with-a-capital-letter-fails-policy-check.md)                     | An IAP accessor with a capital letter fails `policy-check`, so `deploy-dev` stays closed (EPC-023)      | Done         |
 
 A defect found during delivery is recorded in `defects/` with
 Status `Needs triage` and listed here until the owner triages it.

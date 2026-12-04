@@ -8,7 +8,8 @@
   STY-102 grilling and review follow-up (_EPC-024 amendments_), STY-103 grilling and
   review follow-up (_STY-103 amendments_), STY-108 grilling (_STY-108 amendments_),
   STY-106 grilling (_STY-106 amendments_), the owner's CHO-067 local testing session
-  (_CHO-067 amendments_), and EPC-023 planning (_EPC-023 amendments_).
+  (_CHO-067 amendments_), EPC-023 planning (_EPC-023 amendments_), and the owner's
+  DEF-048 decision (_DEF-048 amendments_).
 - Date: 2026-11-21 (amended in STY-101: the log allow-list's codes, local messages;
   amended in EPC-024, 2026-11-25: threat model review gates deployment and real data
   rather than local/dev identity implementation, phased by Google Workspace / Entra and
@@ -24,7 +25,9 @@
   cookies drop `Secure` and `__Host-` only on a local, off-Cloud-Run, plain-HTTP loopback
   editor origin; amended in EPC-023, 2026-12-02: an isolated fake-data `dev` may run
   before Phase 1 sign-off, with the local mock provider as a loopback sidecar there
-  alone)
+  alone; amended in DEF-048, 2026-12-04: in hosted `dev` the mock and the other sidecars
+  listen on the instance's interfaces for Cloud Run's startup probes, reached on
+  loopback alone)
 
 ## Context
 
@@ -486,6 +489,22 @@ or _STY-106 amendments_' mock rule, they hold; the rest stands.
     (`STY-121`); only `dev`'s stack defines more than one container.
   - The mock's accounts are the seeder's fake people, in a database that lives only in
     that instance's memory.
+
+### DEF-048 amendments
+
+From the owner's decision on 2026-12-04 (`DEF-048` D1), after Cloud Run's startup probes
+did not reach a sidecar listening on loopback. It amends _The API runs the sign-in_'s
+"the mock binds to loopback" for hosted `dev` alone; the rest stands.
+
+- **In hosted `dev`, the mock, the app and PostgreSQL listen on the instance's
+  interfaces**, where Cloud Run's startup probes connect, and are reached on loopback
+  alone: the literal-loopback URLs _EPC-023 amendments_ require are unchanged. A Cloud Run
+  service delivers requests to its ingress container's port alone and takes no inbound
+  VPC traffic, so no request from outside the instance reaches them; PostgreSQL also
+  refuses every login from off loopback (`DEF-048` D3). Removing their probes was
+  rejected: Cloud Run would lose their ordered start, and a revision could report ready
+  before it was.
+- **On a developer's machine the mock still binds loopback alone** (`DEF-048` D2).
 
 ## Consequences
 

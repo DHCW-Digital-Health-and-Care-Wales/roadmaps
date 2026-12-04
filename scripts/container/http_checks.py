@@ -10,7 +10,8 @@ Checks:
            MIME type and header tier, `/index.html` 404, the probes, the `Host`
            allow-list, the editor's root files, and a request uvicorn cannot parse
   public   public mode on 0.0.0.0:8080: every editor and session path 404, the probes
-  sidecar  the STY-125 sidecar override on 127.0.0.1:8000 alone
+  sidecar  hosted `dev`'s app command (containers.json) on 0.0.0.0:8000 alone, where
+           Cloud Run's startup probe connects (DEF-048)
 """
 
 import http.client
@@ -210,8 +211,8 @@ def check_public() -> None:
 def check_sidecar() -> None:
     port = 8000
     wait_until_serving(port, EDITOR_HOST)
-    check(listeners() == {("127.0.0.1", port)}, f"listening on {sorted(listeners())}")
-    print("ok: listening on 127.0.0.1:8000 alone")
+    check(listeners() == {("0.0.0.0", port)}, f"listening on {sorted(listeners())}")  # noqa: S104
+    print("ok: listening on 0.0.0.0:8000 alone")
 
 
 CHECKS = {"editor": check_editor, "public": check_public, "sidecar": check_sidecar}

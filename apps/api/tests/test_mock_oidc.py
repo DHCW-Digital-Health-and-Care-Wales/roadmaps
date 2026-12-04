@@ -343,7 +343,9 @@ def test_the_mock_server_runs_hosted_in_dev(monkeypatch: pytest.MonkeyPatch) -> 
 
     assert mock_server.main([], environ=DEV_OIDC_ENVIRON) == 0
     # No access line: a sign-in's query string is not one to write (ADR-018).
-    assert calls == [("127.0.0.1", 8001, "https://dev.example/__dev-oidc/authorize", False)]
+    # On the instance's interfaces, where Cloud Run's startup probe reaches it; its
+    # issuer stays on loopback, where the app and the ingress reach it (DEF-048).
+    assert calls == [("0.0.0.0", 8001, "https://dev.example/__dev-oidc/authorize", False)]  # noqa: S104
 
 
 @pytest.mark.parametrize(

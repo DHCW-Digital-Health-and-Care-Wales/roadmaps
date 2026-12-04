@@ -244,8 +244,8 @@ def service_running(commit: str | None, images: Mapping[str, str], etag: str = "
         "template": {
             "revision": "roadmaps-00001-abc",
             "containers": [
-                {"name": "postgres", "image": "pg", "args": ["-c", "listen_addresses=127.0.0.1"]},
-                *({"name": name, "image": image, "command": ["python", "-c", "..."], "args": ["127.0.0.1", "8000"], "env": [{"name": "ROADMAPS_ENV", "value": "dev"}]} for name, image in images.items()),
+                {"name": "postgres", "image": "pg", "args": ["-c", "listen_addresses=0.0.0.0"]},
+                *({"name": name, "image": image, "command": ["python", "-c", "..."], "args": ["0.0.0.0", "8000"], "env": [{"name": "ROADMAPS_ENV", "value": "dev"}]} for name, image in images.items()),
             ],
         },
     }
@@ -262,7 +262,7 @@ class UpdatedServiceTest(unittest.TestCase):
             {name: (c["image"], c["command"], c["args"]) for name, c in by_name.items() if name != "postgres"},
             {
                 "dev-oidc": (f"{TOOLS}@sha256:{'d' * 63}b", ["python", "-m", "tools.dev_start"], []),
-                "app": (f"{PROD}@sha256:{'b' * 64}", ["python", "-m", "roadmaps_api.server"], ["--host", "127.0.0.1", "--port", "8000"]),
+                "app": (f"{PROD}@sha256:{'b' * 64}", ["python", "-m", "roadmaps_api.server"], ["--host", "0.0.0.0", "--port", "8000"]),
                 "ingress": (f"{TOOLS}@sha256:{'d' * 63}b", ["python", "-m", "tools.dev_ingress"], []),
             },
         )

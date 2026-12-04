@@ -1,7 +1,10 @@
-"""Loopback-only runner for the mock OIDC provider (ADR-018, STY-106 S4, D5; STY-124 D3).
+"""Runner for the mock OIDC provider (ADR-018, STY-106 S4, D5; STY-124 D3).
 
-On a developer's machine it serves the E2E suites' mock; in hosted `dev` it serves the
-hosted mock, whose sign-in page is on `ROADMAPS_EDITOR_ORIGIN` (`tools.dev_ingress`).
+On a developer's machine it serves the E2E suites' mock on loopback alone. In hosted
+`dev` it serves the hosted mock, whose sign-in page is on `ROADMAPS_EDITOR_ORIGIN`
+(`tools.dev_ingress`), on the instance's interfaces, where Cloud Run's startup probe
+connects; Cloud Run sends no request there, and the app and the ingress reach it on
+loopback, its issuer's host (DEF-048).
 """
 
 import argparse
@@ -24,6 +27,8 @@ from roadmaps_api.settings import (
 from tools.mock_oidc.app import create_mock_oidc_app
 
 LOOPBACK_HOST: Final = "127.0.0.1"
+# Hosted `dev`: every interface of the instance, where Cloud Run's startup probe connects.
+INSTANCE_HOST: Final = "0.0.0.0"  # noqa: S104
 DEFAULT_OIDC_PORT: Final = 8001
 
 
@@ -60,16 +65,17 @@ def main(
     parser = argparse.ArgumentParser(prog="mock_oidc")
     parser.add_argument("--port", type=int, default=DEFAULT_OIDC_PORT)
     args = parser.parse_args(argv)
+    hosted = editor_origin is not None
     app = create_mock_oidc_app(
         base_url=f"http://{LOOPBACK_HOST}:{args.port}",
-        hosted=editor_origin is not None,
+        hosted=hosted,
         editor_origin=editor_origin,
     )
     # JSON lines without a message, and no access line: a sign-in's query string is not
     # one to write (ADR-018 _Records and retention_).
     uvicorn.run(
         app,
-        host=LOOPBACK_HOST,
+        host=INSTANCE_HOST if hosted else LOOPBACK_HOST,
         port=args.port,
         log_config=log_config(),
         access_log=False,

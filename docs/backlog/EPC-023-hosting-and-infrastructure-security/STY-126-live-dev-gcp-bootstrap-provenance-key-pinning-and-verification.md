@@ -1,10 +1,9 @@
 # STY-126: Live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end deployment proof
 
-- **Status**: In progress — Stage 1 on `sty-126-stage-1`: bootstrap applied and GitHub
-  connected; next, the first `infra-apply` and `deploy-dev` failing closed on the unpinned
-  key (split from
-  `STY-119` by owner decision on 2026-12-02: live execution of `S2`–`S4` and `S6`,
-  `D14`–`D18`, `D21`, `D27`–`D30`, `D32`; plus `STY-118` D2 probe check)
+- **Status**: In progress — Stage 1, after `DEF-048`'s fix: bootstrap applied and GitHub
+  connected; next, `infra-apply` and `deploy-dev` failing closed on the unpinned key
+  (split from `STY-119` by owner decision on 2026-12-02: live execution of `S2`–`S4` and
+  `S6`, `D14`–`D18`, `D21`, `D27`–`D30`, `D32`; plus `STY-118` D2 probe check)
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -262,6 +261,10 @@ passed and recorded there (and recording any S1 token departure as "the token ch
 - **D8** (agent, 2026-12-04, Stage 1, per S5): `STY-119` D14's token test and D15's
   robot-account check have run for `dev`. Which option was adopted, the account, and any
   residual risk the owner accepted are recorded in DHCW's private governance record alone.
+- **D9** (owner, 2026-12-04, delivery chat): Stage 1's first `infra-apply` found that
+  Cloud Run's startup probes cannot reach `dev`'s sidecars on loopback. They listen on the
+  instance's interfaces instead, reached on loopback alone, delivered as `DEF-048`
+  (`DEF-048` D1).
 
 ## Starting point
 
@@ -319,3 +322,6 @@ subscription Cloud Build made for `policy-check`'s wake topic never expires (che
   account, `dev-build-relay`.
 - **S1's token**: the token choice under `STY-119` D14 is recorded in DHCW's private
   governance record (D8).
+- **Stage 1's first `infra-apply` failed** on `DEF-048` (D9): it made everything but the
+  `dev` service, and the relay woke `policy-check`, which passed. S2's sidecars listen on
+  the instance's interfaces, reached on loopback alone.

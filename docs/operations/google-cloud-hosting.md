@@ -423,6 +423,11 @@ once Terraform has. An IAM grant made by hand in any project, a policy change or
 break-glass use goes in DHCW's private governance record while it stands; a line here
 saying that one was made, if any, waits until it has been removed.
 
+- **2026-12-04, `dev`**, an agent at the owner's request (`STY-126`, `DEF-048`): the first
+  `infra-apply` left `dev`'s service unstarted and tainted in `infra/envs/dev/`'s state.
+  Removed the taint, then deleted the service, which had never served, so the next
+  `infra-apply` creates it afresh: Terraform leaves three containers' arguments to
+  `deploy-dev`, so an update in place would have kept the old ones.
 - **2026-12-04, `dev`**, an agent at the owner's request (`STY-126`):
   - Created the GitHub connection by hand, as step 6's token test does, then imported it
     into `infra/bootstrap/`, whose apply set its installation, linked this repository and

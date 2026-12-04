@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
 # Proves hosted `dev`'s stack (STY-124 S1, S2; ADR-018 _EPC-023 amendments_) with Docker
 # alone, as one Cloud Run instance runs it: every container shares the PostgreSQL
-# sidecar's network namespace, and so one loopback.
+# sidecar's network namespace, and so one loopback, on which each reaches the others.
+# Each listens on the namespace's interfaces, where Cloud Run's startup probes connect
+# (DEF-048).
 #
 #   scripts/container/verify-dev-stack.sh <production image> <dev tools image>
 #
 # - The `dev` tools image runs as a non-root UID, and holds the tools hosted `dev` runs,
 #   faker and httpx2, but not the rest of the API's dev dependencies or tools.
-# - postgres (the stock image apps/api/db/Dockerfile pins), then dev-oidc
-#   (`tools.dev_start`: bootstrap, migrate and seed, then the hosted mock, /health 200),
-#   then app (the unchanged production image on 127.0.0.1:8000, /ready 200), then
-#   ingress (`tools.dev_ingress` on 8080), each with ROADMAPS_ENV=dev and a Cloud Run
-#   marker, as hosted `dev` sets them.
+# - postgres (the stock image `dev` runs, by digest, refusing every login from off
+#   loopback), then dev-oidc (`tools.dev_start`: bootstrap, migrate and seed, then the
+#   hosted mock, /health 200), then app (the unchanged production image with `dev`'s
+#   command, /ready 200), then ingress (`tools.dev_ingress` on 8080), each with
+#   ROADMAPS_ENV=dev and a Cloud Run marker, as hosted `dev` sets them. The image and the
+#   command are infra/envs/dev/containers.json's (dev-containers.sh).
 # - Through the ingress: /ready, a sign-in start's redirect to the editor's
 #   /__dev-oidc/authorize and its 200 with the hosted mock's headers, and 404 for every
 #   other mock path and /_test/* (dev_stack_checks.py).
@@ -28,9 +31,10 @@ prod="$1"
 tools="$2"
 here="$(dirname "$0")"
 checks="$here/dev_stack_checks.py"
-# The stock PostgreSQL 18 the API's database image builds on, pinned there by digest.
-postgres="$(sed -n 's/^FROM \(postgres:[^ ]*\).*/\1/p' "$here/../../apps/api/db/Dockerfile")"
-[ -n "$postgres" ] || { echo "no postgres image in apps/api/db/Dockerfile" >&2; exit 1; }
+# shellcheck source=scripts/container/dev-containers.sh
+source "$here/dev-containers.sh"
+postgres="$(dev_postgres_image "$prod")"
+[ -n "$postgres" ] || { echo "no postgres image in $dev_containers" >&2; exit 1; }
 run="verify-dev-stack-$$"
 containers=()
 
@@ -92,8 +96,9 @@ app_env=(
 )
 
 echo "== hosted dev's stack"
+# As infra/envs/dev/service.tf starts it.
 start "$run-postgres" --env POSTGRES_PASSWORD=dev-superuser --env POSTGRES_DB=roadmaps \
-  "$postgres" -c listen_addresses=127.0.0.1
+  --env POSTGRES_HOST_AUTH_METHOD=reject "$postgres" -c listen_addresses=0.0.0.0
 for _ in $(seq 60); do
   if docker exec "$run-postgres" pg_isready --quiet --host=127.0.0.1 --dbname=roadmaps; then
     break
@@ -104,6 +109,17 @@ docker exec "$run-postgres" pg_isready --quiet --host=127.0.0.1 --dbname=roadmap
   || fail "PostgreSQL never became ready"
 shared=(--network "container:$run-postgres")
 
+# From another container, its password opens nothing.
+address="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$run-postgres")"
+[ -n "$address" ] || fail "PostgreSQL has no address off loopback"
+if refused="$(docker run --rm --env PGPASSWORD=dev-superuser "$postgres" \
+  psql --host="$address" --username=postgres --dbname=roadmaps --command='select 1' 2>&1)"; then
+  fail "PostgreSQL took a login from off loopback"
+fi
+grep -qF "pg_hba.conf rejects connection" <<< "$refused" \
+  || fail "PostgreSQL's refusal from off loopback: $refused"
+echo "ok: PostgreSQL refuses a login from off loopback"
+
 start "$run-dev-oidc" "${shared[@]}" "${dev_env[@]}" \
   --env ROADMAPS_ADMIN_DATABASE_URL=postgresql+psycopg://postgres:dev-superuser@127.0.0.1:5432/roadmaps \
   "$tools"
@@ -113,8 +129,9 @@ dev_oidc_log="$(docker logs "$run-dev-oidc" 2>&1)"
 grep -qF '"dev_start.ready"' <<< "$dev_oidc_log" || fail "dev-oidc never logged dev_start.ready"
 echo "ok: dev_start bootstrapped, migrated and seeded, then exec'd the mock"
 
-start "$run-app" "${shared[@]}" "${app_env[@]}" "$prod" \
-  python -m roadmaps_api.server --host 127.0.0.1 --port 8000
+mapfile -t app_command < <(dev_app_command "$prod")
+[ "${#app_command[@]}" -gt 0 ] || fail "no app command in $dev_containers"
+start "$run-app" "${shared[@]}" "${app_env[@]}" "$prod" "${app_command[@]}"
 checks_in "$run-dev-oidc" ready || fail "app"
 
 start "$run-ingress" "${shared[@]}" "${app_env[@]}" --env PORT=8080 "$tools" \

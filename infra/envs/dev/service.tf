@@ -60,15 +60,23 @@ resource "google_cloud_run_v2_service" "dev" {
       }
     }
 
-    # Stock PostgreSQL on loopback alone, its data in memory, gone with the instance.
+    # Stock PostgreSQL, its data in memory, gone with the instance. Like each sidecar, it
+    # listens on the instance's interfaces, where Cloud Run's startup probe connects (it
+    # did not reach loopback), while its clients reach it on loopback alone. Cloud Run
+    # sends requests to the ingress's port and no other. It refuses every login from
+    # off loopback, so its published passwords open nothing there (DEF-048).
     containers {
       name  = "postgres"
       image = local.postgres
-      args  = ["-c", "listen_addresses=127.0.0.1"]
+      args  = ["-c", "listen_addresses=0.0.0.0"]
 
       env {
         name  = "POSTGRES_PASSWORD"
         value = "dev-superuser"
+      }
+      env {
+        name  = "POSTGRES_HOST_AUTH_METHOD"
+        value = "reject"
       }
       env {
         name  = "POSTGRES_DB"
@@ -98,13 +106,13 @@ resource "google_cloud_run_v2_service" "dev" {
       }
     }
 
-    # Bootstraps, migrates and seeds the sidecar, then runs the mock sign-in on
-    # 127.0.0.1:8001 (STY-124's `dev_start`).
+    # Bootstraps, migrates and seeds the sidecar, then runs the mock sign-in on port 8001,
+    # reached at 127.0.0.1:8001 (STY-124's `dev_start`).
     containers {
       name       = "dev-oidc"
       image      = local.placeholder
       command    = ["python", "-c", local.placeholder_server]
-      args       = ["127.0.0.1", "8001"]
+      args       = ["0.0.0.0", "8001"]
       depends_on = ["postgres"]
 
       dynamic "env" {
@@ -134,14 +142,15 @@ resource "google_cloud_run_v2_service" "dev" {
       }
     }
 
-    # The production image on 127.0.0.1:8000 (STY-118's sidecar command). Cloud Run's
-    # readiness probe sends no headers of our choosing, so it would fail the API's Host
-    # allow-list: the startup probe, which can, is its one HTTP probe (STY-118 D2).
+    # The production image on port 8000, reached at 127.0.0.1:8000 (STY-118's sidecar
+    # command, containers.json). Cloud Run's readiness probe sends no headers of our
+    # choosing, so it would fail the API's Host allow-list: the startup probe, which can,
+    # is its one HTTP probe (STY-118 D2).
     containers {
       name       = "app"
       image      = local.placeholder
       command    = ["python", "-c", local.placeholder_server]
-      args       = ["127.0.0.1", "8000"]
+      args       = ["0.0.0.0", "8000"]
       depends_on = ["dev-oidc"]
 
       dynamic "env" {

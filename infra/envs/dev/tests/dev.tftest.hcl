@@ -94,8 +94,8 @@ run "dev_is_ephemeral_and_its_containers_start_in_order" {
     error_message = "PostgreSQL's data is in memory, within its own container's limit, which an in-memory volume counts against (STY-119 D19)."
   }
   assert {
-    condition     = google_cloud_run_v2_service.dev.template[0].containers[0].args == tolist(["-c", "listen_addresses=127.0.0.1"]) && google_cloud_run_v2_service.dev.template[0].containers[0].startup_probe[0].tcp_socket[0].port == 5432
-    error_message = "PostgreSQL listens on loopback alone, probed over TCP."
+    condition     = google_cloud_run_v2_service.dev.template[0].containers[0].args == tolist(["-c", "listen_addresses=0.0.0.0"]) && google_cloud_run_v2_service.dev.template[0].containers[0].startup_probe[0].tcp_socket[0].port == 5432 && one([for e in google_cloud_run_v2_service.dev.template[0].containers[0].env : e.value if e.name == "POSTGRES_HOST_AUTH_METHOD"]) == "reject"
+    error_message = "PostgreSQL listens on the instance's interfaces, where Cloud Run's TCP probe reaches it, and refuses every login from off loopback; its clients use loopback (DEF-048)."
   }
   assert {
     condition     = endswith(google_cloud_run_v2_service.dev.template[0].containers[0].image, "/docker-hub/library/${jsondecode(file("containers.json")).postgres}")
@@ -170,8 +170,8 @@ run "the_first_revision_runs_the_pinned_placeholder" {
     error_message = "The placeholder listens on each container's probed port."
   }
   assert {
-    condition     = [for c in slice(google_cloud_run_v2_service.dev.template[0].containers, 1, 4) : c.args[0]] == ["127.0.0.1", "127.0.0.1", "0.0.0.0"]
-    error_message = "The sidecars' placeholders listen on loopback; the ingress's takes Cloud Run's requests."
+    condition     = [for c in slice(google_cloud_run_v2_service.dev.template[0].containers, 1, 4) : c.args[0]] == ["0.0.0.0", "0.0.0.0", "0.0.0.0"]
+    error_message = "Each placeholder listens on the instance's interfaces, where Cloud Run's probes reach it; only the ingress takes requests (DEF-048)."
   }
   assert {
     condition     = can(regex("def log_message\\(self, \\*args\\):\\s+pass", local.placeholder_server)) && strcontains(local.placeholder_server, "\"Content-Length\", \"0\"")

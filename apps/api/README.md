@@ -193,10 +193,12 @@ amendments_). Each container takes `ROADMAPS_ENV=dev`, which on Cloud Run keeps 
 production rule but admits the loopback mock as the only sign-in provider: any
 `ROADMAPS_GOOGLE_*` or `ROADMAPS_ENTRA_*` variable is refused, and the database and mock
 URLs must name a literal loopback IP. Off Cloud Run, `dev` is production. The
-production image runs the app on `127.0.0.1:8000`; `dev-tools.Dockerfile` builds the
-`dev` tools image, never promoted, whose `python -m tools.dev_start` bootstraps,
-migrates and seeds the sidecar, then becomes the mock on `127.0.0.1:8001`, and whose
-`python -m tools.dev_ingress` takes Cloud Run's requests on `PORT`. The ingress strips
+production image runs the app, reached at `127.0.0.1:8000`; `dev-tools.Dockerfile`
+builds the `dev` tools image, never promoted, whose `python -m tools.dev_start`
+bootstraps, migrates and seeds the sidecar, then becomes the mock, reached at
+`127.0.0.1:8001`. Both listen on the instance's interfaces, where Cloud Run's startup
+probes connect; Cloud Run sends requests to the ingress's port alone (DEF-048). The
+tools image's `python -m tools.dev_ingress` takes Cloud Run's requests on `PORT`. The ingress strips
 the identity IAP adds, and every cookie but the API's own auth cookies (the mock gets
 none), forwards only the mock's sign-in page (`/__dev-oidc/authorize` on the editor's origin) to the mock, and
 answers `404` for the mock's other paths and `/_test/*`. Build the tools image from

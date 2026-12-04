@@ -1,7 +1,7 @@
 # The `dev` stack
 
 `dev` is one ephemeral Cloud Run service reached through IAP alone (EPC-023, ADR-021):
-stock PostgreSQL on loopback, then `dev-oidc`, `app` and `ingress` as `STY-124`'s
+stock PostgreSQL, reached on loopback, then `dev-oidc`, `app` and `ingress` as `STY-124`'s
 _Contract for dependents_ sets them. `infra-apply` applies this stack on each push to
 `main`; `deploy-dev` sets the three application containers' images, commands and
 arguments from [`containers.json`](containers.json), and Terraform ignores those fields.
@@ -16,9 +16,11 @@ Its contract, which `tests/dev.tftest.hcl` holds:
   pulled through the Docker Hub remote repository like PostgreSQL. `deploy-dev` treats a
   `dev` still running exactly this digest in all three containers as never deployed.
 - **What it runs**: `python -c` with `service.tf`'s `placeholder_server`, Python's
-  standard library alone, given the host and port as its arguments: `127.0.0.1:8001` for
-  `dev-oidc`, `127.0.0.1:8000` for `app` and `0.0.0.0:8080` for `ingress`, each the port
-  its startup probe reads.
+  standard library alone, given the host and port as its arguments: `0.0.0.0` with
+  `8001` for `dev-oidc`, `8000` for `app` and `8080` for `ingress`, each the port its
+  startup probe reads. Cloud Run's probes do not reach loopback, so every container
+  listens on the instance's interfaces; Cloud Run sends requests to the ingress's port
+  alone, and the others are reached on loopback (`DEF-048`).
 - **What it answers**: `200` with an empty body to every `GET` and `HEAD`, on any path
   and with any `Host`, so each probe passes; anything else is the standard library's
   `501`.

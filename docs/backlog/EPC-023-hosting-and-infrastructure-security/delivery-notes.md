@@ -23,3 +23,7 @@ repo:test`. A test fixture's email, project or `run.app` host must be one
   admits anyone or lets anyone act as a service account needs its entry in
   `infra/bootstrap/policy-check.tf` too, or `policy-check` refuses it and `deploy-dev`
   stops.
+- **`waived_org_policies` is set twice**: `bootstrap.tfvars.json` decides what
+  `policy-check` judges and `dev.tfvars.json` what `infra-apply` judges, so both list the
+  same constraints (`STY-126` D3); `policy-check` fails on any difference. Which are
+  waived is private: never name one in a commit, PR or record.

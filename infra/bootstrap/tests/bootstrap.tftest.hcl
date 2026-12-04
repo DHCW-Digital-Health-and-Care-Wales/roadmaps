@@ -256,7 +256,7 @@ run "policy_check_allows_no_one_at_the_higher_iap_levels" {
   }
 }
 
-run "five_guard_alerts_rate_limited_and_closing_on_their_own" {
+run "six_guard_alerts_rate_limited_and_closing_on_their_own" {
   command = plan
 
   override_resource {
@@ -271,16 +271,56 @@ run "five_guard_alerts_rate_limited_and_closing_on_their_own" {
   }
 
   assert {
-    condition = length(google_monitoring_alert_policy.guard) == 5 && alltrue([
+    condition = length(google_monitoring_alert_policy.guard) == 6 && alltrue([
       for a in google_monitoring_alert_policy.guard :
       a.alert_strategy[0].notification_rate_limit[0].period != null && a.alert_strategy[0].auto_close != null && length(a.conditions[0].condition_matched_log) == 1
     ]) && strcontains(google_monitoring_alert_policy.guard["policy-check"].conditions[0].condition_matched_log[0].filter, "CancelBuild$")
-    error_message = "Five log-match alerts, rate-limited, auto-closing (STY-119 D30)."
+    error_message = "Six log-match alerts, rate-limited, auto-closing (STY-119 D30, STY-126 D3)."
+  }
+  assert {
+    condition     = strcontains(google_monitoring_alert_policy.guard["service-account-key"].conditions[0].condition_matched_log[0].filter, "(CreateServiceAccountKey|UploadServiceAccountKey)$")
+    error_message = "Creating or uploading any service account key alerts (STY-126 D3)."
   }
   assert {
     condition     = strcontains(google_monitoring_alert_policy.guard["secret-access"].conditions[0].condition_matched_log[0].filter, "NOT protoPayload.authenticationInfo.principalEmail=\"service-123@gcp-sa-cloudbuild.iam.gserviceaccount.com\"") && strcontains(google_monitoring_alert_policy.guard["secret-access"].conditions[0].condition_matched_log[0].filter, "RepositoryManager\\.(FetchReadToken|FetchReadWriteToken)$")
     error_message = "Secret reads and token-access calls by anyone but Cloud Build's agent alert."
   }
+}
+
+run "policy_check_judges_every_organisation_policy_unless_waived" {
+  command = plan
+
+  assert {
+    condition     = local.policy_check_expected.org_policies == jsondecode(file("../org-policies.json")) && length(local.policy_check_expected.waived_org_policies) == 0
+    error_message = "With no waiver, policy-check judges every organisation policy infra/org-policies.json lists."
+  }
+}
+
+run "a_waived_organisation_policy_is_left_out_of_policy_check" {
+  command = plan
+
+  variables {
+    waived_org_policies = ["iam.disableServiceAccountKeyCreation", "gcp.resourceLocations", "run.managed.requireInvokerIam"]
+  }
+
+  assert {
+    condition     = length(local.policy_check_expected.org_policies.enforced) == 0 && local.policy_check_expected.org_policies.locations == null
+    error_message = "A waived constraint is neither read nor judged (STY-126 D3)."
+  }
+  assert {
+    condition     = local.policy_check_expected.waived_org_policies == tolist(["gcp.resourceLocations", "iam.disableServiceAccountKeyCreation", "run.managed.requireInvokerIam"])
+    error_message = "policy-check holds the waiver list, sorted, to compare with the dev variables file's."
+  }
+}
+
+run "a_waiver_names_a_listed_organisation_policy" {
+  command = plan
+
+  variables {
+    waived_org_policies = ["iam.allowedPolicyMemberDomains"]
+  }
+
+  expect_failures = [var.waived_org_policies]
 }
 
 run "nothing_connects_until_the_app_is_installed" {

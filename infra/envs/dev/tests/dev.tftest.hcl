@@ -305,6 +305,77 @@ run "every_location_allowed_fails_closed" {
   expect_failures = [terraform_data.org_policies_enforced]
 }
 
+run "a_waived_organisation_policy_is_neither_read_nor_judged" {
+  command = plan
+
+  variables {
+    waived_org_policies = ["iam.disableServiceAccountKeyCreation", "gcp.resourceLocations", "run.managed.requireInvokerIam"]
+  }
+
+  assert {
+    condition     = length(data.external.org_policy) == 0
+    error_message = "A waived constraint is not read (STY-126 D3)."
+  }
+}
+
+# Each constraint in turn stays required while the other two are waived.
+run "an_unwaived_invoker_policy_still_fails_closed_beside_waivers" {
+  command = plan
+
+  variables {
+    waived_org_policies = ["iam.disableServiceAccountKeyCreation", "gcp.resourceLocations"]
+  }
+
+  override_data {
+    target = data.external.org_policy["run.managed.requireInvokerIam"]
+    values = { result = { policy = "{\"spec\":{\"rules\":[{\"enforce\":false}]}}" } }
+  }
+
+  expect_failures = [terraform_data.org_policies_enforced]
+}
+
+# Each constraint in turn stays required while the other two are waived.
+run "an_unwaived_key_creation_policy_still_fails_closed_beside_waivers" {
+  command = plan
+
+  variables {
+    waived_org_policies = ["run.managed.requireInvokerIam", "gcp.resourceLocations"]
+  }
+
+  override_data {
+    target = data.external.org_policy["iam.disableServiceAccountKeyCreation"]
+    values = { result = { policy = "{\"spec\":{\"rules\":[{\"enforce\":false}]}}" } }
+  }
+
+  expect_failures = [terraform_data.org_policies_enforced]
+}
+
+# Each constraint in turn stays required while the other two are waived.
+run "an_unwaived_locations_policy_still_fails_closed_beside_waivers" {
+  command = plan
+
+  variables {
+    waived_org_policies = ["run.managed.requireInvokerIam", "iam.disableServiceAccountKeyCreation"]
+  }
+
+  override_data {
+    target = data.external.org_policy["gcp.resourceLocations"]
+    values = { result = { policy = "{\"spec\":{\"rules\":[{\"allowAll\":true}]}}" } }
+  }
+
+  expect_failures = [terraform_data.org_policies_enforced]
+}
+
+run "a_waiver_names_a_listed_organisation_policy" {
+  command = plan
+
+  variables {
+    waived_org_policies = ["iam.allowedPolicyMemberDomains"]
+  }
+
+  expect_failures = [var.waived_org_policies]
+}
+
 run "an_older_commit_is_refused" {
   command = plan
 

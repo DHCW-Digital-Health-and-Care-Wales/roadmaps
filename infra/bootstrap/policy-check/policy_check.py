@@ -4,9 +4,13 @@ Runs as dev-policy-checker in the policy-check build that infra/bootstrap/ loads
 (STY-119 D27, D32), strictly inside the `dev` project: it reads the effective
 organisation policies `dev` relies on, IAP's policy at all three levels (`iap_web`,
 `iap_web/cloud_run-<region>` and the service), the service's own IAM policy and
-configuration, and project and service-account IAM, and fails on any grant of a watched
-permission that bootstrap did not declare, any grant to allUsers or
-allAuthenticatedUsers, and any policy it cannot read. Ancestor folder and organisation
+configuration, project and service-account IAM, the triggers and services in every
+region and every service account's keys, and fails on any grant of a watched permission
+that bootstrap did not declare, any grant to allUsers or allAuthenticatedUsers, any
+trigger or service but the pipeline's, any user-managed service account key, and any
+policy it cannot read. An organisation policy the owner waived for `dev` (STY-126 D3) is
+left out of what bootstrap declares, and so is neither read nor judged; the `dev`
+variables file must waive the same. Ancestor folder and organisation
 grants are DHCW's organisation administrators' to check, out of band (STY-119 D32).
 
     INFRA_BUILD_ID=<id> CHECKED_COMMIT=<sha> policy_check.py --expected expected.json
@@ -44,6 +48,8 @@ WATCHED = frozenset(
         "iam.serviceAccounts.getOpenIdToken",
         "iam.serviceAccounts.actAs",
         "iam.serviceAccounts.implicitDelegation",
+        # A key is a credential for the account, usable from anywhere (STY-126 D3).
+        "iam.serviceAccountKeys.create",
     }
 )
 PUBLIC = frozenset({"allUsers", "allAuthenticatedUsers"})
@@ -54,6 +60,8 @@ LOOPBACK_DATABASE = re.compile(r"^[a-z0-9+]+://[^@/]+@127\.0\.0\.1(:[0-9]+)?/[^?
 IAP_MEMBER = re.compile(r"^user:[A-Za-z0-9._%+-]+@wales\.nhs\.uk$")
 BUILD_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
+# A list this long is not `dev`'s: one that never ends fails closed rather than hanging.
+MAX_PAGES = 50
 
 Policy = Mapping[str, Any]
 # (method, url, JSON body or None) -> the decoded answer, or None when it is not 200.
@@ -93,7 +101,8 @@ def is_service_agent(member: str, project_number: str) -> bool:
 
 
 def check_org_policies(observed: Mapping[str, Policy | None], expected: Mapping[str, Any]) -> list[str]:
-    """Each boolean constraint enforced unconditionally; locations held to the UK."""
+    """Each boolean constraint enforced unconditionally; locations held to the UK, unless
+    waived (no `locations`)."""
     violations = []
     for constraint in expected["enforced"]:
         rules = _rules(observed.get(constraint))
@@ -102,6 +111,8 @@ def check_org_policies(observed: Mapping[str, Policy | None], expected: Mapping[
         elif not rules or not all(r.get("enforce") is True and "condition" not in r for r in rules):
             violations.append(f"{constraint} is not enforced")
     locations = expected["locations"]
+    if locations is None:
+        return violations
     rules = _rules(observed.get(locations["constraint"]))
     allowed = set(locations["allowed"])
     if rules is None:
@@ -173,22 +184,42 @@ def check_service(service: Policy | None) -> list[str]:
 
 
 def check_inventory(triggers: list[Policy] | None, services: list[Policy] | None, expected: Mapping[str, Any]) -> list[str]:
-    """No trigger beyond the pipeline's, none on a pull request, and no Cloud Run service
-    in `dev`'s region but `dev` itself: a merged commit runs as dev-infra-apply, which
-    could add either."""
+    """In every region, no trigger but the pipeline's in `dev`'s region, none on a pull
+    request, and no Cloud Run service but `dev` itself: a merged commit runs as
+    dev-infra-apply, which could add either, in any region the organisation allows."""
     if triggers is None or services is None:
         return ["cannot list dev's Cloud Build triggers or Cloud Run services"]
     violations = []
     for trigger in triggers:
-        name = trigger.get("name", "")
-        if name not in expected["triggers"]:
-            violations.append(f"the trigger {name} is not the pipeline's")
+        name, location = trigger.get("name", ""), trigger.get("location", "")
+        if name not in expected["triggers"] or location != expected["region"]:
+            violations.append(f"the trigger {name} in {location} is not the pipeline's")
         if "pullRequest" in trigger.get("repositoryEventConfig", {}) or "pullRequest" in trigger.get("github", {}):
             violations.append(f"the trigger {name} runs on a pull request")
+    dev = 0
     for service in services:
-        name = service.get("name", "").rsplit("/", 1)[-1]
-        if name != expected["service"]:
-            violations.append(f"the Cloud Run service {name} is not dev's")
+        name, location = service.get("name", ""), service.get("location", "")
+        if name == expected["service"] and location == expected["region"]:
+            dev += 1
+        else:
+            violations.append(f"the Cloud Run service {name} in {location} is not dev's")
+    # The list must show `dev` itself, once: an answer without it is not the whole list.
+    if dev != 1:
+        violations.append(f"the Cloud Run services list dev {dev} times, not once")
+    return violations
+
+
+def check_keys(keys: Mapping[str, list[Policy] | None] | None) -> list[str]:
+    """No service account in the project holds a user-managed key, enabled or not: every
+    identity here is keyless (EPC-023 Design 2)."""
+    if keys is None:
+        return ["cannot list dev's service accounts"]
+    violations = []
+    for email, found in keys.items():
+        if found is None:
+            violations.append(f"cannot list the keys of {email}")
+        elif found:
+            violations.append(f"{email} has a user-managed key")
     return violations
 
 
@@ -200,6 +231,8 @@ def evaluate(observed: Mapping[str, Any], expected: Mapping[str, Any]) -> list[s
         return ["cannot read the IAP accessors from the dev variables file"]
     if not all(isinstance(m, str) and IAP_MEMBER.match(m) for m in iap_members):
         return ["the dev variables file lists an IAP accessor who is not an individual wales.nhs.uk account"]
+    if observed.get("waived_org_policies") != expected["waived_org_policies"]:
+        return ["the dev variables file waives other organisation policies than bootstrap does"]
     allowed["iap_service"] = [
         *allowed["iap_service"],
         *({"role": "roles/iap.httpsResourceAccessor", "member": m} for m in iap_members),
@@ -209,6 +242,7 @@ def evaluate(observed: Mapping[str, Any], expected: Mapping[str, Any]) -> list[s
         *check_policies(observed["policies"], observed["role_permissions"], allowed, expected["project_number"]),
         *check_service(observed["service"]),
         *check_inventory(observed["triggers"], observed["services"], expected),
+        *check_keys(observed["service_account_keys"]),
     ]
 
 
@@ -245,9 +279,10 @@ def gather(fetch: Fetch, expected: Mapping[str, Any]) -> dict[str, Any]:
         expected["service"],
     )
     org = expected["org_policies"]
+    constraints = [*org["enforced"], *([org["locations"]["constraint"]] if org["locations"] else [])]
     org_policies = {
         c: fetch("GET", f"https://orgpolicy.googleapis.com/v2/projects/{project}/policies/{c}:getEffectivePolicy", None)
-        for c in [*org["enforced"], org["locations"]["constraint"]]
+        for c in constraints
     }
     v3 = {"options": {"requestedPolicyVersion": 3}}
     iap = f"https://iap.googleapis.com/v1/projects/{number}/iap_web"
@@ -272,18 +307,70 @@ def gather(fetch: Fetch, expected: Mapping[str, Any]) -> dict[str, Any]:
         None,
     )
     members = variables.get("iap_members") if isinstance(variables, dict) else None
-    builds = f"https://cloudbuild.googleapis.com/v1/projects/{project}/locations"
-    trigger_lists = [fetch("GET", f"{builds}/{location}/triggers?pageSize=200", None) for location in (region, "global")]
-    service_list = fetch("GET", f"https://run.googleapis.com/v2/projects/{project}/locations/{region}/services?pageSize=200", None)
+    waived = variables.get("waived_org_policies", []) if isinstance(variables, dict) else None
+    services = _list(
+        fetch, f"https://run.googleapis.com/apis/serving.knative.dev/v1/namespaces/{project}/services?limit=500", knative=True
+    )
+    accounts = _list(fetch, f"https://iam.googleapis.com/v1/projects/{project}/serviceAccounts?pageSize=100", "accounts")
+    # An answer without the accounts bootstrap made is not the whole list.
+    if accounts is not None and not set(expected["service_accounts"]) <= {a.get("email") for a in accounts}:
+        accounts = None
     return {
-        "triggers": None if None in trigger_lists else [t for found in trigger_lists for t in found.get("triggers", [])],
-        "services": None if service_list is None else service_list.get("services", []),
+        "triggers": _triggers(fetch, project, region),
+        "services": None if services is None else [
+            {"name": s["metadata"]["name"], "location": s["metadata"].get("labels", {}).get("cloud.googleapis.com/location", "")}
+            for s in services
+        ],
         "org_policies": org_policies,
         "policies": policies,
         "role_permissions": role_permissions,
         "service": fetch("GET", run, None),
         "iap_members": members if isinstance(members, list) else None,
+        "waived_org_policies": sorted(waived) if isinstance(waived, list) and all(isinstance(c, str) for c in waived) else None,
+        "service_account_keys": None if accounts is None else {
+            a["email"]: _user_managed_keys(fetch, project, a["email"]) for a in accounts
+        },
     }
+
+
+def _triggers(fetch: Fetch, project: str, region: str) -> list[Policy] | None:
+    """Every Cloud Build trigger, each with its location, or None when any list is
+    unreadable. Cloud Build lists triggers one location at a time and has no list of its
+    locations, so this reads every location Cloud Run lists for the project, and global:
+    a region Cloud Build serves and Cloud Run does not would go unread (none today)."""
+    locations = _list(fetch, f"https://run.googleapis.com/v1/projects/{project}/locations?pageSize=100", "locations")
+    # An answer without `dev`'s own region is not the whole list.
+    if locations is None or region not in {entry.get("locationId") for entry in locations}:
+        return None
+    triggers: list[Policy] = []
+    for location in [*(entry["locationId"] for entry in locations), "global"]:
+        found = _list(fetch, f"https://cloudbuild.googleapis.com/v1/projects/{project}/locations/{location}/triggers?pageSize=200", "triggers")
+        if found is None:
+            return None
+        triggers += [{**trigger, "location": location} for trigger in found]
+    return triggers
+
+
+def _list(fetch: Fetch, url: str, field: str = "items", knative: bool = False) -> list[Any] | None:
+    """Every page of a Google list, or of a Cloud Run v1 (Knative) one, or None when any
+    page is unreadable, reports a region it could not reach, or the pages never end."""
+    found: list[Any] = []
+    token = None
+    for _ in range(MAX_PAGES):
+        param = "continue" if knative else "pageToken"
+        page = fetch("GET", f"{url}&{param}={urllib.parse.quote(token, safe='')}" if token else url, None)
+        if page is None or page.get("unreachable"):
+            return None
+        found += page.get(field, [])
+        token = page.get("metadata", {}).get("continue") if knative else page.get("nextPageToken")
+        if not token:
+            return found
+    return None
+
+
+def _user_managed_keys(fetch: Fetch, project: str, email: str) -> list[Policy] | None:
+    answer = fetch("GET", f"https://iam.googleapis.com/v1/projects/{project}/serviceAccounts/{email}/keys?keyTypes=USER_MANAGED", None)
+    return list(answer.get("keys", [])) if answer is not None else None
 
 
 def _role_permissions(fetch: Fetch, role: str) -> list[str] | None:

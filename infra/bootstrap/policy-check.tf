@@ -1,7 +1,9 @@
 # policy-check (STY-119 D27, D32): after every infra-apply, whatever its status, and on a
 # schedule between merges, dev-policy-checker reads `dev`'s effective organisation
-# policies, every IAP level's policy, the service's own policy and configuration, and
-# project and service account IAM, and fails on anything this stack did not declare.
+# policies (less any the owner waived, STY-126 D3), every IAP level's policy, the
+# service's own policy and configuration, project and service account IAM, the triggers
+# and services in every region and every service account's keys, and fails on anything
+# this stack did not declare.
 # deploy-dev deploys only after it passes for the same infra-apply; a failure alerts.
 
 # Cloud Build publishes each build's status here; Cloud Build's own name for it.
@@ -42,7 +44,9 @@ locals {
     service        = local.pipeline.service
     config_bucket  = local.buckets.config
     config_object  = local.dev_variables_object
-    org_policies   = jsondecode(file("${path.module}/../org-policies.json"))
+    org_policies   = local.required_org_policies
+    # The `dev` variables file must waive the same, in this order (STY-126 D3).
+    waived_org_policies = sort(var.waived_org_policies)
     infra_apply = {
       trigger         = "infra-apply"
       service_account = local.sa_email[local.pipeline.triggers.infra-apply.service_account]

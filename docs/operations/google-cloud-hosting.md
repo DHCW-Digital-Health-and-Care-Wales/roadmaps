@@ -127,7 +127,10 @@ Terraform cannot make these; each project needs them first:
    with `gcloud org-policies describe <constraint> --project=$PROJECT_ID --effective`.
    The `dev` stack and `policy-check` read the same three
    ([`infra/org-policies.json`](../../infra/org-policies.json)) and refuse to go on while
-   one is not enforced.
+   one is not enforced. The owner may waive one for `dev` alone (`STY-126` D3): list it
+   in `waived_org_policies` in both `bootstrap.tfvars.json` and `dev.tfvars.json`, and
+   record the decision and its compensating controls in DHCW's private governance record,
+   never here. Both then leave it unread and unjudged. `pre-prod` and `prod` waive none.
 
 4. **Create the bootstrap stack's state bucket by hand**, the one resource Terraform
    cannot make before it has state, then let Terraform adopt it:
@@ -142,7 +145,8 @@ Terraform cannot make these; each project needs them first:
    of `main` (`gcloud auth application-default login`). Write its variables in a private
    temporary directory, never the checkout, with `project_id`, `project_number`,
    `config_writers`, `operator_bindings` (the project's own grants of a watched role, such
-   as its owners', which `policy-check` would otherwise refuse) and `alert_email`, then:
+   as its owners', which `policy-check` would otherwise refuse), `alert_email` and any
+   `waived_org_policies` (step 3), then:
 
    ```sh
    vars="$(umask 077; mktemp -d)/bootstrap.tfvars.json"   # write the variables here
@@ -160,7 +164,7 @@ Terraform cannot make these; each project needs them first:
    `dev-app-deployer`, `dev-runtime`, `dev-policy-checker`) with every project-level role
    and service-account grant, none of them a key; Data Access audit logs for Secret
    Manager, Cloud Build and Cloud Storage; the token's empty secret, readable by Cloud
-   Build's service agent alone; `policy-check`, its schedule, and the five guard alerts.
+   Build's service agent alone; `policy-check`, its schedule, and the six guard alerts.
    `dev-infra-apply` holds no role over IAM, service accounts, connections or deny
    policies (`STY-119` D26). `policy-check`'s schedule stays paused until step 8. Every
    later bootstrap apply ends with the same two revocations, and starts by copying the variables
@@ -214,9 +218,14 @@ Terraform cannot make these; each project needs them first:
      `run.invoker`, token creator, service account user), at bootstrap and whenever `dev`
      moves folder. `policy-check` reads inside the project alone, so it cannot see them.
 
+   The owner may let these follow step 8's first apply (`STY-126` D5). If a deny policy
+   is then applied, its guard alert fires once, which is expected and recorded
+   privately.
+
 8. **Write `dev`'s variables and run the first apply.** Upload `dev.tfvars.json` with
-   `project_id`, `project_number` and `iap_members` (individual `user:…@wales.nhs.uk`
-   accounts, `STY-119` D12) to `gs://$PROJECT_ID-config/dev.tfvars.json`. The next push
+   `project_id`, `project_number`, `iap_members` (individual `user:…@wales.nhs.uk`
+   accounts, `STY-119` D12) and the same `waived_org_policies` as the bootstrap's, if any,
+   to `gs://$PROJECT_ID-config/dev.tfvars.json`. The next push
    to `main` runs `infra-apply`, which creates the repositories, `dev` on the
    [placeholder](../../infra/envs/dev/README.md) and its triggers; `policy-check` follows
    it. Once it has, set `dev_applied` in `bootstrap.tfvars.json` and apply the bootstrap
@@ -239,12 +248,16 @@ Terraform cannot make these; each project needs them first:
 
 `policy-check` runs as `dev-policy-checker` after every `infra-apply`, whatever its
 status, and every six hours. It fails on any grant of a permission that admits someone
-to `dev` or lets them act or sign as its service accounts that the bootstrap did not
-declare, at the project, on each service account, on the service and at each IAP level;
+to `dev`, lets them act or sign as its service accounts, or create keys for them, that
+the bootstrap did not declare, at the project, on each service account, on the service and at each IAP level;
 on any grant to `allUsers` or `allAuthenticatedUsers`; on a Google or Entra sign-in
-setting or a database off loopback in `dev`; on an organisation policy not enforced; on
-a Cloud Build trigger the pipeline does not name or one on a pull request, and any Cloud
-Run service in `dev`'s region but `dev`; and on any policy it cannot read. `deploy-dev` deploys nothing while the latest
+setting or a database off loopback in `dev`; on an organisation policy not enforced,
+unless waived (step 3), or a `dev` variables file that waives other policies than the
+bootstrap's; on a user-managed key on any service account in the project; in every
+region, on a Cloud Build trigger the pipeline does not name in `dev`'s region or one on
+a pull request, and any Cloud Run service but `dev`; and on any list or policy it cannot
+read, including a list that names a region Google could not reach or lacks `dev`'s
+region, its service or the bootstrap's service accounts. `deploy-dev` deploys nothing while the latest
 `policy-check` has not passed.
 
 | Alert                                               | Fires on                                                                                                                                                                                                                                        |
@@ -253,18 +266,26 @@ Run service in `dev`'s region but `dev`; and on any policy it cannot read. `depl
 | A secret's IAM changed                              | `SetIamPolicy` on any secret                                                                                                                                                                                                                    |
 | An IAM deny policy changed                          | A deny policy created, changed or deleted                                                                                                                                                                                                       |
 | An organisation policy changed                      | A project-level organisation policy created, changed or deleted                                                                                                                                                                                 |
+| A service account key created                       | A key created for or uploaded to any service account in `dev`                                                                                                                                                                                   |
 | `policy-check` did not pass, or its trigger changed | A `policy-check` build that logs its failure (`ERROR`, `INTERNAL_ERROR`, `TIMEOUT`, `CANCELLED`, `EXPIRED`), a change to or deletion of either trigger, or any build cancelled in `dev`; not a run that never starts or expires queued unlogged |
 
 Each email names the alert; the build or audit log entry it links to says which
 principal and resource. The response:
 
 - **`policy-check` failed**: read the build's log, whose `FAIL` lines name each grant or
-  setting. Remove or revert it (a grant Terraform made is reverted by fixing the code and
+  setting. A `FAIL` that says it cannot list or read something is usually Google not
+  answering, in any of the regions it lists: run the check again (below) before
+  treating it as a change. Remove or revert it (a grant Terraform made is reverted by fixing the code and
   merging; one made by hand is removed by hand and recorded in DHCW's private governance
   record), then run `gcloud builds triggers run policy-check-schedule --region=$REGION
 --project=$PROJECT_ID` to see it pass. If it cannot be removed at once, stop `dev`
   serving until it is: `gcloud run services update $SERVICE --region=$REGION
 --project=$PROJECT_ID --scaling=0`. _Awaiting `STY-126`._
+- **A service account key created**: find the principal in the audit log entry and
+  delete the key (`gcloud iam service-accounts keys delete <key> --iam-account="$SA"
+--project=$PROJECT_ID`). Until it is gone `policy-check` fails and `deploy-dev` deploys
+  nothing. If an operator did not create it as a recorded step, treat that service
+  account as exposed and tell the owner.
 - **Any other alert**: find the principal in the audit log entry; if the change or read
   was not an operator's recorded step, treat the GitHub token as exposed: disable its
   secret's versions, revoke the token on GitHub, and tell the owner.
@@ -390,6 +411,10 @@ once Terraform has. An IAM grant made by hand in any project, a policy change or
 break-glass use goes in DHCW's private governance record while it stands; a line here
 saying that one was made, if any, waits until it has been removed.
 
+- **2026-12-04, `dev`**, an agent at the owner's request (`STY-126`): enabled
+  `orgpolicy.googleapis.com`, which `infra/bootstrap/` declares, to read the effective
+  organisation policies; deployed a throwaway Cloud Run service running Google's sample
+  image, then deleted it.
 - **2026-12-02, `dev`**, the owner and an agent, for the IAP test (STY-119 D11):
   enabled `run.googleapis.com` and `iap.googleapis.com` and created IAP's service agent,
   after which the default compute service account appeared (no project roles); deployed

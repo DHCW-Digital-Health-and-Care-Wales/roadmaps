@@ -3,10 +3,10 @@
 - **Status**: Active — Cloud Build + Cloud Deploy + Terraform chosen over GitHub Actions
   WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-123`,
   `STY-118`, `STY-124` and `STY-125` are Done; `STY-126` (which with `STY-124` and
-  `STY-125` supersedes `STY-119`) and `CHO-069` are `Proposed`; story-level decisions for
+  `STY-125` supersedes `STY-119`) is In progress and `CHO-069` is `Proposed`; story-level decisions for
   placeholder stories `STY-120`–`STY-122` stay open below
 - **Progress**: 5 of 10 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125` Done;
-  `STY-119` Superseded by `STY-124`–`STY-126`); next selectable: `STY-126` (hard dep
+  `STY-119` Superseded by `STY-124`–`STY-126`); in progress: `STY-126` (hard dep
   `STY-125` delivered; owner-recorded DHCW cyber
   security Phase 1 sign-off in [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
   §7 gates any hosted API deployment or Google Workspace client, except isolated
@@ -82,7 +82,8 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   `constraints/gcp.resourceLocations` enforced, whatever it inherits: each set by DHCW's
   organisation-policy administrators as recorded runbook steps (setting one needs an
   organisation-level role no project identity holds), and each stack reads the effective
-  policy and fails closed when it is not enforced.
+  policy and fails closed when it is not enforced, unless the owner waives it for `dev`
+  alone (`STY-126` D3, recorded privately).
 
 ### F2 — User-managed service accounts and project-local SA attachment are enforced
 
@@ -285,7 +286,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      Manager + Cloud Build Data Access audit logs plus bootstrap-owned log-match guard
      alerts catch allowed and denied secret reads outside Cloud Build, Cloud Build
      token-access calls, secret IAM changes, deny-policy changes and failed `policy-check`
-     runs (`STY-119` D26, D30).
+     runs (`STY-119` D26, D30), and any service account key created (`STY-126` D3).
    - **Zero service account keys**: every identity is an explicit user-managed Service
      Account inside its own project (F2), and
      `constraints/iam.disableServiceAccountKeyCreation` plus UK-only
@@ -294,7 +295,11 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
      whatever is inherited: each set by DHCW's organisation-policy administrators as a
      recorded runbook step, since setting one needs an organisation-level role no project
      identity holds, and each stack reads the effective policy and fails closed when it is
-     not enforced, with an alert on any organisation-policy change for the project.
+     not enforced, with an alert on any organisation-policy change for the project. The
+     owner may waive one for `dev` alone, recorded privately with its compensating
+     controls (`STY-126` D3); `pre-prod` and `prod` waive none. Keys are checked as well
+     as blocked: `policy-check` fails on any user-managed key in `dev`, and creating one
+     alerts.
 3. **Terraform infrastructure as code (`infra/`)** (F2, F3):
    - Reusable Terraform modules under `infra/modules/` with per-environment root stacks
      (`infra/envs/dev/`, later `pre-prod/` and `prod/`) and a minimal one-time

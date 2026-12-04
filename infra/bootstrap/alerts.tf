@@ -1,4 +1,4 @@
-# The five guard alerts (STY-119 D30), each a log match on `dev`'s audit or build logs,
+# The six guard alerts (STY-119 D30; the sixth STY-126 D3), each a log match on `dev`'s audit or build logs,
 # rate-limited and closing on their own, to a private email address. STY-122 extends or
 # replaces them with DHCW's security alerting.
 
@@ -57,6 +57,16 @@ locals {
         OR
         (protoPayload.serviceName="cloudresourcemanager.googleapis.com"
           protoPayload.methodName=~"(SetOrgPolicy|ClearOrgPolicy)$")
+      EOT
+    }
+    # Every identity here is keyless (EPC-023 Design 2): a key created or uploaded for
+    # any service account in `dev` alerts at once, and policy-check fails while one
+    # exists (STY-126 D3).
+    service-account-key = {
+      name   = "dev: a service account key created"
+      filter = <<-EOT
+        protoPayload.serviceName="iam.googleapis.com"
+        protoPayload.methodName=~"google\.iam\.admin\.v1\.(CreateServiceAccountKey|UploadServiceAccountKey)$"
       EOT
     }
     # Any policy-check build that logs its failure, any change to or deletion of its

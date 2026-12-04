@@ -6,6 +6,15 @@ locals {
   # The pipeline's trigger names, accounts and configs, which deploy-dev reads too.
   pipeline = jsondecode(file("${path.module}/../cloudbuild/pipeline.json"))
 
+  # The organisation policies `dev` requires enforced, less any the owner waived for
+  # this project (STY-126 D3): what policy-check reads and judges.
+  org_policies           = jsondecode(file("${path.module}/../org-policies.json"))
+  org_policy_constraints = concat(local.org_policies.enforced, [local.org_policies.locations.constraint])
+  required_org_policies = {
+    enforced  = [for c in local.org_policies.enforced : c if !contains(var.waived_org_policies, c)]
+    locations = contains(var.waived_org_policies, local.org_policies.locations.constraint) ? null : local.org_policies.locations
+  }
+
   cloud_build_agent = "serviceAccount:service-${var.project_number}@gcp-sa-cloudbuild.iam.gserviceaccount.com"
 
   # Bucket names derive from the project's ID, so none is committed.

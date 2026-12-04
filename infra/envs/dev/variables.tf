@@ -54,3 +54,14 @@ variable "state_bucket" {
   description = "This stack's state bucket, read for the commit last applied."
   type        = string
 }
+
+variable "waived_org_policies" {
+  description = "Organisation policies from infra/org-policies.json that this project does not require enforced: an exception the owner accepts for `dev` alone, with its compensating controls, recorded in DHCW's private governance record and never in this repository (STY-126 D3). bootstrap.tfvars.json and dev.tfvars.json list the same. pre-prod and prod waive none."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for c in var.waived_org_policies : contains(local.org_policy_constraints, c)])
+    error_message = "A waiver names a constraint infra/org-policies.json lists."
+  }
+}

@@ -1,17 +1,19 @@
 # STY-126: Live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end deployment proof
 
-- **Status**: Proposed — split from `STY-119` (live execution of `S2`–`S4` and `S6`,
-  `D14`–`D18`, `D21`, `D27`–`D30`, `D32`; plus `STY-118` D2 probe check) by owner
-  decision on 2026-12-02
+- **Status**: In progress — `feat/implement-sty-126`, the pre-Stage-1 PR (split from
+  `STY-119` by owner decision on 2026-12-02: live execution of `S2`–`S4` and `S6`,
+  `D14`–`D18`, `D21`, `D27`–`D30`, `D32`; plus `STY-118` D2 probe check)
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
   [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard)
-- **Binding ADRs**: ADR-021 §Decision & §STY-119 amendments, ADR-018 §EPC-023 amendments,
+- **Binding ADRs**: ADR-021 §Decision, §STY-119 amendments & §STY-126 amendments, ADR-018 §EPC-023 amendments,
   ADR-017 §EPC-023 amendments, ADR-015, ADR-020
 - **Suggested model**: Opus — live GCP bootstrap verification, SLSA key pinning, negative
   IAM/IAP security proofs and threat-model evidence
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/424
+  (pre-Stage-1 PR)
 
 ## Summary
 
@@ -200,7 +202,7 @@ passed and recorded there (and recording any S1 token departure as "the token ch
     - negative IAM proofs (`dev-prod-builder` cannot deploy; `dev-app-deployer` cannot
       write to AR; `dev-infra-apply` cannot read the token secret, edit or run
       `policy-check`, or delete guard alerts; deleting the `policy-check` trigger fails
-      `deploy-dev` closed and fires alert 5);
+      `deploy-dev` closed and fires the `policy-check` guard alert);
     - cold-start timing and peak-memory calibration (merging any Terraform limit update
       before the final docs-only PR and re-verifying on its deployed revision);
     - `STY-118` D2 probe `Host` header and edge malformed-HTTP verification;
@@ -231,6 +233,27 @@ passed and recorded there (and recording any S1 token departure as "the token ch
   the final docs-only `Done` PR; and any stage that cannot complete through the pipeline
   returns to the owner rather than running a hand deploy or manual positive `deploy-dev`
   run, keeping `TM-63` evidence grounded in real pipeline-verified revisions.
+- **D3** (owner, 2026-12-04, delivery chat): may the owner waive a constraint
+  `infra/org-policies.json` lists, for `dev` alone → yes: a waiver lives in the private
+  variables files (`waived_org_policies`), and which, if any, `dev` waives, with its
+  compensating controls, is recorded in DHCW's private governance record alone (S5).
+  `pre-prod` and `prod` waive none. Beside it, `policy-check` now fails on any
+  user-managed service account key and a sixth guard alert fires on any key created,
+  defence in depth for the keyless design (EPC-023 Design 2; ADR-021 _STY-126
+  amendments_). Changes: every clause requiring a listed policy enforced (S2's and
+  Stage 1's step), and the Tests' alert count.
+- **D4** (owner, 2026-12-04, delivery chat): run the bootstrap by impersonating a
+  least-privilege service account, as the organisation administrator suggested → no, for
+  `dev`: an operator runs it under their own credentials. The account would need the
+  bootstrap's IAM rights, a standing IAM-admin identity, while operators keep Owner on
+  `dev` anyway. Revisit for `pre-prod` and `prod` in `STY-121`.
+- **D5** (owner, 2026-12-04, delivery chat): runbook step 7's out-of-band controls (an
+  IAM Deny policy where DHCW permits one, and the ancestor folder and organisation check)
+  may follow the bootstrap's first apply; the guard alert a deny-policy change then
+  raises is expected and recorded privately.
+- **D6** (owner, 2026-12-04, delivery chat): the agent merges each `STY-126` PR once its
+  reviews and CI pass on its head, so each stage reaches `main` without waiting on the
+  owner.
 
 ## Starting point
 
@@ -256,3 +279,24 @@ passed and recorded there (and recording any S1 token departure as "the token ch
   [STY-122](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md).
 - Enforcing Trusted Types after signed-in `dev` and `pre-prod` trials:
   [CHO-069](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md).
+
+## Delivery
+
+_In progress: written up as each stage lands._
+
+### Departures
+
+- **A pre-Stage-1 PR** (agent, from D3): adds `waived_org_policies` to both stacks, the
+  key check in `policy-check` and the sixth guard alert before Stage 1's first
+  `infra-apply`, so D2's merge order gains a first PR. Its reviews found that
+  `policy-check`'s inventory covered `dev`'s region alone, which only a UK-only locations
+  policy made exhaustive. It now lists triggers and services in every region, following
+  every page, and fails closed on a list that names a region it could not reach or lacks
+  what must be in it (`dev`'s region, its service, bootstrap's accounts). It also fails
+  when the two variables files waive differently, and watches any grant that can create
+  a service account key.
+- **S2's organisation-policy clause and Stage 1's enforcement step** hold per D3: a
+  constraint the owner waived for `dev` is neither read nor judged by the stack or
+  `policy-check`; which, if any, is waived is recorded privately (S5).
+- **Tests' "all five guard alerts"** are six: the sixth fires on any service account key
+  created (D3).

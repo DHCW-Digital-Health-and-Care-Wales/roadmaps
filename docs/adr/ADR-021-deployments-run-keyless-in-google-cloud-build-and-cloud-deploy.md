@@ -9,7 +9,9 @@
 - Date: 2026-12-01 (amended in `STY-119`, 2026-12-02: Cloud Build repositories 2nd gen with
   1st gen rejected, no CMEK across all environments, no PR `terraform plan` comments,
   bootstrap-vs-`dev` IAM boundary, parallel per-commit triggers with overlapping-merge
-  guards, and project-scoped inline `policy-check`)
+  guards, and project-scoped inline `policy-check`; amended in `STY-126`, 2026-12-04: an
+  organisation policy the owner waives for `dev` alone, and service account keys checked
+  and alerted on)
 
 ## Context
 
@@ -81,7 +83,7 @@ From the owner's `STY-119` grilling and Round 1 security-review follow-up (2026-
   bucket) owns user-managed SAs, project-level SA roles, SA-level `actAs`/self-sign grants,
   Secret Manager/Cloud Build/GCS Data Access audit configs, the `infra-apply` trigger, the
   inline `policy-check` trigger (loaded from `infra/bootstrap/`, never read from `main`),
-  and the five guard alerts, while `infra/envs/dev/` holds only resource-level
+  and the guard alerts (six since the _STY-126 amendments_), while `infra/envs/dev/` holds only resource-level
   infrastructure — so `dev`'s automated `infra-apply` SA holds neither `projectIamAdmin`,
   `serviceAccountAdmin`, `connectionAdmin` nor `denyAdmin`. Where DHCW permits deny
   policies, DHCW's organisation administrators apply the project-level IAM Deny policy on
@@ -100,6 +102,30 @@ From the owner's `STY-119` grilling and Round 1 security-review follow-up (2026-
   verifies each digest's SLSA v1.0 DSSE signature against a verifying public key pinned in
   the repository (never resolved from the envelope's `keyid`) and asserts fields from that
   same verified payload before updating `dev` (`STY-119` D18, D21, D27).
+
+### STY-126 amendments
+
+From the owner's decision while bootstrapping `dev` (2026-12-04, `STY-126` D3), and the
+controls that change's reviews added beside it; the rest of _Decision_ and the _STY-119
+amendments_ stands.
+
+- **An organisation policy waived for `dev` alone**: the owner may accept that `dev` runs
+  without one of the organisation policies `infra/org-policies.json` lists. Both
+  stacks' private variables files list it (`waived_org_policies`), and neither
+  `infra/envs/dev/` nor `policy-check` then reads or judges it. Which, if any, `dev`
+  waives, and the compensating controls, are recorded in DHCW's private governance record
+  alone. `pre-prod` and `prod` waive none.
+- **Service account keys are checked as well as blocked**: `policy-check` fails on any
+  user-managed key on any service account in `dev`, and a sixth guard alert fires on any
+  key created or uploaded there, so the guard alerts are six. Any grant that can create a
+  key is watched like one that can act as the account.
+- **`policy-check` inventories every region**: it lists Cloud Build triggers and Cloud
+  Run services in every region, following every page, and fails on any but the
+  pipeline's, rather than relying on a locations policy to keep them in `dev`'s. A list
+  that names a region it could not reach, or lacks `dev`'s region or service, fails
+  closed. Cloud Build has no list of its locations, so triggers are read in every
+  location Cloud Run lists, and global: a region only Cloud Build serves would go unread
+  (none does today).
 
 ## Consequences
 

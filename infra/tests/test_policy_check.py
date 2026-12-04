@@ -1,6 +1,7 @@
-"""policy-check's evaluator (STY-125 S3; STY-119 D27, D32): every IAP level, the
-service's invoker, project and service-account signing and impersonation, the service's
-configuration, the organisation policies and every unreadable policy."""
+"""policy-check's evaluator (STY-125 S3; STY-119 D27, D32; STY-126 D3): every IAP level,
+the service's invoker, project and service-account signing and impersonation, the
+service's configuration, the organisation policies and their waiver, the inventory in
+every region, service account keys and every unreadable policy."""
 
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ EXPECTED: dict[str, Any] = {
     "service": "roadmaps",
     "config_bucket": "p-config",
     "config_object": "dev.tfvars.json",
+    "waived_org_policies": [],
     "org_policies": {
         "enforced": ["run.managed.requireInvokerIam", "iam.disableServiceAccountKeyCreation"],
         "locations": {"constraint": "gcp.resourceLocations", "allowed": ["in:europe-west2-locations", "europe-west2"]},
@@ -57,12 +59,17 @@ ROLE_PERMISSIONS: dict[str, list[str] | None] = {
     "roles/iap.httpsResourceAccessor": ["iap.webServiceVersions.accessViaIAP"],
     "roles/iam.serviceAccountUser": ["iam.serviceAccounts.actAs"],
     "roles/iam.serviceAccountTokenCreator": ["iam.serviceAccounts.signJwt", "iam.serviceAccounts.getAccessToken"],
+    "roles/iam.serviceAccountKeyAdmin": ["iam.serviceAccountKeys.create", "iam.serviceAccountKeys.list"],
     "roles/run.serviceAgent": ["iam.serviceAccounts.actAs", "run.routes.invoke"],
     "roles/cloudbuild.serviceAgent": ["iam.serviceAccounts.getAccessToken"],
     "roles/editor": ["iam.serviceAccounts.actAs"],
     "roles/logging.viewer": ["logging.logEntries.list"],
     SELF_SIGN: ["iam.serviceAccounts.signJwt"],
 }
+
+
+# Every constraint infra/org-policies.json lists, as EXPECTED holds them.
+ALL_CONSTRAINTS = [*EXPECTED["org_policies"]["enforced"], EXPECTED["org_policies"]["locations"]["constraint"]]
 
 
 def binding(role: str, *members: str) -> dict[str, Any]:
@@ -116,11 +123,16 @@ def observed() -> dict[str, Any]:
             },
         },
         "iap_members": [DEVELOPER],
+        "waived_org_policies": [],
+        # Every trigger in every location, each with the location it was listed in.
         "triggers": [
-            {"name": "build-prod", "repositoryEventConfig": {"push": {"branch": "^main$"}}},
-            {"name": "policy-check", "pubsubConfig": {}},
+            {"name": "build-prod", "location": "europe-west2", "repositoryEventConfig": {"push": {"branch": "^main$"}}},
+            {"name": "policy-check", "location": "europe-west2", "pubsubConfig": {}},
         ],
-        "services": [{"name": "projects/p/locations/europe-west2/services/roadmaps"}],
+        # Every Cloud Run service in every region.
+        "services": [{"name": "roadmaps", "location": "europe-west2"}],
+        # Every service account in the project, by email, with its user-managed keys.
+        "service_account_keys": {email: [] for email in [*EXPECTED["service_accounts"], "dev-prod-builder@p.iam.gserviceaccount.com"]},
     }
 
 
@@ -139,6 +151,7 @@ class EvaluateTest(unittest.TestCase):
             "project invoker": ("project", binding("roles/run.invoker", outsider)),
             "project accessor": ("project", binding("roles/iap.httpsResourceAccessor", outsider)),
             "token creator on a service account": (f"service_account:{RUNTIME}", binding("roles/iam.serviceAccountTokenCreator", outsider)),
+            "key admin on a service account": (f"service_account:{RUNTIME}", binding("roles/iam.serviceAccountKeyAdmin", outsider)),
             "actAs on a service account": (f"service_account:{RUNTIME}", binding("roles/iam.serviceAccountUser", "serviceAccount:dev-prod-builder@p.iam.gserviceaccount.com")),
             "project-level actAs": ("project", binding("roles/iam.serviceAccountUser", outsider)),
             "a declared role to another member": ("project", binding("roles/run.admin", "serviceAccount:dev-prod-builder@p.iam.gserviceaccount.com")),
@@ -234,14 +247,22 @@ class EvaluateTest(unittest.TestCase):
             return state
 
         cases = {
-            "another trigger": (with_("triggers", {"name": "debug"}), "the trigger debug is not the pipeline's"),
-            "a pull-request trigger": (with_("triggers", {"name": "build-prod", "repositoryEventConfig": {"pullRequest": {"branch": ".*"}}}), "the trigger build-prod runs on a pull request"),
-            "a 1st-gen pull-request trigger": (with_("triggers", {"name": "deploy-dev", "github": {"pullRequest": {}}}), "the trigger deploy-dev runs on a pull request"),
-            "another service": (with_("services", {"name": "projects/p/locations/europe-west2/services/other"}), "the Cloud Run service other is not dev's"),
+            "another trigger": (with_("triggers", {"name": "debug", "location": "europe-west2"}), "the trigger debug in europe-west2 is not the pipeline's"),
+            "a pipeline trigger's name in another region": (with_("triggers", {"name": "deploy-dev", "location": "us-central1"}), "the trigger deploy-dev in us-central1 is not the pipeline's"),
+            "a pipeline trigger's name in global": (with_("triggers", {"name": "build-prod", "location": "global"}), "the trigger build-prod in global is not the pipeline's"),
+            "a pull-request trigger": (with_("triggers", {"name": "build-prod", "location": "europe-west2", "repositoryEventConfig": {"pullRequest": {"branch": ".*"}}}), "the trigger build-prod runs on a pull request"),
+            "a 1st-gen pull-request trigger": (with_("triggers", {"name": "deploy-dev", "location": "europe-west2", "github": {"pullRequest": {}}}), "the trigger deploy-dev runs on a pull request"),
+            "another service": (with_("services", {"name": "other", "location": "europe-west2"}), "the Cloud Run service other in europe-west2 is not dev's"),
+            "dev's name in another region": (with_("services", {"name": "roadmaps", "location": "us-central1"}), "the Cloud Run service roadmaps in us-central1 is not dev's"),
+            "dev listed twice": (with_("services", {"name": "roadmaps", "location": "europe-west2"}), "the Cloud Run services list dev 2 times, not once"),
         }
         for case, (state, violation) in cases.items():
             with self.subTest(case=case):
                 self.assertEqual(evaluate(state, EXPECTED), [violation])
+        with self.subTest(case="dev not listed"):
+            state = observed()
+            state["services"] = []
+            self.assertEqual(evaluate(state, EXPECTED), ["the Cloud Run services list dev 0 times, not once"])
         for key in ("triggers", "services"):
             with self.subTest(unreadable=key):
                 state = observed()
@@ -268,6 +289,63 @@ class EvaluateTest(unittest.TestCase):
         for case, (state, violation) in cases.items():
             with self.subTest(case=case):
                 self.assertEqual(evaluate(state, EXPECTED), [violation])
+
+    def test_a_waived_organisation_policy_is_not_judged(self) -> None:
+        # The owner may waive a listed constraint for `dev` (STY-126 D3): bootstrap leaves
+        # it out of what policy-check expects, so its state no longer matters, while every
+        # other constraint is still judged. Each constraint in turn is the waived one.
+        org = EXPECTED["org_policies"]
+        unenforced = {"spec": {"rules": [{"enforce": False}]}}
+        for waived in [*org["enforced"], org["locations"]["constraint"]]:
+            with self.subTest(waived=waived):
+                expected = copy.deepcopy(EXPECTED)
+                expected["waived_org_policies"] = [waived]
+                expected["org_policies"] = {
+                    "enforced": [c for c in org["enforced"] if c != waived],
+                    "locations": None if waived == org["locations"]["constraint"] else org["locations"],
+                }
+                state = observed()
+                state["waived_org_policies"] = [waived]
+                del state["org_policies"][waived]
+                self.assertEqual(evaluate(state, expected), [])
+
+                other = next(c for c in org["enforced"] if c != waived)
+                state["org_policies"][other] = unenforced
+                self.assertEqual(evaluate(state, expected), [f"{other} is not enforced"])
+
+    def test_the_two_variables_files_must_waive_the_same(self) -> None:
+        # bootstrap.tfvars.json decides what policy-check judges, dev.tfvars.json what
+        # infra-apply judges: a difference in either direction fails.
+        mismatch = "the dev variables file waives other organisation policies than bootstrap does"
+        cases = {
+            "only the dev file waives": (sorted(ALL_CONSTRAINTS), [mismatch]),
+            "a malformed list": ("not a list", [mismatch]),
+            "unreadable": (None, [mismatch]),
+        }
+        for case, (waived, violations) in cases.items():
+            with self.subTest(case=case):
+                state = observed()
+                state["waived_org_policies"] = waived
+                self.assertEqual(evaluate(state, EXPECTED), violations)
+        expected = copy.deepcopy(EXPECTED)
+        expected["waived_org_policies"] = sorted(ALL_CONSTRAINTS)
+        expected["org_policies"] = {"enforced": [], "locations": None}
+        self.assertEqual(evaluate(observed(), expected), [mismatch])
+
+    def test_any_user_managed_service_account_key_fails(self) -> None:
+        builder = "dev-prod-builder@p.iam.gserviceaccount.com"
+        key = {"name": f"projects/p/serviceAccounts/{builder}/keys/abc", "keyType": "USER_MANAGED"}
+        cases = {
+            "a key on any account in the project": ({RUNTIME: [], builder: [key]}, [f"{builder} has a user-managed key"]),
+            "a disabled key": ({RUNTIME: [{**key, "disabled": True}]}, [f"{RUNTIME} has a user-managed key"]),
+            "one account's keys unreadable": ({RUNTIME: None}, [f"cannot list the keys of {RUNTIME}"]),
+            "the accounts unreadable": (None, ["cannot list dev's service accounts"]),
+        }
+        for case, (keys, violations) in cases.items():
+            with self.subTest(case=case):
+                state = observed()
+                state["service_account_keys"] = keys
+                self.assertEqual(evaluate(state, EXPECTED), violations)
 
 
 class FakeGoogle:
@@ -303,15 +381,110 @@ class GatherTest(unittest.TestCase):
             },
             **{f"https://iam.googleapis.com/v1/{role}": {"includedPermissions": perms} for role, perms in ROLE_PERMISSIONS.items()},
             run: state["service"],
-            "https://cloudbuild.googleapis.com/v1/projects/p/locations/europe-west2/triggers?pageSize=200": {"triggers": state["triggers"]},
+            # Every Cloud Run location, then each one's triggers and global's.
+            "https://run.googleapis.com/v1/projects/p/locations?pageSize=100": {
+                "locations": [{"locationId": "europe-west2"}], "nextPageToken": "l2",
+            },
+            "https://run.googleapis.com/v1/projects/p/locations?pageSize=100&pageToken=l2": {"locations": [{"locationId": "us-central1"}]},
+            "https://cloudbuild.googleapis.com/v1/projects/p/locations/europe-west2/triggers?pageSize=200": {
+                "triggers": [{k: v for k, v in t.items() if k != "location"} for t in state["triggers"]],
+            },
+            "https://cloudbuild.googleapis.com/v1/projects/p/locations/us-central1/triggers?pageSize=200": {},
             "https://cloudbuild.googleapis.com/v1/projects/p/locations/global/triggers?pageSize=200": {},
-            "https://run.googleapis.com/v2/projects/p/locations/europe-west2/services?pageSize=200": {"services": state["services"]},
+            # Cloud Run's v1 API lists the services in every region at once.
+            "https://run.googleapis.com/apis/serving.knative.dev/v1/namespaces/p/services?limit=500": {
+                "items": [{"metadata": {"name": "roadmaps", "labels": {"cloud.googleapis.com/location": "europe-west2"}}}],
+            },
             "https://storage.googleapis.com/storage/v1/b/p-config/o/dev.tfvars.json?alt=media": {"iap_members": [DEVELOPER], "project_id": "p"},
+            "https://iam.googleapis.com/v1/projects/p/serviceAccounts?pageSize=100": {
+                "accounts": [{"email": RUNTIME}], "nextPageToken": "a2",
+            },
+            "https://iam.googleapis.com/v1/projects/p/serviceAccounts?pageSize=100&pageToken=a2": {
+                "accounts": [{"email": email} for email in state["service_account_keys"] if email != RUNTIME]
+            },
+            **{
+                f"https://iam.googleapis.com/v1/projects/p/serviceAccounts/{email}/keys?keyTypes=USER_MANAGED": {}
+                for email in state["service_account_keys"]
+            },
         }
         fetch = FakeGoogle(answers)
         gathered = gather(fetch, EXPECTED)
         self.assertEqual(evaluate(gathered, EXPECTED), [])
-        self.assertTrue(all("/projects/p" in url or f"/projects/{PN}/" in url or "/roles/" in url or "/b/p-config/" in url for _, url in fetch.calls))
+        self.assertTrue(all(
+            "/projects/p/" in url or "/projects/p:" in url or f"/projects/{PN}/" in url or "/namespaces/p/" in url
+            or "/roles/" in url or "/b/p-config/" in url
+            for _, url in fetch.calls
+        ))
+
+        # A waived constraint is not read at all (STY-126 D3).
+        expected = copy.deepcopy(EXPECTED)
+        expected["waived_org_policies"] = sorted(ALL_CONSTRAINTS)
+        expected["org_policies"] = {"enforced": [], "locations": None}
+        waiving = {**answers, "https://storage.googleapis.com/storage/v1/b/p-config/o/dev.tfvars.json?alt=media": {
+            "iap_members": [DEVELOPER], "waived_org_policies": list(reversed(ALL_CONSTRAINTS)),
+        }}
+        fetch = FakeGoogle(waiving)
+        self.assertEqual(evaluate(gather(fetch, expected), expected), [])
+        self.assertEqual([url for _, url in fetch.calls if "orgpolicy" in url], [])
+
+        # What a later page, another region or a key holds is found; an unreadable page,
+        # or a list that never ends, fails closed.
+        builder = "dev-prod-builder@p.iam.gserviceaccount.com"
+        cases = {
+            "a key on an account on a later page": (
+                {f"https://iam.googleapis.com/v1/projects/p/serviceAccounts/{builder}/keys?keyTypes=USER_MANAGED": {"keys": [{"name": "k"}]}},
+                f"{builder} has a user-managed key",
+            ),
+            "an unreadable later page of accounts": (
+                {"https://iam.googleapis.com/v1/projects/p/serviceAccounts?pageSize=100&pageToken=a2": None},
+                "cannot list dev's service accounts",
+            ),
+            "a list of accounts that never ends": (
+                {"https://iam.googleapis.com/v1/projects/p/serviceAccounts?pageSize=100&pageToken=a2": {"accounts": [], "nextPageToken": "a2"}},
+                "cannot list dev's service accounts",
+            ),
+            "a trigger in another region": (
+                {"https://cloudbuild.googleapis.com/v1/projects/p/locations/us-central1/triggers?pageSize=200": {"triggers": [{"name": "deploy-dev"}]}},
+                "the trigger deploy-dev in us-central1 is not the pipeline's",
+            ),
+            "an account bootstrap made missing from the list": (
+                {"https://iam.googleapis.com/v1/projects/p/serviceAccounts?pageSize=100&pageToken=a2": {"accounts": []}},
+                "cannot list dev's service accounts",
+            ),
+            "dev's region missing from the locations": (
+                {"https://run.googleapis.com/v1/projects/p/locations?pageSize=100": {"locations": [{"locationId": "us-central1"}]}},
+                "cannot list dev's Cloud Build triggers or Cloud Run services",
+            ),
+            "a region Cloud Run could not reach": (
+                {"https://run.googleapis.com/apis/serving.knative.dev/v1/namespaces/p/services?limit=500": {"items": [
+                    {"metadata": {"name": "roadmaps", "labels": {"cloud.googleapis.com/location": "europe-west2"}}},
+                ], "unreachable": ["us-central1"]}},
+                "cannot list dev's Cloud Build triggers or Cloud Run services",
+            ),
+            "a region Cloud Run could not reach, on a later page": (
+                {"https://run.googleapis.com/apis/serving.knative.dev/v1/namespaces/p/services?limit=500": {"items": [
+                    {"metadata": {"name": "roadmaps", "labels": {"cloud.googleapis.com/location": "europe-west2"}}},
+                ], "metadata": {"continue": "s2"}},
+                 "https://run.googleapis.com/apis/serving.knative.dev/v1/namespaces/p/services?limit=500&continue=s2": {"items": [], "unreachable": ["us-central1"]}},
+                "cannot list dev's Cloud Build triggers or Cloud Run services",
+            ),
+            "an unreadable later page of locations": (
+                {"https://run.googleapis.com/v1/projects/p/locations?pageSize=100&pageToken=l2": None},
+                "cannot list dev's Cloud Build triggers or Cloud Run services",
+            ),
+            "a service in another region": (
+                {"https://run.googleapis.com/apis/serving.knative.dev/v1/namespaces/p/services?limit=500": {"items": [
+                    {"metadata": {"name": "roadmaps", "labels": {"cloud.googleapis.com/location": "europe-west2"}}},
+                ], "metadata": {"continue": "s2"}},
+                 "https://run.googleapis.com/apis/serving.knative.dev/v1/namespaces/p/services?limit=500&continue=s2": {"items": [
+                    {"metadata": {"name": "debug", "labels": {"cloud.googleapis.com/location": "us-central1"}}},
+                ]}},
+                "the Cloud Run service debug in us-central1 is not dev's",
+            ),
+        }
+        for case, (changed, violation) in cases.items():
+            with self.subTest(case=case):
+                self.assertEqual(evaluate(gather(FakeGoogle({**answers, **changed}), EXPECTED), EXPECTED), [violation])
 
         # A role defined above the project is never read, and so refused.
         state["policies"]["project"]["bindings"].append(binding("organizations/1/roles/x", OPERATOR))

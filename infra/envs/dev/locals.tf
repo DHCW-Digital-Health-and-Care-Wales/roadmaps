@@ -26,5 +26,6 @@ locals {
   postgres    = "${local.docker_hub}/${local.containers.postgres}"
   placeholder = "${local.docker_hub}/${local.containers.placeholder}"
 
-  org_policies = jsondecode(file("${path.module}/../../org-policies.json"))
+  org_policies           = jsondecode(file("${path.module}/../../org-policies.json"))
+  org_policy_constraints = concat(local.org_policies.enforced, [local.org_policies.locations.constraint])
 }

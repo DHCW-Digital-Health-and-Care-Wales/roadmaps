@@ -99,8 +99,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   (ADR-015), Google-managed encryption with no CMEK (D4), and a documented restore drill
   (since restore bypasses history immutability triggers).
 - Set `constraints/iam.disableServiceAccountKeyCreation` and UK-only
-  `constraints/gcp.resourceLocations` at project level on `dev`, `pre-prod` and `prod`,
-  whatever is inherited, plus budget alerts
+  `constraints/gcp.resourceLocations` at project level on `pre-prod` and `prod` (and on
+  `dev` unless the owner waived it, `STY-126` D3), whatever is inherited, plus budget alerts
   and image vulnerability scanning / SBOM attestation checks.
 
 ## Decisions
@@ -130,3 +130,7 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   policy as GitHub Actions, and refuses promotion when the scan cannot complete
   (fail-closed, covering newly disclosed CVEs after merge once `CHO-070` moves post-merge
   GitHub Actions scanning to notify-only `dependency-audit.yml`).
+- **D6** (agent, 2026-12-04, from `STY-126` D3): the `pre-prod` and `prod` stacks take no
+  `waived_org_policies`: every policy `infra/org-policies.json` lists is enforced there,
+  and a stack built from `infra/envs/dev/` or `infra/bootstrap/` drops the variable or
+  validates it empty, rather than inheriting `dev`'s waiver.

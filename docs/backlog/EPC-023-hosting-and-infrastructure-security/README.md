@@ -522,10 +522,10 @@ flowchart LR
   - **`STY-125`** creates the reusable Terraform modules (`infra/`), Cloud Build `dev`
     pipeline definitions (failing closed on an unpinned SLSA key until `STY-126`), GitHub
     Actions Terraform/infra CI checks and bootstrap runbook without touching live GCP.
-  - **`STY-126`** runs the operator-assisted `dev` bootstrap, pins the observed
-    `europe-west2` SLSA verifying key, calibrates memory/probes (`STY-118` D2), and proves
-    the IAP-gated ephemeral `dev` environment end to end; `dev` may deploy before Phase 1
-    sign-off (`STY-119` D3).
+  - **`STY-126`** runs the operator-assisted `dev` bootstrap, pins the observed SLSA
+    verifying key that signs `europe-west2`'s builds, calibrates memory/probes (`STY-118`
+    D2), and proves the IAP-gated ephemeral `dev` environment end to end; `dev` may deploy
+    before Phase 1 sign-off (`STY-119` D3).
 - **`STY-120` creates `pre-prod`**, holding no real data, with the first hosted Cloud SQL,
   private network and migration job, and proves the edge there.
 - **`STY-120`, `STY-121` and `STY-122` before any real data**: real data and DHCW Google

@@ -245,9 +245,10 @@ Terraform cannot make these; each project needs them first:
    it. Once it has, set `dev_applied` in `bootstrap.tfvars.json` and apply the bootstrap
    again, which starts `policy-check`'s schedule: until `dev` exists every scheduled
    check would fail and alert. Check it runs: `gcloud scheduler jobs describe policy-check
---location=$REGION --project=$PROJECT_ID --format='value(state)'` prints `ENABLED`. Merge no bump of `containers.json`'s placeholder digest
-   before the first deploy, which knows a never-deployed `dev` by it. `deploy-dev` then
-   fails closed until `STY-126` pins the provenance verifying key in
+--location=$REGION --project=$PROJECT_ID --format='value(state)'` prints `ENABLED`.
+   Merge no bump of `containers.json`'s placeholder digest before the first deploy, which
+   knows a never-deployed `dev` by it. `deploy-dev` then fails closed until `STY-126` pins
+   the provenance verifying key in
    [`infra/cloudbuild/provenance-key.json`](../../infra/cloudbuild/provenance-key.json),
    taken from Cloud KMS by its resource name in Google's `verified-builder` project, never
    from an envelope. _Awaiting `STY-126`._

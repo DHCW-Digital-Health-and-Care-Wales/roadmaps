@@ -5,13 +5,7 @@
 # and services in every region and every service account's keys, and fails on anything
 # this stack did not declare.
 # deploy-dev deploys only after it passes for the same infra-apply; a failure alerts.
-
-# Cloud Build publishes each build's status here; Cloud Build's own name for it.
-resource "google_pubsub_topic" "cloud_builds" {
-  name = "cloud-builds"
-
-  depends_on = [google_project_service.this]
-}
+# After an infra-apply, it wakes on its topic from relay.tf (DEF-047).
 
 resource "google_pubsub_topic" "policy_check_schedule" {
   name = "policy-check-schedule"
@@ -86,14 +80,14 @@ locals {
   # One trigger per wake-up: infra-apply's terminal statuses, and the schedule.
   policy_check_triggers = {
     policy-check = {
-      topic = google_pubsub_topic.cloud_builds.id
+      topic = google_pubsub_topic.wake["policy-check"].id
       substitutions = {
         _INFRA_BUILD_ID   = "$(body.message.data.id)"
         _COMMIT_SHA       = "$(body.message.data.substitutions.COMMIT_SHA)"
         _UPSTREAM_TRIGGER = "$(body.message.data.substitutions.TRIGGER_NAME)"
         _UPSTREAM_STATUS  = "$(body.message.data.status)"
       }
-      filter = "_UPSTREAM_TRIGGER == \"infra-apply\" && _UPSTREAM_STATUS.matches(\"^(${join("|", local.pipeline.terminal_statuses)})$\")"
+      filter = "_UPSTREAM_TRIGGER.matches(\"^(${join("|", local.pipeline.wakes.policy-check.upstream)})$\") && _UPSTREAM_STATUS.matches(\"^(${join("|", local.pipeline.terminal_statuses)})$\")"
       tags   = ["policy-check", "infra-apply-$_INFRA_BUILD_ID", "commit-$_COMMIT_SHA"]
     }
     policy-check-schedule = {

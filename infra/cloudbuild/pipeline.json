@@ -1,5 +1,21 @@
 {
   "service": "roadmaps",
+  "relay": "cloud-builds-relay",
+  "wakes": {
+    "policy-check": {
+      "topic": "policy-check-wake",
+      "upstream": ["infra-apply"]
+    },
+    "deploy-dev": {
+      "topic": "deploy-dev-wake",
+      "upstream": [
+        "build-dev-tools",
+        "build-prod",
+        "infra-apply",
+        "policy-check"
+      ]
+    }
+  },
   "terminal_statuses": [
     "SUCCESS",
     "FAILURE",

@@ -7,6 +7,7 @@ resource "google_project_service" "this" {
     "cloudresourcemanager.googleapis.com",
     "cloudscheduler.googleapis.com",
     "containeranalysis.googleapis.com",
+    "eventarc.googleapis.com",
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
     "iap.googleapis.com",
@@ -18,6 +19,8 @@ resource "google_project_service" "this" {
     "secretmanager.googleapis.com",
     "serviceusage.googleapis.com",
     "storage.googleapis.com",
+    "workflowexecutions.googleapis.com",
+    "workflows.googleapis.com",
   ])
 
   service            = each.value

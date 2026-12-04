@@ -27,3 +27,11 @@ repo:test`. A test fixture's email, project or `run.app` host must be one
   `policy-check` judges and `dev.tfvars.json` what `infra-apply` judges, so both list the
   same constraints (`STY-126` D3); `policy-check` fails on any difference. Which are
   waived is private: never name one in a commit, PR or record.
+- **A mocked `terraform test` cannot see Google refuse a configuration**: before building
+  on a Google behaviour the docs do not state plainly, ask the owner to have it tried once
+  in `dev` with a throwaway resource, and log it in the runbook's _Changes made by hand_.
+  Make no IAM grant for such a test unless the owner asks.
+- **No trigger listens on `cloud-builds`**: a trigger that wakes on a build's outcome
+  takes its own wake topic and upstream triggers from `wakes` in
+  `infra/cloudbuild/pipeline.json`, which the bootstrap's relay reads, and never wakes on
+  its own builds (`DEF-047`).

@@ -11,7 +11,8 @@
   bootstrap-vs-`dev` IAM boundary, parallel per-commit triggers with overlapping-merge
   guards, and project-scoped inline `policy-check`; amended in `STY-126`, 2026-12-04: an
   organisation policy the owner waives for `dev` alone, and service account keys checked
-  and alerted on)
+  and alerted on; amended in `DEF-047`, 2026-12-04: a relay of Cloud Build's topic wakes
+  `policy-check` and `deploy-dev`, and a seventh service account)
 
 ## Context
 
@@ -126,6 +127,28 @@ amendments_ stands.
   closed. Cloud Build has no list of its locations, so triggers are read in every
   location Cloud Run lists, and global: a region only Cloud Build serves would go unread
   (none does today).
+
+### DEF-047 amendments
+
+From the owner's decision when the first bootstrap apply found that Cloud Build refuses a
+trigger on its own `cloud-builds` topic (2026-12-04, `DEF-047` D1); the rest of _Decision_
+and the amendments above stands.
+
+- **A relay wakes the pipeline's chained triggers**: an Eventarc trigger on
+  `cloud-builds` hands each message to a workflow. The workflow copies each finished
+  build to the wake topic of every trigger that wakes on that build's trigger:
+  `policy-check`'s on `infra-apply`, and `deploy-dev`'s on its upstream builds. No
+  trigger listens on `cloud-builds`, nor wakes on its own builds. The bootstrap owns the
+  relay. The `policy-check` guard alert fires on any change to or deletion of its workflow
+  or Eventarc trigger, whose writes Eventarc logs.
+- **A seventh service account**: the relay runs as `dev-build-relay`, which can start
+  workflows and publish to the wake topics alone, and acts as no one.
+- **The relay's residual risk, which the owner accepted (`DEF-047` D5)**: nothing alerts
+  when a finished `infra-apply`'s notification does not reach `policy-check`, through an
+  operator's change to the relay's Pub/Sub resources or through the build itself, and a
+  failed relay run is not retried. The relay tries each wake topic even when another
+  fails, so `deploy-dev`'s route cannot stop `policy-check`'s. `deploy-dev` then stays
+  closed, and that `infra-apply` goes unchecked until the next scheduled `policy-check`.
 
 ## Consequences
 

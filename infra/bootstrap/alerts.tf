@@ -70,10 +70,11 @@ locals {
       EOT
     }
     # Any policy-check build that logs its failure, any change to or deletion of its
-    # triggers, and any build cancelled in `dev`, which nothing does in the pipeline's
-    # own course and which could otherwise stop a check unlogged.
+    # triggers or of the relay that wakes it (DEF-047), and any build cancelled in `dev`,
+    # which nothing does in the pipeline's own course and which could otherwise stop a
+    # check unlogged.
     policy-check = {
-      name   = "dev: policy-check did not pass, or its trigger changed"
+      name   = "dev: policy-check did not pass, or what starts it changed"
       filter = <<-EOT
         (resource.type="build"
           resource.labels.build_trigger_id=~"^(${local.policy_check_trigger_ids})$"
@@ -82,6 +83,14 @@ locals {
         (protoPayload.serviceName="cloudbuild.googleapis.com"
           protoPayload.methodName=~"(UpdateBuildTrigger|DeleteBuildTrigger)$"
           protoPayload.resourceName=~"triggers/(${local.policy_check_trigger_ids}|policy-check|policy-check-schedule)$")
+        OR
+        (protoPayload.serviceName="workflows.googleapis.com"
+          protoPayload.methodName=~"(UpdateWorkflow|DeleteWorkflow)$"
+          protoPayload.resourceName=~"workflows/${local.pipeline.relay}$")
+        OR
+        (protoPayload.serviceName="eventarc.googleapis.com"
+          protoPayload.methodName=~"(UpdateTrigger|DeleteTrigger)$"
+          protoPayload.resourceName=~"triggers/${local.pipeline.relay}$")
         OR
         (protoPayload.serviceName="cloudbuild.googleapis.com"
           protoPayload.methodName=~"CancelBuild$")

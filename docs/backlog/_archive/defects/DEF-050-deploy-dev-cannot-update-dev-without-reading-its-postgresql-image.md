@@ -7,7 +7,7 @@
 - **Depends on**: none
 - **Binding ADRs**: ADR-021
 - **Suggested model**: Sonnet — one repository grant and its test
-- **Delivered**: _(add on delivery)_
+- **Delivered**: [#431](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/431)
 
 ## Summary
 

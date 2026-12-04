@@ -373,21 +373,26 @@ job; refining _Operation_ and _Errors_, the rest of both stands.
 ### STY-128 amendments
 
 From the owner's grilling of `STY-128` (2026-12-04, grilling R1 #9a–#10a and R2 #4a, #6a,
-after consulting Opus); refining _Errors_ and _The contract with the editor_:
+after consulting Opus); refining _Errors_, _The contract with the editor_ and `ADR-015`
+_History_ ("returns the first result"):
 
 - **`Idempotency-Key` header, client `UUID7` keys and replay responses**: state-changing
   routes that open an `ADR-015` change set require an `Idempotency-Key` header validated as
   a `UUID` (allowing multi-scope writes to derive collision-free secondary keys such as
   `<key>:access`) and compute `request_hash` over canonical JSON of the normalized request
   body. `POST /api/v1/tenants/{tenantSlug}/roadmaps` also takes a client-supplied `UUID7`
-  `id` in its body and `LocalisedTextRequest` `{ en, cy }` for `title`, returning `201
-Created` (`RoadmapResponse`, with no `Location` header) on both initial creation and an
-  exact replay (reading the roadmap's current `(tenant_id, id)` row, active or retired).
-- **Non-revealing `409` conflict mapping via `diag.constraint_name`**: unique/idempotency
-  violations (`23505`) are classified by `psycopg` `diag.constraint_name` (never by
-  exception text), mapping `uq_roadmaps_tenant_id_slug` to `roadmap.short_name_taken` and
-  both `Idempotency-Key` mismatches and `roadmaps.id` primary-key collisions (same-tenant
-  or cross-tenant `pk_roadmaps`) to `request.idempotency_conflict`.
+  `id` in its body and `LocalisedTextRequest` `{ en, cy }` for `title`, returning
+  `201 Created` (`RoadmapResponse`, with no `Location` header) on both initial creation and
+  an exact replay (reading the roadmap's current `(tenant_id, id)` row, subject to
+  `ADR-019`'s retired-roadmap visibility check so a retired row returns `404` when the
+  caller holds neither `roadmaps:edit-any` nor an active lead assignment).
+- **`409` conflict mapping via `diag.constraint_name` and SQLSTATE `23505`**:
+  unique/idempotency violations (`23505`) are classified by `psycopg` `diag.constraint_name`
+  (never by exception text), mapping `uq_roadmaps_tenant_id_slug` to
+  `roadmap.short_name_taken` and mapping `Idempotency-Key` mismatches, same-tenant
+  `roadmaps.id` reuse (`open_roadmap_change_set`'s `23505` guard with no constraint name)
+  and cross-tenant `pk_roadmaps` collisions uniformly to `request.idempotency_conflict` so
+  same-tenant and cross-tenant `id` collisions are indistinguishable from each other.
 
 ## Consequences
 

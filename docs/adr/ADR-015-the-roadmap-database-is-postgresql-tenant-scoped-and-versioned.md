@@ -508,8 +508,10 @@ hold; the rest stands.
 - **`'create'` roadmap change-set kind** (_Editing_, _History_): initial roadmap creation
   (`POST /roadmaps`, before any per-roadmap server scratch can exist) opens a `'roadmap'`
   change set of `kind = 'create'` (`base_revision = 0 -> revision = 1`, requiring no
-  existing `roadmaps` row) and stores a new `'roadmap'` snapshot on sign-off. `'save'` and
-  `'retire'` require an existing `roadmaps` row (`base_revision >= 1`), keeping `'save'`
+  existing `roadmaps` row after checking `change_sets` for an idempotent replay, and raising
+  SQLSTATE `23505` with no constraint name if the row already exists under another key) and
+  stores a new `'roadmap'` snapshot on sign-off. `'save'` and `'retire'` require an existing
+  `roadmaps` row (`base_revision >= 1`, raising `P0001` if missing), keeping `'save'`
   strictly scratch-backed once server scratch lands (Option 28, with no exception).
 - **Soft-ended `roadmap_assignments` and `lock_tenant_scope`** (_Tenancy_, _People, access
   and permissions_, _History_): `roadmap_assignments` mirrors `memberships` (_STY-103
@@ -518,11 +520,13 @@ hold; the rest stands.
   and `UPDATE USING`, column-scoped `roadmaps_app` grants (`SELECT`,
   `INSERT (tenant_id, roadmap_id, person_id)`, `UPDATE (ended_at, updated_at)` and no
   `DELETE`), and `'roadmap_assignment'` rows in `change_summaries` (`roadmap_id`,
-  `person_id`, `ended_at`) under `'access'` change sets; no cascade trigger ends
+  `person_id`, `ended_at`) under `'access'` change sets; no database cascade trigger ends
   assignments when a membership ends (`ADR-019` joins active membership and active
-  assignment). `roadmaps_history_definer` provides `lock_tenant_scope(p_scope)` so a
-  multi-scope transaction (`POST /roadmaps` auto-assigning a `roadmaps:edit` creator) locks
-  the tenant's `'access'` scope before taking any roadmap advisory lock.
+  assignment, and `STY-111` Q4 tracks soft-ending active assignments in the
+  membership-removal `'access'` change set). `roadmaps_history_definer` provides
+  `lock_tenant_scope(p_scope)` so a multi-scope transaction (`POST /roadmaps` auto-assigning
+  a `roadmaps:edit` creator) locks the tenant's `'access'` scope before taking any roadmap
+  advisory lock.
 
 ## Consequences
 

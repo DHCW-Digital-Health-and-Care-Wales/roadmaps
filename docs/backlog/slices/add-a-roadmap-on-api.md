@@ -73,7 +73,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
   `roadmaps.published` column defaults to `false` for newly created roadmaps), `tags`,
   `organisations`, list write routes (`addFamily`, `changeFamily`), `/#/$tenantSlug/families`
   UI (kept on `"Not available yet"` until `organisations` and `lists:edit` UI land, R1
-  #5a), roadmap items, detail page items and unbacked detail controls (`"Edit"`, `"Publish
-roadmap"`, R1 #6a), private scratch and shared drafts, co-lead assignment management UI,
-  Viewer read-only mode on detail/families pages, retiring/reinstating roadmaps and
-  history/restore remain stubbed (`not-implemented`) or deferred.
+  #5a), roadmap items, detail page items and unbacked detail controls (`"Edit"`,
+  `"Publish roadmap"`, R1 #6a), private scratch and shared drafts, co-lead assignment
+  management UI, Viewer read-only mode on detail/families pages, retiring/reinstating
+  roadmaps and history/restore remain stubbed (`not-implemented`) or deferred.

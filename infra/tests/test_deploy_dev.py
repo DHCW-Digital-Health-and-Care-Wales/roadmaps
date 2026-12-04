@@ -140,11 +140,18 @@ class ChooseTest(unittest.TestCase):
             builds[name][-1]["substitutions"][key] = value
             return builds
 
+        def run_by_sha(name: str) -> dict[str, list[dict[str, Any]]]:
+            # A manual run by SHA builds no branch: Cloud Build sets no BRANCH_NAME.
+            builds = builds_for(NEW)
+            builds[name][-1]["substitutions"].pop("BRANCH_NAME", None)
+            return builds
+
         cases = {
             "build-prod from another trigger": changed("build-prod", buildTriggerId="t-other"),
             "build-prod as another account": changed("build-prod", serviceAccount=sa("dev-tools-builder")),
             "build-prod from another config": substitution("build-prod", "TRIGGER_BUILD_CONFIG_PATH", "cloudbuild.yaml"),
             "build-prod off main": substitution("build-prod", "BRANCH_NAME", "feature"),
+            "build-prod run by SHA": run_by_sha("build-prod"),
             "build-dev-tools as another account": changed("build-dev-tools", serviceAccount=sa("dev-prod-builder")),
             "infra-apply from another trigger": changed("infra-apply", buildTriggerId="t-build-prod"),
             "policy-check from another trigger": changed("policy-check", buildTriggerId="t-other"),

@@ -247,17 +247,24 @@ Terraform cannot make these; each project needs them first:
    check would fail and alert. Check it runs: `gcloud scheduler jobs describe policy-check
 --location=$REGION --project=$PROJECT_ID --format='value(state)'` prints `ENABLED`.
    Merge no bump of `containers.json`'s placeholder digest before the first deploy, which
-   knows a never-deployed `dev` by it. `deploy-dev` then fails closed until `STY-126` pins
-   the provenance verifying key in
-   [`infra/cloudbuild/provenance-key.json`](../../infra/cloudbuild/provenance-key.json),
-   taken from Cloud KMS by its resource name in Google's `verified-builder` project, never
-   from an envelope. _Awaiting `STY-126`._
+   knows a never-deployed `dev` by it. `deploy-dev` verifies each image's SLSA v1.0
+   provenance against the key pinned in
+   [`infra/cloudbuild/provenance-key.json`](../../infra/cloudbuild/provenance-key.json):
+   Google's global `google-hosted-worker` key in its `verified-builder` project (`STY-126`).
+   If Google signs with another key or version, `deploy-dev` fails closed, naming the one
+   pinned. Pin the new one as `STY-126` did (Stage 1 fetched the key, Stage 2 pinned it):
+   take its resource name from Google's provenance documentation or `slsa-verifier`, never
+   from an envelope, and only a key in Google's `verified-builder` project; fetch its
+   public key from Cloud KMS by that name; and pin it alone in its own PR, whose reviewers
+   fetch it again and re-derive its checksum.
 
 9. **Calibrate `dev`'s cold start** once it serves (`STY-119` D29): measure each
    container's peak memory and the seeded cold start, and set each limit to the peak plus
-   about 30%, keeping the cold start well under a minute. If Cloud Run does not honour the
-   `app` startup probe's `Host` header, switch it to a TCP probe rather than widening
-   `ROADMAPS_ALLOWED_HOSTS` (`STY-118` D2). _Awaiting `STY-126`._
+   about 30%, keeping the cold start well under a minute. Cloud Run sends the `app` startup
+   probe's `Host` header, so the probe stays HTTP (`STY-118` D2): `dev`'s first deployed
+   revision became ready, and `ROADMAPS_ALLOWED_HOSTS` admits no other host. Were that to
+   change, switch it to a TCP probe rather than widen `ROADMAPS_ALLOWED_HOSTS`. _Awaiting
+   `STY-126`._
 
 ## Guard alerts and `policy-check`
 
@@ -426,6 +433,11 @@ once Terraform has. An IAM grant made by hand in any project, a policy change or
 break-glass use goes in DHCW's private governance record while it stands; a line here
 saying that one was made, if any, waits until it has been removed.
 
+- **2026-12-04, `dev`**, an agent at the owner's request (`STY-126` D12): for Stage 2's
+  refusal proofs, ran `build-prod` once by hand by SHA, on a commit it had never built,
+  and submitted one build as `build-dev-tools`' account that pushed a tools image with no
+  provenance under a proof tag. Both images stay: their repositories' tags are immutable,
+  so tagged images cannot be deleted. `deploy-dev` deploys neither.
 - **2026-12-04, `dev`**, an agent at the owner's request (`STY-126`, `DEF-048`): the first
   `infra-apply` left `dev`'s service unstarted and tainted in `infra/envs/dev/`'s state.
   Removed the taint, then deleted the service, which had never served, so the next

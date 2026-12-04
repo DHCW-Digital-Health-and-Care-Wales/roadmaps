@@ -742,20 +742,22 @@ test("counts pnpm test as pytest where the call starts or cds into the API's pac
         ),
         result(5, "a"),
         call(10, "b", "Bash", {
-          command: "(cd /r/apps/api && pnpm test tests/)",
+          command: "(cd /r/apps/api && pnpm test tests/); pnpm test",
         }),
         result(15, "b"),
-        inApi(call(20, "c", "Bash", { command: "cd ../..; pnpm test" })),
+        inApi(call(20, "c", "Bash", { command: "cd -- ../..; pnpm test" })),
         result(25, "c"),
         inApi(call(30, "d", "Bash", { command: "../editor/vitest run" })),
         result(35, "d"),
+        call(40, "e", "Bash", { command: "pnpm test" }),
+        result(45, "e"),
       ),
     ),
   )
   assert.deepEqual(
     timeline.kinds.map((k) => [k.kind, k.count]),
     [
-      ["Vitest suite (full)", 2],
+      ["Vitest suite (full)", 4],
       ["pytest tests (targeted)", 2],
     ],
   )

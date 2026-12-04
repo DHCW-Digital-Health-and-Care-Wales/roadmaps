@@ -173,23 +173,25 @@ function isScoped(command) {
 }
 
 /**
- * A directory in the API's package, where `pnpm test` runs its pytest suite,
- * and a `cd` within a call. A quoted or relative target (`cd "$ROOT/apps/api"`,
- * `cd ..`) reads as leaving the package.
+ * A directory in the API's package, and a `cd` within a call. A quoted or
+ * relative target (`cd "$ROOT/apps/api"`, `cd ..`) reads as leaving the package.
  */
 const API_DIR = /(?:^|\/)apps\/api(?:\/\S*)?$/
-const CD = /^\s*\(?\s*cd(?:\s+(\S+))?\s*$/
+const CD = /^\s*\(*\s*cd(?:\s+-\S*)*(?:\s+(\S+))?\s*$/
+/** The `pnpm test` that the API's package runs as its pytest suite. */
 const PNPM_TEST = /\bpnpm (?:run )?test\b(?![:\w-])/
 
 /**
  * The kinds a call ran, matching each command of its chain on its own, from
- * the directory the call started in. A suite run scoped to some tests is
- * targeted, so a suite's median is a whole run's.
+ * the directory the call started in; a subshell's `cd` ends with it. A suite
+ * run scoped to some tests is targeted, so a suite's median is a whole run's.
  */
 function kindsOf(words, cwd = "") {
   const ran = new Set()
   let inApi = API_DIR.test(cwd)
+  const enclosing = []
   for (const command of words.split(/&&|\|\||[;|\n]/)) {
+    for (const _ of command.matchAll(/\(/g)) enclosing.push(inApi)
     const cd = command.match(CD)
     if (cd) inApi = API_DIR.test(cd[1] ?? "")
     for (const [matched, pattern] of KINDS) {
@@ -202,6 +204,7 @@ function kindsOf(words, cwd = "") {
         Object.hasOwn(SCOPED, kind) && isScoped(command) ? SCOPED[kind] : kind,
       )
     }
+    for (const _ of command.matchAll(/\)/g)) inApi = enclosing.pop() ?? inApi
   }
   return KINDS.map(([kind]) => kind).filter((kind) => ran.has(kind))
 }

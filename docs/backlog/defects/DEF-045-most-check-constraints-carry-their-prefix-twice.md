@@ -17,9 +17,9 @@
 ADR-017 names every CHECK constraint `ck_<table>_<name>`, as the models declare. Most of
 the database's CHECK constraints are named `ck_<table>_ck_<table>_<name>` instead, so an
 error or log line naming one does not match the name in the models or the records, and a
-name past PostgreSQL's 63 bytes is cut short with a hash. The models-to-migrations drift check compares no
-CHECK constraints, so nothing has caught it. No one outside the API's developers sees
-these names.
+name past PostgreSQL's 63 bytes is cut short with a hash. The models-to-migrations drift
+check compares no CHECK constraints, so nothing has caught it. No one outside the API's
+developers sees these names.
 
 ## Reproduce
 

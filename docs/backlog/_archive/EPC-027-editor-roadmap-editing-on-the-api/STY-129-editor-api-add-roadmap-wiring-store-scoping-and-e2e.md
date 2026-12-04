@@ -9,7 +9,7 @@
 - **Depends on**: [STY-128](../EPC-026-roadmaps-lists-and-versioned-api/STY-128-families-categories-and-create-roadmap-api.md) (hard, Done), [STY-117](STY-117-editor-api-roadmaps-list-wiring-and-full-stack-journey.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-012, ADR-013, ADR-017 §Errors, §The contract with the editor, §STY-116 amendments, §STY-128 amendments; ADR-018 §Sessions; ADR-019 §The catalogue and the shipped roles, §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Opus — wires the first API write with lost-answer settlement, refactors `WriteHoldStore` and `PendingChangesStore` across tenants without breaking Sheets mode, gates creation on `roadmaps:create`, and adds parallel-safe full-stack E2E
-- **Delivered**: _(add on delivery)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/422
 
 ## Summary
 

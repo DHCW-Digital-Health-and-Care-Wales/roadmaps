@@ -154,9 +154,10 @@ and the amendments above stands.
 
 - The Cloud Build 2nd-gen GitHub connection holds one stored credential (an expiring,
   self-refreshing App-issued token via the browser flow if proven narrower at bootstrap,
-  else a classic GitHub token), bounded in EPC-023's Design and `STY-119` (D14–D17). Cloud
-  Build reports the `dev` project ID and trigger name on the repository's public checks,
-  which the owner accepted (`STY-119` D6).
+  else a classic GitHub token), bounded in EPC-023's Design and `STY-119` (D14–D17); for
+  `dev`, the outcome of `STY-119` D14's test and D15's check is recorded in DHCW's private
+  governance record (`STY-126` D8). Cloud Build reports the `dev` project ID and trigger
+  name on the repository's public checks, which the owner accepted (`STY-119` D6).
 - Rejecting CMEK accepts Google-managed encryption keys across `dev`, `pre-prod` and `prod`
   (`STY-119` D16, `STY-121` D4); DHCW's org-level controls and per-secret IAM carry key
   access control.

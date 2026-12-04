@@ -182,7 +182,9 @@ Terraform cannot make these; each project needs them first:
    `STY-126`._
 
 6. **Connect GitHub** (Cloud Build repositories 2nd gen in `europe-west2`; 1st gen
-   rejected, ADR-021). _Awaiting `STY-126`._
+   rejected, ADR-021). For `dev`, the outcome of sub-step 3's test and sub-step 2's
+   check is recorded in DHCW's private governance record (`STY-126` D8). _Awaiting
+   `STY-126`._
    1. A GitHub organisation owner installs the **Google Cloud Build** GitHub App on
       `DHCW-Digital-Health-and-Care-Wales/roadmaps` alone, never organisation-wide, and
       passes its installation ID (in the installation's settings URL) out of band.
@@ -421,9 +423,18 @@ once Terraform has. An IAM grant made by hand in any project, a policy change or
 break-glass use goes in DHCW's private governance record while it stands; a line here
 saying that one was made, if any, waits until it has been removed.
 
+- **2026-12-04, `dev`**, an agent at the owner's request (`STY-126`):
+  - Created the GitHub connection by hand, as step 6's token test does, then imported it
+    into `infra/bootstrap/`, whose apply set its installation, linked this repository and
+    created `infra-apply`. Removed the temporary connections and secrets the test made
+    that `infra/bootstrap/` does not declare.
+  - For the test, twice granted Cloud Build's service agent `roles/secretmanager.admin` on
+    the project for one hour, removing each grant, and removed an expired one-hour grant
+    of the same role from 2026-12-02.
 - **2026-12-04, `dev`**, an agent at the owner's request (`STY-126`, `DEF-047`):
   - Ran steps 1, 2 and 4, and applied `infra/bootstrap/` once. It created everything but
-    `policy-check`'s trigger, which Cloud Build refused (`DEF-047`).
+    `policy-check`'s trigger, which Cloud Build refused (`DEF-047`), and the guard alerts
+    that name it.
   - Published one message to `policy-check`'s schedule topic, which ran it once.
   - Enabled `eventarc.googleapis.com` and `workflows.googleapis.com`, which
     `infra/bootstrap/` now declares (Google enabled `workflowexecutions.googleapis.com`

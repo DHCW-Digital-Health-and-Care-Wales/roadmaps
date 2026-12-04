@@ -35,3 +35,7 @@ repo:test`. A test fixture's email, project or `run.app` host must be one
   takes its own wake topic and upstream triggers from `wakes` in
   `infra/cloudbuild/pipeline.json`, which the bootstrap's relay reads, and never wakes on
   its own builds (`DEF-047`).
+- **Runbook step 6's connection comes from the token test**: sub-step 3's token test makes the
+  connection by hand, so sub-step 4's apply must import it into `infra/bootstrap/` (or the
+  test connection is deleted first), never create a second. `STY-126` Stage 3's runbook
+  update writes that in; it is general to the always-run test, not to its outcome.

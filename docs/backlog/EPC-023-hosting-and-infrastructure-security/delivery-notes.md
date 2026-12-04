@@ -26,7 +26,10 @@ repo:test`. A test fixture's email, project or `run.app` host must be one
 - **`waived_org_policies` is set twice**: `bootstrap.tfvars.json` decides what
   `policy-check` judges and `dev.tfvars.json` what `infra-apply` judges, so both list the
   same constraints (`STY-126` D3); `policy-check` fails on any difference. Which are
-  waived is private: never name one in a commit, PR or record.
+  waived is private: never name one—nor an outcome only a waiver allows—in a commit, PR
+  or record. Sweep commit messages and the PR body against private values before
+  publishing, and include the draft commit message in round 1's security brief: GitHub
+  keeps PR description edit history and pushed commits by SHA.
 - **A mocked `terraform test` cannot see Google refuse a configuration**: before building
   on a Google behaviour the docs do not state plainly, ask the owner to have it tried once
   in `dev` with a throwaway resource, and log it in the runbook's _Changes made by hand_.

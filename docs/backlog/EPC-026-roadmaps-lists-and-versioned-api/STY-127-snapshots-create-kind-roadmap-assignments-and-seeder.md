@@ -5,7 +5,7 @@
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
 - **Depends on**: [STY-115](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-115-tenant-families-and-categories-schema-lists-change-sets-and-seeder.md) (hard, Done), [STY-116](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-116-roadmaps-schema-roadmap-change-sets-seeder-and-roadmaps-list-api.md) (hard, Done)
-- **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet, §Identity of rows, §Tenancy, §People, access and permissions, §History, §STY-103 amendments, §STY-115 and STY-116 amendments, §STY-127 amendments; ADR-017 §Schema conventions, §Migrations, §Tests, §Operation; ADR-019 §The catalogue and the shipped roles, §What members and assigned leads may do
+- **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet, §Identity of rows, §Tenancy, §People, access and permissions, §History, §STY-103 amendments, §STY-115 and STY-116 amendments, §STY-127 and STY-128 amendments; ADR-017 §Schema conventions, §Migrations, §Tests, §Operation; ADR-019 §The catalogue and the shipped roles, §What members and assigned leads may do
 - **Suggested model**: Opus — Alembic migration with append-only `snapshots`, `SECURITY DEFINER` JSONB snapshot builders, `roadmap_assignments` soft-end RLS and lock-order helper, and 100% branch-covered PostgreSQL proofs
 
 ## Summary

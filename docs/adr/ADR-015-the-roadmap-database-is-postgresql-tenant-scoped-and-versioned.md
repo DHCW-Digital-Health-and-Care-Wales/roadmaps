@@ -21,9 +21,10 @@
   `publications` for local read-only seeding ahead of any write route; by CHO-005,
   2026-12-01: `Last updated` stays a timezone-less calendar `date` with a UTC+14
   future-date write bound; by EPC-023, 2026-12-02: the interim seeding deferral also
-  covers `dev`'s ephemeral in-memory database; by STY-127, 2026-12-04: commit-built
-  `snapshots`, the `'create'` roadmap change-set kind, soft-ended `roadmap_assignments`
-  with column-scoped grants, and `lock_tenant_scope`)
+  covers `dev`'s ephemeral in-memory database; by STY-127 and STY-128, 2026-12-04:
+  commit-built `snapshots`, the `'create'` roadmap change-set kind, soft-ended
+  `roadmap_assignments` with column-scoped grants, `lock_tenant_scope`, and `POST /roadmaps`
+  HTTP replay returning the current row under `ADR-019` visibility)
 
 ## Context
 
@@ -491,12 +492,13 @@ From the owner's chore triage (2026-12-01, `CHO-005` D1, after consulting Opus):
   "today" passes worldwide without a timezone database, while `updated_at`, `committed_at`
   and `published_at` remain UTC `timestamptz` moments.
 
-### STY-127 amendments
+### STY-127 and STY-128 amendments
 
 From the owner's grilling of `STY-127` and `STY-128` (2026-12-04, grilling R1 #2a–#4a and
-R2 #1a–#2a, after consulting Opus). Where these bullets refine _Tenancy_, _People, access
-and permissions_, _Editing_, _History_ and _STY-115 and STY-116 amendments_ above, they
-hold; the rest stands.
+R2 #1a–#2a, #6a, after consulting Opus, with `ADR-019` replay visibility from Round 1
+security review). Where these bullets refine _Tenancy_, _People, access and permissions_,
+_Editing_, _History_ and _STY-115 and STY-116 amendments_ above, they hold; the rest
+stands.
 
 - **Commit-built `snapshots` land in `STY-127`** (_History_, closing the pre-snapshot
   deferral of _STY-115 and STY-116 amendments_): `STY-127` introduces the append-only
@@ -527,6 +529,13 @@ hold; the rest stands.
   `lock_tenant_scope(p_scope)` so a multi-scope transaction (`POST /roadmaps` auto-assigning
   a `roadmaps:edit` creator) locks the tenant's `'access'` scope before taking any roadmap
   advisory lock.
+- **HTTP replay response on `POST /roadmaps`** (_History_, refined with `ADR-017` _STY-128
+  amendments_): `open_roadmap_change_set` still returns `(change_set_id, revision, true)` on
+  an exact replay, while the HTTP route answers `201 Created` by reading the roadmap's
+  current `(tenant_id, id)` row (rather than reconstructing the revision-1 snapshot),
+  subject to `ADR-019`'s retired-roadmap visibility check (`404` when retired and the
+  caller holds neither `roadmaps:edit-any` nor an active lead assignment while holding
+  `roadmaps:edit`).
 
 ## Consequences
 

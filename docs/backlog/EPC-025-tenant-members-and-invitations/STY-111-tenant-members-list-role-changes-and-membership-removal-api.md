@@ -97,8 +97,8 @@ least one Admin survives and the second operation is refused with a dedicated er
   - (a) Soft-end the removed member's active `roadmap_assignments` in the same `'access'`
     change set (recommended) — unlike a role demotion (`ADR-019`), removing a member from a
     tenant ends their relationship with it, so re-inviting them months later starts clean
-    without silently restoring prior roadmap lead assignments (`ADR-015` _STY-127
-    amendments_).
+    without silently restoring prior roadmap lead assignments (`ADR-015` _STY-127 and
+    STY-128 amendments_); choosing this adds a hard dependency on `STY-127`.
   - (b) Leave `roadmap_assignments` rows active when a membership ends — re-inviting a
     former Product Lead as Product Lead automatically restores their prior roadmap
     assignments with no new assignment step.

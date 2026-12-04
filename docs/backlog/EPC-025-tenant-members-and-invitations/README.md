@@ -25,7 +25,7 @@ requests (`STY-094`) follow at the end of the epic.
 - [STY-110](STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md#open-questions) —
   re-inviting an already-pending email and email-mismatch refusal code
 - [STY-111](STY-111-tenant-members-list-role-changes-and-membership-removal-api.md#open-questions) —
-  member list projection, self-removal and whether a disabled Admin counts toward the last-admin guard
+  member list projection, self-removal, whether a disabled Admin counts toward the last-admin guard, and whether ending a membership soft-ends roadmap assignments
 - [STY-112](STY-112-editor-invitation-acceptance-and-redemption-flow.md#open-questions) —
   invitation fragment URL path and behaviour when another user is already signed in
 - [STY-113](STY-113-editor-members-and-invitations-management.md#open-questions) —

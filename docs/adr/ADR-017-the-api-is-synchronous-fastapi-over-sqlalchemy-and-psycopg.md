@@ -373,8 +373,9 @@ job; refining _Operation_ and _Errors_, the rest of both stands.
 ### STY-128 amendments
 
 From the owner's grilling of `STY-128` (2026-12-04, grilling R1 #9a–#10a and R2 #4a, #6a,
-after consulting Opus); refining _Errors_, _The contract with the editor_ and `ADR-015`
-_History_ ("returns the first result"):
+after consulting Opus, with `ADR-019` replay visibility from Round 1 security review);
+refining _Errors_, _The contract with the editor_ and `ADR-015` _History_ ("returns the
+first result"):
 
 - **`Idempotency-Key` header, client `UUID7` keys and replay responses**: state-changing
   routes that open an `ADR-015` change set require an `Idempotency-Key` header validated as
@@ -385,7 +386,8 @@ _History_ ("returns the first result"):
   `201 Created` (`RoadmapResponse`, with no `Location` header) on both initial creation and
   an exact replay (reading the roadmap's current `(tenant_id, id)` row, subject to
   `ADR-019`'s retired-roadmap visibility check so a retired row returns `404` when the
-  caller holds neither `roadmaps:edit-any` nor an active lead assignment).
+  caller holds neither `roadmaps:edit-any` nor an active lead assignment while holding
+  `roadmaps:edit`).
 - **`409` conflict mapping via `diag.constraint_name` and SQLSTATE `23505`**:
   unique/idempotency violations (`23505`) are classified by `psycopg` `diag.constraint_name`
   (never by exception text), mapping `uq_roadmaps_tenant_id_slug` to

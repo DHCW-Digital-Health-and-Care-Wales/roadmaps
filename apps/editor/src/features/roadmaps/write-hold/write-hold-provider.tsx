@@ -30,8 +30,7 @@ import { SignInAgainLink } from "@/features/auth/components/sign-in-again-link"
 import { useAuth } from "@/features/auth/use-auth"
 import { toAppError } from "@/lib/errors"
 
-import { useRoadmapRepository } from "../roadmap-repository-context"
-import { useRoadmapKeys } from "../roadmap-scope"
+import { useRoadmapRepositoryFor } from "../roadmap-repository-context"
 import { readNow } from "./read-back"
 import { WriteHoldContext } from "./write-hold-context"
 import type { WriteHold, WriteHoldStore } from "./write-hold-store"
@@ -77,12 +76,9 @@ interface WriteHoldContentProps {
 function WriteHoldContent({ held, store }: WriteHoldContentProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  // Above the router, and so above `RoadmapScopeContext`: Sheets mode's repository and
-  // keys, and in API mode no repository, as the API serves no writes yet. A write the API
-  // serves needs the hold to carry its tenant, for that tenant's repository and keys
-  // (STY-109 and STY-117, Contract for dependents).
-  const repository = useRoadmapRepository()
-  const keys = useRoadmapKeys()
+  // Above the router, and so above `RoadmapScopeContext`: each read held names its
+  // tenant, whose repository and keys it reads through (STY-129 S3).
+  const repositoryFor = useRoadmapRepositoryFor()
   const { mode, state, connect } = useAuth()
   const actionRef = useRef<HTMLButtonElement>(null)
   // API mode's Sign in again, once the session has ended (STY-109 D12), keeps focus as
@@ -113,7 +109,7 @@ function WriteHoldContent({ held, store }: WriteHoldContentProps) {
       for (;;) {
         const current = store.getSnapshot()
         if (!current) return
-        if (!(await readNow(queryClient, repository, keys, current.reads))) {
+        if (!(await readNow(queryClient, repositoryFor, current.reads))) {
           store.setRefresh({ status: "idle" })
           return
         }

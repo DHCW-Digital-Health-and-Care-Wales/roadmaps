@@ -44,16 +44,23 @@ export function roadmapKeysFor(tenantSlug: string | null) {
 export type RoadmapKeys = ReturnType<typeof roadmapKeysFor>
 
 /**
- * The part of a roadmap query key after its scope: `["roadmaps", ...]` for a Sheets key,
- * or after the tenant's `"tenant", <slug>` pair for an API one. `undefined` for a key
- * that is not a roadmap's. A tenant's key never has `"roadmaps"` where its tenant pair
- * would start, so the two shapes can't be confused.
+ * A roadmap query key's scope, its tenant (`null`: a Sheets key), and the part after
+ * it: `["roadmaps", ...]`. `undefined` for a key that is not a roadmap's. A tenant's key
+ * never has `"roadmaps"` where its tenant pair would start, so the two shapes can't be
+ * confused.
  */
-export function roadmapKeyTail(key: QueryKey): QueryKey | undefined {
+export function roadmapKeyScope(
+  key: QueryKey,
+): { tenantSlug: string | null; tail: QueryKey } | undefined {
   if (!isPrefixOf(authScopedQueryKey, key)) return undefined
   let rest = key.slice(authScopedQueryKey.length)
-  if (rest[0] === "tenant") rest = rest.slice(2)
-  return rest[0] === "roadmaps" ? rest : undefined
+  let tenantSlug: string | null = null
+  if (rest[0] === "tenant") {
+    if (typeof rest[1] !== "string") return undefined
+    tenantSlug = rest[1]
+    rest = rest.slice(2)
+  }
+  return rest[0] === "roadmaps" ? { tenantSlug, tail: rest } : undefined
 }
 
 function isPrefixOf(prefix: QueryKey, key: QueryKey): boolean {
@@ -135,22 +142,17 @@ export function organisationListQueryOptions(
 }
 
 /**
- * A roadmap's items as cached under whichever scope they were read under (Sheets or a
- * tenant), the first held: a roadmap's items are read under one scope at a time.
+ * A roadmap's items as cached under `tenantSlug` (`null`: Sheets mode), if they are read:
+ * another tenant's roadmap of the same id is another roadmap (STY-129 S3).
  */
 export function cachedRoadmapItems(
   queryClient: QueryClient,
+  tenantSlug: string | null,
   roadmapId: string,
 ): readonly RoadmapItem[] | undefined {
-  const cached = queryClient.getQueriesData<readonly RoadmapItem[]>({
-    predicate: ({ queryKey }) => isItemsOf(queryKey, roadmapId),
-  })
-  return cached.find(([, items]) => items !== undefined)?.[1]
-}
-
-function isItemsOf(key: QueryKey, roadmapId: string): boolean {
-  const tail = roadmapKeyTail(key)
-  return tail !== undefined && isKey(tail, ["roadmaps", "items", roadmapId])
+  return queryClient.getQueryData<readonly RoadmapItem[]>(
+    roadmapKeysFor(tenantSlug).items(roadmapId),
+  )
 }
 
 /** Whether two query keys are the same, part by part. */

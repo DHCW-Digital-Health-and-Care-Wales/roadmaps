@@ -70,7 +70,7 @@ API routes, services and repositories for listing active families and categories
 
 ## Out of scope
 
-- Editor `ApiRoadmapRepository` wiring (`listFamilies`, `listCategories`, `addRoadmap`), store tenant scoping, `roadmaps:create` button gating and full-stack E2E ([STY-129](../../EPC-027-editor-roadmap-editing-on-the-api/STY-129-editor-api-add-roadmap-wiring-store-scoping-and-e2e.md)).
+- Editor `ApiRoadmapRepository` wiring (`listFamilies`, `listCategories`, `addRoadmap`), store tenant scoping, `roadmaps:create` button gating and full-stack E2E ([STY-129](../EPC-027-editor-roadmap-editing-on-the-api/STY-129-editor-api-add-roadmap-wiring-store-scoping-and-e2e.md)).
 - List write endpoints (`POST`/`PATCH` families, categories, tags, organisations), single-roadmap detail/items `GET`, scratch/draft/publish and co-lead assignment endpoints (later `EPC-026` stories).
 
 ## Delivery

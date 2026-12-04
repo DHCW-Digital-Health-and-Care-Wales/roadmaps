@@ -4,29 +4,59 @@ import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 
 import { createWriteHoldStore } from "../write-hold/write-hold-store"
-import { createHeldState, type DiscardReason } from "./held-state"
+import { createHeldState } from "./held-state"
 import { editRoadmap } from "./pending-changes"
-import { createPendingChangesStore } from "./pending-changes-store"
+import { createPendingChangesRegistry } from "./pending-changes-registry"
 
 const roadmap = createTestRoadmap("producta", "Product A")
 
+/** A tab holding DHCW, with changes or not, and Cwm Aur, with a change and a hold of its own. */
 function setup({ changed = false }: { changed?: boolean } = {}) {
-  const pendingChanges = createPendingChangesStore()
+  const pendingChanges = createPendingChangesRegistry()
   const writeHold = createWriteHoldStore()
   const forgetTenantData = vi.fn<(tenantSlug: string) => void>()
-  if (changed) {
-    pendingChanges.update("producta", () =>
+  const change = (tenantSlug: string) => {
+    const store = pendingChanges.storeFor(tenantSlug)
+    store.update("producta", () =>
       editRoadmap(NO_CHANGES, roadmap, { title: "Product A2" }),
     )
-    pendingChanges.showNotice("producta", {
+    store.showNotice("producta", {
       action: "publish",
       kind: "failed",
       error: "network",
     })
   }
+  if (changed) change("dhcw")
+  change("cwm-aur")
   const held = createHeldState({ pendingChanges, writeHold, forgetTenantData })
   held.holdTenant("dhcw")
-  return { held, pendingChanges, writeHold, forgetTenantData }
+  held.holdTenant("cwm-aur")
+  const holds = {
+    dhcw: writeHold.hold({
+      write: "publish",
+      landed: true,
+      tenantSlug: "dhcw",
+      reads: ["roadmaps"],
+    }),
+    cwmAur: writeHold.hold({
+      write: "added",
+      landed: false,
+      tenantSlug: "cwm-aur",
+      reads: ["roadmaps"],
+    }),
+  }
+  return { held, pendingChanges, writeHold, forgetTenantData, holds }
+}
+
+/** Whether `promise` has settled, once pending callbacks have run. */
+async function hasSettled(promise: Promise<void>): Promise<boolean> {
+  let done = false
+  void promise.then(() => {
+    done = true
+  })
+  await Promise.resolve()
+  await Promise.resolve()
+  return done
 }
 
 describe("createHeldState (STY-109 D10, D14, D17)", () => {
@@ -34,48 +64,83 @@ describe("createHeldState (STY-109 D10, D14, D17)", () => {
     const { held } = setup()
     held.holdTenant("other")
 
-    expect([...held.getSnapshot().tenants]).toEqual(["dhcw", "other"])
+    expect([...held.getSnapshot().tenants]).toEqual([
+      "dhcw",
+      "cwm-aur",
+      "other",
+    ])
   })
 
-  it.each<[DiscardReason, boolean]>([
+  it.each<["sign-out" | "person-mismatch", boolean]>([
     ["sign-out", false],
     ["person-mismatch", false],
     ["sign-out", true],
     ["person-mismatch", true],
-    ["tenant-removed", true],
   ])(
-    "lets go of pending changes, their notices and any write hold on %s (changes held: %s)",
+    "lets go of every tenant's pending changes, their notices and the write hold on %s (DHCW changed: %s)",
     async (reason, changed) => {
-      const { held, pendingChanges, writeHold } = setup({ changed })
-      const holding = writeHold.hold({
-        write: "publish",
-        landed: true,
-        reads: ["roadmaps"],
-      })
+      const { held, pendingChanges, writeHold, holds } = setup({ changed })
 
-      held.discard(reason, "dhcw")
+      held.discard(reason)
 
-      expect(pendingChanges.getSnapshot().changes.size).toBe(0)
-      expect(pendingChanges.getSnapshot().notices.size).toBe(0)
+      expect(pendingChanges.changedRoadmapCount()).toBe(0)
+      for (const tenantSlug of ["dhcw", "cwm-aur"]) {
+        expect(
+          pendingChanges.storeFor(tenantSlug).getSnapshot().notices.size,
+        ).toBe(0)
+      }
       expect(writeHold.getSnapshot()).toBeNull()
-      await expect(holding).resolves.toBeUndefined()
+      await expect(holds.dhcw).resolves.toBeUndefined()
+      await expect(holds.cwmAur).resolves.toBeUndefined()
     },
   )
 
-  it.each<[DiscardReason, boolean]>([
-    ["person-mismatch", true],
-    ["person-mismatch", false],
-    ["tenant-removed", true],
-    ["tenant-removed", false],
-  ])(
-    "says whether changes went, for %s (changes held: %s)",
-    (reason, changed) => {
-      const { held } = setup({ changed })
+  it("lets go of a removed tenant's pending changes, notices, held writes and data alone (STY-129 S3)", async () => {
+    const { held, pendingChanges, writeHold, forgetTenantData, holds } = setup({
+      changed: true,
+    })
 
-      held.discard(reason, "dhcw")
+    held.discard("tenant-removed", "dhcw")
+
+    const dhcw = pendingChanges.storeFor("dhcw").getSnapshot()
+    expect(dhcw.changes.size).toBe(0)
+    expect(dhcw.notices.size).toBe(0)
+    const cwmAur = pendingChanges.storeFor("cwm-aur").getSnapshot()
+    expect(cwmAur.changes.size).toBe(1)
+    expect(cwmAur.notices.size).toBe(1)
+    expect(await hasSettled(holds.dhcw)).toBe(true)
+    expect(await hasSettled(holds.cwmAur)).toBe(false)
+    expect(writeHold.getSnapshot()?.reads).toEqual([
+      { tenantSlug: "cwm-aur", read: "roadmaps" },
+    ])
+    expect(forgetTenantData).toHaveBeenCalledExactlyOnceWith("dhcw")
+  })
+
+  it.each([true, false])(
+    "says whether any tenant's changes went on person-mismatch (DHCW changed: %s)",
+    (changed) => {
+      const { held, pendingChanges } = setup({ changed })
+      if (!changed) pendingChanges.storeFor("cwm-aur").discardAll()
+
+      held.discard("person-mismatch")
 
       expect(held.getSnapshot().notice).toEqual({
-        reason,
+        reason: "person-mismatch",
+        changesDiscarded: changed,
+      })
+    },
+  )
+
+  it.each([true, false])(
+    "says whether the removed tenant's own changes went (changed: %s)",
+    (changed) => {
+      // Cwm Aur's change stays, and so says nothing here.
+      const { held } = setup({ changed })
+
+      held.discard("tenant-removed", "dhcw")
+
+      expect(held.getSnapshot().notice).toEqual({
+        reason: "tenant-removed",
         changesDiscarded: changed,
       })
     },
@@ -97,14 +162,12 @@ describe("createHeldState (STY-109 D10, D14, D17)", () => {
     expect(held.getSnapshot().tenants.size).toBe(0)
   })
 
-  it("forgets the removed tenant and its data alone", () => {
-    const { held, forgetTenantData } = setup()
-    held.holdTenant("other")
+  it("forgets the removed tenant alone", () => {
+    const { held } = setup()
 
     held.discard("tenant-removed", "dhcw")
 
-    expect([...held.getSnapshot().tenants]).toEqual(["other"])
-    expect(forgetTenantData).toHaveBeenCalledExactlyOnceWith("dhcw")
+    expect([...held.getSnapshot().tenants]).toEqual(["cwm-aur"])
   })
 
   it("keeps a notice until it is dismissed, or the next sign-out", () => {

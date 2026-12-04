@@ -1,9 +1,10 @@
 import { PlusIcon } from "lucide-react"
-import { useRef, useState, type Ref } from "react"
+import { use, useRef, useState, type Ref } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
 import { useSessionAction } from "@/features/auth/session-action"
+import { useTenantPermission } from "@/features/auth/use-tenant-permission"
 
 import { RefreshButton } from "../components/refresh-button"
 import { RoadmapGroups } from "../components/roadmap-groups"
@@ -15,6 +16,7 @@ import { JOIN_READ } from "../hooks/roadmap-queries"
 import { useOpenAddedRoadmap } from "../hooks/use-added-roadmap"
 import { useRoadmaps } from "../hooks/use-roadmaps"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
+import { RoadmapScopeContext } from "../roadmap-scope"
 
 const TITLE_ID = "roadmaps-title"
 
@@ -24,11 +26,17 @@ const TITLE_ID = "roadmaps-title"
  * has loaded; it opens the roadmap dialog and then the roadmap it added, STY-041) and
  * Refresh on one row (STY-058). While expired, roadmaps loaded earlier
  * stay visible under a Reconnect prompt and nothing refetches until the user reconnects;
- * Refresh and "Add a roadmap" ask to reconnect first, then carry on (STY-057).
+ * Refresh and "Add a roadmap" ask to reconnect first, then carry on (STY-057). In API
+ * mode, "Add a roadmap" is offered only to a member whose role may create roadmaps
+ * (STY-129 S4); the API refuses anyone else's write.
  */
 export function RoadmapsPage() {
   const { t } = useTranslation()
   const { data: roadmaps, error, isFetching, refetch } = useRoadmaps()
+  const mayAdd = useTenantPermission(
+    use(RoadmapScopeContext),
+    "roadmaps:create",
+  )
   const [adding, setAdding] = useState(false)
   // The "Add a roadmap" button clicked, of the two an empty list shows: where focus
   // returns as the dialog closes (DEF-008). The one beside Refresh stands in for the
@@ -57,7 +65,8 @@ export function RoadmapsPage() {
     setAdding(true)
   })
   const addButton = (ref?: Ref<HTMLButtonElement>) =>
-    roadmaps && (
+    roadmaps &&
+    mayAdd && (
       <Button
         ref={ref}
         onClick={(event) => {
@@ -123,6 +132,8 @@ export function RoadmapsPage() {
           <RoadmapGridSkeleton />
         )}
       </div>
+      {/* Only the buttons are gated: a form already open stays, with what was typed,
+          though a session check finds the role lost roadmaps:create (STY-129 S4). */}
       {roadmaps && (
         <RoadmapDialog
           open={adding}

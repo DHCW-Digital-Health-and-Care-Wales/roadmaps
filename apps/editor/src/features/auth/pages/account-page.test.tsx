@@ -233,9 +233,11 @@ describe("signing out everywhere (STY-109 D10)", () => {
         for (const id of changed) {
           const roadmap = roadmaps.find((each) => each.id === id)
           if (!roadmap) throw new Error(`No roadmap ${id}`)
-          heldState.pendingChanges.update(id, () =>
-            editRoadmap(NO_CHANGES, roadmap, { title: `${id} edited` }),
-          )
+          heldState.pendingChanges
+            .storeFor("dhcw")
+            .update(id, () =>
+              editRoadmap(NO_CHANGES, roadmap, { title: `${id} edited` }),
+            )
         }
       })
 

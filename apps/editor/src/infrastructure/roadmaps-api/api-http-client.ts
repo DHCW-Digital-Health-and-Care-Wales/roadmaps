@@ -10,6 +10,9 @@ const API_PATH = "/api/v1"
 /** The header carrying the person the editor believes is signed in (ADR-018, STY-105 D5). */
 const PERSON_HEADER = "X-Roadmaps-Person-Id"
 
+/** The header naming one write however often it is sent (ADR-017, STY-128). */
+const IDEMPOTENCY_HEADER = "Idempotency-Key"
+
 /**
  * `public` for a call made before anyone is signed in (starting a sign-in), which asserts
  * no person and is no activity; `signed-in` for every other.
@@ -31,6 +34,8 @@ interface ApiRequestOptions {
 export interface ApiPostOptions extends ApiRequestOptions {
   /** Sent as JSON. A bodyless POST sends no `Content-Type` (D14). */
   body?: unknown
+  /** A write's key, a UUID new to each write the API is to apply once (STY-129). */
+  idempotencyKey?: string | undefined
 }
 
 export interface ApiHttpClientOptions {
@@ -76,6 +81,7 @@ export function createApiHttpClient({
       activity = access === "signed-in",
       signal,
       body,
+      idempotencyKey,
     }: ApiPostOptions,
   ): Promise<T> {
     const headers = new Headers({ Accept: "application/json" })
@@ -84,6 +90,9 @@ export function createApiHttpClient({
       if (person !== null) headers.set(PERSON_HEADER, person)
     }
     if (body !== undefined) headers.set("Content-Type", "application/json")
+    if (idempotencyKey !== undefined) {
+      headers.set(IDEMPOTENCY_HEADER, idempotencyKey)
+    }
 
     const url = new URL(API_PATH + path, window.location.origin)
     // A path names one route: no `..` or `.` segment, empty segment, backslash, query or

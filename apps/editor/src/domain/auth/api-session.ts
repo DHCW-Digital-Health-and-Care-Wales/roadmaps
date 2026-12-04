@@ -7,7 +7,7 @@ export type IdentityProvider = "google" | "entra" | "local_mock"
 export type SignInProvider = Exclude<IdentityProvider, "entra">
 
 /** What a role lets a member do in a tenant (ADR-019). */
-type Permission =
+export type Permission =
   | "roadmaps:create"
   | "roadmaps:edit"
   | "roadmaps:edit-any"

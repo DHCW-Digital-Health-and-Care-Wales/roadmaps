@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button"
 import type { ApiSession, TenantMembership } from "@/domain/auth/api-session"
 import { heldApiSessionOf } from "@/domain/auth/auth-client"
 import { ContentText } from "@/features/roadmaps/components/content-text"
-import { usePendingChanges } from "@/features/roadmaps/editing/pending-changes-context"
+import { useChangedRoadmapCountInTab } from "@/features/roadmaps/editing/pending-changes-context"
 import {
   useWorkspaceLinks,
   useWorkspaceTenant,
@@ -242,7 +242,8 @@ function SignOutEverywhereQuestion({
 }: SignOutEverywhereQuestionProps) {
   const { t } = useTranslation()
   const { signOutAll } = useApiAuth()
-  const count = usePendingChanges().changes.size
+  // Every tenant's, as signing out discards them all (STY-129 S3).
+  const count = useChangedRoadmapCountInTab()
   return (
     <AlertDialog
       open={open}

@@ -25,6 +25,14 @@ import { useRoadmapChoices } from "../editing/use-roadmap-choices"
 import { AddRoadmapFailed } from "./add-roadmap-failed"
 import { type RefusableField, useNewRoadmapForm } from "./use-new-roadmap-form"
 
+/**
+ * The longest product name and product lead a roadmap takes, in either data source, as
+ * the API's (STY-129 D5), so a longer one can't be typed. The short name has none: its
+ * own check says how long it may be.
+ */
+const TITLE_MAX_LENGTH = 300
+const PRODUCT_LEAD_MAX_LENGTH = 200
+
 export interface AddRoadmapFormProps {
   /** The id of the heading naming the form. */
   labelledBy: string
@@ -103,6 +111,7 @@ export function AddRoadmapForm({
               ref={controlRef("title")}
               value={values.title}
               required
+              maxLength={TITLE_MAX_LENGTH}
               autoComplete="off"
               // What is being added stays what the form shows.
               readOnly={busy}
@@ -179,6 +188,7 @@ export function AddRoadmapForm({
           {(control) => (
             <Input
               value={values.productLead}
+              maxLength={PRODUCT_LEAD_MAX_LENGTH}
               autoComplete="off"
               readOnly={busy}
               {...control}

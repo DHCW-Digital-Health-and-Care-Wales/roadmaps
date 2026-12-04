@@ -161,7 +161,7 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
 
   /** Something the tab holds for its session: a pending change and a write hold. */
   function holdWork({ heldState }: AppServices) {
-    heldState.pendingChanges.update("producta", () =>
+    heldState.pendingChanges.storeFor("dhcw").update("producta", () =>
       editRoadmap(NO_CHANGES, createTestRoadmap("producta", "Product A"), {
         title: "Product A2",
       }),
@@ -169,12 +169,13 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     void heldState.writeHold.hold({
       write: "publish",
       landed: true,
+      tenantSlug: "dhcw",
       reads: ["roadmaps"],
     })
   }
 
   function expectLetGo({ heldState }: AppServices) {
-    expect(heldState.pendingChanges.getSnapshot().changes.size).toBe(0)
+    expect(heldState.pendingChanges.changedRoadmapCount()).toBe(0)
     expect(heldState.writeHold.getSnapshot()).toBeNull()
   }
 

@@ -103,6 +103,20 @@ describe("createApiHttpClient: requests (S3)", () => {
     expect(personId).not.toHaveBeenCalled()
   })
 
+  it("sends a write's idempotency key only when given one (STY-129 S1)", async () => {
+    const requests = recordThings()
+    const { client } = clientWith()
+    const key = "0d9b2c11-5f3e-4a7d-8b21-7e6f5a4c3b20"
+
+    await client.post("/things", zThing, { idempotencyKey: key })
+    await client.post("/things", zThing)
+
+    const [keyed, unkeyed] = requests
+    expect(keyed?.headers.get("Idempotency-Key")).toBe(key)
+    expect(keyed?.headers.get(PERSON_HEADER)).toBe(PERSON_ID)
+    expect(unkeyed?.headers.has("Idempotency-Key")).toBe(false)
+  })
+
   it("sends no person header while no person is known", async () => {
     const requests = recordThings()
     const { client } = clientWith({ personId: () => null })

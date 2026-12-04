@@ -64,7 +64,7 @@ variable "max_instances" {
 }
 
 variable "probe_host" {
-  description = "The Host header the startup and readiness probes send to /ready: one of the API's allowed hosts (STY-118 D2)."
+  description = "The Host header the startup probe sends to /ready, the one HTTP probe: one of the API's allowed hosts (STY-118 D2)."
   type        = string
 }
 

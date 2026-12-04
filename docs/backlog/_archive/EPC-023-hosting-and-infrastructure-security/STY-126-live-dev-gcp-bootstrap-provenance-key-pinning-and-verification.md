@@ -465,7 +465,8 @@ governance record.
   standing check. Each row now cites `dev`'s live proof; the story that delivers the rest
   promotes it, as archived `STY-102` sets for every row.
 - **The runbook's last `policy-check` response, scaling `dev` to zero, was not run**
-  (agent, reported to the owner; D14 did not cover it): every other step in it was.
+  (agent, reported to the owner): it takes `dev` out of service, a hand change D14 did not
+  cover. Every other step in it was run.
 
 ### Contract for dependents
 

@@ -179,11 +179,11 @@ Desktop without it enabled, and fail first when it is missing.
 command gives `0.0.0.0`) and `--port` (else Cloud Run's `PORT`, else `8080`), as one h11
 worker without WebSockets that drains for 8 s after `SIGTERM`. Cloud Run's `httpGet`
 startup probe must name a host in `ROADMAPS_ALLOWED_HOSTS`, since the probe's own `Host`
-is refused: `httpHeaders: [{ name: "Host", value: "<allowed host>" }]` on `/health`. Cloud
-Run honours that header on the startup probe (verified in `dev`, `STY-126`); were that to
-change, use a TCP startup probe on the port instead. Its readiness probe takes no header
-of ours, so `/ready` has no HTTP readiness probe. Never widen `ROADMAPS_ALLOWED_HOSTS` or
-add a wildcard for a probe (STY-118 D2).
+is refused: `httpHeaders: [{ name: "Host", value: "<allowed host>" }]` on `/ready`, as
+`infra/` probes it. Cloud Run honours that header on the startup probe (verified in `dev`,
+`STY-126`); were that to change, use a TCP startup probe on the port instead. Its
+readiness probe takes no header of ours, so there is no HTTP readiness probe. Never widen
+`ROADMAPS_ALLOWED_HOSTS` or add a wildcard for a probe (STY-118 D2).
 
 ## Hosted `dev`
 

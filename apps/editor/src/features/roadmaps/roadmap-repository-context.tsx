@@ -43,7 +43,7 @@ export function useRoadmapRepositoryFor(): RoadmapRepositoryFor {
   const repositoryFor = use(RoadmapRepositoryContext)
   if (!repositoryFor) {
     throw new Error(
-      "useRoadmapRepository must be used within a RoadmapRepositoryProvider",
+      "useRoadmapRepositoryFor must be used within a RoadmapRepositoryProvider",
     )
   }
   return repositoryFor

@@ -16,13 +16,6 @@ import {
   SHORT_NAME_MAX_LENGTH,
   shortNameAddress,
 } from "@/domain/roadmap/short-name"
-
-/**
- * The longest product name and product lead the API takes (STY-128), so a longer one
- * can't be typed. The short name has none: its own check says how long it may be.
- */
-const TITLE_MAX_LENGTH = 300
-const PRODUCT_LEAD_MAX_LENGTH = 200
 import { useSessionAction } from "@/features/auth/session-action"
 
 import { FormField } from "../components/form-field"
@@ -31,6 +24,14 @@ import { FixedField } from "../editing/fixed-field"
 import { useRoadmapChoices } from "../editing/use-roadmap-choices"
 import { AddRoadmapFailed } from "./add-roadmap-failed"
 import { type RefusableField, useNewRoadmapForm } from "./use-new-roadmap-form"
+
+/**
+ * The longest product name and product lead a roadmap takes, in either data source, as
+ * the API's (STY-129 D5), so a longer one can't be typed. The short name has none: its
+ * own check says how long it may be.
+ */
+const TITLE_MAX_LENGTH = 300
+const PRODUCT_LEAD_MAX_LENGTH = 200
 
 export interface AddRoadmapFormProps {
   /** The id of the heading naming the form. */

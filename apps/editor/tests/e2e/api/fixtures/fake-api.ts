@@ -381,6 +381,20 @@ export class FakeApi {
     request: Request,
     tenantSlug: string,
   ): Promise<void> {
+    // In the API's order: the session and person, the tenant, the role, then the body.
+    if (!(await this.assertsSignedInPerson(route, request))) return
+    const membership = this.signedIn
+      ? this.membershipOf(this.signedIn, tenantSlug)
+      : undefined
+    if (!membership) {
+      this.violations.push(
+        `a roadmap added to a tenant not held: ${tenantSlug}`,
+      )
+      return refuse(route, 404, "request.not_found")
+    }
+    if (!membership.permissions.includes("roadmaps:create")) {
+      return refuse(route, 403, "authz.forbidden")
+    }
     const body = zCreateRoadmapRequest.safeParse(request.postDataJSON())
     const key = await request.headerValue("idempotency-key")
     if (!body.success || key === null || !UUID.test(key)) {
@@ -390,13 +404,6 @@ export class FakeApi {
     if (!UUID7.test(body.data.id)) {
       this.violations.push(`a roadmap id that is no UUIDv7: ${body.data.id}`)
       return refuse(route, 422, "request.invalid")
-    }
-    if (!(await this.assertsSignedInPerson(route, request))) return
-    const membership = this.signedIn
-      ? this.membershipOf(this.signedIn, tenantSlug)
-      : undefined
-    if (!membership?.permissions.includes("roadmaps:create")) {
-      return refuse(route, 403, "authz.forbidden")
     }
     const roadmaps = this.roadmaps.get(tenantSlug) ?? []
     const { id, shortName, title, familyId, categoryId, productLead } =

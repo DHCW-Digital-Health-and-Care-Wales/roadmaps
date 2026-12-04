@@ -124,6 +124,25 @@ Editor API HTTP client (`Idempotency-Key` header option) and `ApiRoadmapReposito
   emptied, as a sign-out empties every tenant's; its store stays in the registry, empty,
   so a component still holding it never follows a stale one. Its `removed` set is kept,
   as a sign-out keeps it.
+- **The repository contract** (agent): `ApiRoadmapRepository` runs no part of
+  `describeRoadmapRepositoryContract`. The contract's new-roadmap cases need an adapter
+  whose writes its own reads return, and its other methods still reject with
+  `not-implemented`; the adapter's MSW tests hold S1's outcomes instead, as `STY-117`'s
+  hold `listRoadmaps`. The first story that serves the API's whole roadmap surface runs
+  the contract against it.
+- **An add's tenant** (agent, from review): `useAddRoadmap` binds the keys, read-back and
+  hold of the scope a write is made in when it starts (`onMutate`), as TanStack Query
+  hands a pending mutation the newest options; an answer that comes once the tab is on
+  another tenant patches, reads and holds the tenant it was made in.
+- **An open form outlives the permission** (agent, from review): only the two "Add a
+  roadmap" buttons are gated on `roadmaps:create`; a form already open when a session
+  check finds the role lost it stays, with what was typed, and the write's `forbidden`
+  says so, as S4 asks.
+- **Gating while expired** (agent, from review): `use-tenant-permission.test.tsx` holds
+  the `connected` and `expired` cases, as the lowest seam holding them all; the page test
+  wires the hook to both buttons once per role, not again per status.
+- **`maxLength` in both data sources** (agent, D5): the product name's 300 and the
+  product lead's 200 bound the form in Sheets mode too, where nothing bounded them.
 - **API mode's faked suite** (agent): `FakeApi` serves `GET /families`, `GET /categories`
   and `POST /roadmaps` and the full Product Lead permissions, so the faked suite and
   screenshot captures reach the dialog; it gains no spec, as the full-stack spec holds
@@ -168,9 +187,10 @@ Editor API HTTP client (`Idempotency-Key` header option) and `ApiRoadmapReposito
   buttons and the dialog on `roadmaps:create`; `RoadmapDetailPage` and `FamiliesPage`
   are ungated.
 - `FakeApi` lists `families` and `categories` per tenant (DHCW's by default) and creates
-  a roadmap for a member with `roadmaps:create`, refusing a taken slug and an unlisted
-  choice with the API's `409` codes, and recording a body, key or id outside the
-  contract as a violation.
+  a roadmap for a member with `roadmaps:create`, refusing in the API's order (`401`,
+  person mismatch `409`, `404` for a tenant not held, `403`, then the body's `422`), a
+  taken slug and an unlisted choice with the API's `409` codes, and recording a body,
+  key, id or tenant outside the contract as a violation.
 - The full-stack suite's `CARYS` (Carys Lewis, Cwm Aur's Product Lead) writes in Cwm Aur
   under a short name new to each attempt; no other spec reads Cwm Aur's roadmaps. `HUW`
   (Huw Thomas) is DHCW's Viewer.
@@ -181,5 +201,5 @@ Editor API HTTP client (`Idempotency-Key` header option) and `ApiRoadmapReposito
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S1       | `apps/editor/src/infrastructure/roadmaps-api/api-roadmap-repository.test.ts` (`listFamilies and listCategories`: mapping, order, colour left out, none, refusal, contract and network failures, cancellation; `addRoadmap`: the body, UUIDv7 id, key and person header, a new id and key per call, `added` as answered, `short-name-taken`, `choice-not-listed` per field set, unusable params, 403, 500, a key conflict and an answer outside the contract each sent once, unchecked input and a pre-aborted signal sending nothing, cancellation after sending; the four lost-answer branches, each re-reading once and never sending again; the 7 stubs); `api-http-client.test.ts` (`Idempotency-Key`); `uuid7.test.ts` (time, version and variant bits); `apps/editor/src/domain/roadmap/new-roadmap.test.ts` (`settleLostNewRoadmap`, the short name checked rather than an id) |
 | S2       | `apps/editor/src/features/roadmaps/pages/roadmaps-page-adding.test.tsx` (`adding a roadmap in API mode`: the `maxLength` bounds, the short name's none, the new roadmap's page under `/dhcw/roadmaps/community-nursing` with its notice); the dialog's other rules, refusals, failures, holds and Welsh by the same file's STY-041 tests over the shared form; `apps/editor/tests/e2e/full-stack/adding-a-roadmap.spec.ts` (live Cwm Aur family and category, the page, notice, facts, "Not available yet" items, navigation link and group; the retired slug refused at the short name); `not-available.spec.ts` (the families page)                                                                                                                                                                                                                                                 |
-| S3       | `pending-changes-registry.test.ts`; `write-hold-store.test.ts`; `held-state.test.ts` (every tenant on sign-out and `person-mismatch`, the removed tenant alone); `roadmap-queries.test.ts` (`cachedRoadmapItems`, `roadmapKeyScope`); `sign-out-question.test.tsx` (every tenant counted, the open workspace's roadmaps linked); `apps/editor/src/app/api-routing.test.tsx` (a removed tenant's changes alone let go, another tenant's list leaving a tenant's changes); `roadmaps-page-adding.test.tsx` (a lost add held, and its Refresh reading the tenant's roadmaps); the Sheets-mode hold, disconnect and pending-edit suites unchanged and green                                                                                                                                                                                                                               |
-| S4       | `apps/editor/src/features/auth/use-tenant-permission.test.tsx`; `roadmaps-page-adding.test.tsx` (both buttons for a member with `roadmaps:create`, with roadmaps and none, connected and expired; neither for one without; `forbidden` from the write said in the footer, keeping what was typed); `adding-a-roadmap.spec.ts` (Huw Thomas offered no "Add a roadmap"); `pnpm editor:test:e2e:full-stack` 7 passed with `not-available.spec.ts` and `seeded-roadmaps.spec.ts` in parallel                                                                                                                                                                                                                                                                                                                                                                                              |
+| S3       | `pending-changes-registry.test.ts`; `write-hold-store.test.ts`; `held-state.test.ts` (every tenant on sign-out and `person-mismatch`, the removed tenant alone); `roadmap-queries.test.ts` (`cachedRoadmapItems`, `roadmapKeyScope`); `sign-out-question.test.tsx` (every tenant counted, the open workspace's roadmaps linked); `apps/editor/src/app/api-routing.test.tsx` (a removed tenant's changes alone let go, another tenant's list leaving a tenant's changes); `roadmaps-page-adding.test.tsx` (a lost add held, and its Refresh reading the tenant's roadmaps; an add answered once the tab is on another tenant listed, read and held in the tenant it was made in); the Sheets-mode hold, disconnect and pending-edit suites unchanged and green                                                                                                                         |
+| S4       | `apps/editor/src/features/auth/use-tenant-permission.test.tsx`; `roadmaps-page-adding.test.tsx` (both buttons for a member with `roadmaps:create`, with roadmaps and none; neither for one without; a form open when the role loses it kept, and `forbidden` from the write said in the footer, keeping what was typed); `adding-a-roadmap.spec.ts` (Huw Thomas offered no "Add a roadmap"); `pnpm editor:test:e2e:full-stack` 7 passed with `not-available.spec.ts` and `seeded-roadmaps.spec.ts` in parallel                                                                                                                                                                                                                                                                                                                                                                        |

@@ -6,9 +6,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** Its 128 bits, most significant first. */
 function bitsOf(uuid: string): string {
-  return Array.from(uuid.replaceAll("-", ""), (digit) => digit)
-    .map((digit) => parseInt(digit, 16).toString(2).padStart(4, "0"))
-    .join("")
+  return Array.from(uuid.replaceAll("-", ""), (digit) =>
+    parseInt(digit, 16).toString(2).padStart(4, "0"),
+  ).join("")
 }
 
 describe("createUuid7 (RFC 9562 §5.7, STY-129 S1)", () => {
@@ -32,7 +32,7 @@ describe("createUuid7 (RFC 9562 §5.7, STY-129 S1)", () => {
     expect(zeros).toBe("00000000-0000-7000-8000-000000000000")
   })
 
-  it("is a new one each time", () => {
+  it("draws its random bits from the platform by default, so one in the same millisecond is new", () => {
     const now = Date.now()
 
     expect(createUuid7(now)).not.toBe(createUuid7(now))

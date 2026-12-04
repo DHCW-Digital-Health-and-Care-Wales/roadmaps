@@ -1204,56 +1204,26 @@ describe("adding a roadmap in API mode (STY-129)", () => {
     return main().queryAllByRole("button", { name: "Add a roadmap" })
   }
 
-  describe("the action, for a member who may create roadmaps (S4)", () => {
-    it.each([
-      ["a listed roadmap", roadmaps, 1],
-      ["none", [], 2],
-    ])(
-      "is offered with %s, connected and expired",
-      async (_name, listed, count) => {
-        const { authClient } = await renderTenantList(
-          productLead,
-          repositoryWith({}, listed),
-        )
-        expect(await addButtons(listed)).toHaveLength(count)
+  // Connected or expired alike: `use-tenant-permission.test.tsx` holds the rule.
+  it.each([
+    ["may create roadmaps, with a listed roadmap", "productLead", roadmaps, 1],
+    ["may create roadmaps, with none", "productLead", [], 2],
+    ["may not, with a listed roadmap", "viewer", roadmaps, 0],
+    ["may not, with none", "viewer", [], 0],
+  ] as const)(
+    "offers the action as the role says, to a member who %s (S4)",
+    async (_name, role, listed, count) => {
+      await renderTenantList(
+        role === "productLead" ? productLead : viewer,
+        repositoryWith({}, listed),
+      )
 
-        act(() => {
-          authClient.setState({ status: "expired", session: productLead })
-        })
-
-        expect(
-          main().getAllByRole("button", { name: "Add a roadmap" }),
-        ).toHaveLength(count)
-      },
-    )
-  })
-
-  describe("the action, for a member who may not (S4)", () => {
-    it.each([
-      ["a listed roadmap", roadmaps],
-      ["none", []],
-    ])(
-      "is not offered with %s, connected and expired",
-      async (_name, listed) => {
-        const { authClient } = await renderTenantList(
-          viewer,
-          repositoryWith({}, listed),
-        )
-        expect(await addButtons(listed)).toEqual([])
-        expect(
-          main().getByRole("button", { name: "Refresh" }),
-        ).toBeInTheDocument()
-
-        act(() => {
-          authClient.setState({ status: "expired", session: viewer })
-        })
-
-        expect(
-          main().queryByRole("button", { name: "Add a roadmap" }),
-        ).toBeNull()
-      },
-    )
-  })
+      expect(await addButtons(listed)).toHaveLength(count)
+      expect(
+        main().getByRole("button", { name: "Refresh" }),
+      ).toBeInTheDocument()
+    },
+  )
 
   it("bounds the product name and the product lead as the API does, leaving the short name to its own check (S2)", async () => {
     const { user } = await renderTenantList(productLead)
@@ -1287,20 +1257,25 @@ describe("adding a roadmap in API mode (STY-129)", () => {
     )
   })
 
-  it("says a role that lost roadmaps:create since the page opened can't add, keeping what was typed (S4)", async () => {
-    const inMemory = repositoryWith()
+  it("keeps an open form when a session check finds the role lost roadmaps:create, and says so once the write is refused (S4)", async () => {
     const addRoadmap = vi
       .fn<RoadmapRepository["addRoadmap"]>()
       .mockRejectedValue(new AppError("forbidden"))
-    const { user } = await renderTenantList(productLead, {
-      ...inMemory,
+    const { user, authClient } = await renderTenantList(productLead, {
+      ...repositoryWith(),
       addRoadmap,
     })
     const form = await openDialog(user)
     await fillIn(user)
 
-    await submit(user)
+    act(() => {
+      authClient.setState(apiConnected(viewer))
+    })
 
+    expect(form.getByRole("textbox", { name: "Product name" })).toHaveValue(
+      "Community Nursing roadmap",
+    )
+    await submit(user)
     expect(
       within(await form.findByRole("alert")).getByText(/isn't allowed to/),
     ).toBeInTheDocument()
@@ -1333,5 +1308,101 @@ describe("adding a roadmap in API mode (STY-129)", () => {
     expect(
       await main().findByRole("link", { name: /Community Nursing roadmap/ }),
     ).toBeInTheDocument()
+  })
+
+  describe("an add answered once the tab has moved to another tenant (S3)", () => {
+    const both = createTestApiSession({
+      memberships: [
+        ...productLead.memberships,
+        ...productLead.memberships.map((held) => ({
+          ...held,
+          tenantSlug: "cwm-aur",
+        })),
+      ],
+    })
+    // Cwm Aur's roadmap at the address DHCW's new one takes.
+    const cwmAurs = createTestRoadmap("community-nursing", "Cwm Aur original")
+
+    /**
+     * Adds a roadmap in DHCW, its answer held until the tab is back on Cwm Aur's list,
+     * read before; then lets the answer, `outcome`, come.
+     */
+    async function addThenMove(
+      outcome: Awaited<ReturnType<RoadmapRepository["addRoadmap"]>>["status"],
+    ) {
+      const dhcw = repositoryWith()
+      const { held, release, released } = holdCall(
+        async (...args: Parameters<RoadmapRepository["addRoadmap"]>) => {
+          const written = await dhcw.addRoadmap(...args)
+          return outcome === "unconfirmed" ? { status: outcome } : written
+        },
+      )
+      const dhcwRepository = { ...dhcw, addRoadmap: held }
+      const cwmAur = repositoryWith({}, [cwmAurs])
+      const user = userEvent.setup()
+      const rendered = await renderWithProviders({
+        authMode: "api",
+        authState: apiConnected(both),
+        path: "/cwm-aur/",
+        repositoryFor: (tenantSlug) =>
+          tenantSlug === "cwm-aur" ? cwmAur : dhcwRepository,
+      })
+      await main().findByRole("link", { name: /Cwm Aur original/ })
+      await act(() =>
+        rendered.router.navigate({
+          to: "/$tenantSlug",
+          params: { tenantSlug: "dhcw" },
+        }),
+      )
+      await openDialog(user)
+      await fillIn(user)
+      await submit(user)
+      // The dialog stays open over Cwm Aur's list, which is cached.
+      await act(() =>
+        rendered.router.navigate({
+          to: "/$tenantSlug",
+          params: { tenantSlug: "cwm-aur" },
+        }),
+      )
+      const listRoadmaps = {
+        dhcw: vi.spyOn(dhcwRepository, "listRoadmaps"),
+        cwmAur: vi.spyOn(cwmAur, "listRoadmaps"),
+      }
+
+      await act(async () => {
+        release()
+        await released
+      })
+
+      return { ...rendered, user, listRoadmaps }
+    }
+
+    it("lists the roadmap added in the tenant it was added in, leaving the other's", async () => {
+      const { queryClient, router } = await addThenMove("added")
+
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe(
+          "/dhcw/roadmaps/community-nursing",
+        )
+      })
+      const titles = (tenantSlug: string) =>
+        queryClient
+          .getQueryData<readonly Roadmap[]>(roadmapKeysFor(tenantSlug).list())
+          ?.map(({ title }) => title.en)
+      expect(titles("cwm-aur")).toEqual(["Cwm Aur original"])
+      expect(titles("dhcw")).toContain("Community Nursing roadmap")
+    })
+
+    it("holds a lost answer for the tenant it was added in, its Refresh reading that tenant's roadmaps", async () => {
+      const { user, listRoadmaps } = await addThenMove("unconfirmed")
+
+      const hold = await expectWriteHold("The roadmap may have been added")
+      listRoadmaps.dhcw.mockClear()
+      listRoadmaps.cwmAur.mockClear()
+      await refreshHold(user, hold)
+
+      expect(listRoadmaps.dhcw).toHaveBeenCalled()
+      expect(listRoadmaps.cwmAur).not.toHaveBeenCalled()
+    })
   })
 })

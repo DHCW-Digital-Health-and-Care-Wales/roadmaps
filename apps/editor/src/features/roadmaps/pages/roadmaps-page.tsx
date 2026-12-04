@@ -28,7 +28,7 @@ const TITLE_ID = "roadmaps-title"
  * stay visible under a Reconnect prompt and nothing refetches until the user reconnects;
  * Refresh and "Add a roadmap" ask to reconnect first, then carry on (STY-057). In API
  * mode, "Add a roadmap" is offered only to a member whose role may create roadmaps
- * (STY-129 S4).
+ * (STY-129 S4); the API refuses anyone else's write.
  */
 export function RoadmapsPage() {
   const { t } = useTranslation()
@@ -132,7 +132,9 @@ export function RoadmapsPage() {
           <RoadmapGridSkeleton />
         )}
       </div>
-      {roadmaps && mayAdd && (
+      {/* Only the buttons are gated: a form already open stays, with what was typed,
+          though a session check finds the role lost roadmaps:create (STY-129 S4). */}
+      {roadmaps && (
         <RoadmapDialog
           open={adding}
           opener={opener}

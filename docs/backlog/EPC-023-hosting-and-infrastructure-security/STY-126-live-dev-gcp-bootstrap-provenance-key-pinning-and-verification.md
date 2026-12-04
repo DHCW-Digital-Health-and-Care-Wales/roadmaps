@@ -278,6 +278,14 @@ passed and recorded there (and recording any S1 token departure as "the token ch
   `build-dev-tools`' account pushing a tools image with no provenance, deleted
   afterwards. Tag immutability refuses the deletion of a tagged image, so both images
   stay (Departures).
+- **D13** (owner, 2026-12-04, delivery chat): Stage 3 measured each container's peak
+  memory on `dev`'s deployed revisions, well under `STY-119` D29's limits: `app` 96–108
+  MiB, `dev-oidc` 92–95, `ingress` 61–64, `postgres` 102–108, about 95 of them its
+  in-memory data. The peak plus 30% would put PostgreSQL's limit below its in-memory
+  volume's 256 MiB, which counts against it (`STY-119` D19) → set each limit to a floor
+  above its peak plus 30%: `app` 256 MiB, `dev-oidc` 160, `ingress` 128 and `postgres`
+  512, which holds the volume. About 1 GiB in all, where D29 set 2 GiB. Cloud Run
+  accepted the template in a validate-only update.
 
 ## Starting point
 

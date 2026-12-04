@@ -3,6 +3,9 @@
 # owns everything but the images, commands and arguments of `dev-oidc`, `app` and
 # `ingress`, which deploy-dev sets from containers.json once it has verified their
 # provenance (STY-119 D22). Until then they run the placeholder (README.md).
+# Each memory limit is the owner's floor above its container's measured peak plus 30%,
+# and PostgreSQL's also exceeds its in-memory volume's size_limit (STY-126 D13). At 0.5
+# vCPU, Cloud Run's validation accepts 128Mi to 1Gi per container.
 
 locals {
   dev_env = {
@@ -88,7 +91,7 @@ resource "google_cloud_run_v2_service" "dev" {
         startup_cpu_boost = true
         limits = {
           cpu    = "0.5"
-          memory = "768Mi"
+          memory = "512Mi"
         }
       }
 
@@ -128,7 +131,7 @@ resource "google_cloud_run_v2_service" "dev" {
         startup_cpu_boost = true
         limits = {
           cpu    = "0.5"
-          memory = "512Mi"
+          memory = "160Mi"
         }
       }
 
@@ -166,7 +169,7 @@ resource "google_cloud_run_v2_service" "dev" {
         startup_cpu_boost = true
         limits = {
           cpu    = "0.5"
-          memory = "512Mi"
+          memory = "256Mi"
         }
       }
 
@@ -210,7 +213,7 @@ resource "google_cloud_run_v2_service" "dev" {
         startup_cpu_boost = true
         limits = {
           cpu    = "0.5"
-          memory = "256Mi"
+          memory = "128Mi"
         }
       }
 

@@ -1,7 +1,7 @@
 # STY-126: Live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end deployment proof
 
-- **Status**: In progress — Stage 2: the key pinned and both images verified, but
-  `deploy-dev`'s update refused on `DEF-050`; next, the first verified deploy. Split from
+- **Status**: In progress — Stage 2 done: the key pinned, `dev` deployed from `main`
+  through the pipeline and serving, and both refusals proved; next, Stage 3. Split from
   `STY-119` by owner decision on 2026-12-02: live execution of `S2`–`S4` and `S6`,
   `D14`–`D18`, `D21`, `D27`–`D30`, `D32`; plus `STY-118` D2 probe check.
 - **Type**: Feature + Docs
@@ -273,6 +273,11 @@ passed and recorded there (and recording any S1 token departure as "the token ch
   both images, but Cloud Run refused its update: `dev-app-deployer` could not read the
   PostgreSQL image `dev` keeps. It reads the Docker Hub remote repository, delivered as
   `DEF-050` (`DEF-050` D1).
+- **D12** (owner, 2026-12-04, delivery chat): Stage 2's refusal proofs may run in `dev`
+  by hand: a manual `--sha` run of `build-prod`, and a one-off build as
+  `build-dev-tools`' account pushing a tools image with no provenance, deleted
+  afterwards. Tag immutability refuses the deletion of a tagged image, so both images
+  stay (Departures).
 
 ## Starting point
 
@@ -316,10 +321,20 @@ put `DEF-049`'s rule in it; on the next push to `main`, `policy-check` passed ag
 from Cloud KMS by its resource name, and a dry run of `deploy-dev`'s check with it, outside
 the repository, verified both images' SLSA v1.0 envelopes and the statements in them.
 
-Stage 2 so far: the key was pinned in its own PR, each reviewer re-deriving it from Cloud
-KMS or from `slsa-verifier` and Google's documentation. On the push that merged it,
-`deploy-dev` verified both images' provenance, and Cloud Run refused its update on
-`DEF-050` (D11), so `dev` stayed on the placeholder.
+Stage 2: the key was pinned in its own PR, each reviewer re-deriving it from Cloud KMS or
+from `slsa-verifier` and Google's documentation. On the push that merged it, `deploy-dev`
+verified both images' provenance, and Cloud Run refused its update on `DEF-050` (D11), so
+`dev` stayed on the placeholder. On the push that merged `DEF-050`'s fix, `deploy-dev`
+verified both images and deployed them onto `dev` from the placeholder revision, and its
+post-deploy check through IAP passed; the new revision serves all traffic. Cloud Run sent
+`app`'s startup probe's `Host` header, which `ROADMAPS_ALLOWED_HOSTS` requires, so `app`
+keeps its HTTP probe (`STY-118` D2): that half of the probe check closed here, and the
+malformed-HTTP half stays in Stage 3. Both refusals were proved (S3, D12), with
+`deploy-dev`'s own checks run outside the pipeline (Departures): on a manual `--sha` run
+of `build-prod`, its build check refused a build of no branch, and its provenance check a
+signed statement naming no ref; on a tools digest with no provenance, its image check
+refused it. `dev` still served the deployed revision afterwards (checked). The builds'
+identifiers stay out of this record (S5).
 
 ### Departures
 
@@ -359,12 +374,24 @@ KMS or from `slsa-verifier` and Google's documentation. On the push that merged 
   v1.0 envelopes verify against. Google's provenance documentation names the same key in
   its SLSA v1.0 example, and `slsa-verifier` ships the same public key as its SLSA v1.0
   global key. Where archived `STY-125` says the `europe-west2` key, read the key that signs
-  `europe-west2`'s builds, as `provenance.py`'s refusal already does. `deploy-dev` tries
+  `europe-west2`'s builds. `deploy-dev` tries
   each envelope, so while no key was pinned, each refusal named the unpinned key once per
   envelope, twice.
 - **Stage 2's first deploy needed `DEF-050`** (D11): Cloud Run reads every image in a
   service as whoever updates it, so `dev-app-deployer` reads the Docker Hub remote
   repository too, as well as its two image repositories.
+- **Stage 2's refusal proofs ran `deploy-dev`'s checks outside the pipeline** (D12):
+  images are tagged by commit, under immutable tags, and every commit with a successful
+  `infra-apply` already had its images. The manual `--sha` run therefore took a commit on
+  `main` that `build-prod` had never built, whose `infra-apply` had failed. The
+  `deploy-dev` it woke stopped before either check, with nothing to deploy, waiting on
+  that `infra-apply`; by the code, it deploys nothing until a newer `build-prod` run, the
+  next push's, supersedes it. Its build and provenance checks were then run with this
+  repository's scripts and pinned key, read only, on that build's record and its image's
+  envelopes. `deploy-dev` takes digests only from its triggers' builds, so the digest
+  with no provenance came from a one-off build run as `build-dev-tools`' account under a
+  proof tag, and its image check was run on it the same way. Immutable tags keep both
+  images; neither is a trigger's build of `main`, so `deploy-dev` deploys neither.
 
 ### Contract for dependents
 

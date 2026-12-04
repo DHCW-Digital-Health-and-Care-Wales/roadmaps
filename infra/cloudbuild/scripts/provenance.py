@@ -4,11 +4,11 @@ Cloud Build signs each VERIFIED image's provenance as a DSSE envelope. This chec
 envelope's signature against the verifying public key pinned in this repository
 (infra/cloudbuild/provenance-key.json: the `verified-builder` KMS key's resource name,
 the public key and its SHA-256), never against a key the envelope names: its `keyid` is
-ignored. While the key is unpinned, every verification fails, until STY-126 pins the key
-it observes signing in europe-west2. Then, from the payload it verified, never another
-copy, it asserts the statement names the image's digest, this repository, main, the
-repo-tracked build config, the trigger, no substitution beyond the allow-list and the
-commit.
+ignored. The pinned key is the one Cloud KMS serves for Cloud Build's SLSA v1.0
+envelopes (STY-126); with any field empty, every verification fails. Then, from the
+payload it verified, never another copy, it asserts the statement names the image's
+digest, this repository, main, the repo-tracked build config, the trigger, no
+substitution beyond the allow-list and the commit.
 
 Standard library and the openssl binary only, as the gcloud image carries them; its unit
 tests are infra/tests/test_provenance.py.
@@ -101,7 +101,7 @@ def verify_envelope(envelope: Mapping[str, Any], key: PinnedKey, verifier: Verif
     if not key.kms_key or not key.public_key_sha256 or not key.public_key_pem:
         raise ProvenanceError(
             "the verifying key is not pinned in infra/cloudbuild/provenance-key.json; "
-            "STY-126 pins the key it observes signing europe-west2's provenance"
+            "pin the key Cloud KMS serves for Cloud Build's SLSA v1.0 provenance (STY-126)"
         )
     pem = key.public_key_pem.encode()
     if hashlib.sha256(pem).hexdigest() != key.public_key_sha256.lower():

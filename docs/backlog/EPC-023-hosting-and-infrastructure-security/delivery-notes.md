@@ -51,3 +51,9 @@ repo:test`. A test fixture's email, project or `run.app` host must be one
   image in the template as the caller, including sidecars an update keeps, so a deploying
   account reads each repository the service pulls from, the Docker Hub remote one too
   (`DEF-050`).
+- **A manual run of `build-prod` can hold `dev` where it is**: `deploy-dev` targets the
+  newest `build-prod` run of any status, so a run that is not a successful build of
+  `main`, such as one by SHA or one that failed, holds `dev` until a newer valid run,
+  normally the next push's. Images are tagged by commit under immutable tags: a manual
+  run of a commit already built fails at its push, and one of a commit not yet built
+  takes that commit's tag for good.

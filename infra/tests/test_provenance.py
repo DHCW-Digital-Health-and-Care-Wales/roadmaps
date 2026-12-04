@@ -68,7 +68,7 @@ class Keys:
     def pinned(self) -> PinnedKey:
         pem = self.pem("pinned")
         return PinnedKey(
-            "projects/verified-builder/locations/europe-west2/keyRings/attestor/cryptoKeys/provenance/cryptoKeyVersions/1",
+            "projects/verified-builder/locations/global/keyRings/attestor/cryptoKeys/google-hosted-worker/cryptoKeyVersions/1",
             hashlib.sha256(pem.encode()).hexdigest(),
             pem,
         )
@@ -176,7 +176,7 @@ class VerifyTest(unittest.TestCase):
         cases = {
             "repository": (changed([*source, "repository"], "git+https://github.com/someone/fork"), "repository"),
             "ref": (changed([*source, "ref"], "refs/heads/feature"), "ref"),
-            "manual run by SHA": (changed([*source, "ref"], COMMIT), "ref"),
+            "manual run by SHA": (changed([*source, "ref"], ""), "ref"),
             "config path": (changed([*source, "path"], "cloudbuild.yaml"), "build config path"),
             "inline config": (changed(source, {"repository": REPOSITORY, "ref": "refs/heads/main"}), "build config path"),
             "trigger": (changed(["predicate", "buildDefinition", "internalParameters", "triggerUri"], "projects/123/locations/europe-west2/triggers/other"), "trigger"),
@@ -197,6 +197,22 @@ class VerifyTest(unittest.TestCase):
         verify(envelope(self.keys, statement), self.keys.pinned(), replace(EXPECTED, substitutions={"_TARGET": "dev"}))
         with self.assertRaisesRegex(ProvenanceError, "substitution _TARGET"):
             verify(envelope(self.keys, statement), self.keys.pinned(), replace(EXPECTED, substitutions={"_TARGET": "prod"}))
+
+
+class CommittedKeyTest(unittest.TestCase):
+    """infra/cloudbuild/provenance-key.json, as deploy-dev loads it: a key version in
+    Google's verified-builder project, with a public key that parses and matches its
+    checksum, so an edit that breaks or empties the pin fails here rather than as
+    deploy-dev's refusal. Where the key comes from is the re-pin PR's review (runbook,
+    step 8)."""
+
+    def test_the_committed_key_is_pinned_and_consistent(self) -> None:
+        key = PinnedKey.load(str(support.INFRA / "cloudbuild" / "provenance-key.json"))
+        self.assertTrue(all((key.kms_key, key.public_key_sha256, key.public_key_pem)), "every field is pinned")
+        self.assertRegex(key.kms_key, r"^projects/verified-builder/locations/[^/]+/keyRings/[^/]+/cryptoKeys/[^/]+/cryptoKeyVersions/\d+\Z")
+        self.assertEqual(hashlib.sha256(key.public_key_pem.encode()).hexdigest(), key.public_key_sha256)
+        parsed = subprocess.run(["openssl", "pkey", "-pubin", "-noout"], input=key.public_key_pem.encode(), capture_output=True, check=False)
+        self.assertEqual(parsed.returncode, 0, parsed.stderr.decode())
 
 
 if __name__ == "__main__":

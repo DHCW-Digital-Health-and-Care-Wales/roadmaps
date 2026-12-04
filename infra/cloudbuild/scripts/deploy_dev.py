@@ -63,7 +63,7 @@ REPO_TRIGGER_NAMES = ("infra-apply", "build-prod", "build-dev-tools")
 POLICY_TRIGGERS = ("policy-check", "policy-check-schedule")
 IMAGES = {"prod": ("build-prod", "roadmaps", "roadmaps"), "tools": ("build-dev-tools", "roadmaps-dev-tools", "roadmaps-dev-tools")}
 MAX_ROUNDS = 3
-STDERR_LIMIT = 500
+REASON_LIMIT = 500
 ERROR_BODY_LIMIT = 65536
 
 Build = Mapping[str, Any]
@@ -82,7 +82,7 @@ class Conflict(Exception):
 
 
 @dataclass(frozen=True)
-class _DeployState:
+class DeployState:
     commit: str
     checked: bool
 
@@ -90,9 +90,13 @@ class _DeployState:
         return f"dev runs {self.commit}, checked" if self.checked else f"dev updated to {self.commit}, not yet checked"
 
 
-def _tail_line(text: str, limit: int = STDERR_LIMIT) -> str:
+def _one_line(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _tail_line(text: str, limit: int = REASON_LIMIT) -> str:
     """One line from `text`, keeping the tail where gcloud/git put their error."""
-    collapsed = " ".join(text.split())
+    collapsed = _one_line(text)
     if len(collapsed) <= limit:
         return collapsed
     return "…" + collapsed[-(limit - 1) :]
@@ -100,10 +104,9 @@ def _tail_line(text: str, limit: int = STDERR_LIMIT) -> str:
 
 def _describe_error(error: BaseException) -> str:
     if isinstance(error, urllib.error.URLError) and isinstance(error.reason, BaseException):
-        reason = " ".join(str(error.reason).split()) or type(error.reason).__name__
+        reason = _tail_line(str(error.reason)) or type(error.reason).__name__
         return f"<urlopen error {reason}>"
-    text = " ".join(str(error).split())
-    return text or type(error).__name__
+    return _tail_line(str(error)) or type(error).__name__
 
 
 def _close_quietly(error: urllib.error.HTTPError) -> None:
@@ -115,15 +118,15 @@ def _close_quietly(error: urllib.error.HTTPError) -> None:
 class Failed(Exception):
     """An external read, command or local file failed: deploy-dev logs one reason and exits 1."""
 
-    def __init__(self, action: str, detail: str, *, state: _DeployState | None = None) -> None:
+    def __init__(self, action: str, detail: str, *, state: DeployState | None = None) -> None:
         self.action = action
         self.detail = detail
         self.state = state
         super().__init__(self.format())
 
     def format(self) -> str:
-        action = " ".join(self.action.split())
-        detail = " ".join(self.detail.split()) or "unknown error"
+        action = _one_line(self.action)
+        detail = _one_line(self.detail) or "unknown error"
         if self.state is not None:
             return f"FAILED ({self.state.label()}): {action}: {detail}"
         return f"FAILED: {action}: {detail}"
@@ -255,19 +258,26 @@ class Target:
         return f"{context.image(kind)}@sha256:{self.digests[kind]}"
 
 
+def _runs_as(resource: Mapping[str, Any], account: str, context: Context) -> bool:
+    service_account = resource.get("serviceAccount")
+    return isinstance(service_account, str) and service_account.endswith(f"/{context.email(account)}")
+
+
+def _mapping(value: Any) -> Mapping[str, Any]:
+    return value if isinstance(value, Mapping) else {}
+
+
 def check_triggers(context: Context) -> None:
     """Each trigger runs as its own service account and from its own config."""
     problems = []
     for name, (account, path) in context.pipeline.repo_triggers.items():
         trigger = context.triggers[name]
-        service_account = trigger.get("serviceAccount")
-        if not isinstance(service_account, str) or not service_account.endswith(f"/{context.email(account)}"):
+        if not _runs_as(trigger, account, context):
             problems.append(f"{name} does not run as {account}")
         if trigger.get("filename") != path:
             problems.append(f"{name} does not run {path}")
     for name in POLICY_TRIGGERS:
-        service_account = context.triggers[name].get("serviceAccount")
-        if not isinstance(service_account, str) or not service_account.endswith(f"/{context.email(context.pipeline.policy_checker)}"):
+        if not _runs_as(context.triggers[name], context.pipeline.policy_checker, context):
             problems.append(f"{name} does not run as {context.pipeline.policy_checker}")
     if problems:
         raise Refused("; ".join(problems))
@@ -285,18 +295,17 @@ def _newest(builds: Iterable[Build]) -> list[Build]:
 
 
 def _commit(build: Build) -> str:
-    return str((build.get("substitutions") or {}).get("COMMIT_SHA", ""))
+    return str(_mapping(build.get("substitutions")).get("COMMIT_SHA", ""))
 
 
 def _check_upstream(build: Build, name: str, context: Context) -> None:
     account, path = context.pipeline.repo_triggers[name]
-    substitutions = build.get("substitutions") or {}
-    service_account = build.get("serviceAccount")
+    substitutions = _mapping(build.get("substitutions"))
     problems = [
         what
         for what, ok in (
             (f"is not {name}'s", build.get("buildTriggerId") == context.triggers[name].get("id")),
-            (f"did not run as {account}", isinstance(service_account, str) and service_account.endswith(f"/{context.email(account)}")),
+            (f"did not run as {account}", _runs_as(build, account, context)),
             (f"did not run {path}", substitutions.get("TRIGGER_BUILD_CONFIG_PATH") == path),
             ("did not build main", substitutions.get("BRANCH_NAME") == "main"),
         )
@@ -318,9 +327,12 @@ def _for_commit(builds: Sequence[Build], name: str, commit: str, context: Contex
 
 
 def _digest(build: Build, image: str) -> str:
-    for result in (build.get("results") or {}).get("images", []):
+    images = _mapping(build.get("results")).get("images")
+    for result in images if isinstance(images, list) else []:
+        if not isinstance(result, Mapping):
+            continue
         name, digest = result.get("name", ""), result.get("digest", "")
-        if name.split(":")[0] == image and digest.startswith("sha256:"):
+        if isinstance(name, str) and isinstance(digest, str) and name.split(":")[0] == image and digest.startswith("sha256:"):
             return digest.removeprefix("sha256:")
     raise Refused(f"build {build.get('id')} published no {image}")
 
@@ -336,17 +348,19 @@ def choose(builds: Mapping[str, Sequence[Build]], context: Context) -> Target:
 
     infra_id = chosen["infra-apply"].get("id")
     policy_runs = [b for name in POLICY_TRIGGERS for b in builds[name]]
-    tied = [b for b in _newest(policy_runs) if f"infra-apply-{infra_id}" in (b.get("tags") or [])]
+    tied = [
+        b
+        for b in _newest(policy_runs)
+        if isinstance(b.get("tags"), list) and f"infra-apply-{infra_id}" in b["tags"]
+    ]
     if not tied or tied[0].get("status") != "SUCCESS":
         state = tied[0].get("status") if tied else "not run"
         raise NotReady(f"policy-check for infra-apply {infra_id} is {state}")
     policy = tied[0]
-    policy_sa = policy.get("serviceAccount")
     if (
         policy.get("buildTriggerId") != context.triggers["policy-check"].get("id")
-        or not isinstance(policy_sa, str)
-        or not policy_sa.endswith(f"/{context.email(context.pipeline.policy_checker)}")
-        or (policy.get("substitutions") or {}).get("_INFRA_BUILD_ID") != infra_id
+        or not _runs_as(policy, context.pipeline.policy_checker, context)
+        or _mapping(policy.get("substitutions")).get("_INFRA_BUILD_ID") != infra_id
     ):
         raise Refused(f"policy-check build {policy.get('id')} is not policy-check's run for infra-apply {infra_id}")
     finished = [b for b in _newest(policy_runs) if b.get("status") in context.pipeline.terminal]
@@ -370,10 +384,9 @@ class Deployed:
 
 
 def deployed(service: Mapping[str, Any]) -> Deployed:
-    template = service.get("template") or {}
-    containers = (template.get("containers") or []) if isinstance(template, Mapping) else []
-    labels = service.get("labels") or {}
-    commit = labels.get(COMMIT_LABEL) if isinstance(labels, Mapping) else None
+    raw_containers = _mapping(service.get("template")).get("containers")
+    containers = raw_containers if isinstance(raw_containers, list) else []
+    commit = _mapping(service.get("labels")).get(COMMIT_LABEL)
     return Deployed(
         commit=commit if isinstance(commit, str) else None,
         images={c.get("name"): c.get("image", "") for c in containers if isinstance(c, Mapping)},
@@ -422,11 +435,13 @@ def updated_service(service: Mapping[str, Any], target: Target, context: Context
     return body
 
 
-def _checked(check: Callable[[], list[str]]) -> int:
+def _checked(check: Callable[[], list[str]], *, action: str, state: DeployState | None = None) -> int:
     problems = check()
     for problem in problems:
         print(f"deploy-dev: post-deploy check FAILED: {problem}", file=sys.stderr)
     if problems:
+        summary = Failed(action, _tail_line("; ".join(problems)), state=state)
+        print(f"deploy-dev: {summary.format()}", file=sys.stderr)
         return 1
     print("deploy-dev: the post-deploy check through IAP passed")
     return 0
@@ -445,8 +460,10 @@ def deploy(
 ) -> int:
     """Deploys main's newest ready commit, checking `dev` after each update; Refused and
     Failed propagate. Returns the build's exit status."""
+    # `checked` tracks the last commit this run deployed and verified (used on loop exit);
+    # `state` tracks what we still know `dev` runs, and clears on supersession or conflict.
     checked: str | None = None
-    state: _DeployState | None = None
+    state: DeployState | None = None
     for _ in range(MAX_ROUNDS):
         try:
             try:
@@ -455,9 +472,12 @@ def deploy(
                 print(f"deploy-dev: nothing to deploy: {reason}")
                 return 0
             service = read_service()
+            current = deployed(service)
+            if state is not None and current.commit != state.commit:
+                state = None
             wanted = wanted_images(target, context, containers)
             try:
-                deploying = gate(target, deployed(service), wanted, containers["placeholder"], is_ancestor)
+                deploying = gate(target, current, wanted, containers["placeholder"], is_ancestor)
             except NotReady as reason:
                 print(f"deploy-dev: nothing to deploy yet: {reason}")
                 return 0
@@ -467,7 +487,7 @@ def deploy(
                 print(f"deploy-dev: dev already runs {target.commit}; checking it")
                 state = None
                 try:
-                    return _checked(check)
+                    return _checked(check, action=f"checking dev's {target.commit}: post-deploy check")
                 except Failed as error:
                     raise Failed(f"checking dev's {target.commit}: {error.action}", error.detail) from None
             verify_images(target)
@@ -475,10 +495,11 @@ def deploy(
                 update(updated_service(service, target, context, containers))
             except Conflict:
                 print("deploy-dev: dev changed since it was read; reading everything again")
+                state = None
                 continue
-            except RolloutFailed as error:
-                state = _DeployState(target.commit, checked=False)
-                raise Failed(error.action, error.detail) from None
+            except RolloutFailed:
+                state = DeployState(target.commit, checked=False)
+                raise
             except UpdateOutcomeUnknown as error:
                 action = (
                     f"updating dev from {state.commit} to {target.commit}"
@@ -489,7 +510,7 @@ def deploy(
                 raise Failed(action, error.detail) from None
             except Failed as error:
                 raise Failed(f"updating dev to {target.commit}", error.detail) from None
-            state = _DeployState(target.commit, checked=False)
+            state = DeployState(target.commit, checked=False)
             after = deployed(read_service())
             if after.commit != target.commit or any(after.images.get(n) != ref for n, ref in wanted.items()):
                 if after.commit and after.commit != target.commit and is_ancestor(target.commit, after.commit):
@@ -498,12 +519,12 @@ def deploy(
                     continue
                 raise Refused(f"dev does not run {target.commit} after its update")
             print(f"deploy-dev: deployed {target.commit}")
-            if _checked(check):
+            if _checked(check, action="post-deploy check", state=state):
                 return 1
         except Failed as error:
             raise Failed(error.action, error.detail, state=state) from None
         checked = target.commit
-        state = _DeployState(target.commit, checked=True)
+        state = DeployState(target.commit, checked=True)
     if checked is not None:
         # Deployed and checked, while main kept moving: a later wake-up deploys the rest.
         return 0
@@ -588,14 +609,6 @@ def http_request(method: str, url: str, headers: Mapping[str, str], body: bytes 
 # Google's APIs, git and gcloud ------------------------------------------------------
 
 
-def _stderr_tail(stderr: str | bytes | None) -> str:
-    if isinstance(stderr, bytes):
-        return _tail_line(stderr.decode("utf-8", errors="replace"))
-    if isinstance(stderr, str):
-        return _tail_line(stderr)
-    return ""
-
-
 def _run(cmd: Sequence[str], what: str) -> str:
     """Runs `cmd` and returns stdout; on failure never reads stdout/output (DEF-051 D2)."""
     try:
@@ -608,7 +621,7 @@ def _run(cmd: Sequence[str], what: str) -> str:
             errors="replace",
         )
     except subprocess.CalledProcessError as error:
-        stderr = _stderr_tail(error.stderr)
+        stderr = _tail_line(error.stderr or "")
         detail = f"exited {error.returncode}: {stderr}" if stderr else f"exited {error.returncode}"
         raise Failed(what, detail) from None
     except OSError as error:
@@ -698,6 +711,10 @@ def service_url(context: Context) -> str:
     return f"https://run.googleapis.com/v2/projects/{context.project}/locations/{context.region}/services/{context.pipeline.service}"
 
 
+def read_service(google: Google, context: Context) -> Mapping[str, Any]:
+    return _google_call(google, f"reading service {context.pipeline.service}", "GET", service_url(context))
+
+
 def update_service(
     google: Google,
     context: Context,
@@ -731,10 +748,9 @@ def update_service(
         except Failed as error:
             raise RolloutFailed(error.action, error.detail) from None
         if not service.get("reconciling"):
-            condition = service.get("terminalCondition") or {}
-            if not isinstance(condition, Mapping) or condition.get("state") != "CONDITION_SUCCEEDED" or not deployed(service).ready:
-                message = condition.get("message", condition) if isinstance(condition, Mapping) else condition
-                raise Refused(f"the new revision did not become ready: {message}")
+            condition = _mapping(service.get("terminalCondition"))
+            if condition.get("state") != "CONDITION_SUCCEEDED" or not deployed(service).ready:
+                raise Refused(f"the new revision did not become ready: {condition.get('message', condition)}")
             return
         sleep(5)
     raise Refused("Cloud Run did not finish rolling out the update in 15 minutes")
@@ -807,9 +823,9 @@ def verify_images(target: Target, context: Context, key: PinnedKey) -> None:
         )
         failures = []
         for provenance in provenances:
-            envelope = provenance.get("envelope", {}) if isinstance(provenance, Mapping) else {}
+            envelope = _mapping(provenance).get("envelope", {})
             try:
-                verify(envelope if isinstance(envelope, Mapping) else {}, key, expected)
+                verify(_mapping(envelope), key, expected)
                 break
             except ProvenanceError as error:
                 failures.append(str(error))
@@ -867,7 +883,7 @@ def main(argv: list[str] | None = None) -> int:
                 context,
                 containers,
                 read_builds=lambda: read_builds(google, context),
-                read_service=lambda: _google_call(google, f"reading service {pipeline.service}", "GET", service_url(context)),
+                read_service=lambda: read_service(google, context),
                 verify_images=lambda target: verify_images(target, context, key),
                 update=lambda body: update_service(google, context, body),
                 is_ancestor=is_ancestor,

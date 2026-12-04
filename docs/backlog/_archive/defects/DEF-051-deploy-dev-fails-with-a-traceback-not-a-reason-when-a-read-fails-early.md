@@ -84,46 +84,33 @@ it deployed
 
 - **D1** (owner, 2026-12-04, `STY-126` delivery chat): fix `DEF-051` (triage outcome).
 - **D2** (owner, 2026-12-04, delivery chat after Opus consultation): include tail-capped
-  single-line `stderr` (~500 chars, decoded with `encoding="utf-8", errors="replace"`) on
-  the `deploy-dev: FAILED` line for `gcloud` and `git` commands through one helper that
-  never reads `stdout`/`output` (so `gcloud auth print-access-token`'s bearer token can
-  never be logged), and append Google `HTTPError` JSON `error.message` when present,
-  safely guarded and capped the same way.
-- **D3** (owner, 2026-12-04, delivery chat after Opus consultation): S2's post-update
-  `deploy-dev: FAILED` line names both the commit and whether its post-deploy check
-  completed:
-  - Pre-update failure (S1): `deploy-dev: FAILED: <what failed>: <error>` (naming
-    `updating dev to <commit>` when the `PATCH` itself fails, and naming `<commit>` in
-    the check step when checking an already-deployed `dev`).
-  - After `PATCH` succeeded, before the post-deploy check passes (S2):
-    `deploy-dev: FAILED (dev updated to <commit>, not yet checked): <what failed>: <error>`.
-  - Later round after the check passed (S2):
-    `deploy-dev: FAILED (dev runs <commit>, checked): <what failed>: <error>`.
-  - Only a `4xx` response to `PATCH` counts as "not applied"; a `5xx` response (such as
-    `503`/`504`, where Cloud Run may still have applied the update) or a transport/parse
-    failure during `PATCH` leaves the outcome unknown and uses the step name
-    (`updating dev to <commit>`, or `updating dev from <prior> to <commit>` in a later
-    round) without claiming `dev`'s state, leaving the next wake-up to resolve it. If
-    another run supersedes our update (`after.commit` is a newer descendant), clear the
-    tracked state so a later failure never claims `dev` still runs the superseded commit.
-  - Existing post-update `Refused` lines stay unchanged (`REFUSED`, not `FAILED`).
+  single-line `stderr` (~500 chars, UTF-8 with replacement) for `gcloud` and `git` via one
+  helper that never reads `stdout`, plus Google `HTTPError` JSON `error.message` when
+  present.
+- **D3** (owner, 2026-12-04, delivery chat after Opus consultation): S2 lines name the
+  commit and whether its post-deploy check ran (`dev updated to <commit>, not yet checked`
+  or `dev runs <commit>, checked`), while S1 stays `deploy-dev: FAILED: <step>: <error>`
+  (naming the commit when checking an already-deployed `dev`); `REFUSED` lines stay as is.
+- **D4** (owner, 2026-12-04, delivery chat; narrowed to `4xx` in security review): only a
+  `4xx` response to `PATCH` counts as not applied; `5xx` (such as `503`/`504`) and
+  transport or parse errors name the update step without claiming `dev`'s state, leaving
+  the next wake-up to resolve it.
+- **D5** (owner, 2026-12-04, delivery chat; extended to conflicts and changed reads in
+  security review): clear the tracked state whenever another run supersedes the update,
+  Cloud Run reports a conflict, or a later read shows a different commit, so no failure
+  line claims a stale commit still runs.
 
 ## Delivery
 
 ### Departures
 
-- **Post-deploy check problems keep their per-problem lines**: S2 covers exceptions during
-  the post-deploy check (`sign_jwt`, `http_request`), matching `DEF-051`'s Cause; a check
-  that completes and reports problems (such as `/ready answered 503`) keeps its existing
-  per-problem `deploy-dev: post-deploy check FAILED: <problem>` lines and non-zero exit.
-- Alongside `DEF-051`'s sites, D2 added Google `HTTPError` JSON `error.message` extraction
-  where present (guarded and tail-capped like command `stderr`), and `main` now rejects
-  empty or whitespace-bearing access tokens without logging them and cleans up
-  `git_is_ancestor`'s temporary directory on exit.
+- None from S1 or S2. Alongside `DEF-051`'s sites, `main` rejects empty or
+  whitespace-bearing access tokens without logging them and removes the temporary `git`
+  directory on exit (agent, routine hardening in scope).
 
 ### Scenario evidence
 
 | Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S1       | `infra/tests/test_deploy_dev.py` (`GoogleCallTest`, `CommandTest`, `HttpRequestTest`, `LocalConfigTest`, `UpdateServiceTest.test_a_4xx_patch_is_rejected_while_5xx_or_transport_errors_leave_outcome_unknown`, `DeployTest.test_a_failure_before_an_update_claims_no_deployed_commit`, `DeployTest.test_a_failed_check_on_an_already_deployed_commit_names_it_without_claiming_an_update`, `MainTest.test_importing_deploy_dev_reads_no_pipeline_json`, `MainTest.test_missing_or_idless_trigger_prints_one_failed_line`, `MainTest.test_an_unreadable_local_config_prints_one_failed_line`, `MainTest.test_an_empty_or_whitespace_token_fails_without_logging_it`; TDD red observed before the fix) |
-| S2       | `infra/tests/test_deploy_dev.py` (`UpdateServiceTest.test_a_rollout_read_error_raises_rollout_failed`, `UpdateServiceTest.test_a_4xx_patch_is_rejected_while_5xx_or_transport_errors_leave_outcome_unknown`, `DeployTest.test_a_failure_after_an_update_names_the_unchecked_commit`, `DeployTest.test_a_later_round_failure_names_the_checked_commit_or_the_new_update`, `DeployTest.test_a_superseded_update_clears_state_before_a_later_round_failure`, `MainTest.test_main_wires_deploy_formats_failed_and_refused_and_cleans_up_temp_dir`; TDD red observed before the fix)                                                                                                                      |
+| S2       | `infra/tests/test_deploy_dev.py` (`UpdateServiceTest.test_a_rollout_read_error_raises_rollout_failed`, `UpdateServiceTest.test_a_4xx_patch_is_rejected_while_5xx_or_transport_errors_leave_outcome_unknown`, `DeployTest.test_a_failed_check_fails_the_build_and_ends_with_one_failed_line`, `DeployTest.test_a_failure_after_an_update_names_the_unchecked_commit`, `DeployTest.test_a_later_round_failure_names_the_checked_commit_or_the_new_update`, `DeployTest.test_stale_state_is_cleared_when_dev_changes_underneath_a_later_round`, `MainTest.test_main_wires_deploy_formats_failed_and_refused_and_cleans_up_temp_dir`; TDD red observed before the fix)                                   |

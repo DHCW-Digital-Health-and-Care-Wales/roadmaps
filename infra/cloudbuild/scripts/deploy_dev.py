@@ -40,7 +40,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -106,25 +106,19 @@ def _describe_error(error: BaseException) -> str:
     return text or type(error).__name__
 
 
+def _close_quietly(error: urllib.error.HTTPError) -> None:
+    if error.fp is not None:
+        with contextlib.suppress(OSError, http.client.HTTPException):
+            error.close()
+
+
 class Failed(Exception):
     """An external read, command or local file failed: deploy-dev logs one reason and exits 1."""
 
-    def __init__(
-        self,
-        action: str,
-        detail: str,
-        *,
-        state: _DeployState | None = None,
-        http_rejected: bool = False,
-        patch_uncertain: bool = False,
-        after_update: bool = False,
-    ) -> None:
+    def __init__(self, action: str, detail: str, *, state: _DeployState | None = None) -> None:
         self.action = action
         self.detail = detail
         self.state = state
-        self.http_rejected = http_rejected
-        self.patch_uncertain = patch_uncertain
-        self.after_update = after_update
         super().__init__(self.format())
 
     def format(self) -> str:
@@ -133,6 +127,22 @@ class Failed(Exception):
         if self.state is not None:
             return f"FAILED ({self.state.label()}): {action}: {detail}"
         return f"FAILED: {action}: {detail}"
+
+
+class HttpFailed(Failed):
+    """A Google API call answered with an HTTP error status."""
+
+    def __init__(self, action: str, detail: str, status: int) -> None:
+        self.status = status
+        super().__init__(action, detail)
+
+
+class UpdateOutcomeUnknown(Failed):
+    """A Cloud Run PATCH failed without a 4xx refusal; the update may have applied."""
+
+
+class RolloutFailed(Failed):
+    """A read failed while waiting for Cloud Run to roll out an accepted update."""
 
 
 @dataclass(frozen=True)
@@ -162,7 +172,7 @@ def load_pipeline(path: Path = PIPELINE_PATH) -> Pipeline:
     triggers = data.get("triggers")
     if not isinstance(service, str) or not service:
         raise Failed(f"reading {path.name}", "missing or invalid 'service'")
-    if not isinstance(terminal, list) or not terminal or not all(isinstance(s, str) and s for s in terminal):
+    if not isinstance(terminal, list) or "SUCCESS" not in terminal or not all(isinstance(s, str) and s for s in terminal):
         raise Failed(f"reading {path.name}", "missing or invalid 'terminal_statuses'")
     if not isinstance(triggers, Mapping):
         raise Failed(f"reading {path.name}", "missing or invalid 'triggers'")
@@ -220,7 +230,7 @@ class Context:
     project_number: str
     region: str
     triggers: Mapping[str, Mapping[str, Any]]
-    pipeline: Pipeline = field(default_factory=load_pipeline)
+    pipeline: Pipeline
 
     def email(self, account: str) -> str:
         return f"{account}@{self.project}.iam.gserviceaccount.com"
@@ -361,7 +371,7 @@ class Deployed:
 
 def deployed(service: Mapping[str, Any]) -> Deployed:
     template = service.get("template") or {}
-    containers = template.get("containers") or [] if isinstance(template, Mapping) else []
+    containers = (template.get("containers") or []) if isinstance(template, Mapping) else []
     labels = service.get("labels") or {}
     commit = labels.get(COMMIT_LABEL) if isinstance(labels, Mapping) else None
     return Deployed(
@@ -422,10 +432,6 @@ def _checked(check: Callable[[], list[str]]) -> int:
     return 0
 
 
-def _with_state(error: Failed, state: _DeployState | None, *, action: str | None = None) -> Failed:
-    return Failed(action or error.action, error.detail, state=state)
-
-
 def deploy(
     context: Context,
     containers: Mapping[str, Any],
@@ -455,42 +461,35 @@ def deploy(
             except NotReady as reason:
                 print(f"deploy-dev: nothing to deploy yet: {reason}")
                 return 0
-        except Failed as error:
-            raise _with_state(error, state) from None
-
-        if not deploying:
-            if target.commit == checked:
-                return 0
-            print(f"deploy-dev: dev already runs {target.commit}; checking it")
-            try:
-                return _checked(check)
-            except Failed as error:
-                raise Failed(f"checking dev's {target.commit}: {error.action}", error.detail) from None
-
-        try:
+            if not deploying:
+                if target.commit == checked:
+                    return 0
+                print(f"deploy-dev: dev already runs {target.commit}; checking it")
+                state = None
+                try:
+                    return _checked(check)
+                except Failed as error:
+                    raise Failed(f"checking dev's {target.commit}: {error.action}", error.detail) from None
             verify_images(target)
-        except Failed as error:
-            raise _with_state(error, state) from None
-
-        try:
-            update(updated_service(service, target, context, containers))
-        except Conflict:
-            print("deploy-dev: dev changed since it was read; reading everything again")
-            continue
-        except Failed as error:
-            if error.after_update:
-                raise _with_state(error, _DeployState(target.commit, checked=False)) from None
-            if error.patch_uncertain:
+            try:
+                update(updated_service(service, target, context, containers))
+            except Conflict:
+                print("deploy-dev: dev changed since it was read; reading everything again")
+                continue
+            except RolloutFailed as error:
+                state = _DeployState(target.commit, checked=False)
+                raise Failed(error.action, error.detail) from None
+            except UpdateOutcomeUnknown as error:
                 action = (
                     f"updating dev from {state.commit} to {target.commit}"
                     if state is not None
                     else f"updating dev to {target.commit}"
                 )
+                state = None
                 raise Failed(action, error.detail) from None
-            raise _with_state(error, state, action=f"updating dev to {target.commit}") from None
-
-        state = _DeployState(target.commit, checked=False)
-        try:
+            except Failed as error:
+                raise Failed(f"updating dev to {target.commit}", error.detail) from None
+            state = _DeployState(target.commit, checked=False)
             after = deployed(read_service())
             if after.commit != target.commit or any(after.images.get(n) != ref for n, ref in wanted.items()):
                 if after.commit and after.commit != target.commit and is_ancestor(target.commit, after.commit):
@@ -502,7 +501,7 @@ def deploy(
             if _checked(check):
                 return 1
         except Failed as error:
-            raise _with_state(error, state) from None
+            raise Failed(error.action, error.detail, state=state) from None
         checked = target.commit
         state = _DeployState(target.commit, checked=True)
     if checked is not None:
@@ -581,11 +580,7 @@ def http_request(method: str, url: str, headers: Mapping[str, str], body: bytes 
         except (http.client.HTTPException, OSError) as read_error:
             raise Failed(what, _describe_error(read_error)) from None
         finally:
-            if error.fp is not None:
-                try:
-                    error.close()
-                except (OSError, http.client.HTTPException):
-                    pass
+            _close_quietly(error)
     except (urllib.error.URLError, http.client.HTTPException, OSError) as error:
         raise Failed(what, _describe_error(error)) from None
 
@@ -616,10 +611,6 @@ def _run(cmd: Sequence[str], what: str) -> str:
         stderr = _stderr_tail(error.stderr)
         detail = f"exited {error.returncode}: {stderr}" if stderr else f"exited {error.returncode}"
         raise Failed(what, detail) from None
-    except subprocess.TimeoutExpired as error:
-        stderr = _stderr_tail(error.stderr)
-        detail = f"timed out after {error.timeout}s: {stderr}" if stderr else f"timed out after {error.timeout}s"
-        raise Failed(what, detail) from None
     except OSError as error:
         raise Failed(what, _describe_error(error)) from None
     return result.stdout
@@ -634,10 +625,7 @@ def _http_error_detail(error: urllib.error.HTTPError) -> str:
     except (OSError, http.client.HTTPException):
         return base
     finally:
-        try:
-            error.close()
-        except (OSError, http.client.HTTPException):
-            pass
+        _close_quietly(error)
     if not raw:
         return base
     try:
@@ -681,13 +669,9 @@ def _google_call(
         answer = google.call(method, url, body)
     except urllib.error.HTTPError as error:
         if error.code in conflict_codes:
-            if error.fp is not None:
-                try:
-                    error.close()
-                except OSError:
-                    pass
+            _close_quietly(error)
             raise Conflict from None
-        raise Failed(what, _http_error_detail(error), http_rejected=True) from None
+        raise HttpFailed(what, _http_error_detail(error), error.code) from None
     except (urllib.error.URLError, http.client.HTTPException, OSError) as error:
         raise Failed(what, _describe_error(error)) from None
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
@@ -718,12 +702,11 @@ def update_service(
     google: Google,
     context: Context,
     body: Mapping[str, Any],
-    sleep: Callable[[float], None] | None = None,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> None:
     """Cloud Run v2's update, refused when the body's etag is not the service's own; waits
     for the rollout by reading the service, which dev-app-deployer's grant on it allows,
     where the operation's own resource would need a project-wide grant."""
-    wait = sleep or time.sleep
     service_name = context.pipeline.service
     try:
         _google_call(
@@ -734,22 +717,26 @@ def update_service(
             body,
             conflict_codes=(409, 412),
         )
+    except HttpFailed as error:
+        # Only a 4xx status confirms Cloud Run rejected the PATCH; 5xx (e.g. 503/504)
+        # and transport/parse errors leave the outcome unknown.
+        if 400 <= error.status < 500:
+            raise Failed(error.action, error.detail) from None
+        raise UpdateOutcomeUnknown(error.action, error.detail) from None
     except Failed as error:
-        if not error.http_rejected:
-            raise Failed(error.action, error.detail, patch_uncertain=True) from None
-        raise
+        raise UpdateOutcomeUnknown(error.action, error.detail) from None
     for _ in range(180):
         try:
             service = _google_call(google, f"waiting for rollout of service {service_name}", "GET", service_url(context))
         except Failed as error:
-            raise Failed(error.action, error.detail, after_update=True) from None
+            raise RolloutFailed(error.action, error.detail) from None
         if not service.get("reconciling"):
             condition = service.get("terminalCondition") or {}
             if not isinstance(condition, Mapping) or condition.get("state") != "CONDITION_SUCCEEDED" or not deployed(service).ready:
                 message = condition.get("message", condition) if isinstance(condition, Mapping) else condition
                 raise Refused(f"the new revision did not become ready: {message}")
             return
-        wait(5)
+        sleep(5)
     raise Refused("Cloud Run did not finish rolling out the update in 15 minutes")
 
 
@@ -765,31 +752,19 @@ def _temp_dir(what: str) -> Generator[str]:
         shutil.rmtree(work, ignore_errors=True)
 
 
-def git_is_ancestor(work: str | None = None) -> Callable[[str, str], bool]:
-    """Ancestry on the public repository's main, fetched once."""
-    owned = work is None
-    if work is None:
-        try:
-            work = tempfile.mkdtemp()
-        except OSError as error:
-            raise Failed("creating temporary git directory", _describe_error(error)) from None
-    try:
-        _run(["git", "init", "-q", work], "running git init")
-        _run(
-            ["git", "-C", work, "fetch", "-q", "--filter=blob:none", "--no-tags", GITHUB, "+refs/heads/main:refs/heads/main"],
-            "fetching main from GitHub",
-        )
-    except Failed:
-        if owned:
-            shutil.rmtree(work, ignore_errors=True)
-        raise
+def git_is_ancestor(work: str) -> Callable[[str, str], bool]:
+    """Ancestry on the public repository's main, fetched once into `work`."""
+    _run(["git", "init", "-q", work], "running git init")
+    _run(
+        ["git", "-C", work, "fetch", "-q", "--filter=blob:none", "--no-tags", GITHUB, "+refs/heads/main:refs/heads/main"],
+        "fetching main from GitHub",
+    )
 
     def is_ancestor(ancestor: str, descendant: str) -> bool:
         try:
             # A commit absent from fetched main exits 128; return False so gate() refuses it.
             result = subprocess.run(
                 ["git", "-C", work, "merge-base", "--is-ancestor", ancestor, descendant],
-                capture_output=True,
                 check=False,
             )
         except OSError as error:
@@ -874,8 +849,8 @@ def main(argv: list[str] | None = None) -> int:
         containers = load_containers(CONTAINERS)
         key = load_pinned_key(PINNED_KEY)
         token = _run(["gcloud", "auth", "print-access-token"], "getting access token").strip()
-        if not token:
-            raise Failed("getting access token", "command returned an empty token")
+        if not token or any(ch.isspace() for ch in token):
+            raise Failed("getting access token", "command returned an empty or malformed token")
         google = Google(token)
         triggers_base = f"https://cloudbuild.googleapis.com/v1/projects/{args.project}/locations/{args.region}/triggers"
         triggers: dict[str, Mapping[str, Any]] = {}
@@ -884,7 +859,7 @@ def main(argv: list[str] | None = None) -> int:
             if not isinstance(trigger.get("id"), str) or not trigger["id"]:
                 raise Failed(f"reading trigger {name}", "response lacked trigger id")
             triggers[name] = trigger
-        context = Context(args.project, args.project_number, args.region, triggers, pipeline=pipeline)
+        context = Context(args.project, args.project_number, args.region, triggers, pipeline)
         check_triggers(context)
         with _temp_dir("creating temporary git directory") as git_work:
             is_ancestor = git_is_ancestor(git_work)

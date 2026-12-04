@@ -1,9 +1,11 @@
 """deploy-dev's choices (STY-119 D18, D21, D27, D28): which commit it deploys, when it
-refuses, the update it runs and the post-deploy check through IAP."""
+refuses, the update it runs, the post-deploy check through IAP, and how failures report
+their reason (DEF-051)."""
 
 from __future__ import annotations
 
 import contextlib
+import email.message
 import http.client
 import importlib.util
 import io
@@ -13,7 +15,6 @@ import sys
 import tempfile
 import unittest
 import urllib.error
-import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -27,20 +28,34 @@ from deploy_dev import (
     Conflict,
     Context,
     Deployed,
+    Failed,
+    HttpFailed,
     NotReady,
     Refused,
+    RolloutFailed,
+    UpdateOutcomeUnknown,
     check_triggers,
     choose,
     deploy,
     deployed,
-    update_service,
     gate,
+    git_is_ancestor,
+    http_request,
+    load_containers,
+    load_pinned_key,
+    load_pipeline,
+    read_builds,
+    sign_jwt,
     smoke,
+    update_service,
     updated_service,
+    verify_images,
     wanted_images,
 )
+from provenance import PinnedKey
 
 CONTAINERS = json.loads((support.INFRA / "envs" / "dev" / "containers.json").read_text())
+PIPELINE = load_pipeline()
 OLD, NEW, NEWER = "a" * 40, "b" * 40, "c" * 40
 PROD = "europe-west2-docker.pkg.dev/p/roadmaps/roadmaps"
 TOOLS = "europe-west2-docker.pkg.dev/p/roadmaps-dev-tools/roadmaps-dev-tools"
@@ -65,7 +80,7 @@ TRIGGERS = {
     }
     for name, account in ACCOUNTS.items()
 }
-CONTEXT = Context("p", "123", "europe-west2", TRIGGERS)
+CONTEXT = Context("p", "123", "europe-west2", TRIGGERS, PIPELINE)
 
 
 def run(name: str, commit: str, created: str, status: str = "SUCCESS", **extra: Any) -> dict[str, Any]:
@@ -193,7 +208,7 @@ class ChooseTest(unittest.TestCase):
             ("policy-check-schedule", {"serviceAccount": sa("dev-infra-apply")}),
         ):
             with self.subTest(name=name), self.assertRaises(Refused):
-                check_triggers(Context("p", "123", "europe-west2", {**TRIGGERS, name: {**TRIGGERS[name], **change}}))
+                check_triggers(Context("p", "123", "europe-west2", {**TRIGGERS, name: {**TRIGGERS[name], **change}}, PIPELINE))
         check_triggers(CONTEXT)
 
 
@@ -303,6 +318,7 @@ class FakeCloud:
         self.checks = checks or [[]]
         self.checked = 0
         self.on_update: Any = None
+        self.verify_fn: Callable[[Any], None] = lambda target: None
 
     def read_builds(self) -> dict[str, Any]:
         return self.builds.pop(0) if len(self.builds) > 1 else self.builds[0]
@@ -334,7 +350,7 @@ class FakeCloud:
             CONTAINERS,
             read_builds=self.read_builds,
             read_service=self.read_service,
-            verify_images=lambda target: None,
+            verify_images=self.verify_fn,
             update=self.update,
             is_ancestor=is_ancestor or ancestry((NEW, NEWER), (OLD, NEWER), (NEWER, "main")),
             check=self.check,
@@ -441,22 +457,188 @@ class DeployTest(unittest.TestCase):
             cloud.deploy()
         self.assertEqual(cloud.updates, [])
 
+    def test_a_failure_before_an_update_claims_no_deployed_commit(self) -> None:
+        def raising(exc: Exception) -> Any:
+            def _fail(*_: Any, **__: Any) -> Any:
+                raise exc
+
+            return _fail
+
+        cases: list[tuple[str, Callable[[FakeCloud], None], str]] = [
+            ("read_builds", lambda c: setattr(c, "read_builds", raising(Failed("reading builds for trigger build-prod", "timed out"))), "FAILED: reading builds for trigger build-prod: timed out"),
+            ("read_service", lambda c: setattr(c, "read_service", raising(Failed("reading service roadmaps", "reset"))), "FAILED: reading service roadmaps: reset"),
+            ("verify_images", lambda c: setattr(c, "verify_fn", raising(Failed("describing image ref", "exited 1: NOT_FOUND"))), "FAILED: describing image ref: exited 1: NOT_FOUND"),
+            ("update rejected (4xx)", lambda c: setattr(c, "update", raising(Failed("updating service roadmaps", "HTTP Error 403: Forbidden"))), f"FAILED: updating dev to {NEW}: HTTP Error 403: Forbidden"),
+            ("update outcome unknown (5xx/timeout)", lambda c: setattr(c, "update", raising(UpdateOutcomeUnknown("updating service roadmaps", "timed out"))), f"FAILED: updating dev to {NEW}: timed out"),
+        ]
+        for case, wire, expected in cases:
+            with self.subTest(case=case):
+                cloud = FakeCloud([builds_for(NEW)], PLACEHOLDER_SERVICE)
+                wire(cloud)
+                with self.assertRaises(Failed) as caught:
+                    cloud.deploy()
+                self.assertEqual(caught.exception.format(), expected)
+                self.assertEqual(cloud.updates, [])
+
+    def test_a_failed_check_on_an_already_deployed_commit_names_it_without_claiming_an_update(self) -> None:
+        cloud = FakeCloud([builds_for(NEW)], service_running(NEW, WANTED))
+        cloud.check = mock.Mock(side_effect=Failed("post-deploy check GET /ready", "timed out"))  # type: ignore[method-assign]
+        with self.assertRaises(Failed) as caught:
+            cloud.deploy()
+        self.assertEqual(caught.exception.format(), f"FAILED: checking dev's {NEW}: post-deploy check GET /ready: timed out")
+        self.assertEqual(cloud.updates, [])
+
+    def test_a_failure_after_an_update_names_the_unchecked_commit(self) -> None:
+        with self.subTest(case="rollout wait"):
+            cloud = FakeCloud([builds_for(NEW)], PLACEHOLDER_SERVICE)
+            cloud.update = mock.Mock(side_effect=RolloutFailed("waiting for rollout of service roadmaps", "timed out"))  # type: ignore[method-assign]
+            with self.assertRaises(Failed) as caught:
+                cloud.deploy()
+            self.assertEqual(
+                caught.exception.format(),
+                f"FAILED (dev updated to {NEW}, not yet checked): waiting for rollout of service roadmaps: timed out",
+            )
+
+        with self.subTest(case="post-update read_service"):
+            cloud = FakeCloud([builds_for(NEW)], PLACEHOLDER_SERVICE)
+            original_read = cloud.read_service
+            reads = 0
+
+            def read_then_fail() -> dict[str, Any]:
+                nonlocal reads
+                reads += 1
+                if reads == 2:
+                    raise Failed("reading service roadmaps", "connection reset")
+                return original_read()
+
+            cloud.read_service = read_then_fail  # type: ignore[method-assign]
+            with self.assertRaises(Failed) as caught:
+                cloud.deploy()
+            self.assertEqual(
+                caught.exception.format(),
+                f"FAILED (dev updated to {NEW}, not yet checked): reading service roadmaps: connection reset",
+            )
+
+        with self.subTest(case="post-deploy check"):
+            cloud = FakeCloud([builds_for(NEW)], PLACEHOLDER_SERVICE)
+            cloud.check = mock.Mock(side_effect=Failed("signing IAP JWT", "response lacked signedJwt"))  # type: ignore[method-assign]
+            with self.assertRaises(Failed) as caught:
+                cloud.deploy()
+            self.assertEqual(
+                caught.exception.format(),
+                f"FAILED (dev updated to {NEW}, not yet checked): signing IAP JWT: response lacked signedJwt",
+            )
+
+    def test_a_later_round_failure_names_the_checked_commit_or_the_new_update(self) -> None:
+        with self.subTest(case="round 2 read_builds"):
+            cloud = FakeCloud([builds_for(NEW), builds_for_newer()], PLACEHOLDER_SERVICE)
+            original = cloud.read_builds
+            cloud.read_builds = lambda: (_ for _ in ()).throw(Failed("reading builds for trigger build-prod", "timed out")) if cloud.updates else original()  # type: ignore[method-assign]
+            with self.assertRaises(Failed) as caught:
+                cloud.deploy()
+            self.assertEqual(
+                caught.exception.format(),
+                f"FAILED (dev runs {NEW}, checked): reading builds for trigger build-prod: timed out",
+            )
+
+        with self.subTest(case="round 2 verify_images"):
+            cloud = FakeCloud([builds_for(NEW), builds_for_newer()], PLACEHOLDER_SERVICE)
+            cloud.verify_fn = lambda t: (_ for _ in ()).throw(Failed("describing image ref", "exited 1: NOT_FOUND")) if cloud.updates else None
+            with self.assertRaises(Failed) as caught:
+                cloud.deploy()
+            self.assertEqual(
+                caught.exception.format(),
+                f"FAILED (dev runs {NEW}, checked): describing image ref: exited 1: NOT_FOUND",
+            )
+
+        with self.subTest(case="round 2 update rejected (4xx) keeps round 1 checked commit"):
+            cloud = FakeCloud([builds_for(NEW), builds_for_newer()], PLACEHOLDER_SERVICE)
+            original_update = cloud.update
+
+            def update_then_reject(body: dict[str, Any]) -> None:
+                if cloud.updates:
+                    raise Failed("updating service roadmaps", "HTTP Error 403: Forbidden")
+                original_update(body)
+
+            cloud.update = update_then_reject  # type: ignore[method-assign]
+            with self.assertRaises(Failed) as caught:
+                cloud.deploy()
+            self.assertEqual(
+                caught.exception.format(),
+                f"FAILED (dev runs {NEW}, checked): updating dev to {NEWER}: HTTP Error 403: Forbidden",
+            )
+
+        with self.subTest(case="round 2 update outcome unknown (5xx or timeout) makes no state claim"):
+            cloud = FakeCloud([builds_for(NEW), builds_for_newer()], PLACEHOLDER_SERVICE)
+            original_update = cloud.update
+
+            def update_then_unknown(body: dict[str, Any]) -> None:
+                if cloud.updates:
+                    raise UpdateOutcomeUnknown("updating service roadmaps", "HTTP Error 504: Gateway Timeout")
+                original_update(body)
+
+            cloud.update = update_then_unknown  # type: ignore[method-assign]
+            with self.assertRaises(Failed) as caught:
+                cloud.deploy()
+            self.assertEqual(
+                caught.exception.format(),
+                f"FAILED: updating dev from {NEW} to {NEWER}: HTTP Error 504: Gateway Timeout",
+            )
+
+        with self.subTest(case="round 2 rollout failure names newer commit unchecked"):
+            cloud = FakeCloud([builds_for(NEW), builds_for_newer()], PLACEHOLDER_SERVICE)
+            original_update = cloud.update
+
+            def update_then_rollout_fails(body: dict[str, Any]) -> None:
+                if cloud.updates:
+                    raise RolloutFailed("waiting for rollout of service roadmaps", "timed out")
+                original_update(body)
+
+            cloud.update = update_then_rollout_fails  # type: ignore[method-assign]
+            with self.assertRaises(Failed) as caught:
+                cloud.deploy()
+            self.assertEqual(
+                caught.exception.format(),
+                f"FAILED (dev updated to {NEWER}, not yet checked): waiting for rollout of service roadmaps: timed out",
+            )
+
+    def test_a_superseded_update_clears_state_before_a_later_round_failure(self) -> None:
+        cloud = FakeCloud([builds_for(NEW), builds_for_newer()], PLACEHOLDER_SERVICE)
+        newer = choose(builds_for_newer(), CONTEXT)
+        original_update = cloud.update
+        original_builds = cloud.read_builds
+
+        def update_then_newer_lands(body: dict[str, Any]) -> None:
+            original_update(body)
+            cloud.service = service_running(NEWER, wanted_images(newer, CONTEXT, CONTAINERS), etag="e9")
+
+        cloud.update = update_then_newer_lands  # type: ignore[method-assign]
+        cloud.read_builds = lambda: (_ for _ in ()).throw(Failed("reading builds for trigger build-prod", "timed out")) if cloud.updates else original_builds()  # type: ignore[method-assign]
+        with self.assertRaises(Failed) as caught:
+            cloud.deploy()
+        self.assertEqual(caught.exception.format(), "FAILED: reading builds for trigger build-prod: timed out")
+
 
 class FakeRunApi:
-    """Cloud Run v2's PATCH and GET of the service: the PATCH answers `patch` (an HTTP
-    status to refuse with, or None), each GET the next service in `reads`."""
+    """Cloud Run v2's PATCH and GET of the service: `patch` raises an HTTP status or
+    exception on PATCH; each GET pops the next service or exception from `reads`."""
 
-    def __init__(self, reads: list[dict[str, Any]], patch: int | None = None) -> None:
+    def __init__(self, reads: list[Any], patch: int | Exception | None = None) -> None:
         self.reads, self.patch = reads, patch
         self.calls: list[str] = []
 
     def call(self, method: str, url: str, body: Any = None) -> Any:
         self.calls.append(f"{method} {url}")
         if method == "PATCH":
+            if isinstance(self.patch, Exception):
+                raise self.patch
             if self.patch:
-                raise urllib.error.HTTPError(url, self.patch, "refused", None, None)  # type: ignore[arg-type]
+                raise urllib.error.HTTPError(url, self.patch, "refused", email.message.Message(), None)
             return {"name": "projects/p/locations/europe-west2/operations/o1", "done": False}
-        return self.reads.pop(0) if len(self.reads) > 1 else self.reads[0]
+        nxt = self.reads.pop(0) if len(self.reads) > 1 else self.reads[0]
+        if isinstance(nxt, Exception):
+            raise nxt
+        return nxt
 
 
 ROLLED_OUT = {"reconciling": False, "terminalCondition": {"state": "CONDITION_SUCCEEDED"}, "latestCreatedRevision": "r2", "latestReadyRevision": "r2"}
@@ -485,6 +667,38 @@ class UpdateServiceTest(unittest.TestCase):
         ):
             with self.subTest(case=case), self.assertRaises(Refused):
                 self.update(FakeRunApi(reads))
+
+    def test_a_4xx_patch_is_rejected_while_5xx_or_transport_errors_leave_outcome_unknown(self) -> None:
+        with self.subTest(case="403 Forbidden is a plain Failed rejection"):
+            with self.assertRaises(Failed) as caught:
+                self.update(FakeRunApi([ROLLED_OUT], patch=403))
+            self.assertNotIsInstance(caught.exception, UpdateOutcomeUnknown)
+            self.assertNotIsInstance(caught.exception, RolloutFailed)
+            self.assertIn("403", caught.exception.detail)
+
+        for case, patch in (
+            ("500 Internal Server Error", 500),
+            ("503 Service Unavailable", 503),
+            ("504 Gateway Timeout", 504),
+            ("TimeoutError", TimeoutError("timed out")),
+            ("ConnectionResetError", ConnectionResetError("reset")),
+            ("IncompleteRead", http.client.IncompleteRead(b"{", 10)),
+            ("JSONDecodeError on 200", json.JSONDecodeError("bad", "{", 0)),
+        ):
+            with self.subTest(case=case), self.assertRaises(UpdateOutcomeUnknown):
+                self.update(FakeRunApi([ROLLED_OUT], patch=patch))
+
+    def test_a_rollout_read_error_raises_rollout_failed(self) -> None:
+        for case, error in (
+            ("TimeoutError", TimeoutError("timed out")),
+            ("ConnectionResetError", ConnectionResetError("reset")),
+            ("IncompleteRead", http.client.IncompleteRead(b"{", 5)),
+            ("JSONDecodeError", json.JSONDecodeError("bad", "{", 0)),
+            ("HTTP 500", urllib.error.HTTPError("https://run.googleapis.com/v2/s", 500, "Server Error", email.message.Message(), None)),
+        ):
+            with self.subTest(case=case), self.assertRaises(RolloutFailed) as caught:
+                self.update(FakeRunApi([{"reconciling": True}, error]))
+            self.assertEqual(caught.exception.action, "waiting for rollout of service roadmaps")
 
 
 ORIGIN = "https://roadmaps-123.europe-west2.run.app"
@@ -552,8 +766,6 @@ class SmokeTest(unittest.TestCase):
 
 
 class _FakeResponse:
-    """Minimal context-manager HTTP response for urllib tests."""
-
     def __init__(self, body: bytes | Exception, status: int = 200, headers: Mapping[str, str] | None = None) -> None:
         self._body = body
         self.status = status
@@ -572,187 +784,333 @@ class _FakeResponse:
 
 
 class _FailingReader:
-    """File-like fp for urllib.error.HTTPError whose read() raises."""
-
-    def __init__(self, error: Exception) -> None:
-        self._error = error
+    def __init__(self, read_error: Exception | None = None, close_error: Exception | None = None) -> None:
+        self._read_error = read_error
+        self._close_error = close_error
+        self.closed = False
 
     def read(self, _: int = -1) -> bytes:
-        raise self._error
+        if self._read_error is not None:
+            raise self._read_error
+        return b""
 
     def close(self) -> None:
-        return None
+        self.closed = True
+        if self._close_error is not None:
+            raise self._close_error
 
 
-def http_error(url: str, code: int, reason: str, body: bytes | Exception | None = None) -> urllib.error.HTTPError:
-    fp: Any
-    if isinstance(body, Exception):
-        fp = _FailingReader(body)
-    elif isinstance(body, bytes):
-        fp = io.BytesIO(body)
-    else:
-        fp = None
-    return urllib.error.HTTPError(url, code, reason, {}, fp)  # type: ignore[arg-type]
+def make_http_error(
+    url: str,
+    code: int,
+    reason: str,
+    body: bytes | _FailingReader | None = None,
+    headers: Mapping[str, str] | None = None,
+) -> urllib.error.HTTPError:
+    msg = email.message.Message()
+    for key, value in (headers or {}).items():
+        msg[key] = value
+    fp: Any = io.BytesIO(body) if isinstance(body, bytes) else body
+    return urllib.error.HTTPError(url, code, reason, msg, fp)
 
 
-class FakeMainEnv:
-    """Stubs subprocess, Google REST APIs and IAP for deploy_dev.main() without GCP."""
+class GoogleCallTest(unittest.TestCase):
+    def _call(self, outcome: Any, *, conflict_codes: tuple[int, ...] = ()) -> Mapping[str, Any]:
+        class _StubGoogle:
+            def call(self, method: str, url: str, body: Any = None) -> Any:
+                if isinstance(outcome, Exception):
+                    raise outcome
+                return outcome
 
-    def __init__(
-        self,
-        *,
-        builds: list[dict[str, list[dict[str, Any]]]] | None = None,
-        service: dict[str, Any] | None = None,
-        triggers: Mapping[str, Mapping[str, Any]] | None = None,
-        ancestors: Callable[[str, str], bool] | None = None,
-    ) -> None:
-        self.builds = [json.loads(json.dumps(b)) for b in (builds or [builds_for(NEW)])]
-        self.service: dict[str, Any] = json.loads(json.dumps(service if service is not None else PLACEHOLDER_SERVICE))
-        self.triggers: dict[str, Any] = json.loads(json.dumps(triggers if triggers is not None else TRIGGERS))
-        self.ancestors = ancestors or ancestry((NEW, NEWER), (OLD, NEWER), (NEWER, "main"))
-        self.patches: list[dict[str, Any]] = []
-        self.iap = FakeIap()
-        self.rollout_reads: list[Any] = []
-        self.post_patch_service: dict[str, Any] | None = None
-        self.on_subprocess: Callable[[list[str]], Any] | None = None
-        self.on_google: Callable[[str, str], Any] | None = None
-        self.on_iap: Callable[[str, str], Any] | None = None
-        self.verify_fn: Callable[..., Any] = lambda *_: {}
-        self.builds_round = -1
-        self._round_seen: set[str] = set()
-        self.git_work_dirs: list[Path] = []
+        return deploy_dev._google_call(_StubGoogle(), "reading trigger policy-check", "GET", "https://cloudbuild.googleapis.com/v1/t", conflict_codes=conflict_codes)  # type: ignore[arg-type]
 
-    def subprocess_run(self, cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[Any]:
-        if self.on_subprocess is not None:
-            override = self.on_subprocess(list(cmd))
-            if isinstance(override, Exception):
-                raise override
-            if override is not None:
-                return override
-        if cmd[:3] == ["gcloud", "auth", "print-access-token"]:
-            return subprocess.CompletedProcess(cmd, 0, stdout="stub-access-token\n", stderr="")
-        if cmd[:2] == ["git", "init"]:
-            self.git_work_dirs.append(Path(cmd[-1]))
-            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
-        if len(cmd) >= 4 and cmd[0] == "git" and cmd[3] == "fetch":
-            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
-        if len(cmd) >= 6 and cmd[0] == "git" and cmd[3] == "merge-base":
-            # Real git returns 128 when a commit is absent from the fetched main repo.
-            ok = self.ancestors(cmd[5], cmd[6])
-            return subprocess.CompletedProcess(cmd, 0 if ok else 128, stdout="", stderr="" if ok else "fatal: Not a valid commit name\n")
-        if cmd[:5] == ["gcloud", "artifacts", "docker", "images", "describe"]:
-            body = json.dumps({"provenance_summary": {"provenance": [{"envelope": {}}]}})
-            return subprocess.CompletedProcess(cmd, 0, stdout=body, stderr="")
-        raise AssertionError(f"unexpected subprocess command: {cmd!r}")
+    def test_http_errors_extract_google_message_without_leaking_non_json_bodies(self) -> None:
+        long_msg = ("prefix detail " * 50) + "PERMISSION_DENIED on policy-check"
+        url = "https://cloudbuild.googleapis.com/v1/t"
+        cases: list[tuple[str, urllib.error.HTTPError, int, list[str], list[str]]] = [
+            (
+                "404 with Google JSON error.message",
+                make_http_error(url, 404, "Not Found", b'{"error": {"code": 404, "message": "Trigger policy-check not found"}}'),
+                404,
+                ["HTTP Error 404: Not Found", "Trigger policy-check not found"],
+                [],
+            ),
+            (
+                "403 with long multi-line error.message keeps HTTP prefix and tail",
+                make_http_error(url, 403, "Forbidden", json.dumps({"error": {"message": f"line1\n{long_msg}"}}).encode()),
+                403,
+                ["HTTP Error 403: Forbidden", "PERMISSION_DENIED on policy-check", "…"],
+                ["\n"],
+            ),
+            (
+                "502 with HTML body omits HTML",
+                make_http_error(url, 502, "Bad Gateway", b"<html><body>proxy error</body></html>"),
+                502,
+                ["HTTP Error 502: Bad Gateway"],
+                ["<html>"],
+            ),
+            (
+                "fp=None degrades cleanly",
+                make_http_error(url, 500, "Internal Error", None),
+                500,
+                ["HTTP Error 500: Internal Error"],
+                [],
+            ),
+            (
+                "unreadable error body degrades cleanly",
+                make_http_error(url, 500, "Internal Error", _FailingReader(ConnectionResetError("reset"))),
+                500,
+                ["HTTP Error 500: Internal Error"],
+                [],
+            ),
+        ]
+        for case, error, status, must_contain, must_omit in cases:
+            with self.subTest(case=case):
+                with self.assertRaises(HttpFailed) as caught:
+                    self._call(error)
+                self.assertEqual(caught.exception.status, status)
+                formatted = caught.exception.format()
+                for fragment in must_contain:
+                    self.assertIn(fragment, formatted)
+                for fragment in must_omit:
+                    self.assertNotIn(fragment, formatted)
 
-    def _next_builds_for(self, trigger_id: str) -> list[dict[str, Any]]:
-        name = trigger_id.removeprefix("t-")
-        if not self._round_seen or name in self._round_seen:
-            self._round_seen = set()
-            self.builds_round = min(self.builds_round + 1, len(self.builds) - 1)
-        self._round_seen.add(name)
-        return self.builds[self.builds_round][name]
+    def test_transport_and_parse_errors_produce_single_non_empty_reason(self) -> None:
+        cases: list[tuple[str, Any, str]] = [
+            ("bare TimeoutError()", TimeoutError(), "TimeoutError"),
+            ("TimeoutError with message", TimeoutError("timed out"), "timed out"),
+            ("URLError wrapping bare TimeoutError()", urllib.error.URLError(TimeoutError()), "TimeoutError"),
+            ("ConnectionResetError", ConnectionResetError("peer reset"), "peer reset"),
+            ("IncompleteRead", http.client.IncompleteRead(b"{", 20), "IncompleteRead"),
+            ("JSONDecodeError", json.JSONDecodeError("Expecting value", "", 0), "invalid JSON"),
+            ("UnicodeDecodeError", UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid"), "invalid JSON"),
+            ("non-object JSON", [], "JSON object"),
+        ]
+        for case, outcome, expected in cases:
+            with self.subTest(case=case):
+                with self.assertRaises(Failed) as caught:
+                    self._call(outcome)
+                self.assertNotIsInstance(caught.exception, HttpFailed)
+                self.assertIn(expected, caught.exception.format())
+                self.assertNotIn("\n", caught.exception.format())
 
-    def urlopen(self, request: urllib.request.Request, timeout: float = 30) -> _FakeResponse:
-        method = request.get_method()
-        url = request.full_url
-        if self.on_google is not None:
-            override = self.on_google(method, url)
-            if isinstance(override, Exception):
-                raise override
-            if isinstance(override, _FakeResponse):
-                return override
-            if isinstance(override, bytes):
-                return _FakeResponse(override)
-            if override is not None:
-                return _FakeResponse(json.dumps(override).encode())
+    def test_conflict_status_closes_error_body_quietly_and_raises_conflict(self) -> None:
+        reader = _FailingReader(close_error=http.client.HTTPException("already closed"))
+        error = make_http_error("https://run.googleapis.com/v2/s", 412, "Precondition Failed", reader)
+        with self.assertRaises(Conflict):
+            self._call(error, conflict_codes=(409, 412))
+        self.assertTrue(reader.closed)
 
-        parsed = urllib.parse.urlsplit(url)
-        if parsed.netloc == "cloudbuild.googleapis.com" and "/triggers/" in parsed.path:
-            name = parsed.path.rsplit("/", 1)[-1]
-            return _FakeResponse(json.dumps(self.triggers[name]).encode())
-        if parsed.netloc == "cloudbuild.googleapis.com" and parsed.path.endswith("/builds"):
-            filt = urllib.parse.parse_qs(parsed.query)["filter"][0]
-            trigger_id = filt.split('trigger_id="', 1)[1].split('"', 1)[0]
-            return _FakeResponse(json.dumps({"builds": self._next_builds_for(trigger_id)}).encode())
-        if parsed.netloc == "run.googleapis.com" and method == "PATCH":
-            body = json.loads(request.data.decode()) if isinstance(request.data, bytes) else {}
-            self.patches.append(body)
-            rev = f"r{len(self.patches)}"
-            self.service = {
-                **body,
-                "etag": f"{body.get('etag', 'e')}+",
-                "reconciling": False,
-                "terminalCondition": {"state": "CONDITION_SUCCEEDED"},
-                "latestCreatedRevision": rev,
-                "latestReadyRevision": rev,
-            }
-            if self.post_patch_service is not None:
-                self.rollout_reads.append(self.service)
-                self.service = self.post_patch_service
-                self.post_patch_service = None
-            return _FakeResponse(b'{"name": "projects/p/locations/europe-west2/operations/o1"}')
-        if parsed.netloc == "run.googleapis.com" and method == "GET":
-            if self.patches and self.rollout_reads:
-                nxt = self.rollout_reads.pop(0)
-                if isinstance(nxt, Exception):
-                    raise nxt
-                if isinstance(nxt, _FakeResponse):
-                    return nxt
-                return _FakeResponse(json.dumps(nxt).encode())
-            return _FakeResponse(json.dumps(self.service).encode())
-        if parsed.netloc == "iamcredentials.googleapis.com" and parsed.path.endswith(":signJwt"):
-            return _FakeResponse(b'{"signedJwt": "stub-iap-jwt"}')
-        raise AssertionError(f"unexpected Google call: {method} {url}")
+    def test_read_builds_and_sign_jwt_reject_malformed_answers(self) -> None:
+        class _StubGoogle:
+            def __init__(self, answer: Any) -> None:
+                self._answer = answer
 
-    def build_opener(self, *_: Any) -> Any:
-        env = self
+            def call(self, method: str, url: str, body: Any = None) -> Any:
+                return self._answer
 
+        with self.subTest(case="read_builds non-list builds"):
+            with self.assertRaisesRegex(Failed, "reading builds for trigger.*builds list"):
+                read_builds(_StubGoogle({"builds": "not-a-list"}), CONTEXT)  # type: ignore[arg-type]
+
+        with self.subTest(case="sign_jwt missing signedJwt"):
+            with self.assertRaises(Failed) as caught:
+                sign_jwt(_StubGoogle({"other": "secret-field"}), CONTEXT, ORIGIN)  # type: ignore[arg-type]
+            self.assertIn("signing IAP JWT", caught.exception.format())
+            self.assertIn("signedJwt", caught.exception.format())
+            self.assertNotIn("secret-field", caught.exception.format())
+
+
+class CommandTest(unittest.TestCase):
+    def test_run_decodes_non_utf8_stderr_from_a_real_subprocess_and_never_logs_stdout(self) -> None:
+        secret = "ya29.REAL-SUBPROCESS-SECRET"
+        script = f"import sys; sys.stdout.write({secret!r}); sys.stderr.buffer.write(b'ERROR: bad \\xff byte\\n'); sys.exit(1)"
+        with self.assertRaises(Failed) as caught:
+            deploy_dev._run([sys.executable, "-c", script], "getting access token")
+        message = caught.exception.format()
+        self.assertIn("getting access token", message)
+        self.assertIn("exited 1", message)
+        self.assertIn("ERROR: bad \ufffd byte", message)
+        self.assertNotIn(secret, message)
+
+    def test_run_tail_caps_multiline_stderr_and_handles_missing_binaries(self) -> None:
+        secret = "ya29.NEVER-PRINT-THIS-TOKEN"
+        long_stderr = ("WARNING: noisy preamble\n" * 40) + "ERROR: (gcloud.auth.print-access-token) metadata unavailable\n"
+        cases: list[tuple[str, Exception, list[str]]] = [
+            (
+                "long multi-line stderr keeps tail",
+                subprocess.CalledProcessError(1, ["gcloud"], output=secret, stderr=long_stderr),
+                ["exited 1", "ERROR: (gcloud.auth.print-access-token) metadata unavailable", "…"],
+            ),
+            (
+                "non-UTF-8 bytes stderr",
+                subprocess.CalledProcessError(1, ["gcloud"], output=secret, stderr=b"ERROR: bad \xff byte\n"),
+                ["exited 1", "bad \ufffd byte"],
+            ),
+            (
+                "empty stderr reports exit code alone",
+                subprocess.CalledProcessError(2, ["gcloud"], output=secret, stderr=""),
+                ["exited 2"],
+            ),
+            (
+                "missing binary reports OS error",
+                FileNotFoundError(2, "No such file or directory", "gcloud"),
+                ["gcloud"],
+            ),
+        ]
+        for case, error, expected in cases:
+            with self.subTest(case=case):
+                with mock.patch.object(subprocess, "run", side_effect=error), self.assertRaises(Failed) as caught:
+                    deploy_dev._run(["gcloud"], "getting access token")
+                message = caught.exception.format()
+                for fragment in expected:
+                    self.assertIn(fragment, message)
+                self.assertNotIn(secret, message)
+                self.assertNotIn("\n", message)
+
+    def test_git_is_ancestor_wraps_command_failures_and_treats_exit_128_as_not_an_ancestor(self) -> None:
+        with self.subTest(case="git init missing binary"):
+            with mock.patch.object(subprocess, "run", side_effect=FileNotFoundError(2, "No such file or directory", "git")):
+                with self.assertRaisesRegex(Failed, "running git init.*git"):
+                    git_is_ancestor("/tmp/unused")
+
+        with self.subTest(case="git fetch failure includes stderr"):
+            def init_ok_fetch_fails(cmd: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+                if cmd[:2] == ["git", "init"]:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                raise subprocess.CalledProcessError(128, cmd, stderr="fatal: unable to access repo\n")
+
+            with mock.patch.object(subprocess, "run", side_effect=init_ok_fetch_fails):
+                with self.assertRaisesRegex(Failed, "fetching main.*fatal: unable to access repo"):
+                    git_is_ancestor("/tmp/unused")
+
+        with self.subTest(case="merge-base exit 128 returns False so gate refuses commit off main"):
+            def merge_base_128(cmd: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+                if "merge-base" in cmd:
+                    return subprocess.CompletedProcess(cmd, 128, stdout="", stderr="")
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+            with mock.patch.object(subprocess, "run", side_effect=merge_base_128):
+                is_ancestor = git_is_ancestor("/tmp/unused")
+                self.assertFalse(is_ancestor(NEW, "main"))
+
+        with self.subTest(case="merge-base missing binary raises Failed"):
+            def merge_base_missing(cmd: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+                if "merge-base" in cmd:
+                    raise FileNotFoundError(2, "No such file or directory", "git")
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+            with mock.patch.object(subprocess, "run", side_effect=merge_base_missing):
+                is_ancestor = git_is_ancestor("/tmp/unused")
+                with self.assertRaisesRegex(Failed, f"checking git ancestry of {NEW}.*git"):
+                    is_ancestor(NEW, "main")
+
+    def test_verify_images_wraps_gcloud_json_and_openssl_failures(self) -> None:
+        key = PinnedKey("k", "s", "p")
+        cases: list[tuple[str, Any, str]] = [
+            ("gcloud exits non-zero", subprocess.CalledProcessError(1, ["gcloud"], output="SECRET", stderr="ERROR: NOT_FOUND\n"), "ERROR: NOT_FOUND"),
+            ("gcloud returns invalid JSON", subprocess.CompletedProcess(["gcloud"], 0, stdout="{bad", stderr=""), "invalid JSON"),
+            ("gcloud returns non-object JSON", subprocess.CompletedProcess(["gcloud"], 0, stdout="[]", stderr=""), "JSON object"),
+            ("gcloud returns non-list provenance", subprocess.CompletedProcess(["gcloud"], 0, stdout='{"provenance_summary": {"provenance": {}}}', stderr=""), "provenance list"),
+        ]
+        for case, outcome, expected in cases:
+            with self.subTest(case=case):
+                patch_kw = {"side_effect": outcome} if isinstance(outcome, Exception) else {"return_value": outcome}
+                with mock.patch.object(subprocess, "run", **patch_kw), self.assertRaises(Failed) as caught:
+                    verify_images(TARGET, CONTEXT, key)
+                self.assertIn("describing image", caught.exception.format())
+                self.assertIn(expected, caught.exception.format())
+                self.assertNotIn("SECRET", caught.exception.format())
+
+        with self.subTest(case="missing openssl in provenance verify"):
+            described = subprocess.CompletedProcess(["gcloud"], 0, stdout='{"provenance_summary": {"provenance": [{"envelope": {}}]}}', stderr="")
+            with (
+                mock.patch.object(subprocess, "run", return_value=described),
+                mock.patch.object(deploy_dev, "verify", side_effect=FileNotFoundError(2, "No such file or directory", "openssl")),
+                self.assertRaisesRegex(Failed, "verifying provenance.*openssl"),
+            ):
+                verify_images(TARGET, CONTEXT, key)
+
+
+class HttpRequestTest(unittest.TestCase):
+    def _run_request(self, url: str, opener_outcome: Any) -> tuple[int, Mapping[str, str], bytes]:
         class _Opener:
-            def open(self, request: urllib.request.Request, timeout: float = 30) -> _FakeResponse:
-                method = request.get_method()
-                url = request.full_url
-                if env.on_iap is not None:
-                    override = env.on_iap(method, url)
-                    if isinstance(override, Exception):
-                        raise override
-                    if isinstance(override, _FakeResponse):
-                        return override
-                headers = dict(request.header_items())
-                body = request.data if isinstance(request.data, bytes) else None
-                status, resp_headers, resp_body = env.iap(method, url, headers, body)
-                if 200 <= status < 300:
-                    return _FakeResponse(resp_body, status=status, headers=resp_headers)
-                raise urllib.error.HTTPError(url, status, "status", resp_headers, io.BytesIO(resp_body))  # type: ignore[arg-type]
+            def open(self, request: urllib.request.Request, timeout: float = 30) -> Any:
+                if isinstance(opener_outcome, Exception):
+                    raise opener_outcome
+                return opener_outcome
 
-        return _Opener()
+        with mock.patch.object(urllib.request, "build_opener", return_value=_Opener()):
+            return http_request("GET", url, {}, None)
 
-    def run(self, argv: list[str] | None = None, *, patch_verify: bool = True) -> tuple[int, str, str]:
-        args = argv if argv is not None else ["--project=p", "--project-number=123", "--region=europe-west2"]
-        stdout, stderr = io.StringIO(), io.StringIO()
-        with contextlib.ExitStack() as stack:
-            stack.enter_context(mock.patch.object(subprocess, "run", side_effect=self.subprocess_run))
-            stack.enter_context(mock.patch.object(urllib.request, "urlopen", side_effect=self.urlopen))
-            stack.enter_context(mock.patch.object(urllib.request, "build_opener", side_effect=self.build_opener))
-            stack.enter_context(mock.patch.object(deploy_dev.time, "sleep", side_effect=lambda _: None))
-            if patch_verify:
-                stack.enter_context(mock.patch.object(deploy_dev, "verify", side_effect=self.verify_fn))
-            stack.enter_context(contextlib.redirect_stdout(stdout))
-            stack.enter_context(contextlib.redirect_stderr(stderr))
-            code = deploy_dev.main(args)
-        return code, stdout.getvalue(), stderr.getvalue()
+    def test_transport_and_read_errors_name_only_method_and_path(self) -> None:
+        cases: list[tuple[str, str, Any, str, list[str]]] = [
+            ("opener TimeoutError", f"{ORIGIN}/ready", TimeoutError("timed out"), "post-deploy check GET /ready: timed out", []),
+            ("response.read IncompleteRead", f"{ORIGIN}/", _FakeResponse(http.client.IncompleteRead(b"<html", 10)), "post-deploy check GET /: IncompleteRead", []),
+            ("HTTPError.read ConnectionResetError", f"{ORIGIN}/", make_http_error(f"{ORIGIN}/", 302, "Found", _FailingReader(ConnectionResetError("cut off"))), "post-deploy check GET /: cut off", []),
+            ("query string is stripped from error", f"{ORIGIN}/__dev-oidc/authorize?state=super-secret", ConnectionResetError("reset"), "post-deploy check GET /__dev-oidc/authorize: reset", ["super-secret"]),
+        ]
+        for case, url, outcome, expected, omitted in cases:
+            with self.subTest(case=case):
+                with self.assertRaises(Failed) as caught:
+                    self._run_request(url, outcome)
+                formatted = caught.exception.format()
+                self.assertIn(expected, formatted)
+                for secret in omitted:
+                    self.assertNotIn(secret, formatted)
+
+    def test_http_error_with_no_body_returns_empty_bytes(self) -> None:
+        status, headers, body = self._run_request(f"{ORIGIN}/missing", make_http_error(f"{ORIGIN}/missing", 404, "Not Found", None, {"X-Test": "1"}))
+        self.assertEqual((status, headers, body), (404, {"x-test": "1"}, b""))
+
+
+class LocalConfigTest(unittest.TestCase):
+    def test_unreadable_or_malformed_config_files_raise_failed_naming_the_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            missing = root / "missing.json"
+            bad_json = root / "bad.json"
+            bad_json.write_text("{not json", encoding="utf-8")
+            empty_obj = root / "empty.json"
+            empty_obj.write_text("{}", encoding="utf-8")
+            list_json = root / "list.json"
+            list_json.write_text("[]", encoding="utf-8")
+            no_success = root / "no-success.json"
+            no_success.write_text(json.dumps({"service": "roadmaps", "terminal_statuses": ["FAILURE"], "triggers": {}}), encoding="utf-8")
+            bad_key = root / "bad-key.json"
+            bad_key.write_text(json.dumps({"kms_key": 1, "public_key_sha256": "a", "public_key_pem": "b"}), encoding="utf-8")
+
+            cases: list[tuple[str, Callable[[Path], Any], Path]] = [
+                ("missing pipeline", load_pipeline, missing),
+                ("invalid JSON pipeline", load_pipeline, bad_json),
+                ("empty pipeline", load_pipeline, empty_obj),
+                ("non-object pipeline", load_pipeline, list_json),
+                ("pipeline without SUCCESS terminal status", load_pipeline, no_success),
+                ("missing containers", load_containers, missing),
+                ("invalid JSON containers", load_containers, bad_json),
+                ("empty containers", load_containers, empty_obj),
+                ("missing pinned key", load_pinned_key, missing),
+                ("invalid JSON pinned key", load_pinned_key, bad_json),
+                ("empty pinned key", load_pinned_key, empty_obj),
+                ("non-object pinned key", load_pinned_key, list_json),
+                ("non-string pinned key fields", load_pinned_key, bad_key),
+            ]
+            for case, loader, path in cases:
+                with self.subTest(case=case), self.assertRaises(Failed) as caught:
+                    loader(path)
+                self.assertIn(path.name, caught.exception.format())
 
 
 class MainTest(unittest.TestCase):
-    def _assert_single_failed_line(self, code: int, stderr: str) -> str:
-        self.assertEqual(code, 1)
-        lines = [line for line in stderr.splitlines() if line]
-        self.assertEqual(len(lines), 1, f"expected one stderr line, got: {stderr!r}")
-        self.assertTrue(lines[0].startswith("deploy-dev: FAILED"), f"unexpected line: {lines[0]!r}")
-        self.assertNotIn("Traceback", stderr)
-        return lines[0]
+    ARGS = ["--project=p", "--project-number=123", "--region=europe-west2"]
 
-    def test_importing_deploy_dev_does_not_read_pipeline_json(self) -> None:
+    def _run_main(self) -> tuple[int, str, str]:
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = deploy_dev.main(self.ARGS)
+        return code, stdout.getvalue(), stderr.getvalue()
+
+    def test_importing_deploy_dev_reads_no_pipeline_json(self) -> None:
         script = support.INFRA / "cloudbuild" / "scripts" / "deploy_dev.py"
         name = "_deploy_dev_import_check"
         spec = importlib.util.spec_from_file_location(name, script)
@@ -767,483 +1125,94 @@ class MainTest(unittest.TestCase):
             sys.modules.pop(name, None)
             sys.path[:] = saved_path
 
-    def test_run_helper_decodes_non_utf8_stderr_from_real_subprocess_and_never_logs_stdout(self) -> None:
-        secret = "ya29.REAL-SUBPROCESS-SECRET"
-        script = f"import sys; sys.stdout.write({secret!r}); sys.stderr.buffer.write(b'ERROR: bad \\xff byte\\n'); sys.exit(1)"
-        with self.assertRaises(deploy_dev.Failed) as caught:
-            deploy_dev._run([sys.executable, "-c", script], "running probe")
-        message = caught.exception.format()
-        self.assertIn("running probe", message)
-        self.assertIn("exited 1", message)
-        self.assertIn("ERROR: bad \ufffd byte", message)
-        self.assertNotIn(secret, message)
-
-    def test_main_deploys_and_checks_dev_when_everything_succeeds(self) -> None:
-        env = FakeMainEnv()
-        code, stdout, stderr = env.run()
-        self.assertEqual(code, 0, stderr)
-        self.assertEqual(stderr, "")
-        self.assertEqual(len(env.patches), 1)
-        self.assertIn(f"deploy-dev: deployed {NEW}", stdout)
-        for work in env.git_work_dirs:
-            self.assertFalse(work.exists(), "temporary git directory should be cleaned up")
-
-    def test_s1_local_file_failures_report_a_single_reason(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            missing = root / "missing.json"
-            bad_json = root / "bad.json"
-            bad_json.write_text("{not json", encoding="utf-8")
-            missing_keys = root / "empty.json"
-            missing_keys.write_text("{}", encoding="utf-8")
-            not_object = root / "list.json"
-            not_object.write_text("[]", encoding="utf-8")
-
-            cases = [
-                ("missing pipeline.json", "PIPELINE_PATH", missing),
-                ("invalid pipeline.json", "PIPELINE_PATH", bad_json),
-                ("empty pipeline.json", "PIPELINE_PATH", missing_keys),
-                ("non-object pipeline.json", "PIPELINE_PATH", not_object),
-                ("missing containers.json", "CONTAINERS", missing),
-                ("invalid containers.json", "CONTAINERS", bad_json),
-                ("empty containers.json", "CONTAINERS", missing_keys),
-                ("missing provenance-key.json", "PINNED_KEY", missing),
-                ("invalid provenance-key.json", "PINNED_KEY", bad_json),
-                ("empty provenance-key.json", "PINNED_KEY", missing_keys),
-                ("non-object provenance-key.json", "PINNED_KEY", not_object),
-            ]
-            for case, attr, path in cases:
-                with self.subTest(case=case):
-                    env = FakeMainEnv()
-                    with mock.patch.object(deploy_dev, attr, path, create=True):
-                        code, _, stderr = env.run()
-                    line = self._assert_single_failed_line(code, stderr)
-                    self.assertIn(path.name, line)
-                    self.assertEqual(env.patches, [])
-
-    def test_s1_token_command_stderr_is_tail_capped_and_stdout_never_printed(self) -> None:
-        secret = "ya29.NEVER-PRINT-THIS-ACCESS-TOKEN"
-        long_stderr = ("WARNING: noisy preamble\n" * 40) + "ERROR: (gcloud.auth.print-access-token) metadata unavailable\n"
-        env = FakeMainEnv()
-        env.on_subprocess = lambda cmd: subprocess.CalledProcessError(1, cmd, output=secret, stderr=long_stderr)
-        code, stdout, stderr = env.run()
-        line = self._assert_single_failed_line(code, stderr)
-        self.assertIn("getting access token", line)
-        self.assertIn("exited 1", line)
-        self.assertIn("ERROR: (gcloud.auth.print-access-token) metadata unavailable", line)
-        self.assertIn("…", line)
-        self.assertNotIn(secret, stdout)
-        self.assertNotIn(secret, stderr)
-        self.assertEqual(env.patches, [])
-
-    def test_s1_command_failures_before_update_report_their_reason(self) -> None:
-        secret_stdout = "NEVER-PRINT-STDOUT"
-        cases: list[tuple[str, Callable[[list[str]], Any], str, str]] = [
+    def test_missing_or_idless_trigger_prints_one_failed_line(self) -> None:
+        # DEF-051 Reproduce: token succeeds, trigger GET returns 404 (or omits its id).
+        token_ok = subprocess.CompletedProcess(["gcloud"], 0, stdout="stub-token\n", stderr="")
+        cases: list[tuple[str, Callable[[str], Any], list[str]]] = [
             (
-                "token command non-UTF-8 stderr",
-                lambda cmd: subprocess.CalledProcessError(1, cmd, output=secret_stdout, stderr=b"ERROR: bad \xff byte\n") if cmd[:3] == ["gcloud", "auth", "print-access-token"] else None,
-                "getting access token",
-                "bad \ufffd byte",
-            ),
-            (
-                "token command missing binary",
-                lambda cmd: FileNotFoundError(2, "No such file or directory", "gcloud") if cmd[:3] == ["gcloud", "auth", "print-access-token"] else None,
-                "getting access token",
-                "gcloud",
-            ),
-            (
-                "token command returns empty stdout",
-                lambda cmd: subprocess.CompletedProcess(cmd, 0, stdout="   \n", stderr="") if cmd[:3] == ["gcloud", "auth", "print-access-token"] else None,
-                "getting access token",
-                "empty token",
-            ),
-            (
-                "git init missing binary",
-                lambda cmd: FileNotFoundError(2, "No such file or directory", "git") if cmd[:2] == ["git", "init"] else None,
-                "git init",
-                "git",
-            ),
-            (
-                "git fetch failed with stderr",
-                lambda cmd: subprocess.CalledProcessError(128, cmd, output=secret_stdout, stderr="fatal: unable to access repo\n") if len(cmd) >= 4 and cmd[0] == "git" and cmd[3] == "fetch" else None,
-                "fetching main",
-                "fatal: unable to access repo",
-            ),
-            (
-                "verify_images gcloud failed with stderr",
-                lambda cmd: subprocess.CalledProcessError(1, cmd, output=secret_stdout, stderr="ERROR: (gcloud.artifacts) NOT_FOUND\n") if cmd[:5] == ["gcloud", "artifacts", "docker", "images", "describe"] else None,
-                "describing image",
-                "ERROR: (gcloud.artifacts) NOT_FOUND",
-            ),
-            (
-                "verify_images gcloud returned invalid JSON",
-                lambda cmd: subprocess.CompletedProcess(cmd, 0, stdout="{not json", stderr="") if cmd[:5] == ["gcloud", "artifacts", "docker", "images", "describe"] else None,
-                "describing image",
-                "invalid JSON",
-            ),
-            (
-                "verify_images gcloud returned non-object JSON",
-                lambda cmd: subprocess.CompletedProcess(cmd, 0, stdout="[]", stderr="") if cmd[:5] == ["gcloud", "artifacts", "docker", "images", "describe"] else None,
-                "describing image",
-                "JSON object",
-            ),
-            (
-                "git merge-base missing binary",
-                lambda cmd: FileNotFoundError(2, "No such file or directory", "git") if len(cmd) >= 4 and cmd[0] == "git" and cmd[3] == "merge-base" else None,
-                "checking git ancestry",
-                "git",
-            ),
-        ]
-        for case, hook, expected_action, expected_detail in cases:
-            with self.subTest(case=case):
-                env = FakeMainEnv()
-                env.on_subprocess = hook
-                code, stdout, stderr = env.run()
-                line = self._assert_single_failed_line(code, stderr)
-                self.assertIn(expected_action, line)
-                self.assertIn(expected_detail, line)
-                self.assertNotIn(secret_stdout, stdout)
-                self.assertNotIn(secret_stdout, stderr)
-                self.assertEqual(env.patches, [])
-
-    def test_s1_missing_openssl_in_verify_images_reports_a_reason(self) -> None:
-        env = FakeMainEnv()
-        env.verify_fn = mock.Mock(side_effect=FileNotFoundError(2, "No such file or directory", "openssl"))
-        code, _, stderr = env.run()
-        line = self._assert_single_failed_line(code, stderr)
-        self.assertIn("verifying provenance", line)
-        self.assertIn("openssl", line)
-        self.assertEqual(env.patches, [])
-
-    def test_s1_google_api_failures_before_update_report_their_reason(self) -> None:
-        long_msg = ("prefix detail " * 50) + "PERMISSION_DENIED on policy-check"
-
-        def fail_on(needle: str, outcome: Any, *, method_match: str | None = None) -> Callable[[str, str], Any]:
-            def hook(method: str, url: str) -> Any:
-                if needle in url and (method_match is None or method == method_match):
-                    return outcome(url) if callable(outcome) else outcome
-                return None
-
-            return hook
-
-        cases: list[tuple[str, Callable[[str, str], Any], list[str], list[str]]] = [
-            (
-                "DEF-051 reproduce: missing policy-check trigger 404 with Google error message",
-                fail_on(
-                    "/triggers/policy-check",
-                    lambda url: http_error(url, 404, "Not Found", b'{"error": {"code": 404, "message": "Trigger policy-check not found"}}'),
-                ),
+                "404 Not Found with Google error message",
+                lambda url: make_http_error(url, 404, "Not Found", b'{"error": {"message": "Trigger policy-check not found"}}'),
                 ["reading trigger policy-check", "404", "Trigger policy-check not found"],
-                ["dev updated", "dev runs"],
-            ),
-            (
-                "trigger 403 with long multi-line Google error message keeps HTTP prefix and tail",
-                fail_on(
-                    "/triggers/policy-check",
-                    lambda url: http_error(url, 403, "Forbidden", json.dumps({"error": {"message": f"line1\n{long_msg}"}}).encode()),
-                ),
-                ["reading trigger policy-check", "HTTP Error 403: Forbidden", "PERMISSION_DENIED on policy-check", "…"],
-                [],
-            ),
-            (
-                "trigger 502 with HTML error body does not leak HTML",
-                fail_on(
-                    "/triggers/policy-check",
-                    lambda url: http_error(url, 502, "Bad Gateway", b"<html><body>proxy error</body></html>"),
-                ),
-                ["reading trigger policy-check", "HTTP Error 502: Bad Gateway"],
-                ["<html>"],
-            ),
-            (
-                "trigger HTTPError with fp=None or unreadable error body degrades cleanly",
-                fail_on(
-                    "/triggers/policy-check",
-                    lambda url: http_error(url, 500, "Internal Error", ConnectionResetError("reset")),
-                ),
-                ["reading trigger policy-check", "HTTP Error 500: Internal Error"],
-                [],
-            ),
-            (
-                "trigger bare TimeoutError() still prints non-empty error",
-                fail_on("/triggers/policy-check", TimeoutError()),
-                ["reading trigger policy-check", "TimeoutError"],
-                [],
-            ),
-            (
-                "trigger response read cut off (IncompleteRead)",
-                fail_on("/triggers/policy-check", _FakeResponse(http.client.IncompleteRead(b"{", 20))),
-                ["reading trigger policy-check", "IncompleteRead"],
-                [],
-            ),
-            (
-                "trigger malformed JSON",
-                fail_on("/triggers/policy-check", b"not json"),
-                ["reading trigger policy-check", "invalid JSON"],
-                [],
-            ),
-            (
-                "trigger non-object JSON",
-                fail_on("/triggers/policy-check", b"[]"),
-                ["reading trigger policy-check", "JSON object"],
-                [],
             ),
             (
                 "trigger response lacks id",
-                fail_on("/triggers/policy-check", {"serviceAccount": sa("dev-policy-checker")}),
-                ["reading trigger policy-check", "id"],
-                [],
-            ),
-            (
-                "read_builds ConnectionResetError",
-                fail_on("/builds?", ConnectionResetError("peer reset")),
-                ["reading builds for trigger", "peer reset"],
-                [],
-            ),
-            (
-                "pre-update read_service TimeoutError",
-                fail_on("/services/roadmaps", TimeoutError("timed out"), method_match="GET"),
-                ["reading service roadmaps", "timed out"],
-                ["dev updated", "dev runs"],
-            ),
-            (
-                "PATCH rejected with HTTP 403 stays S1",
-                fail_on(
-                    "/services/roadmaps",
-                    lambda url: http_error(url, 403, "Forbidden", b'{"error": {"message": "Permission denied on docker-hub"}}'),
-                    method_match="PATCH",
-                ),
-                [f"updating dev to {NEW}", "403", "Permission denied on docker-hub"],
-                ["dev updated", "dev runs"],
-            ),
-            (
-                "PATCH transport timeout names step without claiming dev state",
-                fail_on("/services/roadmaps", TimeoutError("timed out"), method_match="PATCH"),
-                [f"updating dev to {NEW}", "timed out"],
-                ["dev updated", "dev runs"],
-            ),
-            (
-                "PATCH 200 with invalid JSON names step without claiming dev state",
-                fail_on("/services/roadmaps", b"{truncated", method_match="PATCH"),
-                [f"updating dev to {NEW}", "invalid JSON"],
-                ["dev updated", "dev runs"],
+                lambda _: _FakeResponse(json.dumps({"serviceAccount": sa("dev-policy-checker")}).encode()),
+                ["reading trigger policy-check", "trigger id"],
             ),
         ]
-        for case, hook, must_contain, must_omit in cases:
+        for case, policy_outcome, expected in cases:
             with self.subTest(case=case):
-                env = FakeMainEnv()
-                env.on_google = hook
-                code, _, stderr = env.run()
-                line = self._assert_single_failed_line(code, stderr)
-                for fragment in must_contain:
-                    self.assertIn(fragment, line)
-                for fragment in must_omit:
-                    self.assertNotIn(fragment, line)
-                self.assertEqual(env.patches, [])
+                def fake_urlopen(
+                    request: urllib.request.Request,
+                    timeout: float = 30,
+                    _outcome: Callable[[str], Any] = policy_outcome,
+                ) -> _FakeResponse:
+                    if request.full_url.endswith("/triggers/policy-check"):
+                        result = _outcome(request.full_url)
+                        if isinstance(result, Exception):
+                            raise result
+                        return result
+                    name = request.full_url.rsplit("/", 1)[-1]
+                    return _FakeResponse(json.dumps(TRIGGERS[name]).encode())
 
-    def test_s1_already_deployed_check_failure_names_commit_without_claiming_update(self) -> None:
-        cases: list[tuple[str, Any, Any, list[str]]] = [
-            (
-                "sign_jwt lacks signedJwt",
-                lambda m, u: {} if ":signJwt" in u else None,
-                None,
-                [f"checking dev's {NEW}", "signing IAP JWT", "signedJwt"],
-            ),
-            (
-                "http_request times out on /ready",
-                None,
-                lambda m, u: TimeoutError("timed out") if u.endswith("/ready") else None,
-                [f"checking dev's {NEW}", "post-deploy check GET /ready", "timed out"],
-            ),
-        ]
-        for case, google_hook, iap_hook, expected in cases:
-            with self.subTest(case=case):
-                env = FakeMainEnv(service=service_running(NEW, WANTED))
-                env.on_google = google_hook
-                env.on_iap = iap_hook
-                code, _, stderr = env.run()
-                line = self._assert_single_failed_line(code, stderr)
+                with mock.patch.object(subprocess, "run", return_value=token_ok), mock.patch.object(urllib.request, "urlopen", side_effect=fake_urlopen):
+                    code, _, stderr = self._run_main()
+                self.assertEqual(code, 1)
+                lines = [line for line in stderr.splitlines() if line]
+                self.assertEqual(len(lines), 1)
+                self.assertTrue(lines[0].startswith("deploy-dev: FAILED:"))
                 for fragment in expected:
-                    self.assertIn(fragment, line)
-                self.assertNotIn("dev updated to", line)
-                self.assertNotIn("dev runs", line)
-                self.assertEqual(env.patches, [])
+                    self.assertIn(fragment, lines[0])
 
-    def test_s2_rollout_wait_post_read_and_check_failures_name_unchecked_commit(self) -> None:
-        cases: list[tuple[str, Callable[[FakeMainEnv], None], list[str], list[str]]] = [
-            (
-                "rollout wait TimeoutError",
-                lambda e: setattr(e, "rollout_reads", [{"reconciling": True}, TimeoutError("timed out")]),
-                [f"FAILED (dev updated to {NEW}, not yet checked)", "waiting for rollout of service roadmaps", "timed out"],
-                [],
-            ),
-            (
-                "rollout wait IncompleteRead",
-                lambda e: setattr(e, "rollout_reads", [_FakeResponse(http.client.IncompleteRead(b"{", 5))]),
-                [f"FAILED (dev updated to {NEW}, not yet checked)", "waiting for rollout of service roadmaps", "IncompleteRead"],
-                [],
-            ),
-            (
-                "rollout wait HTTP 500",
-                lambda e: setattr(e, "rollout_reads", [http_error("https://run.googleapis.com/v2/s", 500, "Server Error")]),
-                [f"FAILED (dev updated to {NEW}, not yet checked)", "waiting for rollout of service roadmaps", "500"],
-                [],
-            ),
-            (
-                "post-update read_service ConnectionResetError",
-                lambda e: setattr(e, "rollout_reads", [ROLLED_OUT, ConnectionResetError("connection reset")]),
-                [f"FAILED (dev updated to {NEW}, not yet checked)", "reading service roadmaps", "connection reset"],
-                [],
-            ),
-            (
-                "post-deploy sign_jwt lacks signedJwt",
-                lambda e: setattr(e, "on_google", lambda m, u: {} if ":signJwt" in u else None),
-                [f"FAILED (dev updated to {NEW}, not yet checked)", "signing IAP JWT", "signedJwt"],
-                [],
-            ),
-            (
-                "post-deploy http_request opener TimeoutError",
-                lambda e: setattr(e, "on_iap", lambda m, u: TimeoutError("timed out") if u.endswith("/ready") else None),
-                [f"FAILED (dev updated to {NEW}, not yet checked)", "post-deploy check GET /ready", "timed out"],
-                [],
-            ),
-            (
-                "post-deploy http_request response.read IncompleteRead",
-                lambda e: setattr(
-                    e,
-                    "on_iap",
-                    lambda m, u: _FakeResponse(http.client.IncompleteRead(b"<html", 10), 200, DOCUMENT) if u.endswith("/ready") else None,
-                ),
-                [f"FAILED (dev updated to {NEW}, not yet checked)", "post-deploy check GET /ready", "IncompleteRead"],
-                [],
-            ),
-            (
-                "post-deploy http_request HTTPError.read ConnectionResetError",
-                lambda e: setattr(
-                    e,
-                    "on_iap",
-                    lambda m, u: http_error(u, 302, "Found", ConnectionResetError("cut off")) if u == f"{ORIGIN}/" else None,
-                ),
-                [f"FAILED (dev updated to {NEW}, not yet checked)", "post-deploy check GET /", "cut off"],
-                [],
-            ),
-            (
-                "post-deploy http_request strips query string on authorize path",
-                lambda e: setattr(
-                    e,
-                    "on_iap",
-                    lambda m, u: ConnectionResetError("reset") if "/__dev-oidc/authorize" in u else None,
-                ),
-                [f"FAILED (dev updated to {NEW}, not yet checked)", "post-deploy check GET /__dev-oidc/authorize", "reset"],
-                ["state=s"],
-            ),
-        ]
-        for case, setup, must_contain, must_omit in cases:
+    def test_an_unreadable_local_config_prints_one_failed_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp) / "pipeline.json"
+            with mock.patch.object(deploy_dev, "PIPELINE_PATH", missing):
+                code, _, stderr = self._run_main()
+        self.assertEqual(code, 1)
+        self.assertRegex(stderr.strip(), r"^deploy-dev: FAILED: reading pipeline\.json:")
+
+    def test_an_empty_or_whitespace_token_fails_without_logging_it(self) -> None:
+        for case, stdout in (("empty", "  \n"), ("inner newline", "tok-part1\ntok-part2\n")):
             with self.subTest(case=case):
-                env = FakeMainEnv()
-                setup(env)
-                code, _, stderr = env.run()
-                line = self._assert_single_failed_line(code, stderr)
-                for fragment in must_contain:
-                    self.assertIn(fragment, line)
-                for fragment in must_omit:
-                    self.assertNotIn(fragment, line)
-                self.assertEqual(len(env.patches), 1)
+                res = subprocess.CompletedProcess(["gcloud"], 0, stdout=stdout, stderr="")
+                with mock.patch.object(subprocess, "run", return_value=res):
+                    code, out, err = self._run_main()
+                self.assertEqual(code, 1)
+                self.assertIn("deploy-dev: FAILED: getting access token:", err)
+                self.assertNotIn("tok-part1", out + err)
 
-    def test_s2_later_round_failures_report_checked_commit_or_new_update_state(self) -> None:
-        # Round 1 deploys and checks NEW; main moves to NEWER for round 2.
-        def make_env() -> FakeMainEnv:
-            return FakeMainEnv(builds=[builds_for(NEW), builds_for_newer()])
+    def test_main_wires_deploy_formats_failed_and_refused_and_cleans_up_temp_dir(self) -> None:
+        token_ok = subprocess.CompletedProcess(["gcloud"], 0, stdout="stub-token\n", stderr="")
 
-        with self.subTest(case="round 2 read_builds fails"):
-            env = make_env()
-            env.on_google = lambda m, u: TimeoutError("builds timeout") if "/builds?" in u and len(env.patches) == 1 else None
-            code, _, stderr = env.run()
-            line = self._assert_single_failed_line(code, stderr)
-            self.assertIn(f"FAILED (dev runs {NEW}, checked)", line)
-            self.assertIn("reading builds for trigger", line)
-            self.assertIn("builds timeout", line)
+        def trigger_urlopen(request: urllib.request.Request, timeout: float = 30) -> _FakeResponse:
+            name = request.full_url.rsplit("/", 1)[-1]
+            return _FakeResponse(json.dumps(TRIGGERS[name]).encode())
 
-        with self.subTest(case="round 2 verify_images gcloud fails"):
-            env = make_env()
-            env.on_subprocess = (
-                lambda cmd: subprocess.CalledProcessError(1, cmd, stderr="ERROR: artifact lookup failed\n")
-                if cmd[:5] == ["gcloud", "artifacts", "docker", "images", "describe"] and len(env.patches) == 1
-                else None
-            )
-            code, _, stderr = env.run()
-            line = self._assert_single_failed_line(code, stderr)
-            self.assertIn(f"FAILED (dev runs {NEW}, checked)", line)
-            self.assertIn("describing image", line)
-            self.assertIn("ERROR: artifact lookup failed", line)
+        for case, outcome, expected_code, expected_stderr in (
+            ("succeeds", 0, 0, ""),
+            ("Failed with post-update state", Failed("signing IAP JWT", "response lacked signedJwt", state=deploy_dev._DeployState(NEW, False)), 1, f"deploy-dev: FAILED (dev updated to {NEW}, not yet checked): signing IAP JWT: response lacked signedJwt\n"),
+            ("Refused", Refused(f"{NEW} is not on main"), 1, f"deploy-dev: REFUSED: {NEW} is not on main\n"),
+        ):
+            with self.subTest(case=case):
+                seen_dirs: list[Path] = []
 
-        with self.subTest(case="round 2 PATCH HTTP 403 keeps checked round 1 commit"):
-            env = make_env()
-            env.on_google = (
-                lambda m, u: http_error(u, 403, "Forbidden", b'{"error": {"message": "denied"}}')
-                if m == "PATCH" and len(env.patches) == 1
-                else None
-            )
-            code, _, stderr = env.run()
-            line = self._assert_single_failed_line(code, stderr)
-            self.assertIn(f"FAILED (dev runs {NEW}, checked)", line)
-            self.assertIn(f"updating dev to {NEWER}", line)
-            self.assertIn("403", line)
+                def fake_git_is_ancestor(work: str, _seen: list[Path] = seen_dirs) -> Callable[[str, str], bool]:
+                    _seen.append(Path(work))
+                    return lambda a, d: True
 
-        with self.subTest(case="round 2 PATCH transport timeout makes no false state claim"):
-            env = make_env()
-            env.on_google = lambda m, u: TimeoutError("patch timed out") if m == "PATCH" and len(env.patches) == 1 else None
-            code, _, stderr = env.run()
-            line = self._assert_single_failed_line(code, stderr)
-            self.assertIn(f"updating dev from {NEW} to {NEWER}", line)
-            self.assertIn("patch timed out", line)
-            self.assertNotIn("dev runs", line)
-            self.assertNotIn("dev updated", line)
-
-        with self.subTest(case="round 2 rollout wait failure reports NEWER unchecked"):
-            env = make_env()
-            seen_patches = 0
-
-            def google_hook(method: str, url: str) -> Any:
-                nonlocal seen_patches
-                if method == "PATCH":
-                    seen_patches += 1
-                    if seen_patches == 2:
-                        env.rollout_reads = [TimeoutError("second rollout timeout")]
-                return None
-
-            env.on_google = google_hook
-            code, _, stderr = env.run()
-            line = self._assert_single_failed_line(code, stderr)
-            self.assertIn(f"FAILED (dev updated to {NEWER}, not yet checked)", line)
-            self.assertIn("waiting for rollout of service roadmaps", line)
-            self.assertIn("second rollout timeout", line)
-
-    def test_s2_superseded_update_clears_state_before_later_round_failure(self) -> None:
-        newer_target = choose(builds_for_newer(), CONTEXT)
-        env = FakeMainEnv(builds=[builds_for(NEW), builds_for_newer()])
-        env.post_patch_service = service_running(NEWER, wanted_images(newer_target, CONTEXT, CONTAINERS), etag="e9")
-        env.on_google = lambda m, u: TimeoutError("round 2 read failed") if "/builds?" in u and len(env.patches) == 1 else None
-        code, stdout, stderr = env.run()
-        line = self._assert_single_failed_line(code, stderr)
-        self.assertIn(f"superseded: dev already runs {NEWER}", stdout)
-        self.assertIn("reading builds for trigger", line)
-        self.assertNotIn("dev updated to", line)
-        self.assertNotIn("dev runs", line)
-        self.assertNotIn(NEW, line)
-
-    def test_refused_paths_still_log_refused_not_failed(self) -> None:
-        with self.subTest(case="bad trigger account"):
-            bad_triggers = {**TRIGGERS, "build-prod": {**TRIGGERS["build-prod"], "serviceAccount": sa("dev-app-deployer")}}
-            env = FakeMainEnv(triggers=bad_triggers)
-            code, _, stderr = env.run()
-            self.assertEqual(code, 1)
-            self.assertIn("deploy-dev: REFUSED:", stderr)
-
-        with self.subTest(case="commit absent from fetched main returns git exit 128 and is refused"):
-            env = FakeMainEnv(ancestors=lambda a, d: False)
-            code, _, stderr = env.run()
-            self.assertEqual(code, 1)
-            self.assertIn(f"deploy-dev: REFUSED: {NEW} is not on main", stderr)
+                deploy_mock = mock.Mock(side_effect=outcome) if isinstance(outcome, Exception) else mock.Mock(return_value=outcome)
+                with (
+                    mock.patch.object(subprocess, "run", return_value=token_ok),
+                    mock.patch.object(urllib.request, "urlopen", side_effect=trigger_urlopen),
+                    mock.patch.object(deploy_dev, "git_is_ancestor", side_effect=fake_git_is_ancestor),
+                    mock.patch.object(deploy_dev, "deploy", deploy_mock),
+                ):
+                    code, _, stderr = self._run_main()
+                self.assertEqual(code, expected_code)
+                self.assertEqual(stderr, expected_stderr)
+                self.assertEqual(len(seen_dirs), 1)
+                self.assertFalse(seen_dirs[0].exists(), "temporary git directory should be cleaned up")
 
 
 if __name__ == "__main__":

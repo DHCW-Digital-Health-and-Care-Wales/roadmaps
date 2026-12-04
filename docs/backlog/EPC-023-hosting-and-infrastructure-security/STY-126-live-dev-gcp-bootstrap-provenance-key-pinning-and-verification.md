@@ -1,8 +1,8 @@
 # STY-126: Live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end deployment proof
 
-- **Status**: In progress — Stage 1: `dev` created, `policy-check` passing and
-  `deploy-dev` failing closed on the unpinned key; next, the bootstrap's re-apply with
-  `dev_applied` and the key's capture (split from `STY-119` by owner decision on
+- **Status**: In progress — Stage 1's live checks done: `dev` on the placeholder,
+  `policy-check` scheduled and passing, `deploy-dev` failing closed on the unpinned key;
+  next, Stage 2 pins the key (split from `STY-119` by owner decision on
   2026-12-02: live execution of `S2`–`S4` and `S6`, `D14`–`D18`, `D21`, `D27`–`D30`,
   `D32`; plus `STY-118` D2 probe check)
 - **Type**: Feature + Docs
@@ -306,7 +306,12 @@ trigger and the six guard alerts. The GitHub connection exists, managed by
 subscription Cloud Build made for `policy-check`'s wake topic never expires (checked live).
 After `DEF-048`, `infra-apply` created `dev`, which starts on the placeholder. After
 `DEF-049`'s accessors were lowercased, `policy-check` passed, and `deploy-dev` refused the
-first images built on `main`, whose provenance no pinned key verifies (S3).
+first images built on `main`, whose provenance no pinned key verifies (S3). The bootstrap,
+re-applied with `dev_applied`, started `policy-check`'s schedule (checked `ENABLED`) and
+put `DEF-049`'s rule in it; on the next push to `main`, `policy-check` passed again and
+`deploy-dev` refused again for the same reason. The verifying key was then fetched
+from Cloud KMS by its resource name, and a dry run of `deploy-dev`'s check with it, outside
+the repository, verified both images' SLSA v1.0 envelopes and the statements in them.
 
 ### Departures
 
@@ -336,3 +341,33 @@ first images built on `main`, whose provenance no pinned key verifies (S3).
 - **Stage 1's second `infra-apply` created `dev`, and `policy-check` failed** on
   `DEF-049` (D10): `deploy-dev` stayed closed, as S3 requires. IAP accessors are written
   in lowercase.
+- **The SLSA v1.0 envelope's key is global, not `europe-west2`'s**: Google signs each
+  image's SLSA v1.0 envelope with
+  `projects/verified-builder/locations/global/keyRings/attestor/cryptoKeys/google-hosted-worker`
+  (version 1). Each image also carries an SLSA v0.1 envelope, signed with other keys, a
+  `europe-west2` one among them. A post-quantum key, `pqcProvenanceSigner`, signs both
+  envelopes too; `provenance.py` checks ECDSA and RSA signatures over SHA-256 alone, so it
+  never verifies that one, and need not. Stage 2 pins the global key, the one the observed
+  v1.0 envelopes verify against. Google's provenance documentation names the same key in
+  its SLSA v1.0 example, and `slsa-verifier` ships the same public key as its SLSA v1.0
+  global key. Where archived `STY-125` says the `europe-west2` key, read the key that signs
+  `europe-west2`'s builds, as `provenance.py`'s refusal already does. `deploy-dev` tries
+  each envelope, so while no key was pinned, each refusal named the unpinned key once per
+  envelope, twice.
+
+### Contract for dependents
+
+- **The SLSA v1.0 statement Cloud Build signs in `europe-west2`** (for `STY-121`), as
+  observed: an in-toto `https://in-toto.io/Statement/v1` with `predicateType`
+  `https://slsa.dev/provenance/v1`; `subject[]` of `name` and `digest.sha256`;
+  `predicate.buildDefinition` holding `buildType`
+  (`https://cloud.google.com/build/gcb-buildtypes/google-worker/v1`), `externalParameters.buildConfigSource`
+  (`path`, `ref`, `repository`) and `externalParameters.substitutions`,
+  `internalParameters.systemSubstitutions` (among them `COMMIT_SHA`, `REF_NAME`,
+  `TRIGGER_NAME`, `TRIGGER_BUILD_CONFIG_PATH`, `SERVICE_ACCOUNT_EMAIL`) and
+  `internalParameters.triggerUri`, and `resolvedDependencies[]` of `uri` and
+  `digest.gitCommit`; and `predicate.runDetails` holding `builder.id`
+  (`https://cloudbuild.googleapis.com/GoogleHostedWorker`), `metadata` (`invocationId`,
+  `startedOn`, `finishedOn`) and `byproducts`. A real statement is private: its
+  `triggerUri` and `systemSubstitutions` carry the project's number and ID and a service
+  account's address (S5).

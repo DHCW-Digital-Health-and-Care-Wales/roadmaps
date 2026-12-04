@@ -113,11 +113,16 @@ Terraform cannot make these; each project needs them first:
    nothing. `infra/bootstrap/` then declares these APIs with the rest the design needs,
    never disabling one on destroy.
 
-2. **Check that IAP's service agent exists, and create it if not** (`dev` only). The
-   command is safe to repeat and prints the agent's address:
+2. **Check that the service agents Terraform cannot create exist, and create them if
+   not**: IAP's (`dev` only), and Eventarc's and Workflows', which the relay of Cloud
+   Build's notifications needs (`DEF-047`; Workflows will not deploy a workflow before its
+   agent exists). Each command is safe to repeat and prints the agent's address:
 
    ```sh
-   gcloud beta services identity create --service=iap.googleapis.com --project=$PROJECT_ID
+   gcloud services enable eventarc.googleapis.com workflows.googleapis.com --project=$PROJECT_ID
+   for api in iap eventarc workflows; do   # iap: dev only
+     gcloud beta services identity create --service=$api.googleapis.com --project=$PROJECT_ID
+   done
    ```
 
 3. **Have the organisation policies enforced** (`dev`; EPC-023 F1). DHCW's
@@ -159,10 +164,12 @@ Terraform cannot make these; each project needs them first:
    gcloud auth application-default revoke && gcloud auth revoke   # leave no credential on the host
    ```
 
-   It enables the APIs; creates the `dev` state and config buckets; the six service
+   It enables the APIs; creates the `dev` state and config buckets; the seven service
    accounts (`dev-infra-apply`, `dev-prod-builder`, `dev-tools-builder`,
-   `dev-app-deployer`, `dev-runtime`, `dev-policy-checker`) with every project-level role
-   and service-account grant, none of them a key; Data Access audit logs for Secret
+   `dev-app-deployer`, `dev-runtime`, `dev-policy-checker`, `dev-build-relay`) with every
+   project-level role and service-account grant, none of them a key; the relay that copies
+   the pipeline's finished builds from Cloud Build's `cloud-builds` topic, which no trigger
+   may listen on, to the topic `policy-check` and `deploy-dev` wake on (`DEF-047`); Data Access audit logs for Secret
    Manager, Cloud Build and Cloud Storage; the token's empty secret, readable by Cloud
    Build's service agent alone; `policy-check`, its schedule, and the six guard alerts.
    `dev-infra-apply` holds no role over IAM, service accounts, connections or deny
@@ -260,14 +267,14 @@ read, including a list that names a region Google could not reach or lacks `dev`
 region, its service or the bootstrap's service accounts. `deploy-dev` deploys nothing while the latest
 `policy-check` has not passed.
 
-| Alert                                               | Fires on                                                                                                                                                                                                                                        |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The GitHub token read outside Cloud Build           | Any read of a secret's value, allowed or denied, and any fetch of a Cloud Build repository token (`FetchReadToken`, `FetchReadWriteToken`), by anyone but Cloud Build's service agent                                                           |
-| A secret's IAM changed                              | `SetIamPolicy` on any secret                                                                                                                                                                                                                    |
-| An IAM deny policy changed                          | A deny policy created, changed or deleted                                                                                                                                                                                                       |
-| An organisation policy changed                      | A project-level organisation policy created, changed or deleted                                                                                                                                                                                 |
-| A service account key created                       | A key created for or uploaded to any service account in `dev`                                                                                                                                                                                   |
-| `policy-check` did not pass, or its trigger changed | A `policy-check` build that logs its failure (`ERROR`, `INTERNAL_ERROR`, `TIMEOUT`, `CANCELLED`, `EXPIRED`), a change to or deletion of either trigger, or any build cancelled in `dev`; not a run that never starts or expires queued unlogged |
+| Alert                                                  | Fires on                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The GitHub token read outside Cloud Build              | Any read of a secret's value, allowed or denied, and any fetch of a Cloud Build repository token (`FetchReadToken`, `FetchReadWriteToken`), by anyone but Cloud Build's service agent                                                                                                          |
+| A secret's IAM changed                                 | `SetIamPolicy` on any secret                                                                                                                                                                                                                                                                   |
+| An IAM deny policy changed                             | A deny policy created, changed or deleted                                                                                                                                                                                                                                                      |
+| An organisation policy changed                         | A project-level organisation policy created, changed or deleted                                                                                                                                                                                                                                |
+| A service account key created                          | A key created for or uploaded to any service account in `dev`                                                                                                                                                                                                                                  |
+| `policy-check` did not pass, or what starts it changed | A `policy-check` build that logs its failure (`ERROR`, `INTERNAL_ERROR`, `TIMEOUT`, `CANCELLED`, `EXPIRED`), a change to or deletion of either trigger or of the relay's workflow or Eventarc trigger, or any build cancelled in `dev`; not a run that never starts or expires queued unlogged |
 
 Each email names the alert; the build or audit log entry it links to says which
 principal and resource. The response:
@@ -411,6 +418,16 @@ once Terraform has. An IAM grant made by hand in any project, a policy change or
 break-glass use goes in DHCW's private governance record while it stands; a line here
 saying that one was made, if any, waits until it has been removed.
 
+- **2026-12-04, `dev`**, an agent at the owner's request (`STY-126`, `DEF-047`):
+  - Ran steps 1, 2 and 4, and applied `infra/bootstrap/` once. It created everything but
+    `policy-check`'s trigger, which Cloud Build refused (`DEF-047`).
+  - Published one message to `policy-check`'s schedule topic, which ran it once.
+  - Enabled `eventarc.googleapis.com` and `workflows.googleapis.com` and created their and
+    Pub/Sub's service agents, which `infra/bootstrap/` and step 2 now declare.
+  - To test the relay, made a throwaway service account, topic, workflow, Eventarc
+    trigger, Cloud Build trigger and two builds, and a project grant of
+    `roles/workflows.invoker` to that account. Then ran this change's workflow with crafted
+    messages. All of these were deleted, the grant and the account included.
 - **2026-12-04, `dev`**, an agent at the owner's request (`STY-126`): enabled
   `orgpolicy.googleapis.com`, which `infra/bootstrap/` declares, to read the effective
   organisation policies; deployed a throwaway Cloud Run service running Google's sample

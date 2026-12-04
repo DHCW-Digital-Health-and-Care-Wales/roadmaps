@@ -1,6 +1,6 @@
 # STY-126: Live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end deployment proof
 
-- **Status**: In progress — `feat/implement-sty-126`, the pre-Stage-1 PR (split from
+- **Status**: In progress — Stage 1, resuming after `DEF-047`'s fix (split from
   `STY-119` by owner decision on 2026-12-02: live execution of `S2`–`S4` and `S6`,
   `D14`–`D18`, `D21`, `D27`–`D30`, `D32`; plus `STY-118` D2 probe check)
 - **Type**: Feature + Docs
@@ -254,6 +254,9 @@ passed and recorded there (and recording any S1 token departure as "the token ch
 - **D6** (owner, 2026-12-04, delivery chat): the agent merges each `STY-126` PR once its
   reviews and CI pass on its head, so each stage reaches `main` without waiting on the
   owner.
+- **D7** (owner, 2026-12-04, delivery chat): Stage 1's first bootstrap apply found that
+  Cloud Build refuses the pipeline's triggers on its own `cloud-builds` topic. The fix is
+  a relay, delivered as `DEF-047` before Stage 1 resumes (`DEF-047` D1).
 
 ## Starting point
 
@@ -300,3 +303,7 @@ _In progress: written up as each stage lands._
   `policy-check`; which, if any, is waived is recorded privately (S5).
 - **Tests' "all five guard alerts"** are six: the sixth fires on any service account key
   created (D3).
+- **Stage 1 stopped at its first bootstrap apply** on `DEF-047` (D7). `policy-check` and
+  `deploy-dev` now wake on a relay of Cloud Build's notifications, which the bootstrap
+  owns, and S2's and S3's wake-ups come from it. The bootstrap gains a seventh service
+  account, `dev-build-relay`.

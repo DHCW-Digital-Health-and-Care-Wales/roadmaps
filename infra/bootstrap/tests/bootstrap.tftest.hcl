@@ -239,6 +239,82 @@ run "infra_apply_runs_on_main_alone_and_policy_check_inline" {
   }
 }
 
+# Cloud Build refuses a trigger on its own `cloud-builds` topic (DEF-047): a relay
+# bootstrap owns copies the pipeline's finished builds' notifications to another topic.
+run "no_trigger_listens_on_cloud_builds_and_the_relay_wakes_policy_check" {
+  command = plan
+
+  override_resource {
+    target          = google_pubsub_topic.cloud_builds
+    override_during = plan
+    values          = { id = "projects/example-project/topics/cloud-builds" }
+  }
+  override_resource {
+    target          = google_pubsub_topic.policy_check_schedule
+    override_during = plan
+    values          = { id = "projects/example-project/topics/policy-check-schedule" }
+  }
+  override_resource {
+    target          = google_pubsub_topic.cloud_builds_relay
+    override_during = plan
+    values          = { id = "projects/example-project/topics/cloud-builds-relay" }
+  }
+  override_resource {
+    target          = google_workflows_workflow.cloud_builds_relay
+    override_during = plan
+    values          = { id = "projects/example-project/locations/europe-west2/workflows/cloud-builds-relay" }
+  }
+
+  assert {
+    condition = alltrue([
+      for t in google_cloudbuild_trigger.policy_check : t.pubsub_config[0].topic != "projects/example-project/topics/cloud-builds"
+    ]) && google_cloudbuild_trigger.policy_check["policy-check"].pubsub_config[0].topic == "projects/example-project/topics/cloud-builds-relay"
+    error_message = "policy-check wakes on the relay's topic, never on cloud-builds, which Cloud Build refuses (DEF-047)."
+  }
+  assert {
+    condition = (
+      google_eventarc_trigger.cloud_builds_relay.transport[0].pubsub[0].topic == "projects/example-project/topics/cloud-builds"
+      && google_eventarc_trigger.cloud_builds_relay.destination[0].workflow == "projects/example-project/locations/europe-west2/workflows/cloud-builds-relay"
+      && toset([for m in google_eventarc_trigger.cloud_builds_relay.matching_criteria : "${m.attribute}=${m.value}"]) == toset(["type=google.cloud.pubsub.topic.v1.messagePublished"])
+      && google_eventarc_trigger.cloud_builds_relay.service_account == "dev-build-relay@example-project.iam.gserviceaccount.com"
+      && google_eventarc_trigger.cloud_builds_relay.location == "europe-west2"
+    )
+    error_message = "Eventarc hands each cloud-builds message to the relay workflow, as dev-build-relay, in europe-west2."
+  }
+  assert {
+    condition     = google_workflows_workflow.cloud_builds_relay.service_account == "dev-build-relay@example-project.iam.gserviceaccount.com" && google_workflows_workflow.cloud_builds_relay.region == "europe-west2"
+    error_message = "The relay workflow runs as dev-build-relay, in europe-west2."
+  }
+  assert {
+    condition     = google_workflows_workflow.cloud_builds_relay.source_contents == file("relay/cloud_builds_relay.yaml")
+    error_message = "The relay workflow runs its committed source."
+  }
+  assert {
+    condition = tomap(google_workflows_workflow.cloud_builds_relay.user_env_vars) == tomap({
+      RELAY_TOPIC       = "projects/example-project/topics/cloud-builds-relay"
+      TERMINAL_STATUSES = "SUCCESS,FAILURE,INTERNAL_ERROR,TIMEOUT,CANCELLED,EXPIRED"
+      TRIGGERS          = "build-dev-tools,build-prod,deploy-dev,infra-apply,policy-check,policy-check-schedule"
+    })
+    error_message = "The workflow relays only the pipeline's own triggers' finished builds, to the relay topic."
+  }
+  assert {
+    condition     = local.project_roles["dev-build-relay"] == ["roles/workflows.invoker"] && length([for k, g in google_service_account_iam_member.this : k if g.member == "serviceAccount:dev-build-relay@example-project.iam.gserviceaccount.com"]) == 0
+    error_message = "dev-build-relay starts workflows and acts as no one."
+  }
+  assert {
+    condition = (
+      google_pubsub_topic_iam_member.relay_publishes.topic == "projects/example-project/topics/cloud-builds-relay"
+      && google_pubsub_topic_iam_member.relay_publishes.role == "roles/pubsub.publisher"
+      && google_pubsub_topic_iam_member.relay_publishes.member == "serviceAccount:dev-build-relay@example-project.iam.gserviceaccount.com"
+    )
+    error_message = "dev-build-relay publishes to the relay topic alone."
+  }
+  assert {
+    condition     = alltrue([for api in ["eventarc.googleapis.com", "workflows.googleapis.com"] : contains(keys(google_project_service.this), api)])
+    error_message = "Eventarc and Workflows are enabled."
+  }
+}
+
 run "policy_check_allows_no_one_at_the_higher_iap_levels" {
   command = plan
 
@@ -280,6 +356,12 @@ run "six_guard_alerts_rate_limited_and_closing_on_their_own" {
   assert {
     condition     = strcontains(google_monitoring_alert_policy.guard["service-account-key"].conditions[0].condition_matched_log[0].filter, "(CreateServiceAccountKey|UploadServiceAccountKey)$")
     error_message = "Creating or uploading any service account key alerts (STY-126 D3)."
+  }
+  assert {
+    condition = alltrue([for m in ["(UpdateWorkflow|DeleteWorkflow)$", "(UpdateTrigger|DeleteTrigger)$", "workflows/cloud-builds-relay$", "triggers/cloud-builds-relay$"] :
+      strcontains(google_monitoring_alert_policy.guard["policy-check"].conditions[0].condition_matched_log[0].filter, m)
+    ])
+    error_message = "A change to or deletion of the relay that wakes policy-check alerts (DEF-047)."
   }
   assert {
     condition     = strcontains(google_monitoring_alert_policy.guard["secret-access"].conditions[0].condition_matched_log[0].filter, "NOT protoPayload.authenticationInfo.principalEmail=\"service-123@gcp-sa-cloudbuild.iam.gserviceaccount.com\"") && strcontains(google_monitoring_alert_policy.guard["secret-access"].conditions[0].condition_matched_log[0].filter, "RepositoryManager\\.(FetchReadToken|FetchReadWriteToken)$")

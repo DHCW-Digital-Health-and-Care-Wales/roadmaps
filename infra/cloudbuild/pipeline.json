@@ -1,5 +1,6 @@
 {
   "service": "roadmaps",
+  "relay_topic": "cloud-builds-relay",
   "terminal_statuses": [
     "SUCCESS",
     "FAILURE",

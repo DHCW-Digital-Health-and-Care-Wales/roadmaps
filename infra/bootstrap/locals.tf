@@ -28,7 +28,7 @@ locals {
   # applies and policy-check reads IAP's accessors from.
   dev_variables_object = "dev.tfvars.json"
 
-  # The six user-managed service accounts (STY-119 D26), and every project-level role
+  # The seven user-managed service accounts (STY-119 D26; dev-build-relay DEF-047), and every project-level role
   # each holds. dev-infra-apply holds no role that administers IAM, service accounts,
   # connections or deny policies (projectIamAdmin, serviceAccountAdmin, connectionAdmin,
   # denyAdmin): this stack, run by an operator, owns those (STY-119 D26). Resource-level
@@ -69,6 +69,9 @@ locals {
       "roles/orgpolicy.policyViewer",
       local.custom_roles.iap_policy_reader,
     ]
+    # Starts the relay workflow on each cloud-builds message (DEF-047); it publishes to
+    # the relay topic by a grant on that topic alone, and acts as no one.
+    dev-build-relay = ["roles/workflows.invoker"]
   }
 
   # Who may act as, or sign as, each service account (STY-119 D26, D28):

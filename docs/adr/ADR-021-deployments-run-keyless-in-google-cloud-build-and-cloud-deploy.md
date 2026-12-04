@@ -127,6 +127,23 @@ amendments_ stands.
   location Cloud Run lists, and global: a region only Cloud Build serves would go unread
   (none does today).
 
+### DEF-047 amendments
+
+From the owner's decision when the first bootstrap apply found that Cloud Build refuses a
+trigger on its own `cloud-builds` topic (2026-12-04, `DEF-047` D1); the rest of _Decision_
+and the amendments above stands.
+
+- **A relay wakes the pipeline's chained triggers**: an Eventarc trigger on
+  `cloud-builds` hands each message to a workflow, which copies the pipeline's own
+  triggers' finished builds to a relay topic. `policy-check` and `deploy-dev` wake on that
+  topic; no trigger listens on `cloud-builds`. The bootstrap owns the relay, and the
+  `policy-check` guard alert fires on any change to it.
+- **A seventh service account**: the relay runs as `dev-build-relay`, which can start
+  workflows and publish to the relay topic alone, and acts as no one.
+- A Cloud Build Pub/Sub trigger does not run inside a VPC Service Controls perimeter that
+  covers Cloud Build, nor does a build on the default pool. A project put in such a
+  perimeter needs a private pool and another wake-up than Pub/Sub.
+
 ## Consequences
 
 - The Cloud Build 2nd-gen GitHub connection holds one stored credential (an expiring,

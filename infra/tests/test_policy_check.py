@@ -58,6 +58,9 @@ ROLE_PERMISSIONS: dict[str, list[str] | None] = {
     "roles/run.developer": ["run.services.update", "run.routes.invoke"],
     "roles/iap.httpsResourceAccessor": ["iap.webServiceVersions.accessViaIAP"],
     "roles/iam.serviceAccountUser": ["iam.serviceAccounts.actAs"],
+    # As live (DEF-047): the relay's agents hold watched permissions by Google's design.
+    "roles/eventarc.serviceAgent": ["iam.serviceAccounts.actAs", "iam.serviceAccounts.getOpenIdToken"],
+    "roles/workflows.serviceAgent": ["iam.serviceAccounts.getAccessToken", "iam.serviceAccounts.getOpenIdToken"],
     "roles/iam.serviceAccountTokenCreator": ["iam.serviceAccounts.signJwt", "iam.serviceAccounts.getAccessToken"],
     "roles/iam.serviceAccountKeyAdmin": ["iam.serviceAccountKeys.create", "iam.serviceAccountKeys.list"],
     "roles/run.serviceAgent": ["iam.serviceAccounts.actAs", "run.routes.invoke"],
@@ -95,6 +98,8 @@ def observed() -> dict[str, Any]:
                     binding("roles/owner", OPERATOR),
                     binding("roles/run.serviceAgent", f"serviceAccount:service-{PN}@serverless-robot-prod.iam.gserviceaccount.com"),
                     binding("roles/cloudbuild.serviceAgent", f"serviceAccount:service-{PN}@gcp-sa-cloudbuild.iam.gserviceaccount.com"),
+                    binding("roles/eventarc.serviceAgent", f"serviceAccount:service-{PN}@gcp-sa-eventarc.iam.gserviceaccount.com"),
+                    binding("roles/workflows.serviceAgent", f"serviceAccount:service-{PN}@gcp-sa-workflows.iam.gserviceaccount.com"),
                     binding("roles/editor", f"serviceAccount:{PN}@cloudservices.gserviceaccount.com"),
                     binding("roles/logging.viewer", "user:anyone@wales.nhs.uk"),
                 ]

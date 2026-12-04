@@ -26,7 +26,8 @@ resource "google_cloudbuild_trigger" "build" {
   depends_on = [terraform_data.org_policies_enforced]
 }
 
-# Woken by Cloud Build's own topic when an upstream build succeeds. The message is a
+# Woken through bootstrap's relay of Cloud Build's own topic (DEF-047: Cloud Build refuses
+# a trigger on `cloud-builds` itself) when an upstream build succeeds. The message is a
 # wake-up alone: deploy-dev re-reads every build it relies on from the Cloud Build API.
 resource "google_cloudbuild_trigger" "deploy_dev" {
   name            = "deploy-dev"
@@ -35,7 +36,7 @@ resource "google_cloudbuild_trigger" "deploy_dev" {
   service_account = "projects/${var.project_id}/serviceAccounts/${local.service_accounts[local.pipeline.triggers.deploy-dev.service_account]}"
 
   pubsub_config {
-    topic = "projects/${var.project_id}/topics/cloud-builds"
+    topic = "projects/${var.project_id}/topics/${local.pipeline.relay_topic}"
   }
 
   substitutions = {

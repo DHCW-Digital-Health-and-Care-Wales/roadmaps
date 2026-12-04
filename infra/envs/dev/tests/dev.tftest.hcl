@@ -222,6 +222,10 @@ run "no_trigger_runs_on_a_pull_request_and_every_push_is_main" {
     error_message = "deploy-dev wakes on a successful upstream build and runs main's config."
   }
   assert {
+    condition     = google_cloudbuild_trigger.deploy_dev.pubsub_config[0].topic == "projects/example-project/topics/cloud-builds-relay"
+    error_message = "deploy-dev wakes on bootstrap's relay topic, never on cloud-builds, which Cloud Build refuses (DEF-047)."
+  }
+  assert {
     condition = { for k, t in google_cloudbuild_trigger.build : k => t.filename } == {
       "build-prod"      = "infra/cloudbuild/build-prod.yaml"
       "build-dev-tools" = "infra/cloudbuild/build-dev-tools.yaml"

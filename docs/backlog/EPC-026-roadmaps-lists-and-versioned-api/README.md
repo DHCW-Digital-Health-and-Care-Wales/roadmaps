@@ -1,10 +1,9 @@
 # EPC-026: Roadmaps, lists and versioned API — the full data model behind the API
 
-- **Status**: Needs grilling — `STY-115` and `STY-116` done (2026-12-01); the split and
-  order of the remaining list, item, editing and history stories wait on the owner (Owner
-  decisions waiting)
-- **Progress**: 2 of 2 terminal; next selectable: none until the remaining stories are
-  grilled
+- **Status**: Active — `STY-115` and `STY-116` done (2026-12-01); `STY-127` and `STY-128`
+  grilled and proposed (2026-12-04); remaining list, item, editing and history stories
+  require owner grilling
+- **Progress**: 2 of 4 terminal; next selectable: `STY-127` (`STY-128` depends on `STY-127`)
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -22,11 +21,10 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
 
 ## Owner decisions waiting
 
-- Story split and delivery order for remaining `EPC-026` scope (tags, organisations and
-  read-only list HTTP routes; `snapshots` before any list or roadmap write route or import
-  per `ADR-015` _STY-115 and STY-116 amendments_; `publications` replacing `STY-116`'s
-  interim `roadmaps.published` column; items and assignments; scratch/draft/save/publish;
-  history/restore/retire/redaction)
+- Story split and delivery order for remaining `EPC-026` scope beyond `STY-127`–`STY-128`
+  (`tags`, `organisations` and list write HTTP routes; `publications` replacing `STY-116`'s
+  interim `roadmaps.published` column; items and co-lead assignment endpoints;
+  scratch/draft/save/publish; history/restore/retire/redaction)
 - Exact payload shapes and conflict-response contract for three-way merges (ADR-015 Option 25)
 
 ## Findings
@@ -53,9 +51,10 @@ ADR-019 on 2026-11-25:
 
 ## Design
 
-_Candidate scope for the remaining stories to be grilled (`STY-115` and `STY-116` already
-cover `families`, `categories`, `roadmaps`, their `lists`/`roadmap` change-set triggers
-without `snapshots` yet, seeding and `GET /api/v1/tenants/{tenantSlug}/roadmaps`):_
+_Candidate scope for the remaining stories to be grilled (`STY-115`, `STY-116`, `STY-127`
+and `STY-128` cover `families`, `categories`, `roadmaps`, `snapshots`, `roadmap_assignments`,
+`'lists'`/`'roadmap'`/`'access'` change sets and snapshots, seeding, and `GET /families`,
+`GET /categories`, `GET /roadmaps` and `POST /roadmaps`):_
 
 1. **Tenant lists schema and API**: families, categories, tags and organisations (bilingual
    names, colours, national flag, retire/reinstate, reserved names, `lists:edit` and
@@ -88,24 +87,28 @@ authorisation and error-envelope contracts of
 
 ## Stories
 
-| ID                                                                                                                                            | Story                                                                             | Area | Depends on                      | State |
-| --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ---- | ------------------------------- | ----- |
-| [STY-115](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-115-tenant-families-and-categories-schema-lists-change-sets-and-seeder.md) | Tenant families and categories schema, lists change sets and deterministic seeder | API  | `STY-103`, `STY-093`            | ✅    |
-| [STY-116](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-116-roadmaps-schema-roadmap-change-sets-seeder-and-roadmaps-list-api.md)   | Roadmaps schema, roadmap change sets, seeded roadmaps and roadmaps list API       | API  | `STY-115`, `STY-105`, `STY-106` | ✅    |
+| ID                                                                                                                                            | Story                                                                                  | Area                 | Depends on                      | State |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------- | ------------------------------- | ----- |
+| [STY-115](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-115-tenant-families-and-categories-schema-lists-change-sets-and-seeder.md) | Tenant families and categories schema, lists change sets and deterministic seeder      | API                  | `STY-103`, `STY-093`            | ✅    |
+| [STY-116](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-116-roadmaps-schema-roadmap-change-sets-seeder-and-roadmaps-list-api.md)   | Roadmaps schema, roadmap change sets, seeded roadmaps and roadmaps list API            | API                  | `STY-115`, `STY-105`, `STY-106` | ✅    |
+| [STY-127](STY-127-snapshots-create-kind-roadmap-assignments-and-seeder.md)                                                                    | Immutable snapshots, roadmap creation kind, roadmap assignments schema and seeded data | API                  | `STY-115`, `STY-116`            |       |
+| [STY-128](STY-128-families-categories-and-create-roadmap-api.md)                                                                              | Tenant families and categories read API and roadmap creation API                       | API + Infrastructure | `STY-127`                       |       |
 
 ## Sequencing
 
 `STY-115` and `STY-116` depend only on already-delivered `EPC-024` prerequisites
 (`STY-093`, `STY-103`, `STY-105`, `STY-106`), with `STY-115` landing `families` and
 `categories` before `STY-116` adds `roadmaps` with composite tenant foreign keys and
-`GET /api/v1/tenants/{tenantSlug}/roadmaps`. Later `EPC-026` stories follow the remaining
-work of [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
-[EPC-025](../EPC-025-tenant-members-and-invitations/README.md); under the bound the owner
-confirmed in `ADR-015` (_STY-115 and STY-116 amendments_, 2026-11-30), the `snapshots`
-story precedes every list or roadmap write route and Sheets import. Stories here can land incrementally alongside
-[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md): as each API capability
-lands (lists, then roadmap reads, then editing), the matching editor story wires it in
-place of the stub.
+`GET /api/v1/tenants/{tenantSlug}/roadmaps`. Under the bound confirmed in `ADR-015`
+(_STY-115 and STY-116 amendments_, 2026-11-30), `STY-127` lands `snapshots`, commit-built
+`'lists'` and `'roadmap'` snapshots, the `'create'` kind and `roadmap_assignments` before
+`STY-128` adds `GET /families`, `GET /categories` and `POST /roadmaps` (and before any
+other list/roadmap write route or Sheets import). Remaining `EPC-026` stories follow
+[EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
+[EPC-025](../EPC-025-tenant-members-and-invitations/README.md) unless explicitly sequenced
+ahead, landing incrementally alongside
+[EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) as each API capability
+replaces its editor stub.
 
 ## Out of scope
 

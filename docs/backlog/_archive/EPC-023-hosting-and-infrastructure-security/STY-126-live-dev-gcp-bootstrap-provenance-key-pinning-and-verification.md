@@ -1,20 +1,24 @@
 # STY-126: Live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end deployment proof
 
-- **Status**: In progress — Stage 2 done: the key pinned, `dev` deployed from `main`
-  through the pipeline and serving, and both refusals proved; next, Stage 3. Split from
+- **Status**: Done — `dev` bootstrapped and deployed through the pipeline; Stage 3's
+  proofs recorded, departures in Delivery. Split from
   `STY-119` by owner decision on 2026-12-02: live execution of `S2`–`S4` and `S6`,
   `D14`–`D18`, `D21`, `D27`–`D30`, `D32`; plus `STY-118` D2 probe check.
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
-  [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard)
+  [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard)
 - **Binding ADRs**: ADR-021 §Decision, §STY-119 amendments & §STY-126 amendments, ADR-018 §EPC-023 amendments,
   ADR-017 §EPC-023 amendments, ADR-015, ADR-020
 - **Suggested model**: Opus — live GCP bootstrap verification, SLSA key pinning, negative
   IAM/IAP security proofs and threat-model evidence
 - **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/424
-  (pre-Stage-1 PR)
+  (pre-Stage-1), https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/426,
+  https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/429 (Stage 1),
+  https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/430,
+  https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/432 (Stage 2),
+  https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/434 (Stage 3)
 
 ## Summary
 
@@ -220,8 +224,8 @@ passed and recorded there (and recording any S1 token departure as "the token ch
   D21–D22, D26–D30, D32, D33, and `STY-118` D2): inherits the live-proof, token-flow test,
   robot-role, IAM Deny, out-of-band ancestor check, SLSA key-pinning, probe-verification
   and IAP smoke decisions recorded in archived
-  [STY-119](../_archive/EPC-023-hosting-and-infrastructure-security/STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md)
-  and [STY-118](../_archive/EPC-023-hosting-and-infrastructure-security/STY-118-production-container-image-and-api-static-serving.md). Note on S1:
+  [STY-119](STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md)
+  and [STY-118](STY-118-production-container-image-and-api-static-serving.md). Note on S1:
   if `STY-119` D14's live browser-flow test proves an expiring, self-refreshing App-issued
   token narrower than a classic `repo` PAT that works after revoking `secretmanager.admin`,
   it replaces S1's classic PAT per `STY-119` D14 (recorded privately per S5).
@@ -286,6 +290,15 @@ passed and recorded there (and recording any S1 token departure as "the token ch
   above its peak plus 30%: `app` 256 MiB, `dev-oidc` 160, `ingress` 128 and `postgres`
   512, which holds the volume. About 1 GiB in all, where D29 set 2 GiB. Cloud Run
   accepted the template in a validate-only update.
+- **D14** (owner, 2026-12-04, delivery chat): Stage 3's proofs may run in `dev` by hand,
+  each undone at once: grants `policy-check` must refuse, a throwaway invoker account,
+  one-off builds as three pipeline accounts, the actions each guard alert watches,
+  deleting and restoring `policy-check`'s trigger, and two overlapping merges to `main`.
+- **D15** (owner, 2026-12-04, delivery chat): mark `STY-126` Done once Stage 3 is
+  recorded. Changes: Stage 1's out-of-band controls with DHCW's administrators (runbook
+  step 7; Tests' IAM Deny and ancestor check; S2's check above `dev`) leave this story;
+  they and their outcome stay with DHCW's administrators and the private governance record
+  (D5).
 
 ## Starting point
 
@@ -301,22 +314,20 @@ passed and recorded there (and recording any S1 token departure as "the token ch
 ## Out of scope
 
 - Writing the Terraform modules, Cloud Build configs and Terraform CI checks themselves:
-  [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md).
+  [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md).
 - `pre-prod` and `prod` environments, Cloud SQL, VPC, custom domain, Load Balancer, Cloud
   Armor, CDN and Google Workspace OIDC:
-  [STY-120](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md),
-  [STY-121](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md).
+  [STY-120](../../EPC-023-hosting-and-infrastructure-security/STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md),
+  [STY-121](../../EPC-023-hosting-and-infrastructure-security/STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md).
 - Platform operator jobs, scheduled purges, 2-year audit export and DHCW security
   alerting:
-  [STY-122](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md).
+  [STY-122](../../EPC-023-hosting-and-infrastructure-security/STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md).
 - Enforcing Trusted Types after signed-in `dev` and `pre-prod` trials:
-  [CHO-069](../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md).
+  [CHO-069](../../chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md).
 
 ## Delivery
 
-_In progress: written up as each stage lands._
-
-Stage 1 so far: the bootstrap, re-applied with `DEF-047`'s relay, created `policy-check`'s
+Stage 1: the bootstrap, re-applied with `DEF-047`'s relay, created `policy-check`'s
 trigger and the six guard alerts. The GitHub connection exists, managed by
 `infra/bootstrap/`, which linked this repository and created `infra-apply`. The
 subscription Cloud Build made for `policy-check`'s wake topic never expires (checked live).
@@ -343,6 +354,39 @@ of `build-prod`, its build check refused a build of no branch, and its provenanc
 signed statement naming no ref; on a tools digest with no provenance, its image check
 refused it. `dev` still served the deployed revision afterwards (checked). The builds'
 identifiers stay out of this record (S5).
+
+Stage 3, against the deployed revisions, by hand where D14 allows, each change undone:
+
+- `policy-check` failed on each of four test grants (at both IAP levels, on the service,
+  and an extra `signJwt`) while passing the bootstrap's own, and passed once they were
+  removed.
+- A principal holding `roles/run.invoker`, with an ID token, was refused by IAP.
+- One-off builds as `dev-prod-builder`, `dev-app-deployer` and `dev-infra-apply` asked
+  IAM what each may do: each lacked what the Tests list (deploying or acting as the
+  deploy accounts; writing, tagging or deleting images; reading the token's secret;
+  running or changing `policy-check`; changing or deleting the guard alerts). Reading the
+  secret, running `policy-check` and changing its trigger were also tried, and refused.
+- Each of the six guard alerts opened an incident, and the owner received their emails.
+- Deleting `policy-check`'s trigger left `deploy-dev` failing closed with `dev` on its
+  revision (`DEF-051` records how its log said so), and matched the `policy-check`
+  alert's filter; a bootstrap apply restored the trigger, and `policy-check` passed.
+- Malformed requests were refused or normalised by Google's front end before IAP; none
+  reached `app`.
+- Calibration measured each container's peak memory and a seeded cold start of 18–26 s;
+  the limits were lowered to D13's (#434). On them, each calibrated revision started in
+  about 23 s, with each container's peak unchanged.
+- Two merges eight seconds apart (#434, then `DEF-051`'s #433): `infra-apply` put the new
+  limits on the running images first, then `deploy-dev` waited for the newer commit's
+  builds and checks, deployed the newer commit straight over the one `dev` ran before the
+  merges, and its post-deploy check through IAP passed. No deploy went back to an older
+  commit.
+- S4 (the owner, in a browser through IAP): signing in as a seeded person showed the
+  seeded tenants and roadmaps; after a redeploy, an edit made before was gone and the
+  seeded data back. The owner ran it again on the calibrated revision, which then
+  scaled to zero instances on its own.
+
+Every identifier, and each outcome S5 keeps private, is recorded in DHCW's private
+governance record.
 
 ### Departures
 
@@ -400,6 +444,25 @@ identifiers stay out of this record (S5).
   with no provenance came from a one-off build run as `build-dev-tools`' account under a
   proof tag, and its image check was run on it the same way. Immutable tags keep both
   images; neither is a trigger's build of `main`, so `deploy-dev` deploys neither.
+- **Stage 3's test grants were made by hand, not left by a failed `infra-apply`**
+  (D14): `policy-check` judged them on a run by hand. It runs on every terminal
+  `infra-apply` status as well, which Stage 1 saw when an `infra-apply` failed.
+- **The token-access alert fired on a refused read of the token's secret** (D14) by
+  `dev-infra-apply`, not on a fetch of a Cloud Build repository token, which no one made
+  by hand.
+- **`deploy-dev` was woken by one message on its wake topic** (agent, within D14) when
+  `policy-check`'s trigger was deleted: Cloud Build answered a manual run of `deploy-dev`
+  with an error. The wake carries nothing `deploy-dev` trusts; it reads every build from
+  the API. It deployed nothing, so D2's bar on a manual positive run holds. The
+  `policy-check` alert's incident was already open from the test grants' failure, so the
+  deletion matched an open incident rather than opening a new one.
+- **`TM-05` and `TM-63` stay `Mitigated by design`** (agent): each row also names controls
+  `STY-120` and `STY-121` build for `pre-prod` and `prod`, and the threat model's
+  `Mitigated` means every control is in the repository with a standing check. Each row
+  now cites `dev`'s live proof; the story that delivers the rest promotes it, as archived
+  `STY-102` sets for every row.
+- **The runbook's last `policy-check` response, scaling `dev` to zero, was not run**
+  (agent; D14 did not cover it): every other step in it was.
 
 ### Contract for dependents
 
@@ -417,3 +480,13 @@ identifiers stay out of this record (S5).
   `startedOn`, `finishedOn`) and `byproducts`. A real statement is private: its
   `triggerUri` and `systemSubstitutions` carry the project's number and ID and a service
   account's address (S5).
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                             |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | Observed: Stage 1's bootstrap and GitHub connection, and the token test (D8). `infra/bootstrap/tests/bootstrap.tftest.hcl` holds the stack's shape                                                  |
+| S2       | Observed: `infra-apply` made `dev`, and `policy-check` passed on every run but Stage 3's deliberate failures and `DEF-049`'s. `infra/envs/dev/tests/dev.tftest.hcl` holds the stack's shape         |
+| S3       | Observed: Stage 2's first verified deploy, both refusals, and Stage 3's overlapping merges. `infra/tests/test_provenance.py` (including the committed key) and `test_deploy_dev.py` hold the checks |
+| S4       | Observed by the owner, in a browser through IAP (Delivery)                                                                                                                                          |
+| S5       | `build/public-identifiers.test.ts` on every PR, and the security lane's S5 read of each Stage 2 and Stage 3 PR                                                                                      |

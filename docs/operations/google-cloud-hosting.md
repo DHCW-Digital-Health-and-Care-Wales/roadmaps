@@ -1,13 +1,13 @@
 # Google Cloud hosting
 
-How the API and the editor's Google Cloud projects, `dev`, `pre-prod` and `prod`
-(EPC-023, ADR-021), are set up by hand before Terraform manages them, and what has been
-changed in them by hand. `STY-125` wrote the steps for `dev` and the Terraform under
-[`infra/`](../../infra/README.md) they run; `STY-126` runs them live, so each step marked
-_awaiting `STY-126`_ is written but not yet proven. `STY-120` and `STY-121` complete it
-for `pre-prod` and `prod`. Where it says what a story builds, that control does not exist
-until the story is delivered. The Sheets OAuth client the editor uses today is a separate
-project, set up in [Google Cloud setup and troubleshooting](google-cloud-setup.md).
+How the API and the editor's Google Cloud projects, `dev`, `pre-prod` and `prod` (EPC-023,
+ADR-021), are set up by hand before Terraform manages them, and what has been changed in
+them by hand. `STY-125` wrote the steps for `dev` and the Terraform under
+[`infra/`](../../infra/README.md) they run; `STY-126` ran them live in `dev`. `STY-120`
+and `STY-121` complete it for `pre-prod` and `prod`. Where it says what a story builds,
+that control does not exist until the story is delivered. The Sheets OAuth client the
+editor uses today is a separate project, set up in [Google Cloud setup and
+troubleshooting](google-cloud-setup.md).
 
 ## What stays out of this runbook
 
@@ -179,13 +179,11 @@ Terraform cannot make these; each project needs them first:
    `dev-infra-apply` holds no role over IAM, service accounts, connections or deny
    policies (`STY-119` D26). `policy-check`'s schedule stays paused until step 8. Every
    later bootstrap apply ends with the same two revocations, and starts by copying the variables
-   file back from the config bucket into a private temporary directory. _Awaiting
-   `STY-126`._
+   file back from the config bucket into a private temporary directory.
 
 6. **Connect GitHub** (Cloud Build repositories 2nd gen in `europe-west2`; 1st gen
    rejected, ADR-021). For `dev`, the outcome of sub-step 3's test and sub-step 2's
-   check is recorded in DHCW's private governance record (`STY-126` D8). _Awaiting
-   `STY-126`._
+   check is recorded in DHCW's private governance record (`STY-126` D8).
    1. A GitHub organisation owner installs the **Google Cloud Build** GitHub App on
       `DHCW-Digital-Health-and-Care-Wales/roadmaps` alone, never organisation-wide, and
       passes its installation ID (in the installation's settings URL) out of band.
@@ -196,14 +194,15 @@ Terraform cannot make these; each project needs them first:
       repository; DHCW's private governance record names who holds its password, 2FA and
       recovery. Anything above `Read` returns to the owner as a named residual risk.
    3. The token (`STY-119` D14): test the console's browser flow once, as the robot
-      account. Adopt it only if the token it stores is narrower than a classic `repo`
-      token, expires and refreshes itself, and still works after Cloud Build's service
-      agent's project-wide `secretmanager.admin` is revoked down to this stack's grant on
-      the one secret (set `secret_version_adder` only if its refresh needs it); a token
-      that never expires returns to the owner. Otherwise create a classic personal access
-      token as the robot account (`repo`, `read:user`, `read:org`; Cloud Build takes no
-      fine-grained token) with an expiry, and add it without it reaching the terminal's
-      history, a file or Terraform's state:
+      account, naming the connection `github`, as `infra/bootstrap/` does. Adopt it only
+      if the token it stores is narrower than a classic `repo` token, expires and
+      refreshes itself, and still works after Cloud Build's service agent's project-wide
+      `secretmanager.admin` is revoked down to this stack's grant on the one secret (set
+      `secret_version_adder` only if its refresh needs it); a token that never expires
+      returns to the owner. Otherwise create a classic personal access token as the robot
+      account (`repo`, `read:user`, `read:org`; Cloud Build takes no fine-grained token)
+      with an expiry, and add it without it reaching the terminal's history, a file or
+      Terraform's state:
 
       ```sh
       read -rs token
@@ -215,8 +214,19 @@ Terraform cannot make these; each project needs them first:
       Record its scopes and expiry in DHCW's private governance record. Before it
       expires, add a new version the same way, re-apply, then disable the old version.
 
-   4. Set `github_app_installation_id` in `bootstrap.tfvars.json` and apply again: it
-      creates the connection, its link to this repository and `infra-apply`.
+   4. Set `github_app_installation_id` in `bootstrap.tfvars.json`. Sub-step 3's test made
+      the connection by hand, so import it rather than create a second (written from the
+      resource's address; `STY-126` imported it another way):
+
+      ```sh
+      terraform -chdir=infra/bootstrap import -var-file="$vars" \
+        'google_cloudbuildv2_connection.github[0]' \
+        "projects/$PROJECT_ID/locations/$REGION/connections/github"
+      ```
+
+      Then apply again: it sets the connection's installation and credential, links this
+      repository and creates `infra-apply`. Only then delete any other connection or
+      secret the test made that `infra/bootstrap/` does not declare.
 
 7. **Ask DHCW's organisation administrators for the out-of-band controls** (`STY-119`
    D17, D32), recorded in DHCW's private governance record, not here:
@@ -259,12 +269,18 @@ Terraform cannot make these; each project needs them first:
    fetch it again and re-derive its checksum.
 
 9. **Calibrate `dev`'s cold start** once it serves (`STY-119` D29): measure each
-   container's peak memory and the seeded cold start, and set each limit to the peak plus
-   about 30%, keeping the cold start well under a minute. Cloud Run sends the `app` startup
-   probe's `Host` header, so the probe stays HTTP (`STY-118` D2): `dev`'s first deployed
-   revision became ready, and `ROADMAPS_ALLOWED_HOSTS` admits no other host. Were that to
-   change, switch it to a TCP probe rather than widen `ROADMAPS_ALLOWED_HOSTS`. _Awaiting
-   `STY-126`._
+   container's peak memory (Cloud Monitoring's
+   `run.googleapis.com/container/memory/usage`, by `container_name`, and
+   `container/memory/tmpfs_usage` for PostgreSQL's in-memory data) and the seeded cold
+   start (`container/startup_latencies`), and set each limit to at least the peak plus
+   30%, keeping the cold start well under a minute. PostgreSQL's limit also holds its
+   in-memory volume, which counts against it; at 0.5 vCPU Cloud Run accepts 128Mi to 1Gi
+   per container. `dev`'s limits are calibrated so (`STY-126` D13). Cloud Run sends the
+   `app` startup probe's `Host` header, so the probe stays HTTP (`STY-118` D2): `dev`'s
+   first deployed revision became ready, and `ROADMAPS_ALLOWED_HOSTS` admits no other
+   host. Were that to change, switch it to a TCP probe rather than widen
+   `ROADMAPS_ALLOWED_HOSTS`. Malformed requests sent to `dev` were refused or normalised
+   by Google's front end before IAP; none reached `app` (`STY-126`).
 
 ## Guard alerts and `policy-check`
 
@@ -292,7 +308,9 @@ region, its service or the bootstrap's service accounts. `deploy-dev` deploys no
 | `policy-check` did not pass, or what starts it changed | A `policy-check` build that logs its failure (`ERROR`, `INTERNAL_ERROR`, `TIMEOUT`, `CANCELLED`, `EXPIRED`), a change to or deletion of either trigger or of the relay's workflow or Eventarc trigger, or any build cancelled in `dev`; not a run that never starts or expires queued unlogged |
 
 Each email names the alert; the build or audit log entry it links to says which
-principal and resource. The response:
+principal and resource. An alert on an audit log entry matches it whatever its outcome,
+so an attempt Google refused alerts too, where Google logs it, as it did a refused
+secret read. The response:
 
 - **`policy-check` failed**: read the build's log, whose `FAIL` lines name each grant or
   setting. A `FAIL` that says it cannot list or read something is usually Google not
@@ -302,7 +320,14 @@ principal and resource. The response:
   record), then run `gcloud builds triggers run policy-check-schedule --region=$REGION
 --project=$PROJECT_ID` to see it pass. If it cannot be removed at once, stop `dev`
   serving until it is: `gcloud run services update $SERVICE --region=$REGION
---project=$PROJECT_ID --scaling=0`. _Awaiting `STY-126`._
+--project=$PROJECT_ID --scaling=0`. `STY-126` ran every step here but this last one.
+- **`policy-check`'s triggers or relay changed or deleted**: find the principal in the
+  audit log entry; if it was not an operator's recorded step, treat that credential as
+  exposed and tell the owner. Re-apply `infra/bootstrap/` (step 5), which puts back what
+  it declares and points the alert's filter at a recreated trigger (`STY-126` proved this
+  for `policy-check`'s trigger), then run the check as above. `deploy-dev` deploys nothing
+  again until the next push to `main`, whose `infra-apply` wakes the recreated
+  `policy-check`.
 - **A service account key created**: find the principal in the audit log entry and
   delete the key (`gcloud iam service-accounts keys delete <key> --iam-account="$SA"
 --project=$PROJECT_ID`). Until it is gone `policy-check` fails and `deploy-dev` deploys
@@ -433,6 +458,19 @@ once Terraform has. An IAM grant made by hand in any project, a policy change or
 break-glass use goes in DHCW's private governance record while it stands; a line here
 saying that one was made, if any, waits until it has been removed.
 
+- **2026-12-04, `dev`**, an agent at the owner's request (`STY-126` D14), for Stage 3's
+  proofs, each undone the same evening:
+  - Made four grants `policy-check` must refuse, at both IAP levels, on the service and
+    of `signJwt`, then removed them.
+  - Created a throwaway service account, granted it `roles/run.invoker` on the service
+    and token creation on itself, then removed the grants and deleted the account.
+  - Made the changes the secret-IAM, key, deny-policy and organisation-policy alerts
+    watch; anything that took effect was undone.
+  - Ran one-off builds as `dev-prod-builder`, `dev-app-deployer` and `dev-infra-apply`
+    that asked IAM what each may do and tried what each must not.
+  - Deleted `policy-check`'s trigger, published one message to `deploy-dev`'s wake topic,
+    and restored the trigger with a bootstrap apply.
+  - Ran `policy-check` by hand several times.
 - **2026-12-04, `dev`**, an agent at the owner's request (`STY-126` D12): for Stage 2's
   refusal proofs, ran `build-prod` once by hand by SHA, on a commit it had never built,
   and submitted one build as `build-dev-tools`' account that pushed a tools image with no
@@ -456,7 +494,7 @@ saying that one was made, if any, waits until it has been removed.
     `policy-check`'s trigger, which Cloud Build refused (`DEF-047`), and the guard alerts
     that name it.
   - Published one message to `policy-check`'s schedule topic, which ran it once.
-  - Enabled `eventarc.googleapis.com` and `workflows.googleapis.com`, which
+  - ~~Enabled `eventarc.googleapis.com` and `workflows.googleapis.com`~~, which
     `infra/bootstrap/` now declares (Google enabled `workflowexecutions.googleapis.com`
     with them), and created their and Pub/Sub's service agents, as
     step 2 now does.
@@ -465,12 +503,12 @@ saying that one was made, if any, waits until it has been removed.
     `roles/workflows.invoker` to that account. Then ran this change's workflow with crafted
     messages three times, as `dev-policy-checker`, which could publish to no topic. All of
     these were deleted, the grant and the account included.
-- **2026-12-04, `dev`**, an agent at the owner's request (`STY-126`): enabled
+- ~~**2026-12-04, `dev`**, an agent at the owner's request (`STY-126`): enabled
   `orgpolicy.googleapis.com`, which `infra/bootstrap/` declares, to read the effective
   organisation policies; deployed a throwaway Cloud Run service running Google's sample
-  image, then deleted it.
-- **2026-12-02, `dev`**, the owner and an agent, for the IAP test (STY-119 D11):
-  enabled `run.googleapis.com` and `iap.googleapis.com` and created IAP's service agent,
-  after which the default compute service account appeared (no project roles); deployed
-  a throwaway Cloud Run service behind IAP with a temporary service account, then
-  deleted the service, its IAP bindings and the service account.
+  image, then deleted it.~~
+- **2026-12-02, `dev`**, the owner and an agent, for the IAP test (STY-119 D11): ~~enabled
+  `run.googleapis.com` and `iap.googleapis.com`~~ (adopted by `infra/bootstrap/`) and
+  created IAP's service agent, after which the default compute service account appeared
+  (no project roles); deployed a throwaway Cloud Run service behind IAP with a temporary
+  service account, then deleted the service, its IAP bindings and the service account.

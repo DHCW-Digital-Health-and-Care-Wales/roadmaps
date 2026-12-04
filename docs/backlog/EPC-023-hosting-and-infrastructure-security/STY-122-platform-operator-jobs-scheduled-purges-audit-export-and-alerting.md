@@ -1,6 +1,6 @@
 # STY-122: Platform operator Cloud Run Jobs, scheduled purge jobs, audit log export and security alerting
 
-- **Status**: Placeholder — waits on `STY-104`, `STY-125`, `STY-126`, `STY-121`, and owner
+- **Status**: Placeholder — waits on `STY-104`, `STY-121`, and owner
   confirmation of DHCW's security monitoring alert destination and JIT/two-person operator
   procedure
 - **Type**: Feature + Docs
@@ -8,7 +8,7 @@
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**: `STY-104` (hard),
   [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) (hard),
-  [STY-126](STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
+  [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
   (hard),
   [STY-121](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md) (hard)
 - **Binding ADRs**: ADR-015, ADR-017, ADR-018 §Records and retention, ADR-019 §Platform

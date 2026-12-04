@@ -324,7 +324,7 @@ provisioning and Cloud Build triggers to `STY-124`–`STY-126`.
 - Provisioning Cloud Run, Artifact Registry, Terraform modules, Cloud Build triggers and
   live `dev` bootstrap:
   [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md),
-  [STY-126](../../EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md).
+  [STY-126](STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md).
 - Custom domain, HTTPS Load Balancer, Cloud Armor, HSTS `includeSubDomains`/`preload` and
   Cloud CDN:
   [STY-120](../../EPC-023-hosting-and-infrastructure-security/STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md).

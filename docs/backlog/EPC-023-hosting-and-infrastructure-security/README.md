@@ -2,16 +2,15 @@
 
 - **Status**: Active — Cloud Build + Cloud Deploy + Terraform chosen over GitHub Actions
   WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-123`,
-  `STY-118`, `STY-124` and `STY-125` are Done; `STY-126` (which with `STY-124` and
-  `STY-125` supersedes `STY-119`) is In progress and `CHO-069` is `Proposed`; story-level decisions for
+  `STY-118`, `STY-124`, `STY-125` and `STY-126` are Done (the last three superseding
+  `STY-119`), and `CHO-069` is `Proposed`; story-level decisions for
   placeholder stories `STY-120`–`STY-122` stay open below
-- **Progress**: 5 of 10 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125` Done;
-  `STY-119` Superseded by `STY-124`–`STY-126`); in progress: `STY-126` (hard dep
-  `STY-125` delivered; owner-recorded DHCW cyber
+- **Progress**: 6 of 10 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`
+  Done; `STY-119` Superseded by `STY-124`–`STY-126`). Owner-recorded DHCW cyber
   security Phase 1 sign-off in [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
   §7 gates any hosted API deployment or Google Workspace client, except isolated
   fake-data `dev` (ADR-018 _EPC-023 amendments_), and Phase 2 sign-off gates any hosted
-  Entra registration or credential)
+  Entra registration or credential.
 - **Binding ADRs**: ADR-021, ADR-015, ADR-016, ADR-017, ADR-018, ADR-019, ADR-020, ADR-007
 
 ## Summary
@@ -487,7 +486,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 | STY-119 | [Terraform foundation and Cloud Build deployment pipeline for the dev environment](../_archive/EPC-023-hosting-and-infrastructure-security/STY-119-terraform-foundation-and-cloud-build-dev-pipeline.md)                  | Infrastructure + CI/CD + API             | `STY-118`                                  | ✗ Superseded |
 | STY-124 | [`dev` API mode, hosted mock OIDC, IAP-stripping ingress proxy and `dev` tools image](../_archive/EPC-023-hosting-and-infrastructure-security/STY-124-dev-api-mode-hosted-mock-oidc-ingress-proxy-and-tools-image.md)     | API + CI/CD                              | `STY-118`                                  | ✅           |
 | STY-125 | [Terraform foundation, Cloud Build `dev` pipeline definitions, Terraform CI and hosting runbook](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) | Infrastructure + CI/CD + Docs            | `STY-118`, `STY-124`                       | ✅           |
-| STY-126 | [Live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end deployment proof](STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)                                                         | Infrastructure + CI/CD + Docs            | `STY-125`                                  |              |
+| STY-126 | [Live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end deployment proof](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md) | Infrastructure + CI/CD + Docs            | `STY-125`                                  | ✅           |
 | STY-120 | [Custom domain, HTTPS load balancer, Cloud Armor rate limits and public-read CDN](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md)                                                                      | Infrastructure                           | `STY-125`, `STY-126`                       |              |
 | STY-121 | [Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)                                                            | Infrastructure + CI/CD                   | `STY-125`, `STY-126`, `STY-120`            |              |
 | STY-122 | [Platform operator Cloud Run Jobs, scheduled purge jobs, audit log export and security alerting](STY-122-platform-operator-jobs-scheduled-purges-audit-export-and-alerting.md)                                            | Infrastructure + API                     | `STY-104`, `STY-125`, `STY-126`, `STY-121` |              |

@@ -180,7 +180,7 @@ mock)
   runbook updates:
   [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md).
 - Live `dev` GCP bootstrap, SLSA verifying-key pinning and live IAP/browser proofs:
-  [STY-126](../../EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md).
+  [STY-126](STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md).
 
 ## Delivery
 

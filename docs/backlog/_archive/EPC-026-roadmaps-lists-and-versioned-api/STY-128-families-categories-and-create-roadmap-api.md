@@ -88,8 +88,10 @@ API routes, services and repositories for listing active families and categories
 - **Trimming as the editor trims** (agent, S2, S4): request text is trimmed by
   `roadmaps_api.text.trim`, which removes what ECMAScript's `trim()` removes (every space
   separator, the byte order mark, line terminators) rather than what `str.strip` does, and
-  is bounded in code points after trimming (`wire.TRIMMED`). `title`, `title.cy` and
-  `productLead` refuse with Pydantic's `too_short` and `too_long`; a short name with
+  is bounded in code points after trimming (`wire.REQUEST_TEXT`). `title`, `title.cy` and
+  `productLead` refuse with Pydantic's `too_short` and `too_long`, and a NUL or an
+  unpaired surrogate, which PostgreSQL cannot store, with `text_not_storable` (review);
+  a short name with
   `short_name_blank`, `short_name_invalid_character`, `short_name_too_long` or
   `short_name_no_address`, the editor's `ShortNameProblem` by name. The record's `title.en`
   and `title.cy` are not NFC-joined; only the short name is.
@@ -109,6 +111,13 @@ API routes, services and repositories for listing active families and categories
   its cross-tenant sweep also counts `change_sets` and `roadmaps`; `CallSpec.new_request`
   gives a write that must differ per call (a new roadmap's id and key) its body and
   headers.
+- **Another tenant's id refused at the open** (review, S3): `open_roadmap_change_set`
+  refused only its own tenant's ids, so another tenant's passed to `pk_roadmaps` at the
+  insert, after the chosen family and category were checked; an unlisted choice then told
+  the two apart. Revision `0007_roadmap_ids_across_tenants` makes the `'create'` and
+  `'import'` guard refuse an id any tenant holds, through the definer's existing read of
+  every tenant's ids; `pk_roadmaps` now answers only a cross-tenant creation racing this
+  one.
 - **Threat model** (agent): TM-40 names the uniform answers to another tenant's roadmap
   id and list entries.
 

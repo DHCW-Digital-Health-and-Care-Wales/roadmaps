@@ -519,8 +519,7 @@ def test_rls_isolates_tenants_and_the_app_cannot_delete_rekey_or_forge(
             roadmaps_env.roadmap_a,
             roadmaps_env.roadmap_a2,
         }
-        # Tenant B's roadmap does not exist in tenant A, so only a creation opens on its id.
-        _repo(session, roadmaps_env, roadmaps_env.roadmap_b, "create").open(
+        _repo(session, roadmaps_env, uuid.uuid7(), "create").open(
             idempotency_key="rls", request_hash=HASH_ONE
         )
         # Tenant B's roadmap is invisible to update...
@@ -842,30 +841,32 @@ def test_create_and_import_open_a_new_roadmap_and_save_and_retire_an_existing_on
     worker_admin: psycopg.Connection,
 ) -> None:
     env = roadmaps_env
-    # An existing roadmap is never created again: as a reused key, naming no constraint.
-    with _person_session(sessions, env.tenant_a, env.person_a1) as session:
-        with pytest.raises(IntegrityError) as exists:
-            _repo(session, env, env.roadmap_a, "create").open(
-                idempotency_key="again", request_hash=HASH_ONE
+    # An existing roadmap is never created again: as a reused key, naming no constraint,
+    # whichever tenant holds it (STY-128 S3).
+    for existing in (env.roadmap_a, env.roadmap_b):
+        with _person_session(sessions, env.tenant_a, env.person_a1) as session:
+            with pytest.raises(IntegrityError) as exists:
+                _repo(session, env, existing, "create").open(
+                    idempotency_key="again", request_hash=HASH_ONE
+                )
+            orig = exists.value.orig
+            assert isinstance(orig, psycopg.errors.UniqueViolation)
+            assert (orig.diag.message_primary, orig.diag.constraint_name) == (
+                "roadmap already exists",
+                None,
             )
-        orig = exists.value.orig
-        assert isinstance(orig, psycopg.errors.UniqueViolation)
-        assert (orig.diag.message_primary, orig.diag.constraint_name) == (
+        # Raw SQL on transactions the test rolls back: the internal routine is under test.
+        with (
+            worker_admin.transaction(force_rollback=True),
+            pytest.raises(psycopg.errors.UniqueViolation) as imported,
+        ):
+            worker_admin.execute(
+                OPEN_ROADMAP_INTERNAL.encode(), (env.tenant_a, existing, "import", "im", HASH_ONE)
+            )
+        assert (imported.value.diag.message_primary, imported.value.diag.constraint_name) == (
             "roadmap already exists",
             None,
         )
-    # Raw SQL on transactions the test rolls back: the internal routine is under test.
-    with (
-        worker_admin.transaction(force_rollback=True),
-        pytest.raises(psycopg.errors.UniqueViolation) as imported,
-    ):
-        worker_admin.execute(
-            OPEN_ROADMAP_INTERNAL.encode(), (env.tenant_a, env.roadmap_a, "import", "im", HASH_ONE)
-        )
-    assert (imported.value.diag.message_primary, imported.value.diag.constraint_name) == (
-        "roadmap already exists",
-        None,
-    )
 
     # A missing roadmap is never saved or retired.
     missing = uuid.uuid7()

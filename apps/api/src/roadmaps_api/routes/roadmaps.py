@@ -25,7 +25,7 @@ from roadmaps_api.routes.lists import (
 from roadmaps_api.services.roadmaps import NewRoadmap, RoadmapsSvc, RoadmapSummary
 from roadmaps_api.short_name import check_short_name
 from roadmaps_api.wire import (
-    TRIMMED,
+    REQUEST_TEXT,
     ApiRequestModel,
     ApiResponseModel,
     LocalisedTextRequest,
@@ -84,7 +84,7 @@ class CreateRoadmapRequest(ApiRequestModel):
     family_id: UUID | None = None
     category_id: UUID | None = None
     product_lead: (
-        Annotated[str, TRIMMED, Field(min_length=1, max_length=PRODUCT_LEAD_MAX_LENGTH)] | None
+        Annotated[str, REQUEST_TEXT, Field(min_length=1, max_length=PRODUCT_LEAD_MAX_LENGTH)] | None
     ) = None
 
 

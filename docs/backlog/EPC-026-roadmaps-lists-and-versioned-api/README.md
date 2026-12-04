@@ -1,9 +1,10 @@
 # EPC-026: Roadmaps, lists and versioned API — the full data model behind the API
 
-- **Status**: Active — `STY-115` and `STY-116` done (2026-12-01); `STY-127` and `STY-128`
-  done (2026-12-04); remaining list, item, editing and history stories require owner
-  grilling
-- **Progress**: 4 of 4 terminal; next selectable: none (remaining scope needs grilling)
+- **Status**: Needs grilling — `STY-115` and `STY-116` done (2026-12-01); `STY-127` and
+  `STY-128` done (2026-12-04); the split and order of the remaining list, item, editing
+  and history stories wait on the owner (Owner decisions waiting)
+- **Progress**: 4 of 4 terminal; next selectable: none until the remaining stories are
+  grilled
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary

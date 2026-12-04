@@ -149,8 +149,12 @@ def post(app: FastAPI, client: TestClient) -> Post:
     def _post(
         person_id: uuid.UUID, body: dict[str, Any], key: uuid.UUID | None = None
     ) -> httpx2.Response:
-        headers = _as(app, person_id) | {"Idempotency-Key": str(key or uuid.uuid4())}
-        return client.post(URL, headers=headers, json=body)
+        headers = _as(app, person_id) | {
+            "Idempotency-Key": str(key or uuid.uuid4()),
+            "Content-Type": "application/json",
+        }
+        # ASCII-escaped, so a body may hold an unpaired surrogate as JSON can.
+        return client.post(URL, headers=headers, content=json.dumps(body))
 
     return _post
 
@@ -572,14 +576,19 @@ def test_a_reused_key_or_id_is_refused_alike_and_nothing_is_kept(
     body = _body(create_env)
     assert post(create_env.lead, body, key).status_code == 201
     before = _counts(worker_database)
+    other = {"shortName": "Other Name"}
+    # An id is refused before the choices are checked, so no answer tells whose it is.
+    unlisted = other | {"familyId": str(create_env.retired_family)}
+    elsewhere = str(create_env.other_tenant_roadmap)
 
     refusals = {
-        "the key with another body": post(create_env.lead, body | {"shortName": "Other Name"}, key),
+        "the key with another body": post(create_env.lead, body | other, key),
         "the key by another person": post(create_env.other_lead, body, key),
-        "the id under another key": post(create_env.lead, body | {"shortName": "Other Name"}),
-        "another tenant's id": post(
-            create_env.lead,
-            _body(create_env, id=str(create_env.other_tenant_roadmap), shortName="Other Name"),
+        "the id under another key": post(create_env.lead, body | other),
+        "the id with an unlisted choice": post(create_env.lead, body | unlisted),
+        "another tenant's id": post(create_env.lead, _body(create_env, id=elsewhere, **other)),
+        "another tenant's id with an unlisted choice": post(
+            create_env.lead, _body(create_env, id=elsewhere, **unlisted)
         ),
     }
 
@@ -652,6 +661,13 @@ SUBMITTED: Final = "submitted-value-never-echoed"
         ({"title": None}, ["body", "title"], "model_attributes_type"),
         ({"productLead": "  "}, ["body", "productLead"], "too_short"),
         ({"productLead": "p" * 201}, ["body", "productLead"], "too_long"),
+        ({"title": {"en": "Nursing\u0000Care"}}, ["body", "title", "en"], "text_not_storable"),
+        (
+            {"title": {"en": "Title", "cy": "Nyrsio\ud800"}},
+            ["body", "title", "cy"],
+            "text_not_storable",
+        ),
+        ({"productLead": "\udfffLead"}, ["body", "productLead"], "text_not_storable"),
         ({"shortName": "  "}, ["body", "shortName"], "short_name_blank"),
         ({"shortName": f"{SUBMITTED}!"}, ["body", "shortName"], "short_name_invalid_character"),
         ({"shortName": "a" * 101}, ["body", "shortName"], "short_name_too_long"),

@@ -39,7 +39,8 @@ def test_the_vectors_cover_every_problem_and_the_count_that_differs() -> None:
 @pytest.mark.parametrize(
     ("value", "trimmed"),
     [
-        (" \t\n\v\f\r\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000\ufeffx ", "x"),
+        # Beside the space separators, the next test's.
+        ("\t\n\v\f\r\u2028\u2029\ufeffx\ufeff", "x"),
         # Not white space to ECMAScript's `trim()`, which the editor runs, though `str.strip`
         # would remove them.
         ("\u001cx\u0085", "\u001cx\u0085"),

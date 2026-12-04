@@ -66,8 +66,8 @@ PROBE_INSERT: Final = text(
     f"INSERT INTO {PROBE_TABLE} (tenant_id) VALUES (:tenant_id)"  # noqa: S608 - harness constant
 )
 PROBE_SELECT: Final = text(f"SELECT tenant_id FROM {PROBE_TABLE}")  # noqa: S608 - harness constant
-PROBE_COUNT_SQL: Final = f"SELECT count(*) FROM {PROBE_TABLE}".encode()  # noqa: S608 - harness constant
-# The rows a tenant write leaves, counted in one read beside the probe table's.
+# The rows a tenant write leaves, counted raw in one read since the probe table, counted
+# beside the change sets and roadmaps, has no model.
 WRITE_COUNTS_SQL: Final = (
     f"SELECT (SELECT count(*) FROM {PROBE_TABLE}),"  # noqa: S608 - harness constant
     " (SELECT count(*) FROM public.change_sets), (SELECT count(*) FROM public.roadmaps)"

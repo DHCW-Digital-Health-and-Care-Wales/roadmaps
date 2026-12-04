@@ -10,6 +10,7 @@ from typing import Annotated, Final
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
+from pydantic_core import PydanticCustomError
 
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.text import trim
@@ -67,14 +68,32 @@ class LocalisedTextResponse(ApiResponseModel):
     cy: str | None
 
 
-# Trims a request's text as the editor trims it. A field placing a `Field` bound after it
-# is bounded in code points once trimmed, answering `too_short` or `too_long`.
-TRIMMED: Final = AfterValidator(trim)
+def request_text(value: str) -> str:
+    """A request's text trimmed as the editor trims it, refused if PostgreSQL cannot hold it.
+
+    JSON may escape a NUL, which a `text` column cannot store, or an unpaired UTF-16
+    surrogate, which UTF-8 cannot encode: either answers `text_not_storable`.
+    """
+    try:
+        value.encode()
+    except UnicodeEncodeError:
+        storable = False
+    else:
+        storable = "\x00" not in value
+    if not storable:
+        error_type = "text_not_storable"
+        raise PydanticCustomError(error_type, "The text holds a character that cannot be stored.")
+    return trim(value)
+
+
+# A field placing a `Field` bound after it is bounded in code points once trimmed,
+# answering `too_short` or `too_long`.
+REQUEST_TEXT: Final = AfterValidator(request_text)
 
 LOCALISED_TEXT_MAX_LENGTH: Final = 300
 # A plain alias, not a `type` statement, which the OpenAPI document would name.
 LocalisedTextValue = Annotated[
-    str, TRIMMED, Field(min_length=1, max_length=LOCALISED_TEXT_MAX_LENGTH)
+    str, REQUEST_TEXT, Field(min_length=1, max_length=LOCALISED_TEXT_MAX_LENGTH)
 ]
 
 

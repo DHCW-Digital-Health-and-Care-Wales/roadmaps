@@ -732,17 +732,31 @@ test("knows the API's pytest suite, and a run scoped by path as targeted, not by
   )
 })
 
-test("counts pnpm test in the API's package as pytest, carrying cd to later calls", () => {
-  assert.deepEqual(
-    kindsOf(
-      "cd /home/x/.t3/worktrees/r/apps/api; pnpm test tests/integration/test_seed.py -q",
-      "pnpm test",
-      "cd ../..; pnpm test",
+test("counts pnpm test as pytest where the call starts or cds into the API's package", () => {
+  const inApi = (entry) => ({ ...entry, cwd: "/r/apps/api" })
+  const timeline = buildTimeline(
+    parseLog(
+      log(
+        inApi(
+          call(0, "a", "Bash", { command: "pnpm test tests/test_seed.py" }),
+        ),
+        result(5, "a"),
+        call(10, "b", "Bash", {
+          command: "(cd /r/apps/api && pnpm test tests/)",
+        }),
+        result(15, "b"),
+        inApi(call(20, "c", "Bash", { command: "cd ../..; pnpm test" })),
+        result(25, "c"),
+        inApi(call(30, "d", "Bash", { command: "../editor/vitest run" })),
+        result(35, "d"),
+      ),
     ),
+  )
+  assert.deepEqual(
+    timeline.kinds.map((k) => [k.kind, k.count]),
     [
-      ["Vitest suite (full)", 1],
-      ["pytest suite (full)", 1],
-      ["pytest tests (targeted)", 1],
+      ["Vitest suite (full)", 2],
+      ["pytest tests (targeted)", 2],
     ],
   )
 })

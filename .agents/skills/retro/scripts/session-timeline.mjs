@@ -72,8 +72,9 @@ const PYTEST_RUN = new RegExp(
 const KINDS = [
   [
     "Vitest suite (full)",
-    // `pnpm test`, a JavaScript package's (not `test:e2e` or `test:watch`),
-    // or `vitest run`; the scope rule in `kindsOf` catches a narrowed run.
+    // `pnpm test`, a JavaScript package's (not `test:e2e` or `test:watch`;
+    // `kindsOf` counts it as pytest in the API's package), or `vitest run`;
+    // the scope rule in `kindsOf` catches a narrowed run.
     /\bpnpm (?:run )?(?:(?:editor|site|repo):)?test\b(?![:\w-])|\bvitest run\b/,
   ],
   ["Vitest tests (targeted)", /\bvitest related\b|\bpnpm (?:run )?test:docs\b/],
@@ -171,23 +172,30 @@ function isScoped(command) {
     .some((word) => word.includes("/") && !/^[-@]/.test(word))
 }
 
-/** A `cd` into the API's package, where `pnpm test` runs its pytest suite. */
-const INTO_API = /^\s*cd\s+(?:\S*\/)?apps\/api(?:\/\S*)?\s*$/
+/**
+ * A directory in the API's package, where `pnpm test` runs its pytest suite,
+ * and a `cd` within a call. A quoted or relative target (`cd "$ROOT/apps/api"`,
+ * `cd ..`) reads as leaving the package.
+ */
+const API_DIR = /(?:^|\/)apps\/api(?:\/\S*)?$/
+const CD = /^\s*\(?\s*cd(?:\s+(\S+))?\s*$/
+const PNPM_TEST = /\bpnpm (?:run )?test\b(?![:\w-])/
 
 /**
- * The kinds a call ran, matching each command of its chain on its own, and
- * whether it ends in the API's package: the harness keeps a call's `cd` for
- * the next. A suite run scoped to some tests is targeted, so a suite's median
- * is a whole run's.
+ * The kinds a call ran, matching each command of its chain on its own, from
+ * the directory the call started in. A suite run scoped to some tests is
+ * targeted, so a suite's median is a whole run's.
  */
-function kindsOf(words, inApi) {
+function kindsOf(words, cwd = "") {
   const ran = new Set()
+  let inApi = API_DIR.test(cwd)
   for (const command of words.split(/&&|\|\||[;|\n]/)) {
-    if (/^\s*cd\b/.test(command)) inApi = INTO_API.test(command)
+    const cd = command.match(CD)
+    if (cd) inApi = API_DIR.test(cd[1] ?? "")
     for (const [matched, pattern] of KINDS) {
       if (!pattern.test(command)) continue
       const kind =
-        inApi && matched === "Vitest suite (full)"
+        inApi && matched === "Vitest suite (full)" && PNPM_TEST.test(command)
           ? "pytest suite (full)"
           : matched
       ran.add(
@@ -195,10 +203,7 @@ function kindsOf(words, inApi) {
       )
     }
   }
-  return {
-    kinds: KINDS.map(([kind]) => kind).filter((kind) => ran.has(kind)),
-    inApi,
-  }
+  return KINDS.map(([kind]) => kind).filter((kind) => ran.has(kind))
 }
 
 /** The log's entries that carry a valid time, in order. */
@@ -277,7 +282,6 @@ export function collectCalls(entries) {
   const milestones = []
   const runners = []
   const linked = new Set()
-  let inApi = false
   for (const entry of entries) {
     if (entry.type === "pr-link" && !linked.has(entry.prNumber)) {
       linked.add(entry.prNumber)
@@ -292,14 +296,11 @@ export function collectCalls(entries) {
     for (const block of blocks(entry)) {
       if (entry.type === "assistant" && block.type === "tool_use") {
         const words = commandWords(block.input?.command ?? "")
-        const ran =
-          block.name === "Bash" ? kindsOf(words, inApi) : { kinds: [], inApi }
-        inApi = ran.inApi
         calls.set(block.id, {
           name: block.name,
           label: describe(block.name, block.input),
           words,
-          kinds: ran.kinds,
+          kinds: block.name === "Bash" ? kindsOf(words, entry.cwd) : [],
           start: entry.at,
           background:
             block.input?.run_in_background === true ||

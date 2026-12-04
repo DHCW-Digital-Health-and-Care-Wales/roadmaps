@@ -1,18 +1,18 @@
 # EPC-027: Editor roadmap editing on the API — wiring roadmaps, drafts and role-aware editing
 
-- **Status**: Active — `STY-117` done (2026-12-01); `STY-129` grilled and proposed
-  (2026-12-04); remaining read-only, list, editing and history stories require owner
-  grilling
-- **Progress**: 1 of 2 terminal; next selectable: `STY-129`
+- **Status**: Needs grilling — `STY-117` (2026-12-01) and `STY-129` (2026-12-04) done;
+  the remaining read-only, list, editing and history stories need owner grilling
+- **Progress**: 2 of 2 terminal; next selectable: none until the remaining scope is
+  grilled into stories
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
 
 The editor's optional API mode (`VITE_DATA_SOURCE=api`) runs sign-in, account management
 and tenant members/invitations against the API. Its tenant-bound `ApiRoadmapRepository`
-lists the tenant's roadmaps (`STY-117`) and rejects every other roadmap and list call
-with a clear "not yet available" error. This epic incrementally replaces those stub
-methods as
+lists the tenant's roadmaps (`STY-117`), families and categories and adds a roadmap
+(`STY-129`), and rejects every other roadmap and list call with a clear "not yet
+available" error. This epic incrementally replaces those stub methods as
 [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md) delivers endpoints, and
 introduces the new API-era editing experience: private server scratch, shared drafts,
 server-side three-way conflict review, co-lead assignments, read-only Views for Viewers
@@ -52,8 +52,8 @@ tenant-bound `ApiRoadmapRepository.listRoadmaps`, `listFamilies`, `listCategorie
 `addRoadmap` wiring, tenant-scoped write holds and pending edits, `roadmaps:create` button
 gating and full-stack journeys):_
 
-1. **Incremental read wiring**: wire `ApiRoadmapRepository` list reads (families,
-   categories, organisations, tags) and a roadmap's items, removing the stub errors
+1. **Incremental read wiring**: wire `ApiRoadmapRepository`'s remaining list reads
+   (organisations, tags) and a roadmap's items, removing the stub errors
    slice by slice.
 2. **Role-aware read-only & admin lists UI**: Viewer read-only mode across roadmaps and
    lists; Product Lead read-only Families page; Admin management of families, categories,
@@ -79,7 +79,7 @@ keeping the Sheets adapter unaffected until
 | ID                                                                                                                                 | Story                                                                                                    | Area                               | Depends on                      | State |
 | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------- | ----- |
 | [STY-117](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-117-editor-api-roadmaps-list-wiring-and-full-stack-journey.md) | Editor API-mode roadmaps list wiring and full-stack seeded journey                                       | Infrastructure + Features/UI + E2E | `STY-116`, `STY-107`, `STY-109` | ✅    |
-| [STY-129](STY-129-editor-api-add-roadmap-wiring-store-scoping-and-e2e.md)                                                          | Editor API-mode family/category reads, add-a-roadmap wiring, tenant store scoping and full-stack journey | Infrastructure + Features/UI + E2E | `STY-128`, `STY-117`            |       |
+| [STY-129](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-129-editor-api-add-roadmap-wiring-store-scoping-and-e2e.md)    | Editor API-mode family/category reads, add-a-roadmap wiring, tenant store scoping and full-stack journey | Infrastructure + Features/UI + E2E | `STY-128`, `STY-117`            | ✅    |
 
 ## Sequencing
 
@@ -101,7 +101,9 @@ ahead.
 
 ## Defects
 
-None.
+- [DEF-046](../defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md):
+  the API-mode editor names Google and the spreadsheet in its roadmap messages (Needs
+  triage)
 
 ## Related
 

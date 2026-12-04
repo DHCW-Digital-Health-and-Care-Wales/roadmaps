@@ -1,12 +1,15 @@
 # STY-129: Editor API-mode family/category reads, add-a-roadmap wiring, tenant store scoping and full-stack journey
 
-- **Status**: Proposed — grilled with the owner on 2026-12-04 (`R1 #5a–#8a, #10a`, `R2 #4a–#5a`)
+- **Status**: Done — the API's families, categories and add-a-roadmap wired with
+  lost-answer settlement, tenant-scoped pending edits, cached items and write hold,
+  `roadmaps:create` gating, and the full-stack add-a-roadmap journey
 - **Type**: Feature + Refactor
 - **Area**: Infrastructure + Features/UI + E2E
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-128](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-128-families-categories-and-create-roadmap-api.md) (hard, Done), [STY-117](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-117-editor-api-roadmaps-list-wiring-and-full-stack-journey.md) (hard, Done)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
+- **Depends on**: [STY-128](../EPC-026-roadmaps-lists-and-versioned-api/STY-128-families-categories-and-create-roadmap-api.md) (hard, Done), [STY-117](STY-117-editor-api-roadmaps-list-wiring-and-full-stack-journey.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-012, ADR-013, ADR-017 §Errors, §The contract with the editor, §STY-116 amendments, §STY-128 amendments; ADR-018 §Sessions; ADR-019 §The catalogue and the shipped roles, §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Opus — wires the first API write with lost-answer settlement, refactors `WriteHoldStore` and `PendingChangesStore` across tenants without breaking Sheets mode, gates creation on `roadmaps:create`, and adds parallel-safe full-stack E2E
+- **Delivered**: _(add on delivery)_
 
 ## Summary
 
@@ -80,4 +83,103 @@ Editor API HTTP client (`Idempotency-Key` header option) and `ApiRoadmapReposito
 
 - `listOrganisations`, `listRoadmapItems`, `publishRoadmapChanges`, `addFamily`, `changeFamily`, `matchRoadmapToLists` and `setRoadmapPublished` on `ApiRoadmapRepository` (later `EPC-027` stories).
 - Viewer read-only mode on `RoadmapDetailPage` and `lists:edit` read-only/admin mode on `FamiliesPage` (later `EPC-027` stories).
-- Multi-tenant switcher UX ([EPC-030](../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md)).
+- Multi-tenant switcher UX ([EPC-030](../../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md)).
+
+## Delivery
+
+### Departures
+
+- **Test order** (agent): the HTTP client's `Idempotency-Key`, `createUuid7`,
+  `settleLostNewRoadmap`'s new signature, `ApiRoadmapRepository`'s `listFamilies`,
+  `listCategories` and `addRoadmap`, the pending-change registry, the write hold's
+  tenant binding, `HeldState`'s per-tenant discard, `cachedRoadmapItems` and
+  `roadmapKeyScope`, `useTenantPermission`, and the page's gating and `maxLength`
+  bounds were written first and observed failing. The app-level wiring tests followed
+  the code, each shown failing by breaking what it holds: one store for every scope
+  fails the cross-tenant sign-out count, the targeted `tenant-removed` and the
+  cross-tenant read; `usePendingChangesStore` pinned to one tenant fails the sign-out
+  question's links; a Refresh reading Sheets mode's scope, or a hold made without its
+  tenant, fails the API-mode Refresh after a lost add.
+- **`settleLostNewRoadmap(written, shortName, current)`** (agent, the _Starting point_
+  note): it takes the roadmap this write made as now listed (`null` if not) and the short
+  name sent, rather than reading the short name from `itemsLocation`, which in API mode
+  is the UUID. The Sheets adapter and the in-memory double pass their `itemsLocation`,
+  which is the short name there.
+- **A family colour outside the domain's format** (agent): `listFamilies` leaves out a
+  family whose colour is not lower-case `#rrggbb`, as the Sheets family list skips one:
+  `Family.colour` promises the format and nothing could show the family.
+- **`roadmap.choice_not_listed` with unusable params** (agent, the _Starting point_
+  question): `fields` that are missing, empty, no list or name a field outside
+  `familyId` and `categoryId` reject with `AppError("invalid-response")`, the answer
+  outside the contract it is, rather than guessing which choice went.
+- **The idempotency key** (agent): `crypto.randomUUID()`, a version 4 UUID new to each
+  call; only the roadmap's `id` is a UUIDv7.
+- **A lost answer** (agent): only `AppError("network")` from the `POST` is settled by a
+  re-read, as S1 says and the Sheets adapter does; a 5xx answer is the API's own
+  refusal and rejects.
+- **The write hold's count** (agent): `WriteHold.writes` counts the writes held since
+  the hold began, so a tenant's writes let go of never make a Refresh's count match a
+  later write's.
+- **What `tenant-removed` lets go of** (agent): that tenant's changes and notices are
+  emptied, as a sign-out empties every tenant's; its store stays in the registry, empty,
+  so a component still holding it never follows a stale one. Its `removed` set is kept,
+  as a sign-out keeps it.
+- **API mode's faked suite** (agent): `FakeApi` serves `GET /families`, `GET /categories`
+  and `POST /roadmaps` and the full Product Lead permissions, so the faked suite and
+  screenshot captures reach the dialog; it gains no spec, as the full-stack spec holds
+  the round trip and the page tests the dialog's rules (`apps/editor/tests/e2e/AGENTS.md`,
+  _What earns an E2E test_).
+- **Sheets wording in API mode** (agent): the empty list and the `forbidden` and
+  `not-found` failures of the add name the spreadsheet and Google, as the catalogue has
+  one string for each and this story changes no copy;
+  [DEF-046](../../defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md).
+
+### Contract for dependents
+
+- `ApiRoadmapRepository` serves `listRoadmaps`, `listFamilies`, `listCategories` and
+  `addRoadmap`; `listOrganisations`, `listRoadmapItems`, `publishRoadmapChanges`,
+  `addFamily`, `changeFamily`, `matchRoadmapToLists` and `setRoadmapPublished` reject
+  with `not-implemented`. A write passes `idempotencyKey` to `ApiHttpClient.post`
+  (`ApiPostOptions`), which sends `Idempotency-Key`, and never passes `signal` to the
+  write; `createUuid7` (`apps/editor/src/infrastructure/roadmaps-api/uuid7.ts`) makes a
+  client id.
+- `HeldState.pendingChanges` is a `PendingChangesRegistry`
+  (`apps/editor/src/features/roadmaps/editing/pending-changes-registry.ts`): one
+  `PendingChangesStore` per scope, `storeFor(tenantSlug)`, `null` in Sheets mode, kept for
+  the tab's life. `usePendingChangesStore()` and the hooks over it read the store of
+  `RoadmapScopeContext`; `useChangedRoadmapCountInTab()` counts every store, as sign-out
+  and leaving the tab ask about. Tests reach a tenant's store with
+  `heldState.pendingChanges.storeFor("dhcw")`.
+- `WriteHoldRequest.tenantSlug` names the tenant a write was made in; `useWriteHold()`
+  adds the tab's scope, so callers pass a `ScopeWriteHoldRequest`. A hold's `reads` are
+  `ScopedHoldRead`s, and its Refresh (`readNow(queryClient, repositoryFor, reads)`) reads
+  each through `roadmapRepositoryFor(tenantSlug)` under `roadmapKeysFor(tenantSlug)`.
+  `useRoadmapRepositoryFor()` gives the per-scope function above the router.
+  `WriteHoldStore.discardTenant(tenantSlug)` lets go of that tenant's writes alone.
+- `HeldState.discard("tenant-removed", tenantSlug)` takes the slug; a sign-out or
+  `person-mismatch` lets go of every tenant's changes, notices and holds.
+- `cachedRoadmapItems(queryClient, tenantSlug, roadmapId)` reads one scope's items;
+  `roadmapKeyScope(key)` gives a roadmap key's tenant and tail, in place of
+  `roadmapKeyTail`.
+- `useTenantPermission(tenantSlug, permission)` (`apps/editor/src/features/auth/`) is
+  `true` in Sheets mode and, in API mode, whether the held session's membership of the
+  tenant, connected or expired, has the permission; `Permission` is exported from
+  `apps/editor/src/domain/auth/api-session.ts`. `RoadmapsPage` gates both "Add a roadmap"
+  buttons and the dialog on `roadmaps:create`; `RoadmapDetailPage` and `FamiliesPage`
+  are ungated.
+- `FakeApi` lists `families` and `categories` per tenant (DHCW's by default) and creates
+  a roadmap for a member with `roadmaps:create`, refusing a taken slug and an unlisted
+  choice with the API's `409` codes, and recording a body, key or id outside the
+  contract as a violation.
+- The full-stack suite's `CARYS` (Carys Lewis, Cwm Aur's Product Lead) writes in Cwm Aur
+  under a short name new to each attempt; no other spec reads Cwm Aur's roadmaps. `HUW`
+  (Huw Thomas) is DHCW's Viewer.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/editor/src/infrastructure/roadmaps-api/api-roadmap-repository.test.ts` (`listFamilies and listCategories`: mapping, order, colour left out, none, refusal, contract and network failures, cancellation; `addRoadmap`: the body, UUIDv7 id, key and person header, a new id and key per call, `added` as answered, `short-name-taken`, `choice-not-listed` per field set, unusable params, 403, 500, a key conflict and an answer outside the contract each sent once, unchecked input and a pre-aborted signal sending nothing, cancellation after sending; the four lost-answer branches, each re-reading once and never sending again; the 7 stubs); `api-http-client.test.ts` (`Idempotency-Key`); `uuid7.test.ts` (time, version and variant bits); `apps/editor/src/domain/roadmap/new-roadmap.test.ts` (`settleLostNewRoadmap`, the short name checked rather than an id) |
+| S2       | `apps/editor/src/features/roadmaps/pages/roadmaps-page-adding.test.tsx` (`adding a roadmap in API mode`: the `maxLength` bounds, the short name's none, the new roadmap's page under `/dhcw/roadmaps/community-nursing` with its notice); the dialog's other rules, refusals, failures, holds and Welsh by the same file's STY-041 tests over the shared form; `apps/editor/tests/e2e/full-stack/adding-a-roadmap.spec.ts` (live Cwm Aur family and category, the page, notice, facts, "Not available yet" items, navigation link and group; the retired slug refused at the short name); `not-available.spec.ts` (the families page)                                                                                                                                                                                                                                                 |
+| S3       | `pending-changes-registry.test.ts`; `write-hold-store.test.ts`; `held-state.test.ts` (every tenant on sign-out and `person-mismatch`, the removed tenant alone); `roadmap-queries.test.ts` (`cachedRoadmapItems`, `roadmapKeyScope`); `sign-out-question.test.tsx` (every tenant counted, the open workspace's roadmaps linked); `apps/editor/src/app/api-routing.test.tsx` (a removed tenant's changes alone let go, another tenant's list leaving a tenant's changes); `roadmaps-page-adding.test.tsx` (a lost add held, and its Refresh reading the tenant's roadmaps); the Sheets-mode hold, disconnect and pending-edit suites unchanged and green                                                                                                                                                                                                                               |
+| S4       | `apps/editor/src/features/auth/use-tenant-permission.test.tsx`; `roadmaps-page-adding.test.tsx` (both buttons for a member with `roadmaps:create`, with roadmaps and none, connected and expired; neither for one without; `forbidden` from the write said in the footer, keeping what was typed); `adding-a-roadmap.spec.ts` (Huw Thomas offered no "Add a roadmap"); `pnpm editor:test:e2e:full-stack` 7 passed with `not-available.spec.ts` and `seeded-roadmaps.spec.ts` in parallel                                                                                                                                                                                                                                                                                                                                                                                              |

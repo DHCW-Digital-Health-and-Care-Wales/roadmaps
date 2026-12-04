@@ -22,6 +22,12 @@ export interface SeededPerson {
 /** The seeded Product Lead in DHCW. */
 export const LOWRI: SeededPerson = { displayName: "Lowri Williams" }
 
+/** The seeded Product Lead in Cwm Aur, whose roadmaps no other spec reads. */
+export const CARYS: SeededPerson = { displayName: "Carys Lewis" }
+
+/** The seeded Viewer in DHCW, whose role may not create roadmaps. */
+export const HUW: SeededPerson = { displayName: "Huw Thomas" }
+
 /**
  * Whether the suite runs against the production image (`FULL_STACK_IMAGE`), whose
  * Content Security Policy `vite preview` does not serve.

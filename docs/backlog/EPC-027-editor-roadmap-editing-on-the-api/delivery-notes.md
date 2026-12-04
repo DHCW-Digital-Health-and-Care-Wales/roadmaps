@@ -4,9 +4,12 @@ What agents delivering or reviewing this epic's stories need, beside
 [EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md). See
 `docs/AGENTS.md`.
 
-- **A roadmap's id in API mode is its slug, unique only within its tenant** (`STY-117`):
-  pending edits, the `removed` set and `cachedRoadmapItems` key a roadmap by id alone, so
-  the first story that serves a write from the API keys them by tenant too, or a person
-  in two tenants sees one tenant's pending edit on the other's roadmap of the same slug.
-  The write hold above the router has no repository in API mode; that story stores the
-  hold's tenant and reads through that tenant's repository and keys.
+- **A roadmap's id in API mode is its slug, unique only within its tenant**: keep
+  anything held per roadmap per tenant. Pending edits and the `removed` set live in one
+  store per tenant (`HeldState.pendingChanges.storeFor(tenantSlug)`), `cachedRoadmapItems`
+  takes the tenant, and a write hold records its tenant and reads back through that
+  tenant's repository and keys (`STY-129`). A write served next goes through
+  `useWriteHold()` and the scope's store, never a store or key without a tenant.
+- **A write to the API** passes `idempotencyKey` to `ApiHttpClient.post`, no `signal`,
+  and settles only a lost answer (`AppError("network")`) by one re-read, never by
+  sending again (`STY-129`, `ApiRoadmapRepository.addRoadmap`).

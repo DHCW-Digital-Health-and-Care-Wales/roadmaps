@@ -14,11 +14,11 @@ export const PendingChangesContext =
   createContext<PendingChangesRegistry | null>(null)
 
 /** The tab's pending-edit stores, one per scope (STY-129 S3). */
-export function usePendingChangesRegistry(): PendingChangesRegistry {
+function usePendingChangesRegistry(): PendingChangesRegistry {
   const registry = use(PendingChangesContext)
   if (!registry) {
     throw new Error(
-      "usePendingChangesStore must be used within a PendingChangesProvider",
+      "usePendingChangesRegistry must be used within a PendingChangesProvider",
     )
   }
   return registry

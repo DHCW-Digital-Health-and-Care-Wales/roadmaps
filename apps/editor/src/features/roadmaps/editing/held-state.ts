@@ -26,7 +26,7 @@ import { createPendingChangesStore } from "./pending-changes-store"
  * changes were pending), another person's sign-in in this browser, or the tenant in the
  * tab's URL no longer being one of the person's.
  */
-export type DiscardReason = "sign-out" | "person-mismatch" | "tenant-removed"
+type DiscardReason = "sign-out" | "person-mismatch" | "tenant-removed"
 
 /** A discard the page tells the person about: destructive only if changes went (D17). */
 interface DiscardNotice {

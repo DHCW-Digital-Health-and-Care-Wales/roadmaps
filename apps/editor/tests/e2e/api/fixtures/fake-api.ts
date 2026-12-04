@@ -1,13 +1,19 @@
 import {
   zAuthProvidersResponse,
+  zCategoriesResponse,
+  zCreateRoadmapRequest,
   zErrorResponse,
   zExtendSessionResponse,
+  zFamiliesResponse,
   zMeResponse,
+  zRoadmapResponse,
   zRoadmapsResponse,
   zSignInStartRequest,
   zSignInStartResponse,
   zSignOutResponse,
+  type CategoriesResponse,
   type ErrorCode,
+  type FamiliesResponse,
   type MeResponse,
   type OidcProviderId,
   type RoadmapResponse,
@@ -47,7 +53,13 @@ const DHCW_MEMBERSHIP = {
     name: "Product Lead",
     systemKey: "product_lead",
   },
-  permissions: ["roadmaps:edit", "roadmaps:publish"],
+  // The shipped Product Lead role's (ADR-019 _The catalogue and the shipped roles_).
+  permissions: [
+    "roadmaps:create",
+    "roadmaps:edit",
+    "roadmaps:publish",
+    "tags:edit",
+  ],
 } as const satisfies MeResponse["memberships"][number]
 
 export const CARYS: FakePerson = {
@@ -93,6 +105,18 @@ const COMMUNITY = {
     cy: "Meddygon Teulu a Gwasanaethau Cymunedol",
   },
 }
+
+/** DHCW's families, as the API lists them: by English name (STY-128). */
+const DHCW_FAMILIES: FamiliesResponse["families"] = [
+  PUBLIC_SERVICES,
+  MEDICINES,
+  SINGLE_RECORD,
+]
+/** DHCW's categories, as the API lists them: by English name (STY-128). */
+const DHCW_CATEGORIES: CategoriesResponse["categories"] = [
+  COMMUNITY,
+  PUBLIC_HEALTH,
+]
 
 /** A roadmap as the API lists it, with nothing optional unless `roadmap` gives it. */
 function listed(
@@ -188,6 +212,9 @@ export class FakeApi {
   readonly roadmaps = new Map<string, readonly RoadmapResponse[]>([
     ["dhcw", DHCW_ROADMAPS],
   ])
+  /** Each tenant's families and categories, by slug, as the API lists them. */
+  readonly families = new Map([["dhcw", DHCW_FAMILIES]])
+  readonly categories = new Map([["dhcw", DHCW_CATEGORIES]])
   /** The `returnPath` each sign-in started with, in order. */
   readonly returnPaths: string[] = []
   readonly violations: string[] = []
@@ -269,9 +296,31 @@ export class FakeApi {
           return zSignOutResponse.parse({ status: "ok" })
         })
       default: {
-        const tenant = /^GET \/tenants\/([^/]+)\/roadmaps$/.exec(call)?.[1]
-        if (tenant !== undefined) {
-          return this.listRoadmaps(route, decodeURIComponent(tenant))
+        const tenantCall =
+          /^(GET|POST) \/tenants\/([^/]+)\/(roadmaps|families|categories)$/.exec(
+            call,
+          )
+        const [, method, slug, list] = tenantCall ?? []
+        const tenantSlug = decodeURIComponent(slug ?? "")
+        if (method === "GET" && list === "roadmaps") {
+          return this.listRoadmaps(route, tenantSlug)
+        }
+        if (method === "GET" && list === "families") {
+          return this.listOf(route, tenantSlug, () =>
+            zFamiliesResponse.parse({
+              families: this.families.get(tenantSlug) ?? [],
+            }),
+          )
+        }
+        if (method === "GET" && list === "categories") {
+          return this.listOf(route, tenantSlug, () =>
+            zCategoriesResponse.parse({
+              categories: this.categories.get(tenantSlug) ?? [],
+            }),
+          )
+        }
+        if (method === "POST" && list === "roadmaps") {
+          return this.createRoadmap(route, request, tenantSlug)
         }
         this.violations.push(`${call}: not a route this suite fakes`)
         return refuse(route, 404, "request.not_found")
@@ -299,6 +348,96 @@ export class FakeApi {
       return refuse(route, 404, "request.not_found")
     }
     return route.fulfill({ json: zRoadmapsResponse.parse({ roadmaps }) })
+  }
+
+  /**
+   * One of a tenant's lists (STY-128), to any member, as a signed-in GET, which asserts
+   * no person.
+   */
+  private async listOf(
+    route: Route,
+    tenantSlug: string,
+    answer: () => unknown,
+  ): Promise<void> {
+    if ((await route.request().headerValue(PERSON_HEADER)) !== null) {
+      this.violations.push("a GET asserted a person")
+    }
+    if (!this.signedIn) return refuse(route, 401, "auth.unauthenticated")
+    if (!this.membershipOf(this.signedIn, tenantSlug)) {
+      this.violations.push(`lists read from a tenant not held: ${tenantSlug}`)
+      return refuse(route, 404, "request.not_found")
+    }
+    return route.fulfill({ json: answer() })
+  }
+
+  /**
+   * A new roadmap (STY-128), to a member whose role holds `roadmaps:create`: a body and
+   * an `Idempotency-Key` the contract allows, as the signed-in person. Its short name's
+   * address taken is `roadmap.short_name_taken`, a family or category not listed is
+   * `roadmap.choice_not_listed`; otherwise it joins the tenant's roadmaps, not published.
+   */
+  private async createRoadmap(
+    route: Route,
+    request: Request,
+    tenantSlug: string,
+  ): Promise<void> {
+    const body = zCreateRoadmapRequest.safeParse(request.postDataJSON())
+    const key = await request.headerValue("idempotency-key")
+    if (!body.success || key === null || !UUID.test(key)) {
+      this.violations.push(`create body ${String(request.postData())}`)
+      return refuse(route, 422, "request.invalid")
+    }
+    if (!UUID7.test(body.data.id)) {
+      this.violations.push(`a roadmap id that is no UUIDv7: ${body.data.id}`)
+      return refuse(route, 422, "request.invalid")
+    }
+    if (!(await this.assertsSignedInPerson(route, request))) return
+    const membership = this.signedIn
+      ? this.membershipOf(this.signedIn, tenantSlug)
+      : undefined
+    if (!membership?.permissions.includes("roadmaps:create")) {
+      return refuse(route, 403, "authz.forbidden")
+    }
+    const roadmaps = this.roadmaps.get(tenantSlug) ?? []
+    const { id, shortName, title, familyId, categoryId, productLead } =
+      body.data
+    const slug = slugOf(shortName)
+    if (roadmaps.some((each) => each.slug === slug)) {
+      return refuse(route, 409, "roadmap.short_name_taken")
+    }
+    const family = (this.families.get(tenantSlug) ?? []).find(
+      (each) => each.id === familyId,
+    )
+    const category = (this.categories.get(tenantSlug) ?? []).find(
+      (each) => each.id === categoryId,
+    )
+    const fields = [
+      ...(familyId && !family ? ["familyId"] : []),
+      ...(categoryId && !category ? ["categoryId"] : []),
+    ]
+    if (fields.length > 0) {
+      return refuse(route, 409, "roadmap.choice_not_listed", { fields })
+    }
+    const created = zRoadmapResponse.parse(
+      listed({
+        id,
+        slug,
+        shortName,
+        title: { en: title.en, cy: title.cy ?? null },
+        published: false,
+        family: family ?? null,
+        category: category ?? null,
+        productLead: productLead ?? null,
+      }),
+    )
+    this.roadmaps.set(tenantSlug, [...roadmaps, created])
+    return route.fulfill({ status: 201, json: created })
+  }
+
+  private membershipOf(person: FakePerson, tenantSlug: string) {
+    return this.me(person).memberships.find(
+      (membership) => membership.tenantSlug === tenantSlug,
+    )
   }
 
   /** The enabled providers, as a public GET, which asserts no person (STY-123). */
@@ -338,14 +477,30 @@ export class FakeApi {
     request: Request,
     answer: () => unknown,
   ): Promise<void> {
-    if (!this.signedIn) return refuse(route, 401, "auth.unauthenticated")
+    if (!(await this.assertsSignedInPerson(route, request))) return
+    return route.fulfill({ json: answer() })
+  }
+
+  /**
+   * Whether a signed-in call may go on: refused, and `false`, without a session, or
+   * asserting another person (D8).
+   */
+  private async assertsSignedInPerson(
+    route: Route,
+    request: Request,
+  ): Promise<boolean> {
+    if (!this.signedIn) {
+      await refuse(route, 401, "auth.unauthenticated")
+      return false
+    }
     const asserted = await request.headerValue(PERSON_HEADER)
     if (asserted === null)
       this.violations.push("a signed-in call asserted no person")
     if (asserted !== this.signedIn.personId) {
-      return refuse(route, 409, "auth.person_mismatch")
+      await refuse(route, 409, "auth.person_mismatch")
+      return false
     }
-    return route.fulfill({ json: answer() })
+    return true
   }
 
   /** The provider signs `nextPerson` in, or refuses, and sends the tab back (STY-106 D9). */
@@ -369,11 +524,35 @@ export class FakeApi {
   }
 }
 
-function refuse(route: Route, status: number, code: ErrorCode): Promise<void> {
+function refuse(
+  route: Route,
+  status: number,
+  code: ErrorCode,
+  params: Record<string, unknown> = {},
+): Promise<void> {
   return route.fulfill({
     status,
-    json: zErrorResponse.parse({ code, detail: code, params: {} }),
+    json: zErrorResponse.parse({ code, detail: code, params }),
   })
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** RFC 9562's version 7, as the API's `UUID7` checks a new roadmap's id. */
+const UUID7 =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+/**
+ * A short name's address, as the API derives a roadmap's slug: accents folded, `a`–`z`
+ * and digits kept, anything else one hyphen (the shared vectors in
+ * `fixtures/short-names/vectors.json`).
+ */
+function slugOf(shortName: string): string {
+  return shortName
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
 }
 
 function redirect(route: Route, location: string): Promise<void> {

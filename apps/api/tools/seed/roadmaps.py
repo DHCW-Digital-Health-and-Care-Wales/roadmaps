@@ -1,10 +1,11 @@
-"""Each seeded tenant's bilingual roadmaps (`STY-116` S3, D5).
+"""Each seeded tenant's bilingual roadmaps (`STY-116` S3, D5) and their leads (`STY-127` S4).
 
 DHCW's cover published and unpublished roadmaps, each family and none, Welsh beside
 English and English alone, and each optional field present and absent; Cwm Aur's are
 fewer, with names of their own. Each tenant has one roadmap a member retires, and DHCW
-one a Product Lead then saves. A roadmap names its family and category by English name,
-from the tenant's lists (`tools/seed/lists.py`).
+one a Product Lead then saves, to whom its admin assigned it first (ADR-019). A roadmap
+names its family and category by English name, from the tenant's lists
+(`tools/seed/lists.py`).
 """
 
 from dataclasses import dataclass
@@ -46,10 +47,22 @@ class RoadmapSave:
 
 
 @dataclass(frozen=True)
+class RoadmapAssignmentSpec:
+    """A persona assigned to lead a roadmap, the assignment later ended when `ended`."""
+
+    slug: str
+    persona_key: str
+    ended: bool = False
+
+
+@dataclass(frozen=True)
 class TenantRoadmapsSpec:
     roadmaps: tuple[RoadmapSpec, ...]
     retired_slug: str
     retired_by: str
+    # The admin who assigns the leads, before any save.
+    assigned_by: str
+    assignments: tuple[RoadmapAssignmentSpec, ...]
     saves: tuple[RoadmapSave, ...] = ()
 
 
@@ -129,6 +142,19 @@ TENANT_ROADMAPS: Final[dict[str, TenantRoadmapsSpec]] = {
         ),
         retired_slug="welsh-patient-administration",
         retired_by="dhcw_admin_primary",
+        assigned_by="dhcw_admin_primary",
+        # Lowri leads only the roadmaps she is assigned; Nia co-leads one and has left
+        # another.
+        assignments=(
+            RoadmapAssignmentSpec(slug="choose-pharmacy", persona_key="dhcw_product_lead"),
+            RoadmapAssignmentSpec(slug="nhs-wales-app", persona_key="dhcw_product_lead"),
+            RoadmapAssignmentSpec(slug="nhs-wales-app", persona_key="multi_tenant_member"),
+            RoadmapAssignmentSpec(
+                slug="laboratory-information-network",
+                persona_key="multi_tenant_member",
+                ended=True,
+            ),
+        ),
         saves=(
             RoadmapSave(
                 slug="choose-pharmacy",
@@ -171,5 +197,9 @@ TENANT_ROADMAPS: Final[dict[str, TenantRoadmapsSpec]] = {
         ),
         retired_slug="paper-referrals",
         retired_by="cwm_aur_admin",
+        assigned_by="cwm_aur_admin",
+        assignments=(
+            RoadmapAssignmentSpec(slug="district-nursing", persona_key="cwm_aur_product_lead"),
+        ),
     ),
 }

@@ -19,6 +19,7 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Integer,
     LargeBinary,
     MetaData,
     Text,
@@ -471,8 +472,8 @@ class ChangeSet(Base):
             name="scope_id_matches_scope",
         ),
         CheckConstraint(
-            "kind IN ('access_change', 'list_change', 'save', 'discard', 'restore', 'retire',"
-            " 'reinstate', 'publish', 'unpublish', 'import', 'migration', 'redaction')",
+            "kind IN ('access_change', 'list_change', 'create', 'save', 'discard', 'restore',"
+            " 'retire', 'reinstate', 'publish', 'unpublish', 'import', 'migration', 'redaction')",
             name="kind",
         ),
         CheckConstraint("actor_kind IN ('person', 'platform_job', 'system')", name="actor_kind"),
@@ -618,6 +619,56 @@ class ChangeSetSignoff(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     signed_off_xid: Mapped[str] = mapped_column(Text, nullable=False, server_default=XID_DEFAULT)
+
+
+SNAPSHOT_SCHEMA_VERSION: Final = 1
+
+
+class Snapshot(Base):
+    """A scope's content as one change set left it, built by its sign-off (ADR-015 _History_).
+
+    Append-only: written only by `roadmaps_history_definer`'s sign-off routines, one per
+    change set, and never updated, deleted or truncated (STY-127 S1). A `'roadmap'`
+    snapshot names its family and category by key and records the tenant's lists
+    revision it was written against; a `'lists'` snapshot holds every family and category.
+    """
+
+    __tablename__ = "snapshots"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_snapshots_tenant_id_id"),
+        UniqueConstraint("tenant_id", "change_set_id", name="uq_snapshots_tenant_id_change_set_id"),
+        ForeignKeyConstraint(
+            ["tenant_id", "change_set_id"],
+            ["change_sets.tenant_id", "change_sets.id"],
+            ondelete="RESTRICT",
+            name="fk_snapshots_tenant_id_change_set_id_change_sets",
+        ),
+        CheckConstraint("scope IN ('lists', 'roadmap')", name="scope"),
+        CheckConstraint(
+            "((scope = 'lists' AND scope_id IS NULL AND lists_revision IS NULL)"
+            " OR (scope = 'roadmap' AND scope_id IS NOT NULL AND lists_revision IS NOT NULL"
+            " AND lists_revision >= 0)) IS TRUE",
+            name="scope_fields_match_scope",
+        ),
+        CheckConstraint("schema_version >= 1", name="schema_version_positive"),
+        CheckConstraint("jsonb_typeof(content) = 'object'", name="content_object"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=UUIDV7_DEFAULT)
+    tenant_id: Mapped[UUID] = mapped_column(
+        Uuid,
+        ForeignKey("tenants.id", ondelete="RESTRICT", name="fk_snapshots_tenant_id_tenants"),
+        nullable=False,
+    )
+    change_set_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    scope: Mapped[str] = mapped_column(Text, nullable=False)
+    scope_id: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)
+    schema_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    lists_revision: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
 
 class _TenantListEntry:
@@ -775,6 +826,57 @@ class Roadmap(Base):
     # Read-only: a writer sets `family_id` and `category_id`; the joins hold the tenant.
     family: Mapped[Family | None] = relationship(lazy="raise", viewonly=True)
     category: Mapped[Category | None] = relationship(lazy="raise", viewonly=True)
+
+
+class RoadmapAssignment(SoftEndMixin, Base):
+    """A person assigned to lead a roadmap, ended rather than deleted (STY-127 S3, D3).
+
+    Written in an `'access'` change set. `roadmaps_app` inserts only the tenant, roadmap
+    and person and updates only `ended_at` and `updated_at`, and only on an active row, so
+    an ended assignment never comes back: assigning again inserts a new row.
+    """
+
+    __tablename__ = "roadmap_assignments"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_roadmap_assignments_tenant_id_id"),
+        ForeignKeyConstraint(
+            ["tenant_id", "roadmap_id"],
+            ["roadmaps.tenant_id", "roadmaps.id"],
+            ondelete="RESTRICT",
+            name="fk_roadmap_assignments_tenant_id_roadmap_id_roadmaps",
+        ),
+        Index(
+            "uq_roadmap_assignments_tenant_id_roadmap_id_person_id_active",
+            "tenant_id",
+            "roadmap_id",
+            "person_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=UUIDV7_DEFAULT)
+    tenant_id: Mapped[UUID] = mapped_column(
+        Uuid,
+        ForeignKey(
+            "tenants.id", ondelete="RESTRICT", name="fk_roadmap_assignments_tenant_id_tenants"
+        ),
+        nullable=False,
+    )
+    roadmap_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    person_id: Mapped[UUID] = mapped_column(
+        Uuid,
+        ForeignKey(
+            "people.id", ondelete="RESTRICT", name="fk_roadmap_assignments_person_id_people"
+        ),
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
 
 class AuthSession(Base):

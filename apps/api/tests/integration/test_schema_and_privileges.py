@@ -46,6 +46,8 @@ EXPECTED_TABLES = frozenset(
         "families",
         "categories",
         "roadmaps",
+        "snapshots",
+        "roadmap_assignments",
     }
 )
 
@@ -66,6 +68,8 @@ TABLES_WITH_UUIDV7_PK = frozenset(
         "families",
         "categories",
         "roadmaps",
+        "snapshots",
+        "roadmap_assignments",
     }
 )
 
@@ -88,6 +92,9 @@ EXPECTED_APP_PRIVILEGES: dict[str, frozenset[str]] = {
     "families": frozenset({"SELECT", "INSERT"}),
     "categories": frozenset({"SELECT", "INSERT"}),
     "roadmaps": frozenset({"SELECT", "INSERT"}),
+    # History the app only reads (STY-127 S1); assignments it writes by column (S3).
+    "snapshots": frozenset({"SELECT"}),
+    "roadmap_assignments": frozenset({"SELECT"}),
 }
 
 ROADMAP_COLUMNS: Final = frozenset(
@@ -164,6 +171,9 @@ EXPECTED_APP_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
     # A slug and short name never change (ADR-015 _Names stay reserved_, STY-116 D10).
     ("roadmaps", "UPDATE"): ROADMAP_COLUMNS
     - {"id", "tenant_id", "created_at", "revision", "slug", "short_name"},
+    # An assignment is inserted active and only ever ended (STY-127 D3).
+    ("roadmap_assignments", "INSERT"): frozenset({"tenant_id", "roadmap_id", "person_id"}),
+    ("roadmap_assignments", "UPDATE"): frozenset({"ended_at", "updated_at"}),
 }
 
 EXPECTED_HISTORY_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
@@ -171,12 +181,18 @@ EXPECTED_HISTORY_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
     "change_sets": frozenset({"SELECT", "INSERT"}),
     "change_summaries": frozenset({"SELECT", "INSERT"}),
     "change_set_signoffs": frozenset({"SELECT", "INSERT"}),
+    "snapshots": frozenset({"SELECT", "INSERT"}),
 }
 
-# Only what opening a roadmap change set reads, locks and moves on (STY-116 D6).
+# What opening a roadmap change set reads, locks and moves on (STY-116 D6), and what its
+# sign-off and a lists sign-off snapshot (STY-127 S1): never a timestamp of record.
 EXPECTED_HISTORY_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
-    ("roadmaps", "SELECT"): frozenset({"id", "tenant_id", "revision"}),
+    ("roadmaps", "SELECT"): ROADMAP_COLUMNS - {"created_at", "updated_at"},
     ("roadmaps", "UPDATE"): frozenset({"revision"}),
+    ("families", "SELECT"): frozenset(
+        {"id", "tenant_id", "name_en", "name_cy", "colour", "retired_at"}
+    ),
+    ("categories", "SELECT"): frozenset({"id", "tenant_id", "name_en", "name_cy", "retired_at"}),
 }
 
 EXPECTED_AUTH_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
@@ -199,6 +215,8 @@ EXPECTED_COMPOSITE_TENANT_FKS = frozenset(
         ("change_summaries", ("tenant_id", "change_set_id"), "change_sets", ("tenant_id", "id")),
         ("roadmaps", ("tenant_id", "family_id"), "families", ("tenant_id", "id")),
         ("roadmaps", ("tenant_id", "category_id"), "categories", ("tenant_id", "id")),
+        ("snapshots", ("tenant_id", "change_set_id"), "change_sets", ("tenant_id", "id")),
+        ("roadmap_assignments", ("tenant_id", "roadmap_id"), "roadmaps", ("tenant_id", "id")),
         (
             "change_set_signoffs",
             ("tenant_id", "change_set_id"),
@@ -218,6 +236,8 @@ APP_CALLABLE_HISTORY_ROUTINES = frozenset(
         "sign_off_lists_change_set(uuid)",
         "open_roadmap_change_set(uuid,text,text,bytea,text,uuid)",
         "sign_off_roadmap_change_set(uuid)",
+        # Takes its tenant and person from the session, as the open routines do (STY-127 S3).
+        "lock_tenant_scope(text)",
     }
 )
 
@@ -229,8 +249,8 @@ INTERNAL_HISTORY_DEFINER_ROUTINES = frozenset(
 )
 
 # No grant lets another role open or sign off a lists or roadmap change set without a
-# person until snapshots land (STY-115 D7, STY-116 D8); a migration assuming the definer
-# is held by review.
+# person (STY-115 D7, STY-116 D8): the person-scoped sign-offs call the internal ones as
+# their owner (STY-127), and a later story grants a non-person writer from its scenarios.
 UNGRANTED_INTERNAL_ROUTINES = frozenset(
     {
         "open_lists_change_set_internal(uuid,text,text,uuid,text,text,bytea,text,uuid)",
@@ -579,14 +599,18 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         (AUTH_DEFINER_ROLE, "sign_in_transactions", "INSERT"),
         (AUTH_DEFINER_ROLE, "sign_in_transactions", "SELECT"),
         (AUTH_DEFINER_ROLE, "sign_in_transactions", "UPDATE"),
+        (HISTORY_DEFINER_ROLE, "categories", "SELECT"),
         (HISTORY_DEFINER_ROLE, "change_set_signoffs", "INSERT"),
         (HISTORY_DEFINER_ROLE, "change_set_signoffs", "SELECT"),
         (HISTORY_DEFINER_ROLE, "change_sets", "INSERT"),
         (HISTORY_DEFINER_ROLE, "change_sets", "SELECT"),
         (HISTORY_DEFINER_ROLE, "change_summaries", "INSERT"),
         (HISTORY_DEFINER_ROLE, "change_summaries", "SELECT"),
+        (HISTORY_DEFINER_ROLE, "families", "SELECT"),
         (HISTORY_DEFINER_ROLE, "roadmaps", "SELECT"),
         (HISTORY_DEFINER_ROLE, "roadmaps", "UPDATE"),
+        (HISTORY_DEFINER_ROLE, "snapshots", "INSERT"),
+        (HISTORY_DEFINER_ROLE, "snapshots", "SELECT"),
         (HISTORY_DEFINER_ROLE, "tenant_scopes", "SELECT"),
         (HISTORY_DEFINER_ROLE, "tenant_scopes", "UPDATE"),
     ]

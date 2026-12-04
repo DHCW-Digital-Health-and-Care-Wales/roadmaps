@@ -6,8 +6,10 @@ zero raw tokens in DB or structured logs, CLI stdout summary), S4 (non-superuser
 refusal before mutation, direct env/Cloud Run guard enforcement and `PGHOSTADDR`
 pinning on the ORM engine), and S5 (reusable factories and real `roadmaps_app` RLS); and
 STY-115 S4 (each tenant's bilingual families and categories in a signed-off lists change
-set, identical across runs); and STY-116 S3 (each tenant's bilingual roadmaps, each in
-change sets of its own, imported by the seed and saved or retired by a member).
+set, identical across runs); STY-116 S3 (each tenant's bilingual roadmaps, each in
+change sets of its own, imported by the seed and saved or retired by a member); and
+STY-127 S4 (a snapshot of every lists and roadmap change set, and each tenant's roadmap
+assignments, one ended, written by its admin before any save).
 """
 
 import json
@@ -45,9 +47,11 @@ from roadmaps_api.models import (
     Person,
     PlatformAuditLog,
     Roadmap,
+    RoadmapAssignment,
     Role,
     RolePermission,
     SignInTransaction,
+    Snapshot,
     Tenant,
     TenantScope,
 )
@@ -109,8 +113,9 @@ ORM_MODELS: tuple[type[Base], ...] = (
     Family,
     Category,
     Roadmap,
+    RoadmapAssignment,
 )
-ALL_SEEDED_MODELS = (*ORM_MODELS, ChangeSet, ChangeSummary, ChangeSetSignoff)
+ALL_SEEDED_MODELS = (*ORM_MODELS, ChangeSet, ChangeSummary, ChangeSetSignoff, Snapshot)
 PENDING_TOKEN_PATTERN = re.compile(r"<\s*([^>\s]+)\s*>\s+token=([A-Za-z0-9_-]+)")
 
 
@@ -125,6 +130,7 @@ class _DatabaseSnapshot:
     orm_rows: dict[type[Base], list[tuple[Any, ...]]]
     change_sets: list[_ChangeSetRow]
     summaries: list[tuple[Any, ...]]
+    snapshots: list[tuple[Any, ...]]
 
 
 def _snapshot_database(connection: psycopg.Connection) -> _DatabaseSnapshot:
@@ -169,7 +175,19 @@ def _snapshot_database(connection: psycopg.Connection) -> _DatabaseSnapshot:
         " ORDER BY cs.tenant_id, cs.scope, cs.scope_id NULLS FIRST, cs.revision,"
         "   sm.entity_type, sm.entity_id, sm.action, coalesce(sm.field, '')"
     ).fetchall()
-    return _DatabaseSnapshot(orm_rows=orm_rows, change_sets=change_sets, summaries=summaries)
+
+    # A snapshot's change set by its scope and revision, since its id is the database's.
+    snapshots = connection.execute(
+        "SELECT cs.tenant_id, cs.scope, cs.scope_id, cs.revision, sn.tenant_id, sn.scope,"
+        " sn.scope_id, sn.schema_version, sn.lists_revision, sn.content"
+        " FROM public.snapshots AS sn"
+        " JOIN public.change_sets AS cs"
+        "   ON cs.tenant_id = sn.tenant_id AND cs.id = sn.change_set_id"
+        " ORDER BY cs.tenant_id, cs.scope, cs.scope_id NULLS FIRST, cs.revision"
+    ).fetchall()
+    return _DatabaseSnapshot(
+        orm_rows=orm_rows, change_sets=change_sets, summaries=summaries, snapshots=snapshots
+    )
 
 
 @pytest.mark.usefixtures("database_url")
@@ -194,6 +212,12 @@ def test_seed_truncates_manual_edits_populates_all_tables_via_real_triggers_and_
     for empty_model in (AuthSession, SignInTransaction):
         assert harness.count_rows(worker_database, empty_model) == 0, empty_model.__tablename__
     assert harness.count_rows(worker_database, Membership, Membership.ended_at.is_not(None)) == 1
+    assert (
+        harness.count_rows(
+            worker_database, RoadmapAssignment, RoadmapAssignment.ended_at.is_not(None)
+        )
+        == 1
+    )
     assert harness.count_rows(worker_database, Person, Person.disabled_at.is_not(None)) == 1
 
     with harness.admin_session(worker_database) as session:
@@ -265,6 +289,8 @@ def test_seed_truncates_manual_edits_populates_all_tables_via_real_triggers_and_
             ("invitation", "added", None),
             ("invitation", "changed", "revoked_at"),
             ("membership", "changed", "ended_at"),
+            ("roadmap_assignment", "added", None),
+            ("roadmap_assignment", "changed", "ended_at"),
         } <= summary_triples
 
         audit_actions = set(
@@ -457,6 +483,85 @@ def test_seed_writes_each_tenant_s_bilingual_roadmaps_through_roadmap_change_set
 
 
 @pytest.mark.usefixtures("database_url")
+def test_seed_snapshots_every_lists_and_roadmap_change_set_and_assigns_leads_before_saves(
+    worker_database: str,
+) -> None:
+    result = run_seed(harness.admin_url(worker_database), now=FIXED_NOW, environ=SEED_ENV)
+    persona_keys = {p.id: p.key for p in result.personas}
+    tenant_slugs = {t.id: t.slug for t in result.tenants}
+
+    with harness.admin_session(worker_database) as session:
+        # One snapshot per lists and roadmap change set, of its scope; none for access.
+        snapshotted = session.execute(
+            select(ChangeSet.scope, ChangeSet.scope_id, Snapshot.scope, Snapshot.scope_id)
+            .outerjoin(
+                Snapshot,
+                and_(
+                    Snapshot.tenant_id == ChangeSet.tenant_id,
+                    Snapshot.change_set_id == ChangeSet.id,
+                ),
+            )
+            .where(ChangeSet.scope != "access")
+        ).all()
+        assert snapshotted
+        assert all(
+            (scope, scope_id) == (snapshot_scope, snapshot_scope_id)
+            for scope, scope_id, snapshot_scope, snapshot_scope_id in snapshotted
+        )
+        assert harness.count_rows(worker_database, Snapshot) == len(snapshotted)
+        assert {t.id for t in result.tenants} == set(session.scalars(select(Snapshot.tenant_id)))
+
+        assignments = session.execute(
+            select(
+                RoadmapAssignment.tenant_id,
+                Roadmap.slug,
+                RoadmapAssignment.person_id,
+                RoadmapAssignment.ended_at.is_not(None),
+                RoadmapAssignment.created_at,
+                Roadmap.updated_at,
+            )
+            .join(
+                Roadmap,
+                and_(
+                    Roadmap.tenant_id == RoadmapAssignment.tenant_id,
+                    Roadmap.id == RoadmapAssignment.roadmap_id,
+                ),
+            )
+            .execution_options(include_ended=True)
+        ).all()
+        assert {
+            (tenant_slugs[tenant_id], slug, persona_keys[person_id], ended)
+            for tenant_id, slug, person_id, ended, _created, _updated in assignments
+        } == {
+            (DHCW_SLUG, "choose-pharmacy", "dhcw_product_lead", False),
+            (DHCW_SLUG, "nhs-wales-app", "dhcw_product_lead", False),
+            (DHCW_SLUG, "nhs-wales-app", "multi_tenant_member", False),
+            (DHCW_SLUG, "laboratory-information-network", "multi_tenant_member", True),
+            (CWM_AUR_SLUG, "district-nursing", "cwm_aur_product_lead", False),
+        }
+        # Lowri is assigned to the roadmap before she saves it (ADR-019).
+        [(assigned_at, saved_at)] = [
+            (created, updated)
+            for _tenant, slug, person_id, _ended, created, updated in assignments
+            if (slug, persona_keys[person_id]) == ("choose-pharmacy", "dhcw_product_lead")
+        ]
+        assert assigned_at < saved_at
+
+        # Written by each tenant's admin in person-scoped access change sets.
+        assignment_change_sets = session.execute(
+            select(ChangeSet.tenant_id, ChangeSet.actor_person_id, ChangeSet.actor_kind)
+            .join(ChangeSummary, ChangeSummary.change_set_id == ChangeSet.id)
+            .where(ChangeSummary.entity_type == "roadmap_assignment")
+            .distinct()
+        ).all()
+        assert {actor_kind for _tenant, _person, actor_kind in assignment_change_sets} == {"person"}
+        assert {
+            (tenant_slugs[tenant_id], persona_keys.get(person_id))
+            for tenant_id, person_id, _actor_kind in assignment_change_sets
+        } == {(DHCW_SLUG, "dhcw_admin_primary"), (CWM_AUR_SLUG, "cwm_aur_admin")}
+
+
+@pytest.mark.usefixtures("database_url")
 def test_repeated_runs_are_deterministic_and_alternate_seed_varies_generated_data(
     worker_database: str,
     worker_admin: psycopg.Connection,
@@ -476,6 +581,7 @@ def test_repeated_runs_are_deterministic_and_alternate_seed_varies_generated_dat
         )
     assert first_snapshot.change_sets == second_snapshot.change_sets
     assert first_snapshot.summaries == second_snapshot.summaries
+    assert first_snapshot.snapshots == second_snapshot.snapshots
     assert all(row.is_signed_off for row in first_snapshot.change_sets)
 
     # Different --seed varies Faker members and invitation tokens while keeping fixed contracts.

@@ -1,18 +1,20 @@
 """Repositories for change-set open, sign-off and summary reads, one per scope.
 
 Each calls its scope's person-scoped `roadmaps_history_definer` `SECURITY DEFINER`
-routines (STY-103 D15, STY-115 S3, STY-116 S2) and never ends a SQL transaction
-(ADR-017 _Layering_).
+routines (STY-103 D15, STY-115 S3, STY-116 S2, STY-127) and never ends a SQL transaction
+(ADR-017 _Layering_). Signing off a lists or roadmap change set stores its snapshot.
 """
 
 from dataclasses import dataclass
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import TextClause, select, text
 from sqlalchemy.orm import Session
 
 from roadmaps_api.models import ChangeSummary
+
+_LOCK_TENANT_SCOPE: Final = text("SELECT public.lock_tenant_scope(:scope)")
 
 
 @dataclass(frozen=True)
@@ -78,8 +80,27 @@ class ChangeSetRepository:
         return list(self._session.scalars(statement))
 
 
-class AccessChangeSetRepository(ChangeSetRepository):
-    """The tenant's access: roles, permissions, memberships and invitations (STY-103)."""
+class TenantScopeChangeSetRepository(ChangeSetRepository):
+    """A scope the tenant holds one of, whose lock is its `tenant_scopes` row."""
+
+    scope: ClassVar[Literal["access", "lists"]]
+
+    def lock(self) -> None:
+        """Locks the scope until the transaction ends, as opening its change set does.
+
+        A transaction that writes several scopes takes its tenant's first, then a
+        roadmap's, so writers never deadlock (ADR-015 _History_, STY-127 S3).
+        """
+        self._session.execute(_LOCK_TENANT_SCOPE, {"scope": self.scope})
+
+
+class AccessChangeSetRepository(TenantScopeChangeSetRepository):
+    """The tenant's access (STY-103, STY-127).
+
+    Its roles and their permissions, memberships, invitations and roadmap assignments.
+    """
+
+    scope = "access"
 
     _open = text(
         "SELECT change_set_id, revision, is_replay"
@@ -88,8 +109,10 @@ class AccessChangeSetRepository(ChangeSetRepository):
     _sign_off = text("SELECT public.sign_off_access_change_set(:change_set_id)")
 
 
-class ListsChangeSetRepository(ChangeSetRepository):
+class ListsChangeSetRepository(TenantScopeChangeSetRepository):
     """The tenant's lists: families and categories (STY-115)."""
+
+    scope = "lists"
 
     _open = text(
         "SELECT change_set_id, revision, is_replay"
@@ -98,15 +121,18 @@ class ListsChangeSetRepository(ChangeSetRepository):
     _sign_off = text("SELECT public.sign_off_lists_change_set(:change_set_id)")
 
 
-type PersonRoadmapChangeKind = Literal["save", "retire"]
+type PersonRoadmapChangeKind = Literal["create", "save", "retire"]
 
 
 class RoadmapChangeSetRepository(ChangeSetRepository):
-    """One roadmap of the tenant, changed by a person: a save or a retirement (STY-116).
+    """One roadmap of the tenant, changed by a person: its creation, a save or a retirement.
 
     Opening queues on the roadmap's id, locks its row when it exists and moves its revision
-    on; a new roadmap's change set starts from revision 0 and must insert the roadmap at 1,
-    since sign-off refuses a change set whose roadmap is not at its revision (STY-116 D11).
+    on. `'create'` opens only on a roadmap that does not exist (SQLSTATE 23505, naming no
+    constraint, otherwise), from revision 0, and must insert the roadmap at 1, since
+    sign-off refuses a change set whose roadmap is not at its revision (STY-116 D11);
+    `'save'` and `'retire'` open only on one that does (P0001 otherwise). A replay of the
+    request is answered first (STY-127 S2).
     """
 
     _open = text(

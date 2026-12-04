@@ -8,12 +8,20 @@ What agents delivering or reviewing this epic's stories need, beside
   `test_schema_and_privileges.py`'s `EXPECTED_APP_COLUMN_WRITE_PRIVILEGES` lists every
   column of a table `roadmaps_app` may `INSERT` into, beside its column-scoped `UPDATE`
   (`STY-115`).
-- **Until `snapshots` lands, no route, import, job or data fix writes lists or roadmaps**
-  (`ADR-015` _STY-115 and STY-116 amendments_): review holds that rule, not the database,
-  since `roadmaps_app` writes lists and roadmaps through its person-scoped routines.
-  `STY-115` D7 and `STY-116` D8 also narrowed each scope's routines to the kinds its
-  scenarios use, with no grantee for the internal ones; a later story widens them from
-  its own scenarios.
+- **Sign-off builds the snapshot** (`STY-127`): a write route signs off through its
+  scope's routine and never writes `snapshots`. `STY-115` D7 and `STY-116` D8 narrowed
+  each scope's routines to the kinds its scenarios use, with no grantee for the internal
+  ones; a later story widens them from its own scenarios. A routine
+  `roadmaps_history_definer` owns is replaced as that role (`ddl.as_definer` in
+  `apps/api/src/roadmaps_api/migrations/ddl.py`), and a column it reads for a snapshot
+  needs its column grant and the table's `history_definer_select` policy; it bypasses
+  `app.tenant_id`, so its reads filter on the tenant themselves.
+- **A transaction writing two scopes locks its tenant's first**: call
+  `AccessChangeSetRepository(…).lock()` (`lock_tenant_scope`) before opening a
+  `'roadmap'` change set, then open and sign off each (`STY-127` S3, ADR-015).
+- **Give a new CHECK constraint its bare name in a revision** (`name="slug_format"`):
+  Alembic adds the convention's prefix, and the drift check compares no CHECKs
+  (DEF-045).
 - **The lists write-route story bounds and normalises names at its wire model**: the
   database's non-blank check uses `btrim`, which strips only spaces, and sets no length.
 - **A new change-set scope's repository subclasses `ChangeSetRepository`**

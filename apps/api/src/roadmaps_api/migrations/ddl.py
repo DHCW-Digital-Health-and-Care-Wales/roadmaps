@@ -11,10 +11,14 @@ leave them differing from hosted ones while every test passes. A new need takes 
 helper or a new revision.
 """
 
+from collections.abc import Generator
+from contextlib import contextmanager
+
 from alembic import op
 
 from roadmaps_api.database import TENANT_POLICY
 from roadmaps_api.migrations import MIGRATIONS_DIR
+from roadmaps_api.roles import OWNER_ROLE
 
 
 def create_routines(revision: str) -> None:
@@ -61,4 +65,30 @@ def hand_over(definer: str, *routines: str) -> None:
     op.execute(f"GRANT CREATE ON SCHEMA public TO {definer}")
     for routine in routines:
         op.execute(f"ALTER FUNCTION {routine} OWNER TO {definer}")
+    op.execute(f"REVOKE CREATE ON SCHEMA public FROM {definer}")
+
+
+@contextmanager
+def as_role(role: str) -> Generator[None]:
+    """Runs the block's statements as a role the owner may switch to, then as the owner.
+
+    A definer role grants and revokes `EXECUTE` on the routines it owns this way.
+    """
+    op.execute(f"SET LOCAL ROLE {role}")
+    yield
+    op.execute(f"SET LOCAL ROLE {OWNER_ROLE}")
+
+
+@contextmanager
+def as_definer(definer: str) -> Generator[None]:
+    """Runs the block as the definer role, holding `CREATE` on `public` only meanwhile.
+
+    Only a routine's owner may replace it, and creating or replacing one needs `CREATE`
+    on its schema, so a revision changing a definer's routines runs their `CREATE OR
+    REPLACE` here; a routine it creates here is the definer's from the start. The role
+    loses `CREATE` again before the migration commits (STY-103 D1).
+    """
+    op.execute(f"GRANT CREATE ON SCHEMA public TO {definer}")
+    with as_role(definer):
+        yield
     op.execute(f"REVOKE CREATE ON SCHEMA public FROM {definer}")

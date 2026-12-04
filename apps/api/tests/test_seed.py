@@ -123,7 +123,7 @@ def test_tenants_and_named_persona_roster_match_story_and_adr_018_contracts() ->
     assert parts.hostname is not None
     assert ipaddress.ip_address(parts.hostname).is_loopback
 
-    assert len(NAMED_PERSONAS) == 8
+    assert len(NAMED_PERSONAS) == 9
     all_specs = (*NAMED_PERSONAS, UNINVITED_PERSONA)
     assert len({spec.key for spec in all_specs}) == len(all_specs)
     assert len({spec.subject for spec in all_specs}) == len(all_specs)
@@ -156,6 +156,12 @@ def test_tenants_and_named_persona_roster_match_story_and_adr_018_contracts() ->
         for p in NAMED_PERSONAS
     )
     assert any(p.memberships == ((CWM_AUR_SLUG, ShippedRoleKey.ADMIN),) for p in NAMED_PERSONAS)
+    # Cwm Aur's own Product Lead (STY-127 D4).
+    assert any(
+        p.key == "cwm_aur_product_lead"
+        and p.memberships == ((CWM_AUR_SLUG, ShippedRoleKey.PRODUCT_LEAD),)
+        for p in NAMED_PERSONAS
+    )
     assert any(DHCW_SLUG in p.ended_in_tenants for p in NAMED_PERSONAS)
     assert any(p.disabled for p in NAMED_PERSONAS)
 

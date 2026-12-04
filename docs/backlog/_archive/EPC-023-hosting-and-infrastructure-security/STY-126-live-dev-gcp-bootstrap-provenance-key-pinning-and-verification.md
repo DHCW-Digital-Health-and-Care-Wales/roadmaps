@@ -18,7 +18,9 @@
   https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/429 (Stage 1),
   https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/430,
   https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/432 (Stage 2),
-  https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/434 (Stage 3)
+  https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/434 (Stage 3's
+  calibration), https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/435
+  (Stage 3's record)
 
 ## Summary
 
@@ -382,8 +384,8 @@ Stage 3, against the deployed revisions, by hand where D14 allows, each change u
   commit.
 - S4 (the owner, in a browser through IAP): signing in as a seeded person showed the
   seeded tenants and roadmaps; after a redeploy, an edit made before was gone and the
-  seeded data back. The owner ran it again on the calibrated revision, which then
-  scaled to zero instances on its own.
+  seeded data back. The owner ran it again on the calibrated revision, and `dev` was seen
+  at zero instances afterwards.
 
 Every identifier, and each outcome S5 keeps private, is recorded in DHCW's private
 governance record.
@@ -456,13 +458,14 @@ governance record.
   the API. It deployed nothing, so D2's bar on a manual positive run holds. The
   `policy-check` alert's incident was already open from the test grants' failure, so the
   deletion matched an open incident rather than opening a new one.
-- **`TM-05` and `TM-63` stay `Mitigated by design`** (agent): each row also names controls
-  `STY-120` and `STY-121` build for `pre-prod` and `prod`, and the threat model's
-  `Mitigated` means every control is in the repository with a standing check. Each row
-  now cites `dev`'s live proof; the story that delivers the rest promotes it, as archived
-  `STY-102` sets for every row.
+- **`TM-05` and `TM-63` stay `Mitigated by design`** (agent, reported to the owner):
+  Scope's call for promotions conflicts with the threat model's legend, which governs.
+  Each row also names controls `STY-120` and `STY-121` build for `pre-prod` and `prod`,
+  and the threat model's `Mitigated` means every control is in the repository with a
+  standing check. Each row now cites `dev`'s live proof; the story that delivers the rest
+  promotes it, as archived `STY-102` sets for every row.
 - **The runbook's last `policy-check` response, scaling `dev` to zero, was not run**
-  (agent; D14 did not cover it): every other step in it was.
+  (agent, reported to the owner; D14 did not cover it): every other step in it was.
 
 ### Contract for dependents
 

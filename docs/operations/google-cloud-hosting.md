@@ -216,7 +216,7 @@ Terraform cannot make these; each project needs them first:
 
    4. Set `github_app_installation_id` in `bootstrap.tfvars.json`. Sub-step 3's test made
       the connection by hand, so import it rather than create a second (written from the
-      resource's address; `STY-126` imported it another way):
+      resource's address, not run):
 
       ```sh
       terraform -chdir=infra/bootstrap import -var-file="$vars" \
@@ -325,9 +325,9 @@ secret read. The response:
   audit log entry; if it was not an operator's recorded step, treat that credential as
   exposed and tell the owner. Re-apply `infra/bootstrap/` (step 5), which puts back what
   it declares and points the alert's filter at a recreated trigger (`STY-126` proved this
-  for `policy-check`'s trigger), then run the check as above. `deploy-dev` deploys nothing
-  again until the next push to `main`, whose `infra-apply` wakes the recreated
-  `policy-check`.
+  for `policy-check`'s trigger), then run the check as above. Until the next push to
+  `main`, `deploy-dev` deploys nothing: only that push's `infra-apply` wakes the recreated
+  `policy-check`, whose run `deploy-dev` then accepts.
 - **A service account key created**: find the principal in the audit log entry and
   delete the key (`gcloud iam service-accounts keys delete <key> --iam-account="$SA"
 --project=$PROJECT_ID`). Until it is gone `policy-check` fails and `deploy-dev` deploys
@@ -464,8 +464,8 @@ saying that one was made, if any, waits until it has been removed.
     of `signJwt`, then removed them.
   - Created a throwaway service account, granted it `roles/run.invoker` on the service
     and token creation on itself, then removed the grants and deleted the account.
-  - Made the changes the secret-IAM, key, deny-policy and organisation-policy alerts
-    watch; anything that took effect was undone.
+  - Attempted the change each of the secret-IAM, key, deny-policy and organisation-policy
+    alerts watches; anything that took effect was undone.
   - Ran one-off builds as `dev-prod-builder`, `dev-app-deployer` and `dev-infra-apply`
     that asked IAM what each may do and tried what each must not.
   - Deleted `policy-check`'s trigger, published one message to `deploy-dev`'s wake topic,

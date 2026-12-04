@@ -7,8 +7,8 @@
   amendments_), STY-101 grilling (_STY-101 amendments_), STY-092 grilling (_STY-092
   amendments_), CHO-047's delivery question (_CHO-047 amendments_), STY-103 grilling
   (_STY-103 amendments_), STY-105's route authorisation (_STY-105 amendments_), STY-116
-  grilling (_STY-116 amendments_), CHO-049's decisions (_CHO-049 amendments_) and EPC-023
-  planning (_EPC-023 amendments_).
+  grilling (_STY-116 amendments_), CHO-049's decisions (_CHO-049 amendments_), EPC-023
+  planning (_EPC-023 amendments_) and STY-128 grilling (_STY-128 amendments_).
 - Date: 2026-11-21 (amended by ADR-020: CORS, serving the editor, response rules;
   STY-090: URL paths, tracing after the skeleton; STY-091: roles, migrations, `/ready`
   and the test workers; STY-101: two plain-text refusals, log messages; STY-092:
@@ -20,7 +20,8 @@
   each wait a query can meet has a deadline, except on a frozen database process, which
   only `/ready`'s thread bounds, and a route's failed wait answers 503 with
   `service.unavailable`; EPC-023, 2026-12-02: the seeder also fills `dev`'s ephemeral
-  in-memory database sidecar, under `ROADMAPS_ENV=dev`)
+  in-memory database sidecar, under `ROADMAPS_ENV=dev`; STY-128, 2026-12-04:
+  `Idempotency-Key` `UUID` header, client `UUID7` roadmap IDs and `201` replay contract)
 
 ## Context
 
@@ -368,6 +369,25 @@ job; refining _Operation_ and _Errors_, the rest of both stands.
   seeds an in-memory PostgreSQL sidecar on every start, from a `dev`-only image; its
   loopback-host and superuser guards stand, and since no Cloud SQL login is a superuser,
   it cannot reach a Cloud SQL database (ADR-018 _EPC-023 amendments_).
+
+### STY-128 amendments
+
+From the owner's grilling of `STY-128` (2026-12-04, grilling R1 #9a–#10a and R2 #4a, #6a,
+after consulting Opus); refining _Errors_ and _The contract with the editor_:
+
+- **`Idempotency-Key` header, client `UUID7` keys and replay responses**: state-changing
+  routes that open an `ADR-015` change set require an `Idempotency-Key` header validated as
+  a `UUID` (allowing multi-scope writes to derive collision-free secondary keys such as
+  `<key>:access`) and compute `request_hash` over canonical JSON of the normalized request
+  body. `POST /api/v1/tenants/{tenantSlug}/roadmaps` also takes a client-supplied `UUID7`
+  `id` in its body and `LocalisedTextRequest` `{ en, cy }` for `title`, returning `201
+Created` (`RoadmapResponse`, with no `Location` header) on both initial creation and an
+  exact replay (reading the roadmap's current `(tenant_id, id)` row, active or retired).
+- **Non-revealing `409` conflict mapping via `diag.constraint_name`**: unique/idempotency
+  violations (`23505`) are classified by `psycopg` `diag.constraint_name` (never by
+  exception text), mapping `uq_roadmaps_tenant_id_slug` to `roadmap.short_name_taken` and
+  both `Idempotency-Key` mismatches and `roadmaps.id` primary-key collisions (same-tenant
+  or cross-tenant `pk_roadmaps`) to `request.idempotency_conflict`.
 
 ## Consequences
 

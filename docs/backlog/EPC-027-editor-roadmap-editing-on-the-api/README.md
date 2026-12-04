@@ -1,11 +1,11 @@
 # EPC-027: Editor roadmap editing on the API — wiring roadmaps, drafts and role-aware editing
 
-- **Status**: Needs grilling — `STY-117` done (2026-12-01); the split and order of the
-  remaining read-only, list, editing and history stories wait on the owner (Owner
-  decisions waiting)
-- **Progress**: 1 of 1 terminal; next selectable: none until the remaining stories are
-  grilled
-- **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019
+- **Status**: Active — `STY-117` done (2026-12-01); `STY-129` grilled and proposed
+  (2026-12-04); remaining read-only, list, editing and history stories require owner
+  grilling
+- **Progress**: 1 of 2 terminal; next selectable: `STY-129` (depends on `EPC-026`'s
+  `STY-128`)
+- **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
 
@@ -24,7 +24,8 @@ stays working until
 
 ## Owner decisions waiting
 
-- Story split and delivery order for the remaining `EPC-027` scope (Design below)
+- Story split and delivery order for the remaining `EPC-027` scope beyond `STY-129`
+  (Design below)
 - UX prototypes (`ux-prototypes`) for private scratch vs shared draft vs publish,
   roadmap assignments, retired roadmaps view, version history/restore and Viewer read-only
   states
@@ -47,9 +48,10 @@ Greenfield for the API-backed editor editing flows; audited on 2026-11-25:
 
 ## Design
 
-_Candidate scope for the remaining stories to be grilled (`STY-117` covers
-tenant-bound `ApiRoadmapRepository.listRoadmaps` wiring and the full-stack seeded
-roadmaps journey):_
+_Candidate scope for the remaining stories to be grilled (`STY-117` and `STY-129` cover
+tenant-bound `ApiRoadmapRepository.listRoadmaps`, `listFamilies`, `listCategories` and
+`addRoadmap` wiring, tenant-scoped write holds and pending edits, `roadmaps:create` button
+gating and full-stack journeys):_
 
 1. **Incremental read wiring**: wire `ApiRoadmapRepository` list reads (families,
    categories, organisations, tags) and a roadmap's items, removing the stub errors
@@ -75,18 +77,21 @@ keeping the Sheets adapter unaffected until
 
 ## Stories
 
-| ID                                                                                                                                 | Story                                                              | Area                               | Depends on                      | State |
-| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------- | ------------------------------- | ----- |
-| [STY-117](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-117-editor-api-roadmaps-list-wiring-and-full-stack-journey.md) | Editor API-mode roadmaps list wiring and full-stack seeded journey | Infrastructure + Features/UI + E2E | `STY-116`, `STY-107`, `STY-109` | ✅    |
+| ID                                                                                                                                 | Story                                                                                                    | Area                               | Depends on                      | State |
+| ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------- | ----- |
+| [STY-117](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-117-editor-api-roadmaps-list-wiring-and-full-stack-journey.md) | Editor API-mode roadmaps list wiring and full-stack seeded journey                                       | Infrastructure + Features/UI + E2E | `STY-116`, `STY-107`, `STY-109` | ✅    |
+| [STY-129](STY-129-editor-api-add-roadmap-wiring-store-scoping-and-e2e.md)                                                          | Editor API-mode family/category reads, add-a-roadmap wiring, tenant store scoping and full-stack journey | Infrastructure + Features/UI + E2E | `STY-128`, `STY-117`            |       |
 
 ## Sequencing
 
-`STY-117` depends only on `EPC-026`'s `STY-116` (`GET /api/v1/tenants/{tenantSlug}/roadmaps`)
-and already-delivered `EPC-024` prerequisites (`STY-107`, `STY-109`). Later `EPC-027`
-stories interleave story by story with
-[EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md) once the remaining work of
+`STY-117` depends on `EPC-026`'s `STY-116` (`GET /api/v1/tenants/{tenantSlug}/roadmaps`)
+and already-delivered `EPC-024` prerequisites (`STY-107`, `STY-109`), and `STY-129`
+depends on `STY-117` and `EPC-026`'s `STY-128` (`GET /families`, `GET /categories` and
+`POST /roadmaps`). Remaining `EPC-027` stories interleave story by story with
+[EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md), following
 [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
-[EPC-025](../EPC-025-tenant-members-and-invitations/README.md) is in place.
+[EPC-025](../EPC-025-tenant-members-and-invitations/README.md) unless explicitly sequenced
+ahead.
 
 ## Out of scope
 

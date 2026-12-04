@@ -21,7 +21,9 @@
   `publications` for local read-only seeding ahead of any write route; by CHO-005,
   2026-12-01: `Last updated` stays a timezone-less calendar `date` with a UTC+14
   future-date write bound; by EPC-023, 2026-12-02: the interim seeding deferral also
-  covers `dev`'s ephemeral in-memory database)
+  covers `dev`'s ephemeral in-memory database; by STY-127, 2026-12-04: commit-built
+  `snapshots`, the `'create'` roadmap change-set kind, soft-ended `roadmap_assignments`
+  with column-scoped grants, and `lock_tenant_scope`)
 
 ## Context
 
@@ -488,6 +490,39 @@ From the owner's chore triage (2026-12-01, `CHO-005` D1, after consulting Opus):
   `date <= (datetime.now(UTC) + timedelta(hours=14)).date()` so any honest client's local
   "today" passes worldwide without a timezone database, while `updated_at`, `committed_at`
   and `published_at` remain UTC `timestamptz` moments.
+
+### STY-127 amendments
+
+From the owner's grilling of `STY-127` and `STY-128` (2026-12-04, grilling R1 #2a–#4a and
+R2 #1a–#2a, after consulting Opus). Where these bullets refine _Tenancy_, _People, access
+and permissions_, _Editing_, _History_ and _STY-115 and STY-116 amendments_ above, they
+hold; the rest stands.
+
+- **Commit-built `snapshots` land in `STY-127`** (_History_, closing the pre-snapshot
+  deferral of _STY-115 and STY-116 amendments_): `STY-127` introduces the append-only
+  `snapshots` table under forced RLS (`roadmaps_app` `SELECT` only,
+  `roadmaps_history_definer` `SELECT, INSERT` only, protected by
+  `forbid_immutable_history_mutation`) and builds `schema_version = 1` JSONB snapshots
+  inside `sign_off_lists_change_set[_internal]` and `sign_off_roadmap_change_set[_internal]`
+  ahead of `STY-128`'s `POST /roadmaps`.
+- **`'create'` roadmap change-set kind** (_Editing_, _History_): initial roadmap creation
+  (`POST /roadmaps`, before any per-roadmap server scratch can exist) opens a `'roadmap'`
+  change set of `kind = 'create'` (`base_revision = 0 -> revision = 1`, requiring no
+  existing `roadmaps` row) and stores a new `'roadmap'` snapshot on sign-off. `'save'` and
+  `'retire'` require an existing `roadmaps` row (`base_revision >= 1`), keeping `'save'`
+  strictly scratch-backed once server scratch lands (Option 28, with no exception).
+- **Soft-ended `roadmap_assignments` and `lock_tenant_scope`** (_Tenancy_, _People, access
+  and permissions_, _History_): `roadmap_assignments` mirrors `memberships` (_STY-103
+  amendments_) with `ended_at` (`uq_roadmap_assignments_tenant_id_roadmap_id_person_id_active`
+  `WHERE ended_at IS NULL`), forced RLS requiring `ended_at IS NULL` on `INSERT WITH CHECK`
+  and `UPDATE USING`, column-scoped `roadmaps_app` grants (`SELECT`,
+  `INSERT (tenant_id, roadmap_id, person_id)`, `UPDATE (ended_at, updated_at)` and no
+  `DELETE`), and `'roadmap_assignment'` rows in `change_summaries` (`roadmap_id`,
+  `person_id`, `ended_at`) under `'access'` change sets; no cascade trigger ends
+  assignments when a membership ends (`ADR-019` joins active membership and active
+  assignment). `roadmaps_history_definer` provides `lock_tenant_scope(p_scope)` so a
+  multi-scope transaction (`POST /roadmaps` auto-assigning a `roadmaps:edit` creator) locks
+  the tenant's `'access'` scope before taking any roadmap advisory lock.
 
 ## Consequences
 

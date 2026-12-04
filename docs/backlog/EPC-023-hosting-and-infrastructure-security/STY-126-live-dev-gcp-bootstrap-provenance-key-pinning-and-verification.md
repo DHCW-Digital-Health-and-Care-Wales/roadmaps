@@ -1,10 +1,9 @@
 # STY-126: Live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end deployment proof
 
-- **Status**: In progress — Stage 1's live checks done: `dev` on the placeholder,
-  `policy-check` scheduled and passing, `deploy-dev` failing closed on the unpinned key;
-  next, Stage 2 pins the key (split from `STY-119` by owner decision on
-  2026-12-02: live execution of `S2`–`S4` and `S6`, `D14`–`D18`, `D21`, `D27`–`D30`,
-  `D32`; plus `STY-118` D2 probe check)
+- **Status**: In progress — Stage 2: the key pinned and both images verified, but
+  `deploy-dev`'s update refused on `DEF-050`; next, the first verified deploy. Split from
+  `STY-119` by owner decision on 2026-12-02: live execution of `S2`–`S4` and `S6`,
+  `D14`–`D18`, `D21`, `D27`–`D30`, `D32`; plus `STY-118` D2 probe check.
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -270,6 +269,10 @@ passed and recorded there (and recording any S1 token departure as "the token ch
   `policy-check` failed on an IAP accessor written with a capital letter, which IAM stores
   in lowercase. `dev`'s variables file was lowercased by hand, and both the stack and
   `policy-check` now require lowercase, delivered as `DEF-049` (`DEF-049` D1).
+- **D11** (owner, 2026-12-04, delivery chat): with the key pinned, `deploy-dev` verified
+  both images, but Cloud Run refused its update: `dev-app-deployer` could not read the
+  PostgreSQL image `dev` keeps. It reads the Docker Hub remote repository, delivered as
+  `DEF-050` (`DEF-050` D1).
 
 ## Starting point
 
@@ -313,6 +316,11 @@ put `DEF-049`'s rule in it; on the next push to `main`, `policy-check` passed ag
 from Cloud KMS by its resource name, and a dry run of `deploy-dev`'s check with it, outside
 the repository, verified both images' SLSA v1.0 envelopes and the statements in them.
 
+Stage 2 so far: the key was pinned in its own PR, each reviewer re-deriving it from Cloud
+KMS or from `slsa-verifier` and Google's documentation. On the push that merged it,
+`deploy-dev` verified both images' provenance, and Cloud Run refused its update on
+`DEF-050` (D11), so `dev` stayed on the placeholder.
+
 ### Departures
 
 - **A pre-Stage-1 PR** (agent, from D3): adds `waived_org_policies` to both stacks, the
@@ -354,6 +362,9 @@ the repository, verified both images' SLSA v1.0 envelopes and the statements in 
   `europe-west2`'s builds, as `provenance.py`'s refusal already does. `deploy-dev` tries
   each envelope, so while no key was pinned, each refusal named the unpinned key once per
   envelope, twice.
+- **Stage 2's first deploy needed `DEF-050`** (D11): Cloud Run reads every image in a
+  service as whoever updates it, so `dev-app-deployer` reads the Docker Hub remote
+  repository too, as well as its two image repositories.
 
 ### Contract for dependents
 

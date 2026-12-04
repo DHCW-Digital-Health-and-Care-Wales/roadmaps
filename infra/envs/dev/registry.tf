@@ -45,3 +45,14 @@ resource "google_artifact_registry_repository" "docker_hub" {
 
   depends_on = [terraform_data.org_policies_enforced]
 }
+
+# Cloud Run checks that whoever updates a service can read every image in it, so
+# dev-app-deployer reads this repository for the PostgreSQL sidecar it keeps (DEF-050).
+# Only the account that updates the service needs this. Cloud Run's service agent pulls
+# the images.
+resource "google_artifact_registry_repository_iam_member" "docker_hub_reader" {
+  location   = google_artifact_registry_repository.docker_hub.location
+  repository = google_artifact_registry_repository.docker_hub.name
+  role       = "roles/artifactregistry.reader"
+  member     = "serviceAccount:${local.service_accounts["dev-app-deployer"]}"
+}

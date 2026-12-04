@@ -9,7 +9,7 @@
 - **Binding ADRs**: ADR-018 _EPC-023 amendments_ and _DEF-048 amendments_, ADR-021
   _STY-119 amendments_
 - **Suggested model**: Opus — a security-relevant change to how `dev`'s sidecars listen
-- **Delivered**: _(add on delivery)_
+- **Delivered**: [#427](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/427)
 
 ## Summary
 

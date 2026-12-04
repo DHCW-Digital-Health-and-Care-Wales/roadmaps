@@ -6,7 +6,7 @@ summarise each write. Never ends a transaction (ADR-017 _Layering_).
 
 from uuid import UUID
 
-from sqlalchemy import insert
+from sqlalchemy import exists, insert, select
 from sqlalchemy.orm import Session
 
 from roadmaps_api.models import RoadmapAssignment
@@ -33,3 +33,15 @@ class RoadmapAssignmentRepository:
             .returning(RoadmapAssignment)
         )
         return self._session.scalars(statement).one()
+
+    def is_assigned(self, *, roadmap_id: UUID, person_id: UUID) -> bool:
+        """Whether the person has an active assignment to the roadmap."""
+        statement = select(
+            exists().where(
+                RoadmapAssignment.tenant_id == self._tenant_id,
+                RoadmapAssignment.roadmap_id == roadmap_id,
+                RoadmapAssignment.person_id == person_id,
+                RoadmapAssignment.ended_at.is_(None),
+            )
+        )
+        return bool(self._session.scalar(statement))

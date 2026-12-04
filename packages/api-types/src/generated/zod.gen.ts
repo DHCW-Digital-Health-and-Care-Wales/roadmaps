@@ -16,6 +16,9 @@ export const zErrorCode = z.enum([
     'request.not_found',
     'request.method_not_allowed',
     'request.invalid',
+    'request.idempotency_conflict',
+    'roadmap.short_name_taken',
+    'roadmap.choice_not_listed',
     'service.not_ready',
     'service.unavailable',
     'server.internal_error'
@@ -50,6 +53,33 @@ export const zIdentityProvider = z.enum([
     'entra',
     'local_mock'
 ]);
+
+/**
+ * LocalisedTextRequest
+ *
+ * `LocalisedTextResponse`'s twin in a request (ADR-017 _STY-116 amendments_).
+ *
+ * English always, Welsh optional (absent or `null`); each trimmed, non-blank and at
+ * most 300 code points.
+ */
+export const zLocalisedTextRequest = z.object({
+    cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(300))),
+    en: z.string().check(z.minLength(1), z.maxLength(300))
+});
+
+/**
+ * CreateRoadmapRequest
+ *
+ * A new roadmap: its slug is derived from its short name here, never sent (D3).
+ */
+export const zCreateRoadmapRequest = z.object({
+    categoryId: z.nullish(z.uuid()),
+    familyId: z.nullish(z.uuid()),
+    id: z.string(),
+    productLead: z.nullish(z.string().check(z.minLength(1), z.maxLength(200))),
+    shortName: z.string().check(z.maxLength(100)),
+    title: zLocalisedTextRequest
+});
 
 /**
  * LocalisedTextResponse
@@ -155,12 +185,26 @@ export const zRoadmapCategoryResponse = z.object({
 });
 
 /**
+ * CategoriesResponse
+ */
+export const zCategoriesResponse = z.object({
+    categories: z.array(zRoadmapCategoryResponse)
+});
+
+/**
  * RoadmapFamilyResponse
  */
 export const zRoadmapFamilyResponse = z.object({
     colour: z.string(),
     id: z.uuid(),
     name: zLocalisedTextResponse
+});
+
+/**
+ * FamiliesResponse
+ */
+export const zFamiliesResponse = z.object({
+    families: z.array(zRoadmapFamilyResponse)
 });
 
 /**
@@ -256,6 +300,24 @@ export const zSignOutAllApiV1AuthSignOutAllPostResponse = zSignOutResponse;
  */
 export const zGetMeApiV1MeGetResponse = zMeResponse;
 
+export const zListCategoriesApiV1TenantsTenantSlugCategoriesGetPath = z.object({
+    tenantSlug: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zListCategoriesApiV1TenantsTenantSlugCategoriesGetResponse = zCategoriesResponse;
+
+export const zListFamiliesApiV1TenantsTenantSlugFamiliesGetPath = z.object({
+    tenantSlug: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zListFamiliesApiV1TenantsTenantSlugFamiliesGetResponse = zFamiliesResponse;
+
 export const zListRoadmapsApiV1TenantsTenantSlugRoadmapsGetPath = z.object({
     tenantSlug: z.string()
 });
@@ -264,3 +326,18 @@ export const zListRoadmapsApiV1TenantsTenantSlugRoadmapsGetPath = z.object({
  * Successful Response
  */
 export const zListRoadmapsApiV1TenantsTenantSlugRoadmapsGetResponse = zRoadmapsResponse;
+
+export const zCreateRoadmapApiV1TenantsTenantSlugRoadmapsPostBody = zCreateRoadmapRequest;
+
+export const zCreateRoadmapApiV1TenantsTenantSlugRoadmapsPostHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zCreateRoadmapApiV1TenantsTenantSlugRoadmapsPostPath = z.object({
+    tenantSlug: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zCreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponse = zRoadmapResponse;

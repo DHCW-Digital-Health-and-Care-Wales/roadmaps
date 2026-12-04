@@ -1,36 +1,43 @@
-"""The tenant's roadmaps (STY-116 S4): the list any member reads."""
+"""The tenant's roadmaps: the list any member reads (STY-116 S4) and adding one (STY-128)."""
 
 from datetime import date
+from typing import Annotated, Final
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Header
+from pydantic import UUID7, AfterValidator, Field
+from pydantic_core import PydanticCustomError
 
-from roadmaps_api.authz import CurrentTenant, PolicyAPIRoute, tenant_member
-from roadmaps_api.services.roadmaps import (
-    RoadmapCategory,
-    RoadmapFamily,
-    RoadmapsSvc,
-    RoadmapSummary,
+from roadmaps_api.authz import (
+    CurrentTenant,
+    Permission,
+    PolicyAPIRoute,
+    tenant_member,
+    tenant_permission,
 )
+from roadmaps_api.models import ROADMAP_SHORT_NAME_MAX_LENGTH
+from roadmaps_api.routes.lists import (
+    RoadmapCategoryResponse,
+    RoadmapFamilyResponse,
+    category_response,
+    family_response,
+)
+from roadmaps_api.services.roadmaps import NewRoadmap, RoadmapsSvc, RoadmapSummary
+from roadmaps_api.short_name import check_short_name
 from roadmaps_api.wire import (
+    REQUEST_TEXT,
+    ApiRequestModel,
     ApiResponseModel,
+    LocalisedTextRequest,
     LocalisedTextResponse,
     localised,
+    localised_text,
     optional_localised,
 )
 
 router = APIRouter(route_class=PolicyAPIRoute)
 
-
-class RoadmapFamilyResponse(ApiResponseModel):
-    id: UUID
-    name: LocalisedTextResponse
-    colour: str
-
-
-class RoadmapCategoryResponse(ApiResponseModel):
-    id: UUID
-    name: LocalisedTextResponse
+PRODUCT_LEAD_MAX_LENGTH: Final = 200
 
 
 class RoadmapResponse(ApiResponseModel):
@@ -55,16 +62,30 @@ class RoadmapsResponse(ApiResponseModel):
     roadmaps: list[RoadmapResponse]
 
 
-def _family(family: RoadmapFamily | None) -> RoadmapFamilyResponse | None:
-    if family is None:
-        return None
-    return RoadmapFamilyResponse(id=family.id, name=localised(family.name), colour=family.colour)
+def _short_name(typed: str) -> str:
+    """The short name trimmed and joined, refused by its first problem (STY-128 S4)."""
+    checked = check_short_name(typed)
+    if checked.problem is not None:
+        error_type = f"short_name_{checked.problem.replace('-', '_')}"
+        raise PydanticCustomError(error_type, "The short name is not valid.")
+    return checked.short_name
 
 
-def _category(category: RoadmapCategory | None) -> RoadmapCategoryResponse | None:
-    if category is None:
-        return None
-    return RoadmapCategoryResponse(id=category.id, name=localised(category.name))
+class CreateRoadmapRequest(ApiRequestModel):
+    """A new roadmap: its slug is derived from its short name here, never sent (D3)."""
+
+    # The editor makes the id, so a retry whose answer was lost names the same roadmap.
+    id: UUID7
+    # The bound repeats the check's for the OpenAPI document, in code points.
+    short_name: Annotated[
+        str, AfterValidator(_short_name), Field(max_length=ROADMAP_SHORT_NAME_MAX_LENGTH)
+    ]
+    title: LocalisedTextRequest
+    family_id: UUID | None = None
+    category_id: UUID | None = None
+    product_lead: (
+        Annotated[str, REQUEST_TEXT, Field(min_length=1, max_length=PRODUCT_LEAD_MAX_LENGTH)] | None
+    ) = None
 
 
 def _roadmap(roadmap: RoadmapSummary) -> RoadmapResponse:
@@ -74,8 +95,8 @@ def _roadmap(roadmap: RoadmapSummary) -> RoadmapResponse:
         short_name=roadmap.short_name,
         title=localised(roadmap.title),
         published=roadmap.published,
-        family=_family(roadmap.family),
-        category=_category(roadmap.category),
+        family=None if roadmap.family is None else family_response(roadmap.family),
+        category=None if roadmap.category is None else category_response(roadmap.category),
         status_label=optional_localised(roadmap.status_label),
         product_lead=roadmap.product_lead,
         last_updated=roadmap.last_updated,
@@ -91,3 +112,33 @@ def list_roadmaps(tenant: CurrentTenant, roadmaps: RoadmapsSvc) -> RoadmapsRespo
     return RoadmapsResponse(
         roadmaps=[_roadmap(roadmap) for roadmap in roadmaps.list_roadmaps(tenant)]
     )
+
+
+@router.post(
+    "/roadmaps",
+    dependencies=[tenant_permission(Permission.ROADMAPS_CREATE)],
+    status_code=201,
+)
+def create_roadmap(
+    tenant: CurrentTenant,
+    roadmaps: RoadmapsSvc,
+    body: CreateRoadmapRequest,
+    idempotency_key: Annotated[UUID, Header(alias="Idempotency-Key")],
+) -> RoadmapResponse:
+    """Adds an unpublished roadmap, or answers the one an exact retry added (STY-128 S2, S3).
+
+    A replay answers the roadmap as it is now, with `201` again and no `Location`.
+    """
+    created = roadmaps.create_roadmap(
+        tenant,
+        idempotency_key=idempotency_key,
+        roadmap=NewRoadmap(
+            id=body.id,
+            short_name=body.short_name,
+            title=localised_text(body.title),
+            family_id=body.family_id,
+            category_id=body.category_id,
+            product_lead=body.product_lead,
+        ),
+    )
+    return _roadmap(created)

@@ -3,8 +3,7 @@
 - **Status**: Active — `STY-117` done (2026-12-01); `STY-129` grilled and proposed
   (2026-12-04); remaining read-only, list, editing and history stories require owner
   grilling
-- **Progress**: 1 of 2 terminal; next selectable: none; blocked on: `EPC-026`'s `STY-128`
-  (then `STY-129`)
+- **Progress**: 1 of 2 terminal; next selectable: `STY-129`
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary

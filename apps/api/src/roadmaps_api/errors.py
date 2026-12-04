@@ -44,6 +44,9 @@ class ErrorCode(StrEnum):
     NOT_FOUND = "request.not_found"
     METHOD_NOT_ALLOWED = "request.method_not_allowed"
     INVALID = "request.invalid"
+    IDEMPOTENCY_CONFLICT = "request.idempotency_conflict"
+    ROADMAP_SHORT_NAME_TAKEN = "roadmap.short_name_taken"
+    ROADMAP_CHOICE_NOT_LISTED = "roadmap.choice_not_listed"
     SERVICE_NOT_READY = "service.not_ready"
     SERVICE_UNAVAILABLE = "service.unavailable"
     INTERNAL_ERROR = "server.internal_error"
@@ -85,6 +88,18 @@ _ERRORS: Final[dict[ErrorCode, tuple[HTTPStatus, str]]] = {
         "This path does not accept this method.",
     ),
     ErrorCode.INVALID: (HTTPStatus.UNPROCESSABLE_CONTENT, "The request is not valid."),
+    ErrorCode.IDEMPOTENCY_CONFLICT: (
+        HTTPStatus.CONFLICT,
+        "This request's key or id was already used for another request.",
+    ),
+    ErrorCode.ROADMAP_SHORT_NAME_TAKEN: (
+        HTTPStatus.CONFLICT,
+        "This short name is already in use.",
+    ),
+    ErrorCode.ROADMAP_CHOICE_NOT_LISTED: (
+        HTTPStatus.CONFLICT,
+        "A chosen family or category is no longer listed.",
+    ),
     ErrorCode.SERVICE_NOT_READY: (
         HTTPStatus.SERVICE_UNAVAILABLE,
         "The service is not ready.",

@@ -23,6 +23,10 @@ const BY_CODE: Record<ErrorCode, Mapping> = {
   "request.not_found": { kind: "not-found", retryable: false },
   "request.method_not_allowed": { kind: "unknown", retryable: false },
   "request.invalid": { kind: "unknown", retryable: false },
+  // A write's own refusals, which the repository reads by code and params (STY-128).
+  "request.idempotency_conflict": { kind: "unknown", retryable: false },
+  "roadmap.short_name_taken": { kind: "unknown", retryable: false },
+  "roadmap.choice_not_listed": { kind: "unknown", retryable: false },
   "service.not_ready": { kind: "unknown", retryable: true },
   "service.unavailable": { kind: "unknown", retryable: true },
   "server.internal_error": { kind: "unknown", retryable: true },
@@ -54,19 +58,29 @@ function byStatus(status: number): Mapping {
 }
 
 /**
- * An `AppError` from the API, with the envelope's code, which only infrastructure reads
- * (e.g. `auth.person_mismatch`, D8): the UI picks copy by `kind` alone (ADR-008).
+ * An `AppError` from the API, with the envelope's code and params, which only
+ * infrastructure reads (e.g. `auth.person_mismatch`, D8, or a refusal's `fields`,
+ * STY-128): the UI picks copy by `kind` alone (ADR-008).
  */
 export class ApiError extends AppError {
   /** The envelope's code; `undefined` for an answer that is no envelope, or a newer code. */
   readonly code: ErrorCode | undefined
+  /**
+   * The envelope's params, unchecked: a reader parses what it needs. Never put in the
+   * message. `undefined` for an answer that is no envelope.
+   */
+  readonly params: Readonly<Record<string, unknown>> | undefined
 
   constructor(
     kind: AppErrorKind,
-    options: AppErrorOptions & { code: ErrorCode | undefined },
+    options: AppErrorOptions & {
+      code: ErrorCode | undefined
+      params?: Readonly<Record<string, unknown>> | undefined
+    },
   ) {
     super(kind, options)
     this.code = options.code
+    this.params = options.params
   }
 }
 
@@ -88,5 +102,6 @@ export async function toApiError(response: Response): Promise<ApiError> {
     status,
     retryable,
     code,
+    params: envelope.success ? envelope.data.params : undefined,
   })
 }

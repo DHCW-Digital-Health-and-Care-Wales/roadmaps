@@ -69,7 +69,7 @@ API Alembic migration and paired SQL routines, SQLAlchemy models, change-set and
 
 ## Out of scope
 
-- HTTP list and roadmap creation endpoints, `ErrorCode`s and OpenAPI regeneration ([STY-128](../../EPC-026-roadmaps-lists-and-versioned-api/STY-128-families-categories-and-create-roadmap-api.md)).
+- HTTP list and roadmap creation endpoints, `ErrorCode`s and OpenAPI regeneration ([STY-128](STY-128-families-categories-and-create-roadmap-api.md)).
 - `tags`, `organisations`, `roadmap_items`, `scratches`, `publications` (replacing `roadmaps.published` across two releases per `ADR-017`), `roadmaps_redaction_definer`, history/restore read endpoints and co-lead assignment management endpoints (later `EPC-026` stories).
 
 ## Delivery

@@ -15,9 +15,48 @@ export type AuthProvidersResponse = {
 };
 
 /**
+ * CategoriesResponse
+ */
+export type CategoriesResponse = {
+    /**
+     * Categories
+     */
+    categories: Array<RoadmapCategoryResponse>;
+};
+
+/**
+ * CreateRoadmapRequest
+ *
+ * A new roadmap: its slug is derived from its short name here, never sent (D3).
+ */
+export type CreateRoadmapRequest = {
+    /**
+     * Categoryid
+     */
+    categoryId?: string | null;
+    /**
+     * Familyid
+     */
+    familyId?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Productlead
+     */
+    productLead?: string | null;
+    /**
+     * Shortname
+     */
+    shortName: string;
+    title: LocalisedTextRequest;
+};
+
+/**
  * ErrorCode
  */
-export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
+export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
 
 /**
  * ErrorResponse
@@ -53,11 +92,40 @@ export type ExtendSessionResponse = {
 };
 
 /**
+ * FamiliesResponse
+ */
+export type FamiliesResponse = {
+    /**
+     * Families
+     */
+    families: Array<RoadmapFamilyResponse>;
+};
+
+/**
  * IdentityProvider
  *
  * Closed set of identity providers surfaced by `/api/v1/me` (D13).
  */
 export type IdentityProvider = 'google' | 'entra' | 'local_mock';
+
+/**
+ * LocalisedTextRequest
+ *
+ * `LocalisedTextResponse`'s twin in a request (ADR-017 _STY-116 amendments_).
+ *
+ * English always, Welsh optional (absent or `null`); each trimmed, non-blank and at
+ * most 300 code points.
+ */
+export type LocalisedTextRequest = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
 
 /**
  * LocalisedTextResponse
@@ -445,6 +513,42 @@ export type GetMeApiV1MeGetResponses = {
 
 export type GetMeApiV1MeGetResponse = GetMeApiV1MeGetResponses[keyof GetMeApiV1MeGetResponses];
 
+export type ListCategoriesApiV1TenantsTenantSlugCategoriesGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/categories';
+};
+
+export type ListCategoriesApiV1TenantsTenantSlugCategoriesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: CategoriesResponse;
+};
+
+export type ListCategoriesApiV1TenantsTenantSlugCategoriesGetResponse = ListCategoriesApiV1TenantsTenantSlugCategoriesGetResponses[keyof ListCategoriesApiV1TenantsTenantSlugCategoriesGetResponses];
+
+export type ListFamiliesApiV1TenantsTenantSlugFamiliesGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/families';
+};
+
+export type ListFamiliesApiV1TenantsTenantSlugFamiliesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: FamiliesResponse;
+};
+
+export type ListFamiliesApiV1TenantsTenantSlugFamiliesGetResponse = ListFamiliesApiV1TenantsTenantSlugFamiliesGetResponses[keyof ListFamiliesApiV1TenantsTenantSlugFamiliesGetResponses];
+
 export type ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetData = {
     body?: never;
     path: {
@@ -462,3 +566,36 @@ export type ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetResponses = {
 };
 
 export type ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetResponse = ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetResponses[keyof ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetResponses];
+
+export type CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostData = {
+    body: CreateRoadmapRequest;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/roadmaps';
+};
+
+export type CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostError = CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostErrors[keyof CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostErrors];
+
+export type CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: RoadmapResponse;
+};
+
+export type CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponse = CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponses[keyof CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponses];

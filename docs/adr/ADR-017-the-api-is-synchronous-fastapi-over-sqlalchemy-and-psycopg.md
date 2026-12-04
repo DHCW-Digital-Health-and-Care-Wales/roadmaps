@@ -391,10 +391,12 @@ first result"):
 - **`409` conflict mapping via `diag.constraint_name` and SQLSTATE `23505`**:
   unique/idempotency violations (`23505`) are classified by `psycopg` `diag.constraint_name`
   (never by exception text), mapping `uq_roadmaps_tenant_id_slug` to
-  `roadmap.short_name_taken` and mapping `Idempotency-Key` mismatches, same-tenant
-  `roadmaps.id` reuse (`open_roadmap_change_set`'s `23505` guard with no constraint name)
-  and cross-tenant `pk_roadmaps` collisions uniformly to `request.idempotency_conflict` so
-  same-tenant and cross-tenant `id` collisions are indistinguishable from each other.
+  `roadmap.short_name_taken` and mapping `Idempotency-Key` mismatches, `roadmaps.id` reuse
+  (`open_roadmap_change_set`'s `23505` guard with no constraint name, which refuses an id
+  any tenant holds before the chosen family and category are checked) and a `pk_roadmaps`
+  collision with another tenant's creation racing it uniformly to
+  `request.idempotency_conflict` so same-tenant and cross-tenant `id` collisions are
+  indistinguishable from each other, whatever else the request holds.
 
 ## Consequences
 

@@ -429,6 +429,20 @@ with it the whole request, so nothing is written; the editor says a protected pa
 the spreadsheet stopped it and keeps the pending changes (STY-051). Nothing checks for
 protection beforehand.
 
+On the API (ADR-015), which the public site does not read yet, adding a roadmap
+(`POST /api/v1/tenants/{tenantSlug}/roadmaps`, STY-128) writes in one PostgreSQL
+transaction, all or nothing, only: a `roadmaps` row, unpublished at revision 1, with the
+id the editor made, the short name trimmed and joined (NFC), its slug derived on the
+server by the rule above, the title in English and, where given, Welsh, a chosen family
+and category, and, where given, the Product Lead, each trimmed, and every other field
+empty; its `'create'` change set with its change summary and snapshot; and, when the
+adder's role holds `roadmaps:edit` (a Product Lead, not an Admin), an active
+`roadmap_assignments` row making them its lead, in an `'access'` change set sharing the
+first's batch reference. Nothing is written for a slug in use in the organisation,
+published, unpublished or retired; for a family or category no longer listed; for an
+idempotency key or id another request already used; or for a retry of the same request,
+which answers the roadmap as it is now.
+
 - The rules, and how the editor differs from the public site on mistakes, are in
   [the roadmap index analysis](docs/analysis/roadmaps-tab-format.md) and
   [the roadmap tab analysis](docs/analysis/roadmap-tab-format.md).

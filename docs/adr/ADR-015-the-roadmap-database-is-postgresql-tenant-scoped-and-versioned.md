@@ -511,7 +511,8 @@ stands.
   (`POST /roadmaps`, before any per-roadmap server scratch can exist) opens a `'roadmap'`
   change set of `kind = 'create'` (`base_revision = 0 -> revision = 1`, requiring no
   existing `roadmaps` row after checking `change_sets` for an idempotent replay, and raising
-  SQLSTATE `23505` with no constraint name if the row already exists under another key) and
+  SQLSTATE `23505` with no constraint name if the row already exists under another key,
+  in any tenant since `STY-128`'s revision `0007`) and
   stores a new `'roadmap'` snapshot on sign-off. `'save'` and `'retire'` require an existing
   `roadmaps` row (`base_revision >= 1`, raising `P0001` if missing), keeping `'save'`
   strictly scratch-backed once server scratch lands (Option 28, with no exception).

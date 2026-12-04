@@ -9,7 +9,7 @@
 - **Binding ADRs**: ADR-021 _STY-119 amendments_
 - **Suggested model**: Sonnet — a one-rule change to a validation and the check that
   mirrors it
-- **Delivered**: _(add on delivery)_
+- **Delivered**: [#428](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/428)
 
 ## Summary
 

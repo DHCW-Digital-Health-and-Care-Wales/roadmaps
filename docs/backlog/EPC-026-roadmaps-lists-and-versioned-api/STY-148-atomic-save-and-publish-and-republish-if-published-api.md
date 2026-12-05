@@ -28,4 +28,4 @@ _Not acceptance criteria._
 ## Decisions
 
 - **D1** (owner, 2026-12-05, parity planning after consulting Opus): include a server-side "republish only if currently published" mode decided under the roadmap lock so `publishRoadmapChanges` never clobbers a co-lead's concurrent unpublish.
-- **D2** (owner, 2026-12-05, `STY-141` grilling R1 Q5a, with Opus): settle during `STY-148` grilling whether `POST /publish` gains an optional content-snapshot precondition (keyed on the latest content snapshot, never raw `roadmaps.revision`) and whether `RoadmapResponse` needs `publishedRevision` / `hasUnpublishedChanges` once saves can leave a draft ahead of the active publication.
+- **D2** (owner, 2026-12-05, `STY-141` grilling R1 Q5a, with Opus): settle during `STY-147`/`STY-148` grilling whether `POST /publish` gains an optional content-snapshot precondition (keyed on the latest content snapshot, never raw `roadmaps.revision`) and whether `RoadmapResponse` needs `publishedRevision` / `hasUnpublishedChanges` once saves can leave a draft ahead of the active publication.

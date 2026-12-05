@@ -18,20 +18,22 @@
 ## Already in place
 
 - `snapshots` (`STY-127`, Done) and `roadmap_items` + v2 snapshots omitting interim
-  `published` (`STY-135`, Done); still ahead in the items slice are `STY-137`'s shared
-  roadmap edit-right service check and `STY-139`'s `canPublish` detail-page gating
+  `published` (`STY-135`, Done)
 
 ## Path
 
-Land the soft-ended `publications` schema (with native snapshot-ownership composite FK and
-zero `DELETE` for `roadmaps_app`), kind-separated `'publish'`/`'unpublish'` change-set
-routines and sign-off invariants, person-attributed seeded publications, and read switch
-while freezing `roadmaps.published` via `deferred(..., raiseload=True)` (`STY-140`, with
-no live-data backfill needed); add bodyless `POST /publish` and `POST /unpublish` routes
-with convergent no-ops and uniform `404` for missing/retired roadmaps (`STY-141`); then
-wire state-only `setRoadmapPublished` with single-re-read lost-answer settlement,
-tenant-scope `useSetRoadmapPublished`/`usePublishedState` via start-bound scope variables,
-extend `FakeApi` and add parallel-safe full-stack E2E (`STY-142`). Dropping the frozen
+Once the remaining prerequisites from the items slice land (`STY-137`'s shared roadmap
+edit-right service check for `STY-141`, and `STY-139`'s `canPublish` detail-page gating
+for `STY-142`), this slice delivers: land the soft-ended `publications` schema (with
+native snapshot-ownership composite FK and zero `DELETE` for `roadmaps_app`),
+kind-separated `'publish'`/`'unpublish'` change-set routines and sign-off invariants,
+person-attributed seeded publications, and read switch while freezing `roadmaps.published`
+via `deferred(..., raiseload=True)` (`STY-140`, ready now with no live-data backfill
+needed); add bodyless `POST /publish` and `POST /unpublish` routes with convergent no-ops
+and uniform `404` for missing/retired roadmaps (`STY-141`); then wire state-only
+`setRoadmapPublished` with single-re-read lost-answer settlement, tenant-scope
+`useSetRoadmapPublished`/`usePublishedState` via start-bound scope variables, extend
+`FakeApi` and add parallel-safe full-stack E2E (`STY-142`). Dropping the frozen
 `roadmaps.published` column ([CHO-074](../chores/CHO-074-drop-interim-roadmaps-published-column.md))
 can run in any release after `STY-140` ships. API stories follow
 [EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and

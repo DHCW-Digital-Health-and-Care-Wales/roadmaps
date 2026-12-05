@@ -40,11 +40,11 @@ Infrastructure (`apps/editor/src/infrastructure/roadmaps-api/api-roadmap-reposit
 **Then**:
 
 - `useSetRoadmapPublished`'s mutation key is scoped by `use(RoadmapScopeContext)` (`["set-roadmap-published", tenantScope, roadmapId]`) so `writing` on Tenant A never locks a same-slug roadmap on Tenant B
-- When the write starts, `{ keys, hold, since: stampWrite() }` is captured once and passed in the mutation variables from `usePublishedState` (no ref side channel), so:
+- When the write starts, `{ keys, hold, since: stampWrite() }` is captured once and passed in the mutation variables from `usePublishedState` (no shared hook ref side channel), so:
   - `onMutate` reads `readBefore(queryClient, scope.keys, roadmapId)`
   - `onSuccess` patches the starting tenant's `scope.keys.list()` (and `showCurrentText` uses `scope.keys`)
-  - `onSettled` calls `readBackAfterWrite(queryClient, scope.keys, roadmapPageReads(roadmapId))` directly (replacing unscoped `useReadAgain`)
-  - `usePublishedState` calls `holdAfterWrite(scope.hold, { write, reads: roadmapPageReads(roadmap.id), since: scope.since }, ...)` so the write hold targets the starting tenant, ignores completions after sign-out/tenant removal via `since`, and keeps `holding.then(settle)` working identically for both Sheets and API modes
+  - `onSettled` calls `readBackAfterWrite(queryClient, scope.keys, roadmapPageReads(roadmapId))` directly (replacing unscoped `useReadAgain`) and records that call's boolean `readBack` result onto the per-call `scope` (or returns `{ outcome, readBack }` from a thin wrapper around `mutateAsync` after `onSettled` finishes), so `usePublishedState` passes the exact per-call `readBack` boolean to `holdAfterWrite(scope.hold, { write, reads: roadmapPageReads(roadmap.id), since: scope.since }, writeAnswer(result.status, "set"), readBack)`
+  - the write hold targets the starting tenant, ignores completions after sign-out/tenant removal via `since`, triggers a landed-but-unread hold (`landed: true`) whenever read-back fails after `{ status: "set" }`, and keeps `holding.then(settle)` working identically for both Sheets and API modes
 - Leaving `"Mark as updated today"` unflagged in `PublishedStateDialog` (matching `STY-139` D2): ticking it before `STY-150` lands cleanly surfaces the translated `"This can't be changed here yet."` failure notice without losing state
 
 ### S3: `FakeApi` supports publish/unpublish endpoints
@@ -53,7 +53,7 @@ Infrastructure (`apps/editor/src/infrastructure/roadmaps-api/api-roadmap-reposit
 **When** the API-mode E2E suite calls `POST /tenants/{slug}/roadmaps/{id}/publish` or `/unpublish`
 **Then**:
 
-- `FakeApi` enforces signed-in person assertion, tenant membership (`404`), `roadmaps:publish` permission (`403`), valid UUID `Idempotency-Key` (`422`), bodyless request (`422` if body sent), roadmap existence (`404`), idempotent replay and key reuse conflict (`409 request.idempotency_conflict`), updates the roadmap's `published` state and `revision`, and returns `200 OK` validated by `zRoadmapResponse`
+- `FakeApi` mirrors `STY-141` S1–S3: enforces signed-in person assertion, tenant membership (`404`), `roadmaps:publish` permission (`403`), valid UUID `Idempotency-Key` (`422`), bodyless media-type guard (`415 request.unsupported_media_type` for a non-JSON `Content-Type` or non-zero body without JSON `Content-Type`, matching `authz/guards.py`), roadmap existence and active status (`404` for unknown or retired roadmaps), caller edit right (`403` for unassigned or ended-assignment Product Leads), idempotent replay and key reuse conflict (`409 request.idempotency_conflict`), convergent no-op leaving `revision` unchanged when already in the target state, and updating `published` and advancing `revision` otherwise — returning `200 OK` validated by `zRoadmapResponse`
 
 ### S4: Parallel-safe full-stack Playwright E2E against PostgreSQL
 
@@ -67,7 +67,7 @@ Infrastructure (`apps/editor/src/infrastructure/roadmaps-api/api-roadmap-reposit
 ## Tests
 
 - Unit tests (`apps/editor/src/infrastructure/roadmaps-api/api-roadmap-repository.test.ts`): state-only publish (`POST …/publish`, bodyless, `Idempotency-Key`, no `signal`), state-only unpublish (`POST …/unpublish`), `changes !== undefined` (including `"Mark as updated today"`) rejecting with `not-implemented`, `404 request.not_found` → `roadmap-not-found`, `403` rethrown, and all four lost-answer `AppError("network")` re-read outcomes (`set`, `roadmap-not-found`, `unconfirmed`, rethrown `network`).
-- Hook test (`apps/editor/src/features/roadmaps/hooks/use-set-roadmap-published.test.tsx` / `use-published-state.test.tsx`, using `renderHookWithProviders`' `scope`): tenant-scoped `writing` flag across same-slug roadmaps in two tenants, start-bound cache patch and `readBackAfterWrite` when switching tenant mid-flight, and `since` write stamp suppressing a hold after sign-out/tenant removal.
+- Hook test (`apps/editor/src/features/roadmaps/hooks/use-set-roadmap-published.test.tsx` / `use-published-state.test.tsx`, using `renderHookWithProviders`' `scope`): tenant-scoped `writing` flag across same-slug roadmaps in two tenants, start-bound cache patch and `readBackAfterWrite` when switching tenant mid-flight, landed-but-unread DEF-015 write hold when read-back fails after `{ status: "set" }`, and `since` write stamp suppressing a hold after sign-out/tenant removal.
 - Full-stack Playwright E2E (`apps/editor/tests/e2e/full-stack/`) + `FakeApi` API E2E + Sheets regression suite.
 
 ## Decisions

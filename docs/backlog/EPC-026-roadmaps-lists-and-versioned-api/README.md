@@ -25,8 +25,8 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
 
 - Story-level grilling of remaining Sheets-mode parity placeholders (`STY-143`–`STY-148`),
   including exact `409` conflict wire shape (`STY-147`), dedicated `/save-and-publish` vs
-  publish mode on `/save`, and any content-snapshot publish precondition or
-  `publishedRevision`/`hasUnpublishedChanges` fields (`STY-148`).
+  publish mode on `/save` (`STY-148`), and any content-snapshot publish precondition or
+  `publishedRevision`/`hasUnpublishedChanges` fields (`STY-147`/`STY-148`).
 - Story split and order for post-parity `EPC-026` scope (co-lead assignment endpoints,
   `GET`/`DELETE /scratch` and live multi-tab refresh UX, scratch deletion on
   membership/assignment end or roadmap retirement, `POST /discard`, category/org writes

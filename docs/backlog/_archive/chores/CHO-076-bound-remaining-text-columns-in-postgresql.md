@@ -8,7 +8,7 @@
 - **Depends on**: [STY-130](../EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md) (hard, Done)
 - **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet; ADR-017 §Schema conventions, §Migrations
 - **Suggested model**: Sonnet — single Alembic migration adding `char_length` `CHECK` constraints across pre-existing tables, matching ORM models, OIDC sign-in claim bounds and clearing `STY-130`'s legacy allow-list
-- **Delivered**: _(add on delivery)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/452
 
 ## Summary
 

@@ -25,11 +25,11 @@ non-retryable client or payload errors and after retries are exhausted.
 
 At commit `90f9056b`:
 
-| Area                                                                     | Measurement                                                                                                                    | Verdict |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| `infra/bootstrap/policy-check/policy_check.py` (`http_fetch`)            | Single `urllib.request.urlopen` call, 0 retries on `429`/`5xx`/transport errors across 14 fetch call sites (incl. region scan) | Fix     |
-| `infra/tests/test_policy_check.py`                                       | 0 unit tests exercising `http_fetch()` retry or error-handling behaviour                                                       | Add     |
-| Live `dev` false-positive alert (2026-12-05, four overlapping PR merges) | 1 of 4 `policy-check` runs failed on a single transient `503` from a regional trigger list; the other 3 runs passed            | Fix     |
+| Area                                                               | Measurement                                                                                                                    | Verdict |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| `infra/bootstrap/policy-check/policy_check.py` (`http_fetch`)      | Single `urllib.request.urlopen` call, 0 retries on `429`/`5xx`/transport errors across 14 fetch call sites (incl. region scan) | Fix     |
+| `infra/tests/test_policy_check.py`                                 | 0 unit tests exercising `http_fetch()` retry or error-handling behaviour                                                       | Add     |
+| Live `dev` false-positive alert (2026-12-05, four rapid PR merges) | 1 of 4 `policy-check` runs failed on a single transient `503` from a regional trigger list; the other 3 runs passed            | Fix     |
 
 ## Acceptance criteria
 

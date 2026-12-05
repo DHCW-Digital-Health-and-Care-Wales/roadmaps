@@ -10,7 +10,7 @@ import sys
 import urllib.error
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 INFRA = Path(__file__).resolve().parents[1]
 for directory in (INFRA / "cloudbuild" / "scripts", INFRA / "bootstrap" / "policy-check"):
@@ -35,11 +35,16 @@ class FakeResponse:
         return self._body
 
 
+class _BodyStream(Protocol):
+    def read(self, size: int = -1) -> bytes: ...
+    def close(self) -> None: ...
+
+
 def make_http_error(
     url: str,
     code: int,
     reason: str,
-    body: bytes | Any | None = None,
+    body: bytes | _BodyStream | None = None,
     headers: Mapping[str, str] | None = None,
 ) -> urllib.error.HTTPError:
     msg = email.message.Message()

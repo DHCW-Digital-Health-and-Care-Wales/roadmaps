@@ -8,7 +8,8 @@
   amendments_), CHO-047's delivery question (_CHO-047 amendments_), STY-103 grilling
   (_STY-103 amendments_), STY-105's route authorisation (_STY-105 amendments_), STY-116
   grilling (_STY-116 amendments_), CHO-049's decisions (_CHO-049 amendments_), EPC-023
-  planning (_EPC-023 amendments_) and STY-128 grilling (_STY-128 amendments_).
+  planning (_EPC-023 amendments_), STY-128 grilling (_STY-128 amendments_) and the
+  amendment notes of STY-130 and STY-132 (_STY-130 and STY-132 amendments_).
 - Date: 2026-11-21 (amended by ADR-020: CORS, serving the editor, response rules;
   STY-090: URL paths, tracing after the skeleton; STY-091: roles, migrations, `/ready`
   and the test workers; STY-101: two plain-text refusals, log messages; STY-092:
@@ -21,7 +22,10 @@
   only `/ready`'s thread bounds, and a route's failed wait answers 503 with
   `service.unavailable`; EPC-023, 2026-12-02: the seeder also fills `dev`'s ephemeral
   in-memory database sidecar, under `ROADMAPS_ENV=dev`; STY-128, 2026-12-04:
-  `Idempotency-Key` `UUID` header, client `UUID7` roadmap IDs and `201` replay contract)
+  `Idempotency-Key` `UUID` header, client `UUID7` roadmap IDs and `201` replay contract;
+  STY-130 and STY-132, 2026-12-05: every `text` column bounded, a `'lists'` `request_hash`
+  binding its operation and path entity ID, a convergent no-op `PATCH` and family conflict
+  mapping)
 
 ## Context
 
@@ -397,6 +401,44 @@ first result"):
   collision with another tenant's creation racing it uniformly to
   `request.idempotency_conflict` so same-tenant and cross-tenant `id` collisions are
   indistinguishable from each other, whatever else the request holds.
+
+### STY-130 and STY-132 amendments
+
+From the owner's approval (2026-12-05) of the amendment notes `STY-130` and `STY-132`
+raised in delivery (`STY-130` D2 and D5, grilling Q1a and Q9a; `STY-132` D2 and D3,
+grilling Q4a, Q5A-a and Q5B-a, after consulting Opus); refining _Schema conventions_,
+_STY-128 amendments_ and `ADR-015` _History_ ("returns the first result"). The rest of
+each stands.
+
+- **Every `text` column carries an explicit length bound** (_Schema conventions_;
+  `STY-130` D2, D5): each `public` `text` column has a `CHECK` constraint bounding it by
+  `char_length(col) <= N` or `length(col) <= N`, a finite value list, or an anchored
+  regular expression with no unbounded quantifier, alone or behind `col IS NULL OR`.
+  `test_every_text_column_is_bounded_but_the_legacy_ones`
+  (`apps/api/tests/integration/test_schema_and_privileges.py`, recognising bounds through
+  `apps/api/tests/text_bounds.py`) enforces it from PostgreSQL's catalog, beside a legacy
+  allow-list of the 35 pre-existing non-list columns that only shrinks
+  ([CHO-076](../backlog/chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)
+  empties it). The catalog test reads `text`, `varchar` of no length and text arrays (and
+  refuses any text array), not `jsonb` or `bytea`: a story adding one of those bounds it
+  itself, at the wire and in the database.
+- **A `'lists'` `request_hash` binds its operation and path entity** (_STY-128
+  amendments_; `STY-132` D3, Q5A-a): for a scope that shares one tenant-wide slot
+  (`scope_id IS NULL`, such as `'lists'`), the hashed object holds an operation tag
+  (`"op"`) and any path entity ID (such as `familyId`) beside the normalised request body,
+  so an `Idempotency-Key` cannot replay across operations or rows
+  (`apps/api/src/roadmaps_api/services/families.py`).
+- **A convergent no-op `PATCH` answers `200 OK` with no change set** (`ADR-015` _STY-130
+  and STY-132 amendments_; `STY-132` D3, Q5B-a): it rolls back without committing an empty
+  change set, so a later retry with its key is judged afresh against the current row.
+- **Family conflicts answer the server's values only** (_Errors_, _STY-128 amendments_;
+  `STY-132` D2, D3, Q4a): a per-field conflict answers `409 family.conflict` with
+  `params = { conflicts: [{ field, current }] }`, the stored value alone, never echoing the
+  submitted `base` or `value` (as `ADR-020` keeps submitted input out of refusals). Unique
+  violations are still classified by `psycopg` `diag.constraint_name`
+  (`services/unique_violations.answering_conflicts`), so a family `id` that another row in
+  the same tenant or another tenant already holds answers `409 request.idempotency_conflict`
+  alike.
 
 ## Consequences
 

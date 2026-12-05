@@ -65,6 +65,18 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme, { menuOpen: true })
     })
 
+    test("the families page, read-only to a Product Lead (STY-133)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      await page.goto("./#/dhcw/families")
+      await expect(
+        page.getByText("Only admins can add or change families."),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
     test("the account page", async ({ page, api }) => {
       api.signIn()
       await page.goto("./#/account")

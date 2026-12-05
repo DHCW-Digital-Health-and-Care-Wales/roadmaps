@@ -16,7 +16,7 @@ Exposes a tenant-scoped read endpoint returning active organisations so the edit
 
 ## Scope
 
-API route, service method, repository query, OpenAPI export, `@roadmaps/api-types` regeneration, and real-PostgreSQL integration and authorisation-matrix tests. No write endpoints, no `GET /tags`, and no editor repository or UI wiring ([STY-133](../../EPC-027-editor-roadmap-editing-on-the-api/STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md)).
+API route, service method, repository query, OpenAPI export, `@roadmaps/api-types` regeneration, and real-PostgreSQL integration and authorisation-matrix tests. No write endpoints, no `GET /tags`, and no editor repository or UI wiring ([STY-133](../EPC-027-editor-roadmap-editing-on-the-api/STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md)).
 
 ## Acceptance criteria
 
@@ -48,7 +48,7 @@ API route, service method, repository query, OpenAPI export, `@roadmaps/api-type
 
 - `GET /tags` (deferred beyond parity per D1) and `POST /tags` ([STY-144](../../EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md)).
 - Organisation creation, editing, retirement or reinstatement (post-parity `EPC-026`).
-- Editor `ApiRoadmapRepository.listOrganisations` wiring ([STY-133](../../EPC-027-editor-roadmap-editing-on-the-api/STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md)).
+- Editor `ApiRoadmapRepository.listOrganisations` wiring ([STY-133](../EPC-027-editor-roadmap-editing-on-the-api/STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md)).
 
 ## Delivery
 

@@ -1,10 +1,10 @@
 # STY-134: Editor API-mode family add and change wiring, tenant-scoped holds and Admin E2E
 
-- **Status**: Proposed — grilled with owner (2026-12-05, Q4a, Q6a, Q8a); blocked on `STY-133`
+- **Status**: Proposed — grilled with owner (2026-12-05, Q4a, Q6a, Q8a); `STY-133` done, ready once selected
 - **Type**: Feature + Refactor
 - **Area**: Domain + Infrastructure + Features/UI + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-132](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-132-tenant-family-create-and-update-api.md) (hard, Done), [STY-133](STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md) (hard)
+- **Depends on**: [STY-132](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-132-tenant-family-create-and-update-api.md) (hard, Done), [STY-133](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-013, ADR-015, ADR-017 §Errors, §The contract with the editor, §STY-128 amendments; ADR-019 §What members and assigned leads may do
 - **Suggested model**: Sonnet — wires `addFamily` and `changeFamily` with `ApiHttpClient.patch`, pure lost-answer settlement, `groupRoadmaps` `familyId` keying, tenant-scoped family write holds and Admin E2E
 

@@ -67,7 +67,30 @@ const twoTenants = apiConnected(
   }),
 )
 
-/** Serves each tenant's roadmaps, recording the path of every API call the tab makes. */
+/** Each tenant's lists, as the API lists them: the same for every tenant here. */
+const LISTS = {
+  families: [singleRecord],
+  categories: [
+    {
+      id: "5b0f1c2a-1d2e-4f30-8a41-000000000021",
+      name: { en: "Public Health & Apps", cy: "Iechyd y Cyhoedd ac Apiau" },
+    },
+  ],
+  organisations: [
+    {
+      id: "5b0f1c2a-1d2e-4f30-8a41-000000000031",
+      code: "National",
+      shortName: "All Wales",
+      name: { en: "All Wales", cy: "Cymru gyfan" },
+      national: true,
+    },
+  ],
+}
+
+/**
+ * Serves each tenant's roadmaps and lists, recording the path of every API call the tab
+ * makes.
+ */
 function serveRoadmaps(): string[] {
   const paths: string[] = []
   server.use(
@@ -80,6 +103,11 @@ function serveRoadmaps(): string[] {
         []
       return HttpResponse.json({ roadmaps })
     }),
+    ...(["families", "categories", "organisations"] as const).map((list) =>
+      http.get(`/api/v1/tenants/:tenantSlug/${list}`, () =>
+        HttpResponse.json({ [list]: LISTS[list] }),
+      ),
+    ),
   )
   return paths
 }
@@ -159,15 +187,22 @@ describe("API mode's roadmaps, read from the tenant (STY-117 S3)", () => {
     expect(main().queryByRole("alert")).not.toBeInTheDocument()
   })
 
-  it("shows the families as not available yet, calmly", async () => {
+  it("shows the tenant's families, categories and organisations, read-only to a Product Lead (STY-133)", async () => {
     serveRoadmaps()
 
     await renderApi("/dhcw/families")
 
-    const title = await main().findByText("Not available yet")
-    expect(title.closest("[role=status]")).toHaveTextContent(
-      "This part of the editor isn't available yet.",
-    )
+    expect(
+      await main().findByRole("heading", { level: 3, name: "Single Record" }),
+    ).toBeInTheDocument()
+    expect(
+      main().getByRole("link", { name: "Welsh Clinical Portal" }),
+    ).toBeInTheDocument()
+    expect(main().getByText("Public Health & Apps")).toBeInTheDocument()
+    expect(main().getByText(/^All Wales \(National\)$/)).toBeInTheDocument()
+    expect(
+      main().getByText("Only admins can add or change families."),
+    ).toBeInTheDocument()
     expect(main().queryByRole("alert")).not.toBeInTheDocument()
   })
 })

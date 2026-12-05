@@ -2,7 +2,12 @@ import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
+import type { ApiSession, TenantMembership } from "@/domain/auth/api-session"
 import type { AuthState } from "@/domain/auth/auth-client"
+import {
+  apiConnected,
+  createTestApiSession,
+} from "@/domain/auth/testing/test-api-session"
 import type { Family } from "@/domain/roadmap/family"
 import type { FamilyOutcome } from "@/domain/roadmap/family-changes"
 import type { Organisation } from "@/domain/roadmap/organisation"
@@ -594,6 +599,17 @@ describe("FamiliesPage (STY-029)", () => {
     ).not.toBeInTheDocument()
   })
 
+  it("offers Add and Change with no read-only note, as Sheets mode has no roles (STY-133 S2)", async () => {
+    await renderPage()
+
+    expect(
+      await main().findByRole("button", { name: "Add a family" }),
+    ).toBeInTheDocument()
+    expect(
+      main().queryByText("Only admins can add or change families."),
+    ).not.toBeInTheDocument()
+  })
+
   it("starts with its title, with no back link (STY-058 S4)", async () => {
     await renderPage()
 
@@ -733,5 +749,185 @@ describe("FamiliesPage organisations (STY-033)", () => {
     expect(
       await main().findByRole("heading", { level: 2, name: "Organisations" }),
     ).toBeInTheDocument()
+  })
+})
+
+describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
+  const [membership] = createTestApiSession().memberships
+  if (!membership) throw new Error("No DHCW membership")
+
+  /** A session whose DHCW role holds `permissions`. */
+  const sessionWith = (permissions: TenantMembership["permissions"]) =>
+    createTestApiSession({ memberships: [{ ...membership, permissions }] })
+  // The shipped roles' (ADR-019 _The catalogue and the shipped roles_), as far as
+  // `lists:edit` goes.
+  const admin = sessionWith(["roadmaps:create", "lists:edit", "tags:edit"])
+  const productLead = sessionWith([
+    "roadmaps:create",
+    "roadmaps:edit",
+    "roadmaps:publish",
+    "tags:edit",
+  ])
+  const viewer = sessionWith([])
+
+  const READ_ONLY = "Only admins can add or change families."
+
+  async function renderTenantPage(
+    session: ApiSession,
+    language: "en" | "cy" = "en",
+  ) {
+    const user = userEvent.setup()
+    const rendered = await renderWithProviders({
+      authMode: "api",
+      authState: apiConnected(session),
+      path: "/dhcw/families",
+      repository: repositoryWith(),
+      language,
+    })
+    await main().findByRole("heading", { level: 3, name: "Single Record" })
+    return { user, ...rendered }
+  }
+
+  /** The families' write buttons the page offers. */
+  function writeButtons() {
+    return main().queryAllByRole("button", { name: /^(Add a family|Change)/ })
+  }
+
+  it("offers an Admin Add and each family's Change, with no read-only note", async () => {
+    await renderTenantPage(admin)
+
+    expect(writeButtons().map((button) => button.textContent)).toEqual([
+      "Change Single Record",
+      "Change Medicines & Diagnostics",
+      "Add a family",
+    ])
+    expect(main().queryByText(READ_ONLY)).not.toBeInTheDocument()
+  })
+
+  it("keeps offering them to an Admin once the session has expired", async () => {
+    const { authClient } = await renderTenantPage(admin)
+
+    act(() => {
+      authClient.setState({ status: "expired", session: admin })
+    })
+
+    expect(writeButtons()).toHaveLength(3)
+    expect(main().queryByText(READ_ONLY)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ["a Product Lead", productLead],
+    ["a Viewer", viewer],
+  ])(
+    "shows %s the families read-only, saying only Admins can change them",
+    async (_name, session) => {
+      await renderTenantPage(session)
+
+      expect(writeButtons()).toEqual([])
+      const families = main()
+        .getByRole("heading", { level: 2, name: "Families" })
+        .closest("section")
+      if (families === null) throw new Error("No families section")
+      expect(within(families).getByText(READ_ONLY)).toBeInTheDocument()
+      expect(
+        within(families).getByRole("link", { name: "Product A roadmap" }),
+      ).toBeInTheDocument()
+    },
+  )
+
+  it("says so in Welsh too", async () => {
+    await renderTenantPage(viewer, "cy")
+
+    expect(
+      main().getByText(
+        "Dim ond gweinyddwyr sy'n gallu ychwanegu neu newid teuluoedd.",
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it.each([
+    ["Change", (user: ReturnType<typeof userEvent.setup>) => openChange(user)],
+    [
+      "Add",
+      async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.click(main().getByRole("button", { name: "Add a family" }))
+        return within(main().getByRole("form", { name: "Add a family" }))
+      },
+    ],
+  ])(
+    "keeps an open %s form, with what was typed, when a session check finds the role lost lists:edit",
+    async (_name, openForm) => {
+      const { user, authClient } = await renderTenantPage(admin)
+      const form = await openForm(user)
+      await user.clear(form.getByLabelText("Colour"))
+      await user.type(form.getByLabelText("Colour"), "#00796b")
+
+      act(() => {
+        authClient.setState(apiConnected(productLead))
+      })
+
+      expect(form.getByLabelText("Colour")).toHaveValue("#00796b")
+      expect(main().getByText(READ_ONLY)).toBeInTheDocument()
+      expect(writeButtons()).toEqual([])
+    },
+  )
+
+  it("closes an open form when the tab moves to another tenant's families, where the role may not edit them", async () => {
+    // Admin in DHCW, Viewer in Cwm Aur, whose lists are read first so its page shows
+    // at once on the way back.
+    const session = createTestApiSession({
+      memberships: [
+        { ...membership, permissions: ["lists:edit"] },
+        {
+          ...membership,
+          tenantId: "a1b2c3d4-0000-4000-8000-000000000004",
+          tenantSlug: "cwm-aur",
+          name: { en: "Cwm Aur", cy: "Cwm Aur" },
+          permissions: [],
+        },
+      ],
+    })
+    const user = userEvent.setup()
+    const { router } = await renderWithProviders({
+      authMode: "api",
+      authState: apiConnected(session),
+      path: "/cwm-aur/families",
+      repository: repositoryWith(),
+    })
+    await main().findByText(READ_ONLY)
+    await act(() =>
+      router.navigate({
+        to: "/$tenantSlug/families",
+        params: { tenantSlug: "dhcw" },
+      }),
+    )
+    const form = await openChange(user)
+    await user.type(form.getByLabelText("Colour"), "0")
+
+    await act(() =>
+      router.navigate({
+        to: "/$tenantSlug/families",
+        params: { tenantSlug: "cwm-aur" },
+      }),
+    )
+
+    expect(await main().findByText(READ_ONLY)).toBeInTheDocument()
+    expect(main().queryByRole("form")).not.toBeInTheDocument()
+    expect(writeButtons()).toEqual([])
+  })
+
+  it("returns focus to the Families heading when a form closes once its button has gone with the role", async () => {
+    const { user, authClient } = await renderTenantPage(admin)
+    await user.click(main().getByRole("button", { name: "Add a family" }))
+    const form = within(main().getByRole("form", { name: "Add a family" }))
+
+    act(() => {
+      authClient.setState(apiConnected(viewer))
+    })
+    await user.click(form.getByRole("button", { name: "Cancel" }))
+
+    expect(
+      main().getByRole("heading", { level: 2, name: "Families" }),
+    ).toHaveFocus()
   })
 })

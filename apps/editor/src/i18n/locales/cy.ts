@@ -1044,6 +1044,7 @@ export const cy = {
       refreshFailed:
         "Doedd dim modd adnewyddu'r teuluoedd, y categorïau a'r sefydliadau",
       heading: "Teuluoedd",
+      readOnly: "Dim ond gweinyddwyr sy'n gallu ychwanegu neu newid teuluoedd.",
       welshName: "Cymraeg: <name />",
       noWelshName: "Dim enw Cymraeg",
       noRoadmaps: "Dim mapiau trywydd",

@@ -82,8 +82,8 @@ Deterministic seed factories (`tools/seed/factories.py`) and test helpers (`test
 
 - **Choose Pharmacy's items across its revisions** (agent, S2): the import holds one item
   (`Common ailments service`, `now`, phase `Beta`); the revision-2 `'save'` changes its
-  phase and expected outcome and adds a second after it (`Contraception in community
-pharmacies`, `now` 2), so the roadmap holds its two items, the two snapshots differ by
+  phase and expected outcome and adds a second after it (_Contraception in community
+  pharmacies_, `now` 2), so the roadmap holds its two items, the two snapshots differ by
   both an update and an addition, and a save's item follows the items already in its
   placement.
 - **Item specs beside their roadmaps** (agent, S2): `tools/seed/roadmaps.py` holds
@@ -102,8 +102,9 @@ pharmacies`, `now` 2), so the roadmap holds its two items, the two snapshots dif
   `roadmap_item`, built on `create_roadmap_item` and taking an item's other text columns
   as keywords, with `item_tag` and `item_organisation` taking the item row; its callers in
   `test_snapshots.py` and `test_roadmap_items.py` moved with it, and the snapshot test
-  passes its every-field item's text through it rather than setting it afterwards. The item rows `test_roadmap_items.py` writes in a person's session stay
-  ORM rows: they are the writes under test.
+  passes its every-field item's text through it rather than setting it afterwards. The
+  item rows `test_roadmap_items.py` writes in a person's session stay ORM rows: they are
+  the writes under test.
 - **Test order** (agent): the seed tooling's tests followed its code; each new condition
   was shown red by breaking it (Scenario evidence).
 

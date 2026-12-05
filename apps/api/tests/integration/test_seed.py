@@ -752,7 +752,10 @@ def test_seed_places_each_roadmap_s_items_and_links_them_as_their_specs_say(
         positions: dict[str, list[int]] = defaultdict(list)
         for row in rows:
             positions[row.placement].append(row.position)
-        assert all(p == list(range(1, len(p) + 1)) for p in positions.values()), roadmap_slug
+        assert all(p == list(range(1, len(p) + 1)) for p in positions.values()), (
+            tenant_slug,
+            roadmap_slug,
+        )
         for row in rows:
             # Its links, in the order written, to its own tenant's bilingual entries.
             spec = _item_spec(tenant_slug, roadmap_slug, row.title_en)

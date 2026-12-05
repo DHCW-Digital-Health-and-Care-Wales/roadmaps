@@ -1,11 +1,11 @@
 # EPC-027: Editor roadmap editing on the API — wiring roadmaps, drafts and role-aware editing
 
-- **Status**: Active — `STY-117` and `STY-129` done; Sheets-mode parity split
-  (`STY-133`–`STY-134`, `STY-138`–`STY-139`, `STY-142`, `STY-149`–`STY-150`) agreed with
-  owner (2026-12-05) as `Placeholder` stories awaiting grilling, with `DEF-046` and
-  standalone `DEF-044` queued for one API-mode copy pass once parity editing lands;
-  post-parity API-era UX reserved for later stories
-- **Progress**: 2 of 9 terminal; next selectable: none until `STY-133`+ are grilled
+- **Status**: Active — `STY-117` and `STY-129` done; `STY-133`–`STY-134` grilled and
+  `Proposed` (2026-12-05, waiting on `STY-131`/`STY-132`); remaining Sheets-mode parity
+  stories (`STY-138`–`STY-139`, `STY-142`, `STY-149`–`STY-150`) stay `Placeholder` awaiting
+  grilling, with `DEF-046` and standalone `DEF-044` queued for one API-mode copy pass once
+  parity editing lands; post-parity API-era UX reserved for later stories
+- **Progress**: 2 of 9 terminal; next selectable: `STY-133` (once `STY-131` lands)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -25,10 +25,9 @@ stays working until
 
 ## Owner decisions waiting
 
-- Story-level grilling of Sheets-mode parity placeholders (`STY-133`–`STY-134`,
-  `STY-138`–`STY-139`, `STY-142`, `STY-149`–`STY-150`) and grilling `DEF-046` / `DEF-044`
-  wording (`Needs grilling`, sequenced for one API-mode copy pass once parity editing
-  lands).
+- Story-level grilling of remaining Sheets-mode parity placeholders (`STY-138`–`STY-139`,
+  `STY-142`, `STY-149`–`STY-150`) and grilling `DEF-046` / `DEF-044` wording (`Needs
+grilling`, sequenced for one API-mode copy pass once parity editing lands).
 - Post-parity UX prototypes (`ux-prototypes`) and story split for live server scratch vs
   shared draft vs publish, cross-roadmap "Save all" (`ADR-015` Option 30), co-lead
   assignments, Admin category/organisation/tag management, retired roadmaps view, version

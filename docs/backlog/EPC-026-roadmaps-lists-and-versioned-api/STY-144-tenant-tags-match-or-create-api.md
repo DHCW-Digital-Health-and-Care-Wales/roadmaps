@@ -27,3 +27,4 @@ _Not acceptance criteria._
 ## Decisions
 
 - **D1** (owner, 2026-12-05, parity planning after consulting Opus): `ApiRoadmapRepository` resolves/creates new tags through `POST /tags` before writing the scratch, and `POST /tags` matches existing active tags by folded name on the server (removing any need for `GET /tags` in parity).
+- **D2** (owner, 2026-12-05, `STY-130` grilling Q1a): `tags.name_en` and `tags.name_cy` enforce `char_length <= 100` and `!~ '[,\r\n]'` in PostgreSQL, so `POST /tags`'s wire model must reject `> 100`-code-point names and commas or line breaks with `422 request.invalid` (never letting a `23514` CHECK violation surface as `500`).

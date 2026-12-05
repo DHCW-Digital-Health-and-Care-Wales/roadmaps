@@ -1,31 +1,86 @@
 # STY-130: Tenant organisations and tags schema, lists snapshot v2 and deterministic seeder
 
-- **Status**: Placeholder — Sheets-mode parity split agreed with owner (2026-12-05);
-  promoted to `Needs grilling` next
+- **Status**: Proposed — grilled with owner (2026-12-05, Q1a, Q2a, Q3a, Q9a); ready once selected
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
 - **Depends on**: [STY-127](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-127-snapshots-create-kind-roadmap-assignments-and-seeder.md) (hard, Done)
-- **Binding ADRs**: ADR-014, ADR-015 §Model the domain, not the spreadsheet, §Tenancy, §History; ADR-017 §Schema conventions, §Migrations
-- **Suggested model**: Opus — Alembic migration adding two tenant list tables under forced RLS, `'lists'` snapshot v2 builder and deterministic seed factories
+- **Binding ADRs**: ADR-014, ADR-015 §Model the domain, not the spreadsheet, §Identity of rows, §Tenancy, §History, §STY-127 and STY-128 amendments; ADR-017 §Schema conventions, §Migrations, §Tests, §Operation
+- **Suggested model**: Opus — Alembic migration adding two tenant list tables under forced RLS, DB text bounds across all four list tables, `'lists'` snapshot v2 builder, standing unbounded-`text` guard and deterministic seed factories
 
 ## Summary
 
-Completes the tenant-owned list tables in PostgreSQL by adding `organisations` and `tags` beside `families` and `categories`. Both tables enforce tenant isolation through forced row-level security, reserve names and organisation codes across active and retired rows, and require an open `'lists'` change set for every write. Expands the lists commit sign-off routine to record `schema_version = 2` snapshots covering all four lists in one pass, and adds deterministic seed factories for NHS Wales organisations and bilingual tags. HTTP endpoints follow in separate stories.
+Completes the tenant-owned list tables in PostgreSQL by adding `organisations` and `tags` beside `families` and `categories`, and aligns all four list tables on explicit database character-length bounds with a standing schema test that flags any new unbounded `text` column. Both new tables enforce forced row-level security, reserve folded English names (and organisation codes) across active and retired rows, and require an open `'lists'` change set. Updates lists sign-off to emit `schema_version = 2` snapshots covering all four lists, and seeds all 14 NHS Wales organisations and 5 bilingual tags deterministically per tenant. HTTP routes follow separately.
 
-## Why this is a placeholder
+## Scope
 
-The owner agreed the bite-sized Sheets-mode parity skeleton (2026-12-05). Detailed column bounds, constraint names, snapshot v2 shape and seeded organisation/tag fixtures will be grilled before implementation.
+API database migration, ORM models (`Organisation`, `Tag`, plus `char_length` bounds on `Family` and `Category`), `roadmaps_history_definer` routines/grants/policies for `'lists'` snapshot v2 and `record_lists_change_summary`, deterministic seeder factories and seeded fixtures, and real-PostgreSQL integration tests (including the standing unbounded-`text` schema guard). No HTTP endpoints, no OpenAPI or editor changes, and no bounds on pre-existing non-list tables (handled by [CHO-076](../chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)).
 
-## Rough shape of the work
+## Acceptance criteria
 
-_Not acceptance criteria._
+### S1: `organisations` and `tags` schema and consistent DB length bounds across all four list tables (Q1a)
 
-- Add `organisations` (`id`, `tenant_id`, `code`, `short_name`, `name_en`, `name_cy`, `national`, `retired_at`, timestamps) with reserved folded-name and folded-code uniqueness per tenant, and `tags` (`id`, `tenant_id`, `name_en`, `name_cy`, `retired_at`, timestamps) mirroring `_TenantListEntry`.
-- Enable forced RLS (`TENANT_POLICY`), `roadmaps_history_definer` read policies/grants, `'lists'` scope write-guard and `change_summaries` triggers on both tables, and settle minimal `roadmaps_app` grants (including whether a column-scoped `UPDATE` grant is needed for `STY-147`'s `FOR SHARE` row locks, pinned in `EXPECTED_APP_COLUMN_WRITE_PRIVILEGES`).
-- Update `sign_off_lists_change_set[_internal]` to emit `schema_version = 2` `'lists'` snapshots containing `families`, `categories`, `organisations` and `tags` ordered deterministically by `id`.
-- Add deterministic seed factories (All Wales + NHS Wales health boards and bilingual tags) and update privilege and seeder-determinism tests.
+**Given** a PostgreSQL 18 database migrated to this revision
+**When** rows are written to `families`, `categories`, `organisations` and `tags`
+**Then**:
+
+- `organisations` exists with UUIDv7 primary key (`id`), `NOT NULL tenant_id` referencing `tenants(id)` (`ON DELETE RESTRICT`), `UNIQUE (tenant_id, id)`, `code` (`text NOT NULL`, `btrim(code) <> ''`, `char_length(code) <= 32`), `short_name` (`text NOT NULL`, `btrim(short_name) <> ''`, `char_length(short_name) <= 100`), `name_en` (`text NOT NULL`, `btrim(name_en) <> ''`, `char_length(name_en) <= 300`), `name_cy` (`text` nullable, `name_cy IS NULL OR (btrim(name_cy) <> '' AND char_length(name_cy) <= 300)`), `national` (`boolean NOT NULL DEFAULT false`, plain boolean with no uniqueness constraint), `retired_at` (`timestamptz` nullable), and `created_at`/`updated_at` (`timestamptz`), with unique expression indexes `uq_organisations_tenant_id_name_en_key` on `(tenant_id, lower(btrim(name_en)))` and `uq_organisations_tenant_id_code_key` on `(tenant_id, lower(btrim(code)))` reserving both across active and retired rows
+- `tags` exists mirroring `_TenantListEntry` (`id` UUIDv7 PK, `tenant_id` FK `RESTRICT`, `UNIQUE (tenant_id, id)`, `name_en`, `name_cy`, `retired_at`, `created_at`, `updated_at`) with `uq_tags_tenant_id_name_en_key` on `(tenant_id, lower(btrim(name_en)))`, length `CHECK`s `char_length(name_en) <= 100` and `name_cy IS NULL OR char_length(name_cy) <= 100`, and format `CHECK`s forbidding commas and line breaks (`name_en !~ '[,\r\n]'`, `name_cy IS NULL OR name_cy !~ '[,\r\n]'`)
+- `families` and `categories` gain matching length `CHECK`s (`char_length(name_en) <= 300`, `name_cy IS NULL OR char_length(name_cy) <= 300`) in the same migration
+- Every new `CHECK` constraint uses its bare name in the Alembic revision so it never doubles its `ck_<table>_` prefix (`DEF-045`), and `models.py` matches the applied migration with zero Alembic metadata drift
+
+### S2: Forced RLS, minimal `roadmaps_app` privileges and standing unbounded-`text` schema guard (Q2a, Q9a)
+
+**Given** the database roles bootstrapped by `bootstrap.sql` and migrated to this revision
+**When** `roadmaps_app` connects under PostgreSQL 18 and the schema privilege suite runs
+**Then**:
+
+- Both `organisations` and `tags` have `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY` with `TENANT_POLICY`, isolating tenants and failing closed when `app.tenant_id` is unset or empty
+- `roadmaps_app` holds `SELECT`, `INSERT` and column-scoped `UPDATE` on mutable domain columns only (`organisations`: `code`, `short_name`, `name_en`, `name_cy`, `national`, `retired_at`, `updated_at`; `tags`: `name_en`, `name_cy`, `retired_at`, `updated_at`) — never `id`, `tenant_id`, `created_at`, `DELETE`, `TRUNCATE` or `REFERENCES` — allowing `SELECT … FOR SHARE` row locking (`STY-147`) without a follow-up grant migration, pinned in `EXPECTED_APP_PRIVILEGES` and `EXPECTED_APP_COLUMN_WRITE_PRIVILEGES`
+- `roadmaps_history_definer` holds `history_definer_select` RLS policies and column-scoped `SELECT` grants on the snapshot columns of `organisations` (`id`, `tenant_id`, `code`, `short_name`, `name_en`, `name_cy`, `national`, `retired_at`) and `tags` (`id`, `tenant_id`, `name_en`, `name_cy`, `retired_at`), never `created_at` or `updated_at`
+- A standing test in the schema suite inspects PostgreSQL's catalog (`information_schema.columns` and `pg_constraint`) and fails if any `public` `text` column lacks a length, enum (`IN (...)`) or fixed-length pattern `CHECK` constraint and is not listed in an explicit reviewed legacy allow-list naming only the 35 pre-existing non-list columns tracked by [CHO-076](../chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)
+
+### S3: `'lists'` change-set triggers, summaries and `schema_version = 2` snapshots cover all four lists
+
+**Given** the `roadmaps_history_definer` `'lists'` routines and triggers updated by this migration (replaced as `roadmaps_history_definer` via `ddl.as_definer`)
+**When** rows in `organisations` or `tags` (or `families`/`categories`) are inserted or updated
+**Then**:
+
+- Both `organisations` and `tags` attach `AFTER INSERT OR UPDATE OR DELETE` triggers `trg_<table>_01_lists_guard` (`guard_lists_working_write`) and `trg_<table>_02_lists_summary` (`record_lists_change_summary`), refusing writes outside an open `'lists'` change set, under another scope, after sign-off, or for another tenant
+- `record_lists_change_summary` writes `change_summaries` rows using explicit allow-lists (`organisations` → `entity_type = 'organisation'`, columns `code`, `short_name`, `name_en`, `name_cy`, `national`, `retired_at`; `tags` → `entity_type = 'tag'`, columns `name_en`, `name_cy`, `retired_at`)
+- `sign_off_lists_change_set_internal` (called by `sign_off_lists_change_set`) inserts a `'lists'` snapshot with `schema_version = 2` whose `content` holds `families`, `categories`, `organisations` (`id`, `code`, `short_name`, `name_en`, `name_cy`, `national`, `retired_at`) and `tags` (`id`, `name_en`, `name_cy`, `retired_at`), each ordered by `id` with `retired_at` formatted in UTC ISO-8601 (`null` when active) and scoped strictly to `p_tenant_id`
+- Pre-existing `schema_version = 1` `'lists'` snapshots remain valid and untouched alongside new `schema_version = 2` snapshots (`ADR-015` _History_)
+
+### S4: Deterministic seeder populates NHS Wales organisations and bilingual tags for both tenants (Q3a)
+
+**Given** a local PostgreSQL 18 database
+**When** a developer runs `pnpm api:seed` twice (with a fixed reference clock)
+**Then**:
+
+- Both `dhcw` and `cwm-aur` are populated deterministically inside each tenant's existing revision-1 `'system'` (`'seed'`) `'lists'` change set (keeping both tenants at `'lists'` revision 1 and zero retired list rows in the default seed):
+  - All 14 bilingual NHS Wales organisations (matching the editor's built-in list: `All Wales` with `national = true`, plus the 7 health boards, 2 trusts, `PHW`, `HEIW`, `DHCW` and `P&I` with `national = false`) using deterministic UUIDv7 IDs
+  - 5 realistic bilingual tags per tenant using deterministic UUIDv7 IDs
+- Repeated runs produce identical deterministic UUIDv7 IDs, rows, `change_sets`, `change_summaries` and `schema_version = 2` `'lists'` `snapshots`
+- Reusable ORM seed factories (`OrganisationInput`, `TagInput`, `create_organisation`, `create_tag`) and test seeding helpers exist for creating active or retired organisations and tags inside `'lists'` change sets in database integration tests
 
 ## Decisions
 
-- **D1** (owner, 2026-12-05, parity planning): keep `organisations` and `tags` in one lists-schema story so the `'lists'` snapshot builder only bumps once (to v2) across all four tenant lists.
+- **D1** (owner, 2026-12-05, parity planning): keep `organisations` and `tags` in one lists-schema story so the `'lists'` snapshot builder only bumps once (to `schema_version = 2`) across all four tenant lists.
+- **D2** (owner, 2026-12-05, grilling Q1a): enforce DB `char_length` `CHECK`s consistently across all four list tables (`families`/`categories` `name_* <= 300`; `organisations` `code <= 32`, `short_name <= 100`, `name_* <= 300`; `tags` `name_* <= 100`), folded-code uniqueness `lower(btrim(code))` on `organisations`, plain boolean `national` (no partial unique index), non-unique `short_name`, and comma/line-break `CHECK` (`!~ '[,\r\n]'`) on `tags`.
+- **D3** (owner, 2026-12-05, grilling Q2a, with Opus consultation): mirror `families`/`categories` (`STY-115` D5) for `roadmaps_app` grants — `SELECT`, `INSERT` and column-scoped `UPDATE` on mutable domain columns of `organisations` and `tags`, covering `STY-144` (`POST /tags`) and `STY-147` (`SELECT … FOR SHARE`) without a later grant migration.
+- **D4** (owner, 2026-12-05, grilling Q3a, adopting Opus's recommendation): seed all 14 bilingual NHS Wales organisations (verbatim from the built-in list, with deterministic UUIDv7 IDs) and 5 bilingual tags as active-only rows in both `dhcw` and `cwm-aur` (no retired list rows in the default seed; API integration tests create retired entries via factories).
+- **D5** (owner, 2026-12-05, grilling Q9a): add a standing PostgreSQL catalog test in the schema suite flagging any unbounded `public` `text` column outside an explicit legacy allow-list tracked by [CHO-076](../chores/CHO-076-bound-remaining-text-columns-in-postgresql.md).
+
+## Starting point
+
+- Audited at `36f66795`:
+  - `apps/api/src/roadmaps_api/migrations/versions/0004_families_and_categories.sql` defines `record_lists_change_summary()`, which raises `P0001` (`unsupported table for lists summary`) for any table not in its `CASE TG_TABLE_NAME` block; update it alongside `sign_off_lists_change_set_internal` in a paired `.sql` file (`CHO-064`) executed via `ddl.as_definer("roadmaps_history_definer")`.
+  - Attaching `guard_lists_working_write()` and `record_lists_change_summary()` triggers to `organisations` and `tags` requires temporarily lending `EXECUTE` to `roadmaps_owner` via `ddl.as_role("roadmaps_history_definer")` and revoking it before commit (same pattern as `0006_snapshots_and_assignments.py:_attach_access_triggers`).
+  - Remember `EPC-026` delivery notes: update the delivery note bullet about list tables lacking DB length bounds once this story lands.
+  - `apps/editor/src/infrastructure/google-sheets/built-in-organisations.ts` holds the canonical 14 bilingual NHS Wales organisations (codes, short names, English/Welsh full names and `national` flags) to mirror in `apps/api/tools/seed/lists.py`.
+
+## Out of scope
+
+- HTTP list routes: `GET /organisations` ([STY-131](STY-131-tenant-organisations-read-api.md)), `POST`/`PATCH /families` ([STY-132](STY-132-tenant-family-create-and-update-api.md)) and `POST /tags` ([STY-144](STY-144-tenant-tags-match-or-create-api.md)).
+- Bounding pre-existing non-list `text` columns in PostgreSQL ([CHO-076](../chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)).
+- Any public-site `?org=` URL slug column on `organisations` (left to `EPC-028` when the public read API lands).

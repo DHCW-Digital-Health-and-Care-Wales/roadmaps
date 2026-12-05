@@ -21,7 +21,7 @@ Split from `STY-149` (owner, 2026-12-05) so "Save and publish" with pending edit
 
 _Not acceptance criteria._
 
-- Wire `ApiRoadmapRepository.setRoadmapPublished(loaded, { published: true, changes })` through `STY-149`'s scratch/tag pipeline and `STY-148`'s atomic `save-and-publish`, translating `409` conflicts to `PublishedStateOutcome` (`refused`) and removing the last `not-implemented` branch on the roadmap-editing path.
+- Wire `ApiRoadmapRepository.setRoadmapPublished(loaded, { published: true, changes })` through `STY-149`'s scratch/tag pipeline (passing `PUT /scratch`'s returned `version` as `scratchVersion` and handling a version-mismatch `409` cleanly) and `STY-148`'s atomic `save-and-publish`, translating `409` conflicts to `PublishedStateOutcome` (`refused`) and removing the last `not-implemented` branch on the roadmap-editing path.
 - Implement single-replay lost-answer settlement on `AppError("network")` for `POST /save` and `save-and-publish` reusing the exact same `Idempotency-Key` (falling back to `{ status: "unconfirmed" }` if the replay also fails), and amend `EPC-027`'s delivery note accordingly.
 - Complete `FakeApi` (`POST /tags`, `PUT /scratch`, `POST /save`, `save-and-publish`), run the full repository contract suite against `ApiRoadmapRepository`, and add full-stack Playwright E2E proving co-lead conflict review ("Keep mine" / "Use theirs") and "Save and publish" with pending edits.
 

@@ -1,7 +1,7 @@
 # DEF-044: The API-mode editor describes itself as a Google-account tool
 
-- **Status**: Needs triage — found by STY-118 review; whether API mode needs its own
-  description is a product choice
+- **Status**: Needs grilling — owner sequenced in one API-mode copy pass with `DEF-046`
+  after `STY-150` (D1); wording open questions remain
 - **Severity**: Low — a wrong description in link previews of an editor not yet hosted
 - **Area**: Features/UI
 - **Epic**: standalone

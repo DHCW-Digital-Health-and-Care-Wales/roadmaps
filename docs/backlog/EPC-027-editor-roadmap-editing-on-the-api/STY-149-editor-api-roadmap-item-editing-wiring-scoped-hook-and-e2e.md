@@ -22,7 +22,7 @@ Split by user path from `STY-150` (owner, 2026-12-05) so `publishRoadmapChanges`
 _Not acceptance criteria._
 
 - Provide a mode-appropriate ID factory for `addNewItem` (UUIDv7 in API mode; 8-char `createItemId` in Sheets mode).
-- Implement `ApiRoadmapRepository.publishRoadmapChanges`: resolve/create new tags via `POST /tags` (surfacing `tag.retired` cleanly), upsert `PUT /scratch` with per-field bases (`overwrite` preserved for `markedUpdated`), call `POST /save` (`republish_if_published` mode) with `Idempotency-Key`, and translate `409` conflict envelopes into `PublishOutcome` (`Conflict[]` and `missingItems`), proven by MSW/contract tests.
+- Implement `ApiRoadmapRepository.publishRoadmapChanges`: resolve/create new tags via `POST /tags` (surfacing `tag.retired` cleanly), upsert `PUT /scratch` with per-field bases (`overwrite` preserved for `markedUpdated`), pass the returned `version` as `scratchVersion` into `POST /save` (`republish_if_published` mode) with `Idempotency-Key`, and translate `409` conflict envelopes into `PublishOutcome` (`Conflict[]` and `missingItems`) — handling a `scratchVersion` mismatch `409` cleanly without losing edits — proven by MSW/contract tests.
 - Bind tenant scope and `useWriteStamp()` on `usePublishRoadmapChanges` (`EPC-027` delivery notes) and lift `STY-139`'s temporary API-mode edit gate for `canEdit` callers.
 - Add a parallel-safe full-stack Playwright E2E journey editing roadmap About fields, adding/editing/moving/reordering/removing items, tags, organisations and details, and saving/publishing.
 

@@ -70,8 +70,9 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 ## Points to settle when grilling
 
 - Bounded scratch JSONB schema (`ADR-020`), `PUT /scratch` → `POST /save` `scratchVersion`
-  check (`ADR-015` _Editing_) and how later access-end / retirement scratch deletion
-  interacts with owner-only RLS (`STY-143`, `STY-147`).
+  check and mismatch handling (`ADR-015` _Editing_), and how later access-end / retirement
+  scratch deletion interacts with owner-only RLS (`STY-143`, `STY-147`, `STY-149`,
+  `STY-150`).
 - `POST /tags` status code when matching an existing active tag (`200` vs `201`) and `409`
   conflict envelope shape (`STY-144`, `STY-147`).
 - Dedicated `POST /save-and-publish` endpoint (`roadmaps:publish`) vs a publish-mode field

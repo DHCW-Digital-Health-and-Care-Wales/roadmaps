@@ -1,7 +1,7 @@
 # DEF-046: The API-mode editor names Google and the spreadsheet in its roadmap messages
 
-- **Status**: Needs triage — found by STY-129 delivery; which words API mode needs is a
-  copy choice
+- **Status**: Needs grilling — owner sequenced in one API-mode copy pass with `DEF-044`
+  after `STY-150` (D1); Q1 wording choice remains open
 - **Severity**: Low — wrong advice in messages of an editor not yet hosted
 - **Area**: i18n (en + cy) + Features/UI
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../EPC-027-editor-roadmap-editing-on-the-api/README.md)

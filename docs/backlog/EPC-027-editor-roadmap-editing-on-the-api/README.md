@@ -26,8 +26,9 @@ stays working until
 ## Owner decisions waiting
 
 - Story-level grilling of Sheets-mode parity placeholders (`STY-133`–`STY-134`,
-  `STY-138`–`STY-139`, `STY-142`, `STY-149`–`STY-150`) and triage of `DEF-046` / `DEF-044`
-  (single API-mode copy pass once parity editing lands).
+  `STY-138`–`STY-139`, `STY-142`, `STY-149`–`STY-150`) and grilling `DEF-046` / `DEF-044`
+  wording (`Needs grilling`, sequenced for one API-mode copy pass once parity editing
+  lands).
 - Post-parity UX prototypes (`ux-prototypes`) and story split for live server scratch vs
   shared draft vs publish, cross-roadmap "Save all" (`ADR-015` Option 30), co-lead
   assignments, Admin category/organisation/tag management, retired roadmaps view, version
@@ -125,8 +126,8 @@ ahead.
 ## Defects
 
 - [DEF-046](../defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md):
-  the API-mode editor names Google and the spreadsheet in its roadmap messages (Needs
-  triage)
+  the API-mode editor names Google and the spreadsheet in its roadmap messages (`Needs
+grilling`, sequenced after `STY-150`)
 
 ## Related
 

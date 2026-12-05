@@ -21,7 +21,7 @@ Split from `STY-147` so the multi-change-set transaction, conditional republish 
 
 _Not acceptance criteria._
 
-- Support two publish-coupled save modes on top of `STY-147`'s save service: unconditional `save-and-publish` (for `setRoadmapPublished(true, changes)`, requiring `roadmaps:publish` + edit right) and `republish_if_published` (for `publishRoadmapChanges`, checking `publications` under the roadmap lock so a concurrently unpublished roadmap is saved without being republished, and requiring `roadmaps:publish` when currently published).
+- Support two publish-coupled save modes on top of `STY-147`'s save service (separately refusing retired roadmaps per `STY-137` S1/D2): unconditional `save-and-publish` (for `setRoadmapPublished(true, changes)`, requiring `roadmaps:publish` + edit right) and `republish_if_published` (for `publishRoadmapChanges`, checking `publications` under the roadmap lock so a concurrently unpublished roadmap is saved without being republished, and requiring `roadmaps:publish` when currently published).
 - Open and sign off `'save'` then `'publish'` (`<Idempotency-Key>:publish`) in one transaction sharing `batch_ref`, rolling back both on any failure or conflict.
 - Regenerate OpenAPI and `@roadmaps/api-types`, update the editor's API error table, expand the authorisation matrix, and prove both `ADR-015` guarantees: two change sets committing/rolling back atomically, and a concurrent list change + roadmap save completing without deadlock.
 

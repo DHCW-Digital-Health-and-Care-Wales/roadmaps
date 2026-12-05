@@ -8,12 +8,11 @@ and roadmap change set storing its snapshot.
 import os
 from collections import Counter
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Final, Literal
 from uuid import UUID
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from roadmaps_api.authz import ShippedRoleKey
@@ -590,35 +589,29 @@ def _roadmap_input(
     )
 
 
-@dataclass(frozen=True)
+@dataclass
 class _SeededRoadmap:
-    """A seeded roadmap's row and its items' rows by key."""
+    """A seeded roadmap's row and its items' rows by key, which its saves add to."""
 
     row: Roadmap
-    items: dict[str, RoadmapItem]
+    items: dict[str, RoadmapItem] = field(default_factory=dict)
 
 
-def _seed_roadmap_items(  # noqa: PLR0913 - the roadmap's tenant, lists and placed items
+def _seed_roadmap_items(  # noqa: PLR0913 - the roadmap's tenant, lists and items to place
     ctx: _SeedContext,
     tenant: Tenant,
-    roadmap: Roadmap,
+    seeded: _SeededRoadmap,
     items: tuple[RoadmapItemSpec, ...],
     lists: _TenantListIds,
     *,
     at: datetime,
-) -> dict[str, RoadmapItem]:
-    """Each item after the roadmap's others in its placement, its links in written order.
+) -> None:
+    """Adds each item after the roadmap's others in its placement, its links in written order.
 
     Call inside a change set open on the roadmap; each id derives from the item's key.
     """
-    placed = Counter(
-        ctx.session.scalars(
-            select(RoadmapItem.placement).where(
-                RoadmapItem.tenant_id == tenant.id, RoadmapItem.roadmap_id == roadmap.id
-            )
-        )
-    )
-    rows: dict[str, RoadmapItem] = {}
+    roadmap = seeded.row
+    placed = Counter(row.placement for row in seeded.items.values())
     for item in items:
         placed[item.placement] += 1
         key = f"{tenant.slug}:{roadmap.slug}:{item.key}"
@@ -647,7 +640,8 @@ def _seed_roadmap_items(  # noqa: PLR0913 - the roadmap's tenant, lists and plac
                 item_id=deterministic_uuidv7(f"roadmap-item:{key}", at),
             ),
         )
-        # Each link's id follows the one before it, so id order is the order written.
+        # Each link's id is 1 ms after the one before it, so reading links in id order gives
+        # the order written, which for some items is not alphabetical (`STY-136` S2).
         for index, tag in enumerate(item.tags):
             create_item_tag(
                 ctx.session,
@@ -676,15 +670,14 @@ def _seed_roadmap_items(  # noqa: PLR0913 - the roadmap's tenant, lists and plac
                     ),
                 ),
             )
-        rows[item.key] = row
-    return rows
+        seeded.items[item.key] = row
 
 
 def _seed_roadmap_assignments(
     ctx: _SeedContext,
     tenant: Tenant,
     spec: TenantRoadmapsSpec,
-    roadmaps: dict[str, Roadmap],
+    roadmaps: dict[str, _SeededRoadmap],
     *,
     at: datetime,
 ) -> None:
@@ -709,7 +702,7 @@ def _seed_roadmap_assignments(
                 ctx.session,
                 RoadmapAssignmentInput(
                     tenant_id=tenant.id,
-                    roadmap_id=roadmaps[assignment.slug].id,
+                    roadmap_id=roadmaps[assignment.slug].row.id,
                     person_id=ctx.named_people[assignment.persona_key].id,
                     created_at=assigned_at,
                     assignment_id=deterministic_uuidv7(
@@ -766,9 +759,7 @@ def _seed_roadmap_save(  # noqa: PLR0913 - the saved roadmap, its tenant and lis
             item.expected_outcome_en = update.expected_outcome.en
             item.expected_outcome_cy = update.expected_outcome.cy
             item.updated_at = at
-        saved.items.update(
-            _seed_roadmap_items(ctx, tenant, roadmap, save.added_items, lists, at=at)
-        )
+        _seed_roadmap_items(ctx, tenant, saved, save.added_items, lists, at=at)
 
 
 def _seed_tenant_roadmaps(
@@ -800,17 +791,10 @@ def _seed_tenant_roadmaps(
             row = create_roadmap(
                 ctx.session, _roadmap_input(tenant, roadmap, lists, roadmap_id=roadmap_id, at=at)
             )
-            roadmaps[roadmap.slug] = _SeededRoadmap(
-                row=row, items=_seed_roadmap_items(ctx, tenant, row, roadmap.items, lists, at=at)
-            )
+            seeded = roadmaps[roadmap.slug] = _SeededRoadmap(row=row)
+            _seed_roadmap_items(ctx, tenant, seeded, roadmap.items, lists, at=at)
 
-    _seed_roadmap_assignments(
-        ctx,
-        tenant,
-        spec,
-        {slug: seeded.row for slug, seeded in roadmaps.items()},
-        at=created_at + timedelta(minutes=30),
-    )
+    _seed_roadmap_assignments(ctx, tenant, spec, roadmaps, at=created_at + timedelta(minutes=30))
     changed_at = created_at + timedelta(hours=1)
     for save in spec.saves:
         _seed_roadmap_save(ctx, tenant, save, roadmaps[save.slug], lists, at=changed_at)

@@ -90,6 +90,7 @@ from tools.seed import (
     PersonInput,
     RoadmapInput,
     RoadmapItemInput,
+    RoadmapItemSpec,
     RoleInput,
     SessionInput,
     SignInTransactionInput,
@@ -671,77 +672,112 @@ def _detail_levels(details: str) -> list[int]:
     return [len(line) - len(line.lstrip("-")) for line in details.split("\n")]
 
 
-@pytest.mark.usefixtures("database_url")
-def test_seed_writes_compact_bilingual_items_on_each_tenant_s_roadmaps(
-    worker_database: str,
-) -> None:
-    result = run_seed(harness.admin_url(worker_database), now=FIXED_NOW, environ=SEED_ENV)
-    tenant_slugs = {t.id: t.slug for t in result.tenants}
+@dataclass(frozen=True)
+class _SeededItems:
+    """The seeded items by tenant and roadmap slug, in page order, and their links."""
 
+    by_roadmap: dict[tuple[str, str], list[RoadmapItem]]
+    # Each item's links in id order, the order the seed wrote them, with the tenant slug
+    # of the list entry each names.
+    tags: dict[UUID, list[tuple[str, str | None, str]]]
+    organisations: dict[UUID, list[tuple[str, bool, str]]]
+
+
+def _read_seeded_items(worker_database: str, tenant_slugs: dict[UUID, str]) -> _SeededItems:
     with harness.admin_session(worker_database) as session:
         roadmaps = {
             roadmap.id: (tenant_slugs[roadmap.tenant_id], roadmap.slug)
             for roadmap in session.scalars(select(Roadmap))
         }
-        items = session.scalars(
-            select(RoadmapItem).order_by(RoadmapItem.placement, RoadmapItem.position)
-        ).all()
         by_roadmap: dict[tuple[str, str], list[RoadmapItem]] = defaultdict(list)
-        for item in items:
+        for item in session.scalars(
+            select(RoadmapItem).order_by(RoadmapItem.placement, RoadmapItem.position)
+        ):
             by_roadmap[roadmaps[item.roadmap_id]].append(item)
-        # Links read in id order, which is the order the seed wrote them.
-        tags = defaultdict(list)
-        for item_id, name_en, name_cy in session.execute(
-            select(ItemTag.item_id, Tag.name_en, Tag.name_cy)
-            .join(Tag, and_(Tag.tenant_id == ItemTag.tenant_id, Tag.id == ItemTag.tag_id))
+        # Joined by the entry's id alone, so a link to another tenant's entry would show.
+        tags: dict[UUID, list[tuple[str, str | None, str]]] = defaultdict(list)
+        for item_id, name_en, name_cy, tenant_id in session.execute(
+            select(ItemTag.item_id, Tag.name_en, Tag.name_cy, Tag.tenant_id)
+            .join(Tag, Tag.id == ItemTag.tag_id)
             .order_by(ItemTag.id)
         ):
-            tags[item_id].append((name_en, name_cy))
-        organisations = defaultdict(list)
-        for item_id, code, national in session.execute(
-            select(ItemOrganisation.item_id, Organisation.code, Organisation.national)
-            .join(
-                Organisation,
-                and_(
-                    Organisation.tenant_id == ItemOrganisation.tenant_id,
-                    Organisation.id == ItemOrganisation.organisation_id,
-                ),
+            tags[item_id].append((name_en, name_cy, tenant_slugs[tenant_id]))
+        organisations: dict[UUID, list[tuple[str, bool, str]]] = defaultdict(list)
+        for item_id, code, national, tenant_id in session.execute(
+            select(
+                ItemOrganisation.item_id,
+                Organisation.code,
+                Organisation.national,
+                Organisation.tenant_id,
             )
+            .join(Organisation, Organisation.id == ItemOrganisation.organisation_id)
             .order_by(ItemOrganisation.id)
         ):
-            organisations[item_id].append((code, national))
+            organisations[item_id].append((code, national, tenant_slugs[tenant_id]))
+    return _SeededItems(by_roadmap=by_roadmap, tags=tags, organisations=organisations)
+
+
+def _item_spec(tenant_slug: str, roadmap_slug: str, title_en: str) -> RoadmapItemSpec:
+    """The spec an item was seeded from, imported with its roadmap or added by a save."""
+    tenant_spec = TENANT_ROADMAPS[tenant_slug]
+    [spec] = [
+        item
+        for slug, items in (
+            *((roadmap.slug, roadmap.items) for roadmap in tenant_spec.roadmaps),
+            *((save.slug, save.added_items) for save in tenant_spec.saves),
+        )
+        if slug == roadmap_slug
+        for item in items
+        if item.title.en == title_en
+    ]
+    return spec
+
+
+@pytest.mark.usefixtures("database_url")
+def test_seed_places_each_roadmap_s_items_and_links_them_as_their_specs_say(
+    worker_database: str,
+) -> None:
+    result = run_seed(harness.admin_url(worker_database), now=FIXED_NOW, environ=SEED_ENV)
+    seeded = _read_seeded_items(worker_database, {t.id: t.slug for t in result.tenants})
 
     # Every roadmap of `STY-136` S2 holds its items; every other stays empty.
-    assert {key: len(rows) for key, rows in by_roadmap.items()} == {
+    assert {key: len(rows) for key, rows in seeded.by_roadmap.items()} == {
         (DHCW_SLUG, "nhs-wales-app"): 8,
         (DHCW_SLUG, "welsh-nursing-care-record"): 2,
         (DHCW_SLUG, "choose-pharmacy"): 2,
         (DHCW_SLUG, "welsh-patient-administration"): 1,
         (CWM_AUR_SLUG, "district-nursing"): 3,
     }
-    for key, rows in by_roadmap.items():
+    for (tenant_slug, roadmap_slug), rows in seeded.by_roadmap.items():
         positions: dict[str, list[int]] = defaultdict(list)
         for row in rows:
             positions[row.placement].append(row.position)
-        assert all(p == list(range(1, len(p) + 1)) for p in positions.values()), key
-    assert all(name_cy for links in tags.values() for _en, name_cy in links)
-    # Each item's links, in id order, are its spec's, in the order written.
-    specs = {
-        (tenant_slug, slug, item.title.en): item
-        for tenant_slug, tenant_spec in TENANT_ROADMAPS.items()
-        for slug, roadmap_items in (
-            *((roadmap.slug, roadmap.items) for roadmap in tenant_spec.roadmaps),
-            *((save.slug, save.added_items) for save in tenant_spec.saves),
-        )
-        for item in roadmap_items
-    }
-    for key, rows in by_roadmap.items():
+        assert all(p == list(range(1, len(p) + 1)) for p in positions.values()), roadmap_slug
         for row in rows:
-            spec = specs[(*key, row.title_en)]
-            assert [name_en for name_en, _cy in tags[row.id]] == list(spec.tags), row.title_en
-            assert [code for code, _n in organisations[row.id]] == list(spec.organisations)
+            # Its links, in the order written, to its own tenant's bilingual entries.
+            spec = _item_spec(tenant_slug, roadmap_slug, row.title_en)
+            tags = seeded.tags[row.id]
+            organisations = seeded.organisations[row.id]
+            assert [name_en for name_en, _cy, _tenant in tags] == list(spec.tags), row.title_en
+            assert [code for code, _national, _tenant in organisations] == list(spec.organisations)
+            assert all(name_cy for _en, name_cy, _tenant in tags)
+            assert {tenant for *_, tenant in (*tags, *organisations)} <= {tenant_slug}
+    nursing = seeded.by_roadmap[CWM_AUR_SLUG, "district-nursing"]
+    assert all(row.title_cy for row in nursing)
+    assert any(seeded.tags[row.id] for row in nursing)
+    assert all(seeded.organisations[row.id] for row in nursing)
 
-    app = by_roadmap[DHCW_SLUG, "nhs-wales-app"]
+
+@pytest.mark.usefixtures("database_url")
+def test_seed_s_nhs_wales_app_items_cover_placements_outlines_and_links(
+    worker_database: str,
+) -> None:
+    result = run_seed(harness.admin_url(worker_database), now=FIXED_NOW, environ=SEED_ENV)
+    seeded = _read_seeded_items(worker_database, {t.id: t.slug for t in result.tenants})
+    app = seeded.by_roadmap[DHCW_SLUG, "nhs-wales-app"]
+    tags = {row.id: [name_en for name_en, _cy, _tenant in seeded.tags[row.id]] for row in app}
+    organisations = {row.id: seeded.organisations[row.id] for row in app}
+
     assert {row.placement for row in app} == set(ROADMAP_ITEM_PLACEMENTS)
     assert [row.position for row in app if row.placement == "now"] == [1, 2]
     # Details at levels 0 to 2, in Welsh of the English outline's shape, of another shape,
@@ -765,16 +801,11 @@ def test_seed_writes_compact_bilingual_items_on_each_tenant_s_roadmaps(
         for row in app
     )
     assert any(row.description_en and len(row.description_en) > 300 for row in app)
-    assert any(len(tags[row.id]) > 1 and tags[row.id] != sorted(tags[row.id]) for row in app)
-    app_organisations = {link for row in app for link in organisations[row.id]}
-    assert ("National", True) in app_organisations
-    assert {"CAVUHB", "SBUHB", "BCUHB"} <= {code for code, _national in app_organisations}
-
-    # Cwm Aur's items link its own lists, which the composite keys hold to its tenant.
-    nursing = by_roadmap[CWM_AUR_SLUG, "district-nursing"]
-    assert all(row.title_cy for row in nursing)
-    assert any(tags[row.id] for row in nursing)
-    assert all(organisations[row.id] for row in nursing)
+    # Several tags on an item, written out of alphabetical order.
+    assert any(len(names) > 1 and names != sorted(names) for names in tags.values())
+    codes = {(code, national) for links in organisations.values() for code, national, _ in links}
+    assert ("National", True) in codes
+    assert {"CAVUHB", "SBUHB", "BCUHB"} <= {code for code, _national in codes}
 
 
 @pytest.mark.usefixtures("database_url")
@@ -862,8 +893,8 @@ def test_seed_snapshots_choose_pharmacy_s_items_before_and_after_its_save(
         ),
         (
             str(contraception.id),
-            "next",
-            1,
+            "now",
+            2,
             None,
             None,
             None,

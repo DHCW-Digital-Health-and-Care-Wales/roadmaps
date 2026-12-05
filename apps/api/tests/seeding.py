@@ -13,6 +13,7 @@ its items and their links among them, inside `roadmap_change_set`.
 import re
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Final
 from uuid import UUID, uuid4, uuid7
@@ -361,19 +362,21 @@ def roadmap_item(  # noqa: PLR0913 - one keyword per field a test sets
     title_en: str | None = None,
     tag_ids: Iterable[UUID] = (),
     organisation_ids: Iterable[UUID] = (),
+    **fields: str,
 ) -> RoadmapItem:
-    """An item titled after its place, with its links; call inside `roadmap_change_set`."""
-    row = create_roadmap_item(
-        session,
-        RoadmapItemInput(
-            tenant_id=tenant_id,
-            roadmap_id=roadmap_id,
-            placement=placement,
-            position=position,
-            title_en=title_en or f"{placement} {position}",
-            created_at=SEED_TIME,
-        ),
+    """An item titled after its place, with its links; call inside `roadmap_change_set`.
+
+    `fields` sets its other text, by column (`title_cy`, `details_en`, `phase_cy`, …).
+    """
+    data = RoadmapItemInput(
+        tenant_id=tenant_id,
+        roadmap_id=roadmap_id,
+        placement=placement,
+        position=position,
+        title_en=title_en or f"{placement} {position}",
+        created_at=SEED_TIME,
     )
+    row = create_roadmap_item(session, replace(data, **fields))
     for tag_id in tag_ids:
         item_tag(session, row, tag_id)
     for organisation_id in organisation_ids:

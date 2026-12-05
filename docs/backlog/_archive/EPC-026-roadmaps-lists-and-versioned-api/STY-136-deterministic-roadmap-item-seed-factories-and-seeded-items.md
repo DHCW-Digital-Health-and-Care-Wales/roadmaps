@@ -82,9 +82,10 @@ Deterministic seed factories (`tools/seed/factories.py`) and test helpers (`test
 
 - **Choose Pharmacy's items across its revisions** (agent, S2): the import holds one item
   (`Common ailments service`, `now`, phase `Beta`); the revision-2 `'save'` changes its
-  phase and expected outcome and adds a second (`Contraception in community pharmacies`,
-  `next`), so the roadmap holds its two items and the two snapshots differ by both an
-  update and an addition.
+  phase and expected outcome and adds a second after it (`Contraception in community
+pharmacies`, `now` 2), so the roadmap holds its two items, the two snapshots differ by
+  both an update and an addition, and a save's item follows the items already in its
+  placement.
 - **Item specs beside their roadmaps** (agent, S2): `tools/seed/roadmaps.py` holds
   `RoadmapItemSpec` (keyed within its roadmap, tags by English name and organisations by
   code, positions taken from its order within its placement) on `RoadmapSpec.items`, and a
@@ -98,9 +99,10 @@ Deterministic seed factories (`tools/seed/factories.py`) and test helpers (`test
   `Book GP appointments` is not alphabetical; every other row and link of an item shares
   its roadmap's import or save time.
 - **Test helper names** (agent, S1): `tests/seeding.py`'s interim `item` (`STY-135`) became
-  `roadmap_item`, built on `create_roadmap_item`, with `item_tag` and `item_organisation`
-  taking the item row; its callers in `test_snapshots.py` and `test_roadmap_items.py`
-  moved with it. The item rows `test_roadmap_items.py` writes in a person's session stay
+  `roadmap_item`, built on `create_roadmap_item` and taking an item's other text columns
+  as keywords, with `item_tag` and `item_organisation` taking the item row; its callers in
+  `test_snapshots.py` and `test_roadmap_items.py` moved with it, and the snapshot test
+  passes its every-field item's text through it rather than setting it afterwards. The item rows `test_roadmap_items.py` writes in a person's session stay
   ORM rows: they are the writes under test.
 - **Test order** (agent): the seed tooling's tests followed its code; each new condition
   was shown red by breaking it (Scenario evidence).
@@ -112,10 +114,10 @@ Deterministic seed factories (`tools/seed/factories.py`) and test helpers (`test
   `tools.seed`) take optional `item_id`, `item_tag_id` and `item_organisation_id`; an item's
   `updated_at` starts at its `created_at`. Call them inside a change set open on the
   roadmap.
-- Test helpers: `seeding.roadmap_item(session, tenant_id, roadmap_id, placement, position,
-title_en=…, tag_ids=…, organisation_ids=…)`, `seeding.item_tag(session, item, tag_id)` and
-  `seeding.item_organisation(session, item, organisation_id)`, inside
-  `seeding.roadmap_change_set`.
+- Test helpers, inside `seeding.roadmap_change_set`: `seeding.roadmap_item` (a tenant,
+  roadmap, placement and position, with optional `title_en`, `tag_ids`, `organisation_ids`
+  and any other text column by name, such as `details_cy`), and `seeding.item_tag` and
+  `seeding.item_organisation`, each taking the item row and a list entry's id.
 - Seeded items an API or E2E test can name: `dhcw / nhs-wales-app` holds
   `Order repeat prescriptions` (`recently-delivered`), `Book GP appointments` (`now` 1,
   matching three-level English and Welsh details, tags `Welsh language`, `Data sharing`,
@@ -133,14 +135,15 @@ face` (`delivered-this-year`) and `Video consultations in the app` (`not-doing`)
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                 |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `apps/api/tests/integration/test_seed.py` (`test_item_factories_take_deterministic_ids_and_timestamps`); `test_snapshots.py` and `test_roadmap_items.py` through `seeding.roadmap_item`                                                                                 |
-| S2       | `test_seed.py` (`test_seed_writes_compact_bilingual_items_on_each_tenant_s_roadmaps`, `test_seed_writes_each_tenant_s_bilingual_roadmaps_through_roadmap_change_sets`, `test_seed_truncates_manual_edits_populates_all_tables_via_real_triggers_and_preserves_alembic`) |
-| S3       | `test_seed.py` (`test_repeated_runs_are_deterministic_and_alternate_seed_varies_generated_data`, `test_seed_snapshots_choose_pharmacy_s_items_before_and_after_its_save`, `test_seeded_rows_satisfy_app_rls_isolation`)                                                 |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                             |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/integration/test_seed.py` (`test_item_factories_take_deterministic_ids_and_timestamps`); `test_snapshots.py` and `test_roadmap_items.py` through `seeding.roadmap_item`                                                                                                                                                             |
+| S2       | `test_seed.py` (`test_seed_places_each_roadmap_s_items_and_links_them_as_their_specs_say`, `test_seed_s_nhs_wales_app_items_cover_placements_outlines_and_links`, `test_seed_writes_each_tenant_s_bilingual_roadmaps_through_roadmap_change_sets`, `test_seed_truncates_manual_edits_populates_all_tables_via_real_triggers_and_preserves_alembic`) |
+| S3       | `test_seed.py` (`test_repeated_runs_are_deterministic_and_alternate_seed_varies_generated_data`, `test_seed_snapshots_choose_pharmacy_s_items_before_and_after_its_save`, `test_seeded_rows_satisfy_app_rls_isolation`)                                                                                                                             |
 
 Red shown by breaking the finished seed, one condition at a time (each restored from a
 saved copy): dropping `nhs-wales-app`'s items, writing an item's links at one time (id
 order no longer the order written), leaving the save's item change out, taking a random
-item id, and giving `Test results in the app` a Welsh outline of its English shape each
-turned its test red.
+item id, giving `Test results in the app` a Welsh outline of its English shape, writing
+every item's tags in alphabetical order, and placing a save's item without counting the
+items already in its placement each turned its test red.

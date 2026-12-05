@@ -57,7 +57,7 @@ class RoadmapSpec:
     items: tuple[RoadmapItemSpec, ...] = ()
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class RoadmapItemUpdate:
     """A save's change to one of the roadmap's items, by key: its phase and expected outcome."""
 
@@ -251,7 +251,8 @@ NURSING_CARE_RECORD_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
     ),
 )
 
-# Choose Pharmacy's save changes its one imported item and adds a second (`STY-136` S2).
+# Choose Pharmacy's save changes its one imported item and adds a second after it
+# (`STY-136` S2).
 CHOOSE_PHARMACY_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
     RoadmapItemSpec(
         key="common-ailments",
@@ -268,8 +269,10 @@ CHOOSE_PHARMACY_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
 CHOOSE_PHARMACY_SAVED_ITEMS: Final[tuple[RoadmapItemSpec, ...]] = (
     RoadmapItemSpec(
         key="contraception",
-        placement="next",
-        title=Bilingual("Contraception in community pharmacies", "Atal cenhedlu mewn fferyllfeydd"),
+        placement="now",
+        title=Bilingual(
+            "Contraception in community pharmacies", "Atal cenhedlu mewn fferyllfeydd cymunedol"
+        ),
         tags=("Data sharing",),
         organisations=("ABUHB",),
     ),

@@ -87,9 +87,10 @@ API routes (`POST /families`, `PATCH /families/{familyId}`), service and reposit
   `services/unique_violations.answering_conflicts` refuses a unique violation by its
   constraint through a table of codes (`ROADMAP_CONFLICTS`, `FAMILY_CONFLICTS`) and
   re-raises any other, replacing `services/roadmaps.conflict_code`; its cases are tested
-  once, in `test_unique_violations.py`. The family table also maps `uq_families_tenant_id_id` to
-  `request.idempotency_conflict`: PostgreSQL checks `pk_families` first today (no test
-  reaches the tenant key), but the answer stays uniform if that order changes.
+  once, in `test_unique_violations.py`. The family table also maps
+  `uq_families_tenant_id_id` to `request.idempotency_conflict`: PostgreSQL checks
+  `pk_families` first today (no test reaches the tenant key), but the answer stays
+  uniform if that order changes.
 - **A `null` field in `PATCH` is an absent one** (agent, S2): `nameEn: null` or
   `colour: null` is accepted as not given, as `POST /roadmaps` treats its optional ids, and
   a body naming neither field answers `422` with `type = "change_empty"` at `loc = ["body"]`.

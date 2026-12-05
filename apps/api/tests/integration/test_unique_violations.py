@@ -2,8 +2,8 @@
 
 Each table entry against a real violation naming that constraint, raised on a table of
 the test's own that the transaction rolls back: two writers racing on one key reach the
-change sets' key index, and an id another tenant holds the primary key. The routes' own
-wiring is `test_create_roadmap.py`'s and `test_family_writes.py`'s.
+change sets' key index, and an id another tenant holds reaches the primary key. The
+routes' own wiring is `test_create_roadmap.py`'s and `test_family_writes.py`'s.
 """
 
 import psycopg

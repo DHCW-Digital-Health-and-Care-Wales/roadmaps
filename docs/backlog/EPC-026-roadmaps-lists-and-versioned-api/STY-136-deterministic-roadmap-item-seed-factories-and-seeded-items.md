@@ -42,7 +42,7 @@ Deterministic seed factories (`tools/seed/factories.py`) and test helpers (`test
   - both minimal (title + placement only) and rich items, including a description longer than three lines for card truncation
 - `dhcw / welsh-nursing-care-record` (published, unassigned to Lowri): 2 items so an unassigned Product Lead can view a populated read-only roadmap in `STY-139`
 - `dhcw / choose-pharmacy` (unpublished, assigned to Lowri, existing revision-2 `'save'` change set): 2 items, with one added or updated inside the revision-2 `'save'` change set so the seed exercises v2 snapshot item diffs across revisions 1 and 2
-- `dhcw / national-data-resource` (unpublished, unassigned): **0 items** (explicit empty roadmap)
+- `dhcw / national-data-resource` (unpublished, unassigned): **0 items** (explicit empty roadmap); the remaining seeded `dhcw` roadmaps (`welsh-clinical-portal`, `laboratory-information-network`, `community-mental-health`, `paper-referrals`) also stay at **0 items** so the seed stays compact (~15 items total)
 - `dhcw / welsh-patient-administration` (retired): 1 item (so retired-roadmap visibility tests in `STY-137` have real item data)
 - `cwm-aur / district-nursing` (published, assigned to `cwm_aur_product_lead`): 2–3 bilingual items linked to `cwm-aur`'s own tags and organisations (cross-tenant isolation); `cwm-aur / theatre-scheduling`: **0 items**
 

@@ -45,7 +45,7 @@ Domain `Roadmap` type (`canEdit: boolean`, `canPublish: boolean`), Sheets/API/in
   - `RoadmapMoreMenu` omits `"Publish roadmap"` / `"Unpublish roadmap"`
   - On an unpublished roadmap (`!roadmap.published`), `NotPublishedNotice` still renders (`"Not published"` / `"The public site doesn't show this roadmap."`) **without** `PublishRoadmapButton`
 - When **both** `!canEdit` and `!canPublish` (only Refresh would remain in More):
-  - `RoadmapHeader` renders the existing standalone `RefreshButton` (icon-only on a stuck phone, matching `RoadmapsPage`) instead of a 1-item `"More"` dropdown
+  - `RoadmapHeader` renders the existing standalone `RefreshButton` (icon-only below `640px` (`sm:`), matching `RoadmapsPage`) instead of a 1-item `"More"` dropdown
 - When `canEdit` and `canPublish` are both `true` (Sheets mode, API Admin, API assigned Product Lead): every control renders and behaves identically to today
 
 ### S3: Quiet read-only permission note when `roadmap.canEdit === false` (R1 Q10a)
@@ -65,9 +65,9 @@ Domain `Roadmap` type (`canEdit: boolean`, `canPublish: boolean`), Sheets/API/in
 
 - Component tests cover all capability combinations (`canEdit`/`canPublish` true/false, standalone `RefreshButton`, read-only empty roadmap, empty placement `"No items"` with `JumpToMenu`, unpublished notice without Publish button, read-only `CompactItemRow` expand/collapse, and English + Welsh read-only permission note)
 - Full-stack Playwright E2E verifies:
-  - Viewer (`Huw Thomas`) on `nhs-wales-app` and `national-data-resource` (unpublished, empty): sees standalone Refresh button, read-only note, `"Not published"` notice without Publish button, read-only empty-roadmap copy, `"No items"` under empty placements, and zero Edit/Add/Quick-add/Move/Remove/Publish controls
-  - Unassigned Product Lead (`Lowri Williams`) on `welsh-nursing-care-record`: sees the clean read-only detail page and read-only note
-  - Admin (`Aled Jones`) on `choose-pharmacy` and assigned Product Lead (`Lowri Williams`) on `nhs-wales-app` / `choose-pharmacy`: see Add an item, More (with Edit product details and Publish/Unpublish), card Edit/Move/Remove and Quick add controls, and no read-only note
+  - Viewer (`Huw Thomas`) on `nhs-wales-app` (all six placements populated), `welsh-nursing-care-record` (partially populated, with empty placements) and `national-data-resource` (unpublished, empty): sees standalone Refresh button, read-only note, `"No items"` under empty placements on `welsh-nursing-care-record`, `"Not published"` notice without Publish button and read-only empty-roadmap copy without Add button on `national-data-resource`, and zero Edit/Add/Quick-add/Move/Remove/Publish controls across all three
+  - Unassigned Product Lead (`Lowri Williams`) on `welsh-nursing-care-record`: sees the clean read-only detail page, `"No items"` under empty placements and the read-only note
+  - Admin (`Rhiannon Davies`) on `choose-pharmacy` and assigned Product Lead (`Lowri Williams`) on `nhs-wales-app` / `choose-pharmacy`: see Add an item, More (with Edit product details and Publish/Unpublish), card Edit/Move/Remove and Quick add controls, and no read-only note
 - Before/after screenshots are captured in light and dark themes at desktop (`1280px`) and phone (`375px`), plus Welsh width checks across breakpoints (`validation.md` Visible UI row) and axe accessibility checks on the read-only detail page; Sheets-mode E2E stays green with zero regressions
 
 ## Tests
@@ -77,7 +77,7 @@ Domain `Roadmap` type (`canEdit: boolean`, `canPublish: boolean`), Sheets/API/in
 
 ## Decisions
 
-- **D1** (owner, 2026-12-05, parity planning after consulting Opus — **reversed by D2**): originally planned to keep API-mode edit controls gated off until `STY-149` wired `publishRoadmapChanges`.
+- **D1** (owner, 2026-12-05, parity planning after consulting Opus — **reversed by D2**): keep API-mode roadmap/item edit controls gated off until `STY-149` wires `publishRoadmapChanges` so users cannot build pending edits that fail with `not-implemented` when publishing in `STY-142`.
 - **D2** (owner, 2026-12-05, grilling R1 Q8a & R2 Q3a, with Opus): reverse D1 and drop **all** temporary interim gating flags (both edit and publish) — there are no live API users before MVP, so throwaway flags are wasted effort. Add required `canEdit: boolean` and `canPublish: boolean` to `Roadmap` (supplied by each repository, `true` in Sheets mode) and wire `RoadmapDetailPage` directly to them.
 - **D3** (owner, 2026-12-05, grilling R1 Q9a & Q10a, with Opus): when `!canEdit && !canPublish`, render standalone `RefreshButton` instead of a 1-item More dropdown; keep all six placement headings with quiet `"No items"` (`roadmaps.items.noneInPlacement`) for empty placements; show read-only empty-roadmap copy without Add button; keep `NotPublishedNotice` without Publish button; omit empty `CompactItemRow` action/drop wrappers; and show a quiet muted read-only permission note when `roadmap.canEdit === false` (reviewed with `copywriter`).
 
@@ -87,6 +87,7 @@ Domain `Roadmap` type (`canEdit: boolean`, `canPublish: boolean`), Sheets/API/in
   - Only 7 files in `apps/editor/src/` construct a `Roadmap` literal (`test-roadmap.ts`, `new-roadmap.ts`, `roadmap-index-parser.ts`, `api-roadmap-repository.ts`, `list-match.test.ts`, `roadmap-index-parser.test.ts`, `api-roadmap-repository.test.ts`), making required `canEdit`/`canPublish` fields a compact change.
   - `apps/editor/src/features/roadmaps/components/refresh-button.tsx` already provides the standalone `RefreshButton` used by `RoadmapsPage`; `apps/editor/src/i18n/locales/en.ts:583` already defines `roadmaps.items.noneInPlacement` (`"No items"`); `en.ts:1197` already defines `not-implemented` (`"This can't be changed here yet."`).
   - `NotPublishedNotice` (`not-published-notice.tsx`) currently requires `action: ReactNode`; make `action` optional so `!canPublish` renders the notice cleanly with no button.
+  - `apps/editor/tests/e2e/full-stack/fixtures/test.ts:23-29` currently defines Viewer and Product Lead personas only; add the seeded DHCW Admin (`Rhiannon Davies`, from `apps/api/tools/seed/personas.py`) to the fixture for S4's Admin E2E.
 
 ## Out of scope
 

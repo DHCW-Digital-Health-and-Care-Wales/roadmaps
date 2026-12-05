@@ -604,13 +604,15 @@ rows_ and Option 10 above, they hold; the rest stands.
   the structure with a format `CHECK` alongside a separate `char_length <= 8000` `CHECK`
   (satisfying `STY-130`'s unbounded-`text` guard), and internal whitespace collapsing stays
   in API canonicalisation.
-- **No `public_id` column on `roadmap_items`** (_Identity of rows_): the original exit
-  condition ("until no reader outside the database uses it") is met — `apps/public-site/`
-  reads no item ID and no URL carries one. "Public addresses outlive the move" covers a
-  roadmap's short name/slug only; `roadmap_items.id` (UUIDv7, unique across tenants like
-  `roadmaps.id`) is the single item identity across PostgreSQL, the API, the editor and any
-  future public-site feature. Sheets's 8-character `Item ID` stays inside the temporary
-  Sheets adapter until `EPC-028` removes it.
+- **No `public_id` column on `roadmap_items` and global item PK** (_Identity of rows_):
+  the original exit condition ("until no reader outside the database uses it") is met —
+  `apps/public-site/` reads no item ID and no URL carries one. "Public addresses outlive
+  the move" covers a roadmap's short name/slug only, and refining _Identity of rows_'s
+  earlier "unique per tenant" phrasing, `roadmap_items.id` is a global UUIDv7 primary key
+  unique across tenants (like `roadmaps.id` after migration `0007`), serving as the single
+  item identity across PostgreSQL, the API, the editor and any future public-site feature.
+  Sheets's 8-character `Item ID` stays inside the temporary Sheets adapter until `EPC-028`
+  removes it.
 - **Independent per-language details outlines** (_Model the domain, not the spreadsheet_,
   Option 10): `details_en` and `details_cy` are independent outlines (never zipped
   line-by-line across languages), with whole-outline fallback to English in Welsh UI,

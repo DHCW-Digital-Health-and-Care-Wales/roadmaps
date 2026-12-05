@@ -15,7 +15,7 @@ Brings `/#/$tenantSlug/roadmaps/$roadmapId` online in API mode by wiring `ApiRoa
 
 ## Scope
 
-Domain `RoadmapItem.details` refactor (`domain/roadmap/roadmap-item.ts`, `item-details.ts`, `find-edited-item.ts`, `publish-plan.ts`, `pending-changes.ts`, `localise-details.ts`, `item-form.tsx`, `item-fields.tsx`, Sheets `roadmap-tab-parser.ts` and in-memory test repository), `ApiRoadmapRepository.listRoadmapItems` and `matchRoadmapToLists` (`infrastructure/roadmaps-api/`), `FakeApi` parity (`GET /roadmaps/{roadmapId}/items`), and unit/MSW/component/API E2E/full-stack Playwright tests. No `RoadmapDetailPage` capability gating (`STY-139`) and no write mutations (`STY-142`, `STY-149`).
+Domain `RoadmapItem.details` refactor (`domain/roadmap/roadmap-item.ts`, `item-details.ts`, `roadmap-changes.ts`, `find-edited-item.ts`, `pending-changes.ts`, `conflicts.ts`, `localise-details.ts`, `item-form.tsx`, `item-fields.tsx`, Sheets `roadmap-tab-parser.ts` and in-memory test repository), `ApiRoadmapRepository.listRoadmapItems` and `matchRoadmapToLists` (`infrastructure/roadmaps-api/`), `FakeApi` parity (`GET /roadmaps/{roadmapId}/items`), and unit/MSW/component/API E2E/full-stack Playwright tests. No `RoadmapDetailPage` capability gating (`STY-139`) and no write mutations (`STY-142`, `STY-149`).
 
 ## Acceptance criteria
 
@@ -27,8 +27,11 @@ Domain `RoadmapItem.details` refactor (`domain/roadmap/roadmap-item.ts`, `item-d
 
 - `RoadmapItem.details` replaces line-by-line zipped `RoadmapItemDetail[]` with independent per-language outlines (`LocalisedDetails`: `{ en: DetailLine[]; cy: DetailLine[] }`, where `DetailLine` is `{ text: string; level: number }`, empty arrays when absent)
 - `localiseDetails(details, language)` renders `details.en` in English UI; in Welsh UI it renders `details.cy` when `details.cy.length > 0`, and otherwise falls back to `details.en` marked `lang="en"` — matching `description`, `expectedOutcome`, `vision` and `serviceDescription` with zero line-count or nesting-level pairing in API mode
-- Updating English details in pending state (`pending-changes.ts` / `in-memory-roadmap-repository.ts`) preserves the item's existing `details.cy` in local state rather than blanking it (`{ en: detailsOf(value), cy: existing.cy }`), while `itemValue(item, "details")` and `shownDetails` compare `detailsValue(item.details.en)`
-- In temporary Sheets mode, `roadmap-tab-parser.ts` still pairs `Details (cy)` with `Details` first (because Sheets Welsh cells inherit dashes from English) and populates `details.cy` only when every English line has a Welsh translation; partly translated Sheets rows (using `-` on a line to borrow English) leave `details.cy` empty so the whole outline falls back cleanly to English
+- Updating English details in pending state (`pending-changes.ts` / `in-memory-roadmap-repository.ts`) preserves the item's existing `details.cy` in local state rather than blanking it (`{ en: detailsOf(value), cy: existing.cy }`; note that clearing all English details on an item with existing `details_cy` is constrained by `STY-135`'s `details_cy IS NULL OR details_en IS NOT NULL` rule and will be settled during `STY-149` grilling):
+  - `itemValue(item, "details")` (`domain/roadmap/roadmap-changes.ts`) returns `detailsValue(item.details.en)`
+  - `shownDetails(item)` (`domain/roadmap/find-edited-item.ts`) normalises **both** outlines (`{ en: shownOutline(item.details.en), cy: shownOutline(item.details.cy) }`) so `itemHoldsLoaded` and `changedFields` still detect Welsh-only detail edits as removal conflicts (`ADR-012` `STY-070` amendments)
+  - `welshOf(item, "details")` (`features/roadmaps/editing/conflicts.ts`) returns `detailsValue(item.details.cy)` (canonical Welsh hyphen outline, or `""` when absent, replacing the legacy per-line blank-dash formatting)
+- In temporary Sheets mode, `roadmap-tab-parser.ts` still pairs `Details (cy)` with `Details` first (because Sheets Welsh cells inherit dashes from English) and populates `details.cy` only when every English line has a Welsh translation; partly translated Sheets rows (using `-` on a line to borrow English) leave `details.cy` empty so the whole outline falls back cleanly to English. This is an intentional Sheets-mode Welsh display change (until `EPC-028` moves `apps/public-site/` to the same model, partly translated Sheets items show whole-outline English in the editor's Welsh view while the public site keeps per-line pairing)
 - The Sheets-only Welsh edit locks (`hasWelshTags`, `hasWelshDetails` — or clearly renamed Sheets-lock flags so nobody ties them to `details.cy.length > 0`) stay governed by the Sheets parser in Sheets mode and are always `false` in `ApiRoadmapRepository` (`STY-138` D1)
 
 ### S2: `ApiRoadmapRepository.listRoadmapItems` maps API items, resolves slug to UUID per tenant and caches `revision` (R1 Q5a, Q6a, Q11a; R2 Q1a, Q2a)
@@ -64,7 +67,7 @@ Domain `RoadmapItem.details` refactor (`domain/roadmap/roadmap-item.ts`, `item-d
   - cards view and compact view render all six placements, jump-to navigation, item fields, nested details (levels 0–2), alphabetically sorted tags and NHS Wales organisations sorted with All Wales first
   - switching to Welsh renders independent Welsh details — including the seeded item whose Welsh outline has a different line count from its English outline — and falls back whole-outline to English marked `lang="en"` for the English-only details item
   - the empty roadmap (`national-data-resource`) renders the empty state cleanly
-- All Sheets-mode unit, component, contract and Playwright E2E tests pass with zero regressions
+- All Sheets-mode unit, component, contract and Playwright E2E tests pass (with `roadmap-tab-parser.test.ts:583-596` updated for S1's whole-outline fallback on partly translated Sheets rows), and before/after screenshots (`screenshots.md`) are captured for the Welsh details display change if any live Sheets/editor view changes visibly
 
 ## Tests
 
@@ -80,7 +83,7 @@ Domain `RoadmapItem.details` refactor (`domain/roadmap/roadmap-item.ts`, `item-d
 ## Starting point
 
 - Audited at `37bbd72e`:
-  - Only 10 files in `apps/editor/src/` reference `RoadmapItemDetail`, `localiseDetails` or `englishDetails` (`roadmap-item.ts`, `item-details.ts`, `item-details.test.ts`, `find-edited-item.ts`, `localise-details.ts`, `nest-item-details.test.ts`, `item-fields.tsx`, `item-form.tsx`, `pending-changes.ts`, `in-memory-roadmap-repository.ts`, `roadmap-tab-parser.ts`), keeping the `LocalisedDetails` refactor compact.
+  - 11 files in `apps/editor/src/` reference `RoadmapItemDetail`, `localiseDetails` or `englishDetails` (`roadmap-item.ts`, `item-details.ts`, `item-details.test.ts`, `find-edited-item.ts`, `localise-details.ts`, `nest-item-details.test.ts`, `item-fields.tsx`, `item-form.tsx`, `pending-changes.ts`, `in-memory-roadmap-repository.ts`, `roadmap-tab-parser.ts`), plus 2 non-test callers reading `item.details` directly (`domain/roadmap/roadmap-changes.ts:140-143` `itemValue` and `features/roadmaps/editing/conflicts.ts:269-273` `welshOf`), keeping the `LocalisedDetails` refactor compact.
   - `apps/editor/src/infrastructure/google-sheets/roadmap-tab-parser.test.ts:583-596` has one test asserting a partly translated Sheets cell (`Top` paired with `"-"` in Welsh) keeps mixed Welsh/English lines; update that test per S1/D2 so partly translated Sheets rows fall back whole-outline to English.
   - `ApiRoadmapRepository` is already instantiated per tenant (`{ http, tenantSlug }`), so an instance-level `Map<string, string>` for `slug -> uuid` and `Map<string, number>` for `uuid -> revision` stay strictly tenant-scoped.
 

@@ -1,10 +1,10 @@
 # EPC-026: Roadmaps, lists and versioned API — the full data model behind the API
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128` and `STY-130`–`STY-132`
-  done; `CHO-076` grilled and `Proposed` (2026-12-05); remaining Sheets-mode parity stories
-  (`STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `CHO-074`) stay
+  done; `CHO-076` and `STY-135`–`STY-137` grilled and `Proposed` (2026-12-05); remaining
+  Sheets-mode parity stories (`STY-140`–`STY-141`, `STY-143`–`STY-148`, `CHO-074`) stay
   `Placeholder` awaiting grilling; post-parity capabilities reserved for later stories
-- **Progress**: 7 of 18 terminal; next selectable: `CHO-076`
+- **Progress**: 7 of 18 terminal; next selectable: `CHO-076` or `STY-135`
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -22,8 +22,8 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
 
 ## Owner decisions waiting
 
-- Story-level grilling of remaining Sheets-mode parity placeholders (`STY-135`–`STY-137`,
-  `STY-140`–`STY-141`, `STY-143`–`STY-148`), including exact `409` conflict wire shape
+- Story-level grilling of remaining Sheets-mode parity placeholders (`STY-140`–`STY-141`,
+  `STY-143`–`STY-148`), including exact `409` conflict wire shape
   (`STY-147`) and dedicated `/save-and-publish` vs publish mode on `/save` (`STY-148`).
 - Story split and order for post-parity `EPC-026` scope (co-lead assignment endpoints,
   `GET`/`DELETE /scratch` and live multi-tab refresh UX, scratch deletion on
@@ -64,11 +64,14 @@ _Sheets-mode parity backend scope agreed with owner (2026-12-05, after consultin
    columns and clears the guard's temporary allow-list), `'lists'` snapshot v2,
    deterministic seed factories, `GET /organisations` (omitting `GET /tags` from parity),
    and Admin-only `POST`/`PATCH /families` (`lists:edit`, per-field optimistic conflicts).
-2. **Items read parity (`STY-135`–`STY-137`)**: `roadmap_items`, unordered-set `item_tags`
-   and `item_organisations` schema, triggers and roadmap snapshot v2 (omitting interim
-   `published`), deterministic item seeding, `GET /roadmaps/{id}/items` (with `revision`
-   and alphabetical tags), one shared roadmap edit-right check, and `canEdit`/`canPublish`
-   capability hints.
+2. **Items read parity (`STY-135`–`STY-137`)**: `roadmap_items` (UUIDv7 PK, no
+   `public_id`, canonical hyphen-per-level details, `DEFERRABLE INITIALLY IMMEDIATE`
+   positions), unordered-set `item_tags` and `item_organisations` (with UUIDv7 PKs,
+   `roadmap_id` and `ON DELETE CASCADE` from `roadmap_items`), dedicated item guard and
+   summary triggers, roadmap snapshot v2 (omitting interim `published`), deterministic item
+   seeding, `GET /roadmaps/{roadmapId}/items` (with `revision`, raw bilingual `details`,
+   alphabetical tags and `ADR-019` retired visibility), one shared roadmap edit-right check,
+   and `canEdit`/`canPublish` capability hints.
 3. **Publications parity (`STY-140`–`STY-141`, `CHO-074`)**: `publications` table pinning a
    snapshot, `'publish'`/`'unpublish'` change-set routines, freezing `roadmaps.published`
    (seeded cleanly without live-data backfill; dropped in `CHO-074` in a later release),

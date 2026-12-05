@@ -50,11 +50,16 @@ _Candidate scope, to be grilled and split into stories when this epic is planned
 
 1. **Public read API and public-site switch**: host-routed public-only read endpoints
    (current publications, live list names, OGL v3.0 notice, open CORS), plus updating
-   `apps/public-site` to consume the API and `classify-changes.sh` to route
-   `packages/api-types` to `site`.
+   `apps/public-site` to consume the API (including switching its item `details` contract
+   and `DetailList` from line-by-line paired `DetailLine[]` to independent per-language
+   `{ en, cy }` outlines with whole-outline fallback per `ADR-015` _STY-135 to STY-138
+   amendments_) and `classify-changes.sh` to route `packages/api-types` to `site`.
 2. **Spreadsheet quarantine import**: CLI importing an exported spreadsheet into a
-   tenant's first `import` change sets, quarantining constraint-violating rows for owner
-   remediation.
+   tenant's first `import` change sets, measuring live sheet text lengths against
+   `STY-135`/`CHO-076` bounds, quarantining constraint-violating rows and reporting partly
+   translated `Details (cy)` rows for owner remediation, and keeping any Sheet `Item ID`
+   to UUID map inside the import run rather than as a permanent database column
+   (`ADR-015` _STY-135 to STY-138 amendments_).
 3. **Microsoft Entra ID, identity linking and Google retirement**: Entra spike, Entra OIDC
    provider, guarded `link` flow (under-10-minute session, 7-day removal hold, revoking
    other sessions, refusing Google once Entra is linked), Account page linking UI, step-up

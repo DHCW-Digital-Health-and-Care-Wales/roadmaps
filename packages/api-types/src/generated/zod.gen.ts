@@ -19,6 +19,8 @@ export const zErrorCode = z.enum([
     'request.idempotency_conflict',
     'roadmap.short_name_taken',
     'roadmap.choice_not_listed',
+    'family.name_taken',
+    'family.conflict',
     'service.not_ready',
     'service.unavailable',
     'server.internal_error'
@@ -44,6 +46,36 @@ export const zExtendSessionResponse = z.object({
 });
 
 /**
+ * FamilyColourChange
+ *
+ * The colour the editor showed (`base`) and the one it becomes (`value`).
+ */
+export const zFamilyColourChange = z.object({
+    base: z.string().check(z.regex(/^#[0-9a-f]{6}$/)),
+    value: z.string().check(z.regex(/^#[0-9a-f]{6}$/))
+});
+
+/**
+ * FamilyNameChange
+ *
+ * The English name the editor showed (`base`) and the one it becomes (`value`).
+ */
+export const zFamilyNameChange = z.object({
+    base: z.string().check(z.minLength(1), z.maxLength(300)),
+    value: z.string().check(z.minLength(1), z.maxLength(300))
+});
+
+/**
+ * ChangeFamilyRequest
+ *
+ * A change to the English name, the colour or both; never the Welsh name (D2).
+ */
+export const zChangeFamilyRequest = z.object({
+    colour: z.nullish(zFamilyColourChange),
+    nameEn: z.nullish(zFamilyNameChange)
+});
+
+/**
  * IdentityProvider
  *
  * Closed set of identity providers surfaced by `/api/v1/me` (D13).
@@ -65,6 +97,17 @@ export const zIdentityProvider = z.enum([
 export const zLocalisedTextRequest = z.object({
     cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(300))),
     en: z.string().check(z.minLength(1), z.maxLength(300))
+});
+
+/**
+ * CreateFamilyRequest
+ *
+ * A new family; its Welsh name is optional.
+ */
+export const zCreateFamilyRequest = z.object({
+    colour: z.string().check(z.regex(/^#[0-9a-f]{6}$/)),
+    id: z.string(),
+    name: zLocalisedTextRequest
 });
 
 /**
@@ -335,6 +378,37 @@ export const zListFamiliesApiV1TenantsTenantSlugFamiliesGetPath = z.object({
  * Successful Response
  */
 export const zListFamiliesApiV1TenantsTenantSlugFamiliesGetResponse = zFamiliesResponse;
+
+export const zAddFamilyApiV1TenantsTenantSlugFamiliesPostBody = zCreateFamilyRequest;
+
+export const zAddFamilyApiV1TenantsTenantSlugFamiliesPostHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zAddFamilyApiV1TenantsTenantSlugFamiliesPostPath = z.object({
+    tenantSlug: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zAddFamilyApiV1TenantsTenantSlugFamiliesPostResponse = zRoadmapFamilyResponse;
+
+export const zChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchBody = zChangeFamilyRequest;
+
+export const zChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchPath = z.object({
+    tenantSlug: z.string(),
+    familyId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponse = zRoadmapFamilyResponse;
 
 export const zListOrganisationsApiV1TenantsTenantSlugOrganisationsGetPath = z.object({
     tenantSlug: z.string()

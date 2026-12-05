@@ -8,13 +8,10 @@ set and, for a creator holding `roadmaps:edit`, their assignment in an `'access'
 
 from dataclasses import dataclass
 from datetime import date
-from typing import Annotated, Final, cast
+from typing import Annotated, Final
 from uuid import UUID, uuid7
 
-import psycopg
 from fastapi import Depends
-from psycopg import errors as pg_errors
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from roadmaps_api.authz import Permission, TenantContext
@@ -35,6 +32,7 @@ from roadmaps_api.services.lists import (
     category_entry,
     family_entry,
 )
+from roadmaps_api.services.unique_violations import ConflictCodes, answering_conflicts
 from roadmaps_api.short_name import short_name_slug
 
 
@@ -113,24 +111,12 @@ def _summary(roadmap: Roadmap) -> RoadmapSummary:
 # none, from `open_roadmap_change_set`, is a key reused with another request or an id
 # already in the tenant, and the primary key's an id in another tenant, which answers the
 # same so as not to tell the two apart. The change sets' key index is a race on one key.
-_CONFLICTS: Final[dict[str | None, ErrorCode]] = {
+ROADMAP_CONFLICTS: Final[ConflictCodes] = {
     "uq_roadmaps_tenant_id_slug": ErrorCode.ROADMAP_SHORT_NAME_TAKEN,
     None: ErrorCode.IDEMPOTENCY_CONFLICT,
     "pk_roadmaps": ErrorCode.IDEMPOTENCY_CONFLICT,
     "uq_change_sets_tenant_id_idempotency_key": ErrorCode.IDEMPOTENCY_CONFLICT,
 }
-
-
-def conflict_code(error: IntegrityError) -> ErrorCode | None:
-    """The code a creation's integrity error answers, or `None` if it is the code's fault.
-
-    Classified by SQLSTATE and constraint name, never by the error's text.
-    """
-    # psycopg raises every integrity error SQLAlchemy wraps.
-    cause = cast("psycopg.Error", error.orig)
-    if not isinstance(cause, pg_errors.UniqueViolation):
-        return None
-    return _CONFLICTS.get(cause.diag.constraint_name)
 
 
 class RoadmapsService:
@@ -149,16 +135,10 @@ class RoadmapsService:
         Its creator is assigned to it when their role holds `roadmaps:edit`; an admin's
         `roadmaps:edit-any` already covers it (ADR-019).
         """
-        try:
-            with tenant.open_session() as session:
-                created = self._create(session, tenant, str(idempotency_key), roadmap)
-                session.commit()
-                return created
-        except IntegrityError as error:
-            code = conflict_code(error)
-            if code is None:
-                raise
-            raise ApiError(code) from None
+        with answering_conflicts(ROADMAP_CONFLICTS), tenant.open_session() as session:
+            created = self._create(session, tenant, str(idempotency_key), roadmap)
+            session.commit()
+            return created
 
     def _create(
         self, session: Session, tenant: TenantContext, key: str, roadmap: NewRoadmap

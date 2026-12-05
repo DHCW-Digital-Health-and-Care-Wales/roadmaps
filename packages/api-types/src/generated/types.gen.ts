@@ -25,6 +25,33 @@ export type CategoriesResponse = {
 };
 
 /**
+ * ChangeFamilyRequest
+ *
+ * A change to the English name, the colour or both; never the Welsh name (D2).
+ */
+export type ChangeFamilyRequest = {
+    colour?: FamilyColourChange | null;
+    nameEn?: FamilyNameChange | null;
+};
+
+/**
+ * CreateFamilyRequest
+ *
+ * A new family; its Welsh name is optional.
+ */
+export type CreateFamilyRequest = {
+    /**
+     * Colour
+     */
+    colour: string;
+    /**
+     * Id
+     */
+    id: string;
+    name: LocalisedTextRequest;
+};
+
+/**
  * CreateRoadmapRequest
  *
  * A new roadmap: its slug is derived from its short name here, never sent (D3).
@@ -56,7 +83,7 @@ export type CreateRoadmapRequest = {
 /**
  * ErrorCode
  */
-export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
+export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'family.name_taken' | 'family.conflict' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
 
 /**
  * ErrorResponse
@@ -99,6 +126,38 @@ export type FamiliesResponse = {
      * Families
      */
     families: Array<RoadmapFamilyResponse>;
+};
+
+/**
+ * FamilyColourChange
+ *
+ * The colour the editor showed (`base`) and the one it becomes (`value`).
+ */
+export type FamilyColourChange = {
+    /**
+     * Base
+     */
+    base: string;
+    /**
+     * Value
+     */
+    value: string;
+};
+
+/**
+ * FamilyNameChange
+ *
+ * The English name the editor showed (`base`) and the one it becomes (`value`).
+ */
+export type FamilyNameChange = {
+    /**
+     * Base
+     */
+    base: string;
+    /**
+     * Value
+     */
+    value: string;
 };
 
 /**
@@ -581,6 +640,76 @@ export type ListFamiliesApiV1TenantsTenantSlugFamiliesGetResponses = {
 };
 
 export type ListFamiliesApiV1TenantsTenantSlugFamiliesGetResponse = ListFamiliesApiV1TenantsTenantSlugFamiliesGetResponses[keyof ListFamiliesApiV1TenantsTenantSlugFamiliesGetResponses];
+
+export type AddFamilyApiV1TenantsTenantSlugFamiliesPostData = {
+    body: CreateFamilyRequest;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/families';
+};
+
+export type AddFamilyApiV1TenantsTenantSlugFamiliesPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type AddFamilyApiV1TenantsTenantSlugFamiliesPostError = AddFamilyApiV1TenantsTenantSlugFamiliesPostErrors[keyof AddFamilyApiV1TenantsTenantSlugFamiliesPostErrors];
+
+export type AddFamilyApiV1TenantsTenantSlugFamiliesPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: RoadmapFamilyResponse;
+};
+
+export type AddFamilyApiV1TenantsTenantSlugFamiliesPostResponse = AddFamilyApiV1TenantsTenantSlugFamiliesPostResponses[keyof AddFamilyApiV1TenantsTenantSlugFamiliesPostResponses];
+
+export type ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchData = {
+    body: ChangeFamilyRequest;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+        /**
+         * Familyid
+         */
+        familyId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/families/{familyId}';
+};
+
+export type ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchError = ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchErrors[keyof ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchErrors];
+
+export type ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapFamilyResponse;
+};
+
+export type ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponse = ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponses[keyof ChangeFamilyApiV1TenantsTenantSlugFamiliesFamilyIdPatchResponses];
 
 export type ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetData = {
     body?: never;

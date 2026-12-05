@@ -3,7 +3,8 @@
 Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
 principal injected. Which members reach the route, and its same-origin and person
 guards, are `test_authorisation.py`'s; the short-name rule's cases are
-`test_short_name.py`'s, wired here once per problem.
+`test_short_name.py`'s, wired here once per problem; how a unique violation is classified
+is `test_unique_violations.py`'s.
 """
 
 import hashlib
@@ -23,7 +24,6 @@ from sqlalchemy.exc import IntegrityError
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
-from roadmaps_api.errors import ErrorCode
 from roadmaps_api.models import (
     ChangeSet,
     ChangeSummary,
@@ -33,7 +33,6 @@ from roadmaps_api.models import (
     Snapshot,
 )
 from roadmaps_api.repositories.roadmaps import RoadmapsRepository
-from roadmaps_api.services.roadmaps import conflict_code
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
 from tests.support import RESPONSE_HEADERS, SAME_ORIGIN_HEADERS, make_principal, make_settings
@@ -595,47 +594,6 @@ def test_a_reused_key_or_id_is_refused_alike_and_nothing_is_kept(
     answers = {name: (refusal.status_code, refusal.json()) for name, refusal in refusals.items()}
     assert answers == dict.fromkeys(refusals, (409, IDEMPOTENCY_CONFLICT))
     assert _counts(worker_database) == before
-
-
-@pytest.mark.parametrize(
-    ("constraint", "expected"),
-    [
-        ("uq_roadmaps_tenant_id_slug", ErrorCode.ROADMAP_SHORT_NAME_TAKEN),
-        ("pk_roadmaps", ErrorCode.IDEMPOTENCY_CONFLICT),
-        ("uq_change_sets_tenant_id_idempotency_key", ErrorCode.IDEMPOTENCY_CONFLICT),
-        ("uq_roadmap_assignments_tenant_id_roadmap_id_person_id_active", None),
-    ],
-)
-def test_a_unique_violation_is_classified_by_its_constraint_name(
-    worker_admin: psycopg.Connection, constraint: str, expected: ErrorCode | None
-) -> None:
-    # A real violation naming each constraint, on a table of the test's own that the
-    # transaction rolls back: two writers racing on one key reach the change sets' and a
-    # cross-tenant id the primary key's.
-    with worker_admin.transaction(force_rollback=True):
-        worker_admin.execute(
-            f'CREATE TEMPORARY TABLE race (value int CONSTRAINT "{constraint}" UNIQUE)'.encode()
-        )
-        with pytest.raises(psycopg.errors.UniqueViolation) as violation:
-            worker_admin.execute(b"INSERT INTO race VALUES (1), (1)")
-
-    assert conflict_code(IntegrityError("INSERT", {}, violation.value)) == expected
-
-
-@pytest.mark.parametrize(
-    ("error", "expected"),
-    [
-        (
-            psycopg.errors.UniqueViolation("raised with no constraint"),
-            ErrorCode.IDEMPOTENCY_CONFLICT,
-        ),
-        (psycopg.errors.CheckViolation("not a unique violation"), None),
-    ],
-)
-def test_a_violation_naming_no_constraint_is_a_reused_key(
-    error: psycopg.Error, expected: ErrorCode | None
-) -> None:
-    assert conflict_code(IntegrityError("SELECT", {}, error)) == expected
 
 
 # S4: request validation.

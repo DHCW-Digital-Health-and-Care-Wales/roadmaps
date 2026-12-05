@@ -1,12 +1,14 @@
 # STY-132: Tenant family create and update API
 
-- **Status**: Proposed — grilled with owner (2026-12-05, Q4a, Q5A-a, Q5B-a); `STY-130` done, ready once selected
+- **Status**: Done — `POST` and `PATCH /api/v1/tenants/{tenantSlug}/families` let a
+  `lists:edit` holder add, rename and recolour families in signed-off `'lists'` change sets
 - **Type**: Feature
 - **Area**: API + Infrastructure
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-130](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md) (hard, Done), [STY-131](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-131-tenant-organisations-read-api.md) (preferred order, Done), [STY-128](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-128-families-categories-and-create-roadmap-api.md) (hard, Done)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Depends on**: [STY-130](STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md) (hard, Done), [STY-131](STY-131-tenant-organisations-read-api.md) (preferred order, Done), [STY-128](STY-128-families-categories-and-create-roadmap-api.md) (hard, Done)
 - **Binding ADRs**: ADR-013, ADR-015 §Model the domain, not the spreadsheet, §Identity of rows, §History; ADR-017 §Layering, §Errors, §The contract with the editor, §STY-092 amendments, §STY-116 amendments, §STY-128 amendments; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Opus — idempotent `'lists'` change-set writes, per-field optimistic conflict contract, OpenAPI regeneration and editor error-table mapping
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/445
 
 ## Summary
 
@@ -14,7 +16,7 @@ Adds Admin-only endpoints for creating a product family and renaming or recolour
 
 ## Scope
 
-API routes (`POST /families`, `PATCH /families/{familyId}`), service and repository methods, new `409` `ErrorCode`s (`family.name_taken`, `family.conflict`), regenerated `apps/api/openapi.json` and `packages/api-types`, exhaustive `BY_CODE` entries in the editor's API error table (`infrastructure/` only), and real-PostgreSQL integration, concurrency and authorisation-matrix tests. Also states in its PR what family writes persist to the shared data source (`README.md`). No `ApiRoadmapRepository` or UI wiring ([STY-134](../EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md)).
+API routes (`POST /families`, `PATCH /families/{familyId}`), service and repository methods, new `409` `ErrorCode`s (`family.name_taken`, `family.conflict`), regenerated `apps/api/openapi.json` and `packages/api-types`, exhaustive `BY_CODE` entries in the editor's API error table (`infrastructure/` only), and real-PostgreSQL integration, concurrency and authorisation-matrix tests. Also states in its PR what family writes persist to the shared data source (`README.md`). No `ApiRoadmapRepository` or UI wiring ([STY-134](../../EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md)).
 
 ## Acceptance criteria
 
@@ -69,4 +71,59 @@ API routes (`POST /families`, `PATCH /families/{familyId}`), service and reposit
 ## Out of scope
 
 - Editing Welsh family names (`nameCy`), retiring/reinstating families, and category or organisation write endpoints (post-parity `EPC-026`).
-- Editor `ApiRoadmapRepository.addFamily`/`changeFamily` wiring and Admin Families E2E ([STY-134](../EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md)).
+- Editor `ApiRoadmapRepository.addFamily`/`changeFamily` wiring and Admin Families E2E ([STY-134](../../EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md)).
+
+## Delivery
+
+### Departures
+
+- **Test-first order** (agent): every scenario's test was written before the routes and
+  observed red (the module and routes missing; `CALL_SPECS` naming routes the app did not
+  have), but POST and PATCH were then built together rather than in two red-green slices.
+  Each condition's test was shown to discriminate by breaking the finished code: dropping
+  `"op"` or `familyId` from the hash, writing a change already made, conflicting on `base`
+  alone, unmapping `pk_families`, clearing `name_cy` and (after review) answering a replay
+  after the conflict check each turned named tests red.
+- **One unique-violation classifier** (agent, _Starting point_):
+  `services/unique_violations.answering_conflicts` refuses a unique violation by its
+  constraint through a table of codes (`ROADMAP_CONFLICTS`, `FAMILY_CONFLICTS`) and
+  re-raises any other, replacing `services/roadmaps.conflict_code`; its cases are tested
+  once, in `test_unique_violations.py`. The family table also maps
+  `uq_families_tenant_id_id` to `request.idempotency_conflict`: PostgreSQL checks
+  `pk_families` first today (no test reaches the tenant key), but the answer stays
+  uniform if that order changes.
+- **A `null` field in `PATCH` is an absent one** (agent, S2): `nameEn: null` or
+  `colour: null` is accepted as not given, as `POST /roadmaps` treats its optional ids, and
+  a body naming neither field answers `422` with `type = "change_empty"` at `loc = ["body"]`.
+- **D3's ADR amendment notes not written** (agent): the `'lists'` `request_hash` binding
+  its operation and path entity id (ADR-017) and a convergent no-op leaving no change set
+  (ADR-015, ADR-017) are raised with the owner as amendment notes to approve, not written
+  into the ADRs by this story; `delivery-notes.md` already carries the hashing rule.
+
+### Contract for dependents
+
+- `POST /api/v1/tenants/{tenantSlug}/families` (`lists:edit`, `Idempotency-Key`) takes
+  `CreateFamilyRequest` `{ id: UUID7, name: { en, cy? }, colour: "#rrggbb" }` and answers
+  `201` with `RoadmapFamilyResponse` (no `Location`), again on an exact replay while the
+  family is listed, `404` once it is retired; `409 family.name_taken` for a folded name any
+  of the tenant's families holds; `409 request.idempotency_conflict` for a key reused with
+  another request (any operation) or an id any tenant's family holds.
+- `PATCH /api/v1/tenants/{tenantSlug}/families/{familyId}` takes `ChangeFamilyRequest`
+  `{ nameEn?: { base, value }, colour?: { base, value } }` and answers `200` with
+  `RoadmapFamilyResponse`; `404 request.not_found` for an unknown, retired or other
+  tenant's family; `409 family.conflict` with
+  `params.conflicts: [{ field: "nameEn" | "colour", current }]`, in that field order;
+  `409 family.name_taken`. A change already made answers `200` and keeps no change set, so
+  its key is judged afresh on a retry (D3).
+- The editor's `api-error.ts` maps both new codes to non-retryable `unknown`;
+  `ApiRoadmapRepository.addFamily` and `changeFamily` stay stubbed for `STY-134`, which
+  reads `family.conflict`'s `params.conflicts` itself.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/integration/test_family_writes.py` (`test_an_admin_adds_a_family_in_a_signed_off_lists_change_set`: body, change set, hash with `"op"`, v2 snapshot, `added` summary; `test_an_exact_replay_writes_nothing_and_answers_the_family_as_it_is_now`; `test_a_replay_of_a_family_since_retired_answers_not_found`; `test_a_name_in_use_by_any_family_is_refused_and_nothing_is_kept`; `test_a_reused_key_or_id_is_refused_alike_and_nothing_is_kept`; `test_a_key_used_on_a_roadmap_is_refused`; `test_two_families_with_one_name_race_and_the_second_answers_name_taken`)                                                                                                                   |
+| S2       | `apps/api/tests/integration/test_family_writes.py` (`test_an_admin_renames_and_recolours_a_family_keeping_its_welsh_name`; `test_a_change_writes_only_the_fields_it_changes`; the replay, `test_a_key_replays_only_on_the_family_it_changed`, `test_a_change_to_a_family_not_listed_answers_not_found_and_keeps_nothing`, `test_a_change_from_a_stale_base_answers_each_field_s_current_value_only`, `test_a_change_already_made_answers_the_family_and_keeps_no_change_set`, `test_a_rename_to_a_name_in_use_is_refused_and_nothing_is_kept`, `test_two_changes_from_one_base_race_and_the_second_answers_a_conflict`)                                                                                 |
+| S1, S2   | `apps/api/tests/integration/test_unique_violations.py` (each table's constraints, a nameless violation, re-raising any other); `apps/api/tests/integration/test_family_writes.py` (`test_an_integrity_error_no_conflict_explains_answers_as_the_code_s_fault`)                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| S3       | `apps/api/tests/integration/test_family_writes.py` (`test_an_invalid_new_family_is_refused_without_echoing_it`, `test_an_invalid_change_is_refused_without_echoing_it`, `test_a_malformed_family_id_is_refused`, `test_a_missing_or_malformed_idempotency_key_is_refused`); `apps/api/tests/integration/test_authorisation.py` (`CALL_SPECS` entries for both routes through the matrix, same-origin, person-mismatch and cross-tenant sweeps; `test_another_tenant_s_family_is_neither_changed_nor_told_apart_by_its_id`); `apps/editor/src/infrastructure/roadmaps-api/api-error.test.ts` (`CODES` rows); `pnpm api:contract`, then `pnpm api:openapi:check` and `pnpm api-types:check` with no drift |

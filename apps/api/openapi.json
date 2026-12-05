@@ -33,6 +33,60 @@
         "title": "CategoriesResponse",
         "type": "object"
       },
+      "ChangeFamilyRequest": {
+        "additionalProperties": false,
+        "description": "A change to the English name, the colour or both; never the Welsh name (D2).",
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FamilyColourChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nameEn": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FamilyNameChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ChangeFamilyRequest",
+        "type": "object"
+      },
+      "CreateFamilyRequest": {
+        "additionalProperties": false,
+        "description": "A new family; its Welsh name is optional.",
+        "properties": {
+          "colour": {
+            "pattern": "^#[0-9a-f]{6}$",
+            "title": "Colour",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid7",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalisedTextRequest"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "colour"
+        ],
+        "title": "CreateFamilyRequest",
+        "type": "object"
+      },
       "CreateRoadmapRequest": {
         "additionalProperties": false,
         "description": "A new roadmap: its slug is derived from its short name here, never sent (D3).",
@@ -111,6 +165,8 @@
           "request.idempotency_conflict",
           "roadmap.short_name_taken",
           "roadmap.choice_not_listed",
+          "family.name_taken",
+          "family.conflict",
           "service.not_ready",
           "service.unavailable",
           "server.internal_error"
@@ -176,6 +232,52 @@
           "families"
         ],
         "title": "FamiliesResponse",
+        "type": "object"
+      },
+      "FamilyColourChange": {
+        "additionalProperties": false,
+        "description": "The colour the editor showed (`base`) and the one it becomes (`value`).",
+        "properties": {
+          "base": {
+            "pattern": "^#[0-9a-f]{6}$",
+            "title": "Base",
+            "type": "string"
+          },
+          "value": {
+            "pattern": "^#[0-9a-f]{6}$",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "FamilyColourChange",
+        "type": "object"
+      },
+      "FamilyNameChange": {
+        "additionalProperties": false,
+        "description": "The English name the editor showed (`base`) and the one it becomes (`value`).",
+        "properties": {
+          "base": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Base",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "FamilyNameChange",
         "type": "object"
       },
       "IdentityProvider": {
@@ -999,6 +1101,132 @@
           }
         },
         "summary": "List Families"
+      },
+      "post": {
+        "description": "Adds an active family, or answers the one an exact retry added (STY-132 S1).\n\nA replay answers the family as it is now, with `201` again and no `Location`.",
+        "operationId": "add_family_api_v1_tenants__tenantSlug__families_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFamilyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapFamilyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Family"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/families/{familyId}": {
+      "patch": {
+        "description": "Renames or recolours a listed family from the values the editor showed (STY-132 S2).\n\nA field someone else changed since then answers `family.conflict` with its current\nvalue; a change already made answers the family and writes nothing.",
+        "operationId": "change_family_api_v1_tenants__tenantSlug__families__familyId__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "familyId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Familyid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeFamilyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapFamilyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Family"
       }
     },
     "/api/v1/tenants/{tenantSlug}/organisations": {

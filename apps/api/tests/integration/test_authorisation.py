@@ -59,6 +59,9 @@ from tools.seed.factories import (
 )
 
 SESSION_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000aa")
+# Tenant A's one family, which the matrix changes (STY-132).
+FAMILY_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000fa")
+FAMILY_A_COLOUR: Final = "#12a3c9"
 
 # Shared probe-table SQL, raw since the harness's probe table has no model (PROBE_TABLE is a
 # test harness constant, never user input).
@@ -67,10 +70,12 @@ PROBE_INSERT: Final = text(
 )
 PROBE_SELECT: Final = text(f"SELECT tenant_id FROM {PROBE_TABLE}")  # noqa: S608 - harness constant
 # The rows a tenant write leaves, counted raw in one read since the probe table, counted
-# beside the change sets and roadmaps, has no model.
+# beside the change sets, roadmaps and families, has no model.
 WRITE_COUNTS_SQL: Final = (
     f"SELECT (SELECT count(*) FROM {PROBE_TABLE}),"  # noqa: S608 - harness constant
-    " (SELECT count(*) FROM public.change_sets), (SELECT count(*) FROM public.roadmaps)"
+    " (SELECT count(*) FROM public.change_sets), (SELECT count(*) FROM public.roadmaps),"
+    " (SELECT count(*) FROM public.families),"
+    " (SELECT max(updated_at) FROM public.families)"
 ).encode()
 PROBE_CTE_INSERT: Final = text(
     f"WITH inserted AS (INSERT INTO {PROBE_TABLE} (tenant_id)"  # noqa: S608 - harness constant
@@ -175,6 +180,9 @@ def authz_data(
                 (multi_ab, ShippedRoleKey.VIEWER),
             ):
                 seeding.membership(session, tenant_b_id, person_id, roles_b[role_key])
+
+        with seeding.lists_change_set(session, tenant_a_id, "lists-a"):
+            seeding.family(session, tenant_a_id, "Family A", family_id=FAMILY_A_ID)
 
         session.commit()
 
@@ -351,6 +359,19 @@ def _new_roadmap() -> tuple[dict[str, Any], dict[str, str]]:
     return body, {"Idempotency-Key": str(uuid.uuid4())}
 
 
+def _new_family() -> tuple[dict[str, Any], dict[str, str]]:
+    family_id = uuid.uuid7()
+    body = {"id": str(family_id), "name": {"en": f"Matrix {family_id.hex}"}, "colour": "#00a3e0"}
+    return body, {"Idempotency-Key": str(uuid.uuid4())}
+
+
+def _family_change() -> tuple[dict[str, Any], dict[str, str]]:
+    # From the seeded colour to one fixed value, so a second admitted change is one
+    # already made, answering 200 again.
+    body = {"colour": {"base": FAMILY_A_COLOUR, "value": "#000000"}}
+    return body, {"Idempotency-Key": str(uuid.uuid4())}
+
+
 CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
     ("GET", "/health"): CallSpec(RoutePolicy(PolicyKind.PUBLIC), lambda _slug: "/health"),
     ("GET", "/ready"): CallSpec(RoutePolicy(PolicyKind.PUBLIC), lambda _slug: "/ready"),
@@ -386,6 +407,17 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
     ("GET", "/api/v1/tenants/{tenantSlug}/families"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
         lambda slug: f"/api/v1/tenants/{slug}/families",
+    ),
+    ("POST", "/api/v1/tenants/{tenantSlug}/families"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.LISTS_EDIT),
+        lambda slug: f"/api/v1/tenants/{slug}/families",
+        success_status=201,
+        new_request=_new_family,
+    ),
+    ("PATCH", "/api/v1/tenants/{tenantSlug}/families/{familyId}"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.LISTS_EDIT),
+        lambda slug: f"/api/v1/tenants/{slug}/families/{FAMILY_A_ID}",
+        new_request=_family_change,
     ),
     ("GET", "/api/v1/tenants/{tenantSlug}/categories"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
@@ -844,6 +876,32 @@ def test_cross_tenant_sweep_returns_404_and_changes_nothing(
 
     after_count = worker_admin.execute(WRITE_COUNTS_SQL).fetchone()
     assert after_count == before_count
+
+
+def test_another_tenant_s_family_is_neither_changed_nor_told_apart_by_its_id(
+    authz_app: FastAPI, authz_data: AuthzFixture, worker_admin: psycopg.Connection
+) -> None:
+    """STY-132 S3: Tenant B's admin names Tenant A's family in Tenant B's own routes."""
+    before_count = worker_admin.execute(WRITE_COUNTS_SQL).fetchone()
+    families = f"/api/v1/tenants/{authz_data.tenant_b_slug}/families"
+    headers = _headers_for("POST", authz_data.admin_b)
+
+    _set_principal(authz_app, authz_data.admin_b)
+    with TestClient(authz_app) as client:
+        change_body, change_headers = _family_change()
+        changed = client.patch(
+            f"{families}/{FAMILY_A_ID}", headers=headers | change_headers, json=change_body
+        )
+        new_headers = _new_family()[1]
+        added = client.post(
+            families,
+            headers=headers | new_headers,
+            json={"id": str(FAMILY_A_ID), "name": {"en": "Family B"}, "colour": "#00a3e0"},
+        )
+
+    assert (changed.status_code, changed.json()["code"]) == (404, "request.not_found")
+    assert (added.status_code, added.json()["code"]) == (409, "request.idempotency_conflict")
+    assert worker_admin.execute(WRITE_COUNTS_SQL).fetchone() == before_count
 
 
 # ---------------------------------------------------------------------------

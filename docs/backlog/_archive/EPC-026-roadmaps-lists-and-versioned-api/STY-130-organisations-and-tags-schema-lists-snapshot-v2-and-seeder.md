@@ -83,7 +83,7 @@ API database migration, ORM models (`Organisation`, `Tag`, plus `char_length` bo
 
 ## Out of scope
 
-- HTTP list routes: `GET /organisations` ([STY-131](STY-131-tenant-organisations-read-api.md)), `POST`/`PATCH /families` ([STY-132](../../EPC-026-roadmaps-lists-and-versioned-api/STY-132-tenant-family-create-and-update-api.md)) and `POST /tags` ([STY-144](../../EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md)).
+- HTTP list routes: `GET /organisations` ([STY-131](STY-131-tenant-organisations-read-api.md)), `POST`/`PATCH /families` ([STY-132](STY-132-tenant-family-create-and-update-api.md)) and `POST /tags` ([STY-144](../../EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md)).
 - Bounding pre-existing non-list `text` columns in PostgreSQL ([CHO-076](../../chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)).
 - Any public-site `?org=` URL slug column on `organisations` (left to `EPC-028` when the public read API lands).
 

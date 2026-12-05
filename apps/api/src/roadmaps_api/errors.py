@@ -47,6 +47,8 @@ class ErrorCode(StrEnum):
     IDEMPOTENCY_CONFLICT = "request.idempotency_conflict"
     ROADMAP_SHORT_NAME_TAKEN = "roadmap.short_name_taken"
     ROADMAP_CHOICE_NOT_LISTED = "roadmap.choice_not_listed"
+    FAMILY_NAME_TAKEN = "family.name_taken"
+    FAMILY_CONFLICT = "family.conflict"
     SERVICE_NOT_READY = "service.not_ready"
     SERVICE_UNAVAILABLE = "service.unavailable"
     INTERNAL_ERROR = "server.internal_error"
@@ -99,6 +101,14 @@ _ERRORS: Final[dict[ErrorCode, tuple[HTTPStatus, str]]] = {
     ErrorCode.ROADMAP_CHOICE_NOT_LISTED: (
         HTTPStatus.CONFLICT,
         "A chosen family or category is no longer listed.",
+    ),
+    ErrorCode.FAMILY_NAME_TAKEN: (
+        HTTPStatus.CONFLICT,
+        "This family name is already in use.",
+    ),
+    ErrorCode.FAMILY_CONFLICT: (
+        HTTPStatus.CONFLICT,
+        "This family was changed by someone else.",
     ),
     ErrorCode.SERVICE_NOT_READY: (
         HTTPStatus.SERVICE_UNAVAILABLE,

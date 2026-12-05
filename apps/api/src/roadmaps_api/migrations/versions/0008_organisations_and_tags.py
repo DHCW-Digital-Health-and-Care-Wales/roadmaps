@@ -183,25 +183,18 @@ def _secure_new_lists() -> None:
 
 def _attach_lists_triggers() -> None:
     """The lists guard (01) and summary (02), AFTER, as on `families` (STY-115)."""
-    # The owner attaching a trigger needs EXECUTE on its function, which only the
-    # definer, its owner, holds: lent for the attachment alone.
-    with ddl.as_role(HISTORY_DEFINER):
-        for routine in LISTS_TRIGGER_ROUTINES:
-            op.execute(f"GRANT EXECUTE ON FUNCTION {routine} TO roadmaps_owner")
-    for table in NEW_LIST_TABLES:
-        op.execute(
-            f"CREATE TRIGGER trg_{table}_01_lists_guard"
-            f" AFTER INSERT OR UPDATE OR DELETE ON public.{table}"
-            " FOR EACH ROW EXECUTE FUNCTION public.guard_lists_working_write()"
-        )
-        op.execute(
-            f"CREATE TRIGGER trg_{table}_02_lists_summary"
-            f" AFTER INSERT OR UPDATE OR DELETE ON public.{table}"
-            " FOR EACH ROW EXECUTE FUNCTION public.record_lists_change_summary()"
-        )
-    with ddl.as_role(HISTORY_DEFINER):
-        for routine in LISTS_TRIGGER_ROUTINES:
-            op.execute(f"REVOKE EXECUTE ON FUNCTION {routine} FROM roadmaps_owner")
+    with ddl.lent_execute(HISTORY_DEFINER, *LISTS_TRIGGER_ROUTINES):
+        for table in NEW_LIST_TABLES:
+            op.execute(
+                f"CREATE TRIGGER trg_{table}_01_lists_guard"
+                f" AFTER INSERT OR UPDATE OR DELETE ON public.{table}"
+                " FOR EACH ROW EXECUTE FUNCTION public.guard_lists_working_write()"
+            )
+            op.execute(
+                f"CREATE TRIGGER trg_{table}_02_lists_summary"
+                f" AFTER INSERT OR UPDATE OR DELETE ON public.{table}"
+                " FOR EACH ROW EXECUTE FUNCTION public.record_lists_change_summary()"
+            )
 
 
 def upgrade() -> None:

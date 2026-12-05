@@ -101,10 +101,17 @@ API database migration, ORM models (`Organisation`, `Tag`, plus `char_length` bo
   separator checks `name_en_format` and `name_cy_format`.
 - **The guard's recogniser is a test helper** (agent, S2): `apps/api/tests/text_bounds.py`
   reads `pg_get_constraintdef`'s text, tested alone in `tests/test_text_bounds.py`; the
-  catalog test runs it over every `public` `text` column. It also refuses a `NOT VALID`
-  constraint, a pattern alternating outside a group and an escaped end anchor, and the
-  allow-list must match the unbounded columns both ways, so a column `CHO-076` bounds
-  leaves the list in the same change.
+  catalog test runs it over every `public` `text` column and `varchar` of no length, and
+  fails on any text array column. It also refuses a `NOT VALID` constraint, a pattern
+  alternating outside a group and an escaped end anchor, and, after review, fails closed
+  on pattern syntax it would lex differently from PostgreSQL (an escape inside a bracket,
+  a collating or equivalence element, a `(?` other than `(?:`). The allow-list must match
+  the unbounded columns both ways, so a column `CHO-076` bounds leaves the list in the
+  same change.
+- **Review** (agent): round 1 moved the owner's temporary `EXECUTE` lend for trigger
+  attachment into `ddl.lent_execute`, used by `0008`. Declined: the seed test's
+  snapshot-shape asserts beside `test_snapshots.py`'s (each holds its own scenario), and
+  moving `_upgrade_to` from `test_snapshots.py` to the harness (one user).
 - **One tag list for both tenants** (agent, S4, D4): `dhcw` and `cwm-aur` hold the same
   five tags (`Accessibility`, `Patient safety`, `Welsh language`, `Cyber security`,
   `Data sharing`, with Welsh names), as they hold the same six categories. Each tenant's
@@ -113,7 +120,7 @@ API database migration, ORM models (`Organisation`, `Tag`, plus `char_length` bo
   editor's `built-in-organisations.ts`, and the seed test reads the editor file and fails
   when the two differ.
 - **Threat model** (agent): TM-56, the definer's read grants and the trigger list name
-  `organisations` and `tags`.
+  `organisations` and `tags`; TM-55 and TM-56 cite `0007` and `0008` among their proofs.
 - **ADR-017 note** (agent): the all-`text`-columns-bounded convention is raised with the
   owner as an `ADR-017` _Schema conventions_ amendment; this story's schema, guard and
   seeder do not depend on the answer.
@@ -143,7 +150,7 @@ API database migration, ORM models (`Organisation`, `Tag`, plus `char_length` bo
 
 | Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `apps/api/tests/integration/test_lists_change_sets.py` (`test_list_tables_hold_only_the_story_s_columns`, `test_names_stay_reserved_within_a_tenant_across_retired_rows`, `test_list_text_is_bounded_and_a_tag_holds_no_separator`); `test_migrations.py` (`test_the_models_match_the_migrations`, `test_alembic_s_command_line_drafts_from_the_pyproject_configuration`)                                                                                  |
+| S1       | `apps/api/tests/integration/test_lists_change_sets.py` (`test_list_tables_hold_only_the_story_s_columns`, `test_names_stay_reserved_within_a_tenant_across_retired_rows`, `test_list_text_is_bounded_and_non_blank_and_a_tag_holds_no_separator`); `test_migrations.py` (`test_the_models_match_the_migrations`, `test_alembic_s_command_line_drafts_from_the_pyproject_configuration`)                                                                    |
 | S2       | `test_schema_and_privileges.py` (`test_every_table_except_alembic_version_has_forced_rls_and_a_policy`, `test_exact_privileges_and_definer_bounds_after_migration`, `test_every_text_column_is_bounded_but_the_legacy_ones`); `apps/api/tests/test_text_bounds.py`; `test_lists_change_sets.py` (`test_rls_isolates_tenants_and_the_app_cannot_delete_or_rekey_entries`)                                                                                   |
 | S3       | `test_lists_change_sets.py` (`test_open_write_sign_off_records_revision_change_set_and_allow_listed_summaries`, `test_guard_refuses_writes_outside_an_open_lists_change_set_of_the_tenant`, `test_a_delete_in_a_lists_change_set_records_a_removed_summary`); `test_snapshots.py` (`test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired`, `test_version_1_lists_snapshots_stay_as_stored_beside_version_2`); `test_plpgsql_check.py` |
 | S4       | `test_seed.py` (`test_seed_writes_each_tenant_s_bilingual_lists_in_one_signed_off_lists_change_set`, `test_repeated_runs_are_deterministic_and_alternate_seed_varies_generated_data`, `test_factories_make_custom_roles_ended_memberships_extra_identities_and_invitation_states`, `test_seeded_rows_satisfy_app_rls_isolation`)                                                                                                                           |

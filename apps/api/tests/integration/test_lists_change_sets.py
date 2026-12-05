@@ -739,7 +739,7 @@ def _insert_list_row(
     )
 
 
-def test_list_text_is_bounded_and_a_tag_holds_no_separator(
+def test_list_text_is_bounded_and_non_blank_and_a_tag_holds_no_separator(
     lists_env: ListsFixture, worker_admin: psycopg.Connection
 ) -> None:
     # Raw SQL, each insert the subject, on transactions the test rolls back. Counted in

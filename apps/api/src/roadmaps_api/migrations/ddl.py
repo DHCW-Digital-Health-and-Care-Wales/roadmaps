@@ -80,6 +80,23 @@ def as_role(role: str) -> Generator[None]:
 
 
 @contextmanager
+def lent_execute(definer: str, *routines: str) -> Generator[None]:
+    """Lends the owner `EXECUTE` on the definer's routines for the block alone.
+
+    The owner attaching a trigger needs `EXECUTE` on its function, which only the
+    definer, its owner, holds; the definer takes it back before the block's migration
+    commits.
+    """
+    with as_role(definer):
+        for routine in routines:
+            op.execute(f"GRANT EXECUTE ON FUNCTION {routine} TO {OWNER_ROLE}")
+    yield
+    with as_role(definer):
+        for routine in routines:
+            op.execute(f"REVOKE EXECUTE ON FUNCTION {routine} FROM {OWNER_ROLE}")
+
+
+@contextmanager
 def as_definer(definer: str) -> Generator[None]:
     """Runs the block as the definer role, holding `CREATE` on `public` only meanwhile.
 

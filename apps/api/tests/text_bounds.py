@@ -10,16 +10,29 @@ bounded when a top-level `AND` conjunct of the expression, optionally inside
   alternation outside a group, so `slug_format`'s `^[a-z0-9]+(?:-[a-z0-9]+)*$` bounds
   nothing.
 
-Anything else, a negated match included, bounds nothing.
+Anything else bounds nothing: a negated match, a `NOT VALID` constraint, and any pattern
+this reader would lex differently from PostgreSQL's advanced expressions (an escape inside
+a bracket, a collating or equivalence element, a `(?` other than `(?:`), so it fails
+closed.
 """
 
 import re
 from typing import Final
 
-# A NOT VALID constraint, unchecked against existing rows, bounds nothing.
+# Ending at its closing parenthesis, so a `NOT VALID` constraint does not match.
 _CHECK: Final = re.compile(r"^CHECK \((?P<expression>.*)\)$", re.DOTALL)
 _LITERAL: Final = r"'(?:[^']|'')*'"
 _UNBOUNDED_INTERVAL: Final = re.compile(r"\{\d*,\}")
+_UNREAD_SYNTAX: Final = re.compile(r"\(\?(?!:)|\[[.=]")
+
+
+def _after_literal(expression: str, opening: int) -> int:
+    """The index of the quote closing the string literal opening at `opening`."""
+    index = expression.index("'", opening + 1)
+    # A doubled quote stays inside the literal.
+    while expression.startswith("''", index):
+        index = expression.index("'", index + 2)
+    return index
 
 
 def _strip_parentheses(expression: str) -> str:
@@ -37,10 +50,7 @@ def _closing(expression: str, opening: int) -> int:
     while index < len(expression):
         char = expression[index]
         if char == "'":
-            index = expression.index("'", index + 1)
-            # A doubled quote stays inside the literal.
-            while expression.startswith("''", index):
-                index = expression.index("'", index + 2)
+            index = _after_literal(expression, index)
         elif char == "(":
             depth += 1
         elif char == ")":
@@ -60,9 +70,7 @@ def _split_top_level(expression: str, operator: str) -> list[str]:
     while index < len(expression):
         char = expression[index]
         if char == "'":
-            index = expression.index("'", index + 1)
-            while expression.startswith("''", index):
-                index = expression.index("'", index + 2)
+            index = _after_literal(expression, index)
         elif char == "(":
             depth += 1
         elif char == ")":
@@ -85,10 +93,11 @@ def _conjuncts(expression: str) -> list[str]:
     return [conjunct for part in parts for conjunct in _conjuncts(part)]
 
 
-def _after_bracket(pattern: str, index: int) -> int:
-    """The index after the bracket expression opening at `index`.
+def _after_bracket(pattern: str, index: int) -> int | None:
+    """The index after the bracket expression opening at `index`, or None on an escape.
 
-    Its characters are literal, a leading `]` and any `[:class:]` inside it included.
+    This reader does not lex an escape inside a bracket. Its other characters are literal,
+    a leading `]` and any `[:class:]` inside it included.
     """
     index += 1
     if pattern.startswith("^", index):
@@ -96,6 +105,8 @@ def _after_bracket(pattern: str, index: int) -> int:
     if pattern.startswith("]", index):
         index += 1
     while index < len(pattern) and pattern[index] != "]":
+        if pattern[index] == "\\":
+            return None
         if pattern.startswith("[:", index):
             index = pattern.index(":]", index + 2) + 1
         index += 1
@@ -104,7 +115,8 @@ def _after_bracket(pattern: str, index: int) -> int:
 
 def _bounded_pattern(pattern: str) -> bool:
     """An anchored pattern whose every quantifier has an upper bound."""
-    if not (pattern.startswith("^") and pattern.endswith("$") and not pattern.endswith("\\$")):
+    anchored = pattern.startswith("^") and pattern.endswith("$") and not pattern.endswith("\\$")
+    if not anchored or _UNREAD_SYNTAX.search(pattern):
         return False
     outside_brackets: list[str] = []
     depth = 0
@@ -115,7 +127,10 @@ def _bounded_pattern(pattern: str) -> bool:
             index += 2
             continue
         if char == "[":
-            index = _after_bracket(pattern, index)
+            after = _after_bracket(pattern, index)
+            if after is None:
+                return False
+            index = after
             continue
         depth += {"(": 1, ")": -1}.get(char, 0)
         if char == "|" and depth == 0:
@@ -135,10 +150,8 @@ def _bounds(column: str, conjunct: str) -> bool:
         return False
     name = re.escape(column)
     values = rf"{_LITERAL}::text(?:, {_LITERAL}::text)*"
-    if (
-        re.fullmatch(rf"(?:char_length|length)\({name}\) <= \d+", conjunct)
-        or re.fullmatch(rf"{name} = ANY \(ARRAY\[{values}\]\)", conjunct)
-        or re.fullmatch(rf"{name} IN \({_LITERAL}(?:, {_LITERAL})*\)", conjunct)
+    if re.fullmatch(rf"(?:char_length|length)\({name}\) <= \d+", conjunct) or re.fullmatch(
+        rf"{name} = ANY \(ARRAY\[{values}\]\)", conjunct
     ):
         return True
     match = re.fullmatch(rf"{name} ~\*? (?P<pattern>{_LITERAL})::text", conjunct)

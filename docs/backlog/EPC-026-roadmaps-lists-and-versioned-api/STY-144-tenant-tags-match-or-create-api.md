@@ -1,7 +1,7 @@
 # STY-144: Tenant tags match-or-create API
 
 - **Status**: Placeholder — Sheets-mode parity split agreed with owner (2026-12-05);
-  promoted to `Needs grilling` once `STY-130` lands
+  `STY-130` is done, so it is ready for the owner to promote to `Needs grilling`
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)

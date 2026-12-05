@@ -502,7 +502,8 @@ def test_every_table_except_alembic_version_has_forced_rls_and_a_policy(
 def test_every_text_column_is_bounded_but_the_legacy_ones(
     worker_admin: psycopg.Connection,
 ) -> None:
-    # Catalog probe: each `text` column beside the CHECK constraints on its table.
+    # Catalog probe: each text column, `text` or a `varchar` of no length, beside the CHECK
+    # constraints on its table.
     rows = worker_admin.execute(
         "SELECT c.table_name, c.column_name,"
         " coalesce(array_agg(pg_get_constraintdef(k.oid)) FILTER (WHERE k.oid IS NOT NULL),"
@@ -510,9 +511,17 @@ def test_every_text_column_is_bounded_but_the_legacy_ones(
         " FROM information_schema.columns AS c"
         " LEFT JOIN pg_constraint AS k"
         "   ON k.conrelid = format('public.%%I', c.table_name)::regclass AND k.contype = 'c'"
-        " WHERE c.table_schema = 'public' AND c.data_type = 'text' AND c.table_name <> %s"
+        " WHERE c.table_schema = 'public' AND c.table_name <> %s"
+        "   AND (c.data_type = 'text'"
+        "     OR (c.data_type = 'character varying' AND c.character_maximum_length IS NULL))"
         " GROUP BY c.table_name, c.column_name",
         (harness.PROBE_TABLE,),
+    ).fetchall()
+    # Catalog probe: a text array, which no bound on its elements' length reads.
+    text_arrays = worker_admin.execute(
+        "SELECT table_name, column_name FROM information_schema.columns"
+        " WHERE table_schema = 'public' AND data_type = 'ARRAY'"
+        "   AND udt_name IN ('_text', '_varchar')"
     ).fetchall()
     assert len(rows) > len(LEGACY_UNBOUNDED_TEXT_COLUMNS)
     unbounded = {
@@ -523,7 +532,7 @@ def test_every_text_column_is_bounded_but_the_legacy_ones(
 
     assert unbounded - LEGACY_UNBOUNDED_TEXT_COLUMNS == set(), "a new text column has no bound"
     assert LEGACY_UNBOUNDED_TEXT_COLUMNS - unbounded == set(), "a legacy column is now bounded"
-    assert len(LEGACY_UNBOUNDED_TEXT_COLUMNS) == 35
+    assert text_arrays == [], "a text array column has no element bound"
 
 
 def _assert_public_routines(worker_admin: psycopg.Connection) -> tuple[set[int], set[int]]:

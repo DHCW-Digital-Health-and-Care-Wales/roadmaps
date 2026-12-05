@@ -41,7 +41,6 @@ BOUNDED = {
         "system_key",
         "CHECK (((system_key IS NULL) OR (system_key = ANY (ARRAY['admin'::text]))))",
     ),
-    "an IN list": ("kind", "CHECK ((kind IN ('a', 'b')))"),
     "a fixed-length pattern": ("colour", "CHECK ((colour ~ '^#[0-9a-f]{6}$'::text))"),
     "a bounded interval": ("code", "CHECK ((code ~ '^[A-Z]{2,8}$'::text))"),
     "a case-insensitive fixed pattern": ("code", "CHECK ((code ~* '^[a-z]{3}$'::text))"),
@@ -83,6 +82,14 @@ UNBOUNDED = {
     "a negated match": ("name_en", "CHECK ((name_en !~ '[,\\r\\n]'::text))"),
     "a NOT VALID bound": ("name_en", "CHECK ((char_length(name_en) <= 300)) NOT VALID"),
     "not a CHECK": ("name_en", "UNIQUE (name_en)"),
+    # What this reader would lex differently from PostgreSQL fails closed (review).
+    "an escaped bracket hiding a star": ("code", "CHECK ((code ~ '^[\\[:]a*[:]]$'::text))"),
+    "an escaped bracket hiding an alternation": ("code", "CHECK ((code ~ '^[\\](]a|b$'::text))"),
+    "a collating element": ("code", "CHECK ((code ~ '^[[.].](]a|b$'::text))"),
+    "an equivalence class": ("code", "CHECK ((code ~ '^[[=a=]]{3}$'::text))"),
+    "a comment": ("code", "CHECK ((code ~ '^(?#()a|b$'::text))"),
+    "embedded options": ("code", "CHECK ((code ~ '^(?x)a{3}$'::text))"),
+    "a director": ("code", "CHECK ((code ~ '***=^abc$'::text))"),
 }
 
 

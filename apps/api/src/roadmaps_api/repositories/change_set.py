@@ -110,7 +110,7 @@ class AccessChangeSetRepository(TenantScopeChangeSetRepository):
 
 
 class ListsChangeSetRepository(TenantScopeChangeSetRepository):
-    """The tenant's lists: families and categories (STY-115)."""
+    """The tenant's lists: families, categories, organisations and tags (STY-115, STY-130)."""
 
     scope = "lists"
 

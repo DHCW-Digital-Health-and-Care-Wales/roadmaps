@@ -4,7 +4,7 @@
   NHS Wales organisations on `/$tenantSlug/families`, and Admins (`lists:edit`) add,
   rename and recolour families while Product Leads and Viewers see the page read-only.
 - **Status**: Active — grilled with owner (2026-12-05); epic-order bypass accepted;
-  `STY-130`–`STY-134` and `CHO-076` are `Proposed`
+  `STY-130` is Done; `STY-131`–`STY-134` and `CHO-076` are `Proposed`
 - **Spans**: [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Binding ADRs**:

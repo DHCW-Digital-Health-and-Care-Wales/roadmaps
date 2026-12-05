@@ -1,12 +1,15 @@
 import {
   zAuthProvidersResponse,
   zCategoriesResponse,
+  zChangeFamilyRequest,
+  zCreateFamilyRequest,
   zCreateRoadmapRequest,
   zErrorResponse,
   zExtendSessionResponse,
   zFamiliesResponse,
   zMeResponse,
   zOrganisationsResponse,
+  zRoadmapFamilyResponse,
   zRoadmapResponse,
   zRoadmapsResponse,
   zSignInStartRequest,
@@ -74,6 +77,34 @@ export const GARETH: FakePerson = {
   personId: "0d9b2c11-5f3e-4a7d-8b21-7e6f5a4c3b20",
   displayName: "Gareth Davies",
   email: "gareth.davies@example.test",
+}
+
+/** An Admin of DHCW, whose role may change its lists (ADR-019). */
+export const SIAN: FakePerson = {
+  personId: "3b2a1c00-1111-4222-8333-444455556666",
+  displayName: "Siân Pritchard",
+  email: "sian.pritchard@example.test",
+  memberships: [
+    {
+      ...DHCW_MEMBERSHIP,
+      role: {
+        id: "a1b2c3d4-0000-4000-8000-000000000009",
+        name: "Admin",
+        systemKey: "admin",
+      },
+      // The shipped Admin role's (ADR-019 _The catalogue and the shipped roles_).
+      permissions: [
+        "roadmaps:create",
+        "roadmaps:edit",
+        "roadmaps:edit-any",
+        "roadmaps:publish",
+        "tags:edit",
+        "lists:edit",
+        "members:manage",
+        "assignments:manage",
+      ],
+    },
+  ],
 }
 
 const PERSON_HEADER = "x-roadmaps-person-id"
@@ -350,6 +381,18 @@ export class FakeApi {
           return zSignOutResponse.parse({ status: "ok" })
         })
       default: {
+        const familyCall = /^PATCH \/tenants\/([^/]+)\/families\/([^/]+)$/.exec(
+          call,
+        )
+        if (familyCall) {
+          const [, slug = "", familyId = ""] = familyCall
+          return this.changeFamily(
+            route,
+            request,
+            decodeURIComponent(slug),
+            decodeURIComponent(familyId),
+          )
+        }
         const tenantCall =
           /^(GET|POST) \/tenants\/([^/]+)\/(roadmaps|families|categories|organisations)$/.exec(
             call,
@@ -382,6 +425,9 @@ export class FakeApi {
         }
         if (method === "POST" && list === "roadmaps") {
           return this.createRoadmap(route, request, tenantSlug)
+        }
+        if (method === "POST" && list === "families") {
+          return this.addFamily(route, request, tenantSlug)
         }
         this.violations.push(`${call}: not a route this suite fakes`)
         return refuse(route, 404, "request.not_found")
@@ -500,6 +546,142 @@ export class FakeApi {
     )
     this.roadmaps.set(tenantSlug, [...roadmaps, created])
     return route.fulfill({ status: 201, json: created })
+  }
+
+  /**
+   * A new family (STY-132), to a member whose role holds `lists:edit`: a body and an
+   * `Idempotency-Key` the contract allows, as the signed-in person, under a new UUIDv7
+   * id. Its name in use, as the API folds names (trimmed, in any case), is
+   * `family.name_taken`; otherwise it joins the tenant's families.
+   */
+  private async addFamily(
+    route: Route,
+    request: Request,
+    tenantSlug: string,
+  ): Promise<void> {
+    if (!(await this.mayEditLists(route, request, tenantSlug))) return
+    const body = zCreateFamilyRequest.safeParse(request.postDataJSON())
+    if (!body.success || !(await this.keyed(request))) {
+      this.violations.push(`family body ${String(request.postData())}`)
+      return refuse(route, 422, "request.invalid")
+    }
+    const { id, name, colour } = body.data
+    if (!UUID7.test(id)) {
+      this.violations.push(`a family id that is no UUIDv7: ${id}`)
+      return refuse(route, 422, "request.invalid")
+    }
+    const families = this.families.get(tenantSlug) ?? []
+    if (families.some((family) => family.id === id)) {
+      return refuse(route, 409, "request.idempotency_conflict")
+    }
+    if (families.some((family) => sameName(family.name.en, name.en))) {
+      return refuse(route, 409, "family.name_taken")
+    }
+    const added = zRoadmapFamilyResponse.parse({
+      id,
+      name: { en: name.en, cy: name.cy ?? null },
+      colour,
+    })
+    this.families.set(tenantSlug, byName([...families, added]))
+    return route.fulfill({ status: 201, json: added })
+  }
+
+  /**
+   * A family's new English name or colour (STY-132), to a member whose role holds
+   * `lists:edit`, changing at least one field from its base. A family not listed is
+   * `request.not_found`; a field changed since its base to another value is
+   * `family.conflict`, naming its value now; a name in use by another family is
+   * `family.name_taken`. Its roadmaps follow it.
+   */
+  private async changeFamily(
+    route: Route,
+    request: Request,
+    tenantSlug: string,
+    familyId: string,
+  ): Promise<void> {
+    if (!(await this.mayEditLists(route, request, tenantSlug))) return
+    const body = zChangeFamilyRequest.safeParse(request.postDataJSON())
+    // The API's own check, which the contract can't state: a field at least.
+    if (
+      !body.success ||
+      (!body.data.nameEn && !body.data.colour) ||
+      !(await this.keyed(request))
+    ) {
+      this.violations.push(`family change ${String(request.postData())}`)
+      return refuse(route, 422, "request.invalid")
+    }
+    const families = this.families.get(tenantSlug) ?? []
+    const family = families.find(({ id }) => id === familyId)
+    if (!family) return refuse(route, 404, "request.not_found")
+    const { nameEn, colour } = body.data
+    const conflicts = [
+      ...(nameEn && ![nameEn.base, nameEn.value].includes(family.name.en)
+        ? [{ field: "nameEn", current: family.name.en }]
+        : []),
+      ...(colour && ![colour.base, colour.value].includes(family.colour)
+        ? [{ field: "colour", current: family.colour }]
+        : []),
+    ]
+    if (conflicts.length > 0) {
+      return refuse(route, 409, "family.conflict", { conflicts })
+    }
+    if (
+      nameEn &&
+      families.some(
+        ({ id, name }) => id !== familyId && sameName(name.en, nameEn.value),
+      )
+    ) {
+      return refuse(route, 409, "family.name_taken")
+    }
+    const changed = zRoadmapFamilyResponse.parse({
+      ...family,
+      name: { ...family.name, en: nameEn?.value ?? family.name.en },
+      colour: colour?.value ?? family.colour,
+    })
+    this.families.set(
+      tenantSlug,
+      byName(families.map((each) => (each.id === familyId ? changed : each))),
+    )
+    this.roadmaps.set(
+      tenantSlug,
+      (this.roadmaps.get(tenantSlug) ?? []).map((roadmap) =>
+        roadmap.family?.id === familyId
+          ? { ...roadmap, family: changed }
+          : roadmap,
+      ),
+    )
+    return route.fulfill({ json: changed })
+  }
+
+  /**
+   * Whether a lists write may go on, in the API's order: the session and person, the
+   * tenant, then the role's `lists:edit`. Refused, and `false`, otherwise.
+   */
+  private async mayEditLists(
+    route: Route,
+    request: Request,
+    tenantSlug: string,
+  ): Promise<boolean> {
+    if (!(await this.assertsSignedInPerson(route, request))) return false
+    const membership = this.signedIn
+      ? this.membershipOf(this.signedIn, tenantSlug)
+      : undefined
+    if (!membership) {
+      this.violations.push(`lists changed in a tenant not held: ${tenantSlug}`)
+      await refuse(route, 404, "request.not_found")
+      return false
+    }
+    if (!membership.permissions.includes("lists:edit")) {
+      await refuse(route, 403, "authz.forbidden")
+      return false
+    }
+    return true
+  }
+
+  /** Whether a write carries an `Idempotency-Key` that is a UUID. */
+  private async keyed(request: Request): Promise<boolean> {
+    const key = await request.headerValue("idempotency-key")
+    return key !== null && UUID.test(key)
   }
 
   private membershipOf(person: FakePerson, tenantSlug: string) {
@@ -621,6 +803,18 @@ function slugOf(shortName: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
+}
+
+/** Whether two family names are one, as the API folds them: trimmed, in any case. */
+function sameName(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase()
+}
+
+/** Families as the API lists them: by English name (STY-128). */
+function byName(
+  families: FamiliesResponse["families"],
+): FamiliesResponse["families"] {
+  return [...families].sort((a, b) => a.name.en.localeCompare(b.name.en))
 }
 
 function redirect(route: Route, location: string): Promise<void> {

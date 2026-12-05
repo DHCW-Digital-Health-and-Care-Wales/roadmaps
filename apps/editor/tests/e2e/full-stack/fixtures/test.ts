@@ -28,6 +28,9 @@ export const CARYS: SeededPerson = { displayName: "Carys Lewis" }
 /** The seeded Viewer in DHCW, whose role may not create roadmaps. */
 export const HUW: SeededPerson = { displayName: "Huw Thomas" }
 
+/** The seeded Admin in Cwm Aur, whose role may change its lists. */
+export const IWAN: SeededPerson = { displayName: "Iwan Roberts" }
+
 /**
  * Whether the suite runs against the production image (`FULL_STACK_IMAGE`), whose
  * Content Security Policy `vite preview` does not serve.

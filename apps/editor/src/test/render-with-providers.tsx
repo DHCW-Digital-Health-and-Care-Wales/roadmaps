@@ -37,6 +37,7 @@ import {
   type HeldState,
 } from "@/features/roadmaps/editing/held-state"
 import type { RoadmapRepositoryFor } from "@/features/roadmaps/roadmap-repository-context"
+import { RoadmapScopeContext } from "@/features/roadmaps/roadmap-scope"
 import {
   createInMemoryRoadmapRepository,
   type InMemoryRoadmapItems,
@@ -44,7 +45,7 @@ import {
 import { createI18n, type Language } from "@/i18n"
 import { createQueryClient } from "@/lib/query-client"
 
-export interface TestServicesOptions {
+interface TestServicesOptions {
   /** The fake auth client's starting state. Defaults to `ready` (not connected). */
   authState?: AuthState
   /** Which mode's auth client the fake stands in for. Defaults to `sheets`. */
@@ -169,15 +170,26 @@ export async function renderWithProviders({
   return { ...result, ...doubles, router }
 }
 
+export interface RenderHookWithProvidersOptions extends TestServicesOptions {
+  /**
+   * The tab's scope (`RoadmapScopeContext`), read at each render, so a `rerender` after
+   * it changes moves the hook to another tenant, as the router's root route would.
+   * Defaults to none: Sheets mode's.
+   */
+  scope?: () => string | null
+}
+
 /** Renders a hook inside the real providers, with the test services and no router. */
 export function renderHookWithProviders<Result>(
   hook: () => Result,
-  options: TestServicesOptions = {},
+  { scope = () => null, ...options }: RenderHookWithProvidersOptions = {},
 ): RenderHookResult<Result, unknown> & Omit<TestServices, "services"> {
   const { services, ...doubles } = createTestServices(options)
   const result = renderHook(hook, {
     wrapper: ({ children }: { children: ReactNode }) => (
-      <AppProviders services={services}>{children}</AppProviders>
+      <AppProviders services={services}>
+        <RoadmapScopeContext value={scope()}>{children}</RoadmapScopeContext>
+      </AppProviders>
     ),
   })
   return { ...result, ...doubles }

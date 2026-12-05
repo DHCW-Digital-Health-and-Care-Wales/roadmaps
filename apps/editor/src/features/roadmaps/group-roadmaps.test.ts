@@ -175,6 +175,42 @@ describe("groupRoadmaps", () => {
     expect(groupRoadmaps([], "en")).toEqual([])
   })
 
+  it("groups the roadmaps linked to a family by its id, and only those not linked by name (STY-134 D3)", () => {
+    const groups = groupRoadmaps(
+      [
+        // Two families of the API's, which tells names apart by case alone.
+        createTestRoadmap("a", "A", {
+          familyId: "family-1",
+          family: family("Single Record"),
+        }),
+        createTestRoadmap("b", "B", {
+          familyId: "family-2",
+          family: family("Single-Record"),
+        }),
+        // One family, read once before its rename and once after.
+        createTestRoadmap("c", "C", {
+          familyId: "family-1",
+          family: family("Single Record (renamed)"),
+        }),
+        // Not linked: grouped by name, apart from the linked family it matches.
+        createTestRoadmap("d", "D", { family: family("single record") }),
+        createTestRoadmap("e", "E", { family: family("Single  Record") }),
+      ],
+      "en",
+    )
+
+    // Their order is the names', which sort alike here.
+    expect(
+      Object.fromEntries(
+        groups.map(({ key, roadmaps }) => [key, roadmaps.map(({ id }) => id)]),
+      ),
+    ).toEqual({
+      "#family-1": ["a", "c"],
+      "#family-2": ["b"],
+      singlerecord: ["d", "e"],
+    })
+  })
+
   it("keeps a family that is only punctuation, and gives each group a distinct key", () => {
     const groups = groupRoadmaps(
       [

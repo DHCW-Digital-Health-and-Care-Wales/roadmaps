@@ -16,7 +16,7 @@ Adds Admin-only endpoints for creating a product family and renaming or recolour
 
 ## Scope
 
-API routes (`POST /families`, `PATCH /families/{familyId}`), service and repository methods, new `409` `ErrorCode`s (`family.name_taken`, `family.conflict`), regenerated `apps/api/openapi.json` and `packages/api-types`, exhaustive `BY_CODE` entries in the editor's API error table (`infrastructure/` only), and real-PostgreSQL integration, concurrency and authorisation-matrix tests. Also states in its PR what family writes persist to the shared data source (`README.md`). No `ApiRoadmapRepository` or UI wiring ([STY-134](../../EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md)).
+API routes (`POST /families`, `PATCH /families/{familyId}`), service and repository methods, new `409` `ErrorCode`s (`family.name_taken`, `family.conflict`), regenerated `apps/api/openapi.json` and `packages/api-types`, exhaustive `BY_CODE` entries in the editor's API error table (`infrastructure/` only), and real-PostgreSQL integration, concurrency and authorisation-matrix tests. Also states in its PR what family writes persist to the shared data source (`README.md`). No `ApiRoadmapRepository` or UI wiring ([STY-134](../EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md)).
 
 ## Acceptance criteria
 
@@ -71,7 +71,7 @@ API routes (`POST /families`, `PATCH /families/{familyId}`), service and reposit
 ## Out of scope
 
 - Editing Welsh family names (`nameCy`), retiring/reinstating families, and category or organisation write endpoints (post-parity `EPC-026`).
-- Editor `ApiRoadmapRepository.addFamily`/`changeFamily` wiring and Admin Families E2E ([STY-134](../../EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md)).
+- Editor `ApiRoadmapRepository.addFamily`/`changeFamily` wiring and Admin Families E2E ([STY-134](../EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md)).
 
 ## Delivery
 

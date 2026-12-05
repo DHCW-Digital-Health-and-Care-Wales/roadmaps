@@ -117,6 +117,32 @@ describe("createApiHttpClient: requests (S3)", () => {
     expect(unkeyed?.headers.has("Idempotency-Key")).toBe(false)
   })
 
+  it("PATCHes as a POST writes: the signed-in person, a JSON body, the idempotency key, activity and a person mismatch (STY-134 S1)", async () => {
+    let answer: () => Response = () => HttpResponse.json({ name: "changed" })
+    const requests = recordThings(() => answer())
+    const { client, onActivity, onPersonMismatch } = clientWith()
+    const key = "0d9b2c11-5f3e-4a7d-8b21-7e6f5a4c3b20"
+
+    await expect(
+      client.patch("/things", zThing, {
+        body: { name: "changed" },
+        idempotencyKey: key,
+      }),
+    ).resolves.toEqual({ name: "changed" })
+    answer = () => envelope(409, "auth.person_mismatch")
+    const error = await rejectionOf(client.patch("/things", zThing))
+
+    const [request] = requests
+    expect(request?.method).toBe("PATCH")
+    expect(request?.headers.get(PERSON_HEADER)).toBe(PERSON_ID)
+    expect(request?.headers.get("Content-Type")).toBe("application/json")
+    expect(request?.headers.get("Idempotency-Key")).toBe(key)
+    expect(await request?.json()).toEqual({ name: "changed" })
+    expect(onActivity).toHaveBeenCalledOnce()
+    expect(onPersonMismatch).toHaveBeenCalledOnce()
+    expect(error).toMatchObject({ kind: "unauthenticated", status: 409 })
+  })
+
   it("sends no person header while no person is known", async () => {
     const requests = recordThings()
     const { client } = clientWith({ personId: () => null })

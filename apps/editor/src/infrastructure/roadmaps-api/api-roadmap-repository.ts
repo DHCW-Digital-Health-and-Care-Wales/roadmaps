@@ -2,16 +2,28 @@ import {
   zCategoriesResponse,
   zFamiliesResponse,
   zOrganisationsResponse,
+  zRoadmapFamilyResponse,
   zRoadmapResponse,
   zRoadmapsResponse,
+  type ChangeFamilyRequest,
+  type CreateFamilyRequest,
   type CreateRoadmapRequest,
   type LocalisedTextResponse,
+  type RoadmapFamilyResponse,
   type RoadmapResponse,
 } from "@roadmaps/api-types"
 import { z } from "zod/mini"
 
 import { isHexColour } from "@/domain/roadmap/colour"
-import type { FamilyEdit, FamilyInput } from "@/domain/roadmap/family-changes"
+import {
+  checkFamilyInput,
+  settleLostFamilyChange,
+  settleLostNewFamily,
+  type FamilyConflict,
+  type FamilyEdit,
+  type FamilyInput,
+  type FamilyOutcome,
+} from "@/domain/roadmap/family-changes"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Category } from "@/domain/roadmap/category"
 import type { Family } from "@/domain/roadmap/family"
@@ -114,6 +126,66 @@ function refusedOutcome(error: unknown): NewRoadmapOutcome | null {
 }
 
 /**
+ * A family as the API answers a write with, as the domain's. Its colour is the one just
+ * written, so one that is not lower-case `#rrggbb` is outside the contract.
+ */
+function toWrittenFamily({ id, name, colour }: RoadmapFamilyResponse): Family {
+  if (!isHexColour(colour)) {
+    throw new AppError("invalid-response", {
+      message:
+        "Roadmaps API answered a family write with a colour it can't hold",
+    })
+  }
+  return { id, name: toLocalisedText(name), colour }
+}
+
+/**
+ * `family.conflict`'s params (STY-132): each field changed by someone else since its base,
+ * with the value it holds now, at least one.
+ */
+const zFamilyConflictParams = z.object({
+  conflicts: z
+    .array(
+      z.object({ field: z.enum(["nameEn", "colour"]), current: z.string() }),
+    )
+    .check(z.minLength(1), z.maxLength(2)),
+})
+
+/**
+ * What a refused family write came to, when it was one of the outcomes the domain names:
+ * the family gone, its name in use, or fields in conflict, each with its base and pending
+ * value from `edit`. `null` for any other refusal.
+ */
+function refusedFamilyOutcome(
+  error: unknown,
+  edit?: FamilyEdit,
+): FamilyOutcome | null {
+  if (!(error instanceof ApiError)) return null
+  if (error.code === "family.name_taken") return { status: "name-taken" }
+  if (edit === undefined) return null
+  if (error.code === "request.not_found") return { status: "family-not-found" }
+  if (error.code !== "family.conflict") return null
+  const params = zFamilyConflictParams.safeParse(error.params)
+  const conflicts = params.success
+    ? params.data.conflicts.flatMap(({ field, current }): FamilyConflict[] => {
+        const changed = field === "nameEn" ? "name" : "colour"
+        const pending = edit.changes[changed]
+        if (pending === undefined) return []
+        const base =
+          changed === "name" ? edit.family.name.en : edit.family.colour
+        return [{ field: changed, base, pending, current }]
+      })
+    : []
+  // Every conflict is a field the change sent, and there is one at least.
+  if (!params.success || conflicts.length < params.data.conflicts.length) {
+    throw new AppError("invalid-response", {
+      message: "Roadmaps API refusal family.conflict names no field changed",
+    })
+  }
+  return { status: "refused", conflicts }
+}
+
+/**
  * Rejects a call the API does not serve yet: with the abort reason once cancelled, as
  * every repository call does, otherwise with `not-implemented`, which is never retried.
  */
@@ -140,8 +212,9 @@ interface ApiRoadmapRepositoryOptions {
 
 /**
  * The roadmap repository in API mode, bound to one tenant (STY-117 D1). It lists the
- * tenant's roadmaps, families and categories, adds a roadmap (STY-129) and lists the
- * tenant's organisations (STY-133); every other call is still a stub (STY-107 D1),
+ * tenant's roadmaps, families and categories, adds a roadmap (STY-129), lists the
+ * tenant's organisations (STY-133) and adds and changes a family (STY-134); every other
+ * call is still a stub (STY-107 D1),
  * rejecting with `not-implemented`, so each screen shows its calm "not available yet"
  * panel until EPC-026 and EPC-027 serve it from the API.
  */
@@ -299,12 +372,123 @@ export class ApiRoadmapRepository implements RoadmapRepository {
     return settled
   }
 
-  addFamily(_input: FamilyInput, options?: RepositoryReadOptions) {
-    return notImplemented("addFamily", options)
+  /**
+   * Adds the family in English alone (STY-132), under an id and an idempotency key new
+   * to this call: the API checks the name as it writes, so nothing is read first.
+   * `signal` cancels only until the write is sent. A write whose answer is lost is
+   * settled by one read of the families, never sent again (STY-134 D4).
+   */
+  async addFamily(
+    unchecked: FamilyInput,
+    { signal }: RepositoryReadOptions = {},
+  ): Promise<FamilyOutcome> {
+    const { input, problems } = checkFamilyInput(unchecked, [])
+    if (Object.keys(problems).length > 0) {
+      throw new AppError("unknown", {
+        message: "A new family's input was not checked",
+      })
+    }
+    signal?.throwIfAborted()
+
+    const id = createUuid7()
+    const body: CreateFamilyRequest = {
+      id,
+      name: { en: input.name, cy: null },
+      colour: input.colour,
+    }
+    try {
+      const added = await this.#http.post(
+        `${this.#tenantPath}/families`,
+        zRoadmapFamilyResponse,
+        { body, idempotencyKey: crypto.randomUUID() },
+      )
+      return { status: "saved", family: toWrittenFamily(added) }
+    } catch (error) {
+      if (isAppError(error) && error.kind === "network") {
+        return this.#settleLostFamilyWrite(error, (families) =>
+          settleLostNewFamily(id, input.name, families),
+        )
+      }
+      const refused = refusedFamilyOutcome(error)
+      if (refused) return refused
+      throw error
+    }
   }
 
-  changeFamily(_edit: FamilyEdit, options?: RepositoryReadOptions) {
-    return notImplemented("changeFamily", options)
+  /**
+   * Renames or recolours the family from the values the page read (STY-132), sending only
+   * the fields changed, under an idempotency key new to this call. The roadmaps the
+   * confirmation named are not checked: they follow the family wherever it is written, so
+   * this is never `members-changed` (STY-134 D1). `signal` cancels only until the write
+   * is sent; a write whose answer is lost is settled by one read of the families, never
+   * sent again (STY-134 D4).
+   */
+  async changeFamily(
+    edit: FamilyEdit,
+    { signal }: RepositoryReadOptions = {},
+  ): Promise<FamilyOutcome> {
+    const { family, changes } = edit
+    const { problems } = checkFamilyInput(
+      {
+        name: changes.name ?? family.name.en,
+        colour: changes.colour ?? family.colour,
+      },
+      [],
+    )
+    if (
+      Object.keys(problems).length > 0 ||
+      (changes.name === undefined && changes.colour === undefined)
+    ) {
+      throw new AppError("unknown", {
+        message: "A family's change was not checked, or changes nothing",
+      })
+    }
+    signal?.throwIfAborted()
+
+    const body: ChangeFamilyRequest = {
+      ...(changes.name === undefined
+        ? {}
+        : { nameEn: { base: family.name.en, value: changes.name } }),
+      ...(changes.colour === undefined
+        ? {}
+        : { colour: { base: family.colour, value: changes.colour } }),
+    }
+    try {
+      const changed = await this.#http.patch(
+        `${this.#tenantPath}/families/${encodeURIComponent(family.id)}`,
+        zRoadmapFamilyResponse,
+        { body, idempotencyKey: crypto.randomUUID() },
+      )
+      return { status: "saved", family: toWrittenFamily(changed) }
+    } catch (error) {
+      if (isAppError(error) && error.kind === "network") {
+        return this.#settleLostFamilyWrite(error, (families) =>
+          settleLostFamilyChange(edit, families),
+        )
+      }
+      const refused = refusedFamilyOutcome(error, edit)
+      if (refused) return refused
+      throw error
+    }
+  }
+
+  /**
+   * Reads the families once after a family write whose answer was lost, and settles it
+   * as `settle` finds; else `lost` is rethrown. A failed read is unconfirmed.
+   */
+  async #settleLostFamilyWrite(
+    lost: AppError,
+    settle: (families: readonly Family[]) => FamilyOutcome | null,
+  ): Promise<FamilyOutcome> {
+    let families: Family[]
+    try {
+      families = await this.listFamilies()
+    } catch {
+      return { status: "unconfirmed" }
+    }
+    const settled = settle(families)
+    if (settled === null) throw lost
+    return settled
   }
 
   matchRoadmapToLists(_loaded: Roadmap, options?: RepositoryReadOptions) {

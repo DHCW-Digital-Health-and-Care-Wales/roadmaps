@@ -18,4 +18,7 @@ What agents delivering or reviewing this epic's stories need, beside
   the render would follow the tab to another tenant. Return them from `onMutate`, with
   `since: useWriteStamp()()` so an answer after a sign-out or the tenant's removal holds
   nothing, and use them in `onSuccess` and `onSettled`, as `useAddRoadmap` does
-  (`STY-129`). The Sheets-mode write hooks predate this and don't.
+  (`STY-129`). A mutation key naming the tenant (`["family-write", tenantSlug]`,
+  `STY-134`) resets the observer on a scope change, so a page test can't see the
+  `onMutate` binding: hold it in a hook test through `renderHookWithProviders`' `scope`.
+  The Sheets-mode write hooks predate this and don't.

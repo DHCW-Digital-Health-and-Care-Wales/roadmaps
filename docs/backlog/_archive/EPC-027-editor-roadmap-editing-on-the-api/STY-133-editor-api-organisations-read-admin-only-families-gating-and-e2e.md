@@ -16,7 +16,7 @@ Brings `/#/$tenantSlug/families` online in API mode for every tenant member by w
 
 ## Scope
 
-Editor `ApiRoadmapRepository.listOrganisations` (`infrastructure/roadmaps-api/`), `FamiliesSection` / `FamilyEntry` `lists:edit` gating (`features/roadmaps/families/`), one bilingual read-only note under the Families heading (`i18n/locales/en.ts` and `cy.ts`, reviewed with the `copywriter` skill), `FakeApi` parity (`GET /organisations`), and unit/component/API E2E/full-stack Playwright tests. No `addFamily` or `changeFamily` wiring ([STY-134](../../EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md)), and no Sheets-era copy cleanup ([DEF-046](../../defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md)).
+Editor `ApiRoadmapRepository.listOrganisations` (`infrastructure/roadmaps-api/`), `FamiliesSection` / `FamilyEntry` `lists:edit` gating (`features/roadmaps/families/`), one bilingual read-only note under the Families heading (`i18n/locales/en.ts` and `cy.ts`, reviewed with the `copywriter` skill), `FakeApi` parity (`GET /organisations`), and unit/component/API E2E/full-stack Playwright tests. No `addFamily` or `changeFamily` wiring ([STY-134](STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md)), and no Sheets-era copy cleanup ([DEF-046](../../defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md)).
 
 ## Acceptance criteria
 
@@ -70,7 +70,7 @@ Editor `ApiRoadmapRepository.listOrganisations` (`infrastructure/roadmaps-api/`)
 
 ## Out of scope
 
-- Wiring `ApiRoadmapRepository.addFamily` and `changeFamily`, tenant-scoping `useAddFamily`/`useChangeFamily`, `groupRoadmaps` `familyId` keying and Admin Families E2E ([STY-134](../../EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md)).
+- Wiring `ApiRoadmapRepository.addFamily` and `changeFamily`, tenant-scoping `useAddFamily`/`useChangeFamily`, `groupRoadmaps` `familyId` keying and Admin Families E2E ([STY-134](STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md)).
 - Rewording Sheets-era messages across API mode ([DEF-046](../../defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md), sequenced after `STY-150`).
 
 ## Delivery

@@ -1,4 +1,5 @@
 import { useIsMutating, useMutation } from "@tanstack/react-query"
+import { use } from "react"
 
 import type {
   FamilyEdit,
@@ -8,51 +9,80 @@ import type {
 
 import { repositoryInScope } from "../repository-in-scope"
 import { useRoadmapRepository } from "../roadmap-repository-context"
+import { RoadmapScopeContext } from "../roadmap-scope"
 import { useReadBackOrHold, writeAnswer } from "../write-hold/hold-after-write"
-
-/** Every family write's mutation key, so the page can tell one is under way. */
-const FAMILY_WRITE_KEY = ["family-write"] as const
+import { useWriteStamp } from "../write-hold/write-hold-context"
+import type { WriteStamp } from "../write-hold/write-hold-store"
 
 /**
- * Reads the family list and the roadmaps again once a family write settles, whatever its
- * result, so the page shows what the data source now holds (S4). Once a family saved
- * isn't read back, or the answer was lost, the app is held until a Refresh reads it
- * (DEF-015).
+ * A family write's mutation key in the tab's scope, so the page can tell one is under way
+ * there, and a write in one tenant never locks another's families (STY-134 S3).
  */
-function useRereadAfterFamilyWrite() {
-  const readBackOrHold = useReadBackOrHold()
-  return (outcome: FamilyOutcome | undefined) =>
-    readBackOrHold(
-      { write: "family", reads: ["families", "roadmaps"] },
-      writeAnswer(outcome?.status, "saved"),
-    )
+function useFamilyWriteKey() {
+  return ["family-write", use(RoadmapScopeContext)] as const
 }
 
-/** Adds a family (STY-029 S2). A write is never retried. */
+/** The scope a family write is made in, for its answer. */
+interface FamilyWriteScope {
+  readBackOrHold: ReturnType<typeof useReadBackOrHold>
+  since: WriteStamp
+}
+
+/**
+ * The options every family write shares. Once it settles, whatever its result, the
+ * family list and the roadmaps are read again, so the page shows what the data source now
+ * holds (S4). Once a family saved isn't read back, or the answer was lost, the app is held
+ * until a Refresh reads it (DEF-015). What it reads and holds is the scope it was made in,
+ * though the tab may have moved to another tenant by the time it answers; and it holds
+ * nothing once that session or tenant was let go of (STY-134 S3). A write is never
+ * retried.
+ */
+function useFamilyWriteOptions() {
+  const mutationKey = useFamilyWriteKey()
+  const readBackOrHold = useReadBackOrHold()
+  const stampWrite = useWriteStamp()
+  return {
+    mutationKey,
+    retry: false,
+    onMutate: (): FamilyWriteScope => ({ readBackOrHold, since: stampWrite() }),
+    onSettled: (
+      outcome: FamilyOutcome | undefined,
+      _error: unknown,
+      _variables: unknown,
+      scope: FamilyWriteScope | undefined,
+    ) =>
+      (scope?.readBackOrHold ?? readBackOrHold)(
+        {
+          write: "family",
+          reads: ["families", "roadmaps"],
+          since: scope?.since,
+        },
+        writeAnswer(outcome?.status, "saved"),
+      ),
+  } as const
+}
+
+/** Adds a family (STY-029 S2). */
 export function useAddFamily() {
   const repository = useRoadmapRepository()
   return useMutation({
-    mutationKey: FAMILY_WRITE_KEY,
+    ...useFamilyWriteOptions(),
     mutationFn: (input: FamilyInput) =>
       repositoryInScope(repository).addFamily(input),
-    retry: false,
-    onSettled: useRereadAfterFamilyWrite(),
   })
 }
 
-/** Renames or recolours a family and its roadmaps (STY-029 S4). Never retried. */
+/** Renames or recolours a family and its roadmaps (STY-029 S4). */
 export function useChangeFamily() {
   const repository = useRoadmapRepository()
   return useMutation({
-    mutationKey: FAMILY_WRITE_KEY,
+    ...useFamilyWriteOptions(),
     mutationFn: (edit: FamilyEdit) =>
       repositoryInScope(repository).changeFamily(edit),
-    retry: false,
-    onSettled: useRereadAfterFamilyWrite(),
   })
 }
 
-/** Whether a family write is under way. */
+/** Whether a family write is under way in the tab's scope. */
 export function useFamilyWriting(): boolean {
-  return useIsMutating({ mutationKey: FAMILY_WRITE_KEY }) > 0
+  return useIsMutating({ mutationKey: useFamilyWriteKey() }) > 0
 }

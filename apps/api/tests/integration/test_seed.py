@@ -10,7 +10,9 @@ set, identical across runs), with STY-130 S4 (its NHS Wales organisations and ta
 STY-116 S3 (each tenant's bilingual roadmaps, each in change sets of its own, imported
 by the seed and saved or retired by a member); and
 STY-127 S4 (a snapshot of every lists and roadmap change set, and each tenant's roadmap
-assignments, one ended, written by its admin before any save).
+assignments, one ended, written by its admin before any save); and
+STY-136 (item factories, each tenant's bilingual items imported with their roadmaps and
+changed by a save, identical across runs and isolated by tenant).
 """
 
 import json
@@ -18,6 +20,7 @@ import os
 import re
 import subprocess
 import sys
+from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -35,6 +38,7 @@ from roadmaps_api.authz import SHIPPED_ROLES, Permission, ShippedRoleKey
 from roadmaps_api.database import PERSON_SETTING, TENANT_SETTING, session_info
 from roadmaps_api.migrations import latest_revision
 from roadmaps_api.models import (
+    ROADMAP_ITEM_PLACEMENTS,
     AuthSession,
     Base,
     Category,
@@ -44,12 +48,15 @@ from roadmaps_api.models import (
     Family,
     Identity,
     Invitation,
+    ItemOrganisation,
+    ItemTag,
     Membership,
     Organisation,
     Person,
     PlatformAuditLog,
     Roadmap,
     RoadmapAssignment,
+    RoadmapItem,
     Role,
     RolePermission,
     SignInTransaction,
@@ -70,14 +77,19 @@ from tools.seed import (
     NAMED_PERSONAS,
     NHS_WALES_ORGANISATIONS,
     TENANT_LISTS,
+    TENANT_ROADMAPS,
     CategoryInput,
     ChangeSetRequest,
     FamilyInput,
     IdentityInput,
     InvitationInput,
+    ItemOrganisationInput,
+    ItemTagInput,
     MembershipInput,
     OrganisationInput,
     PersonInput,
+    RoadmapInput,
+    RoadmapItemInput,
     RoleInput,
     SessionInput,
     SignInTransactionInput,
@@ -87,9 +99,13 @@ from tools.seed import (
     create_family,
     create_identity,
     create_invitation,
+    create_item_organisation,
+    create_item_tag,
     create_membership,
     create_organisation,
     create_person_with_identity,
+    create_roadmap,
+    create_roadmap_item,
     create_role,
     create_session,
     create_shipped_roles,
@@ -102,6 +118,7 @@ from tools.seed import (
     run_seed,
     system_access_change_set,
     system_lists_change_set,
+    system_roadmap_change_set,
 )
 
 API_DIR = Path(__file__).parent.parent.parent
@@ -132,6 +149,9 @@ ORM_MODELS: tuple[type[Base], ...] = (
     Tag,
     Roadmap,
     RoadmapAssignment,
+    RoadmapItem,
+    ItemTag,
+    ItemOrganisation,
 )
 ALL_SEEDED_MODELS = (*ORM_MODELS, ChangeSet, ChangeSummary, ChangeSetSignoff, Snapshot)
 PENDING_TOKEN_PATTERN = re.compile(r"<\s*([^>\s]+)\s*>\s+token=([A-Za-z0-9_-]+)")
@@ -513,7 +533,12 @@ def test_seed_writes_each_tenant_s_bilingual_roadmaps_through_roadmap_change_set
                 .where(ChangeSet.tenant_id == tenant.id, ChangeSet.scope == "roadmap")
             ).all()
             assert summaries.count(("roadmap", "added")) == len(roadmaps)
-            assert {entity for entity, _action in summaries} == {"roadmap"}
+            assert {entity for entity, _action in summaries} == {
+                "roadmap",
+                "roadmap_item",
+                "item_tag",
+                "item_organisation",
+            }
 
             if tenant.slug == DHCW_SLUG:
                 assert len(active) in {5, 6}
@@ -641,6 +666,215 @@ def test_seed_snapshots_every_lists_and_roadmap_change_set_and_assigns_leads_bef
         } == {(DHCW_SLUG, "dhcw_admin_primary"), (CWM_AUR_SLUG, "cwm_aur_admin")}
 
 
+def _detail_levels(details: str) -> list[int]:
+    """Each line's level in a canonical outline: its count of leading hyphens."""
+    return [len(line) - len(line.lstrip("-")) for line in details.split("\n")]
+
+
+@pytest.mark.usefixtures("database_url")
+def test_seed_writes_compact_bilingual_items_on_each_tenant_s_roadmaps(
+    worker_database: str,
+) -> None:
+    result = run_seed(harness.admin_url(worker_database), now=FIXED_NOW, environ=SEED_ENV)
+    tenant_slugs = {t.id: t.slug for t in result.tenants}
+
+    with harness.admin_session(worker_database) as session:
+        roadmaps = {
+            roadmap.id: (tenant_slugs[roadmap.tenant_id], roadmap.slug)
+            for roadmap in session.scalars(select(Roadmap))
+        }
+        items = session.scalars(
+            select(RoadmapItem).order_by(RoadmapItem.placement, RoadmapItem.position)
+        ).all()
+        by_roadmap: dict[tuple[str, str], list[RoadmapItem]] = defaultdict(list)
+        for item in items:
+            by_roadmap[roadmaps[item.roadmap_id]].append(item)
+        # Links read in id order, which is the order the seed wrote them.
+        tags = defaultdict(list)
+        for item_id, name_en, name_cy in session.execute(
+            select(ItemTag.item_id, Tag.name_en, Tag.name_cy)
+            .join(Tag, and_(Tag.tenant_id == ItemTag.tenant_id, Tag.id == ItemTag.tag_id))
+            .order_by(ItemTag.id)
+        ):
+            tags[item_id].append((name_en, name_cy))
+        organisations = defaultdict(list)
+        for item_id, code, national in session.execute(
+            select(ItemOrganisation.item_id, Organisation.code, Organisation.national)
+            .join(
+                Organisation,
+                and_(
+                    Organisation.tenant_id == ItemOrganisation.tenant_id,
+                    Organisation.id == ItemOrganisation.organisation_id,
+                ),
+            )
+            .order_by(ItemOrganisation.id)
+        ):
+            organisations[item_id].append((code, national))
+
+    # Every roadmap of `STY-136` S2 holds its items; every other stays empty.
+    assert {key: len(rows) for key, rows in by_roadmap.items()} == {
+        (DHCW_SLUG, "nhs-wales-app"): 8,
+        (DHCW_SLUG, "welsh-nursing-care-record"): 2,
+        (DHCW_SLUG, "choose-pharmacy"): 2,
+        (DHCW_SLUG, "welsh-patient-administration"): 1,
+        (CWM_AUR_SLUG, "district-nursing"): 3,
+    }
+    for key, rows in by_roadmap.items():
+        positions: dict[str, list[int]] = defaultdict(list)
+        for row in rows:
+            positions[row.placement].append(row.position)
+        assert all(p == list(range(1, len(p) + 1)) for p in positions.values()), key
+    assert all(name_cy for links in tags.values() for _en, name_cy in links)
+    # Each item's links, in id order, are its spec's, in the order written.
+    specs = {
+        (tenant_slug, slug, item.title.en): item
+        for tenant_slug, tenant_spec in TENANT_ROADMAPS.items()
+        for slug, roadmap_items in (
+            *((roadmap.slug, roadmap.items) for roadmap in tenant_spec.roadmaps),
+            *((save.slug, save.added_items) for save in tenant_spec.saves),
+        )
+        for item in roadmap_items
+    }
+    for key, rows in by_roadmap.items():
+        for row in rows:
+            spec = specs[(*key, row.title_en)]
+            assert [name_en for name_en, _cy in tags[row.id]] == list(spec.tags), row.title_en
+            assert [code for code, _n in organisations[row.id]] == list(spec.organisations)
+
+    app = by_roadmap[DHCW_SLUG, "nhs-wales-app"]
+    assert {row.placement for row in app} == set(ROADMAP_ITEM_PLACEMENTS)
+    assert [row.position for row in app if row.placement == "now"] == [1, 2]
+    # Details at levels 0 to 2, in Welsh of the English outline's shape, of another shape,
+    # and in English alone.
+    outlines = [
+        (_detail_levels(row.details_en), row.details_cy and _detail_levels(row.details_cy))
+        for row in app
+        if row.details_en
+    ]
+    assert {level for en, _cy in outlines for level in en} == {0, 1, 2}
+    assert any(en == cy for en, cy in outlines)
+    assert any(cy and len(en) != len(cy) for en, cy in outlines)
+    assert any(cy is None for _en, cy in outlines)
+    # A minimal item beside rich ones, and a description longer than a card's three lines.
+    assert any(
+        row.title_cy is None
+        and (row.description_en, row.expected_outcome_en, row.phase_en, row.details_en)
+        == (None, None, None, None)
+        and not tags[row.id]
+        and not organisations[row.id]
+        for row in app
+    )
+    assert any(row.description_en and len(row.description_en) > 300 for row in app)
+    assert any(len(tags[row.id]) > 1 and tags[row.id] != sorted(tags[row.id]) for row in app)
+    app_organisations = {link for row in app for link in organisations[row.id]}
+    assert ("National", True) in app_organisations
+    assert {"CAVUHB", "SBUHB", "BCUHB"} <= {code for code, _national in app_organisations}
+
+    # Cwm Aur's items link its own lists, which the composite keys hold to its tenant.
+    nursing = by_roadmap[CWM_AUR_SLUG, "district-nursing"]
+    assert all(row.title_cy for row in nursing)
+    assert any(tags[row.id] for row in nursing)
+    assert all(organisations[row.id] for row in nursing)
+
+
+@pytest.mark.usefixtures("database_url")
+def test_seed_snapshots_choose_pharmacy_s_items_before_and_after_its_save(
+    worker_database: str,
+) -> None:
+    result = run_seed(harness.admin_url(worker_database), now=FIXED_NOW, environ=SEED_ENV)
+    dhcw = next(t for t in result.tenants if t.slug == DHCW_SLUG)
+
+    with harness.admin_session(worker_database) as session:
+        roadmap = session.scalars(
+            select(Roadmap).where(Roadmap.tenant_id == dhcw.id, Roadmap.slug == "choose-pharmacy")
+        ).one()
+        snapshots = session.execute(
+            select(ChangeSet.revision, ChangeSet.kind, Snapshot.schema_version, Snapshot.content)
+            .join(
+                Snapshot,
+                and_(
+                    Snapshot.tenant_id == ChangeSet.tenant_id,
+                    Snapshot.change_set_id == ChangeSet.id,
+                ),
+            )
+            .where(ChangeSet.scope == "roadmap", ChangeSet.scope_id == roadmap.id)
+            .order_by(ChangeSet.revision)
+        ).all()
+        items = {
+            item.title_en: item
+            for item in session.scalars(
+                select(RoadmapItem).where(RoadmapItem.roadmap_id == roadmap.id)
+            )
+        }
+        tag_ids = dict(
+            session.execute(select(Tag.name_en, Tag.id).where(Tag.tenant_id == dhcw.id)).all()
+        )
+        organisation_ids = dict(
+            session.execute(
+                select(Organisation.code, Organisation.id).where(Organisation.tenant_id == dhcw.id)
+            ).all()
+        )
+
+    assert [(revision, kind, version) for revision, kind, version, _ in snapshots] == [
+        (1, "import", 2),
+        (2, "save", 2),
+    ]
+    imported, saved = (content["items"] for *_, content in snapshots)
+    ailments = items["Common ailments service"]
+    contraception = items["Contraception in community pharmacies"]
+
+    def held(item: dict[str, Any]) -> tuple[Any, ...]:
+        return (
+            item["id"],
+            item["placement"],
+            item["position"],
+            item["phase_en"],
+            item["phase_cy"],
+            item["expected_outcome_en"],
+            item["tag_ids"],
+            item["organisation_ids"],
+        )
+
+    # Revision 1 holds the imported item as imported...
+    assert [held(item) for item in imported] == [
+        (
+            str(ailments.id),
+            "now",
+            1,
+            "Beta",
+            "Beta",
+            "Treat minor illnesses at a pharmacy without a GP appointment.",
+            [],
+            [str(organisation_ids["National"])],
+        )
+    ]
+    # ...and revision 2 the save's change to it and the item it added, as the rows now are.
+    assert [held(item) for item in saved] == [
+        (
+            str(ailments.id),
+            "now",
+            1,
+            "Live",
+            "Byw",
+            ailments.expected_outcome_en,
+            [],
+            [str(organisation_ids["National"])],
+        ),
+        (
+            str(contraception.id),
+            "next",
+            1,
+            None,
+            None,
+            None,
+            [str(tag_ids["Data sharing"])],
+            [str(organisation_ids["ABUHB"])],
+        ),
+    ]
+    assert ailments.expected_outcome_en != imported[0]["expected_outcome_en"]
+    assert ailments.updated_at > ailments.created_at
+
+
 @pytest.mark.usefixtures("database_url")
 def test_repeated_runs_are_deterministic_and_alternate_seed_varies_generated_data(
     worker_database: str,
@@ -670,6 +904,8 @@ def test_repeated_runs_are_deterministic_and_alternate_seed_varies_generated_dat
 
     assert other_result.tenants == first_result.tenants
     assert other_result.personas == first_result.personas
+    for model in (RoadmapItem, ItemTag, ItemOrganisation):
+        assert other_snapshot.orm_rows[model] == first_snapshot.orm_rows[model], model.__tablename__
     assert [inv.raw_token for inv in other_result.invitations] != [
         inv.raw_token for inv in first_result.invitations
     ]
@@ -1196,6 +1432,8 @@ def test_seeded_rows_satisfy_app_rls_isolation(
         assert set(session.scalars(select(Organisation.tenant_id))) == {dhcw.id}
         assert set(session.scalars(select(Tag.tenant_id))) == {dhcw.id}
         assert set(session.scalars(select(Roadmap.tenant_id))) == {dhcw.id}
+        for model in (RoadmapItem, ItemTag, ItemOrganisation):
+            assert set(session.scalars(select(model.tenant_id))) == {dhcw.id}, model
 
         dhcw_people = set(session.scalars(select(Person.id)))
         assert {dhcw_admin.id, multi_tenant.id, dhcw_ended.id} <= dhcw_people
@@ -1219,9 +1457,126 @@ def test_seeded_rows_satisfy_app_rls_isolation(
         assert {cwm_aur_admin.id, multi_tenant.id} <= cwm_people
         assert dhcw_admin.id not in cwm_people
         assert set(session.scalars(select(Invitation.tenant_id))) == {cwm_aur.id}
+        for model in (Roadmap, RoadmapItem, ItemTag, ItemOrganisation):
+            assert set(session.scalars(select(model.tenant_id))) == {cwm_aur.id}, model
 
     with sessions(info=session_info(person_id=multi_tenant.id)) as session:
         assert set(session.scalars(select(Tenant.id))) == {dhcw.id, cwm_aur.id}
     with sessions(info=session_info(person_id=dhcw_ended.id)) as session:
         assert list(session.scalars(select(Tenant.id))) == []
         assert list(session.scalars(select(Person.id))) == [dhcw_ended.id]
+
+
+@pytest.mark.usefixtures("database_url")
+def test_item_factories_take_deterministic_ids_and_timestamps(worker_database: str) -> None:
+    item_id = UUID("01960000-0000-7000-8000-000000000136")
+    item_tag_id = UUID("01960000-0000-7000-8000-000000000137")
+    item_organisation_id = UUID("01960000-0000-7000-8000-000000000138")
+    roadmap_id = UUID("01960000-0000-7000-8000-000000000139")
+    with harness.admin_session(worker_database) as admin_session:
+        tenant, _person, _roles = _bootstrap_factory_tenant(admin_session, slug="item-tenant")
+        with system_lists_change_set(
+            admin_session, tenant.id, ChangeSetRequest.seeded(DEFAULT_SEED, "factory:item-lists")
+        ):
+            tag = create_tag(
+                admin_session,
+                TagInput(tenant_id=tenant.id, name_en="Accessibility", created_at=FIXED_NOW),
+            )
+            organisation = create_organisation(
+                admin_session,
+                OrganisationInput(
+                    tenant_id=tenant.id,
+                    code="PHW",
+                    short_name="Public Health Wales",
+                    name_en="Public Health Wales",
+                    created_at=FIXED_NOW,
+                ),
+            )
+        with system_roadmap_change_set(
+            admin_session,
+            tenant.id,
+            roadmap_id,
+            ChangeSetRequest.seeded(DEFAULT_SEED, "factory:item-roadmap"),
+        ):
+            create_roadmap(
+                admin_session,
+                RoadmapInput(
+                    tenant_id=tenant.id,
+                    roadmap_id=roadmap_id,
+                    short_name="Items",
+                    slug="items",
+                    title_en="Items",
+                    created_at=FIXED_NOW,
+                ),
+            )
+            item = create_roadmap_item(
+                admin_session,
+                RoadmapItemInput(
+                    tenant_id=tenant.id,
+                    roadmap_id=roadmap_id,
+                    placement="next",
+                    position=1,
+                    title_en="Test results",
+                    title_cy="Canlyniadau profion",
+                    details_en="Blood tests\n- Then scans",
+                    created_at=FIXED_NOW,
+                    item_id=item_id,
+                ),
+            )
+            item_tag = create_item_tag(
+                admin_session,
+                ItemTagInput(
+                    tenant_id=tenant.id,
+                    roadmap_id=roadmap_id,
+                    item_id=item.id,
+                    tag_id=tag.id,
+                    created_at=FIXED_NOW,
+                    item_tag_id=item_tag_id,
+                ),
+            )
+            item_organisation = create_item_organisation(
+                admin_session,
+                ItemOrganisationInput(
+                    tenant_id=tenant.id,
+                    roadmap_id=roadmap_id,
+                    item_id=item.id,
+                    organisation_id=organisation.id,
+                    created_at=FIXED_NOW,
+                    item_organisation_id=item_organisation_id,
+                ),
+            )
+        admin_session.commit()
+
+        assert (item.id, item.created_at, item.updated_at, item.details_cy) == (
+            item_id,
+            FIXED_NOW,
+            FIXED_NOW,
+            None,
+        )
+        assert (item_tag.id, item_tag.item_id, item_tag.created_at) == (
+            item_tag_id,
+            item_id,
+            FIXED_NOW,
+        )
+        assert (
+            item_organisation.id,
+            item_organisation.organisation_id,
+            item_organisation.created_at,
+        ) == (item_organisation_id, organisation.id, FIXED_NOW)
+        [content] = admin_session.scalars(
+            select(Snapshot.content)
+            .join(
+                ChangeSet,
+                and_(
+                    ChangeSet.tenant_id == Snapshot.tenant_id,
+                    ChangeSet.id == Snapshot.change_set_id,
+                ),
+            )
+            .where(ChangeSet.scope == "roadmap", ChangeSet.scope_id == roadmap_id)
+        ).all()
+        [snapshotted] = content["items"]
+        assert (snapshotted["id"], snapshotted["tag_ids"], snapshotted["organisation_ids"]) == (
+            str(item_id),
+            [str(tag.id)],
+            [str(organisation.id)],
+        )

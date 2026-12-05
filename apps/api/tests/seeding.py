@@ -7,7 +7,7 @@ issued now for seven days, so it is still pending, under a fresh token. A test p
 value only when its assertions depend on it. Write access rows inside `access_change_set`,
 families, categories, organisations and tags inside `lists_change_set`, and make a
 roadmap with `roadmap`, which opens its own change set; write a roadmap's later changes,
-its items among them, inside `roadmap_change_set`.
+its items and their links among them, inside `roadmap_change_set`.
 """
 
 import re
@@ -42,10 +42,13 @@ from tools.seed.factories import (
     FamilyInput,
     IdentityInput,
     InvitationInput,
+    ItemOrganisationInput,
+    ItemTagInput,
     MembershipInput,
     OrganisationInput,
     PersonInput,
     RoadmapInput,
+    RoadmapItemInput,
     RoleInput,
     SystemRoadmapChangeKind,
     TagInput,
@@ -53,10 +56,13 @@ from tools.seed.factories import (
     create_family,
     create_identity,
     create_invitation,
+    create_item_organisation,
+    create_item_tag,
     create_membership,
     create_organisation,
     create_person_with_identity,
     create_roadmap,
+    create_roadmap_item,
     create_role,
     create_shipped_roles,
     create_tag,
@@ -345,7 +351,7 @@ def roadmap(  # noqa: PLR0913 - one keyword per field a test sets
         )
 
 
-def item(  # noqa: PLR0913 - one keyword per field a test sets
+def roadmap_item(  # noqa: PLR0913 - one keyword per field a test sets
     session: Session,
     tenant_id: UUID,
     roadmap_id: UUID,
@@ -355,36 +361,51 @@ def item(  # noqa: PLR0913 - one keyword per field a test sets
     title_en: str | None = None,
     tag_ids: Iterable[UUID] = (),
     organisation_ids: Iterable[UUID] = (),
-    **fields: str,
 ) -> RoadmapItem:
-    """An item titled after its place, with its links; call inside `roadmap_change_set`.
-
-    Its rows are the ORM's until STY-136's item factories land.
-    """
-    row = RoadmapItem(
-        tenant_id=tenant_id,
-        roadmap_id=roadmap_id,
-        placement=placement,
-        position=position,
-        title_en=title_en or f"{placement} {position}",
-        created_at=SEED_TIME,
-        updated_at=SEED_TIME,
-        **fields,
-    )
-    session.add(row)
-    session.flush()
-    session.add_all(
-        ItemTag(tenant_id=tenant_id, roadmap_id=roadmap_id, item_id=row.id, tag_id=tag_id)
-        for tag_id in tag_ids
-    )
-    session.add_all(
-        ItemOrganisation(
+    """An item titled after its place, with its links; call inside `roadmap_change_set`."""
+    row = create_roadmap_item(
+        session,
+        RoadmapItemInput(
             tenant_id=tenant_id,
             roadmap_id=roadmap_id,
-            item_id=row.id,
-            organisation_id=organisation_id,
-        )
-        for organisation_id in organisation_ids
+            placement=placement,
+            position=position,
+            title_en=title_en or f"{placement} {position}",
+            created_at=SEED_TIME,
+        ),
     )
-    session.flush()
+    for tag_id in tag_ids:
+        item_tag(session, row, tag_id)
+    for organisation_id in organisation_ids:
+        item_organisation(session, row, organisation_id)
     return row
+
+
+def item_tag(session: Session, item: RoadmapItem, tag_id: UUID) -> ItemTag:
+    """The tag `tag_id` on `item`; call inside `roadmap_change_set` on its roadmap."""
+    return create_item_tag(
+        session,
+        ItemTagInput(
+            tenant_id=item.tenant_id,
+            roadmap_id=item.roadmap_id,
+            item_id=item.id,
+            tag_id=tag_id,
+            created_at=SEED_TIME,
+        ),
+    )
+
+
+def item_organisation(
+    session: Session, item: RoadmapItem, organisation_id: UUID
+) -> ItemOrganisation:
+    """The organisation on `item`; call inside `roadmap_change_set` on its roadmap."""
+    return create_item_organisation(
+        session,
+        ItemOrganisationInput(
+            tenant_id=item.tenant_id,
+            roadmap_id=item.roadmap_id,
+            item_id=item.id,
+            organisation_id=organisation_id,
+            created_at=SEED_TIME,
+        ),
+    )

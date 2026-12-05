@@ -1,11 +1,11 @@
 # EPC-026: Roadmaps, lists and versioned API — the full data model behind the API
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
-  `STY-135` and `CHO-076` done; `STY-136`–`STY-137` and `STY-140`–`STY-141` grilled and
+  `STY-135`–`STY-136` and `CHO-076` done; `STY-137` and `STY-140`–`STY-141` grilled and
   `Proposed` (2026-12-05); remaining Sheets-mode parity stories (`STY-143`–`STY-148`,
   `CHO-074`) stay `Placeholder` awaiting grilling; post-parity capabilities reserved for
   later stories
-- **Progress**: 8 of 18 terminal; next selectable: `STY-136`
+- **Progress**: 9 of 18 terminal; next selectable: `STY-137`
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -126,7 +126,7 @@ authorisation and error-envelope contracts of
 | [STY-131](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-131-tenant-organisations-read-api.md)                                                  | Tenant organisations read API                                                            | API                  | `STY-130`, `STY-128`            | ✅    |
 | [STY-132](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-132-tenant-family-create-and-update-api.md)                                            | Tenant family create and update API                                                      | API + Infrastructure | `STY-130`, `STY-131`, `STY-128` | ✅    |
 | [STY-135](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-135-roadmap-items-item-tags-and-item-organisations-schema-triggers-and-snapshot-v2.md) | Roadmap items, item tags and item organisations schema, triggers and roadmap snapshot v2 | API                  | `STY-130`                       | ✅    |
-| [STY-136](STY-136-deterministic-roadmap-item-seed-factories-and-seeded-items.md)                                                                          | Deterministic roadmap item seed factories and seeded items                               | API                  | `STY-135`                       |       |
+| [STY-136](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-136-deterministic-roadmap-item-seed-factories-and-seeded-items.md)                     | Deterministic roadmap item seed factories and seeded items                               | API                  | `STY-135`                       | ✅    |
 | [STY-137](STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md)                                                                       | Roadmap items read API, shared edit-right check and caller capability hints              | API                  | `STY-136`, `STY-131`            |       |
 | [STY-140](STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md)                                                               | Publications schema, publish and unpublish routines, seeder and read switch              | API                  | `STY-135`                       |       |
 | [STY-141](STY-141-publish-and-unpublish-roadmap-api.md)                                                                                                   | Publish and unpublish roadmap API                                                        | API + Infrastructure | `STY-140`, `STY-137`            |       |

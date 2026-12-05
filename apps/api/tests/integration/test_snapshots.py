@@ -506,7 +506,7 @@ def test_a_roadmap_snapshot_holds_its_own_items_in_page_order_naming_links_by_ke
         with seeding.roadmap_change_set(session, env.tenant_a, roadmap_id, "items", kind="save"):
             placed = [
                 (
-                    seeding.item(
+                    seeding.roadmap_item(
                         session,
                         env.tenant_a,
                         roadmap_id,
@@ -541,7 +541,7 @@ def test_a_roadmap_snapshot_holds_its_own_items_in_page_order_naming_links_by_ke
         # Items linking the same entries on another roadmap of the tenant and on one of
         # another tenant's, which no snapshot of this roadmap may hold.
         with seeding.roadmap_change_set(session, env.tenant_a, other_id, "other", kind="save"):
-            other_item = seeding.item(
+            other_item = seeding.roadmap_item(
                 session,
                 env.tenant_a,
                 other_id,
@@ -551,7 +551,7 @@ def test_a_roadmap_snapshot_holds_its_own_items_in_page_order_naming_links_by_ke
                 organisation_ids=organisations,
             ).id
         with seeding.roadmap_change_set(session, env.tenant_b, env.roadmap_b, "b", kind="save"):
-            tenant_b_item = seeding.item(
+            tenant_b_item = seeding.roadmap_item(
                 session,
                 env.tenant_b,
                 env.roadmap_b,
@@ -622,7 +622,7 @@ def test_version_1_roadmap_snapshots_stay_as_stored_beside_version_2() -> None:
             with seeding.roadmap_change_set(
                 session, tenant_id, roadmap_id, "after", kind="save"
             ) as after:
-                seeding.item(session, tenant_id, roadmap_id, "now", 1)
+                seeding.roadmap_item(session, tenant_id, roadmap_id, "now", 1)
             session.commit()
 
         kept = _snapshot(database, before)

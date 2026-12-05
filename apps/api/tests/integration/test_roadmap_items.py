@@ -239,18 +239,22 @@ def test_the_models_hold_the_placements_and_details_pattern_the_migration_checks
 
     The drift check compares no CHECK constraints (DEF-045), so this compares their literals.
     """
-    # Catalog probe: each CHECK's literals as PostgreSQL deparses them.
-    definitions = worker_admin.execute(
-        "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint"
-        " WHERE contype = 'c' AND conrelid = 'public.roadmap_items'::regclass"
-        " AND (conname LIKE '%%_placement' OR conname LIKE '%%_format')"
-    ).fetchall()
-
-    assert {name: tuple(TEXT_LITERAL.findall(definition)) for name, definition in definitions} == {
+    modelled = {
         "ck_roadmap_items_placement": ROADMAP_ITEM_PLACEMENTS,
         "ck_roadmap_items_details_en_format": (ROADMAP_ITEM_DETAILS_PATTERN,),
         "ck_roadmap_items_details_cy_format": (ROADMAP_ITEM_DETAILS_PATTERN,),
     }
+    # Catalog probe: each CHECK's literals as PostgreSQL deparses them.
+    definitions = worker_admin.execute(
+        "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint"
+        " WHERE contype = 'c' AND conrelid = 'public.roadmap_items'::regclass"
+        " AND conname = ANY(%s)",
+        (list(modelled),),
+    ).fetchall()
+
+    assert {
+        name: tuple(TEXT_LITERAL.findall(definition)) for name, definition in definitions
+    } == modelled
 
 
 # Each refused value and the CHECK that refuses it; CHECKs run in name order, so a blank

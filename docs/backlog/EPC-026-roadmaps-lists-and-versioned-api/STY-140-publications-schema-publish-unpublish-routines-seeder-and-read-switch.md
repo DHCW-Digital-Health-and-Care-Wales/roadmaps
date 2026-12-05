@@ -1,11 +1,11 @@
 # STY-140: Publications schema, publish and unpublish routines, seeder and read switch
 
 - **Status**: Placeholder — Sheets-mode parity split agreed with owner (2026-12-05);
-  promoted to `Needs grilling` once `STY-135` lands
+  `STY-135` is done, so it is ready for the owner to promote to `Needs grilling`
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-135](STY-135-roadmap-items-item-tags-and-item-organisations-schema-triggers-and-snapshot-v2.md) (hard)
+- **Depends on**: [STY-135](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-135-roadmap-items-item-tags-and-item-organisations-schema-triggers-and-snapshot-v2.md) (hard, Done)
 - **Binding ADRs**: ADR-015 §History, §Publication, §STY-115 and STY-116 amendments; ADR-017 §Schema conventions, §Migrations
 - **Suggested model**: Opus — Alembic migration for `publications`, `'publish'`/`'unpublish'` change-set SQL routines, freezing `roadmaps.published` and PostgreSQL proofs
 

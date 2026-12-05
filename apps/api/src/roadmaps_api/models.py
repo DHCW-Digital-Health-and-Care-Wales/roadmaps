@@ -845,18 +845,19 @@ ROADMAP_SLUG_MAX_LENGTH: Final = 1000
 # holds both.
 ROADMAP_TITLE_MAX_LENGTH: Final = LIST_NAME_MAX_LENGTH
 ROADMAP_PRODUCT_LEAD_MAX_LENGTH: Final = 200
-# Optional bilingual fields and their bounds: Welsh only beside English (STY-116 S1).
-_OPTIONAL_BILINGUAL_MAX_LENGTHS: Final = {
+# A roadmap's optional bilingual fields and their bounds (STY-116 S1, CHO-076).
+_ROADMAP_OPTIONAL_BILINGUAL_MAX_LENGTHS: Final = {
     "status_label": 100,
     "vision": 2000,
     "service_description": 4000,
 }
 
 
-def _optional_bilingual_checks() -> tuple[CheckConstraint, ...]:
+def _optional_bilingual_checks(max_lengths: dict[str, int]) -> tuple[CheckConstraint, ...]:
+    """Each optional bilingual field's checks: Welsh only beside English, both bounded."""
     return tuple(
         check
-        for field, bound in _OPTIONAL_BILINGUAL_MAX_LENGTHS.items()
+        for field, bound in max_lengths.items()
         for check in (
             CheckConstraint(
                 f"{field}_en IS NULL OR btrim({field}_en) <> ''", name=f"{field}_en_non_blank"
@@ -905,7 +906,7 @@ class Roadmap(Base):
         CheckConstraint("title_cy IS NULL OR btrim(title_cy) <> ''", name="title_cy_non_blank"),
         _max_length("title_en", ROADMAP_TITLE_MAX_LENGTH),
         _max_length("title_cy", ROADMAP_TITLE_MAX_LENGTH, nullable=True),
-        *_optional_bilingual_checks(),
+        *_optional_bilingual_checks(_ROADMAP_OPTIONAL_BILINGUAL_MAX_LENGTHS),
         CheckConstraint(
             "product_lead IS NULL OR btrim(product_lead) <> ''", name="product_lead_non_blank"
         ),
@@ -997,6 +998,170 @@ class RoadmapAssignment(SoftEndMixin, Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+# An item's placement, in the order its page shows them (ADR-014, STY-135 S1).
+ROADMAP_ITEM_PLACEMENTS: Final = (
+    "recently-delivered",
+    "now",
+    "next",
+    "later",
+    "delivered-this-year",
+    "not-doing",
+)
+_ROADMAP_ITEM_PLACEMENT_VALUES: Final = ", ".join(f"'{p}'" for p in ROADMAP_ITEM_PLACEMENTS)
+# An item's title is bounded as a roadmap's, and its optional fields as the roadmap fields
+# they mirror: a phase as a status label, an outcome as a vision, a description as a
+# service description (STY-135 D4).
+ROADMAP_ITEM_TITLE_MAX_LENGTH: Final = ROADMAP_TITLE_MAX_LENGTH
+_ROADMAP_ITEM_OPTIONAL_BILINGUAL_MAX_LENGTHS: Final = {
+    "phase": _ROADMAP_OPTIONAL_BILINGUAL_MAX_LENGTHS["status_label"],
+    "expected_outcome": _ROADMAP_OPTIONAL_BILINGUAL_MAX_LENGTHS["vision"],
+    "description": _ROADMAP_OPTIONAL_BILINGUAL_MAX_LENGTHS["service_description"],
+    "details": 8000,
+}
+# One line of an item's details: no ASCII control character, no space at either end and none,
+# nor a hyphen, at its start (ADR-015 _STY-135 to STY-138 amendments_, STY-135 D3).
+_DETAIL_TEXT: Final = (
+    r"[^\u0000-\u0020\u007f-]"  # its first character
+    r"(?:[^\u0000-\u001f\u007f]*[^\u0000-\u0020\u007f])?"  # and any after it, to its last
+)
+# Canonical hyphen-per-level details: lines parted by `\n`, the first at level 0, `- ` at
+# level 1, and `-- ` at level 2 only after a level 1 or 2 line. A regular pattern with no
+# back-reference or lookaround, so PostgreSQL matches it in time linear in the value.
+ROADMAP_ITEM_DETAILS_PATTERN: Final = (
+    rf"^{_DETAIL_TEXT}(?:\n(?:{_DETAIL_TEXT}|- {_DETAIL_TEXT}(?:\n-- {_DETAIL_TEXT})*))*$"
+)
+
+
+class RoadmapItem(Base):
+    """An item on a roadmap, at a position within its placement (ADR-015, STY-135 S1).
+
+    Its id is one across every tenant, with no other public id. No two items of a roadmap
+    share a placement's position; the check waits for the end of the statement, so one
+    statement may reorder a placement. Its details are canonical hyphen-per-level text.
+    """
+
+    __tablename__ = "roadmap_items"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_roadmap_items_tenant_id_id"),
+        UniqueConstraint(
+            "tenant_id", "roadmap_id", "id", name="uq_roadmap_items_tenant_id_roadmap_id_id"
+        ),
+        UniqueConstraint(
+            "tenant_id",
+            "roadmap_id",
+            "placement",
+            "position",
+            name="uq_roadmap_items_tenant_id_roadmap_id_placement_position",
+            deferrable=True,
+            initially="IMMEDIATE",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "roadmap_id"],
+            ["roadmaps.tenant_id", "roadmaps.id"],
+            ondelete="RESTRICT",
+            name="fk_roadmap_items_tenant_id_roadmap_id_roadmaps",
+        ),
+        CheckConstraint(f"placement IN ({_ROADMAP_ITEM_PLACEMENT_VALUES})", name="placement"),
+        CheckConstraint("position >= 1", name="position_positive"),
+        CheckConstraint("btrim(title_en) <> ''", name="title_en_non_blank"),
+        CheckConstraint("title_cy IS NULL OR btrim(title_cy) <> ''", name="title_cy_non_blank"),
+        _max_length("title_en", ROADMAP_ITEM_TITLE_MAX_LENGTH),
+        _max_length("title_cy", ROADMAP_ITEM_TITLE_MAX_LENGTH, nullable=True),
+        *_optional_bilingual_checks(_ROADMAP_ITEM_OPTIONAL_BILINGUAL_MAX_LENGTHS),
+        CheckConstraint(
+            f"details_en IS NULL OR details_en ~ '{ROADMAP_ITEM_DETAILS_PATTERN}'",
+            name="details_en_format",
+        ),
+        CheckConstraint(
+            f"details_cy IS NULL OR details_cy ~ '{ROADMAP_ITEM_DETAILS_PATTERN}'",
+            name="details_cy_format",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=UUIDV7_DEFAULT)
+    tenant_id: Mapped[UUID] = mapped_column(
+        Uuid,
+        ForeignKey("tenants.id", ondelete="RESTRICT", name="fk_roadmap_items_tenant_id_tenants"),
+        nullable=False,
+    )
+    roadmap_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    placement: Mapped[str] = mapped_column(Text, nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    title_en: Mapped[str] = mapped_column(Text, nullable=False)
+    title_cy: Mapped[str | None] = mapped_column(Text, nullable=True)
+    description_en: Mapped[str | None] = mapped_column(Text, nullable=True)
+    description_cy: Mapped[str | None] = mapped_column(Text, nullable=True)
+    expected_outcome_en: Mapped[str | None] = mapped_column(Text, nullable=True)
+    expected_outcome_cy: Mapped[str | None] = mapped_column(Text, nullable=True)
+    phase_en: Mapped[str | None] = mapped_column(Text, nullable=True)
+    phase_cy: Mapped[str | None] = mapped_column(Text, nullable=True)
+    details_en: Mapped[str | None] = mapped_column(Text, nullable=True)
+    details_cy: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+def _item_link_table_args(
+    table: str, column: str, referred: str
+) -> tuple[UniqueConstraint | ForeignKeyConstraint, ...]:
+    """An item's link to a list entry: one per entry, gone with its item (STY-135 S1, D5)."""
+    return (
+        UniqueConstraint("tenant_id", "id", name=f"uq_{table}_tenant_id_id"),
+        UniqueConstraint(
+            "tenant_id", "item_id", column, name=f"uq_{table}_tenant_id_item_id_{column}"
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "roadmap_id", "item_id"],
+            ["roadmap_items.tenant_id", "roadmap_items.roadmap_id", "roadmap_items.id"],
+            ondelete="CASCADE",
+            name=f"fk_{table}_tenant_id_item_id_roadmap_items",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", column],
+            [f"{referred}.tenant_id", f"{referred}.id"],
+            ondelete="RESTRICT",
+            name=f"fk_{table}_tenant_id_{column}_{referred}",
+        ),
+    )
+
+
+class _ItemLink:
+    """The columns an item's link to a list entry shares: an unordered set (STY-135 D2)."""
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=UUIDV7_DEFAULT)
+    # Named by `NAMING_CONVENTION` per table: `fk_<table>_tenant_id_tenants`.
+    tenant_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False
+    )
+    roadmap_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    item_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class ItemTag(_ItemLink, Base):
+    """A tag marking an item; added or removed, never changed (STY-135 S1)."""
+
+    __tablename__ = "item_tags"
+    __table_args__ = _item_link_table_args("item_tags", "tag_id", "tags")
+
+    tag_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+
+
+class ItemOrganisation(_ItemLink, Base):
+    """An organisation an item is for; added or removed, never changed (STY-135 S1)."""
+
+    __tablename__ = "item_organisations"
+    __table_args__ = _item_link_table_args("item_organisations", "organisation_id", "organisations")
+
+    organisation_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
 
 
 class AuthSession(Base):

@@ -1,10 +1,12 @@
-"""STY-127 S1, STY-130 S3: append-only snapshots, built by the sign-off routines.
+"""STY-127 S1, STY-130 S3, STY-135 S4: append-only snapshots, built by sign-off routines.
 
 Proves against real PostgreSQL 18 that each `'lists'` and `'roadmap'` change set signed
 off, by a person or internally, stores one snapshot built from its own tenant's working
 rows alone: `schema_version = 2` of all four lists, beside the version 1 ones already
-stored, and `1` of a roadmap, naming its family and category by key, never by name or
-colour, beside the tenant's lists revision; that `roadmaps_app` reads only its
+stored, and `2` of a roadmap, naming its family and category by key, never by name or
+colour, without the interim `published`, and with its own items alone in their page's
+order, each naming its tags and organisations by key, beside the tenant's lists revision
+and the version 1 roadmap snapshots already stored; that `roadmaps_app` reads only its
 tenant's snapshots and writes none; and that nobody updates, deletes or truncates one.
 """
 
@@ -23,7 +25,16 @@ from sqlalchemy.pool import NullPool
 
 from roadmaps_api.database import session_info
 from roadmaps_api.migrations import alembic_config
-from roadmaps_api.models import Category, ChangeSet, Family, Organisation, Roadmap, Snapshot, Tag
+from roadmaps_api.models import (
+    Category,
+    ChangeSet,
+    Family,
+    Organisation,
+    Roadmap,
+    RoadmapItem,
+    Snapshot,
+    Tag,
+)
 from roadmaps_api.repositories.change_set import (
     ListsChangeSetRepository,
     RoadmapChangeSetRepository,
@@ -50,6 +61,8 @@ class SnapshotsFixture:
     organisation_a: uuid.UUID
     tag_a: uuid.UUID
     family_b: uuid.UUID
+    organisation_b: uuid.UUID
+    tag_b: uuid.UUID
     lists_b_change_set: uuid.UUID
     roadmap_b: uuid.UUID
 
@@ -74,8 +87,8 @@ def snapshots_env(
         with seeding.lists_change_set(session, tenant_b, "lists-b") as lists_b_change_set:
             family_b = seeding.family(session, tenant_b, "Single Record").id
             seeding.category(session, tenant_b, "GP & Community Services")
-            seeding.organisation(session, tenant_b, "National")
-            seeding.tag(session, tenant_b, "Accessibility")
+            organisation_b = seeding.organisation(session, tenant_b, "National").id
+            tag_b = seeding.tag(session, tenant_b, "Accessibility").id
         roadmap_b = seeding.roadmap(session, tenant_b, "theatres", family_id=family_b).id
         session.commit()
     return SnapshotsFixture(
@@ -87,6 +100,8 @@ def snapshots_env(
         organisation_a=organisation_a,
         tag_a=tag_a,
         family_b=family_b,
+        organisation_b=organisation_b,
+        tag_b=tag_b,
         lists_b_change_set=lists_b_change_set,
         roadmap_b=roadmap_b,
     )
@@ -107,14 +122,13 @@ def _snapshot(worker_database: str, change_set_id: uuid.UUID) -> Snapshot:
         return snapshot
 
 
-def _roadmap_content(**fields: str) -> dict[str, Any]:
-    """A roadmap snapshot's content: each field of the change summaries' allow-list."""
+def _roadmap_content(**fields: object) -> dict[str, Any]:
+    """A version 2 roadmap snapshot's content: no `published`, and its items (STY-135 S4)."""
     return {
         "short_name": None,
         "slug": None,
         "title_en": None,
         "title_cy": None,
-        "published": False,
         "family_id": None,
         "category_id": None,
         "status_label_en": None,
@@ -126,6 +140,7 @@ def _roadmap_content(**fields: str) -> dict[str, Any]:
         "service_description_en": None,
         "service_description_cy": None,
         "retired_at": None,
+        "items": [],
         **fields,
     }
 
@@ -426,7 +441,7 @@ def test_a_roadmap_sign_off_snapshots_the_roadmap_naming_its_lists_by_key(
             snapshot.scope_id,
             snapshot.schema_version,
             snapshot.lists_revision,
-        ) == (env.tenant_a, "roadmap", new_id, 1, 1)
+        ) == (env.tenant_a, "roadmap", new_id, 2, 1)
         assert snapshot.content == expected
 
     # The internal import in tenant B, its lists by key alone.
@@ -448,6 +463,178 @@ def test_a_roadmap_sign_off_snapshots_the_roadmap_naming_its_lists_by_key(
         title_en="Theatres roadmap",
         family_id=str(env.family_b),
     )
+
+
+def _item_entry(
+    item: RoadmapItem, tag_ids: list[uuid.UUID], organisation_ids: list[uuid.UUID]
+) -> dict[str, Any]:
+    """An item as a version 2 roadmap snapshot holds it, its links by key and in key order."""
+    return {
+        "id": str(item.id),
+        "placement": item.placement,
+        "position": item.position,
+        "title_en": item.title_en,
+        "title_cy": item.title_cy,
+        "description_en": item.description_en,
+        "description_cy": item.description_cy,
+        "expected_outcome_en": item.expected_outcome_en,
+        "expected_outcome_cy": item.expected_outcome_cy,
+        "phase_en": item.phase_en,
+        "phase_cy": item.phase_cy,
+        "details_en": item.details_en,
+        "details_cy": item.details_cy,
+        "tag_ids": [str(key) for key in sorted(tag_ids)],
+        "organisation_ids": [str(key) for key in sorted(organisation_ids)],
+    }
+
+
+def test_a_roadmap_snapshot_holds_its_own_items_in_page_order_naming_links_by_key(
+    sessions: sessionmaker[Session],
+    snapshots_env: SnapshotsFixture,
+    worker_database: str,
+) -> None:
+    env = snapshots_env
+    with harness.admin_session(worker_database) as session:
+        with seeding.lists_change_set(session, env.tenant_a, "lists-more"):
+            tag_a2 = seeding.tag(session, env.tenant_a, "Data sharing").id
+            organisation_a2 = seeding.organisation(session, env.tenant_a, "DHCW").id
+        roadmap_id = seeding.roadmap(session, env.tenant_a, "nhs-app").id
+        other_id = seeding.roadmap(session, env.tenant_a, "portal").id
+        tags = [tag_a2, env.tag_a]
+        organisations = [organisation_a2, env.organisation_a]
+        # Written out of their page's order, each placement's positions too.
+        with seeding.roadmap_change_set(session, env.tenant_a, roadmap_id, "items", kind="save"):
+            placed = [
+                (
+                    seeding.item(
+                        session,
+                        env.tenant_a,
+                        roadmap_id,
+                        placement,
+                        position,
+                        tag_ids=tag_ids,
+                        organisation_ids=organisation_ids,
+                    ),
+                    tag_ids,
+                    organisation_ids,
+                )
+                for placement, position, tag_ids, organisation_ids in (
+                    ("not-doing", 1, [], []),
+                    ("later", 1, tags, organisations),
+                    ("now", 2, [], []),
+                    ("delivered-this-year", 3, [], [env.organisation_a]),
+                    ("now", 1, [tag_a2], []),
+                    ("next", 1, [], []),
+                    ("recently-delivered", 1, [], []),
+                )
+            ]
+            # Every field an item has, Welsh beside English.
+            later = placed[1][0]
+            later.title_cy = "Hwyrach"
+            for field in ("description", "expected_outcome", "phase", "details"):
+                setattr(later, f"{field}_en", field.title())
+                setattr(later, f"{field}_cy", f"{field.title()} Cymraeg")
+            session.flush()
+            # The page's order: each placement in turn, by position within it.
+            page_order = (6, 4, 2, 5, 1, 3, 0)
+            expected = [_item_entry(*placed[index]) for index in page_order]
+        # Items linking the same entries on another roadmap of the tenant and on one of
+        # another tenant's, which no snapshot of this roadmap may hold.
+        with seeding.roadmap_change_set(session, env.tenant_a, other_id, "other", kind="save"):
+            other_item = seeding.item(
+                session,
+                env.tenant_a,
+                other_id,
+                "now",
+                1,
+                tag_ids=tags,
+                organisation_ids=organisations,
+            ).id
+        with seeding.roadmap_change_set(session, env.tenant_b, env.roadmap_b, "b", kind="save"):
+            tenant_b_item = seeding.item(
+                session,
+                env.tenant_b,
+                env.roadmap_b,
+                "now",
+                1,
+                tag_ids=[env.tag_b],
+                organisation_ids=[env.organisation_b],
+            ).id
+        session.commit()
+
+    with _person_session(sessions, env.tenant_a, env.person_a) as session:
+        repo = RoadmapChangeSetRepository(session, env.tenant_a, roadmap_id=roadmap_id, kind="save")
+        saved = repo.open(idempotency_key="save", request_hash=HASH_ONE)
+        repo.sign_off(saved.change_set_id)
+        session.commit()
+
+    snapshot = _snapshot(worker_database, saved.change_set_id)
+    assert (snapshot.scope_id, snapshot.schema_version) == (roadmap_id, 2)
+    assert set(snapshot.content) == set(_roadmap_content())
+    assert snapshot.content["items"] == expected
+    assert [item["placement"] for item in snapshot.content["items"]] == [
+        "recently-delivered",
+        "now",
+        "now",
+        "next",
+        "later",
+        "delivered-this-year",
+        "not-doing",
+    ]
+    held = str(snapshot.content)
+    for absent in (other_item, tenant_b_item, env.tag_b, env.organisation_b):
+        assert str(absent) not in held
+    # The other roadmaps' own snapshots hold their own items alone.
+    with harness.admin_session(worker_database) as session:
+        other_snapshots = {
+            (snapshot.scope_id, tuple(item["id"] for item in snapshot.content["items"]))
+            for snapshot in session.scalars(
+                select(Snapshot).where(
+                    Snapshot.scope_id.in_([other_id, env.roadmap_b]), Snapshot.schema_version == 2
+                )
+            )
+        }
+    assert other_snapshots == {
+        (other_id, ()),
+        (other_id, (str(other_item),)),
+        (env.roadmap_b, ()),
+        (env.roadmap_b, (str(tenant_b_item),)),
+    }
+
+
+def test_version_1_roadmap_snapshots_stay_as_stored_beside_version_2() -> None:
+    database = harness.unique_name("snapshots_roadmap_v1")
+    harness.create_database(database)
+    try:
+        # A roadmap signed off before STY-135's revision stores version 1, `published` in it.
+        _upgrade_to(database, "0009_text_column_bounds")
+        with harness.admin_session(database) as session:
+            tenant_id = seeding.tenant(session, "alpha").id
+            roadmap_id = seeding.roadmap(session, tenant_id, "nhs-app", published=True).id
+            session.commit()
+            before = session.scalars(
+                select(ChangeSet.id).where(ChangeSet.scope_id == roadmap_id)
+            ).one()
+        stored = _snapshot(database, before)
+
+        _upgrade_to(database, "head")
+        with harness.admin_session(database) as session:
+            with seeding.roadmap_change_set(
+                session, tenant_id, roadmap_id, "after", kind="save"
+            ) as after:
+                seeding.item(session, tenant_id, roadmap_id, "now", 1)
+            session.commit()
+
+        kept = _snapshot(database, before)
+        assert (kept.schema_version, kept.content) == (1, stored.content)
+        assert kept.content["published"] is True
+        assert "items" not in kept.content
+        added = _snapshot(database, after)
+        assert added.schema_version == 2
+        assert "published" not in added.content
+        assert [item["title_en"] for item in added.content["items"]] == ["now 1"]
+    finally:
+        harness.drop_database(database)
 
 
 def test_a_roadmap_sign_off_needs_its_tenant_s_lists_scope(

@@ -78,3 +78,15 @@ What agents delivering or reviewing this epic's stories need, beside
 - **The short-name rule is held twice** (`STY-128`): `roadmaps_api/short_name.py` and the
   editor's `domain/roadmap/short-name.ts`, both tested against
   `fixtures/short-names/vectors.json`; a change to either updates the vectors.
+- **A trigger routine on several tables reads columns they do not share by name**
+  (`STY-135`): `test_plpgsql_check.py` checks it against each table it fires on, so
+  `record_roadmap_item_change_summary()` reads a link's `item_id` through
+  `to_jsonb(NEW)`.
+- **Foreign-key checks run before the item triggers** (`STY-135`): PostgreSQL fires
+  `RI_ConstraintTrigger_*` first by name, so a write a key refuses never meets the guard;
+  a guard test writes on a row no key can refuse.
+- **Item details are split on `\n` alone** (`STY-135`): the details CHECK refuses ASCII
+  control characters only, so a reader that also splits on other line breaks, as Python's
+  `splitlines()` does on `U+2028`, sees lines the database never checked; match
+  `ROADMAP_ITEM_DETAILS_PATTERN` in Python with `re.fullmatch`, as `$` also matches before
+  a final `\n`.

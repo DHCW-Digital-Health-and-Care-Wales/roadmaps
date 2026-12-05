@@ -110,10 +110,10 @@ keeping the Sheets adapter unaffected until
 and already-delivered `EPC-024` prerequisites (`STY-107`, `STY-109`), and `STY-129`
 depends on `STY-117` and `EPC-026`'s `STY-128` (`GET /families`, `GET /categories` and
 `POST /roadmaps`). The Sheets-mode parity stories interleave with `EPC-026`: `STY-133`–
-`STY-134` wire `/families`, `STY-151` refactors `RoadmapItem.details` ahead of `STY-138`–`STY-139` wiring item reads and detail-page read-only
-gating, `STY-142` wires state-only publish/unpublish, and `STY-149`–`STY-150` wire full
-editing, conflict review and save-and-publish (followed by `DEF-046` / `DEF-044` copy
-cleanup). Post-parity `EPC-027` stories continue interleaving with
+`STY-134` wire `/families`, `STY-151` refactors `RoadmapItem.details` ahead of `STY-138`–
+`STY-139` wiring item reads and detail-page read-only gating, `STY-142` wires state-only
+publish/unpublish, and `STY-149`–`STY-150` wire full editing, conflict review and
+save-and-publish (followed by `DEF-046` / `DEF-044` copy cleanup). Post-parity `EPC-027` stories continue interleaving with
 [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md), following
 [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
 [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) unless explicitly sequenced

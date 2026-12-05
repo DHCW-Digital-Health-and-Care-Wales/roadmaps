@@ -199,6 +199,7 @@ Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status toke
 | [DEF-049](_archive/defects/DEF-049-an-iap-accessor-with-a-capital-letter-fails-policy-check.md)                     | An IAP accessor with a capital letter fails `policy-check`, so `deploy-dev` stays closed (EPC-023)      | Done         |
 | [DEF-050](_archive/defects/DEF-050-deploy-dev-cannot-update-dev-without-reading-its-postgresql-image.md)            | `deploy-dev` cannot update `dev`, since it cannot read `dev`'s PostgreSQL image (EPC-023)               | Done         |
 | [DEF-051](_archive/defects/DEF-051-deploy-dev-fails-with-a-traceback-not-a-reason-when-a-read-fails-early.md)       | `deploy-dev` fails with a traceback, not a reason, when a read fails early (EPC-023)                    | Done         |
+| [DEF-052](defects/DEF-052-the-tcp-user-timeout-test-fails-now-and-then-on-rollback-after-disconnect.md)             | The `tcp_user_timeout` test fails now and then on rollback during cleanup                               | Needs triage |
 
 A defect found during delivery is recorded in `defects/` with
 Status `Needs triage` and listed here until the owner triages it.

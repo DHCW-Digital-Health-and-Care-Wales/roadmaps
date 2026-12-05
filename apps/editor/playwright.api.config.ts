@@ -48,7 +48,9 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `VITE_DATA_SOURCE=api pnpm build --outDir dist-api && pnpm preview --outDir dist-api --port ${String(PORT)} --strictPort`,
+    // `--bypass-lock`: Vite's command lock keys by project root, not port or outDir, so
+    // this suite would collide with the Sheets suite's preview server.
+    command: `VITE_DATA_SOURCE=api pnpm build --bypass-lock --outDir dist-api && pnpm preview --bypass-lock --outDir dist-api --port ${String(PORT)} --strictPort`,
     url: baseURL,
     reuseExistingServer: !ci,
     timeout: 180_000,

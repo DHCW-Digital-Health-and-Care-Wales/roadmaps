@@ -47,7 +47,9 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `pnpm build && pnpm preview --port ${String(PORT)} --strictPort`,
+    // `--bypass-lock`: Vite's command lock keys by project root, not port or outDir, so
+    // the editor's separate E2E suites would collide when run back-to-back or together.
+    command: `pnpm build --bypass-lock && pnpm preview --bypass-lock --port ${String(PORT)} --strictPort`,
     url: baseURL,
     reuseExistingServer: !ci,
     timeout: 180_000,

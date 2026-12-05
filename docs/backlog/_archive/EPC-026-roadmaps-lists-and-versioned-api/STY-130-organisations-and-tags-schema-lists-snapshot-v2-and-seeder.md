@@ -8,6 +8,7 @@
 - **Depends on**: [STY-127](STY-127-snapshots-create-kind-roadmap-assignments-and-seeder.md) (hard, Done)
 - **Binding ADRs**: ADR-014, ADR-015 §Model the domain, not the spreadsheet, §Identity of rows, §Tenancy, §History, §STY-127 and STY-128 amendments; ADR-017 §Schema conventions, §Migrations, §Tests, §Operation
 - **Suggested model**: Opus — Alembic migration adding two tenant list tables under forced RLS, DB text bounds across all four list tables, `'lists'` snapshot v2 builder, standing unbounded-`text` guard and deterministic seed factories
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/443
 
 ## Summary
 

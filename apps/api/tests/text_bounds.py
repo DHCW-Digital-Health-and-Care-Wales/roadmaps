@@ -26,7 +26,7 @@ _UNBOUNDED_INTERVAL: Final = re.compile(r"\{\d*,\}")
 _UNREAD_SYNTAX: Final = re.compile(r"\(\?(?!:)|\[[.=]")
 
 
-def _after_literal(expression: str, opening: int) -> int:
+def _closing_quote(expression: str, opening: int) -> int:
     """The index of the quote closing the string literal opening at `opening`."""
     index = expression.index("'", opening + 1)
     # A doubled quote stays inside the literal.
@@ -50,7 +50,7 @@ def _closing(expression: str, opening: int) -> int:
     while index < len(expression):
         char = expression[index]
         if char == "'":
-            index = _after_literal(expression, index)
+            index = _closing_quote(expression, index)
         elif char == "(":
             depth += 1
         elif char == ")":
@@ -70,7 +70,7 @@ def _split_top_level(expression: str, operator: str) -> list[str]:
     while index < len(expression):
         char = expression[index]
         if char == "'":
-            index = _after_literal(expression, index)
+            index = _closing_quote(expression, index)
         elif char == "(":
             depth += 1
         elif char == ")":

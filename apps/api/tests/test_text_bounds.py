@@ -89,7 +89,6 @@ UNBOUNDED = {
     "an equivalence class": ("code", "CHECK ((code ~ '^[[=a=]]{3}$'::text))"),
     "a comment": ("code", "CHECK ((code ~ '^(?#()a|b$'::text))"),
     "embedded options": ("code", "CHECK ((code ~ '^(?x)a{3}$'::text))"),
-    "a director": ("code", "CHECK ((code ~ '***=^abc$'::text))"),
 }
 
 

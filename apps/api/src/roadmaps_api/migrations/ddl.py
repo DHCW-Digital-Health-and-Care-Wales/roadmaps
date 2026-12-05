@@ -84,8 +84,8 @@ def lent_execute(definer: str, *routines: str) -> Generator[None]:
     """Lends the owner `EXECUTE` on the definer's routines for the block alone.
 
     The owner attaching a trigger needs `EXECUTE` on its function, which only the
-    definer, its owner, holds; the definer takes it back before the block's migration
-    commits.
+    definer, its owner, holds; the definer takes it back when the block ends. A block
+    that raises leaves the grant to the migration's one transaction, which rolls it back.
     """
     with as_role(definer):
         for routine in routines:

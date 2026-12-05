@@ -31,7 +31,10 @@ What agents delivering or reviewing this epic's stories need, beside
   `test_every_text_column_is_bounded_but_the_legacy_ones` (`test_schema_and_privileges.py`,
   through `tests/text_bounds.py`) fails on one without `char_length(col) <= N`, a value
   list or an anchored pattern with no unbounded quantifier, alone or behind
-  `col IS NULL OR`; its legacy allow-list only shrinks (`CHO-076` empties it).
+  `col IS NULL OR`; its legacy allow-list only shrinks (`CHO-076` empties it). It reads
+  `text`, `varchar` of no length and text arrays only: a new `jsonb` or `bytea` column
+  (such as a scratch payload) passes it, so its story bounds that column itself, at the
+  wire and in the database.
 - **A new change-set scope's repository subclasses `ChangeSetRepository`**
   (`apps/api/src/roadmaps_api/repositories/change_set.py`) with its open and sign-off
   statements, and `_scope_params` for any further open parameter, as

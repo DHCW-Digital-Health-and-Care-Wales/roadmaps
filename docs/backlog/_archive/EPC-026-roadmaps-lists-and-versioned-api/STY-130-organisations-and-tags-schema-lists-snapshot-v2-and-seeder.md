@@ -111,7 +111,11 @@ API database migration, ORM models (`Organisation`, `Tag`, plus `char_length` bo
 - **Review** (agent): round 1 moved the owner's temporary `EXECUTE` lend for trigger
   attachment into `ddl.lent_execute`, used by `0008`. Declined: the seed test's
   snapshot-shape asserts beside `test_snapshots.py`'s (each holds its own scenario), and
-  moving `_upgrade_to` from `test_snapshots.py` to the harness (one user).
+  moving `_upgrade_to` from `test_snapshots.py` to the harness (one user). Round 2's nits, applied
+  without further review: `_closing_quote` names what it returns, `lent_execute` states its
+  failure path, and a case taking no new branch left `tests/test_text_bounds.py`. The
+  guard's reach (`text`, `varchar`, text arrays; not `jsonb` or `bytea`) is noted in the
+  epic's `delivery-notes.md` for the story adding a `jsonb` column.
 - **One tag list for both tenants** (agent, S4, D4): `dhcw` and `cwm-aur` hold the same
   five tags (`Accessibility`, `Patient safety`, `Welsh language`, `Cyber security`,
   `Data sharing`, with Welsh names), as they hold the same six categories. Each tenant's

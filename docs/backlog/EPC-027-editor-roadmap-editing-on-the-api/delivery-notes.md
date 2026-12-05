@@ -16,10 +16,12 @@ What agents delivering or reviewing this epic's stories need, beside
   `addFamily` and `changeFamily`).
 - **A write served on the API binds its scope when it starts**: TanStack Query hands a
   pending mutation the newest render's options, so keys, read-back and hold taken from
-  the render would follow the tab to another tenant. Return them from `onMutate`, with
+  the render would follow the tab to another tenant. Return them from `onMutate` (or pass
+  them in the mutation variables when the caller itself needs the bound scope after
+  `mutateAsync`, as `useSetRoadmapPublished`/`usePublishedState` do, `STY-142` D4), with
   `since: useWriteStamp()()` so an answer after a sign-out or the tenant's removal holds
-  nothing, and use them in `onSuccess` and `onSettled`, as `useAddRoadmap` does
-  (`STY-129`). A mutation key naming the tenant (`["family-write", tenantSlug]`,
+  nothing, and use them in `onSuccess`, `onSettled` and `holdAfterWrite`, as `useAddRoadmap`
+  does (`STY-129`). A mutation key naming the tenant (`["family-write", tenantSlug]`,
   `STY-134`) resets the observer on a scope change, so a page test can't see the
-  `onMutate` binding: hold it in a hook test through `renderHookWithProviders`' `scope`.
+  start-bound binding: hold it in a hook test through `renderHookWithProviders`' `scope`.
   The Sheets-mode write hooks predate this and don't.

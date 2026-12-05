@@ -2,9 +2,10 @@
 
 - **Goal**: Admins and assigned Product Leads in API mode publish and unpublish a roadmap
   from its page, backed by `ADR-015`'s `publications` table pinning a snapshot rather than
-  the interim `roadmaps.published` column.
-- **Status**: Needs grilling — path, schema/API split, no-backfill approach and epic-order
-  bypass agreed with owner (2026-12-05); `STY-140`–`STY-142` await grilling
+  the interim `roadmaps.published` column (nothing goes live on `apps/public-site/` until
+  `EPC-028` adds the public read API and switches the public site over).
+- **Status**: Active — grilled with owner (2026-12-05, round 1, with Opus); epic-order
+  bypass accepted; `STY-140`–`STY-142` are `Proposed`
 - **Spans**: [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Binding ADRs**:
@@ -16,16 +17,23 @@
 
 ## Already in place
 
-- `snapshots` (`STY-127`) and `roadmap_items` + v2 snapshots omitting interim `published`
-  (`STY-135`), plus `STY-137`'s shared roadmap edit-right service check and `STY-139`'s
-  `canPublish` detail-page gating
+- `snapshots` (`STY-127`, Done) and `roadmap_items` + v2 snapshots omitting interim
+  `published` (`STY-135`, Done)
 
 ## Path
 
-Land the `publications` schema, `'publish'`/`'unpublish'` change-set routines, seeder and
-read switch while freezing `roadmaps.published` (`STY-140`, with no live-data backfill
-needed); add the `POST /publish` and `POST /unpublish` routes (`STY-141`); then wire
-state-only `setRoadmapPublished` in the editor (`STY-142`). Dropping the frozen
+Once the remaining prerequisites from the items slice land (`STY-137`'s shared roadmap
+edit-right service check for `STY-141`, and `STY-139`'s `canPublish` detail-page gating
+for `STY-142`), this slice delivers: land the soft-ended `publications` schema (with
+native snapshot-ownership composite FK and zero `DELETE` for `roadmaps_app`),
+kind-separated `'publish'`/`'unpublish'` change-set routines and sign-off invariants,
+person-attributed seeded publications, and read switch while freezing `roadmaps.published`
+via `deferred(..., raiseload=True)` (`STY-140`, ready now with no live-data backfill
+needed); add bodyless `POST /publish` and `POST /unpublish` routes with convergent no-ops
+and uniform `404` for missing/retired roadmaps (`STY-141`); then wire state-only
+`setRoadmapPublished` with single-re-read lost-answer settlement, tenant-scope
+`useSetRoadmapPublished`/`usePublishedState` via start-bound scope variables, extend
+`FakeApi` and add parallel-safe full-stack E2E (`STY-142`). Dropping the frozen
 `roadmaps.published` column ([CHO-074](../chores/CHO-074-drop-interim-roadmaps-published-column.md))
 can run in any release after `STY-140` ships. API stories follow
 [EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
@@ -34,24 +42,19 @@ editor wiring follows
 [EPC-027's delivery notes](../EPC-027-editor-roadmap-editing-on-the-api/delivery-notes.md)
 and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
-| Step | Epic                                                              | Story                                                                                                                                   | Summary                                                                                                                     |
-| ---- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-140](../EPC-026-roadmaps-lists-and-versioned-api/STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md) | `publications` schema, `'publish'`/`'unpublish'` routines, freeze `roadmaps.published`, seeded publications and read switch |
-| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-141](../EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md)                                     | `POST /roadmaps/{id}/publish` and `/unpublish` (`roadmaps:publish` + edit-right check, `Idempotency-Key`)                   |
-| 3    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-142](../EPC-027-editor-roadmap-editing-on-the-api/STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md)              | Wire state-only `setRoadmapPublished`, tenant-scope `useSetRoadmapPublished` and add publish/unpublish E2E                  |
+| Step | Epic                                                              | Story                                                                                                                                   | Summary                                                                                                                                       |
+| ---- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-140](../EPC-026-roadmaps-lists-and-versioned-api/STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md) | Soft-ended `publications` schema, kind-separated `'publish'`/`'unpublish'` routines & invariants, deferred `roadmaps.published` freeze & seed |
+| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-141](../EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md)                                     | Bodyless `POST /roadmaps/{id}/publish` and `/unpublish` (`roadmaps:publish` + edit-right check, convergent no-ops, `Idempotency-Key`)         |
+| 3    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-142](../EPC-027-editor-roadmap-editing-on-the-api/STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md)              | Wire state-only `setRoadmapPublished` (re-read lost-answer), tenant-scope `useSetRoadmapPublished`/`usePublishedState`, `FakeApi` & E2E       |
 
 ## Bypassed by this slice
 
 - **Epic-order bypass (accepted by owner, 2026-12-05, parity planning)**: skips remaining
   `EPC-024` (`STY-104`) and all of `EPC-025` (`STY-094`, `STY-110`–`STY-114`).
-- **Pending edits with publish**: `setRoadmapPublished` with pending `changes` stays on
-  `not-implemented` until the editing slice (`STY-148`, `STY-150`) lands atomic
-  save-and-publish (no live API users before MVP, so `STY-139` carries no interim edit gate).
+- **Pending edits with publish**: `setRoadmapPublished` with pending `changes` (including
+  ticking `"Mark as updated today"`) stays on `not-implemented` until the editing slice
+  (`STY-148`, `STY-150`) lands atomic save-and-publish (no live API users before MVP, so
+  `STY-139`/`STY-142` carry no interim UI flags).
 - **Follow-up cleanup**: [CHO-074](../chores/CHO-074-drop-interim-roadmaps-published-column.md)
   drops the frozen `roadmaps.published` column in a later release once `STY-140` has shipped.
-
-## Points to settle when grilling
-
-- Exact `publications` table columns (current active publication vs publication history rows)
-  and idempotency behaviour when publishing an already-published roadmap (`STY-140`, `STY-141`).
-- Lost-answer settlement on state-only publish/unpublish (`STY-142`).

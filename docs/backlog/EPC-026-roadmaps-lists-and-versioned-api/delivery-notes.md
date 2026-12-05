@@ -90,3 +90,9 @@ What agents delivering or reviewing this epic's stories need, beside
   `splitlines()` does on `U+2028`, sees lines the database never checked; match
   `ROADMAP_ITEM_DETAILS_PATTERN` in Python with `re.fullmatch`, as `$` also matches before
   a final `\n`.
+- **Write routes refuse retired roadmaps with `404` (`request.not_found`)** (`STY-141`
+  D3): even for callers (`roadmaps:edit-any` or assigned `roadmaps:edit`) whose reads
+  return `200` (`STY-137` D4), roadmap write routes (`STY-141`, `STY-143`, `STY-147`,
+  `STY-148`) check `retired_at IS NULL` before `can_edit_roadmap()` (and re-check under
+  the lock) so retired roadmaps answer `404` uniformly and never leak retirement status to
+  unassigned leads.

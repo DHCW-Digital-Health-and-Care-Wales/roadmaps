@@ -1,9 +1,10 @@
 # EPC-026: Roadmaps, lists and versioned API — the full data model behind the API
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
-  `STY-135` and `CHO-076` done; `STY-136`–`STY-137` grilled and `Proposed` (2026-12-05); remaining
-  Sheets-mode parity stories (`STY-140`–`STY-141`, `STY-143`–`STY-148`, `CHO-074`) stay
-  `Placeholder` awaiting grilling; post-parity capabilities reserved for later stories
+  `STY-135` and `CHO-076` done; `STY-136`–`STY-137` and `STY-140`–`STY-141` grilled and
+  `Proposed` (2026-12-05); remaining Sheets-mode parity stories (`STY-143`–`STY-148`,
+  `CHO-074`) stay `Placeholder` awaiting grilling; post-parity capabilities reserved for
+  later stories
 - **Progress**: 8 of 18 terminal; next selectable: `STY-136`
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
@@ -22,9 +23,10 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
 
 ## Owner decisions waiting
 
-- Story-level grilling of remaining Sheets-mode parity placeholders (`STY-140`–`STY-141`,
-  `STY-143`–`STY-148`), including exact `409` conflict wire shape
-  (`STY-147`) and dedicated `/save-and-publish` vs publish mode on `/save` (`STY-148`).
+- Story-level grilling of remaining Sheets-mode parity placeholders (`STY-143`–`STY-148`),
+  including exact `409` conflict wire shape (`STY-147`), dedicated `/save-and-publish` vs
+  publish mode on `/save` (`STY-148`), and any content-snapshot publish precondition or
+  `publishedRevision`/`hasUnpublishedChanges` fields (`STY-147`/`STY-148`).
 - Story split and order for post-parity `EPC-026` scope (co-lead assignment endpoints,
   `GET`/`DELETE /scratch` and live multi-tab refresh UX, scratch deletion on
   membership/assignment end or roadmap retirement, `POST /discard`, category/org writes

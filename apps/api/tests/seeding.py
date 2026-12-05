@@ -221,7 +221,12 @@ def invitation(  # noqa: PLR0913 - one keyword per invitation state
 
 
 def family(
-    session: Session, tenant_id: UUID, name_en: str, *, name_cy: str | None = None
+    session: Session,
+    tenant_id: UUID,
+    name_en: str,
+    *,
+    name_cy: str | None = None,
+    family_id: UUID | None = None,
 ) -> Family:
     """An active family with a fixed colour; call inside `lists_change_set`."""
     return create_family(
@@ -232,6 +237,7 @@ def family(
             name_cy=name_cy,
             colour="#12a3c9",
             created_at=SEED_TIME,
+            family_id=family_id,
         ),
     )
 

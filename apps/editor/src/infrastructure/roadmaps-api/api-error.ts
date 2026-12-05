@@ -23,10 +23,13 @@ const BY_CODE: Record<ErrorCode, Mapping> = {
   "request.not_found": { kind: "not-found", retryable: false },
   "request.method_not_allowed": { kind: "unknown", retryable: false },
   "request.invalid": { kind: "unknown", retryable: false },
-  // A write's own refusals, which the repository reads by code and params (STY-128).
+  // A write's own refusals, which the repository reads by code and params (STY-128,
+  // STY-132).
   "request.idempotency_conflict": { kind: "unknown", retryable: false },
   "roadmap.short_name_taken": { kind: "unknown", retryable: false },
   "roadmap.choice_not_listed": { kind: "unknown", retryable: false },
+  "family.name_taken": { kind: "unknown", retryable: false },
+  "family.conflict": { kind: "unknown", retryable: false },
   "service.not_ready": { kind: "unknown", retryable: true },
   "service.unavailable": { kind: "unknown", retryable: true },
   "server.internal_error": { kind: "unknown", retryable: true },

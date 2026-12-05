@@ -1,10 +1,10 @@
 # EPC-026: Roadmaps, lists and versioned API — the full data model behind the API
 
-- **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128` and `STY-130`–`STY-131`
-  done; `STY-132` and `CHO-076` grilled and `Proposed` (2026-12-05); remaining Sheets-mode parity stories
+- **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128` and `STY-130`–`STY-132`
+  done; `CHO-076` grilled and `Proposed` (2026-12-05); remaining Sheets-mode parity stories
   (`STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `CHO-074`) stay
   `Placeholder` awaiting grilling; post-parity capabilities reserved for later stories
-- **Progress**: 6 of 18 terminal; next selectable: `STY-132`
+- **Progress**: 7 of 18 terminal; next selectable: `CHO-076`
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -56,7 +56,7 @@ ADR-019 on 2026-11-25:
 ## Design
 
 _Sheets-mode parity backend scope agreed with owner (2026-12-05, after consulting Opus;
-`STY-115`, `STY-116`, `STY-127`, `STY-128`, `STY-130` and `STY-131` are done):_
+`STY-115`, `STY-116`, `STY-127`, `STY-128` and `STY-130`–`STY-132` are done):_
 
 1. **Lists parity (`STY-130`–`STY-132`, `CHO-076`)**: `organisations` and `tags` schema
    under forced RLS, consistent DB `char_length` bounds across all four list tables with
@@ -119,7 +119,7 @@ authorisation and error-envelope contracts of
 | [STY-128](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-128-families-categories-and-create-roadmap-api.md)                         | Tenant families and categories read API and roadmap creation API                         | API + Infrastructure | `STY-127`                       | ✅    |
 | [STY-130](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md)         | Tenant organisations and tags schema, lists snapshot v2 and deterministic seeder         | API                  | `STY-127`                       | ✅    |
 | [STY-131](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-131-tenant-organisations-read-api.md)                                      | Tenant organisations read API                                                            | API                  | `STY-130`, `STY-128`            | ✅    |
-| [STY-132](STY-132-tenant-family-create-and-update-api.md)                                                                                     | Tenant family create and update API                                                      | API + Infrastructure | `STY-130`, `STY-131`, `STY-128` |       |
+| [STY-132](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-132-tenant-family-create-and-update-api.md)                                | Tenant family create and update API                                                      | API + Infrastructure | `STY-130`, `STY-131`, `STY-128` | ✅    |
 | [STY-135](STY-135-roadmap-items-item-tags-and-item-organisations-schema-triggers-and-snapshot-v2.md)                                          | Roadmap items, item tags and item organisations schema, triggers and roadmap snapshot v2 | API                  | `STY-130`                       |       |
 | [STY-136](STY-136-deterministic-roadmap-item-seed-factories-and-seeded-items.md)                                                              | Deterministic roadmap item seed factories and seeded items                               | API                  | `STY-135`                       |       |
 | [STY-137](STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md)                                                           | Roadmap items read API, shared edit-right check and caller capability hints              | API                  | `STY-136`, `STY-131`            |       |

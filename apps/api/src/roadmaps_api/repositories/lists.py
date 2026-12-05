@@ -1,15 +1,17 @@
 """The tenant's lists: families, categories (STY-128) and organisations (STY-131).
 
-Families and categories group a roadmap; organisations are those an item is for. Read
-under tenant-scoped row-level security. Never ends a transaction (ADR-017 _Layering_).
+Families and categories group a roadmap; organisations are those an item is for. Read,
+and families written (STY-132), under tenant-scoped row-level security. Never ends a
+transaction (ADR-017 _Layering_).
 """
 
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, func, insert, select
 from sqlalchemy.orm import Session
 
+from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import Category, Family, Organisation
 
 
@@ -34,6 +36,45 @@ class TenantListsRepository:
         The name is compared ignoring case and outer spaces, as a family's is.
         """
         return self._active(Organisation, Organisation.national.desc())
+
+    def family(self, family_id: UUID) -> Family | None:
+        """The family, active or retired, if the tenant has it."""
+        statement = select(Family).where(
+            Family.tenant_id == self._tenant_id, Family.id == family_id
+        )
+        return self._session.scalar(statement)
+
+    def add_family(self, family_id: UUID, *, name: LocalisedText, colour: str) -> None:
+        """Inserts an active family, in the transaction's open lists change set.
+
+        A name any of the tenant's families holds, ignoring case and outer spaces, raises
+        `IntegrityError` on `uq_families_tenant_id_name_en_key`, and an id any tenant's
+        family holds on `pk_families`.
+        """
+        self._session.execute(
+            insert(Family).values(
+                id=family_id,
+                tenant_id=self._tenant_id,
+                name_en=name.en,
+                name_cy=name.cy,
+                colour=colour,
+            )
+        )
+
+    def change_family(
+        self, family: Family, *, name_en: str | None = None, colour: str | None = None
+    ) -> None:
+        """Writes the English name and colour given, and only those, in the open change set.
+
+        A name another of the tenant's families holds raises `IntegrityError` on
+        `uq_families_tenant_id_name_en_key`. The Welsh name is never changed here.
+        """
+        if name_en is not None:
+            family.name_en = name_en
+        if colour is not None:
+            family.colour = colour
+        family.updated_at = func.now()
+        self._session.flush()
 
     def lock_active_family(self, family_id: UUID) -> bool:
         """Locks the family against retirement until the transaction ends, if it is active."""

@@ -8,12 +8,10 @@ set and, for a creator holding `roadmaps:edit`, their assignment in an `'access'
 
 from dataclasses import dataclass
 from datetime import date
-from typing import Annotated, Final, cast
+from typing import Annotated, Final
 from uuid import UUID, uuid7
 
-import psycopg
 from fastapi import Depends
-from psycopg import errors as pg_errors
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -35,6 +33,7 @@ from roadmaps_api.services.lists import (
     category_entry,
     family_entry,
 )
+from roadmaps_api.services.unique_violations import unique_violation_code
 from roadmaps_api.short_name import short_name_slug
 
 
@@ -122,15 +121,8 @@ _CONFLICTS: Final[dict[str | None, ErrorCode]] = {
 
 
 def conflict_code(error: IntegrityError) -> ErrorCode | None:
-    """The code a creation's integrity error answers, or `None` if it is the code's fault.
-
-    Classified by SQLSTATE and constraint name, never by the error's text.
-    """
-    # psycopg raises every integrity error SQLAlchemy wraps.
-    cause = cast("psycopg.Error", error.orig)
-    if not isinstance(cause, pg_errors.UniqueViolation):
-        return None
-    return _CONFLICTS.get(cause.diag.constraint_name)
+    """The code a creation's integrity error answers, or `None` if it is the code's fault."""
+    return unique_violation_code(error, _CONFLICTS)
 
 
 class RoadmapsService:

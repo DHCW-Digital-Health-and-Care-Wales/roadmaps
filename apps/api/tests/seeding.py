@@ -5,9 +5,9 @@ Each helper calls one factory in `tools/seed/factories.py` over a harness admin 
 `SEED_TIME`, an identity's subject and email from the person's name, and an invitation
 issued now for seven days, so it is still pending, under a fresh token. A test passes a
 value only when its assertions depend on it. Write access rows inside `access_change_set`,
-families and categories inside `lists_change_set`, and make a roadmap with `roadmap`,
-which opens its own change set; write a roadmap's later changes inside
-`roadmap_change_set`.
+families, categories, organisations and tags inside `lists_change_set`, and make a
+roadmap with `roadmap`, which opens its own change set; write a roadmap's later changes
+inside `roadmap_change_set`.
 """
 
 import re
@@ -26,9 +26,11 @@ from roadmaps_api.models import (
     Identity,
     Invitation,
     Membership,
+    Organisation,
     Person,
     Roadmap,
     Role,
+    Tag,
     Tenant,
 )
 from tools.seed.factories import (
@@ -38,19 +40,23 @@ from tools.seed.factories import (
     IdentityInput,
     InvitationInput,
     MembershipInput,
+    OrganisationInput,
     PersonInput,
     RoadmapInput,
     RoleInput,
     SystemRoadmapChangeKind,
+    TagInput,
     create_category,
     create_family,
     create_identity,
     create_invitation,
     create_membership,
+    create_organisation,
     create_person_with_identity,
     create_roadmap,
     create_role,
     create_shipped_roles,
+    create_tag,
     create_tenant,
     system_access_change_set,
     system_lists_change_set,
@@ -234,6 +240,52 @@ def category(session: Session, tenant_id: UUID, name_en: str) -> Category:
     """An active category with no Welsh name; call inside `lists_change_set`."""
     return create_category(
         session, CategoryInput(tenant_id=tenant_id, name_en=name_en, created_at=SEED_TIME)
+    )
+
+
+def organisation(  # noqa: PLR0913 - one keyword per field a test sets
+    session: Session,
+    tenant_id: UUID,
+    code: str,
+    *,
+    name_cy: str | None = None,
+    national: bool = False,
+    retired_at: datetime | None = None,
+) -> Organisation:
+    """An organisation named after its code; call inside `lists_change_set`."""
+    return create_organisation(
+        session,
+        OrganisationInput(
+            tenant_id=tenant_id,
+            code=code,
+            short_name=f"{code} short",
+            name_en=f"{code} organisation",
+            name_cy=name_cy,
+            national=national,
+            retired_at=retired_at,
+            created_at=SEED_TIME,
+        ),
+    )
+
+
+def tag(
+    session: Session,
+    tenant_id: UUID,
+    name_en: str,
+    *,
+    name_cy: str | None = None,
+    retired_at: datetime | None = None,
+) -> Tag:
+    """A tag, active unless `retired_at` is given; call inside `lists_change_set`."""
+    return create_tag(
+        session,
+        TagInput(
+            tenant_id=tenant_id,
+            name_en=name_en,
+            name_cy=name_cy,
+            retired_at=retired_at,
+            created_at=SEED_TIME,
+        ),
     )
 
 

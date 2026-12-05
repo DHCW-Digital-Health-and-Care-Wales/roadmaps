@@ -1,10 +1,10 @@
 # STY-132: Tenant family create and update API
 
-- **Status**: Proposed — grilled with owner (2026-12-05, Q4a, Q5A-a, Q5B-a); blocked on `STY-130`
+- **Status**: Proposed — grilled with owner (2026-12-05, Q4a, Q5A-a, Q5B-a); `STY-130` done, ready once selected
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-130](STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md) (hard), [STY-131](STY-131-tenant-organisations-read-api.md) (preferred order), [STY-128](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-128-families-categories-and-create-roadmap-api.md) (hard, Done)
+- **Depends on**: [STY-130](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md) (hard, Done), [STY-131](STY-131-tenant-organisations-read-api.md) (preferred order), [STY-128](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-128-families-categories-and-create-roadmap-api.md) (hard, Done)
 - **Binding ADRs**: ADR-013, ADR-015 §Model the domain, not the spreadsheet, §Identity of rows, §History; ADR-017 §Layering, §Errors, §The contract with the editor, §STY-092 amendments, §STY-116 amendments, §STY-128 amendments; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Opus — idempotent `'lists'` change-set writes, per-field optimistic conflict contract, OpenAPI regeneration and editor error-table mapping
 

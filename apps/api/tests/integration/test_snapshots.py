@@ -1,9 +1,10 @@
-"""STY-127 S1: append-only snapshots, built by the lists and roadmap sign-off routines.
+"""STY-127 S1, STY-130 S3: append-only snapshots, built by the sign-off routines.
 
 Proves against real PostgreSQL 18 that each `'lists'` and `'roadmap'` change set signed
-off, by a person or internally, stores one `schema_version = 1` snapshot built from its
-own tenant's working rows alone (a roadmap's family and category by key, never by name
-or colour, beside the tenant's lists revision); that `roadmaps_app` reads only its
+off, by a person or internally, stores one snapshot built from its own tenant's working
+rows alone: `schema_version = 2` of all four lists, beside the version 1 ones already
+stored, and `1` of a roadmap, naming its family and category by key, never by name or
+colour, beside the tenant's lists revision; that `roadmaps_app` reads only its
 tenant's snapshots and writes none; and that nobody updates, deletes or truncates one.
 """
 
@@ -15,11 +16,14 @@ from typing import Any
 
 import psycopg
 import pytest
-from sqlalchemy import select, text
+from alembic import command
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from roadmaps_api.database import session_info
-from roadmaps_api.models import Category, ChangeSet, Family, Roadmap, Snapshot
+from roadmaps_api.migrations import alembic_config
+from roadmaps_api.models import Category, ChangeSet, Family, Organisation, Roadmap, Snapshot, Tag
 from roadmaps_api.repositories.change_set import (
     ListsChangeSetRepository,
     RoadmapChangeSetRepository,
@@ -43,6 +47,8 @@ class SnapshotsFixture:
     person_a: uuid.UUID
     family_a: uuid.UUID
     category_a: uuid.UUID
+    organisation_a: uuid.UUID
+    tag_a: uuid.UUID
     family_b: uuid.UUID
     lists_b_change_set: uuid.UUID
     roadmap_b: uuid.UUID
@@ -60,10 +66,16 @@ def snapshots_env(
         with seeding.lists_change_set(session, tenant_a, "lists-a"):
             family_a = seeding.family(session, tenant_a, "Single Record", name_cy="Cofnod").id
             category_a = seeding.category(session, tenant_a, "GP & Community Services").id
+            organisation_a = seeding.organisation(
+                session, tenant_a, "National", name_cy="Cymru gyfan", national=True
+            ).id
+            tag_a = seeding.tag(session, tenant_a, "Accessibility", name_cy="Hygyrchedd").id
         # The same names in another tenant, which no snapshot of tenant A may hold.
         with seeding.lists_change_set(session, tenant_b, "lists-b") as lists_b_change_set:
             family_b = seeding.family(session, tenant_b, "Single Record").id
             seeding.category(session, tenant_b, "GP & Community Services")
+            seeding.organisation(session, tenant_b, "National")
+            seeding.tag(session, tenant_b, "Accessibility")
         roadmap_b = seeding.roadmap(session, tenant_b, "theatres", family_id=family_b).id
         session.commit()
     return SnapshotsFixture(
@@ -72,6 +84,8 @@ def snapshots_env(
         person_a=person_a,
         family_a=family_a,
         category_a=category_a,
+        organisation_a=organisation_a,
+        tag_a=tag_a,
         family_b=family_b,
         lists_b_change_set=lists_b_change_set,
         roadmap_b=roadmap_b,
@@ -207,8 +221,17 @@ def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
         category.retired_at = RETIRED_AT
         added = Family(tenant_id=env.tenant_a, name_en="Medicines", colour="#00ff00")
         session.add(added)
+        session.get_one(Tag, env.tag_a).retired_at = RETIRED_AT
+        added_tag = Tag(tenant_id=env.tenant_a, name_en="Data sharing", name_cy="Rhannu data")
+        session.add(added_tag)
+        added_organisation = Organisation(
+            tenant_id=env.tenant_a, code="DHCW", short_name="DHCW", name_en="DHCW full"
+        )
+        session.add(added_organisation)
         session.flush()
         added_id = added.id
+        added_tag_id = added_tag.id
+        added_organisation_id = added_organisation.id
         repo.sign_off(opened.change_set_id)
         session.commit()
 
@@ -219,7 +242,7 @@ def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
         snapshot.scope_id,
         snapshot.schema_version,
         snapshot.lists_revision,
-    ) == (env.tenant_a, "lists", None, 1, None)
+    ) == (env.tenant_a, "lists", None, 2, None)
     families = {
         env.family_a: {
             "id": str(env.family_a),
@@ -236,8 +259,42 @@ def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
             "retired_at": None,
         },
     }
+    organisations = {
+        env.organisation_a: {
+            "id": str(env.organisation_a),
+            "code": "National",
+            "short_name": "National short",
+            "name_en": "National organisation",
+            "name_cy": "Cymru gyfan",
+            "national": True,
+            "retired_at": None,
+        },
+        added_organisation_id: {
+            "id": str(added_organisation_id),
+            "code": "DHCW",
+            "short_name": "DHCW",
+            "name_en": "DHCW full",
+            "name_cy": None,
+            "national": False,
+            "retired_at": None,
+        },
+    }
+    tags = {
+        env.tag_a: {
+            "id": str(env.tag_a),
+            "name_en": "Accessibility",
+            "name_cy": "Hygyrchedd",
+            "retired_at": RETIRED_AT_JSON,
+        },
+        added_tag_id: {
+            "id": str(added_tag_id),
+            "name_en": "Data sharing",
+            "name_cy": "Rhannu data",
+            "retired_at": None,
+        },
+    }
     assert snapshot.content == {
-        # Ordered by key.
+        # Each list ordered by key.
         "families": [families[family_id] for family_id in sorted(families)],
         "categories": [
             {
@@ -247,14 +304,68 @@ def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
                 "retired_at": RETIRED_AT_JSON,
             }
         ],
+        "organisations": [organisations[key] for key in sorted(organisations)],
+        "tags": [tags[key] for key in sorted(tags)],
     }
 
     # The internal sign-off, run with no tenant setting, held tenant B's to tenant B.
     internal = _snapshot(worker_database, env.lists_b_change_set)
     assert internal.tenant_id == env.tenant_b
     assert [entry["id"] for entry in internal.content["families"]] == [str(env.family_b)]
-    assert len(internal.content["categories"]) == 1
-    assert str(env.category_a) not in str(internal.content)
+    assert internal.schema_version == 2
+    assert {key: len(entries) for key, entries in internal.content.items()} == {
+        "families": 1,
+        "categories": 1,
+        "organisations": 1,
+        "tags": 1,
+    }
+    for entry_id in (env.category_a, env.organisation_a, env.tag_a):
+        assert str(entry_id) not in str(internal.content)
+
+
+def _upgrade_to(database: str, target: str) -> None:
+    """Runs the revisions up to `target` as `pnpm api:migrate` runs them all."""
+    engine = create_engine(harness.migration_url(database), poolclass=NullPool)
+    try:
+        with engine.connect() as connection:
+            command.upgrade(alembic_config(connection), target)
+            connection.commit()
+    finally:
+        engine.dispose()
+
+
+def test_version_1_lists_snapshots_stay_as_stored_beside_version_2() -> None:
+    database = harness.unique_name("snapshots_v1")
+    harness.create_database(database)
+    try:
+        # A lists change set signed off before STY-130's revision stores version 1.
+        _upgrade_to(database, "0007_roadmap_ids_across_tenants")
+        with harness.admin_session(database) as session:
+            tenant_id = seeding.tenant(session, "alpha").id
+            with seeding.lists_change_set(session, tenant_id, "before") as before:
+                seeding.category(session, tenant_id, "GP & Community Services")
+            session.commit()
+        stored = _snapshot(database, before)
+
+        _upgrade_to(database, "head")
+        with harness.admin_session(database) as session:
+            with seeding.lists_change_set(session, tenant_id, "after") as after:
+                seeding.tag(session, tenant_id, "Accessibility")
+            session.commit()
+
+        kept = _snapshot(database, before)
+        assert (kept.schema_version, kept.content) == (1, stored.content)
+        assert set(kept.content) == {"families", "categories"}
+        added = _snapshot(database, after)
+        assert added.schema_version == 2
+        assert {key: len(entries) for key, entries in added.content.items()} == {
+            "families": 0,
+            "categories": 1,
+            "organisations": 0,
+            "tags": 1,
+        }
+    finally:
+        harness.drop_database(database)
 
 
 def test_a_roadmap_sign_off_snapshots_the_roadmap_naming_its_lists_by_key(

@@ -1,10 +1,10 @@
 # CHO-076: Every pre-existing non-list `text` column in PostgreSQL carries an explicit length bound
 
-- **Status**: Proposed — agreed with owner during `STY-130` grilling (2026-12-05, Q1a & Q9a); blocked on `STY-130`
+- **Status**: Proposed — agreed with owner during `STY-130` grilling (2026-12-05, Q1a & Q9a); `STY-130` done
 - **Type**: Chore + Refactor
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
-- **Depends on**: [STY-130](../EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md) (hard)
+- **Depends on**: [STY-130](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md) (hard, Done)
 - **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet; ADR-017 §Schema conventions, §Migrations
 - **Suggested model**: Sonnet — single Alembic migration adding `char_length` `CHECK` constraints across pre-existing tables, matching ORM models, OIDC sign-in claim bounds and clearing `STY-130`'s legacy allow-list
 
@@ -57,5 +57,5 @@ Why a standing guard (`STY-130` D5) rather than one-off review: every schema sto
 
 ## Out of scope
 
-- List tables (`families`, `categories`, `organisations`, `tags`), already bounded in [STY-130](../EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md).
+- List tables (`families`, `categories`, `organisations`, `tags`), already bounded in [STY-130](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md).
 - Renaming existing doubled `ck_<table>_ck_<table>_` constraints from earlier migrations ([DEF-045](../defects/DEF-045-most-check-constraints-carry-their-prefix-twice.md)).

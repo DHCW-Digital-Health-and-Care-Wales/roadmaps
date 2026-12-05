@@ -13,7 +13,8 @@ from pydantic.alias_generators import to_camel
 from pydantic_core import PydanticCustomError
 
 from roadmaps_api.localised_text import LocalisedText
-from roadmaps_api.text import trim
+from roadmaps_api.models import LIST_NAME_MAX_LENGTH
+from roadmaps_api.text import is_storable, trim
 
 
 class ApiRequestModel(BaseModel):
@@ -68,22 +69,9 @@ class LocalisedTextResponse(ApiResponseModel):
     cy: str | None
 
 
-def _is_storable(value: str) -> bool:
-    """Whether PostgreSQL can hold the text.
-
-    JSON may escape a NUL, which a `text` column cannot store, or an unpaired UTF-16
-    surrogate, which UTF-8 cannot encode.
-    """
-    try:
-        value.encode()
-    except UnicodeEncodeError:
-        return False
-    return "\x00" not in value
-
-
 def request_text(value: str) -> str:
     """A request's text trimmed as the editor trims it, or `text_not_storable`."""
-    if not _is_storable(value):
+    if not is_storable(value):
         error_type = "text_not_storable"
         raise PydanticCustomError(error_type, "The text holds a character that cannot be stored.")
     return trim(value)
@@ -93,7 +81,8 @@ def request_text(value: str) -> str:
 # answering `too_short` or `too_long`.
 REQUEST_TEXT: Final = AfterValidator(request_text)
 
-LOCALISED_TEXT_MAX_LENGTH: Final = 300
+# A list's name and a roadmap's title, each as its column holds it.
+LOCALISED_TEXT_MAX_LENGTH: Final = LIST_NAME_MAX_LENGTH
 # A plain alias, not a `type` statement, which the OpenAPI document would name.
 LocalisedTextValue = Annotated[
     str, REQUEST_TEXT, Field(min_length=1, max_length=LOCALISED_TEXT_MAX_LENGTH)

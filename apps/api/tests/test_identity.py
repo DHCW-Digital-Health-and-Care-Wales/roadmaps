@@ -454,6 +454,12 @@ CLAIM_REFUSAL_REASONS: dict[str, tuple[Callable[[int], dict[str, Any]], str]] = 
         lambda now: _valid_claims(now, email=f"{'e' * 308}@dhcw.example"),
         "invalid_email",
     ),
+    # What a `text` column cannot hold: a NUL, or an unpaired surrogate UTF-8 cannot encode.
+    "sub holding a NUL": (lambda now: _valid_claims(now, sub="s\u0000s"), "invalid_sub"),
+    "email holding an unpaired surrogate": (
+        lambda now: _valid_claims(now, email="a\ud800@dhcw.example"),
+        "invalid_email",
+    ),
 }
 
 
@@ -465,7 +471,8 @@ def test_claim_refusals_carry_the_refused_claim_as_their_reason(
 ) -> None:
     key = _make_rsa_key("k1")
     now = int(time.time())
-    token = _sign_rs256(key, build_claims(now))
+    # JSON escapes what UTF-8 cannot encode, such as an unpaired surrogate.
+    token = _rs256_raw_payload_token(key, json.dumps(build_claims(now)).encode())
     adapter, _counts = _make_google_transport([key], lambda: token)
     client = OidcClient(build_provider_configs(_google_settings()), adapter=adapter)
 
@@ -491,6 +498,10 @@ CLAIM_BOUNDS: dict[str, tuple[dict[str, str], tuple[str, str, str | None]]] = {
     ),
     "name past 256, as no name": (
         {"name": "n" * 257},
+        ("google-sub-001", "rhiannon.davies@dhcw.example", None),
+    ),
+    "name PostgreSQL cannot store, as no name": (
+        {"name": "Rhiannon\u0000Davies"},
         ("google-sub-001", "rhiannon.davies@dhcw.example", None),
     ),
 }

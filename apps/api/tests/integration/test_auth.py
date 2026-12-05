@@ -626,36 +626,33 @@ def test_uninvited_disabled_cancelled_and_faulty_sign_ins_are_refused(
     }
 
 
-def test_over_length_identity_claims_refuse_or_drop_the_name_without_500(
+def test_identity_claims_past_their_columns_refuse_or_drop_the_name_without_500(
     auth_env: _AuthEnv, lines: Lines
 ) -> None:
-    """CHO-076 S3: a subject or email past its column refuses; a name past its is no name."""
+    """CHO-076 S3: an email past its column refuses; a name past its is no name."""
     world = _seed_auth_world(auth_env.worker_database)
     app = auth_env.make_app()
-    long_name, long_email, long_sub = "n" * 257, f"{'e' * 308}@dhcw.example", "s" * 256
+    long_name, long_email = "n" * 257, f"{'e' * 308}@dhcw.example"
 
-    with TestClient(app) as client:
+    def sign_in_with(claim: str, value: str) -> _SignInResult:
         httpx2.post(
             f"{auth_env.mock_oidc_base_url}/_test/fault",
-            json={"claimOverrides": {"name": long_name}},
+            json={"claimOverrides": {claim: value}},
         )
-        named = _drive_mock_sign_in(client, "dhcw_admin_primary")
-        assert named.callback.headers["location"] == f"{TEST_EDITOR_ORIGIN}/#/auth/callback"
-        assert named.session_token is not None
+        return _drive_mock_sign_in(client, "dhcw_admin_primary")
 
-        refused_locations = []
-        for claim, value in (("email", long_email), ("sub", long_sub)):
-            httpx2.post(
-                f"{auth_env.mock_oidc_base_url}/_test/fault",
-                json={"claimOverrides": {claim: value}},
-            )
-            refused = _drive_mock_sign_in(client, "dhcw_admin_primary")
-            assert refused.session_token is None
-            refused_locations.append(refused.callback.headers["location"])
+    with TestClient(app) as client:
+        named = sign_in_with("name", long_name)
+        refused = sign_in_with("email", long_email)
 
-    assert refused_locations == [f"{TEST_EDITOR_ORIGIN}/#/sign-in?error=sign_in_failed"] * 2
+    assert named.callback.headers["location"] == f"{TEST_EDITOR_ORIGIN}/#/auth/callback"
+    assert named.session_token is not None
+    assert refused.callback.headers["location"] == (
+        f"{TEST_EDITOR_ORIGIN}/#/sign-in?error=sign_in_failed"
+    )
+    assert refused.session_token is None
     with harness.admin_session(auth_env.worker_database) as s:
-        # The seeded name stays, and so does the email the last sign-in had.
+        # The seeded name stays, and so does the email the first sign-in refreshed.
         assert s.get_one(Person, world.admin_id).display_name == "Old Name"
         assert s.get_one(Identity, world.admin_identity_id).email == "rhiannon.davies@dhcw.example"
     assert harness.count_rows(auth_env.worker_database, AuthSession) == 1
@@ -663,9 +660,10 @@ def test_over_length_identity_claims_refuse_or_drop_the_name_without_500(
     refusals = [
         line["reason"] for line in all_lines if line.get("message") == "auth.sign_in_refused"
     ]
-    assert refusals == ["invalid_email", "invalid_sub"]
+    assert refusals == ["invalid_email"]
     serialized = json.dumps(all_lines)
-    assert all(value not in serialized for value in (long_name, long_email, long_sub))
+    assert long_name not in serialized
+    assert long_email not in serialized
 
 
 def test_callback_with_invalid_authorization_code_refuses_cleanly_without_500(

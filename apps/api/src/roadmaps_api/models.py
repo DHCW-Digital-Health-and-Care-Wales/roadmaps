@@ -61,8 +61,9 @@ class SoftEndMixin:
 def _max_length(column: str, bound: int, *, nullable: bool = False) -> CheckConstraint:
     """`<column>_max_length`: at most `bound` code points, as `char_length` counts them.
 
-    Every `text` column carries a bound (STY-130 D5, CHO-076); a nullable column's admits
-    NULL, a form the schema suite's unbounded-`text` guard reads.
+    Every `text` column carries a bound (STY-130 D5, CHO-076). A CHECK passes NULL either
+    way; a nullable column's bound spells it out (`col IS NULL OR …`), the form the schema
+    suite's unbounded-`text` guard reads beside the list tables'.
     """
     check = f"char_length({column}) <= {bound}"
     return CheckConstraint(
@@ -96,7 +97,7 @@ class Tenant(Base):
     __table_args__ = (
         UniqueConstraint("slug", name="uq_tenants_slug"),
         CheckConstraint(
-            f"length(slug) BETWEEN {TENANT_SLUG_MIN_LENGTH} AND {TENANT_SLUG_MAX_LENGTH}"
+            f"length(slug) >= {TENANT_SLUG_MIN_LENGTH} AND length(slug) <= {TENANT_SLUG_MAX_LENGTH}"
             f" AND slug ~ '{TENANT_SLUG_PATTERN}'",
             name="slug_format",
         ),
@@ -840,7 +841,9 @@ ROADMAP_SLUG_PATTERN: Final = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
 ROADMAP_SHORT_NAME_MAX_LENGTH: Final = 100
 # A slug folds each of the short name's code points to at most a few ASCII characters.
 ROADMAP_SLUG_MAX_LENGTH: Final = 1000
-ROADMAP_TITLE_MAX_LENGTH: Final = 300
+# A title is bounded as a list's name, so one request bound (`wire.LocalisedTextRequest`)
+# holds both.
+ROADMAP_TITLE_MAX_LENGTH: Final = LIST_NAME_MAX_LENGTH
 ROADMAP_PRODUCT_LEAD_MAX_LENGTH: Final = 200
 # Optional bilingual fields and their bounds: Welsh only beside English (STY-116 S1).
 _OPTIONAL_BILINGUAL_MAX_LENGTHS: Final = {

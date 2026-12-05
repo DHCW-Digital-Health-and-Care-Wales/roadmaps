@@ -232,14 +232,15 @@ def test_the_models_match_the_migrations(database_url: str) -> None:
     assert (operation, table.name) == ("add_table", "unmigrated")
 
 
-# A `char_length` bound as a model writes it and as PostgreSQL deparses it.
-LENGTH_BOUND = re.compile(r"char_length\((\w+)\) <= (\d+)")
+# A `char_length` or `length` bound as a model writes it and as PostgreSQL deparses it. The
+# database deparses `BETWEEN` into this form, so a model writes the bound out in it.
+LENGTH_BOUND = re.compile(r"\b(?:char_)?length\((\w+)\) <= (\d+)")
 
 
 def test_the_models_bound_text_lengths_as_the_migrations_do(
     worker_admin: psycopg.Connection,
 ) -> None:
-    """Each table's `char_length` bounds, column and bound, alike in both (CHO-076 S1).
+    """Each table's length bounds, column and bound, alike in both (CHO-076 S1).
 
     The drift check compares no CHECK constraints (DEF-045), so this compares their bounds.
     """
@@ -261,7 +262,9 @@ def test_the_models_bound_text_lengths_as_the_migrations_do(
         for column, bound in LENGTH_BOUND.findall(definition)
     }
 
-    assert ("people", "display_name", 256) in modelled
+    assert {("people", "display_name", 256), ("sign_in_transactions", "return_path", 512)} <= (
+        modelled
+    )
     assert migrated == modelled
 
 

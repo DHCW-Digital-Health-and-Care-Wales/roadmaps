@@ -8,11 +8,13 @@ bounds and the list tables' do. A nullable column is bounded behind `col IS NULL
 a NULL still passes. Each constraint takes its bare name, `<column>_max_length`, and
 Alembic adds the convention's `ck_<table>_` prefix (DEF-045).
 
-The version before this one, serving while a deploy migrates, writes nothing past these
-bounds through its routes, whose wire bounds are these or tighter, nor in the values it
-makes itself (nonces, transaction IDs, column and table names). Only a provider's
-over-length sign-in claim, which this version refuses or drops before it reaches the
-database (S3), would now fail that version's write.
+No stored value can stop it: the only hosted database, `dev`'s, is an in-memory sidecar
+seeded on every start (ADR-017 _EPC-023 amendments_), whose seed fits these bounds. The
+version before this one writes nothing past them through its routes, whose wire bounds
+are these or tighter, nor in the values it makes itself (nonces, transaction IDs, column
+and table names). Only a provider's over-length sign-in claim, which this version refuses
+or drops before it reaches the database (S3), would fail that version's write, and only
+on a database it shares with this one, which none does yet.
 """
 
 from collections.abc import Sequence

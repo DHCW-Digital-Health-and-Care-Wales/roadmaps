@@ -416,17 +416,12 @@ rest of each stands.
   `STY-130` D2, D5): each `public` `text` column has a `CHECK` constraint bounding it by
   `char_length(col) <= N` or `length(col) <= N`, a finite value list, or an anchored
   regular expression with no unbounded quantifier, alone or behind `col IS NULL OR`, as
-  `apps/api/tests/text_bounds.py` recognises them. The exception is the 35 pre-existing
-  non-list columns, which carry no bound in the database until
-  [CHO-076](../backlog/_archive/chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)
-  adds one (_CHO-076 amendments_), so a route taking one from a request body bounds it at
-  the wire; the sign-in callback's `email` and `name` claims are bounded only by the
-  identity provider until `CHO-076` S3.
-  `test_every_text_column_is_bounded`
+  `apps/api/tests/text_bounds.py` recognises them. `test_every_text_column_is_bounded`
   (`apps/api/tests/integration/test_schema_and_privileges.py`) enforces the rule from
-  PostgreSQL's catalog, against a legacy allow-list of those 35 columns that `CHO-076`
-  emptied.
-  The test reads only `text`, `varchar` of no length and text arrays (refusing any text
+  PostgreSQL's catalog. The 35 pre-existing non-list columns were exempt, on a legacy
+  allow-list, until
+  [CHO-076](../backlog/_archive/chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)
+  bounded them (_CHO-076 amendments_). The test reads only `text`, `varchar` of no length and text arrays (refusing any text
   array). Every other variable-length type passes it (`jsonb`, `json` and `bytea` among
   them), and the existing `jsonb` columns carry no size bound in the database. A story
   adding such a column bounds it itself, at the wire and in the database, which no check
@@ -470,11 +465,11 @@ columns _STY-130 and STY-132 amendments_ left exempt; the rest of that amendment
   column with no allow-list. `test_the_models_bound_text_lengths_as_the_migrations_do`
   (`apps/api/tests/integration/test_migrations.py`) holds the models' bounds to the
   database's, since the drift check compares no `CHECK` constraints (`DEF-045`).
-- **Sign-in claims meet the bounds before the database** (`CHO-076` S3): the ID token's
-  `sub` and `email` past what `identities` holds refuse the sign-in as `invalid_sub` or
-  `invalid_email`, and a `name` past `people.display_name`'s bound is treated as no name,
-  so the stored name stays (`_verified_identity` in
-  `apps/api/src/roadmaps_api/identity/client.py`).
+- **Sign-in claims meet the columns before the database** (`CHO-076` S3): an ID token's
+  `sub` or `email` that `identities` cannot hold (past its bound in code points, or
+  holding a NUL or an unpaired surrogate) refuses the sign-in as `invalid_sub` or
+  `invalid_email`, and such a `name` is treated as no name, so the stored name stays
+  (`_verified_identity` in `apps/api/src/roadmaps_api/identity/client.py`).
 
 ## Consequences
 

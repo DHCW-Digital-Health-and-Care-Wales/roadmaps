@@ -412,8 +412,8 @@ export class FakeApi {
   }
 
   /**
-   * One of a tenant's lists (STY-128, STY-131), to any member, as a signed-in GET, which asserts
-   * no person.
+   * One of a tenant's lists (STY-128, STY-131), to any member, as a signed-in GET,
+   * which asserts no person.
    */
   private async listOf(
     route: Route,

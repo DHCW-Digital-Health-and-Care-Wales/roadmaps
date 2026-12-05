@@ -97,8 +97,18 @@ Editor `ApiRoadmapRepository.listOrganisations` (`infrastructure/roadmaps-api/`)
   _What earns an E2E test_).
 - **API mode's faked suite** (agent): `FakeApi` lists five of DHCW's organisations, All
   Wales first, enough for any spec reaching `/families` or a roadmap's page; the suite
-  gains one axe scan of the read-only families page in both themes, for the new note's
-  contrast, in place of a journey spec the full-stack suite holds.
+  gains its first axe scan of the families page in API mode, read-only through
+  `FakeApi`'s organisations, in both themes as the suite's other scans run, in place of
+  a journey spec the full-stack suite holds.
+- **The note's casing** (agent, from review): "Only admins can add or change families."
+  writes the glossary's **Admin** in sentence case, as the catalogue's prose does ("an
+  admin at your organisation", `roles.*.name` "Product lead"), per the `copywriter`
+  skill; the Welsh follows ("gweinyddwyr").
+- **A form belongs to its tenant** (agent, from review): `FamiliesPage` keys
+  `FamiliesSection` on the tenant scope, so an open form or outcome notice never follows
+  the tab to another tenant's Families page, where the role may not edit the lists; a
+  role lost in the same tenant keeps the form, as S2 asks. Written first and observed
+  failing.
 
 ### Contract for dependents
 
@@ -108,8 +118,9 @@ Editor `ApiRoadmapRepository.listOrganisations` (`infrastructure/roadmaps-api/`)
   `not-implemented`.
 - `FamiliesSection` reads `useTenantPermission(use(RoadmapScopeContext), "lists:edit")`:
   without it, no "Add a family" or Change renders and `roadmaps.families.readOnly` shows
-  under the heading; a form already open stays. `FamilyEntry` takes `change: { id,
-disabled, onClick } | null` in place of `changeId`, `disabled` and `onChange`.
+  under the heading; a form already open stays. `FamilyEntry` takes
+  `change: { id, disabled, onClick } | null` in place of `changeId`, `disabled` and
+  `onChange`. `FamiliesPage` keys `FamiliesSection` on the tenant scope.
 - `FakeApi.organisations` lists each tenant's organisations by slug (DHCW's by default),
   served to any member as a signed-in GET asserting no person.
 - `RoadmapDetailPage` reads its organisations from the API and still shows "Not
@@ -117,8 +128,8 @@ disabled, onClick } | null` in place of `changeId`, `disabled` and `onChange`.
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `apps/editor/src/infrastructure/roadmaps-api/api-roadmap-repository.test.ts` (`listOrganisations`: mapping with a missing Welsh name, the API's order, no `X-Roadmaps-Person-Id`, none, `403`, an answer outside the contract, a request that did not complete, cancellation; the 6 remaining stubs)                                                                                                                                                                                                                                                                                                                                               |
-| S2       | `apps/editor/src/features/roadmaps/pages/families-page.test.tsx` (`FamiliesPage in API mode, by the member's role`: an Admin's buttons and no note, kept once expired; a Product Lead's and a Viewer's none, with the note; the note in Welsh; an open Change and Add form keeping what was typed when the role is lost; focus to the heading as it closes; Sheets mode's buttons with no note); the STY-029 and STY-033 tests unchanged and green; `apps/editor/src/app/api-mode.test.tsx` (the composed API repository: the families, categories and organisations read, with the note, in place of STY-117's "Not available yet" families case) |
-| S3       | `api-mode.test.tsx` (a roadmap's page still "Not available yet" for its items, with the lists served); `apps/editor/tests/e2e/full-stack/families.spec.ts` (Lowri Williams: DHCW's three families with Welsh names, colours and roadmap links, no retired roadmap, the 6 categories, the 14 organisations All Wales first, the note, no Add or Change); `not-available.spec.ts` (a roadmap's items alone); `seeded-roadmaps.spec.ts` (a roadmap's page still "Not available yet"); `apps/editor/tests/e2e/api/accessibility.spec.ts` (the read-only page through `FakeApi`, both themes); `apps/editor/tests/e2e/families.spec.ts` (Sheets mode)   |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/editor/src/infrastructure/roadmaps-api/api-roadmap-repository.test.ts` (`listOrganisations`: mapping with a missing Welsh name, the API's order, no `X-Roadmaps-Person-Id`, none, `403`, an answer outside the contract, a request that did not complete, cancellation; the 6 remaining stubs)                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| S2       | `apps/editor/src/features/roadmaps/pages/families-page.test.tsx` (`FamiliesPage in API mode, by the member's role`: an Admin's buttons and no note, kept once expired; a Product Lead's and a Viewer's none, with the note; the note in Welsh; an open Change and Add form keeping what was typed when the role is lost; focus to the heading as it closes; an open form closed when the tab moves to another tenant's families; Sheets mode's buttons with no note); the STY-029 and STY-033 tests unchanged and green; `apps/editor/src/app/api-mode.test.tsx` (the composed API repository: the families, categories and organisations read, with the note, in place of STY-117's "Not available yet" families case) |
+| S3       | `api-mode.test.tsx` (a roadmap's page still "Not available yet" for its items, with the lists served); `apps/editor/tests/e2e/full-stack/families.spec.ts` (Lowri Williams: DHCW's three families with Welsh names, colours and roadmap links, no retired roadmap, the 6 categories, the 14 organisations All Wales first, the note, no Add or Change); `not-available.spec.ts` (a roadmap's items alone); `seeded-roadmaps.spec.ts` (a roadmap's page still "Not available yet"); `apps/editor/tests/e2e/api/accessibility.spec.ts` (the read-only page through `FakeApi`, both themes); `apps/editor/tests/e2e/families.spec.ts` (Sheets mode)                                                                        |

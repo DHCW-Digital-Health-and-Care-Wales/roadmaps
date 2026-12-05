@@ -42,8 +42,8 @@ function changeId(family: Family): string {
  * usable list, a note that they can't be changed (S7). Focus returns to the control a
  * form opened from, or moves to the notice of what it did. A member whose role may not
  * edit the lists sees them read-only, with a note of who can (STY-133 S2); a form already
- * open when the role is lost stays open, with what was typed, and focus returns to the
- * heading as it closes.
+ * open when a session check finds the role lost stays open, with what was typed, and
+ * focus returns to the heading as it closes.
  */
 export function FamiliesSection({ families, roadmaps }: FamiliesSectionProps) {
   const { t } = useTranslation()

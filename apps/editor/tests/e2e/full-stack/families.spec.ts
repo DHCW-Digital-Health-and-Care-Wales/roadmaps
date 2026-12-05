@@ -15,7 +15,7 @@ test("a Product Lead sees DHCW's families, categories and organisations, read-on
 
   const families = section("Families")
   await expect(
-    families.getByText("Only Admins can add or change families."),
+    families.getByText("Only admins can add or change families."),
   ).toBeVisible()
   const entries = []
   for (const entry of await families

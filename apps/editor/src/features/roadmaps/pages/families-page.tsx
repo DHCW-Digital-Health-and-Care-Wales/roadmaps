@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { LockKeyholeIcon } from "lucide-react"
+import { use } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Skeleton } from "@/components/ui/skeleton"
@@ -22,21 +23,22 @@ import { useOrganisations } from "../hooks/use-organisations"
 import { useRoadmaps } from "../hooks/use-roadmaps"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
 import { useRoadmapRepository } from "../roadmap-repository-context"
-import { useRoadmapKeys } from "../roadmap-scope"
+import { RoadmapScopeContext, useRoadmapKeys } from "../roadmap-scope"
 
 const TITLE_ID = "families-title"
 
 /**
  * `/families`: each family with its colour, names and roadmaps, which anyone connected
  * whose role may edit the lists can add to, rename or recolour (STY-133), and the
- * categories and organisations, read-only (STY-029, STY-033). Handles not connected, loading and failure, as the roadmap list does.
- * Refresh is offered once something has been read: a page asking to connect has nothing
- * to refresh.
+ * categories and organisations, read-only (STY-029, STY-033). Handles not connected,
+ * loading and failure, as the roadmap list does. Refresh is offered once something has
+ * been read: a page asking to connect has nothing to refresh.
  */
 export function FamiliesPage() {
   const { t } = useTranslation()
   const repository = useRoadmapRepository()
   const keys = useRoadmapKeys()
+  const tenantSlug = use(RoadmapScopeContext)
   const { mode, state } = useAuth()
   const connected = state.status === "connected"
   const roadmaps = useRoadmaps()
@@ -77,7 +79,12 @@ export function FamiliesPage() {
               retrying={fetching}
             />
           )}
-          <FamiliesSection families={families.data} roadmaps={roadmaps.data} />
+          {/* A form or notice belongs to its tenant: none follows the tab to another. */}
+          <FamiliesSection
+            key={tenantSlug}
+            families={families.data}
+            roadmaps={roadmaps.data}
+          />
           <CategoriesSection categories={categories.data} />
           <OrganisationsSection organisations={organisations.data} />
         </>

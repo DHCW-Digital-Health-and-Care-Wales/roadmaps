@@ -72,7 +72,7 @@ for (const theme of THEMES) {
       api.signIn()
       await page.goto("./#/dhcw/families")
       await expect(
-        page.getByText("Only Admins can add or change families."),
+        page.getByText("Only admins can add or change families."),
       ).toBeVisible()
       await expectNoAxeViolations(page, theme)
     })

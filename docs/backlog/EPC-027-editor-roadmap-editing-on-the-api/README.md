@@ -14,7 +14,7 @@
 The editor's optional API mode (`VITE_DATA_SOURCE=api`) runs sign-in, account management
 and tenant members/invitations against the API. Its tenant-bound `ApiRoadmapRepository`
 lists the tenant's roadmaps (`STY-117`), families and categories and adds a roadmap
-(`STY-129`), and rejects every other roadmap and list call with a clear "not yet
+(`STY-129`), lists its organisations (`STY-133`), and rejects every other roadmap and list call with a clear "not yet
 available" error. This epic incrementally replaces those stub methods as
 [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md) delivers endpoints, and
 introduces the new API-era editing experience: private server scratch, shared drafts,

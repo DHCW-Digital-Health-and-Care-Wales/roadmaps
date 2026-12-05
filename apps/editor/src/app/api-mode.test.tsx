@@ -201,7 +201,7 @@ describe("API mode's roadmaps, read from the tenant (STY-117 S3)", () => {
     expect(main().getByText("Public Health & Apps")).toBeInTheDocument()
     expect(main().getByText(/^All Wales \(National\)$/)).toBeInTheDocument()
     expect(
-      main().getByText("Only Admins can add or change families."),
+      main().getByText("Only admins can add or change families."),
     ).toBeInTheDocument()
     expect(main().queryByRole("alert")).not.toBeInTheDocument()
   })

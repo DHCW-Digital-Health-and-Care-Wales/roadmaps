@@ -606,7 +606,7 @@ describe("FamiliesPage (STY-029)", () => {
       await main().findByRole("button", { name: "Add a family" }),
     ).toBeInTheDocument()
     expect(
-      main().queryByText("Only Admins can add or change families."),
+      main().queryByText("Only admins can add or change families."),
     ).not.toBeInTheDocument()
   })
 
@@ -770,7 +770,7 @@ describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
   ])
   const viewer = sessionWith([])
 
-  const READ_ONLY = "Only Admins can add or change families."
+  const READ_ONLY = "Only admins can add or change families."
 
   async function renderTenantPage(
     session: ApiSession,
@@ -840,7 +840,7 @@ describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
 
     expect(
       main().getByText(
-        "Dim ond Gweinyddwyr sy'n gallu ychwanegu neu newid teuluoedd.",
+        "Dim ond gweinyddwyr sy'n gallu ychwanegu neu newid teuluoedd.",
       ),
     ).toBeInTheDocument()
   })
@@ -871,6 +871,50 @@ describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
       expect(writeButtons()).toEqual([])
     },
   )
+
+  it("closes an open form when the tab moves to another tenant's families, where the role may not edit them", async () => {
+    // Admin in DHCW, Viewer in Cwm Aur, whose lists are read first so its page shows
+    // at once on the way back.
+    const session = createTestApiSession({
+      memberships: [
+        { ...membership, permissions: ["lists:edit"] },
+        {
+          ...membership,
+          tenantId: "a1b2c3d4-0000-4000-8000-000000000004",
+          tenantSlug: "cwm-aur",
+          name: { en: "Cwm Aur", cy: "Cwm Aur" },
+          permissions: [],
+        },
+      ],
+    })
+    const user = userEvent.setup()
+    const { router } = await renderWithProviders({
+      authMode: "api",
+      authState: apiConnected(session),
+      path: "/cwm-aur/families",
+      repository: repositoryWith(),
+    })
+    await main().findByText(READ_ONLY)
+    await act(() =>
+      router.navigate({
+        to: "/$tenantSlug/families",
+        params: { tenantSlug: "dhcw" },
+      }),
+    )
+    const form = await openChange(user)
+    await user.type(form.getByLabelText("Colour"), "0")
+
+    await act(() =>
+      router.navigate({
+        to: "/$tenantSlug/families",
+        params: { tenantSlug: "cwm-aur" },
+      }),
+    )
+
+    expect(await main().findByText(READ_ONLY)).toBeInTheDocument()
+    expect(main().queryByRole("form")).not.toBeInTheDocument()
+    expect(writeButtons()).toEqual([])
+  })
 
   it("returns focus to the Families heading when a form closes once its button has gone with the role", async () => {
     const { user, authClient } = await renderTenantPage(admin)

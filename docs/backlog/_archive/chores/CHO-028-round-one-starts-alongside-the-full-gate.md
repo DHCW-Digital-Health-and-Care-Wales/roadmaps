@@ -1,6 +1,6 @@
 # CHO-028: The guides say review round 1 waits for its head's full gate
 
-- **Status**: Proposed — Q1 answered (D1): round 1 keeps waiting for the full gate; tighten wording in `delegation.md`, `validation.md` and `implement-story` step 3 Completion
+- **Status**: Done — `validation.md` is the single source of truth that round 1 waits for the full gate, with sharp pointers in `implement-story` step 3 Completion and `delegation.md` (D1, tightened on retro triage)
 - **Type**: Docs
 - **Area**: Docs
 - **Epic**: standalone
@@ -8,7 +8,7 @@
 - **Binding ADRs**: none
 - **Suggested model**: Sonnet — one explicit sentence across `delegation.md`,
   `validation.md` and `implement-story` step 3's Completion (D1)
-- **Delivered**: _(add on delivery)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/405
 
 ## Summary
 
@@ -70,3 +70,21 @@ and when its fix is made
   keeps waiting for the head's full gate. Extends S1 to cover `implement-story` step 3's
   Completion beside `delegation.md` and `validation.md`, adding one explicit sentence that
   round 1 starts only after the head's full gate, E2E included, has finished green.
+- **D2** (owner, 2026-12-05, retro PR triage): keep the round-1 full-gate wait, but
+  tighten D1's wording to one source of truth in `validation.md` with sharp pointers in
+  `implement-story` step 3 Completion and `delegation.md` instead of triplicating the same
+  sentence across all three files.
+
+## Delivery
+
+### Departures
+
+- Tightened D1's three-sentence wording to one source of truth in `validation.md` plus
+  pointers in `SKILL.md` step 3 Completion and `delegation.md`, agreed by the owner (D2).
+  Delivered by STY-124's retrospective after a fourth observation of the ambiguity S1 removes.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                         |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `.agents/skills/implement-story/references/validation.md` (round 1 and every pushed head wait for the full gate first; between-rounds fixes take the lighter check), `SKILL.md` step 3 Completion and `references/delegation.md` Worker contract pointing to it |

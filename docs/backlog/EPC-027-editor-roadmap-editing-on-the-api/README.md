@@ -1,11 +1,11 @@
 # EPC-027: Editor roadmap editing on the API — wiring roadmaps, drafts and role-aware editing
 
 - **Status**: Active — `STY-117` and `STY-129` done; `STY-133`–`STY-134` grilled and
-  `Proposed` (2026-12-05, waiting on `STY-131`/`STY-132`); remaining Sheets-mode parity
+  `Proposed` (2026-12-05; `STY-134` waits on `STY-132`); remaining Sheets-mode parity
   stories (`STY-138`–`STY-139`, `STY-142`, `STY-149`–`STY-150`) stay `Placeholder` awaiting
   grilling, with `DEF-046` and standalone `DEF-044` queued for one API-mode copy pass once
   parity editing lands; post-parity API-era UX reserved for later stories
-- **Progress**: 2 of 9 terminal; next selectable: `STY-133` (once `STY-131` lands)
+- **Progress**: 2 of 9 terminal; next selectable: `STY-133`
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary

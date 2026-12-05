@@ -1,11 +1,19 @@
-"""The tenant's families and categories (STY-128 S1): the choices any member reads."""
+"""The tenant's families, categories and organisations: the choices any member reads.
+
+Families and categories are STY-128 S1's; organisations STY-131 S1's.
+"""
 
 from uuid import UUID
 
 from fastapi import APIRouter
 
 from roadmaps_api.authz import CurrentTenant, PolicyAPIRoute, tenant_member
-from roadmaps_api.services.lists import ListsSvc, RoadmapCategory, RoadmapFamily
+from roadmaps_api.services.lists import (
+    ListsSvc,
+    RoadmapCategory,
+    RoadmapFamily,
+    RoadmapOrganisation,
+)
 from roadmaps_api.wire import ApiResponseModel, LocalisedTextResponse, localised
 
 router = APIRouter(route_class=PolicyAPIRoute)
@@ -22,6 +30,14 @@ class RoadmapCategoryResponse(ApiResponseModel):
     name: LocalisedTextResponse
 
 
+class RoadmapOrganisationResponse(ApiResponseModel):
+    id: UUID
+    code: str
+    short_name: str
+    name: LocalisedTextResponse
+    national: bool
+
+
 class FamiliesResponse(ApiResponseModel):
     families: list[RoadmapFamilyResponse]
 
@@ -30,12 +46,26 @@ class CategoriesResponse(ApiResponseModel):
     categories: list[RoadmapCategoryResponse]
 
 
+class OrganisationsResponse(ApiResponseModel):
+    organisations: list[RoadmapOrganisationResponse]
+
+
 def family_response(family: RoadmapFamily) -> RoadmapFamilyResponse:
     return RoadmapFamilyResponse(id=family.id, name=localised(family.name), colour=family.colour)
 
 
 def category_response(category: RoadmapCategory) -> RoadmapCategoryResponse:
     return RoadmapCategoryResponse(id=category.id, name=localised(category.name))
+
+
+def organisation_response(organisation: RoadmapOrganisation) -> RoadmapOrganisationResponse:
+    return RoadmapOrganisationResponse(
+        id=organisation.id,
+        code=organisation.code,
+        short_name=organisation.short_name,
+        name=localised(organisation.name),
+        national=organisation.national,
+    )
 
 
 @router.get("/families", dependencies=[tenant_member()])
@@ -51,4 +81,14 @@ def list_categories(tenant: CurrentTenant, lists: ListsSvc) -> CategoriesRespons
     """Returns the tenant's active categories, by English name."""
     return CategoriesResponse(
         categories=[category_response(category) for category in lists.list_categories(tenant)]
+    )
+
+
+@router.get("/organisations", dependencies=[tenant_member()])
+def list_organisations(tenant: CurrentTenant, lists: ListsSvc) -> OrganisationsResponse:
+    """Returns the tenant's active organisations, national first, then by English name."""
+    return OrganisationsResponse(
+        organisations=[
+            organisation_response(organisation) for organisation in lists.list_organisations(tenant)
+        ]
     )

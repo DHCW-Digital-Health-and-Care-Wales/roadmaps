@@ -208,6 +208,24 @@ export const zFamiliesResponse = z.object({
 });
 
 /**
+ * RoadmapOrganisationResponse
+ */
+export const zRoadmapOrganisationResponse = z.object({
+    code: z.string(),
+    id: z.uuid(),
+    name: zLocalisedTextResponse,
+    national: z.boolean(),
+    shortName: z.string()
+});
+
+/**
+ * OrganisationsResponse
+ */
+export const zOrganisationsResponse = z.object({
+    organisations: z.array(zRoadmapOrganisationResponse)
+});
+
+/**
  * RoadmapResponse
  *
  * A roadmap in a list; it has no colour of its own, its family's is used (D3).
@@ -317,6 +335,15 @@ export const zListFamiliesApiV1TenantsTenantSlugFamiliesGetPath = z.object({
  * Successful Response
  */
 export const zListFamiliesApiV1TenantsTenantSlugFamiliesGetResponse = zFamiliesResponse;
+
+export const zListOrganisationsApiV1TenantsTenantSlugOrganisationsGetPath = z.object({
+    tenantSlug: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponse = zOrganisationsResponse;
 
 export const zListRoadmapsApiV1TenantsTenantSlugRoadmapsGetPath = z.object({
     tenantSlug: z.string()

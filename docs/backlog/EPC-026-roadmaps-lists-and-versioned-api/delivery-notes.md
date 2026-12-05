@@ -72,3 +72,8 @@ What agents delivering or reviewing this epic's stories need, beside
 - **The short-name rule is held twice** (`STY-128`): `roadmaps_api/short_name.py` and the
   editor's `domain/roadmap/short-name.ts`, both tested against
   `fixtures/short-names/vectors.json`; a change to either updates the vectors.
+- **The clusters' collation already folds a name's order** (`STY-131`): local and CI
+  PostgreSQL use `en_US.utf8`, which orders ignoring case and spaces at its first level,
+  so a route test cannot show `lower(btrim(name_en))` ordering discriminate, and the
+  folded-name unique index leaves an `id` tie-breaker no reachable tie. Keep them in the
+  statement for any collation; state the gap in Scenario evidence rather than forcing it.

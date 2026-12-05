@@ -248,18 +248,19 @@ def organisation(  # noqa: PLR0913 - one keyword per field a test sets
     tenant_id: UUID,
     code: str,
     *,
+    name_en: str | None = None,
     name_cy: str | None = None,
     national: bool = False,
     retired_at: datetime | None = None,
 ) -> Organisation:
-    """An organisation named after its code; call inside `lists_change_set`."""
+    """An organisation named `name_en`, or after its code; call inside `lists_change_set`."""
     return create_organisation(
         session,
         OrganisationInput(
             tenant_id=tenant_id,
             code=code,
             short_name=f"{code} short",
-            name_en=f"{code} organisation",
+            name_en=name_en or f"{code} organisation",
             name_cy=name_cy,
             national=national,
             retired_at=retired_at,

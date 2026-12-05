@@ -430,6 +430,22 @@
         "title": "OidcProviderId",
         "type": "string"
       },
+      "OrganisationsResponse": {
+        "properties": {
+          "organisations": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapOrganisationResponse"
+            },
+            "title": "Organisations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "organisations"
+        ],
+        "title": "OrganisationsResponse",
+        "type": "object"
+      },
       "Permission": {
         "enum": [
           "roadmaps:create",
@@ -485,6 +501,39 @@
           "colour"
         ],
         "title": "RoadmapFamilyResponse",
+        "type": "object"
+      },
+      "RoadmapOrganisationResponse": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          },
+          "national": {
+            "title": "National",
+            "type": "boolean"
+          },
+          "shortName": {
+            "title": "Shortname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "shortName",
+          "name",
+          "national"
+        ],
+        "title": "RoadmapOrganisationResponse",
         "type": "object"
       },
       "RoadmapResponse": {
@@ -950,6 +999,35 @@
           }
         },
         "summary": "List Families"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/organisations": {
+      "get": {
+        "description": "Returns the tenant's active organisations, national first, then by English name.",
+        "operationId": "list_organisations_api_v1_tenants__tenantSlug__organisations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganisationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Organisations"
       }
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps": {

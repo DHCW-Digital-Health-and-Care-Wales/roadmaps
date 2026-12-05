@@ -1,10 +1,10 @@
 # STY-133: Editor API-mode organisations read, Admin-only Families page gating and read-only E2E
 
-- **Status**: Proposed — grilled with owner (2026-12-05, Q7a); blocked on `STY-131`
+- **Status**: Proposed — grilled with owner (2026-12-05, Q7a); `STY-131` done, ready once selected
 - **Type**: Feature + Copy
 - **Area**: Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-131](../EPC-026-roadmaps-lists-and-versioned-api/STY-131-tenant-organisations-read-api.md) (hard), [STY-129](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-129-editor-api-add-roadmap-wiring-store-scoping-and-e2e.md) (hard, Done)
+- **Depends on**: [STY-131](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-131-tenant-organisations-read-api.md) (hard, Done), [STY-129](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-129-editor-api-add-roadmap-wiring-store-scoping-and-e2e.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-013, ADR-014, ADR-017 §The contract with the editor, ADR-019 §What members and assigned leads may do
 - **Suggested model**: Sonnet — wires `listOrganisations`, gates Families write buttons with a quiet read-only note on `lists:edit`, updates `FakeApi` and adds read-only full-stack E2E
 

@@ -391,6 +391,10 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         RoutePolicy(PolicyKind.TENANT_MEMBER),
         lambda slug: f"/api/v1/tenants/{slug}/categories",
     ),
+    ("GET", "/api/v1/tenants/{tenantSlug}/organisations"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_MEMBER),
+        lambda slug: f"/api/v1/tenants/{slug}/organisations",
+    ),
     ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
         lambda slug: f"/api/v1/tenants/{slug}/roadmaps",

@@ -32,7 +32,7 @@ Why a standing guard (`STY-130` D5) rather than one-off review: every schema sto
 **Given** a PostgreSQL 18 database migrated through `STY-130`
 **When** this chore's Alembic migration runs and `models.py` is checked
 **Then** all 35 pre-existing non-list `text` columns listed in Measurement carry bare-named `char_length(col) <= N` `CHECK` constraints (nullable columns using `col IS NULL OR char_length(col) <= N`) matching the bounds in `models.py`
-**And** every existing seeded dataset (`pnpm api:seed`), Sheets fixture (`fixtures/sheets/Roadmaps.csv`) and integration test passes against the new bounds, including a 100-code-point NFKD-expanding short name (such as `"\u2177" * 100` or `"\u33af" * 100` expanding to 400–600 ASCII slug characters, never tripping `roadmaps.slug <= 1000` or returning `500`), with representative over-length inserts rejected (`23514`) in `test_check_constraints_reject_invalid_values`
+**And** every existing seeded dataset (`pnpm api:seed`), Sheets fixture (`fixtures/sheets/Roadmaps.csv`) and integration test passes against the new bounds, including a 100-code-point NFKD-expanding short name (such as `"\u2177" * 100` or `"\u2152" * 100` expanding to up to 400 ASCII slug characters, never tripping `roadmaps.slug <= 1000` or returning `500`), with representative over-length inserts rejected (`23514`) in `test_check_constraints_reject_invalid_values`
 **And** `models.py` matches the applied migration with zero Alembic metadata drift, and `EPC-026`'s `delivery-notes.md` drops its outdated note that only `short_name` is DB-bounded on `roadmaps`
 
 ### S2: Standing unbounded-`text` schema guard has zero legacy exemptions

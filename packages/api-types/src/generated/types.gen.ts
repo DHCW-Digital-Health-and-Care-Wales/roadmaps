@@ -257,6 +257,16 @@ export type MeSessionResponse = {
 export type OidcProviderId = 'google' | 'local_mock';
 
 /**
+ * OrganisationsResponse
+ */
+export type OrganisationsResponse = {
+    /**
+     * Organisations
+     */
+    organisations: Array<RoadmapOrganisationResponse>;
+};
+
+/**
  * Permission
  */
 export type Permission = 'roadmaps:create' | 'roadmaps:edit' | 'roadmaps:edit-any' | 'roadmaps:publish' | 'tags:edit' | 'lists:edit' | 'members:manage' | 'assignments:manage' | 'content:redact' | 'tenant:settings';
@@ -285,6 +295,29 @@ export type RoadmapFamilyResponse = {
      */
     id: string;
     name: LocalisedTextResponse;
+};
+
+/**
+ * RoadmapOrganisationResponse
+ */
+export type RoadmapOrganisationResponse = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Id
+     */
+    id: string;
+    name: LocalisedTextResponse;
+    /**
+     * National
+     */
+    national: boolean;
+    /**
+     * Shortname
+     */
+    shortName: string;
 };
 
 /**
@@ -548,6 +581,24 @@ export type ListFamiliesApiV1TenantsTenantSlugFamiliesGetResponses = {
 };
 
 export type ListFamiliesApiV1TenantsTenantSlugFamiliesGetResponse = ListFamiliesApiV1TenantsTenantSlugFamiliesGetResponses[keyof ListFamiliesApiV1TenantsTenantSlugFamiliesGetResponses];
+
+export type ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/organisations';
+};
+
+export type ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganisationsResponse;
+};
+
+export type ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponse = ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponses[keyof ListOrganisationsApiV1TenantsTenantSlugOrganisationsGetResponses];
 
 export type ListRoadmapsApiV1TenantsTenantSlugRoadmapsGetData = {
     body?: never;

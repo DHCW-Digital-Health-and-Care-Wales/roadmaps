@@ -5,7 +5,7 @@
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-136](STY-136-deterministic-roadmap-item-seed-factories-and-seeded-items.md) (hard), [STY-131](STY-131-tenant-organisations-read-api.md) (preferred order)
+- **Depends on**: [STY-136](STY-136-deterministic-roadmap-item-seed-factories-and-seeded-items.md) (hard), [STY-131](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-131-tenant-organisations-read-api.md) (preferred order, Done)
 - **Binding ADRs**: ADR-011, ADR-014, ADR-015, ADR-017 §Layering, §The contract with the editor; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Sonnet — read-only items endpoint, shared edit-right service check, `RoadmapResponse` capability flags and OpenAPI regeneration
 

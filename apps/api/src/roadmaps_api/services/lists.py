@@ -1,7 +1,8 @@
-"""Service for `GET …/families` and `GET …/categories` (STY-128 S1).
+"""Service for `GET …/families`, `…/categories` (STY-128 S1) and `…/organisations` (STY-131).
 
-Reads the tenant's active families or categories in one read-only transaction, by
-English name, for the choices a roadmap is grouped by (ADR-013).
+Reads the tenant's active families, categories or organisations in one read-only
+transaction, by English name (organisations national first), for the choices a roadmap
+is grouped by (ADR-013) and the organisations an item is for (ADR-014).
 """
 
 from dataclasses import dataclass
@@ -12,7 +13,7 @@ from fastapi import Depends
 
 from roadmaps_api.authz import TenantContext
 from roadmaps_api.localised_text import LocalisedText
-from roadmaps_api.models import Category, Family
+from roadmaps_api.models import Category, Family, Organisation
 from roadmaps_api.repositories.lists import TenantListsRepository
 
 
@@ -29,6 +30,15 @@ class RoadmapCategory:
     name: LocalisedText
 
 
+@dataclass(frozen=True)
+class RoadmapOrganisation:
+    id: UUID
+    code: str
+    short_name: str
+    name: LocalisedText
+    national: bool
+
+
 def family_entry(family: Family) -> RoadmapFamily:
     return RoadmapFamily(
         id=family.id,
@@ -43,8 +53,18 @@ def category_entry(category: Category) -> RoadmapCategory:
     )
 
 
+def organisation_entry(organisation: Organisation) -> RoadmapOrganisation:
+    return RoadmapOrganisation(
+        id=organisation.id,
+        code=organisation.code,
+        short_name=organisation.short_name,
+        name=LocalisedText(en=organisation.name_en, cy=organisation.name_cy),
+        national=organisation.national,
+    )
+
+
 class ListsService:
-    """Lists a tenant's active families and categories for any of its members (ADR-019)."""
+    """Lists a tenant's active list entries for any of its members (ADR-019)."""
 
     def list_families(self, tenant: TenantContext) -> tuple[RoadmapFamily, ...]:
         with tenant.open_session() as session:
@@ -55,6 +75,11 @@ class ListsService:
         with tenant.open_session() as session:
             categories = TenantListsRepository(session, tenant.tenant_id).active_categories()
             return tuple(category_entry(category) for category in categories)
+
+    def list_organisations(self, tenant: TenantContext) -> tuple[RoadmapOrganisation, ...]:
+        with tenant.open_session() as session:
+            organisations = TenantListsRepository(session, tenant.tenant_id).active_organisations()
+            return tuple(organisation_entry(organisation) for organisation in organisations)
 
 
 def get_lists_service() -> ListsService:

@@ -1,9 +1,11 @@
-"""STY-128 S1: `GET …/families` and `…/categories` serve the tenant's active list entries.
+"""STY-128 S1 and STY-131 S1: the tenant's lists routes serve its active list entries.
 
-Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
-principal injected: each body is the wire contract, ordered by English name ignoring
-case and surrounding spaces, holding neither retired entries nor another tenant's. Which
-members reach the routes, and that they write nothing, is `test_authorisation.py`'s.
+`GET …/families`, `…/categories` and `…/organisations`, through the real app over real
+PostgreSQL 18 as `roadmaps_app`, with the caller's principal injected: each body is the
+wire contract, ordered by English name ignoring case and surrounding spaces
+(organisations national first), holding neither retired entries nor another tenant's.
+Which members reach the routes, and that they write nothing, is
+`test_authorisation.py`'s.
 """
 
 import uuid
@@ -25,6 +27,7 @@ class ListsFixture:
     member: uuid.UUID
     families: dict[str, uuid.UUID]
     categories: dict[str, uuid.UUID]
+    organisations: dict[str, uuid.UUID]
 
 
 @pytest.fixture
@@ -54,6 +57,28 @@ def lists_env(
                 name: seeding.category(session, alpha, name).id
                 for name in ("Mental Health", "acute care", "Aardvark retired")
             }
+            # Seeded out of order; keyed by code.
+            organisations = {
+                code: seeding.organisation(
+                    session, alpha, code, name_en=name_en, name_cy=name_cy, national=national
+                ).id
+                for code, name_en, name_cy, national in (
+                    ("ZETA", "Zeta Health Board", None, False),
+                    ("NWSSP", "zeta national", None, True),
+                    ("ALPHA", "alpha Trust", "Ymddiriedolaeth alpha", False),
+                    ("MID", " Mid Board", None, False),
+                    ("AW", "All Wales", "Cymru gyfan", True),
+                    ("BETA", "Beta Trust", None, False),
+                )
+            }
+            organisations["RETIRED"] = seeding.organisation(
+                session,
+                alpha,
+                "RETIRED",
+                name_en="Aardvark retired",
+                national=True,
+                retired_at=SEED_TIME,
+            ).id
         with seeding.lists_change_set(session, alpha, "retire"):
             for model, entry_id in (
                 (Family, families["Aardvark retired"]),
@@ -66,8 +91,11 @@ def lists_env(
         with seeding.lists_change_set(session, beta, "beta-lists"):
             seeding.family(session, beta, "Aaa other tenant")
             seeding.category(session, beta, "Aaa other tenant")
+            seeding.organisation(session, beta, "OTHER", name_en="Aaa other", national=True)
         session.commit()
-    return ListsFixture(member=member, families=families, categories=categories)
+    return ListsFixture(
+        member=member, families=families, categories=categories, organisations=organisations
+    )
 
 
 def _client(database_url: str, person_id: uuid.UUID) -> TestClient:
@@ -120,3 +148,58 @@ def test_a_member_lists_the_tenant_s_active_categories_by_name(
             {"id": str(categories["Mental Health"]), "name": {"en": "Mental Health", "cy": None}},
         ]
     }
+
+
+def test_a_member_lists_the_tenant_s_active_organisations_national_first_by_name(
+    database_url: str, lists_env: ListsFixture
+) -> None:
+    with _client(database_url, lists_env.member) as client:
+        response = client.get("/api/v1/tenants/alpha/organisations")
+
+    assert response.status_code == 200
+    for name, value in RESPONSE_HEADERS.items():
+        assert response.headers.get(name) == value
+    assert not [name for name in response.headers if name.startswith("access-control-")]
+    organisations = lists_env.organisations
+
+    def entry(code: str, name_en: str, name_cy: str | None, *, national: bool) -> dict[str, object]:
+        return {
+            "id": str(organisations[code]),
+            "code": code,
+            "shortName": f"{code} short",
+            "name": {"en": name_en, "cy": name_cy},
+            "national": national,
+        }
+
+    assert response.json() == {
+        "organisations": [
+            entry("AW", "All Wales", "Cymru gyfan", national=True),
+            entry("NWSSP", "zeta national", None, national=True),
+            entry("ALPHA", "alpha Trust", "Ymddiriedolaeth alpha", national=False),
+            entry("BETA", "Beta Trust", None, national=False),
+            entry("MID", " Mid Board", None, national=False),
+            entry("ZETA", "Zeta Health Board", None, national=False),
+        ]
+    }
+
+
+def test_a_member_of_a_tenant_without_organisations_lists_none(
+    database_url: str,
+    worker_database: str,
+) -> None:
+    with harness.admin_session(worker_database) as session:
+        empty = seeding.tenant(session, "empty").id
+        other = seeding.tenant(session, "other").id
+        member = seeding.person(session, "Member")[0].id
+        with seeding.access_change_set(session, empty, "roles"):
+            viewer = seeding.shipped_roles(session, empty)[ShippedRoleKey.VIEWER].id
+            seeding.membership(session, empty, member, viewer)
+        with seeding.lists_change_set(session, other, "lists"):
+            seeding.organisation(session, other, "OTHER")
+        session.commit()
+
+    with _client(database_url, member) as client:
+        response = client.get("/api/v1/tenants/empty/organisations")
+
+    assert response.status_code == 200
+    assert response.json() == {"organisations": []}

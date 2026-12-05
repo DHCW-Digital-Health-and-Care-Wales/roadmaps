@@ -7,7 +7,7 @@
 - **Depends on**: none
 - **Binding ADRs**: ADR-021
 - **Suggested model**: Sonnet — bounded retry loop in `http_fetch()` and unit tests beside `infra/tests/test_policy_check.py`
-- **Delivered**: _(add on delivery)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/441
 
 ## Summary
 

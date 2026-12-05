@@ -23,11 +23,17 @@ from sqlalchemy import event, func, select
 from sqlalchemy.exc import IntegrityError
 
 from roadmaps_api.app import create_app
-from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
+from roadmaps_api.authz import (
+    PERSON_ASSERTION_HEADER,
+    Permission,
+    ShippedRoleKey,
+    get_current_principal,
+)
 from roadmaps_api.models import (
     ChangeSet,
     ChangeSummary,
     Family,
+    Membership,
     Roadmap,
     RoadmapAssignment,
     Snapshot,
@@ -225,6 +231,8 @@ def test_a_product_lead_creates_an_unpublished_roadmap_and_is_assigned_to_it(
         "vision": None,
         "serviceDescription": None,
         "revision": 1,
+        "canEdit": True,
+        "canPublish": True,
     }
 
     create, access = _change_sets(worker_database, create_env.alpha)
@@ -307,6 +315,8 @@ def test_an_admin_creates_a_roadmap_unassigned_with_only_what_is_given(
         "vision": None,
         "serviceDescription": None,
         "revision": 1,
+        "canEdit": True,
+        "canPublish": True,
     }
     [create] = _change_sets(worker_database, create_env.alpha)
     assert (create.kind, create.actor_person_id, create.batch_ref) == (
@@ -473,7 +483,46 @@ def test_a_replay_of_a_roadmap_since_retired_answers_only_who_may_see_it(  # noq
             "params": {},
         }
     else:
-        assert replay.json()["id"] == str(roadmap_id)
+        # Seen, but neither edited nor published until reinstated (STY-137 D4).
+        assert (replay.json()["id"], replay.json()["canEdit"], replay.json()["canPublish"]) == (
+            str(roadmap_id),
+            False,
+            False,
+        )
+
+
+@pytest.mark.parametrize("since", ["unassigned", "demoted"])
+def test_a_replay_answers_what_the_creator_may_do_now(
+    post: Post, create_env: CreateFixture, worker_database: str, since: str
+) -> None:
+    """STY-137 S1: from the caller's role and assignments at the replay, not the create."""
+    key = uuid.uuid4()
+    body = _body(create_env)
+    first = post(create_env.lead, body, key)
+    assert (first.json()["canEdit"], first.json()["canPublish"]) == (True, True)
+    with harness.admin_session(worker_database) as session:
+        with seeding.access_change_set(session, create_env.alpha, since):
+            if since == "unassigned":
+                session.scalars(select(RoadmapAssignment)).one().ended_at = SEED_TIME
+            else:
+                # Still assigned, and still able to replay, but in a role with no edit
+                # right: only a role holding one counts its assignments.
+                membership = session.scalars(
+                    select(Membership).where(Membership.person_id == create_env.lead)
+                ).one()
+                membership.ended_at = SEED_TIME
+                session.flush()
+                creator = seeding.role(
+                    session, create_env.alpha, "Creator", Permission.ROADMAPS_CREATE
+                )
+                seeding.membership(session, create_env.alpha, create_env.lead, creator.id)
+            session.flush()
+        session.commit()
+
+    replay = post(create_env.lead, body, key)
+
+    assert replay.status_code == 201, replay.text
+    assert (replay.json()["canEdit"], replay.json()["canPublish"]) == (False, False)
 
 
 def test_a_replay_answers_an_assigned_lead_again_after_another_assignment(

@@ -2,7 +2,7 @@
 
 - **Status**: Active — `STY-117`, `STY-129`, `STY-133` and `STY-134` done; `STY-151`,
   `STY-138`–`STY-139` and `STY-142` grilled and `Proposed` (2026-12-05; `STY-151` has no
-  dependencies, `STY-138` waits on `STY-137` and `STY-151`, `STY-139` on `STY-138`,
+  dependencies, `STY-138` waits on `STY-151`, `STY-139` on `STY-138`,
   `STY-142` on `STY-141` and `STY-139`); remaining Sheets-mode parity stories
   (`STY-149`–`STY-150`) stay `Placeholder` awaiting grilling, with `DEF-046` and
   standalone `DEF-044` queued for one API-mode copy pass once parity editing lands;

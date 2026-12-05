@@ -1,10 +1,11 @@
 # STY-137: Roadmap items read API, shared edit-right check and caller capability hints
 
-- **Status**: Proposed — grilled with owner (2026-12-05, rounds 1–2, with Opus)
+- **Status**: Done — `GET …/roadmaps/{roadmapId}/items` from one read-only snapshot,
+  the shared edit-right check and `canEdit`/`canPublish` on `RoadmapResponse`
 - **Type**: Feature
 - **Area**: API + Infrastructure
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-136](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-136-deterministic-roadmap-item-seed-factories-and-seeded-items.md) (hard, Done), [STY-131](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-131-tenant-organisations-read-api.md) (preferred order, Done)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Depends on**: [STY-136](STY-136-deterministic-roadmap-item-seed-factories-and-seeded-items.md) (hard, Done), [STY-131](STY-131-tenant-organisations-read-api.md) (preferred order, Done)
 - **Binding ADRs**: ADR-011, ADR-014, ADR-015 §Model the domain, not the spreadsheet, §Identity of rows, §STY-135 to STY-138 amendments; ADR-017 §Layering, §The contract with the editor; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Sonnet — read-only items endpoint, shared edit-right helper, `RoadmapResponse` capability hints, OpenAPI regeneration and authorisation/cross-tenant proofs
 
@@ -86,6 +87,69 @@ API repository queries for items/links and batch caller assignments (`repositori
 
 ## Out of scope
 
-- Refactoring `RoadmapItem.details` to `LocalisedDetails` ([STY-151](../EPC-027-editor-roadmap-editing-on-the-api/STY-151-independent-per-language-roadmap-item-details-outlines.md)) and wiring `ApiRoadmapRepository.listRoadmapItems` in the editor ([STY-138](../EPC-027-editor-roadmap-editing-on-the-api/STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md)).
-- Threading `canEdit`/`canPublish` onto `Roadmap` and `RoadmapDetailPage` ([STY-139](../EPC-027-editor-roadmap-editing-on-the-api/STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md)).
+- Refactoring `RoadmapItem.details` to `LocalisedDetails` ([STY-151](../../EPC-027-editor-roadmap-editing-on-the-api/STY-151-independent-per-language-roadmap-item-details-outlines.md)) and wiring `ApiRoadmapRepository.listRoadmapItems` in the editor ([STY-138](../../EPC-027-editor-roadmap-editing-on-the-api/STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md)).
+- Threading `canEdit`/`canPublish` onto `Roadmap` and `RoadmapDetailPage` ([STY-139](../../EPC-027-editor-roadmap-editing-on-the-api/STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md)).
 - Displaying retired linked organisations in the editor (`GET /organisations` remains active-only until Admin organisation retirement lands in later `EPC-026`/`EPC-027` stories).
+
+## Delivery
+
+### Departures
+
+- **The edit-right helper's module** (agent, S1): `can_edit_roadmap(session, tenant,
+roadmap_id)` and its batch counterpart `edit_rights(session, tenant) -> EditRights`
+  (`.covers(roadmap_id)`) sit in `services/edit_rights.py`, not `services/roadmaps.py`, so
+  the later write services (`STY-141`, `STY-143`, `STY-147`, `STY-148`) import them without
+  the roadmap list's service.
+- **A new roadmap's hints come from the helper too** (agent, S1): `POST /roadmaps` asks
+  `can_edit_roadmap()` after writing the creator's assignment, so a lead's created roadmap
+  answers `canEdit: true` from the row just written rather than from a rule repeated in the
+  create path; a replay now asks it on an active roadmap as well, for its hints, where it
+  asked only on a retired one before.
+- **The demoted replay holds `roadmaps:create`** (agent, S1 tests): a Viewer is refused
+  `POST /roadmaps` (`403`) before the service, so the replay "after demote" is a creator
+  moved to a custom role holding `roadmaps:create` alone, still assigned, answered
+  `canEdit: false`.
+- **Items read in their own repository** (agent, S2): `repositories/roadmap_items.py`
+  (`RoadmapItemsRepository.in_page_order`, `tags`, `organisation_ids`), one query each, with
+  the roadmap from `RoadmapsRepository.get_or_none()` first: four statements beside the
+  tenant check, one more for a retired roadmap's non-admin edit-right check.
+- **Test files** (agent): the route tests are `tests/integration/test_roadmap_items_list.py`
+  (S2, S3) and the existing `test_roadmaps_list.py` and `test_create_roadmap.py` (S1), not
+  a new `test_roadmaps_api.py`; `tests/seeding.py` gains `roadmap_assignment`.
+- **Test order** (agent): `GET …/items` was test-first (the route's tests ran red, `404`, before
+  it existed, and the snapshot test red with the isolation removed); the S1 hint and
+  edit-right code came before its tests, each of whose conditions was then shown red by
+  breaking it (Scenario evidence).
+
+### Contract for dependents
+
+- `services/edit_rights.py`: `can_edit_roadmap(session, tenant, roadmap_id) -> bool` asks
+  for one assignment at most and none for a role holding `roadmaps:edit-any` or lacking
+  `roadmaps:edit`; `edit_rights(session, tenant) -> EditRights` reads every active
+  assignment of the caller in one query (`RoadmapAssignmentRepository.assigned_roadmap_ids`).
+  Neither looks at `retired_at`: a write route refuses a retired roadmap itself first
+  (`STY-141` D3, EPC-026 delivery notes).
+- `RoadmapsRepository.get_or_none(roadmap_id)` returns a roadmap retired or not, with no
+  family or category loaded.
+- `GET /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/items` answers
+  `RoadmapItemsResponse` (`zRoadmapItemsResponse`): `{ revision, items }`, each item
+  `{ id, placement, position, title, description, expectedOutcome, phase, details, tags:
+[{ id, name }], organisationIds }`, `placement` a plain string of
+  `ROADMAP_ITEM_PLACEMENTS`; `404 request.not_found` for an unknown, other tenant's or
+  hidden retired roadmap. `STY-138` maps it in `ApiRoadmapRepository`.
+- `RoadmapResponse.canEdit`/`canPublish` are required on `GET` and `POST /roadmaps`; the
+  editor's fixtures (`createTestRoadmapResponse`, `FakeApi`'s `listed`) default both to
+  `true`, and nothing in the editor reads them until `STY-139`.
+- The authorisation suite's tenant A holds one active roadmap, `ROADMAP_A_ID`
+  (`test_authorisation.py`), which a later roadmap route's `CALL_SPECS` entry can name.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1       | `test_roadmaps_list.py` (`test_each_roadmap_says_what_the_caller_may_do_to_it`: Admin, assigned and ended-assignment lead, a no-publish editor, Viewer and demoted Viewer, with the assignment queries counted, 0 or 1), (`test_a_member_lists_the_tenant_s_active_roadmaps_in_the_wire_contract`)                                                                             |
+| S1       | `test_create_roadmap.py` (`test_a_product_lead_creates_an_unpublished_roadmap_and_is_assigned_to_it`, `test_an_admin_creates_a_roadmap_unassigned_with_only_what_is_given`, `test_a_replay_of_a_roadmap_since_retired_answers_only_who_may_see_it`, `test_a_replay_answers_what_the_creator_may_do_now`)                                                                       |
+| S1       | breaks shown red, each restored: a retired roadmap left editable (2 replay cases), publishing without `roadmaps:publish` (the editor case), the batch or single check without the `roadmaps:edit` gate (Viewer and demoted cases; the demoted replay and retired-items cases), the batch reading assignments for `roadmaps:edit-any` (the admin's query count)                 |
+| S2       | `test_roadmap_items_list.py` (`test_a_member_reads_the_items_in_page_order_with_every_link`, `test_a_roadmap_with_no_items_answers_its_revision_and_none`, `test_the_reads_are_bounded_whatever_the_number_of_items`, `test_a_save_between_the_reads_is_not_half_seen`: red, `(2, 8)`, without the snapshot; it also reads `repeatable read` and read-only inside the request) |
+| S3       | `test_roadmap_items_list.py` (`test_only_who_may_edit_a_retired_roadmap_sees_its_items`: red for the four hidden callers with the retired check removed); `test_authorisation.py` (`CALL_SPECS` entry: role-by-route matrix, cross-tenant sweep, read-only `GET` suite); `pnpm api:lint` (`check_permissions.py`)                                                              |
+| S4       | `pnpm api:contract`, `pnpm api:openapi:check`, `pnpm api-types:check`; the editor gate                                                                                                                                                                                                                                                                                         |

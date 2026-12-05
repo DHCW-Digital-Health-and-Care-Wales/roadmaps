@@ -39,6 +39,13 @@ class RoadmapsRepository:
         )
         return self._session.scalars(statement).one()
 
+    def get_or_none(self, roadmap_id: UUID) -> Roadmap | None:
+        """Returns the tenant's roadmap, retired or not, without its family or category."""
+        statement = select(Roadmap).where(
+            Roadmap.tenant_id == self._tenant_id, Roadmap.id == roadmap_id
+        )
+        return self._session.scalars(statement).one_or_none()
+
     def create(  # noqa: PLR0913 - one keyword per column a new roadmap is given
         self,
         *,

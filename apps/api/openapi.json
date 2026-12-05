@@ -605,6 +605,136 @@
         "title": "RoadmapFamilyResponse",
         "type": "object"
       },
+      "RoadmapItemResponse": {
+        "description": "An item on a roadmap, with every tag and organisation linked to it, retired or not.\n\nIts details are canonical hyphen-per-level text, an outline per language (ADR-015\n_STY-135 to STY-138 amendments_); its tags are by English name, its organisations by id.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedOutcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "organisationIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Organisationids",
+            "type": "array"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "placement": {
+            "title": "Placement",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapItemTagResponse"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          }
+        },
+        "required": [
+          "id",
+          "placement",
+          "position",
+          "title",
+          "description",
+          "expectedOutcome",
+          "phase",
+          "details",
+          "tags",
+          "organisationIds"
+        ],
+        "title": "RoadmapItemResponse",
+        "type": "object"
+      },
+      "RoadmapItemTagResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "RoadmapItemTagResponse",
+        "type": "object"
+      },
+      "RoadmapItemsResponse": {
+        "description": "A roadmap's items in page order, at the revision they were read at (STY-137 S2).",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapItemResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "items"
+        ],
+        "title": "RoadmapItemsResponse",
+        "type": "object"
+      },
       "RoadmapOrganisationResponse": {
         "properties": {
           "code": {
@@ -639,8 +769,16 @@
         "type": "object"
       },
       "RoadmapResponse": {
-        "description": "A roadmap in a list; it has no colour of its own, its family's is used (D3).",
+        "description": "A roadmap in a list; it has no colour of its own, its family's is used (D3).\n\n`canEdit` and `canPublish` say what the caller may do to it, for the editor's\ncontrols; every write route checks for itself (ADR-019, STY-137 S1).",
         "properties": {
+          "canEdit": {
+            "title": "Canedit",
+            "type": "boolean"
+          },
+          "canPublish": {
+            "title": "Canpublish",
+            "type": "boolean"
+          },
           "category": {
             "anyOf": [
               {
@@ -752,7 +890,9 @@
           "lastUpdated",
           "vision",
           "serviceDescription",
-          "revision"
+          "revision",
+          "canEdit",
+          "canPublish"
         ],
         "title": "RoadmapResponse",
         "type": "object"
@@ -1342,6 +1482,55 @@
           }
         },
         "summary": "Create Roadmap"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/items": {
+      "get": {
+        "description": "Returns the roadmap's revision and its items, by placement in page order, then position.\n\nA retired roadmap answers `404`, as an unknown one does, to all but who may edit it.",
+        "operationId": "list_roadmap_items_api_v1_tenants__tenantSlug__roadmaps__roadmapId__items_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roadmapId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Roadmapid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapItemsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Roadmap Items"
       }
     }
   }

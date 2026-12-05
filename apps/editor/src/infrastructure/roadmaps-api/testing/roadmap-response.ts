@@ -3,7 +3,7 @@ import type { RoadmapResponse } from "@roadmaps/api-types"
 /**
  * A roadmap as `GET /api/v1/tenants/{tenantSlug}/roadmaps` lists it (test code only):
  * published, in a family and a category, with every optional part present, Welsh beside
- * English, unless `overrides` says otherwise.
+ * English, and editable and publishable by the caller, unless `overrides` says otherwise.
  */
 export function createTestRoadmapResponse(
   overrides: Partial<RoadmapResponse> = {},
@@ -32,6 +32,8 @@ export function createTestRoadmapResponse(
     lastUpdated: "2024-12-02",
     vision: { en: "Everyone can manage their health.", cy: null },
     serviceDescription: { en: "The national app.", cy: "Yr ap cenedlaethol." },
+    canEdit: true,
+    canPublish: true,
     ...overrides,
   }
 }

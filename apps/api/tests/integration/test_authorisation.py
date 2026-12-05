@@ -54,7 +54,9 @@ from tests.support import (
     make_settings,
 )
 from tools.seed.factories import (
+    RoadmapInput,
     SessionInput,
+    create_roadmap,
     create_session,
 )
 
@@ -62,6 +64,8 @@ SESSION_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000aa")
 # Tenant A's one family, which the matrix changes (STY-132).
 FAMILY_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000fa")
 FAMILY_A_COLOUR: Final = "#12a3c9"
+# Tenant A's one roadmap, active, whose items every member reads (STY-137).
+ROADMAP_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a1")
 
 # Shared probe-table SQL, raw since the harness's probe table has no model (PROBE_TABLE is a
 # test harness constant, never user input).
@@ -183,6 +187,18 @@ def authz_data(
 
         with seeding.lists_change_set(session, tenant_a_id, "lists-a"):
             seeding.family(session, tenant_a_id, "Family A", family_id=FAMILY_A_ID)
+        with seeding.roadmap_change_set(session, tenant_a_id, ROADMAP_A_ID, "roadmap-a"):
+            create_roadmap(
+                session,
+                RoadmapInput(
+                    tenant_id=tenant_a_id,
+                    roadmap_id=ROADMAP_A_ID,
+                    short_name="Roadmap A",
+                    slug="roadmap-a",
+                    title_en="Roadmap A",
+                    created_at=SEED_TIME,
+                ),
+            )
 
         session.commit()
 
@@ -436,6 +452,10 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         lambda slug: f"/api/v1/tenants/{slug}/roadmaps",
         success_status=201,
         new_request=_new_roadmap,
+    ),
+    ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/items"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_MEMBER),
+        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/items",
     ),
     ("GET", "/api/v1/probe/public"): CallSpec(
         RoutePolicy(PolicyKind.PUBLIC), lambda _slug: "/api/v1/probe/public"

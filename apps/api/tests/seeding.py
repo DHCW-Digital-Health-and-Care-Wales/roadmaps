@@ -32,6 +32,7 @@ from roadmaps_api.models import (
     Organisation,
     Person,
     Roadmap,
+    RoadmapAssignment,
     RoadmapItem,
     Role,
     Tag,
@@ -48,6 +49,7 @@ from tools.seed.factories import (
     MembershipInput,
     OrganisationInput,
     PersonInput,
+    RoadmapAssignmentInput,
     RoadmapInput,
     RoadmapItemInput,
     RoleInput,
@@ -63,6 +65,7 @@ from tools.seed.factories import (
     create_organisation,
     create_person_with_identity,
     create_roadmap,
+    create_roadmap_assignment,
     create_roadmap_item,
     create_role,
     create_shipped_roles,
@@ -350,6 +353,22 @@ def roadmap(  # noqa: PLR0913 - one keyword per field a test sets
                 created_at=SEED_TIME,
             ),
         )
+
+
+def roadmap_assignment(
+    session: Session, tenant_id: UUID, roadmap_id: UUID, person_id: UUID
+) -> RoadmapAssignment:
+    """An active assignment of the person to the roadmap; call inside `access_change_set`."""
+    return create_roadmap_assignment(
+        session,
+        RoadmapAssignmentInput(
+            assignment_id=uuid7(),
+            tenant_id=tenant_id,
+            roadmap_id=roadmap_id,
+            person_id=person_id,
+            created_at=SEED_TIME,
+        ),
+    )
 
 
 def roadmap_item(  # noqa: PLR0913 - one keyword per field a test sets

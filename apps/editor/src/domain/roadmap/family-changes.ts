@@ -133,7 +133,7 @@ export function planFamilyChange(
     return { kind: "settled", outcome: { status: "family-not-found" } }
   }
 
-  const conflicts = changedFields(edit, family).filter(inConflict)
+  const conflicts = familyFieldChanges(edit, family).filter(inConflict)
   if (conflicts.length > 0) {
     return { kind: "settled", outcome: { status: "refused", conflicts } }
   }
@@ -210,7 +210,7 @@ export function settleLostFamilyChange(
   const family = families.find(({ id }) => id === edit.family.id)
   if (family === undefined) return { status: "family-not-found" }
 
-  const changed = changedFields(edit, family)
+  const changed = familyFieldChanges(edit, family)
   if (changed.every(({ current, pending }) => current === pending)) {
     return { status: "saved", family }
   }
@@ -238,7 +238,10 @@ export function fieldChange(
 }
 
 /** Each field `edit` changes, with the value `family` holds for it now. */
-function changedFields(edit: FamilyEdit, family: Family): FamilyConflict[] {
+function familyFieldChanges(
+  edit: FamilyEdit,
+  family: Family,
+): FamilyConflict[] {
   return FAMILY_FIELDS.flatMap(
     (field) => fieldChange(edit, field, fieldValue(family, field)) ?? [],
   )

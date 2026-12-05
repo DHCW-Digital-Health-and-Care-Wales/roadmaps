@@ -138,8 +138,9 @@ Pure domain lost-answer settlement helper (`domain/roadmap/family-changes.ts`), 
   and a change through it. Its family writes refuse what the API refuses beyond the
   generated schemas: a field the request model doesn't declare, a family id that is no
   UUID, and an `Idempotency-Key` used for another write in the tenant; the same key and
-  request again answers the family as it is now. Each refusal is a violation, since the
-  editor never sends one, so no spec drives them.
+  request again answers the family as it is now, and a change already made keeps no
+  key, as the API rolls it back. Each refusal is a violation, since the editor never
+  sends one, so no spec drives them.
 - **`ApiPostOptions` is `ApiWriteOptions`** (agent): renamed, as it now types a PATCH's
   options too.
 

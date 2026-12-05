@@ -603,8 +603,9 @@ export class FakeApi {
    * A family's new English name or colour (STY-132), to a member whose role holds
    * `lists:edit`, changing at least one field from its base. A family not listed is
    * `request.not_found`; a field changed since its base to another value is
-   * `family.conflict`, naming its value now; a name in use by another family is
-   * `family.name_taken`. Its roadmaps follow it. A key sent again with the same request
+   * `family.conflict`, naming its value now; a change already made answers the family,
+   * keeping no key; a name in use by another family is `family.name_taken`. Its
+   * roadmaps follow it. A key sent again with the same request
    * answers the family as it is now.
    */
   private async changeFamily(
@@ -646,6 +647,13 @@ export class FakeApi {
     ]
     if (conflicts.length > 0) {
       return refuse(route, 409, "family.conflict", { conflicts })
+    }
+    // A change already made writes nothing and keeps no key, so a retry is judged afresh.
+    if (
+      (!nameEn || nameEn.value === family.name.en) &&
+      (!colour || colour.value === family.colour)
+    ) {
+      return route.fulfill({ json: family })
     }
     if (
       nameEn &&

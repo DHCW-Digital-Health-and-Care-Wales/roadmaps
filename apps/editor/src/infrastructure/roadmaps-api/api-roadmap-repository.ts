@@ -176,13 +176,14 @@ function refusedFamilyChange(
   if (refused || !(error instanceof ApiError)) return refused
   if (error.code === "request.not_found") return { status: "family-not-found" }
   if (error.code !== "family.conflict") return null
+  // Outside the contract: params that don't parse, or a conflict on a field not sent.
   const params = zFamilyConflictParams.safeParse(error.params)
   const conflicts = params.success
     ? params.data.conflicts.map(({ field, current }) =>
         fieldChange(edit, field === "nameEn" ? "name" : "colour", current),
       )
-    : [null]
-  if (conflicts.some((conflict) => conflict === null)) {
+    : []
+  if (conflicts.length === 0 || conflicts.includes(null)) {
     throw new AppError("invalid-response", {
       message: "Roadmaps API refusal family.conflict names no field changed",
     })
@@ -419,9 +420,9 @@ export class ApiRoadmapRepository implements RoadmapRepository {
 
   /**
    * Renames or recolours the family from the values the page read (STY-132), sending only
-   * the fields changed, as the API keeps them, under an idempotency key new to this call. The roadmaps the
-   * confirmation named are not checked: they follow the family wherever it is written, so
-   * this is never `members-changed` (STY-134 D1). `signal` cancels only until the write
+   * the fields changed, as the API keeps them, under an idempotency key new to this call.
+   * The roadmaps the confirmation named are not checked: they follow the family wherever
+   * it is written, so this is never `members-changed` (STY-134 D1). `signal` cancels only until the write
    * is sent; a write whose answer is lost is settled by one read of the families, never
    * sent again (STY-134 D4).
    */

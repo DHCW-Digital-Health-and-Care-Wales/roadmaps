@@ -57,7 +57,7 @@ def lists_env(
                 name: seeding.category(session, alpha, name).id
                 for name in ("Mental Health", "acute care", "Aardvark retired")
             }
-            # By code: national first, then English name ignoring case and outer spaces.
+            # Seeded out of order; keyed by code.
             organisations = {
                 code: seeding.organisation(
                     session, alpha, code, name_en=name_en, name_cy=name_cy, national=national

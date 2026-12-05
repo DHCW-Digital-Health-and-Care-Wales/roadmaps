@@ -29,7 +29,10 @@ class TenantListsRepository:
         return self._active(Category)
 
     def active_organisations(self) -> Sequence[Organisation]:
-        """The organisations not retired, national first, then as `active_families`."""
+        """The organisations not retired, national first, then by English name.
+
+        The name is compared ignoring case and outer spaces, as a family's is.
+        """
         return self._active(Organisation, Organisation.national.desc())
 
     def lock_active_family(self, family_id: UUID) -> bool:
@@ -41,13 +44,13 @@ class TenantListsRepository:
         return self._lock_active(Category, category_id)
 
     def _active[Entry: (Family, Category, Organisation)](
-        self, model: type[Entry], *first: ColumnElement[bool]
+        self, model: type[Entry], *leading_order: ColumnElement[bool]
     ) -> Sequence[Entry]:
         # The folded name is unique in a tenant, so `id` only makes the order total.
         statement = (
             select(model)
             .where(model.tenant_id == self._tenant_id, model.retired_at.is_(None))
-            .order_by(*first, func.lower(func.btrim(model.name_en)), model.id)
+            .order_by(*leading_order, func.lower(func.btrim(model.name_en)), model.id)
         )
         return self._session.scalars(statement).all()
 

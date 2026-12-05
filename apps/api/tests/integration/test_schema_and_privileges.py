@@ -24,6 +24,7 @@ from roadmaps_api.roles import (
     PURGE_ROLE,
 )
 from tests import harness, seeding
+from tests.text_bounds import bounds_column
 from tools.bootstrap_database import libpq_url
 
 EXPECTED_TABLES = frozenset(
@@ -48,6 +49,8 @@ EXPECTED_TABLES = frozenset(
         "roadmaps",
         "snapshots",
         "roadmap_assignments",
+        "organisations",
+        "tags",
     }
 )
 
@@ -70,6 +73,8 @@ TABLES_WITH_UUIDV7_PK = frozenset(
         "roadmaps",
         "snapshots",
         "roadmap_assignments",
+        "organisations",
+        "tags",
     }
 )
 
@@ -95,6 +100,8 @@ EXPECTED_APP_PRIVILEGES: dict[str, frozenset[str]] = {
     # History the app only reads (STY-127 S1); assignments it writes by column (S3).
     "snapshots": frozenset({"SELECT"}),
     "roadmap_assignments": frozenset({"SELECT"}),
+    "organisations": frozenset({"SELECT", "INSERT"}),
+    "tags": frozenset({"SELECT", "INSERT"}),
 }
 
 ROADMAP_COLUMNS: Final = frozenset(
@@ -121,6 +128,24 @@ ROADMAP_COLUMNS: Final = frozenset(
         "created_at",
         "updated_at",
     }
+)
+
+ORGANISATION_COLUMNS: Final = frozenset(
+    {
+        "id",
+        "tenant_id",
+        "code",
+        "short_name",
+        "name_en",
+        "name_cy",
+        "national",
+        "retired_at",
+        "created_at",
+        "updated_at",
+    }
+)
+TAG_COLUMNS: Final = frozenset(
+    {"id", "tenant_id", "name_en", "name_cy", "retired_at", "created_at", "updated_at"}
 )
 
 EXPECTED_APP_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
@@ -174,6 +199,11 @@ EXPECTED_APP_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
     # An assignment is inserted active and only ever ended (STY-127 D3).
     ("roadmap_assignments", "INSERT"): frozenset({"tenant_id", "roadmap_id", "person_id"}),
     ("roadmap_assignments", "UPDATE"): frozenset({"ended_at", "updated_at"}),
+    # As families and categories (STY-130 D3).
+    ("organisations", "INSERT"): ORGANISATION_COLUMNS,
+    ("organisations", "UPDATE"): ORGANISATION_COLUMNS - {"id", "tenant_id", "created_at"},
+    ("tags", "INSERT"): TAG_COLUMNS,
+    ("tags", "UPDATE"): TAG_COLUMNS - {"id", "tenant_id", "created_at"},
 }
 
 EXPECTED_HISTORY_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
@@ -193,6 +223,8 @@ EXPECTED_HISTORY_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]
         {"id", "tenant_id", "name_en", "name_cy", "colour", "retired_at"}
     ),
     ("categories", "SELECT"): frozenset({"id", "tenant_id", "name_en", "name_cy", "retired_at"}),
+    ("organisations", "SELECT"): ORGANISATION_COLUMNS - {"created_at", "updated_at"},
+    ("tags", "SELECT"): TAG_COLUMNS - {"created_at", "updated_at"},
 }
 
 EXPECTED_AUTH_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
@@ -297,6 +329,49 @@ PURGE_CALLABLE_AUTH_ROUTINES = frozenset(
 )
 
 INVOKER_TRIGGER_ROUTINES = frozenset({"forbid_immutable_history_mutation()"})
+
+
+# The `text` columns that predate STY-130's bounds (D5), each to gain one in CHO-076, which
+# empties this list; no other column may join it.
+LEGACY_UNBOUNDED_TEXT_COLUMNS: Final = frozenset(
+    {
+        ("tenants", "name_en"),
+        ("tenants", "name_cy"),
+        ("people", "display_name"),
+        ("identities", "issuer"),
+        ("identities", "subject"),
+        ("identities", "email"),
+        ("sign_in_transactions", "issuer"),
+        ("sign_in_transactions", "nonce"),
+        ("sign_in_transactions", "code_verifier"),
+        ("roles", "name"),
+        ("role_permissions", "permission"),
+        ("invitations", "email"),
+        ("invitations", "issued_by_platform_execution_id"),
+        ("invitations", "revoked_by_platform_execution_id"),
+        ("platform_audit_log", "action"),
+        ("platform_audit_log", "actor_ref"),
+        ("platform_audit_log", "target_type"),
+        ("platform_audit_log", "reason"),
+        ("change_sets", "actor_ref"),
+        ("change_sets", "idempotency_key"),
+        ("change_sets", "note"),
+        ("change_sets", "opened_xid"),
+        ("change_summaries", "entity_type"),
+        ("change_summaries", "field"),
+        ("change_set_signoffs", "signed_off_xid"),
+        ("roadmaps", "slug"),
+        ("roadmaps", "title_en"),
+        ("roadmaps", "title_cy"),
+        ("roadmaps", "status_label_en"),
+        ("roadmaps", "status_label_cy"),
+        ("roadmaps", "product_lead"),
+        ("roadmaps", "vision_en"),
+        ("roadmaps", "vision_cy"),
+        ("roadmaps", "service_description_en"),
+        ("roadmaps", "service_description_cy"),
+    }
+)
 
 
 def _table_privileges(connection: psycopg.Connection, role: str) -> dict[str, frozenset[str]]:
@@ -422,6 +497,42 @@ def test_every_table_except_alembic_version_has_forced_rls_and_a_policy(
         assert rls is True, f"{table} lacks ENABLE ROW LEVEL SECURITY"
         assert forced is True, f"{table} lacks FORCE ROW LEVEL SECURITY"
         assert policy_count >= 1, f"{table} has no RLS policy"
+
+
+def test_every_text_column_is_bounded_but_the_legacy_ones(
+    worker_admin: psycopg.Connection,
+) -> None:
+    # Catalog probe: each text column, `text` or a `varchar` of no length, beside the CHECK
+    # constraints on its table.
+    rows = worker_admin.execute(
+        "SELECT c.table_name, c.column_name,"
+        " coalesce(array_agg(pg_get_constraintdef(k.oid)) FILTER (WHERE k.oid IS NOT NULL),"
+        "   ARRAY[]::text[])"
+        " FROM information_schema.columns AS c"
+        " LEFT JOIN pg_constraint AS k"
+        "   ON k.conrelid = format('public.%%I', c.table_name)::regclass AND k.contype = 'c'"
+        " WHERE c.table_schema = 'public' AND c.table_name <> %s"
+        "   AND (c.data_type = 'text'"
+        "     OR (c.data_type = 'character varying' AND c.character_maximum_length IS NULL))"
+        " GROUP BY c.table_name, c.column_name",
+        (harness.PROBE_TABLE,),
+    ).fetchall()
+    # Catalog probe: a text array, which no bound on its elements' length reads.
+    text_arrays = worker_admin.execute(
+        "SELECT table_name, column_name FROM information_schema.columns"
+        " WHERE table_schema = 'public' AND data_type = 'ARRAY'"
+        "   AND udt_name IN ('_text', '_varchar')"
+    ).fetchall()
+    assert len(rows) > len(LEGACY_UNBOUNDED_TEXT_COLUMNS)
+    unbounded = {
+        (table, column)
+        for table, column, definitions in rows
+        if not any(bounds_column(column, definition) for definition in definitions)
+    }
+
+    assert unbounded - LEGACY_UNBOUNDED_TEXT_COLUMNS == set(), "a new text column has no bound"
+    assert LEGACY_UNBOUNDED_TEXT_COLUMNS - unbounded == set(), "a legacy column is now bounded"
+    assert text_arrays == [], "a text array column has no element bound"
 
 
 def _assert_public_routines(worker_admin: psycopg.Connection) -> tuple[set[int], set[int]]:
@@ -607,10 +718,12 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         (HISTORY_DEFINER_ROLE, "change_summaries", "INSERT"),
         (HISTORY_DEFINER_ROLE, "change_summaries", "SELECT"),
         (HISTORY_DEFINER_ROLE, "families", "SELECT"),
+        (HISTORY_DEFINER_ROLE, "organisations", "SELECT"),
         (HISTORY_DEFINER_ROLE, "roadmaps", "SELECT"),
         (HISTORY_DEFINER_ROLE, "roadmaps", "UPDATE"),
         (HISTORY_DEFINER_ROLE, "snapshots", "INSERT"),
         (HISTORY_DEFINER_ROLE, "snapshots", "SELECT"),
+        (HISTORY_DEFINER_ROLE, "tags", "SELECT"),
         (HISTORY_DEFINER_ROLE, "tenant_scopes", "SELECT"),
         (HISTORY_DEFINER_ROLE, "tenant_scopes", "UPDATE"),
     ]

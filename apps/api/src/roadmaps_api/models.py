@@ -691,11 +691,25 @@ class _TenantListEntry:
     )
 
 
-def _tenant_list_table_args(table: str) -> tuple[UniqueConstraint | CheckConstraint | Index, ...]:
+# Each list's name bound, in code points, as the database counts them (STY-130 D2).
+LIST_NAME_MAX_LENGTH: Final = 300
+TAG_NAME_MAX_LENGTH: Final = 100
+ORGANISATION_CODE_MAX_LENGTH: Final = 32
+ORGANISATION_SHORT_NAME_MAX_LENGTH: Final = 100
+
+
+def _tenant_list_table_args(
+    table: str, *, name_max_length: int
+) -> tuple[UniqueConstraint | CheckConstraint | Index, ...]:
     return (
         UniqueConstraint("tenant_id", "id", name=f"uq_{table}_tenant_id_id"),
         CheckConstraint("btrim(name_en) <> ''", name="name_en_non_blank"),
         CheckConstraint("name_cy IS NULL OR btrim(name_cy) <> ''", name="name_cy_non_blank"),
+        CheckConstraint(f"char_length(name_en) <= {name_max_length}", name="name_en_max_length"),
+        CheckConstraint(
+            f"name_cy IS NULL OR char_length(name_cy) <= {name_max_length}",
+            name="name_cy_max_length",
+        ),
         Index(
             f"uq_{table}_tenant_id_name_en_key",
             "tenant_id",
@@ -713,7 +727,7 @@ class Family(_TenantListEntry, Base):
 
     __tablename__ = "families"
     __table_args__ = (
-        *_tenant_list_table_args("families"),
+        *_tenant_list_table_args("families", name_max_length=LIST_NAME_MAX_LENGTH),
         CheckConstraint(f"colour ~ '{FAMILY_COLOUR_PATTERN}'", name="colour_format"),
     )
 
@@ -724,7 +738,58 @@ class Category(_TenantListEntry, Base):
     """A tenant's category, an area of care a roadmap belongs to (ADR-015)."""
 
     __tablename__ = "categories"
-    __table_args__ = _tenant_list_table_args("categories")
+    __table_args__ = _tenant_list_table_args("categories", name_max_length=LIST_NAME_MAX_LENGTH)
+
+
+class Organisation(_TenantListEntry, Base):
+    """A tenant's organisation an item is for, All Wales `national` (ADR-014, STY-130).
+
+    Its code, like its English name, stays reserved, folded, across active and retired
+    organisations; its short name need not be unique, nor is one organisation alone
+    national (D2).
+    """
+
+    __tablename__ = "organisations"
+    __table_args__ = (
+        *_tenant_list_table_args("organisations", name_max_length=LIST_NAME_MAX_LENGTH),
+        CheckConstraint("btrim(code) <> ''", name="code_non_blank"),
+        CheckConstraint(
+            f"char_length(code) <= {ORGANISATION_CODE_MAX_LENGTH}", name="code_max_length"
+        ),
+        CheckConstraint("btrim(short_name) <> ''", name="short_name_non_blank"),
+        CheckConstraint(
+            f"char_length(short_name) <= {ORGANISATION_SHORT_NAME_MAX_LENGTH}",
+            name="short_name_max_length",
+        ),
+        Index(
+            "uq_organisations_tenant_id_code_key",
+            "tenant_id",
+            text("lower(btrim(code))"),
+            unique=True,
+        ),
+    )
+
+    code: Mapped[str] = mapped_column(Text, nullable=False)
+    short_name: Mapped[str] = mapped_column(Text, nullable=False)
+    national: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+
+
+# A tag is written between commas, on one line (STY-130 D2).
+TAG_NAME_FORBIDDEN_PATTERN: Final = r"[,\r\n]"
+
+
+class Tag(_TenantListEntry, Base):
+    """A tenant's tag, named on the items it marks; no comma or line break (STY-130)."""
+
+    __tablename__ = "tags"
+    __table_args__ = (
+        *_tenant_list_table_args("tags", name_max_length=TAG_NAME_MAX_LENGTH),
+        CheckConstraint(f"name_en !~ '{TAG_NAME_FORBIDDEN_PATTERN}'", name="name_en_format"),
+        CheckConstraint(
+            f"name_cy IS NULL OR name_cy !~ '{TAG_NAME_FORBIDDEN_PATTERN}'",
+            name="name_cy_format",
+        ),
+    )
 
 
 ROADMAP_SLUG_PATTERN: Final = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"

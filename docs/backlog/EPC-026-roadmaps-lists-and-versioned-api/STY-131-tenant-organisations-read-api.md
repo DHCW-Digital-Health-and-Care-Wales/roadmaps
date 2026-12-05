@@ -1,10 +1,10 @@
 # STY-131: Tenant organisations read API
 
-- **Status**: Proposed — grilled with owner (2026-12-05); blocked on `STY-130`
+- **Status**: Proposed — grilled with owner (2026-12-05); `STY-130` done, ready once selected
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-130](STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md) (hard), [STY-128](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-128-families-categories-and-create-roadmap-api.md) (hard, Done)
+- **Depends on**: [STY-130](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md) (hard, Done), [STY-128](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-128-families-categories-and-create-roadmap-api.md) (hard, Done)
 - **Binding ADRs**: ADR-014, ADR-015, ADR-017 §Layering, §The contract with the editor, §STY-092 amendments, §STY-116 amendments; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Sonnet — single read-only list endpoint following `GET /families` and `GET /categories`
 

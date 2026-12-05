@@ -4,7 +4,7 @@
   NHS Wales organisations on `/$tenantSlug/families`, and Admins (`lists:edit`) add,
   rename and recolour families while Product Leads and Viewers see the page read-only.
 - **Status**: Active — grilled with owner (2026-12-05); epic-order bypass accepted;
-  `STY-130`–`STY-134` and `CHO-076` are `Proposed`
+  `STY-130` is Done; `STY-131`–`STY-134` and `CHO-076` are `Proposed`
 - **Spans**: [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Binding ADRs**:
@@ -43,14 +43,14 @@ editor wiring follows
 [EPC-027's delivery notes](../EPC-027-editor-roadmap-editing-on-the-api/delivery-notes.md)
 and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
-| Step | Epic                                                              | Record                                                                                                                              | Summary                                                                                                                     |
-| ---- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-130](../EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md)        | `organisations` and `tags` schema, list DB length bounds, standing unbounded-`text` guard, `'lists'` snapshot v2 and seeder |
-| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-131](../EPC-026-roadmaps-lists-and-versioned-api/STY-131-tenant-organisations-read-api.md)                                     | `GET /api/v1/tenants/{tenantSlug}/organisations` (`tenant_member()`) and OpenAPI                                            |
-| 3    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-132](../EPC-026-roadmaps-lists-and-versioned-api/STY-132-tenant-family-create-and-update-api.md)                               | `POST /families` and `PATCH /families/{familyId}` (`lists:edit`, `nameEn`/`colour` per-field conflicts, `Idempotency-Key`)  |
-| 4    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-133](../EPC-027-editor-roadmap-editing-on-the-api/STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md) | Wire `listOrganisations`, gate Families buttons with read-only note on `lists:edit` and add read-only E2E                   |
-| 5    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-134](../EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md)   | Wire `addFamily` and `changeFamily` (`patch`), `groupRoadmaps` `familyId` keying, tenant-scoped holds and Admin E2E         |
-| 6    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [CHO-076](../chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)                                                          | Bound all 35 pre-existing non-list `text` columns in PostgreSQL and clear `STY-130`'s legacy allow-list                     |
+| Step | Epic                                                              | Record                                                                                                                                | Summary                                                                                                                     |
+| ---- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-130](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md) | `organisations` and `tags` schema, list DB length bounds, standing unbounded-`text` guard, `'lists'` snapshot v2 and seeder |
+| 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-131](../EPC-026-roadmaps-lists-and-versioned-api/STY-131-tenant-organisations-read-api.md)                                       | `GET /api/v1/tenants/{tenantSlug}/organisations` (`tenant_member()`) and OpenAPI                                            |
+| 3    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-132](../EPC-026-roadmaps-lists-and-versioned-api/STY-132-tenant-family-create-and-update-api.md)                                 | `POST /families` and `PATCH /families/{familyId}` (`lists:edit`, `nameEn`/`colour` per-field conflicts, `Idempotency-Key`)  |
+| 4    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-133](../EPC-027-editor-roadmap-editing-on-the-api/STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md)   | Wire `listOrganisations`, gate Families buttons with read-only note on `lists:edit` and add read-only E2E                   |
+| 5    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-134](../EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md)     | Wire `addFamily` and `changeFamily` (`patch`), `groupRoadmaps` `familyId` keying, tenant-scoped holds and Admin E2E         |
+| 6    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [CHO-076](../chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)                                                            | Bound all 35 pre-existing non-list `text` columns in PostgreSQL and clear `STY-130`'s legacy allow-list                     |
 
 ## Bypassed by this slice
 

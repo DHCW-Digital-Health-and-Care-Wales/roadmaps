@@ -1,10 +1,10 @@
-"""Reusable ORM seed factories and change-set helpers (`STY-093`, `STY-115` to `STY-127`).
+"""Reusable ORM seed factories and change-set helpers (`STY-093`, `STY-115` to `STY-130`).
 
 Every factory flushes before returning so generated primary keys and dependent rows
 (such as `TenantScope`) are immediately visible even when `autoflush=False`. Every
 tenant-owned write (`roles`, `role_permissions`, `memberships`, `invitations`,
-`roadmap_assignments` in an access change set; `families`, `categories` in a lists change
-set; a `roadmaps` row in its own roadmap change set) runs with
+`roadmap_assignments` in an access change set; `families`, `categories`, `organisations`,
+`tags` in a lists change set; a `roadmaps` row in its own roadmap change set) runs with
 `session_replication_role = 'origin'` and all triggers active through the real
 open/sign-off routines, whose lists and roadmap sign-offs store their snapshots.
 """
@@ -36,12 +36,14 @@ from roadmaps_api.models import (
     Identity,
     Invitation,
     Membership,
+    Organisation,
     Person,
     Roadmap,
     RoadmapAssignment,
     Role,
     RolePermission,
     SignInTransaction,
+    Tag,
     Tenant,
     TenantScope,
 )
@@ -197,6 +199,29 @@ class CategoryInput:
     name_cy: str | None = None
     retired_at: datetime | None = None
     category_id: UUID | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class OrganisationInput:
+    tenant_id: UUID
+    code: str
+    short_name: str
+    name_en: str
+    created_at: datetime
+    name_cy: str | None = None
+    national: bool = False
+    retired_at: datetime | None = None
+    organisation_id: UUID | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class TagInput:
+    tenant_id: UUID
+    name_en: str
+    created_at: datetime
+    name_cy: str | None = None
+    retired_at: datetime | None = None
+    tag_id: UUID | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -639,6 +664,43 @@ def create_category(session: Session, data: CategoryInput) -> Category:
     session.add(category)
     session.flush()
     return category
+
+
+def create_organisation(session: Session, data: OrganisationInput) -> Organisation:
+    """Creates and flushes an `Organisation`, retired by `retired_at`, in a lists change set."""
+    organisation = Organisation(
+        tenant_id=data.tenant_id,
+        code=data.code,
+        short_name=data.short_name,
+        name_en=data.name_en,
+        name_cy=data.name_cy,
+        national=data.national,
+        retired_at=data.retired_at,
+        created_at=data.created_at,
+        updated_at=data.retired_at or data.created_at,
+    )
+    if data.organisation_id is not None:
+        organisation.id = data.organisation_id
+    session.add(organisation)
+    session.flush()
+    return organisation
+
+
+def create_tag(session: Session, data: TagInput) -> Tag:
+    """Creates and flushes a `Tag`, retired when `retired_at` is set, in a lists change set."""
+    tag = Tag(
+        tenant_id=data.tenant_id,
+        name_en=data.name_en,
+        name_cy=data.name_cy,
+        retired_at=data.retired_at,
+        created_at=data.created_at,
+        updated_at=data.retired_at or data.created_at,
+    )
+    if data.tag_id is not None:
+        tag.id = data.tag_id
+    session.add(tag)
+    session.flush()
+    return tag
 
 
 def create_roadmap(session: Session, data: RoadmapInput) -> Roadmap:

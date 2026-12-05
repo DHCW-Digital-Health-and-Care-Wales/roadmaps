@@ -1,7 +1,8 @@
 """Deterministic seeder for access, lists, roadmaps and roadmap assignments.
 
-Access (`STY-093`), lists (`STY-115`), roadmaps (`STY-116`) and roadmap assignments
-(`STY-127`), each lists and roadmap change set storing its snapshot.
+Access (`STY-093`), lists (`STY-115`, with organisations and tags from `STY-130`), roadmaps
+(`STY-116`) and roadmap assignments (`STY-127`), each lists and roadmap change set storing
+its snapshot.
 """
 
 import os
@@ -37,17 +38,21 @@ from tools.seed.factories import (
     FamilyInput,
     InvitationInput,
     MembershipInput,
+    OrganisationInput,
     PersonInput,
     RoadmapAssignmentInput,
     RoadmapInput,
+    TagInput,
     create_category,
     create_family,
     create_invitation,
     create_membership,
+    create_organisation,
     create_person_with_identity,
     create_roadmap,
     create_roadmap_assignment,
     create_shipped_roles,
+    create_tag,
     create_tenant,
     person_access_change_set,
     person_roadmap_change_set,
@@ -461,7 +466,7 @@ def _seed_cwm_aur_admin_actions(
 def _seed_tenant_lists(
     ctx: _SeedContext, tenant_slug: str, *, minute_offset: int
 ) -> _TenantListIds:
-    """One `'system'` lists change set writing the tenant's families and categories."""
+    """One `'system'` lists change set writing the tenant's four lists, all active."""
     tenant = ctx.tenants[tenant_slug]
     spec = TENANT_LISTS[tenant_slug]
     created_at = ANCHOR_TIME + timedelta(hours=1, minutes=minute_offset)
@@ -472,7 +477,7 @@ def _seed_tenant_lists(
         ChangeSetRequest.seeded(
             ctx.seed,
             f"seed:{tenant.slug}:lists",
-            note=f"Seed {tenant.slug} families and categories",
+            note=f"Seed {tenant.slug} lists",
         ),
     ):
         for index, family in enumerate(spec.families):
@@ -502,6 +507,36 @@ def _seed_tenant_lists(
                     ),
                 ),
             ).id
+        for index, organisation in enumerate(spec.organisations):
+            create_organisation(
+                ctx.session,
+                OrganisationInput(
+                    tenant_id=tenant.id,
+                    code=organisation.code,
+                    short_name=organisation.short_name,
+                    name_en=organisation.name_en,
+                    name_cy=organisation.name_cy,
+                    national=organisation.national,
+                    created_at=created_at,
+                    organisation_id=deterministic_uuidv7(
+                        f"organisation:{tenant.slug}:{index}",
+                        created_at + timedelta(seconds=index),
+                    ),
+                ),
+            )
+        for index, tag in enumerate(spec.tags):
+            create_tag(
+                ctx.session,
+                TagInput(
+                    tenant_id=tenant.id,
+                    name_en=tag.name_en,
+                    name_cy=tag.name_cy,
+                    created_at=created_at,
+                    tag_id=deterministic_uuidv7(
+                        f"tag:{tenant.slug}:{index}", created_at + timedelta(seconds=index)
+                    ),
+                ),
+            )
     return ids
 
 

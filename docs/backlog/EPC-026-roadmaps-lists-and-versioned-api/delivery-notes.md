@@ -22,8 +22,19 @@ What agents delivering or reviewing this epic's stories need, beside
 - **Give a new CHECK constraint its bare name in a revision** (`name="slug_format"`):
   Alembic adds the convention's prefix, and the drift check compares no CHECKs
   (DEF-045).
-- **The lists write-route story bounds and normalises names at its wire model**: the
-  database's non-blank check uses `btrim`, which strips only spaces, and sets no length.
+- **A list write route bounds and normalises names at its wire model too**: the
+  database's non-blank check uses `btrim`, which strips only spaces; its length checks
+  (`STY-130`) count code points, as `wire.REQUEST_TEXT` does, against the bounds in
+  `models.py` (`LIST_NAME_MAX_LENGTH`, `TAG_NAME_MAX_LENGTH`, `ORGANISATION_*_MAX_LENGTH`),
+  and a tag's name holds no comma, carriage return or line feed (`ck_tags_name_*_format`).
+- **Every new `text` column needs a bounding CHECK** (`STY-130` D5):
+  `test_every_text_column_is_bounded_but_the_legacy_ones` (`test_schema_and_privileges.py`,
+  through `tests/text_bounds.py`) fails on one without `char_length(col) <= N`, a value
+  list or an anchored pattern with no unbounded quantifier, alone or behind
+  `col IS NULL OR`; its legacy allow-list only shrinks (`CHO-076` empties it). It reads
+  `text`, `varchar` of no length and text arrays only: a new `jsonb` or `bytea` column
+  (such as a scratch payload) passes it, so its story bounds that column itself, at the
+  wire and in the database.
 - **A new change-set scope's repository subclasses `ChangeSetRepository`**
   (`apps/api/src/roadmaps_api/repositories/change_set.py`) with its open and sign-off
   statements, and `_scope_params` for any further open parameter, as

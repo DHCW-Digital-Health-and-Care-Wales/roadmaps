@@ -6,8 +6,9 @@ zero raw tokens in DB or structured logs, CLI stdout summary), S4 (non-superuser
 refusal before mutation, direct env/Cloud Run guard enforcement and `PGHOSTADDR`
 pinning on the ORM engine), and S5 (reusable factories and real `roadmaps_app` RLS); and
 STY-115 S4 (each tenant's bilingual families and categories in a signed-off lists change
-set, identical across runs); STY-116 S3 (each tenant's bilingual roadmaps, each in
-change sets of its own, imported by the seed and saved or retired by a member); and
+set, identical across runs), with STY-130 S4 (its NHS Wales organisations and tags);
+STY-116 S3 (each tenant's bilingual roadmaps, each in change sets of its own, imported
+by the seed and saved or retired by a member); and
 STY-127 S4 (a snapshot of every lists and roadmap change set, and each tenant's roadmap
 assignments, one ended, written by its admin before any save).
 """
@@ -44,6 +45,7 @@ from roadmaps_api.models import (
     Identity,
     Invitation,
     Membership,
+    Organisation,
     Person,
     PlatformAuditLog,
     Roadmap,
@@ -52,6 +54,7 @@ from roadmaps_api.models import (
     RolePermission,
     SignInTransaction,
     Snapshot,
+    Tag,
     Tenant,
     TenantScope,
 )
@@ -65,6 +68,7 @@ from tools.seed import (
     DHCW_SLUG,
     LOCAL_MOCK_ISSUER,
     NAMED_PERSONAS,
+    NHS_WALES_ORGANISATIONS,
     TENANT_LISTS,
     CategoryInput,
     ChangeSetRequest,
@@ -72,21 +76,25 @@ from tools.seed import (
     IdentityInput,
     InvitationInput,
     MembershipInput,
+    OrganisationInput,
     PersonInput,
     RoleInput,
     SessionInput,
     SignInTransactionInput,
+    TagInput,
     TenantSpec,
     create_category,
     create_family,
     create_identity,
     create_invitation,
     create_membership,
+    create_organisation,
     create_person_with_identity,
     create_role,
     create_session,
     create_shipped_roles,
     create_sign_in_transaction,
+    create_tag,
     create_tenant,
     derive_invitation_token,
     hash_invitation_token,
@@ -97,6 +105,14 @@ from tools.seed import (
 )
 
 API_DIR = Path(__file__).parent.parent.parent
+BUILT_IN_ORGANISATIONS = (
+    API_DIR.parent / "editor/src/infrastructure/google-sheets/built-in-organisations.ts"
+)
+BUILT_IN_ORGANISATION = re.compile(
+    r'code: "(?P<code>[^"]+)",\s*shortName: "(?P<short_name>[^"]+)",'
+    r'\s*name: \{\s*en: "(?P<name_en>[^"]+)",\s*cy: "(?P<name_cy>[^"]+)",?\s*\},'
+    r"\s*national: (?P<national>true|false),"
+)
 FIXED_NOW = datetime(2026, 11, 27, 12, 0, 0, tzinfo=UTC)
 SEED_ENV = {ENV: "test"}
 
@@ -112,6 +128,8 @@ ORM_MODELS: tuple[type[Base], ...] = (
     PlatformAuditLog,
     Family,
     Category,
+    Organisation,
+    Tag,
     Roadmap,
     RoadmapAssignment,
 )
@@ -354,6 +372,28 @@ def test_seed_writes_each_tenant_s_bilingual_lists_in_one_signed_off_lists_chang
                 select(Category.name_en, Category.name_cy).where(Category.tenant_id == tenant.id)
             ).all()
             assert sorted(categories) == sorted((c.name_en, c.name_cy) for c in spec.categories)
+            organisations = session.execute(
+                select(
+                    Organisation.code,
+                    Organisation.short_name,
+                    Organisation.name_en,
+                    Organisation.name_cy,
+                    Organisation.national,
+                    Organisation.retired_at,
+                ).where(Organisation.tenant_id == tenant.id)
+            ).all()
+            assert sorted(organisations) == sorted(
+                (o.code, o.short_name, o.name_en, o.name_cy, o.national, None)
+                for o in NHS_WALES_ORGANISATIONS
+            )
+            tags = session.execute(
+                select(Tag.name_en, Tag.name_cy, Tag.retired_at).where(Tag.tenant_id == tenant.id)
+            ).all()
+            assert sorted(tags) == sorted((t.name_en, t.name_cy, None) for t in spec.tags)
+            # The default seed retires no list entry (D4).
+            for model in (Family, Category, Organisation, Tag):
+                retired = model.retired_at.is_not(None)
+                assert harness.count_rows(worker_database, model, retired) == 0
 
             lists_change_set = session.scalars(
                 select(ChangeSet).where(
@@ -377,7 +417,19 @@ def test_seed_writes_each_tenant_s_bilingual_lists_in_one_signed_off_lists_chang
             assert sorted(summaries) == sorted(
                 [("family", "added")] * len(spec.families)
                 + [("category", "added")] * len(spec.categories)
+                + [("organisation", "added")] * len(spec.organisations)
+                + [("tag", "added")] * len(spec.tags)
             )
+            snapshot = session.scalars(
+                select(Snapshot).where(Snapshot.change_set_id == lists_change_set.id)
+            ).one()
+            assert snapshot.schema_version == 2
+            assert {key: len(entries) for key, entries in snapshot.content.items()} == {
+                "families": len(spec.families),
+                "categories": len(spec.categories),
+                "organisations": len(spec.organisations),
+                "tags": len(spec.tags),
+            }
 
     assert {slug: len(spec.families) for slug, spec in TENANT_LISTS.items()} == {
         DHCW_SLUG: 3,
@@ -386,6 +438,21 @@ def test_seed_writes_each_tenant_s_bilingual_lists_in_one_signed_off_lists_chang
     assert {slug: len(spec.categories) for slug, spec in TENANT_LISTS.items()} == {
         DHCW_SLUG: 6,
         CWM_AUR_SLUG: 6,
+    }
+    # The editor's 14 built-in organisations, in its order, All Wales alone national (D4).
+    assert all(spec.organisations == NHS_WALES_ORGANISATIONS for spec in TENANT_LISTS.values())
+    built_in = [
+        (m["code"], m["short_name"], m["name_en"], m["name_cy"], m["national"] == "true")
+        for m in BUILT_IN_ORGANISATION.finditer(BUILT_IN_ORGANISATIONS.read_text(encoding="utf-8"))
+    ]
+    assert [
+        (o.code, o.short_name, o.name_en, o.name_cy, o.national) for o in NHS_WALES_ORGANISATIONS
+    ] == built_in
+    assert len(built_in) == 14
+    assert [o.code for o in NHS_WALES_ORGANISATIONS if o.national] == ["National"]
+    assert {slug: len(spec.tags) for slug, spec in TENANT_LISTS.items()} == {
+        DHCW_SLUG: 5,
+        CWM_AUR_SLUG: 5,
     }
 
 
@@ -1062,7 +1129,35 @@ def test_factories_make_custom_roles_ended_memberships_extra_identities_and_invi
                     category_id=explicit_category_id,
                 ),
             )
+            retired_organisation = create_organisation(
+                admin_session,
+                OrganisationInput(
+                    tenant_id=tenant.id,
+                    code="OLD",
+                    short_name="Old",
+                    name_en="Old Health Board",
+                    created_at=FIXED_NOW,
+                    retired_at=ended_at,
+                ),
+            )
+            explicit_tag_id = UUID("01960000-0000-7000-8000-000000000130")
+            tag = create_tag(
+                admin_session,
+                TagInput(
+                    tenant_id=tenant.id,
+                    name_en="Data sharing",
+                    name_cy="Rhannu data",
+                    created_at=FIXED_NOW,
+                    tag_id=explicit_tag_id,
+                ),
+            )
         admin_session.commit()
+        assert (
+            retired_organisation.national,
+            retired_organisation.retired_at,
+            retired_organisation.updated_at,
+        ) == (False, ended_at, ended_at)
+        assert (tag.id, tag.retired_at, tag.updated_at) == (explicit_tag_id, None, FIXED_NOW)
         assert (retired_family.name_cy, retired_family.retired_at, retired_family.updated_at) == (
             None,
             ended_at,
@@ -1098,6 +1193,8 @@ def test_seeded_rows_satisfy_app_rls_isolation(
         assert set(session.scalars(select(ChangeSummary.tenant_id))) == {dhcw.id}
         assert set(session.scalars(select(Family.tenant_id))) == {dhcw.id}
         assert set(session.scalars(select(Category.tenant_id))) == {dhcw.id}
+        assert set(session.scalars(select(Organisation.tenant_id))) == {dhcw.id}
+        assert set(session.scalars(select(Tag.tenant_id))) == {dhcw.id}
         assert set(session.scalars(select(Roadmap.tenant_id))) == {dhcw.id}
 
         dhcw_people = set(session.scalars(select(Person.id)))

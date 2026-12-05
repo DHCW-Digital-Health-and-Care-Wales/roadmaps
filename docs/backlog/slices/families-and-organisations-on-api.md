@@ -63,5 +63,5 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
   `local_mock` personas.
 - **Later `EPC-026` / `EPC-027` work**: creating or editing categories and organisations,
   retiring or reinstating any list entry, renaming tags, and `GET /tags` remain beyond
-  Sheets-mode parity. (`STY-132` and `STY-134` block nothing in the roadmap-items,
-  publications or editing slices and may slide later if needed.)
+  Sheets-mode parity. (`STY-134` blocks nothing in the roadmap-items, publications or
+  editing slices and may slide later if needed.)

@@ -62,9 +62,9 @@ What agents delivering or reviewing this epic's stories need, beside
   (`scope_id IS NULL`, such as `'lists'`), include an operation tag (`"op"`) and any path
   entity ID in the hashed object so a key cannot replay across different operations or
   rows — derives a second scope's key as `<key>:<scope>`, and answers SQLSTATE 23505 by
-  constraint name from its own table through
-  `services/unique_violations.unique_violation_code`, re-raising any other. Its `CALL_SPECS` entry in `test_authorisation.py` gives a fresh body and key per
-  call through `new_request`.
+  constraint name from its own table through `services/unique_violations.answering_conflicts`,
+  re-raising any other. Its `CALL_SPECS` entry in `test_authorisation.py` gives a fresh
+  body and key per call through `new_request`.
 - **Request text is trimmed as the editor trims it** (`STY-128`): `wire.REQUEST_TEXT`
   (`text.trim`, ECMAScript's white space, not `str.strip`'s, refusing a NUL or unpaired
   surrogate as `text_not_storable`) placed before a `Field` bound, so the bound counts

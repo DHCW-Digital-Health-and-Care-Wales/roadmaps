@@ -12,7 +12,6 @@ from typing import Annotated, Final, Literal
 from uuid import UUID
 
 from fastapi import Depends
-from sqlalchemy.exc import IntegrityError
 
 from roadmaps_api.authz import TenantContext
 from roadmaps_api.errors import ApiError, ErrorCode
@@ -22,7 +21,7 @@ from roadmaps_api.repositories.change_set import ListsChangeSetRepository
 from roadmaps_api.repositories.lists import TenantListsRepository
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.lists import RoadmapFamily, family_entry
-from roadmaps_api.services.unique_violations import unique_violation_code
+from roadmaps_api.services.unique_violations import ConflictCodes, answering_conflicts
 
 
 @dataclass(frozen=True)
@@ -115,18 +114,13 @@ class FamilyChange:
 # change sets' key index is a race on one key. An id any family holds, in this tenant or
 # another, names the primary key (or the tenant's own key on it), and answers as a reused
 # key does, so no answer tells whose it is.
-_CONFLICTS: Final[dict[str | None, ErrorCode]] = {
+FAMILY_CONFLICTS: Final[ConflictCodes] = {
     "uq_families_tenant_id_name_en_key": ErrorCode.FAMILY_NAME_TAKEN,
     None: ErrorCode.IDEMPOTENCY_CONFLICT,
     "pk_families": ErrorCode.IDEMPOTENCY_CONFLICT,
     "uq_families_tenant_id_id": ErrorCode.IDEMPOTENCY_CONFLICT,
     "uq_change_sets_tenant_id_idempotency_key": ErrorCode.IDEMPOTENCY_CONFLICT,
 }
-
-
-def conflict_code(error: IntegrityError) -> ErrorCode | None:
-    """The code a family write's integrity error answers, or `None` if it is the code's fault."""
-    return unique_violation_code(error, _CONFLICTS)
 
 
 def _listed(lists: TenantListsRepository, family_id: UUID) -> Family:
@@ -148,24 +142,18 @@ class FamiliesService:
         Nothing is checked before the insert, so an id in use answers alike whatever
         tenant holds it and whatever name the request gives.
         """
-        try:
-            with tenant.open_session() as session:
-                change_sets = ListsChangeSetRepository(session, tenant.tenant_id)
-                lists = TenantListsRepository(session, tenant.tenant_id)
-                opened = change_sets.open(
-                    idempotency_key=str(idempotency_key), request_hash=family.request_hash()
-                )
-                if opened.is_replay:
-                    return family_entry(_listed(lists, family.id))
-                lists.add_family(family.id, name=family.name, colour=family.colour)
-                change_sets.sign_off(opened.change_set_id)
-                session.commit()
-                return RoadmapFamily(id=family.id, name=family.name, colour=family.colour)
-        except IntegrityError as error:
-            code = conflict_code(error)
-            if code is None:
-                raise
-            raise ApiError(code) from None
+        with answering_conflicts(FAMILY_CONFLICTS), tenant.open_session() as session:
+            change_sets = ListsChangeSetRepository(session, tenant.tenant_id)
+            lists = TenantListsRepository(session, tenant.tenant_id)
+            opened = change_sets.open(
+                idempotency_key=str(idempotency_key), request_hash=family.request_hash()
+            )
+            if opened.is_replay:
+                return family_entry(_listed(lists, family.id))
+            lists.add_family(family.id, name=family.name, colour=family.colour)
+            change_sets.sign_off(opened.change_set_id)
+            session.commit()
+            return RoadmapFamily(id=family.id, name=family.name, colour=family.colour)
 
     def change_family(
         self, tenant: TenantContext, *, idempotency_key: UUID, change: FamilyChange
@@ -178,46 +166,34 @@ class FamiliesService:
         writes the fields it changes. Each refusal, and a change already made, ends with
         no change set kept.
         """
-        try:
-            with tenant.open_session() as session:
-                change_sets = ListsChangeSetRepository(session, tenant.tenant_id)
-                lists = TenantListsRepository(session, tenant.tenant_id)
-                opened = change_sets.open(
-                    idempotency_key=str(idempotency_key), request_hash=change.request_hash()
+        with answering_conflicts(FAMILY_CONFLICTS), tenant.open_session() as session:
+            change_sets = ListsChangeSetRepository(session, tenant.tenant_id)
+            lists = TenantListsRepository(session, tenant.tenant_id)
+            opened = change_sets.open(
+                idempotency_key=str(idempotency_key), request_hash=change.request_hash()
+            )
+            # The scope's lock, taken by the open, holds every other lists writer
+            # until this transaction ends, so the family read here stays current.
+            family = _listed(lists, change.family_id)
+            if opened.is_replay:
+                return family_entry(family)
+            if conflicts := change.conflicts(family):
+                raise ApiError(
+                    ErrorCode.FAMILY_CONFLICT,
+                    {"conflicts": [{"field": c.field, "current": c.current} for c in conflicts]},
                 )
-                # The scope's lock, taken by the open, holds every other lists writer
-                # until this transaction ends, so the family read here stays current.
-                family = _listed(lists, change.family_id)
-                if opened.is_replay:
-                    return family_entry(family)
-                if conflicts := change.conflicts(family):
-                    raise ApiError(
-                        ErrorCode.FAMILY_CONFLICT,
-                        {
-                            "conflicts": [
-                                {"field": c.field, "current": c.current} for c in conflicts
-                            ]
-                        },
-                    )
-                changes = change.changes(family)
-                if not changes:
-                    # Already made, by someone else or an earlier request: no empty change
-                    # set and no new lists revision (D3).
-                    unchanged = family_entry(family)
-                    session.rollback()
-                    return unchanged
-                lists.change_family(
-                    family, name_en=changes.get("nameEn"), colour=changes.get("colour")
-                )
-                changed = family_entry(family)
-                change_sets.sign_off(opened.change_set_id)
-                session.commit()
-                return changed
-        except IntegrityError as error:
-            code = conflict_code(error)
-            if code is None:
-                raise
-            raise ApiError(code) from None
+            changes = change.changes(family)
+            if not changes:
+                # Already made, by someone else or an earlier request: no empty change
+                # set and no new lists revision (D3).
+                unchanged = family_entry(family)
+                session.rollback()
+                return unchanged
+            lists.change_family(family, name_en=changes.get("nameEn"), colour=changes.get("colour"))
+            changed = family_entry(family)
+            change_sets.sign_off(opened.change_set_id)
+            session.commit()
+            return changed
 
 
 def get_families_service() -> FamiliesService:

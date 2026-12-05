@@ -366,7 +366,8 @@ def _new_family() -> tuple[dict[str, Any], dict[str, str]]:
 
 
 def _family_change() -> tuple[dict[str, Any], dict[str, str]]:
-    # From the seeded colour: a second change admitted in one test answers 409, not 200.
+    # From the seeded colour to one fixed value, so a second admitted change is one
+    # already made, answering 200 again.
     body = {"colour": {"base": FAMILY_A_COLOUR, "value": "#000000"}}
     return body, {"Idempotency-Key": str(uuid.uuid4())}
 
@@ -891,7 +892,7 @@ def test_another_tenant_s_family_is_neither_changed_nor_told_apart_by_its_id(
         changed = client.patch(
             f"{families}/{FAMILY_A_ID}", headers=headers | change_headers, json=change_body
         )
-        _new_body, new_headers = _new_family()
+        new_headers = _new_family()[1]
         added = client.post(
             families,
             headers=headers | new_headers,

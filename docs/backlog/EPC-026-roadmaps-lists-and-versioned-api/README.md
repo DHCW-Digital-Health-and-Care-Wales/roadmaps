@@ -159,8 +159,7 @@ tenant foreign keys land in one pass; `STY-135` precedes `STY-136` (item seeding
 `STY-140` (`publications`, freezing `roadmaps.published`, with `CHO-074` dropping the
 column in a later release). `STY-137` establishes the shared roadmap edit-right check
 reused by `STY-141` (`publish`/`unpublish`), `STY-143` (`PUT /scratch`) and
-`STY-147`/`STY-148` (`save` and `save-and-publish`). `STY-132` (`POST`/`PATCH /families`)
-is independent of items, publications and editing and may move later if desired. Remaining `EPC-026` stories
+`STY-147`/`STY-148` (`save` and `save-and-publish`). Remaining `EPC-026` stories
 follow [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
 [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) unless explicitly sequenced
 ahead, landing incrementally alongside

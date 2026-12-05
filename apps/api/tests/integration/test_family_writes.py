@@ -3,7 +3,7 @@
 Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
 principal injected. Which members reach the routes, their same-origin and person guards
 and the cross-tenant sweep are `test_authorisation.py`'s; how a unique violation is
-classified is `test_create_roadmap.py`'s, wired here once per family constraint.
+classified is `test_unique_violations.py`'s.
 """
 
 import hashlib
@@ -25,10 +25,8 @@ from sqlalchemy.exc import IntegrityError
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
-from roadmaps_api.errors import ErrorCode
 from roadmaps_api.models import ChangeSet, ChangeSummary, Family, Snapshot, TenantScope
 from roadmaps_api.repositories.lists import TenantListsRepository
-from roadmaps_api.services.families import conflict_code
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
 from tests.support import RESPONSE_HEADERS, SAME_ORIGIN_HEADERS, make_principal, make_settings
@@ -523,10 +521,14 @@ def test_an_exact_replay_of_a_change_writes_nothing_and_answers_the_family_now(
     key = uuid.uuid4()
     change = {"nameEn": {"base": "Nursing", "value": "Nurses"}}
     assert send(change, family_id=families_env.family, key=key).status_code == 200
-    # Since then, recoloured: the replay answers the family as it is now.
+    # Since then, renamed again and recoloured: as a new request the change would
+    # conflict, but its replay answers the family as it is now.
     assert (
         send(
-            {"colour": {"base": SEEDED_COLOUR, "value": "#000000"}},
+            {
+                "nameEn": {"base": "Nurses", "value": "Nursing team"},
+                "colour": {"base": SEEDED_COLOUR, "value": "#000000"},
+            },
             family_id=families_env.family,
         ).status_code
         == 200
@@ -539,7 +541,7 @@ def test_an_exact_replay_of_a_change_writes_nothing_and_answers_the_family_now(
         200,
         {
             "id": str(families_env.family),
-            "name": {"en": "Nurses", "cy": "Nyrsio"},
+            "name": {"en": "Nursing team", "cy": "Nyrsio"},
             "colour": "#000000",
         },
     )
@@ -908,32 +910,6 @@ def test_a_missing_or_malformed_idempotency_key_is_refused(  # noqa: PLR0913, PL
         [{"loc": ["header", "Idempotency-Key"], "type": error_type}],
     )
     assert SUBMITTED not in response.text
-
-
-# Unique violations, by constraint name.
-
-
-@pytest.mark.parametrize(
-    ("constraint", "expected"),
-    [
-        ("uq_families_tenant_id_name_en_key", ErrorCode.FAMILY_NAME_TAKEN),
-        ("pk_families", ErrorCode.IDEMPOTENCY_CONFLICT),
-        ("uq_families_tenant_id_id", ErrorCode.IDEMPOTENCY_CONFLICT),
-        ("uq_change_sets_tenant_id_idempotency_key", ErrorCode.IDEMPOTENCY_CONFLICT),
-        ("uq_categories_tenant_id_name_en_key", None),
-    ],
-)
-def test_a_unique_violation_is_classified_by_its_constraint_name(
-    worker_admin: psycopg.Connection, constraint: str, expected: ErrorCode | None
-) -> None:
-    with worker_admin.transaction(force_rollback=True):
-        worker_admin.execute(
-            f'CREATE TEMPORARY TABLE race (value int CONSTRAINT "{constraint}" UNIQUE)'.encode()
-        )
-        with pytest.raises(psycopg.errors.UniqueViolation) as violation:
-            worker_admin.execute(b"INSERT INTO race VALUES (1), (1)")
-
-    assert conflict_code(IntegrityError("INSERT", {}, violation.value)) == expected
 
 
 @pytest.mark.parametrize("method", ["POST", "PATCH"])

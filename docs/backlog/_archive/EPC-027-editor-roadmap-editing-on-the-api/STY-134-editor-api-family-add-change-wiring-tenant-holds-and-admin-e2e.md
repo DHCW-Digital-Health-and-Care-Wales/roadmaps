@@ -8,7 +8,7 @@
 - **Depends on**: [STY-132](../EPC-026-roadmaps-lists-and-versioned-api/STY-132-tenant-family-create-and-update-api.md) (hard, Done), [STY-133](STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-013, ADR-015, ADR-017 §Errors, §The contract with the editor, §STY-128 amendments; ADR-019 §What members and assigned leads may do
 - **Suggested model**: Sonnet — wires `addFamily` and `changeFamily` with `ApiHttpClient.patch`, pure lost-answer settlement, `groupRoadmaps` `familyId` keying, tenant-scoped family write holds and Admin E2E
-- **Delivered**: _(PR URL)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/451
 
 ## Summary
 

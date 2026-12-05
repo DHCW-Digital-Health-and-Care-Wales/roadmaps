@@ -27,7 +27,8 @@
   HTTP replay returning the current row under `ADR-019` visibility; by EPC-026,
   2026-12-05: three-way saves merge against per-field, order and removal bases carried in
   the scratch with `base_revision` kept as metadata, needing no stored per-placement order
-  version)
+  version; by STY-130 and STY-132, 2026-12-05: `schema_version = 2` `'lists'` snapshots of
+  all four lists, and a convergent no-op `PATCH` keeping no change set)
 
 ## Context
 
@@ -556,6 +557,33 @@ version refusal across concurrent tabs) stands.
   up `base_revision`'s snapshot or storing per-placement order versions. The scratch still
   records `base_revision` as metadata, and `roadmap_items.position` stays a plain integer
   column (`1..n`) per placement.
+
+### STY-130 and STY-132 amendments
+
+From the owner's approval (2026-12-05) of the amendment notes `STY-130` and `STY-132`
+raised in delivery (`STY-130` D1 and S3; `STY-132` D3, grilling Q5B-a, after consulting
+Opus). Where these bullets refine _History_ and _STY-127 and STY-128 amendments_ above,
+they hold; the rest stands.
+
+- **`'lists'` snapshots are `schema_version = 2`** (_History_, _STY-127 and STY-128
+  amendments_; `STY-130` D1, S3): `sign_off_lists_change_set[_internal]` builds each new
+  `'lists'` snapshot at `schema_version = 2`, its `content` holding all four of the
+  tenant's lists (`families`, `categories`, `organisations` and `tags`), each ordered by
+  `id`, with `retired_at` in UTC ISO-8601 (`null` when active), read for `p_tenant_id`
+  alone. Snapshots stored at `schema_version = 1` (`families` and `categories` only) stay
+  valid and as stored, so a reader of past snapshots handles both
+  (`apps/api/tests/integration/test_snapshots.py`,
+  `test_version_1_lists_snapshots_stay_as_stored_beside_version_2`).
+- **A convergent no-op `PATCH` keeps no change set** (_History_'s "returns the first
+  result"; `STY-132` D3, Q5B-a): when a `PATCH` (today `PATCH /families/{familyId}`)
+  asks only for values the stored row already holds (a co-Admin made the identical
+  change), the transaction rolls back without committing an empty change set or moving the
+  scope's revision, and answers `200 OK` with the current row. Because no change set is
+  stored, a later retry with the same `Idempotency-Key` is judged afresh against the row as
+  it is then, not replayed
+  (`apps/api/tests/integration/test_family_writes.py`,
+  `test_a_change_already_made_answers_the_family_and_keeps_no_change_set`;
+  `ADR-017` _STY-130 and STY-132 amendments_).
 
 ## Consequences
 

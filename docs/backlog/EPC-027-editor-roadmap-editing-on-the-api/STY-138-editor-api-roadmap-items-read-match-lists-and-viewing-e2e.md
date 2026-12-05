@@ -1,21 +1,21 @@
-# STY-138: Editor API-mode roadmap items read, independent bilingual details, matchRoadmapToLists and item-viewing E2E
+# STY-138: Editor API-mode roadmap items read, matchRoadmapToLists and item-viewing E2E
 
-- **Status**: Proposed — grilled with owner (2026-12-05, rounds 1–2, with Opus); awaits
-  `STY-137` (`STY-133` done)
-- **Type**: Feature + Refactor
-- **Area**: Domain + Infrastructure + Features/UI + E2E
+- **Status**: Proposed — grilled with owner (2026-12-05, rounds 1–2, with Opus); `S1` split
+  to `STY-151` (D3); awaits `STY-137` and `STY-151` (`STY-133` done)
+- **Type**: Feature
+- **Area**: Infrastructure + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-137](../EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard), [STY-133](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md) (hard, Done)
+- **Depends on**: [STY-151](STY-151-independent-per-language-roadmap-item-details-outlines.md) (hard), [STY-137](../EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard), [STY-133](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-011, ADR-014, ADR-015 §Model the domain, not the spreadsheet, §STY-135 to STY-138 amendments; ADR-017 §The contract with the editor
-- **Suggested model**: Sonnet — refactors `RoadmapItem.details` to independent per-language outlines, wires `listRoadmapItems` and `matchRoadmapToLists`, updates `FakeApi` and adds viewing E2E
+- **Suggested model**: Sonnet — wires `listRoadmapItems` and `matchRoadmapToLists` over `STY-151`'s `LocalisedDetails` model, updates `FakeApi` and adds viewing E2E
 
 ## Summary
 
-Brings `/#/$tenantSlug/roadmaps/$roadmapId` online in API mode by wiring `ApiRoadmapRepository.listRoadmapItems` against `GET /roadmaps/{roadmapId}/items` (resolving slug to UUID per tenant and caching the transaction's `revision` for `STY-149`) and `matchRoadmapToLists` as a read-only `listRoadmaps()` re-read. Refactors `RoadmapItem.details` from Sheets-era line-by-line zipped entries to independent per-language outlines (`LocalisedDetails`: `{ en, cy }`) with whole-outline fallback to English in Welsh UI, while keeping Sheets-mode Welsh locks off in API mode. Detail-page role and assignment gating follows in `STY-139`.
+Brings `/#/$tenantSlug/roadmaps/$roadmapId` online in API mode by wiring `ApiRoadmapRepository.listRoadmapItems` against `GET /roadmaps/{roadmapId}/items` (resolving slug to UUID per tenant, mapping independent bilingual `LocalisedDetails` from `STY-151`, keeping Sheets-mode Welsh locks off, and caching the transaction's `revision` for `STY-149`) and `matchRoadmapToLists` as a read-only `listRoadmaps()` re-read, with `FakeApi` parity and full-stack item-viewing E2E. The `LocalisedDetails` domain and Sheets refactor lives in `STY-151` (D3); detail-page role and assignment gating follows in `STY-139`.
 
 ## Scope
 
-Domain `RoadmapItem.details` refactor (`domain/roadmap/roadmap-item.ts`, `item-details.ts`, `roadmap-changes.ts`, `find-edited-item.ts`, `pending-changes.ts`, `conflicts.ts`, `localise-details.ts`, `item-form.tsx`, `item-fields.tsx`, Sheets `roadmap-tab-parser.ts` and in-memory test repository), `ApiRoadmapRepository.listRoadmapItems` and `matchRoadmapToLists` (`infrastructure/roadmaps-api/`), `FakeApi` parity (`GET /roadmaps/{roadmapId}/items`), and unit/MSW/component/API E2E/full-stack Playwright tests. No `RoadmapDetailPage` capability gating (`STY-139`) and no write mutations (`STY-142`, `STY-149`).
+`ApiRoadmapRepository.listRoadmapItems` and `matchRoadmapToLists` (`infrastructure/roadmaps-api/`), `FakeApi` parity (`GET /roadmaps/{roadmapId}/items`), and unit/MSW/API E2E/full-stack Playwright tests (`S2`–`S4`; `S1`'s `LocalisedDetails` refactor moved to `STY-151` per D3). No `RoadmapDetailPage` capability gating (`STY-139`) and no write mutations (`STY-142`, `STY-149`).
 
 ## Acceptance criteria
 
@@ -71,24 +71,24 @@ Domain `RoadmapItem.details` refactor (`domain/roadmap/roadmap-item.ts`, `item-d
 
 ## Tests
 
-- Unit/MSW tests in `api-roadmap-repository.test.ts` for `listRoadmapItems` (cached slug->UUID hit, cold cache miss via `listRoadmaps()`, unknown/retired slug `not-found`, mapping of all fields + independent `details.en`/`details.cy`, `revision` caching, HTTP errors, `invalid-response`, `network`, abort) and `matchRoadmapToLists` (`changed`, `roadmap-not-found`, failure, abort).
-- Domain & parser unit tests for `LocalisedDetails` (`item-details.test.ts`, `localise-details.test.ts`, `find-edited-item.test.ts`, `item-removal.test.ts` including a regression test proving editing Welsh text on a partly translated Sheets item still raises a removal conflict, `conflicts.test.ts`, `roadmap-tab-parser.test.ts`, `roadmap-repository-contract.ts`).
-- Full-stack Playwright E2E spec for seeded roadmap item viewing (English + Welsh, Cards + Compact, empty roadmap) + `FakeApi` API E2E + Sheets E2E regression.
+- Unit/MSW tests in `api-roadmap-repository.test.ts` for `listRoadmapItems` (cached slug->UUID hit, cold cache miss via `listRoadmaps()`, unknown/retired slug `not-found`, mapping of all fields + independent `details.en`/`details.cy` with `hasWelshTags: false`/`hasWelshDetails: false`, `revision` caching, HTTP errors, `invalid-response`, `network`, abort) and `matchRoadmapToLists` (`changed`, `roadmap-not-found`, failure, abort).
+- Composed API-mode check (`apps/editor/src/app/api-mode.test.tsx`) replacing the remaining `"Not available yet"` items expectation, `FakeApi` API E2E, and full-stack Playwright E2E spec for seeded roadmap item viewing (English + Welsh including different-line-count Welsh details and English-only fallback, Cards + Compact, empty roadmap).
 
 ## Decisions
 
 - **D1** (owner, 2026-12-05, parity planning after consulting Opus): wire `matchRoadmapToLists` here as a read-only re-read with zero backend work, and set `hasWelshTags: false` / `hasWelshDetails: false` so Welsh list names and details do not lock API-mode editing (`ADR-015`).
 - **D2** (owner, 2026-12-05, grilling R1 Q5a, Q6a & R2 Q2a, with Opus): refactor `RoadmapItem.details` to independent per-language outlines (`LocalisedDetails`: `{ en, cy }`) with whole-outline fallback to English in Welsh UI (matching modern bilingual CMS practice and `ADR-015` _STY-135 to STY-138 amendments_), keeping Sheets's dash-inheritance pairing inside `roadmap-tab-parser.ts` (partly translated Sheets items fall back whole-outline to English), resolving `slug -> uuid` per tenant via a map with one `listRoadmaps()` fallback (retired roadmaps naturally return `not-found` until a retired view lands), and caching `revision` from `GET /items` rather than `GET /roadmaps`.
+- **D3** (owner, 2026-12-05): split `S1` (the `LocalisedDetails` refactor, whole-outline fallback, Sheets parser/conflict updates and Sheets regression/screenshots in `S4`, spanning ~26 editor files) into prerequisite story [STY-151](STY-151-independent-per-language-roadmap-item-details-outlines.md), so `STY-138` depends on `STY-151` and delivers `S2`–`S4`'s API-mode wiring, `FakeApi` parity and full-stack viewing E2E only (with `ApiRoadmapRepository` setting `hasWelshTags: false` and `hasWelshDetails: false` per D1 and S2).
 
 ## Starting point
 
-- Audited at `37bbd72e`:
-  - 11 files in `apps/editor/src/` reference `RoadmapItemDetail`, `localiseDetails` or `englishDetails` (`roadmap-item.ts`, `item-details.ts`, `item-details.test.ts`, `find-edited-item.ts`, `localise-details.ts`, `nest-item-details.test.ts`, `item-fields.tsx`, `item-form.tsx`, `pending-changes.ts`, `in-memory-roadmap-repository.ts`, `roadmap-tab-parser.ts`), plus 2 non-test callers reading `item.details` directly (`domain/roadmap/roadmap-changes.ts:140-143` `itemValue` and `features/roadmaps/editing/conflicts.ts:269-273` `welshOf`), keeping the `LocalisedDetails` refactor compact.
-  - `apps/editor/src/infrastructure/google-sheets/roadmap-tab-parser.test.ts:583-596` has one test asserting a partly translated Sheets cell (`Top` paired with `"-"` in Welsh) keeps mixed Welsh/English lines; update that test per S1/D2 so partly translated Sheets rows fall back whole-outline to English.
+- Audited at `70ef558c`:
   - `ApiRoadmapRepository` is already instantiated per tenant (`{ http, tenantSlug }`), so an instance-level `Map<string, string>` for `slug -> uuid` and `Map<string, number>` for `uuid -> revision` stay strictly tenant-scoped.
+  - `apps/editor/tests/e2e/full-stack/not-available.spec.ts` currently holds `a roadmap's items` alone (after `STY-133` dropped `/families`), so wiring `listRoadmapItems` retires the spec or removes its last remaining route.
 
 ## Out of scope
 
+- Refactoring `RoadmapItem.details` to independent per-language outlines (`LocalisedDetails`) and Sheets parser/conflict updates ([STY-151](STY-151-independent-per-language-roadmap-item-details-outlines.md)).
 - Role- and assignment-aware read-only gating on `RoadmapDetailPage` ([STY-139](STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md)).
 - Switching `apps/public-site/` to the same `{ en, cy }` per-language details model ([EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)).
 - Editing and publishing items on the API ([STY-142](STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md), [STY-149](STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md), [STY-150](STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)).

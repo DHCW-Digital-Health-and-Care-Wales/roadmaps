@@ -87,6 +87,6 @@ API repository queries for items/links and batch caller assignments (`repositori
 
 ## Out of scope
 
-- Wiring `ApiRoadmapRepository.listRoadmapItems` and `LocalisedDetails` in the editor ([STY-138](../EPC-027-editor-roadmap-editing-on-the-api/STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md)).
+- Refactoring `RoadmapItem.details` to `LocalisedDetails` ([STY-151](../EPC-027-editor-roadmap-editing-on-the-api/STY-151-independent-per-language-roadmap-item-details-outlines.md)) and wiring `ApiRoadmapRepository.listRoadmapItems` in the editor ([STY-138](../EPC-027-editor-roadmap-editing-on-the-api/STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md)).
 - Threading `canEdit`/`canPublish` onto `Roadmap` and `RoadmapDetailPage` ([STY-139](../EPC-027-editor-roadmap-editing-on-the-api/STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md)).
 - Displaying retired linked organisations in the editor (`GET /organisations` remains active-only until Admin organisation retirement lands in later `EPC-026`/`EPC-027` stories).

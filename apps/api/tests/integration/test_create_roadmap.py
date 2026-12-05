@@ -317,13 +317,23 @@ def test_an_admin_creates_a_roadmap_unassigned_with_only_what_is_given(
     assert _counts(worker_database)[2] == 0
 
 
+@pytest.mark.parametrize(
+    ("short_name", "slug"),
+    [
+        # A hundred astral letters: two hundred UTF-16 units, which the editor would refuse.
+        ("\U0001d400" * 100, "a" * 100),
+        # A hundred roman numerals eight, each folding to four letters, within the slug's
+        # bound (CHO-076 S1).
+        ("\u2177" * 100, "viii" * 100),
+    ],
+    ids=["astral letters", "letters folding to four"],
+)
 def test_the_longest_values_are_accepted_counting_code_points(
-    post: Post, create_env: CreateFixture
+    post: Post, create_env: CreateFixture, short_name: str, slug: str
 ) -> None:
-    # A hundred astral letters: two hundred UTF-16 units, which the editor would refuse.
     body = _body(
         create_env,
-        shortName="\U0001d400" * 100,
+        shortName=short_name,
         title={"en": "t" * 300, "cy": "c" * 300},
         productLead="p" * 200,
     )
@@ -331,7 +341,7 @@ def test_the_longest_values_are_accepted_counting_code_points(
     response = post(create_env.admin, body)
 
     assert response.status_code == 201, response.text
-    assert response.json()["slug"] == "a" * 100
+    assert response.json()["slug"] == slug
 
 
 # The statements each kind of creator's transaction runs, in order: a creator holding

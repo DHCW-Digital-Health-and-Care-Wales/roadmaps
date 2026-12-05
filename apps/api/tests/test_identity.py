@@ -14,7 +14,7 @@ import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any
+from typing import Any, Final
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -448,6 +448,18 @@ CLAIM_REFUSAL_REASONS: dict[str, tuple[Callable[[int], dict[str, Any]], str]] = 
         lambda now: _valid_claims(now, amr="pwd"),
         "invalid_claims",
     ),
+    # Past what `identities` holds, in code points (CHO-076 S3).
+    "sub past 255": (lambda now: _valid_claims(now, sub="s" * 256), "invalid_sub"),
+    "email past 320": (
+        lambda now: _valid_claims(now, email=f"{'e' * 308}@dhcw.example"),
+        "invalid_email",
+    ),
+    # What a `text` column cannot hold: a NUL, or an unpaired surrogate UTF-8 cannot encode.
+    "sub holding a NUL": (lambda now: _valid_claims(now, sub="s\u0000s"), "invalid_sub"),
+    "email holding an unpaired surrogate": (
+        lambda now: _valid_claims(now, email="a\ud800@dhcw.example"),
+        "invalid_email",
+    ),
 }
 
 
@@ -459,13 +471,55 @@ def test_claim_refusals_carry_the_refused_claim_as_their_reason(
 ) -> None:
     key = _make_rsa_key("k1")
     now = int(time.time())
-    token = _sign_rs256(key, build_claims(now))
+    # JSON escapes what UTF-8 cannot encode, such as an unpaired surrogate.
+    token = _rs256_raw_payload_token(key, json.dumps(build_claims(now)).encode())
     adapter, _counts = _make_google_transport([key], lambda: token)
     client = OidcClient(build_provider_configs(_google_settings()), adapter=adapter)
 
     with pytest.raises(OidcVerificationError) as exc_info:
         client.exchange_code_and_verify(OidcProviderId.GOOGLE, _exchange_request(now=now))
     assert exc_info.value.reason == reason
+
+
+# A Welsh letter is two UTF-8 bytes: each bound counts code points, after trimming (CHO-076).
+WIDE_EMAIL: Final = f"{'\u0175' * 307}@dhcw.example"
+CLAIM_BOUNDS: dict[str, tuple[dict[str, str], tuple[str, str, str | None]]] = {
+    "sub of 255": (
+        {"sub": "s" * 255},
+        ("s" * 255, "rhiannon.davies@dhcw.example", "Rhiannon Davies"),
+    ),
+    "email of 320": (
+        {"email": f" {WIDE_EMAIL} "},
+        ("google-sub-001", WIDE_EMAIL, "Rhiannon Davies"),
+    ),
+    "name of 256": (
+        {"name": f" {'\u0175' * 256} "},
+        ("google-sub-001", "rhiannon.davies@dhcw.example", "\u0175" * 256),
+    ),
+    "name past 256, as no name": (
+        {"name": "n" * 257},
+        ("google-sub-001", "rhiannon.davies@dhcw.example", None),
+    ),
+    "name PostgreSQL cannot store, as no name": (
+        {"name": "Rhiannon\u0000Davies"},
+        ("google-sub-001", "rhiannon.davies@dhcw.example", None),
+    ),
+}
+
+
+@pytest.mark.parametrize(("overrides", "expected"), CLAIM_BOUNDS.values(), ids=CLAIM_BOUNDS)
+def test_identity_claims_within_their_bounds_are_kept_and_a_long_name_is_dropped(
+    overrides: dict[str, str], expected: tuple[str, str, str | None]
+) -> None:
+    key = _make_rsa_key("k1")
+    now = int(time.time())
+    token = _sign_rs256(key, _valid_claims(now, **overrides))
+    adapter, _counts = _make_google_transport([key], lambda: token)
+    client = OidcClient(build_provider_configs(_google_settings()), adapter=adapter)
+
+    verified = client.exchange_code_and_verify(OidcProviderId.GOOGLE, _exchange_request(now=now))
+
+    assert (verified.subject, verified.email, verified.display_name) == expected
 
 
 def test_jwks_key_rollover_rate_limited_refetch_and_stale_key_retention() -> None:

@@ -1,10 +1,10 @@
 # EPC-026: Roadmaps, lists and versioned API — the full data model behind the API
 
-- **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128` and `STY-130`–`STY-132`
-  done; `CHO-076` and `STY-135`–`STY-137` grilled and `Proposed` (2026-12-05); remaining
+- **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132` and
+  `CHO-076` done; `STY-135`–`STY-137` grilled and `Proposed` (2026-12-05); remaining
   Sheets-mode parity stories (`STY-140`–`STY-141`, `STY-143`–`STY-148`, `CHO-074`) stay
   `Placeholder` awaiting grilling; post-parity capabilities reserved for later stories
-- **Progress**: 7 of 18 terminal; next selectable: `CHO-076` or `STY-135`
+- **Progress**: 7 of 18 terminal; next selectable: `STY-135`
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -60,8 +60,8 @@ _Sheets-mode parity backend scope agreed with owner (2026-12-05, after consultin
 
 1. **Lists parity (`STY-130`–`STY-132`, `CHO-076`)**: `organisations` and `tags` schema
    under forced RLS, consistent DB `char_length` bounds across all four list tables with
-   a standing unbounded-`text` guard (`CHO-076` bounds the 35 pre-existing non-list `text`
-   columns and clears the guard's temporary allow-list), `'lists'` snapshot v2,
+   a standing unbounded-`text` guard (`CHO-076`, done, bounds the 35 pre-existing non-list
+   `text` columns and clears the guard's temporary allow-list), `'lists'` snapshot v2,
    deterministic seed factories, `GET /organisations` (omitting `GET /tags` from parity),
    and Admin-only `POST`/`PATCH /families` (`lists:edit`, per-field optimistic conflicts).
 2. **Items read parity (`STY-135`–`STY-137`)**: `roadmap_items` (UUIDv7 PK, no
@@ -137,9 +137,9 @@ authorisation and error-envelope contracts of
 
 Follow-up chores:
 
-- [CHO-076](../chores/CHO-076-bound-remaining-text-columns-in-postgresql.md) (bound all 35
-  pre-existing non-list `text` columns in PostgreSQL and clear `STY-130`'s legacy allow-list;
-  `Proposed`, depends on `STY-130`).
+- [CHO-076](../_archive/chores/CHO-076-bound-remaining-text-columns-in-postgresql.md) (bound
+  all 35 pre-existing non-list `text` columns in PostgreSQL and clear `STY-130`'s legacy
+  allow-list; ✅ Done).
 - [CHO-074](../chores/CHO-074-drop-interim-roadmaps-published-column.md) (drop interim
   `roadmaps.published` in a release after `STY-140` deploys).
 

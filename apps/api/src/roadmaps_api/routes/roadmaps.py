@@ -1,7 +1,7 @@
 """The tenant's roadmaps: the list any member reads (STY-116 S4) and adding one (STY-128)."""
 
 from datetime import date
-from typing import Annotated, Final
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Header
@@ -15,7 +15,7 @@ from roadmaps_api.authz import (
     tenant_member,
     tenant_permission,
 )
-from roadmaps_api.models import ROADMAP_SHORT_NAME_MAX_LENGTH
+from roadmaps_api.models import ROADMAP_PRODUCT_LEAD_MAX_LENGTH, ROADMAP_SHORT_NAME_MAX_LENGTH
 from roadmaps_api.routes.lists import (
     RoadmapCategoryResponse,
     RoadmapFamilyResponse,
@@ -36,8 +36,6 @@ from roadmaps_api.wire import (
 )
 
 router = APIRouter(route_class=PolicyAPIRoute)
-
-PRODUCT_LEAD_MAX_LENGTH: Final = 200
 
 
 class RoadmapResponse(ApiResponseModel):
@@ -84,7 +82,10 @@ class CreateRoadmapRequest(ApiRequestModel):
     family_id: UUID | None = None
     category_id: UUID | None = None
     product_lead: (
-        Annotated[str, REQUEST_TEXT, Field(min_length=1, max_length=PRODUCT_LEAD_MAX_LENGTH)] | None
+        Annotated[
+            str, REQUEST_TEXT, Field(min_length=1, max_length=ROADMAP_PRODUCT_LEAD_MAX_LENGTH)
+        ]
+        | None
     ) = None
 
 

@@ -23,6 +23,19 @@ def trim(value: str) -> str:
     return value.strip(_ECMASCRIPT_WHITE_SPACE)
 
 
+def is_storable(value: str) -> bool:
+    """Whether PostgreSQL can hold the text.
+
+    JSON may escape a NUL, which a `text` column cannot store, or an unpaired UTF-16
+    surrogate, which UTF-8 cannot encode.
+    """
+    try:
+        value.encode()
+    except UnicodeEncodeError:
+        return False
+    return "\x00" not in value
+
+
 def fold_text(value: str) -> str:
     """Lower case with accents removed: `Ŵ` folds to `w`."""
     decomposed = unicodedata.normalize("NFKD", value)

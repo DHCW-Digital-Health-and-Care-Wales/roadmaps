@@ -331,49 +331,6 @@ PURGE_CALLABLE_AUTH_ROUTINES = frozenset(
 INVOKER_TRIGGER_ROUTINES = frozenset({"forbid_immutable_history_mutation()"})
 
 
-# The `text` columns that predate STY-130's bounds (D5), each to gain one in CHO-076, which
-# empties this list; no other column may join it.
-LEGACY_UNBOUNDED_TEXT_COLUMNS: Final = frozenset(
-    {
-        ("tenants", "name_en"),
-        ("tenants", "name_cy"),
-        ("people", "display_name"),
-        ("identities", "issuer"),
-        ("identities", "subject"),
-        ("identities", "email"),
-        ("sign_in_transactions", "issuer"),
-        ("sign_in_transactions", "nonce"),
-        ("sign_in_transactions", "code_verifier"),
-        ("roles", "name"),
-        ("role_permissions", "permission"),
-        ("invitations", "email"),
-        ("invitations", "issued_by_platform_execution_id"),
-        ("invitations", "revoked_by_platform_execution_id"),
-        ("platform_audit_log", "action"),
-        ("platform_audit_log", "actor_ref"),
-        ("platform_audit_log", "target_type"),
-        ("platform_audit_log", "reason"),
-        ("change_sets", "actor_ref"),
-        ("change_sets", "idempotency_key"),
-        ("change_sets", "note"),
-        ("change_sets", "opened_xid"),
-        ("change_summaries", "entity_type"),
-        ("change_summaries", "field"),
-        ("change_set_signoffs", "signed_off_xid"),
-        ("roadmaps", "slug"),
-        ("roadmaps", "title_en"),
-        ("roadmaps", "title_cy"),
-        ("roadmaps", "status_label_en"),
-        ("roadmaps", "status_label_cy"),
-        ("roadmaps", "product_lead"),
-        ("roadmaps", "vision_en"),
-        ("roadmaps", "vision_cy"),
-        ("roadmaps", "service_description_en"),
-        ("roadmaps", "service_description_cy"),
-    }
-)
-
-
 def _table_privileges(connection: psycopg.Connection, role: str) -> dict[str, frozenset[str]]:
     rows = connection.execute(
         "SELECT c.relname, g.privilege_type"
@@ -499,12 +456,11 @@ def test_every_table_except_alembic_version_has_forced_rls_and_a_policy(
         assert policy_count >= 1, f"{table} has no RLS policy"
 
 
-def test_every_text_column_is_bounded_but_the_legacy_ones(
-    worker_admin: psycopg.Connection,
-) -> None:
+def _unbounded_text_columns(connection: psycopg.Connection) -> set[tuple[str, str]]:
+    """Each `public` text column no CHECK bounds: `text`, `varchar` of no length, an array."""
     # Catalog probe: each text column, `text` or a `varchar` of no length, beside the CHECK
     # constraints on its table.
-    rows = worker_admin.execute(
+    rows = connection.execute(
         "SELECT c.table_name, c.column_name,"
         " coalesce(array_agg(pg_get_constraintdef(k.oid)) FILTER (WHERE k.oid IS NOT NULL),"
         "   ARRAY[]::text[])"
@@ -517,22 +473,35 @@ def test_every_text_column_is_bounded_but_the_legacy_ones(
         " GROUP BY c.table_name, c.column_name",
         (harness.PROBE_TABLE,),
     ).fetchall()
+    assert rows, "the probe reads no text column"
     # Catalog probe: a text array, which no bound on its elements' length reads.
-    text_arrays = worker_admin.execute(
+    text_arrays = connection.execute(
         "SELECT table_name, column_name FROM information_schema.columns"
         " WHERE table_schema = 'public' AND data_type = 'ARRAY'"
         "   AND udt_name IN ('_text', '_varchar')"
     ).fetchall()
-    assert len(rows) > len(LEGACY_UNBOUNDED_TEXT_COLUMNS)
-    unbounded = {
+    return {
         (table, column)
         for table, column, definitions in rows
         if not any(bounds_column(column, definition) for definition in definitions)
-    }
+    } | {(table, column) for table, column in text_arrays}
 
-    assert unbounded - LEGACY_UNBOUNDED_TEXT_COLUMNS == set(), "a new text column has no bound"
-    assert LEGACY_UNBOUNDED_TEXT_COLUMNS - unbounded == set(), "a legacy column is now bounded"
-    assert text_arrays == [], "a text array column has no element bound"
+
+def test_every_text_column_is_bounded(worker_admin: psycopg.Connection) -> None:
+    """STY-130 D5, with no column exempt since CHO-076 bounded the last of them (S2)."""
+    assert _unbounded_text_columns(worker_admin) == set()
+
+    # A standing failing case: an unbounded column of each kind is named, a bounded one not.
+    with worker_admin.transaction(force_rollback=True):
+        worker_admin.execute(
+            "CREATE TABLE public.unbounded (plain text, open varchar, list text[],"
+            " bounded text CHECK (char_length(bounded) <= 1))"
+        )
+        assert _unbounded_text_columns(worker_admin) == {
+            ("unbounded", "plain"),
+            ("unbounded", "open"),
+            ("unbounded", "list"),
+        }
 
 
 def _assert_public_routines(worker_admin: psycopg.Connection) -> tuple[set[int], set[int]]:
@@ -785,6 +754,8 @@ def test_platform_and_purge_logins_have_no_direct_table_or_app_routine_access(
 class InvalidInsert:
     statement: str
     params: dict[str, object]
+    # The constraint the insert must meet, where a case names it.
+    constraint: str | None = None
 
 
 def _seed_tenant_person_role(
@@ -819,6 +790,8 @@ def _roadmap_check_cases(tenant_id: uuid.UUID) -> dict[str, InvalidInsert]:
         "blank roadmap title_cy": {"title_cy": "' '"},
         "blank roadmap product_lead": {"product_lead": "' '"},
         "roadmap revision 0": {"revision": "0"},
+        "301-char roadmap title_en": {"title_en": f"'{'t' * 301}'"},
+        "201-char roadmap product_lead": {"product_lead": f"'{'p' * 201}'"},
         **{
             f"blank roadmap {field}_en": {f"{field}_en": "' '"}
             for field in ("status_label", "vision", "service_description")
@@ -841,6 +814,112 @@ def _roadmap_check_cases(tenant_id: uuid.UUID) -> dict[str, InvalidInsert]:
             {"t": tenant_id},
         )
     return invalid
+
+
+def _over_length_cases(
+    tenant_id: uuid.UUID, person_id: uuid.UUID, role_id: uuid.UUID
+) -> dict[str, InvalidInsert]:
+    """A column of each table CHO-076 bounds, one code point past its bound (S1).
+
+    A Welsh letter is two UTF-8 bytes, so a bound counting bytes would refuse sooner.
+    """
+    ids = {"t": tenant_id, "p": person_id, "r": role_id}
+    cases = {
+        "tenants": (
+            "INSERT INTO tenants (slug, name_en, name_cy) VALUES ('ab', 'Valid', %(v)s)",
+            "name_cy",
+            "\u0175" * 301,
+        ),
+        "people": ("INSERT INTO people (display_name) VALUES (%(v)s)", "display_name", "n" * 257),
+        "identities": (
+            (
+                "INSERT INTO identities (person_id, issuer, subject, email)"
+                " VALUES (%(p)s, 'https://accounts.google.com', %(v)s, 'a@example.org')"
+            ),
+            "subject",
+            "s" * 256,
+        ),
+        "sign_in_transactions": (
+            (
+                "INSERT INTO sign_in_transactions"
+                " (state_hash, cookie_token_hash, nonce, code_verifier, provider, issuer,"
+                "  purpose, return_path, expires_at)"
+                " VALUES (decode(repeat('18', 32), 'hex'), decode(repeat('19', 32), 'hex'),"
+                "  'n', 'v', 'google', %(v)s, 'sign-in', '/', now() + interval '10 minutes')"
+            ),
+            "issuer",
+            f"https://{'a' * 2041}",
+        ),
+        "roles": ("INSERT INTO roles (tenant_id, name) VALUES (%(t)s, %(v)s)", "name", "r" * 101),
+        "role_permissions": (
+            (
+                "INSERT INTO role_permissions (tenant_id, role_id, permission)"
+                " VALUES (%(t)s, %(r)s, %(v)s)"
+            ),
+            "permission",
+            f"{'r' * 63}:e",
+        ),
+        "invitations": (
+            (
+                "INSERT INTO invitations (tenant_id, email, provider, role_id, token_hash,"
+                " invited_by_kind, invited_by_person_id, expires_at)"
+                " VALUES (%(t)s, %(v)s, 'google', %(r)s, decode(repeat('1a', 32), 'hex'),"
+                " 'person', %(p)s, now() + interval '7 days')"
+            ),
+            "email",
+            f"{'\u0175' * 309}@example.org",
+        ),
+        "platform_audit_log": (
+            (
+                "INSERT INTO platform_audit_log (action, actor_kind, actor_ref, target_type,"
+                " target_id, reason)"
+                " VALUES ('tenant.created', 'platform_job', 'exec-1', 'tenant', %(t)s, %(v)s)"
+            ),
+            "reason",
+            "\u0175" * 1001,
+        ),
+        "change_sets": (
+            (
+                "INSERT INTO change_sets (tenant_id, scope, kind, actor_kind, actor_ref,"
+                " base_revision, revision, idempotency_key, request_hash)"
+                " VALUES (%(t)s, 'access', 'access_change', 'system', 'test', 0, 1, %(v)s,"
+                " decode(repeat('1b', 32), 'hex'))"
+            ),
+            "idempotency_key",
+            "k" * 129,
+        ),
+        "change_summaries": (
+            (
+                "INSERT INTO change_summaries (tenant_id, change_set_id, entity_type, entity_id,"
+                " action, new_value)"
+                " VALUES (%(t)s, uuidv7(), %(v)s, uuidv7(), 'added', '{}'::jsonb)"
+            ),
+            "entity_type",
+            "e" * 65,
+        ),
+        "change_set_signoffs": (
+            (
+                "INSERT INTO change_set_signoffs (tenant_id, change_set_id, signed_off_xid)"
+                " VALUES (%(t)s, uuidv7(), %(v)s)"
+            ),
+            "signed_off_xid",
+            "1" * 33,
+        ),
+        "roadmaps": (
+            (
+                "INSERT INTO roadmaps (tenant_id, short_name, slug, title_en, revision)"
+                " VALUES (%(t)s, 'Valid', %(v)s, 'Valid', 1)"
+            ),
+            "slug",
+            "a" * 1001,
+        ),
+    }
+    return {
+        f"over-length {table} {column}": InvalidInsert(
+            statement, {**ids, "v": value}, f"ck_{table}_{column}_max_length"
+        )
+        for table, (statement, column, value) in cases.items()
+    }
 
 
 def test_check_constraints_reject_invalid_values(
@@ -997,6 +1076,7 @@ def test_check_constraints_reject_invalid_values(
             {"t": tenant_id},
         ),
         **_roadmap_check_cases(tenant_id),
+        **_over_length_cases(tenant_id, person_id, role_id),
         "sessions short token_hash": InvalidInsert(
             "INSERT INTO sessions (token_hash, person_id, identity_id, provider,"
             " idle_expires_at, absolute_expires_at)"
@@ -1067,6 +1147,8 @@ def test_check_constraints_reject_invalid_values(
         ):
             worker_admin.execute(case.statement.encode(), case.params)
         assert exc_info.value.diag.constraint_name is not None, case_name
+        if case.constraint is not None:
+            assert exc_info.value.diag.constraint_name == case.constraint, case_name
 
 
 def test_partial_unique_indexes_allow_ended_rejoin_and_custom_roles_while_enforcing_uniqueness(

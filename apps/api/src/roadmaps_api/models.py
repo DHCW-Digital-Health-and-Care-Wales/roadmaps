@@ -58,6 +58,35 @@ class SoftEndMixin:
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+def _max_length(column: str, bound: int, *, nullable: bool = False) -> CheckConstraint:
+    """`<column>_max_length`: at most `bound` code points, as `char_length` counts them.
+
+    Every `text` column carries a bound (STY-130 D5, CHO-076). A CHECK passes NULL either
+    way; a nullable column's bound spells it out (`col IS NULL OR …`), the form the schema
+    suite's unbounded-`text` guard reads beside the list tables'.
+    """
+    check = f"char_length({column}) <= {bound}"
+    return CheckConstraint(
+        f"{column} IS NULL OR {check}" if nullable else check, name=f"{column}_max_length"
+    )
+
+
+# Text bounds, in code points (CHO-076): an OIDC subject, email and display name as the
+# providers bound them, references a platform job or the system writes, and the short
+# identifiers (an audit action, a permission, a table or column name) the code writes.
+TENANT_NAME_MAX_LENGTH: Final = 300
+DISPLAY_NAME_MAX_LENGTH: Final = 256
+ISSUER_MAX_LENGTH: Final = 2048
+SUBJECT_MAX_LENGTH: Final = 255
+EMAIL_MAX_LENGTH: Final = 320
+SIGN_IN_SECRET_MAX_LENGTH: Final = 256
+ROLE_NAME_MAX_LENGTH: Final = 100
+IDENTIFIER_MAX_LENGTH: Final = 64
+ACTOR_REF_MAX_LENGTH: Final = 256
+NOTE_MAX_LENGTH: Final = 1000
+IDEMPOTENCY_KEY_MAX_LENGTH: Final = 128
+XID_MAX_LENGTH: Final = 32
+
 TENANT_SLUG_MIN_LENGTH: Final = 2
 TENANT_SLUG_MAX_LENGTH: Final = 63
 TENANT_SLUG_PATTERN: Final = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
@@ -68,12 +97,14 @@ class Tenant(Base):
     __table_args__ = (
         UniqueConstraint("slug", name="uq_tenants_slug"),
         CheckConstraint(
-            f"length(slug) BETWEEN {TENANT_SLUG_MIN_LENGTH} AND {TENANT_SLUG_MAX_LENGTH}"
+            f"length(slug) >= {TENANT_SLUG_MIN_LENGTH} AND length(slug) <= {TENANT_SLUG_MAX_LENGTH}"
             f" AND slug ~ '{TENANT_SLUG_PATTERN}'",
             name="slug_format",
         ),
         CheckConstraint("btrim(name_en) <> ''", name="name_en_non_blank"),
         CheckConstraint("name_cy IS NULL OR btrim(name_cy) <> ''", name="name_cy_non_blank"),
+        _max_length("name_en", TENANT_NAME_MAX_LENGTH),
+        _max_length("name_cy", TENANT_NAME_MAX_LENGTH, nullable=True),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=UUIDV7_DEFAULT)
@@ -94,7 +125,10 @@ class Tenant(Base):
 
 class Person(Base):
     __tablename__ = "people"
-    __table_args__ = (CheckConstraint("btrim(display_name) <> ''", name="display_name_non_blank"),)
+    __table_args__ = (
+        CheckConstraint("btrim(display_name) <> ''", name="display_name_non_blank"),
+        _max_length("display_name", DISPLAY_NAME_MAX_LENGTH),
+    )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=UUIDV7_DEFAULT)
     display_name: Mapped[str] = mapped_column(Text, nullable=False)
@@ -121,6 +155,9 @@ class Identity(Base):
         ),
         CheckConstraint("btrim(subject) <> ''", name="subject_non_blank"),
         CheckConstraint("btrim(email) <> ''", name="email_non_blank"),
+        _max_length("issuer", ISSUER_MAX_LENGTH),
+        _max_length("subject", SUBJECT_MAX_LENGTH),
+        _max_length("email", EMAIL_MAX_LENGTH),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=UUIDV7_DEFAULT)
@@ -161,6 +198,10 @@ class PlatformAuditLog(Base):
         CheckConstraint("target_type ~ '^[a-z][a-z0-9_]*$'", name="target_type_format"),
         CheckConstraint("reason IS NULL OR btrim(reason) <> ''", name="reason_non_blank"),
         CheckConstraint("jsonb_typeof(details) = 'object'", name="details_object"),
+        _max_length("action", IDENTIFIER_MAX_LENGTH),
+        _max_length("actor_ref", ACTOR_REF_MAX_LENGTH, nullable=True),
+        _max_length("target_type", IDENTIFIER_MAX_LENGTH),
+        _max_length("reason", NOTE_MAX_LENGTH, nullable=True),
         Index("ix_platform_audit_log_occurred_at", "occurred_at"),
         Index("ix_platform_audit_log_target", "target_type", "target_id"),
     )
@@ -223,6 +264,7 @@ class Role(Base):
             postgresql_where=text("system_key IS NOT NULL"),
         ),
         CheckConstraint("btrim(name) <> ''", name="name_non_blank"),
+        _max_length("name", ROLE_NAME_MAX_LENGTH),
         CheckConstraint(
             "system_key IS NULL OR system_key IN ('admin', 'product_lead', 'viewer')",
             name="system_key",
@@ -272,6 +314,7 @@ class RolePermission(Base):
             "permission ~ '^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$'",
             name="permission_format",
         ),
+        _max_length("permission", IDENTIFIER_MAX_LENGTH),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=UUIDV7_DEFAULT)
@@ -360,6 +403,9 @@ class Invitation(Base):
             name="fk_invitations_tenant_id_role_id_roles",
         ),
         CheckConstraint("btrim(email) <> ''", name="email_non_blank"),
+        _max_length("email", EMAIL_MAX_LENGTH),
+        _max_length("issued_by_platform_execution_id", ACTOR_REF_MAX_LENGTH, nullable=True),
+        _max_length("revoked_by_platform_execution_id", ACTOR_REF_MAX_LENGTH, nullable=True),
         CheckConstraint("provider IN ('google', 'entra', 'local_mock')", name="provider"),
         CheckConstraint("octet_length(token_hash) = 32", name="token_hash_sha256"),
         CheckConstraint("invited_by_kind IN ('person', 'platform_job')", name="invited_by_kind"),
@@ -489,6 +535,10 @@ class ChangeSet(Base):
         CheckConstraint("btrim(idempotency_key) <> ''", name="idempotency_key_non_blank"),
         CheckConstraint("octet_length(request_hash) = 32", name="request_hash_sha256"),
         CheckConstraint("note IS NULL OR btrim(note) <> ''", name="note_non_blank"),
+        _max_length("actor_ref", ACTOR_REF_MAX_LENGTH, nullable=True),
+        _max_length("idempotency_key", IDEMPOTENCY_KEY_MAX_LENGTH),
+        _max_length("note", NOTE_MAX_LENGTH, nullable=True),
+        _max_length("opened_xid", XID_MAX_LENGTH),
         Index("ix_change_sets_opened_xid", "opened_xid"),
         Index("ix_change_sets_tenant_id_scope_revision", "tenant_id", "scope", "revision"),
         # One change set per revision of a roadmap (STY-116 D11).
@@ -559,6 +609,8 @@ class ChangeSummary(Base):
             " OR (action = 'changed' AND field IS NOT NULL AND btrim(field) <> '')) IS TRUE",
             name="action_payload",
         ),
+        _max_length("entity_type", IDENTIFIER_MAX_LENGTH),
+        _max_length("field", IDENTIFIER_MAX_LENGTH, nullable=True),
         Index("ix_change_summaries_tenant_id_change_set_id", "tenant_id", "change_set_id"),
         Index("ix_change_summaries_tenant_id_entity", "tenant_id", "entity_type", "entity_id"),
     )
@@ -602,6 +654,7 @@ class ChangeSetSignoff(Base):
             ondelete="RESTRICT",
             name="fk_change_set_signoffs_tenant_id_change_set_id_change_sets",
         ),
+        _max_length("signed_off_xid", XID_MAX_LENGTH),
         Index("ix_change_set_signoffs_signed_off_xid", "signed_off_xid"),
     )
 
@@ -705,11 +758,8 @@ def _tenant_list_table_args(
         UniqueConstraint("tenant_id", "id", name=f"uq_{table}_tenant_id_id"),
         CheckConstraint("btrim(name_en) <> ''", name="name_en_non_blank"),
         CheckConstraint("name_cy IS NULL OR btrim(name_cy) <> ''", name="name_cy_non_blank"),
-        CheckConstraint(f"char_length(name_en) <= {name_max_length}", name="name_en_max_length"),
-        CheckConstraint(
-            f"name_cy IS NULL OR char_length(name_cy) <= {name_max_length}",
-            name="name_cy_max_length",
-        ),
+        _max_length("name_en", name_max_length),
+        _max_length("name_cy", name_max_length, nullable=True),
         Index(
             f"uq_{table}_tenant_id_name_en_key",
             "tenant_id",
@@ -753,14 +803,9 @@ class Organisation(_TenantListEntry, Base):
     __table_args__ = (
         *_tenant_list_table_args("organisations", name_max_length=LIST_NAME_MAX_LENGTH),
         CheckConstraint("btrim(code) <> ''", name="code_non_blank"),
-        CheckConstraint(
-            f"char_length(code) <= {ORGANISATION_CODE_MAX_LENGTH}", name="code_max_length"
-        ),
+        _max_length("code", ORGANISATION_CODE_MAX_LENGTH),
         CheckConstraint("btrim(short_name) <> ''", name="short_name_non_blank"),
-        CheckConstraint(
-            f"char_length(short_name) <= {ORGANISATION_SHORT_NAME_MAX_LENGTH}",
-            name="short_name_max_length",
-        ),
+        _max_length("short_name", ORGANISATION_SHORT_NAME_MAX_LENGTH),
         Index(
             "uq_organisations_tenant_id_code_key",
             "tenant_id",
@@ -794,14 +839,24 @@ class Tag(_TenantListEntry, Base):
 
 ROADMAP_SLUG_PATTERN: Final = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
 ROADMAP_SHORT_NAME_MAX_LENGTH: Final = 100
-# Optional bilingual fields: Welsh only beside English (STY-116 S1).
-_OPTIONAL_BILINGUAL_FIELDS: Final = ("status_label", "vision", "service_description")
+# A slug folds each of the short name's code points to at most a few ASCII characters.
+ROADMAP_SLUG_MAX_LENGTH: Final = 1000
+# A title is bounded as a list's name, so one request bound (`wire.LocalisedTextRequest`)
+# holds both.
+ROADMAP_TITLE_MAX_LENGTH: Final = LIST_NAME_MAX_LENGTH
+ROADMAP_PRODUCT_LEAD_MAX_LENGTH: Final = 200
+# Optional bilingual fields and their bounds: Welsh only beside English (STY-116 S1).
+_OPTIONAL_BILINGUAL_MAX_LENGTHS: Final = {
+    "status_label": 100,
+    "vision": 2000,
+    "service_description": 4000,
+}
 
 
 def _optional_bilingual_checks() -> tuple[CheckConstraint, ...]:
     return tuple(
         check
-        for field in _OPTIONAL_BILINGUAL_FIELDS
+        for field, bound in _OPTIONAL_BILINGUAL_MAX_LENGTHS.items()
         for check in (
             CheckConstraint(
                 f"{field}_en IS NULL OR btrim({field}_en) <> ''", name=f"{field}_en_non_blank"
@@ -810,6 +865,8 @@ def _optional_bilingual_checks() -> tuple[CheckConstraint, ...]:
                 f"{field}_cy IS NULL OR ({field}_en IS NOT NULL AND btrim({field}_cy) <> '')",
                 name=f"{field}_cy_needs_en",
             ),
+            _max_length(f"{field}_en", bound, nullable=True),
+            _max_length(f"{field}_cy", bound, nullable=True),
         )
     )
 
@@ -841,17 +898,18 @@ class Roadmap(Base):
             name="fk_roadmaps_tenant_id_category_id_categories",
         ),
         CheckConstraint("btrim(short_name) <> ''", name="short_name_non_blank"),
-        CheckConstraint(
-            f"char_length(short_name) <= {ROADMAP_SHORT_NAME_MAX_LENGTH}",
-            name="short_name_max_length",
-        ),
+        _max_length("short_name", ROADMAP_SHORT_NAME_MAX_LENGTH),
         CheckConstraint(f"slug ~ '{ROADMAP_SLUG_PATTERN}'", name="slug_format"),
+        _max_length("slug", ROADMAP_SLUG_MAX_LENGTH),
         CheckConstraint("btrim(title_en) <> ''", name="title_en_non_blank"),
         CheckConstraint("title_cy IS NULL OR btrim(title_cy) <> ''", name="title_cy_non_blank"),
+        _max_length("title_en", ROADMAP_TITLE_MAX_LENGTH),
+        _max_length("title_cy", ROADMAP_TITLE_MAX_LENGTH, nullable=True),
         *_optional_bilingual_checks(),
         CheckConstraint(
             "product_lead IS NULL OR btrim(product_lead) <> ''", name="product_lead_non_blank"
         ),
+        _max_length("product_lead", ROADMAP_PRODUCT_LEAD_MAX_LENGTH, nullable=True),
         CheckConstraint("revision >= 1", name="revision_positive"),
     )
 
@@ -1006,11 +1064,14 @@ class SignInTransaction(Base):
         CheckConstraint("octet_length(cookie_token_hash) = 32", name="cookie_token_hash_sha256"),
         CheckConstraint("btrim(nonce) <> ''", name="nonce_non_blank"),
         CheckConstraint("btrim(code_verifier) <> ''", name="code_verifier_non_blank"),
+        _max_length("nonce", SIGN_IN_SECRET_MAX_LENGTH),
+        _max_length("code_verifier", SIGN_IN_SECRET_MAX_LENGTH),
         CheckConstraint("provider IN ('google', 'entra', 'local_mock')", name="provider"),
         CheckConstraint(
             "btrim(issuer) <> '' AND issuer ~ '^https?://[^[:space:]]+$'",
             name="issuer_canonical_url",
         ),
+        _max_length("issuer", ISSUER_MAX_LENGTH),
         CheckConstraint("purpose IN ('sign-in', 'redeem', 'link')", name="purpose"),
         CheckConstraint(
             "return_path ~ '^/' AND length(return_path) <= 512",

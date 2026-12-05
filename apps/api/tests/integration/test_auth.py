@@ -626,6 +626,46 @@ def test_uninvited_disabled_cancelled_and_faulty_sign_ins_are_refused(
     }
 
 
+def test_identity_claims_past_their_columns_refuse_or_drop_the_name_without_500(
+    auth_env: _AuthEnv, lines: Lines
+) -> None:
+    """CHO-076 S3: an email past its column refuses; a name past its is no name."""
+    world = _seed_auth_world(auth_env.worker_database)
+    app = auth_env.make_app()
+    long_name, long_email = "n" * 257, f"{'e' * 308}@dhcw.example"
+
+    def sign_in_with(client: TestClient, claim: str, value: str) -> _SignInResult:
+        httpx2.post(
+            f"{auth_env.mock_oidc_base_url}/_test/fault",
+            json={"claimOverrides": {claim: value}},
+        )
+        return _drive_mock_sign_in(client, "dhcw_admin_primary")
+
+    with TestClient(app) as client:
+        named = sign_in_with(client, "name", long_name)
+        refused = sign_in_with(client, "email", long_email)
+
+    assert named.callback.headers["location"] == f"{TEST_EDITOR_ORIGIN}/#/auth/callback"
+    assert named.session_token is not None
+    assert refused.callback.headers["location"] == (
+        f"{TEST_EDITOR_ORIGIN}/#/sign-in?error=sign_in_failed"
+    )
+    assert refused.session_token is None
+    with harness.admin_session(auth_env.worker_database) as s:
+        # The seeded name stays, and so does the email the first sign-in refreshed.
+        assert s.get_one(Person, world.admin_id).display_name == "Old Name"
+        assert s.get_one(Identity, world.admin_identity_id).email == "rhiannon.davies@dhcw.example"
+    assert harness.count_rows(auth_env.worker_database, AuthSession) == 1
+    all_lines = lines.read()
+    refusals = [
+        line["reason"] for line in all_lines if line.get("message") == "auth.sign_in_refused"
+    ]
+    assert refusals == ["invalid_email"]
+    serialized = json.dumps(all_lines)
+    assert long_name not in serialized
+    assert long_email not in serialized
+
+
 def test_callback_with_invalid_authorization_code_refuses_cleanly_without_500(
     auth_env: _AuthEnv, lines: Lines
 ) -> None:

@@ -35,6 +35,7 @@ from roadmaps_api.services.sessions import (
     SessionSvc,
     hash_token,
 )
+from roadmaps_api.text import is_storable
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +84,7 @@ def validate_return_path(raw: str) -> str:
         or raw.startswith("//")
         or "\\" in raw
         or "#" in raw
+        or not is_storable(raw)
         or any(
             ch.isspace() or unicodedata.category(ch) in _DISALLOWED_UNICODE_CATEGORIES for ch in raw
         )

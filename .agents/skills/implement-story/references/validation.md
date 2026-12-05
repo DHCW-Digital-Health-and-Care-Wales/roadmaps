@@ -85,8 +85,9 @@ A fix made between review rounds, before it is pushed, needs the tests of its
 changed files and their consumers (`cd apps/<editor|public-site> && ./node_modules/.bin/vitest related --run <files>`, with `<files>` relative to the app; for the API, `pnpm api:test <test files>`, its paths relative to `apps/api/` too; it holds the 100% coverage floor only on a run given no arguments),
 with `pnpm lint`, `pnpm typecheck` and `pnpm format:check`, plus the Playwright
 specs of any journey it changes; with those green, commit it and start the next
-round's reviewers. Every head you push gets the full gate first, on its
-current base: fetch the base before that gate and rebase when it has moved
+round's reviewers. Round 1 and every head you push wait for the full gate
+first, on the current base: fetch the base before that gate and rebase when it
+has moved
 (`pull-requests.md`, _Update a branch_), since a base found moved at the push
 costs the gate again. After a passing full gate, a later head needs only: the table rows for what the
 branch's own commits changed since then; the root checks; and each gate

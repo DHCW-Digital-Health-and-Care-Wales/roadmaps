@@ -1,10 +1,10 @@
 import { IWAN, expect, signInAs, test } from "./fixtures/test"
 
 // An Admin's family writes through the real API (STY-134 S4): adding a family, then
-// renaming and recolouring it, each kept across a reload, and a name another tab took refused by the API. In
-// Cwm Aur, under names new to each attempt, so parallel specs and CI's retries never
-// meet them; the seed's families, which `adding-a-roadmap.spec.ts` chooses, are never
-// changed. The forms' rules are held by `families-page.test.tsx`.
+// renaming and recolouring it, each kept across a reload, and a name another tab took,
+// refused by the API. In Cwm Aur, under names new to each attempt, so parallel specs and
+// CI's retries never meet them; the seed's families, which `adding-a-roadmap.spec.ts`
+// chooses, are never changed. The forms' rules are held by `families-page.test.tsx`.
 
 test("an Admin adds a family in Cwm Aur, renames and recolours it, and can't take another's name", async ({
   page,
@@ -59,6 +59,13 @@ test("an Admin adds a family in Cwm Aur, renames and recolours it, and can't tak
   await expect(otherMain.getByRole("status")).toHaveText(/added/)
   await late.getByLabel("Name").fill(`clinics ${suffix}`)
   await late.getByLabel("Colour").fill("#00796b")
+  const refusal = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith("/families"),
+  )
   await late.getByRole("button", { name: "Add family" }).click()
+  // The API's own refusal, not the form's check against a list read since.
+  expect((await refusal).status()).toBe(409)
   await expect(late.getByText("Another family has this name")).toBeVisible()
 })

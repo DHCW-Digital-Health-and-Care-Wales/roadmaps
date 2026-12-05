@@ -24,6 +24,7 @@ import {
   type RoadmapResponse,
 } from "@roadmaps/api-types"
 import type { BrowserContext, Request, Route } from "@playwright/test"
+import { isDeepStrictEqual } from "node:util"
 
 const MINUTE = 60_000
 
@@ -303,6 +304,8 @@ export class FakeApi {
   /** The `returnPath` each sign-in started with, in order. */
   readonly returnPaths: string[] = []
   readonly violations: string[] = []
+  /** Each lists write's key, by tenant, with the request it was taken for. */
+  private readonly listsWriteKeys = new Map<string, string>()
   private signInAt = Date.now() - 5 * MINUTE
   private readonly pending = new Map<string, string>()
   /** Sign-ins started, so each gets its own `state`. */
@@ -552,37 +555,47 @@ export class FakeApi {
    * A new family (STY-132), to a member whose role holds `lists:edit`: a body and an
    * `Idempotency-Key` the contract allows, as the signed-in person, under a new UUIDv7
    * id. Its name in use, as the API folds names (trimmed, in any case), is
-   * `family.name_taken`; otherwise it joins the tenant's families.
+   * `family.name_taken`; otherwise it joins the tenant's families. A key sent again with
+   * the same request answers the family as it is now.
    */
   private async addFamily(
     route: Route,
     request: Request,
     tenantSlug: string,
   ): Promise<void> {
-    if (!(await this.mayEditLists(route, request, tenantSlug))) return
-    const body = zCreateFamilyRequest.safeParse(request.postDataJSON())
-    if (!body.success || !(await this.keyed(request))) {
-      this.violations.push(`family body ${String(request.postData())}`)
-      return refuse(route, 422, "request.invalid")
-    }
-    const { id, name, colour } = body.data
+    const write = await this.listsWrite(
+      route,
+      request,
+      tenantSlug,
+      zCreateFamilyRequest,
+    )
+    if (!write) return
+    const { id, name, colour } = write.body
     if (!UUID7.test(id)) {
       this.violations.push(`a family id that is no UUIDv7: ${id}`)
       return refuse(route, 422, "request.invalid")
     }
     const families = this.families.get(tenantSlug) ?? []
+    if (write.replay) {
+      const found = families.find((family) => family.id === id)
+      return found
+        ? route.fulfill({ status: 201, json: found })
+        : refuse(route, 404, "request.not_found")
+    }
     if (families.some((family) => family.id === id)) {
       return refuse(route, 409, "request.idempotency_conflict")
     }
-    if (families.some((family) => sameName(family.name.en, name.en))) {
+    const en = name.en.trim()
+    if (families.some((family) => sameName(family.name.en, en))) {
       return refuse(route, 409, "family.name_taken")
     }
     const added = zRoadmapFamilyResponse.parse({
       id,
-      name: { en: name.en, cy: name.cy ?? null },
+      name: { en, cy: name.cy?.trim() ?? null },
       colour,
     })
     this.families.set(tenantSlug, byName([...families, added]))
+    write.keep()
     return route.fulfill({ status: 201, json: added })
   }
 
@@ -591,7 +604,8 @@ export class FakeApi {
    * `lists:edit`, changing at least one field from its base. A family not listed is
    * `request.not_found`; a field changed since its base to another value is
    * `family.conflict`, naming its value now; a name in use by another family is
-   * `family.name_taken`. Its roadmaps follow it.
+   * `family.name_taken`. Its roadmaps follow it. A key sent again with the same request
+   * answers the family as it is now.
    */
   private async changeFamily(
     route: Route,
@@ -599,21 +613,29 @@ export class FakeApi {
     tenantSlug: string,
     familyId: string,
   ): Promise<void> {
-    if (!(await this.mayEditLists(route, request, tenantSlug))) return
-    const body = zChangeFamilyRequest.safeParse(request.postDataJSON())
-    // The API's own check, which the contract can't state: a field at least.
-    if (
-      !body.success ||
-      (!body.data.nameEn && !body.data.colour) ||
-      !(await this.keyed(request))
-    ) {
-      this.violations.push(`family change ${String(request.postData())}`)
+    const write = await this.listsWrite(
+      route,
+      request,
+      tenantSlug,
+      zChangeFamilyRequest,
+    )
+    if (!write) return
+    // The API's own checks, which the contract can't state: a UUID, and a field at least.
+    if (!UUID.test(familyId) || (!write.body.nameEn && !write.body.colour)) {
+      this.violations.push(
+        `family change ${familyId} ${String(request.postData())}`,
+      )
       return refuse(route, 422, "request.invalid")
     }
     const families = this.families.get(tenantSlug) ?? []
     const family = families.find(({ id }) => id === familyId)
     if (!family) return refuse(route, 404, "request.not_found")
-    const { nameEn, colour } = body.data
+    if (write.replay) return route.fulfill({ json: family })
+    const nameEn = write.body.nameEn && {
+      base: write.body.nameEn.base.trim(),
+      value: write.body.nameEn.value.trim(),
+    }
+    const { colour } = write.body
     const conflicts = [
       ...(nameEn && ![nameEn.base, nameEn.value].includes(family.name.en)
         ? [{ field: "nameEn", current: family.name.en }]
@@ -650,7 +672,54 @@ export class FakeApi {
           : roadmap,
       ),
     )
+    write.keep()
     return route.fulfill({ json: changed })
+  }
+
+  /**
+   * A lists write the API would take, as `mayEditLists` and the API's request model
+   * check it: a body `schema` allows, with no field it doesn't declare, and an
+   * `Idempotency-Key` that is a UUID. `replay` when the tenant's lists took the key for
+   * this same request; the key used for another is `request.idempotency_conflict`.
+   * `keep()` records the key once the write is made, as a refusal keeps none. `null`,
+   * refused, otherwise.
+   */
+  private async listsWrite<T>(
+    route: Route,
+    request: Request,
+    tenantSlug: string,
+    schema: { safeParse: (data: unknown) => { success: boolean; data?: T } },
+  ): Promise<{ body: T; replay: boolean; keep: () => void } | null> {
+    if (!(await this.mayEditLists(route, request, tenantSlug))) return null
+    const sent: unknown = request.postDataJSON()
+    const body = schema.safeParse(sent)
+    const key = await request.headerValue("idempotency-key")
+    // The API's request models forbid a field they don't declare.
+    if (
+      !body.success ||
+      !isDeepStrictEqual(body.data, sent) ||
+      key === null ||
+      !UUID.test(key)
+    ) {
+      this.violations.push(`lists write ${String(request.postData())}`)
+      await refuse(route, 422, "request.invalid")
+      return null
+    }
+    const keyed = `${tenantSlug} ${key}`
+    const fingerprint = `${request.method()} ${request.url()} ${JSON.stringify(sent)}`
+    const kept = this.listsWriteKeys.get(keyed)
+    if (kept !== undefined && kept !== fingerprint) {
+      this.violations.push(`a lists write key sent again for another write`)
+      await refuse(route, 409, "request.idempotency_conflict")
+      return null
+    }
+    return {
+      body: body.data as T,
+      replay: kept !== undefined,
+      keep: () => {
+        this.listsWriteKeys.set(keyed, fingerprint)
+      },
+    }
   }
 
   /**
@@ -676,12 +745,6 @@ export class FakeApi {
       return false
     }
     return true
-  }
-
-  /** Whether a write carries an `Idempotency-Key` that is a UUID. */
-  private async keyed(request: Request): Promise<boolean> {
-    const key = await request.headerValue("idempotency-key")
-    return key !== null && UUID.test(key)
   }
 
   private membershipOf(person: FakePerson, tenantSlug: string) {

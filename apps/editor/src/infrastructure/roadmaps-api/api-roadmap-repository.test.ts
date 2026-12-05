@@ -952,6 +952,21 @@ describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
     },
   )
 
+  it("sends the fields changed as the API keeps them: trimmed, the colour lower case", async () => {
+    const sent = answerFamilyWrite("patch", () =>
+      HttpResponse.json(FAMILIES[0]),
+    )
+
+    await repositoryFor().changeFamily(
+      changeOf({ name: "  Shared Care ", colour: " #00796B" }),
+    )
+
+    expect(sent[0]?.body).toEqual({
+      nameEn: { base: "Single Record", value: "Shared Care" },
+      colour: { base: "#12a3c9", value: "#00796b" },
+    })
+  })
+
   it("names its family as one encoded path segment", async () => {
     const sent = answerFamilyWrite(
       "patch",
@@ -1164,7 +1179,10 @@ describe("ApiRoadmapRepository's family writes, cancelled (STY-134 S1)", () => {
 })
 
 describe("ApiRoadmapRepository's family writes, once their answer is lost (STY-134 S2, D4)", () => {
-  /** Loses the write's answer, then lists `listed(sent)` when the families are read again. */
+  /**
+   * Loses the write's answer, then lists `listed(sent)` when the families are read
+   * again.
+   */
   function loseAnswer(
     method: "post" | "patch",
     listed: (sent: Sent | undefined) => Response,

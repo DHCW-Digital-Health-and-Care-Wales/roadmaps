@@ -17,9 +17,9 @@ import { z } from "zod/mini"
 import { isHexColour } from "@/domain/roadmap/colour"
 import {
   checkFamilyInput,
+  fieldChange,
   settleLostFamilyChange,
   settleLostNewFamily,
-  type FamilyConflict,
   type FamilyEdit,
   type FamilyInput,
   type FamilyOutcome,
@@ -125,18 +125,23 @@ function refusedOutcome(error: unknown): NewRoadmapOutcome | null {
   }
 }
 
+/** A family as the API lists it or answers a write with, as the domain's. */
+function toFamily({ id, name, colour }: RoadmapFamilyResponse): Family {
+  return { id, name: toLocalisedText(name), colour }
+}
+
 /**
- * A family as the API answers a write with, as the domain's. Its colour is the one just
- * written, so one that is not lower-case `#rrggbb` is outside the contract.
+ * A family as the API answers a write with. Its colour is the one just written, so one
+ * that is not lower-case `#rrggbb` is outside the contract.
  */
-function toWrittenFamily({ id, name, colour }: RoadmapFamilyResponse): Family {
-  if (!isHexColour(colour)) {
+function toWrittenFamily(family: RoadmapFamilyResponse): Family {
+  if (!isHexColour(family.colour)) {
     throw new AppError("invalid-response", {
       message:
         "Roadmaps API answered a family write with a colour it can't hold",
     })
   }
-  return { id, name: toLocalisedText(name), colour }
+  return toFamily(family)
 }
 
 /**
@@ -151,38 +156,41 @@ const zFamilyConflictParams = z.object({
     .check(z.minLength(1), z.maxLength(2)),
 })
 
+/** What a refused family addition came to: its name in use; `null` for any other. */
+function refusedNewFamily(error: unknown): FamilyOutcome | null {
+  return error instanceof ApiError && error.code === "family.name_taken"
+    ? { status: "name-taken" }
+    : null
+}
+
 /**
- * What a refused family write came to, when it was one of the outcomes the domain names:
- * the family gone, its name in use, or fields in conflict, each with its base and pending
- * value from `edit`. `null` for any other refusal.
+ * What a refused family change came to: its name in use, the family gone, or fields in
+ * conflict, each with its base and pending value from `edit`; `null` for any other
+ * refusal. A conflict in a field `edit` did not send is outside the contract.
  */
-function refusedFamilyOutcome(
+function refusedFamilyChange(
   error: unknown,
-  edit?: FamilyEdit,
+  edit: FamilyEdit,
 ): FamilyOutcome | null {
-  if (!(error instanceof ApiError)) return null
-  if (error.code === "family.name_taken") return { status: "name-taken" }
-  if (edit === undefined) return null
+  const refused = refusedNewFamily(error)
+  if (refused || !(error instanceof ApiError)) return refused
   if (error.code === "request.not_found") return { status: "family-not-found" }
   if (error.code !== "family.conflict") return null
   const params = zFamilyConflictParams.safeParse(error.params)
   const conflicts = params.success
-    ? params.data.conflicts.flatMap(({ field, current }): FamilyConflict[] => {
-        const changed = field === "nameEn" ? "name" : "colour"
-        const pending = edit.changes[changed]
-        if (pending === undefined) return []
-        const base =
-          changed === "name" ? edit.family.name.en : edit.family.colour
-        return [{ field: changed, base, pending, current }]
-      })
-    : []
-  // Every conflict is a field the change sent, and there is one at least.
-  if (!params.success || conflicts.length < params.data.conflicts.length) {
+    ? params.data.conflicts.map(({ field, current }) =>
+        fieldChange(edit, field === "nameEn" ? "name" : "colour", current),
+      )
+    : [null]
+  if (conflicts.some((conflict) => conflict === null)) {
     throw new AppError("invalid-response", {
       message: "Roadmaps API refusal family.conflict names no field changed",
     })
   }
-  return { status: "refused", conflicts }
+  return {
+    status: "refused",
+    conflicts: conflicts.flatMap((each) => each ?? []),
+  }
 }
 
 /**
@@ -249,13 +257,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
       zFamiliesResponse,
       { signal },
     )
-    return families
-      .filter(({ colour }) => isHexColour(colour))
-      .map(({ id, name, colour }): Family => ({
-        id,
-        name: toLocalisedText(name),
-        colour,
-      }))
+    return families.filter(({ colour }) => isHexColour(colour)).map(toFamily)
   }
 
   /** The tenant's categories that are not retired, in the API's order (STY-128). */
@@ -409,7 +411,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
           settleLostNewFamily(id, input.name, families),
         )
       }
-      const refused = refusedFamilyOutcome(error)
+      const refused = refusedNewFamily(error)
       if (refused) return refused
       throw error
     }
@@ -417,18 +419,18 @@ export class ApiRoadmapRepository implements RoadmapRepository {
 
   /**
    * Renames or recolours the family from the values the page read (STY-132), sending only
-   * the fields changed, under an idempotency key new to this call. The roadmaps the
+   * the fields changed, as the API keeps them, under an idempotency key new to this call. The roadmaps the
    * confirmation named are not checked: they follow the family wherever it is written, so
    * this is never `members-changed` (STY-134 D1). `signal` cancels only until the write
    * is sent; a write whose answer is lost is settled by one read of the families, never
    * sent again (STY-134 D4).
    */
   async changeFamily(
-    edit: FamilyEdit,
+    unchecked: FamilyEdit,
     { signal }: RepositoryReadOptions = {},
   ): Promise<FamilyOutcome> {
-    const { family, changes } = edit
-    const { problems } = checkFamilyInput(
+    const { family, changes } = unchecked
+    const { input, problems } = checkFamilyInput(
       {
         name: changes.name ?? family.name.en,
         colour: changes.colour ?? family.colour,
@@ -445,13 +447,21 @@ export class ApiRoadmapRepository implements RoadmapRepository {
     }
     signal?.throwIfAborted()
 
+    // The fields changed, as the API keeps them: trimmed, the colour lower case.
+    const edit: FamilyEdit = {
+      ...unchecked,
+      changes: {
+        ...(changes.name === undefined ? {} : { name: input.name }),
+        ...(changes.colour === undefined ? {} : { colour: input.colour }),
+      },
+    }
     const body: ChangeFamilyRequest = {
-      ...(changes.name === undefined
+      ...(edit.changes.name === undefined
         ? {}
-        : { nameEn: { base: family.name.en, value: changes.name } }),
-      ...(changes.colour === undefined
+        : { nameEn: { base: family.name.en, value: edit.changes.name } }),
+      ...(edit.changes.colour === undefined
         ? {}
-        : { colour: { base: family.colour, value: changes.colour } }),
+        : { colour: { base: family.colour, value: edit.changes.colour } }),
     }
     try {
       const changed = await this.#http.patch(
@@ -466,7 +476,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
           settleLostFamilyChange(edit, families),
         )
       }
-      const refused = refusedFamilyOutcome(error, edit)
+      const refused = refusedFamilyChange(error, edit)
       if (refused) return refused
       throw error
     }

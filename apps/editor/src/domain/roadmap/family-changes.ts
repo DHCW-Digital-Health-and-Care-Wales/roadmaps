@@ -14,6 +14,8 @@ export interface FamilyInput {
 
 export type FamilyField = keyof FamilyInput
 
+const FAMILY_FIELDS: readonly FamilyField[] = ["name", "colour"]
+
 /** Why a family's name or colour can't be saved (STY-029 S6). */
 export interface FamilyInputProblems {
   /** Blank, or another family's name, folded as names match. */
@@ -122,28 +124,16 @@ export function planNewFamily(
  * conflict, its roadmaps are not those confirmed, or another family has the new name.
  */
 export function planFamilyChange(
-  { family: base, changes, members }: FamilyEdit,
+  edit: FamilyEdit,
   current: { families: readonly Family[]; roadmaps: readonly Roadmap[] },
 ): Settled | { kind: "write"; family: Family; members: Roadmap[] } {
+  const { family: base, changes, members } = edit
   const family = current.families.find(({ id }) => id === base.id)
   if (family === undefined) {
     return { kind: "settled", outcome: { status: "family-not-found" } }
   }
 
-  const conflicts = (["name", "colour"] as const).flatMap((field) => {
-    const pending = changes[field]
-    if (pending === undefined) return []
-    const conflict = {
-      field,
-      base: fieldValue(base, field),
-      pending,
-      current: fieldValue(family, field),
-    }
-    return conflict.current === conflict.base ||
-      conflict.current === conflict.pending
-      ? []
-      : [conflict]
-  })
+  const conflicts = changedFields(edit, family).filter(inConflict)
   if (conflicts.length > 0) {
     return { kind: "settled", outcome: { status: "refused", conflicts } }
   }
@@ -214,36 +204,49 @@ export function settleLostNewFamily(
  * when the fields are still listed as their base, so the write may not have been made.
  */
 export function settleLostFamilyChange(
-  { family: base, changes }: FamilyEdit,
+  edit: FamilyEdit,
   families: readonly Family[],
 ): FamilyOutcome | null {
-  const family = families.find(({ id }) => id === base.id)
+  const family = families.find(({ id }) => id === edit.family.id)
   if (family === undefined) return { status: "family-not-found" }
 
-  const changed = (["name", "colour"] as const).flatMap((field) => {
-    const pending = changes[field]
-    return pending === undefined
-      ? []
-      : [
-          {
-            field,
-            base: fieldValue(base, field),
-            pending,
-            current: fieldValue(family, field),
-          },
-        ]
-  })
+  const changed = changedFields(edit, family)
   if (changed.every(({ current, pending }) => current === pending)) {
     return { status: "saved", family }
   }
-  const conflicts = changed.filter(
-    ({ current, base, pending }) => current !== base && current !== pending,
-  )
+  const conflicts = changed.filter(inConflict)
   if (conflicts.length > 0) return { status: "refused", conflicts }
-  return changes.name !== undefined &&
-    apiNameTaken(changes.name, families, family.id)
+  return edit.changes.name !== undefined &&
+    apiNameTaken(edit.changes.name, families, family.id)
     ? { status: "name-taken" }
     : null
+}
+
+/**
+ * `field` of `edit` with `current`, the value it holds now, beside its base and pending
+ * values; `null` when the edit does not change it.
+ */
+export function fieldChange(
+  { family, changes }: FamilyEdit,
+  field: FamilyField,
+  current: string,
+): FamilyConflict | null {
+  const pending = changes[field]
+  return pending === undefined
+    ? null
+    : { field, base: fieldValue(family, field), pending, current }
+}
+
+/** Each field `edit` changes, with the value `family` holds for it now. */
+function changedFields(edit: FamilyEdit, family: Family): FamilyConflict[] {
+  return FAMILY_FIELDS.flatMap(
+    (field) => fieldChange(edit, field, fieldValue(family, field)) ?? [],
+  )
+}
+
+/** Whether someone else changed a field since its base, to another value than this. */
+function inConflict({ base, pending, current }: FamilyConflict): boolean {
+  return current !== base && current !== pending
 }
 
 function fieldValue(family: Family, field: FamilyField): string {

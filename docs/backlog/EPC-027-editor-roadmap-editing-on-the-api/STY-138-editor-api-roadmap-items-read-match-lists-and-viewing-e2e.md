@@ -53,7 +53,7 @@ Brings `/#/$tenantSlug/roadmaps/$roadmapId` online in API mode by wiring `ApiRoa
 
 - It performs **one** `listRoadmaps({ signal })` re-read (never writing, since `outOfStep` is always `false` in API mode) and delegates to `planListMatch(loaded, current)`
 - It returns `{ status: "roadmap-not-found" }` when `loaded.id` is absent from the active list, or `{ status: "changed", roadmap: current }` when present (and propagates `AppError` / abort from `listRoadmaps`)
-- The remaining unimplemented write methods (`publishRoadmapChanges`, `setRoadmapPublished` — plus `addFamily`/`changeFamily` if `STY-134` has not landed yet) continue rejecting with `not-implemented`
+- The remaining unimplemented write methods (`publishRoadmapChanges`, `setRoadmapPublished`) continue rejecting with `not-implemented`
 
 ### S4: `FakeApi` serves roadmap items and full-stack Playwright E2E proves item viewing
 

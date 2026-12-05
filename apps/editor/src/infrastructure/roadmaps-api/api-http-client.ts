@@ -31,8 +31,7 @@ interface ApiRequestOptions {
   signal?: AbortSignal | undefined
 }
 
-/** A write's options: a POST's, or a PATCH's (STY-134). */
-export interface ApiPostOptions extends ApiRequestOptions {
+export interface ApiWriteOptions extends ApiRequestOptions {
   /** Sent as JSON. A bodyless write sends no `Content-Type` (D14). */
   body?: unknown
   /** A write's key, a UUID new to each write the API is to apply once (STY-129). */
@@ -58,12 +57,12 @@ export interface ApiHttpClient {
   post<T>(
     path: string,
     schema: ZodMiniType<T>,
-    options?: ApiPostOptions,
+    options?: ApiWriteOptions,
   ): Promise<T>
   patch<T>(
     path: string,
     schema: ZodMiniType<T>,
-    options?: ApiPostOptions,
+    options?: ApiWriteOptions,
   ): Promise<T>
 }
 
@@ -72,8 +71,8 @@ type ApiMethod = "GET" | "POST" | "PATCH"
 /**
  * Calls `/api/v1` on the editor's origin with `fetch`'s defaults (`cors` mode, same-origin
  * credentials), so the session cookie goes with each call and the person header is never
- * dropped. A write (a POST or a PATCH) asserts the signed-in person (D4); the API's own answers are parsed with
- * the generated schemas, its refusals through `toApiError`.
+ * dropped. A write (a POST or a PATCH) asserts the signed-in person (D4); the API's own
+ * answers are parsed with the generated schemas, its refusals through `toApiError`.
  */
 export function createApiHttpClient({
   personId,
@@ -90,7 +89,7 @@ export function createApiHttpClient({
       signal,
       body,
       idempotencyKey,
-    }: ApiPostOptions,
+    }: ApiWriteOptions,
   ): Promise<T> {
     const headers = new Headers({ Accept: "application/json" })
     if (method !== "GET" && access === "signed-in") {
@@ -146,7 +145,7 @@ export function createApiHttpClient({
     method: ApiMethod,
     path: string,
     schema: ZodMiniType<T>,
-    options: ApiPostOptions,
+    options: ApiWriteOptions,
   ): Promise<T> {
     try {
       return await send(method, path, schema, options)

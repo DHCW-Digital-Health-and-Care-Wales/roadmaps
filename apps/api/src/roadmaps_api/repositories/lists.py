@@ -14,7 +14,7 @@ from roadmaps_api.models import Category, Family, Organisation
 
 
 class TenantListsRepository:
-    """One tenant's families, categories and organisations, active ones by English name."""
+    """One tenant's families, categories and organisations."""
 
     def __init__(self, session: Session, tenant_id: UUID) -> None:
         self._session = session

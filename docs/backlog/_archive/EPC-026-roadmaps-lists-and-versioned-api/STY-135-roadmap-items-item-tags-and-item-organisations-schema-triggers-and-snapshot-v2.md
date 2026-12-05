@@ -8,6 +8,7 @@
 - **Depends on**: [STY-130](STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md) (hard, Done)
 - **Binding ADRs**: ADR-011, ADR-014, ADR-015 §Model the domain, not the spreadsheet, §Identity of rows, §Tenancy, §History, §EPC-026 amendments, §STY-135 to STY-138 amendments; ADR-017 §Schema conventions, §Migrations
 - **Suggested model**: Opus — Alembic migration for three tenant-owned tables under forced RLS, details format CHECK, dedicated item guard/summary triggers, roadmap snapshot v2 and PostgreSQL proofs
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/454
 
 ## Summary
 

@@ -1,10 +1,11 @@
-"""Reusable ORM seed factories and change-set helpers (`STY-093`, `STY-115` to `STY-130`).
+"""Reusable ORM seed factories and change-set helpers (`STY-093`, `STY-115` to `STY-136`).
 
 Every factory flushes before returning so generated primary keys and dependent rows
 (such as `TenantScope`) are immediately visible even when `autoflush=False`. Every
 tenant-owned write (`roles`, `role_permissions`, `memberships`, `invitations`,
 `roadmap_assignments` in an access change set; `families`, `categories`, `organisations`,
-`tags` in a lists change set; a `roadmaps` row in its own roadmap change set) runs with
+`tags` in a lists change set; a `roadmaps` row in its own roadmap change set, and its
+`roadmap_items`, `item_tags` and `item_organisations` in that or a later one) runs with
 `session_replication_role = 'origin'` and all triggers active through the real
 open/sign-off routines, whose lists and roadmap sign-offs store their snapshots.
 """
@@ -35,11 +36,14 @@ from roadmaps_api.models import (
     Family,
     Identity,
     Invitation,
+    ItemOrganisation,
+    ItemTag,
     Membership,
     Organisation,
     Person,
     Roadmap,
     RoadmapAssignment,
+    RoadmapItem,
     Role,
     RolePermission,
     SignInTransaction,
@@ -255,6 +259,48 @@ class RoadmapAssignmentInput:
     roadmap_id: UUID
     person_id: UUID
     created_at: datetime
+
+
+@dataclass(frozen=True, kw_only=True)
+class RoadmapItemInput:
+    """An item at a placement's position; its links are `ItemTagInput`/`ItemOrganisationInput`."""
+
+    tenant_id: UUID
+    roadmap_id: UUID
+    placement: str
+    position: int
+    title_en: str
+    created_at: datetime
+    title_cy: str | None = None
+    description_en: str | None = None
+    description_cy: str | None = None
+    expected_outcome_en: str | None = None
+    expected_outcome_cy: str | None = None
+    phase_en: str | None = None
+    phase_cy: str | None = None
+    details_en: str | None = None
+    details_cy: str | None = None
+    item_id: UUID | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class ItemTagInput:
+    tenant_id: UUID
+    roadmap_id: UUID
+    item_id: UUID
+    tag_id: UUID
+    created_at: datetime
+    item_tag_id: UUID | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class ItemOrganisationInput:
+    tenant_id: UUID
+    roadmap_id: UUID
+    item_id: UUID
+    organisation_id: UUID
+    created_at: datetime
+    item_organisation_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -745,6 +791,65 @@ def create_roadmap_assignment(session: Session, data: RoadmapAssignmentInput) ->
     session.add(assignment)
     session.flush()
     return assignment
+
+
+def create_roadmap_item(session: Session, data: RoadmapItemInput) -> RoadmapItem:
+    """Creates and flushes a `RoadmapItem` inside a change set open on its roadmap."""
+    item = RoadmapItem(
+        tenant_id=data.tenant_id,
+        roadmap_id=data.roadmap_id,
+        placement=data.placement,
+        position=data.position,
+        title_en=data.title_en,
+        title_cy=data.title_cy,
+        description_en=data.description_en,
+        description_cy=data.description_cy,
+        expected_outcome_en=data.expected_outcome_en,
+        expected_outcome_cy=data.expected_outcome_cy,
+        phase_en=data.phase_en,
+        phase_cy=data.phase_cy,
+        details_en=data.details_en,
+        details_cy=data.details_cy,
+        created_at=data.created_at,
+        updated_at=data.created_at,
+    )
+    if data.item_id is not None:
+        item.id = data.item_id
+    session.add(item)
+    session.flush()
+    return item
+
+
+def create_item_tag(session: Session, data: ItemTagInput) -> ItemTag:
+    """Creates and flushes an `ItemTag` inside a change set open on its item's roadmap."""
+    link = ItemTag(
+        tenant_id=data.tenant_id,
+        roadmap_id=data.roadmap_id,
+        item_id=data.item_id,
+        tag_id=data.tag_id,
+        created_at=data.created_at,
+    )
+    if data.item_tag_id is not None:
+        link.id = data.item_tag_id
+    session.add(link)
+    session.flush()
+    return link
+
+
+def create_item_organisation(session: Session, data: ItemOrganisationInput) -> ItemOrganisation:
+    """Creates and flushes an `ItemOrganisation` inside a change set open on its item's roadmap."""
+    link = ItemOrganisation(
+        tenant_id=data.tenant_id,
+        roadmap_id=data.roadmap_id,
+        item_id=data.item_id,
+        organisation_id=data.organisation_id,
+        created_at=data.created_at,
+    )
+    if data.item_organisation_id is not None:
+        link.id = data.item_organisation_id
+    session.add(link)
+    session.flush()
+    return link
 
 
 def create_session(session: Session, data: SessionInput) -> AuthSession:

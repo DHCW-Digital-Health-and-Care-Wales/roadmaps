@@ -502,11 +502,17 @@ def test_a_roadmap_snapshot_holds_its_own_items_in_page_order_naming_links_by_ke
         other_id = seeding.roadmap(session, env.tenant_a, "portal").id
         tags = [tag_a2, env.tag_a]
         organisations = [organisation_a2, env.organisation_a]
+        # Every field an item has, Welsh beside English.
+        every_field = {"title_cy": "Hwyrach"} | {
+            f"{field}_{language}": field.title() + ("" if language == "en" else " Cymraeg")
+            for field in ("description", "expected_outcome", "phase", "details")
+            for language in ("en", "cy")
+        }
         # Written out of their page's order, each placement's positions too.
         with seeding.roadmap_change_set(session, env.tenant_a, roadmap_id, "items", kind="save"):
             placed = [
                 (
-                    seeding.item(
+                    seeding.roadmap_item(
                         session,
                         env.tenant_a,
                         roadmap_id,
@@ -514,34 +520,28 @@ def test_a_roadmap_snapshot_holds_its_own_items_in_page_order_naming_links_by_ke
                         position,
                         tag_ids=tag_ids,
                         organisation_ids=organisation_ids,
+                        **fields,
                     ),
                     tag_ids,
                     organisation_ids,
                 )
-                for placement, position, tag_ids, organisation_ids in (
-                    ("not-doing", 1, [], []),
-                    ("later", 1, tags, organisations),
-                    ("now", 2, [], []),
-                    ("delivered-this-year", 3, [], [env.organisation_a]),
-                    ("now", 1, [tag_a2], []),
-                    ("next", 1, [], []),
-                    ("recently-delivered", 1, [], []),
+                for placement, position, tag_ids, organisation_ids, fields in (
+                    ("not-doing", 1, [], [], {}),
+                    ("later", 1, tags, organisations, every_field),
+                    ("now", 2, [], [], {}),
+                    ("delivered-this-year", 3, [], [env.organisation_a], {}),
+                    ("now", 1, [tag_a2], [], {}),
+                    ("next", 1, [], [], {}),
+                    ("recently-delivered", 1, [], [], {}),
                 )
             ]
-            # Every field an item has, Welsh beside English.
-            later = placed[1][0]
-            later.title_cy = "Hwyrach"
-            for field in ("description", "expected_outcome", "phase", "details"):
-                setattr(later, f"{field}_en", field.title())
-                setattr(later, f"{field}_cy", f"{field.title()} Cymraeg")
-            session.flush()
             # The page's order: each placement in turn, by position within it.
             page_order = (6, 4, 2, 5, 1, 3, 0)
             expected = [_item_entry(*placed[index]) for index in page_order]
         # Items linking the same entries on another roadmap of the tenant and on one of
         # another tenant's, which no snapshot of this roadmap may hold.
         with seeding.roadmap_change_set(session, env.tenant_a, other_id, "other", kind="save"):
-            other_item = seeding.item(
+            other_item = seeding.roadmap_item(
                 session,
                 env.tenant_a,
                 other_id,
@@ -551,7 +551,7 @@ def test_a_roadmap_snapshot_holds_its_own_items_in_page_order_naming_links_by_ke
                 organisation_ids=organisations,
             ).id
         with seeding.roadmap_change_set(session, env.tenant_b, env.roadmap_b, "b", kind="save"):
-            tenant_b_item = seeding.item(
+            tenant_b_item = seeding.roadmap_item(
                 session,
                 env.tenant_b,
                 env.roadmap_b,
@@ -622,7 +622,7 @@ def test_version_1_roadmap_snapshots_stay_as_stored_beside_version_2() -> None:
             with seeding.roadmap_change_set(
                 session, tenant_id, roadmap_id, "after", kind="save"
             ) as after:
-                seeding.item(session, tenant_id, roadmap_id, "now", 1)
+                seeding.roadmap_item(session, tenant_id, roadmap_id, "now", 1)
             session.commit()
 
         kept = _snapshot(database, before)

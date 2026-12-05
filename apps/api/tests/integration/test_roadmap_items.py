@@ -110,7 +110,7 @@ def items_env(
             with seeding.roadmap_change_set(
                 session, tenant, roadmap_id, f"items:{slug}", kind="save"
             ):
-                items[tenant, slug] = seeding.item(
+                items[tenant, slug] = seeding.roadmap_item(
                     session,
                     tenant,
                     roadmap_id,

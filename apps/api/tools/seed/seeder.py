@@ -1,13 +1,14 @@
-"""Deterministic seeder for access, lists, roadmaps and roadmap assignments.
+"""Deterministic seeder for access, lists, roadmaps, their items and roadmap assignments.
 
 Access (`STY-093`), lists (`STY-115`, with organisations and tags from `STY-130`), roadmaps
-(`STY-116`) and roadmap assignments (`STY-127`), each lists and roadmap change set storing
-its snapshot.
+(`STY-116`) with their items (`STY-136`) and roadmap assignments (`STY-127`), each lists
+and roadmap change set storing its snapshot.
 """
 
 import os
+from collections import Counter
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Final, Literal
 from uuid import UUID
@@ -22,6 +23,7 @@ from roadmaps_api.models import (
     PlatformAuditLog,
     Roadmap,
     RoadmapAssignment,
+    RoadmapItem,
     Role,
     Tenant,
 )
@@ -37,20 +39,26 @@ from tools.seed.factories import (
     ChangeSetRequest,
     FamilyInput,
     InvitationInput,
+    ItemOrganisationInput,
+    ItemTagInput,
     MembershipInput,
     OrganisationInput,
     PersonInput,
     RoadmapAssignmentInput,
     RoadmapInput,
+    RoadmapItemInput,
     TagInput,
     create_category,
     create_family,
     create_invitation,
+    create_item_organisation,
+    create_item_tag,
     create_membership,
     create_organisation,
     create_person_with_identity,
     create_roadmap,
     create_roadmap_assignment,
+    create_roadmap_item,
     create_shipped_roles,
     create_tag,
     create_tenant,
@@ -73,7 +81,14 @@ from tools.seed.personas import (
     NAMED_PERSONAS,
     TENANT_SPECS,
 )
-from tools.seed.roadmaps import TENANT_ROADMAPS, Bilingual, RoadmapSpec, TenantRoadmapsSpec
+from tools.seed.roadmaps import (
+    TENANT_ROADMAPS,
+    Bilingual,
+    RoadmapItemSpec,
+    RoadmapSave,
+    RoadmapSpec,
+    TenantRoadmapsSpec,
+)
 from tools.seed.welsh import create_faker, example_email, welsh_name_parts
 
 INVITATION_LIFETIME: Final = timedelta(days=7)
@@ -159,10 +174,12 @@ class _AuditEntry:
 
 @dataclass(frozen=True)
 class _TenantListIds:
-    """A tenant's seeded families and categories by English name."""
+    """A tenant's seeded lists: organisations by code, the others by English name."""
 
     families: dict[str, UUID]
     categories: dict[str, UUID]
+    organisations: dict[str, UUID]
+    tags: dict[str, UUID]
 
 
 @dataclass(frozen=True)
@@ -470,7 +487,7 @@ def _seed_tenant_lists(
     tenant = ctx.tenants[tenant_slug]
     spec = TENANT_LISTS[tenant_slug]
     created_at = ANCHOR_TIME + timedelta(hours=1, minutes=minute_offset)
-    ids = _TenantListIds(families={}, categories={})
+    ids = _TenantListIds(families={}, categories={}, organisations={}, tags={})
     with system_lists_change_set(
         ctx.session,
         tenant.id,
@@ -508,7 +525,7 @@ def _seed_tenant_lists(
                 ),
             ).id
         for index, organisation in enumerate(spec.organisations):
-            create_organisation(
+            ids.organisations[organisation.code] = create_organisation(
                 ctx.session,
                 OrganisationInput(
                     tenant_id=tenant.id,
@@ -523,9 +540,9 @@ def _seed_tenant_lists(
                         created_at + timedelta(seconds=index),
                     ),
                 ),
-            )
+            ).id
         for index, tag in enumerate(spec.tags):
-            create_tag(
+            ids.tags[tag.name_en] = create_tag(
                 ctx.session,
                 TagInput(
                     tenant_id=tenant.id,
@@ -536,19 +553,20 @@ def _seed_tenant_lists(
                         f"tag:{tenant.slug}:{index}", created_at + timedelta(seconds=index)
                     ),
                 ),
-            )
+            ).id
     return ids
+
+
+def _pair(value: Bilingual | None) -> tuple[str | None, str | None]:
+    return (None, None) if value is None else (value.en, value.cy)
 
 
 def _roadmap_input(
     tenant: Tenant, spec: RoadmapSpec, lists: _TenantListIds, *, roadmap_id: UUID, at: datetime
 ) -> RoadmapInput:
-    def pair(value: Bilingual | None) -> tuple[str | None, str | None]:
-        return (None, None) if value is None else (value.en, value.cy)
-
-    status_en, status_cy = pair(spec.status_label)
-    vision_en, vision_cy = pair(spec.vision)
-    service_en, service_cy = pair(spec.service_description)
+    status_en, status_cy = _pair(spec.status_label)
+    vision_en, vision_cy = _pair(spec.vision)
+    service_en, service_cy = _pair(spec.service_description)
     return RoadmapInput(
         tenant_id=tenant.id,
         roadmap_id=roadmap_id,
@@ -571,11 +589,95 @@ def _roadmap_input(
     )
 
 
+@dataclass
+class _SeededRoadmap:
+    """A seeded roadmap's row and its items' rows by key, which its saves add to."""
+
+    row: Roadmap
+    items: dict[str, RoadmapItem] = field(default_factory=dict)
+
+
+def _seed_roadmap_items(  # noqa: PLR0913 - the roadmap's tenant, lists and items to place
+    ctx: _SeedContext,
+    tenant: Tenant,
+    seeded: _SeededRoadmap,
+    items: tuple[RoadmapItemSpec, ...],
+    lists: _TenantListIds,
+    *,
+    at: datetime,
+) -> None:
+    """Adds each item after the roadmap's others in its placement, its links in written order.
+
+    Call inside a change set open on the roadmap; each id derives from the item's key.
+    """
+    roadmap = seeded.row
+    placed = Counter(row.placement for row in seeded.items.values())
+    for item in items:
+        placed[item.placement] += 1
+        key = f"{tenant.slug}:{roadmap.slug}:{item.key}"
+        description_en, description_cy = _pair(item.description)
+        outcome_en, outcome_cy = _pair(item.expected_outcome)
+        phase_en, phase_cy = _pair(item.phase)
+        details_en, details_cy = _pair(item.details)
+        row = create_roadmap_item(
+            ctx.session,
+            RoadmapItemInput(
+                tenant_id=tenant.id,
+                roadmap_id=roadmap.id,
+                placement=item.placement,
+                position=placed[item.placement],
+                title_en=item.title.en,
+                title_cy=item.title.cy,
+                description_en=description_en,
+                description_cy=description_cy,
+                expected_outcome_en=outcome_en,
+                expected_outcome_cy=outcome_cy,
+                phase_en=phase_en,
+                phase_cy=phase_cy,
+                details_en=details_en,
+                details_cy=details_cy,
+                created_at=at,
+                item_id=deterministic_uuidv7(f"roadmap-item:{key}", at),
+            ),
+        )
+        # Each link's id is 1 ms after the one before it, so reading links in id order gives
+        # the order written, which for some items is not alphabetical (`STY-136` S2).
+        for index, tag in enumerate(item.tags):
+            create_item_tag(
+                ctx.session,
+                ItemTagInput(
+                    tenant_id=tenant.id,
+                    roadmap_id=roadmap.id,
+                    item_id=row.id,
+                    tag_id=lists.tags[tag],
+                    created_at=at,
+                    item_tag_id=deterministic_uuidv7(
+                        f"item-tag:{key}:{tag}", at + timedelta(milliseconds=index)
+                    ),
+                ),
+            )
+        for index, code in enumerate(item.organisations):
+            create_item_organisation(
+                ctx.session,
+                ItemOrganisationInput(
+                    tenant_id=tenant.id,
+                    roadmap_id=roadmap.id,
+                    item_id=row.id,
+                    organisation_id=lists.organisations[code],
+                    created_at=at,
+                    item_organisation_id=deterministic_uuidv7(
+                        f"item-organisation:{key}:{code}", at + timedelta(milliseconds=index)
+                    ),
+                ),
+            )
+        seeded.items[item.key] = row
+
+
 def _seed_roadmap_assignments(
     ctx: _SeedContext,
     tenant: Tenant,
     spec: TenantRoadmapsSpec,
-    roadmaps: dict[str, Roadmap],
+    roadmaps: dict[str, _SeededRoadmap],
     *,
     at: datetime,
 ) -> None:
@@ -600,7 +702,7 @@ def _seed_roadmap_assignments(
                 ctx.session,
                 RoadmapAssignmentInput(
                     tenant_id=tenant.id,
-                    roadmap_id=roadmaps[assignment.slug].id,
+                    roadmap_id=roadmaps[assignment.slug].row.id,
                     person_id=ctx.named_people[assignment.persona_key].id,
                     created_at=assigned_at,
                     assignment_id=deterministic_uuidv7(
@@ -628,10 +730,42 @@ def _seed_roadmap_assignments(
             row.updated_at = ended_at
 
 
+def _seed_roadmap_save(  # noqa: PLR0913 - the saved roadmap, its tenant and lists
+    ctx: _SeedContext,
+    tenant: Tenant,
+    save: RoadmapSave,
+    saved: _SeededRoadmap,
+    lists: _TenantListIds,
+    *,
+    at: datetime,
+) -> None:
+    """A member's save of the roadmap's status, its items' changes and its added items."""
+    roadmap = saved.row
+    with person_roadmap_change_set(
+        ctx.session,
+        tenant.id,
+        ctx.named_people[save.persona_key].id,
+        roadmap.id,
+        ChangeSetRequest.seeded(ctx.seed, f"seed:{tenant.slug}:save:{save.slug}"),
+        kind="save",
+    ):
+        roadmap.status_label_en = save.status_label.en
+        roadmap.status_label_cy = save.status_label.cy
+        roadmap.last_updated = save.last_updated
+        roadmap.updated_at = at
+        for update in save.updated_items:
+            item = saved.items[update.key]
+            item.phase_en, item.phase_cy = update.phase.en, update.phase.cy
+            item.expected_outcome_en = update.expected_outcome.en
+            item.expected_outcome_cy = update.expected_outcome.cy
+            item.updated_at = at
+        _seed_roadmap_items(ctx, tenant, saved, save.added_items, lists, at=at)
+
+
 def _seed_tenant_roadmaps(
     ctx: _SeedContext, tenant_slug: str, lists: _TenantListIds, *, minute_offset: int
 ) -> None:
-    """Each roadmap imported in a `'system'` change set of its own, then members' changes.
+    """Each roadmap and its items imported in a `'system'` change set, then members' changes.
 
     The tenant's admin assigns the leads before a Product Lead's save and an Admin's
     retirement, which go through the person-scoped routines, so their change sets name
@@ -640,7 +774,7 @@ def _seed_tenant_roadmaps(
     tenant = ctx.tenants[tenant_slug]
     spec = TENANT_ROADMAPS[tenant_slug]
     created_at = ANCHOR_TIME + timedelta(hours=4, minutes=minute_offset)
-    roadmaps: dict[str, Roadmap] = {}
+    roadmaps: dict[str, _SeededRoadmap] = {}
     for index, roadmap in enumerate(spec.roadmaps):
         at = created_at + timedelta(seconds=index)
         roadmap_id = deterministic_uuidv7(f"roadmap:{tenant.slug}:{roadmap.slug}", at)
@@ -654,28 +788,18 @@ def _seed_tenant_roadmaps(
                 note=f"Seed {tenant.slug} roadmap {roadmap.slug}",
             ),
         ):
-            roadmaps[roadmap.slug] = create_roadmap(
+            row = create_roadmap(
                 ctx.session, _roadmap_input(tenant, roadmap, lists, roadmap_id=roadmap_id, at=at)
             )
+            seeded = roadmaps[roadmap.slug] = _SeededRoadmap(row=row)
+            _seed_roadmap_items(ctx, tenant, seeded, roadmap.items, lists, at=at)
 
     _seed_roadmap_assignments(ctx, tenant, spec, roadmaps, at=created_at + timedelta(minutes=30))
     changed_at = created_at + timedelta(hours=1)
     for save in spec.saves:
-        saved = roadmaps[save.slug]
-        with person_roadmap_change_set(
-            ctx.session,
-            tenant.id,
-            ctx.named_people[save.persona_key].id,
-            saved.id,
-            ChangeSetRequest.seeded(ctx.seed, f"seed:{tenant.slug}:save:{save.slug}"),
-            kind="save",
-        ):
-            saved.status_label_en = save.status_label.en
-            saved.status_label_cy = save.status_label.cy
-            saved.last_updated = save.last_updated
-            saved.updated_at = changed_at
+        _seed_roadmap_save(ctx, tenant, save, roadmaps[save.slug], lists, at=changed_at)
 
-    retired = roadmaps[spec.retired_slug]
+    retired = roadmaps[spec.retired_slug].row
     with person_roadmap_change_set(
         ctx.session,
         tenant.id,

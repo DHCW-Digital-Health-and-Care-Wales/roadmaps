@@ -25,6 +25,7 @@ from roadmaps_api.services.auth import validate_return_path
         "/foo\x90bar",
         "/foo\u202ebar",
         "/foo\u200bbar",
+        "/foo\ud800bar",
         "javascript:alert(1)",
         "/" + "a" * 512,
     ],

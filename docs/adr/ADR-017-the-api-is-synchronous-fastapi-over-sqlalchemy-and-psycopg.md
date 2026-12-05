@@ -421,11 +421,11 @@ rest of each stands.
   PostgreSQL's catalog. The 35 pre-existing non-list columns were exempt, on a legacy
   allow-list, until
   [CHO-076](../backlog/_archive/chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)
-  bounded them (_CHO-076 amendments_). The test reads only `text`, `varchar` of no length and text arrays (refusing any text
-  array). Every other variable-length type passes it (`jsonb`, `json` and `bytea` among
-  them), and the existing `jsonb` columns carry no size bound in the database. A story
-  adding such a column bounds it itself, at the wire and in the database, which no check
-  enforces.
+  bounded them (_CHO-076 amendments_). The test reads only `text`, `varchar` of no length
+  and text arrays (refusing any text array). Every other variable-length type passes it
+  (`jsonb`, `json` and `bytea` among them), and the existing `jsonb` columns carry no size
+  bound in the database. A story adding such a column bounds it itself, at the wire and in
+  the database, which no check enforces.
 - **A tenant-wide scope's `request_hash` binds its operation and path entity**
   (_STY-128 amendments_; `STY-132` D3, Q5A-a): a change set opened under the route's own
   `Idempotency-Key` in a scope that shares one tenant-wide slot (`scope_id IS NULL`:

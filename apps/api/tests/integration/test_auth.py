@@ -634,7 +634,7 @@ def test_identity_claims_past_their_columns_refuse_or_drop_the_name_without_500(
     app = auth_env.make_app()
     long_name, long_email = "n" * 257, f"{'e' * 308}@dhcw.example"
 
-    def sign_in_with(claim: str, value: str) -> _SignInResult:
+    def sign_in_with(client: TestClient, claim: str, value: str) -> _SignInResult:
         httpx2.post(
             f"{auth_env.mock_oidc_base_url}/_test/fault",
             json={"claimOverrides": {claim: value}},
@@ -642,8 +642,8 @@ def test_identity_claims_past_their_columns_refuse_or_drop_the_name_without_500(
         return _drive_mock_sign_in(client, "dhcw_admin_primary")
 
     with TestClient(app) as client:
-        named = sign_in_with("name", long_name)
-        refused = sign_in_with("email", long_email)
+        named = sign_in_with(client, "name", long_name)
+        refused = sign_in_with(client, "email", long_email)
 
     assert named.callback.headers["location"] == f"{TEST_EDITOR_ORIGIN}/#/auth/callback"
     assert named.session_token is not None

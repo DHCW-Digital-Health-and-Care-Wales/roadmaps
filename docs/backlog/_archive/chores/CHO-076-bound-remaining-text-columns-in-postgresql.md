@@ -82,7 +82,9 @@ Why a standing guard (`STY-130` D5) rather than one-off review: every schema sto
 - **Storable claims too** (agent, review round 1): a claim holding a NUL or an unpaired
   surrogate, which no `text` column can hold, also answered `500`. Such a `sub` or `email`
   is now refused with the same reasons, and such a `name` dropped, by the rule request
-  text already follows (`is_storable`, moved from `wire.py` to `text.py`).
+  text already follows (`is_storable`, moved from `wire.py` to `text.py`). The security
+  final pass found sign-in's `returnPath` short of the same rule, so `validate_return_path`
+  now refuses an unstorable path too.
 - **Models' bounds held to the database's** (agent, S1): Alembic's drift check compares no
   CHECK constraints (DEF-045), so the new
   `test_the_models_bound_text_lengths_as_the_migrations_do` (`test_migrations.py`) compares
@@ -139,6 +141,8 @@ Why a standing guard (`STY-130` D5) rather than one-off review: every schema sto
   `name`, or one past 256, as no name, so the person's stored display name stays. A path
   that creates a person at sign-in (invitation redemption) gets `display_name = None` for
   such a name and must supply its own, since `people.display_name` is `NOT NULL`.
+- A path that stores a case-folded email (invitation redemption) re-checks the 320 bound
+  after folding, which can lengthen it (`ß` folds to `ss`), or stores the claim as sent.
 
 ### Scenario evidence
 

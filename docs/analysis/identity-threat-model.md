@@ -336,7 +336,7 @@ sequenceDiagram
   A->>P: Definer atomically consumes sign_in_transactions matching state, tx cookie, and callback issuer
   A->>I: Back-channel POST token endpoint (code, code_verifier, client auth)
   I-->>A: ID token (RS256)
-  A->>A: Validate RS256 via cached JWKS, iss, aud, exp/iat (<=60s), nonce, azp, hd & email_verified (or Entra tid/non-guest), sub <= 255 & email <= 320 code points, storable (a name that is not is dropped)
+  A->>A: Validate RS256 via cached JWKS, iss, aud, exp/iat (<=60s), nonce, azp, hd & email_verified (or Entra tid/non-guest), sub <= 255 & email <= 320 code points, storable (a name past 256 or not storable is dropped)
   A->>P: Definer looks up identity by exact (issuer, subject), checks person enabled and no Entra lock-out on Google
   alt Identity found and permitted
     A->>P: Definer creates 256-bit session (SHA-256 hash stored, 60m idle / 10h abs) and refreshes display name, email, last_sign_in

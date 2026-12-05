@@ -28,7 +28,11 @@
   2026-12-05: three-way saves merge against per-field, order and removal bases carried in
   the scratch with `base_revision` kept as metadata, needing no stored per-placement order
   version; by STY-130 and STY-132, 2026-12-05: `schema_version = 2` `'lists'` snapshots of
-  all four lists, and a convergent no-op `PATCH` keeping no change set)
+  all four lists, and a convergent no-op `PATCH` keeping no change set; by STY-135 to
+  STY-138, 2026-12-05: item `details_en`/`details_cy` use canonical hyphen-per-level text
+  rather than two-space indents, `roadmap_items` drops the legacy 8-character `public_id`
+  column, and bilingual item details are independent per-language outlines with
+  whole-outline fallback across editor and public site)
 
 ## Context
 
@@ -584,6 +588,38 @@ they hold; the rest stands.
   (`apps/api/tests/integration/test_family_writes.py`,
   `test_a_change_already_made_answers_the_family_and_keeps_no_change_set`;
   `ADR-017` _STY-130 and STY-132 amendments_).
+
+### STY-135 to STY-138 amendments
+
+From the owner's grilling of `STY-135`–`STY-139` (2026-12-05, rounds 1–2, after consulting
+Opus). Where these bullets refine _Model the domain, not the spreadsheet_, _Identity of
+rows_ and Option 10 above, they hold; the rest stands.
+
+- **Item details use canonical hyphen-per-level text** (_Model the domain, not the
+  spreadsheet_, Option 10): `roadmap_items.details_en` and `details_cy` store the editor's
+  canonical `detailsValue` format (level 0 has no prefix; level 1 starts with `- `; level 2
+  starts with `-- `; the first line is level 0; a `-- ` line follows only `- ` or `-- `;
+  lines are separated by `\n` with no blank lines, carriage returns, control characters or
+  leading/trailing spaces), rather than two-space indentation (` -`). PostgreSQL enforces
+  the structure with a format `CHECK` alongside a separate `char_length <= 8000` `CHECK`
+  (satisfying `STY-130`'s unbounded-`text` guard), and internal whitespace collapsing stays
+  in API canonicalisation.
+- **No `public_id` column on `roadmap_items` and global item PK** (_Identity of rows_):
+  the original exit condition ("until no reader outside the database uses it") is met —
+  `apps/public-site/` reads no item ID and no URL carries one. "Public addresses outlive
+  the move" covers a roadmap's short name/slug only, and refining _Identity of rows_'s
+  earlier "unique per tenant" phrasing, `roadmap_items.id` is a global UUIDv7 primary key
+  unique across tenants (like `roadmaps.id` after migration `0007`), serving as the single
+  item identity across PostgreSQL, the API, the editor and any future public-site feature.
+  Sheets's 8-character `Item ID` stays inside the temporary Sheets adapter until `EPC-028`
+  removes it.
+- **Independent per-language details outlines** (_Model the domain, not the spreadsheet_,
+  Option 10): `details_en` and `details_cy` are independent outlines (never zipped
+  line-by-line across languages), with whole-outline fallback to English in Welsh UI,
+  matching every other bilingual field (`description`, `expectedOutcome`, `vision`,
+  `serviceDescription`). When `apps/public-site/` switches to the public read API
+  (`EPC-028`), its `DetailLine` contract and `DetailList` switch to the same per-language
+  outline model.
 
 ## Consequences
 

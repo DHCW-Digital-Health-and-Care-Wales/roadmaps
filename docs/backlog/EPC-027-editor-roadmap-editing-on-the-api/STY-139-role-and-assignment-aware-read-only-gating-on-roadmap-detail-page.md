@@ -1,30 +1,96 @@
 # STY-139: Role- and assignment-aware read-only gating on the roadmap detail page
 
-- **Status**: Placeholder — Sheets-mode parity split agreed with owner (2026-12-05);
-  promoted to `Needs grilling` once `STY-138` lands
-- **Type**: Feature
-- **Area**: Domain + Features/UI + E2E
+- **Status**: Proposed — grilled with owner (2026-12-05, rounds 1–2, with Opus); awaits
+  `STY-138`
+- **Type**: Feature + Copy
+- **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
 - **Depends on**: [STY-138](STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md) (hard)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-019 §What members and assigned leads may do
-- **Suggested model**: Sonnet — threads `canEdit`/`canPublish` capability hints through `RoadmapDetailPage` and adds Viewer/unassigned Product Lead E2E
+- **Suggested model**: Sonnet — adds required `canEdit`/`canPublish` booleans on `Roadmap`, wires clean read-only states on `RoadmapDetailPage` with no interim flags, and adds multi-role E2E
 
 ## Summary
 
-Makes the roadmap detail page role- and assignment-aware in API mode using `STY-137`'s `canEdit` and `canPublish` capability hints (while Sheets mode keeps every control visible as before). Viewers and Product Leads not assigned to a roadmap see a clean read-only view without Edit, Add an item, Quick add, Move, Reorder, Remove or Publish/Unpublish buttons, and while editing endpoints (`STY-149`) have not yet landed, keeps unbacked edit controls appropriately gated so users cannot queue edits they cannot save.
+Makes the roadmap detail page role- and assignment-aware using required `canEdit` and `canPublish` booleans on `Roadmap` (supplied by the API in API mode and `true` in Sheets mode, with zero temporary interim gating flags). Viewers and unassigned Product Leads see a clean read-only detail page — standalone Refresh button, read-only empty states, quiet `"No items"` under empty placements, a quiet read-only permission note, and zero Edit, Add, Quick add, Move, Reorder, Remove or Publish/Unpublish buttons — while Admins and assigned Product Leads see both edit and publish controls.
 
-## Why this is a placeholder
+## Scope
 
-Split from `STY-138` (owner, 2026-12-05) so UI capability gating and multi-role E2E stay focused and easy to review. Exact gating of edit controls before `STY-149` and any read-only notice copy will be grilled before implementation.
+Domain `Roadmap` type (`canEdit: boolean`, `canPublish: boolean`), Sheets/API/in-memory repositories setting both fields, `RoadmapDetailPage` and its subcomponents (`RoadmapHeader`, `RoadmapMoreMenu`, `NotPublishedNotice`, `EditableProductDetails`, `RoadmapItems`, `EditableItem`, `CompactItemRow`), bilingual copy (`en.ts`, `cy.ts` via the `copywriter` skill), component tests, `FakeApi` / API E2E, full-stack Playwright multi-role E2E, and before/after screenshots (`screenshots.md`). No backend changes (`STY-137`) and no write-mutation wiring (`STY-142`, `STY-149`).
 
-## Rough shape of the work
+## Acceptance criteria
 
-_Not acceptance criteria._
+### S1: Required `canEdit` and `canPublish` capability fields on `Roadmap` with zero interim flags (R1 Q8a, R2 Q3a)
 
-- Thread optional API capability flags (`canEdit`, `canPublish`, defaulting to `true` in Sheets mode) from `ApiRoadmapRepository` through `Roadmap` (or a thin capability helper) into `RoadmapDetailPage`, `RoadmapHeader`, `RoadmapItems`, `RoadmapItemCard`, `CompactItemRow` and `EditableProductDetails`.
-- Hide edit/add/quick-add/move/reorder/remove controls when `!canEdit` (and until `STY-149` lands in API mode so users cannot build unpublishable pending edits during `STY-142`), and hide Publish/Unpublish when `!canPublish`.
-- Add component tests and full-stack Playwright E2E proving Viewer (`Huw Thomas`) and unassigned Product Lead see a clean read-only detail page, while an Admin and assigned Product Lead see publish controls.
+**Given** a `Roadmap` returned by any `RoadmapRepository`
+**When** `listRoadmaps()` or `addRoadmap()` returns a roadmap
+**Then**:
+
+- `Roadmap` (`apps/editor/src/domain/roadmap/roadmap.ts`) carries required `canEdit: boolean` and `canPublish: boolean` fields (no optional fallbacks or `mode === "sheets"` checks in UI components)
+- `GoogleSheetsRoadmapRepository` and `createInMemoryRoadmapRepository` set `canEdit: true, canPublish: true` (overridable in test helpers); `ApiRoadmapRepository.toRoadmap` maps `roadmap.canEdit` and `roadmap.canPublish` directly from `RoadmapResponse`
+- `RoadmapDetailPage` reads `roadmap.canEdit` and `roadmap.canPublish` directly with **no** temporary pre-`STY-142` or pre-`STY-149` gating flags (reversing `STY-139` D1, since there are no live API users before MVP and clicking an unwired write already surfaces the translated `"This can't be changed here yet."` message)
+
+### S2: Clean read-only controls, header and empty states when `!canEdit` and/or `!canPublish` (R1 Q9a)
+
+**Given** a user viewing a roadmap on `RoadmapDetailPage`
+**When** `roadmap.canEdit` is `false` and/or `roadmap.canPublish` is `false`
+**Then**:
+
+- When `!canEdit`:
+  - `RoadmapHeader` hides `AddItemButton`, and `RoadmapMoreMenu` omits `"Edit product details"`
+  - `EditableProductDetails` omits `EditControls` (`ProductDetails` receives no `actions`, while the disclosure itself remains readable)
+  - `RoadmapItems` omits `QuickAdd` in every placement, omits `ItemDialog`/`RemovalDialog` triggers, and on an empty roadmap (`0 items`) omits `AddItemButton` and replaces the `"Add what the product is doing now, next and later."` prompt with read-only bilingual copy (e.g. `"This roadmap doesn't have any items yet."`, reviewed via `copywriter`)
+  - For any placement with `0 items` on a populated roadmap when `!canEdit`, all six placement headings remain rendered (so `JumpToMenu` and `PlacementLinks` targets stay valid and consistent) with quiet muted `"No items"` (`roadmaps.items.noneInPlacement`) in place of an empty `<ul>`
+  - `EditableItem` renders `RoadmapItemCard` with no `actions`, and `CompactItemRow` with optional `actions`/`drop` omitted (rendering no empty action or drop wrapper containers while keeping chevron expand/collapse and `ItemFields` working)
+- When `!canPublish`:
+  - `RoadmapMoreMenu` omits `"Publish roadmap"` / `"Unpublish roadmap"`
+  - On an unpublished roadmap (`!roadmap.published`), `NotPublishedNotice` still renders (`"Not published"` / `"The public site doesn't show this roadmap."`) **without** `PublishRoadmapButton`
+- When **both** `!canEdit` and `!canPublish` (only Refresh would remain in More):
+  - `RoadmapHeader` renders the existing standalone `RefreshButton` (icon-only below `640px` (`sm:`), matching `RoadmapsPage`) instead of a 1-item `"More"` dropdown
+- When `canEdit` and `canPublish` are both `true` (Sheets mode, API Admin, API assigned Product Lead): every control renders and behaves identically to today
+
+### S3: Quiet read-only permission note when `roadmap.canEdit === false` (R1 Q10a)
+
+**Given** a user viewing a roadmap where `roadmap.canEdit === false` (Viewer or unassigned Product Lead)
+**When** `RoadmapHeader` renders
+**Then**:
+
+- A quiet muted line renders under the roadmap's facts block explaining in English and Welsh that only Admins and assigned product leads can edit this roadmap (using the glossary's **Admin** and **Product Lead** terms, reviewed via the `copywriter` skill, mirroring `STY-133`'s quiet note on `/families`)
+- The note does not render when `roadmap.canEdit === true` (and hides visually with the details block when the header sticks, via `LEFT_OUT`)
+
+### S4: Multi-role component tests, full-stack Playwright E2E and screenshots
+
+**Given** the API-mode editor build running against the real API + PostgreSQL
+**When** component, API E2E, full-stack E2E and Sheets regression tests run
+**Then**:
+
+- Component tests cover all capability combinations (`canEdit`/`canPublish` true/false, standalone `RefreshButton`, read-only empty roadmap, empty placement `"No items"` with `JumpToMenu`, unpublished notice without Publish button, read-only `CompactItemRow` expand/collapse, and English + Welsh read-only permission note)
+- Full-stack Playwright E2E verifies:
+  - Viewer (`Huw Thomas`) on `nhs-wales-app` (all six placements populated), `welsh-nursing-care-record` (partially populated, with empty placements) and `national-data-resource` (unpublished, empty): sees standalone Refresh button, read-only note, `"No items"` under empty placements on `welsh-nursing-care-record`, `"Not published"` notice without Publish button and read-only empty-roadmap copy without Add button on `national-data-resource`, and zero Edit/Add/Quick-add/Move/Remove/Publish controls across all three
+  - Unassigned Product Lead (`Lowri Williams`) on `welsh-nursing-care-record`: sees the clean read-only detail page, `"No items"` under empty placements and the read-only note
+  - Admin (`Rhiannon Davies`) on `choose-pharmacy` and assigned Product Lead (`Lowri Williams`) on `nhs-wales-app` / `choose-pharmacy`: see Add an item, More (with Edit product details and Publish/Unpublish), card Edit/Move/Remove and Quick add controls, and no read-only note
+- Before/after screenshots are captured in light and dark themes at desktop (`1280px`) and phone (`375px`), plus Welsh width checks across breakpoints (`validation.md` Visible UI row) and axe accessibility checks on the read-only detail page; Sheets-mode E2E stays green with zero regressions
+
+## Tests
+
+- Component tests in `roadmap-detail-page.test.tsx` / `roadmap-detail-page-items.test.tsx` (and `roadmap-header.test.tsx` / `compact-item-row.test.tsx`) for `canEdit`/`canPublish` combinations, standalone Refresh button, read-only empty states, `JumpToMenu` targets and Welsh read-only copy.
+- Full-stack Playwright E2E spec covering Viewer, unassigned Product Lead, assigned Product Lead and Admin on seeded DHCW roadmaps + axe check + Welsh breakpoint check + Sheets regression.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-05, parity planning after consulting Opus): keep API-mode roadmap/item edit controls gated off until `STY-149` wires `publishRoadmapChanges` so users cannot build pending edits that fail with `not-implemented` when publishing in `STY-142`.
+- **D1** (owner, 2026-12-05, parity planning after consulting Opus — **reversed by D2**): keep API-mode roadmap/item edit controls gated off until `STY-149` wires `publishRoadmapChanges` so users cannot build pending edits that fail with `not-implemented` when publishing in `STY-142`.
+- **D2** (owner, 2026-12-05, grilling R1 Q8a & R2 Q3a, with Opus): reverse D1 and drop **all** temporary interim gating flags (both edit and publish) — there are no live API users before MVP, so throwaway flags are wasted effort. Add required `canEdit: boolean` and `canPublish: boolean` to `Roadmap` (supplied by each repository, `true` in Sheets mode) and wire `RoadmapDetailPage` directly to them.
+- **D3** (owner, 2026-12-05, grilling R1 Q9a & Q10a, with Opus): when `!canEdit && !canPublish`, render standalone `RefreshButton` instead of a 1-item More dropdown; keep all six placement headings with quiet `"No items"` (`roadmaps.items.noneInPlacement`) for empty placements; show read-only empty-roadmap copy without Add button; keep `NotPublishedNotice` without Publish button; omit empty `CompactItemRow` action/drop wrappers; and show a quiet muted read-only permission note when `roadmap.canEdit === false` (reviewed with `copywriter`).
+
+## Starting point
+
+- Audited at `37bbd72e`:
+  - Only 7 files in `apps/editor/src/` construct a `Roadmap` literal (`test-roadmap.ts`, `new-roadmap.ts`, `roadmap-index-parser.ts`, `api-roadmap-repository.ts`, `list-match.test.ts`, `roadmap-index-parser.test.ts`, `api-roadmap-repository.test.ts`), making required `canEdit`/`canPublish` fields a compact change.
+  - `apps/editor/src/features/roadmaps/components/refresh-button.tsx` already provides the standalone `RefreshButton` used by `RoadmapsPage`; `apps/editor/src/i18n/locales/en.ts:583` already defines `roadmaps.items.noneInPlacement` (`"No items"`); `en.ts:1197` already defines `not-implemented` (`"This can't be changed here yet."`).
+  - `NotPublishedNotice` (`not-published-notice.tsx`) currently requires `action: ReactNode`; make `action` optional so `!canPublish` renders the notice cleanly with no button.
+  - `apps/editor/tests/e2e/full-stack/fixtures/test.ts:23-29` currently defines Viewer and Product Lead personas only; add the seeded DHCW Admin (`Rhiannon Davies`, from `apps/api/tools/seed/personas.py`) to the fixture for S4's Admin E2E.
+
+## Out of scope
+
+- Wiring `setRoadmapPublished` (`POST /publish`, `POST /unpublish`) in the editor ([STY-142](STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md)).
+- Wiring `publishRoadmapChanges` and editing/conflict review ([STY-149](STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md), [STY-150](STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)).
+- Mid-session role-drop handling for open edit forms (covered naturally once editing writes go live in `STY-149`).

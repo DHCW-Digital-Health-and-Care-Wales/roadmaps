@@ -46,7 +46,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
   `EPC-024` (`STY-104`) and all of `EPC-025` (`STY-094`, `STY-110`–`STY-114`).
 - **Pending edits with publish**: `setRoadmapPublished` with pending `changes` stays on
   `not-implemented` until the editing slice (`STY-148`, `STY-150`) lands atomic
-  save-and-publish; `STY-139` keeps API-mode edit controls gated off in the meantime.
+  save-and-publish (no live API users before MVP, so `STY-139` carries no interim edit gate).
 - **Follow-up cleanup**: [CHO-074](../chores/CHO-074-drop-interim-roadmaps-published-column.md)
   drops the frozen `roadmaps.published` column in a later release once `STY-140` has shipped.
 

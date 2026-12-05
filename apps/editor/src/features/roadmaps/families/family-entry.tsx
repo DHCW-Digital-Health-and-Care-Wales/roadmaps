@@ -11,25 +11,25 @@ import { NotPublishedBadge } from "../components/not-published-badge"
 import { RoadmapSwatch } from "../components/roadmap-swatch"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
 
+/** A family's Change button. */
+interface FamilyChange {
+  /** Its id, so focus can return to it. */
+  id: string
+  /** While another family write is under way. */
+  disabled: boolean
+  onClick: () => void
+}
+
 export interface FamilyEntryProps {
   family: Family
   /** Its roadmaps, in list order. */
   roadmaps: readonly Roadmap[]
-  /** The id of its Change button, so focus can return to it. */
-  changeId: string
-  /** While another family write is under way. */
-  disabled: boolean
-  onChange: () => void
+  /** `null` for a member who may not change it (STY-133 S2). */
+  change: FamilyChange | null
 }
 
 /** A family as listed (S1): its colour, names and roadmaps, and Change. */
-export function FamilyEntry({
-  family,
-  roadmaps,
-  changeId,
-  disabled,
-  onChange,
-}: FamilyEntryProps) {
+export function FamilyEntry({ family, roadmaps, change }: FamilyEntryProps) {
   const { t } = useTranslation()
   const links = useWorkspaceLinks()
   return (
@@ -57,16 +57,18 @@ export function FamilyEntry({
               {family.colour}
             </p>
           </div>
-          <Button
-            id={changeId}
-            variant="secondary"
-            size="sm"
-            disabled={disabled}
-            onClick={onChange}
-          >
-            {t("roadmaps.families.change")}{" "}
-            <span className="sr-only">{family.name.en}</span>
-          </Button>
+          {change && (
+            <Button
+              id={change.id}
+              variant="secondary"
+              size="sm"
+              disabled={change.disabled}
+              onClick={change.onClick}
+            >
+              {t("roadmaps.families.change")}{" "}
+              <span className="sr-only">{family.name.en}</span>
+            </Button>
+          )}
         </div>
         {roadmaps.length > 0 ? (
           <ul className="flex flex-col gap-1.5">

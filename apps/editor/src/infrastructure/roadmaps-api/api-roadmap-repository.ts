@@ -1,6 +1,7 @@
 import {
   zCategoriesResponse,
   zFamiliesResponse,
+  zOrganisationsResponse,
   zRoadmapResponse,
   zRoadmapsResponse,
   type CreateRoadmapRequest,
@@ -14,6 +15,7 @@ import type { FamilyEdit, FamilyInput } from "@/domain/roadmap/family-changes"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Category } from "@/domain/roadmap/category"
 import type { Family } from "@/domain/roadmap/family"
+import type { Organisation } from "@/domain/roadmap/organisation"
 import {
   checkNewRoadmapInput,
   settleLostNewRoadmap,
@@ -138,10 +140,10 @@ interface ApiRoadmapRepositoryOptions {
 
 /**
  * The roadmap repository in API mode, bound to one tenant (STY-117 D1). It lists the
- * tenant's roadmaps, families and categories, and adds a roadmap (STY-129); every other
- * call is still a stub (STY-107 D1), rejecting with `not-implemented`, so each screen
- * shows its calm "not available yet" panel until EPC-026 and EPC-027 serve it from the
- * API.
+ * tenant's roadmaps, families and categories, adds a roadmap (STY-129) and lists the
+ * tenant's organisations (STY-133); every other call is still a stub (STY-107 D1),
+ * rejecting with `not-implemented`, so each screen shows its calm "not available yet"
+ * panel until EPC-026 and EPC-027 serve it from the API.
  */
 export class ApiRoadmapRepository implements RoadmapRepository {
   readonly #http: ApiHttpClient
@@ -196,8 +198,22 @@ export class ApiRoadmapRepository implements RoadmapRepository {
     }))
   }
 
-  listOrganisations(options?: RepositoryReadOptions) {
-    return notImplemented("listOrganisations", options)
+  /** The tenant's organisations that are not retired, in the API's order (STY-133). */
+  async listOrganisations({ signal }: RepositoryReadOptions = {}) {
+    const { organisations } = await this.#http.get(
+      `${this.#tenantPath}/organisations`,
+      zOrganisationsResponse,
+      { signal },
+    )
+    return organisations.map(
+      ({ id, code, shortName, name, national }): Organisation => ({
+        id,
+        code,
+        shortName,
+        name: toLocalisedText(name),
+        national,
+      }),
+    )
   }
 
   listRoadmapItems(_roadmapId: string, options?: RepositoryReadOptions) {

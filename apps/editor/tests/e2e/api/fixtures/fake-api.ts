@@ -6,6 +6,7 @@ import {
   zExtendSessionResponse,
   zFamiliesResponse,
   zMeResponse,
+  zOrganisationsResponse,
   zRoadmapResponse,
   zRoadmapsResponse,
   zSignInStartRequest,
@@ -16,6 +17,7 @@ import {
   type FamiliesResponse,
   type MeResponse,
   type OidcProviderId,
+  type OrganisationsResponse,
   type RoadmapResponse,
 } from "@roadmaps/api-types"
 import type { BrowserContext, Request, Route } from "@playwright/test"
@@ -118,6 +120,57 @@ const DHCW_CATEGORIES: CategoriesResponse["categories"] = [
   PUBLIC_HEALTH,
 ]
 
+/**
+ * Some of DHCW's organisations, as the API lists them: All Wales first, then by English
+ * name (STY-131), as the seed's NHS Wales bodies (`apps/api/tools/seed/lists.py`).
+ */
+const DHCW_ORGANISATIONS: OrganisationsResponse["organisations"] = [
+  {
+    id: "c0ffee00-0000-4000-8000-000000000031",
+    code: "National",
+    shortName: "All Wales",
+    name: { en: "All Wales", cy: "Cymru gyfan" },
+    national: true,
+  },
+  {
+    id: "c0ffee00-0000-4000-8000-000000000032",
+    code: "BCUHB",
+    shortName: "Betsi Cadwaladr",
+    name: {
+      en: "Betsi Cadwaladr University Health Board",
+      cy: "Bwrdd Iechyd Prifysgol Betsi Cadwaladr",
+    },
+    national: false,
+  },
+  {
+    id: "c0ffee00-0000-4000-8000-000000000033",
+    code: "CAVUHB",
+    shortName: "Cardiff and Vale",
+    name: {
+      en: "Cardiff and Vale University Health Board",
+      cy: "Bwrdd Iechyd Prifysgol Caerdydd a’r Fro",
+    },
+    national: false,
+  },
+  {
+    id: "c0ffee00-0000-4000-8000-000000000034",
+    code: "DHCW",
+    shortName: "Digital Health and Care Wales",
+    name: {
+      en: "Digital Health and Care Wales",
+      cy: "Iechyd a Gofal Digidol Cymru",
+    },
+    national: false,
+  },
+  {
+    id: "c0ffee00-0000-4000-8000-000000000035",
+    code: "PHW",
+    shortName: "Public Health Wales",
+    name: { en: "Public Health Wales", cy: "Iechyd Cyhoeddus Cymru" },
+    national: false,
+  },
+]
+
 /** A roadmap as the API lists it, with nothing optional unless `roadmap` gives it. */
 function listed(
   roadmap: Pick<RoadmapResponse, "id" | "slug" | "title"> &
@@ -212,9 +265,10 @@ export class FakeApi {
   readonly roadmaps = new Map<string, readonly RoadmapResponse[]>([
     ["dhcw", DHCW_ROADMAPS],
   ])
-  /** Each tenant's families and categories, by slug, as the API lists them. */
+  /** Each tenant's families, categories and organisations, by slug, as the API lists them. */
   readonly families = new Map([["dhcw", DHCW_FAMILIES]])
   readonly categories = new Map([["dhcw", DHCW_CATEGORIES]])
+  readonly organisations = new Map([["dhcw", DHCW_ORGANISATIONS]])
   /** The `returnPath` each sign-in started with, in order. */
   readonly returnPaths: string[] = []
   readonly violations: string[] = []
@@ -297,7 +351,7 @@ export class FakeApi {
         })
       default: {
         const tenantCall =
-          /^(GET|POST) \/tenants\/([^/]+)\/(roadmaps|families|categories)$/.exec(
+          /^(GET|POST) \/tenants\/([^/]+)\/(roadmaps|families|categories|organisations)$/.exec(
             call,
           )
         const [, method, slug, list] = tenantCall ?? []
@@ -316,6 +370,13 @@ export class FakeApi {
           return this.listOf(route, tenantSlug, () =>
             zCategoriesResponse.parse({
               categories: this.categories.get(tenantSlug) ?? [],
+            }),
+          )
+        }
+        if (method === "GET" && list === "organisations") {
+          return this.listOf(route, tenantSlug, () =>
+            zOrganisationsResponse.parse({
+              organisations: this.organisations.get(tenantSlug) ?? [],
             }),
           )
         }
@@ -351,7 +412,7 @@ export class FakeApi {
   }
 
   /**
-   * One of a tenant's lists (STY-128), to any member, as a signed-in GET, which asserts
+   * One of a tenant's lists (STY-128, STY-131), to any member, as a signed-in GET, which asserts
    * no person.
    */
   private async listOf(

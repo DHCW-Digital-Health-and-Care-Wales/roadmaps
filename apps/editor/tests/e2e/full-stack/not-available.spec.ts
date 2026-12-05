@@ -4,7 +4,6 @@ import { LOWRI, expect, signInAs, test } from "./fixtures/test"
 // session. A story that moves one onto the API replaces its row with its journey.
 
 const PAGES = [
-  { name: "the product families page", path: "./#/dhcw/families" },
   // Listed by the API, its items not yet (STY-117 D3).
   {
     name: "a roadmap's items",

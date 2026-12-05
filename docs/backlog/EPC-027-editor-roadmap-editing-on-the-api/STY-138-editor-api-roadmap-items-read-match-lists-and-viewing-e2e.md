@@ -1,11 +1,11 @@
 # STY-138: Editor API-mode roadmap items read, independent bilingual details, matchRoadmapToLists and item-viewing E2E
 
 - **Status**: Proposed — grilled with owner (2026-12-05, rounds 1–2, with Opus); awaits
-  `STY-137` and `STY-133`
+  `STY-137` (`STY-133` done)
 - **Type**: Feature + Refactor
 - **Area**: Domain + Infrastructure + Features/UI + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-137](../EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard), [STY-133](STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md) (hard)
+- **Depends on**: [STY-137](../EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard), [STY-133](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-011, ADR-014, ADR-015 §Model the domain, not the spreadsheet, §STY-135 to STY-138 amendments; ADR-017 §The contract with the editor
 - **Suggested model**: Sonnet — refactors `RoadmapItem.details` to independent per-language outlines, wires `listRoadmapItems` and `matchRoadmapToLists`, updates `FakeApi` and adds viewing E2E
 

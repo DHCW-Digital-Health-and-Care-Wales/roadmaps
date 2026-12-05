@@ -7,6 +7,7 @@ import type { RoadmapResponse } from "@roadmaps/api-types"
 import type { Category } from "@/domain/roadmap/category"
 import type { Family } from "@/domain/roadmap/family"
 import type { NewRoadmapInput } from "@/domain/roadmap/new-roadmap"
+import type { Organisation } from "@/domain/roadmap/organisation"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type {
   RepositoryReadOptions,
@@ -247,6 +248,22 @@ const CATEGORIES = [
     name: { en: "GP & Community Services", cy: null },
   },
 ]
+const ORGANISATIONS = [
+  {
+    id: "5b0f1c2a-1d2e-4f30-8a41-000000000031",
+    code: "National",
+    shortName: "All Wales",
+    name: { en: "All Wales", cy: "Cymru gyfan" },
+    national: true,
+  },
+  {
+    id: "5b0f1c2a-1d2e-4f30-8a41-000000000032",
+    code: "CAVUHB",
+    shortName: "Cardiff and Vale",
+    name: { en: "Cardiff and Vale University Health Board", cy: null },
+    national: false,
+  },
+]
 
 /** Answers one of the tenant's GETs with `answer`, recording each request. */
 function answerGet(
@@ -263,7 +280,7 @@ function answerGet(
   return requests
 }
 
-describe("ApiRoadmapRepository.listFamilies and listCategories (STY-129 S1)", () => {
+describe("ApiRoadmapRepository.listFamilies, listCategories (STY-129 S1) and listOrganisations (STY-133 S1)", () => {
   it("lists the tenant's families, mapped to the domain's, in the API's order", async () => {
     const requests = answerGet("/api/v1/tenants/dhcw/families", () =>
       HttpResponse.json({ families: FAMILIES }),
@@ -318,6 +335,30 @@ describe("ApiRoadmapRepository.listFamilies and listCategories (STY-129 S1)", ()
     ] satisfies Category[])
   })
 
+  it("lists the tenant's organisations, mapped to the domain's, in the API's order", async () => {
+    const requests = answerGet("/api/v1/tenants/dhcw/organisations", () =>
+      HttpResponse.json({ organisations: ORGANISATIONS }),
+    )
+
+    await expect(repositoryFor().listOrganisations()).resolves.toEqual([
+      {
+        id: "5b0f1c2a-1d2e-4f30-8a41-000000000031",
+        code: "National",
+        shortName: "All Wales",
+        name: { en: "All Wales", cy: "Cymru gyfan" },
+        national: true,
+      },
+      {
+        id: "5b0f1c2a-1d2e-4f30-8a41-000000000032",
+        code: "CAVUHB",
+        shortName: "Cardiff and Vale",
+        name: { en: "Cardiff and Vale University Health Board", cy: "" },
+        national: false,
+      },
+    ] satisfies Organisation[])
+    expect(requests[0]?.headers.has("X-Roadmaps-Person-Id")).toBe(false)
+  })
+
   it("lists none when the tenant has none", async () => {
     answerGet("/api/v1/tenants/dhcw/families", () =>
       HttpResponse.json({ families: [] }),
@@ -325,9 +366,13 @@ describe("ApiRoadmapRepository.listFamilies and listCategories (STY-129 S1)", ()
     answerGet("/api/v1/tenants/dhcw/categories", () =>
       HttpResponse.json({ categories: [] }),
     )
+    answerGet("/api/v1/tenants/dhcw/organisations", () =>
+      HttpResponse.json({ organisations: [] }),
+    )
 
     await expect(repositoryFor().listFamilies()).resolves.toEqual([])
     await expect(repositoryFor().listCategories()).resolves.toEqual([])
+    await expect(repositoryFor().listOrganisations()).resolves.toEqual([])
   })
 
   const LISTS = [
@@ -338,6 +383,11 @@ describe("ApiRoadmapRepository.listFamilies and listCategories (STY-129 S1)", ()
     [
       "categories",
       (r: RoadmapRepository, o?: RepositoryReadOptions) => r.listCategories(o),
+    ],
+    [
+      "organisations",
+      (r: RoadmapRepository, o?: RepositoryReadOptions) =>
+        r.listOrganisations(o),
     ],
   ] as const
 
@@ -710,14 +760,17 @@ describe("ApiRoadmapRepository.addRoadmap, once its answer is lost (STY-129 S1, 
 const STUBBED: Record<
   Exclude<
     keyof RoadmapRepository,
-    "listRoadmaps" | "listFamilies" | "listCategories" | "addRoadmap"
+    | "listRoadmaps"
+    | "listFamilies"
+    | "listCategories"
+    | "listOrganisations"
+    | "addRoadmap"
   >,
   (
     repository: RoadmapRepository,
     options: RepositoryReadOptions,
   ) => Promise<unknown>
 > = {
-  listOrganisations: (r, o) => r.listOrganisations(o),
   listRoadmapItems: (r, o) => r.listRoadmapItems("producta", o),
   publishRoadmapChanges: (r, o) =>
     r.publishRoadmapChanges("producta", { items: new Map() } as never, o),

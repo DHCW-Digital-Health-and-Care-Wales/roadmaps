@@ -1224,6 +1224,8 @@ export const en = {
       refreshFailed:
         "Couldn't refresh the families, categories and organisations",
       heading: "Families",
+      /** Under the heading, to a member whose role may not change the families (STY-133). */
+      readOnly: "Only Admins can add or change families.",
       /** Under a family's name. */
       welshName: "Welsh: <name />",
       noWelshName: "No Welsh name",

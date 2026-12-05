@@ -24,7 +24,10 @@
   covers `dev`'s ephemeral in-memory database; by STY-127 and STY-128, 2026-12-04:
   commit-built `snapshots`, the `'create'` roadmap change-set kind, soft-ended
   `roadmap_assignments` with column-scoped grants, `lock_tenant_scope`, and `POST /roadmaps`
-  HTTP replay returning the current row under `ADR-019` visibility)
+  HTTP replay returning the current row under `ADR-019` visibility; by EPC-026,
+  2026-12-05: three-way saves merge against per-field, order and removal bases carried in
+  the scratch with `base_revision` kept as metadata, needing no stored per-placement order
+  version)
 
 ## Context
 
@@ -537,6 +540,22 @@ stands.
   subject to `ADR-019`'s retired-roadmap visibility check (`404` when retired and the
   caller holds neither `roadmaps:edit-any` nor an active lead assignment while holding
   `roadmaps:edit`).
+
+### EPC-026 amendments
+
+From the owner's answers during Sheets-mode parity planning (2026-12-05, after consulting
+Opus). Where this bullet refines _Editing_ and Option 25 above, it holds; the rest
+(including `item_tags` and `item_organisations` remaining unordered sets, and scratch
+version refusal across concurrent tabs) stands.
+
+- **Three-way saves merge against per-field bases carried in the scratch** (_Editing_,
+  Option 25): each edited roadmap or item field, reordered placement (`base` item order)
+  and item removal (`item` baseline) in `roadmap_scratches.payload` carries the base value
+  it was edited from (matching `ADR-012`), and the server merges each changed field against
+  its carried base and the current working row under the roadmap lock rather than looking
+  up `base_revision`'s snapshot or storing per-placement order versions. The scratch still
+  records `base_revision` as metadata, and `roadmap_items.position` stays a plain integer
+  column (`1..n`) per placement.
 
 ## Consequences
 

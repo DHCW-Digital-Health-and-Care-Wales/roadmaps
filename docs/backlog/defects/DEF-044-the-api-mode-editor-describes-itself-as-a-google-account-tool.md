@@ -1,11 +1,11 @@
 # DEF-044: The API-mode editor describes itself as a Google-account tool
 
-- **Status**: Needs triage — found by STY-118 review; whether API mode needs its own
-  description is a product choice
+- **Status**: Needs grilling — owner sequenced in one API-mode copy pass with `DEF-046`
+  after `STY-150` (D1); wording open questions remain
 - **Severity**: Low — a wrong description in link previews of an editor not yet hosted
 - **Area**: Features/UI
 - **Epic**: standalone
-- **Depends on**: none
+- **Depends on**: [STY-150](../EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md) (preferred order — single copy pass once parity editing lands, D1)
 - **Binding ADRs**: none
 - **Suggested model**: Haiku — one string in one file, once the wording is chosen
 - **Delivered**: _(add on delivery)_
@@ -42,3 +42,8 @@ Vite writes it into every build unchanged.
 - **Q2**: Is a description for search wanted at all, for an editor only DHCW staff use?
 
 ## Decisions
+
+- **D1** (owner, 2026-12-05, Sheets-mode API parity planning): address this description
+  together with
+  [DEF-046](DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md)
+  in one API-mode copy pass at the end of Sheets-mode parity (`STY-150`).

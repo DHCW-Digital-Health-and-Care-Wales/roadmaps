@@ -8,6 +8,7 @@
 - **Depends on**: [STY-135](STY-135-roadmap-items-item-tags-and-item-organisations-schema-triggers-and-snapshot-v2.md) (hard, Done)
 - **Binding ADRs**: ADR-011, ADR-014, ADR-015 §History, §STY-135 to STY-138 amendments; ADR-017 §Tests
 - **Suggested model**: Sonnet — seed factories, compact bilingual fixture data and determinism tests over `STY-135`'s schema
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/456
 
 ## Summary
 

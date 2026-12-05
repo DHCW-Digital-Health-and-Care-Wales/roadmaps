@@ -146,6 +146,7 @@ story detail.
 | [CHO-072](chores/CHO-072-run-no-app-jobs-for-root-package-tests.md)                                              | A pull request that changes only the root package's tests runs no app's jobs                                                        | Proposed       |
 | [CHO-073](chores/CHO-073-guard-cloud-build-configs-against-substitutions-in-shell.md)                            | No Cloud Build config puts a substitution into shell text                                                                           | Needs grilling |
 | [CHO-074](chores/CHO-074-drop-interim-roadmaps-published-column.md)                                              | Drop the interim `roadmaps.published` column in a release after `STY-140` (`publications`) ships (EPC-026)                          | Placeholder    |
+| [CHO-075](_archive/chores/CHO-075-policy-check-retries-transient-google-api-errors.md)                           | `policy-check` retries transient Google API errors before failing closed                                                            | Done           |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

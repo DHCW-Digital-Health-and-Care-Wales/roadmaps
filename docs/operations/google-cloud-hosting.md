@@ -314,8 +314,9 @@ secret read. The response:
 
 - **`policy-check` failed**: read the build's log, whose `FAIL` lines name each grant or
   setting. A `FAIL` that says it cannot list or read something is usually Google not
-  answering, in any of the regions it lists: run the check again (below) before
-  treating it as a change. Remove or revert it (a grant Terraform made is reverted by fixing the code and
+  answering, in any of the regions it lists; `policy-check` already retries transient
+  errors four times over 7 seconds before failing, so run the check again (below) before
+  treating a persistent read failure as a change. Remove or revert it (a grant Terraform made is reverted by fixing the code and
   merging; one made by hand is removed by hand and recorded in DHCW's private governance
   record), then run `gcloud builds triggers run policy-check-schedule --region=$REGION
 --project=$PROJECT_ID` to see it pass. If it cannot be removed at once, stop `dev`

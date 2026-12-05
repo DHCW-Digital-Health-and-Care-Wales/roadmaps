@@ -23,6 +23,12 @@ repo:test`. A test fixture's email, project or `run.app` host must be one
   admits anyone or lets anyone act as a service account needs its entry in
   `infra/bootstrap/policy-check.tf` too, or `policy-check` refuses it and `deploy-dev`
   stops.
+- **`policy_check.py` is close to Cloud Build's 10,000-character inline argument limit**:
+  `infra/bootstrap/policy-check.tf` passes `base64gzip(file("policy-check/policy_check.py"))`
+  as one step argument (`bootstrap.tftest.hcl` asserts `<= 10,000` characters). After
+  `CHO-075` it encodes to ~9,784 characters (~216 characters of headroom), so the next
+  substantial edit to `policy_check.py` will need to trim comments/docstrings or split the
+  encoded evaluator across arguments.
 - **`waived_org_policies` is set twice**: `bootstrap.tfvars.json` decides what
   `policy-check` judges and `dev.tfvars.json` what `infra-apply` judges, so both list the
   same constraints (`STY-126` D3); `policy-check` fails on any difference. Which are

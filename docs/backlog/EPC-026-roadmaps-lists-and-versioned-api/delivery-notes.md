@@ -63,8 +63,12 @@ What agents delivering or reviewing this epic's stories need, beside
   entity ID in the hashed object so a key cannot replay across different operations or
   rows — derives a second scope's key as `<key>:<scope>`, and answers SQLSTATE 23505 by
   constraint name from its own table through `services/unique_violations.answering_conflicts`,
-  re-raising any other. Its `CALL_SPECS` entry in `test_authorisation.py` gives a fresh
-  body and key per call through `new_request`.
+  re-raising any other. When a third write service adds its own conflict table (`STY-141`
+  or `STY-144`, whichever lands first), extract the shared idempotency entries (`None` and
+  `uq_change_sets_tenant_id_idempotency_key` mapping to `ErrorCode.IDEMPOTENCY_CONFLICT`)
+  into `services/unique_violations.py` so new tables do not repeat them. Its `CALL_SPECS`
+  entry in `test_authorisation.py` gives a fresh body and key per call through
+  `new_request`.
 - **Request text is trimmed as the editor trims it** (`STY-128`): `wire.REQUEST_TEXT`
   (`text.trim`, ECMAScript's white space, not `str.strip`'s, refusing a NUL or unpaired
   surrogate as `text_not_storable`) placed before a `Field` bound, so the bound counts

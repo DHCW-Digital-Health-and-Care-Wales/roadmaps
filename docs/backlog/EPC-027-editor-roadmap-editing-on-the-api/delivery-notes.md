@@ -10,12 +10,16 @@ What agents delivering or reviewing this epic's stories need, beside
   takes the tenant, and a write hold records its tenant and reads back through that
   tenant's repository and keys (`STY-129`). A write served next goes through
   `useWriteHold()` and the scope's store, never a store or key without a tenant.
-- **A write to the API** passes `idempotencyKey` to `ApiHttpClient.post`, no `signal`,
-  and settles only a lost answer (`AppError("network")`) by one re-read, never by
-  sending again (`STY-129`, `ApiRoadmapRepository.addRoadmap`).
+- **A write to the API** passes `idempotencyKey` to `ApiHttpClient.post` or `patch`, no
+  `signal`, and settles only a lost answer (`AppError("network")`) by one re-read, never
+  by sending again (`STY-129` and `STY-134`, `ApiRoadmapRepository.addRoadmap`,
+  `addFamily` and `changeFamily`).
 - **A write served on the API binds its scope when it starts**: TanStack Query hands a
   pending mutation the newest render's options, so keys, read-back and hold taken from
   the render would follow the tab to another tenant. Return them from `onMutate`, with
   `since: useWriteStamp()()` so an answer after a sign-out or the tenant's removal holds
   nothing, and use them in `onSuccess` and `onSettled`, as `useAddRoadmap` does
-  (`STY-129`). The Sheets-mode write hooks predate this and don't.
+  (`STY-129`). A mutation key naming the tenant (`["family-write", tenantSlug]`,
+  `STY-134`) resets the observer on a scope change, so a page test can't see the
+  `onMutate` binding: hold it in a hook test through `renderHookWithProviders`' `scope`.
+  The Sheets-mode write hooks predate this and don't.

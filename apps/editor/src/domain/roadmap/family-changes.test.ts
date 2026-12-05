@@ -5,6 +5,8 @@ import {
   familyHeld,
   planFamilyChange,
   planNewFamily,
+  settleLostFamilyChange,
+  settleLostNewFamily,
   type FamilyEdit,
 } from "./family-changes"
 import {
@@ -226,5 +228,118 @@ describe("familyHeld", () => {
       familyHeld({ ...SINGLE_RECORD, colour: "#000000" }, TEST_FAMILIES),
     ).toBe(false)
     expect(familyHeld(SINGLE_RECORD, null)).toBe(false)
+  })
+})
+
+describe("settleLostNewFamily (STY-134 S2, D4)", () => {
+  const NEW_ID = "0193a7c2-0000-7000-8000-000000000001"
+  const added = {
+    id: NEW_ID,
+    name: { en: "Shared Care", cy: "" },
+    colour: "#00796b",
+  }
+
+  it("is saved, as listed, when the families read again hold its id", () => {
+    expect(
+      settleLostNewFamily(NEW_ID, "Shared Care", [...TEST_FAMILIES, added]),
+    ).toEqual({ status: "saved", family: added })
+  })
+
+  it.each([
+    ["in another case", "single record"],
+    ["with spaces around it", "  Single Record "],
+  ])(
+    "is name-taken when another family has its name %s, as the API folds names",
+    (_case, name) => {
+      expect(settleLostNewFamily(NEW_ID, name, TEST_FAMILIES)).toEqual({
+        status: "name-taken",
+      })
+    },
+  )
+
+  it("is unsettled when a name differs from another's only as nameKey folds it, as the API tells them apart", () => {
+    expect(
+      settleLostNewFamily(NEW_ID, "Single-Record", TEST_FAMILIES),
+    ).toBeNull()
+  })
+
+  it("is unsettled when neither its id nor its name is listed", () => {
+    expect(settleLostNewFamily(NEW_ID, "Shared Care", TEST_FAMILIES)).toBeNull()
+  })
+})
+
+describe("settleLostFamilyChange (STY-134 S2, D4)", () => {
+  const listedAs = (family: Partial<typeof SINGLE_RECORD>) => [
+    { ...SINGLE_RECORD, ...family },
+    MEDICINES_AND_DIAGNOSTICS,
+  ]
+
+  it("is family-not-found once the family is not listed", () => {
+    expect(
+      settleLostFamilyChange(edit({ name: "Shared Care" }), [
+        MEDICINES_AND_DIAGNOSTICS,
+      ]),
+    ).toEqual({ status: "family-not-found" })
+  })
+
+  it.each([
+    [
+      "its name",
+      { name: "Shared Care" },
+      { name: { en: "Shared Care", cy: "Cofnod Sengl" } },
+    ],
+    ["its colour", { colour: "#00796b" }, { colour: "#00796b" }],
+    [
+      "both",
+      { name: "Shared Care", colour: "#00796b" },
+      { name: { en: "Shared Care", cy: "Cofnod Sengl" }, colour: "#00796b" },
+    ],
+  ] as const)(
+    "is saved, as listed, when %s changed is listed as pending",
+    (_case, changes, listed) => {
+      const families = listedAs(listed)
+      expect(settleLostFamilyChange(edit(changes), families)).toEqual({
+        status: "saved",
+        family: families[0],
+      })
+    },
+  )
+
+  it("is refused with each field listed as neither its base nor pending", () => {
+    expect(
+      settleLostFamilyChange(
+        edit({ name: "Shared Care", colour: "#00796b" }),
+        listedAs({ name: { en: "Care Record", cy: "" }, colour: "#00796b" }),
+      ),
+    ).toEqual({
+      status: "refused",
+      conflicts: [
+        {
+          field: "name",
+          base: "Single Record",
+          pending: "Shared Care",
+          current: "Care Record",
+        },
+      ],
+    })
+  })
+
+  it("is name-taken when another family has the new name, as the API folds names", () => {
+    expect(
+      settleLostFamilyChange(
+        edit({ name: " medicines & diagnostics " }),
+        TEST_FAMILIES,
+      ),
+    ).toEqual({ status: "name-taken" })
+  })
+
+  it.each([
+    ["still listed as its base", { name: "Shared Care" }],
+    [
+      "a name nameKey alone folds to another's",
+      { name: "Medicines Diagnostics" },
+    ],
+  ])("is unsettled when the change is %s", (_case, changes) => {
+    expect(settleLostFamilyChange(edit(changes), TEST_FAMILIES)).toBeNull()
   })
 })

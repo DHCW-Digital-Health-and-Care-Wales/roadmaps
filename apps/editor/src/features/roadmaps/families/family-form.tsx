@@ -109,6 +109,8 @@ export function FamilyForm({
                   // What is being saved stays what the form shows.
                   readOnly={busy}
                   spellCheck={field === "name"}
+                  // As the API bounds a family's name (STY-134 D2).
+                  maxLength={field === "name" ? 300 : undefined}
                   className={field === "colour" ? "max-w-40" : undefined}
                   {...control}
                   onChange={(event) => {

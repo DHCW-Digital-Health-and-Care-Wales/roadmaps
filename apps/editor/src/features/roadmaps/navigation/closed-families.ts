@@ -1,8 +1,9 @@
 /**
  * Where the families the Product Lead closed in the navigation are remembered (STY-062
  * D4): a convenience for this device only, so what can't be read or kept leaves every
- * family open, and is never an error. It holds family keys (`RoadmapGroup.key`), never a
- * token or anything of the data source's.
+ * family open, and is never an error. It holds family keys (`RoadmapGroup.key`: a
+ * family's id, or its name as names match when a roadmap isn't linked to one), never a
+ * token or personal data.
  */
 export const CLOSED_FAMILIES_STORAGE_KEY = "roadmaps.navigation.closed"
 

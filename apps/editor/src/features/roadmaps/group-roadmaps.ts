@@ -18,15 +18,26 @@ export interface RoadmapGroup {
 /** The key of the group for roadmaps with no family; family keys are never empty. */
 const NO_FAMILY_KEY = ""
 
-/** A family's key: its English name as names match (ADR-013), never empty. */
+/** A family's key from its English name, as names match (ADR-013), never empty. */
 const familyKey = (family: LocalisedText) => nameKey(family.en) || "?"
+
+/**
+ * The key of a roadmap's family group: its family's id once it is linked to one, so
+ * families the data source tells apart are never one group (STY-134 D3), else its name's.
+ * An id's key starts with `#`, which no name's key with a letter or digit keeps.
+ */
+function groupKey({ familyId, family }: Roadmap): string {
+  if (family === null) return NO_FAMILY_KEY
+  return familyId === null ? familyKey(family) : `#${familyId}`
+}
 
 /**
  * Arranges the roadmaps as the main page shows them (ADR-009): grouped by product
  * family, families in name order and roadmaps by title within each, then the roadmaps
  * with no family. Order is as people read `language`: accents fold in, numbers sort by
- * value. A family spelt several ways is one group, named as its first roadmap in `roadmaps`
- * spells it, with that roadmap's Welsh name or else the first one's that has one.
+ * value. A family is one group, named as its first roadmap in `roadmaps` spells it, with
+ * that roadmap's Welsh name or else the first one's that has one: the roadmaps linked to
+ * it by its id, or, not linked, those whose family is spelt alike as names match.
  * Publication does not affect order. Ties keep the order of `roadmaps`.
  */
 export function groupRoadmaps(
@@ -38,7 +49,7 @@ export function groupRoadmaps(
 
   const groups = new Map<string, RoadmapGroup>()
   for (const roadmap of roadmaps) {
-    const key = roadmap.family ? familyKey(roadmap.family) : NO_FAMILY_KEY
+    const key = groupKey(roadmap)
     const group = groups.get(key)
     if (!group) {
       groups.set(key, { key, family: roadmap.family, roadmaps: [roadmap] })

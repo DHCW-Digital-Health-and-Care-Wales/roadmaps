@@ -11,7 +11,7 @@ import {
 } from "./api-auth-client"
 import { ApiError } from "./api-error"
 import { createTestMeResponse } from "./testing/me-response"
-import type { ApiHttpClient, ApiPostOptions } from "./api-http-client"
+import type { ApiHttpClient, ApiWriteOptions } from "./api-http-client"
 import { toApiSession } from "./to-api-session"
 
 const NOW = new Date("2026-11-28T09:00:00Z").getTime()
@@ -62,10 +62,14 @@ const networkFailure: Answer = () => {
  */
 function createScriptedHttp() {
   const queues = new Map<string, Answer[]>()
-  const calls: { method: string; path: string; options: ApiPostOptions }[] = []
+  const calls: { method: string; path: string; options: ApiWriteOptions }[] = []
   let onPersonMismatch: () => void = () => undefined
 
-  async function answer(method: string, path: string, options: ApiPostOptions) {
+  async function answer(
+    method: string,
+    path: string,
+    options: ApiWriteOptions,
+  ) {
     calls.push({ method, path, options })
     await Promise.resolve()
     const queue = queues.get(`${method} ${path}`) ?? []
@@ -82,11 +86,12 @@ function createScriptedHttp() {
   }
 
   const http = {
-    get: vi.fn((path: string, _schema: unknown, options: ApiPostOptions = {}) =>
-      answer("GET", path, options),
+    get: vi.fn(
+      (path: string, _schema: unknown, options: ApiWriteOptions = {}) =>
+        answer("GET", path, options),
     ),
     post: vi.fn(
-      (path: string, _schema: unknown, options: ApiPostOptions = {}) =>
+      (path: string, _schema: unknown, options: ApiWriteOptions = {}) =>
         answer("POST", path, options),
     ),
   } as unknown as ApiHttpClient

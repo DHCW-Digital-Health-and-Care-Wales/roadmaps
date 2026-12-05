@@ -1,12 +1,14 @@
 # STY-134: Editor API-mode family add and change wiring, tenant-scoped holds and Admin E2E
 
-- **Status**: Proposed — grilled with owner (2026-12-05, Q4a, Q6a, Q8a); `STY-133` done, ready once selected
+- **Status**: Done — an Admin's family add and change wired to the API with lost-answer
+  settlement, `familyId` grouping, tenant-scoped family write holds and Admin E2E
 - **Type**: Feature + Refactor
 - **Area**: Domain + Infrastructure + Features/UI + E2E
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-132](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-132-tenant-family-create-and-update-api.md) (hard, Done), [STY-133](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md) (hard, Done)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
+- **Depends on**: [STY-132](../EPC-026-roadmaps-lists-and-versioned-api/STY-132-tenant-family-create-and-update-api.md) (hard, Done), [STY-133](STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-013, ADR-015, ADR-017 §Errors, §The contract with the editor, §STY-128 amendments; ADR-019 §What members and assigned leads may do
 - **Suggested model**: Sonnet — wires `addFamily` and `changeFamily` with `ApiHttpClient.patch`, pure lost-answer settlement, `groupRoadmaps` `familyId` keying, tenant-scoped family write holds and Admin E2E
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/451
 
 ## Summary
 
@@ -92,6 +94,85 @@ Pure domain lost-answer settlement helper (`domain/roadmap/family-changes.ts`), 
 
 ## Out of scope
 
-- Idempotent single-replay lost-answer settlement (planned across the editing path in [STY-150](STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)).
+- Idempotent single-replay lost-answer settlement (planned across the editing path in [STY-150](../../EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)).
 - Editing Welsh family names, retiring/reinstating families, or managing categories/organisations (post-parity `EPC-027`).
-- API-mode wording pass removing Google/Sheets/nightly-update copy ([DEF-046](../defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md)).
+- API-mode wording pass removing Google/Sheets/nightly-update copy ([DEF-046](../../defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md)).
+
+## Delivery
+
+### Departures
+
+- **Test order** (agent): the lost-answer helpers (`family-changes.test.ts`),
+  `ApiHttpClient.patch` (`api-http-client.test.ts`), `addFamily` and `changeFamily`
+  (`api-roadmap-repository.test.ts`, 40 failing against the stubs), `familyId` grouping
+  (`group-roadmaps.test.ts`) and the page's tenant, sign-out and name-bound cases
+  (`families-page.test.tsx`, 7 failing) were written first and observed failing. The
+  `forbidden` case after a mid-session `lists:edit` drop passed as written: S3's last
+  bullet confirms behaviour `FamilyWriteFailed` already had.
+- **The hooks' two guards** (agent): `useFamilyWriting`'s key, now
+  `["family-write", tenantSlug]`, is also every family write's mutation key, so a scope
+  change resets the observer (TanStack Query resets on a changed key) and the pending
+  write keeps the options it started with. The scope bound in `onMutate` is then a second
+  guard: breaking either alone leaves `use-family-changes.test.tsx` green, breaking both
+  fails it; dropping the key's tenant fails the page's "never locks" cases, and dropping
+  `since` fails its sign-out and tenant-removal cases. The page itself can't show the
+  first guard, as STY-133 remounts its forms per tenant, so the hook test renders through
+  `renderHookWithProviders`' new `scope` option.
+- **A group's key** (agent): `groupRoadmaps` keys a linked roadmap's group `#<familyId>`,
+  not the bare id D3 names, so no family's name key can equal an id's; an unlinked
+  roadmap keeps `familyKey`. Closed groups saved before reset once, as D3 accepts.
+- **A change is checked before it is sent** (agent): `changeFamily` refuses, sending
+  nothing, a change with no field or with a field `checkFamilyInput` refuses, as
+  `addFamily` does its input, since `zChangeFamilyRequest` accepts an empty change. A
+  `family.conflict` naming a field the change did not send is outside the contract
+  (`invalid-response`), as is a written family whose colour is not `#rrggbb`. It sends
+  each changed field as the API keeps it (the name trimmed, the colour lower case), so a
+  lost answer settles against the values the API wrote.
+- **Duplicate-name refusal in the full-stack spec** (agent): S4's refusal is reached
+  through the API's `family.name_taken`, a second tab taking the name while the first's
+  form is open; a name the cached list already holds is refused before any write, which
+  the page test holds (STY-029 S6). Breaking the repository's `family.name_taken` mapping
+  fails the spec.
+- **API mode's faked suite** (agent): `FakeApi` gains `SIAN`, a DHCW Admin, and
+  `apps/editor/tests/e2e/api/families.spec.ts` makes one round trip each for an addition
+  and a change through it. Its family writes refuse what the API refuses beyond the
+  generated schemas: a field the request model doesn't declare, a family id that is no
+  UUID, and an `Idempotency-Key` used for another write in the tenant; the same key and
+  request again answers the family as it is now, and a change already made keeps no
+  key, as the API rolls it back. Each refusal is a violation, since the editor never
+  sends one, so no spec drives them.
+- **`ApiPostOptions` is `ApiWriteOptions`** (agent): renamed, as it now types a PATCH's
+  options too.
+
+### Contract for dependents
+
+- `ApiRoadmapRepository` serves `listRoadmaps`, `listFamilies`, `listCategories`,
+  `listOrganisations`, `addRoadmap`, `addFamily` and `changeFamily`; `listRoadmapItems`,
+  `publishRoadmapChanges`, `matchRoadmapToLists` and `setRoadmapPublished` reject with
+  `not-implemented`. `changeFamily` never resolves `members-changed` (D1).
+- `ApiHttpClient.patch(path, schema, options)` takes `ApiWriteOptions` (formerly
+  `ApiPostOptions`), as `post` does: a PATCH asserts the signed-in person as a POST does.
+- `settleLostNewFamily` and `settleLostFamilyChange` (`domain/roadmap/family-changes.ts`)
+  settle a family write whose answer was lost from one read of the families, folding
+  names as the API does (`trim`, lower case), not as `nameKey` does. `fieldChange` there
+  makes one field's `FamilyConflict` from its value now, for the plan and for the API's
+  `family.conflict`.
+- `RoadmapGroup.key` is `#<familyId>` for a roadmap linked to a family, else its family
+  name's key, else `""`.
+- Every family write's mutation key, and `useFamilyWriting`'s, is
+  `["family-write", tenantSlug]`; its read-back and hold bind the tenant and
+  `useWriteStamp()()` in `onMutate`.
+- `renderHookWithProviders` takes `scope: () => string | null`, read at each render.
+- `FakeApi` serves `POST /tenants/{tenantSlug}/families` and
+  `PATCH /tenants/{tenantSlug}/families/{familyId}` to a member holding `lists:edit`,
+  and exports `SIAN`; the full-stack fixtures export `IWAN`.
+- `FamilyChangeDialog` keeps its Sheets-era wording in API mode until `DEF-046`.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/editor/src/infrastructure/roadmaps-api/api-http-client.test.ts` (`PATCHes as a POST writes…`); `api-roadmap-repository.test.ts` (`addFamily`: body, UUIDv7 id and new key per call, person header, saved, `name-taken`, `403`, `409 request.idempotency_conflict`, `500`, an answer outside the contract, a colour not `#rrggbb`, unchecked input sending nothing; `changeFamily`: only the changed fields from their base, an encoded family segment, saved whatever the members, `family-not-found`, `name-taken`, `refused` mapping, six malformed conflict params (one naming a field not changed), the changed fields sent as the API keeps them (trimmed, the colour lower case), the same failures, nothing changed or unchecked sending nothing; both cancelled before sending and immune once sent; the 4 remaining stubs) |
+| S2       | `family-changes.test.ts` (`settleLostNewFamily`, `settleLostFamilyChange`: every branch, the API's folding against `nameKey`'s); `api-roadmap-repository.test.ts` (`…once their answer is lost`: saved after one read and no resend for each write, `name-taken`, `family-not-found`, the network error rethrown, `unconfirmed` when the read fails)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| S3       | `families-page.test.tsx` (`FamilyForm's name`: `maxlength` 300; `a family write's tenant`: a lost answer held for its tenant after a move, the other tenant's page not locked and its Refresh unread; nothing held once the session ended or the tenant was removed; `forbidden` after a mid-session `lists:edit` drop, what was typed kept); `use-family-changes.test.tsx` (a lost answer held for its tenant though the hook moved); `group-roadmaps.test.ts` (`familyId` grouping with a `null` fallback); `navigation-families.test.tsx` and the rest of `src/features/roadmaps/` unchanged and green                                                                                                                                                                                                                                 |
+| S4       | `apps/editor/tests/e2e/full-stack/families-admin.spec.ts` (Iwan Roberts in Cwm Aur: a retry-unique family added and kept across a reload, renamed and recoloured and kept, a name another tab took refused by the API); `apps/editor/tests/e2e/api/families.spec.ts` (`FakeApi`'s two routes); `apps/editor/tests/e2e/families.spec.ts` (Sheets mode)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |

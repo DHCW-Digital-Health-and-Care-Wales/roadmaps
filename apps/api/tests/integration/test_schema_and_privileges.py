@@ -51,6 +51,9 @@ EXPECTED_TABLES = frozenset(
         "roadmap_assignments",
         "organisations",
         "tags",
+        "roadmap_items",
+        "item_tags",
+        "item_organisations",
     }
 )
 
@@ -75,6 +78,9 @@ TABLES_WITH_UUIDV7_PK = frozenset(
         "roadmap_assignments",
         "organisations",
         "tags",
+        "roadmap_items",
+        "item_tags",
+        "item_organisations",
     }
 )
 
@@ -102,6 +108,10 @@ EXPECTED_APP_PRIVILEGES: dict[str, frozenset[str]] = {
     "roadmap_assignments": frozenset({"SELECT"}),
     "organisations": frozenset({"SELECT", "INSERT"}),
     "tags": frozenset({"SELECT", "INSERT"}),
+    # An item and its links are deleted, as a save removes them (STY-135 S2).
+    "roadmap_items": frozenset({"SELECT", "INSERT", "DELETE"}),
+    "item_tags": frozenset({"SELECT", "INSERT", "DELETE"}),
+    "item_organisations": frozenset({"SELECT", "INSERT", "DELETE"}),
 }
 
 ROADMAP_COLUMNS: Final = frozenset(
@@ -146,6 +156,33 @@ ORGANISATION_COLUMNS: Final = frozenset(
 )
 TAG_COLUMNS: Final = frozenset(
     {"id", "tenant_id", "name_en", "name_cy", "retired_at", "created_at", "updated_at"}
+)
+ROADMAP_ITEM_COLUMNS: Final = frozenset(
+    {
+        "id",
+        "tenant_id",
+        "roadmap_id",
+        "placement",
+        "position",
+        "title_en",
+        "title_cy",
+        "description_en",
+        "description_cy",
+        "expected_outcome_en",
+        "expected_outcome_cy",
+        "phase_en",
+        "phase_cy",
+        "details_en",
+        "details_cy",
+        "created_at",
+        "updated_at",
+    }
+)
+ITEM_TAG_COLUMNS: Final = frozenset(
+    {"id", "tenant_id", "roadmap_id", "item_id", "tag_id", "created_at"}
+)
+ITEM_ORGANISATION_COLUMNS: Final = frozenset(
+    {"id", "tenant_id", "roadmap_id", "item_id", "organisation_id", "created_at"}
 )
 
 EXPECTED_APP_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
@@ -204,6 +241,12 @@ EXPECTED_APP_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
     ("organisations", "UPDATE"): ORGANISATION_COLUMNS - {"id", "tenant_id", "created_at"},
     ("tags", "INSERT"): TAG_COLUMNS,
     ("tags", "UPDATE"): TAG_COLUMNS - {"id", "tenant_id", "created_at"},
+    # An item's keys never change, and a link is added or removed alone (STY-135 S2).
+    ("roadmap_items", "INSERT"): ROADMAP_ITEM_COLUMNS,
+    ("roadmap_items", "UPDATE"): ROADMAP_ITEM_COLUMNS
+    - {"id", "tenant_id", "roadmap_id", "created_at"},
+    ("item_tags", "INSERT"): ITEM_TAG_COLUMNS,
+    ("item_organisations", "INSERT"): ITEM_ORGANISATION_COLUMNS,
 }
 
 EXPECTED_HISTORY_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
@@ -225,6 +268,10 @@ EXPECTED_HISTORY_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]
     ("categories", "SELECT"): frozenset({"id", "tenant_id", "name_en", "name_cy", "retired_at"}),
     ("organisations", "SELECT"): ORGANISATION_COLUMNS - {"created_at", "updated_at"},
     ("tags", "SELECT"): TAG_COLUMNS - {"created_at", "updated_at"},
+    # What a roadmap snapshot holds of its items (STY-135 S2, S4).
+    ("roadmap_items", "SELECT"): ROADMAP_ITEM_COLUMNS - {"created_at", "updated_at"},
+    ("item_tags", "SELECT"): ITEM_TAG_COLUMNS - {"id", "created_at"},
+    ("item_organisations", "SELECT"): ITEM_ORGANISATION_COLUMNS - {"id", "created_at"},
 }
 
 EXPECTED_AUTH_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
@@ -249,6 +296,23 @@ EXPECTED_COMPOSITE_TENANT_FKS = frozenset(
         ("roadmaps", ("tenant_id", "category_id"), "categories", ("tenant_id", "id")),
         ("snapshots", ("tenant_id", "change_set_id"), "change_sets", ("tenant_id", "id")),
         ("roadmap_assignments", ("tenant_id", "roadmap_id"), "roadmaps", ("tenant_id", "id")),
+        ("roadmap_items", ("tenant_id", "roadmap_id"), "roadmaps", ("tenant_id", "id")),
+        *(
+            (
+                table,
+                ("tenant_id", "roadmap_id", "item_id"),
+                "roadmap_items",
+                ("tenant_id", "roadmap_id", "id"),
+            )
+            for table in ("item_tags", "item_organisations")
+        ),
+        ("item_tags", ("tenant_id", "tag_id"), "tags", ("tenant_id", "id")),
+        (
+            "item_organisations",
+            ("tenant_id", "organisation_id"),
+            "organisations",
+            ("tenant_id", "id"),
+        ),
         (
             "change_set_signoffs",
             ("tenant_id", "change_set_id"),
@@ -301,6 +365,8 @@ DEFINER_TRIGGER_ROUTINES = frozenset(
         "record_lists_change_summary()",
         "guard_roadmap_working_write()",
         "record_roadmap_change_summary()",
+        "guard_roadmap_item_write()",
+        "record_roadmap_item_change_summary()",
     }
 )
 
@@ -687,7 +753,10 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         (HISTORY_DEFINER_ROLE, "change_summaries", "INSERT"),
         (HISTORY_DEFINER_ROLE, "change_summaries", "SELECT"),
         (HISTORY_DEFINER_ROLE, "families", "SELECT"),
+        (HISTORY_DEFINER_ROLE, "item_organisations", "SELECT"),
+        (HISTORY_DEFINER_ROLE, "item_tags", "SELECT"),
         (HISTORY_DEFINER_ROLE, "organisations", "SELECT"),
+        (HISTORY_DEFINER_ROLE, "roadmap_items", "SELECT"),
         (HISTORY_DEFINER_ROLE, "roadmaps", "SELECT"),
         (HISTORY_DEFINER_ROLE, "roadmaps", "UPDATE"),
         (HISTORY_DEFINER_ROLE, "snapshots", "INSERT"),

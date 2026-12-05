@@ -6,12 +6,12 @@ Each helper calls one factory in `tools/seed/factories.py` over a harness admin 
 issued now for seven days, so it is still pending, under a fresh token. A test passes a
 value only when its assertions depend on it. Write access rows inside `access_change_set`,
 families, categories, organisations and tags inside `lists_change_set`, and make a
-roadmap with `roadmap`, which opens its own change set; write a roadmap's later changes
-inside `roadmap_change_set`.
+roadmap with `roadmap`, which opens its own change set; write a roadmap's later changes,
+its items among them, inside `roadmap_change_set`.
 """
 
 import re
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Final
@@ -25,10 +25,13 @@ from roadmaps_api.models import (
     Family,
     Identity,
     Invitation,
+    ItemOrganisation,
+    ItemTag,
     Membership,
     Organisation,
     Person,
     Roadmap,
+    RoadmapItem,
     Role,
     Tag,
     Tenant,
@@ -340,3 +343,48 @@ def roadmap(  # noqa: PLR0913 - one keyword per field a test sets
                 created_at=SEED_TIME,
             ),
         )
+
+
+def item(  # noqa: PLR0913 - one keyword per field a test sets
+    session: Session,
+    tenant_id: UUID,
+    roadmap_id: UUID,
+    placement: str,
+    position: int,
+    *,
+    title_en: str | None = None,
+    tag_ids: Iterable[UUID] = (),
+    organisation_ids: Iterable[UUID] = (),
+    **fields: str,
+) -> RoadmapItem:
+    """An item titled after its place, with its links; call inside `roadmap_change_set`.
+
+    Its rows are the ORM's until STY-136's item factories land.
+    """
+    row = RoadmapItem(
+        tenant_id=tenant_id,
+        roadmap_id=roadmap_id,
+        placement=placement,
+        position=position,
+        title_en=title_en or f"{placement} {position}",
+        created_at=SEED_TIME,
+        updated_at=SEED_TIME,
+        **fields,
+    )
+    session.add(row)
+    session.flush()
+    session.add_all(
+        ItemTag(tenant_id=tenant_id, roadmap_id=roadmap_id, item_id=row.id, tag_id=tag_id)
+        for tag_id in tag_ids
+    )
+    session.add_all(
+        ItemOrganisation(
+            tenant_id=tenant_id,
+            roadmap_id=roadmap_id,
+            item_id=row.id,
+            organisation_id=organisation_id,
+        )
+        for organisation_id in organisation_ids
+    )
+    session.flush()
+    return row

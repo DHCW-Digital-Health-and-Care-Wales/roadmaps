@@ -5,7 +5,7 @@
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-135](STY-135-roadmap-items-item-tags-and-item-organisations-schema-triggers-and-snapshot-v2.md) (hard)
+- **Depends on**: [STY-135](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-135-roadmap-items-item-tags-and-item-organisations-schema-triggers-and-snapshot-v2.md) (hard, Done)
 - **Binding ADRs**: ADR-011, ADR-014, ADR-015 §History, §STY-135 to STY-138 amendments; ADR-017 §Tests
 - **Suggested model**: Sonnet — seed factories, compact bilingual fixture data and determinism tests over `STY-135`'s schema
 

@@ -272,7 +272,7 @@ def test_a_product_lead_creates_an_unpublished_roadmap_and_is_assigned_to_it(
     assert (snapshot.scope, snapshot.scope_id, snapshot.schema_version) == (
         "roadmap",
         roadmap_id,
-        1,
+        2,
     )
     assert snapshot.content["short_name"] == "District Nursing Môn"
     assert {(create.id, "roadmap"), (access.id, "roadmap_assignment")} <= summaries

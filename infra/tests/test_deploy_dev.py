@@ -22,6 +22,7 @@ from typing import Any
 from unittest import mock
 
 import support  # puts the scripts on the path
+from support import FakeResponse, make_http_error
 import deploy_dev
 from deploy_dev import (
     BLOCKED,
@@ -735,24 +736,6 @@ class SmokeTest(unittest.TestCase):
         self.assertTrue({f"{m} {p}" for m, p in BLOCKED if p.startswith("/")} <= set(seen))
 
 
-class _FakeResponse:
-    def __init__(self, body: bytes | Exception, status: int = 200, headers: Mapping[str, str] | None = None) -> None:
-        self._body = body
-        self.status = status
-        self.headers = dict(headers or {})
-
-    def __enter__(self) -> _FakeResponse:
-        return self
-
-    def __exit__(self, *_: Any) -> None:
-        return None
-
-    def read(self, _: int = -1) -> bytes:
-        if isinstance(self._body, Exception):
-            raise self._body
-        return self._body
-
-
 class _FailingReader:
     def __init__(self, read_error: Exception | None = None, close_error: Exception | None = None) -> None:
         self._read_error = read_error
@@ -768,20 +751,6 @@ class _FailingReader:
         self.closed = True
         if self._close_error is not None:
             raise self._close_error
-
-
-def make_http_error(
-    url: str,
-    code: int,
-    reason: str,
-    body: bytes | _FailingReader | None = None,
-    headers: Mapping[str, str] | None = None,
-) -> urllib.error.HTTPError:
-    msg = email.message.Message()
-    for key, value in (headers or {}).items():
-        msg[key] = value
-    fp: Any = io.BytesIO(body) if isinstance(body, bytes) else body
-    return urllib.error.HTTPError(url, code, reason, msg, fp)
 
 
 class GoogleCallTest(unittest.TestCase):
@@ -1011,7 +980,7 @@ class HttpRequestTest(unittest.TestCase):
     def test_transport_and_read_errors_name_only_method_and_path(self) -> None:
         cases: list[tuple[str, str, Any, str, list[str]]] = [
             ("opener TimeoutError", f"{ORIGIN}/ready", TimeoutError("timed out"), "post-deploy check GET /ready: timed out", []),
-            ("response.read IncompleteRead", f"{ORIGIN}/", _FakeResponse(http.client.IncompleteRead(b"<html", 10)), "post-deploy check GET /: IncompleteRead", []),
+            ("response.read IncompleteRead", f"{ORIGIN}/", FakeResponse(http.client.IncompleteRead(b"<html", 10)), "post-deploy check GET /: IncompleteRead", []),
             ("HTTPError.read ConnectionResetError", f"{ORIGIN}/", make_http_error(f"{ORIGIN}/", 302, "Found", _FailingReader(ConnectionResetError("cut off"))), "post-deploy check GET /: cut off", []),
             ("query string is stripped from error", f"{ORIGIN}/__dev-oidc/authorize?state=super-secret", ConnectionResetError("reset"), "post-deploy check GET /__dev-oidc/authorize: reset", ["super-secret"]),
         ]
@@ -1101,7 +1070,7 @@ class MainTest(unittest.TestCase):
             ),
             (
                 "trigger response lacks id",
-                lambda _: _FakeResponse(json.dumps({"serviceAccount": sa("dev-policy-checker")}).encode()),
+                lambda _: FakeResponse(json.dumps({"serviceAccount": sa("dev-policy-checker")}).encode()),
                 ["reading trigger policy-check", "trigger id"],
             ),
         ]
@@ -1111,14 +1080,14 @@ class MainTest(unittest.TestCase):
                     request: urllib.request.Request,
                     timeout: float = 30,
                     _outcome: Callable[[str], Any] = policy_outcome,
-                ) -> _FakeResponse:
+                ) -> FakeResponse:
                     if request.full_url.endswith("/triggers/policy-check"):
                         result = _outcome(request.full_url)
                         if isinstance(result, Exception):
                             raise result
                         return result
                     name = request.full_url.rsplit("/", 1)[-1]
-                    return _FakeResponse(json.dumps(TRIGGERS[name]).encode())
+                    return FakeResponse(json.dumps(TRIGGERS[name]).encode())
 
                 with mock.patch.object(subprocess, "run", return_value=token_ok), mock.patch.object(urllib.request, "urlopen", side_effect=fake_urlopen):
                     code, _, stderr = self._run_main()
@@ -1150,9 +1119,9 @@ class MainTest(unittest.TestCase):
     def test_main_wires_deploy_formats_failed_and_refused_and_cleans_up_temp_dir(self) -> None:
         token_ok = subprocess.CompletedProcess(["gcloud"], 0, stdout="stub-token\n", stderr="")
 
-        def trigger_urlopen(request: urllib.request.Request, timeout: float = 30) -> _FakeResponse:
+        def trigger_urlopen(request: urllib.request.Request, timeout: float = 30) -> FakeResponse:
             name = request.full_url.rsplit("/", 1)[-1]
-            return _FakeResponse(json.dumps(TRIGGERS[name]).encode())
+            return FakeResponse(json.dumps(TRIGGERS[name]).encode())
 
         for case, outcome, expected_code, expected_stderr in (
             ("succeeds", 0, 0, ""),

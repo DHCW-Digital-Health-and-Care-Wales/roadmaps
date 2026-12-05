@@ -1,16 +1,23 @@
-"""policy-check's evaluator (STY-125 S3; STY-119 D27, D32; STY-126 D3): every IAP level,
-the service's invoker, project and service-account signing and impersonation, the
-service's configuration, the organisation policies and their waiver, the inventory in
-every region, service account keys and every unreadable policy."""
+"""policy-check's evaluator and HTTP client (STY-125 S3; STY-119 D27, D32; STY-126 D3;
+CHO-075): every IAP level, the service's invoker, project and service-account signing and
+impersonation, the service's configuration, the organisation policies and their waiver,
+the inventory in every region, service account keys, every unreadable policy and bounded
+retries on transient Google API failures."""
 
 from __future__ import annotations
 
+import contextlib
 import copy
+import http.client
+import io
 import unittest
+import urllib.error
+import urllib.request
 from typing import Any
 
 import support  # puts the scripts on the path
-from policy_check import WATCHED, check_infra_apply, evaluate, gather
+from policy_check import FETCH_RETRY_DELAYS, WATCHED, check_infra_apply, evaluate, gather, http_fetch
+from support import FakeResponse, make_http_error
 
 PN = "123"
 DEPLOYER = "serviceAccount:dev-app-deployer@p.iam.gserviceaccount.com"
@@ -555,6 +562,121 @@ class InfraApplyTest(unittest.TestCase):
                 fetch = FakeGoogle({})
                 self.assertEqual(check_infra_apply(fetch, EXPECTED, build_id, commit), ["the wake-up message names a malformed build ID or commit"])
                 self.assertEqual(fetch.calls, [])
+
+
+class HttpFetchTest(unittest.TestCase):
+    def test_retries_transient_http_and_transport_errors_then_succeeds(self) -> None:
+        url = "https://example.com/v1/resource?secret=1"
+        cases: dict[str, list[Any]] = {
+            **{
+                f"HTTP {code}": [
+                    make_http_error(url, code, "Service Unavailable\nERROR injected", b""),
+                    make_http_error(url, code, "Still Unavailable", b""),
+                    FakeResponse(b'{"ok": true}'),
+                ]
+                for code in (429, 500, 502, 503, 504)
+            },
+            "URLError": [urllib.error.URLError("temporary dns failure"), FakeResponse(b'{"ok": true}')],
+            "RemoteDisconnected": [http.client.RemoteDisconnected("closed"), FakeResponse(b'{"ok": true}')],
+            "IncompleteRead during read": [FakeResponse(http.client.IncompleteRead(b"{")), FakeResponse(b'{"ok": true}')],
+            "TimeoutError": [TimeoutError("timed out"), FakeResponse(b'{"ok": true}')],
+        }
+
+        for case, outcomes in cases.items():
+            with self.subTest(case=case):
+                seen: list[tuple[str, str, str | None, str | None, bytes | None, int]] = []
+                sleeps: list[float] = []
+                queue = list(outcomes)
+
+                def open_url(request: urllib.request.Request, *, timeout: int = 0) -> FakeResponse:
+                    seen.append((
+                        request.get_method(),
+                        request.full_url,
+                        request.get_header("Authorization"),
+                        request.get_header("Content-type"),
+                        request.data,
+                        timeout,
+                    ))
+                    outcome = queue.pop(0)
+                    if isinstance(outcome, Exception):
+                        raise outcome
+                    return outcome
+
+                stderr = io.StringIO()
+                with contextlib.redirect_stderr(stderr):
+                    fetch = http_fetch("tok-123", open_url=open_url, sleep=sleeps.append)
+                    answer = fetch("POST", url, {"a": 1})
+
+                self.assertEqual(answer, {"ok": True})
+                self.assertEqual(
+                    seen,
+                    [("POST", url, "Bearer tok-123", "application/json", b'{"a": 1}', 30)] * len(outcomes),
+                )
+                self.assertEqual(sleeps, list(FETCH_RETRY_DELAYS[: len(outcomes) - 1]))
+                self.assertTrue(all(o.fp.closed for o in outcomes if isinstance(o, urllib.error.HTTPError) and o.fp is not None))
+                # Every stderr line stays prefixed with `policy-check: ` and strips query strings.
+                lines = [line for line in stderr.getvalue().splitlines() if line]
+                self.assertEqual(len(lines), len(outcomes) - 1)
+                self.assertTrue(all(line.startswith("policy-check: POST https://example.com/v1/resource:") for line in lines))
+                self.assertTrue(all("secret=1" not in line for line in lines))
+
+    def test_exhausted_transient_retries_fail_closed_without_extra_sleep(self) -> None:
+        url = "https://example.com/v1/triggers?pageSize=200"
+        errors = [make_http_error(url, 503, "Service Unavailable", b"") for _ in range(len(FETCH_RETRY_DELAYS) + 1)]
+        queue = list(errors)
+        sleeps: list[float] = []
+        seen_headers: list[tuple[str | None, bytes | None]] = []
+
+        def open_url(request: urllib.request.Request, *, timeout: int = 0) -> FakeResponse:
+            seen_headers.append((request.get_header("Content-type"), request.data))
+            raise queue.pop(0)
+
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            fetch = http_fetch("tok-123", open_url=open_url, sleep=sleeps.append)
+            answer = fetch("GET", url, None)
+
+        self.assertIsNone(answer)
+        self.assertEqual(queue, [])
+        self.assertEqual(seen_headers, [(None, None)] * (len(FETCH_RETRY_DELAYS) + 1))
+        self.assertEqual(sleeps, list(FETCH_RETRY_DELAYS))
+        self.assertTrue(all(err.fp.closed for err in errors if err.fp is not None))
+        lines = [line for line in stderr.getvalue().splitlines() if line]
+        self.assertEqual(len(lines), len(FETCH_RETRY_DELAYS) + 1)
+        self.assertIn("retrying in", lines[0])
+        self.assertNotIn("retrying in", lines[-1])
+
+    def test_non_retryable_errors_fail_closed_immediately(self) -> None:
+        url = "https://example.com/v1/resource"
+        cases: dict[str, Any] = {
+            **{f"HTTP {code}": make_http_error(url, code, "Client Error", b"") for code in (400, 401, 403, 404)},
+            "invalid JSON": FakeResponse(b"not-json"),
+            "invalid UTF-8": FakeResponse(b"\xff"),
+        }
+
+        for case, outcome in cases.items():
+            with self.subTest(case=case):
+                calls = 0
+                sleeps: list[float] = []
+
+                def open_url(request: urllib.request.Request, *, timeout: int = 0) -> FakeResponse:
+                    nonlocal calls
+                    calls += 1
+                    if isinstance(outcome, Exception):
+                        raise outcome
+                    return outcome
+
+                stderr = io.StringIO()
+                with contextlib.redirect_stderr(stderr):
+                    fetch = http_fetch("tok-123", open_url=open_url, sleep=sleeps.append)
+                    answer = fetch("GET", url, None)
+
+                self.assertIsNone(answer)
+                self.assertEqual(calls, 1)
+                self.assertEqual(sleeps, [])
+                if isinstance(outcome, urllib.error.HTTPError) and outcome.fp is not None:
+                    self.assertTrue(outcome.fp.closed)
+                self.assertIn(f"policy-check: GET {url}:", stderr.getvalue())
 
 
 if __name__ == "__main__":

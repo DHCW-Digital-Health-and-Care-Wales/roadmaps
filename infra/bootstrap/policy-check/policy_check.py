@@ -26,11 +26,14 @@ Standard library only: it runs on the gcloud image's bundled Python, and its uni
 from __future__ import annotations
 
 import argparse
+import contextlib
+import http.client
 import json
 import os
 import re
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -64,6 +67,9 @@ BUILD_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 # A list this long is not `dev`'s: one that never ends fails closed rather than hanging.
 MAX_PAGES = 50
+TRANSIENT_HTTP_STATUSES = frozenset({429, 500, 502, 503, 504})
+# Four attempts (1 initial + 3 retries, 7s wait) per read-only call.
+FETCH_RETRY_DELAYS: tuple[float, ...] = (1.0, 2.0, 4.0)
 
 Policy = Mapping[str, Any]
 # (method, url, JSON body or None) -> the decoded answer, or None when it is not 200.
@@ -386,20 +392,48 @@ def _role_permissions(fetch: Fetch, role: str) -> list[str] | None:
     return list(answer.get("includedPermissions", [])) if answer is not None else None
 
 
-def http_fetch(token: str) -> Fetch:
-    """Google's REST APIs with the build's own token; any answer but 200 is None."""
+def _close_quietly(error: urllib.error.HTTPError) -> None:
+    if error.fp is not None:
+        with contextlib.suppress(OSError, http.client.HTTPException):
+            error.close()
+
+
+def http_fetch(
+    token: str,
+    *,
+    open_url: Callable[..., Any] = urllib.request.urlopen,
+    sleep: Callable[[float], None] = time.sleep,
+) -> Fetch:
+    """Google's REST APIs with the build's own token; retries transient read failures, then returns None."""
 
     def fetch(method: str, url: str, body: Any) -> Any:
         data = json.dumps(body).encode() if body is not None else None
-        request = urllib.request.Request(url, data=data, method=method)
-        request.add_header("Authorization", f"Bearer {token}")
-        if data is not None:
-            request.add_header("Content-Type", "application/json")
-        try:
-            with urllib.request.urlopen(request, timeout=30) as response:
-                return json.loads(response.read())
-        except (urllib.error.URLError, json.JSONDecodeError) as error:
-            print(f"policy-check: {method} {url.split('?')[0]}: {error}", file=sys.stderr)
+        clean_url = url.split("?", 1)[0]
+        for delay in (*FETCH_RETRY_DELAYS, None):
+            request = urllib.request.Request(url, data=data, method=method)
+            request.add_header("Authorization", f"Bearer {token}")
+            if data is not None:
+                request.add_header("Content-Type", "application/json")
+            try:
+                with open_url(request, timeout=30) as response:
+                    return json.loads(response.read().decode("utf-8"))
+            except urllib.error.HTTPError as error:
+                _close_quietly(error)
+                retryable = error.code in TRANSIENT_HTTP_STATUSES
+                failure: Exception = error
+            except (urllib.error.URLError, http.client.HTTPException, OSError) as error:
+                retryable = True
+                failure = error
+            except (UnicodeDecodeError, json.JSONDecodeError) as error:
+                retryable = False
+                failure = error
+
+            detail = " ".join(str(failure).split()) or type(failure).__name__
+            if retryable and delay is not None:
+                print(f"policy-check: {method} {clean_url}: {detail} (retrying in {delay:g}s)", file=sys.stderr)
+                sleep(delay)
+                continue
+            print(f"policy-check: {method} {clean_url}: {detail}", file=sys.stderr)
             return None
 
     return fetch

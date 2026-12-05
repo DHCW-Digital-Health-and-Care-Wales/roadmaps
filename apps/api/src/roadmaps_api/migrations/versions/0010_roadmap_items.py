@@ -61,7 +61,7 @@ OPTIONAL_BILINGUAL_MAX_LENGTHS = {
     "description": 4000,
     "details": 8000,
 }
-# One line's text: no control character, no space at either end, no hyphen first (D3).
+# One line's text: no ASCII control character, no space at either end, no hyphen first (D3).
 _DETAIL_TEXT = (
     r"[^\u0000-\u0020\u007f-]"
     r"(?:[^\u0000-\u001f\u007f]*[^\u0000-\u0020\u007f])?"

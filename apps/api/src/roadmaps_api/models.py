@@ -1015,12 +1015,12 @@ _ROADMAP_ITEM_PLACEMENT_VALUES: Final = ", ".join(f"'{p}'" for p in ROADMAP_ITEM
 # service description (STY-135 D4).
 ROADMAP_ITEM_TITLE_MAX_LENGTH: Final = ROADMAP_TITLE_MAX_LENGTH
 _ROADMAP_ITEM_OPTIONAL_BILINGUAL_MAX_LENGTHS: Final = {
-    "phase": 100,
-    "expected_outcome": 2000,
-    "description": 4000,
+    "phase": _ROADMAP_OPTIONAL_BILINGUAL_MAX_LENGTHS["status_label"],
+    "expected_outcome": _ROADMAP_OPTIONAL_BILINGUAL_MAX_LENGTHS["vision"],
+    "description": _ROADMAP_OPTIONAL_BILINGUAL_MAX_LENGTHS["service_description"],
     "details": 8000,
 }
-# One line of an item's details: no control character, no space at either end and none,
+# One line of an item's details: no ASCII control character, no space at either end and none,
 # nor a hyphen, at its start (ADR-015 _STY-135 to STY-138 amendments_, STY-135 D3).
 _DETAIL_TEXT: Final = (
     r"[^\u0000-\u0020\u007f-]"  # its first character

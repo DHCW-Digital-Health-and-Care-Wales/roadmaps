@@ -1,7 +1,7 @@
 # STY-140: Publications schema, publish and unpublish routines, seeder and read switch
 
 - **Status**: Placeholder — Sheets-mode parity split agreed with owner (2026-12-05);
-  promoted to `Needs grilling` once `STY-135` lands
+  `STY-135` is done, so it is ready for the owner to promote to `Needs grilling`
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)

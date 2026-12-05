@@ -1,7 +1,6 @@
 # STY-136: Deterministic roadmap item seed factories and seeded items
 
-- **Status**: Proposed — grilled with owner (2026-12-05, rounds 1–2, with Opus); awaits
-  `STY-135`
+- **Status**: Proposed — grilled with owner (2026-12-05, rounds 1–2, with Opus)
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)

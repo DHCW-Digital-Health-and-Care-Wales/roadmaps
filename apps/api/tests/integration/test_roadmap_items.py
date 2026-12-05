@@ -11,6 +11,7 @@ and leaves allow-listed change summaries.
 """
 
 import hashlib
+import re
 import uuid
 from dataclasses import dataclass
 
@@ -21,7 +22,14 @@ from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.database import session_info
-from roadmaps_api.models import ChangeSummary, ItemOrganisation, ItemTag, RoadmapItem
+from roadmaps_api.models import (
+    ROADMAP_ITEM_DETAILS_PATTERN,
+    ROADMAP_ITEM_PLACEMENTS,
+    ChangeSummary,
+    ItemOrganisation,
+    ItemTag,
+    RoadmapItem,
+)
 from roadmaps_api.repositories.change_set import (
     ListsChangeSetRepository,
     RoadmapChangeSetRepository,
@@ -52,6 +60,8 @@ OPEN_ROADMAP_SAVE = (
 SIGN_OFF_ROADMAP_INTERNAL = b"SELECT public.sign_off_roadmap_change_set_internal(%s, %s)"
 # A Welsh letter is two UTF-8 bytes, so a bound counting bytes would refuse sooner.
 WELSH_LETTER = "ŵ"
+# A text literal as PostgreSQL deparses it in a constraint's definition.
+TEXT_LITERAL = re.compile(r"'([^']*)'::text")
 
 
 @dataclass(frozen=True)
@@ -220,6 +230,27 @@ def test_item_tables_hold_the_story_s_columns_keys_and_deferrable_positions(
         (list(ITEM_TABLES),),
     ).fetchall()
     assert deferrable == [("uq_roadmap_items_tenant_id_roadmap_id_placement_position", False)]
+
+
+def test_the_models_hold_the_placements_and_details_pattern_the_migration_checks(
+    worker_admin: psycopg.Connection,
+) -> None:
+    """The models' copies, which request validation may reuse, are the database's (S1).
+
+    The drift check compares no CHECK constraints (DEF-045), so this compares their literals.
+    """
+    # Catalog probe: each CHECK's literals as PostgreSQL deparses them.
+    definitions = worker_admin.execute(
+        "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint"
+        " WHERE contype = 'c' AND conrelid = 'public.roadmap_items'::regclass"
+        " AND (conname LIKE '%%_placement' OR conname LIKE '%%_format')"
+    ).fetchall()
+
+    assert {name: tuple(TEXT_LITERAL.findall(definition)) for name, definition in definitions} == {
+        "ck_roadmap_items_placement": ROADMAP_ITEM_PLACEMENTS,
+        "ck_roadmap_items_details_en_format": (ROADMAP_ITEM_DETAILS_PATTERN,),
+        "ck_roadmap_items_details_cy_format": (ROADMAP_ITEM_DETAILS_PATTERN,),
+    }
 
 
 # Each refused value and the CHECK that refuses it; CHECKs run in name order, so a blank
@@ -600,7 +631,7 @@ def test_guard_refuses_item_writes_outside_the_open_change_set_on_their_roadmap(
 
     # Writes a writer RLS and the app's grants do not hold could try under tenant A's
     # change set on roadmap A. The superuser stands in for that writer; each refused
-    # statement is the write under test.
+    # statement is the write under test, and the guard, not the summary after it, refuses.
     for statement, params, message in (
         (
             "UPDATE public.roadmap_items SET title_cy = 'B' WHERE id = %s",
@@ -654,6 +685,7 @@ def test_guard_refuses_item_writes_outside_the_open_change_set_on_their_roadmap(
             with pytest.raises(psycopg.errors.RaiseException) as exc_info:
                 worker_admin.execute(statement.encode(), params)
         assert exc_info.value.diag.message_primary == message, statement
+        assert "guard_roadmap_item_write()" in (exc_info.value.diag.context or ""), statement
 
 
 def test_item_writes_record_allow_listed_summaries_and_a_delete_cascades_to_links(

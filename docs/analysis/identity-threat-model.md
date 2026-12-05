@@ -269,9 +269,10 @@ constraint names from caller data per ADR-018 _STY-101 amendments_):
      set whose roadmap is not at its revision, and a unique index keeps one change set per
      revision, `STY-116` D11; lists and roadmap sign-offs insert the change set's immutable
      snapshot, `STY-127`, a roadmap's at `schema_version = 2` holding its own items and
-     their tag and organisation keys alone, read for its tenant and roadmap, `STY-135`), and `lock_tenant_scope`, which locks the session's tenant's
-     `'access'` or `'lists'` scope row so a transaction writing two scopes takes them in
-     ADR-015's order (`STY-127`)
+     their tag and organisation keys alone, read for its tenant and roadmap, `STY-135`),
+     and `lock_tenant_scope`, which locks the session's tenant's `'access'` or `'lists'`
+     scope row so a transaction writing two scopes takes them in ADR-015's order
+     (`STY-127`)
      (`roadmaps_history_definer`,
      ADR-015 _STY-103 amendments_; takes no actor argument and derives `'person'` from
      `app.person_id`; internal non-person open/sign-off routines
@@ -299,7 +300,8 @@ constraint names from caller data per ADR-018 _STY-101 amendments_):
      `record_roadmap_item_change_summary`) trigger functions, the access ones also on
      `roadmap_assignments`, the lists ones also on `organisations` and `tags`
      (`STY-130`), and the item ones on the three item tables (`STY-135`)
-     (`roadmaps_history_definer`, ADR-015 _STY-103 amendments_, `STY-115`, `STY-116`, `STY-127`, `STY-135`; fire on DML
+     (`roadmaps_history_definer`, ADR-015 _STY-103 amendments_, `STY-115`, `STY-116`,
+     `STY-127`, `STY-135`; fire on DML
      without caller `EXECUTE` grants, writing only allow-listed non-secret fields: the
      access and lists summaries hold no direct personal data, while the roadmap and
      `roadmap_item` summaries hold the roadmap's and its items' public content, its

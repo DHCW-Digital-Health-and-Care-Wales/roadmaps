@@ -44,7 +44,9 @@ const fromSource: WebServers = [
     stderr: "pipe",
   },
   {
-    command: `pnpm build --outDir dist-full-stack && pnpm preview --outDir dist-full-stack --port ${String(PORT)} --strictPort`,
+    // `--bypass-lock`: Vite's command lock keys by project root, not port or outDir, so
+    // this suite would collide with the other editor E2E suites.
+    command: `pnpm build --bypass-lock --outDir dist-full-stack && pnpm preview --bypass-lock --outDir dist-full-stack --port ${String(PORT)} --strictPort`,
     // For the build and `vite preview` alike, which reads the base path again.
     env: {
       VITE_BASE_PATH: "/",

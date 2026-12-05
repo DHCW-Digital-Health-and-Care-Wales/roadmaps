@@ -65,21 +65,17 @@ see `pnpm worktree:info`, `apps/editor/AGENTS.md` and `apps/public-site/AGENTS.m
 before running Playwright E2E, since Playwright reuses a server already listening there
 locally.
 
-Give a suite you wait for in the foreground a command timeout longer than its
-run; under host load the Vitest run alone outlasts a runtime's default (2
-minutes in Claude Code). For a run that can outlast the runtime's longest
-foreground timeout, the full gate among them: where the runtime wakes you when
-a background command completes, start it in the background with its exit
-status in its output and yield until it completes, once independent work is
-exhausted, as for a reviewer (`delegation.md`, _Dispatch and completion_, step
-3); otherwise run its commands as separate foreground calls, each within that
-timeout. To work alongside a suite, start it in the background, leave the
-checkout's files as they are until it ends, since it reads them (a
-deliberate break or a fix made meanwhile fails it, or passes a tree that is
-not the head), and read its exit status before relying on it.
-Detach only a run that must outlast the session, with output and exit status
-in a log (`setsid nohup sh -c '<cmd>; echo "exit=$?"' > /tmp/<name>.log 2>&1 &`),
-and read that log before relying on it.
+Run each gate command in the foreground with a timeout longer than its run;
+under host load Vitest alone outlasts a runtime's default (2 minutes in Claude
+Code), and splitting a multi-command gate keeps every call within the
+foreground limit. Background a suite only to do independent work within the
+same turn—leave the checkout's files untouched until it ends (edits made
+meanwhile corrupt or invalidate the run), read its exit status before relying
+on it, and keep the turn open until it finishes (ending a turn can settle a
+delegated task and kill its background commands). Detach only a run that must
+outlast the session, with output and exit status in a log
+(`setsid nohup sh -c '<cmd>; echo "exit=$?"' > /tmp/<name>.log 2>&1 &`), and
+read that log before relying on it.
 
 A fix made between review rounds, before it is pushed, needs the tests of its
 changed files and their consumers (`cd apps/<editor|public-site> && ./node_modules/.bin/vitest related --run <files>`, with `<files>` relative to the app; for the API, `pnpm api:test <test files>`, its paths relative to `apps/api/` too; it holds the 100% coverage floor only on a run given no arguments),

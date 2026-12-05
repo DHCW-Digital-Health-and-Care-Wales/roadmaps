@@ -575,11 +575,12 @@ they hold; the rest stands.
   (`apps/api/tests/integration/test_snapshots.py`,
   `test_version_1_lists_snapshots_stay_as_stored_beside_version_2`).
 - **A convergent no-op `PATCH` keeps no change set** (_History_'s "returns the first
-  result"; `STY-132` D3, Q5B-a): when a `PATCH` asks only for values the stored row
-  already holds (a co-Admin made the identical change), the transaction rolls back without
-  committing an empty change set or moving the scope's revision, and answers `200 OK` with
-  the current row. Because no change set is stored, a later retry with the same
-  `Idempotency-Key` is judged afresh against the row as it is then, not replayed
+  result"; `STY-132` D3, Q5B-a): when a `PATCH` (today `PATCH /families/{familyId}`)
+  asks only for values the stored row already holds (a co-Admin made the identical
+  change), the transaction rolls back without committing an empty change set or moving the
+  scope's revision, and answers `200 OK` with the current row. Because no change set is
+  stored, a later retry with the same `Idempotency-Key` is judged afresh against the row as
+  it is then, not replayed
   (`apps/api/tests/integration/test_family_writes.py`,
   `test_a_change_already_made_answers_the_family_and_keeps_no_change_set`;
   `ADR-017` _STY-130 and STY-132 amendments_).

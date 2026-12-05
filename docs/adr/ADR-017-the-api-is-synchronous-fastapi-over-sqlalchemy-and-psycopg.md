@@ -23,9 +23,9 @@
   `service.unavailable`; EPC-023, 2026-12-02: the seeder also fills `dev`'s ephemeral
   in-memory database sidecar, under `ROADMAPS_ENV=dev`; STY-128, 2026-12-04:
   `Idempotency-Key` `UUID` header, client `UUID7` roadmap IDs and `201` replay contract;
-  STY-130 and STY-132, 2026-12-05: every `text` column bounded, a `'lists'` `request_hash`
-  binding its operation and path entity ID, a convergent no-op `PATCH` and family conflict
-  mapping)
+  STY-130 and STY-132, 2026-12-05: every new `text` column bounded, 35 legacy columns
+  pending CHO-076; a tenant-wide scope's `request_hash` binding its operation and path
+  entity ID; a convergent no-op `PATCH` and family conflict mapping)
 
 ## Context
 
@@ -407,38 +407,51 @@ first result"):
 From the owner's approval (2026-12-05) of the amendment notes `STY-130` and `STY-132`
 raised in delivery (`STY-130` D2 and D5, grilling Q1a and Q9a; `STY-132` D2 and D3,
 grilling Q4a, Q5A-a and Q5B-a, after consulting Opus); refining _Schema conventions_,
-_STY-128 amendments_ and `ADR-015` _History_ ("returns the first result"). The rest of
-each stands.
+_Errors_, _STY-128 amendments_ and `ADR-015` _History_ ("returns the first result"). The
+rest of each stands.
 
-- **Every `text` column carries an explicit length bound** (_Schema conventions_;
+- **Every new `text` column carries an explicit length bound** (_Schema conventions_;
   `STY-130` D2, D5): each `public` `text` column has a `CHECK` constraint bounding it by
   `char_length(col) <= N` or `length(col) <= N`, a finite value list, or an anchored
-  regular expression with no unbounded quantifier, alone or behind `col IS NULL OR`.
+  regular expression with no unbounded quantifier, alone or behind `col IS NULL OR`, as
+  `apps/api/tests/text_bounds.py` recognises them. The exception is the 35 pre-existing
+  non-list columns, which carry no bound in the database until
+  [CHO-076](../backlog/chores/CHO-076-bound-remaining-text-columns-in-postgresql.md) adds
+  one, so a route writing one bounds it at the wire.
   `test_every_text_column_is_bounded_but_the_legacy_ones`
-  (`apps/api/tests/integration/test_schema_and_privileges.py`, recognising bounds through
-  `apps/api/tests/text_bounds.py`) enforces it from PostgreSQL's catalog, beside a legacy
-  allow-list of the 35 pre-existing non-list columns that only shrinks
-  ([CHO-076](../backlog/chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)
-  empties it). The catalog test reads `text`, `varchar` of no length and text arrays (and
-  refuses any text array), not `jsonb` or `bytea`: a story adding one of those bounds it
-  itself, at the wire and in the database.
-- **A `'lists'` `request_hash` binds its operation and path entity** (_STY-128
-  amendments_; `STY-132` D3, Q5A-a): for a scope that shares one tenant-wide slot
-  (`scope_id IS NULL`, such as `'lists'`), the hashed object holds an operation tag
-  (`"op"`) and any path entity ID (such as `familyId`) beside the normalised request body,
-  so an `Idempotency-Key` cannot replay across operations or rows
-  (`apps/api/src/roadmaps_api/services/families.py`).
+  (`apps/api/tests/integration/test_schema_and_privileges.py`) enforces the rule from
+  PostgreSQL's catalog, against a legacy allow-list of those 35 columns that only shrinks.
+  The test reads only `text`, `varchar` of no length and text arrays (refusing any text
+  array). Every other variable-length type passes it (`jsonb`, `json` and `bytea` among
+  them), and the existing `jsonb` columns carry no size bound in the database. A story
+  adding such a column bounds it itself, which no check enforces.
+- **A tenant-wide scope's `request_hash` binds its operation and path entity**
+  (_STY-128 amendments_; `STY-132` D3, Q5A-a): a change set opened under the route's own
+  `Idempotency-Key` in a scope that shares one tenant-wide slot (`scope_id IS NULL`:
+  `'lists'` and `'access'`) hashes an operation tag (`"op"`) and any path entity ID (such
+  as `familyId`) beside the normalised request body. Those scopes' open routines compare no
+  row, and several operations share one change-set kind, so without the tag and ID a key
+  could replay across operations or rows. A `'roadmap'` change set's open compares its
+  `scope_id` and `kind` instead. A second scope opened under a derived `<key>:<scope>` key
+  reuses the primary write's hash, as
+  `POST /roadmaps`'s `'access'` change set does; no client can send that key, since the
+  header must be a `UUID`. Held for families by
+  `apps/api/src/roadmaps_api/services/families.py` and
+  `apps/api/tests/integration/test_family_writes.py`
+  (`test_a_key_replays_only_on_the_family_it_changed`,
+  `test_a_reused_key_or_id_is_refused_alike_and_nothing_is_kept`).
 - **A convergent no-op `PATCH` answers `200 OK` with no change set** (`ADR-015` _STY-130
   and STY-132 amendments_; `STY-132` D3, Q5B-a): it rolls back without committing an empty
   change set, so a later retry with its key is judged afresh against the current row.
 - **Family conflicts answer the server's values only** (_Errors_, _STY-128 amendments_;
   `STY-132` D2, D3, Q4a): a per-field conflict answers `409 family.conflict` with
-  `params = { conflicts: [{ field, current }] }`, the stored value alone, never echoing the
-  submitted `base` or `value` (as `ADR-020` keeps submitted input out of refusals). Unique
-  violations are still classified by `psycopg` `diag.constraint_name`
-  (`services/unique_violations.answering_conflicts`), so a family `id` that another row in
-  the same tenant or another tenant already holds answers `409 request.idempotency_conflict`
-  alike.
+  `params = { conflicts: [{ field, current }] }`, the stored value alone. It never echoes
+  the submitted `base` or `value`, extending to this `409` `ADR-020`'s rule that a
+  validation error carries no submitted input. Unique violations are still classified by
+  `psycopg` `diag.constraint_name`
+  (`apps/api/src/roadmaps_api/services/unique_violations.py`, `answering_conflicts`). So a
+  family `id` that any tenant's family already holds answers
+  `409 request.idempotency_conflict`, alike for the same tenant and another.
 
 ## Consequences
 

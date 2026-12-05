@@ -45,12 +45,15 @@ What agents delivering or reviewing this epic's stories need, beside
   `uq_change_sets_tenant_id_idempotency_key`) as well as a revision collision
   (`uq_change_sets_roadmap_revision`). App sessions set no lock or statement timeout, so
   an open queued behind a stalled writer on the same roadmap waits for it.
-- **A write route that opens a change set** (`STY-128`): it takes `Idempotency-Key` as a
-  typed `Header(alias=…)` parameter, hashes its normalised body with
-  `services/idempotency.request_hash`, derives a second scope's key as `<key>:<scope>`,
-  and answers SQLSTATE 23505 by constraint name from a table, as
-  `services/roadmaps.conflict_code` does, re-raising any other. Its `CALL_SPECS` entry in
-  `test_authorisation.py` gives a fresh body and key per call through `new_request`.
+- **A write route that opens a change set** (`STY-128`, refined in `STY-132`): it takes
+  `Idempotency-Key` as a typed `Header(alias=…)` parameter, hashes its normalised body
+  with `services/idempotency.request_hash` — for scopes that share one tenant-wide slot
+  (`scope_id IS NULL`, such as `'lists'`), include an operation tag (`"op"`) and any path
+  entity ID in the hashed object so a key cannot replay across different operations or
+  rows — derives a second scope's key as `<key>:<scope>`, and answers SQLSTATE 23505 by
+  constraint name from a table, as `services/roadmaps.conflict_code` does, re-raising any
+  other. Its `CALL_SPECS` entry in `test_authorisation.py` gives a fresh body and key per
+  call through `new_request`.
 - **Request text is trimmed as the editor trims it** (`STY-128`): `wire.REQUEST_TEXT`
   (`text.trim`, ECMAScript's white space, not `str.strip`'s, refusing a NUL or unpaired
   surrogate as `text_not_storable`) placed before a `Field` bound, so the bound counts

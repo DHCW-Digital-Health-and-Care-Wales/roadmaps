@@ -76,7 +76,10 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 - `POST /tags` status code when matching an existing active tag (`200` vs `201`) and `409`
   conflict envelope shape (`STY-144`, `STY-147`).
 - Dedicated `POST /save-and-publish` endpoint (`roadmaps:publish`) vs a publish-mode field
-  on `POST /save` (`STY-148`).
+  on `POST /save`, plus whether `POST /publish` gains an optional content-snapshot
+  precondition (keyed on the latest content snapshot rather than raw `roadmaps.revision`)
+  and whether `RoadmapResponse` needs `publishedRevision` / `hasUnpublishedChanges`
+  (`STY-148`).
 - Handling `tag.retired` inside `ApiRoadmapRepository.publishRoadmapChanges`, interim
   lost-answer behaviour between `STY-149` and `STY-150`, and replay double-drop fallback
   (`STY-149`, `STY-150`).

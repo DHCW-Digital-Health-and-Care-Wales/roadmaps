@@ -27,4 +27,4 @@ _Not acceptance criteria._
 
 ## Decisions
 
-- **D1** (owner, 2026-12-05, parity planning after consulting Opus): settle a lost network answer on `POST /save` or `save-and-publish` by replaying once with the exact same `Idempotency-Key` (`ADR-015` idempotency guarantee), amending `EPC-027`'s re-read-only delivery note for roadmap saves.
+- **D1** (owner, 2026-12-05, parity planning after consulting Opus; refined in `STY-142` grilling R1 Q7a): settle a lost network answer on `POST /save`, `save-and-publish` and state-only `POST /publish`/`/unpublish` (moving both `setRoadmapPublished` paths together so they settle uniformly) by replaying once with the exact same `Idempotency-Key` (`ADR-015` idempotency guarantee), amending `EPC-027`'s re-read-only delivery note.

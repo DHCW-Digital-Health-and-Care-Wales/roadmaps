@@ -1,32 +1,109 @@
 # STY-140: Publications schema, publish and unpublish routines, seeder and read switch
 
-- **Status**: Placeholder — Sheets-mode parity split agreed with owner (2026-12-05);
-  `STY-135` is done, so it is ready for the owner to promote to `Needs grilling`
+- **Status**: Proposed — grilled with owner (2026-12-05, round 1, with Opus); `STY-135` is done, ready once selected
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
 - **Depends on**: [STY-135](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-135-roadmap-items-item-tags-and-item-organisations-schema-triggers-and-snapshot-v2.md) (hard, Done)
 - **Binding ADRs**: ADR-015 §History, §Publication, §STY-115 and STY-116 amendments; ADR-017 §Schema conventions, §Migrations
-- **Suggested model**: Opus — Alembic migration for `publications`, `'publish'`/`'unpublish'` change-set SQL routines, freezing `roadmaps.published` and PostgreSQL proofs
+- **Suggested model**: Opus — Alembic migration for soft-ended `publications`, kind-separated change-set triggers and sign-off invariants, deferred `roadmaps.published` freeze and PostgreSQL proofs
 
 ## Summary
 
-Replaces the interim `roadmaps.published` boolean with `ADR-015`'s `publications` table pinning a roadmap's published snapshot. Widens the `'roadmap'` change-set routines to support `'publish'` and `'unpublish'` (referencing an existing snapshot rather than creating a duplicate), removes `published` from roadmap change summaries, revokes `UPDATE (published)` from `roadmaps_app`, seeds active publications in the deterministic seeder (no live-data backfill needed), and switches `GET /roadmaps` to derive `published` from `publications`. Dropping the frozen column follows in `CHO-074`.
+Replaces the interim `roadmaps.published` boolean with `ADR-015`'s soft-ended `publications` table pinning a roadmap's published snapshot via a native snapshot-ownership foreign key, with zero `DELETE` for `roadmaps_app`. Widens `'roadmap'` change sets for `'publish'` and `'unpublish'` (skipping duplicate snapshot insertion while enforcing non-empty publish/unpublish/retire publication invariants in PostgreSQL), freezes `roadmaps.published` safely across rolling deploys using a `deferred(..., raiseload=True)` column mapping until `CHO-074` drops it, seeds person-attributed publications (ending active publications on every retired seeded roadmap), and switches roadmap reads to derive `published` from active `publications`.
 
-## Why this is a placeholder
+## Scope
 
-The owner agreed to keep the `publications` schema/routine migration separate from the publish/unpublish HTTP routes (2026-12-05). Exact `publications` table columns, current-publication uniqueness constraint and sign-off semantics will be grilled before implementation.
+API database migration and paired `.sql` file (`CHO-064`), ORM models (`Publication`, `Snapshot` composite uniqueness, `Roadmap.published` deferred with `raiseload=True`), `roadmaps_history_definer` guard/summary/sign-off routines, threat-model updates (`docs/analysis/identity-threat-model.md`: closed definer list, `roadmaps_history_definer` role row, `TM-56`, trigger entry), `RoadmapsRepository` and `RoadmapsService` read/create switch, deterministic seeder (`tools/seed/`) and test seeding helper (`tests/seeding.py`), and real-PostgreSQL integration tests. No HTTP publish/unpublish routes (`STY-141`) and no column drop (`CHO-074`).
 
-## Rough shape of the work
+## Acceptance criteria
 
-_Not acceptance criteria._
+### S1: Soft-ended `publications` schema, native snapshot-ownership FK, forced RLS and grants (R1 Q1a)
 
-- Add `publications` table under forced RLS (`TENANT_POLICY`) linking a roadmap to its published snapshot/change set, with one active publication per roadmap, guarded by `'roadmap'` change-set triggers.
-- Widen `open_roadmap_change_set[_internal]` and `sign_off_roadmap_change_set[_internal]` for `'publish'` and `'unpublish'` kinds (advancing roadmap revision without inserting a new `snapshots` row).
-- Remove `'published'` from `record_roadmap_change_summary`'s allow-list, revoke `UPDATE (published)` from `roadmaps_app`, and ensure no serving query selects `roadmaps.published` (settling ORM mapping vs Alembic drift checks during grilling) so `CHO-074` can drop the column safely in a later release without a dual-write.
-- Seed active publications for published seeded roadmaps in the deterministic seeder (no migration backfill needed because no live pre-production or production data exists yet) and switch `GET /roadmaps` to derive `published` from `publications`.
+**Given** a PostgreSQL 18 database migrated to this revision (after `STY-135`'s v2 roadmap snapshots)
+**When** rows are written to `publications` and the schema privilege suite runs
+**Then**:
+
+- `snapshots` gains `UNIQUE (tenant_id, scope_id, id)` (`uq_snapshots_tenant_id_scope_id_id`)
+- `publications` exists with:
+  - `id` (`uuid PRIMARY KEY DEFAULT uuidv7()`), `tenant_id` (`uuid NOT NULL` → `tenants(id)` `ON DELETE RESTRICT`), `roadmap_id` (`uuid NOT NULL`), `snapshot_id` (`uuid NOT NULL`), `published_by_change_set_id` (`uuid NOT NULL`), `published_at` (`timestamptz NOT NULL DEFAULT now()`), `ended_at` (`timestamptz NULL`), `ended_by_change_set_id` (`uuid NULL`) — no redundant `published_by_person_id` column (actor attribution lives on `published_by_change_set_id` → `change_sets`)
+  - `UNIQUE (tenant_id, id)`, composite FKs `(tenant_id, roadmap_id)` → `roadmaps(tenant_id, id)` (`ON DELETE RESTRICT`), `(tenant_id, roadmap_id, snapshot_id)` → `snapshots(tenant_id, scope_id, id)` (`ON DELETE RESTRICT`, natively preventing a publication from pinning another roadmap's or a `'lists'` snapshot), `(tenant_id, published_by_change_set_id)` → `change_sets(tenant_id, id)` (`ON DELETE RESTRICT`), and `(tenant_id, ended_by_change_set_id)` → `change_sets(tenant_id, id)` (`ON DELETE RESTRICT`)
+  - partial unique index `uq_publications_tenant_id_roadmap_id_active` on `(tenant_id, roadmap_id) WHERE ended_at IS NULL`
+  - bare-named `CHECK` constraints (`DEF-045`): `(ended_at IS NULL) = (ended_by_change_set_id IS NULL)`, `ended_at IS NULL OR ended_at >= published_at`, and `ended_by_change_set_id IS NULL OR ended_by_change_set_id <> published_by_change_set_id`
+- `publications` has `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY` with:
+  - `tenant_select` (`FOR SELECT USING (TENANT_POLICY)`), `app_insert` (`FOR INSERT TO roadmaps_app WITH CHECK (TENANT_POLICY AND ended_at IS NULL)`), `app_update` (`FOR UPDATE TO roadmaps_app USING (TENANT_POLICY AND ended_at IS NULL) WITH CHECK (TENANT_POLICY)`), `owner_all` (`FOR ALL TO roadmaps_owner USING (TENANT_POLICY) WITH CHECK (TENANT_POLICY)`), and `history_definer_select` (`FOR SELECT TO roadmaps_history_definer USING (true)`)
+- Privileges:
+  - `roadmaps_app` holds `SELECT`, column-scoped `INSERT (tenant_id, roadmap_id, snapshot_id, published_by_change_set_id)` (omitting `published_at` so app inserts always take `DEFAULT now()`, and omitting `ended_at`/`ended_by_change_set_id`), column-scoped `UPDATE (ended_at, ended_by_change_set_id)` and **no `DELETE`**, `TRUNCATE`, `REFERENCES` or `TRIGGER`
+  - `roadmaps_history_definer` holds `SELECT (id, tenant_id, roadmap_id, snapshot_id, published_by_change_set_id, ended_at, ended_by_change_set_id)` on `publications`
+- `models.py` matches the applied migration with zero Alembic drift (`compare_metadata` and `alembic check`), and `test_schema_and_privileges.py` pins `publications` across tables, UUIDv7 PKs, composite FKs, app/definer privileges, RLS policies and definer routines
+
+### S2: Kind-separated `'publish'`/`'unpublish'` routines, guards, summaries and sign-off invariants (R1 Q2a)
+
+**Given** updated `open_roadmap_change_set[_internal]`, `sign_off_roadmap_change_set_internal`, `guard_roadmap_working_write()`, `guard_roadmap_item_write()` (`STY-135`), and new `guard_publication_write()` and `record_publication_change_summary()` owned by `roadmaps_history_definer` (`ddl.as_definer` / `ddl.lent_execute`, `SET search_path = pg_catalog, public, pg_temp`, `EXECUTE` revoked from `PUBLIC`, documented in `docs/analysis/identity-threat-model.md`)
+**When** `'roadmap'` change sets run against `roadmaps`, item tables and `publications`
+**Then**:
+
+- `open_roadmap_change_set[_internal]` admits `'publish'` and `'unpublish'` (requiring an existing `roadmaps` row — raising `P0001` if absent — and advancing `roadmaps.revision` by 1)
+- `guard_publication_write()` refuses `DELETE`, refuses writes outside an open `'roadmap'` change set matching `(tenant_id, roadmap_id)`, refuses `INSERT` unless `v_open.kind = 'publish'`, `NEW.published_by_change_set_id = v_open.id`, `NEW.ended_at IS NULL`, `NEW.ended_by_change_set_id IS NULL` and the roadmap has `retired_at IS NULL`, and refuses `UPDATE` unless `v_open.kind IN ('publish', 'unpublish', 'retire')`, immutable columns (`id`, `tenant_id`, `roadmap_id`, `snapshot_id`, `published_by_change_set_id`, `published_at`) are unchanged, `OLD.ended_at IS NULL`, `NEW.ended_at IS NOT NULL`, and `NEW.ended_by_change_set_id = v_open.id` (refusing writes under `'create'`, `'save'` or `'import'`)
+- `record_publication_change_summary()` records `change_summaries` rows (`entity_type = 'publication'`, `entity_id = NEW.id`) with an explicit allow-list (`roadmap_id`, `snapshot_id`, `published_by_change_set_id`, `published_at`, `ended_at`, `ended_by_change_set_id`) on `INSERT` (`'added'`) and `UPDATE` (`'changed'`)
+- `guard_roadmap_working_write()` refuses `INSERT`, `DELETE`, and any `UPDATE` where `(to_jsonb(OLD) - 'revision') IS DISTINCT FROM (to_jsonb(NEW) - 'revision')` when `v_open.kind IN ('publish', 'unpublish')`; `guard_roadmap_item_write()` refuses any write to `roadmap_items`, `item_tags` or `item_organisations` when `v_open.kind IN ('publish', 'unpublish')`
+- `sign_off_roadmap_change_set_internal`:
+  - skips inserting into `snapshots` when `cs.kind IN ('publish', 'unpublish')` (`ADR-015` §History)
+  - requires for `'publish'` that an active `publications` row exists with `published_by_change_set_id = p_change_set_id` and `ended_at IS NULL` (raising `P0001` otherwise)
+  - requires for `'unpublish'` that an ended `publications` row exists with `ended_by_change_set_id = p_change_set_id` and no active publication remains for the roadmap (raising `P0001` otherwise)
+  - requires for `'retire'` that no active publication (`ended_at IS NULL`) remains for the roadmap (raising `P0001` otherwise, enforcing `ADR-015`'s retired-roadmap invariant in PostgreSQL)
+- `plpgsql_check` passes cleanly on all new and replaced routines
+
+### S3: Freeze `roadmaps.published` safely for rolling deploys and switch roadmap reads to `publications` (R1 Q3a)
+
+**Given** the migration revoking `UPDATE (published)` from `roadmaps_app` (leaving table-level `INSERT` untouched so the previous release's explicit `published=False` insert keeps working during rolling deploys) and revoking `SELECT (published)` from `roadmaps_history_definer` (safe because `STY-135`'s v2 snapshot sign-off omits `published`; noted in the migration docstring), and removing `'published'` from `record_roadmap_change_summary()`'s allow-list
+**When** the API lists or creates roadmaps
+**Then**:
+
+- `Roadmap.published` stays mapped in `models.py` with `deferred(mapped_column(Boolean, nullable=False, server_default=text("false")), raiseload=True)` until `CHO-074` drops the column
+- `RoadmapsRepository.create()` omits `published` from `insert(Roadmap).values(...)` (PostgreSQL `DEFAULT false` fills it)
+- `RoadmapsRepository.list_active()`, `get()` and `get_or_none()` derive `published: bool` from active `publications` (`EXISTS (... WHERE tenant_id = r.tenant_id AND roadmap_id = r.id AND ended_at IS NULL)`) without touching `Roadmap.published` and with zero N+1 queries; `GET /roadmaps` and `POST /roadmaps` (including replay) return the derived boolean
+- A SQL-statement test proves `list_active()`, `get()`/`get_or_none()` and `create()` emit no reference to `roadmaps.published` in `SELECT`, `INSERT` or any `RETURNING` clause, and accessing `roadmap.published` on a loaded `Roadmap` raises `InvalidRequestError`
+
+### S4: Seed person-attributed publications and end active publications on retirement (D2, R1 Q4a)
+
+**Given** the deterministic seeder (`tools/seed/`) and integration test helpers (`tests/seeding.py`)
+**When** the database is seeded
+**Then**:
+
+- No migration backfill runs on `roadmaps.published` (`D2`), and seed factories (`create_roadmap`) omit `published` so `roadmaps.published` stays at its default `false`
+- For every seeded roadmap marked `published=True`, the seeder opens a person-scoped `'publish'` change set (attributed to the tenant's `assigned_by` admin, after roadmap import, items and saves) and inserts a deterministic active `publications` row pinning that roadmap's latest snapshot
+- For every retired seeded roadmap across all tenants (including `welsh-patient-administration` in DHCW), if an active publication exists, the seeder ends it inside that roadmap's `'retire'` change set (setting `ended_at` and `ended_by_change_set_id`), satisfying S2's retire sign-off check and `ADR-015`
+- `tests/seeding.py`'s `roadmap(..., published=True)` helper opens a `'publish'` change set and inserts an active `publications` row pinning the roadmap's latest snapshot so existing test suites stay green without writing `roadmaps.published`
+- Seeding remains 100% deterministic across repeated runs
+
+## Tests
+
+- Real-PostgreSQL schema/privilege/catalog tests (`test_schema_and_privileges.py`, `test_migrations.py`, `test_plpgsql_check.py`): `publications` table, UUIDv7 PK, `uq_snapshots_tenant_id_scope_id_id` + composite FKs, partial unique index, forced RLS, exact column grants (no `published_at` on app `INSERT`, no `UPDATE (published)` on `roadmaps`, no `SELECT (published)` on history definer, no `DELETE` on `publications`), definer closed list, zero Alembic drift (`compare_metadata` + `alembic check`).
+- Real-PostgreSQL publication & change-set proofs (`apps/api/tests/integration/test_publications.py`): pinning own roadmap's snapshot succeeds; pinning another roadmap's or a `'lists'` snapshot fails FK; active uniqueness prevents two active rows while ending-then-inserting succeeds in one `'publish'` change set; `'save'`/`'create'`/`'import'` cannot write `publications`; `'publish'`/`'unpublish'` cannot modify `roadmaps` content or item tables; empty `'publish'`/`'unpublish'` sign-off fails; `'retire'` sign-off fails while an active publication remains and succeeds once ended in the same change set; inserting a publication for a retired roadmap fails; `'publish'`/`'unpublish'` create zero new `snapshots` rows and record `'publication'` `change_summaries`; cross-tenant RLS isolation.
+- SQL-statement & read-switch proofs: `RoadmapsRepository` `list_active()`, `get()`, `get_or_none()` and `create()` emit no `roadmaps.published` in `SELECT`, `INSERT` or `RETURNING`, run bounded queries (no N+1), and `GET /roadmaps` reflects active `publications`.
+- Seeder determinism & invariant proof (`test_seed.py`): published seeded roadmaps have active `publications` rows and `'publish'` change sets, `welsh-patient-administration` has an ended publication and no active publication, and two seed runs produce identical rows.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-05, parity planning): keep `publications` schema/routines (`STY-140`) separate from `POST /publish` and `POST /unpublish` routes (`STY-141`).
 - **D2** (owner, 2026-12-05, parity planning): skip a migration backfill of `roadmaps.published` into `publications` because no pre-production or production data exists yet; let the deterministic seeder populate `publications` cleanly.
+- **D3** (owner, 2026-12-05, grilling R1 Q1a, with Opus): model `publications` as a soft-ended history table (`ended_at`, `ended_by_change_set_id`, partial unique index `WHERE ended_at IS NULL`, no `DELETE` for `roadmaps_app`), omit redundant `published_by_person_id` (actor lives on `published_by_change_set_id` → `change_sets`), omit `published_at` from `roadmaps_app`'s `INSERT` column grant, and add `UNIQUE (tenant_id, scope_id, id)` on `snapshots` with composite FK `(tenant_id, roadmap_id, snapshot_id)`.
+- **D4** (owner, 2026-12-05, grilling R1 Q2a, with Opus): enforce kind-level separation and publication/retirement invariants in PostgreSQL — `'publish'`/`'unpublish'` skip snapshot creation, cannot write draft content on `roadmaps` or item tables, and must insert/end a publication row before sign-off; `'save'`/`'create'`/`'import'` cannot write `publications`; `'retire'` sign-off refuses any remaining active publication and `guard_publication_write()` refuses inserting a publication for a retired roadmap.
+- **D5** (owner, 2026-12-05, grilling R1 Q3a, with Opus): freeze `roadmaps.published` using SQLAlchemy 2.1's native `deferred(..., raiseload=True)` (keeping zero Alembic drift without custom ignore filters), revoke only `UPDATE (published)` from `roadmaps_app` (never `INSERT`, preserving rolling-deploy compatibility) and `SELECT (published)` from `roadmaps_history_definer`, remove `'published'` from `record_roadmap_change_summary()`, and prove via SQL-statement test that no `SELECT`/`INSERT`/`RETURNING` emits `roadmaps.published`.
+- **D6** (owner, 2026-12-05, grilling R1 Q4a, with Opus): seed publications via person-scoped `'publish'` change sets (by tenant admin `assigned_by`, after import/items/saves) and end active publications inside every retired seeded roadmap's `'retire'` change set; update `tests/seeding.py`'s `published=True` helper to write an active `publications` row.
+
+## Starting point
+
+- Audited at `717eff37`:
+  - `apps/api/src/roadmaps_api/migrations/versions/0010_roadmap_items.sql` (`STY-135`, Done) already defines `guard_roadmap_item_write()` and v2 `sign_off_roadmap_change_set_internal()` (omitting `published` from v2 snapshots), so `STY-140` builds directly on `0010_roadmap_items`.
+  - `apps/api/src/roadmaps_api/models.py` maps `Roadmap.published` directly and `snapshots` has `uq_snapshots_tenant_id_id` and `uq_snapshots_tenant_id_change_set_id` (no `(tenant_id, scope_id, id)` unique constraint yet). Verified on SQLAlchemy 2.1 that `deferred(mapped_column(..., server_default=text("false")), raiseload=True)` omits `published` from `select(Roadmap)` and plain `insert(Roadmap).values(...)` while keeping `compare_metadata` and `alembic check` clean (whereas `insert(Roadmap).returning(Roadmap)` would still emit `published`, so never use `.returning(Roadmap)`).
+  - `apps/api/src/roadmaps_api/migrations/versions/0005_roadmaps.sql` defines `guard_roadmap_working_write()` and `record_roadmap_change_summary()` (whose `v_allowed` still lists `'published'`); `roadmaps` has no auto-`updated_at` trigger, so comparing `(to_jsonb(OLD) - 'revision') IS DISTINCT FROM (to_jsonb(NEW) - 'revision')` cleanly restricts `'publish'`/`'unpublish'` updates on `roadmaps` to the open routine's revision bump alone.
+  - `apps/api/tools/seed/roadmaps.py:133-143` marks `welsh-patient-administration` as both `published=True` and `retired_slug`; `tools/seed/seeder.py` uses deterministic `ANCHOR_TIME`-derived timestamps (so `guard_publication_write()` must NOT require `NEW.ended_at = now()`, only `ended_at >= published_at`). Published seeded roadmaps advance from revision 1 to revision 2 (import + publish), so update any test expecting `revision == 1` on a published seeded roadmap.
+  - `apps/api/src/roadmaps_api/repositories/roadmaps.py:66` currently passes `published=False` in `create()`; remove it and derive `published` via correlated `EXISTS` against `publications` so there is no attribute name clash with deferred `Roadmap.published`.
+
+## Out of scope
+
+- `POST /roadmaps/{roadmapId}/publish` and `POST /roadmaps/{roadmapId}/unpublish` HTTP routes ([STY-141](STY-141-publish-and-unpublish-roadmap-api.md)).
+- Dropping the frozen `roadmaps.published` column in a later release ([CHO-074](../chores/CHO-074-drop-interim-roadmaps-published-column.md)).
+- Public unauthenticated read API over `publications` ([EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)).

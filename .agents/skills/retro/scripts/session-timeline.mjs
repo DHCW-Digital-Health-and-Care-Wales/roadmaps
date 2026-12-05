@@ -72,8 +72,9 @@ const PYTEST_RUN = new RegExp(
 const KINDS = [
   [
     "Vitest suite (full)",
-    // `pnpm test`, a JavaScript package's (not `test:e2e` or `test:watch`),
-    // or `vitest run`; the scope rule in `kindsOf` catches a narrowed run.
+    // `pnpm test`, a JavaScript package's (not `test:e2e` or `test:watch`;
+    // `kindsOf` counts it as pytest in the API's package), or `vitest run`;
+    // the scope rule in `kindsOf` catches a narrowed run.
     /\bpnpm (?:run )?(?:(?:editor|site|repo):)?test\b(?![:\w-])|\bvitest run\b/,
   ],
   ["Vitest tests (targeted)", /\bvitest related\b|\bpnpm (?:run )?test:docs\b/],
@@ -172,19 +173,38 @@ function isScoped(command) {
 }
 
 /**
- * The kinds a call ran, matching each command of its chain on its own. A
- * suite run scoped to some tests is targeted, so a suite's median is a whole
- * run's.
+ * A directory in the API's package, and a `cd` within a call. A quoted or
+ * relative target (`cd "$ROOT/apps/api"`, `cd ..`) reads as leaving the package.
  */
-function kindsOf(words) {
+const API_DIR = /(?:^|\/)apps\/api(?:\/\S*)?$/
+const CD = /^\s*\(*\s*cd(?:\s+-\S*)*(?:\s+(\S+))?\s*$/
+/** The `pnpm test` that the API's package runs as its pytest suite. */
+const PNPM_TEST = /\bpnpm (?:run )?test\b(?![:\w-])/
+
+/**
+ * The kinds a call ran, matching each command of its chain on its own, from
+ * the directory the call started in; a subshell's `cd` ends with it. A suite
+ * run scoped to some tests is targeted, so a suite's median is a whole run's.
+ */
+function kindsOf(words, cwd = "") {
   const ran = new Set()
+  let inApi = API_DIR.test(cwd)
+  const enclosing = []
   for (const command of words.split(/&&|\|\||[;|\n]/)) {
-    for (const [kind, pattern] of KINDS) {
+    for (const _ of command.matchAll(/\(/g)) enclosing.push(inApi)
+    const cd = command.match(CD)
+    if (cd) inApi = API_DIR.test(cd[1] ?? "")
+    for (const [matched, pattern] of KINDS) {
       if (!pattern.test(command)) continue
+      const kind =
+        inApi && matched === "Vitest suite (full)" && PNPM_TEST.test(command)
+          ? "pytest suite (full)"
+          : matched
       ran.add(
         Object.hasOwn(SCOPED, kind) && isScoped(command) ? SCOPED[kind] : kind,
       )
     }
+    for (const _ of command.matchAll(/\)/g)) inApi = enclosing.pop() ?? inApi
   }
   return KINDS.map(([kind]) => kind).filter((kind) => ran.has(kind))
 }
@@ -283,7 +303,7 @@ export function collectCalls(entries) {
           name: block.name,
           label: describe(block.name, block.input),
           words,
-          kinds: block.name === "Bash" ? kindsOf(words) : [],
+          kinds: block.name === "Bash" ? kindsOf(words, entry.cwd) : [],
           start: entry.at,
           background:
             block.input?.run_in_background === true ||

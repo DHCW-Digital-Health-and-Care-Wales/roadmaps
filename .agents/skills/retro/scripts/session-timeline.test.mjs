@@ -732,6 +732,37 @@ test("knows the API's pytest suite, and a run scoped by path as targeted, not by
   )
 })
 
+test("counts pnpm test as pytest where the call starts or cds into the API's package", () => {
+  const inApi = (entry) => ({ ...entry, cwd: "/r/apps/api" })
+  const timeline = buildTimeline(
+    parseLog(
+      log(
+        inApi(
+          call(0, "a", "Bash", { command: "pnpm test tests/test_seed.py" }),
+        ),
+        result(5, "a"),
+        call(10, "b", "Bash", {
+          command: "(cd /r/apps/api && pnpm test tests/); pnpm test",
+        }),
+        result(15, "b"),
+        inApi(call(20, "c", "Bash", { command: "cd -- ../..; pnpm test" })),
+        result(25, "c"),
+        inApi(call(30, "d", "Bash", { command: "../editor/vitest run" })),
+        result(35, "d"),
+        call(40, "e", "Bash", { command: "pnpm test" }),
+        result(45, "e"),
+      ),
+    ),
+  )
+  assert.deepEqual(
+    timeline.kinds.map((k) => [k.kind, k.count]),
+    [
+      ["Vitest suite (full)", 4],
+      ["pytest tests (targeted)", 2],
+    ],
+  )
+})
+
 test("takes no pytest run from a command that only names pytest", () => {
   assert.deepEqual(
     kindsOf(

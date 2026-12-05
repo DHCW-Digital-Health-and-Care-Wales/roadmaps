@@ -27,14 +27,16 @@ What agents delivering or reviewing this epic's stories need, beside
   (`STY-130`) count code points, as `wire.REQUEST_TEXT` does, against the bounds in
   `models.py` (`LIST_NAME_MAX_LENGTH`, `TAG_NAME_MAX_LENGTH`, `ORGANISATION_*_MAX_LENGTH`),
   and a tag's name holds no comma, carriage return or line feed (`ck_tags_name_*_format`).
-- **Every new `text` column needs a bounding CHECK** (`STY-130` D5):
-  `test_every_text_column_is_bounded_but_the_legacy_ones` (`test_schema_and_privileges.py`,
-  through `tests/text_bounds.py`) fails on one without `char_length(col) <= N`, a value
-  list or an anchored pattern with no unbounded quantifier, alone or behind
-  `col IS NULL OR`; its legacy allow-list only shrinks (`CHO-076` empties it). It reads
-  `text`, `varchar` of no length and text arrays only: a new `jsonb` or `bytea` column
-  (such as a scratch payload) passes it, so its story bounds that column itself, at the
-  wire and in the database.
+- **Every new `text` column needs a bounding CHECK** (`STY-130` D5, `CHO-076`):
+  `test_every_text_column_is_bounded` (`test_schema_and_privileges.py`, through
+  `tests/text_bounds.py`) fails on one without `char_length(col) <= N`, a value list or an
+  anchored pattern with no unbounded quantifier, alone or behind `col IS NULL OR`, and
+  exempts no column. Declare a length bound with `_max_length` in `models.py`, beside the
+  revision's bare-named `<col>_max_length`;
+  `test_the_models_bound_text_lengths_as_the_migrations_do` (`test_migrations.py`) fails
+  when the two differ. The guard reads `text`, `varchar` of no length and text arrays only:
+  a new `jsonb` or `bytea` column (such as a scratch payload) passes it, so its story
+  bounds that column itself, at the wire and in the database.
 - **A new change-set scope's repository subclasses `ChangeSetRepository`**
   (`apps/api/src/roadmaps_api/repositories/change_set.py`) with its open and sign-off
   statements, and `_scope_params` for any further open parameter, as
@@ -50,7 +52,7 @@ What agents delivering or reviewing this epic's stories need, beside
 - **The first roadmap write route holds what the database does not** (`STY-116` round 1
   review): a `save` change set may still change `published` and `retired_at`, either way,
   though publishing and reinstating are kinds and permissions of their own (ADR-019);
-  of roadmap text, only `short_name` has a length bound in the database; a retry replays
+  a retry replays
   only with the same key on the same roadmap; and SQLSTATE 23505 answers a key reused with
   another payload or roadmap (no constraint name, or
   `uq_change_sets_tenant_id_idempotency_key`) as well as a revision collision

@@ -25,6 +25,7 @@ from roadmaps_api.identity.providers import (
     OidcProviderId,
     ProviderConfig,
 )
+from roadmaps_api.models import DISPLAY_NAME_MAX_LENGTH, EMAIL_MAX_LENGTH, SUBJECT_MAX_LENGTH
 
 ALLOWED_JWS_ALGORITHMS: Final[tuple[str, ...]] = ("RS256",)
 CLOCK_SKEW_SECONDS: Final[int] = 60
@@ -78,6 +79,10 @@ def _verified_identity(
     whose `azp` names this client passes), so an empty expected nonce is refused here and
     `aud` and `azp` are explicit options. joserfc alone would accept a list `azp`
     containing the client ID, so both `azp` layers stay.
+
+    The subject, email and name are held to what `identities` and `people` store, in code
+    points (CHO-076 S3): a longer subject or email is refused, and a longer name is no
+    name, as a blank one is, so it never stops a member signing in.
     """
     if not expected_nonce:
         msg = "invalid_nonce"
@@ -104,12 +109,13 @@ def _verified_identity(
         raise OidcVerificationError(msg) from exc
 
     subject = claims["sub"]
-    if not subject.strip():
+    if not subject.strip() or len(subject) > SUBJECT_MAX_LENGTH:
         msg = "invalid_sub"
         raise OidcVerificationError(msg)
 
-    email = claims.get("email")
-    if not isinstance(email, str) or not email.strip():
+    raw_email = claims.get("email")
+    email = raw_email.strip() if isinstance(raw_email, str) else ""
+    if not email or len(email) > EMAIL_MAX_LENGTH:
         msg = "invalid_email"
         raise OidcVerificationError(msg)
 
@@ -124,13 +130,14 @@ def _verified_identity(
             raise OidcVerificationError(msg)
 
     raw_name = claims.get("name")
-    display_name = raw_name.strip() if isinstance(raw_name, str) and raw_name.strip() else None
+    name = raw_name.strip() if isinstance(raw_name, str) else ""
+    display_name = name if name and len(name) <= DISPLAY_NAME_MAX_LENGTH else None
 
     return VerifiedIdentity(
         provider=config.provider,
         canonical_issuer=config.canonical_issuer,
         subject=subject,
-        email=email.strip(),
+        email=email,
         display_name=display_name,
     )
 

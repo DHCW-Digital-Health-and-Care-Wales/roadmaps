@@ -9,7 +9,8 @@
   (_STY-103 amendments_), STY-105's route authorisation (_STY-105 amendments_), STY-116
   grilling (_STY-116 amendments_), CHO-049's decisions (_CHO-049 amendments_), EPC-023
   planning (_EPC-023 amendments_), STY-128 grilling (_STY-128 amendments_) and the
-  amendment notes of STY-130 and STY-132 (_STY-130 and STY-132 amendments_).
+  amendment notes of STY-130 and STY-132 (_STY-130 and STY-132 amendments_), and CHO-076's
+  delivery of the bounds STY-130 left pending (_CHO-076 amendments_).
 - Date: 2026-11-21 (amended by ADR-020: CORS, serving the editor, response rules;
   STY-090: URL paths, tracing after the skeleton; STY-091: roles, migrations, `/ready`
   and the test workers; STY-101: two plain-text refusals, log messages; STY-092:
@@ -25,7 +26,8 @@
   `Idempotency-Key` `UUID` header, client `UUID7` roadmap IDs and `201` replay contract;
   STY-130 and STY-132, 2026-12-05: every new `text` column bounded, 35 legacy columns
   pending CHO-076; a tenant-wide scope's `request_hash` binding its operation and path
-  entity ID; a convergent no-op `PATCH` and family conflict mapping)
+  entity ID; a convergent no-op `PATCH` and family conflict mapping; CHO-076, 2026-12-05:
+  the 35 legacy columns bounded, no column exempt, sign-in claims bounded at the callback)
 
 ## Context
 
@@ -416,13 +418,14 @@ rest of each stands.
   regular expression with no unbounded quantifier, alone or behind `col IS NULL OR`, as
   `apps/api/tests/text_bounds.py` recognises them. The exception is the 35 pre-existing
   non-list columns, which carry no bound in the database until
-  [CHO-076](../backlog/chores/CHO-076-bound-remaining-text-columns-in-postgresql.md) adds
-  one, so a route taking one from a request body bounds it at the wire; the sign-in
-  callback's `email` and `name` claims are bounded only by the identity provider until
-  `CHO-076` S3.
-  `test_every_text_column_is_bounded_but_the_legacy_ones`
+  [CHO-076](../backlog/_archive/chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)
+  adds one (_CHO-076 amendments_), so a route taking one from a request body bounds it at
+  the wire; the sign-in callback's `email` and `name` claims are bounded only by the
+  identity provider until `CHO-076` S3.
+  `test_every_text_column_is_bounded`
   (`apps/api/tests/integration/test_schema_and_privileges.py`) enforces the rule from
-  PostgreSQL's catalog, against a legacy allow-list of those 35 columns that only shrinks.
+  PostgreSQL's catalog, against a legacy allow-list of those 35 columns that `CHO-076`
+  emptied.
   The test reads only `text`, `varchar` of no length and text arrays (refusing any text
   array). Every other variable-length type passes it (`jsonb`, `json` and `bytea` among
   them), and the existing `jsonb` columns carry no size bound in the database. A story
@@ -455,6 +458,23 @@ rest of each stands.
   (`apps/api/src/roadmaps_api/services/unique_violations.py`, `answering_conflicts`). So a
   family `id` that any tenant's family already holds answers
   `409 request.idempotency_conflict`, alike for the same tenant and another.
+
+### CHO-076 amendments
+
+From the owner's decision (`CHO-076` D1, `STY-130` grilling Q1a and Q9a) to bound the
+columns _STY-130 and STY-132 amendments_ left exempt; the rest of that amendment stands.
+
+- **No `text` column is exempt** (_Schema conventions_): the 35 pre-existing non-list
+  columns carry `char_length` bounds, declared in `apps/api/src/roadmaps_api/models.py`
+  with `_max_length`, and `test_every_text_column_is_bounded` holds every `public` text
+  column with no allow-list. `test_the_models_bound_text_lengths_as_the_migrations_do`
+  (`apps/api/tests/integration/test_migrations.py`) holds the models' bounds to the
+  database's, since the drift check compares no `CHECK` constraints (`DEF-045`).
+- **Sign-in claims meet the bounds before the database** (`CHO-076` S3): the ID token's
+  `sub` and `email` past what `identities` holds refuse the sign-in as `invalid_sub` or
+  `invalid_email`, and a `name` past `people.display_name`'s bound is treated as no name,
+  so the stored name stays (`_verified_identity` in
+  `apps/api/src/roadmaps_api/identity/client.py`).
 
 ## Consequences
 

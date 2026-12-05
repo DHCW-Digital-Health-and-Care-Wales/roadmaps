@@ -5,6 +5,7 @@ The models match them, and the API never runs them at start-up.
 
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -17,7 +18,16 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
-from sqlalchemy import Column, Connection, Integer, MetaData, Table, create_engine, text
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    Connection,
+    Integer,
+    MetaData,
+    Table,
+    create_engine,
+    text,
+)
 from sqlalchemy.pool import NullPool
 
 from roadmaps_api import migrate, migrations
@@ -220,6 +230,39 @@ def test_the_models_match_the_migrations(database_url: str) -> None:
         engine.dispose()
 
     assert (operation, table.name) == ("add_table", "unmigrated")
+
+
+# A `char_length` bound as a model writes it and as PostgreSQL deparses it.
+LENGTH_BOUND = re.compile(r"char_length\((\w+)\) <= (\d+)")
+
+
+def test_the_models_bound_text_lengths_as_the_migrations_do(
+    worker_admin: psycopg.Connection,
+) -> None:
+    """Each table's `char_length` bounds, column and bound, alike in both (CHO-076 S1).
+
+    The drift check compares no CHECK constraints (DEF-045), so this compares their bounds.
+    """
+    modelled = {
+        (table.name, column, int(bound))
+        for table in Base.metadata.tables.values()
+        for constraint in table.constraints
+        if isinstance(constraint, CheckConstraint)
+        for column, bound in LENGTH_BOUND.findall(str(constraint.sqltext))
+    }
+    # Catalog probe: every CHECK constraint in `public`, as PostgreSQL deparses it.
+    rows = worker_admin.execute(
+        "SELECT conrelid::regclass::text, pg_get_constraintdef(oid) FROM pg_constraint"
+        " WHERE contype = 'c' AND connamespace = 'public'::regnamespace"
+    ).fetchall()
+    migrated = {
+        (table, column, int(bound))
+        for table, definition in rows
+        for column, bound in LENGTH_BOUND.findall(definition)
+    }
+
+    assert ("people", "display_name", 256) in modelled
+    assert migrated == modelled
 
 
 def test_alembic_s_command_line_drafts_from_the_pyproject_configuration(

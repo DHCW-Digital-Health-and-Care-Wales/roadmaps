@@ -16,7 +16,7 @@ Completes the tenant-owned list tables in PostgreSQL by adding `organisations` a
 
 ## Scope
 
-API database migration, ORM models (`Organisation`, `Tag`, plus `char_length` bounds on `Family` and `Category`), `roadmaps_history_definer` routines/grants/policies for `'lists'` snapshot v2 and `record_lists_change_summary`, deterministic seeder factories and seeded fixtures, and real-PostgreSQL integration tests (including the standing unbounded-`text` schema guard). No HTTP endpoints, no OpenAPI or editor changes, and no bounds on pre-existing non-list tables (handled by [CHO-076](../../chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)).
+API database migration, ORM models (`Organisation`, `Tag`, plus `char_length` bounds on `Family` and `Category`), `roadmaps_history_definer` routines/grants/policies for `'lists'` snapshot v2 and `record_lists_change_summary`, deterministic seeder factories and seeded fixtures, and real-PostgreSQL integration tests (including the standing unbounded-`text` schema guard). No HTTP endpoints, no OpenAPI or editor changes, and no bounds on pre-existing non-list tables (handled by [CHO-076](../chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)).
 
 ## Acceptance criteria
 
@@ -40,7 +40,7 @@ API database migration, ORM models (`Organisation`, `Tag`, plus `char_length` bo
 - Both `organisations` and `tags` have `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY` with `TENANT_POLICY`, isolating tenants and failing closed when `app.tenant_id` is unset or empty
 - `roadmaps_app` holds `SELECT`, `INSERT` and column-scoped `UPDATE` on mutable domain columns only (`organisations`: `code`, `short_name`, `name_en`, `name_cy`, `national`, `retired_at`, `updated_at`; `tags`: `name_en`, `name_cy`, `retired_at`, `updated_at`) — never `id`, `tenant_id`, `created_at`, `DELETE`, `TRUNCATE` or `REFERENCES` — allowing `SELECT … FOR SHARE` row locking (`STY-147`) without a follow-up grant migration, pinned in `EXPECTED_APP_PRIVILEGES` and `EXPECTED_APP_COLUMN_WRITE_PRIVILEGES`
 - `roadmaps_history_definer` holds `history_definer_select` RLS policies and column-scoped `SELECT` grants on the snapshot columns of `organisations` (`id`, `tenant_id`, `code`, `short_name`, `name_en`, `name_cy`, `national`, `retired_at`) and `tags` (`id`, `tenant_id`, `name_en`, `name_cy`, `retired_at`), never `created_at` or `updated_at`
-- A standing test in the schema suite inspects PostgreSQL's catalog (`information_schema.columns` and `pg_constraint`) and fails if any `public` `text` column lacks a bounding `CHECK` constraint — recognized explicitly when a top-level `AND` conjunct of the `CHECK` (optionally wrapped in `col IS NULL OR (…)` — never an `OR` with any other predicate) bounds that column via `char_length(col) <= N` or `length(col) <= N`, a finite value list (`= ANY (ARRAY[…])` / `IN (…)`), or an anchored regex with no unbounded quantifiers (`*`, `+`, `{m,}`; explicitly **not** counting unbounded patterns such as `slug_format`) — and is not listed in an explicit reviewed legacy allow-list naming only the 35 pre-existing non-list columns tracked by [CHO-076](../../chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)
+- A standing test in the schema suite inspects PostgreSQL's catalog (`information_schema.columns` and `pg_constraint`) and fails if any `public` `text` column lacks a bounding `CHECK` constraint — recognized explicitly when a top-level `AND` conjunct of the `CHECK` (optionally wrapped in `col IS NULL OR (…)` — never an `OR` with any other predicate) bounds that column via `char_length(col) <= N` or `length(col) <= N`, a finite value list (`= ANY (ARRAY[…])` / `IN (…)`), or an anchored regex with no unbounded quantifiers (`*`, `+`, `{m,}`; explicitly **not** counting unbounded patterns such as `slug_format`) — and is not listed in an explicit reviewed legacy allow-list naming only the 35 pre-existing non-list columns tracked by [CHO-076](../chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)
 
 ### S3: `'lists'` change-set triggers, summaries and `schema_version = 2` snapshots cover all four lists
 
@@ -71,7 +71,7 @@ API database migration, ORM models (`Organisation`, `Tag`, plus `char_length` bo
 - **D2** (owner, 2026-12-05, grilling Q1a): enforce DB `char_length` `CHECK`s consistently across all four list tables (`families`/`categories` `name_* <= 300`; `organisations` `code <= 32`, `short_name <= 100`, `name_* <= 300`; `tags` `name_* <= 100`), folded-code uniqueness `lower(btrim(code))` on `organisations`, plain boolean `national` (no partial unique index), non-unique `short_name`, and comma/line-break `CHECK` (`!~ '[,\r\n]'`) on `tags`.
 - **D3** (owner, 2026-12-05, grilling Q2a, with Opus consultation): mirror `families`/`categories` (`STY-115` D5) for `roadmaps_app` grants — `SELECT`, `INSERT` and column-scoped `UPDATE` on mutable domain columns of `organisations` and `tags`, covering `STY-144` (`POST /tags`) and `STY-147` (`SELECT … FOR SHARE`) without a later grant migration.
 - **D4** (owner, 2026-12-05, grilling Q3a, adopting Opus's recommendation): seed all 14 bilingual NHS Wales organisations (verbatim from the built-in list, with deterministic UUIDv7 IDs) and 5 bilingual tags as active-only rows in both `dhcw` and `cwm-aur` (no retired list rows in the default seed; API integration tests create retired entries via factories).
-- **D5** (owner, 2026-12-05, grilling Q9a): add a standing PostgreSQL catalog test in the schema suite flagging any unbounded `public` `text` column outside an explicit legacy allow-list tracked by [CHO-076](../../chores/CHO-076-bound-remaining-text-columns-in-postgresql.md).
+- **D5** (owner, 2026-12-05, grilling Q9a): add a standing PostgreSQL catalog test in the schema suite flagging any unbounded `public` `text` column outside an explicit legacy allow-list tracked by [CHO-076](../chores/CHO-076-bound-remaining-text-columns-in-postgresql.md).
 
 ## Starting point
 
@@ -84,7 +84,7 @@ API database migration, ORM models (`Organisation`, `Tag`, plus `char_length` bo
 ## Out of scope
 
 - HTTP list routes: `GET /organisations` ([STY-131](STY-131-tenant-organisations-read-api.md)), `POST`/`PATCH /families` ([STY-132](STY-132-tenant-family-create-and-update-api.md)) and `POST /tags` ([STY-144](../../EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md)).
-- Bounding pre-existing non-list `text` columns in PostgreSQL ([CHO-076](../../chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)).
+- Bounding pre-existing non-list `text` columns in PostgreSQL ([CHO-076](../chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)).
 - Any public-site `?org=` URL slug column on `organisations` (left to `EPC-028` when the public read API lands).
 
 ## Delivery

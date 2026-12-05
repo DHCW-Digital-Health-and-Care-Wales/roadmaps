@@ -1,12 +1,14 @@
 # CHO-076: Every pre-existing non-list `text` column in PostgreSQL carries an explicit length bound
 
-- **Status**: Proposed — agreed with owner during `STY-130` grilling (2026-12-05, Q1a & Q9a); `STY-130` done
+- **Status**: Done — 2026-12-05; the 35 columns bounded by revision `0009_text_column_bounds`,
+  the schema guard exempts none, and sign-in holds the identity claims to their columns
 - **Type**: Chore + Refactor
 - **Area**: API
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
-- **Depends on**: [STY-130](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md) (hard, Done)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Depends on**: [STY-130](../EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md) (hard, Done)
 - **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet; ADR-017 §Schema conventions, §Migrations
 - **Suggested model**: Sonnet — single Alembic migration adding `char_length` `CHECK` constraints across pre-existing tables, matching ORM models, OIDC sign-in claim bounds and clearing `STY-130`'s legacy allow-list
+- **Delivered**: _(add on delivery)_
 
 ## Summary
 
@@ -57,5 +59,92 @@ Why a standing guard (`STY-130` D5) rather than one-off review: every schema sto
 
 ## Out of scope
 
-- List tables (`families`, `categories`, `organisations`, `tags`), already bounded in [STY-130](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md).
-- Renaming existing doubled `ck_<table>_ck_<table>_` constraints from earlier migrations ([DEF-045](../defects/DEF-045-most-check-constraints-carry-their-prefix-twice.md)).
+- List tables (`families`, `categories`, `organisations`, `tags`), already bounded in [STY-130](../EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md).
+- Renaming existing doubled `ck_<table>_ck_<table>_` constraints from earlier migrations ([DEF-045](../../defects/DEF-045-most-check-constraints-carry-their-prefix-twice.md)).
+
+## Delivery
+
+### Departures
+
+- **Paths** (agent): the models are `apps/api/src/roadmaps_api/models.py`, and the
+  ID-token claim checks are `_verified_identity` in
+  `apps/api/src/roadmaps_api/identity/client.py`, which
+  `OidcClient.exchange_code_and_verify` calls; there is no `verify_id_token`. The revision
+  is `0009_text_column_bounds` (a revision ID holds at most 32 characters).
+- **Test order** (agent): S3's unit cases were written first and seen red (three failing:
+  `sub past 255`, `email past 320`, `name past 256, as no name`). The callback test, S1's
+  and S2's tests followed the code, so their red is not TDD evidence: each was shown to
+  discriminate by breaking what it holds (Scenario evidence).
+- **How each claim is counted** (agent, S3): `email` and `name` are trimmed (Python's
+  `str.strip`) before counting, as they are stored trimmed; `sub` is counted as sent, as it
+  is stored. All three count code points, as `char_length` does.
+- **Models' bounds held to the database's** (agent, S1): Alembic's drift check compares no
+  CHECK constraints (DEF-045), so the new
+  `test_the_models_bound_text_lengths_as_the_migrations_do` (`test_migrations.py`) compares
+  every `char_length` bound, table, column and number, between `models.py` and the
+  migrated catalog.
+- **One helper for every length bound** (agent, refactor): `_max_length(column, bound, *,
+nullable)` in `models.py` declares each bound, the four list tables' and
+  `roadmaps.short_name`'s included, with unchanged SQL and names. The wire's product-lead
+  bound moved from `routes/roadmaps.py` to `models.py` as `ROADMAP_PRODUCT_LEAD_MAX_LENGTH`,
+  so the wire and the database share one value.
+- **The guard, renamed and given a failing case** (agent, S2):
+  `test_every_text_column_is_bounded_but_the_legacy_ones` is
+  `test_every_text_column_is_bounded`, with `LEGACY_UNBOUNDED_TEXT_COLUMNS` gone. It also
+  creates, in a transaction it rolls back, a table with an unbounded `text`, `varchar` and
+  `text[]` column beside a bounded one, and asserts the guard names exactly those three.
+  `STY-135` D6 records the rename against its S1.
+- **Over-length cases name their constraint** (agent, S1): `InvalidInsert` gained an
+  optional `constraint`, so each of the twelve tables' over-length case in
+  `test_check_constraints_reject_invalid_values` must meet `ck_<table>_<column>_max_length`,
+  not merely some CHECK; four use a Welsh letter (two UTF-8 bytes) so a byte count would
+  refuse sooner. Two roadmap cases (`title_en`, `product_lead`) join the roadmap table.
+- **Sheets fixture** (agent, S1): `pnpm api:seed` does not read `fixtures/sheets/`. Measured
+  instead: the longest value in `fixtures/sheets/Roadmaps.csv` is 160 code points
+  (`Service description (cy)`), against bounds of 100 or more on each column it fills.
+- **Slice closed** (agent): this was the last step of
+  [Families and organisations on the API](../slices/families-and-organisations-on-api.md),
+  which moves to `_archive/slices/` as Done.
+
+### Contract for dependents
+
+- Bounds, in code points, as constants in `roadmaps_api.models`: `TENANT_NAME_MAX_LENGTH`
+  300, `DISPLAY_NAME_MAX_LENGTH` 256, `ISSUER_MAX_LENGTH` 2048, `SUBJECT_MAX_LENGTH` 255,
+  `EMAIL_MAX_LENGTH` 320, `SIGN_IN_SECRET_MAX_LENGTH` 256 (nonce, code verifier),
+  `ROLE_NAME_MAX_LENGTH` 100, `IDENTIFIER_MAX_LENGTH` 64 (permission, audit action and
+  target type, summary entity type and field), `ACTOR_REF_MAX_LENGTH` 256 (actor refs,
+  platform execution IDs), `NOTE_MAX_LENGTH` 1000 (change-set note, audit reason),
+  `IDEMPOTENCY_KEY_MAX_LENGTH` 128, `XID_MAX_LENGTH` 32, `ROADMAP_SLUG_MAX_LENGTH` 1000,
+  `ROADMAP_TITLE_MAX_LENGTH` 300, `ROADMAP_PRODUCT_LEAD_MAX_LENGTH` 200, and
+  `status_label_*` 100, `vision_*` 2000, `service_description_*` 4000. A wire model taking
+  one of these columns reuses its constant.
+- Each bound is the CHECK `ck_<table>_<column>_max_length`, nullable columns behind
+  `<column> IS NULL OR`. A new `text` column declares its bound with `_max_length`, and its
+  revision passes the bare name `<column>_max_length`.
+- Sign-in refuses an ID token whose `sub` passes 255 or trimmed `email` passes 320 code
+  points as `invalid_sub` or `invalid_email` (the callback redirects `sign_in_failed`), and
+  treats a trimmed `name` past 256 as no name, so the person's stored display name stays.
+
+### Scenario evidence
+
+- **S1**: `test_check_constraints_reject_invalid_values` refuses an over-length value in a
+  column of each of the twelve tables, by name, and two more roadmap columns;
+  `test_the_longest_values_are_accepted_counting_code_points[letters folding to four]`
+  creates a roadmap named `"\u2177" * 100` (`201`, slug `"viii" * 100`, 400 characters),
+  and answered `500` when the revision's slug bound was lowered to 399;
+  `test_the_models_bound_text_lengths_as_the_migrations_do` failed naming
+  `('roles', 'name', 100)` when the model's bound was raised to 101; `pnpm api:migrate`
+  then `pnpm api:seed` succeeded on the slot's database, which then held 46
+  `*_max_length` CHECKs, the only doubled name `0005`'s `ck_roadmaps_ck_roadmaps_short_name_max_length` (DEF-045).
+- **S2**: `test_every_text_column_is_bounded` passes with no allow-list; with the
+  revision's bounds withheld it failed listing the 35 columns.
+- **S3**: `test_claim_refusals_carry_the_refused_claim_as_their_reason[sub past 255]`,
+  `[email past 320]` and
+  `test_identity_claims_within_their_bounds_are_kept_and_a_long_name_is_dropped` (a
+  255-code-point `sub`, a 320-code-point padded `email` of Welsh letters and a 256-code-point
+  padded `name` kept; a 257-code-point `name` dropped);
+  `test_over_length_identity_claims_refuse_or_drop_the_name_without_500` drives the local
+  mock provider: a long `name` signs in keeping `Old Name`, a long `email` or `sub`
+  redirects `sign_in_failed` logging `invalid_email` and `invalid_sub`, no claim value is
+  logged. Against the original client it failed: the long name's callback answered `500`
+  from `ck_people_display_name_max_length`.

@@ -58,10 +58,12 @@ ADR-019 on 2026-11-25:
 _Sheets-mode parity backend scope agreed with owner (2026-12-05, after consulting Opus;
 `STY-115`, `STY-116`, `STY-127` and `STY-128` are done):_
 
-1. **Lists parity (`STY-130`–`STY-132`)**: `organisations` and `tags` schema under forced
-   RLS, `'lists'` snapshot v2, deterministic seed factories, `GET /organisations` (omitting
-   `GET /tags` from parity), and Admin-only `POST`/`PATCH /families` (`lists:edit`,
-   per-field optimistic conflicts).
+1. **Lists parity (`STY-130`–`STY-132`, `CHO-076`)**: `organisations` and `tags` schema
+   under forced RLS, consistent DB `char_length` bounds across all four list tables with
+   a standing unbounded-`text` guard (`CHO-076` bounds the 35 pre-existing non-list `text`
+   columns and clears the guard's temporary allow-list), `'lists'` snapshot v2,
+   deterministic seed factories, `GET /organisations` (omitting `GET /tags` from parity),
+   and Admin-only `POST`/`PATCH /families` (`lists:edit`, per-field optimistic conflicts).
 2. **Items read parity (`STY-135`–`STY-137`)**: `roadmap_items`, unordered-set `item_tags`
    and `item_organisations` schema, triggers and roadmap snapshot v2 (omitting interim
    `published`), deterministic item seeding, `GET /roadmaps/{id}/items` (with `revision`
@@ -147,14 +149,18 @@ Follow-up chores:
 (_STY-115 and STY-116 amendments_, 2026-11-30), `STY-127` lands `snapshots`, commit-built
 `'lists'` and `'roadmap'` snapshots, the `'create'` kind and `roadmap_assignments` before
 `STY-128` adds `GET /families`, `GET /categories` and `POST /roadmaps` (and before any
-other list/roadmap write route or Sheets import). `STY-130` (`organisations` and `tags` schema) precedes `STY-135` (`roadmap_items`,
-`item_tags`, `item_organisations` and v2 roadmap snapshots) so composite tenant foreign
-keys land in one pass; `STY-135` precedes `STY-136` (item seeding) and `STY-140`
-(`publications`, freezing `roadmaps.published`, with `CHO-074` dropping the column in a
-later release). `STY-137` establishes the shared roadmap edit-right check reused by
-`STY-141` (`publish`/`unpublish`), `STY-143` (`PUT /scratch`) and `STY-147`/`STY-148`
-(`save` and `save-and-publish`). `STY-132` (`POST`/`PATCH /families`) is independent of
-items, publications and editing and may move later if desired. Remaining `EPC-026` stories
+other list/roadmap write route or Sheets import). `STY-130` (`organisations` and `tags` schema, list DB length bounds and standing
+unbounded-`text` guard) precedes `STY-131` (`GET /organisations`), `STY-132`
+(`POST`/`PATCH /families`, hard-dependent on `STY-130` for `families.name_*` bounds and
+`'lists'` snapshot v2), `STY-144` (`POST /tags`), `CHO-076` (bounding the 35 pre-existing
+non-list `text` columns and clearing the guard's temporary allow-list), and `STY-135`
+(`roadmap_items`, `item_tags`, `item_organisations` and v2 roadmap snapshots) so composite
+tenant foreign keys land in one pass; `STY-135` precedes `STY-136` (item seeding) and
+`STY-140` (`publications`, freezing `roadmaps.published`, with `CHO-074` dropping the
+column in a later release). `STY-137` establishes the shared roadmap edit-right check
+reused by `STY-141` (`publish`/`unpublish`), `STY-143` (`PUT /scratch`) and
+`STY-147`/`STY-148` (`save` and `save-and-publish`). `STY-132` (`POST`/`PATCH /families`)
+is independent of items, publications and editing and may move later if desired. Remaining `EPC-026` stories
 follow [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
 [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) unless explicitly sequenced
 ahead, landing incrementally alongside

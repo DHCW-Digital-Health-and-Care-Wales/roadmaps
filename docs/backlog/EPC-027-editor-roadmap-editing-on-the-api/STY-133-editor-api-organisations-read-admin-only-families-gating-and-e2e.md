@@ -35,7 +35,7 @@ Editor `ApiRoadmapRepository.listOrganisations` (`infrastructure/roadmaps-api/`)
 - It checks `useTenantPermission(tenantSlug, "lists:edit")` (returning `true` in Sheets mode, `true` for API `Admin`s including while `expired`, and `false` for API `Product Lead`s and `Viewer`s)
 - When `mayEdit` is `false`: neither the `"Add a family"` button nor any family's `"Change"` button renders, and a quiet muted description line renders directly under the `"Families"` heading (matching the typography and placement of `CategoriesSection` and `OrganisationsSection` below it) explaining in English and Welsh that only Admins can add or change families (using the glossary's **Admin** term, reviewed via the `copywriter` skill)
 - When `mayEdit` is `true` (Sheets mode or API `Admin`): `"Add a family"` and every family's `"Change"` button render as before and the read-only description line does not render
-- Only the buttons are gated: if a form is already open when a mid-session recheck removes `lists:edit`, the open form stays mounted with what was typed and surfaces `forbidden` cleanly if submitted (matching `RoadmapsPage` in `STY-129` S4)
+- Only the buttons are gated: if a form is already open when a mid-session recheck removes `lists:edit`, the open form stays mounted with what was typed (verified in component tests; live `403 authz.forbidden` submission behaviour follows once `addFamily`/`changeFamily` are wired in `STY-134`)
 
 ### S3: `RoadmapDetailPage` stays cleanly on `"Not available yet"`, `FakeApi` serves organisations and full-stack E2E proves read-only `/families`
 
@@ -64,7 +64,7 @@ Editor `ApiRoadmapRepository.listOrganisations` (`infrastructure/roadmaps-api/`)
 - Audited at `36f66795`:
   - `apps/editor/src/features/roadmaps/pages/roadmap-detail-page.tsx` calls `useOrganisations()` alongside `useRoadmapItems()`; once `listOrganisations` succeeds, `RoadmapItemsArea` still shows `"Not available yet"` because `itemsRead.error` is `not-implemented`.
   - `ApiRoadmapRepository.listFamilies()` always returns `Family[]` (never `null`), so `FamiliesSection`'s `families === null` spreadsheet-missing warning (`roadmaps.families.unavailable`) is unreachable in API mode.
-  - Between `STY-133` and `STY-134`, an Admin visiting `/#/$tenantSlug/families` sees the Add/Change buttons (which still reject with `not-implemented` until `STY-134` lands next in the slice).
+  - Between `STY-133` and `STY-134`, an Admin visiting `/#/$tenantSlug/families` sees the Add/Change buttons (which still reject with `not-implemented` until `STY-134` lands).
 
 ## Out of scope
 

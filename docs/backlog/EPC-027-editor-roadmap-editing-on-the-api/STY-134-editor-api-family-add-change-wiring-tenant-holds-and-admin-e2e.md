@@ -54,9 +54,10 @@ Pure domain lost-answer settlement helper (`domain/roadmap/family-changes.ts`), 
 **Then**:
 
 - `FamilyForm`'s name input carries HTML `maxLength={300}` (matching `AddRoadmapForm`'s `title` bound in `STY-129` S2)
-- `groupRoadmaps` keys each family group by `roadmap.familyId ?? familyKey(roadmap.family)` so two distinct database families differing only in punctuation or accents (e.g. `"Single Record"` and `"Single-Record"`) never visually collapse into one group on `/$tenantSlug/` or in the sidebar, while Sheets unlinked rows (`familyId === null`) keep their `familyKey` fallback
-- `useAddFamily` and `useChangeFamily` bind the active tenant's `readBackOrHold` and `since: useWriteStamp()()` in `onMutate` and use that captured scope in `onSettled` (matching `useAddRoadmap` in `STY-129` S3, so an answer arriving after a tenant switch, sign-out or tenant removal reads back and holds only the right scope — or nothing once discarded)
+- `groupRoadmaps` keys each family group by `roadmap.familyId ?? familyKey(roadmap.family)` so two distinct database families differing only in punctuation or accents (e.g. `"Single Record"` and `"Single-Record"`) never visually collapse into one group on `/$tenantSlug/` or in the sidebar, while Sheets unlinked rows (`familyId === null`) keep their `familyKey` fallback (accepting the one-time reset of saved collapsed sidebar groups in `localStorage` for Sheets roadmaps that carry `familyId`)
+- `useAddFamily` and `useChangeFamily` call `const stampWrite = useWriteStamp()` at hook level, bind the active tenant's `readBackOrHold` and `since: stampWrite()` in `onMutate`, and use that captured scope in `onSettled` (matching `useAddRoadmap` in `STY-129` S3, so an answer arriving after a tenant switch, sign-out or tenant removal reads back and holds only the right scope — or nothing once discarded)
 - `useFamilyWriting` scopes its mutation key by active tenant (`["family-write", tenantSlug]`) so a pending family write in one tenant does not lock the Families page in another tenant
+- Submitting an already-open add/change family form after a mid-session recheck removes `lists:edit` receives `403 authz.forbidden` from the API and surfaces `forbidden` cleanly in the form (matching `RoadmapsPage` in `STY-129` S4)
 
 ### S4: `FakeApi` parity and parallel-safe full-stack Admin Playwright journey
 
@@ -71,16 +72,16 @@ Pure domain lost-answer settlement helper (`domain/roadmap/family-changes.ts`), 
 ## Tests
 
 - Unit/MSW tests in `api-http-client.test.ts` (`patch` headers/person mismatch/activity) and `api-roadmap-repository.test.ts` (`addFamily` and `changeFamily` happy paths, `name-taken`, `family-not-found`, `family.conflict` mapping + malformed-params rejection, `403`/`409 idempotency`/`500`, pre-abort, post-send abort immunity, all lost-answer re-read branches, and the 4 remaining stubs).
-- Pure domain unit tests in `family-changes.test.ts` for the lost-answer settlement helpers, plus `group-roadmaps.test.ts` for `familyId` keying and `familyId === null` fallback.
-- Component/hook tests for `FamilyForm` `maxLength={300}` and tenant-scoped `useAddFamily` / `useChangeFamily` / `useFamilyWriting` holds across tenant switches and sign-out/tenant removal.
+- Pure domain unit tests in `family-changes.test.ts` for the lost-answer settlement helpers, plus `group-roadmaps.test.ts` covering `familyId` keying (including a Sheets roadmap carrying `familyId`) and `familyId === null` fallback.
+- Component/hook tests for `FamilyForm` `maxLength={300}`, submitting an open family form after a mid-session `lists:edit` drop (`forbidden`), and tenant-scoped `useAddFamily` / `useChangeFamily` / `useFamilyWriting` holds across tenant switches and sign-out/tenant removal.
 - Full-stack Admin Playwright E2E spec in `cwm-aur` + API E2E + Sheets regression; capture before/after screenshots per `screenshots.md` for Admin add/change family in API mode.
 
 ## Decisions
 
 - **D1** (owner, 2026-12-05, parity planning after consulting Opus): `ApiRoadmapRepository.changeFamily` ignores `FamilyEdit.members` and never emits `members-changed`, because foreign keys update member roadmaps live.
 - **D2** (owner, 2026-12-05, grilling Q4a): add HTML `maxLength={300}` on `FamilyForm`'s name input matching `POST`/`PATCH /families` (`LocalisedTextValue`).
-- **D3** (owner, 2026-12-05, grilling Q6a, resolving `STY-115` D3): keep PostgreSQL on `lower(btrim(name_en))` and `checkFamilyInput` on `nameKey`, and update `groupRoadmaps` to key by `roadmap.familyId ?? familyKey(roadmap.family)`.
-- **D4** (owner, 2026-12-05, grilling Q8a, adopting Opus refinements): settle `addFamily` and `changeFamily` `AppError("network")` drops via one `listFamilies()` re-read (never resending) using pure helpers in `family-changes.ts` matching `name-taken` with server-matching `lower(trim)` rather than `nameKey`.
+- **D3** (owner, 2026-12-05, grilling Q6a, resolving `STY-115` D3): keep PostgreSQL on `lower(btrim(name_en))` and `checkFamilyInput` on `nameKey`, and update `groupRoadmaps` to key by `roadmap.familyId ?? familyKey(roadmap.family)` (accepting the one-time reset of saved collapsed sidebar groups in `localStorage` for Sheets roadmaps whose parser already populates `familyId`).
+- **D4** (owner, 2026-12-05, grilling Q8a, adopting Opus refinements): settle `addFamily` and `changeFamily` `AppError("network")` drops via one `listFamilies()` re-read (never resending) using pure helpers in `family-changes.ts` matching `name-taken` with server-matching `lower(trim)` rather than `nameKey` (accepting any rare locale-specific JS `toLowerCase()` vs PostgreSQL `lower()` folding edge as harmless, since the next attempt returns `409` cleanly).
 
 ## Starting point
 

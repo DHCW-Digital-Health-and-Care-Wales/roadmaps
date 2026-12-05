@@ -417,14 +417,17 @@ rest of each stands.
   `apps/api/tests/text_bounds.py` recognises them. The exception is the 35 pre-existing
   non-list columns, which carry no bound in the database until
   [CHO-076](../backlog/chores/CHO-076-bound-remaining-text-columns-in-postgresql.md) adds
-  one, so a route writing one bounds it at the wire.
+  one, so a route taking one from a request body bounds it at the wire; the sign-in
+  callback's `email` and `name` claims are bounded only by the identity provider until
+  `CHO-076` S3.
   `test_every_text_column_is_bounded_but_the_legacy_ones`
   (`apps/api/tests/integration/test_schema_and_privileges.py`) enforces the rule from
   PostgreSQL's catalog, against a legacy allow-list of those 35 columns that only shrinks.
   The test reads only `text`, `varchar` of no length and text arrays (refusing any text
   array). Every other variable-length type passes it (`jsonb`, `json` and `bytea` among
   them), and the existing `jsonb` columns carry no size bound in the database. A story
-  adding such a column bounds it itself, which no check enforces.
+  adding such a column bounds it itself, at the wire and in the database, which no check
+  enforces.
 - **A tenant-wide scope's `request_hash` binds its operation and path entity**
   (_STY-128 amendments_; `STY-132` D3, Q5A-a): a change set opened under the route's own
   `Idempotency-Key` in a scope that shares one tenant-wide slot (`scope_id IS NULL`:

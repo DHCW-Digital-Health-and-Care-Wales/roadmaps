@@ -11,7 +11,7 @@
 
 ## Summary
 
-Extends the deterministic local seeder with factories for roadmap items, tags and organisations, and seeds a compact, realistic set of bilingual items across the seeded tenants' roadmaps. Every seeded item carries a deterministic UUIDv7, 8-character public ID, placement, position, nested details, tags and NHS Wales organisations, recorded inside the roadmaps' seeded `'import'`/`'save'` change sets and v2 snapshots so repeated seed runs produce byte-identical data for local development and full-stack E2E tests.
+Extends the deterministic local seeder with factories for roadmap items and their item-tag and item-organisation links, and seeds a compact, realistic set of bilingual items across the seeded tenants' roadmaps. Every seeded item carries a deterministic UUIDv7, 8-character public ID, placement, position, nested details, tags and NHS Wales organisations, recorded inside the roadmaps' seeded `'import'`/`'save'` change sets and v2 snapshots so repeated seed runs produce byte-identical data for local development and full-stack E2E tests.
 
 ## Why this is a placeholder
 

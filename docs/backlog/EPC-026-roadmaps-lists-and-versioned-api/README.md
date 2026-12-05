@@ -27,9 +27,10 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
   conflict wire shapes (`STY-132`, `STY-147`) and dedicated `/save-and-publish` vs publish
   mode on `/save` (`STY-148`).
 - Story split and order for post-parity `EPC-026` scope (co-lead assignment endpoints,
-  `GET`/`DELETE /scratch` and multi-tab version checks, `POST /discard`, category/org
-  writes and list retire/reinstate, roadmap retire/reinstate, history/restore, redaction
-  and the scratch-expiry scheduled job).
+  `GET`/`DELETE /scratch` and live multi-tab refresh UX, scratch deletion on
+  membership/assignment end or roadmap retirement, `POST /discard`, category/org writes
+  and list retire/reinstate, roadmap retire/reinstate, history/restore, redaction and the
+  scratch-expiry scheduled job).
 
 ## Findings
 
@@ -73,16 +74,20 @@ _Sheets-mode parity backend scope agreed with owner (2026-12-05, after consultin
    and `POST /publish` & `/unpublish` (`roadmaps:publish` + edit-right check).
 4. **Scratch-backed editing parity (`STY-143`–`STY-148`)**: `roadmap_scratches` (owner-only
    RLS) with `PUT /scratch` carrying per-field/order/removal bases (`ADR-015` _EPC-026
-   parity planning amendments_), `POST /tags` match-or-create (`tags:edit`, `tag.retired`),
-   pure three-way merge engine in two halves (`STY-145` fields/sets/removals, `STY-146`
-   orders/moves/new items) with shared cross-language vectors, `POST /save` (`409`
-   conflicts), and atomic `save-and-publish` + lock-checked `republish_if_published`.
+   amendments_) and returning `version` for `POST /save` (`ADR-015` _Editing_),
+   `POST /tags` match-or-create (`tags:edit`, `tag.retired`), pure three-way merge engine
+   in two halves (`STY-145` fields/sets/removals, `STY-146` orders/moves/new items) with
+   shared cross-language vectors, `POST /save` (`409` conflicts), and atomic
+   `save-and-publish` + lock-checked `republish_if_published`.
 
 _Reserved for later `EPC-026` stories beyond Sheets-mode parity (to be grilled once parity
 lands):_
 
-- `GET`/`DELETE /scratch` and multi-tab optimistic version checks, `POST /discard`,
+- `GET`/`DELETE /scratch`, live multi-tab scratch refresh UX, `POST /discard`,
   cross-roadmap `batch_ref` "Save all".
+- Deleting a person's scratch when their membership ends (`EPC-025` `STY-111` handoff),
+  their roadmap assignment ends, or the roadmap is retired (`ADR-015` _Editing_, settling
+  how deletion interacts with owner-only RLS during `STY-143` grilling).
 - Co-lead assignment endpoints (`assignments:manage` and assigned-lead rules).
 - Category and organisation write routes, tag rename, and retiring/reinstating all four
   lists (`lists:edit`) and roadmaps (`POST /retire`, `POST /reinstate`, `STY-048`).

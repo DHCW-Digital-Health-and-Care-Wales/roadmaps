@@ -22,7 +22,7 @@ The owner agreed the bite-sized Sheets-mode parity skeleton (2026-12-05). Detail
 _Not acceptance criteria._
 
 - Add `organisations` (`id`, `tenant_id`, `code`, `short_name`, `name_en`, `name_cy`, `national`, `retired_at`, timestamps) with reserved folded-name and folded-code uniqueness per tenant, and `tags` (`id`, `tenant_id`, `name_en`, `name_cy`, `retired_at`, timestamps) mirroring `_TenantListEntry`.
-- Enable forced RLS (`TENANT_POLICY`), `roadmaps_history_definer` read policies/grants, and `'lists'` scope write-guard and `change_summaries` triggers on both tables.
+- Enable forced RLS (`TENANT_POLICY`), `roadmaps_history_definer` read policies/grants, `'lists'` scope write-guard and `change_summaries` triggers on both tables, and settle minimal `roadmaps_app` grants (including whether a column-scoped `UPDATE` grant is needed for `STY-147`'s `FOR SHARE` row locks, pinned in `EXPECTED_APP_COLUMN_WRITE_PRIVILEGES`).
 - Update `sign_off_lists_change_set[_internal]` to emit `schema_version = 2` `'lists'` snapshots containing `families`, `categories`, `organisations` and `tags` ordered deterministically by `id`.
 - Add deterministic seed factories (All Wales + NHS Wales health boards and bilingual tags) and update privilege and seeder-determinism tests.
 

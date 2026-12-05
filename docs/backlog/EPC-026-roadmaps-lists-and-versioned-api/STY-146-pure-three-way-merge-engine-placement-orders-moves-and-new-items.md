@@ -6,7 +6,7 @@
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
 - **Depends on**: [STY-145](STY-145-pure-three-way-merge-engine-fields-sets-and-removals.md) (hard)
-- **Binding ADRs**: ADR-012, ADR-015 §Model the domain, not the spreadsheet, §Editing, §EPC-026 parity planning amendments
+- **Binding ADRs**: ADR-012, ADR-015 §Model the domain, not the spreadsheet, §Editing, §EPC-026 amendments
 - **Suggested model**: Opus — placement order conflict detection, move-to-end ordering, new-item insertion positions and shared cross-language vectors at 100% branch coverage
 
 ## Summary

@@ -6,7 +6,7 @@
 - **Area**: Domain + Infrastructure + Features/UI + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
 - **Depends on**: [STY-148](../EPC-026-roadmaps-lists-and-versioned-api/STY-148-atomic-save-and-publish-and-republish-if-published-api.md) (hard), [STY-142](STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md) (hard)
-- **Binding ADRs**: ADR-002, ADR-012, ADR-015 §Editing, §EPC-026 parity planning amendments, ADR-017 §Errors, §The contract with the editor, ADR-019 §What members and assigned leads may do
+- **Binding ADRs**: ADR-002, ADR-012, ADR-015 §Editing, §EPC-026 amendments, ADR-017 §Errors, §The contract with the editor, ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — wires `publishRoadmapChanges` through `POST /tags` + `PUT /scratch` + `POST /save`, unlocks edit controls, tenant-scopes `usePublishRoadmapChanges` and adds happy-path E2E
 
 ## Summary
@@ -28,5 +28,5 @@ _Not acceptance criteria._
 
 ## Decisions
 
-- **D1** (owner, 2026-12-05, parity planning after consulting Opus): split Slice 4 editor wiring by user path — `publishRoadmapChanges` + scoped hook + happy-path E2E (`STY-149`), then `setRoadmapPublished` with changes + lost-answer replay + conflict E2E (`STY-150`).
+- **D1** (owner, 2026-12-05, parity planning after consulting Opus): split the roadmap-editing editor wiring by user path — `publishRoadmapChanges` + scoped hook + happy-path E2E (`STY-149`), then `setRoadmapPublished` with changes + lost-answer replay + conflict E2E (`STY-150`).
 - **D2** (owner, 2026-12-05, parity planning): call `POST /tags` before `PUT /scratch` for any new tags, and use server-side `republish_if_published` mode on `POST /save`.

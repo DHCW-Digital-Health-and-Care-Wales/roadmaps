@@ -23,7 +23,7 @@ _Not acceptance criteria._
 
 - Add `publications` table under forced RLS (`TENANT_POLICY`) linking a roadmap to its published snapshot/change set, with one active publication per roadmap, guarded by `'roadmap'` change-set triggers.
 - Widen `open_roadmap_change_set[_internal]` and `sign_off_roadmap_change_set[_internal]` for `'publish'` and `'unpublish'` kinds (advancing roadmap revision without inserting a new `snapshots` row).
-- Remove `'published'` from `record_roadmap_change_summary`'s allow-list and revoke `UPDATE (published)` from `roadmaps_app` (leaving `roadmaps.published` untouched for two-release drop in `CHO-074`, with no dual-write needed).
+- Remove `'published'` from `record_roadmap_change_summary`'s allow-list, revoke `UPDATE (published)` from `roadmaps_app`, and ensure no serving query selects `roadmaps.published` (settling ORM mapping vs Alembic drift checks during grilling) so `CHO-074` can drop the column safely in a later release without a dual-write.
 - Seed active publications for published seeded roadmaps in the deterministic seeder (no migration backfill needed because no live pre-production or production data exists yet) and switch `GET /roadmaps` to derive `published` from `publications`.
 
 ## Decisions

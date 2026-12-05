@@ -6,7 +6,7 @@
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
 - **Depends on**: [STY-143](STY-143-roadmap-scratches-schema-owner-rls-and-put-scratch-api.md) (hard), [STY-144](STY-144-tenant-tags-match-or-create-api.md) (hard), [STY-146](STY-146-pure-three-way-merge-engine-placement-orders-moves-and-new-items.md) (hard)
-- **Binding ADRs**: ADR-012, ADR-015 §Editing, §History, §CHO-005 amendments, §EPC-026 parity planning amendments; ADR-017 §Errors, §The contract with the editor; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
+- **Binding ADRs**: ADR-012, ADR-015 §Editing, §History, §CHO-005 amendments, §EPC-026 amendments; ADR-017 §Errors, §The contract with the editor; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Opus — transactional roadmap/item writes, `FOR SHARE` list locks, server `public_id` generation, `409` conflict wire contract, OpenAPI and PostgreSQL merge proofs
 
 ## Summary
@@ -21,9 +21,9 @@ Split from atomic save-and-publish (`STY-148`) so the core transactional save pa
 
 _Not acceptance criteria._
 
-- Add `POST /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/save` (`Idempotency-Key`, guarded by `STY-137`'s edit-right check), reading exclusively from the caller's `roadmap_scratches` row (`ADR-015` Option 28; `404` or `409` if missing).
-- Lock referenced active `families`, `categories`, `tags` and `organisations` rows `FOR SHARE`, run `STY-145`/`STY-146` merge, return `409` with structured field/order/removal conflicts and missing items on any conflict (writing nothing), or apply all working-table mutations (generating unique 8-char `public_id`s for new items and rewriting `1..n` positions), sign off `'save'` (v2 snapshot + change summaries) and delete the scratch.
-- Handle exact `Idempotency-Key` replay cleanly, regenerate OpenAPI and `@roadmaps/api-types`, map new `ErrorCode`s in the editor's API error table, and prove concurrent overlapping and non-overlapping saves against real PostgreSQL.
+- Add `POST /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/save` (`Idempotency-Key`, expected `scratchVersion`, guarded by `STY-137`'s edit-right check), evaluating exact `Idempotency-Key` replay before missing-scratch checks, reading exclusively from the caller's `roadmap_scratches` row (`ADR-015` Option 28), and refusing with `409` if `scratchVersion` no longer matches (`ADR-015` _Editing_, preventing a concurrent tab's `PUT` from silently displacing edits).
+- Lock referenced active `families`, `categories`, `tags` and `organisations` rows `FOR SHARE`, run `STY-145`/`STY-146` merge, return `409` with structured field/order/removal conflicts and missing items on any conflict (writing nothing), or apply all working-table mutations (generating unique 8-char `public_id`s for new items, mapping any cross- or same-tenant client `UUID7` collision to `request.idempotency_conflict`, never writing `retired_at` or `published`, and rewriting `1..n` positions), sign off `'save'` (v2 snapshot + change summaries) and delete the scratch.
+- Regenerate OpenAPI and `@roadmaps/api-types`, map new `ErrorCode`s in the editor's API error table, add `POST /save` to `CALL_SPECS` and the authorisation matrix (including Viewer and unassigned Product Lead rows) and cross-tenant 404 sweep, and prove concurrent overlapping and non-overlapping saves against real PostgreSQL.
 
 ## Decisions
 

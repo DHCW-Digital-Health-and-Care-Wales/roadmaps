@@ -6,7 +6,7 @@
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
 - **Depends on**: [STY-130](STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md) (hard)
-- **Binding ADRs**: ADR-011, ADR-014, ADR-015 §Model the domain, not the spreadsheet, §Identity of rows, §Tenancy, §History, §EPC-026 parity planning amendments; ADR-017 §Schema conventions, §Migrations
+- **Binding ADRs**: ADR-011, ADR-014, ADR-015 §Model the domain, not the spreadsheet, §Identity of rows, §Tenancy, §History, §EPC-026 amendments; ADR-017 §Schema conventions, §Migrations
 - **Suggested model**: Opus — Alembic migration for three tenant-owned tables, details line-format CHECK, `'roadmap'` guard/summary triggers, roadmap snapshot v2 and PostgreSQL proofs
 
 ## Summary
@@ -29,4 +29,4 @@ _Not acceptance criteria._
 ## Decisions
 
 - **D1** (owner, 2026-12-05, parity planning after consulting Opus): split schema, triggers and snapshot v2 (`STY-135`) from item seeding (`STY-136`) rather than splitting by table, so the roadmap snapshot schema bumps only once (v2) and drops the interim `published` flag in the same bump.
-- **D2** (owner, 2026-12-05, parity planning): keep `item_tags` as an unordered set (matching `ADR-015`, no `position` column) and omit a separate placement-order-version table (`ADR-015` _EPC-026 parity planning amendments_).
+- **D2** (owner, 2026-12-05, parity planning): keep `item_tags` as an unordered set (matching `ADR-015`, no `position` column) and omit a separate placement-order-version table (`ADR-015` _EPC-026 amendments_).

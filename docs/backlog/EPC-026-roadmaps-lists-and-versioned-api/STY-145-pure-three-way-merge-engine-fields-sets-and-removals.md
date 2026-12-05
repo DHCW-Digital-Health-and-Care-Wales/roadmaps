@@ -6,7 +6,7 @@
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
 - **Depends on**: [STY-143](STY-143-roadmap-scratches-schema-owner-rls-and-put-scratch-api.md) (preferred order)
-- **Binding ADRs**: ADR-012, ADR-015 §Editing, §CHO-005 amendments, §EPC-026 parity planning amendments
+- **Binding ADRs**: ADR-012, ADR-015 §Editing, §CHO-005 amendments, §EPC-026 amendments
 - **Suggested model**: Opus — pure domain three-way merge logic with shared cross-language conflict vectors matching `ADR-012` at 100% branch coverage
 
 ## Summary
@@ -22,8 +22,8 @@ Split from placement ordering (`STY-146`) and HTTP/database wiring (`STY-147`) t
 _Not acceptance criteria._
 
 - Build a pure, framework-free Python module merging roadmap fields (`title`, `familyId`, `categoryId`, `statusLabel`, `productLead`, `lastUpdated` including `overwrite`, `vision`, `serviceDescription`), item fields (`title`, `description`, `expectedOutcome`, `phase`, `placement`, `details`), unordered tag-ID sets, unordered organisation-ID sets, and item removals.
-- Detect field conflicts (current differs from both base and pending), removal conflicts (removed item changed since baseline), and missing items (edited or removed item no longer exists), while keeping non-overlapping edits clean and leaving new items conflict-free.
-- Add a shared JSON vector fixture exercised by both `pytest` and `vitest` (as `fixtures/short-names/vectors.json` does) for overlapping cases, with zero SQL or HTTP code.
+- Detect field conflicts (current differs from both base and pending), removal conflicts (removed item changed since baseline), and missing edited items (an edited item that no longer exists); treat an item already gone when removing as already removed so remaining changes publish cleanly (`ADR-012` _STY-070 amendments_), while keeping non-overlapping edits clean and leaving new items conflict-free.
+- Add a shared JSON vector fixture exercised by both `pytest` and `vitest` (as `fixtures/short-names/vectors.json` does) for overlapping cases — including the already-removed item case — with zero SQL or HTTP code.
 
 ## Decisions
 

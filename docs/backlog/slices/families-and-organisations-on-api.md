@@ -64,8 +64,10 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
 ## Points to settle when grilling
 
-- Column length bounds and folded-code/folded-name uniqueness constraints on `organisations`
-  and `tags`, plus exact seeded NHS Wales organisation and tag fixtures (`STY-130`).
+- Column length bounds, folded-code/folded-name uniqueness constraints, minimal
+  `roadmaps_app` grants (including whether column-scoped `UPDATE` is needed for `STY-147`'s
+  `FOR SHARE` row locks) and exact seeded NHS Wales organisation and tag fixtures
+  (`STY-130`).
 - Exact `409` conflict envelope and `ErrorCode` names for `PATCH /families/{familyId}`
   (`STY-132`), and read-only affordances on `FamiliesPage` for Product Leads and Viewers
   (`STY-133`).

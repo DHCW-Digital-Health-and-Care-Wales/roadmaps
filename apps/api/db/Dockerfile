@@ -5,7 +5,7 @@
 
 # Pinned by digest, which Dependabot refreshes (.github/dependabot.yml). Find the
 # digest with: docker buildx imagetools inspect postgres:18
-FROM postgres:18@sha256:f5cbc081c25690710f3fc6f4c61a7565382bae01ca0d0f2028a53d7926b85a20
+FROM postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
 
 # Pinned exactly, from PGDG, the base image's own source; trixie-pgdg-archive keeps it
 # installable once trixie-pgdg drops it. Dependabot cannot bump it: list the versions with

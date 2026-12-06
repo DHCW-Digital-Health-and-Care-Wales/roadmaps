@@ -269,14 +269,9 @@ function tabRowsFor(items: readonly RoadmapItem[]): string[][] {
     ) ||
       // Welsh tags that show nowhere: a cell that holds something all the same.
       (lang === "cy" && item.hasWelshTags ? "-" : ""),
-    // No cell for details with no text in this language, whatever their nesting.
-    (item.details.every(({ text }) => text[lang] === "")
-      ? ""
-      : item.details
-          .map(({ text, level }) => nest(level, text[lang]))
-          .join("\n")) ||
-      // Welsh details that show nowhere, as for tags.
-      (lang === "cy" && item.hasWelshDetails ? "-" : ""),
+    item.details[lang].map(({ text, level }) => nest(level, text)).join("\n") ||
+      // Welsh details the outline leaves out, as written.
+      (lang === "cy" ? (item.writtenWelshDetails ?? "") : ""),
   ]
   const textHeaders = [
     ...ITEM_TEXT_COLUMNS.map(([header]) => header),

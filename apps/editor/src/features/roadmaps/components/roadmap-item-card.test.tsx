@@ -152,7 +152,7 @@ describe("a card's long list of details", () => {
     const names = lines.map((_, index) => `detail ${String(index + 1)}`)
     drawLines((text) => lines[names.indexOf(text)] ?? 1)
     renderCard({
-      details: names.map((name) => ({ text: { en: name, cy: "" }, level: 0 })),
+      details: { en: names.map((name) => ({ text: name, level: 0 })), cy: [] },
     })
     /** The text of the detail at this place, from 1. */
     return (place: number) => screen.getByText(`detail ${String(place)}`)

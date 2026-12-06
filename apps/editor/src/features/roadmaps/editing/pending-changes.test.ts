@@ -198,8 +198,10 @@ describe("matchItemChanges", () => {
     expect(same.get(1)).toBe(changes.items[1])
   })
 
-  const worded = (...texts: string[]) =>
-    texts.map((en) => ({ text: { en, cy: "" }, level: 0 }))
+  const worded = (...texts: string[]) => ({
+    en: texts.map((text) => ({ text, level: 0 })),
+    cy: [],
+  })
 
   it.each<
     [
@@ -834,8 +836,10 @@ describe("a change of tags (STY-037)", () => {
 })
 
 describe("a change of details (STY-039)", () => {
-  const detailed = (...lines: [string, number][]) =>
-    lines.map(([en, level]) => ({ text: { en, cy: "" }, level }))
+  const detailed = (...lines: [string, number][]) => ({
+    en: lines.map(([text, level]) => ({ text, level })),
+    cy: [],
+  })
   const video = createTestRoadmapItem("Video appointments", {
     id: "videoxxx",
     details: detailed(["Follow-up appointments", 0], ["Dermatology", 1]),
@@ -874,7 +878,31 @@ describe("a change of details (STY-039)", () => {
     expect(none.items[0]?.fields).toEqual({
       details: { base: BASE, value: "" },
     })
-    expect(applyItemChanges(video, none.items[0]).details).toEqual([])
+    expect(applyItemChanges(video, none.items[0]).details).toEqual({
+      en: [],
+      cy: [],
+    })
+  })
+
+  it("keeps the item's Welsh details, as they were, when its English ones change (STY-151 S1)", () => {
+    const WELSH = [
+      { text: "Apwyntiadau dilynol", level: 0 },
+      { text: "Pob clinig", level: 1 },
+      { text: "Dermatoleg", level: 2 },
+    ]
+    const bilingual = { ...video, details: { ...video.details, cy: WELSH } }
+    const changed = editItem(NO_CHANGES, undefined, bilingual, 0, {
+      details: MINE,
+    })
+
+    expect(applyItemChanges(bilingual, changed.items[0]).details).toEqual({
+      en: detailed(
+        ["Follow-up appointments", 0],
+        ["Dermatology", 1],
+        ["Adult clinics first", 2],
+      ).en,
+      cy: WELSH,
+    })
   })
 
   it("is no change for details written another way that show as the same list (S20)", () => {
@@ -927,12 +955,10 @@ describe("a change of details (STY-039)", () => {
     })
     const theirs = {
       ...video,
-      details: [
-        {
-          text: { en: "Follow-up appointments", cy: "Apwyntiadau dilynol" },
-          level: 0,
-        },
-      ],
+      details: {
+        en: [{ text: "Follow-up appointments", level: 0 }],
+        cy: [{ text: "Apwyntiadau dilynol", level: 0 }],
+      },
       hasWelshDetails: true,
     }
 
@@ -942,16 +968,24 @@ describe("a change of details (STY-039)", () => {
 
 describe("an item without an ID, found by the details it shows (STY-039 S15)", () => {
   /** Details of the levels given, each named for its place. */
-  const detailed = (...levels: number[]) =>
+  const lines = (...levels: number[]) =>
     levels.map((level, index) => ({
-      text: { en: `Detail ${String(index + 1)}`, cy: "" },
+      text: `Detail ${String(index + 1)}`,
       level,
     }))
+  const detailed = (...levels: number[]) => ({ en: lines(...levels), cy: [] })
+  /** `detailed`, with the text of the line at `at` read as `text`. */
+  const rewritten = (levels: number[], at: number, text: string) => ({
+    en: lines(...levels).map((line, index) =>
+      index === at ? { ...line, text } : line,
+    ),
+    cy: [],
+  })
   const PENDING = "Detail 1\n- Detail 2\n-- Detail 3\n-- Detail 4"
-  const welsh = detailed(0, 1).map((detail) => ({
-    ...detail,
-    text: { ...detail.text, cy: "Cymraeg" },
-  }))
+  const welsh = {
+    en: lines(0, 1),
+    cy: lines(0, 1).map((line) => ({ ...line, text: "Cymraeg" })),
+  }
 
   it.each<
     [
@@ -1001,11 +1035,7 @@ describe("an item without an ID, found by the details it shows (STY-039 S15)", (
       "is not found once its details read as another list",
       [0, 1],
       { title: "Video calls" },
-      {
-        details: detailed(0, 1).map((detail, index) =>
-          index === 1 ? { ...detail, text: { en: "Other", cy: "" } } : detail,
-        ),
-      },
+      { details: rewritten([0, 1], 1, "Other") },
       false,
     ],
     [
@@ -1026,13 +1056,7 @@ describe("an item without an ID, found by the details it shows (STY-039 S15)", (
       "is not found once a detail's text reads otherwise, a hyphen after its nesting included",
       [0, 1, 2, 3],
       { phase: "Beta" },
-      {
-        details: detailed(0, 1, 2, 3).map((detail, index) =>
-          index === 3
-            ? { ...detail, text: { en: "-Detail 4", cy: "" } }
-            : detail,
-        ),
-      },
+      { details: rewritten([0, 1, 2, 3], 3, "-Detail 4") },
       false,
     ],
     [
@@ -1052,6 +1076,73 @@ describe("an item without an ID, found by the details it shows (STY-039 S15)", (
 
     expect(matched.size).toBe(found ? 1 : 0)
     expect(matched.get(1)).toBe(found ? changes.items[0] : undefined)
+  })
+})
+
+describe("an item without an ID holding Welsh details, found by the Welsh it shows too (STY-151 S1)", () => {
+  const ENGLISH = [
+    { text: "Plan", level: 0 },
+    { text: "Build", level: 0 },
+  ]
+  const loaded = createTestRoadmapItem("Legacy", {
+    details: {
+      en: ENGLISH,
+      cy: [
+        { text: "Cynllunio", level: 0 },
+        { text: "Arolygu", level: 1 },
+      ],
+    },
+    hasWelshDetails: true,
+  })
+  const partly = createTestRoadmapItem("Legacy", {
+    details: { en: ENGLISH, cy: [] },
+    hasWelshDetails: true,
+    writtenWelshDetails: "Cynllunio\n-",
+  })
+
+  it.each<
+    [row: string, item: RoadmapItem, read: Partial<RoadmapItem>, found: boolean]
+  >([
+    [
+      "is found in a row showing the same Welsh list with a hyphen on every line",
+      loaded,
+      {
+        details: {
+          en: ENGLISH,
+          cy: [
+            { text: "Cynllunio", level: 1 },
+            { text: "Arolygu", level: 2 },
+          ],
+        },
+      },
+      true,
+    ],
+    [
+      "is not found once a co-lead moves a Welsh line, its English as it was",
+      loaded,
+      {
+        details: {
+          en: ENGLISH,
+          cy: [
+            { text: "Cynllunio", level: 0 },
+            { text: "Arolygu", level: 0 },
+          ],
+        },
+      },
+      false,
+    ],
+    [
+      "is not found once a co-lead changes partly translated Welsh, shown as the English",
+      partly,
+      { writtenWelshDetails: "Cynllun\n-" },
+      false,
+    ],
+  ])("%s", (_, item, read, found) => {
+    const changes = editItem(NO_CHANGES, undefined, item, 1, { phase: "Beta" })
+
+    const matched = matchItemChanges([first, { ...item, ...read }], changes)
+
+    expect(matched.size).toBe(found ? 1 : 0)
   })
 })
 
@@ -1134,11 +1225,14 @@ describe("a new item (STY-045)", () => {
           { en: "Carers", cy: "" },
         ],
         organisationIds: ["national", "sbuhb"],
-        details: [
-          { text: { en: "Appointment letters", cy: "" }, level: 0 },
-          { text: { en: "Outpatients", cy: "" }, level: 1 },
-          { text: { en: "Adult clinics first", cy: "" }, level: 2 },
-        ],
+        details: {
+          en: [
+            { text: "Appointment letters", level: 0 },
+            { text: "Outpatients", level: 1 },
+            { text: "Adult clinics first", level: 2 },
+          ],
+          cy: [],
+        },
       }),
     )
   })

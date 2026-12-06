@@ -196,7 +196,7 @@ export function ItemForm({
         multiline: false,
         fixed: {
           text:
-            item.details.length > 0 ? (
+            item.details.en.length > 0 ? (
               <DetailList details={localiseDetails(item.details, language)} />
             ) : (
               t("roadmaps.edit.details.none")
@@ -210,7 +210,7 @@ export function ItemForm({
         multiline: false,
         // As the form opened on them, as its value is; in English, as the field's
         // own are: Welsh details are never changed here.
-        details: { asListed: localiseDetails(opened.shown.details, "en") },
+        details: { asListed: opened.shown.details.en },
       }
 
   return (

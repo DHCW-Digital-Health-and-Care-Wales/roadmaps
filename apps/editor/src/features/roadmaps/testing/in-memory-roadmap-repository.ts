@@ -1,5 +1,5 @@
 import { isCalendarDate } from "@/domain/roadmap/calendar-date"
-import { englishDetails } from "@/domain/roadmap/item-details"
+import { detailsOf } from "@/domain/roadmap/item-details"
 import type { Category } from "@/domain/roadmap/category"
 import type { Family } from "@/domain/roadmap/family"
 import {
@@ -632,8 +632,8 @@ function setRoadmapText(
 /**
  * Sets an item's English, placement, tags, organisations or details as a later read
  * gives it: blank optional text is none, a value no placement has leaves the item
- * unplaced with it as its horizon, written tags and details are English alone, and
- * written organisations hold known codes only.
+ * unplaced with it as its horizon, written tags are English alone, written details
+ * keep the Welsh outline, and written organisations hold known codes only.
  */
 function setItemValue(
   item: RoadmapItem,
@@ -651,8 +651,8 @@ function setItemValue(
     item.organisationIds = organisationIdsOf(value)
     item.unknownOrganisationCodes = []
   } else if (field === "details") {
-    // The plan writes details only to an item with no Welsh ones (STY-039 S19).
-    item.details = englishDetails(value)
+    // The English outline alone: the Welsh is its own (STY-151 S1).
+    item.details = { en: detailsOf(value), cy: item.details.cy }
   } else if (field === "title") {
     item.title = { ...item.title, en: value }
   } else {

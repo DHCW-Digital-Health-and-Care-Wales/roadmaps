@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import type { RoadmapItemDetail } from "@/domain/roadmap/roadmap-item"
+import type { DetailLine } from "@/domain/roadmap/item-details"
 
 import { nestItemDetails } from "./nest-item-details"
 
-const detail = (en: string, level: number): RoadmapItemDetail => ({
-  text: { en, cy: "" },
-  level,
-})
+const detail = (text: string, level: number): DetailLine => ({ text, level })
 
 describe("nestItemDetails", () => {
   it("nests each entry under the previous shallower one", () => {

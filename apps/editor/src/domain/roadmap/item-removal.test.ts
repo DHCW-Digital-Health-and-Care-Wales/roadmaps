@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  planRemovals,
   reconcileRemovals,
   removalOf,
   removeAnyway,
@@ -136,5 +137,85 @@ describe("reconcileRemovals (STY-070 S5)", () => {
     const changed = { ...letters, phase: { en: "Beta", cy: "" } }
 
     expect(reconcileRemovals(changes, [booking, changed])).toBe(changes)
+  })
+})
+
+describe("planRemovals of an item a co-lead changed only the Welsh details of (STY-070 S3, STY-151 S1)", () => {
+  const ENGLISH = [
+    { text: "Plan", level: 0 },
+    { text: "Survey wards", level: 1 },
+  ]
+  const loaded = (overrides: Parameters<typeof createTestRoadmapItem>[1]) =>
+    createTestRoadmapItem("Online booking", {
+      id: "bookingx",
+      hasWelshDetails: true,
+      ...overrides,
+    })
+  const plan = (item: ReturnType<typeof loaded>, current: typeof item) =>
+    planRemovals([{ item, position: 0 }], {
+      items: [current],
+      repeatedIds: new Set(),
+      takenIds: new Set(["bookingx"]),
+    })
+
+  it.each([
+    {
+      held: "a whole Welsh outline, changed in a line's text",
+      item: loaded({
+        details: { en: ENGLISH, cy: [{ text: "Cynllunio", level: 0 }] },
+      }),
+      current: loaded({
+        details: { en: ENGLISH, cy: [{ text: "Cynllun", level: 0 }] },
+      }),
+    },
+    {
+      held: "a whole Welsh outline, changed in a line's nesting",
+      item: loaded({
+        details: {
+          en: ENGLISH,
+          cy: [
+            { text: "Cynllunio", level: 0 },
+            { text: "Arolygu", level: 0 },
+          ],
+        },
+      }),
+      current: loaded({
+        details: {
+          en: ENGLISH,
+          cy: [
+            { text: "Cynllunio", level: 0 },
+            { text: "Arolygu", level: 1 },
+          ],
+        },
+      }),
+    },
+    {
+      held: "partly translated Welsh, shown as the English, changed in a line",
+      item: loaded({
+        details: { en: ENGLISH, cy: [] },
+        writtenWelshDetails: "Cynllunio\n-",
+      }),
+      current: loaded({
+        details: { en: ENGLISH, cy: [] },
+        writtenWelshDetails: "Cynllun\n-",
+      }),
+    },
+  ])("is a conflict for Welsh held as $held", ({ item, current }) => {
+    expect(plan(item, current)).toMatchObject({
+      found: [],
+      conflicts: [{ subject: "removal", fields: [{ field: "details" }] }],
+    })
+  })
+
+  it("is found, with no conflict, while the partly translated Welsh is as loaded", () => {
+    const item = loaded({
+      details: { en: ENGLISH, cy: [] },
+      writtenWelshDetails: "Cynllunio\n-",
+    })
+
+    expect(plan(item, { ...item })).toMatchObject({
+      found: [{ index: 0 }],
+      conflicts: [],
+    })
   })
 })

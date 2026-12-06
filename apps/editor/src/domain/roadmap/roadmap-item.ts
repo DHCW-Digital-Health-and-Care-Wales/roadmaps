@@ -1,11 +1,17 @@
+import type { DetailLine } from "./item-details"
 import type { LocalisedText } from "./localised-text"
 import type { RoadmapPlacement } from "./roadmap-placement"
 
-/** One entry of a roadmap item's details. */
-export interface RoadmapItemDetail {
-  text: LocalisedText
-  /** 0 is the top level; a deeper entry nests under the previous shallower one. */
-  level: number
+/**
+ * An item's details in each language, each its own outline (ADR-015, _STY-135 to STY-138
+ * amendments_): the Welsh is never paired line by line with the English, and may differ
+ * from it in length and nesting. Each is `[]` when there is none; there is no Welsh
+ * without English. A Welsh interface shows the Welsh outline whole, or with none the
+ * English one whole, as it does every other text.
+ */
+export interface LocalisedDetails {
+  en: DetailLine[]
+  cy: DetailLine[]
 }
 
 /**
@@ -47,11 +53,21 @@ export interface RoadmapItem {
    * them too.
    */
   unknownOrganisationCodes: string[]
-  details: RoadmapItemDetail[]
+  details: LocalisedDetails
   /**
-   * Whether the data source holds any Welsh for its details, shown in `details` or not,
-   * as `hasWelshTags` says of its tags. While it does, the details are not edited
-   * (STY-039 D8, D11).
+   * Whether the data source holds any Welsh for its details, in `details.cy` or not, as
+   * `hasWelshTags` says of its tags. While it does, the details are not edited (STY-039
+   * D8, D11), since a spreadsheet pairs the Welsh with the English line by line. Its data
+   * source sets it, never `details.cy`'s length: one that keeps the outlines apart says
+   * `false` (STY-151 S1).
    */
   hasWelshDetails: boolean
+  /**
+   * The Welsh details the data source holds that `details.cy` leaves out, as written: a
+   * spreadsheet's Welsh that borrows any line's English, or can't be paired with it, so
+   * the item shows its English outline whole. Otherwise `null`, as from a data source
+   * that keeps the outlines apart. It is compared with what a later read holds, so a
+   * co-lead's change to it is still found (ADR-012 STY-070 amendments, STY-151 S1).
+   */
+  writtenWelshDetails: string | null
 }

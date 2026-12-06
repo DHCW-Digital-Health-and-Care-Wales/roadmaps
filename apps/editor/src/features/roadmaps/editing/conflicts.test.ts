@@ -379,7 +379,7 @@ describe("Welsh tags written since an item was read (STY-037 S22)", () => {
 describe("Welsh details written since an item was read (STY-039 S19)", () => {
   const video = createTestRoadmapItem("Video appointments", {
     id: "videoxxx",
-    details: [{ text: { en: "Follow-up appointments", cy: "" }, level: 0 }],
+    details: { en: [{ text: "Follow-up appointments", level: 0 }], cy: [] },
   })
   const redetailed: ItemChanges = {
     item: video,
@@ -431,10 +431,13 @@ describe("Welsh details written since an item was read (STY-039 S19)", () => {
 
     const [shown] = withCurrentItemText([video], [theirs], [video])
 
-    expect(shown?.details).toEqual([
-      { text: { en: "Follow-up appointments", cy: "" }, level: 0 },
-      { text: { en: "Diabetes", cy: "" }, level: 1 },
-    ])
+    expect(shown?.details).toEqual({
+      en: [
+        { text: "Follow-up appointments", level: 0 },
+        { text: "Diabetes", level: 1 },
+      ],
+      cy: [],
+    })
   })
 })
 
@@ -688,7 +691,7 @@ describe("a removal's conflict (STY-070 S4)", () => {
     expect(removalFieldNotes(changed, "title")).toEqual({})
   })
 
-  it("notes Welsh tags or details that moved between entries, the English as it was, a blank one as a dash", () => {
+  it("notes Welsh tags that moved between entries, the English as it was, a blank one as a dash", () => {
     const loaded = createTestRoadmapItem("Fifth", {
       id: "fifth",
       tags: [
@@ -696,11 +699,6 @@ describe("a removal's conflict (STY-070 S4)", () => {
         { en: "Visitors", cy: "" },
       ],
       hasWelshTags: true,
-      details: [
-        { text: { en: "One", cy: "Un" }, level: 1 },
-        { text: { en: "Two", cy: "" }, level: 1 },
-      ],
-      hasWelshDetails: true,
     })
     const moved: RemovalConflict = {
       subject: "removal",
@@ -711,10 +709,6 @@ describe("a removal's conflict (STY-070 S4)", () => {
           { en: "Patients", cy: "" },
           { en: "Visitors", cy: "Cleifion" },
         ],
-        details: [
-          { text: { en: "One", cy: "" }, level: 1 },
-          { text: { en: "Two", cy: "Un" }, level: 1 },
-        ],
       },
       fields: [],
     }
@@ -722,10 +716,78 @@ describe("a removal's conflict (STY-070 S4)", () => {
     expect(removalFieldNotes(moved, "tags")).toEqual({
       welsh: "—, Cleifion",
     })
-    expect(removalFieldNotes(moved, "details")).toEqual({
-      welsh: "—\nUn",
-    })
   })
+
+  const ENGLISH = [
+    { text: "One", level: 0 },
+    { text: "Two", level: 1 },
+  ]
+  it.each([
+    {
+      held: "a whole Welsh outline, as one value with a hyphen for each level",
+      loaded: { details: { en: ENGLISH, cy: [{ text: "Un", level: 0 }] } },
+      current: {
+        details: {
+          en: ENGLISH,
+          cy: [
+            { text: "Un", level: 0 },
+            { text: "Dau", level: 1 },
+          ],
+        },
+      },
+      welsh: "Un\n- Dau",
+    },
+    {
+      held: "a whole Welsh outline, its text as read, a hyphen before it kept",
+      loaded: { details: { en: ENGLISH, cy: [{ text: "5 gradd", level: 0 }] } },
+      current: {
+        details: { en: ENGLISH, cy: [{ text: "-5 gradd", level: 0 }] },
+      },
+      welsh: "-5 gradd",
+    },
+    {
+      held: "partly translated Welsh, shown as the English, as written",
+      loaded: {
+        details: { en: ENGLISH, cy: [] },
+        writtenWelshDetails: "Un\n-",
+      },
+      current: {
+        details: { en: ENGLISH, cy: [] },
+        writtenWelshDetails: "-\n- Dau",
+      },
+      welsh: "-\n- Dau",
+    },
+    {
+      held: "none, once a co-lead removes it",
+      loaded: {
+        details: { en: ENGLISH, cy: [] },
+        writtenWelshDetails: "Un\n-",
+      },
+      current: { details: { en: ENGLISH, cy: [] } },
+      welsh: "",
+    },
+  ])(
+    "notes Welsh details a co-lead changed, held as $held (STY-151 S1)",
+    ({ loaded, current, welsh }) => {
+      const item = createTestRoadmapItem("Fifth", {
+        id: "fifth",
+        hasWelshDetails: true,
+        ...loaded,
+      })
+      const changed: RemovalConflict = {
+        subject: "removal",
+        removal: { item, position: 4 },
+        current: createTestRoadmapItem("Fifth", {
+          id: "fifth",
+          hasWelshDetails: true,
+          ...current,
+        }),
+        fields: [],
+      }
+
+      expect(removalFieldNotes(changed, "details")).toEqual({ welsh })
+    },
+  )
 
   it("is closed by Remove anyway, Keep the item, or a removal no longer pending", () => {
     expect(openConflicts([conflict], keepMine(removing, conflict))).toEqual([])

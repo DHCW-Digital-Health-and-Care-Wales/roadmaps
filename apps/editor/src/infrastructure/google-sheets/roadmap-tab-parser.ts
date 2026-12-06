@@ -8,10 +8,7 @@
  */
 
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
-import type {
-  RoadmapItem,
-  RoadmapItemDetail,
-} from "@/domain/roadmap/roadmap-item"
+import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import {
   ROADMAP_PLACEMENTS,
   type RoadmapPlacement,
@@ -46,7 +43,10 @@ type RoadmapTabProblemCode =
   | "unknown-horizon"
   /** An organisation code not in the list; left out. */
   | "unknown-organisation"
-  /** Welsh tags or details whose count differs from the English; the Welsh is ignored. */
+  /**
+   * Welsh tags or details whose count differs from the English; the Welsh is not shown
+   * (details keep it as written).
+   */
   | "welsh-count-mismatch"
   /** Welsh text with no English; dropped. */
   | "welsh-without-english"
@@ -267,7 +267,7 @@ function toItem(row: ItemRow, seenIds: Set<string>): RoadmapItem | null {
     // Whatever the Welsh cell holds, paired with the English or not (STY-037 D16).
     hasWelshTags: row.readWelsh("Labels") !== "",
     ...readOrganisations(row),
-    details: readDetails(row),
+    ...readDetails(row),
     // As for tags: whatever the Welsh cell holds (STY-039 D8).
     hasWelshDetails: row.readWelsh("Details") !== "",
   }
@@ -367,13 +367,17 @@ function readOrganisations(
 /**
  * One entry per line; each leading `-` nests it a level deeper. A Welsh line takes its
  * nesting from the English line in the same position. Blank entries are dropped after
- * pairing.
+ * pairing. The Welsh is the item's Welsh outline only when it translates every English
+ * line; any other Welsh, one borrowing a line's English with `-` among it, is kept as
+ * written instead, so the item shows its English outline whole (STY-151 S1).
  */
-function readDetails(row: ItemRow): RoadmapItemDetail[] {
+function readDetails(
+  row: ItemRow,
+): Pick<RoadmapItem, "details" | "writtenWelshDetails"> {
   const { en, cy } = readCells(row, "Details")
   const lines = splitEntries(en, LINE_SEPARATOR)
   const levels = lines.map(levelOf)
-  const texts = pairByPosition(
+  const paired = pairByPosition(
     row,
     "Details",
     cy,
@@ -381,10 +385,21 @@ function readDetails(row: ItemRow): RoadmapItemDetail[] {
     splitEntries(cy, LINE_SEPARATOR).map((line, index) =>
       stripWelshDashes(line, levels[index] ?? 0),
     ),
-  )
-  return texts.flatMap((text, index) =>
+  ).flatMap((text, index) =>
     text.en === "" ? [] : [{ text, level: levels[index] ?? 0 }],
   )
+  const translated =
+    paired.length > 0 && paired.every(({ text }) => text.cy !== "")
+  const welsh = row.readWelsh("Details")
+  return {
+    details: {
+      en: paired.map(({ text, level }) => ({ text: text.en, level })),
+      cy: translated
+        ? paired.map(({ text, level }) => ({ text: text.cy, level }))
+        : [],
+    },
+    writtenWelshDetails: translated || welsh === "" ? null : welsh,
+  }
 }
 
 const LIST_SEPARATOR = /[,\n]/
@@ -401,8 +416,9 @@ function splitEntries(text: string, separator: RegExp): string[] {
 }
 
 /**
- * Pairs English and Welsh entries by position; a blank Welsh entry shows the English.
- * When the counts differ the Welsh can't be matched up, so it is ignored and recorded.
+ * Pairs English and Welsh entries by position, a blank Welsh entry left blank. When the
+ * counts differ the Welsh can't be matched up, so every entry's is blank and the
+ * mismatch is recorded.
  */
 function pairByPosition(
   row: ItemRow,

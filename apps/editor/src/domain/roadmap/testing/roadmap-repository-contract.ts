@@ -127,11 +127,18 @@ const itemFixtures = {
       ],
       hasWelshTags: true,
       organisationIds: ["national", "cavuhb", "sbuhb"],
-      details: [
-        { text: { en: "First", cy: "Cyntaf" }, level: 0 },
-        { text: { en: "Nested", cy: "Nythu" }, level: 1 },
-        { text: { en: "Deeper", cy: "Dyfnach" }, level: 2 },
-      ],
+      details: {
+        en: [
+          { text: "First", level: 0 },
+          { text: "Nested", level: 1 },
+          { text: "Deeper", level: 2 },
+        ],
+        cy: [
+          { text: "Cyntaf", level: 0 },
+          { text: "Nythu", level: 1 },
+          { text: "Dyfnach", level: 2 },
+        ],
+      },
       hasWelshDetails: true,
     },
     createTestRoadmapItem("Later work", { placement: "later" }),
@@ -1212,8 +1219,10 @@ function describePublishing(setup: RoadmapRepositoryContractSetup): void {
     })
 
     describe("details (STY-039)", () => {
-      const detailed = (...lines: [string, number][]) =>
-        lines.map(([en, level]) => ({ text: { en, cy: "" }, level }))
+      const detailed = (...lines: [string, number][]) => ({
+        en: lines.map(([text, level]) => ({ text, level })),
+        cy: [],
+      })
       const video = {
         ...laterWork,
         id: "videoxxx",
@@ -1263,7 +1272,7 @@ function describePublishing(setup: RoadmapRepositoryContractSetup): void {
         })
 
         expect(await detailsOf(repository)).toEqual([
-          { details: [], hasWelshDetails: false },
+          { details: { en: [], cy: [] }, hasWelshDetails: false },
         ])
       })
 
@@ -1321,8 +1330,12 @@ function describePublishing(setup: RoadmapRepositoryContractSetup): void {
         ])
       })
 
-      it("says an item has Welsh details even when none pairs with the English (S18)", async () => {
-        const unpaired = { ...video, hasWelshDetails: true }
+      it("says an item has Welsh details even when none pairs with the English, keeping them as written (S18, STY-151 S1)", async () => {
+        const unpaired = {
+          ...video,
+          hasWelshDetails: true,
+          writtenWelshDetails: "Apwyntiadau dilynol\n-",
+        }
         const repository = setup.withRoadmaps(fixtures, {
           producta: [unpaired],
         })
@@ -1335,13 +1348,16 @@ function describePublishing(setup: RoadmapRepositoryContractSetup): void {
       it("refuses details for an item that has gained Welsh ones, writing nothing, though its English is as it was (S19)", async () => {
         const withWelsh = {
           ...video,
-          details: [
-            {
-              text: { en: "Follow-up appointments", cy: "Apwyntiadau dilynol" },
-              level: 0,
-            },
-            { text: { en: "Dermatology", cy: "Dermatoleg" }, level: 1 },
-          ],
+          details: {
+            en: [
+              { text: "Follow-up appointments", level: 0 },
+              { text: "Dermatology", level: 1 },
+            ],
+            cy: [
+              { text: "Apwyntiadau dilynol", level: 0 },
+              { text: "Dermatoleg", level: 1 },
+            ],
+          },
           hasWelshDetails: true,
         }
         const repository = setup.withRoadmaps(fixtures, {

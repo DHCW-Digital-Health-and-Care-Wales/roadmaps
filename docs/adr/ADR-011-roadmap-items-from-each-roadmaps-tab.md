@@ -7,7 +7,8 @@
   come from the repository and show by short name; see below; amended by STY-037, in
   ADR-012: an item says whether it has Welsh tags; amended by STY-039, in ADR-012: an
   item says whether it has Welsh details; amended by STY-040: the `Template` tab is
-  copied to start a roadmap, and its header is read to check it)
+  copied to start a roadmap, and its header is read to check it; amended by STY-151: an
+  item's details are an outline per language)
 
 ## Context
 
@@ -68,7 +69,7 @@ interface RoadmapItem {
   tags: LocalisedText[] // the `Labels` column, in cell order, no repeated English
   hasWelshTags: boolean // `Labels (cy)` holds anything, paired or not (STY-037, ADR-012)
   organisations: Organisation[] // in ORGANISATIONS order, no repeats
-  details: RoadmapItemDetail[]
+  details: RoadmapItemDetail[] // an outline per language since STY-151 (see its amendment)
   hasWelshDetails: boolean // `Details (cy)` holds anything, paired or not (STY-039, ADR-012)
 }
 ```
@@ -130,6 +131,21 @@ columns are still found by their own tab's header and never the `Template`'s, an
 `Template` is still never changed (ADR-012 Option 7). A new roadmap's tab is that copy
 with every row but its header's emptied or deleted, so it has no items, and no `Item ID`
 column until its first publish (D10).
+
+### STY-151 amendment
+
+`RoadmapItem.details` is `LocalisedDetails`, an English and a Welsh outline of
+`DetailLine`s (`{ text, level }`), each its own, never paired line by line, as ADR-015's
+_STY-135 to STY-138 amendments_ decide: a Welsh interface shows the Welsh outline whole,
+or with none the English one whole, marked. The Sheets adapter still pairs `Details (cy)`
+with `Details` by position, since a Welsh line takes its nesting from the English, and
+the Welsh is the item's Welsh outline only when it translates every English line. Any
+other Welsh (one borrowing a line's English with `-`, a count that differs, Welsh with no
+English) leaves the Welsh outline empty and is kept as written in `writtenWelshDetails`,
+`null` otherwise, which is compared as the rest of an item is, so a co-lead's change to
+it is still a conflict (ADR-012, _STY-070 amendments_). `hasWelshDetails` is still the
+adapter's lock on editing the details, never worked out from the Welsh outline. The
+public site pairs details line by line until EPC-028.
 
 ### Reading the items
 

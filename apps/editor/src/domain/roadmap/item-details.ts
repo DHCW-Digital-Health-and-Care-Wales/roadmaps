@@ -1,11 +1,13 @@
 /**
- * An item's details as a Product Lead edits them (STY-039): English lines, each at the
- * level it shows at, and the one field value they are kept, compared and written as.
+ * An item's details as a Product Lead edits them (STY-039): lines of one language, each
+ * at the level it shows at, and the one field value they are kept, compared and written
+ * as.
  */
 
-import type { RoadmapItemDetail } from "./roadmap-item"
-
-/** One detail as edited: its English, and how deep it is nested, 0 for the top level. */
+/**
+ * One detail of an outline in one language: its text, and how deep it is nested, 0 for
+ * the top level; a deeper one nests under the previous shallower one.
+ */
 export interface DetailLine {
   text: string
   level: number
@@ -141,15 +143,4 @@ export function detailsValue(details: readonly DetailLine[]): string {
 /** The details of a `detailsValue`, in its order, at the levels they show at. */
 export function detailsOf(value: string): DetailLine[] {
   return keptDetails(parseDetailLines(value))
-}
-
-/**
- * The details of a `detailsValue` as an item holds them: English alone, as only an item
- * with no Welsh details has them changed (STY-039 S18).
- */
-export function englishDetails(value: string): RoadmapItemDetail[] {
-  return detailsOf(value).map(({ text, level }) => ({
-    text: { en: text, cy: "" },
-    level,
-  }))
 }

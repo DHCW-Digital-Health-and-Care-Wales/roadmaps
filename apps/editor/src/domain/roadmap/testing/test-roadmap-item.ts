@@ -20,8 +20,9 @@ export function createTestRoadmapItem(
     hasWelshTags: false,
     organisationIds: [],
     unknownOrganisationCodes: [],
-    details: [],
+    details: { en: [], cy: [] },
     hasWelshDetails: false,
+    writtenWelshDetails: null,
     ...overrides,
   }
 }

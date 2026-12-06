@@ -138,9 +138,7 @@ export function itemValue(item: RoadmapItem, field: EditableItemField): string {
     case "organisationIds":
       return organisationIdsValue(item.organisationIds)
     case "details":
-      return detailsValue(
-        item.details.map(({ text, level }) => ({ text: text.en, level })),
-      )
+      return detailsValue(item.details.en)
     default:
       return item[field]?.en ?? ""
   }

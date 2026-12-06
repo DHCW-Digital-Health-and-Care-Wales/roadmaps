@@ -274,8 +274,9 @@ export class ApiRoadmapRepository implements RoadmapRepository {
   /** The tenant's own path, its slug one encoded segment. */
   readonly #tenantPath: string
   /**
-   * Each roadmap's UUID by its slug, as this tenant's roadmaps were listed or added: a
-   * slug is never changed or used again (ADR-015), so one found stays right.
+   * Each roadmap's UUID by its slug: the roadmaps this tenant listed last, and any added
+   * since. A slug is never changed or used again (ADR-015), so one found stays right
+   * until a list no longer holds it.
    */
   readonly #roadmapUuids = new Map<string, string>()
   /** The revision each roadmap's items were last read at, by its UUID (STY-138 S2). */
@@ -293,13 +294,16 @@ export class ApiRoadmapRepository implements RoadmapRepository {
       zRoadmapsResponse,
       { signal },
     )
-    return roadmaps.map((roadmap) => this.#found(toRoadmap(roadmap)))
+    const listed = roadmaps.map(toRoadmap)
+    // The list is the tenant's roadmaps not retired: one it no longer holds is not found.
+    this.#roadmapUuids.clear()
+    for (const roadmap of listed) this.#rememberUuid(roadmap)
+    return listed
   }
 
-  /** `roadmap`, its UUID kept by its slug for reading its items. */
-  #found(roadmap: Roadmap): Roadmap {
-    this.#roadmapUuids.set(roadmap.id, roadmap.itemsLocation)
-    return roadmap
+  /** Keeps `roadmap`'s UUID by its slug, for reading its items. */
+  #rememberUuid({ id, itemsLocation }: Roadmap): void {
+    this.#roadmapUuids.set(id, itemsLocation)
   }
 
   /**
@@ -349,9 +353,11 @@ export class ApiRoadmapRepository implements RoadmapRepository {
 
   /**
    * The roadmap's items, in the API's order (STY-138 S2): by its UUID, found among the
-   * roadmaps listed or added, or else by one read of them. A roadmap the tenant doesn't
-   * list, retired or unknown, is `not-found`, and its items are not read. Keeps the
-   * revision they were read at, for a write to start from (`itemsRevision`).
+   * roadmaps listed last or added since, or else by one read of them. A roadmap the
+   * tenant's list doesn't hold, retired or unknown, is `not-found`, and its items are not
+   * read; one retired since the last list is found until the next, and then read as the
+   * API allows the caller (STY-137 D4). Keeps the revision they were read at
+   * (`itemsRevision`).
    */
   async listRoadmapItems(
     roadmapId: string,
@@ -369,8 +375,10 @@ export class ApiRoadmapRepository implements RoadmapRepository {
   }
 
   /**
-   * The revision the roadmap's items were last read at by `listRoadmapItems`, from the
-   * same read as the items, never the roadmap list's; `undefined` before they are read.
+   * The revision of the roadmap's items at their last successful read by
+   * `listRoadmapItems`, from the same read as the items, never the roadmap list's;
+   * `undefined` before one, or while the list no longer holds the roadmap. A later read,
+   * a background refetch included, moves it on.
    */
   itemsRevision(roadmapId: string): number | undefined {
     const uuid = this.#roadmapUuids.get(roadmapId)
@@ -437,7 +445,9 @@ export class ApiRoadmapRepository implements RoadmapRepository {
         zRoadmapResponse,
         { body, idempotencyKey: crypto.randomUUID() },
       )
-      return { status: "added", roadmap: this.#found(toRoadmap(created)) }
+      const roadmap = toRoadmap(created)
+      this.#rememberUuid(roadmap)
+      return { status: "added", roadmap }
     } catch (error) {
       if (isAppError(error) && error.kind === "network") {
         return this.#settleLostRoadmap(id, input.shortName, error)
@@ -614,6 +624,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
       ({ id }) => id === loaded.id,
     )
     const plan = planListMatch(loaded, current)
+    // Unreachable: `toRoadmap` never makes a roadmap out of step, so nothing is written.
     if (plan.kind === "write") {
       throw new AppError("unknown", {
         message: "Roadmaps API listed a roadmap out of step with its lists",

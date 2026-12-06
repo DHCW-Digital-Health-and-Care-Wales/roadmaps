@@ -318,9 +318,10 @@ function item(
 }
 
 /**
- * The NHS Wales App's items, like the API's seeded ones (`apps/api/tools/seed/roadmaps.py`),
- * in page order: every placement, details whose Welsh outline matches the English, has
- * fewer lines or is missing, and tags by English name.
+ * The NHS Wales App's items, a shortened subset of the API's seeded ones
+ * (`apps/api/tools/seed/roadmaps.py`) over this fake's organisations, in page order:
+ * every placement, details whose Welsh outline matches the English, has fewer lines or
+ * is missing, and tags by English name. The full-stack suite reads the seed's own.
  */
 const NHS_WALES_APP_ITEMS: readonly RoadmapItemResponse[] = [
   item({

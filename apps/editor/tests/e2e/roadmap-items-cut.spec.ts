@@ -3,9 +3,8 @@ import type { Locator, Page } from "@playwright/test"
 
 import { openEditItemDialog } from "./fixtures/dialogs"
 import { boxOf, boxesOf, scrollsSideways } from "./fixtures/layout"
+import { fieldOf, itemOf } from "./fixtures/item-locators"
 import {
-  cardOf,
-  fieldOf,
   linesOf,
   openWithItems,
   THREE_LINES_WIDE,
@@ -67,7 +66,7 @@ test.describe("at 375px", () => {
   test("a long description or outcome shows three lines, opens in place and shuts; a short field shows whole (S1, S2, S4, S5, S9)", async ({
     page,
   }) => {
-    const card = cardOf(page, "Long description")
+    const card = itemOf(page, "Long description")
     const field = fieldOf(card, "Description")
     const more = showMore(card, "of the description of Long description")
 
@@ -97,7 +96,7 @@ test.describe("at 375px", () => {
     expect((await linesOf(field)).shown).toBe(3)
 
     // An outcome is cut on its own, beside a description that is not.
-    const outcome = cardOf(page, "Long outcome")
+    const outcome = itemOf(page, "Long outcome")
     await expect(outcome.getByRole("button", { name: /^Show/ })).toHaveCount(1)
     await expect(
       showMore(outcome, "of the expected outcome of Long outcome"),
@@ -106,7 +105,7 @@ test.describe("at 375px", () => {
     expect((await linesOf(fieldOf(outcome, "Description"))).shown).toBe(1)
 
     // A field of three lines or fewer shows whole, with its line breaks.
-    const breaks = cardOf(page, "Breaks")
+    const breaks = itemOf(page, "Breaks")
     await expect(breaks.getByRole("button", { name: /Show/ })).toHaveCount(0)
     expect(await linesOf(fieldOf(breaks, "Description"))).toEqual({
       shown: 3,
@@ -117,7 +116,7 @@ test.describe("at 375px", () => {
   test("a list of details is cut at its third line, within a detail or between two; it opens whole and cuts again; each control is named for its field and item (S3, S4, S6)", async ({
     page,
   }) => {
-    const between = cardOf(page, "Between")
+    const between = itemOf(page, "Between")
     const betweenField = fieldOf(between, "Details")
     await expect(showMore(between, "of the details of Between")).toBeVisible()
     expect((await linesOf(betweenField)).shown).toBe(3)
@@ -135,19 +134,19 @@ test.describe("at 375px", () => {
     expect(fourth.y).toBeGreaterThanOrEqual(list.bottom - 1)
 
     // A detail the cut falls within ends in an ellipsis on the third line.
-    const within = cardOf(page, "Within")
+    const within = itemOf(page, "Within")
     const withinField = fieldOf(within, "Details")
     expect((await linesOf(withinField)).shown).toBe(3)
     expect(await detailClamps(withinField)).toEqual(["none", "2", "none"])
 
     // One detail that wraps past three lines is cut within itself.
-    const single = fieldOf(cardOf(page, "One long detail"), "Details")
+    const single = fieldOf(itemOf(page, "One long detail"), "Details")
     expect((await linesOf(single)).shown).toBe(3)
     expect(await detailClamps(single)).toEqual(["3"])
 
     // A list of exactly three lines has no control.
     await expect(
-      cardOf(page, "Three lines").getByRole("button", { name: /Show/ }),
+      itemOf(page, "Three lines").getByRole("button", { name: /Show/ }),
     ).toHaveCount(0)
 
     await showMore(within).click()
@@ -172,7 +171,7 @@ test("the cut follows the card's width: the window and the navigation's fold (S7
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await openWithItems(page, sheets, withItems(...ITEMS), "Last")
-  const card = cardOf(page, "Width")
+  const card = itemOf(page, "Width")
   const control = card.getByRole("button", { name: /^Show more/ })
   const field = fieldOf(card, "Description")
 
@@ -201,7 +200,7 @@ test("a field stays open until it is shut, however the page is resized (D7)", as
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await openWithItems(page, sheets, withItems(...ITEMS), "Last")
-  const card = cardOf(page, "Long description")
+  const card = itemOf(page, "Long description")
   await showMore(card).click()
   await page.setViewportSize({ width: 375, height: 812 })
   const field = fieldOf(card, "Description")
@@ -216,7 +215,7 @@ test("keeps focus on Show less when a resize lets the field fit (S4, D7)", async
 }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await openWithItems(page, sheets, withItems(...ITEMS), "Last")
-  const card = cardOf(page, "Width")
+  const card = itemOf(page, "Width")
   await card.getByRole("button", { name: /^Show more/ }).click()
   const less = card.getByRole("button", { name: /^Show less/ })
   await expect(less).toBeFocused()
@@ -248,7 +247,7 @@ test("a pending change to a description is cut as it is, with its Changed tag (S
   await form.getByRole("button", { name: "Done" }).click()
   await expect(form).toBeHidden()
 
-  const card = cardOf(page, "Short")
+  const card = itemOf(page, "Short")
   await expect(card.getByText("Changed")).toBeVisible()
   await expect(showMore(card, "of the description of Short")).toBeVisible()
   expect((await linesOf(fieldOf(card, "Description"))).shown).toBe(3)
@@ -275,7 +274,7 @@ test.describe("in Welsh at 375px", () => {
       "Olaf",
       "cy",
     )
-    const card = cardOf(page, "Disgrifiad hir")
+    const card = itemOf(page, "Disgrifiad hir")
     await card
       .getByRole("button", {
         name: "Dangos mwy o'r disgrifiad ar gyfer Disgrifiad hir",

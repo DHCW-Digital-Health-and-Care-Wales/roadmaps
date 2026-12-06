@@ -107,11 +107,16 @@ Brings `/#/$tenantSlug/roadmaps/$roadmapId` online in API mode by wiring `ApiRoa
   unplaced item (`writtenHorizon` stays a spreadsheet's).
 - **`itemsRevision(roadmapId)`** (agent, S2): the cached revision's reader, on
   `ApiRoadmapRepository` alone, not the port, for `STY-149`'s writes: `undefined` until
-  the items are read, kept from the items' own read, and left as it was by a failed read.
-- **The slug map** (agent, S2): every `listRoadmaps()` call and every roadmap
-  `addRoadmap()` answers or settles with fills it, so `matchRoadmapToLists`'s re-read and
-  a lost create's settling read do too; nothing is removed, since a slug is never used
-  again and a retired roadmap's items read answers `404`, which is `not-found`.
+  the items are read or while the list no longer holds the roadmap, kept from the items'
+  own read, and left as it was by a failed read.
+- **The slug map** (agent, S2): it holds the roadmaps the tenant listed last, every
+  `listRoadmaps()` call replacing it (so `matchRoadmapToLists`'s re-read and a lost
+  create's settling read do too), and each roadmap `addRoadmap()` answers or settles
+  with since. A roadmap retired after one list is found until the next list: the API
+  answers its items read with `404` to someone who can't edit it, and with its items to
+  an Admin or its assigned Product Lead (`STY-137` D4); once a list leaves it out, it is
+  `not-found` with no items read (review round 1: the map first kept every slug it had
+  found).
 - **`matchRoadmapToLists` never writes** (agent, S3): a roadmap the API lists is never
   `outOfStep`, so `planListMatch` always settles; its `write` plan, which nothing the API
   lists reaches, rejects with `AppError("unknown")` rather than writing.
@@ -123,6 +128,13 @@ Brings `/#/$tenantSlug/roadmaps/$roadmapId` online in API mode by wiring `ApiRoa
   API suite scans the roadmap's page, its items served by `FakeApi`'s new route, with
   axe in both themes (`tests/e2e/api/accessibility.spec.ts`), as its other API-mode
   screens.
+- **Organisations All Wales first** (agent, S4): the seed's organisations sort the same
+  by short name alone, All Wales first, so the full-stack spec shows the API's ids named
+  in order, and `sort-organisations.test.ts` holds national ones first.
+- **One home for the item locators** (agent, review round 1): the full-stack spec finds
+  an item and a field as the Sheets specs did, so `itemOf` and `fieldOf` moved from
+  `long-fields.ts` (`cardOf`) and `moved-items.ts` to `tests/e2e/fixtures/item-locators.ts`,
+  which knows no fake.
 - **`not-available.spec.ts` retired** (agent, S4): no full-page route stays on _Not
   available yet_; `seeded-roadmaps.spec.ts` now finds the opened roadmap's items and
   `adding-a-roadmap.spec.ts` the new roadmap's _No items yet_, read by the UUID the write
@@ -132,21 +144,23 @@ Brings `/#/$tenantSlug/roadmaps/$roadmapId` online in API mode by wiring `ApiRoa
 
 - `ApiRoadmapRepository.listRoadmapItems(slug)` reads
   `GET /tenants/{tenantSlug}/roadmaps/{uuid}/items`, finding the UUID among the roadmaps
-  the instance listed or added, or by one `listRoadmaps()`; a slug the tenant doesn't
-  list is `AppError("not-found")` with no items read.
+  the instance listed last or added since, or by one `listRoadmaps()`; a slug that list
+  doesn't hold is `AppError("not-found")` with no items read.
 - `ApiRoadmapRepository.itemsRevision(slug)`: the revision of the last successful items
-  read of that roadmap (`STY-149`'s base for a write), `undefined` before one.
+  read of that roadmap, `undefined` before one. A later read, a background refetch
+  included, moves it on, and the repository outlives a sign-out, so `STY-149` takes a
+  write's base from the read whose items the edit was made on, not from this alone.
 - `ApiRoadmapRepository.matchRoadmapToLists(loaded)`: one `listRoadmaps()` re-read,
   `changed` (the roadmap as listed now) or `roadmap-not-found`; it never writes.
 - `FakeApi` (`apps/editor/tests/e2e/api/fixtures/fake-api.ts`) serves each roadmap's
   items from `items`, by roadmap UUID, at the roadmap's `revision`; the NHS Wales App's
-  are like the seed's.
+  are a shortened subset of the seed's, over the fake's organisations.
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S2       | `api-roadmap-repository.test.ts` _ApiRoadmapRepository.listRoadmapItems (STY-138 S2)_, red before the code: cold cache by one roadmaps read, every field mapped in the API's order (independent `details.en`/`details.cy`, `hasWelshTags`/`hasWelshDetails` `false`, `writtenWelshDetails` `null`), a listed and an added roadmap found with no roadmaps read, each tenant's map apart, an unknown or retired slug `not-found` with no items read, no person asserted and the tenant one encoded segment, the items' own revision kept per roadmap, `404`/`403`/schema/unknown placement/network refusals, a failed roadmaps read, abort while finding the roadmap and while reading its items |
-| S3       | `api-roadmap-repository.test.ts` _ApiRoadmapRepository.matchRoadmapToLists (STY-138 S3)_, red before the code: `changed` as re-read with only one `GET` sent, `roadmap-not-found`, a failed read, abort; `publishRoadmapChanges` and `setRoadmapPublished` still `not-implemented`                                                                                                                                                                                                                                                                                                                                                                                                             |
-| S4       | `api-mode.test.tsx` (a listed roadmap's items read by its UUID; an empty roadmap's _No items yet_), red against the base repository; `tests/e2e/full-stack/roadmap-items.spec.ts` (all six placements and their links' counts, a link focusing its placement, fields, nested details to level 2, tags by English name, organisations sorted All Wales first, Compact; Welsh: an outline of its own, one shorter than its English, an English-only outline whole and marked `en`; an empty roadmap); `seeded-roadmaps.spec.ts`, `adding-a-roadmap.spec.ts`; `tests/e2e/api/accessibility.spec.ts` (the roadmap's page from `FakeApi`, both themes)                                              |
-| S4       | full gate on the branch before review: `pnpm repo:test` 379; `pnpm editor:test` 182 files, 3792 tests; `pnpm editor:build`; `pnpm editor:test:e2e` 455 passed; `pnpm editor:test:e2e:api` 24 passed; `pnpm editor:test:e2e:full-stack` 10 passed, 1 skipped; `pnpm knip`, `api-types` checks (9 tests), skill scripts (75), `pnpm test:docs` (159)                                                                                                                                                                                                                                                                                                                                             |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S2       | `api-roadmap-repository.test.ts` _ApiRoadmapRepository.listRoadmapItems (STY-138 S2)_, red before the code: cold cache by one roadmaps read, every field mapped in the API's order (independent `details.en`/`details.cy`, `hasWelshTags`/`hasWelshDetails` `false`, `writtenWelshDetails` `null`), a listed and an added roadmap found with no roadmaps read, each tenant's map apart, an unknown or retired slug `not-found` with no items read, and one a later list leaves out (red before the review round 1 fix), no person asserted and the tenant one encoded segment, the items' own revision kept per roadmap, `404`/`403`/schema/unknown placement/network refusals, a failed roadmaps read, abort while finding the roadmap and, the roadmap found, once its items request is sent |
+| S3       | `api-roadmap-repository.test.ts` _ApiRoadmapRepository.matchRoadmapToLists (STY-138 S3)_, red before the code: `changed` as re-read with only one `GET` sent, `roadmap-not-found`, a failed read, abort; `publishRoadmapChanges` and `setRoadmapPublished` still `not-implemented`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| S4       | `api-mode.test.tsx` (a listed roadmap's items read by its UUID; an empty roadmap's _No items yet_), red against the base repository; `tests/e2e/full-stack/roadmap-items.spec.ts` (all six placements and their links' counts, a link focusing its placement, fields, nested details to level 2, tags by English name, organisations by short name, Compact; Welsh: an outline of its own, one shorter than its English, an English-only outline whole and marked `en`; an empty roadmap); `seeded-roadmaps.spec.ts`, `adding-a-roadmap.spec.ts`; `tests/e2e/api/accessibility.spec.ts` (the roadmap's page from `FakeApi`, both themes)                                                                                                                                                       |
+| S4       | full gate on the branch before review: `pnpm repo:test` 379; `pnpm editor:test` 182 files, 3792 tests; `pnpm editor:build`; `pnpm editor:test:e2e` 455 passed; `pnpm editor:test:e2e:api` 24 passed; `pnpm editor:test:e2e:full-stack` 10 passed, 1 skipped; `pnpm knip`, `api-types` checks (9 tests), skill scripts (75), `pnpm test:docs` (159)                                                                                                                                                                                                                                                                                                                                                                                                                                             |

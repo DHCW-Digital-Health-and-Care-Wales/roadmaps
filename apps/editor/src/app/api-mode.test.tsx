@@ -106,8 +106,8 @@ const ITEMS = [
 ]
 
 /**
- * Serves each tenant's roadmaps and lists, and the NHS Wales App's items, recording the path of every API call the tab
- * makes.
+ * Serves each tenant's roadmaps and lists, and the NHS Wales App's items, recording the
+ * path of every API call the tab makes.
  */
 function serveRoadmaps(): string[] {
   const paths: string[] = []

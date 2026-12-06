@@ -7,11 +7,11 @@ import { openWithItems, withItems, words } from "./fixtures/long-fields"
 import {
   chooseCompact,
   chooseFromMenu,
-  itemOf,
   main,
   moveButton,
   openProductA,
 } from "./fixtures/moved-items"
+import { itemOf } from "./fixtures/item-locators"
 import { connect, expect, test } from "./fixtures/test"
 
 /**

@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test"
 
+import { fieldOf, itemOf } from "../fixtures/item-locators"
 import { LOWRI, expect, signInAs, test } from "./fixtures/test"
 
 // A roadmap's items, read from the real API (STY-138 S4): the seed's NHS Wales App
@@ -34,22 +35,6 @@ const TITLES = [
 
 function main(page: Page): Locator {
   return page.getByRole("main")
-}
-
-/** The card or row of the item titled `title`. */
-function itemTitled(page: Page, title: string): Locator {
-  return main(page)
-    .getByRole("listitem")
-    .filter({
-      has: page.getByRole("heading", { level: 3, name: title, exact: true }),
-    })
-}
-
-/** The value of an item's field, by its name. */
-function field(item: Locator, name: string): Locator {
-  return item
-    .locator("dt", { hasText: new RegExp(`^${name}$`) })
-    .locator("xpath=following-sibling::dd[1]")
 }
 
 /**
@@ -108,20 +93,20 @@ test("a Product Lead reads a roadmap's items in Cards and Compact, its links jum
   }
   expect(await titlesByPlacement(page)).toEqual(TITLES)
 
-  const booking = itemTitled(page, "Book GP appointments")
-  await expect(field(booking, "Phase")).toHaveText("Beta")
-  await expect(field(booking, "Description")).toHaveText(
+  const booking = itemOf(page, "Book GP appointments")
+  await expect(fieldOf(booking, "Phase")).toHaveText("Beta")
+  await expect(fieldOf(booking, "Description")).toHaveText(
     "See and book the appointments your practice offers online.",
   )
   // Tags by English name, as the API lists them; organisations sorted, All Wales first.
-  await expect(field(booking, "Tags")).toHaveText(
+  await expect(fieldOf(booking, "Tags")).toHaveText(
     "Accessibility, Data sharing, Welsh language",
   )
-  await expect(field(booking, "Organisations")).toHaveText(
+  await expect(fieldOf(booking, "Organisations")).toHaveText(
     "Betsi Cadwaladr, Cardiff and Vale, Swansea Bay",
   )
   await expect(
-    field(itemTitled(page, "Test results in the app"), "Organisations"),
+    fieldOf(itemOf(page, "Test results in the app"), "Organisations"),
   ).toHaveText("All Wales, Public Health Wales")
   expect(await shownDetails(booking)).toEqual([
     { text: "Choose a time that suits you", level: 0, lang: null },
@@ -131,7 +116,7 @@ test("a Product Lead reads a roadmap's items in Cards and Compact, its links jum
     { text: "Reminders before your appointment", level: 0, lang: null },
   ])
   await expect(
-    field(itemTitled(page, "Order repeat prescriptions"), "Expected outcome"),
+    fieldOf(itemOf(page, "Order repeat prescriptions"), "Expected outcome"),
   ).toHaveText("Fewer phone calls to practices for routine medicines.")
 
   await main(page)
@@ -148,7 +133,7 @@ test("a Product Lead reads a roadmap's items in Cards and Compact, its links jum
   await main(page)
     .getByRole("button", { name: "Show the rest of Book GP appointments" })
     .click()
-  await expect(field(booking, "Tags")).toHaveText(
+  await expect(fieldOf(booking, "Tags")).toHaveText(
     "Accessibility, Data sharing, Welsh language",
   )
   expect(await shownDetails(booking)).toHaveLength(5)
@@ -167,8 +152,8 @@ test("in Welsh, each item's Welsh details are its own outline, and English detai
   await page.getByRole("button", { name: "Language English" }).click()
   await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
 
-  const booking = itemTitled(page, "Trefnu apwyntiadau meddyg teulu")
-  await expect(field(booking, "Tagiau")).toHaveText(
+  const booking = itemOf(page, "Trefnu apwyntiadau meddyg teulu")
+  await expect(fieldOf(booking, "Tagiau")).toHaveText(
     "Hygyrchedd, Rhannu data, Y Gymraeg",
   )
   expect(await shownDetails(booking)).toEqual([
@@ -180,7 +165,7 @@ test("in Welsh, each item's Welsh details are its own outline, and English detai
   ])
   // Three Welsh lines for four English ones: shown as written, never paired.
   expect(
-    await shownDetails(itemTitled(page, "Canlyniadau profion yn yr ap")),
+    await shownDetails(itemOf(page, "Canlyniadau profion yn yr ap")),
   ).toEqual([
     {
       text: "Canlyniadau'n cyrraedd cyn gynted ag y byddant yn barod",
@@ -196,7 +181,7 @@ test("in Welsh, each item's Welsh details are its own outline, and English detai
   ])
   // No Welsh details: the English outline whole, marked as English.
   expect(
-    await shownDetails(itemTitled(page, "Mynediad dirprwy i ofalwyr")),
+    await shownDetails(itemOf(page, "Mynediad dirprwy i ofalwyr")),
   ).toEqual([
     { text: "Consent recorded by the practice", level: 0, lang: "en" },
     { text: "Reviewed every year", level: 1, lang: "en" },

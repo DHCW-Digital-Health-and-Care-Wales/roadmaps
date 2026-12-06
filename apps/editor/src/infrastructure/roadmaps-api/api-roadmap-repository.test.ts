@@ -1469,12 +1469,13 @@ describe("ApiRoadmapRepository.listRoadmapItems (STY-138 S2)", () => {
     const repository = repositoryFor()
 
     const outcome = await repository.addRoadmap(newRoadmap())
+    if (outcome.status !== "added") expect.fail(`not added: ${outcome.status}`)
     const items = await repository.listRoadmapItems("community-nursing")
 
     expect(items).toEqual([])
     expect(roadmapReads).toHaveLength(0)
     expect(pathsOf(itemReads)).toEqual([
-      `/api/v1/tenants/dhcw/roadmaps/${outcome.status === "added" ? outcome.roadmap.itemsLocation : ""}/items`,
+      `/api/v1/tenants/dhcw/roadmaps/${outcome.roadmap.itemsLocation}/items`,
     ])
   })
 
@@ -1491,6 +1492,26 @@ describe("ApiRoadmapRepository.listRoadmapItems (STY-138 S2)", () => {
     expect(pathsOf(itemReads)).toEqual([
       `/api/v1/tenants/cwm-aur/roadmaps/${ROADMAP_ID}/items`,
     ])
+  })
+
+  it("is not found, reading no items, for a roadmap it listed that the tenant's list no longer holds: retired since", async () => {
+    let roadmaps = [response]
+    const roadmapReads = answerGet("/api/v1/tenants/dhcw/roadmaps", () =>
+      HttpResponse.json({ roadmaps }),
+    )
+    const itemReads = answerGet(ITEMS_PATH, () =>
+      HttpResponse.json({ items: [], revision: 1 }),
+    )
+    const repository = repositoryFor()
+    await repository.listRoadmaps()
+    roadmaps = []
+    await repository.listRoadmaps()
+
+    await expect(
+      repository.listRoadmapItems("nhs-wales-app"),
+    ).rejects.toMatchObject({ kind: "not-found", retryable: false })
+    expect(roadmapReads).toHaveLength(3)
+    expect(itemReads).toEqual([])
   })
 
   it("is not found, reading no items, for a roadmap the tenant doesn't list: unknown or retired", async () => {
@@ -1588,22 +1609,30 @@ describe("ApiRoadmapRepository.listRoadmapItems (STY-138 S2)", () => {
   })
 
   it.each([
-    ["finding the roadmap", "/api/v1/tenants/dhcw/roadmaps"],
-    ["reading its items", ITEMS_PATH],
+    ["finding the roadmap", "/api/v1/tenants/dhcw/roadmaps", false],
+    ["reading its items, the roadmap found", ITEMS_PATH, true],
   ])(
     "rejects with the abort reason once cancelled while %s",
-    async (_name, held) => {
+    async (_name, held, listedFirst) => {
       serveItems()
+      const repository = repositoryFor()
+      if (listedFirst) await repository.listRoadmaps()
+      let arrived: () => void = () => undefined
+      const sent = new Promise<void>((resolve) => {
+        arrived = resolve
+      })
       answerGet(held, async () => {
+        arrived()
         await delay("infinite")
         return HttpResponse.json({})
       })
       const controller = new AbortController()
       const reason = new DOMException("Cancelled", "AbortError")
 
-      const listing = repositoryFor().listRoadmapItems("nhs-wales-app", {
+      const listing = repository.listRoadmapItems("nhs-wales-app", {
         signal: controller.signal,
       })
+      await sent
       controller.abort(reason)
 
       await expect(listing).rejects.toBe(reason)

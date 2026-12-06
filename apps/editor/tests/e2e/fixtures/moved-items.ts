@@ -32,13 +32,6 @@ export async function openProductA(
   ).toBeVisible()
 }
 
-/** The card or row of the item titled `title`. */
-export function itemOf(page: Page, title: string): Locator {
-  return main(page)
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { level: 3, name: title }) })
-}
-
 /** The Move of the item titled `title`. */
 export function moveButton(
   page: Page,

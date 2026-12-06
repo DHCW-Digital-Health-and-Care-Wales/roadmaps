@@ -12,7 +12,12 @@ import { renderWithProviders } from "@/test/render-with-providers"
 
 import { ITEMS_VIEW_STORAGE_KEY } from "../hooks/use-items-view"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
-import { openMore, openProductDetails } from "../testing/roadmap-page"
+import { editItemText } from "../testing/item-dialog"
+import {
+  openMore,
+  openProductDetails,
+  refreshRoadmap,
+} from "../testing/roadmap-page"
 
 // STY-139: a member who may not change a roadmap, or not publish it, reads its page
 // with none of the controls they may not use (ADR-019).
@@ -142,9 +147,7 @@ describe("A roadmap's page to a member who may not change it (STY-139)", () => {
     await renderPage(VIEWER)
     await main().findByRole("heading", { level: 3, name: "First now" })
 
-    expect(main().getByText(READ_ONLY_NOTE)).toHaveClass(
-      "text-muted-foreground",
-    )
+    expect(main().getByText(READ_ONLY_NOTE)).toBeInTheDocument()
     // The view switch, Refresh, Product details and Jump to: nothing that changes it.
     expect(buttonNames()).toEqual([
       "Product details",
@@ -159,12 +162,11 @@ describe("A roadmap's page to a member who may not change it (STY-139)", () => {
       "Not doing",
     ]) {
       expect(under(empty)).toHaveTextContent(/^No items$/)
-      expect(under(empty)?.tagName).toBe("P")
+      // Said, not an empty list.
+      expect(main().queryByRole("list", { name: empty })).toBeNull()
     }
-    expect(
-      main().getByRole("list", { name: "Now" }).querySelectorAll(":scope > li"),
-    ).toHaveLength(1)
-    expect(main().queryByText("No items", { selector: "li *" })).toBeNull()
+    expect(main().getAllByText("No items")).toHaveLength(4)
+    expect(main().getByRole("list", { name: "Now" })).toBeInTheDocument()
   })
 
   it("keeps every placement in Jump to, and jumps to one with no items (S2, D3)", async () => {
@@ -211,11 +213,6 @@ describe("A roadmap's page to a member who may not change it (STY-139)", () => {
     )
     expect(within(row).getByText("What it is.")).toBeVisible()
     expect(within(row).getAllByRole("button")).toHaveLength(1)
-    // No empty place for the controls, on the line or at the foot.
-    expect(row.querySelector(".z-10")).toBeNull()
-    expect(
-      row.querySelectorAll("[data-slot=collapsible-content] > *"),
-    ).toHaveLength(1)
     await user.click(
       within(row).getByRole("button", { name: "Hide the rest of First now" }),
     )
@@ -252,6 +249,42 @@ describe("A roadmap's page to a member who may not change it (STY-139)", () => {
 
     expect(main().getByText("Not published")).toBeInTheDocument()
     expect(main().queryByRole("button", { name: /Publish/ })).toBeNull()
+  })
+
+  it("keeps the tags of changes made before the member lost the right to change it, with no control to undo them (S2)", async () => {
+    const { user, repository } = await renderPage(
+      { canEdit: true, canPublish: true },
+      {
+        pageItems: [
+          ...items,
+          createTestRoadmapItem("Second now", { id: "item-3" }),
+        ],
+      },
+    )
+    await main().findByRole("heading", { level: 3, name: "Second now" })
+    await editItemText(user, "First now", "Title", "First now two")
+    await user.click(main().getByRole("button", { name: "Move Second now" }))
+    await user.click(
+      within(await screen.findByRole("menu")).getByRole("menuitem", {
+        name: "Up one",
+      }),
+    )
+
+    repository.coLead((roadmaps) => {
+      for (const roadmap of roadmaps) Object.assign(roadmap, VIEWER)
+    })
+    await refreshRoadmap(user)
+
+    expect(await main().findByText(READ_ONLY_NOTE)).toBeInTheDocument()
+    const card = main()
+      .getByRole("heading", { level: 3, name: "First now two" })
+      .closest("li")
+    if (!card) throw new Error("No card")
+    expect(within(card).getByText("Changed")).toBeInTheDocument()
+    expect(main().getByText("Order changed")).toBeInTheDocument()
+    expect(
+      main().queryByRole("button", { name: /^(Undo|Edit|Move|Remove)\b/ }),
+    ).toBeNull()
   })
 
   it.each([

@@ -91,7 +91,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("a roadmap's page, read-only to a Viewer (STY-139)", async ({
+    test("a roadmap's page, to a member who may only read it (STY-139)", async ({
       page,
       api,
     }) => {
@@ -108,7 +108,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
-    test("an empty roadmap's page, not published and read-only to a Viewer (STY-139)", async ({
+    test("an empty roadmap's page, not published, to a member who may only read it (STY-139)", async ({
       page,
       api,
     }) => {

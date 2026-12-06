@@ -86,7 +86,8 @@ export interface CompactItemRowProps {
  *
  * Opened, its title and its flag show whole, then every field the item has, as a card
  * labels and cuts them (S6, S7), and `drop`. Without `actions` and `drop`, it draws no
- * place for them, and still opens and closes (STY-139 S2). Its text is struck through when `struck`.
+ * place for them, and still opens and closes (STY-139 S2). Its text is struck through
+ * when `struck`.
  * Each row opens and closes by itself; it starts closed, as the view does when it is
  * drawn again (D11). A list item, for a list of rows.
  */

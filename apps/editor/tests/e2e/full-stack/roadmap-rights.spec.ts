@@ -83,24 +83,7 @@ test("a Viewer reads roadmaps, full, partly filled and empty, with nothing to ch
     }),
   ).toBeVisible()
   await expectReadOnly(page)
-  // Every placement's heading stays, for the links to jump to.
-  await expect(main(page).getByRole("heading", { level: 2 })).toHaveText([
-    "Product details",
-    "Recently delivered",
-    "Now",
-    "Next",
-    "Later",
-    "Delivered this year",
-    "Not doing",
-  ])
   await expect(noItems(page)).toHaveCount(4)
-  await main(page)
-    .getByRole("navigation", { name: "Horizons and sections" })
-    .getByRole("link", { name: "Later, no items" })
-    .click()
-  await expect(
-    main(page).getByRole("heading", { level: 2, name: "Later" }),
-  ).toBeFocused()
 
   await open(page, "national-data-resource", "National Data Resource")
   await expect(

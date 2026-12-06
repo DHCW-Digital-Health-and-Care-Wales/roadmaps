@@ -21,6 +21,7 @@ import {
   DropButton,
   EditButton,
   EditControls,
+  PendingMarks,
   PendingTag,
   RemoveButton,
 } from "./edit-controls"
@@ -129,7 +130,7 @@ export type ItemControl = "edit" | "move" | "remove" | "undo-removal"
  * focus comes to it after the move (S4); after a move from its Move menu it travels
  * there first, raised above the items it passes (STY-072). Nothing is written until the
  * roadmap is published. To a member who may not change the roadmap it is drawn with
- * none of these controls (`canEdit`, STY-139 S2).
+ * none of these controls, what is pending still tagged (`canEdit`, STY-139 S2).
  */
 export function EditableItem({
   roadmapId,
@@ -349,7 +350,7 @@ export function EditableItem({
       travelName={travelName}
       onFocus={reveal}
       actions={
-        canEdit && (
+        canEdit ? (
           <EditControls
             subject={title}
             pending={pending}
@@ -363,6 +364,15 @@ export function EditableItem({
             onEdit={edit}
             onDrop={drop}
           />
+        ) : (
+          // Read only, as a row is: what is pending stays tagged, with no control.
+          Boolean(mark ?? pending) && (
+            <PendingMarks
+              pending={pending}
+              mark={label(false)}
+              subject={title}
+            />
+          )
         )
       }
     />

@@ -252,30 +252,31 @@ export function RoadmapItems({
                   roadmapId={roadmapId}
                   placement={placement}
                   id={id}
+                  canEdit={canEdit}
                   onAnnounce={cardHandlers.announce}
                   onUndone={movedMark.orderUndone}
                 />
-                {canEdit ? (
-                  list(
-                    placed,
-                    id,
-                    true,
-                    <QuickAdd
-                      roadmapId={roadmapId}
-                      items={items}
-                      placement={placement}
-                      view={view}
-                      first={placed.length === 0}
-                      onAnnounce={cardHandlers.announce}
-                      onExpand={itemDialog.add}
-                    />,
-                  )
-                ) : placed.length === 0 ? (
+                {!canEdit && placed.length === 0 ? (
                   <p className="text-muted-foreground">
                     {t("roadmaps.items.noneInPlacement")}
                   </p>
                 ) : (
-                  list(placed, id, true)
+                  list(
+                    placed,
+                    id,
+                    true,
+                    canEdit && (
+                      <QuickAdd
+                        roadmapId={roadmapId}
+                        items={items}
+                        placement={placement}
+                        view={view}
+                        first={placed.length === 0}
+                        onAnnounce={cardHandlers.announce}
+                        onExpand={itemDialog.add}
+                      />
+                    ),
+                  )
                 )}
               </div>
             )

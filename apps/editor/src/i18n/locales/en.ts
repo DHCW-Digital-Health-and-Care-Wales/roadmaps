@@ -583,7 +583,10 @@ export const en = {
       empty: {
         title: "No items yet",
         description: "Add what the product is doing now, next and later.",
-        /** In place of `description`, to a member who may not change the roadmap (STY-139 S2). */
+        /**
+         * In place of `description`, to a member who may not change the roadmap (STY-139
+         * S2).
+         */
         readOnly:
           "What the product is doing now, next and later will show here.",
       },

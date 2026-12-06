@@ -19,6 +19,11 @@ export interface PlacementHeadingProps {
   placement: RoadmapPlacement
   /** The heading's ID, which the placement's list of items is labelled by. */
   id: string
+  /**
+   * Whether the member may change the roadmap: without it a pending order keeps its tag
+   * but has no "Undo order", as an item has no "Undo changes" (STY-139 S2).
+   */
+  canEdit: boolean
   /** Says a status message: that the placement's order was undone. */
   onAnnounce: (message: string) => void
   /** The placement's order was undone: an item marked as moved there loses its mark. */
@@ -36,6 +41,7 @@ export function PlacementHeading({
   roadmapId,
   placement,
   id,
+  canEdit,
   onAnnounce,
   onUndone,
 }: PlacementHeadingProps) {
@@ -75,17 +81,19 @@ export function PlacementHeading({
       {reordered && (
         <>
           <ChangedTag label={t("roadmaps.edit.order.changed")} />
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={held}
-            focusableWhenDisabled
-            onClick={undo}
-          >
-            <Undo2Icon data-icon="inline-start" aria-hidden="true" />
-            {t("roadmaps.edit.order.undo")}{" "}
-            <span className="sr-only">{name}</span>
-          </Button>
+          {canEdit && (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={held}
+              focusableWhenDisabled
+              onClick={undo}
+            >
+              <Undo2Icon data-icon="inline-start" aria-hidden="true" />
+              {t("roadmaps.edit.order.undo")}{" "}
+              <span className="sr-only">{name}</span>
+            </Button>
+          )}
         </>
       )}
     </div>

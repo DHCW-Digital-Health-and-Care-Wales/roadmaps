@@ -738,6 +738,14 @@ describe("a removal's conflict (STY-070 S4)", () => {
       welsh: "Un\n- Dau",
     },
     {
+      held: "a whole Welsh outline, its text as read, a hyphen before it kept",
+      loaded: { details: { en: ENGLISH, cy: [{ text: "5 gradd", level: 0 }] } },
+      current: {
+        details: { en: ENGLISH, cy: [{ text: "-5 gradd", level: 0 }] },
+      },
+      welsh: "-5 gradd",
+    },
+    {
       held: "partly translated Welsh, shown as the English, as written",
       loaded: {
         details: { en: ENGLISH, cy: [] },

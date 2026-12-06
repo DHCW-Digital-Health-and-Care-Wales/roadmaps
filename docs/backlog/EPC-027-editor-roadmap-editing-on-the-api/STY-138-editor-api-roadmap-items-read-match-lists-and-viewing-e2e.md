@@ -85,6 +85,7 @@ Brings `/#/$tenantSlug/roadmaps/$roadmapId` online in API mode by wiring `ApiRoa
 - Audited at `70ef558c`:
   - `ApiRoadmapRepository` is already instantiated per tenant (`{ http, tenantSlug }`), so an instance-level `Map<string, string>` for `slug -> uuid` and `Map<string, number>` for `uuid -> revision` stay strictly tenant-scoped.
   - `apps/editor/tests/e2e/full-stack/not-available.spec.ts` currently holds `a roadmap's items` alone (after `STY-133` dropped `/families`), so wiring `listRoadmapItems` retires the spec or removes its last remaining route.
+- `STY-151` delivered `S1` and the Sheets side of `S4` (D3): `RoadmapItem.details` is `LocalisedDetails`, the parser and its tests hold the whole-outline fallback on partly translated rows, and no live Sheets view changed, so no Sheets screenshots were due. What is left here is the API-mode mapping (`details_en`/`details_cy` through `detailsOf()`, `writtenWelshDetails: null`) and the API-mode and full-stack E2E (the `STY-151` record's _Contract for dependents_).
 
 ## Out of scope
 

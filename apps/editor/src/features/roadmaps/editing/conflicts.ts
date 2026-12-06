@@ -11,7 +11,7 @@ import {
   changedFields,
   findEditedItem,
 } from "@/domain/roadmap/find-edited-item"
-import { detailsValue } from "@/domain/roadmap/item-details"
+import { type DetailLine, shownLevels } from "@/domain/roadmap/item-details"
 import {
   removalOf,
   removeAnyway,
@@ -255,8 +255,8 @@ export function removalFieldNotes(
 /**
  * An item's Welsh for `field`, as one text, `""` for none: tags comma separated, each in
  * its place, a blank one as a dash, so Welsh that moved between tags reads as the change
- * it is; details as one value (`detailsValue`), or the Welsh they leave out as written
- * (STY-151 S1).
+ * it is; details as their Welsh outline (`welshOutline`), or the Welsh they leave out as
+ * written (STY-151 S1).
  */
 function welshOf(item: RoadmapItem, field: EditableItemField): string {
   switch (field) {
@@ -267,11 +267,26 @@ function welshOf(item: RoadmapItem, field: EditableItemField): string {
       return welshTags(item.tags.map(({ cy }) => cy))
     case "details":
       return item.details.cy.length > 0
-        ? detailsValue(item.details.cy)
+        ? welshOutline(item.details.cy)
         : (item.writtenWelshDetails ?? "")
     default:
       return item[field]?.cy ?? ""
   }
+}
+
+/**
+ * A Welsh outline as one text: a line for each detail, a hyphen for each level it shows
+ * at and then a space, and its text as read, which no edit has tidied, so Welsh that
+ * changed only in a hyphen of its own (`-5 gradd`) still reads as changed.
+ */
+function welshOutline(outline: readonly DetailLine[]): string {
+  const levels = shownLevels(outline.map(({ level }) => level))
+  return outline
+    .map(({ text }, index) => {
+      const level = levels[index] ?? 0
+      return `${"-".repeat(level)}${level > 0 ? " " : ""}${text}`
+    })
+    .join("\n")
 }
 
 /** Welsh tags in their places, a blank one as a dash; `""` when all are blank. */

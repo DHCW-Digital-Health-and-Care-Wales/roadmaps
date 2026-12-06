@@ -69,7 +69,7 @@ interface RoadmapItem {
   tags: LocalisedText[] // the `Labels` column, in cell order, no repeated English
   hasWelshTags: boolean // `Labels (cy)` holds anything, paired or not (STY-037, ADR-012)
   organisations: Organisation[] // in ORGANISATIONS order, no repeats
-  details: RoadmapItemDetail[]
+  details: RoadmapItemDetail[] // an outline per language since STY-151 (see its amendment)
   hasWelshDetails: boolean // `Details (cy)` holds anything, paired or not (STY-039, ADR-012)
 }
 ```

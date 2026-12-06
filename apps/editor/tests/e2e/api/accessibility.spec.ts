@@ -77,6 +77,20 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
+    test("a roadmap's page, its items read from the API (STY-138)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+      await expect(
+        page
+          .getByRole("main")
+          .getByRole("heading", { level: 3, name: "Book GP appointments" }),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
     test("the account page", async ({ page, api }) => {
       api.signIn()
       await page.goto("./#/account")

@@ -109,8 +109,10 @@ options?)` seeds the fake with roadmaps, their items, and how a publish's write
    serves every environment.
 4. **Swap it in.** `composeApp` (`apps/editor/src/app/composition.ts`) already wires
    `ApiAuthClient` and, per tenant, `ApiRoadmapRepository` in API mode (STY-107,
-   STY-117); the repository's `listRoadmaps`, `listFamilies`, `listCategories` and
-   `addRoadmap` call the API (STY-129). The auth port holds no
+   STY-117); the repository's `listRoadmaps`, `listFamilies`, `listCategories`,
+   `listOrganisations`, `listRoadmapItems` and `matchRoadmapToLists` read the API, and its
+   `addRoadmap`, `addFamily` and `changeFamily` write to it (STY-129, STY-133, STY-134,
+   STY-138). The auth port holds no
    token, `signIn(provider)` posts the sign-in start and navigates to the address it
    returns, and the signed-in state comes from a "who am I" call. What remains is to replace
    `ApiRoadmapRepository`'s other stub methods (EPC-027), each calling the API through

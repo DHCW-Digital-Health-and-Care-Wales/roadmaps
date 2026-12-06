@@ -2,10 +2,10 @@ import AxeBuilder from "@axe-core/playwright"
 import type { Locator, Page } from "@playwright/test"
 
 import { openEditItemDialog, openEditRoadmapDialog } from "./fixtures/dialogs"
+import { fieldOf } from "./fixtures/item-locators"
 import { escapeFrom, tabTo } from "./fixtures/keyboard"
 import { boxOf, contentRight, scrollsSideways } from "./fixtures/layout"
 import {
-  fieldOf,
   linesOf,
   openWithItems,
   withItems,

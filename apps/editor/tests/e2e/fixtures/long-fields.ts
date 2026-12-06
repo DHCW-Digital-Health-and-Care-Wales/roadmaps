@@ -57,22 +57,6 @@ export function openWithItems(
   })
 }
 
-/** The card of the item titled `title`. */
-export function cardOf(page: Page, title: string): Locator {
-  return page
-    .getByRole("main")
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { level: 3, name: title }) })
-}
-
-/** What a card shows under the label `term`. */
-export function fieldOf(card: Locator, term: string): Locator {
-  return card
-    .getByRole("term")
-    .filter({ hasText: term })
-    .locator("xpath=following-sibling::dd[1]")
-}
-
 /**
  * How many lines tall `field`'s content is as shown now, and how many it is shown whole
  * (its `scrollHeight`), by the line height of the text.

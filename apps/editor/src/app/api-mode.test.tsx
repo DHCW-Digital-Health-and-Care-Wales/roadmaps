@@ -10,6 +10,7 @@ import {
 } from "@/domain/auth/testing/test-api-session"
 import { roadmapKeysFor } from "@/features/roadmaps/hooks/roadmap-queries"
 import { createApiHttpClient } from "@/infrastructure/roadmaps-api"
+import { createTestRoadmapItemResponse } from "@/infrastructure/roadmaps-api/testing/roadmap-item-response"
 import { createTestRoadmapResponse } from "@/infrastructure/roadmaps-api/testing/roadmap-response"
 import { DESKTOP_WIDTH } from "@/lib/use-media-query"
 import { matchMediaQueries } from "@/test/media-query"
@@ -67,6 +68,14 @@ const twoTenants = apiConnected(
   }),
 )
 
+const allWales = {
+  id: "5b0f1c2a-1d2e-4f30-8a41-000000000031",
+  code: "National",
+  shortName: "All Wales",
+  name: { en: "All Wales", cy: "Cymru gyfan" },
+  national: true,
+}
+
 /** Each tenant's lists, as the API lists them: the same for every tenant here. */
 const LISTS = {
   families: [singleRecord],
@@ -76,20 +85,29 @@ const LISTS = {
       name: { en: "Public Health & Apps", cy: "Iechyd y Cyhoedd ac Apiau" },
     },
   ],
-  organisations: [
-    {
-      id: "5b0f1c2a-1d2e-4f30-8a41-000000000031",
-      code: "National",
-      shortName: "All Wales",
-      name: { en: "All Wales", cy: "Cymru gyfan" },
-      national: true,
-    },
-  ],
+  organisations: [allWales],
 }
 
+/** The NHS Wales App's items, as the API lists them. */
+const ITEMS = [
+  createTestRoadmapItemResponse({
+    title: {
+      en: "Book GP appointments",
+      cy: "Trefnu apwyntiadau meddyg teulu",
+    },
+    tags: [
+      {
+        id: "5b0f1c2a-1d2e-4f30-8a41-000000000201",
+        name: { en: "Accessibility", cy: null },
+      },
+    ],
+    organisationIds: [allWales.id],
+  }),
+]
+
 /**
- * Serves each tenant's roadmaps and lists, recording the path of every API call the tab
- * makes.
+ * Serves each tenant's roadmaps and lists, and the NHS Wales App's items, recording the
+ * path of every API call the tab makes.
  */
 function serveRoadmaps(): string[] {
   const paths: string[] = []
@@ -107,6 +125,14 @@ function serveRoadmaps(): string[] {
       http.get(`/api/v1/tenants/:tenantSlug/${list}`, () =>
         HttpResponse.json({ [list]: LISTS[list] }),
       ),
+    ),
+    http.get(
+      "/api/v1/tenants/:tenantSlug/roadmaps/:roadmapId/items",
+      ({ params }) =>
+        HttpResponse.json({
+          items: params.roadmapId === LISTED.dhcw[0].id ? ITEMS : [],
+          revision: 4,
+        }),
     ),
   )
   return paths
@@ -172,18 +198,35 @@ describe("API mode's roadmaps, read from the tenant (STY-117 S3)", () => {
     ).toHaveAttribute("href", "/dhcw/roadmaps/national-data-resource")
   })
 
-  it("opens a listed roadmap's page, whose items are not available yet (D3)", async () => {
-    serveRoadmaps()
+  it("opens a listed roadmap's page with its items, read from the API by its UUID (STY-138)", async () => {
+    const paths = serveRoadmaps()
 
     await renderApi("/dhcw/roadmaps/nhs-wales-app")
 
     expect(
       await main().findByRole("heading", { level: 1, name: "NHS Wales App" }),
     ).toBeInTheDocument()
-    const title = await main().findByText("Not available yet")
-    expect(title.closest("[role=status]")).toHaveTextContent(
-      "This part of the editor isn't available yet.",
+    expect(
+      await main().findByRole("heading", {
+        level: 3,
+        name: "Book GP appointments",
+      }),
+    ).toBeInTheDocument()
+    expect(main().getByText("Accessibility")).toBeInTheDocument()
+    expect(main().getByText("All Wales")).toBeInTheDocument()
+    expect(main().queryByText("Not available yet")).not.toBeInTheDocument()
+    expect(main().queryByRole("alert")).not.toBeInTheDocument()
+    expect(paths).toContain(
+      `/api/v1/tenants/dhcw/roadmaps/${LISTED.dhcw[0].id}/items`,
     )
+  })
+
+  it("shows an empty roadmap's page with no items yet (STY-138)", async () => {
+    serveRoadmaps()
+
+    await renderApi("/dhcw/roadmaps/national-data-resource")
+
+    expect(await main().findByText("No items yet")).toBeInTheDocument()
     expect(main().queryByRole("alert")).not.toBeInTheDocument()
   })
 

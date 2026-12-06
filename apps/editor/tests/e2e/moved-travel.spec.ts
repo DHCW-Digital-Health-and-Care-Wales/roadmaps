@@ -7,12 +7,12 @@ import {
   publishOnce,
 } from "./fixtures/dialogs"
 import { withTabItems } from "./fixtures/fake-sheets"
+import { itemOf } from "./fixtures/item-locators"
 import { tokenColour } from "./fixtures/look"
 import {
   chooseCompact,
   chooseFromMenu,
   inRoom,
-  itemOf,
   main,
   moveButton,
   openProductA,

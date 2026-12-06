@@ -3,6 +3,7 @@ import type { Locator } from "@playwright/test"
 import { escapeRegExp } from "../fixtures/escape-regexp"
 import { openEditItemDialog } from "./fixtures/dialogs"
 import { withTabItems } from "./fixtures/fake-sheets"
+import { itemOf } from "./fixtures/item-locators"
 import { boxesOf, boxOf, levelWithOrUnder } from "./fixtures/layout"
 import {
   type Language,
@@ -14,7 +15,6 @@ import {
   chooseCompact,
   chooseFromMenu,
   inRoom,
-  itemOf,
   main,
   moveButton,
   openProductA,

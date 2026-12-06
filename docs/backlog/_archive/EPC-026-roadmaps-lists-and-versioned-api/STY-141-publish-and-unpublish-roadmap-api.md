@@ -7,7 +7,7 @@
 - **Depends on**: [STY-140](STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md) (hard, Done), [STY-137](STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard, Done)
 - **Binding ADRs**: ADR-015 §History, §Publication, §STY-130 and STY-132 amendments; ADR-017 §Errors, §The contract with the editor, §STY-130 and STY-132 amendments; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Sonnet — two bodyless idempotent roadmap state routes reusing `STY-137`'s edit-right check, shared idempotency conflict extraction, OpenAPI regeneration and role-by-route matrix
-- **Delivered**: _(PR to follow)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/465
 
 ## Summary
 

@@ -1,7 +1,6 @@
 # DEF-044: The API-mode editor describes itself as a Google-account tool
 
-- **Status**: Needs grilling — owner sequenced in one API-mode copy pass with `DEF-046`
-  after `STY-150` (D1); wording open questions remain
+- **Status**: Proposed — grilled with owner (2026-12-06, R1 Q11a, with Opus); sequenced with `DEF-046` after `STY-150` (D1)
 - **Severity**: Low — a wrong description in link previews of an editor not yet hosted
 - **Area**: Features/UI
 - **Epic**: standalone
@@ -35,11 +34,16 @@ Vite writes it into every build unchanged.
 
 - `rg -n 'connected Google account' apps/editor` — 1 site: `apps/editor/index.html:7`.
 
-## Open questions _(while Needs grilling)_
+## Acceptance criteria
 
-- **Q1**: Should the description name no sign-in at all ("Manage your product roadmaps"),
-  so one string serves both builds, or should each build say how it signs in?
-- **Q2**: Is a description for search wanted at all, for an editor only DHCW staff use?
+### S1: `apps/editor/index.html` carries a source-neutral page description (D2, R1 Q11a)
+
+**Given** `apps/editor/index.html` built for either Sheets or API mode
+**When** `<meta name="description">` is read in the built document
+**Then**:
+
+- The tag stays present (so link previews in chat tools show a tidy description)
+- Its `content` is a single source-neutral description true for both builds (such as `"Manage your product roadmaps."`, following the `copywriter` skill) with no mention of Google or a spreadsheet
 
 ## Decisions
 
@@ -47,3 +51,4 @@ Vite writes it into every build unchanged.
   together with
   [DEF-046](DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md)
   in one API-mode copy pass at the end of Sheets-mode parity (`STY-150`).
+- **D2** (owner, 2026-12-06, grilling R1 Q11a, with Opus; answers Q1 and Q2): keep `<meta name="description">` for internal chat link previews and replace its text with one source-neutral sentence true for both Sheets and API builds.

@@ -2,11 +2,9 @@
 
 - **Status**: Active — `STY-117`, `STY-129`, `STY-133`, `STY-134`, `STY-151`, `STY-138`,
   `STY-139` and `STY-142` done; remaining Sheets-mode parity stories
-  (`STY-149`–`STY-150`) stay `Placeholder` awaiting grilling, with `DEF-046` and
-  standalone `DEF-044` queued for one API-mode copy pass once parity editing lands;
-  post-parity API-era UX reserved for later stories
-- **Progress**: 8 of 10 terminal; next selectable: none (`STY-149` awaits `STY-148` and
-  grilling)
+  (`STY-149`–`STY-150`) and copy defects (`DEF-046` and standalone `DEF-044`) are
+  `Proposed`; post-parity API-era UX reserved for later stories
+- **Progress**: 8 of 10 terminal; next selectable: none (`STY-149` waits on `STY-148`)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -31,9 +29,6 @@ stays working until
 
 ## Owner decisions waiting
 
-- Story-level grilling of remaining Sheets-mode parity placeholders (`STY-149`–`STY-150`)
-  and grilling `DEF-046` / `DEF-044` wording (`Needs grilling`, sequenced for one API-mode
-  copy pass once parity editing lands).
 - Post-parity UX prototypes (`ux-prototypes`) and story split for live server scratch vs
   shared draft vs publish, cross-roadmap "Save all" (`ADR-015` Option 30), co-lead
   assignments, Admin category/organisation/tag management, retired roadmaps view, version
@@ -134,8 +129,8 @@ ahead.
 ## Defects
 
 - [DEF-046](../defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md):
-  the API-mode editor names Google and the spreadsheet in its roadmap messages (`Needs
-grilling`, sequenced after `STY-150`)
+  the API-mode editor names Google and the spreadsheet in its roadmap messages (`Proposed`,
+  sequenced after `STY-150`)
 
 ## Related
 

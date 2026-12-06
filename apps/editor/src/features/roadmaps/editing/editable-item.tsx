@@ -47,6 +47,11 @@ export interface EditableItemProps {
   organisations: readonly Organisation[]
   /** Whether it is drawn as a card or as a row of the compact view (STY-067). */
   view: ItemsView
+  /**
+   * Whether the member may change the roadmap: without it the item has no controls,
+   * and is only read (STY-139 S2).
+   */
+  canEdit: boolean
   /** Its 0-based place among the page's items. */
   position: number
   /**
@@ -123,7 +128,8 @@ export type ItemControl = "edit" | "move" | "remove" | "undo-removal"
  * moved last carries the moved mark (STY-071), and the page scrolls to it, once, as
  * focus comes to it after the move (S4); after a move from its Move menu it travels
  * there first, raised above the items it passes (STY-072). Nothing is written until the
- * roadmap is published.
+ * roadmap is published. To a member who may not change the roadmap it is drawn with
+ * none of these controls (`canEdit`, STY-139 S2).
  */
 export function EditableItem({
   roadmapId,
@@ -131,6 +137,7 @@ export function EditableItem({
   pageItem,
   organisations,
   view,
+  canEdit,
   position,
   order,
   onAnnounce,
@@ -298,31 +305,37 @@ export function EditableItem({
         mark={label(true)}
         travelName={travelName}
         onFocus={reveal}
-        actions={(wide) => (
-          <>
-            {moveMenu(!wide)}
-            <EditButton
-              subject={title}
-              disabled={!editable}
-              size="sm"
-              iconOnly={!wide}
-              button={editButton}
-              onEdit={edit}
-            />
-          </>
-        )}
+        actions={
+          canEdit
+            ? (wide) => (
+                <>
+                  {moveMenu(!wide)}
+                  <EditButton
+                    subject={title}
+                    disabled={!editable}
+                    size="sm"
+                    iconOnly={!wide}
+                    button={editButton}
+                    onEdit={edit}
+                  />
+                </>
+              )
+            : undefined
+        }
         drop={
-          <div className="flex flex-wrap gap-2">
-            <DropButton
-              subject={title}
-              pending={pending}
-              disabled={!droppable}
-              size="sm"
-              button={dropButton}
-              onDrop={drop}
-            />
-            {removeControl}
-          </div>
+          canEdit ? (
+            <div className="flex flex-wrap gap-2">
+              <DropButton
+                subject={title}
+                pending={pending}
+                disabled={!droppable}
+                size="sm"
+                button={dropButton}
+                onDrop={drop}
+              />
+              {removeControl}
+            </div>
+          ) : undefined
         }
       />
     )
@@ -336,19 +349,21 @@ export function EditableItem({
       travelName={travelName}
       onFocus={reveal}
       actions={
-        <EditControls
-          subject={title}
-          pending={pending}
-          editable={editable}
-          droppable={droppable}
-          editButton={editButton}
-          dropButton={dropButton}
-          remove={removeControl}
-          mark={label(false)}
-          move={moveMenu(false)}
-          onEdit={edit}
-          onDrop={drop}
-        />
+        canEdit && (
+          <EditControls
+            subject={title}
+            pending={pending}
+            editable={editable}
+            droppable={droppable}
+            editButton={editButton}
+            dropButton={dropButton}
+            remove={removeControl}
+            mark={label(false)}
+            move={moveMenu(false)}
+            onEdit={edit}
+            onDrop={drop}
+          />
+        )
       }
     />
   )

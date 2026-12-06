@@ -80,7 +80,7 @@ describe("shortNameInUse (STY-040 S4)", () => {
 })
 
 describe("planNewRoadmap (STY-040)", () => {
-  it("plans a roadmap that is not published, with nothing but what was given (S2)", () => {
+  it("plans a roadmap that is not published, with nothing but what was given, editable and publishable in a data source with no roles (S2; STY-139 S1)", () => {
     expect(
       planNewRoadmap(
         input({
@@ -113,6 +113,8 @@ describe("planNewRoadmap (STY-040)", () => {
         colour: null,
         vision: null,
         serviceDescription: null,
+        canEdit: true,
+        canPublish: true,
       },
     })
   })

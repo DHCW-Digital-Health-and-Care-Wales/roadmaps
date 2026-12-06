@@ -491,6 +491,11 @@ export const en = {
     notPublished: "Not published",
     /** Under "Not published" in its page's notice, beside "Publish roadmap" (STY-065 S4). */
     notPublishedNote: "The public site doesn't show this roadmap.",
+    /**
+     * Under a roadmap's facts, to a member who may not change it: a Viewer, or a
+     * Product Lead not assigned to it (STY-139 S3).
+     */
+    readOnly: "Only admins and assigned product leads can change this roadmap.",
     empty: {
       title: "No roadmaps yet",
       description: "The connected spreadsheet doesn't list any roadmaps yet.",
@@ -578,8 +583,14 @@ export const en = {
       empty: {
         title: "No items yet",
         description: "Add what the product is doing now, next and later.",
+        /** In place of `description`, to a member who may not change the roadmap (STY-139 S2). */
+        readOnly:
+          "What the product is doing now, next and later will show here.",
       },
-      /** A placement with no items, in a co-lead's review of its order. */
+      /**
+       * A placement with no items: in a co-lead's review of its order, and under its
+       * heading to a member who may not change the roadmap (STY-139 S2).
+       */
       noneInPlacement: "No items",
       /**
        * Ends each placement's items: opens a title field that adds an item there

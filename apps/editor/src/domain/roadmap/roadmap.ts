@@ -60,4 +60,11 @@ export interface Roadmap {
   colour: string | null
   vision: LocalisedText | null
   serviceDescription: LocalisedText | null
+  /**
+   * Whether the person using the editor may change it: its items, its product details
+   * and its order (ADR-019). Every person may in a data source with no roles.
+   */
+  canEdit: boolean
+  /** Whether they may publish or unpublish it (ADR-019), as `canEdit` is given. */
+  canPublish: boolean
 }

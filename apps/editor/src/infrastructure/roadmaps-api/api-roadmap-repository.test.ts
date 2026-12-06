@@ -99,9 +99,28 @@ describe("ApiRoadmapRepository.listRoadmaps (S2)", () => {
           en: "The national app.",
           cy: "Yr ap cenedlaethol.",
         },
+        canEdit: true,
+        canPublish: true,
       } satisfies Roadmap,
     ])
   })
+
+  it.each([
+    { canEdit: false, canPublish: false },
+    { canEdit: true, canPublish: false },
+    { canEdit: false, canPublish: true },
+  ])(
+    "gives each roadmap the caller's rights as the API answers them: %o (STY-139 S1)",
+    async (rights) => {
+      answerRoadmaps(() =>
+        HttpResponse.json({ roadmaps: [createTestRoadmapResponse(rights)] }),
+      )
+
+      const [listed] = await repositoryFor().listRoadmaps()
+
+      expect(listed).toMatchObject(rights)
+    },
+  )
 
   it("maps a roadmap with no family, category or optional text to nulls, in English alone", async () => {
     answerRoadmaps(() =>

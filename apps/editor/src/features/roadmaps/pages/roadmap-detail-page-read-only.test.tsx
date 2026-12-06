@@ -1,0 +1,286 @@
+import { screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+import type { Roadmap } from "@/domain/roadmap/roadmap"
+import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
+import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
+import type { Language } from "@/i18n"
+import { connected } from "@/test/connected-state"
+import { renderWithProviders } from "@/test/render-with-providers"
+
+import { ITEMS_VIEW_STORAGE_KEY } from "../hooks/use-items-view"
+import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
+import { openMore, openProductDetails } from "../testing/roadmap-page"
+
+// STY-139: a member who may not change a roadmap, or not publish it, reads its page
+// with none of the controls they may not use (ADR-019).
+
+const READ_ONLY_NOTE =
+  "Only admins and assigned product leads can change this roadmap."
+
+const VIEWER = { canEdit: false, canPublish: false }
+
+const items: RoadmapItem[] = [
+  createTestRoadmapItem("First now", {
+    id: "item-1",
+    description: { en: "What it is.", cy: "" },
+  }),
+  createTestRoadmapItem("Online booking", { id: "item-2", placement: "later" }),
+]
+
+function main() {
+  return within(screen.getByRole("main"))
+}
+
+afterEach(() => {
+  localStorage.clear()
+})
+
+async function renderPage(
+  rights: Pick<Roadmap, "canEdit" | "canPublish">,
+  {
+    published = true,
+    outOfStep = false,
+    pageItems = items,
+    language,
+  }: {
+    published?: boolean
+    outOfStep?: boolean
+    pageItems?: RoadmapItem[]
+    language?: Language
+  } = {},
+) {
+  const user = userEvent.setup()
+  const repository = createInMemoryRoadmapRepository(
+    [
+      createTestRoadmap("producta", "Product A roadmap", {
+        published,
+        outOfStep,
+        ...rights,
+      }),
+    ],
+    { producta: pageItems },
+  )
+  await renderWithProviders({
+    path: "/roadmaps/producta",
+    authState: connected,
+    repository,
+    ...(language ? { language } : {}),
+  })
+  await main().findByRole("heading", { level: 1, name: "Product A roadmap" })
+  return { user, repository }
+}
+
+/** The page's buttons, by name. */
+function buttonNames(): string[] {
+  return main()
+    .getAllByRole("button")
+    .map((button) => button.getAttribute("aria-label") ?? button.textContent)
+}
+
+/** What follows a placement's heading. */
+function under(placement: string) {
+  return main().getByRole("heading", { level: 2, name: placement })
+    .parentElement?.nextElementSibling
+}
+
+describe("A roadmap's page to a member who may not change it (STY-139)", () => {
+  it.each([
+    {
+      rights: { canEdit: true, canPublish: true },
+      more: ["Edit product details", "Refresh", "Unpublish roadmap"],
+      add: true,
+      note: false,
+    },
+    {
+      rights: { canEdit: true, canPublish: false },
+      more: ["Edit product details", "Refresh"],
+      add: true,
+      note: false,
+    },
+    {
+      rights: { canEdit: false, canPublish: true },
+      more: ["Refresh", "Unpublish roadmap"],
+      add: false,
+      note: true,
+    },
+  ])(
+    "offers in its header only what the member may do: %o (S2, S3)",
+    async ({ rights, more, add, note }) => {
+      const { user } = await renderPage(rights)
+      await main().findByRole("heading", { level: 3, name: "First now" })
+
+      expect(
+        main().queryByRole("button", { name: "Add an item" }) !== null,
+      ).toBe(add)
+      expect(main().queryByText(READ_ONLY_NOTE) !== null).toBe(note)
+      const menu = await openMore(user)
+      expect(
+        within(menu)
+          .getAllByRole("menuitem")
+          .map((item) => item.textContent),
+      ).toEqual(more)
+    },
+  )
+
+  it("has Refresh in place of More when the member may neither change nor publish it, and Refresh reads it again (S2, D3)", async () => {
+    const { user, repository } = await renderPage(VIEWER)
+    await main().findByRole("heading", { level: 3, name: "First now" })
+    const reads = vi.spyOn(repository, "listRoadmapItems")
+
+    expect(main().queryByRole("button", { name: "More" })).toBeNull()
+    await user.click(main().getByRole("button", { name: "Refresh" }))
+
+    await waitFor(() => {
+      expect(reads).toHaveBeenCalled()
+    })
+  })
+
+  it("shows the items with no control to add, move, edit or remove one, and No items under each placement with none (S2, S3, D3)", async () => {
+    await renderPage(VIEWER)
+    await main().findByRole("heading", { level: 3, name: "First now" })
+
+    expect(main().getByText(READ_ONLY_NOTE)).toHaveClass(
+      "text-muted-foreground",
+    )
+    // The view switch, Refresh, Product details and Jump to: nothing that changes it.
+    expect(buttonNames()).toEqual([
+      "Product details",
+      "Refresh",
+      "Jump to",
+      "Compact view",
+    ])
+    for (const empty of [
+      "Recently delivered",
+      "Next",
+      "Delivered this year",
+      "Not doing",
+    ]) {
+      expect(under(empty)).toHaveTextContent(/^No items$/)
+      expect(under(empty)?.tagName).toBe("P")
+    }
+    expect(
+      within(under("Now") ?? document.body).getAllByRole("listitem"),
+    ).toHaveLength(1)
+    expect(main().queryByText("No items", { selector: "li *" })).toBeNull()
+  })
+
+  it("keeps every placement in Jump to, and jumps to one with no items (S2, D3)", async () => {
+    const { user } = await renderPage(VIEWER)
+    await main().findByRole("heading", { level: 3, name: "First now" })
+
+    await user.click(main().getByRole("button", { name: "Jump to" }))
+    const menu = await screen.findByRole("menu")
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toHaveLength(6)
+    await user.click(within(menu).getByRole("menuitem", { name: /^Next/ }))
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        main().getByRole("heading", { level: 2, name: "Next" }),
+      )
+    })
+  })
+
+  it("shows the product details with no Edit (S2)", async () => {
+    const { user } = await renderPage(VIEWER)
+
+    const details = await openProductDetails(user)
+
+    expect(within(details).queryByRole("button", { name: /Edit/ })).toBeNull()
+  })
+
+  it("opens and closes a compact row, which has no Move, Edit, Undo changes or Remove (S2)", async () => {
+    localStorage.setItem(ITEMS_VIEW_STORAGE_KEY, "compact")
+    const { user } = await renderPage(VIEWER)
+    const title = await main().findByRole("heading", {
+      level: 3,
+      name: "First now",
+    })
+    const row = title.closest("li")
+    if (!row) throw new Error("No row")
+
+    expect(within(row).getAllByRole("button")).toHaveLength(1)
+    await user.click(
+      within(row).getByRole("button", { name: "Show the rest of First now" }),
+    )
+    expect(within(row).getByText("What it is.")).toBeVisible()
+    expect(within(row).getAllByRole("button")).toHaveLength(1)
+    // No empty place for the controls, on the line or at the foot.
+    expect(row.querySelector(".z-10")).toBeNull()
+    expect(
+      row.querySelectorAll("[data-slot=collapsible-content] > *"),
+    ).toHaveLength(1)
+    await user.click(
+      within(row).getByRole("button", { name: "Hide the rest of First now" }),
+    )
+    expect(within(row).queryByText("What it is.")).toBeNull()
+  })
+
+  it("says what will show on a roadmap with no items, with no Add an item, and that it is not published, with no Publish roadmap (S2)", async () => {
+    await renderPage(VIEWER, { published: false, pageItems: [] })
+
+    expect(
+      await main().findByRole("heading", { level: 2, name: "No items yet" }),
+    ).toBeInTheDocument()
+    expect(
+      main().getByText(
+        "What the product is doing now, next and later will show here.",
+      ),
+    ).toBeInTheDocument()
+    expect(main().getByText("Not published")).toBeInTheDocument()
+    expect(main().queryByRole("button", { name: /Add/ })).toBeNull()
+    expect(main().queryByRole("button", { name: /Publish/ })).toBeNull()
+  })
+
+  it("keeps Publish roadmap in the Not published notice for a member who may publish it, though not change it (S2)", async () => {
+    await renderPage({ canEdit: false, canPublish: true }, { published: false })
+
+    expect(
+      await main().findByRole("button", { name: "Publish roadmap" }),
+    ).toBeInTheDocument()
+  })
+
+  it("leaves Publish roadmap out of the Not published notice for a member who may change it, though not publish it (S2)", async () => {
+    await renderPage({ canEdit: true, canPublish: false }, { published: false })
+    await main().findByRole("heading", { level: 3, name: "First now" })
+
+    expect(main().getByText("Not published")).toBeInTheDocument()
+    expect(main().queryByRole("button", { name: /Publish/ })).toBeNull()
+  })
+
+  it.each([
+    { canEdit: true, offered: true },
+    { canEdit: false, offered: false },
+  ])(
+    "offers Make it match, a write, on a roadmap out of step with its lists only to a member who may change it: %o",
+    async ({ canEdit, offered }) => {
+      await renderPage({ canEdit, canPublish: true }, { outOfStep: true })
+      await main().findByRole("heading", { level: 3, name: "First now" })
+
+      expect(
+        main().queryByRole("button", { name: /^Make it match/ }) !== null,
+      ).toBe(offered)
+    },
+  )
+
+  it("says it in Welsh (S2, S3)", async () => {
+    await renderPage(VIEWER, { pageItems: [], language: "cy" })
+
+    expect(
+      await main().findByText(
+        "Bydd yr hyn mae'r cynnyrch yn ei wneud nawr, nesaf ac yn hwyrach yn ymddangos yma.",
+      ),
+    ).toBeInTheDocument()
+    expect(
+      main().getByText(
+        "Dim ond gweinyddwyr ac arweinwyr cynnyrch penodedig sy'n gallu newid y map trywydd hwn.",
+      ),
+    ).toBeInTheDocument()
+  })
+})

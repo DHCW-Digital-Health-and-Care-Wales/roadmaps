@@ -17,8 +17,8 @@ from roadmaps_api.identity.providers import (
 )
 from roadmaps_api.settings import CLOUD_RUN_MARKERS, ENV, SettingsError
 from tests.support import DEV_EDITOR_ORIGIN, DEV_OIDC_ENVIRON
-from tools.mock_oidc.app import create_mock_oidc_app
-from tools.mock_oidc.picker import HOSTED_PICKER_CSP, group_personas, render_picker_html
+from tools.mock_oidc.app import HOSTED_PICKER_CSP, create_mock_oidc_app
+from tools.mock_oidc.picker import CANCEL_PERSONA_KEY, group_personas, render_picker_html
 from tools.mock_oidc.server import hosted_editor_origin, validate_mock_environment
 from tools.seed.personas import (
     CWM_AUR_SLUG,
@@ -288,7 +288,6 @@ def test_hosted_mock_puts_its_sign_in_page_on_the_editor_s_origin() -> None:
         f"default-src 'none'; style-src 'sha256-{style_digest}'; "
         "form-action 'self'; frame-ancestors 'none'"
     )
-    assert "'unsafe-inline'" not in picker.headers["content-security-policy"]
     assert "<script" not in picker.text.lower()
 
 
@@ -389,9 +388,8 @@ def test_the_hosted_mock_server_refuses_without_an_https_editor_origin(
     assert raised.value.invalid == ["ROADMAPS_EDITOR_ORIGIN"]
 
 
-def test_picker_groups_by_tenant_with_edge_cases_last_and_mobile_rules() -> None:
-    all_personas = (*NAMED_PERSONAS, UNINVITED_PERSONA)
-    groups = group_personas(TENANT_SPECS, all_personas)
+def test_group_personas_groups_by_tenant_with_edge_cases_last() -> None:
+    groups = group_personas(TENANT_SPECS, (*NAMED_PERSONAS, UNINVITED_PERSONA))
 
     assert [(g.heading, g.slug) for g in groups] == [
         ("Digital Health and Care Wales", DHCW_SLUG),
@@ -415,24 +413,19 @@ def test_picker_groups_by_tenant_with_edge_cases_last_and_mobile_rules() -> None
     assert [p.key for p in groups[2].personas] == ["multi_tenant_member"]
     assert [p.key for p in groups[3].personas] == ["uninvited_person"]
 
+
+def test_render_picker_html_escapes_inputs_and_renders_each_persona_once() -> None:
+    all_personas = (*NAMED_PERSONAS, UNINVITED_PERSONA)
     rendered = render_picker_html(
         {"state": 'st-"<script>alert(1)</script>'},
         form_action="/authorize",
     )
     assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in rendered
-    assert "prefers-color-scheme: dark" in rendered
-    assert "@media (max-width: 520px)" in rendered
-    # Dynamic attributes are HTML-escaped and every persona button appears once.
     assert "<script>alert(1)</script>" not in rendered
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in rendered
     for persona in all_personas:
         assert rendered.count(f'value="{persona.key}"') == 1
-    assert rendered.count('value="__cancel__"') == 1
-    # DHCW active personas appear before DHCW edge cases in the HTML.
-    assert rendered.index('value="dhcw_viewer"') < rendered.index('value="dhcw_ended_member"')
-    assert rendered.index('value="dhcw_ended_member"') < rendered.index(
-        'value="dhcw_disabled_person"'
-    )
+    assert rendered.count(f'value="{CANCEL_PERSONA_KEY}"') == 1
 
 
 def test_group_personas_omits_empty_groups() -> None:

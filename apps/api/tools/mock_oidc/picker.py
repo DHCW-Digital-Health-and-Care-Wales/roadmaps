@@ -3,7 +3,7 @@
 Renders zero JavaScript and loads no external assets. Light and dark colours are copied from
 the editor's DHCW palette (`apps/editor/src/styles/globals.css`) so the dev/test sign-in screen
 feels familiar without coupling `apps/api` to the frontend build. Hosted `dev` pins the exact
-inline stylesheet with a SHA-256 Content Security Policy hash (`HOSTED_PICKER_CSP`).
+inline stylesheet with a SHA-256 Content Security Policy source (`PICKER_STYLE_SRC`).
 """
 
 import base64
@@ -22,15 +22,17 @@ from tools.seed.personas import (
     TenantSpec,
 )
 
+CANCEL_PERSONA_KEY: Final = "__cancel__"
+
 # Copied from the editor's DHCW light/dark palette (`apps/editor/src/styles/globals.css`)
 # so the picker stays a single zero-dependency HTML response.
-PICKER_CSS: Final = """
+_PICKER_CSS: Final = """
 *, *::before, *::after { box-sizing: border-box; }
 :root {
   color-scheme: light dark;
   --bg: #f0f4f5;
   --surface: #ffffff;
-  --surface-edge: #f7f9fa;
+  --surface-edge: #f0f4f5;
   --surface-hover: #f0f4f5;
   --header: #1b365d;
   --header-ink: #ffffff;
@@ -58,7 +60,7 @@ PICKER_CSS: Final = """
   :root {
     --bg: #0e1b2f;
     --surface: #13233c;
-    --surface-edge: #101f35;
+    --surface-edge: #0e1b2f;
     --surface-hover: #1b365d;
     --header: #1b365d;
     --header-ink: #ffffff;
@@ -262,7 +264,10 @@ main {
   border: 1px solid var(--muted);
   border-radius: 4px;
   padding: 9px 16px;
-  font: 600 0.875rem/1.25 inherit;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.875rem;
+  line-height: 1.25;
   cursor: pointer;
 }
 .cancel-btn:hover {
@@ -271,14 +276,11 @@ main {
 }
 """.strip()
 
-PICKER_STYLE_SHA256: Final[str] = base64.b64encode(
-    hashlib.sha256(PICKER_CSS.encode("utf-8")).digest()
+_PICKER_STYLE_SHA256: Final[str] = base64.b64encode(
+    hashlib.sha256(_PICKER_CSS.encode("utf-8")).digest()
 ).decode("ascii")
 
-HOSTED_PICKER_CSP: Final[str] = (
-    f"default-src 'none'; style-src 'sha256-{PICKER_STYLE_SHA256}'; "
-    "form-action 'self'; frame-ancestors 'none'"
-)
+PICKER_STYLE_SRC: Final[str] = f"'sha256-{_PICKER_STYLE_SHA256}'"
 
 
 @dataclass(frozen=True)
@@ -379,8 +381,6 @@ def render_picker_html(
     params: Mapping[str, str],
     *,
     form_action: str,
-    tenants: Sequence[TenantSpec] = TENANT_SPECS,
-    personas: Sequence[PersonaSpec] = (*NAMED_PERSONAS, UNINVITED_PERSONA),
 ) -> str:
     """Renders the self-contained HTML persona picker page."""
     hidden = "\n".join(
@@ -388,7 +388,9 @@ def render_picker_html(
         for k, v in params.items()
     )
     sections: list[str] = []
-    for index, group in enumerate(group_personas(tenants, personas)):
+    for index, group in enumerate(
+        group_personas(TENANT_SPECS, (*NAMED_PERSONAS, UNINVITED_PERSONA))
+    ):
         heading_id = f"group-{index}"
         slug_html = (
             f'<span class="group-slug">{html.escape(group.slug)}</span>'
@@ -415,7 +417,7 @@ def render_picker_html(
         '<meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         "<title>Local Mock OIDC</title>"
-        f"<style>{PICKER_CSS}</style>"
+        f"<style>{_PICKER_CSS}</style>"
         "</head><body>"
         '<header class="topbar"><div class="topbar-inner">'
         '<span class="env-tag">Dev / Test Only</span>'
@@ -427,7 +429,7 @@ def render_picker_html(
         f"{hidden}"
         f"{sections_html}"
         '<footer class="picker-footer">'
-        '<button type="submit" name="persona" value="__cancel__" class="cancel-btn">'
+        f'<button type="submit" name="persona" value="{CANCEL_PERSONA_KEY}" class="cancel-btn">'
         "Cancel sign-in</button>"
         "</footer>"
         "</form>"

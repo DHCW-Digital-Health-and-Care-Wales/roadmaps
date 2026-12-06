@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Final
 from uuid import UUID
 
-from sqlalchemy import Select, insert, select
+from sqlalchemy import Row, Select, insert, select
 from sqlalchemy.orm import Session, joinedload
 
 from roadmaps_api.localised_text import LocalisedText
@@ -41,6 +41,11 @@ def _select_roadmaps() -> Select[Roadmap, bool]:
     return select(Roadmap, _HAS_ACTIVE_PUBLICATION)
 
 
+def _read(row: Row[Roadmap, bool]) -> ReadRoadmap:
+    roadmap, published = row
+    return ReadRoadmap(roadmap=roadmap, published=published)
+
+
 class RoadmapsRepository:
     """One tenant's roadmaps, with their family and category loaded in the same query."""
 
@@ -56,10 +61,7 @@ class RoadmapsRepository:
             .options(joinedload(Roadmap.family), joinedload(Roadmap.category))
             .order_by(Roadmap.slug)
         )
-        return [
-            ReadRoadmap(roadmap=roadmap, published=published)
-            for roadmap, published in self._session.execute(statement)
-        ]
+        return [_read(row) for row in self._session.execute(statement)]
 
     def get(self, roadmap_id: UUID) -> ReadRoadmap:
         """Returns the tenant's roadmap, retired or not; it must exist."""
@@ -68,8 +70,7 @@ class RoadmapsRepository:
             .where(Roadmap.tenant_id == self._tenant_id, Roadmap.id == roadmap_id)
             .options(joinedload(Roadmap.family), joinedload(Roadmap.category))
         )
-        roadmap, published = self._session.execute(statement).one()
-        return ReadRoadmap(roadmap=roadmap, published=published)
+        return _read(self._session.execute(statement).one())
 
     def get_or_none(self, roadmap_id: UUID) -> ReadRoadmap | None:
         """Returns the tenant's roadmap, retired or not, without its family or category."""
@@ -77,10 +78,7 @@ class RoadmapsRepository:
             Roadmap.tenant_id == self._tenant_id, Roadmap.id == roadmap_id
         )
         row = self._session.execute(statement).one_or_none()
-        if row is None:
-            return None
-        roadmap, published = row
-        return ReadRoadmap(roadmap=roadmap, published=published)
+        return None if row is None else _read(row)
 
     def create(  # noqa: PLR0913 - one keyword per column a new roadmap is given
         self,

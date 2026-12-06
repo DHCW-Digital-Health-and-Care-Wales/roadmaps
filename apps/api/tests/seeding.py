@@ -365,13 +365,16 @@ def roadmap(  # noqa: PLR0913 - one keyword per field a test sets
         )
     if published:
         publish(session, tenant_id, roadmap_id, f"publish:{slug}")
+        # Publishing moved its revision in the database.
+        session.refresh(row)
     return row
 
 
 def publish(session: Session, tenant_id: UUID, roadmap_id: UUID, key: str) -> Publication:
     """The roadmap's latest snapshot published in a `'system'` `'publish'` change set.
 
-    Ends the roadmap's active publication first, as publishing again does.
+    Ends the roadmap's active publication first, as publishing again does, at `SEED_TIME`
+    or, for one published later (by the app, at its time), at that time.
     """
     with roadmap_change_set(session, tenant_id, roadmap_id, key, kind="publish") as change_set_id:
         active = session.scalars(
@@ -381,10 +384,10 @@ def publish(session: Session, tenant_id: UUID, roadmap_id: UUID, key: str) -> Pu
                 Publication.ended_at.is_(None),
             )
         ).one_or_none()
+        at = SEED_TIME
         if active is not None:
-            end_publication(
-                session, active, ended_by_change_set_id=change_set_id, ended_at=SEED_TIME
-            )
+            at = max(at, active.published_at)
+            end_publication(session, active, ended_by_change_set_id=change_set_id, ended_at=at)
         return create_publication(
             session,
             PublicationInput(
@@ -392,7 +395,7 @@ def publish(session: Session, tenant_id: UUID, roadmap_id: UUID, key: str) -> Pu
                 roadmap_id=roadmap_id,
                 snapshot_id=latest_roadmap_snapshot_id(session, tenant_id, roadmap_id),
                 published_by_change_set_id=change_set_id,
-                published_at=SEED_TIME,
+                published_at=at,
             ),
         )
 

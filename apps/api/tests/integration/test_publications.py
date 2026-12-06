@@ -281,6 +281,23 @@ def test_publishing_again_ends_the_active_publication_in_the_same_change_set(
     assert rows[first][0] == change_set_id
 
 
+def test_the_seeding_helper_publishes_again_after_the_app(
+    sessions: sessionmaker[Session], worker_database: str, env: PublicationsFixture
+) -> None:
+    # The app's publication is published now, after `seeding.SEED_TIME`.
+    _published_by, by_the_app = _publish(sessions, env, env.roadmap)
+
+    with harness.admin_session(worker_database) as session:
+        again = seeding.publish(session, env.tenant_a, env.roadmap, "seed-again").id
+        session.commit()
+
+    with harness.admin_session(worker_database) as session:
+        ended = session.get_one(Publication, by_the_app)
+        active = session.get_one(Publication, again)
+    assert ended.ended_at == ended.published_at == active.published_at
+    assert active.ended_at is None
+
+
 def test_a_publication_pins_only_its_own_roadmap_s_snapshot(
     sessions: sessionmaker[Session], env: PublicationsFixture
 ) -> None:
@@ -332,7 +349,7 @@ def test_a_publication_names_the_change_set_that_adds_it_on_its_own_roadmap(
 
 
 def test_a_publication_is_written_only_inside_a_change_set(
-    sessions: sessionmaker[Session], worker_database: str, env: PublicationsFixture
+    sessions: sessionmaker[Session], env: PublicationsFixture
 ) -> None:
     _published_by, publication_id = _publish(sessions, env, env.roadmap)
 
@@ -349,7 +366,13 @@ def test_a_publication_is_written_only_inside_a_change_set(
             _end(session, publication_id, import_id)
     assert _refusal(after) == "write after change set sign-off is forbidden"
 
-    # Not even the superuser deletes one, whose triggers still fire.
+
+def test_a_publication_is_never_deleted(
+    sessions: sessionmaker[Session], worker_database: str, env: PublicationsFixture
+) -> None:
+    # The app holds no `DELETE` (`test_schema_and_privileges.py`); not even the superuser,
+    # whose triggers still fire, deletes one.
+    _publish(sessions, env, env.roadmap)
     with (
         harness.admin_session(worker_database) as session,
         pytest.raises(ProgrammingError) as deleted,
@@ -567,9 +590,9 @@ def test_publish_and_unpublish_open_only_on_an_existing_roadmap(
 
 
 def test_row_level_security_keeps_each_tenant_s_publications_its_own(
-    sessions: sessionmaker[Session], env: PublicationsFixture
+    sessions: sessionmaker[Session], worker_database: str, env: PublicationsFixture
 ) -> None:
-    _publish(sessions, env, env.roadmap)
+    _published_by, publication_id = _publish(sessions, env, env.roadmap)
     with sessions(info=session_info(tenant_id=env.tenant_b, person_id=env.person_b)) as session:
         seen = set(session.scalars(select(Publication.roadmap_id)))
     assert seen == {env.roadmap_b}
@@ -587,27 +610,12 @@ def test_row_level_security_keeps_each_tenant_s_publications_its_own(
     orig = cross_tenant.value.orig
     assert isinstance(orig, psycopg.errors.InsufficientPrivilege)
 
-
-def test_the_app_neither_deletes_a_publication_nor_chooses_when_it_was_published(
-    sessions: sessionmaker[Session], env: PublicationsFixture
-) -> None:
-    _publish(sessions, env, env.roadmap)
-    with _session(sessions, env) as session, pytest.raises(ProgrammingError) as deleted:
-        session.execute(text("DELETE FROM publications"))
-    assert isinstance(deleted.value.orig, psycopg.errors.InsufficientPrivilege)
-
-    with (
-        _session(sessions, env) as session,
-        pytest.raises(ProgrammingError) as backdated,
-        _change_set(session, env, env.other_roadmap, "publish") as change_set_id,
-    ):
-        session.execute(
-            insert(Publication).values(
-                tenant_id=env.tenant_a,
-                roadmap_id=env.other_roadmap,
-                snapshot_id=latest_roadmap_snapshot_id(session, env.tenant_a, env.other_roadmap),
-                published_by_change_set_id=change_set_id,
-                published_at=seeding.SEED_TIME,
-            )
-        )
-    assert isinstance(backdated.value.orig, psycopg.errors.InsufficientPrivilege)
+    # ...nor end it, which would take tenant A's roadmap off the public site.
+    with sessions(info=session_info(tenant_id=env.tenant_b, person_id=env.person_b)) as session:
+        opened = RoadmapChangeSetRepository(
+            session, env.tenant_b, roadmap_id=env.roadmap_b, kind="unpublish"
+        ).open(idempotency_key="cross-end", request_hash=HASH)
+        ended = _end(session, publication_id, opened.change_set_id)
+    assert ended == 0
+    with harness.admin_session(worker_database) as session:
+        assert session.get_one(Publication, publication_id).ended_at is None

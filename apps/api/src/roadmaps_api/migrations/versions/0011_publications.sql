@@ -481,8 +481,6 @@ AS $fn$
 DECLARE
     v_xid text := pg_current_xact_id()::text;
     v_open record;
-    v_row_tenant_id uuid;
-    v_row_roadmap_id uuid;
 BEGIN
     -- A publication is ended, never deleted (STY-140 S1, D3).
     IF TG_OP = 'DELETE' THEN
@@ -524,13 +522,10 @@ BEGIN
         END IF;
     END IF;
 
-    v_row_tenant_id := NEW.tenant_id;
-    v_row_roadmap_id := NEW.roadmap_id;
-
     -- One roadmap per change set: the one it was opened on, in its tenant.
     IF v_open.scope <> 'roadmap'
-        OR v_row_tenant_id IS DISTINCT FROM v_open.tenant_id
-        OR v_row_roadmap_id IS DISTINCT FROM v_open.scope_id
+        OR NEW.tenant_id IS DISTINCT FROM v_open.tenant_id
+        OR NEW.roadmap_id IS DISTINCT FROM v_open.scope_id
     THEN
         RAISE EXCEPTION 'write outside open change set scope' USING ERRCODE = 'P0001';
     END IF;

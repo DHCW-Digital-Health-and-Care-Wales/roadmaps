@@ -883,7 +883,9 @@ class Roadmap(Base):
     Whether it is published is whether it has an active `Publication` (STY-140 S3).
 
     `published` is the interim column `publications` replaced, frozen until `CHO-074`
-    drops it: no statement selects, sets or returns it, and reading it raises (D5).
+    drops it: no app statement selects, sets or returns it, and reading it raises (D5).
+    A unit-of-work insert (`session.add`) still returns it with the server defaults, so
+    only the seeder inserts a roadmap that way; the app uses `insert(...).values(...)`.
     """
 
     __tablename__ = "roadmaps"

@@ -51,8 +51,8 @@ What agents delivering or reviewing this epic's stories need, beside
   its id, and sign-off refuses a change set whose roadmap is not at its revision (D11).
 - **The first roadmap write route holds what the database does not** (`STY-116` round 1
   review): a `save` change set may still change `retired_at`, either way, though
-  reinstating is a kind and permission of its own (ADR-019), and the database refuses it
-  only while the roadmap stays published (`STY-140`);
+  reinstating is a kind and permission of its own (ADR-019), and the database refuses a
+  retirement only while the roadmap stays published (`STY-140`);
   a retry replays
   only with the same key on the same roadmap; and SQLSTATE 23505 answers a key reused with
   another payload or roadmap (no constraint name, or

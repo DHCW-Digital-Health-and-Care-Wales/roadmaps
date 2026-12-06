@@ -1,4 +1,7 @@
 {
+  "env": {
+    "BASH_DEFAULT_TIMEOUT_MS": "240000"
+  },
   "hooks": {
     "SessionStart": [
       {

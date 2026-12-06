@@ -62,9 +62,10 @@ Database migration (`0012_roadmap_scratches.py`), ORM model in `apps/api/src/roa
 
 - **The policy is one `FOR ALL` policy, `app_own_scratch`, granted to `roadmaps_app`
   alone** (agent, S1): it names no `roadmaps_owner` policy, unlike the tenant tables'
-  `owner_all`, so the schema owner reads no scratch either and the table holds no
-  cross-person policy (D3). Its tenant half is `TENANT_POLICY`, its person half the same
-  `NULLIF(current_setting('app.person_id', true), '')::uuid` form.
+  `owner_all`, so by default the schema owner reads no scratch either and the table holds
+  no cross-person policy (D3). Its tenant half is `TENANT_POLICY`, its person half the same
+  `NULLIF(current_setting('app.person_id', true), '')::uuid` form, the setting's name
+  written out so the revision stays frozen once hosted.
 - **`test_migrations.py` needed no change** (agent): its drift check compares every model
   with the migrations, so `RoadmapScratch` is held by it as written, and the 2 MiB bound is
   not a `char_length` bound for `test_the_models_bound_text_lengths_as_the_migrations_do`
@@ -83,7 +84,9 @@ schema_version, base_revision, payload)` returns `ScratchVersion(version, update
   `InsufficientPrivilege` (`42501`), and a session without both reads no scratch.
 - `payload` is stored as given: `STY-153` stores its normalised wire model's dump. A
   payload over 2 MiB as `jsonb::text` spells it raises `CheckViolation` (`23514`) on
-  `ck_roadmap_scratches_payload_max_bytes`, which a 1 MiB body never reaches.
+  `ck_roadmap_scratches_payload_max_bytes`. The 2 MiB margin covers only the spacing
+  `jsonb::text` adds to a 1 MiB value; the dump's own growth (defaulted keys written out,
+  numbers `jsonb` prints in full) is `STY-153`'s to bound, or to refuse as a `422`.
 - `roadmaps_app` may delete only the session person's own scratch, as `POST /save`
   (`STY-147`) does; cross-person deletion waits for post-parity scratch-lifecycle work
   and its own definer role (D3).
@@ -94,7 +97,7 @@ schema_version, base_revision, payload)` returns `ScratchVersion(version, update
 | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S1 columns, key, foreign keys                               | `test_roadmap_scratches.py` (`test_the_table_holds_the_story_s_columns_and_keys`), `test_migrations.py` (`test_the_models_match_the_migrations`)                                                    |
 | S1 CHECKs                                                   | `test_schema_and_privileges.py` (`test_check_constraints_reject_invalid_values`, scratch cases); `test_roadmap_scratches.py` (`test_a_payload_is_bounded_at_two_mebibytes_as_jsonb_text_spells_it`) |
-| S1 owner-only policy, no trigger                            | `test_roadmap_scratches.py` (`test_one_owner_only_policy_and_no_trigger_guard_the_table`); red with the person or the tenant half of the policy made always true                                    |
+| S1 owner-only policy, no other grantee, no trigger          | `test_roadmap_scratches.py` (`test_only_the_app_is_granted_and_policed_and_no_trigger_guards_the_table`); red with the person or the tenant half of the policy made always true                     |
 | S1 grants, zero definer grants                              | `test_schema_and_privileges.py` (`test_exact_privileges_and_definer_bounds_after_migration`); red with `UPDATE (created_at)` granted                                                                |
 | S1 Tenant Admin refused                                     | `test_roadmap_scratches.py` (`test_no_other_person_not_even_a_tenant_admin_reads_changes_or_deletes_a_scratch`); red with either half of the policy made always true                                |
 | S1 unset or empty tenant or person                          | `test_roadmap_scratches.py` (`test_an_unset_or_empty_tenant_or_person_reads_and_writes_no_scratch`, five cases); each half's cases red with that half made always true                              |

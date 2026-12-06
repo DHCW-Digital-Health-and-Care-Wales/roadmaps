@@ -29,7 +29,7 @@ from roadmaps_api.models import (
     RoadmapScratch,
 )
 from roadmaps_api.repositories.roadmap_scratches import RoadmapScratchesRepository, ScratchVersion
-from roadmaps_api.roles import APP_ROLE
+from roadmaps_api.roles import APP_ROLE, OWNER_ROLE
 from tests import harness, seeding
 
 PAYLOAD: dict[str, Any] = {"roadmap": {"titleEn": {"base": "Old", "value": "New"}}}
@@ -85,9 +85,9 @@ def _upsert(
     *,
     base_revision: int = 1,
     payload: dict[str, Any] = PAYLOAD,
-    person_id: uuid.UUID | None = None,
 ) -> ScratchVersion:
-    repository = RoadmapScratchesRepository(session, env.tenant_a, person_id or env.lead)
+    """The lead's scratch written in the session, whoever the session's person is."""
+    repository = RoadmapScratchesRepository(session, env.tenant_a, env.lead)
     return repository.upsert(
         env.roadmap, schema_version=1, base_revision=base_revision, payload=payload
     )
@@ -167,10 +167,27 @@ def test_the_table_holds_the_story_s_columns_and_keys(
     }
 
 
-def test_one_owner_only_policy_and_no_trigger_guard_the_table(
+def test_only_the_app_is_granted_and_policed_and_no_trigger_guards_the_table(
     worker_admin: psycopg.Connection,
 ) -> None:
-    """No change-set guard or summary, and no policy for any other role (D3)."""
+    """No change-set guard or summary, and no grant or policy for any other role (D3).
+
+    `test_schema_and_privileges.py` holds what the app is granted.
+    """
+    # Catalog probes: who holds a privilege on the table or a column, PUBLIC included.
+    grantees = (
+        "SELECT DISTINCT CASE g.grantee WHEN 0 THEN 'PUBLIC' ELSE g.grantee::regrole::text END"
+    )
+    table_grantees = worker_admin.execute(
+        f"{grantees} FROM pg_class, aclexplode(relacl) AS g"
+        " WHERE oid = 'public.roadmap_scratches'::regclass"
+    ).fetchall()
+    column_grantees = worker_admin.execute(
+        f"{grantees} FROM pg_attribute, aclexplode(attacl) AS g"
+        " WHERE attrelid = 'public.roadmap_scratches'::regclass"
+    ).fetchall()
+    assert set(table_grantees) == {(OWNER_ROLE,), (APP_ROLE,)}
+    assert column_grantees == [(APP_ROLE,)]
     # Catalog probes: the table's policies and its triggers, a foreign key's aside.
     policies = worker_admin.execute(
         "SELECT policyname, roles::text[], cmd, qual, with_check FROM pg_policies"
@@ -281,19 +298,27 @@ def test_no_other_person_not_even_a_tenant_admin_reads_changes_or_deletes_a_scra
     assert (stored.version, stored.payload) == (written.version, PAYLOAD)
 
 
-# Whether each case sets the tenant and the person, and which setting it then empties.
-UNSET_OR_EMPTY: dict[str, tuple[bool, bool, str | None]] = {
-    "tenant unset": (False, True, None),
-    "person unset": (True, False, None),
-    "both unset": (False, False, None),
-    "tenant empty": (True, True, TENANT_SETTING),
-    "person empty": (True, True, PERSON_SETTING),
+@dataclass(frozen=True)
+class Settings:
+    """Whether a case's session gives its tenant and person, and which it then empties."""
+
+    gives_tenant: bool = True
+    gives_person: bool = True
+    emptied: str | None = None
+
+
+UNSET_OR_EMPTY: dict[str, Settings] = {
+    "tenant unset": Settings(gives_tenant=False),
+    "person unset": Settings(gives_person=False),
+    "both unset": Settings(gives_tenant=False, gives_person=False),
+    "tenant empty": Settings(emptied=TENANT_SETTING),
+    "person empty": Settings(emptied=PERSON_SETTING),
 }
 
 
-@pytest.mark.parametrize("case", UNSET_OR_EMPTY)
+@pytest.mark.parametrize("settings", UNSET_OR_EMPTY.values(), ids=UNSET_OR_EMPTY)
 def test_an_unset_or_empty_tenant_or_person_reads_and_writes_no_scratch(
-    case: str,
+    settings: Settings,
     sessions: sessionmaker[Session],
     scratches_env: ScratchesFixture,
     worker_database: str,
@@ -304,14 +329,15 @@ def test_an_unset_or_empty_tenant_or_person_reads_and_writes_no_scratch(
     upsert used (`tests/integration/AGENTS.md`).
     """
     env = scratches_env
-    sets_tenant, sets_person, emptied = UNSET_OR_EMPTY[case]
-    tenant_id = env.tenant_a if sets_tenant else None
-    person_id = env.lead if sets_person else None
+    tenant_id = env.tenant_a if settings.gives_tenant else None
+    person_id = env.lead if settings.gives_person else None
     written = _lead_upserts(sessions, env)
 
     def _begin(session: Session) -> None:
-        if emptied is not None:
-            session.execute(text("SELECT set_config(:setting, '', true)"), {"setting": emptied})
+        if settings.emptied is not None:
+            session.execute(
+                text("SELECT set_config(:setting, '', true)"), {"setting": settings.emptied}
+            )
 
     with _session(sessions, tenant_id, person_id) as session:
         _begin(session)

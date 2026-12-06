@@ -1245,7 +1245,8 @@ class ItemOrganisation(_ItemLink, Base):
 
 
 # A scratch's payload as `jsonb::text` spells it, in bytes: twice the API's 1 MiB body
-# limit, so the spacing PostgreSQL adds never refuses a body the API took (STY-143 D4).
+# limit, a margin for the spacing `jsonb::text` adds (STY-143 D4). Growth of any other kind
+# (a defaulted key, a number written out in full) is the wire model's to bound (STY-153).
 ROADMAP_SCRATCH_PAYLOAD_MAX_BYTES: Final = 2 * 1024 * 1024
 
 

@@ -23,7 +23,7 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-from roadmaps_api.database import PERSON_SETTING, TENANT_POLICY
+from roadmaps_api.database import TENANT_POLICY
 from roadmaps_api.migrations import UpgradeOnlyError, ddl
 
 revision: str = "0012_roadmap_scratches"
@@ -33,8 +33,10 @@ depends_on: str | Sequence[str] | None = None
 
 APP_ROLE = "roadmaps_app"
 # The tenant's policy and the person's beside it: no row matches while either is unset.
+# The setting's name is written out, so the revision emits the same SQL once hosted
+# (`migrations/ddl.py`).
 OWNER_ONLY_POLICY = (
-    f"{TENANT_POLICY} AND person_id = NULLIF(current_setting('{PERSON_SETTING}', true), '')::uuid"
+    f"{TENANT_POLICY} AND person_id = NULLIF(current_setting('app.person_id', true), '')::uuid"
 )
 APP_UPDATE_COLUMNS = (
     "schema_version",

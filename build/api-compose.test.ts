@@ -19,6 +19,7 @@ interface Service {
   build?: unknown
   pull_policy?: string
   ports?: (string | { host_ip?: string })[]
+  network_mode?: string
 }
 
 function read(path: string): string {
@@ -79,5 +80,14 @@ describe("the API's database", () => {
     expect(from, "One FROM postgres:18@sha256:<64 hex digits>.").toEqual([
       expect.stringMatching(new RegExp(`^FROM postgres:18${DIGEST.source}`)),
     ])
+  })
+
+  // Incident: PR #470's full-stack E2E failed on a multi-worktree host when 28
+  // per-slot Compose default networks exhausted Docker's predefined address pools
+  // (review 2027-03-06).
+  it("uses Docker's default bridge network so worktree slots allocate no subnet", () => {
+    const { db } = services("apps/api/compose.yaml")
+
+    expect(db?.network_mode).toBe("bridge")
   })
 })

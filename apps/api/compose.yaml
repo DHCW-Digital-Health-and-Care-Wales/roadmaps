@@ -17,6 +17,9 @@ services:
       POSTGRES_DB: roadmaps
     ports:
       - "127.0.0.1:${DB_PORT:?run through scripts/api.sh, which sets it}:5432"
+    # Share Docker's default bridge network instead of allocating a per-slot Compose
+    # subnet, which exhausts Docker's address pools across parallel worktrees.
+    network_mode: bridge
     volumes:
       # PostgreSQL 18's image keeps its data under /var/lib/postgresql/18/docker.
       - db-data:/var/lib/postgresql

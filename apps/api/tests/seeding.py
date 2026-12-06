@@ -87,6 +87,8 @@ from tools.seed.personas import LOCAL_MOCK_ISSUER, TenantSpec
 SEED_TIME: Final = datetime(2026, 11, 27, 12, 0, tzinfo=UTC)
 TEST_SEED: Final = 1
 INVITATION_LIFETIME: Final = timedelta(days=7)
+# No roadmap's id in any tenant.
+UNKNOWN_ROADMAP: Final = UUID("01950000-0000-7000-8000-0000000000ee")
 
 
 def _handle(display_name: str) -> str:

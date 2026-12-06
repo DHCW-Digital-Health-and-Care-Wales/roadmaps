@@ -625,12 +625,12 @@ export const zScratchRoadmapFieldChanges = z.object({
  *
  * The caller's pending edits to a roadmap, and the draft revision their bases were read at.
  *
- * A `value` is trimmed, and bounded and checked once trimmed, so one of white space alone
- * is refused; a `base` or `baseline` is kept as sent and compared with the stored value
- * exactly. A list left out is empty, and `roadmap` left out edits none of its fields. No
- * list names an item, a new item's id or a placement twice (`duplicate_id`,
- * `duplicate_placement`). Edits whose stored form passes the scratch's 2 MiB bound are
- * refused whole (`payload_too_large`).
+ * A text `value` is trimmed, and bounded and checked once trimmed, so one of white space
+ * alone is refused; a `base` or `baseline` is kept as sent, for a save to compare with
+ * the stored value exactly. A list left out is empty, and `roadmap` left out edits none
+ * of its fields. No list names an item, a new item's id or a placement twice
+ * (`duplicate_id`, `duplicate_placement`). Edits whose stored form passes the scratch's
+ * 2 MiB bound are refused whole (`payload_too_large`).
  */
 export const zPutRoadmapScratchRequest = z.object({
     baseRevision: z.int().check(z.gte(1), z.lte(9007199254740991)),

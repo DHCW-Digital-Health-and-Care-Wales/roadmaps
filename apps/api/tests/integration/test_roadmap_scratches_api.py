@@ -42,6 +42,7 @@ from roadmaps_api.scratch_payload import (
 )
 from roadmaps_api.settings import MAX_BODY_BYTES
 from tests import harness, seeding
+from tests.seeding import UNKNOWN_ROADMAP
 from tests.support import RESPONSE_HEADERS, SAME_ORIGIN_HEADERS, make_principal, make_settings
 
 NOT_FOUND: Final = {
@@ -51,8 +52,6 @@ NOT_FOUND: Final = {
 }
 FORBIDDEN_CODE: Final = "authz.forbidden"
 SUBMITTED: Final = "SUBMITTED-VALUE"
-# No roadmap's id in any tenant.
-UNKNOWN_ROADMAP: Final = uuid.UUID("01950000-0000-7000-8000-0000000000ee")
 NEW_ITEM: Final = "01950000-0000-7000-8000-0000000000b1"
 BODY: Final[dict[str, Any]] = {
     "baseRevision": 1,

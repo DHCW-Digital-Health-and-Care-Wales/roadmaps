@@ -23,6 +23,7 @@ from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
 from roadmaps_api.models import ChangeSet, ChangeSetSignoff, Publication, Roadmap
 from tests import harness, seeding
+from tests.seeding import UNKNOWN_ROADMAP
 from tests.support import (
     RESPONSE_HEADERS,
     SAME_ORIGIN_HEADERS,
@@ -39,9 +40,6 @@ NOT_FOUND: Final = {
     "params": {},
 }
 SUBMITTED: Final = "SUBMITTED-VALUE"
-# No roadmap's id in any tenant.
-UNKNOWN_ROADMAP: Final = uuid.UUID("01950000-0000-7000-8000-0000000000ee")
-
 type Action = Literal["publish", "unpublish"]
 ACTIONS: Final[tuple[Action, ...]] = ("publish", "unpublish")
 

@@ -22,11 +22,8 @@ from roadmaps_api.services.edit_rights import (
     refuse_unless_editable,
 )
 from tests import harness, seeding
-from tests.seeding import SEED_TIME
+from tests.seeding import SEED_TIME, UNKNOWN_ROADMAP
 from tests.support import statements_run
-
-# No roadmap's id in any tenant.
-UNKNOWN_ROADMAP = uuid.UUID("01950000-0000-7000-8000-0000000000ee")
 
 
 @dataclass(frozen=True)

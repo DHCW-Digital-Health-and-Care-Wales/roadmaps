@@ -566,7 +566,7 @@
       },
       "PutRoadmapScratchRequest": {
         "additionalProperties": false,
-        "description": "The caller's pending edits to a roadmap, and the draft revision their bases were read at.\n\nA `value` is trimmed, and bounded and checked once trimmed, so one of white space alone\nis refused; a `base` or `baseline` is kept as sent and compared with the stored value\nexactly. A list left out is empty, and `roadmap` left out edits none of its fields. No\nlist names an item, a new item's id or a placement twice (`duplicate_id`,\n`duplicate_placement`). Edits whose stored form passes the scratch's 2 MiB bound are\nrefused whole (`payload_too_large`).",
+        "description": "The caller's pending edits to a roadmap, and the draft revision their bases were read at.\n\nA text `value` is trimmed, and bounded and checked once trimmed, so one of white space\nalone is refused; a `base` or `baseline` is kept as sent, for a save to compare with\nthe stored value exactly. A list left out is empty, and `roadmap` left out edits none\nof its fields. No list names an item, a new item's id or a placement twice\n(`duplicate_id`, `duplicate_placement`). Edits whose stored form passes the scratch's\n2 MiB bound are refused whole (`payload_too_large`).",
         "properties": {
           "baseRevision": {
             "maximum": 9007199254740991.0,

@@ -31,6 +31,7 @@ const COPY = {
     more: "More",
     show: "Show the rest of",
     later: "Later",
+    unplaced: "Not on the public roadmap",
     productName: "Product name",
     done: "Done",
   },
@@ -43,6 +44,7 @@ const COPY = {
     more: "Mwy",
     show: "Dangos gweddill",
     later: "Hwyrach",
+    unplaced: "Ddim ar y map trywydd cyhoeddus",
     productName: "Enw'r cynnyrch (Saesneg)",
     done: "Gorffen",
   },
@@ -381,12 +383,29 @@ for (const [width, height] of [
   })
 }
 
-test("keeps the placement the page was in at the top as the view changes, focus on the switch (S3)", async ({
+/** Chooses `view` from the stuck strip's More, once the menu has closed. */
+async function chooseFromStuckMore(page: Page, view: string) {
+  const more = page
+    .locator("[data-stuck]")
+    .getByRole("button", { name: "More", exact: true })
+  await more.click()
+  const menu = page.getByRole("menu")
+  await menu.getByRole("menuitemradio", { name: view }).click()
+  await expect(menu).toBeHidden()
+  return more
+}
+
+test("keeps the placement the page was in at the top as the view changes from the stuck strip's More, focus back on More (S3)", async ({
   page,
   sheets,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await openWithItems(page, sheets, withItems(...ITEMS), "Last")
+  // At the top More has no choice of view: the switch is in the page.
+  await button(page, "More").click()
+  await expect(page.getByRole("menuitem", { name: "Refresh" })).toBeVisible()
+  await expect(page.getByRole("menuitemradio")).toHaveCount(0)
+  await escapeFrom(page.getByRole("menu"))
   const later = main(page).getByRole("heading", { level: 2, name: "Later" })
   await later.evaluate((heading) => {
     heading.scrollIntoView({ block: "start" })
@@ -401,16 +420,17 @@ test("keeps the placement the page was in at the top as the view changes, focus 
   ).toHaveAttribute("aria-current", "location")
 
   const strip = page.locator("[data-stuck]")
-  await strip.getByRole("button", { name: "Compact", exact: true }).click()
+  const more = await chooseFromStuckMore(page, "Compact")
 
-  const compact = strip.getByRole("button", { name: "Compact", exact: true })
-  await expect(compact).toBeFocused()
-  await expect(compact).toHaveAttribute("aria-pressed", "true")
+  await expect(more).toBeFocused()
+  await expect(
+    main(page).getByRole("button", { name: `${COPY.en.show} Last` }),
+  ).toBeAttached()
   await expect(later).toBeInViewport()
   const top = (await boxOf(strip)).bottom
   expect(Math.abs((await boxOf(later)).y - top)).toBeLessThan(4)
 
-  await strip.getByRole("button", { name: "Cards", exact: true }).click()
+  await chooseFromStuckMore(page, "Cards")
   await expect(later).toBeInViewport()
   expect(Math.abs((await boxOf(later)).y - top)).toBeLessThan(4)
 })
@@ -428,7 +448,7 @@ test("leaves the page where it is when the view in use is pressed, as the stuck 
   })
   const strip = page.locator("[data-stuck]")
   await expect(strip).toBeVisible()
-  await strip.getByRole("button", { name: "Cards", exact: true }).click()
+  await chooseFromStuckMore(page, "Cards")
 
   // Back up the page, the strip still stuck.
   await page.evaluate(() => {
@@ -449,12 +469,13 @@ test("leaves the page where it is when the view in use is pressed, as the stuck 
     .toBeGreaterThan(100)
 })
 
-test.describe("the switch beside a long title (S1, S2, S13)", () => {
+test.describe("the switch with a long title (S1, S2, S13)", () => {
   // The row takes one branch below 768px and another from it, and 640px is where a stuck
   // strip stops showing icons; 1024px has 768px's room beside the navigation and 1280px
-  // takes its branch. Welsh runs at the two widths where its longer copy has the least room,
-  // since `roadmap-header.spec.ts` holds the top of the page at 375px in it and
-  // `control-row.spec.ts` the stuck strip's Jump to there.
+  // takes its branch. From 768px the switch ends the first section's heading row, and
+  // once stuck More holds the choice of view. Welsh runs at the two widths where its
+  // longer copy has the least room, since `roadmap-header.spec.ts` holds the top of the
+  // page at 375px in it and `control-row.spec.ts` the stuck strip's Jump to there.
   for (const [language, width] of [
     ["en", 375],
     ["en", 640],
@@ -464,7 +485,7 @@ test.describe("the switch beside a long title (S1, S2, S13)", () => {
   ] as const) {
     const copy = COPY[language]
     const tablet = width >= 768
-    test(`sits ${tablet ? "before Add an item" : "after Jump to"} at ${String(width)}px in ${language}, at the top and once stuck`, async ({
+    test(`sits ${tablet ? "at the end of the first section's heading row, More holding it once stuck," : "after Jump to"} at ${String(width)}px in ${language}`, async ({
       page,
       sheets,
     }) => {
@@ -479,23 +500,39 @@ test.describe("the switch beside a long title (S1, S2, S13)", () => {
 
       const check = async (within: Locator) => {
         if (tablet) {
+          const stuck = (await within.getAttribute("data-stuck")) !== null
+          const add = within.getByRole("button", {
+            name: copy.addItem,
+            exact: true,
+          })
+          const more = within.getByRole("button", {
+            name: copy.more,
+            exact: true,
+          })
+          await expect(add).toBeInViewport({ ratio: 1 })
+          await expect(more).toBeInViewport({ ratio: 1 })
+          const right = await contentRight(page)
+          expect(Math.abs((await boxOf(more)).right - right)).toBeLessThan(1)
           const group = within.getByRole("group", { name: copy.view })
-          const add = await boxOf(
-            within.getByRole("button", { name: copy.addItem, exact: true }),
-          )
-          const more = await boxOf(
-            within.getByRole("button", { name: copy.more, exact: true }),
-          )
-          for (const name of [copy.cards, copy.compact]) {
-            const part = group.getByRole("button", { name, exact: true })
-            await expect(part).toBeInViewport({ ratio: 1 })
-            const box = await boxOf(part)
-            expect(box.right).toBeLessThanOrEqual(add.x)
-            expect(box.y).toBe(add.y)
+          if (stuck) {
+            await expect(group).toHaveCount(0)
+          } else {
+            // 32px, its end at the content's right edge, in the row of the first
+            // section's heading, the unplaced items'.
+            const row = main(page)
+              .getByRole("heading", { level: 2, name: copy.unplaced })
+              .locator("..")
+            await expect(
+              row.getByRole("group", { name: copy.view }),
+            ).toBeVisible()
+            for (const name of [copy.cards, copy.compact]) {
+              const box = await boxOf(
+                group.getByRole("button", { name, exact: true }),
+              )
+              expect(box.height).toBe(32)
+            }
+            expect(Math.abs((await boxOf(group)).right - right)).toBeLessThan(1)
           }
-          expect(
-            Math.abs(more.right - (await contentRight(page))),
-          ).toBeLessThan(1)
         } else {
           const toggle = within.getByRole("button", {
             name: copy.compactView,
@@ -516,6 +553,10 @@ test.describe("the switch beside a long title (S1, S2, S13)", () => {
 
       await check(main(page))
       await chooseCompact(page, language)
+      // Pressed where it may have kept the first section at the top: back to the top.
+      await page.evaluate(() => {
+        window.scrollTo(0, 0)
+      })
       await check(main(page))
 
       const heading = main(page).getByRole("heading", {
@@ -537,7 +578,7 @@ test.describe("the switch beside a long title (S1, S2, S13)", () => {
 })
 
 test.describe("the keyboard (S13)", () => {
-  test("reaches the switch before Add an item from 768px, and a row's chevron, Move and Edit in order", async ({
+  test("reaches the switch after Add an item, More and the placement links from 768px, and a row's chevron, Move and Edit in order", async ({
     page,
     sheets,
   }) => {
@@ -545,7 +586,9 @@ test.describe("the keyboard (S13)", () => {
     await openWithItems(page, sheets, withItems(...ITEMS), "Last")
     await main(page).getByRole("heading", { level: 1 }).focus()
 
-    await tabTo(page, button(page, "Cards"))
+    await page.keyboard.press("Tab")
+    await expect(button(page, "Add an item")).toBeFocused()
+    await tabTo(page, button(page, "Cards"), "Tab", 20)
     await page.keyboard.press("Tab")
     await expect(button(page, "Compact")).toBeFocused()
     await page.keyboard.press("Enter")
@@ -553,8 +596,6 @@ test.describe("the keyboard (S13)", () => {
       "aria-pressed",
       "true",
     )
-    await page.keyboard.press("Tab")
-    await expect(button(page, "Add an item")).toBeFocused()
 
     const row = rowOf(page, "Short")
     await tabTo(

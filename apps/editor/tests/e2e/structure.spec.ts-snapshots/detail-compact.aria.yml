@@ -1,8 +1,5 @@
 - main:
   - heading "Product A roadmap" [level=1]
-  - group "View":
-    - button "Cards"
-    - button "Compact" [pressed]
   - button "Add an item"
   - button "More"
   - region "Product details":
@@ -35,6 +32,9 @@
           - /url: /#/roadmaps/producta
   - status
   - heading "Recently delivered" [level=2]
+  - group "View":
+    - button "Cards"
+    - button "Compact" [pressed]
   - list "Recently delivered":
     - listitem:
       - button "Show the rest of Recently shipped work"

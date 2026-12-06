@@ -1,8 +1,5 @@
 - main:
   - heading "Product C roadmap" [level=1]
-  - group "View":
-    - button "Cards" [pressed]
-    - button "Compact"
   - button "Add an item"
   - button "More"
   - region "Product details":
@@ -39,6 +36,9 @@
           - /url: /#/roadmaps/productc
   - status
   - heading "Recently delivered" [level=2]
+  - group "View":
+    - button "Cards" [pressed]
+    - button "Compact"
   - list "Recently delivered":
     - listitem:
       - button "Add the first item to Recently delivered"

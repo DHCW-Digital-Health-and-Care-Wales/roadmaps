@@ -1,4 +1,4 @@
-import { LayoutGridIcon, ListIcon } from "lucide-react"
+import { LayoutGridIcon, ListIcon, type LucideProps } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
@@ -14,6 +14,11 @@ export interface ItemsViewSwitchProps {
    * tablet (S2); otherwise the two-part switch (S1).
    */
   single: boolean
+  /**
+   * The two-part switch's height: 32px beside a section's heading, as "Undo order";
+   * the one button keeps a phone's 40px.
+   */
+  size?: "default" | "sm"
 }
 
 /**
@@ -47,6 +52,7 @@ export function ItemsViewSwitch({
   view,
   onChoose,
   single,
+  size = "default",
 }: ItemsViewSwitchProps) {
   const { t } = useTranslation()
   if (single) {
@@ -62,7 +68,7 @@ export function ItemsViewSwitch({
             onChoose(compact ? "cards" : "compact")
           }}
         >
-          <ListIcon aria-hidden="true" />
+          <ViewIcon view="compact" aria-hidden="true" />
           <span className="sr-only">{t("roadmaps.view.compactView")}</span>
         </Button>
       </span>
@@ -73,17 +79,14 @@ export function ItemsViewSwitch({
     <span className={cn(holderClasses, JOINED_CLASSES[each].holder)}>
       <Button
         variant="secondary"
+        size={size}
         aria-pressed={view === each}
         className={cn("bg-transparent", JOINED_CLASSES[each].button)}
         onClick={() => {
           onChoose(each)
         }}
       >
-        {each === "cards" ? (
-          <LayoutGridIcon data-icon="inline-start" aria-hidden="true" />
-        ) : (
-          <ListIcon data-icon="inline-start" aria-hidden="true" />
-        )}
+        <ViewIcon view={each} data-icon="inline-start" aria-hidden="true" />
         {t(`roadmaps.view.${each}`)}
       </Button>
     </span>
@@ -98,4 +101,13 @@ export function ItemsViewSwitch({
       {choice("compact")}
     </div>
   )
+}
+
+/** A view's icon, on the switch and in More: a grid for Cards, rows for Compact. */
+export function ViewIcon({
+  view,
+  ...props
+}: { view: ItemsView } & LucideProps) {
+  const Icon = view === "cards" ? LayoutGridIcon : ListIcon
+  return <Icon {...props} />
 }

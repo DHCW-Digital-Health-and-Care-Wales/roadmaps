@@ -20,22 +20,30 @@ access_token() {
   fi
 }
 
-# require_access_token <caller>: prints a non-empty, whitespace-free token or exits 1
+# require_access_token <caller>: prints a non-empty, whitespace-free token or returns 1
 # without logging the token value.
 require_access_token() {
   _token="$(access_token)"
   case "$_token" in
     "" | *[[:space:]]*)
+      unset _token
       echo "$1: no access token" >&2
       return 1
       ;;
   esac
   printf '%s\n' "$_token"
+  unset _token
 }
 
 # encode_object <object>: percent-encodes path separators for the GCS JSON API.
 encode_object() {
   printf '%s' "$1" | sed 's#/#%2F#g'
+}
+
+# gcs_listing_url <bucket> <prefix>: GCS JSON API object-listing URL for one prefix.
+gcs_listing_url() {
+  printf 'https://storage.googleapis.com/storage/v1/b/%s/o?prefix=%s&fields=items(name)\n' \
+    "$1" "$(encode_object "$2")"
 }
 
 # gcs_object_url <bucket> <object>: GCS JSON API media URL for one object.

@@ -41,20 +41,23 @@ aborting `terraform apply`; and `gcloud storage cp` emits three `storage.buckets
 
 ## Cause
 
-Verified by reading and running the scripts (`rg -n 'trap |git.*fetch|mktemp|storage cp' infra/`):
+Search: `rg -n 'trap |git.*fetch|mktemp|storage cp' infra/`.
 
-- `infra/envs/dev/scripts/commit-guard.sh:58-62`: `git init` and `git fetch` run without
-  disabling background `gc.auto` / `maintenance.auto`, and `trap 'rm -rf "$work"' EXIT`
-  lets a failed `rm` write to `stderr` and override the script's exit code (`exit 0` from
-  `verdict`) to `1` under `set -eu` in POSIX `sh` / BusyBox `ash`. (`deploy_dev.py:768`
-  already uses `shutil.rmtree(work, ignore_errors=True)`; `infra/ci/verify.sh:18` has no
-  `git` subprocesses in its temp directory.)
-- `infra/cloudbuild/infra-apply.yaml:7-14`: the `config` step runs `gcloud storage cp`,
-  which probes `storage.buckets.getStorageLayout` (requiring `storage.objects.list` on
-  the bucket, intentionally denied by `infra/bootstrap/storage.tf`'s `dev-variables-only`
-  IAM condition) and triggers `gcloud`'s `GenerateIdToken` check before falling back to
-  `storage.objects.get`. `infra/bootstrap/policy-check/policy_check.py:313-318` reads the
-  same object directly via the GCS JSON API (`?alt=media`) with zero audit denials.
+- `infra/envs/dev/scripts/commit-guard.sh:58-62`: **verified** by running the script with
+  a failing `rm` stub that `trap 'rm -rf "$work"' EXIT` writes `rm`'s error to `stderr`
+  and overrides the script's exit code (`exit 0` from `verdict`) to `1` under `set -eu`
+  in POSIX `sh` / BusyBox `ash`. **Suspected** trigger in the live build: `git init` and
+  `git fetch` ran without disabling `gc.auto` / `maintenance.auto`, allowing detached
+  background git maintenance to touch `.git/objects` while the `EXIT` trap ran `rm -rf`.
+  (`deploy_dev.py:768` already uses `shutil.rmtree(work, ignore_errors=True)`;
+  `infra/ci/verify.sh:18` has no `git` subprocesses in its temp directory.)
+- `infra/cloudbuild/infra-apply.yaml:7-14`: **verified** from Cloud Audit logs and
+  `infra/bootstrap/storage.tf` that the `config` step runs `gcloud storage cp`, which
+  probes `storage.buckets.getStorageLayout` (requiring `storage.objects.list` on the
+  bucket, intentionally denied by the `dev-variables-only` IAM condition) before falling
+  back to `storage.objects.get`. `infra/bootstrap/policy-check/policy_check.py:313-318`
+  reads the same object directly via the GCS JSON API (`?alt=media`) with zero audit
+  denials.
 
 ## Acceptance criteria
 

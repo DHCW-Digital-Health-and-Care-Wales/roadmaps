@@ -90,10 +90,14 @@ class CommitGuardTest(unittest.TestCase):
                 stub_names.append("rm")
             if git_log is not None:
                 real_git = shutil.which("git")
-                self.assertIsNotNone(real_git)
+                if real_git is None:
+                    self.fail("git not found on PATH")
                 (bin_dir / "git").write_text(
                     "#!/bin/sh\n"
-                    f'printf "%s\\n" "$*" >> "{git_log}"\n'
+                    'if [ "${1:-}" = "-C" ] && [ "${3:-}" = "fetch" ]; then\n'
+                    f'  printf "gc.auto=%s\\n" "$("{real_git}" -C "$2" config --get gc.auto || true)" >> "{git_log}"\n'
+                    f'  printf "maintenance.auto=%s\\n" "$("{real_git}" -C "$2" config --get maintenance.auto || true)" >> "{git_log}"\n'
+                    "fi\n"
                     f'exec "{real_git}" "$@"\n'
                 )
                 stub_names.append("git")
@@ -162,11 +166,7 @@ class CommitGuardTest(unittest.TestCase):
             log = Path(td) / "git.log"
             result = self.guard(state_with(self.first), self.second, git_log=log)
             self.assertEqual(result.returncode, 0, result.stderr)
-            calls = log.read_text().splitlines()
-            fetch_index = next(i for i, line in enumerate(calls) if " fetch " in f" {line} ")
-            before_or_on_fetch = "\n".join(calls[: fetch_index + 1])
-            self.assertIn("gc.auto", before_or_on_fetch)
-            self.assertIn("maintenance.auto", before_or_on_fetch)
+            self.assertEqual(log.read_text().splitlines(), ["gc.auto=0", "maintenance.auto=false"])
 
 
 if __name__ == "__main__":

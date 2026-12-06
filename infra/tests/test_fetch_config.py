@@ -95,8 +95,8 @@ class FetchConfigTest(unittest.TestCase):
             # Symlink only the POSIX tools the script and stub use so gcloud is absent on PATH.
             for tool in ("cat", "dirname", "mktemp", "mv", "rm", "sed"):
                 real = shutil.which(tool)
-                self.assertIsNotNone(real)
-                assert real is not None
+                if real is None:
+                    self.fail(f"{tool} not found on PATH")
                 (bin_dir / tool).symlink_to(real)
             (bin_dir / "wget").write_text(
                 "#!/bin/sh\n"

@@ -39,9 +39,7 @@ is_sha "$commit" || verdict false "the commit is not a full SHA"
 
 # The commit last applied, from the state object if it exists. Any failed read stops here.
 token="$(require_access_token commit-guard)"
-storage="https://storage.googleapis.com/storage/v1/b/$bucket/o"
-encoded="$(encode_object "$object")"
-listing="$(wget -q -O - --header "Authorization: Bearer $token" "$storage?prefix=$encoded&fields=items(name)")"
+listing="$(wget -q -O - --header "Authorization: Bearer $token" "$(gcs_listing_url "$bucket" "$object")")"
 previous=""
 case "$(printf '%s' "$listing" | tr -d '\n ')" in
   *"\"name\":\"$object\""*)

@@ -2,8 +2,13 @@ import { describe, expect, it } from "vitest"
 
 import vectorsJson from "../../../../../fixtures/roadmap-merge/vectors.json?raw"
 import { detailsOf } from "./item-details"
-import { type PublishPlan, planRoadmapPublish } from "./publish-plan"
+import { movedItems } from "./item-moves"
 import type { LocalisedText } from "./localised-text"
+import {
+  type PublishPlan,
+  type PublishWrites,
+  planRoadmapPublish,
+} from "./publish-plan"
 import {
   type EditableItemField,
   type EditableRoadmapField,
@@ -15,17 +20,18 @@ import {
   tagsValue,
 } from "./roadmap-changes"
 import type { RoadmapItem } from "./roadmap-item"
-import type { RoadmapPlacement } from "./roadmap-placement"
+import { ROADMAP_PLACEMENTS, type RoadmapPlacement } from "./roadmap-placement"
 import { createTestRoadmap } from "./testing/test-roadmap"
 import { createTestRoadmapItem } from "./testing/test-roadmap-item"
 
 /**
  * The cases of `fixtures/roadmap-merge/vectors.json`, which the API's merge
  * (`apps/api/tests/test_roadmap_merge.py`) also holds, run through `planRoadmapPublish`
- * so the two cannot drift (STY-145 S3). A vector speaks the API's scratch: ids, `null`
- * for none and sets of tag and organisation ids; this file reads it as the spreadsheet
- * editor's rows, `""` for none, a tag named by its id, and compares only what the API's
- * merge decides, not the moves, orders and new IDs a spreadsheet also needs.
+ * so the two cannot drift (STY-145 S3, STY-146 S3). A vector speaks the API's scratch:
+ * ids, `null` for none and sets of tag and organisation ids; this file reads it as the
+ * spreadsheet editor's rows, `""` for none, a tag named by its id, and compares only what
+ * the API's merge decides: each placement's items once the plan's moves, inserts and
+ * deletes are made, not the moves themselves or the new IDs a spreadsheet also needs.
  */
 
 type VectorItemField =
@@ -68,6 +74,23 @@ interface VectorNewItem {
   organisationIds?: readonly string[]
 }
 
+interface VectorOrder {
+  placement: RoadmapPlacement
+  base: readonly string[]
+  items: readonly string[]
+}
+
+/** A placement whose items change, with its items once written, in order. */
+interface VectorPlacement {
+  placement: RoadmapPlacement
+  items: string[]
+}
+
+interface VectorOrderConflict<T> {
+  placement: RoadmapPlacement
+  current: { itemId: string; title: T }[]
+}
+
 interface VectorFieldWrite<F> {
   field: F
   value: VectorValue
@@ -87,11 +110,13 @@ type MergeOutcome =
       items: (VectorFieldWrite<VectorItemField> & { itemId: string })[]
       removals: string[]
       newItems: string[]
+      placements: VectorPlacement[]
     }
   | {
       status: "refused"
       roadmapConflicts: VectorConflict<EditableRoadmapField>[]
       itemConflicts: (VectorConflict<VectorItemField> & { itemId: string })[]
+      orderConflicts: VectorOrderConflict<LocalisedText>[]
       removalConflicts: string[]
       missingItemIds: string[]
     }
@@ -112,12 +137,18 @@ interface MergeVector {
       fields: Partial<Record<VectorItemField, VectorChange>>
     }[]
     newItems?: VectorNewItem[]
+    orders?: VectorOrder[]
     removals?: { itemId: string; baseline: VectorContent }[]
   }
   outcome: { status: MergeOutcome["status"] } & Partial<
     Omit<Extract<MergeOutcome, { status: "write" }>, "status">
   > &
-    Partial<Omit<Extract<MergeOutcome, { status: "refused" }>, "status">>
+    Partial<
+      Omit<
+        Extract<MergeOutcome, { status: "refused" }>,
+        "status" | "orderConflicts"
+      >
+    > & { orderConflicts?: VectorOrderConflict<VectorText>[] }
 }
 
 // The file is the repository's own, typed by hand here as the API's test reads it.
@@ -192,6 +223,10 @@ function chosenOrganisations({ scratch }: MergeVector): string[] {
   ]
 }
 
+function itemsOf({ draft }: MergeVector): RoadmapItem[] {
+  return (draft.items ?? []).map((item) => itemOf(item, item.id))
+}
+
 function planOf(vector: MergeVector): PublishPlan {
   const { draft, scratch } = vector
   const { title, ...roadmapFields } = draft.roadmap
@@ -206,7 +241,7 @@ function planOf(vector: MergeVector): PublishPlan {
     categoryId: roadmapFields.categoryId ?? null,
     lastUpdated: roadmapFields.lastUpdated ?? null,
   })
-  const items = (draft.items ?? []).map((item) => itemOf(item, item.id))
+  const items = itemsOf(vector)
   // Found by its ID, whatever it held when loaded, as the API finds an item.
   const target = (id: string, loaded: RoadmapItem) => ({
     item: loaded,
@@ -249,6 +284,11 @@ function planOf(vector: MergeVector): PublishPlan {
         details: newItem.details ?? "",
       } satisfies Required<ItemValues>,
     })),
+    orders: (scratch.orders ?? []).map(({ placement, base, items }) => ({
+      placement,
+      base: base.map((id) => ({ id })),
+      items: items.map((id) => ({ id })),
+    })),
     removals: (scratch.removals ?? []).map(({ itemId, baseline }) =>
       target(itemId, itemOf(baseline, itemId)),
     ),
@@ -267,11 +307,63 @@ function planOf(vector: MergeVector): PublishPlan {
   )
 }
 
+/**
+ * Each placement whose items `writes` change, with its items once written, in page order,
+ * as a repository makes them (`in-memory-roadmap-repository.ts`'s `apply`): placements
+ * written, rows moved, new items put before an item or last, removed rows deleted. A
+ * placement left with none is no write, as the API's merge has it.
+ */
+function placementsOf(
+  writes: PublishWrites,
+  items: readonly RoadmapItem[],
+): VectorPlacement[] {
+  const placed = new Map<number | string, string | null>(
+    items.map(({ placement }, index) => [index, placement]),
+  )
+  for (const { index, field, value } of writes.items) {
+    if (field === "placement") placed.set(index, value)
+  }
+  const rows: (number | string)[] = movedItems(
+    items.map((_, index) => index),
+    writes.moves,
+  )
+  for (const { id, fields, before } of writes.newItems) {
+    placed.set(
+      id,
+      fields.find(({ field }) => field === "placement")?.value ?? null,
+    )
+    rows.splice(
+      before === undefined ? rows.length : rows.indexOf(before),
+      0,
+      id,
+    )
+  }
+  const removed = new Set(writes.removals.map(({ index }) => index))
+  const idOf = (row: number | string) =>
+    typeof row === "number" ? (items[row]?.id ?? "") : row
+  return ROADMAP_PLACEMENTS.flatMap((placement) => {
+    const was = items.flatMap((item) =>
+      item.placement === placement ? [item.id ?? ""] : [],
+    )
+    const now = rows.flatMap((row) =>
+      placed.get(row) === placement &&
+      !(typeof row === "number" && removed.has(row))
+        ? [idOf(row)]
+        : [],
+    )
+    const same =
+      now.length === was.length && now.every((id, at) => id === was[at])
+    return now.length === 0 || same ? [] : [{ placement, items: now }]
+  })
+}
+
 /** What the plan decides that the API's merge decides too, as a vector says it. */
-function outcomeOf(plan: PublishPlan): MergeOutcome {
+function outcomeOf(plan: PublishPlan, vector: MergeVector): MergeOutcome {
   const idOf = ({ item }: { item: RoadmapItem }) => item.id ?? ""
   if (plan.kind === "write") {
     const { writes } = plan
+    // In the order added, as the API hands them back: `placements` says where each goes.
+    const added = (vector.scratch.newItems ?? []).map(({ id }) => id)
     return {
       status: "write",
       roadmap: writes.roadmap,
@@ -281,7 +373,10 @@ function outcomeOf(plan: PublishPlan): MergeOutcome {
         value,
       })),
       removals: writes.removals.map(idOf),
-      newItems: writes.newItems.map(({ id }) => id),
+      newItems: writes.newItems
+        .map(({ id }) => id)
+        .toSorted((a, b) => added.indexOf(a) - added.indexOf(b)),
+      placements: placementsOf(writes, itemsOf(vector)),
     }
   }
   const { outcome } = plan
@@ -293,6 +388,7 @@ function outcomeOf(plan: PublishPlan): MergeOutcome {
     status: "refused",
     roadmapConflicts: [],
     itemConflicts: [],
+    orderConflicts: [],
     removalConflicts: [],
     missingItemIds: outcome.missingItems.map(idOf),
   }
@@ -309,7 +405,13 @@ function outcomeOf(plan: PublishPlan): MergeOutcome {
     } else if (conflict.subject === "removal") {
       refused.removalConflicts.push(idOf(conflict.removal))
     } else {
-      throw new Error("No merge outcome holds an order conflict yet (STY-146)")
+      refused.orderConflicts.push({
+        placement: conflict.placement,
+        current: conflict.current.map(({ item, title }) => ({
+          itemId: item.id ?? "",
+          title,
+        })),
+      })
     }
   }
   return refused
@@ -338,6 +440,7 @@ function expectedOf({ outcome }: MergeVector): MergeOutcome {
         })),
         removals: outcome.removals ?? [],
         newItems: outcome.newItems ?? [],
+        placements: outcome.placements ?? [],
       }
     case "refused":
       return {
@@ -347,14 +450,23 @@ function expectedOf({ outcome }: MergeVector): MergeOutcome {
           itemId: conflict.itemId,
           ...asConflict(conflict),
         })),
+        orderConflicts: (outcome.orderConflicts ?? []).map(
+          ({ placement, current }) => ({
+            placement,
+            current: current.map(({ itemId, title }) => ({
+              itemId,
+              title: localised(title),
+            })),
+          }),
+        ),
         removalConflicts: outcome.removalConflicts ?? [],
         missingItemIds: outcome.missingItemIds ?? [],
       }
   }
 }
 
-describe("planRoadmapPublish over the API's merge cases (STY-145 S3)", () => {
+describe("planRoadmapPublish over the API's merge cases (STY-145 S3, STY-146 S3)", () => {
   it.each(VECTORS)("$case", (vector) => {
-    expect(outcomeOf(planOf(vector))).toEqual(expectedOf(vector))
+    expect(outcomeOf(planOf(vector), vector)).toEqual(expectedOf(vector))
   })
 })

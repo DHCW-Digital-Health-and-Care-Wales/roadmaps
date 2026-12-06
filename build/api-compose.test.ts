@@ -5,10 +5,12 @@ import { describe, expect, it } from "vitest"
 import { parse } from "yaml"
 
 /**
- * The API's local containers are reachable only from this machine, and what they run is
- * pinned by digest: the image each pulls, and the base its database is built on
- * (apps/api/db/Dockerfile), which CI's API and full-stack jobs build too. The database is
- * in apps/api/compose.yaml; the Jaeger every worktree shares in
+ * The API's local containers publish ports only on 127.0.0.1 (the database also shares
+ * Docker's default bridge with other default-bridge containers on this machine, accepted
+ * because it holds local fixture data only), pin what they run by digest (the image each
+ * pulls, and the base its database is built on in apps/api/db/Dockerfile, which CI's API
+ * and full-stack jobs build too), and allocate no per-slot Docker network for the
+ * database. The database is in apps/api/compose.yaml; the Jaeger every worktree shares in
  * apps/api/jaeger/compose.yaml.
  */
 const ROOT = join(import.meta.dirname, "..")
@@ -19,6 +21,7 @@ interface Service {
   build?: unknown
   pull_policy?: string
   ports?: (string | { host_ip?: string })[]
+  network_mode?: string
 }
 
 function read(path: string): string {
@@ -79,5 +82,14 @@ describe("the API's database", () => {
     expect(from, "One FROM postgres:18@sha256:<64 hex digits>.").toEqual([
       expect.stringMatching(new RegExp(`^FROM postgres:18${DIGEST.source}`)),
     ])
+  })
+
+  // Incident: PR #470's full-stack E2E failed on a multi-worktree host when 28
+  // per-slot Compose default networks exhausted Docker's predefined address pools
+  // (review 2027-03-06).
+  it("uses Docker's default bridge network so worktree slots allocate no subnet", () => {
+    const { db } = services("apps/api/compose.yaml")
+
+    expect(db?.network_mode).toBe("bridge")
   })
 })

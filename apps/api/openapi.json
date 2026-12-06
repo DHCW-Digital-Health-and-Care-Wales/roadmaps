@@ -566,7 +566,7 @@
       },
       "PutRoadmapScratchRequest": {
         "additionalProperties": false,
-        "description": "The caller's scratch of a roadmap, and the draft revision its bases were read at.",
+        "description": "The caller's pending edits to a roadmap, and the draft revision their bases were read at.\n\nA `value` is trimmed, and bounded and checked once trimmed, so one of white space alone\nis refused; a `base` or `baseline` is kept as sent and compared with the stored value\nexactly. A list left out is empty, and `roadmap` left out edits none of its fields. No\nlist names an item, a new item's id or a placement twice (`duplicate_id`,\n`duplicate_placement`). Edits whose stored form passes the scratch's 2 MiB bound are\nrefused whole (`payload_too_large`).",
         "properties": {
           "baseRevision": {
             "maximum": 9007199254740991.0,
@@ -961,7 +961,7 @@
         "type": "object"
       },
       "RoadmapScratchResponse": {
-        "description": "The scratch as written: its new version, which a save names (STY-153 S1, D4).",
+        "description": "The scratch as written: its new version, fresh on every write, which a save names.",
         "properties": {
           "updatedAt": {
             "format": "date-time",
@@ -999,7 +999,7 @@
       },
       "ScratchBaselineDescription": {
         "additionalProperties": false,
-        "description": "A removed item's description as loaded, English and Welsh (absent or `null`).",
+        "description": "A removed item's description as loaded: English, and Welsh `null` when none.",
         "properties": {
           "cy": {
             "anyOf": [
@@ -1029,7 +1029,7 @@
       },
       "ScratchBaselineDetails": {
         "additionalProperties": false,
-        "description": "A removed item's details as loaded, English and Welsh (absent or `null`), canonical.",
+        "description": "A removed item's canonical details as loaded: English, and Welsh `null` when none.",
         "properties": {
           "cy": {
             "anyOf": [
@@ -1059,7 +1059,7 @@
       },
       "ScratchBaselineLabel": {
         "additionalProperties": false,
-        "description": "A removed item's phase as loaded, English and Welsh (absent or `null` is none).",
+        "description": "A removed item's phase as loaded: English, and Welsh `null` when none.",
         "properties": {
           "cy": {
             "anyOf": [
@@ -1089,7 +1089,7 @@
       },
       "ScratchBaselineOutcome": {
         "additionalProperties": false,
-        "description": "A removed item's expected outcome as loaded, English and Welsh (absent or `null`).",
+        "description": "A removed item's expected outcome as loaded: English, and Welsh `null` when none.",
         "properties": {
           "cy": {
             "anyOf": [
@@ -1119,7 +1119,7 @@
       },
       "ScratchBaselineTitle": {
         "additionalProperties": false,
-        "description": "A removed item's title as loaded, English and Welsh (absent or `null` is none).",
+        "description": "A removed item's title as loaded: English, and Welsh `null` when none.",
         "properties": {
           "cy": {
             "anyOf": [
@@ -1223,7 +1223,7 @@
       },
       "ScratchDetailsChange": {
         "additionalProperties": false,
-        "description": "An item's English details, canonical hyphen-per-level text; `null` is none.\n\nA value's lines may be parted by a carriage return, a line feed or both, and spaced\nloosely: it is kept canonical. A base must already be canonical, as the stored value is.",
+        "description": "An item's English details, canonical hyphen-per-level text; `null` is none.\n\nA value must be canonical but for how its lines are parted (a carriage return, a line\nfeed or both) and spaced: those are made canonical as the editor keeps them, and a\nblank line, a skipped level or a hyphen with no space after it is refused. A base must\nalready be canonical, as the stored value is.",
         "properties": {
           "base": {
             "anyOf": [
@@ -1261,7 +1261,7 @@
       },
       "ScratchIdSetChange": {
         "additionalProperties": false,
-        "description": "An item's tags or organisations, by id, an unordered set with no id twice (D3).",
+        "description": "An item's tags or organisations, by id: an unordered set, with no id twice.",
         "properties": {
           "base": {
             "items": {
@@ -1293,7 +1293,7 @@
       },
       "ScratchItemBaseline": {
         "additionalProperties": false,
-        "description": "A removed item as the caller loaded it, English and Welsh (ADR-012 _STY-070_).\n\nAn optional field absent or `null` was none when loaded.",
+        "description": "A removed item as the caller loaded it, English and Welsh (ADR-012 _STY-070_).\n\nAn optional field absent or `null` was none when loaded, as is a Welsh text left out.\nIts tag and organisation ids hold no id twice.",
         "properties": {
           "description": {
             "anyOf": [
@@ -1578,7 +1578,7 @@
       },
       "ScratchNewItem": {
         "additionalProperties": false,
-        "description": "An item the caller added, its id made by the editor so a retried save names it again.\n\nEach field is a value, trimmed; an optional one absent or `null` is none.",
+        "description": "An item the caller added, its id made by the editor so a retried save names it again.\n\nEach field is a value, trimmed; an optional one absent or `null` is none. Its tag and\norganisation ids hold no id twice.",
         "properties": {
           "description": {
             "anyOf": [
@@ -1620,6 +1620,7 @@
             "title": "Expectedoutcome"
           },
           "id": {
+            "description": "A UUIDv7 the editor makes for the new item.",
             "format": "uuid7",
             "title": "Id",
             "type": "string"
@@ -2598,7 +2599,7 @@
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch": {
       "put": {
-        "description": "Keeps the caller's pending edits to the roadmap, replacing any they kept (STY-153 S1).\n\nAn unconditional upsert, opening no change set: it takes no `Idempotency-Key` and no\nversion to match (D3), and each write answers a fresh `version`. A retired or unknown\nroadmap answers `404`, and one the caller may not edit `403`.",
+        "description": "Keeps the caller's pending edits to the roadmap, replacing any they kept (STY-153 S1).\n\nAn unconditional upsert, opening no change set: it takes no `Idempotency-Key` and no\nversion to match, and each write answers a fresh `version`. A retired or unknown\nroadmap answers `404`, and one the caller may not edit `403`.",
         "operationId": "put_roadmap_scratch_api_v1_tenants__tenantSlug__roadmaps__roadmapId__scratch_put",
         "parameters": [
           {

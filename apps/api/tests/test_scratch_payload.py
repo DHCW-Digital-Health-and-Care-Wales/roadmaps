@@ -11,7 +11,7 @@ import json
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final, get_args
+from typing import Any, Final
 
 import pytest
 from pydantic import ValidationError
@@ -23,7 +23,6 @@ from roadmaps_api.scratch_payload import (
     SCRATCH_MAX_LINKS,
     SCRATCH_MAX_ORDERS,
     PutRoadmapScratchRequest,
-    RoadmapItemPlacement,
     RoadmapScratchPayload,
     jsonb_text_bytes,
 )
@@ -431,10 +430,6 @@ def test_every_list_stops_at_its_first_invalid_entry() -> None:
 
     assert error_count(_every_entry_invalid(SCRATCH_MAX_ITEMS, SCRATCH_MAX_LINKS)) == smallest
     assert smallest < 20
-
-
-def test_the_placements_are_the_items_placements_in_their_order() -> None:
-    assert get_args(RoadmapItemPlacement.__value__) == ROADMAP_ITEM_PLACEMENTS
 
 
 @pytest.mark.parametrize(

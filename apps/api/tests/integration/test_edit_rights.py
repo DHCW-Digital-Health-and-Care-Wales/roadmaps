@@ -36,7 +36,7 @@ class RightsFixture:
     other_roadmap: uuid.UUID
     # Assigned to "assigned" before it was retired.
     retired: uuid.UUID
-    other_tenant: uuid.UUID
+    other_tenants_roadmap: uuid.UUID
     # A person by their assignment: to the roadmap, ended, to the other roadmap, none.
     people: dict[str, uuid.UUID]
 
@@ -51,7 +51,9 @@ def rights_env(
         roadmap = seeding.roadmap(session, tenant, "roadmap").id
         other_roadmap = seeding.roadmap(session, tenant, "other").id
         retired = seeding.roadmap(session, tenant, "retired").id
-        other_tenant = seeding.roadmap(session, seeding.tenant(session, "beta").id, "beta").id
+        other_tenants_roadmap = seeding.roadmap(
+            session, seeding.tenant(session, "beta").id, "beta"
+        ).id
         people = {
             name: seeding.person(session, name)[0].id
             for name in ("assigned", "ended", "elsewhere", "unassigned")
@@ -76,7 +78,7 @@ def rights_env(
         roadmap=roadmap,
         other_roadmap=other_roadmap,
         retired=retired,
-        other_tenant=other_tenant,
+        other_tenants_roadmap=other_tenants_roadmap,
         people=people,
     )
 
@@ -180,7 +182,11 @@ def test_a_roadmap_not_active_here_is_refused_as_not_found_to_every_caller(
     roadmap: str,
 ) -> None:
     """Before the right is asked, so who may not edit it learns nothing of its retirement."""
-    roadmap_id = UNKNOWN_ROADMAP if roadmap == "unknown" else getattr(rights_env, roadmap)
+    roadmap_id = {
+        "unknown": UNKNOWN_ROADMAP,
+        "retired": rights_env.retired,
+        "other_tenant": rights_env.other_tenants_roadmap,
+    }[roadmap]
 
     assert _refusal(_as(sessions, rights_env, person, permissions), roadmap_id) is (
         ErrorCode.NOT_FOUND

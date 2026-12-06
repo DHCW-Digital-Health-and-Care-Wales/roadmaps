@@ -345,7 +345,7 @@ export const zRoadmapResponse = z.object({
 /**
  * RoadmapScratchResponse
  *
- * The scratch as written: its new version, which a save names (STY-153 S1, D4).
+ * The scratch as written: its new version, fresh on every write, which a save names.
  */
 export const zRoadmapScratchResponse = z.object({
     updatedAt: z.iso.datetime(),
@@ -362,7 +362,7 @@ export const zRoadmapsResponse = z.object({
 /**
  * ScratchBaselineDescription
  *
- * A removed item's description as loaded, English and Welsh (absent or `null`).
+ * A removed item's description as loaded: English, and Welsh `null` when none.
  */
 export const zScratchBaselineDescription = z.object({
     cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(4000))),
@@ -372,7 +372,7 @@ export const zScratchBaselineDescription = z.object({
 /**
  * ScratchBaselineDetails
  *
- * A removed item's details as loaded, English and Welsh (absent or `null`), canonical.
+ * A removed item's canonical details as loaded: English, and Welsh `null` when none.
  */
 export const zScratchBaselineDetails = z.object({
     cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(8000))),
@@ -382,7 +382,7 @@ export const zScratchBaselineDetails = z.object({
 /**
  * ScratchBaselineLabel
  *
- * A removed item's phase as loaded, English and Welsh (absent or `null` is none).
+ * A removed item's phase as loaded: English, and Welsh `null` when none.
  */
 export const zScratchBaselineLabel = z.object({
     cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(100))),
@@ -392,7 +392,7 @@ export const zScratchBaselineLabel = z.object({
 /**
  * ScratchBaselineOutcome
  *
- * A removed item's expected outcome as loaded, English and Welsh (absent or `null`).
+ * A removed item's expected outcome as loaded: English, and Welsh `null` when none.
  */
 export const zScratchBaselineOutcome = z.object({
     cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(2000))),
@@ -402,7 +402,7 @@ export const zScratchBaselineOutcome = z.object({
 /**
  * ScratchBaselineTitle
  *
- * A removed item's title as loaded, English and Welsh (absent or `null` is none).
+ * A removed item's title as loaded: English, and Welsh `null` when none.
  */
 export const zScratchBaselineTitle = z.object({
     cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(300))),
@@ -434,8 +434,10 @@ export const zScratchDescriptionChange = z.object({
  *
  * An item's English details, canonical hyphen-per-level text; `null` is none.
  *
- * A value's lines may be parted by a carriage return, a line feed or both, and spaced
- * loosely: it is kept canonical. A base must already be canonical, as the stored value is.
+ * A value must be canonical but for how its lines are parted (a carriage return, a line
+ * feed or both) and spaced: those are made canonical as the editor keeps them, and a
+ * blank line, a skipped level or a hyphen with no space after it is refused. A base must
+ * already be canonical, as the stored value is.
  */
 export const zScratchDetailsChange = z.object({
     base: z.nullable(z.string().check(z.minLength(1), z.maxLength(8000))),
@@ -445,7 +447,7 @@ export const zScratchDetailsChange = z.object({
 /**
  * ScratchIdSetChange
  *
- * An item's tags or organisations, by id, an unordered set with no id twice (D3).
+ * An item's tags or organisations, by id: an unordered set, with no id twice.
  */
 export const zScratchIdSetChange = z.object({
     base: z.array(z.uuid()).check(z.maxLength(100)),
@@ -457,7 +459,8 @@ export const zScratchIdSetChange = z.object({
  *
  * A removed item as the caller loaded it, English and Welsh (ADR-012 _STY-070_).
  *
- * An optional field absent or `null` was none when loaded.
+ * An optional field absent or `null` was none when loaded, as is a Welsh text left out.
+ * Its tag and organisation ids hold no id twice.
  */
 export const zScratchItemBaseline = z.object({
     description: z.nullish(zScratchBaselineDescription),
@@ -509,7 +512,8 @@ export const zScratchLastUpdatedChange = z.object({
  *
  * An item the caller added, its id made by the editor so a retried save names it again.
  *
- * Each field is a value, trimmed; an optional one absent or `null` is none.
+ * Each field is a value, trimmed; an optional one absent or `null` is none. Its tag and
+ * organisation ids hold no id twice.
  */
 export const zScratchNewItem = z.object({
     description: z.nullish(z.string().check(z.minLength(1), z.maxLength(4000))),
@@ -619,7 +623,14 @@ export const zScratchRoadmapFieldChanges = z.object({
 /**
  * PutRoadmapScratchRequest
  *
- * The caller's scratch of a roadmap, and the draft revision its bases were read at.
+ * The caller's pending edits to a roadmap, and the draft revision their bases were read at.
+ *
+ * A `value` is trimmed, and bounded and checked once trimmed, so one of white space alone
+ * is refused; a `base` or `baseline` is kept as sent and compared with the stored value
+ * exactly. A list left out is empty, and `roadmap` left out edits none of its fields. No
+ * list names an item, a new item's id or a placement twice (`duplicate_id`,
+ * `duplicate_placement`). Edits whose stored form passes the scratch's 2 MiB bound are
+ * refused whole (`payload_too_large`).
  */
 export const zPutRoadmapScratchRequest = z.object({
     baseRevision: z.int().check(z.gte(1), z.lte(9007199254740991)),

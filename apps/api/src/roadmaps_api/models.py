@@ -7,7 +7,7 @@ marks tables whose rows soft-end via `ended_at` and are filtered by default in
 """
 
 from datetime import date, datetime
-from typing import Any, Final
+from typing import Any, Final, Literal, get_args
 from uuid import UUID
 
 from sqlalchemy import (
@@ -1083,15 +1083,12 @@ class Publication(SoftEndMixin, Base):
     ended_by_change_set_id: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)
 
 
-# An item's placement, in the order its page shows them (ADR-014, STY-135 S1).
-ROADMAP_ITEM_PLACEMENTS: Final = (
-    "recently-delivered",
-    "now",
-    "next",
-    "later",
-    "delivered-this-year",
-    "not-doing",
-)
+# An item's placement, in the order its page shows them (ADR-014, STY-135 S1). A `type`
+# statement, so the OpenAPI document names it once.
+type RoadmapItemPlacement = Literal[
+    "recently-delivered", "now", "next", "later", "delivered-this-year", "not-doing"
+]
+ROADMAP_ITEM_PLACEMENTS: Final[tuple[str, ...]] = get_args(RoadmapItemPlacement.__value__)
 _ROADMAP_ITEM_PLACEMENT_VALUES: Final = ", ".join(f"'{p}'" for p in ROADMAP_ITEM_PLACEMENTS)
 # An item's title is bounded as a roadmap's, and its optional fields as the roadmap fields
 # they mirror: a phase as a status label, an outcome as a vision, a description as a

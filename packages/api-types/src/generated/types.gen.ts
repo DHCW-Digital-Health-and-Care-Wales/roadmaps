@@ -333,7 +333,14 @@ export type Permission = 'roadmaps:create' | 'roadmaps:edit' | 'roadmaps:edit-an
 /**
  * PutRoadmapScratchRequest
  *
- * The caller's scratch of a roadmap, and the draft revision its bases were read at.
+ * The caller's pending edits to a roadmap, and the draft revision their bases were read at.
+ *
+ * A `value` is trimmed, and bounded and checked once trimmed, so one of white space alone
+ * is refused; a `base` or `baseline` is kept as sent and compared with the stored value
+ * exactly. A list left out is empty, and `roadmap` left out edits none of its fields. No
+ * list names an item, a new item's id or a placement twice (`duplicate_id`,
+ * `duplicate_placement`). Edits whose stored form passes the scratch's 2 MiB bound are
+ * refused whole (`payload_too_large`).
  */
 export type PutRoadmapScratchRequest = {
     /**
@@ -529,7 +536,7 @@ export type RoadmapResponse = {
 /**
  * RoadmapScratchResponse
  *
- * The scratch as written: its new version, which a save names (STY-153 S1, D4).
+ * The scratch as written: its new version, fresh on every write, which a save names.
  */
 export type RoadmapScratchResponse = {
     /**
@@ -555,7 +562,7 @@ export type RoadmapsResponse = {
 /**
  * ScratchBaselineDescription
  *
- * A removed item's description as loaded, English and Welsh (absent or `null`).
+ * A removed item's description as loaded: English, and Welsh `null` when none.
  */
 export type ScratchBaselineDescription = {
     /**
@@ -571,7 +578,7 @@ export type ScratchBaselineDescription = {
 /**
  * ScratchBaselineDetails
  *
- * A removed item's details as loaded, English and Welsh (absent or `null`), canonical.
+ * A removed item's canonical details as loaded: English, and Welsh `null` when none.
  */
 export type ScratchBaselineDetails = {
     /**
@@ -587,7 +594,7 @@ export type ScratchBaselineDetails = {
 /**
  * ScratchBaselineLabel
  *
- * A removed item's phase as loaded, English and Welsh (absent or `null` is none).
+ * A removed item's phase as loaded: English, and Welsh `null` when none.
  */
 export type ScratchBaselineLabel = {
     /**
@@ -603,7 +610,7 @@ export type ScratchBaselineLabel = {
 /**
  * ScratchBaselineOutcome
  *
- * A removed item's expected outcome as loaded, English and Welsh (absent or `null`).
+ * A removed item's expected outcome as loaded: English, and Welsh `null` when none.
  */
 export type ScratchBaselineOutcome = {
     /**
@@ -619,7 +626,7 @@ export type ScratchBaselineOutcome = {
 /**
  * ScratchBaselineTitle
  *
- * A removed item's title as loaded, English and Welsh (absent or `null` is none).
+ * A removed item's title as loaded: English, and Welsh `null` when none.
  */
 export type ScratchBaselineTitle = {
     /**
@@ -669,8 +676,10 @@ export type ScratchDescriptionChange = {
  *
  * An item's English details, canonical hyphen-per-level text; `null` is none.
  *
- * A value's lines may be parted by a carriage return, a line feed or both, and spaced
- * loosely: it is kept canonical. A base must already be canonical, as the stored value is.
+ * A value must be canonical but for how its lines are parted (a carriage return, a line
+ * feed or both) and spaced: those are made canonical as the editor keeps them, and a
+ * blank line, a skipped level or a hyphen with no space after it is refused. A base must
+ * already be canonical, as the stored value is.
  */
 export type ScratchDetailsChange = {
     /**
@@ -686,7 +695,7 @@ export type ScratchDetailsChange = {
 /**
  * ScratchIdSetChange
  *
- * An item's tags or organisations, by id, an unordered set with no id twice (D3).
+ * An item's tags or organisations, by id: an unordered set, with no id twice.
  */
 export type ScratchIdSetChange = {
     /**
@@ -704,7 +713,8 @@ export type ScratchIdSetChange = {
  *
  * A removed item as the caller loaded it, English and Welsh (ADR-012 _STY-070_).
  *
- * An optional field absent or `null` was none when loaded.
+ * An optional field absent or `null` was none when loaded, as is a Welsh text left out.
+ * Its tag and organisation ids hold no id twice.
  */
 export type ScratchItemBaseline = {
     description?: ScratchBaselineDescription | null;
@@ -809,7 +819,8 @@ export type ScratchLastUpdatedChange = {
  *
  * An item the caller added, its id made by the editor so a retried save names it again.
  *
- * Each field is a value, trimmed; an optional one absent or `null` is none.
+ * Each field is a value, trimmed; an optional one absent or `null` is none. Its tag and
+ * organisation ids hold no id twice.
  */
 export type ScratchNewItem = {
     /**
@@ -826,6 +837,8 @@ export type ScratchNewItem = {
     expectedOutcome?: string | null;
     /**
      * Id
+     *
+     * A UUIDv7 the editor makes for the new item.
      */
     id: string;
     /**

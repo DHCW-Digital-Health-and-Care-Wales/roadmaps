@@ -110,7 +110,7 @@ class RoadmapItemsResponse(ApiResponseModel):
 
 
 class RoadmapScratchResponse(ApiResponseModel):
-    """The scratch as written: its new version, which a save names (STY-153 S1, D4)."""
+    """The scratch as written: its new version, fresh on every write, which a save names."""
 
     version: UUID
     updated_at: datetime
@@ -283,7 +283,7 @@ def put_roadmap_scratch(
     """Keeps the caller's pending edits to the roadmap, replacing any they kept (STY-153 S1).
 
     An unconditional upsert, opening no change set: it takes no `Idempotency-Key` and no
-    version to match (D3), and each write answers a fresh `version`. A retired or unknown
+    version to match, and each write answers a fresh `version`. A retired or unknown
     roadmap answers `404`, and one the caller may not edit `403`.
     """
     written = scratches.put_scratch(

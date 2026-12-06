@@ -26,7 +26,7 @@ Extends `STY-145`'s pure, framework-free Python merge module and the shared cros
 **Then**:
 
 - Computes `was` as the current item IDs in `placement` in current position order
-- Computes `present` as `[...staying current items (not removed, not moved out), ...items moved INTO placement (in `items`order), ...newItems placed in placement (in`newItems` order)]`
+- Computes `present` as `[...staying current items (not removed, not moved out), ...items moved INTO placement (in items order), ...newItems placed in placement (in newItems order)]`
 - Computes target sequence `arranged` as the IDs in `order.items` that belong to `present` (in `order.items` sequence), followed by any remaining IDs of `present` (such as items a co-lead added or moved in) in their existing order
 - Filters `order.base` to exclude `notFound` items (`missing_item_ids` and already-gone removals per `ADR-012` _STY-050_)
 - Treats the placement order as **non-conflicting** if and only if `filtered_base == was` (base held) OR `arranged == was` (convergent no-op)

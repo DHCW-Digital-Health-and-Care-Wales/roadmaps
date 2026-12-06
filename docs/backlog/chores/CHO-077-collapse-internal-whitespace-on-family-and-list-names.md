@@ -4,7 +4,7 @@
 - **Type**: Chore
 - **Area**: API + Domain
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
-- **Depends on**: [STY-144](../EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (preferred order — reuses the shared internal-whitespace collapsing validator introduced for tag names)
+- **Depends on**: [STY-144](../EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (preferred order — reuses the shared internal-whitespace collapsing validator introduced for tag names; sequenced after the parity editing and copy stories per D1)
 - **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet, ADR-017 §The contract with the editor
 - **Suggested model**: Sonnet — extract/share internal-whitespace collapse across `POST`/`PATCH /families`, editor `checkFamilyInput`, and `EPC-026` delivery notes
 - **Delivered**: _(add on delivery)_
@@ -31,9 +31,10 @@ At commit `1af5178b`:
 **When** the request is validated and processed
 **Then**:
 
-- The wire model trims ECMAScript whitespace at the ends and collapses any run of internal whitespace into a single ASCII space (`"Single Record"`) before applying length checks, `request_hash` computation, conflict checks and SQL writes (matching `STY-144`'s tag-name normaliser)
-- A `POST /families` or `PATCH /families/{familyId}` whose collapsed name matches an existing active or retired family's `lower(btrim(name_en))` is refused with `409 family.name_taken`
-- `PATCH /families/{familyId}` applies the same normalisation to `nameEn.base` and `nameEn.value` (and `name.cy` when non-null on `POST /families`)
+- For `POST /families`, the wire model trims ECMAScript whitespace at the ends and collapses runs of internal horizontal whitespace into a single ASCII space (`"Single   Record"` → `"Single Record"`) on `name.en` (and `name.cy` when non-null) before applying length checks, `request_hash` computation and SQL writes (matching `STY-144`'s normaliser)
+- For `PATCH /families/{familyId}`, the wire model applies the same internal-whitespace collapse to `nameEn.value`, while leaving `nameEn.base` **trimmed only** (`wire.REQUEST_TEXT`, never collapsing internal spaces on `base`) so renaming any pre-existing family whose stored `name_en` contains repeated spaces (e.g. `"Single  Record"` → `"Community Record"` or `"Single Record"`) matches `FamilyChange.conflicts` without a false `409 family.conflict`
+- A `POST /families` or `PATCH /families/{familyId}` whose collapsed new name matches an existing active or retired family's `lower(btrim(name_en))` is refused with `409 family.name_taken`
+- Integration tests explicitly cover renaming a pre-existing family stored with repeated internal spaces (`"Single  Record"` → `"Community Record"` and `"Single  Record"` → `"Single Record"`)
 
 ### S2: Editor `checkFamilyInput` collapses internal whitespace consistently
 
@@ -55,8 +56,9 @@ At commit `1af5178b`:
 ## Decisions
 
 - **D1** (owner, 2026-12-06, grilling R3 Q1): file this chore and sequence it after the parity editing and copy stories rather than bundling unrelated `families` churn into `STY-144`.
+- **D2** (agent, 2026-12-06, Round 1 review): keep `PATCH /families/{familyId}`'s `nameEn.base` trimmed only (uncollapsed) so pre-existing rows containing repeated internal spaces can still be renamed cleanly without false `409 family.conflict`.
 
 ## Out of scope
 
-- Backfilling or rewriting pre-existing database rows or snapshots.
+- Backfilling or rewriting pre-existing database rows or snapshots, or changing `uq_families_tenant_id_name_en_key` (nothing is in production yet; any pre-existing row with repeated spaces stays as stored until renamed).
 - Adding write routes for `categories` or `organisations` (reserved for post-parity `EPC-026` stories).

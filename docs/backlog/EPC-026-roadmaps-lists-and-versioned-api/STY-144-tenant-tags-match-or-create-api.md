@@ -26,7 +26,7 @@ API wire models and route (`routes/tags.py` or `routes/lists.py` mounted in `rou
 **Then**:
 
 - The route declares `tenant_permission(Permission.TAGS_EDIT)` and OpenAPI documents both `200` and `201` responses with `RoadmapTagResponse { id, name: { en, cy } }`
-- `name.en` (and `name.cy` when non-null) is validated for storability (no NUL/surrogates), trimmed of ECMAScript whitespace at its ends, with runs of internal whitespace collapsed to a single ASCII space (`"Clinical  Safety"` → `"Clinical Safety"`, matching `item-tags.ts`), then checked against `1 <= char_length <= 100` (`TAG_NAME_MAX_LENGTH`) and `!~ '[,\r\n]'` — rejecting violations with `422 request.invalid` (never letting a `23514` CHECK violation surface as `500`)
+- `name.en` (and `name.cy` when non-null) is validated for storability (no NUL/surrogates) and checked **first** against forbidden tag separators (`[,\r\n]`, rejecting commas and internal or outer carriage returns / line feeds with `422 request.invalid` **before** whitespace normalisation, so `"Clinical\nSafety"` is refused rather than collapsed), then trimmed of ECMAScript whitespace at its ends with runs of internal horizontal whitespace collapsed to a single ASCII space (`"Clinical  Safety"` → `"Clinical Safety"`, matching `item-tags.ts`), and checked against `1 <= char_length <= 100` (`TAG_NAME_MAX_LENGTH`, never letting a `23514` CHECK violation surface as `500`)
 - Under the `'lists'` change-set lock (`ListsChangeSetRepository.open`), matches existing tenant tags in SQL using `lower(btrim(name_en)) = lower(btrim(:name_en))` (matching `uq_tags_tenant_id_name_en_key` exactly, never Python `casefold()`):
   - **Existing active match** (`retired_at IS NULL`): rolls back without committing a `'lists'` change set or advancing the `'lists'` revision (convergent no-op, matching `STY-132`/`STY-141`), and returns `200 OK` (`Cache-Control: no-store`) with the existing tag's `RoadmapTagResponse` (ignoring the unused client `id`)
   - **Existing retired match** (`retired_at IS NOT NULL`): rolls back without committing a change set and returns `409 tag.retired` (`ErrorCode.TAG_RETIRED`)
@@ -56,7 +56,7 @@ API wire models and route (`routes/tags.py` or `routes/lists.py` mounted in `rou
 
 ## Tests
 
-- Real-PostgreSQL route tests (`apps/api/tests/integration/test_tag_writes.py`): create new tag (`201`, `'lists'` change set + v2 snapshot + summary), match existing active tag across casing and collapsed internal whitespace (`200`, zero change set, revision unchanged), refuse retired match (`409 tag.retired`, zero change set), exact create-replay (`201`, including after rename, and `404` after retirement), key reuse with different payload (`409 request.idempotency_conflict`), same-tenant and cross-tenant `id` collision (`409 request.idempotency_conflict`), `422` on blank / `> 100` code points / comma / `\r` / `\n` / non-UUID7 `id` / invalid `Idempotency-Key`.
+- Real-PostgreSQL route tests (`apps/api/tests/integration/test_tag_writes.py`): create new tag (`201`, `'lists'` change set + v2 snapshot + summary), match existing active tag across casing and collapsed internal horizontal whitespace (`200`, zero change set, revision unchanged), refuse retired match (`409 tag.retired`, zero change set), exact create-replay (`201`, including after rename, and `404` after retirement), key reuse with different payload (`409 request.idempotency_conflict`), same-tenant and cross-tenant `id` collision (`409 request.idempotency_conflict`), `422` on blank / `> 100` code points / comma / internal or trailing `\r` or `\n` (`"Clinical\nSafety"`, `"Clinical\rSafety"`) / non-UUID7 `id` / invalid `Idempotency-Key`.
 - `test_authorisation.py`: `CALL_SPECS`, `WRITE_COUNTS_SQL`, role-by-route matrix (`Admin` & `Product Lead` allowed; `Viewer` `403`), same-origin/person-assertion and cross-tenant 404 zero-write sweeps.
 
 ## Decisions
@@ -75,6 +75,6 @@ API wire models and route (`routes/tags.py` or `routes/lists.py` mounted in `rou
 
 ## Out of scope
 
-- `GET /tags`, renaming tags, or retiring/reinstating tags (post-parity `EPC-026`).
+- `GET /tags`, renaming tags, or retiring/reinstating tags (post-parity `EPC-026`; tags created via `POST /tags` before a refused or abandoned roadmap save remain active in the tenant's tag list until post-parity tag management lands).
 - Collapsing internal whitespace on `families` (`CHO-077`).
 - Wiring `POST /tags` in `ApiRoadmapRepository` (`STY-149`).

@@ -29,7 +29,9 @@
   entity ID; a convergent no-op `PATCH` and family conflict mapping; CHO-076, 2026-12-05:
   the 35 legacy columns bounded, no column exempt, sign-in claims bounded at the callback;
   STY-141, 2026-12-06: the convergent no-op amendment covers `POST /publish` and
-  `POST /unpublish`)
+  `POST /unpublish`; STY-143 to STY-150, 2026-12-06: convergent no-op extends to
+  `POST /tags` active matches and `POST /save` zero-write merges, server-values-only `409`
+  extends to `roadmap.conflict`, and `roadmap.choice_not_listed` unifies `{ fields, items }`)
 
 ## Context
 
@@ -475,6 +477,26 @@ columns _STY-130 and STY-132 amendments_ left exempt; the rest of that amendment
   holding a NUL or an unpaired surrogate) refuses the sign-in as `invalid_sub` or
   `invalid_email`, and such a `name` is treated as no name, so the stored name stays
   (`_verified_identity` in `apps/api/src/roadmaps_api/identity/client.py`).
+
+### STY-143 to STY-150 amendments
+
+From the owner's grilling of `STY-143`–`STY-150` (2026-12-06, rounds 1–3, with Opus;
+`STY-144` D4, `STY-147` D4–D5, `STY-148` D3–D4). Where these bullets extend
+_STY-130 and STY-132 amendments_ above, they hold; the rest stands.
+
+- **Convergent no-ops extend to `POST /tags` and `POST /save`** (`STY-144` D4, `STY-147`
+  D4–D5, `STY-148` D4): matching an existing active tag on `POST /tags` (via SQL
+  `lower(btrim(name_en))` under the `'lists'` lock) and a `POST /save` (or
+  `POST /save-and-publish` on an already-published latest snapshot) whose merge produces
+  zero effective writes roll back without committing an empty change set and answer
+  `200 OK`; a convergent `POST /save` deletes the scratch conditionally by `version` after
+  rollback, so a subsequent retry with the same key is judged afresh and answers
+  `409 scratch.version_conflict`.
+- **Server-values-only `409 roadmap.conflict` and unified `roadmap.choice_not_listed`**
+  (`STY-147` D4): `POST /save` and `POST /save-and-publish` extend `family.conflict`'s
+  no-echo rule to `409 roadmap.conflict` (returning server current values/items only,
+  never submitted `base`/`value`), and both `POST /roadmaps` and `POST /save` share one
+  `409 roadmap.choice_not_listed` `params` shape (`{ fields, items }`).
 
 ## Consequences
 

@@ -65,11 +65,12 @@ read-only role/assignment gating:_
 3. **Publish/unpublish parity (`STY-142`)**: wire state-only `setRoadmapPublished` and
    tenant-scope `useSetRoadmapPublished`.
 4. **Editing, conflict review & copy parity (`STY-149`–`STY-150`, `DEF-046`, `DEF-044`)**:
-   wire `publishRoadmapChanges` (`POST /tags` → `PUT /scratch` → `POST /save` in
-   `republish_if_published` mode, UUIDv7 new-item IDs, scoped publish hook), then wire
-   `setRoadmapPublished` with changes (`save-and-publish`), idempotent single-replay
-   lost-answer settlement, `FakeApi` parity and conflict E2E, followed by one API-mode
-   Google/Sheets copy pass (`DEF-046`, `DEF-044`).
+   wire `publishRoadmapChanges` (`POST /tags` → `PUT /scratch` → `POST /save` with
+   `republishIfPublished: true`, `RoadmapTag.id`, UUIDv7 new-item IDs, single-replay
+   lost-answer helper, unified `not-listed` refusal, scoped publish hook and shared field
+   length bounds), then wire `setRoadmapPublished` with changes (`POST /save-and-publish`),
+   uniform single-replay settlement across `setRoadmapPublished`, `FakeApi` parity and
+   conflict E2E, followed by one API-mode Google/Sheets copy pass (`DEF-046`, `DEF-044`).
 
 _Reserved for later `EPC-027` stories beyond Sheets-mode parity (to be prototyped and
 grilled once parity lands):_
@@ -101,7 +102,7 @@ keeping the Sheets adapter unaffected until
 | [STY-138](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md)         | Editor API-mode roadmap items read, matchRoadmapToLists and item-viewing E2E                             | Infrastructure + E2E                                         | `STY-151`, `STY-137`, `STY-133` | ✅    |
 | [STY-139](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md) | Role- and assignment-aware read-only gating on the roadmap detail page                                   | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-138`                       | ✅    |
 | [STY-142](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md)           | Editor API-mode publish and unpublish state toggle, tenant-scoped hold and E2E                           | Infrastructure + Features/UI + E2E                           | `STY-141`, `STY-139`            | ✅    |
-| [STY-149](STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md)                                                              | Editor API-mode roadmap and item editing wiring, scoped publish hook and happy-path E2E                  | Domain + Infrastructure + Features/UI + E2E                  | `STY-148`, `STY-142`            |       |
+| [STY-149](STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md)                                                              | Editor API-mode roadmap and item editing wiring, scoped publish hook and happy-path E2E                  | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-148`, `STY-142`            |       |
 | [STY-150](STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)                                                | Editor API-mode save-and-publish with edits, idempotent lost-answer replay, FakeApi and conflict E2E     | Infrastructure + Features/UI + E2E                           | `STY-149`                       |       |
 
 ## Sequencing

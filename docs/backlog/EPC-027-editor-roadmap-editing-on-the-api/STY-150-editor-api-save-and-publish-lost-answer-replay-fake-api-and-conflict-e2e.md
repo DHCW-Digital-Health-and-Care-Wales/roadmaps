@@ -41,7 +41,7 @@ Infrastructure (`apps/editor/src/infrastructure/roadmaps-api/api-roadmap-reposit
 **Then**:
 
 - Reuses `STY-149`'s single-replay helper, replaying the exact `POST` **once** with the **exact same `Idempotency-Key`** (replacing `STY-142`'s re-read-only settlement on state-only publish/unpublish so every roadmap write settles uniformly)
-- If the replay returns `200`/`409`/`404`/`403`, handles that response normally; if the replay also fails with `AppError("network")` or `5xx`, returns `{ status: "unconfirmed" }` (opening the `WriteHold` Refresh dialog)
+- If the replay returns `200`/`409 roadmap.conflict`/`404`/`403`, handles that response normally; if a replay of `POST /save-and-publish` answers `409 scratch.version_conflict` (after a convergent full no-op deleted the scratch with no change set), runs one fresh `PUT /scratch` + `POST /save-and-publish` via `STY-149`'s helper; if the replay also fails with `AppError("network")` or `5xx`, returns `{ status: "unconfirmed" }` (opening the `WriteHold` Refresh dialog)
 - Network drops during `POST /tags` or `PUT /scratch` before `POST /save-and-publish` rethrow `AppError("network")` directly (nothing committed to the roadmap)
 
 ### S3: `FakeApi` full parity and shared repository contract suite

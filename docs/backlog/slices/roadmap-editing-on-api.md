@@ -28,25 +28,12 @@
 
 ## Path
 
-Land `roadmap_scratches` with owner-only forced RLS (`ondelete="RESTRICT"`, 1 MiB JSONB
-CHECK) and `PUT /scratch` (unconditional parity upsert carrying tag UUIDs and bilingual
-removal baselines, `STY-143`) alongside `POST /tags` (`200` on SQL `lower(btrim(...))`
-active match / `201` on insert with client UUIDv7 `id`, collapsed internal whitespace and
-`409 tag.retired`, `STY-144`); build and cross-language-test the pure three-way merge
-engine in two halves (`STY-145`, `STY-146`); wire transactional `POST /save` (requiring
-`scratchVersion` with `409 scratch.version_conflict`, server-values-only `409
-roadmap.conflict`, unified `{ fields, items }` `409 roadmap.choice_not_listed`, paired
-`*_cy` clearing when optional English fields clear, returning `RoadmapResponse`,
-`STY-147`) and dedicated `POST /save-and-publish` (`roadmaps:publish`) plus
-`republishIfPublished` on `POST /save` while keeping existing `POST /publish` bodyless
-(`STY-148`); wire `publishRoadmapChanges` with `RoadmapItem.tags` carrying
-`id: string | null`, `scratch.version_conflict` single retry, single-replay lost-answer
-settlement, unified `not-listed` refusal, scoped publish hook, shared code-point length
-bounds and happy-path E2E (`STY-149`), then `setRoadmapPublished` with edits, uniform
-single-replay settlement, `FakeApi` parity and conflict E2E (`STY-150`); close with the
-API-mode copy pass (`DEF-046` + `DEF-044`: source-neutral where neutral, `*Api` variants
-where recovery advice differs) and aligning family/list names onto collapsed internal
-whitespace (`CHO-077`). API stories follow
+Land `roadmap_scratches` + `PUT /scratch` (`STY-143`) and `POST /tags` (`STY-144`); build
+and cross-language-test the pure three-way merge engine in two halves (`STY-145`,
+`STY-146`); wire transactional `POST /save` (`STY-147`) and atomic `POST /save-and-publish`
+plus `republishIfPublished` (`STY-148`); wire editor `publishRoadmapChanges` (`STY-149`)
+and `setRoadmapPublished` with edits (`STY-150`); then close with the API-mode copy pass
+(`DEF-046` + `DEF-044`) and list-name whitespace alignment (`CHO-077`). API stories follow
 [EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and
 [EPC-026's delivery notes](../EPC-026-roadmaps-lists-and-versioned-api/delivery-notes.md);
 editor wiring follows

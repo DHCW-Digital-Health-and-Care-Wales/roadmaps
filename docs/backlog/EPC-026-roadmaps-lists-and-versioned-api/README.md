@@ -4,8 +4,8 @@
   `STY-135`–`STY-137`, `STY-140`–`STY-141` and `CHO-076` done; remaining Sheets-mode
   parity stories (`STY-143`–`STY-148`) and `CHO-077` are `Proposed` (`CHO-074` stays
   `Placeholder`); post-parity capabilities reserved for later stories
-- **Progress**: 12 of 18 terminal; next selectable: `STY-143`, `STY-144` (and `CHO-077`
-  once `STY-144` lands)
+- **Progress**: 12 of 18 terminal; next selectable: `STY-143`, `STY-144` (`CHO-077`
+  sequenced after parity editing and copy stories per `CHO-077` D1)
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -80,8 +80,8 @@ _Sheets-mode parity backend scope agreed with owner (2026-12-05, after consultin
    amendments_) and returning `version` for `POST /save` (`ADR-015` _Editing_),
    `POST /tags` match-or-create (`tags:edit`, `tag.retired`), pure three-way merge engine
    in two halves (`STY-145` fields/sets/removals, `STY-146` orders/moves/new items) with
-   shared cross-language vectors, `POST /save` (`409` conflicts), and atomic
-   `save-and-publish` + lock-checked `republish_if_published`.
+   shared cross-language vectors, `POST /save` (`409` conflicts), and dedicated
+   `POST /save-and-publish` + lock-checked `republishIfPublished` on `POST /save`.
 
 _Reserved for later `EPC-026` stories beyond Sheets-mode parity (to be grilled once parity
 lands):_
@@ -89,8 +89,9 @@ lands):_
 - `GET`/`DELETE /scratch`, live multi-tab scratch refresh UX, `POST /discard`,
   cross-roadmap `batch_ref` "Save all".
 - Deleting a person's scratch when their membership ends (`EPC-025` `STY-111` handoff),
-  their roadmap assignment ends, or the roadmap is retired (`ADR-015` _Editing_, via
-  narrow `SECURITY DEFINER` routines called explicitly by services, `STY-143` D3).
+  their roadmap assignment ends, or the roadmap is retired (`ADR-015` _Editing_, via a
+  dedicated `SECURITY DEFINER` role with a `DELETE`-only RLS policy and `ADR-015`
+  amendment, `STY-143` D3).
 - Co-lead assignment endpoints (`assignments:manage` and assigned-lead rules).
 - Category and organisation write routes, tag rename, and retiring/reinstating all four
   lists (`lists:edit`) and roadmaps (`POST /retire`, `POST /reinstate`, `STY-048`).
@@ -164,7 +165,9 @@ tenant foreign keys land in one pass; `STY-135` precedes `STY-136` (item seeding
 `STY-140` (`publications`, freezing `roadmaps.published`, with `CHO-074` dropping the
 column in a later release). `STY-137` establishes the shared roadmap edit-right check
 reused by `STY-141` (`publish`/`unpublish`), `STY-143` (`PUT /scratch`) and
-`STY-147`/`STY-148` (`save` and `save-and-publish`). Remaining `EPC-026` stories
+`STY-147`/`STY-148` (`save` and `save-and-publish`); `CHO-077` (collapsing internal
+whitespace on `families` and list names, reusing `STY-144`'s normaliser) is sequenced
+after the parity editing and copy stories (`CHO-077` D1). Remaining `EPC-026` stories
 follow [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
 [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) unless explicitly sequenced
 ahead, landing incrementally alongside

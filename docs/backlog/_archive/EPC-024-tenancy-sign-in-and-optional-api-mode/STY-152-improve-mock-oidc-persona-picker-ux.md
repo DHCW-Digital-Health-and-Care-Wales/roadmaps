@@ -7,6 +7,7 @@
 - **Depends on**: STY-106 (hard, must be on the default branch), STY-124 (hard, must be on the default branch)
 - **Binding ADRs**: ADR-018, ADR-020
 - **Suggested model**: Sonnet — bounded HTML/CSS rendering, CSP hash pinning and test updates
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/460
 
 ## Summary
 

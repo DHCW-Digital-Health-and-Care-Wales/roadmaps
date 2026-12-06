@@ -80,19 +80,22 @@ VIEWER = SHIPPED_ROLES[ShippedRoleKey.VIEWER]
 
 
 @pytest.mark.parametrize(
-    ("permissions", "person", "may_edit", "assignment_reads"),
+    ("permissions", "person", "may_edit", "may_edit_other", "assignment_reads"),
     [
-        (ADMIN, "unassigned", True, 0),
-        (LEAD, "assigned", True, 1),
-        (LEAD, "unassigned", False, 1),
-        (LEAD, "ended", False, 1),
-        (LEAD, "elsewhere", False, 1),
-        (frozenset({Permission.ROADMAPS_EDIT}), "assigned", True, 1),
-        # Still assigned, in a role with no edit right: the assignment counts for nothing.
-        (VIEWER, "assigned", False, 0),
+        (ADMIN, "unassigned", True, True, 0),
+        (LEAD, "assigned", True, False, 1),
+        (LEAD, "unassigned", False, False, 1),
+        (LEAD, "ended", False, False, 1),
+        (LEAD, "elsewhere", False, True, 1),
+        # The edit right alone is enough: neither creating nor publishing is asked for.
+        (frozenset({Permission.ROADMAPS_EDIT}), "assigned", True, False, 1),
+        # Still assigned, in a role with no edit right: the assignment counts for nothing,
+        # whatever else the role holds.
+        (VIEWER, "assigned", False, False, 0),
         (
             frozenset({Permission.ROADMAPS_CREATE, Permission.ROADMAPS_PUBLISH}),
             "assigned",
+            False,
             False,
             0,
         ),
@@ -108,13 +111,14 @@ VIEWER = SHIPPED_ROLES[ShippedRoleKey.VIEWER]
         "create and publish, assigned",
     ],
 )
-def test_the_caller_may_edit_by_role_and_active_assignment_alike_one_by_one_or_listed(  # noqa: PLR0913, PLR0917
+def test_both_helpers_agree_by_role_and_assignment(  # noqa: PLR0913, PLR0917
     engine: Engine,
     sessions: sessionmaker[Session],
     rights_env: RightsFixture,
     permissions: frozenset[Permission],
     person: str,
     may_edit: bool,  # noqa: FBT001 - parametrised
+    may_edit_other: bool,  # noqa: FBT001 - parametrised
     assignment_reads: int,
 ) -> None:
     tenant = _as(sessions, rights_env, person, permissions)
@@ -127,7 +131,4 @@ def test_the_caller_may_edit_by_role_and_active_assignment_alike_one_by_one_or_l
 
     assert (one, listed.covers(rights_env.roadmap)) == (may_edit, may_edit)
     assert (one_reads, listed_reads) == (assignment_reads, assignment_reads)
-    # The list holds the caller's other assignments, and nothing for a role without the right.
-    assert listed.covers(rights_env.other_roadmap) == (
-        permissions == ADMIN or (person == "elsewhere" and permissions == LEAD)
-    )
+    assert listed.covers(rights_env.other_roadmap) == may_edit_other

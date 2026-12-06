@@ -162,7 +162,7 @@ describe("A roadmap's page to a member who may not change it (STY-139)", () => {
       expect(under(empty)?.tagName).toBe("P")
     }
     expect(
-      within(under("Now") ?? document.body).getAllByRole("listitem"),
+      main().getByRole("list", { name: "Now" }).querySelectorAll(":scope > li"),
     ).toHaveLength(1)
     expect(main().queryByText("No items", { selector: "li *" })).toBeNull()
   })

@@ -7,7 +7,7 @@
 - **Depends on**: [STY-153](STY-153-put-roadmap-scratch-upsert-api.md) (preferred order, Done)
 - **Binding ADRs**: ADR-012, ADR-015 §Editing, §CHO-005 amendments, §EPC-026 amendments
 - **Suggested model**: Opus — pure domain three-way merge logic with shared cross-language conflict vectors matching `ADR-012` at 100% branch coverage
-- **Delivered**: _(add on delivery)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/478
 
 ## Summary
 

@@ -8,6 +8,7 @@
 - **Depends on**: [STY-136](STY-136-deterministic-roadmap-item-seed-factories-and-seeded-items.md) (hard, Done), [STY-131](STY-131-tenant-organisations-read-api.md) (preferred order, Done)
 - **Binding ADRs**: ADR-011, ADR-014, ADR-015 §Model the domain, not the spreadsheet, §Identity of rows, §STY-135 to STY-138 amendments; ADR-017 §Layering, §The contract with the editor; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Sonnet — read-only items endpoint, shared edit-right helper, `RoadmapResponse` capability hints, OpenAPI regeneration and authorisation/cross-tenant proofs
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/457
 
 ## Summary
 

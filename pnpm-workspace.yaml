@@ -51,11 +51,22 @@ overrides:
   # @lhci/cli's proxy-agent, takes basic-ftp 5; get-uri 8.0.2 takes the fix. Lighthouse
   # never fetches an ftp: address. Drop when @lhci/cli's tree takes get-uri 8.0.2 or later.
   "get-uri>basic-ftp": ^6.2.4
+  # glob below 14.0.6 bypasses absolute ignore patterns when root/cwd contains braces
+  # (GHSA-c6wh-w8c3-cv3g). @lhci/cli 0.16.1 pins chrome-launcher ^0.13.4, which pulls in
+  # rimraf 3 -> glob 7.2.3. chrome-launcher 0.15.2 keeps the CommonJS API and drops
+  # rimraf/glob in favour of Node's built-in fs. Drop when @lhci/cli takes chrome-launcher
+  # 0.15 or later.
+  "@lhci/cli>chrome-launcher": ^0.15.2
   # js-yaml below 4.3.2 has denials of service through crafted YAML
   # (GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj, GHSA-2883-xcg3-v3hh). The parser under
   # @hey-api/openapi-ts pins 4.2.0, and reads only the committed apps/api/openapi.json.
   # Drop when @hey-api/openapi-ts's tree takes js-yaml 4.3.2 or later.
   "@hey-api/json-schema-ref-parser>js-yaml": ^4.3.2
+  # cross-spawn below 7.1.2 has Windows argument/command injection advisories
+  # (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f). @hey-api/shared 0.5.0,
+  # under @hey-api/openapi-ts, pins 7.0.6 exact. Drop when @hey-api/openapi-ts's tree takes
+  # cross-spawn 7.1.2 or later.
+  "@hey-api/shared>cross-spawn": ^7.1.2
 
 # A version published less than a week ago is neither resolved nor installed from the
 # lockfile, CI's frozen install included, as Dependabot's cooldown holds back its

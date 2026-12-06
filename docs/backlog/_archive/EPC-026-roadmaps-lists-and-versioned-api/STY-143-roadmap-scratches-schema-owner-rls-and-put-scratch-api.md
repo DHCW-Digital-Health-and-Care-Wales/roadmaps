@@ -7,7 +7,7 @@
 - **Depends on**: [STY-135](STY-135-roadmap-items-item-tags-and-item-organisations-schema-triggers-and-snapshot-v2.md) (hard, Done)
 - **Binding ADRs**: ADR-015 §Editing, §Tenancy, §EPC-026 amendments
 - **Suggested model**: Opus — Alembic migration with JSONB bounds, owner-only forced RLS, repository upsert and real-PostgreSQL isolation proofs
-- **Delivered**: _(add on delivery)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/474
 
 ## Summary
 

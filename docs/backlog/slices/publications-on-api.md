@@ -31,7 +31,8 @@ slice delivers: land the soft-ended `publications` schema (with
 native snapshot-ownership composite FK and zero `DELETE` for `roadmaps_app`),
 kind-separated `'publish'`/`'unpublish'` change-set routines and sign-off invariants,
 person-attributed seeded publications, and read switch while freezing `roadmaps.published`
-via `deferred(..., raiseload=True)` (`STY-140`, Done, with no live-data backfill); add bodyless `POST /publish` and `POST /unpublish` routes with convergent no-ops
+via `deferred(..., raiseload=True)` (`STY-140`, Done, with no live-data backfill); add
+bodyless `POST /publish` and `POST /unpublish` routes with convergent no-ops
 and uniform `404` for missing/retired roadmaps (`STY-141`); then wire state-only
 `setRoadmapPublished` with single-re-read lost-answer settlement, tenant-scope
 `useSetRoadmapPublished`/`usePublishedState` via start-bound scope variables, extend

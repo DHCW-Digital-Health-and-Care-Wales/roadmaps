@@ -98,7 +98,7 @@ test("a Product Lead reads a roadmap's items in Cards and Compact, its links jum
   await expect(fieldOf(booking, "Description")).toHaveText(
     "See and book the appointments your practice offers online.",
   )
-  // Tags by English name, as the API lists them; organisations sorted, All Wales first.
+  // Tags by English name, as the API lists them; organisations by short name.
   await expect(fieldOf(booking, "Tags")).toHaveText(
     "Accessibility, Data sharing, Welsh language",
   )

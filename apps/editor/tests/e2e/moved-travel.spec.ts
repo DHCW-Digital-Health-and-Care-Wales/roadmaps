@@ -7,6 +7,7 @@ import {
   publishOnce,
 } from "./fixtures/dialogs"
 import { withTabItems } from "./fixtures/fake-sheets"
+import { itemOf } from "./fixtures/item-locators"
 import { tokenColour } from "./fixtures/look"
 import {
   chooseCompact,
@@ -16,7 +17,6 @@ import {
   moveButton,
   openProductA,
 } from "./fixtures/moved-items"
-import { itemOf } from "./fixtures/item-locators"
 import { expect, test } from "./fixtures/test"
 
 /**

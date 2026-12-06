@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test"
 
 import { addItem, confirmRemoval, openEditItemDialog } from "./fixtures/dialogs"
 import { withTabItems } from "./fixtures/fake-sheets"
+import { itemOf } from "./fixtures/item-locators"
 import { boxesOf, boxOf, centre, levelWithOrUnder } from "./fixtures/layout"
 import { openWithItems, withItems, words } from "./fixtures/long-fields"
 import {
@@ -11,7 +12,6 @@ import {
   moveButton,
   openProductA,
 } from "./fixtures/moved-items"
-import { itemOf } from "./fixtures/item-locators"
 import { connect, expect, test } from "./fixtures/test"
 
 /**

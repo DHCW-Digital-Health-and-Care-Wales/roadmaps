@@ -1,5 +1,5 @@
-import { boxesOf, centre } from "./fixtures/layout"
 import { itemOf } from "./fixtures/item-locators"
+import { boxesOf, centre } from "./fixtures/layout"
 import { openProductA } from "./fixtures/moved-items"
 import { expect, test } from "./fixtures/test"
 

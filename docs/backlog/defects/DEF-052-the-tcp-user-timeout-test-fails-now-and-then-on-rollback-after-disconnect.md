@@ -68,6 +68,11 @@ Traceback excerpt (worker `[gw0]`, `1 failed, 1179 passed in 37.32s`):
   `pnpm api:test tests/test_database_waits.py` alone then failed the same case too (1 of
   11), the first failure seen outside a full run; the full suite then passed (1636 of
   1636, coverage 100%).
+- **2026-12-06 (STY-146, local full gate)**: `pnpm api:test` on `73a54bd7` (base
+  `7676d7e4`, the pure merge module, a pure placements module and their tests, touching no
+  connection or wait code), host load about 1–3 on 8 cores. Failed 1 of 1659 with the
+  same `ROLLBACK` traceback; `pnpm api:test tests/test_database_waits.py` then passed
+  alone (11 of 11), and the full suite then passed (1659 of 1659, coverage 100%).
 
 ## Cause
 

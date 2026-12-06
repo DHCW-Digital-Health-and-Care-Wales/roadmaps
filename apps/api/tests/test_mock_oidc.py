@@ -17,7 +17,7 @@ from roadmaps_api.identity.providers import (
 )
 from roadmaps_api.settings import CLOUD_RUN_MARKERS, ENV, SettingsError
 from tests.support import DEV_EDITOR_ORIGIN, DEV_OIDC_ENVIRON
-from tools.mock_oidc.app import HOSTED_PICKER_CSP, create_mock_oidc_app
+from tools.mock_oidc.app import create_mock_oidc_app
 from tools.mock_oidc.picker import CANCEL_PERSONA_KEY, group_personas, render_picker_html
 from tools.mock_oidc.server import hosted_editor_origin, validate_mock_environment
 from tools.seed.personas import (
@@ -128,7 +128,7 @@ def test_mock_oidc_serves_discovery_jwks_picker_and_single_use_pkce_code() -> No
         # Cancel flow returns error=access_denied.
         cancelled = client.post(
             "/authorize",
-            data={**auth_params, "persona": "__cancel__"},
+            data={**auth_params, "persona": CANCEL_PERSONA_KEY},
             follow_redirects=False,
         )
         assert cancelled.status_code == 302
@@ -231,15 +231,13 @@ def test_mock_oidc_fault_presets_and_server_entrypoint(
 
 
 DEV_CALLBACK = f"{DEV_EDITOR_ORIGIN}/api/v1/auth/callback/local_mock"
-HOSTED_HEADERS = {
+HOSTED_COMMON_HEADERS = {
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
-    "content-security-policy": "default-src 'none'; form-action 'self'; frame-ancestors 'none'",
 }
-HOSTED_PICKER_HEADERS = {
-    "cache-control": "no-store",
-    "x-content-type-options": "nosniff",
-    "content-security-policy": HOSTED_PICKER_CSP,
+HOSTED_HEADERS = {
+    **HOSTED_COMMON_HEADERS,
+    "content-security-policy": "default-src 'none'; form-action 'self'; frame-ancestors 'none'",
 }
 
 
@@ -276,7 +274,7 @@ def test_hosted_mock_puts_its_sign_in_page_on_the_editor_s_origin() -> None:
     assert picker.status_code == 200
     assert '<form method="post" action="/__dev-oidc/authorize">' in picker.text
     assert health.status_code == 200
-    assert HOSTED_PICKER_HEADERS.items() <= picker.headers.items()
+    assert HOSTED_COMMON_HEADERS.items() <= picker.headers.items()
     assert HOSTED_HEADERS.items() <= health.headers.items()
     # The hosted picker's CSP hash matches the exact inline <style> block, with no unsafe-inline.
     style_match = re.search(r"<style>(.*?)</style>", picker.text, re.DOTALL)
@@ -318,7 +316,9 @@ def test_hosted_mock_redirects_only_to_the_editor_s_callback(redirect_uri: str) 
             follow_redirects=False,
         )
         cancelled = client.post(
-            "/authorize", data={**params, "persona": "__cancel__"}, follow_redirects=False
+            "/authorize",
+            data={**params, "persona": CANCEL_PERSONA_KEY},
+            follow_redirects=False,
         )
 
     for response in (shown, chosen, cancelled):
@@ -414,7 +414,7 @@ def test_group_personas_groups_by_tenant_with_edge_cases_last() -> None:
     assert [p.key for p in groups[3].personas] == ["uninvited_person"]
 
 
-def test_render_picker_html_escapes_inputs_and_renders_each_persona_once() -> None:
+def test_render_picker_html_escapes_inputs_and_renders_grouped_personas_once() -> None:
     all_personas = (*NAMED_PERSONAS, UNINVITED_PERSONA)
     rendered = render_picker_html(
         {"state": 'st-"<script>alert(1)</script>'},
@@ -423,9 +423,14 @@ def test_render_picker_html_escapes_inputs_and_renders_each_persona_once() -> No
     assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in rendered
     assert "<script>alert(1)</script>" not in rendered
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in rendered
-    for persona in all_personas:
-        assert rendered.count(f'value="{persona.key}"') == 1
-    assert rendered.count(f'value="{CANCEL_PERSONA_KEY}"') == 1
+    assert "Digital Health and Care Wales" in rendered
+    assert "Multiple tenants" in rendered
+    expected_values = [
+        persona.key
+        for group in group_personas(TENANT_SPECS, all_personas)
+        for persona in group.personas
+    ] + [CANCEL_PERSONA_KEY]
+    assert re.findall(r'name="persona" value="([^"]+)"', rendered) == expected_values
 
 
 def test_group_personas_omits_empty_groups() -> None:

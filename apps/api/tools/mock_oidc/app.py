@@ -58,15 +58,12 @@ def _hosted_csp(*, style_src: str | None = None) -> str:
 HOSTED_CSP: Final = _hosted_csp()
 HOSTED_PICKER_CSP: Final = _hosted_csp(style_src=PICKER_STYLE_SRC)
 
-# Every hosted response's: nothing cached, sniffed, framed or posted elsewhere; the picker
-# alone adds its hashed inline stylesheet (`HOSTED_PICKER_CSP`).
+# Forced on every hosted response: nothing cached or sniffed. The CSP defaults to
+# `HOSTED_CSP` (nothing loaded, framed or posted elsewhere) unless a route sets its own,
+# as the picker does with `HOSTED_PICKER_CSP`.
 HOSTED_COMMON_HEADERS: dict[str, str] = {
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
-}
-HOSTED_HEADERS: dict[str, str] = {
-    **HOSTED_COMMON_HEADERS,
-    "Content-Security-Policy": HOSTED_CSP,
 }
 
 

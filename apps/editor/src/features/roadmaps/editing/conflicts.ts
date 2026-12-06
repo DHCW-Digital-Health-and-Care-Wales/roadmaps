@@ -11,6 +11,7 @@ import {
   changedFields,
   findEditedItem,
 } from "@/domain/roadmap/find-edited-item"
+import { detailsValue } from "@/domain/roadmap/item-details"
 import {
   removalOf,
   removeAnyway,
@@ -252,9 +253,10 @@ export function removalFieldNotes(
 }
 
 /**
- * An item's Welsh for `field`, as one text, `""` for none: tags comma separated and
- * details by line, each entry in its place, a blank one as a dash, so Welsh that moved
- * between entries reads as the change it is.
+ * An item's Welsh for `field`, as one text, `""` for none: tags comma separated, each in
+ * its place, a blank one as a dash, so Welsh that moved between tags reads as the change
+ * it is; details as one value (`detailsValue`), or the Welsh they leave out as written
+ * (STY-151 S1).
  */
 function welshOf(item: RoadmapItem, field: EditableItemField): string {
   switch (field) {
@@ -262,29 +264,25 @@ function welshOf(item: RoadmapItem, field: EditableItemField): string {
     case "organisationIds":
       return ""
     case "tags":
-      return entriesOf(
-        item.tags.map(({ cy }) => cy),
-        ", ",
-      )
+      return welshTags(item.tags.map(({ cy }) => cy))
     case "details":
-      return entriesOf(
-        item.details.map(({ text }) => text.cy),
-        "\n",
-      )
+      return item.details.cy.length > 0
+        ? detailsValue(item.details.cy)
+        : (item.writtenWelshDetails ?? "")
     default:
       return item[field]?.cy ?? ""
   }
 }
 
-/** Welsh entries in their places, a blank one as a dash; `""` when all are blank. */
-function entriesOf(welsh: readonly string[], separator: string): string {
+/** Welsh tags in their places, a blank one as a dash; `""` when all are blank. */
+function welshTags(welsh: readonly string[]): string {
   return welsh.every((each) => each === "")
     ? ""
-    : welsh.map((each) => each || BLANK_ENTRY).join(separator)
+    : welsh.map((each) => each || BLANK_TAG).join(", ")
 }
 
-/** A blank entry among Welsh tags or details, as the review shows it. */
-const BLANK_ENTRY = "—"
+/** A blank tag among Welsh tags, as the review shows it. */
+const BLANK_TAG = "—"
 
 /** `changes` with `conflict`'s field updated by `update`; `undefined` drops it. */
 function withConflictField(

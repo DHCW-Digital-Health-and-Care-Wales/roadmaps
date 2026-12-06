@@ -5,7 +5,7 @@
   per-language nested details, alphabetical tags and NHS Wales organisations), with Viewers
   and unassigned Product Leads seeing a clean read-only page.
 - **Status**: Active — grilled with owner (2026-12-05, rounds 1–2, with Opus); epic-order
-  bypass accepted; `STY-135`–`STY-137` done; `STY-138`–`STY-139` and `STY-151` are `Proposed`
+  bypass accepted; `STY-135`–`STY-137` and `STY-151` done; `STY-138`–`STY-139` are `Proposed`
 - **Spans**: [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Binding ADRs**:
@@ -54,7 +54,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-135](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-135-roadmap-items-item-tags-and-item-organisations-schema-triggers-and-snapshot-v2.md) | `roadmap_items` (no `public_id`), `item_tags` and `item_organisations` schema, RLS, dedicated item triggers and snapshot v2      |
 | 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-136](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-136-deterministic-roadmap-item-seed-factories-and-seeded-items.md)                     | Item seed factories, ~15 compact bilingual seeded items across `dhcw`/`cwm-aur` and determinism proofs                           |
 | 3    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)  | [STY-137](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md)                  | `GET /roadmaps/{roadmapId}/items` (`{ revision, items }`, alphabetical tags), shared edit-right check and `canEdit`/`canPublish` |
-| 4    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-151](../EPC-027-editor-roadmap-editing-on-the-api/STY-151-independent-per-language-roadmap-item-details-outlines.md)                                 | Refactor `RoadmapItem.details` to `LocalisedDetails` (`{ en, cy }`), whole-outline fallback and Sheets parser/conflict updates   |
+| 4    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-151](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-151-independent-per-language-roadmap-item-details-outlines.md)                        | Refactor `RoadmapItem.details` to `LocalisedDetails` (`{ en, cy }`), whole-outline fallback and Sheets parser/conflict updates   |
 | 5    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-138](../EPC-027-editor-roadmap-editing-on-the-api/STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md)                              | Wire `listRoadmapItems` (slug->UUID map, `revision` cache), `matchRoadmapToLists`, `FakeApi` and full-stack item-viewing E2E     |
 | 6    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) | [STY-139](../EPC-027-editor-roadmap-editing-on-the-api/STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md)                      | Required `canEdit`/`canPublish` on `Roadmap`, clean read-only `RoadmapDetailPage` states (zero interim flags) and multi-role E2E |
 

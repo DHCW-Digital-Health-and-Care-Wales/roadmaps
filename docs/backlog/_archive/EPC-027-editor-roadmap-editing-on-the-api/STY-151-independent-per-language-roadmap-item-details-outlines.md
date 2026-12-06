@@ -1,9 +1,11 @@
 # STY-151: Independent per-language roadmap item details outlines
 
-- **Status**: Proposed — split from `STY-138` (`S1`) by the owner (2026-12-05); ready immediately
+- **Status**: Done — `RoadmapItem.details` is `LocalisedDetails` (`{ en, cy }`) with
+  whole-outline fallback; the Sheets adapter keeps partly translated Welsh as written in
+  `writtenWelshDetails` for removal conflicts
 - **Type**: Refactor
 - **Area**: Domain + Infrastructure + Features/UI + E2E
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Depends on**: none
 - **Binding ADRs**: ADR-002, ADR-008, ADR-011, ADR-012 §STY-070 amendments, ADR-015 §Model the domain, not the spreadsheet, §STY-135 to STY-138 amendments
 - **Suggested model**: Sonnet — domain, editing/conflict, Sheets parser and test-suite refactor to `LocalisedDetails` (`{ en, cy }`); design decisions already settled
@@ -18,7 +20,7 @@ Domain `RoadmapItem.details` model and helpers (`domain/roadmap/`), editor UI, p
 
 ## Acceptance criteria
 
-### S1: `RoadmapItem.details` models independent per-language outlines with whole-outline fallback (`STY-138` S1, D2; R2 Q2a)
+### S1: ✅ `RoadmapItem.details` models independent per-language outlines with whole-outline fallback (`STY-138` S1, D2; R2 Q2a)
 
 **Given** an item with English and optional Welsh details in either Sheets mode or API mode
 **When** the domain, UI (`ItemFields`, `DetailList`, `ItemForm`) and edit helpers read or update `item.details`
@@ -33,7 +35,7 @@ Domain `RoadmapItem.details` model and helpers (`domain/roadmap/`), editor UI, p
 - In temporary Sheets mode, `roadmap-tab-parser.ts` still pairs `Details (cy)` with `Details` first (because Sheets Welsh cells inherit dashes from English) and populates `details.cy` only when every English line has a Welsh translation; partly translated Sheets rows (using `-` on a line to borrow English) leave `details.cy` empty so the whole outline falls back cleanly to English. To preserve `ADR-012` `STY-070` removal-conflict detection on partly translated Sheets rows, the Sheets parser preserves the partial Welsh details content for comparison independently of display fallback (e.g. a Sheets-only comparison field alongside `hasWelshDetails`, analogous to `writtenHorizon`/`unknownOrganisationCodes`, always `null` in API mode) so `changedFields` and `welshOf` still detect and surface Welsh edits on partly translated rows rather than allowing silent deletion. Whole-outline fallback on partly translated rows is an intentional Sheets-mode Welsh display change (until `EPC-028` moves `apps/public-site/` to the same model, partly translated Sheets items show whole-outline English in the editor's Welsh view while the public site keeps per-line pairing)
 - The Sheets-only Welsh edit locks (`hasWelshTags`, `hasWelshDetails` — or clearly renamed Sheets-lock flags so nobody ties them to `details.cy.length > 0`) stay governed by the Sheets parser in Sheets mode so `ApiRoadmapRepository` can set them `false` in `STY-138` (`STY-138` D1)
 
-### S2: Sheets-mode unit, component, contract and Playwright E2E regression
+### S2: ✅ Sheets-mode unit, component, contract and Playwright E2E regression
 
 **Given** the editor running in Sheets mode after the `LocalisedDetails` refactor
 **When** unit, component, repository-contract and Sheets Playwright E2E suites run
@@ -60,7 +62,67 @@ Domain `RoadmapItem.details` model and helpers (`domain/roadmap/`), editor UI, p
 
 ## Out of scope
 
-- Wiring `ApiRoadmapRepository.listRoadmapItems`, `matchRoadmapToLists`, `FakeApi` items route and API-mode viewing E2E ([STY-138](STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md)).
-- Role- and assignment-aware read-only gating on `RoadmapDetailPage` ([STY-139](STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md)).
-- Switching `apps/public-site/` to the same `{ en, cy }` per-language details model ([EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)).
-- Settling clearing all English details on a bilingual item with existing `details_cy` ([STY-149](STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md)).
+- Wiring `ApiRoadmapRepository.listRoadmapItems`, `matchRoadmapToLists`, `FakeApi` items route and API-mode viewing E2E ([STY-138](../../EPC-027-editor-roadmap-editing-on-the-api/STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md)).
+- Role- and assignment-aware read-only gating on `RoadmapDetailPage` ([STY-139](../../EPC-027-editor-roadmap-editing-on-the-api/STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md)).
+- Switching `apps/public-site/` to the same `{ en, cy }` per-language details model ([EPC-028](../../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)).
+- Settling clearing all English details on a bilingual item with existing `details_cy` ([STY-149](../../EPC-027-editor-roadmap-editing-on-the-api/STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md)).
+
+## Delivery
+
+### Departures
+
+- **The Sheets comparison field** (agent, S1): `RoadmapItem.writtenWelshDetails: string | null`
+  holds the `Details (cy)` cell as written whenever it holds Welsh that `details.cy` leaves
+  out: Welsh that borrows a line's English with `-` or leaves one blank, a line count that
+  differs (`welsh-count-mismatch`) and Welsh with no English (`welsh-without-english`), so a
+  co-lead's change to any of them is a removal conflict, where before only partly
+  translated rows' paired lines were compared. It is `null` when `details.cy` holds the
+  Welsh, and from any data source that keeps the outlines apart. Welsh on a line whose
+  English is blank is still dropped, as before.
+- **The review's Welsh note for details** (agent, S1): `welshOf(item, "details")` gives the
+  Welsh outline as one `detailsValue` (a hyphen per level) or `writtenWelshDetails` as
+  written, so a removal's note shows partly translated Welsh as the cell holds it (`-` for
+  a borrowed line) rather than the em dash the paired form used; Welsh tags keep theirs.
+- **`hasWelshDetails` kept its name** (agent, S1): its comment now says the data source
+  sets it and never `details.cy`'s length, rather than renaming it, so `STY-138` sets it
+  `false` in `ApiRoadmapRepository`.
+- **`englishDetails` removed** (agent): `pending-changes.ts`, `in-memory-roadmap-repository.ts`
+  and `findEditedItem` build `{ en: detailsOf(value), cy }` themselves, keeping the item's
+  (or the loaded item's) Welsh outline. `DetailLine` (`domain/roadmap/item-details.ts`) is
+  now the one line type of both outlines; `RoadmapItemDetail` is gone.
+- **ADR-011 amended** (agent): a _STY-151 amendment_ records the item model change the
+  owner decided in ADR-015's _STY-135 to STY-138 amendments_.
+- **No screenshots** (agent, S2): the example spreadsheet's only Welsh details
+  (`fixtures/sheets/ProductA.csv`, _Example card with every column_) translate every
+  line, and no E2E spec or fixture writes a partly translated `Details (cy)`, so no live
+  Sheets view changes; the whole-outline fallback is held by component tests instead.
+- **Test order** (agent): the S1 domain, editing and parser behaviours were test-first:
+  44 new or updated tests (`localise-details.test.ts`, `roadmap-tab-parser.test.ts`,
+  `item-removal.test.ts`, `pending-changes.test.ts`, `conflicts.test.ts`) ran red before
+  the refactor.
+
+### Contract for dependents
+
+- `RoadmapItem.details: LocalisedDetails` (`domain/roadmap/roadmap-item.ts`), `{ en, cy }`
+  of `DetailLine` (`{ text, level }`, `domain/roadmap/item-details.ts`), each `[]` when
+  absent; `details.cy` may differ from `details.en` in length and nesting. `STY-138` maps
+  `details_en` and `details_cy` through `detailsOf()` into the two outlines.
+- `RoadmapItem.writtenWelshDetails: string | null`: Sheets-only; `ApiRoadmapRepository`
+  sets `null`, with `hasWelshDetails` and `hasWelshTags` `false` (`STY-138` D1).
+- `localiseDetails(details, language)` (`features/roadmaps/localise-details.ts`) shows
+  `details.cy` whole in Welsh, or `details.en` whole marked `lang="en"`.
+- A pending details value replaces `details.en` alone and keeps `details.cy`
+  (`applyItemChanges`, the in-memory repository's write, and `findEditedItem`'s
+  comparison with the loaded Welsh outline); clearing English details on an item with
+  Welsh ones stays for `STY-149`.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                   |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `localise-details.test.ts` (English, Welsh outline of its own length and nesting, whole English fallback marked `en`, none); `roadmap-detail-page-items.test.tsx` (_shows Welsh where an item has it_: a Welsh outline a line shorter than the English shown whole); `item-fields.tsx` and `item-form.tsx` read `details.en`                                              |
+| S1       | `pending-changes.test.ts` (_keeps the item's Welsh details, as they were, when its English ones change_; _an item without an ID holding Welsh details, found by the Welsh it shows too_: same Welsh list with other hyphens found, a moved Welsh line or changed partly translated Welsh not found); `item-details.test.ts` (`itemValue` gives the English outline alone) |
+| S1       | `item-removal.test.ts` (_planRemovals of an item a co-lead changed only the Welsh details of_: a whole Welsh outline changed in text or nesting, and partly translated Welsh, each a removal conflict on `details`; unchanged, found); `conflicts.test.ts` (Welsh note: the outline as `detailsValue`, partly translated Welsh as written, `""` once removed)             |
+| S1       | `roadmap-tab-parser.test.ts` (table: Welsh that translates every line is the Welsh outline; borrowing with `-`, a blank line, another count or no English leaves it empty and keeps the cell as written; blank is neither; `-5 gradd` keeps its dash; the partly translated row falls back whole); `hasWelshDetails` table unchanged                                      |
+| S1, S2   | `describeRoadmapRepositoryContract` on both adapters (_says an item has Welsh details even when none pairs with the English, keeping them as written_, round-tripping `writtenWelshDetails` through the Sheets rows)                                                                                                                                                      |
+| S2       | full gate on the branch head before review: `pnpm editor:test` 182 files, 3775 tests; `pnpm editor:test:e2e` 455 passed; `pnpm editor:test:e2e:api` 22 passed; `pnpm editor:test:e2e:full-stack` 8 passed, 1 skipped                                                                                                                                                      |

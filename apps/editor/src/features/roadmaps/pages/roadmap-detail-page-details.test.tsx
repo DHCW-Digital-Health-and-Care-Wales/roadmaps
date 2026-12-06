@@ -32,8 +32,10 @@ import {
 const roadmaps = [createTestRoadmap("producta", "Product A roadmap")]
 
 type Pair = [text: string, level: number]
-const detailed = (...lines: Pair[]) =>
-  lines.map(([en, level]) => ({ text: { en, cy: "" }, level }))
+const detailed = (...lines: Pair[]) => ({
+  en: lines.map(([text, level]) => ({ text, level })),
+  cy: [],
+})
 
 const FOLLOW_UP = "Follow-up appointments in three specialties"
 const IN_PERSON = "First appointments stay in person"
@@ -188,8 +190,8 @@ const storedDetails = async (
   repository: InMemoryRoadmapRepository,
   index = 0,
 ) =>
-  (await repository.listRoadmapItems("producta"))[index]?.details.map(
-    ({ text, level }): Pair => [text.en, level],
+  (await repository.listRoadmapItems("producta"))[index]?.details.en.map(
+    ({ text, level }): Pair => [text, level],
   )
 
 describe("Editing an item's details (STY-039)", () => {
@@ -1017,10 +1019,16 @@ describe("An item with Welsh details (STY-039 S18, S19)", () => {
   const welshItems = [
     createTestRoadmapItem("Paired", {
       id: "item-1",
-      details: [
-        { text: { en: "Follow-up", cy: "Dilynol" }, level: 0 },
-        { text: { en: "Dermatology", cy: "Dermatoleg" }, level: 1 },
-      ],
+      details: {
+        en: [
+          { text: "Follow-up", level: 0 },
+          { text: "Dermatology", level: 1 },
+        ],
+        cy: [
+          { text: "Dilynol", level: 0 },
+          { text: "Dermatoleg", level: 1 },
+        ],
+      },
       hasWelshDetails: true,
     }),
     createTestRoadmapItem("Unpaired", {
@@ -1091,7 +1099,10 @@ describe("An item with Welsh details (STY-039 S18, S19)", () => {
     repository.coLead((_list, itemsOf) => {
       const item = itemsOf("producta")[2]
       if (!item) return
-      item.details = [{ text: { en: "Follow-up", cy: "Dilynol" }, level: 0 }]
+      item.details = {
+        en: [{ text: "Follow-up", level: 0 }],
+        cy: [{ text: "Dilynol", level: 0 }],
+      }
       item.hasWelshDetails = true
     })
 
@@ -1114,7 +1125,10 @@ describe("An item with Welsh details (STY-039 S18, S19)", () => {
       repository.coLead((_list, itemsOf) => {
         const item = itemsOf("producta")[2]
         if (!item) return
-        item.details = [{ text: { en: "Follow-up", cy }, level: 0 }]
+        item.details = {
+          en: [{ text: "Follow-up", level: 0 }],
+          cy: cy === "" ? [] : [{ text: cy, level: 0 }],
+        }
         item.hasWelshDetails = cy !== ""
       })
     }
@@ -1160,7 +1174,10 @@ describe("An item with Welsh details (STY-039 S18, S19)", () => {
     await caretIn(user, field, "Follow-up")
     await user.keyboard("{Enter}Diabetes")
     await confirmItemEdit(user)
-    const theirs = [{ text: { en: "Follow-up", cy: "Dilynol" }, level: 0 }]
+    const theirs = {
+      en: [{ text: "Follow-up", level: 0 }],
+      cy: [{ text: "Dilynol", level: 0 }],
+    }
     repository.coLead((_list, itemsOf) => {
       const item = itemsOf("producta")[2]
       if (!item) return

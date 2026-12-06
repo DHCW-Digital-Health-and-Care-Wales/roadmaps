@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest"
 import {
   detailsOf,
   detailsValue,
-  englishDetails,
   parseDetailLines,
   settleDetails,
   shownLevels,
@@ -13,20 +12,21 @@ import { itemValue } from "./roadmap-changes"
 import { createTestRoadmapItem } from "./testing/test-roadmap-item"
 
 const detail = (text: string, level = 0) => ({ text, level })
-const read = (text: string, level = 0) => ({
-  text: { en: text, cy: "" },
-  level,
-})
+/** English details alone, as an item holds them. */
+const english = (...en: ReturnType<typeof detail>[]) => ({ en, cy: [] })
 
 describe("an item's details as one field value (STY-039)", () => {
-  it("is a line for each detail, in order, a hyphen for each level it is nested and then a space, or nothing (S14)", () => {
+  it("is a line for each English detail, in order, a hyphen for each level it is nested and then a space, or nothing (S14, STY-151 S1)", () => {
     const item = createTestRoadmapItem("Video appointments", {
-      details: [
-        read("Follow-up appointments in three specialties"),
-        read("Dermatology", 1),
-        read("Adult clinics first", 2),
-        read("First appointments stay in person"),
-      ],
+      details: {
+        en: [
+          detail("Follow-up appointments in three specialties"),
+          detail("Dermatology", 1),
+          detail("Adult clinics first", 2),
+          detail("First appointments stay in person"),
+        ],
+        cy: [detail("Apwyntiadau dilynol")],
+      },
     })
 
     expect(itemValue(item, "details")).toBe(
@@ -50,19 +50,19 @@ describe("an item's details as one field value (STY-039)", () => {
   it.each([
     [
       "every line starting with a hyphen",
-      [read("One", 1), read("Two", 2), read("Three", 1)],
+      english(detail("One", 1), detail("Two", 2), detail("Three", 1)),
       "One\n- Two\nThree",
     ],
-    ["a skipped level", [read("One"), read("Two", 2)], "One\n- Two"],
+    ["a skipped level", english(detail("One"), detail("Two", 2)), "One\n- Two"],
     [
       "a detail read deeper than the third level",
-      [
-        read("One"),
-        read("Two", 1),
-        read("Three", 2),
-        read("Four", 3),
-        read("Five", 4),
-      ],
+      english(
+        detail("One"),
+        detail("Two", 1),
+        detail("Three", 2),
+        detail("Four", 3),
+        detail("Five", 4),
+      ),
       "One\n- Two\n-- Three\n-- Four\n-- Five",
     ],
   ])(
@@ -76,7 +76,7 @@ describe("an item's details as one field value (STY-039)", () => {
 
   it("never keeps hyphens or spaces before a detail's text, at the level it was read (S20, D21)", () => {
     const item = createTestRoadmapItem("Item", {
-      details: [read("Cold storage"), read("-5 degrees", 1)],
+      details: english(detail("Cold storage"), detail("-5 degrees", 1)),
     })
 
     expect(itemValue(item, "details")).toBe("Cold storage\n- 5 degrees")
@@ -119,16 +119,6 @@ describe("parseDetailLines", () => {
       detail("Three", 1),
       detail("Four"),
     ])
-  })
-})
-
-describe("englishDetails", () => {
-  it("gives a value's details as an item holds them, in English alone", () => {
-    expect(englishDetails("One\n- Two")).toEqual([
-      { text: { en: "One", cy: "" }, level: 0 },
-      { text: { en: "Two", cy: "" }, level: 1 },
-    ])
-    expect(englishDetails("")).toEqual([])
   })
 })
 

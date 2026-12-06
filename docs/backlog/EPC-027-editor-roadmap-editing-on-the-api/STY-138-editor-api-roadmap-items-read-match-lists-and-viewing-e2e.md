@@ -1,11 +1,11 @@
 # STY-138: Editor API-mode roadmap items read, matchRoadmapToLists and item-viewing E2E
 
 - **Status**: Proposed — grilled with owner (2026-12-05, rounds 1–2, with Opus); `S1` split
-  to `STY-151` (D3); awaits `STY-151` (`STY-133` and `STY-137` done)
+  to `STY-151` (D3); ready (`STY-151`, `STY-133` and `STY-137` done)
 - **Type**: Feature
 - **Area**: Infrastructure + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-151](STY-151-independent-per-language-roadmap-item-details-outlines.md) (hard), [STY-137](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard, Done), [STY-133](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md) (hard, Done)
+- **Depends on**: [STY-151](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-151-independent-per-language-roadmap-item-details-outlines.md) (hard, Done), [STY-137](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard, Done), [STY-133](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-011, ADR-014, ADR-015 §Model the domain, not the spreadsheet, §STY-135 to STY-138 amendments; ADR-017 §The contract with the editor
 - **Suggested model**: Sonnet — wires `listRoadmapItems` and `matchRoadmapToLists` over `STY-151`'s `LocalisedDetails` model, updates `FakeApi` and adds viewing E2E
 
@@ -78,7 +78,7 @@ Brings `/#/$tenantSlug/roadmaps/$roadmapId` online in API mode by wiring `ApiRoa
 
 - **D1** (owner, 2026-12-05, parity planning after consulting Opus): wire `matchRoadmapToLists` here as a read-only re-read with zero backend work, and set `hasWelshTags: false` / `hasWelshDetails: false` so Welsh list names and details do not lock API-mode editing (`ADR-015`).
 - **D2** (owner, 2026-12-05, grilling R1 Q5a, Q6a & R2 Q2a, with Opus): refactor `RoadmapItem.details` to independent per-language outlines (`LocalisedDetails`: `{ en, cy }`) with whole-outline fallback to English in Welsh UI (matching modern bilingual CMS practice and `ADR-015` _STY-135 to STY-138 amendments_), keeping Sheets's dash-inheritance pairing inside `roadmap-tab-parser.ts` (partly translated Sheets items fall back whole-outline to English), resolving `slug -> uuid` per tenant via a map with one `listRoadmaps()` fallback (retired roadmaps naturally return `not-found` until a retired view lands), and caching `revision` from `GET /items` rather than `GET /roadmaps`.
-- **D3** (owner, 2026-12-05): split `S1` (the `LocalisedDetails` refactor, whole-outline fallback, Sheets parser/conflict updates and Sheets regression/screenshots in `S4`, spanning ~25 editor files) into prerequisite story [STY-151](STY-151-independent-per-language-roadmap-item-details-outlines.md), so `STY-138` depends on `STY-151` and delivers `S2`–`S4`'s API-mode wiring, `FakeApi` parity and full-stack viewing E2E only (with `ApiRoadmapRepository` setting `hasWelshTags: false` and `hasWelshDetails: false` per D1 and S2).
+- **D3** (owner, 2026-12-05): split `S1` (the `LocalisedDetails` refactor, whole-outline fallback, Sheets parser/conflict updates and Sheets regression/screenshots in `S4`, spanning ~25 editor files) into prerequisite story [STY-151](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-151-independent-per-language-roadmap-item-details-outlines.md), so `STY-138` depends on `STY-151` and delivers `S2`–`S4`'s API-mode wiring, `FakeApi` parity and full-stack viewing E2E only (with `ApiRoadmapRepository` setting `hasWelshTags: false` and `hasWelshDetails: false` per D1 and S2).
 
 ## Starting point
 
@@ -88,7 +88,7 @@ Brings `/#/$tenantSlug/roadmaps/$roadmapId` online in API mode by wiring `ApiRoa
 
 ## Out of scope
 
-- Refactoring `RoadmapItem.details` to independent per-language outlines (`LocalisedDetails`) and Sheets parser/conflict updates ([STY-151](STY-151-independent-per-language-roadmap-item-details-outlines.md)).
+- Refactoring `RoadmapItem.details` to independent per-language outlines (`LocalisedDetails`) and Sheets parser/conflict updates ([STY-151](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-151-independent-per-language-roadmap-item-details-outlines.md)).
 - Role- and assignment-aware read-only gating on `RoadmapDetailPage` ([STY-139](STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md)).
 - Switching `apps/public-site/` to the same `{ en, cy }` per-language details model ([EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)).
 - Editing and publishing items on the API ([STY-142](STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md), [STY-149](STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md), [STY-150](STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)).

@@ -108,34 +108,28 @@ describe("parseRoadmapTab", () => {
         hasWelshTags: true,
         organisationIds: ["cavuhb", "sbuhb"],
         unknownOrganisationCodes: [],
-        details: [
-          {
-            level: 0,
-            text: { en: "First bullet point", cy: "Pwynt bwled cyntaf" },
-          },
-          {
-            level: 1,
-            text: {
-              en: 'Start a line with "-" to nest it under the line above',
-              cy: 'Dechreuwch linell gyda "-" i’w nythu o dan y llinell uchod',
+        details: {
+          en: [
+            { text: "First bullet point", level: 0 },
+            {
+              text: 'Start a line with "-" to nest it under the line above',
+              level: 1,
             },
-          },
-          {
-            level: 2,
-            text: {
-              en: "Use two dashes to nest it again",
-              cy: "Defnyddiwch ddau gysylltnod i’w nythu eto",
+            { text: "Use two dashes to nest it again", level: 2 },
+            { text: "Another top-level bullet point", level: 0 },
+          ],
+          cy: [
+            { text: "Pwynt bwled cyntaf", level: 0 },
+            {
+              text: 'Dechreuwch linell gyda "-" i’w nythu o dan y llinell uchod',
+              level: 1,
             },
-          },
-          {
-            level: 0,
-            text: {
-              en: "Another top-level bullet point",
-              cy: "Pwynt bwled lefel uchaf arall",
-            },
-          },
-        ],
+            { text: "Defnyddiwch ddau gysylltnod i’w nythu eto", level: 2 },
+            { text: "Pwynt bwled lefel uchaf arall", level: 0 },
+          ],
+        },
         hasWelshDetails: true,
+        writtenWelshDetails: null,
       })
     })
 
@@ -560,6 +554,61 @@ describe("parseRoadmapTab", () => {
       ])
     })
 
+    it.each([
+      {
+        welsh: "that translate every English line",
+        details: "One\n- Two",
+        cell: "Un\n- Dau",
+        cy: [
+          { text: "Un", level: 0 },
+          { text: "Dau", level: 1 },
+        ],
+        written: null,
+      },
+      {
+        welsh: "that borrow a line's English with `-`",
+        details: "One\n- Two",
+        cell: "Un\n-",
+        cy: [],
+        written: "Un\n-",
+      },
+      {
+        welsh: "that leave a line blank",
+        details: "One\nTwo\nThree",
+        cell: "Un\n\nTri",
+        cy: [],
+        written: "Un\n\nTri",
+      },
+      {
+        welsh: "with another count of lines",
+        details: "One\n- Two\nThree",
+        cell: "Un\nDau",
+        cy: [],
+        written: "Un\nDau",
+      },
+      {
+        welsh: "with no English",
+        details: "",
+        cell: "Un",
+        cy: [],
+        written: "Un",
+      },
+      { welsh: "blank", details: "One", cell: "  ", cy: [], written: null },
+    ])(
+      "reads Welsh details $welsh as a whole Welsh outline only when they translate every English line, keeping any other as written (STY-151 S1)",
+      ({ details, cell, cy, written }) => {
+        const tab = parseRows({
+          Title: "An item",
+          Horizon: "Now",
+          Details: details,
+          "Details (cy)": cell,
+        })
+
+        expect(tab.items[0]?.details.cy).toEqual(cy)
+        expect(tab.items[0]?.writtenWelshDetails).toBe(written)
+      },
+    )
+
     it("ignores Welsh details whose count differs", () => {
       const tab = parseRows({
         Title: "An item",
@@ -567,10 +616,13 @@ describe("parseRoadmapTab", () => {
         Details: "One\n- Two",
         "Details (cy)": "Un",
       })
-      expect(tab.items[0]?.details).toEqual([
-        { level: 0, text: { en: "One", cy: "" } },
-        { level: 1, text: { en: "Two", cy: "" } },
-      ])
+      expect(tab.items[0]?.details).toEqual({
+        en: [
+          { text: "One", level: 0 },
+          { text: "Two", level: 1 },
+        ],
+        cy: [],
+      })
       expect(tab.problems).toEqual([
         problem("welsh-count-mismatch", {
           row: 2,
@@ -585,14 +637,35 @@ describe("parseRoadmapTab", () => {
         Title: "An item",
         Horizon: "Now",
         Details: "Below zero\n- Nested\n--Deeper\nTop",
+        "Details (cy)": "-5 gradd\n- Nythu\n--Dyfnach\nBrig",
+      })
+      expect(tab.items[0]?.details.cy).toEqual([
+        { text: "-5 gradd", level: 0 },
+        { text: "Nythu", level: 1 },
+        { text: "Dyfnach", level: 2 },
+        { text: "Brig", level: 0 },
+      ])
+    })
+
+    it("shows a partly translated outline whole in English, its Welsh borrowing a line's English with `-` (STY-151 S1)", () => {
+      const tab = parseRows({
+        Title: "An item",
+        Horizon: "Now",
+        Details: "Below zero\n- Nested\n--Deeper\nTop",
         "Details (cy)": "-5 gradd\n- Nythu\n--Dyfnach\n-",
       })
-      expect(tab.items[0]?.details).toEqual([
-        { level: 0, text: { en: "Below zero", cy: "-5 gradd" } },
-        { level: 1, text: { en: "Nested", cy: "Nythu" } },
-        { level: 2, text: { en: "Deeper", cy: "Dyfnach" } },
-        { level: 0, text: { en: "Top", cy: "" } },
-      ])
+      expect(tab.items[0]?.details).toEqual({
+        en: [
+          { text: "Below zero", level: 0 },
+          { text: "Nested", level: 1 },
+          { text: "Deeper", level: 2 },
+          { text: "Top", level: 0 },
+        ],
+        cy: [],
+      })
+      expect(tab.items[0]?.writtenWelshDetails).toBe(
+        "-5 gradd\n- Nythu\n--Dyfnach\n-",
+      )
     })
 
     it("keeps a blank middle entry's place while pairing, then drops it (S10)", () => {
@@ -608,10 +681,16 @@ describe("parseRoadmapTab", () => {
         { en: "A", cy: "Y" },
         { en: "B", cy: "Z" },
       ])
-      expect(tab.items[0]?.details).toEqual([
-        { level: 0, text: { en: "First", cy: "Cyntaf" } },
-        { level: 1, text: { en: "Third", cy: "Trydydd" } },
-      ])
+      expect(tab.items[0]?.details).toEqual({
+        en: [
+          { text: "First", level: 0 },
+          { text: "Third", level: 1 },
+        ],
+        cy: [
+          { text: "Cyntaf", level: 0 },
+          { text: "Trydydd", level: 1 },
+        ],
+      })
       expect(tab.problems).toEqual([])
     })
   })
@@ -667,6 +746,7 @@ describe("parseRoadmapTab", () => {
         createTestRoadmapItem("An item", {
           hasWelshTags: true,
           hasWelshDetails: true,
+          writtenWelshDetails: "Manylyn",
         }),
       )
       expect(tab.problems.map(({ code, column }) => [code, column])).toEqual([

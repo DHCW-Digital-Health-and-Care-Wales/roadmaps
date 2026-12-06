@@ -1,9 +1,8 @@
 import type { DetailLine } from "@/domain/roadmap/item-details"
 import type { ContentLanguage } from "@/domain/roadmap/localised-text"
-import type { RoadmapItemDetail } from "@/domain/roadmap/roadmap-item"
+import type { LocalisedDetails } from "@/domain/roadmap/roadmap-item"
 
 import {
-  showContent,
   type ShownContent,
   type ShownDetail,
   showWritten,
@@ -11,14 +10,16 @@ import {
 
 /**
  * An item's details as an element in a `language` interface shows them, each at the
- * level it was read at, English shown in place of Welsh marked (`showContent`).
+ * level it was read at: the outline in that language whole, or with no Welsh the English
+ * one whole, marked (STY-151 S1), as `showContent` shows every other text.
  */
 export function localiseDetails(
-  details: readonly RoadmapItemDetail[],
+  details: LocalisedDetails,
   language: ContentLanguage,
 ): ShownDetail[] {
-  return details.map((detail) =>
-    shownDetail(showContent(detail.text, language), detail.level),
+  const written = language === "cy" && details.cy.length > 0 ? "cy" : "en"
+  return details[written].map(({ text, level }) =>
+    shownDetail(showWritten(text, written, language), level),
   )
 }
 

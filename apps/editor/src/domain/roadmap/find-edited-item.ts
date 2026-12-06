@@ -3,7 +3,7 @@
  * write"), so a publish writes to that item or to none.
  */
 
-import { englishDetails, shownLevels } from "./item-details"
+import { type DetailLine, detailsOf, shownLevels } from "./item-details"
 import {
   EDITABLE_ITEM_FIELDS,
   type EditableItemField,
@@ -13,7 +13,7 @@ import {
   itemValue,
   itemWelsh,
 } from "./roadmap-changes"
-import type { RoadmapItem } from "./roadmap-item"
+import type { LocalisedDetails, RoadmapItem } from "./roadmap-item"
 
 /**
  * The edited or removed item's index in `items`, or -1: by its ID, the first item
@@ -72,6 +72,7 @@ const CONTENT: Record<Exclude<keyof RoadmapItem, "id">, true> = {
   unknownOrganisationCodes: true,
   details: true,
   hasWelshDetails: true,
+  writtenWelshDetails: true,
 }
 const CONTENT_KEYS = Object.keys(CONTENT) as (keyof typeof CONTENT)[]
 
@@ -108,9 +109,13 @@ function sameContent(
       }
       return sameValue(current[key], loaded[key])
     }
-    // Pending details too are held only by the list the card shows as them (STY-039).
+    // Pending details too are held only by the list the card shows as them (STY-039),
+    // the Welsh as loaded, which an edit of the English keeps (STY-151 S1).
     if (key === "details") {
-      return sameValue(shownDetails(current), englishDetails(value))
+      return sameValue(shownDetails(current), {
+        en: detailsOf(value),
+        cy: shownOutline(loaded.details.cy),
+      })
     }
     return (
       itemValue(current, key) === value &&
@@ -125,7 +130,8 @@ function sameContent(
  * Each field, in the form's order, whose content differs between two reads of an item,
  * as `itemHoldsLoaded` compares content: its English and Welsh, a placement with its
  * horizon as written, organisations as a set with the codes the list doesn't know, and
- * tags and details with their Welsh, details as the list the card shows (STY-070 S4).
+ * tags and details with their Welsh, details as the lists the card shows, with any Welsh
+ * they leave out as written (STY-070 S4, STY-151 S1).
  */
 export function changedFields(
   loaded: RoadmapItem,
@@ -147,7 +153,11 @@ function fieldContent(item: RoadmapItem, field: EditableItemField): unknown {
     case "organisationIds":
       return [itemValue(item, field), item.unknownOrganisationCodes]
     case "details":
-      return [shownDetails(item), item.hasWelshDetails]
+      return [
+        shownDetails(item),
+        item.hasWelshDetails,
+        item.writtenWelshDetails,
+      ]
     default:
       return item[field]
   }
@@ -165,10 +175,18 @@ function welshShown(
   return value !== "" && itemValue(loaded, field) !== ""
 }
 
-/** An item's details as the card shows them: each one's text, at the level it shows at. */
-function shownDetails({ details }: RoadmapItem): RoadmapItem["details"] {
-  const levels = shownLevels(details.map(({ level }) => level))
-  return details.map(({ text }, index) => ({ text, level: levels[index] ?? 0 }))
+/**
+ * An item's details as the card shows them in each language: each one's text, at the
+ * level it shows at (STY-151 S1).
+ */
+function shownDetails({ details }: RoadmapItem): LocalisedDetails {
+  return { en: shownOutline(details.en), cy: shownOutline(details.cy) }
+}
+
+/** An outline as the card shows it: each line's text, at the level it shows at. */
+function shownOutline(outline: readonly DetailLine[]): DetailLine[] {
+  const levels = shownLevels(outline.map(({ level }) => level))
+  return outline.map(({ text }, index) => ({ text, level: levels[index] ?? 0 }))
 }
 
 function isEditable(key: string): key is EditableItemField {

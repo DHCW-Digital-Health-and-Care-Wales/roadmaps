@@ -67,18 +67,20 @@ const everyColumn = welshTitled(
       { en: "Service Y", cy: "Gwasanaeth Y" },
     ],
     organisationIds: ["cavuhb", "sbuhb"],
-    details: [
-      {
-        text: { en: "First bullet point", cy: "Pwynt bwled cyntaf" },
-        level: 0,
-      },
-      { text: { en: "Nested once", cy: "Wedi’i nythu unwaith" }, level: 1 },
-      { text: { en: "Nested twice", cy: "Wedi’i nythu ddwywaith" }, level: 2 },
-      {
-        text: { en: "Another top-level bullet point", cy: "" },
-        level: 0,
-      },
-    ],
+    // The Welsh an outline of its own, a line shorter than the English (STY-151 S1).
+    details: {
+      en: [
+        { text: "First bullet point", level: 0 },
+        { text: "Nested once", level: 1 },
+        { text: "Nested twice", level: 2 },
+        { text: "Another top-level bullet point", level: 0 },
+      ],
+      cy: [
+        { text: "Pwynt bwled cyntaf", level: 0 },
+        { text: "Wedi’i nythu unwaith", level: 1 },
+        { text: "Wedi’i nythu ddwywaith", level: 2 },
+      ],
+    },
   },
 )
 
@@ -345,7 +347,7 @@ describe("RoadmapDetailPage items", () => {
       /^Cardiff and Vale, Swansea Bay$/,
     )
     expect(field("Manylion")).toHaveTextContent(
-      "Another top-level bullet point",
+      /^Pwynt bwled cyntafWedi’i nythu unwaithWedi’i nythu ddwywaith$/,
     )
     expect(
       within(itemOf("Cerdyn darganfod")).getByText("Darganfod"),

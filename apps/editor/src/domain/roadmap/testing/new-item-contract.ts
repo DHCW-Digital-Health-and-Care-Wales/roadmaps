@@ -49,11 +49,14 @@ const lettersRead = createTestRoadmapItem("Letters by email", {
     { en: "Carers", cy: "" },
   ],
   organisationIds: ["national", "sbuhb"],
-  details: [
-    { text: { en: "Appointment letters", cy: "" }, level: 0 },
-    { text: { en: "Outpatients", cy: "" }, level: 1 },
-    { text: { en: "Adult clinics first", cy: "" }, level: 2 },
-  ],
+  details: {
+    en: [
+      { text: "Appointment letters", level: 0 },
+      { text: "Outpatients", level: 1 },
+      { text: "Adult clinics first", level: 2 },
+    ],
+    cy: [],
+  },
 })
 
 /** `NEW_CLINIC` beside an edit to the phase of `booking`, which is found by its ID. */

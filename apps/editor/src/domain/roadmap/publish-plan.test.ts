@@ -681,8 +681,10 @@ describe("planRoadmapPublish", () => {
   })
 
   describe("details, decided as the list they show as (STY-039)", () => {
-    const detailed = (...lines: [string, number][]) =>
-      lines.map(([en, level]) => ({ text: { en, cy: "" }, level }))
+    const detailed = (...lines: [string, number][]) => ({
+      en: lines.map(([text, level]) => ({ text, level })),
+      cy: [],
+    })
     const item = createTestRoadmapItem("Video appointments", {
       id: "videoxxx",
       details: detailed(["Follow-up appointments", 0], ["Dermatology", 1]),

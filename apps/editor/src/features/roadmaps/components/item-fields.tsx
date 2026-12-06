@@ -78,7 +78,7 @@ export function ItemFields({
       named.map((name) => written(name, "en")),
     )
   }
-  if (item.details.length > 0) {
+  if (item.details.en.length > 0) {
     fields.push({
       key: "details",
       value: (

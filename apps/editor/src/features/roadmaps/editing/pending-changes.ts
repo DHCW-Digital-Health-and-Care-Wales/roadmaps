@@ -8,7 +8,7 @@
 
 import { findEditedItem } from "@/domain/roadmap/find-edited-item"
 import { reconcileRemovals, removalOf } from "@/domain/roadmap/item-removal"
-import { englishDetails } from "@/domain/roadmap/item-details"
+import { detailsOf } from "@/domain/roadmap/item-details"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import { dropPublishedNewItems } from "@/domain/roadmap/new-item"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
@@ -316,7 +316,8 @@ function reconcileEdits(
 
 /**
  * `item` with `from`'s `field`: English and Welsh, a placement with its horizon, tags
- * or details with whether they have Welsh, or organisations with their unknown codes.
+ * with whether they have Welsh, details with that and any Welsh as written, or
+ * organisations with their unknown codes.
  */
 function withFieldOf(
   item: RoadmapItem,
@@ -343,6 +344,7 @@ function withFieldOf(
         ...item,
         details: from.details,
         hasWelshDetails: from.hasWelshDetails,
+        writtenWelshDetails: from.writtenWelshDetails,
       }
     default:
       return { ...item, [field]: from[field] }
@@ -559,9 +561,9 @@ function chosenCategory(
 /**
  * The item as it will read once its pending English, placement, tags, organisations
  * and details are published: a placed item has no horizon as written (STY-031 S4),
- * changed tags and details are English alone, as only an item with no Welsh ones has
- * them changed (STY-037 S20, STY-039 S18), and chosen organisations have no unknown
- * codes (STY-034 S4).
+ * changed tags are English alone, as only an item with no Welsh ones has them changed
+ * (STY-037 S20), changed details keep the Welsh outline as it was (STY-039 S18,
+ * STY-151 S1), and chosen organisations have no unknown codes (STY-034 S4).
  */
 export function applyItemChanges(
   item: RoadmapItem,
@@ -590,7 +592,9 @@ function withValues(item: RoadmapItem, values: ItemValues): RoadmapItem {
       organisationIds: organisationIdsOf(organisationIds),
       unknownOrganisationCodes: [],
     }),
-    ...(details !== undefined && { details: englishDetails(details) }),
+    ...(details !== undefined && {
+      details: { en: detailsOf(details), cy: item.details.cy },
+    }),
     title: withEnglish(item.title, values.title) ?? item.title,
     description: withEnglish(item.description, values.description),
     expectedOutcome: withEnglish(item.expectedOutcome, values.expectedOutcome),
@@ -611,8 +615,9 @@ const BLANK_ITEM: RoadmapItem = {
   hasWelshTags: false,
   organisationIds: [],
   unknownOrganisationCodes: [],
-  details: [],
+  details: { en: [], cy: [] },
   hasWelshDetails: false,
+  writtenWelshDetails: null,
 }
 
 /**

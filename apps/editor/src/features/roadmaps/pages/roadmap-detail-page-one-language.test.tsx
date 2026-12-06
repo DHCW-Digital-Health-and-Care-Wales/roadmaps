@@ -29,7 +29,8 @@ const roadmaps = [
   }),
 ]
 
-const detail = (en: string) => ({ text: { en, cy: "" }, level: 0 })
+/** One top-level English detail, with no Welsh. */
+const detailed = (text: string) => ({ en: [{ text, level: 0 }], cy: [] })
 
 /** Its Welsh title leaves only text in one language to mark. */
 const booking: RoadmapItem = {
@@ -37,7 +38,7 @@ const booking: RoadmapItem = {
     id: "item-1",
     tags: [{ en: "Patients", cy: "" }],
     organisationIds: ["national"],
-    details: [detail("Book by phone")],
+    details: detailed("Book by phone"),
   }),
   title: { en: "Online booking", cy: "Archebu ar-lein" },
 }
@@ -161,7 +162,7 @@ describe("A conflict's text in one language (DEF-033 S1)", () => {
         if (item.id === "item-2") {
           item.placement = "not-doing"
           item.organisationIds = ["sbuhb"]
-          item.details = [detail("Their detail")]
+          item.details = detailed("Their detail")
           item.phase = { en: "Beta", cy: "" }
         } else {
           item.description = {

@@ -8,6 +8,7 @@
 - **Depends on**: [STY-138](STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-019 §What members and assigned leads may do
 - **Suggested model**: Sonnet — adds required `canEdit`/`canPublish` booleans on `Roadmap`, wires clean read-only states on `RoadmapDetailPage` with no interim flags, and adds multi-role E2E
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/461
 
 ## Summary
 

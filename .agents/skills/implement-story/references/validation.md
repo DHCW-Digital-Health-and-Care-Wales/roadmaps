@@ -66,18 +66,17 @@ before running Playwright E2E, since Playwright reuses a server already listenin
 locally.
 
 Run each gate command in the foreground with a timeout longer than its run;
-under host load Vitest alone outlasts a 2-minute default, and splitting a
-multi-command gate keeps every call within the foreground limit. For Claude
-Code, `.claude/settings.json` raises the default to that 10-minute limit
-(`BASH_DEFAULT_TIMEOUT_MS`), so a call sent without a timeout still runs in the
-foreground; review the setting by 2027-03-06. Background a suite only to do
-independent work within the same turn—leave the checkout's files untouched
-until it ends (edits made meanwhile corrupt or invalidate the run), read its
-exit status before relying on it, and keep the turn open until it finishes
-(ending a turn can settle a delegated task and kill its background commands).
-Detach only a run that must outlast the session, with output and exit status
-in a log (`setsid nohup sh -c '<cmd>; echo "exit=$?"' > /tmp/<name>.log 2>&1 &`),
-and read that log before relying on it.
+under host load Vitest alone can outlast a runtime's default timeout (2 minutes
+in Claude Code, which `.claude/settings.json` raises to its 10-minute foreground
+maximum), and splitting a multi-command gate keeps every call within the
+foreground limit. Background a suite only to do independent work within the
+same turn—leave the checkout's files untouched until it ends (edits made
+meanwhile corrupt or invalidate the run), read its exit status before relying
+on it, and keep the turn open until it finishes (ending a turn can settle a
+delegated task and kill its background commands). Detach only a run that must
+outlast the session, with output and exit status in a log
+(`setsid nohup sh -c '<cmd>; echo "exit=$?"' > /tmp/<name>.log 2>&1 &`), and
+read that log before relying on it.
 
 A fix made between review rounds, before it is pushed, needs the tests of its
 changed files and their consumers (`cd apps/<editor|public-site> && ./node_modules/.bin/vitest related --run <files>`, with `<files>` relative to the app; for the API, `pnpm api:test <test files>`, its paths relative to `apps/api/` too; it holds the 100% coverage floor only on a run given no arguments),

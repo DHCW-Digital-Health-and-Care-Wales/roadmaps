@@ -781,11 +781,12 @@ export class FakeApi {
    * A roadmap published or unpublished, its state alone (STY-141), in the API's order:
    * a bodyless request, as the route's media-type guard allows; the session and person;
    * the tenant; the role's `roadmaps:publish`; an `Idempotency-Key` and a roadmap id
-   * that are UUIDs; the roadmap, among the tenant's that are not retired; then the caller's right to edit
-   * it, as `canEdit` answers it. A key sent again for the same write answers the roadmap
-   * as it is now, and one taken for another is `request.idempotency_conflict`. A roadmap
-   * already as asked is answered as it is, its revision kept and no key taken;
-   * otherwise its state changes and its revision moves on.
+   * that are UUIDs; the roadmap, among the tenant's that are not retired; then the
+   * caller's right to edit it, as `canEdit` answers it. A key sent again for the same
+   * write answers the roadmap as it is now, and one taken for another is
+   * `request.idempotency_conflict`. A roadmap already as asked is answered as it is, its
+   * revision kept and no key taken; otherwise its state changes and its revision moves
+   * on.
    */
   private async setPublished(
     route: Route,

@@ -1,7 +1,10 @@
 import {
   ChevronDownIcon,
   EllipsisIcon,
+  LayoutGridIcon,
+  ListIcon,
   PencilIcon,
+  type LucideIcon,
   RefreshCwIcon,
 } from "lucide-react"
 import { useRef } from "react"
@@ -11,7 +14,12 @@ import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useSessionAction } from "@/features/auth/session-action"
@@ -21,6 +29,13 @@ import { cn } from "@/lib/utils"
 import { publishedStateAction } from "../editing/published-state-action"
 import { PublishedStateIcon } from "../editing/published-state-icon"
 import type { PublishedState } from "../editing/use-published-state"
+import type { ItemsView } from "../hooks/use-items-view"
+
+/** The views More offers, in the switch's order, each with the switch's icon. */
+const VIEWS = [
+  ["cards", LayoutGridIcon],
+  ["compact", ListIcon],
+] as const satisfies readonly (readonly [ItemsView, LucideIcon])[]
 
 export interface RoadmapMoreMenuProps {
   /** A read is in flight: Refresh is busy, and More spins. */
@@ -34,6 +49,12 @@ export interface RoadmapMoreMenuProps {
   /** Publishing or unpublishing the roadmap, when More offers it. */
   publishedState: PublishedState | null
   /**
+   * The view the items show in and the choice of the other, when More offers it: from a
+   * tablet's width once the header has stuck, where the switch beside the first
+   * section's heading has scrolled away.
+   */
+  view?: { current: ItemsView; onChoose: (view: ItemsView) => void } | undefined
+  /**
    * An ellipsis and its chevron, still named "More", as in a phone's stuck header
    * (STY-060 D2, D5).
    */
@@ -45,7 +66,8 @@ export interface RoadmapMoreMenuProps {
  * "More", in a roadmap's header: "Edit product details", which opens the roadmap
  * dialog (STY-065 S5), Refresh, which reads the page's roadmap data again, and
  * "Unpublish roadmap", or "Publish roadmap" once the header has stuck (STY-052 D6,
- * STY-059 D7), shown as "…" where `compact`. A member who may not change the roadmap,
+ * STY-059 D7), and, where it is given `view`, the View group's Cards and Compact, the
+ * view in use checked; shown as "…" where `compact`. A member who may not change the roadmap,
  * or not publish it, is offered neither (STY-139 S2). An item's action waits for the
  * menu to close, so focus is back on More, where what it opens returns it. After the
  * session has expired Refresh and the publishing items ask to reconnect first, then
@@ -56,6 +78,7 @@ export function RoadmapMoreMenu({
   onRefresh,
   onEdit,
   publishedState,
+  view,
   compact = false,
   className,
 }: RoadmapMoreMenuProps) {
@@ -72,6 +95,12 @@ export function RoadmapMoreMenu({
     },
     refresh,
     publishedState: askPublishedState,
+    cards: () => {
+      view?.onChoose("cards")
+    },
+    compact: () => {
+      view?.onChoose("compact")
+    },
   }
   const { choose, onOpenChangeComplete } = useMenuChoice(
     (chosen: keyof typeof actions) => {
@@ -135,6 +164,29 @@ export function RoadmapMoreMenu({
               choose("publishedState")
             }}
           />
+        )}
+        {view && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{t("roadmaps.view.label")}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={view.current}>
+                {VIEWS.map(([each, Icon]) => (
+                  <DropdownMenuRadioItem
+                    key={each}
+                    value={each}
+                    closeOnClick
+                    onClick={() => {
+                      choose(each)
+                    }}
+                  >
+                    <Icon aria-hidden="true" />
+                    {t(`roadmaps.view.${each}`)}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+          </>
         )}
       </DropdownMenuContent>
     </DropdownMenu>

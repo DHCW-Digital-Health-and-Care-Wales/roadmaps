@@ -14,6 +14,8 @@ export interface ItemsViewSwitchProps {
    * tablet (S2); otherwise the two-part switch (S1).
    */
   single: boolean
+  /** The two-part switch's height: 32px beside a section's heading, as "Undo order". */
+  size?: "default" | "sm"
 }
 
 /**
@@ -47,6 +49,7 @@ export function ItemsViewSwitch({
   view,
   onChoose,
   single,
+  size = "default",
 }: ItemsViewSwitchProps) {
   const { t } = useTranslation()
   if (single) {
@@ -73,6 +76,7 @@ export function ItemsViewSwitch({
     <span className={cn(holderClasses, JOINED_CLASSES[each].holder)}>
       <Button
         variant="secondary"
+        size={size}
         aria-pressed={view === each}
         className={cn("bg-transparent", JOINED_CLASSES[each].button)}
         onClick={() => {

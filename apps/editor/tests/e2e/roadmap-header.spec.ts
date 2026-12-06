@@ -15,10 +15,11 @@ import { expect, test } from "./fixtures/test"
 /**
  * STY-065: a roadmap's page opens on three rows: the title with Add an item and More,
  * one line of facts ending in "Product details", then the jump control; a roadmap not
- * published adds one notice with Publish roadmap under the facts. From 768px the switch
- * of views (STY-067 S1), Add an item and More end the title's row and the placement
- * links are the jump control; narrower, More is "…" at the end of the title's row and
- * Add an item shares a row with "Jump to" and "Compact view" (STY-067 S2).
+ * published adds one notice with Publish roadmap under the facts. From 768px Add an item
+ * and More end the title's row, the facts clear of them, the placement links are the
+ * jump control, and the switch of views (STY-067 S1) ends the first section's heading
+ * row; narrower, More is "…" at the end of the title's row and Add an item shares a row
+ * with "Jump to" and "Compact view" (STY-067 S2).
  */
 
 // A width each side of 768px, where the header takes its tablet layout: 1280px takes 820px's
@@ -136,11 +137,19 @@ for (const language of ["en", "cy"] as const) {
       ).toHaveCount(0)
 
       if (tablet) {
-        // The switch, Add an item and More end the title's row, at the content's right
-        // edge (STY-067 S1).
-        const view = await boxOf(main.getByRole("group", { name: copy.view }))
-        expect(view.y).toBe(add.y)
-        expect(view.right).toBeLessThanOrEqual(add.x)
+        // Add an item and More end the title's row, at the content's right edge, and
+        // leave the title room for one line; the facts start 12px under them, clear of
+        // their shadow.
+        await expect(
+          page
+            .locator("[data-slot=sticky-header]")
+            .getByRole("group", { name: copy.view }),
+        ).toHaveCount(0)
+        const lineHeight = await heading.evaluate((h1) =>
+          Number.parseFloat(getComputedStyle(h1).lineHeight),
+        )
+        expect(title.height).toBeLessThan(lineHeight * 1.5)
+        expect(facts.y - more.bottom).toBeGreaterThanOrEqual(12)
         expect(add.y).toBeGreaterThanOrEqual(titleRow.y - 0.5)
         expect(add.y).toBeLessThan(titleRow.bottom)
         expect(more.x).toBeGreaterThan(add.right)
@@ -279,16 +288,17 @@ for (const [device, width] of WIDTHS) {
     const heading = main.getByRole("heading", { level: 1 })
 
     if (width >= 768) {
-      // The switch, Add an item, More, Product details, Publish roadmap, then the
-      // placement links (STY-067 S13).
+      // Add an item, More, Product details, Publish roadmap, the placement links, then
+      // the switch, ending the first section's heading row (STY-067 S13).
+      const links = placementLinks(page).getByRole("link")
       await expectTabOrder(page, heading, [
-        button(copy.cards),
-        button(copy.compact),
         button(copy.addItem),
         button(copy.more),
         productDetailsDisclosure(page),
         button(copy.publish),
-        placementLinks(page).getByRole("link").first(),
+        ...Array.from({ length: 6 }, (_, at) => links.nth(at)),
+        button(copy.cards),
+        button(copy.compact),
       ])
     } else {
       // Where More is drawn beside the title, it is reached after Add an item.
@@ -428,7 +438,7 @@ test("reaches Product details by Shift+Tab from the stuck row's links, the block
   await expect(disclosure).toBeInViewport()
 })
 
-test("tabs on from the stuck row's menu button to the switch, then Add an item, the row staying stuck (STY-059 S7, STY-067 S13)", async ({
+test("tabs on from the stuck row's menu button to Add an item, then More, the row staying stuck (STY-059 S7)", async ({
   page,
   sheets,
 }) => {
@@ -448,13 +458,10 @@ test("tabs on from the stuck row's menu button to the switch, then Add an item, 
   await page.keyboard.press("Tab")
 
   await expect(
-    main.getByRole("button", { name: "Cards", exact: true }),
-  ).toBeFocused()
-  await page.keyboard.press("Tab")
-  await page.keyboard.press("Tab")
-  await expect(
     main.getByRole("button", { name: "Add an item", exact: true }),
   ).toBeFocused()
+  await page.keyboard.press("Tab")
+  await expect(moreButton(page)).toBeFocused()
   await expect(stuck).toBeVisible()
   expect(await page.evaluate(() => window.scrollY)).toBe(top)
 })

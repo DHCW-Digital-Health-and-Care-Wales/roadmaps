@@ -1,10 +1,11 @@
 import { Undo2Icon } from "lucide-react"
-import { useRef } from "react"
+import { type ReactElement, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
 import type { RoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 
+import { SectionHeadingRow } from "../components/section-heading-row"
 import { ChangedTag } from "./edit-controls"
 import { travel } from "./item-travel"
 import {
@@ -28,6 +29,8 @@ export interface PlacementHeadingProps {
   onAnnounce: (message: string) => void
   /** The placement's order was undone: an item marked as moved there loses its mark. */
   onUndone: (placement: RoadmapPlacement) => void
+  /** What ends the heading's row, on the right while it fits: the first's view switch. */
+  end?: ReactElement | undefined
 }
 
 /**
@@ -44,6 +47,7 @@ export function PlacementHeading({
   canEdit,
   onAnnounce,
   onUndone,
+  end,
 }: PlacementHeadingProps) {
   const { t } = useTranslation()
   const store = usePendingChangesStore()
@@ -69,7 +73,7 @@ export function PlacementHeading({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <SectionHeadingRow end={end}>
       <h2
         id={id}
         ref={headingRef}
@@ -96,6 +100,6 @@ export function PlacementHeading({
           )}
         </>
       )}
-    </div>
+    </SectionHeadingRow>
   )
 }

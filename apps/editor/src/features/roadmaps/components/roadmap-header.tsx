@@ -51,7 +51,11 @@ export interface RoadmapHeaderProps {
   onAddItem: () => void
   /** The placement navigation, while the page has placements to jump to (STY-053). */
   navigation?: PlacementNavigation | undefined
-  /** The view the items show in, and the choice of the other (STY-067 S1, S2). */
+  /**
+   * The view the items show in, and the choice of the other: narrower than a tablet the
+   * switch's one button (STY-067 S2); from a tablet's width, once stuck, More's View
+   * group, as the switch beside the first section's heading has scrolled away.
+   */
   itemsView: ItemsView
   onChooseView: (view: ItemsView) => void
 }
@@ -66,7 +70,7 @@ const LAYOUT_CLASSES = {
   stuck: {
     // From a tablet: the title, the controls on its right, then the links across.
     block:
-      "grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center",
+      "grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center",
     title: "",
     // Out of sight but still reachable (`LEFT_OUT`).
     details: "sr-only",
@@ -78,9 +82,10 @@ const LAYOUT_CLASSES = {
     links: "border-b-0 md:col-span-2",
   },
   tablet: {
-    block: "grid-cols-[minmax(0,1fr)_auto] gap-x-3",
+    block: "grid-cols-[minmax(0,1fr)_auto] gap-x-4",
     title: "row-start-1 flex-wrap",
-    details: "col-span-2 row-start-2 mt-1 flex flex-col gap-3",
+    // Clear of the buttons' shadow and of "Product details"' 44px press target.
+    details: "col-span-2 row-start-2 mt-3 flex flex-col gap-3",
     controls: "flex min-w-0 items-start gap-3",
     addItem: "",
     more: "",
@@ -109,9 +114,10 @@ const LAYOUT_CLASSES = {
  * a roadmap not published, the Not published notice with "Publish roadmap" (S4); then
  * the jump control.
  *
- * From a tablet's width the actions sit at the end of the title's row, after the switch
- * between the items' views (STY-067 S1), where they stay once stuck, and the jump
- * control is the row of placement links, the same at the top and once stuck (S6).
+ * From a tablet's width the actions sit at the end of the title's row, where they stay
+ * once stuck, and the jump control is the row of placement links, the same at the top
+ * and once stuck (S6). The switch between the items' views (STY-067 S1) is not here but
+ * beside the first section's heading, and once stuck More holds the choice of view.
  * Narrower, More is "…" at the end of the title's row, and "Add an item", "Jump to"
  * and the switch's one button, "Compact view", share the row under the details, "Jump
  * to" growing to fill it (S7, STY-067 S2).
@@ -120,8 +126,8 @@ const LAYOUT_CLASSES = {
  * D5), slimmed to the title and the controls (STY-060 S3, S4): narrower than a tablet
  * two rows, the menu button and the title, then the controls, "Jump to" growing to fill
  * the row before "Compact view", and on a phone the title cut after two lines and Add an
- * item and More icons (D2); from a tablet the title with the switch, Add an item and
- * More on its right, then the links.
+ * item and More icons (D2); from a tablet the title with Add an item and More on its
+ * right, then the links.
  * Its full title stays its name. Stuck, the details and the notice are visually
  * hidden, never unmounted, so the product details keep their state, and More holds
  * "Publish roadmap" at every width (STY-059 D7). A control among them reached from
@@ -139,7 +145,8 @@ const LAYOUT_CLASSES = {
  * no "Edit product details", and a quiet line under the facts says who can change it;
  * one who may not publish it (`roadmap.canPublish`) has no "Publish roadmap" or
  * "Unpublish roadmap", and the Not published notice has no action. With neither, More
- * would hold Refresh alone, so Refresh stands in its place (STY-139 S2, S3, D3).
+ * would hold Refresh alone, so Refresh stands in its place (STY-139 S2, S3, D3), except
+ * from a tablet's width once stuck, where More holds the choice of view too.
  */
 export function RoadmapHeader({
   roadmap,
@@ -171,16 +178,14 @@ export function RoadmapHeader({
           : tablet
             ? LAYOUT_CLASSES.tablet
             : LAYOUT_CLASSES.narrow
-        const viewSwitch = (
-          <ItemsViewSwitch
-            view={itemsView}
-            onChoose={onChooseView}
-            single={!tablet}
-          />
-        )
+        // From a tablet's width, once stuck, the choice of view is More's (the switch is
+        // beside the first section's heading, scrolled away).
+        const moreView =
+          stuck && tablet
+            ? { current: itemsView, onChoose: onChooseView }
+            : undefined
         const controls = (
           <div key="controls" className={layoutClasses.controls}>
-            {tablet && viewSwitch}
             {canEdit && (
               <AddItemButton
                 ref={addItemButton}
@@ -190,7 +195,7 @@ export function RoadmapHeader({
                 className={layoutClasses.addItem}
               />
             )}
-            {canEdit || canPublish ? (
+            {canEdit || canPublish || moreView ? (
               <RoadmapMoreMenu
                 fetching={fetching}
                 onRefresh={onRefresh}
@@ -203,6 +208,7 @@ export function RoadmapHeader({
                     ? null
                     : publishedState
                 }
+                view={moreView}
               />
             ) : (
               <RefreshButton
@@ -220,7 +226,11 @@ export function RoadmapHeader({
                 )}
               >
                 {navigation && <JumpToMenu navigation={navigation} />}
-                {viewSwitch}
+                <ItemsViewSwitch
+                  view={itemsView}
+                  onChoose={onChooseView}
+                  single
+                />
               </div>
             )}
           </div>

@@ -10,9 +10,11 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { ConnectButton } from "@/features/auth/components/connect-button"
 import { useAuth } from "@/features/auth/use-auth"
 import type { AppError } from "@/lib/errors"
+import { TABLET_WIDTH, useMediaQuery } from "@/lib/use-media-query"
 import { cn } from "@/lib/utils"
 
 import { AddedRoadmapNotice } from "../components/added-roadmap-notice"
+import { ItemsViewSwitch } from "../components/items-view-switch"
 import { MatchListsAction } from "../components/match-lists-action"
 import { RoadmapHeader } from "../components/roadmap-header"
 import {
@@ -182,8 +184,9 @@ interface RoadmapViewProps {
  * and its pending changes with Publish. The title stays whatever happens to the items.
  * It holds the page's one item dialog, which "Add an item" and each item's Edit open,
  * and its roadmap dialog, which the product details' Edit and More open. The items
- * show in the view last chosen on this device, and a view chosen keeps the placement
- * the page was in at the top of the screen (STY-067 S3, S11). It holds the moved mark
+ * show in the view last chosen on this device, chosen from a tablet's width by the
+ * switch at the end of the first section's heading row, and a view chosen keeps the
+ * placement the page was in at the top of the screen (STY-067 S3, S11). It holds the moved mark
  * too, which any move sets, the dialog's included (STY-071).
  */
 function RoadmapView({
@@ -203,6 +206,7 @@ function RoadmapView({
   const groups = useMemo(() => groupPageItems(pageItems), [pageItems])
   const navigation = usePlacementNavigation(groups, changes?.orders)
   const [itemsView, setItemsView] = useItemsView()
+  const tablet = useMediaQuery(TABLET_WIDTH)
   // The placement the page was in as another view was chosen, until it is drawn: set
   // only by a change of view, so the effect's other runs, as `align` follows the
   // pinned header's height, find none.
@@ -346,6 +350,17 @@ function RoadmapView({
         movedMark={movedMark}
         action={publishAction(roadmap)}
         onItemRemoved={focusAddItem}
+        // Narrower, the header holds its one button.
+        viewSwitch={
+          tablet ? (
+            <ItemsViewSwitch
+              view={itemsView}
+              onChoose={chooseView}
+              single={false}
+              size="sm"
+            />
+          ) : undefined
+        }
       />
     </div>
   )
@@ -362,6 +377,7 @@ interface RoadmapItemsAreaProps extends Pick<
   | "movedMark"
   | "action"
   | "onItemRemoved"
+  | "viewSwitch"
 > {
   /** The roadmap list is being read, as it is again once the roadmap is gone (D11). */
   listFetching: boolean

@@ -22,7 +22,7 @@ import type { RoadmapItem } from "./roadmap-item"
 import { ROADMAP_PLACEMENTS, type RoadmapPlacement } from "./roadmap-placement"
 import { createTestRoadmap } from "./testing/test-roadmap"
 import { createTestRoadmapItem } from "./testing/test-roadmap-item"
-import { writtenItems } from "./written-items"
+import { writtenItems } from "./testing/written-items"
 
 /**
  * The cases of `fixtures/roadmap-merge/vectors.json`, which the API's merge

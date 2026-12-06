@@ -51,7 +51,7 @@ import { TEST_ORGANISATIONS } from "@/domain/roadmap/testing/test-organisations"
 import type { SyncFault } from "@/domain/roadmap/testing/roadmap-repository-contract"
 import { inStep } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
-import { writtenItems } from "@/domain/roadmap/written-items"
+import { writtenItems } from "@/domain/roadmap/testing/written-items"
 import { AppError } from "@/lib/errors"
 
 /**

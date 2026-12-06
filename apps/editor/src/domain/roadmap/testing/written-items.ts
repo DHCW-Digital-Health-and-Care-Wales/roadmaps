@@ -5,8 +5,8 @@
  * moves, inserts and deletes do.
  */
 
-import { movedItems } from "./item-moves"
-import type { PublishWrites } from "./publish-plan"
+import { movedItems } from "../item-moves"
+import type { PublishWrites } from "../publish-plan"
 
 /**
  * `items`, the roadmap's items as read, once `writes` are made: moved as its moves say,

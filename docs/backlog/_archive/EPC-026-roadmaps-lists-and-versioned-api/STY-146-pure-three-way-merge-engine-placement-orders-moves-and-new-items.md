@@ -93,7 +93,7 @@ Extends `STY-145`'s pure, framework-free Python merge module and the shared cros
 - **The editor's runner compares where the plan leaves each placement's items** (agent): it
   sets the plan's placement writes on the items as read and makes its moves, new items
   (`before` or last) and removals through `writtenItems`
-  (`apps/editor/src/domain/roadmap/written-items.ts`), which the in-memory repository's
+  (`apps/editor/src/domain/roadmap/testing/written-items.ts`), which the in-memory repository's
   `apply` now calls too, so the runner and the repository contract's double share one
   rule; it compares each changed placement's items, not the moves themselves. New items
   compare in the order added, since the order a spreadsheet writes them in is its own. An

@@ -2,9 +2,9 @@
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141` and `CHO-076` done; remaining Sheets-mode
-  parity stories (`STY-143`–`STY-148`) and `CHO-077` are `Proposed` (`CHO-074` stays
-  `Placeholder`); post-parity capabilities reserved for later stories
-- **Progress**: 12 of 18 terminal; next selectable: `STY-143`, `STY-144` (`CHO-077`
+  parity stories (`STY-143`–`STY-148`, `STY-153`–`STY-154`) and `CHO-077` are `Proposed`
+  (`CHO-074` stays `Placeholder`); post-parity capabilities reserved for later stories
+- **Progress**: 12 of 20 terminal; next selectable: `STY-143`, `STY-144` (`CHO-077`
   sequenced after parity editing and copy stories per `CHO-077` D1)
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
@@ -75,13 +75,16 @@ _Sheets-mode parity backend scope agreed with owner (2026-12-05, after consultin
    snapshot, `'publish'`/`'unpublish'` change-set routines, freezing `roadmaps.published`
    (seeded cleanly without live-data backfill; dropped in `CHO-074` in a later release),
    and `POST /publish` & `/unpublish` (`roadmaps:publish` + edit-right check).
-4. **Scratch-backed editing parity (`STY-143`–`STY-148`)**: `roadmap_scratches` (owner-only
-   RLS) with `PUT /scratch` carrying per-field/order/removal bases (`ADR-015` _EPC-026
+4. **Scratch-backed editing parity (`STY-143`, `STY-153`, `STY-144`–`STY-147`, `STY-154`,
+   `STY-148`)**: `roadmap_scratches` schema and owner-only RLS (`STY-143`) with
+   `PUT /scratch` (`STY-153`) carrying per-field/order/removal bases (`ADR-015` _EPC-026
    amendments_) and returning `version` for `POST /save` (`ADR-015` _Editing_),
-   `POST /tags` match-or-create (`tags:edit`, `tag.retired`), pure three-way merge engine
-   in two halves (`STY-145` fields/sets/removals, `STY-146` orders/moves/new items) with
-   shared cross-language vectors, `POST /save` (`409` conflicts), and dedicated
-   `POST /save-and-publish` + lock-checked `republishIfPublished` on `POST /save`.
+   `POST /tags` match-or-create (`STY-144`, `tags:edit`, `tag.retired`), pure three-way
+   merge engine in two halves (`STY-145` fields/sets/removals, `STY-146` orders/moves/new
+   items) with shared cross-language vectors, transactional save service + `TM-40` guard
+   (`STY-147`), `POST /save` route + `409` wire contracts (`STY-154`), and dedicated
+   `POST /save-and-publish` + lock-checked `republishIfPublished` on `POST /save`
+   (`STY-148`).
 
 _Reserved for later `EPC-026` stories beyond Sheets-mode parity (to be grilled once parity
 lands):_
@@ -128,12 +131,14 @@ authorisation and error-envelope contracts of
 | [STY-137](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md)                  | Roadmap items read API, shared edit-right check and caller capability hints              | API                  | `STY-136`, `STY-131`            | ✅    |
 | [STY-140](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md)          | Publications schema, publish and unpublish routines, seeder and read switch              | API                  | `STY-135`                       | ✅    |
 | [STY-141](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md)                                              | Publish and unpublish roadmap API                                                        | API + Infrastructure | `STY-140`, `STY-137`            | ✅    |
-| [STY-143](STY-143-roadmap-scratches-schema-owner-rls-and-put-scratch-api.md)                                                                              | Roadmap scratches schema, owner-only RLS and PUT scratch API                             | API + Infrastructure | `STY-135`, `STY-137`            |       |
+| [STY-143](STY-143-roadmap-scratches-schema-owner-rls-and-put-scratch-api.md)                                                                              | Roadmap scratches schema, bounds and owner-only forced RLS                               | API                  | `STY-135`                       |       |
+| [STY-153](STY-153-put-roadmap-scratch-upsert-api.md)                                                                                                      | PUT roadmap scratch upsert API, bounded wire model and authz                             | API + Infrastructure | `STY-143`, `STY-137`            |       |
 | [STY-144](STY-144-tenant-tags-match-or-create-api.md)                                                                                                     | Tenant tags match-or-create API                                                          | API + Infrastructure | `STY-130`, `STY-128`            |       |
-| [STY-145](STY-145-pure-three-way-merge-engine-fields-sets-and-removals.md)                                                                                | Pure three-way merge engine for fields, sets, removals and missing items                 | API                  | `STY-143`                       |       |
+| [STY-145](STY-145-pure-three-way-merge-engine-fields-sets-and-removals.md)                                                                                | Pure three-way merge engine for fields, sets, removals and missing items                 | API                  | `STY-153`                       |       |
 | [STY-146](STY-146-pure-three-way-merge-engine-placement-orders-moves-and-new-items.md)                                                                    | Pure three-way merge engine for placement orders, moves and new-item positions           | API                  | `STY-145`                       |       |
-| [STY-147](STY-147-scratch-backed-save-api-conflict-contract-and-merge-proofs.md)                                                                          | Scratch-backed POST save API, conflict contract and merge proofs                         | API + Infrastructure | `STY-143`, `STY-144`, `STY-146` |       |
-| [STY-148](STY-148-atomic-save-and-publish-and-republish-if-published-api.md)                                                                              | Atomic save-and-publish and republish-if-published API                                   | API + Infrastructure | `STY-141`, `STY-147`            |       |
+| [STY-147](STY-147-scratch-backed-save-api-conflict-contract-and-merge-proofs.md)                                                                          | Transactional roadmap save service, TM-40 item-ID guard and PostgreSQL merge proofs      | API                  | `STY-153`, `STY-144`, `STY-146` |       |
+| [STY-154](STY-154-post-roadmap-save-route-conflict-contract-and-authz.md)                                                                                 | POST roadmap save HTTP route, conflict wire contract, OpenAPI and authz                  | API + Infrastructure | `STY-147`                       |       |
+| [STY-148](STY-148-atomic-save-and-publish-and-republish-if-published-api.md)                                                                              | Atomic save-and-publish and republish-if-published API                                   | API + Infrastructure | `STY-141`, `STY-154`            |       |
 
 Follow-up chores:
 
@@ -164,8 +169,8 @@ non-list `text` columns and clearing the guard's temporary allow-list), and `STY
 tenant foreign keys land in one pass; `STY-135` precedes `STY-136` (item seeding) and
 `STY-140` (`publications`, freezing `roadmaps.published`, with `CHO-074` dropping the
 column in a later release). `STY-137` establishes the shared roadmap edit-right check
-reused by `STY-141` (`publish`/`unpublish`), `STY-143` (`PUT /scratch`) and
-`STY-147`/`STY-148` (`save` and `save-and-publish`); `CHO-077` (collapsing internal
+reused by `STY-141` (`publish`/`unpublish`), `STY-153` (`PUT /scratch`) and
+`STY-147`/`STY-154`/`STY-148` (`save` and `save-and-publish`); `CHO-077` (collapsing internal
 whitespace on `families` and list names, reusing `STY-144`'s normaliser) is sequenced
 after the parity editing and copy stories (`CHO-077` D1). Remaining `EPC-026` stories
 follow [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and

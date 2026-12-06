@@ -2,9 +2,10 @@
 
 - **Status**: Active — `STY-117`, `STY-129`, `STY-133`, `STY-134`, `STY-151`, `STY-138`,
   `STY-139` and `STY-142` done; remaining Sheets-mode parity stories
-  (`STY-149`–`STY-150`) and copy defects (`DEF-046` and standalone `DEF-044`) are
-  `Proposed`; post-parity API-era UX reserved for later stories
-- **Progress**: 8 of 10 terminal; next selectable: none (`STY-149` waits on `STY-148`)
+  (`STY-155`, `STY-149`–`STY-150`, `STY-156`) and copy defects (`DEF-046` and standalone
+  `DEF-044`) are `Proposed`; post-parity API-era UX reserved for later stories
+- **Progress**: 8 of 12 terminal; next selectable: `STY-155` (`STY-149` waits on `STY-148`
+  and `STY-155`)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -64,13 +65,16 @@ read-only role/assignment gating:_
    Product Leads, with zero interim gating flags, `STY-139`).
 3. **Publish/unpublish parity (`STY-142`)**: wire state-only `setRoadmapPublished` and
    tenant-scope `useSetRoadmapPublished`.
-4. **Editing, conflict review & copy parity (`STY-149`–`STY-150`, `DEF-046`, `DEF-044`)**:
-   wire `publishRoadmapChanges` (`POST /tags` → `PUT /scratch` → `POST /save` with
-   `republishIfPublished: true`, `RoadmapTag.id`, UUIDv7 new-item IDs, single-replay
-   lost-answer helper, unified `not-listed` refusal, scoped publish hook and shared field
-   length bounds), then wire `setRoadmapPublished` with changes (`POST /save-and-publish`),
-   uniform single-replay settlement across `setRoadmapPublished`, `FakeApi` parity and
-   conflict E2E, followed by one API-mode Google/Sheets copy pass (`DEF-046`, `DEF-044`).
+4. **Editing, conflict review & copy parity (`STY-155`, `STY-149`–`STY-150`, `STY-156`,
+   `DEF-046`, `DEF-044`)**: land `RoadmapTag.id`, UUIDv7 new-item IDs and shared form
+   length bounds (`STY-155`, parallelisable ahead of `STY-148`), wire
+   `publishRoadmapChanges` (`POST /tags` → `PUT /scratch` → `POST /save` with
+   `republishIfPublished: true`, single-replay lost-answer helper, unified `not-listed`
+   refusal, scoped publish hook and happy-path E2E, `STY-149`), wire
+   `setRoadmapPublished` with changes (`POST /save-and-publish`), uniform single-replay
+   settlement across `setRoadmapPublished` and conflict E2E (`STY-150`), complete
+   `FakeApi` parity and run the shared repository contract suite (`STY-156`), then close
+   with one API-mode Google/Sheets copy pass (`DEF-046`, `DEF-044`).
 
 _Reserved for later `EPC-027` stories beyond Sheets-mode parity (to be prototyped and
 grilled once parity lands):_
@@ -102,8 +106,10 @@ keeping the Sheets adapter unaffected until
 | [STY-138](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md)         | Editor API-mode roadmap items read, matchRoadmapToLists and item-viewing E2E                             | Infrastructure + E2E                                         | `STY-151`, `STY-137`, `STY-133` | ✅    |
 | [STY-139](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md) | Role- and assignment-aware read-only gating on the roadmap detail page                                   | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-138`                       | ✅    |
 | [STY-142](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md)           | Editor API-mode publish and unpublish state toggle, tenant-scoped hold and E2E                           | Infrastructure + Features/UI + E2E                           | `STY-141`, `STY-139`            | ✅    |
-| [STY-149](STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md)                                                              | Editor API-mode roadmap and item editing wiring, scoped publish hook and happy-path E2E                  | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-148`, `STY-142`            |       |
-| [STY-150](STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)                                                | Editor API-mode save-and-publish with edits, idempotent lost-answer replay, FakeApi and conflict E2E     | Infrastructure + Features/UI + E2E                           | `STY-149`                       |       |
+| [STY-155](STY-155-editor-roadmap-tag-ids-uuidv7-items-and-field-length-bounds.md)                                                             | Editor tag IDs, UUIDv7 new-item IDs and shared form field length bounds                                  | Domain + Infrastructure + Features/UI + i18n (en + cy)       | `STY-138`, `STY-139`            |       |
+| [STY-149](STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md)                                                              | Editor API-mode roadmap and item editing wiring, scoped publish hook and happy-path E2E                  | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-148`, `STY-155`, `STY-142` |       |
+| [STY-150](STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)                                                | Editor API-mode save-and-publish with edits, idempotent lost-answer replay and conflict E2E              | Infrastructure + Features/UI + E2E                           | `STY-149`                       |       |
+| [STY-156](STY-156-editor-fake-api-editing-parity-and-shared-repository-contract-suite.md)                                                     | Editor FakeApi editing parity and shared repository contract suite                                       | Infrastructure + E2E                                         | `STY-150`                       |       |
 
 ## Sequencing
 
@@ -113,8 +119,10 @@ depends on `STY-117` and `EPC-026`'s `STY-128` (`GET /families`, `GET /categorie
 `POST /roadmaps`). The Sheets-mode parity stories interleave with `EPC-026`: `STY-133`–
 `STY-134` wire `/families`, `STY-151` refactors `RoadmapItem.details` ahead of `STY-138`–
 `STY-139` wiring item reads and detail-page read-only gating, `STY-142` wires state-only
-publish/unpublish, and `STY-149`–`STY-150` wire full editing, conflict review and
-save-and-publish (followed by `DEF-046` / `DEF-044` copy cleanup). Post-parity `EPC-027` stories continue interleaving with
+publish/unpublish, `STY-155` prepares `RoadmapTag.id`, UUIDv7 item IDs and form length
+bounds (with no `EPC-026` dependency), and `STY-149`–`STY-150` and `STY-156` wire full
+editing, conflict review, save-and-publish, `FakeApi` parity and the shared contract suite
+(followed by `DEF-046` / `DEF-044` copy cleanup). Post-parity `EPC-027` stories continue interleaving with
 [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md), following
 [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
 [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) unless explicitly sequenced

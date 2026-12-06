@@ -39,7 +39,7 @@ async function openMore(user: ReturnType<typeof userEvent.setup>) {
 describe("More's choice of view", () => {
   it("is a group named View after Refresh, the view in use checked, and a view chosen is taken once the menu has closed, focus back on More", async () => {
     const onChoose = vi.fn<(view: ItemsView) => void>()
-    const user = renderMore({ view: { current: "cards", onChoose } })
+    const user = renderMore({ viewChoice: { current: "cards", onChoose } })
 
     const menu = await openMore(user)
     expect(
@@ -69,7 +69,7 @@ describe("More's choice of view", () => {
     expect(screen.getByRole("button", { name: "More" })).toHaveFocus()
   })
 
-  it("is not offered without a view to choose", async () => {
+  it("is not offered without a choice of view", async () => {
     const user = renderMore()
 
     const menu = await openMore(user)

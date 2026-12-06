@@ -31,6 +31,7 @@ const COPY = {
     more: "More",
     show: "Show the rest of",
     later: "Later",
+    unplaced: "Not on the public roadmap",
     productName: "Product name",
     done: "Done",
   },
@@ -43,6 +44,7 @@ const COPY = {
     more: "Mwy",
     show: "Dangos gweddill",
     later: "Hwyrach",
+    unplaced: "Ddim ar y map trywydd cyhoeddus",
     productName: "Enw'r cynnyrch (Saesneg)",
     done: "Gorffen",
   },
@@ -471,9 +473,9 @@ test.describe("the switch with a long title (S1, S2, S13)", () => {
   // The row takes one branch below 768px and another from it, and 640px is where a stuck
   // strip stops showing icons; 1024px has 768px's room beside the navigation and 1280px
   // takes its branch. From 768px the switch ends the first section's heading row, and
-  // once stuck More holds the choice of view. Welsh runs at the two widths where its longer copy has the least room,
-  // since `roadmap-header.spec.ts` holds the top of the page at 375px in it and
-  // `control-row.spec.ts` the stuck strip's Jump to there.
+  // once stuck More holds the choice of view. Welsh runs at the two widths where its
+  // longer copy has the least room, since `roadmap-header.spec.ts` holds the top of the
+  // page at 375px in it and `control-row.spec.ts` the stuck strip's Jump to there.
   for (const [language, width] of [
     ["en", 375],
     ["en", 640],
@@ -518,8 +520,7 @@ test.describe("the switch with a long title (S1, S2, S13)", () => {
             // 32px, its end at the content's right edge, in the row of the first
             // section's heading, the unplaced items'.
             const row = main(page)
-              .getByRole("heading", { level: 2 })
-              .nth(1)
+              .getByRole("heading", { level: 2, name: copy.unplaced })
               .locator("..")
             await expect(
               row.getByRole("group", { name: copy.view }),

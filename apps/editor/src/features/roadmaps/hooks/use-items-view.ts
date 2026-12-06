@@ -3,6 +3,12 @@ import { useState } from "react"
 /** How a roadmap's page shows its items: each a card, or each a row (STY-067). */
 export type ItemsView = "cards" | "compact"
 
+/** The views, in the order they are offered: Cards, then Compact. */
+export const ITEMS_VIEWS = [
+  "cards",
+  "compact",
+] as const satisfies readonly ItemsView[]
+
 /**
  * Where the view a Product Lead chose is remembered (STY-067 D4): one choice for every
  * roadmap, a convenience for this device only, beside the navigation's fold. What can't

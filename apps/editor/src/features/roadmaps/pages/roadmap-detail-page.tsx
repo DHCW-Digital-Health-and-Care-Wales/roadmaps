@@ -185,9 +185,10 @@ interface RoadmapViewProps {
  * It holds the page's one item dialog, which "Add an item" and each item's Edit open,
  * and its roadmap dialog, which the product details' Edit and More open. The items
  * show in the view last chosen on this device, chosen from a tablet's width by the
- * switch at the end of the first section's heading row, and a view chosen keeps the
- * placement the page was in at the top of the screen (STY-067 S3, S11). It holds the moved mark
- * too, which any move sets, the dialog's included (STY-071).
+ * switch at the end of the first section's heading row, or More's once stuck, while
+ * the items show under their headings, and a view chosen keeps the placement the page
+ * was in at the top of the screen (STY-067 S3, S11). It holds the moved mark too, which
+ * any move sets, the dialog's included (STY-071).
  */
 function RoadmapView({
   roadmap,
@@ -350,9 +351,10 @@ function RoadmapView({
         movedMark={movedMark}
         action={publishAction(roadmap)}
         onItemRemoved={focusAddItem}
-        // Narrower, the header holds its one button.
+        // While the items show under their headings, as More's View group once stuck;
+        // narrower, the header holds the switch's one button.
         viewSwitch={
-          tablet ? (
+          tablet && placementsShown ? (
             <ItemsViewSwitch
               view={itemsView}
               onChoose={chooseView}

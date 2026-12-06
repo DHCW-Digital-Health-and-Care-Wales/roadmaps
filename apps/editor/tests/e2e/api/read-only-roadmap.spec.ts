@@ -82,3 +82,31 @@ test("offers Refresh and the choice of view in More once stuck from 768px, a vie
     menu.getByRole("menuitemradio", { name: "Compact" }),
   ).toBeChecked()
 })
+
+test("hands focus from Refresh to More as the header sticks from 768px, and back as it lets go", async ({
+  page,
+  api,
+}) => {
+  api.signIn()
+  api.readOnly("nhs-wales-app")
+  await page.setViewportSize({ width: 1024, height: 800 })
+  await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+  const main = page.getByRole("main")
+  const refresh = main.getByRole("button", { name: "Refresh", exact: true })
+  await refresh.focus()
+
+  await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight)
+  })
+  const stuck = page.locator("[data-stuck]")
+  await expect(stuck).toBeVisible()
+  await expect(
+    stuck.getByRole("button", { name: "More", exact: true }),
+  ).toBeFocused()
+
+  await page.evaluate(() => {
+    window.scrollTo(0, 0)
+  })
+  await expect(stuck).toHaveCount(0)
+  await expect(refresh).toBeFocused()
+})

@@ -128,9 +128,11 @@ describe("the switch, from a tablet's width (S1, S3)", () => {
     ],
   ])(
     "is a group named View, Cards pressed, beside the heading of %s, after Add an item and More",
-    async (_, producta, first) => {
+    async (_, pageItems, first) => {
       await renderPage({
-        repository: createInMemoryRoadmapRepository(roadmaps, { producta }),
+        repository: createInMemoryRoadmapRepository(roadmaps, {
+          producta: pageItems,
+        }),
       })
 
       const group = main().getByRole("group", { name: "View" })

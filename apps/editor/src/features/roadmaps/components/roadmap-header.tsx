@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from "react"
+import { type ReactNode, type RefObject, useCallback, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import { NavigationMenuButton } from "@/components/layout/navigation-drawer"
@@ -49,12 +49,16 @@ export interface RoadmapHeaderProps {
   /** The roadmap's items are read, so one can be added. */
   canAddItem: boolean
   onAddItem: () => void
-  /** The placement navigation, while the page has placements to jump to (STY-053). */
+  /**
+   * The placement navigation, while the page has placements to jump to (STY-053): while
+   * the items show under their headings, so the view can be switched too.
+   */
   navigation?: PlacementNavigation | undefined
   /**
    * The view the items show in, and the choice of the other: narrower than a tablet the
-   * switch's one button (STY-067 S2); from a tablet's width, once stuck, More's View
-   * group, as the switch beside the first section's heading has scrolled away.
+   * switch's one button (STY-067 S2); from a tablet's width, once stuck and while there
+   * is `navigation`, More's View group, as the page's switch beside the first section's
+   * heading has scrolled away.
    */
   itemsView: ItemsView
   onChooseView: (view: ItemsView) => void
@@ -170,6 +174,7 @@ export function RoadmapHeader({
   const tablet = useMediaQuery(TABLET_WIDTH)
   const notPublished = !roadmap.published
   const { canEdit, canPublish } = roadmap
+  const handOffFocus = useFocusHandOff()
   return (
     <StickyHeader>
       {(stuck) => {
@@ -178,12 +183,33 @@ export function RoadmapHeader({
           : tablet
             ? LAYOUT_CLASSES.tablet
             : LAYOUT_CLASSES.narrow
-        // From a tablet's width, once stuck, the choice of view is More's (the switch is
-        // beside the first section's heading, scrolled away).
-        const moreView =
-          stuck && tablet
+        // From a tablet's width, once stuck, the choice of view is More's, while the items
+        // show under their headings: the page's switch is beside the first, scrolled away.
+        const viewChoice =
+          stuck && tablet && navigation
             ? { current: itemsView, onChoose: onChooseView }
             : undefined
+        const action =
+          canEdit || canPublish || viewChoice ? (
+            <RoadmapMoreMenu
+              fetching={fetching}
+              onRefresh={onRefresh}
+              onEdit={canEdit ? onEditRoadmap : undefined}
+              compact={stuck ? phone : !tablet}
+              className={layoutClasses.more}
+              // In the Not published notice at the top, in More once stuck (D7).
+              publishedState={
+                !canPublish || (notPublished && !stuck) ? null : publishedState
+              }
+              viewChoice={viewChoice}
+            />
+          ) : (
+            <RefreshButton
+              fetching={fetching}
+              onRefresh={onRefresh}
+              className={layoutClasses.more}
+            />
+          )
         const controls = (
           <div key="controls" className={layoutClasses.controls}>
             {canEdit && (
@@ -195,27 +221,18 @@ export function RoadmapHeader({
                 className={layoutClasses.addItem}
               />
             )}
-            {canEdit || canPublish || moreView ? (
-              <RoadmapMoreMenu
-                fetching={fetching}
-                onRefresh={onRefresh}
-                onEdit={canEdit ? onEditRoadmap : undefined}
-                compact={stuck ? phone : !tablet}
-                className={layoutClasses.more}
-                // In the Not published notice at the top, in More once stuck (D7).
-                publishedState={
-                  !canPublish || (notPublished && !stuck)
-                    ? null
-                    : publishedState
-                }
-                view={moreView}
-              />
+            {canEdit || canPublish ? (
+              action
             ) : (
-              <RefreshButton
-                fetching={fetching}
-                onRefresh={onRefresh}
-                className={layoutClasses.more}
-              />
+              // A read-only member's Refresh and More swap as the header sticks with a
+              // view to choose: focus on the one going goes to the one coming.
+              <span
+                key={viewChoice ? "more" : "refresh"}
+                ref={handOffFocus}
+                className="contents"
+              >
+                {action}
+              </span>
             )}
             {!tablet && (
               // "Jump to" fills the room up to "Compact view", at the row's end.
@@ -301,4 +318,24 @@ export function RoadmapHeader({
       }}
     </StickyHeader>
   )
+}
+
+/**
+ * A ref for each of the holders of controls that take each other's place, keyed apart:
+ * where the holder going had focus, the first button of the one coming takes it, as
+ * `StickyHeader` keeps focus on a control that stays. The holder going lets go of its
+ * ref before it leaves the page, and the one coming takes it before the page is drawn.
+ */
+function useFocusHandOff() {
+  const handingOffRef = useRef(false)
+  return useCallback((holder: HTMLElement | null) => {
+    if (!holder) return
+    if (handingOffRef.current) {
+      handingOffRef.current = false
+      holder.querySelector("button")?.focus({ preventScroll: true })
+    }
+    return () => {
+      handingOffRef.current = holder.contains(document.activeElement)
+    }
+  }, [])
 }

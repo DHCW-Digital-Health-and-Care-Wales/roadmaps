@@ -91,6 +91,40 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
     })
 
+    test("a roadmap's page, read-only to a Viewer (STY-139)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      api.readOnly("nhs-wales-app")
+      await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
+      await expect(
+        page
+          .getByRole("main")
+          .getByText(
+            "Only admins and assigned product leads can change this roadmap.",
+          ),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
+    test("an empty roadmap's page, not published and read-only to a Viewer (STY-139)", async ({
+      page,
+      api,
+    }) => {
+      api.signIn()
+      api.readOnly("national-data-resource")
+      await page.goto("./#/dhcw/roadmaps/national-data-resource")
+      await expect(
+        page
+          .getByRole("main")
+          .getByText(
+            "What the product is doing now, next and later will show here.",
+          ),
+      ).toBeVisible()
+      await expectNoAxeViolations(page, theme)
+    })
+
     test("the account page", async ({ page, api }) => {
       api.signIn()
       await page.goto("./#/account")

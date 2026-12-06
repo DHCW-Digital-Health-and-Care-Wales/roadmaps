@@ -2,12 +2,14 @@
 
 import base64
 import hashlib
+import re
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
 
 import tools.mock_oidc.server as mock_server
+from roadmaps_api.authz import ShippedRoleKey
 from roadmaps_api.identity.providers import (
     LOCAL_MOCK_CLIENT_ID,
     LOCAL_MOCK_CLIENT_SECRET,
@@ -16,8 +18,17 @@ from roadmaps_api.identity.providers import (
 from roadmaps_api.settings import CLOUD_RUN_MARKERS, ENV, SettingsError
 from tests.support import DEV_EDITOR_ORIGIN, DEV_OIDC_ENVIRON
 from tools.mock_oidc.app import create_mock_oidc_app
+from tools.mock_oidc.picker import HOSTED_PICKER_CSP, group_personas, render_picker_html
 from tools.mock_oidc.server import hosted_editor_origin, validate_mock_environment
-from tools.seed.personas import NAMED_PERSONAS, UNINVITED_PERSONA
+from tools.seed.personas import (
+    CWM_AUR_SLUG,
+    DHCW_SLUG,
+    NAMED_PERSONAS,
+    TENANT_SPECS,
+    UNINVITED_PERSONA,
+    PersonaSpec,
+    TenantSpec,
+)
 
 
 def _pkce_challenge(verifier: str) -> str:
@@ -225,6 +236,11 @@ HOSTED_HEADERS = {
     "x-content-type-options": "nosniff",
     "content-security-policy": "default-src 'none'; form-action 'self'; frame-ancestors 'none'",
 }
+HOSTED_PICKER_HEADERS = {
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": HOSTED_PICKER_CSP,
+}
 
 
 def _hosted_client() -> TestClient:
@@ -260,8 +276,20 @@ def test_hosted_mock_puts_its_sign_in_page_on_the_editor_s_origin() -> None:
     assert picker.status_code == 200
     assert '<form method="post" action="/__dev-oidc/authorize">' in picker.text
     assert health.status_code == 200
-    for response in (picker, health):
-        assert HOSTED_HEADERS.items() <= response.headers.items()
+    assert HOSTED_PICKER_HEADERS.items() <= picker.headers.items()
+    assert HOSTED_HEADERS.items() <= health.headers.items()
+    # The hosted picker's CSP hash matches the exact inline <style> block, with no unsafe-inline.
+    style_match = re.search(r"<style>(.*?)</style>", picker.text, re.DOTALL)
+    assert style_match is not None
+    style_digest = base64.b64encode(
+        hashlib.sha256(style_match.group(1).encode("utf-8")).digest()
+    ).decode("ascii")
+    assert picker.headers["content-security-policy"] == (
+        f"default-src 'none'; style-src 'sha256-{style_digest}'; "
+        "form-action 'self'; frame-ancestors 'none'"
+    )
+    assert "'unsafe-inline'" not in picker.headers["content-security-policy"]
+    assert "<script" not in picker.text.lower()
 
 
 def test_the_local_mock_s_picker_posts_to_its_own_authorize() -> None:
@@ -359,3 +387,65 @@ def test_the_hosted_mock_server_refuses_without_an_https_editor_origin(
     with pytest.raises(SettingsError) as raised:
         hosted_editor_origin(environ)
     assert raised.value.invalid == ["ROADMAPS_EDITOR_ORIGIN"]
+
+
+def test_picker_groups_by_tenant_with_edge_cases_last_and_mobile_rules() -> None:
+    all_personas = (*NAMED_PERSONAS, UNINVITED_PERSONA)
+    groups = group_personas(TENANT_SPECS, all_personas)
+
+    assert [(g.heading, g.slug) for g in groups] == [
+        ("Digital Health and Care Wales", DHCW_SLUG),
+        ("Cwm Aur Health Board", CWM_AUR_SLUG),
+        ("Multiple tenants", None),
+        ("No tenant", None),
+    ]
+    # Active DHCW personas come first; ended and disabled come at the end of the DHCW list.
+    assert [p.key for p in groups[0].personas] == [
+        "dhcw_admin_primary",
+        "dhcw_admin_secondary",
+        "dhcw_product_lead",
+        "dhcw_viewer",
+        "dhcw_ended_member",
+        "dhcw_disabled_person",
+    ]
+    assert [p.key for p in groups[1].personas] == [
+        "cwm_aur_admin",
+        "cwm_aur_product_lead",
+    ]
+    assert [p.key for p in groups[2].personas] == ["multi_tenant_member"]
+    assert [p.key for p in groups[3].personas] == ["uninvited_person"]
+
+    rendered = render_picker_html(
+        {"state": 'st-"<script>alert(1)</script>'},
+        form_action="/authorize",
+    )
+    assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in rendered
+    assert "prefers-color-scheme: dark" in rendered
+    assert "@media (max-width: 520px)" in rendered
+    # Dynamic attributes are HTML-escaped and every persona button appears once.
+    assert "<script>alert(1)</script>" not in rendered
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in rendered
+    for persona in all_personas:
+        assert rendered.count(f'value="{persona.key}"') == 1
+    assert rendered.count('value="__cancel__"') == 1
+    # DHCW active personas appear before DHCW edge cases in the HTML.
+    assert rendered.index('value="dhcw_viewer"') < rendered.index('value="dhcw_ended_member"')
+    assert rendered.index('value="dhcw_ended_member"') < rendered.index(
+        'value="dhcw_disabled_person"'
+    )
+
+
+def test_group_personas_omits_empty_groups() -> None:
+    empty_tenant = TenantSpec(slug="empty", name_en="Empty Board", name_cy="Bwrdd Gwag")
+    sole = PersonaSpec(
+        key="only_one",
+        display_name="Sole User",
+        email="sole@dhcw.example",
+        issuer=LOCAL_MOCK_ISSUER,
+        subject="local-sole",
+        memberships=((DHCW_SLUG, ShippedRoleKey.ADMIN),),
+    )
+    groups = group_personas((TENANT_SPECS[0], empty_tenant), (sole,))
+    assert [(g.heading, g.slug, [p.key for p in g.personas]) for g in groups] == [
+        ("Digital Health and Care Wales", DHCW_SLUG, ["only_one"])
+    ]

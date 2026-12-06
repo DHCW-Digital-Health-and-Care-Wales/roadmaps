@@ -13,7 +13,6 @@ the editor's own callback, sends no-store and a locked-down CSP, and serves neit
 import base64
 import hashlib
 import hmac
-import html
 import json
 import secrets
 import time
@@ -35,6 +34,7 @@ from roadmaps_api.identity.providers import (
     OidcProviderId,
     callback_url,
 )
+from tools.mock_oidc.picker import HOSTED_PICKER_CSP, render_picker_html
 from tools.seed.personas import (
     LOCAL_MOCK_ISSUER,
     NAMED_PERSONAS,
@@ -158,40 +158,6 @@ class MockOidcState:
         return jwt.encode(header, claims, self.active_key)
 
 
-def _render_picker_html(params: dict[str, str], *, form_action: str) -> str:
-    hidden = "\n".join(
-        f'<input type="hidden" name="{html.escape(k)}" value="{html.escape(v)}" />'
-        for k, v in params.items()
-    )
-    buttons: list[str] = []
-    for persona in (*NAMED_PERSONAS, UNINVITED_PERSONA):
-        badges: list[str] = []
-        if persona.disabled:
-            badges.append("disabled")
-        if persona.ended_in_tenants:
-            badges.append("ended")
-        if not persona.memberships:
-            badges.append("uninvited")
-        else:
-            badges.extend(f"{slug}:{role.value}" for slug, role in persona.memberships)
-        label = f"{persona.display_name} ({persona.email}) — {', '.join(badges)}"
-        buttons.append(
-            f'<button type="submit" name="persona" value="{html.escape(persona.key)}">'
-            f"{html.escape(label)}</button>"
-        )
-    buttons.append(
-        '<button type="submit" name="persona" value="__cancel__">Cancel sign-in</button>'
-    )
-    rows = "\n".join(f"<li>{btn}</li>" for btn in buttons)
-    return (
-        "<!doctype html>"
-        '<html lang="en"><head><meta charset="utf-8"><title>Local Mock OIDC</title></head>'
-        "<body><h1>Local Mock OIDC — Choose Persona</h1>"
-        f'<form method="post" action="{html.escape(form_action)}">{hidden}<ul>{rows}</ul></form>'
-        "</body></html>"
-    )
-
-
 async def _parse_form_urlencoded(request: Request) -> dict[str, str]:
     raw = (await request.body()).decode("utf-8", errors="strict")
     parsed = parse_qs(raw, keep_blank_values=True)
@@ -253,6 +219,8 @@ class _SignInPage:
     callback: str | None
     # The `GET /authorize?persona=` shortcut the E2E suites take, locally alone.
     serves_persona_shortcut: bool
+    # Hosted, the hash-pinned CSP allowing only the picker's inline `<style>`.
+    picker_csp: str | None = None
 
     def admits_redirect_uri(self, redirect_uri: str) -> bool:
         return self.callback is None or redirect_uri == self.callback
@@ -328,8 +296,9 @@ def _register_authorize_routes(app: FastAPI, state: MockOidcState, page: _SignIn
                     code_challenge=code_challenge,
                 ),
             )
+        headers = {"Content-Security-Policy": page.picker_csp} if page.picker_csp else None
         return HTMLResponse(
-            _render_picker_html(
+            render_picker_html(
                 {
                     "client_id": client_id,
                     "redirect_uri": redirect_uri,
@@ -341,7 +310,8 @@ def _register_authorize_routes(app: FastAPI, state: MockOidcState, page: _SignIn
                     "code_challenge_method": code_challenge_method,
                 },
                 form_action=page.form_action,
-            )
+            ),
+            headers=headers,
         )
 
     @app.post("/authorize", response_model=None)
@@ -429,7 +399,8 @@ def _send_hosted_headers(app: FastAPI) -> None:
     @app.middleware("http")
     async def hosted_headers(request: Request, call_next: RequestResponseEndpoint) -> Response:
         response = await call_next(request)
-        response.headers.update(HOSTED_HEADERS)
+        for name, value in HOSTED_HEADERS.items():
+            response.headers.setdefault(name, value)
         return response
 
 
@@ -453,6 +424,7 @@ def create_mock_oidc_app(
             form_action=DEV_OIDC_AUTHORIZE_PATH,
             callback=callback_url(editor_origin, OidcProviderId.LOCAL_MOCK),
             serves_persona_shortcut=False,
+            picker_csp=HOSTED_PICKER_CSP,
         )
         _send_hosted_headers(app)
     else:

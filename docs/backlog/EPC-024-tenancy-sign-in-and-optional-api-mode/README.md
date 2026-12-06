@@ -2,7 +2,7 @@
 
 - **Status**: Active — decomposed from owner answers (2026-11-25: 1a, 2b, 3a, 4a, 5a);
   stories start `Needs grilling` / `Placeholder` and become selectable as each is grilled
-- **Progress**: 9 of 10 terminal; next selectable: none (`STY-104` and `EPC-025`'s
+- **Progress**: 10 of 11 terminal; next selectable: none (`STY-104` and `EPC-025`'s
   `STY-111` still await grilling)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
@@ -138,6 +138,7 @@ coverage, and adding seeder factories under `apps/api/tools/seed/` for every new
 | STY-107 | [Editor optional API mode, reshaped AuthClient and stub roadmap repository](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-107-editor-optional-api-mode-reshaped-auth-client-and-stub-roadmap-repository.md)             | Domain + Infrastructure + Features/UI + i18n (en + cy)        | STY-106                            | ✅    |
 | STY-108 | [UX prototypes for sign-in, account, invitation acceptance and members management](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-108-ux-prototypes-for-sign-in-account-invitation-acceptance-and-members-management.md) | Docs                                                          | —                                  | ✅    |
 | STY-109 | [Editor sign-in, session expiry, tenant switcher and account page on the API](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-109-editor-sign-in-session-expiry-tenant-switcher-and-account-page-on-the-api.md)           | Features/UI + Routing + Infrastructure + i18n (en + cy) + E2E | STY-107, STY-108                   | ✅    |
+| STY-152 | [Improve the mock OIDC persona picker UX](../_archive/EPC-024-tenancy-sign-in-and-optional-api-mode/STY-152-improve-mock-oidc-persona-picker-ux.md)                                                                                     | API + E2E                                                     | STY-106, STY-124                   | ✅    |
 
 ## Sequencing
 
@@ -154,6 +155,7 @@ flowchart LR
   STY106 --> STY107["STY-107 Editor API mode & stub"]
   STY107 --> STY109["STY-109 Editor sign-in & account UI"]
   STY108["STY-108 App shell & STY-109 UX prototypes"] --> STY109
+  STY106 --> STY152["STY-152 Mock OIDC picker UX"]
   CHO049["CHO-049 DB wait deadline"]
 ```
 

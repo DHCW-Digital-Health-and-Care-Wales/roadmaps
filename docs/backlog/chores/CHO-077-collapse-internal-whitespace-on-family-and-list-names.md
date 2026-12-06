@@ -4,7 +4,7 @@
 - **Type**: Chore
 - **Area**: API + Domain
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
-- **Depends on**: [STY-144](../EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (preferred order — reuses the shared internal-whitespace collapsing validator introduced for tag names; sequenced after the parity editing and copy stories per D1)
+- **Depends on**: [STY-144](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (preferred order — reuses the shared internal-whitespace collapsing validator introduced for tag names; sequenced after the parity editing and copy stories per D1)
 - **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet, ADR-017 §The contract with the editor
 - **Suggested model**: Sonnet — extract/share internal-whitespace collapse across `POST`/`PATCH /families`, editor `checkFamilyInput`, and `EPC-026` delivery notes
 - **Delivered**: _(add on delivery)_

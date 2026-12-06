@@ -75,6 +75,11 @@ What agents delivering or reviewing this epic's stories need, beside
   (`text.trim`, ECMAScript's white space, not `str.strip`'s, refusing a NUL or unpaired
   surrogate as `text_not_storable`) placed before a `Field` bound, so the bound counts
   code points of the trimmed value; bilingual request text is `LocalisedTextRequest`.
+- **Find a tag by name in SQL** (`STY-144`): only through
+  `TenantListsRepository.tag_named`, which folds as `uq_tags_tenant_id_name_en_key` does
+  (`lower(btrim(name_en))`), never with Python's case folding; a name collapsed as the
+  editor's tag input collapses it takes `wire.COLLAPSED_TEXT`, after refusing what it must
+  not collapse.
 - **The short-name rule is held twice** (`STY-128`): `roadmaps_api/short_name.py` and the
   editor's `domain/roadmap/short-name.ts`, both tested against
   `fixtures/short-names/vectors.json`; a change to either updates the vectors.

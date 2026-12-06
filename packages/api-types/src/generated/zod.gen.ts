@@ -21,6 +21,7 @@ export const zErrorCode = z.enum([
     'roadmap.choice_not_listed',
     'family.name_taken',
     'family.conflict',
+    'tag.retired',
     'service.not_ready',
     'service.unavailable',
     'server.internal_error'
@@ -260,45 +261,6 @@ export const zRoadmapItemPlacement = z.enum([
 ]);
 
 /**
- * RoadmapItemTagResponse
- */
-export const zRoadmapItemTagResponse = z.object({
-    id: z.uuid(),
-    name: zLocalisedTextResponse
-});
-
-/**
- * RoadmapItemResponse
- *
- * An item on a roadmap, with every tag and organisation linked to it, retired or not.
- *
- * Its details are canonical hyphen-per-level text, an outline per language (ADR-015
- * _STY-135 to STY-138 amendments_); its tags are by English name, its organisations by id.
- */
-export const zRoadmapItemResponse = z.object({
-    description: z.nullable(zLocalisedTextResponse),
-    details: z.nullable(zLocalisedTextResponse),
-    expectedOutcome: z.nullable(zLocalisedTextResponse),
-    id: z.uuid(),
-    organisationIds: z.array(z.uuid()),
-    phase: z.nullable(zLocalisedTextResponse),
-    placement: z.string(),
-    position: z.int(),
-    tags: z.array(zRoadmapItemTagResponse),
-    title: zLocalisedTextResponse
-});
-
-/**
- * RoadmapItemsResponse
- *
- * A roadmap's items in page order, at the revision they were read at (STY-137 S2).
- */
-export const zRoadmapItemsResponse = z.object({
-    items: z.array(zRoadmapItemResponse),
-    revision: z.int()
-});
-
-/**
  * RoadmapOrganisationResponse
  */
 export const zRoadmapOrganisationResponse = z.object({
@@ -350,6 +312,45 @@ export const zRoadmapResponse = z.object({
 export const zRoadmapScratchResponse = z.object({
     updatedAt: z.iso.datetime(),
     version: z.uuid()
+});
+
+/**
+ * RoadmapTagResponse
+ */
+export const zRoadmapTagResponse = z.object({
+    id: z.uuid(),
+    name: zLocalisedTextResponse
+});
+
+/**
+ * RoadmapItemResponse
+ *
+ * An item on a roadmap, with every tag and organisation linked to it, retired or not.
+ *
+ * Its details are canonical hyphen-per-level text, an outline per language (ADR-015
+ * _STY-135 to STY-138 amendments_); its tags are by English name, its organisations by id.
+ */
+export const zRoadmapItemResponse = z.object({
+    description: z.nullable(zLocalisedTextResponse),
+    details: z.nullable(zLocalisedTextResponse),
+    expectedOutcome: z.nullable(zLocalisedTextResponse),
+    id: z.uuid(),
+    organisationIds: z.array(z.uuid()),
+    phase: z.nullable(zLocalisedTextResponse),
+    placement: z.string(),
+    position: z.int(),
+    tags: z.array(zRoadmapTagResponse),
+    title: zLocalisedTextResponse
+});
+
+/**
+ * RoadmapItemsResponse
+ *
+ * A roadmap's items in page order, at the revision they were read at (STY-137 S2).
+ */
+export const zRoadmapItemsResponse = z.object({
+    items: z.array(zRoadmapItemResponse),
+    revision: z.int()
 });
 
 /**
@@ -664,6 +665,26 @@ export const zSignOutResponse = z.object({
     status: z._default(z.optional(z.literal('ok')), 'ok')
 });
 
+/**
+ * TagNameRequest
+ *
+ * A tag's name: English always, Welsh optional (absent or `null`).
+ */
+export const zTagNameRequest = z.object({
+    cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(100))),
+    en: z.string().check(z.minLength(1), z.maxLength(100))
+});
+
+/**
+ * MatchOrAddTagRequest
+ *
+ * A tag the editor names on an item; its id is used only if the tag is added.
+ */
+export const zMatchOrAddTagRequest = z.object({
+    id: z.string(),
+    name: zTagNameRequest
+});
+
 export const zSignInCallbackApiV1AuthCallbackProviderGetPath = z.object({
     provider: z.string()
 });
@@ -837,3 +858,18 @@ export const zUnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPo
  * Successful Response
  */
 export const zUnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostResponse = zRoadmapResponse;
+
+export const zMatchOrAddTagApiV1TenantsTenantSlugTagsPostBody = zMatchOrAddTagRequest;
+
+export const zMatchOrAddTagApiV1TenantsTenantSlugTagsPostHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zMatchOrAddTagApiV1TenantsTenantSlugTagsPostPath = z.object({
+    tenantSlug: z.string()
+});
+
+/**
+ * The active tag of the name
+ */
+export const zMatchOrAddTagApiV1TenantsTenantSlugTagsPostResponse = zRoadmapTagResponse;

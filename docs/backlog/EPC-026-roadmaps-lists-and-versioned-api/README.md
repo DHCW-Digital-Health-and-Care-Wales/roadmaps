@@ -1,12 +1,12 @@
 # EPC-026: Roadmaps, lists and versioned API — the full data model behind the API
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
-  `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`, `STY-153` and `CHO-076` done;
-  remaining Sheets-mode parity stories (`STY-144`–`STY-148`, `STY-154`) and `CHO-077` are
-  `Proposed` (`CHO-074` stays `Placeholder`); post-parity capabilities reserved for later
-  stories
-- **Progress**: 14 of 20 terminal; next selectable: `STY-144`, `STY-145` (`CHO-077`
-  sequenced after parity editing and copy stories per `CHO-077` D1)
+  `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-144`, `STY-153` and `CHO-076`
+  done; remaining Sheets-mode parity stories (`STY-145`–`STY-148`, `STY-154`) and
+  `CHO-077` are `Proposed` (`CHO-074` stays `Placeholder`); post-parity capabilities
+  reserved for later stories
+- **Progress**: 15 of 20 terminal; next selectable: `STY-145` (`CHO-077` sequenced after
+  parity editing and copy stories per `CHO-077` D1)
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -134,7 +134,7 @@ authorisation and error-envelope contracts of
 | [STY-141](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md)                                              | Publish and unpublish roadmap API                                                        | API + Infrastructure | `STY-140`, `STY-137`            | ✅    |
 | [STY-143](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-143-roadmap-scratches-schema-owner-rls-and-put-scratch-api.md)                         | Roadmap scratches schema, bounds and owner-only forced RLS                               | API                  | `STY-135`                       | ✅    |
 | [STY-153](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-153-put-roadmap-scratch-upsert-api.md)                                                 | PUT roadmap scratch upsert API, bounded wire model and authz                             | API + Infrastructure | `STY-143`, `STY-137`            | ✅    |
-| [STY-144](STY-144-tenant-tags-match-or-create-api.md)                                                                                                     | Tenant tags match-or-create API                                                          | API + Infrastructure | `STY-130`, `STY-128`            |       |
+| [STY-144](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md)                                                | Tenant tags match-or-create API                                                          | API + Infrastructure | `STY-130`, `STY-128`            | ✅    |
 | [STY-145](STY-145-pure-three-way-merge-engine-fields-sets-and-removals.md)                                                                                | Pure three-way merge engine for fields, sets, removals and missing items                 | API                  | `STY-153`                       |       |
 | [STY-146](STY-146-pure-three-way-merge-engine-placement-orders-moves-and-new-items.md)                                                                    | Pure three-way merge engine for placement orders, moves and new-item positions           | API                  | `STY-145`                       |       |
 | [STY-147](STY-147-scratch-backed-save-api-conflict-contract-and-merge-proofs.md)                                                                          | Transactional roadmap save service, TM-40 item-ID guard and PostgreSQL merge proofs      | API                  | `STY-153`, `STY-144`, `STY-146` |       |

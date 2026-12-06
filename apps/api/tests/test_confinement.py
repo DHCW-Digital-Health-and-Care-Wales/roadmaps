@@ -48,7 +48,7 @@ def test_ruff_bans_python_jose_and_deprecated_authlib_jose(code: str, expected: 
         ),
         (
             "src/roadmaps_api/roadmap_merge.py",
-            "from roadmaps_api.models import ROADMAP_ITEM_PLACEMENTS\n",
+            "from roadmaps_api.models import ROADMAP_ITEM_DETAILS_PATTERN\n",
             "The roadmap merge is pure",
         ),
     ],

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import vectorsJson from "../../../../../fixtures/roadmap-merge/vectors.json?raw"
 import { detailsOf } from "./item-details"
-import { movedItems } from "./item-moves"
 import type { LocalisedText } from "./localised-text"
 import {
   type PublishPlan,
@@ -23,6 +22,7 @@ import type { RoadmapItem } from "./roadmap-item"
 import { ROADMAP_PLACEMENTS, type RoadmapPlacement } from "./roadmap-placement"
 import { createTestRoadmap } from "./testing/test-roadmap"
 import { createTestRoadmapItem } from "./testing/test-roadmap-item"
+import { writtenItems } from "./written-items"
 
 /**
  * The cases of `fixtures/roadmap-merge/vectors.json`, which the API's merge
@@ -309,47 +309,32 @@ function planOf(vector: MergeVector): PublishPlan {
 
 /**
  * Each placement whose items `writes` change, with its items once written, in page order,
- * as a repository makes them (`in-memory-roadmap-repository.ts`'s `apply`): placements
- * written, rows moved, new items put before an item or last, removed rows deleted. A
+ * as a repository leaves them (`writtenItems`) once each placement written is set. A
  * placement left with none is no write, as the API's merge has it.
  */
 function placementsOf(
   writes: PublishWrites,
   items: readonly RoadmapItem[],
 ): VectorPlacement[] {
-  const placed = new Map<number | string, string | null>(
-    items.map(({ placement }, index) => [index, placement]),
+  const placedAt = new Map(
+    writes.items.flatMap(({ index, field, value }) =>
+      field === "placement" ? [[index, value] as const] : [],
+    ),
   )
-  for (const { index, field, value } of writes.items) {
-    if (field === "placement") placed.set(index, value)
-  }
-  const rows: (number | string)[] = movedItems(
-    items.map((_, index) => index),
-    writes.moves,
-  )
-  for (const { id, fields, before } of writes.newItems) {
-    placed.set(
-      id,
-      fields.find(({ field }) => field === "placement")?.value ?? null,
-    )
-    rows.splice(
-      before === undefined ? rows.length : rows.indexOf(before),
-      0,
-      id,
-    )
-  }
-  const removed = new Set(writes.removals.map(({ index }) => index))
-  const idOf = (row: number | string) =>
-    typeof row === "number" ? (items[row]?.id ?? "") : row
+  const rows = items.map((item, index) => ({
+    id: item.id ?? "",
+    placement: placedAt.get(index) ?? item.placement,
+  }))
+  const written = writtenItems(rows, writes, ({ id, fields }) => ({
+    id,
+    placement: fields.find(({ field }) => field === "placement")?.value ?? null,
+  }))
   return ROADMAP_PLACEMENTS.flatMap((placement) => {
     const was = items.flatMap((item) =>
       item.placement === placement ? [item.id ?? ""] : [],
     )
-    const now = rows.flatMap((row) =>
-      placed.get(row) === placement &&
-      !(typeof row === "number" && removed.has(row))
-        ? [idOf(row)]
-        : [],
+    const now = written.flatMap((row) =>
+      row.placement === placement ? [row.id] : [],
     )
     const same =
       now.length === was.length && now.every((id, at) => id === was[at])

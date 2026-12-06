@@ -91,11 +91,14 @@ Extends `STY-145`'s pure, framework-free Python merge module and the shared cros
   the one it was moved to when comparing an order, even when a co-lead made the move too;
   a move beneath a removal moves nothing (STY-049 D5).
 - **The editor's runner compares where the plan leaves each placement's items** (agent): it
-  applies the plan's placement writes, moves, new items (`before` or last) and removals
-  to the items as read, as the in-memory repository's `apply` does, and compares each
-  changed placement's items, not the moves themselves; new items compare in the order
-  added, since the order a spreadsheet writes them in is its own. An order conflict's
-  `current` compares each item's id and title, the Welsh `""` there for none.
+  sets the plan's placement writes on the items as read and makes its moves, new items
+  (`before` or last) and removals through `writtenItems`
+  (`apps/editor/src/domain/roadmap/written-items.ts`), which the in-memory repository's
+  `apply` now calls too, so the runner and the repository contract's double share one
+  rule; it compares each changed placement's items, not the moves themselves. New items
+  compare in the order added, since the order a spreadsheet writes them in is its own. An
+  order conflict's `current` compares each item's id and title, the Welsh `""` there for
+  none.
 - **Three STY-145 vectors gained positions** (agent): an item moved, an item removed and a
   new item now also change their placements, so "an item moved from the placement it
   holds is written", "an item removed as loaded is deleted" and "a new item is written"
@@ -110,7 +113,9 @@ Extends `STY-145`'s pure, framework-free Python merge module and the shared cros
   runner tests existing code, so it passed first and was shown to discriminate by
   breaking every placement and order-conflict outcome (21 of 57 red in both runners) and
   each of its own conditions (placement writes, moves, inserts, removals, empty and
-  unchanged placements, new items' order: each red).
+  unchanged placements, new items' order: each red). `writtenItems`, lifted from the
+  in-memory repository in review, is held by the repository contract: breaking its
+  moves, inserts or deletes turns 31, 3 and 16 of `vitest related`'s 1428 tests red.
 
 ### Contract for dependents
 
@@ -129,13 +134,13 @@ Extends `STY-145`'s pure, framework-free Python merge module and the shared cros
 
 ### Scenario evidence
 
-| Scenario                                                    | Held by                                                                                                                                                                                                                                                                                                           |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1 order written; conflict naming only current items        | Vectors "a placement reordered from the order it holds is written, and no other placement", "a placement a co-lead reordered…", "…added an item to…", "…removed an item from is an order conflict", in both runners (each conflict's `current` ids and bilingual titles)                                          |
-| S1 gone items filtered from `base`; convergent order        | Vectors "an item removed already leaves the order's base…", "an edited item gone from a reordered placement is missing, and the order no conflict", "an order a co-lead made too is a convergent no-op", "a move and an order a co-lead made too converge"                                                        |
-| S2 moves last in move order; moves into and out of an order | Vectors "a moved item goes last in a placement not reordered…", "items moved to one placement go last in the order they were moved", "an item moved into a reordered placement goes where its order puts it", "…its order does not name goes last", "an item moved out of a reordered placement leaves its order" |
-| S2 new items last or at their order position                | Vectors "a new item goes last in a placement not reordered", "a new item goes where a reordered placement's order puts it", "new items a reordered placement's order puts in another sequence than added go there", "a new item goes after the items moved into its placement"                                    |
-| S2 removals close up; unaffected placements untouched       | Vectors "a removal closes up its placement", "an item moved out of the only place it held empties that placement…", "a move beneath a removal moves nothing", "an item whose placement is back at its base stays where a co-lead moved it", "a move a co-lead made too is a convergent no-op"                     |
-| S2 dense `1..n`                                             | `test_a_placement_s_items_take_positions_from_one_with_no_gap`                                                                                                                                                                                                                                                    |
-| S3 both runners, one fixture                                | `pnpm api:test` (`test_a_scratch_merges_as_the_editor_publishes_it`, 57 vectors; `test_the_vectors_cover_every_outcome_and_part_of_one` now names `placements` and `orderConflicts`) and `pnpm editor:test` (`roadmap-merge-vectors.test.ts`, 57 vectors)                                                         |
-| S3 pure, 100% branch coverage                               | `pnpm api:lint` (`lint-imports`: "The roadmap merge is pure…" kept, `item_placements.py` importing nothing); `roadmap_merge.py` at 100% line and branch coverage from `test_roadmap_merge.py` alone and in `pnpm api:test`'s floor                                                                                |
+| Scenario                                                    | Held by                                                                                                                                                                                                                                                                                                                             |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1 order written; conflict naming only current items        | Vectors "a placement reordered from the order it holds is written, and no other placement", "a placement a co-lead reordered…", "…added an item to…", "…removed an item from is an order conflict", "any conflict or missing item refuses every other change", in both runners (each conflict's `current` ids and bilingual titles) |
+| S1 gone items filtered from `base`; convergent order        | Vectors "an item removed already leaves the order's base…", "an edited item gone from a reordered placement is missing, and the order no conflict", "an order a co-lead made too is a convergent no-op", "a move and an order a co-lead made too converge"                                                                          |
+| S2 moves last in move order; moves into and out of an order | Vectors "a moved item goes last in a placement not reordered…", "items moved to one placement go last in the order they were moved", "an item moved into a reordered placement goes where its order puts it", "…its order does not name goes last", "an item moved out of a reordered placement leaves its order"                   |
+| S2 new items last or at their order position                | Vectors "a new item goes last in a placement not reordered", "a new item goes where a reordered placement's order puts it", "new items a reordered placement's order puts in another sequence than added go there", "a new item goes after the items moved into its placement"                                                      |
+| S2 removals close up; unaffected placements untouched       | Vectors "a removal closes up its placement", "an item moved out of the only place it held empties that placement…", "a move beneath a removal moves nothing", "an item whose placement is back at its base stays where a co-lead moved it", "a move a co-lead made too is a convergent no-op"                                       |
+| S2 dense `1..n`                                             | `test_placement_positions_number_from_one_without_a_gap`                                                                                                                                                                                                                                                                            |
+| S3 both runners, one fixture                                | `pnpm api:test` (`test_a_scratch_merges_as_the_editor_publishes_it`, 57 vectors; `test_the_vectors_cover_every_outcome_and_part_of_one` now names `placements` and `orderConflicts`) and `pnpm editor:test` (`roadmap-merge-vectors.test.ts`, 57 vectors)                                                                           |
+| S3 pure, 100% branch coverage                               | `pnpm api:lint` (`lint-imports`: "The roadmap merge is pure…" kept, `item_placements.py` importing nothing); `roadmap_merge.py` at 100% line and branch coverage from `test_roadmap_merge.py` alone and in `pnpm api:test`'s floor                                                                                                  |

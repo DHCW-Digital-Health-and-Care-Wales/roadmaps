@@ -349,7 +349,7 @@ def test_a_new_item_to_write_is_handed_back_whole() -> None:
     assert outcome.new_items == (new_item,)
 
 
-def test_a_placement_s_items_take_positions_from_one_with_no_gap() -> None:
+def test_placement_positions_number_from_one_without_a_gap() -> None:
     placement = PlacementPositions("now", (NEW_ID, ITEM_ID, TAG_1))
 
     assert placement.positions == ((NEW_ID, 1), (ITEM_ID, 2), (TAG_1, 3))

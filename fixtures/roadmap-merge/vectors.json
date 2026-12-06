@@ -2121,6 +2121,21 @@
           "id": "019b0000-0000-7000-8000-0000000000a1",
           "placement": "now",
           "title": { "en": "Clinic letters" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a3",
+          "placement": "later",
+          "title": { "en": "Online booking" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "later",
+          "title": { "en": "Waiting lists" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a4",
+          "placement": "later",
+          "title": { "en": "Test results" }
         }
       ]
     },
@@ -2150,11 +2165,45 @@
             "title": { "en": "Clinic letters" }
           }
         }
+      ],
+      "orders": [
+        {
+          "placement": "later",
+          "base": [
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a4"
+          ],
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a4",
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a2"
+          ]
+        }
       ]
     },
     "outcome": {
       "status": "refused",
       "roadmapConflicts": [{ "field": "vision", "current": "Theirs" }],
+      "orderConflicts": [
+        {
+          "placement": "later",
+          "current": [
+            {
+              "itemId": "019b0000-0000-7000-8000-0000000000a3",
+              "title": { "en": "Online booking" }
+            },
+            {
+              "itemId": "019b0000-0000-7000-8000-0000000000a2",
+              "title": { "en": "Waiting lists" }
+            },
+            {
+              "itemId": "019b0000-0000-7000-8000-0000000000a4",
+              "title": { "en": "Test results" }
+            }
+          ]
+        }
+      ],
       "missingItemIds": ["019b0000-0000-7000-8000-0000000000a9"]
     }
   }

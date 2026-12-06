@@ -8,6 +8,7 @@
 - **Depends on**: [STY-141](../EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md) (hard, Done), [STY-139](STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-015 §Publication, ADR-017 §Errors, §The contract with the editor, ADR-019 §What members and assigned leads may do
 - **Suggested model**: Sonnet — wires state-only `setRoadmapPublished`, tenant-scopes `useSetRoadmapPublished`/`usePublishedState` via start-bound scope variables, updates `FakeApi` and adds parallel-safe full-stack E2E
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/466
 
 ## Summary
 

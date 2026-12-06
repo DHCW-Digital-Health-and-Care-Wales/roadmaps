@@ -121,7 +121,8 @@ const LAYOUT_CLASSES = {
  * From a tablet's width the actions sit at the end of the title's row, where they stay
  * once stuck, and the jump control is the row of placement links, the same at the top
  * and once stuck (S6). The switch between the items' views (STY-067 S1) is not here but
- * beside the first section's heading, and once stuck More holds the choice of view.
+ * beside the first section's heading, and once stuck More holds the choice of view,
+ * while the items show under their headings.
  * Narrower, More is "…" at the end of the title's row, and "Add an item", "Jump to"
  * and the switch's one button, "Compact view", share the row under the details, "Jump
  * to" growing to fill it (S7, STY-067 S2).
@@ -138,8 +139,9 @@ const LAYOUT_CLASSES = {
  * after it, by Shift+Tab or a screen reader, scrolls the page back, so the block lets
  * go and shows it; tabbed into from before, focus goes on past it (`LEFT_OUT`). Every
  * control keeps its parent as the row sticks and lets go, so focus on it stays
- * (`StickyHeader`). The strip starts with the shell's menu button, so the navigation
- * is one press away (STY-054 D8).
+ * (`StickyHeader`), but a read-only member's Refresh and More, which take each other's
+ * place and hand focus on (`useFocusHandOff`). The strip starts with the shell's menu
+ * button, so the navigation is one press away (STY-054 D8).
  *
  * The controls come before the details in the page's order from a tablet's width, as
  * they are drawn, and after them narrower, where only More is drawn out of that order
@@ -150,7 +152,8 @@ const LAYOUT_CLASSES = {
  * one who may not publish it (`roadmap.canPublish`) has no "Publish roadmap" or
  * "Unpublish roadmap", and the Not published notice has no action. With neither, More
  * would hold Refresh alone, so Refresh stands in its place (STY-139 S2, S3, D3), except
- * from a tablet's width once stuck, where More holds the choice of view too.
+ * from a tablet's width once stuck, while the items show under their headings, where
+ * More holds the choice of view too.
  */
 export function RoadmapHeader({
   roadmap,
@@ -183,14 +186,15 @@ export function RoadmapHeader({
           : tablet
             ? LAYOUT_CLASSES.tablet
             : LAYOUT_CLASSES.narrow
-        // From a tablet's width, once stuck, the choice of view is More's, while the items
-        // show under their headings: the page's switch is beside the first, scrolled away.
+        // From a tablet's width, once stuck, the choice of view is More's while the
+        // items show under their headings: the page's switch is beside the first.
         const viewChoice =
           stuck && tablet && navigation
             ? { current: itemsView, onChoose: onChooseView }
             : undefined
-        const action =
-          canEdit || canPublish || viewChoice ? (
+        const readOnly = !canEdit && !canPublish
+        const moreOrRefresh =
+          !readOnly || viewChoice ? (
             <RoadmapMoreMenu
               fetching={fetching}
               onRefresh={onRefresh}
@@ -221,9 +225,7 @@ export function RoadmapHeader({
                 className={layoutClasses.addItem}
               />
             )}
-            {canEdit || canPublish ? (
-              action
-            ) : (
+            {readOnly ? (
               // A read-only member's Refresh and More swap as the header sticks with a
               // view to choose: focus on the one going goes to the one coming.
               <span
@@ -231,8 +233,10 @@ export function RoadmapHeader({
                 ref={handOffFocus}
                 className="contents"
               >
-                {action}
+                {moreOrRefresh}
               </span>
+            ) : (
+              moreOrRefresh
             )}
             {!tablet && (
               // "Jump to" fills the room up to "Compact view", at the row's end.
@@ -321,10 +325,11 @@ export function RoadmapHeader({
 }
 
 /**
- * A ref for each of the holders of controls that take each other's place, keyed apart:
- * where the holder going had focus, the first button of the one coming takes it, as
- * `StickyHeader` keeps focus on a control that stays. The holder going lets go of its
- * ref before it leaves the page, and the one coming takes it before the page is drawn.
+ * The ref for a holder that another, keyed apart, replaces: focus inside the one going
+ * moves to the first button of the one coming, as `StickyHeader` keeps focus on a
+ * control that stays. The holder going lets go of its ref before it leaves the page,
+ * and the one coming takes it before the page is drawn. For one pair of holders only:
+ * a holder that goes with none coming leaves the hand-off for the next one.
  */
 function useFocusHandOff() {
   const handingOffRef = useRef(false)

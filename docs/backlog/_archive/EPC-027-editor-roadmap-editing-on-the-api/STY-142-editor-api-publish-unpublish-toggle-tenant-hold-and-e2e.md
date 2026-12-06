@@ -1,10 +1,11 @@
 # STY-142: Editor API-mode publish and unpublish state toggle, tenant-scoped hold and E2E
 
-- **Status**: Proposed — grilled with owner (2026-12-05, round 1, with Opus); `STY-141` and `STY-139` done; ready once selected
+- **Status**: Done — API mode publishes and unpublishes a roadmap with no pending edits,
+  each write held to the tenant it started in
 - **Type**: Feature
 - **Area**: Infrastructure + Features/UI + E2E
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-141](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md) (hard, Done), [STY-139](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md) (hard, Done)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
+- **Depends on**: [STY-141](../EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md) (hard, Done), [STY-139](STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-015 §Publication, ADR-017 §Errors, §The contract with the editor, ADR-019 §What members and assigned leads may do
 - **Suggested model**: Sonnet — wires state-only `setRoadmapPublished`, tenant-scopes `useSetRoadmapPublished`/`usePublishedState` via start-bound scope variables, updates `FakeApi` and adds parallel-safe full-stack E2E
 
@@ -87,6 +88,53 @@ Infrastructure (`apps/editor/src/infrastructure/roadmaps-api/api-roadmap-reposit
 
 ## Out of scope
 
-- Wiring `setRoadmapPublished` with pending `changes` / `"Mark as updated today"` and moving both `setRoadmapPublished` paths to single-replay lost-answer settlement ([STY-150](STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)).
-- Removing Sheets-era `"after its next nightly update"` wording in publish confirmation and notices ([DEF-046](../defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md)).
-- Public-site reading of `publications` ([EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)).
+- Wiring `setRoadmapPublished` with pending `changes` / `"Mark as updated today"` and moving both `setRoadmapPublished` paths to single-replay lost-answer settlement ([STY-150](../../EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)).
+- Removing Sheets-era `"after its next nightly update"` wording in publish confirmation and notices ([DEF-046](../../defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md)).
+- Public-site reading of `publications` ([EPC-028](../../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)).
+
+## Delivery
+
+### Departures
+
+- **The full-stack journeys run in Cwm Aur** (agent, S4): each test adds its own roadmap,
+  and `seeded-roadmaps.spec.ts` reads DHCW's list whole ("6 roadmaps, 2 not published"),
+  so a roadmap added there would break it when the specs share the run's database. The
+  journeys run as Cwm Aur's seeded Admin (Iwan Roberts) and Product Lead (Carys Lewis)
+  in place of DHCW's Rhiannon Davies and Lowri Williams: the same roles, and the API
+  assigns a Product Lead the roadmap they add (`STY-128`), so Carys is its assigned lead.
+- **`readBack` comes back from a wrapper** (agent, S2, as the record allows):
+  `useSetRoadmapPublished` returns `setPublished(change, scope)`, resolving with
+  `{ outcome, readBack }` once `onSettled`'s read-back has run, from the per-call
+  variables `onSettled` writes it to; the unscoped `useReadAgain` stays only in
+  `usePublishRoadmapChanges` (`STY-149`), no longer exported.
+- **The hook tests are `usePublishedState`'s** (agent, S4): the start-bound scope is
+  taken there, so `use-published-state.test.tsx` holds every case of S2 through
+  `useSetRoadmapPublished`, and no `use-set-roadmap-published.test.tsx` was added.
+- **`FakeApi`'s edit right is the roadmap's `canEdit`** (agent, S3): the fake keeps no
+  assignments, so an unassigned or ended-assignment lead is a roadmap `readOnly(slug)`
+  lists; a retired roadmap is one the tenant's list doesn't hold, as an unknown one.
+- **A `FakeApi` round trip** (agent, S3): `tests/e2e/api/publishing-roadmap.spec.ts`
+  publishes and unpublishes one roadmap through the fake, whose violations fail it.
+
+### Contract for dependents
+
+- `ApiRoadmapRepository.setRoadmapPublished` writes a roadmap's state alone: bodyless
+  `POST …/roadmaps/{uuid}/publish` or `/unpublish` with an `Idempotency-Key`, `set` or
+  `roadmap-not-found`, a lost answer settled by one read of the roadmaps. A publish with
+  `changes` (pending edits or `Last updated` marked) still rejects with
+  `not-implemented` until `STY-150`.
+- `useSetRoadmapPublished(loaded, { currentText })` returns `{ writing, setPublished }`;
+  its mutation key is `["set-roadmap-published", tenantScope, roadmapId]`, and
+  `setPublished(change, scope)` takes the `PublishedStateWriteScope`
+  (`{ keys, hold, since }`) its caller binds as the write starts.
+- `FakeApi` serves `POST /tenants/{slug}/roadmaps/{id}/publish` and `/unpublish`.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `api-roadmap-repository.test.ts` (20 new tests): publish and unpublish bodyless, with no `Content-Type`, a new UUID key and the person; with pending edits or `Last updated` marked, `not-implemented`, sending nothing; cancelled before it is sent (three cases) and after; `404 request.not_found` → `roadmap-not-found`; `403`, `401`, `409` key conflict and an answer outside the contract rethrown; the lost answer's four outcomes, each with one read and one write. Red before the code (15 failed)                                                                                                                                                                                                                                                                                                                             |
+| S2       | `use-published-state.test.tsx` (6 tests): `pending` only in the tenant that started it, across a same-id roadmap in another; the starting tenant's list patched and read again after a mid-flight move; a lost answer held for the starting tenant; nothing held once the tenant or session is let go of (two cases); a landed write not read back held as `landed: true`. Written after the code; red shown by breaking each condition alone: an unscoped key (1 red), no `since` (2 red), `readBack` always true (1 red). Taking `keys` from the render instead of the scope, in `onSuccess` or `onSettled`, stays green: the tenant-scoped key resets the observer on a scope change, so the pending write keeps its starting options either way, and the scope binds them as D4 asks. Existing publish page tests unchanged and green |
+| S3       | `tests/e2e/api/publishing-roadmap.spec.ts`: red with a JSON body sent (two violations), green without                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| S4       | `tests/e2e/full-stack/publishing-roadmap.spec.ts` (2 tests: Admin, Product Lead); Sheets-mode `pnpm editor:test:e2e` green                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Gate     | full gate on the branch before review: `pnpm format:check`, `repo:typecheck`, `repo:lint`; `pnpm repo:test` 379; `editor:typecheck`, `editor:lint`; `pnpm editor:test` 184 files, 3835 tests; `pnpm editor:build`; `pnpm editor:test:e2e` 455 passed; `pnpm editor:test:e2e:api` 36 passed; `pnpm editor:test:e2e:full-stack` 16 passed, 1 skipped (as before); `pnpm knip`, `api-types` checks (9 tests), skill scripts (75), `pnpm test:docs` (159)                                                                                                                                                                                                                                                                                                                                                                                     |

@@ -22,8 +22,10 @@ What agents delivering or reviewing this epic's stories need, beside
   `since: useWriteStamp()()` so an answer after a sign-out or the tenant's removal holds
   nothing, and use them in `onSuccess`, `onSettled` and `holdAfterWrite`, as `useAddRoadmap`
   does (`STY-129`). A mutation key naming the tenant (`["family-write", tenantSlug]`,
-  `STY-134`) resets the observer on a scope change, so a page test can't see the
-  start-bound binding: hold it in a hook test through `renderHookWithProviders`' `scope`.
+  `STY-134`) resets the observer on a scope change, so the pending write keeps its
+  starting options and no test sees keys taken from the render instead (`STY-142`): hold
+  what the binding adds (the hold's tenant, `since`, a per-call read-back) in a hook test
+  through `renderHookWithProviders`' `scope`.
   The Sheets-mode write hooks predate this and don't.
 - **A roadmap's page shows a write only to a member who may make it** (`STY-139`): a new
   control that changes the roadmap renders only with `roadmap.canEdit`, and one that

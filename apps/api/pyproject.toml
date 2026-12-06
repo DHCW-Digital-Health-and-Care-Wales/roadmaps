@@ -126,6 +126,23 @@ ignore_imports = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "The roadmap merge is pure: no database, web, validation or tracing framework (STY-145)"
+type = "forbidden"
+source_modules = ["roadmaps_api.roadmap_merge"]
+forbidden_modules = [
+  "alembic",
+  "fastapi",
+  "opentelemetry",
+  "psycopg",
+  "pydantic",
+  "pydantic_core",
+  "requests",
+  "sqlalchemy",
+  "starlette",
+  "uvicorn",
+]
+
+[[tool.importlinter.contracts]]
 name = "Only roadmaps_api.services.sessions accesses roadmaps_api.repositories.sessions (ADR-018, STY-106 D4)"
 type = "protected"
 protected_modules = ["roadmaps_api.repositories.sessions"]

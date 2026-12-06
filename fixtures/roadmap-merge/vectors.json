@@ -1,0 +1,948 @@
+[
+  {
+    "case": "a roadmap field edited from the value it holds is written",
+    "draft": { "roadmap": { "title": "Product A" } },
+    "scratch": {
+      "roadmap": { "title": { "base": "Product A", "value": "Product B" } }
+    },
+    "outcome": {
+      "status": "write",
+      "roadmap": [{ "field": "title", "value": "Product B" }]
+    }
+  },
+  {
+    "case": "a roadmap field a co-lead changed to another value is a conflict naming only its current value",
+    "draft": { "roadmap": { "title": "Product A", "vision": "Theirs" } },
+    "scratch": {
+      "roadmap": { "vision": { "base": "Before", "value": "Mine" } }
+    },
+    "outcome": {
+      "status": "refused",
+      "roadmapConflicts": [{ "field": "vision", "current": "Theirs" }]
+    }
+  },
+  {
+    "case": "a base is compared as read, untrimmed",
+    "draft": { "roadmap": { "title": "Product A" } },
+    "scratch": {
+      "roadmap": { "title": { "base": "Product A ", "value": "Product B" } }
+    },
+    "outcome": {
+      "status": "refused",
+      "roadmapConflicts": [{ "field": "title", "current": "Product A" }]
+    }
+  },
+  {
+    "case": "non-overlapping roadmap and item edits merge beside a co-lead's",
+    "draft": {
+      "roadmap": {
+        "title": "Product A",
+        "statusLabel": "Theirs",
+        "serviceDescription": "A service"
+      },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" },
+          "phase": { "en": "Their phase" }
+        }
+      ]
+    },
+    "scratch": {
+      "roadmap": {
+        "serviceDescription": { "base": "A service", "value": "My service" }
+      },
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": {
+            "description": { "base": null, "value": "Sent by post" }
+          }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "roadmap": [{ "field": "serviceDescription", "value": "My service" }],
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "field": "description",
+          "value": "Sent by post"
+        }
+      ]
+    }
+  },
+  {
+    "case": "a change a co-lead made too is a convergent no-op",
+    "draft": {
+      "roadmap": { "title": "Product B" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters" },
+          "phase": { "en": "Live" }
+        }
+      ]
+    },
+    "scratch": {
+      "roadmap": { "title": { "base": "Product A", "value": "Product B" } },
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": { "phase": { "base": "Beta", "value": "Live" } }
+        }
+      ]
+    },
+    "outcome": { "status": "converged" }
+  },
+  {
+    "case": "a value back at its base is no edit, though a co-lead changed the field",
+    "draft": { "roadmap": { "title": "Product A", "vision": "Theirs" } },
+    "scratch": {
+      "roadmap": { "vision": { "base": "Mine", "value": "Mine" } }
+    },
+    "outcome": { "status": "converged" }
+  },
+  {
+    "case": "optional fields cleared are written as none",
+    "draft": {
+      "roadmap": { "title": "Product A", "statusLabel": "Beta" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters" },
+          "details": { "en": "One\n- Two", "cy": "Un\n- Dau" }
+        }
+      ]
+    },
+    "scratch": {
+      "roadmap": { "statusLabel": { "base": "Beta", "value": null } },
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": { "details": { "base": "One\n- Two", "value": null } }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "roadmap": [{ "field": "statusLabel", "value": null }],
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "field": "details",
+          "value": null
+        }
+      ]
+    }
+  },
+  {
+    "case": "an optional field a co-lead set since it was none is a conflict",
+    "draft": {
+      "roadmap": { "title": "Product A", "productLead": "Sam Evans" }
+    },
+    "scratch": {
+      "roadmap": { "productLead": { "base": null, "value": "Alex Jones" } }
+    },
+    "outcome": {
+      "status": "refused",
+      "roadmapConflicts": [{ "field": "productLead", "current": "Sam Evans" }]
+    }
+  },
+  {
+    "case": "a family chosen over none is written",
+    "draft": { "roadmap": { "title": "Product A" } },
+    "scratch": {
+      "roadmap": {
+        "familyId": {
+          "base": null,
+          "value": "019b0000-0000-7000-8000-0000000000d1"
+        }
+      }
+    },
+    "outcome": {
+      "status": "write",
+      "roadmap": [
+        { "field": "familyId", "value": "019b0000-0000-7000-8000-0000000000d1" }
+      ]
+    }
+  },
+  {
+    "case": "a category a co-lead chose differently is a conflict",
+    "draft": {
+      "roadmap": {
+        "title": "Product A",
+        "categoryId": "019b0000-0000-7000-8000-0000000000e3"
+      }
+    },
+    "scratch": {
+      "roadmap": {
+        "categoryId": {
+          "base": "019b0000-0000-7000-8000-0000000000e1",
+          "value": "019b0000-0000-7000-8000-0000000000e2"
+        }
+      }
+    },
+    "outcome": {
+      "status": "refused",
+      "roadmapConflicts": [
+        {
+          "field": "categoryId",
+          "current": "019b0000-0000-7000-8000-0000000000e3"
+        }
+      ]
+    }
+  },
+  {
+    "case": "a date marked as updated today overwrites a co-lead's date",
+    "draft": {
+      "roadmap": { "title": "Product A", "lastUpdated": "2026-11-30" }
+    },
+    "scratch": {
+      "roadmap": {
+        "lastUpdated": {
+          "base": null,
+          "value": "2026-12-06",
+          "overwrite": true
+        }
+      }
+    },
+    "outcome": {
+      "status": "write",
+      "roadmap": [{ "field": "lastUpdated", "value": "2026-12-06" }]
+    }
+  },
+  {
+    "case": "a date marked as updated today that a co-lead's date already is converges",
+    "draft": {
+      "roadmap": { "title": "Product A", "lastUpdated": "2026-12-06" }
+    },
+    "scratch": {
+      "roadmap": {
+        "lastUpdated": {
+          "base": "2026-12-06",
+          "value": "2026-12-06",
+          "overwrite": true
+        }
+      }
+    },
+    "outcome": { "status": "converged" }
+  },
+  {
+    "case": "a date edited without overwrite is a conflict with a co-lead's",
+    "draft": {
+      "roadmap": { "title": "Product A", "lastUpdated": "2026-11-30" }
+    },
+    "scratch": {
+      "roadmap": {
+        "lastUpdated": { "base": "2026-11-01", "value": "2026-12-01" }
+      }
+    },
+    "outcome": {
+      "status": "refused",
+      "roadmapConflicts": [{ "field": "lastUpdated", "current": "2026-11-30" }]
+    }
+  },
+  {
+    "case": "an item field a co-lead changed to another value is a conflict naming the item",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Their title" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "next",
+          "title": { "en": "Waiting lists" }
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": {
+            "title": { "base": "Clinic letters", "value": "My title" },
+            "expectedOutcome": { "base": null, "value": "Fewer letters" }
+          }
+        },
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a2",
+          "fields": {
+            "title": { "base": "Waiting lists", "value": "Shorter lists" }
+          }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "refused",
+      "itemConflicts": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "field": "title",
+          "current": "Their title"
+        }
+      ]
+    }
+  },
+  {
+    "case": "an item moved from the placement it holds is written",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters" }
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": { "placement": { "base": "now", "value": "next" } }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "field": "placement",
+          "value": "next"
+        }
+      ]
+    }
+  },
+  {
+    "case": "details are compared as canonical text",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters" },
+          "details": { "en": "One\n- Two" }
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": {
+            "details": { "base": "One\n- Two", "value": "One\n- Two\n-- Three" }
+          }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "field": "details",
+          "value": "One\n- Two\n-- Three"
+        }
+      ]
+    }
+  },
+  {
+    "case": "tags edited from those the item holds are written",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters" },
+          "tagIds": ["019b0000-0000-7000-8000-0000000000b1"]
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": {
+            "tagIds": {
+              "base": ["019b0000-0000-7000-8000-0000000000b1"],
+              "value": [
+                "019b0000-0000-7000-8000-0000000000b1",
+                "019b0000-0000-7000-8000-0000000000b2"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "field": "tagIds",
+          "value": [
+            "019b0000-0000-7000-8000-0000000000b1",
+            "019b0000-0000-7000-8000-0000000000b2"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "case": "organisations are a set: one held in another order is the base",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters" },
+          "organisationIds": [
+            "019b0000-0000-7000-8000-0000000000c2",
+            "019b0000-0000-7000-8000-0000000000c1"
+          ]
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": {
+            "organisationIds": {
+              "base": [
+                "019b0000-0000-7000-8000-0000000000c1",
+                "019b0000-0000-7000-8000-0000000000c2"
+              ],
+              "value": [
+                "019b0000-0000-7000-8000-0000000000c3",
+                "019b0000-0000-7000-8000-0000000000c1",
+                "019b0000-0000-7000-8000-0000000000c2"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "field": "organisationIds",
+          "value": [
+            "019b0000-0000-7000-8000-0000000000c1",
+            "019b0000-0000-7000-8000-0000000000c2",
+            "019b0000-0000-7000-8000-0000000000c3"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "case": "organisations reordered alone are no edit",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters" },
+          "organisationIds": ["019b0000-0000-7000-8000-0000000000c3"]
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": {
+            "organisationIds": {
+              "base": [
+                "019b0000-0000-7000-8000-0000000000c1",
+                "019b0000-0000-7000-8000-0000000000c2"
+              ],
+              "value": [
+                "019b0000-0000-7000-8000-0000000000c2",
+                "019b0000-0000-7000-8000-0000000000c1"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "outcome": { "status": "converged" }
+  },
+  {
+    "case": "organisations a co-lead changed to another set are a conflict",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters" },
+          "organisationIds": ["019b0000-0000-7000-8000-0000000000c3"]
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": {
+            "organisationIds": {
+              "base": ["019b0000-0000-7000-8000-0000000000c1"],
+              "value": [
+                "019b0000-0000-7000-8000-0000000000c1",
+                "019b0000-0000-7000-8000-0000000000c2"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "refused",
+      "itemConflicts": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "field": "organisationIds",
+          "current": ["019b0000-0000-7000-8000-0000000000c3"]
+        }
+      ]
+    }
+  },
+  {
+    "case": "an item removed as loaded is deleted",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "now",
+          "title": { "en": "Waiting lists" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" },
+          "description": { "en": "Send letters", "cy": "Anfon llythyrau" },
+          "expectedOutcome": { "en": "Fewer letters" },
+          "phase": { "en": "Beta" },
+          "details": { "en": "One\n- Two", "cy": "Un\n- Dau" },
+          "tagIds": ["019b0000-0000-7000-8000-0000000000b1"],
+          "organisationIds": [
+            "019b0000-0000-7000-8000-0000000000c2",
+            "019b0000-0000-7000-8000-0000000000c1"
+          ]
+        }
+      ]
+    },
+    "scratch": {
+      "removals": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "baseline": {
+            "placement": "now",
+            "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" },
+            "description": { "en": "Send letters", "cy": "Anfon llythyrau" },
+            "expectedOutcome": { "en": "Fewer letters" },
+            "phase": { "en": "Beta" },
+            "details": { "en": "One\n- Two", "cy": "Un\n- Dau" },
+            "tagIds": ["019b0000-0000-7000-8000-0000000000b1"],
+            "organisationIds": [
+              "019b0000-0000-7000-8000-0000000000c1",
+              "019b0000-0000-7000-8000-0000000000c2"
+            ]
+          }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "removals": ["019b0000-0000-7000-8000-0000000000a1"]
+    }
+  },
+  {
+    "case": "a removal of an item a co-lead changed the English of is a conflict",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" },
+          "description": { "en": "Send fewer letters", "cy": "Anfon llythyrau" }
+        }
+      ]
+    },
+    "scratch": {
+      "removals": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "baseline": {
+            "placement": "now",
+            "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" },
+            "description": { "en": "Send letters", "cy": "Anfon llythyrau" }
+          }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "refused",
+      "removalConflicts": ["019b0000-0000-7000-8000-0000000000a1"]
+    }
+  },
+  {
+    "case": "a removal of an item a co-lead changed only the Welsh of is a conflict",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau'r clinig" }
+        }
+      ]
+    },
+    "scratch": {
+      "removals": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "baseline": {
+            "placement": "now",
+            "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+          }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "refused",
+      "removalConflicts": ["019b0000-0000-7000-8000-0000000000a1"]
+    }
+  },
+  {
+    "case": "a removal of an item a co-lead gave Welsh details is a conflict",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters" },
+          "details": { "en": "One\n- Two", "cy": "Un\n- Dau" }
+        }
+      ]
+    },
+    "scratch": {
+      "removals": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "baseline": {
+            "placement": "now",
+            "title": { "en": "Clinic letters" },
+            "details": { "en": "One\n- Two" }
+          }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "refused",
+      "removalConflicts": ["019b0000-0000-7000-8000-0000000000a1"]
+    }
+  },
+  {
+    "case": "a removal of an item a co-lead moved is a conflict",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "later",
+          "title": { "en": "Clinic letters" }
+        }
+      ]
+    },
+    "scratch": {
+      "removals": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "baseline": {
+            "placement": "now",
+            "title": { "en": "Clinic letters" }
+          }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "refused",
+      "removalConflicts": ["019b0000-0000-7000-8000-0000000000a1"]
+    }
+  },
+  {
+    "case": "a removal of an item a co-lead tagged is a conflict",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters" },
+          "tagIds": ["019b0000-0000-7000-8000-0000000000b1"]
+        }
+      ]
+    },
+    "scratch": {
+      "removals": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "baseline": {
+            "placement": "now",
+            "title": { "en": "Clinic letters" }
+          }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "refused",
+      "removalConflicts": ["019b0000-0000-7000-8000-0000000000a1"]
+    }
+  },
+  {
+    "case": "a removal of an item already gone is done: no conflict, not missing, and the rest merges",
+    "draft": { "roadmap": { "title": "Product A" } },
+    "scratch": {
+      "roadmap": { "title": { "base": "Product A", "value": "Product B" } },
+      "removals": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a9",
+          "baseline": { "placement": "now", "title": { "en": "Gone" } }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "roadmap": [{ "field": "title", "value": "Product B" }]
+    }
+  },
+  {
+    "case": "an edited item no longer on the roadmap is missing, never a conflict",
+    "draft": { "roadmap": { "title": "Product A" } },
+    "scratch": {
+      "roadmap": { "title": { "base": "Product A", "value": "Product B" } },
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a9",
+          "fields": { "title": { "base": "Gone", "value": "Still here" } }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "refused",
+      "missingItemIds": ["019b0000-0000-7000-8000-0000000000a9"]
+    }
+  },
+  {
+    "case": "an item whose every edit is back at its base is not missing",
+    "draft": { "roadmap": { "title": "Product A" } },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a9",
+          "fields": { "title": { "base": "Gone", "value": "Gone" } }
+        }
+      ]
+    },
+    "outcome": { "status": "converged" }
+  },
+  {
+    "case": "edits beneath a removal are not merged",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters" }
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": { "title": { "base": "Other", "value": "Mine" } }
+        }
+      ],
+      "removals": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "baseline": {
+            "placement": "now",
+            "title": { "en": "Clinic letters" }
+          }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "removals": ["019b0000-0000-7000-8000-0000000000a1"]
+    }
+  },
+  {
+    "case": "edits beneath a removal of an item already gone are neither missing nor merged",
+    "draft": { "roadmap": { "title": "Product A" } },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a9",
+          "fields": { "title": { "base": "Gone", "value": "Mine" } }
+        }
+      ],
+      "removals": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a9",
+          "baseline": { "placement": "now", "title": { "en": "Gone" } }
+        }
+      ]
+    },
+    "outcome": { "status": "converged" }
+  },
+  {
+    "case": "edits beneath a removal in conflict add no conflict of their own",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Their title" }
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": { "title": { "base": "Clinic letters", "value": "Mine" } }
+        }
+      ],
+      "removals": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "baseline": {
+            "placement": "now",
+            "title": { "en": "Clinic letters" }
+          }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "refused",
+      "removalConflicts": ["019b0000-0000-7000-8000-0000000000a1"]
+    }
+  },
+  {
+    "case": "a new item is written",
+    "draft": { "roadmap": { "title": "Product A" } },
+    "scratch": {
+      "newItems": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000f1",
+          "title": "Online booking",
+          "placement": "next",
+          "description": "Book online",
+          "details": "One\n- Two",
+          "tagIds": ["019b0000-0000-7000-8000-0000000000b1"],
+          "organisationIds": ["019b0000-0000-7000-8000-0000000000c1"]
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "newItems": ["019b0000-0000-7000-8000-0000000000f1"]
+    }
+  },
+  {
+    "case": "a new item the roadmap holds already was written already",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000f1",
+          "placement": "next",
+          "title": { "en": "Online booking" }
+        }
+      ]
+    },
+    "scratch": {
+      "newItems": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000f1",
+          "title": "Online booking",
+          "placement": "next"
+        }
+      ]
+    },
+    "outcome": { "status": "converged" }
+  },
+  {
+    "case": "any conflict or missing item refuses every other change",
+    "draft": {
+      "roadmap": { "title": "Product A", "vision": "Theirs" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters" }
+        }
+      ]
+    },
+    "scratch": {
+      "roadmap": {
+        "title": { "base": "Product A", "value": "Product B" },
+        "vision": { "base": "Before", "value": "Mine" }
+      },
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a9",
+          "fields": { "phase": { "base": null, "value": "Beta" } }
+        }
+      ],
+      "newItems": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000f1",
+          "title": "Online booking",
+          "placement": "next"
+        }
+      ],
+      "removals": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "baseline": {
+            "placement": "now",
+            "title": { "en": "Clinic letters" }
+          }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "refused",
+      "roadmapConflicts": [{ "field": "vision", "current": "Theirs" }],
+      "missingItemIds": ["019b0000-0000-7000-8000-0000000000a9"]
+    }
+  }
+]

@@ -1,10 +1,10 @@
 # STY-146: Pure three-way merge engine for placement orders, moves and new-item positions
 
-- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3, with Opus); ready to select once `STY-145` lands
+- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3, with Opus); ready to select
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-145](STY-145-pure-three-way-merge-engine-fields-sets-and-removals.md) (hard)
+- **Depends on**: [STY-145](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-145-pure-three-way-merge-engine-fields-sets-and-removals.md) (hard)
 - **Binding ADRs**: ADR-012, ADR-015 §Model the domain, not the spreadsheet, §Editing, §EPC-026 amendments
 - **Suggested model**: Opus — placement order conflict detection, move-to-end ordering, new-item insertion positions and shared cross-language vectors at 100% branch coverage
 - **Delivered**: _(add on delivery)_

@@ -1,7 +1,8 @@
 # STY-143: Roadmap scratches schema, owner-only RLS and PUT scratch API
 
 - **Status**: Placeholder — Sheets-mode parity split agreed with owner (2026-12-05);
-  promoted to `Needs grilling` once `STY-135` and `STY-137` land
+  `STY-135` and `STY-137` are done, so it is ready for the owner to promote to `Needs
+grilling`
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)

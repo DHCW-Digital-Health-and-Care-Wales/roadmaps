@@ -62,7 +62,7 @@ class RoadmapSummary:
 
 
 @dataclass(frozen=True)
-class RoadmapItemTag:
+class RoadmapTag:
     id: UUID
     name: LocalisedText
 
@@ -77,7 +77,7 @@ class RoadmapItemEntry:
     expected_outcome: LocalisedText | None
     phase: LocalisedText | None
     details: LocalisedText | None
-    tags: tuple[RoadmapItemTag, ...]
+    tags: tuple[RoadmapTag, ...]
     organisation_ids: tuple[UUID, ...]
 
 
@@ -152,7 +152,7 @@ def _summary(roadmap: Roadmap, tenant: TenantContext, *, editable: bool) -> Road
 
 
 def _item_entry(
-    item: RoadmapItem, tags: list[RoadmapItemTag], organisation_ids: list[UUID]
+    item: RoadmapItem, tags: list[RoadmapTag], organisation_ids: list[UUID]
 ) -> RoadmapItemEntry:
     return RoadmapItemEntry(
         id=item.id,
@@ -168,10 +168,16 @@ def _item_entry(
     )
 
 
-# One snapshot for every read of a roadmap's items (STY-137 S2): a save committed between
-# two of them is seen whole or not at all, so a revision is never paired with the items of
-# another.
-_ONE_SNAPSHOT: Final = {"isolation_level": "REPEATABLE READ", "postgresql_readonly": True}
+def _begin_one_snapshot(session: Session) -> None:
+    """Begins the session's transaction as one read-only snapshot (STY-137 S2).
+
+    A save committed between two of its reads is then seen whole or not at all, so a
+    revision is never paired with another revision's items. Call it before the session's
+    first statement: SQLAlchemy drops options given to a transaction already begun.
+    """
+    session.connection(
+        execution_options={"isolation_level": "REPEATABLE READ", "postgresql_readonly": True}
+    )
 
 
 # A unique violation's answer, by the constraint it names (ADR-017 _STY-128 amendments_):
@@ -205,20 +211,20 @@ class RoadmapsService:
         that does not exist (ADR-015 Option 33, STY-137 D4).
         """
         with tenant.open_session() as session:
-            session.connection(execution_options=_ONE_SNAPSHOT)
+            _begin_one_snapshot(session)
             roadmap = RoadmapsRepository(session, tenant.tenant_id).get_or_none(roadmap_id)
             if roadmap is None or (
                 roadmap.retired_at is not None and not can_edit_roadmap(session, tenant, roadmap_id)
             ):
                 raise ApiError(ErrorCode.NOT_FOUND)
             items = RoadmapItemsRepository(session, tenant.tenant_id)
-            tags: defaultdict[UUID, list[RoadmapItemTag]] = defaultdict(list)
-            for item_id, tag in items.tags(roadmap_id):
+            tags: defaultdict[UUID, list[RoadmapTag]] = defaultdict(list)
+            for item_id, tag in items.item_tags(roadmap_id):
                 tags[item_id].append(
-                    RoadmapItemTag(id=tag.id, name=LocalisedText(en=tag.name_en, cy=tag.name_cy))
+                    RoadmapTag(id=tag.id, name=LocalisedText(en=tag.name_en, cy=tag.name_cy))
                 )
             organisation_ids: defaultdict[UUID, list[UUID]] = defaultdict(list)
-            for item_id, organisation_id in items.organisation_ids(roadmap_id):
+            for item_id, organisation_id in items.item_organisation_ids(roadmap_id):
                 organisation_ids[item_id].append(organisation_id)
             return RoadmapItems(
                 revision=roadmap.revision,

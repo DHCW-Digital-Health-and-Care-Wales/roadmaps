@@ -17,14 +17,15 @@ import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, event, select
+from sqlalchemy import Connection, Engine, event, text
+from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import ShippedRoleKey, get_current_principal
-from roadmaps_api.models import Organisation, Roadmap, RoadmapAssignment, Tag
+from roadmaps_api.models import Organisation, Roadmap, Tag
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
-from tests.support import RESPONSE_HEADERS, make_principal, make_settings
+from tests.support import RESPONSE_HEADERS, make_principal, make_settings, statements_run
 
 NOT_FOUND: Final = {
     "detail": "Nothing is found at this path.",
@@ -41,9 +42,7 @@ class ItemsFixture:
     admin: uuid.UUID
     lead: uuid.UUID
     other_lead: uuid.UUID
-    ended_lead: uuid.UUID
     viewer: uuid.UUID
-    demoted: uuid.UUID
     active: uuid.UUID
     empty: uuid.UUID
     retired: uuid.UUID
@@ -63,9 +62,9 @@ def items_env(
     with harness.admin_session(worker_database) as session:
         alpha = seeding.tenant(session, "alpha").id
         beta = seeding.tenant(session, "beta").id
-        admin, lead, other_lead, ended_lead, viewer, demoted = (
+        admin, lead, other_lead, viewer = (
             seeding.person(session, name)[0].id
-            for name in ("Admin", "Lead", "Other Lead", "Ended Lead", "Viewer", "Demoted")
+            for name in ("Admin", "Lead", "Other Lead", "Viewer")
         )
         with seeding.lists_change_set(session, alpha, "lists"):
             # Made in an order neither their names nor their ids follow.
@@ -125,29 +124,17 @@ def items_env(
                 (admin, ShippedRoleKey.ADMIN),
                 (lead, ShippedRoleKey.PRODUCT_LEAD),
                 (other_lead, ShippedRoleKey.PRODUCT_LEAD),
-                (ended_lead, ShippedRoleKey.PRODUCT_LEAD),
                 (viewer, ShippedRoleKey.VIEWER),
-                # Once a lead, still assigned below: a Viewer's role holds no edit right.
-                (demoted, ShippedRoleKey.VIEWER),
             ):
                 seeding.membership(session, alpha, person_id, roles[role_key].id)
-            for person_id in (lead, ended_lead, demoted):
-                seeding.roadmap_assignment(session, alpha, retired, person_id)
-        with seeding.access_change_set(session, alpha, "unassign"):
-            for assignment in session.scalars(
-                select(RoadmapAssignment).where(RoadmapAssignment.person_id == ended_lead)
-            ):
-                assignment.ended_at = SEED_TIME
-            session.flush()
+            seeding.roadmap_assignment(session, alpha, retired, lead)
         session.commit()
         return ItemsFixture(
             alpha=alpha,
             admin=admin,
             lead=lead,
             other_lead=other_lead,
-            ended_lead=ended_lead,
             viewer=viewer,
-            demoted=demoted,
             active=active,
             empty=empty,
             retired=retired,
@@ -244,16 +231,11 @@ def test_a_roadmap_with_no_items_answers_its_revision_and_none(
 @pytest.mark.parametrize(
     ("caller", "roadmap", "expected"),
     [
-        ("admin", "active", 200),
-        ("lead", "active", 200),
+        # Which callers may edit is `test_edit_rights.py`'s; here, that the route asks.
         ("other_lead", "active", 200),
-        ("viewer", "active", 200),
-        ("admin", "retired", 200),
         ("lead", "retired", 200),
         ("other_lead", "retired", 404),
-        ("ended_lead", "retired", 404),
         ("viewer", "retired", 404),
-        ("demoted", "retired", 404),
         ("admin", "other_tenant_roadmap", 404),
         ("admin", "unknown", 404),
     ],
@@ -282,19 +264,10 @@ def test_the_reads_are_bounded_whatever_the_number_of_items(
     app: FastAPI, client: TestClient, items_env: ItemsFixture
 ) -> None:
     counts: list[int] = []
-    seen: list[str] = []
-
-    def record(*args: object) -> None:
-        seen.append(str(args[2]))
-
-    event.listen(app.state.engine, "before_cursor_execute", record)
-    try:
-        for roadmap_id in (items_env.empty, items_env.retired, items_env.active):
-            seen.clear()
+    for roadmap_id in (items_env.empty, items_env.retired, items_env.active):
+        with statements_run(app.state.engine) as statements:
             assert _get(app, client, items_env.admin, roadmap_id).status_code == 200
-            counts.append(len(seen))
-    finally:
-        event.remove(app.state.engine, "before_cursor_execute", record)
+        counts.append(len(statements))
 
     # None, one item with no link, and seven with seven links between them.
     assert len(set(counts)) == 1, counts
@@ -341,3 +314,28 @@ def test_a_save_between_the_reads_is_not_half_seen(
     assert modes == [("repeatable read", "on")]
     assert (during.json()["revision"], len(during.json()["items"])) == (2, 7)
     assert (after.json()["revision"], len(after.json()["items"])) == (3, 8)
+
+
+def test_the_snapshot_does_not_outlive_its_request(
+    database_url: str,
+    engine: Engine,
+    sessions: sessionmaker[Session],
+    items_env: ItemsFixture,
+) -> None:
+    """The next transaction on the same pooled connection reads and writes as usual."""
+    app = create_app(make_settings(database_url))
+    app.state.engine.dispose()
+    app.state.engine = engine
+    app.state.sessions = sessions
+    with TestClient(app) as client:
+        assert _get(app, client, items_env.viewer, items_env.active).status_code == 200
+
+    with engine.connect() as connection:
+        modes = connection.execute(
+            text(
+                "SELECT current_setting('transaction_isolation'),"
+                " current_setting('transaction_read_only')"
+            )
+        ).one()
+
+    assert tuple(modes) == ("read committed", "off")

@@ -41,7 +41,7 @@ class RoadmapItemsRepository:
         )
         return self._session.scalars(statement).all()
 
-    def tags(self, roadmap_id: UUID) -> Sequence[Row[UUID, Tag]]:
+    def item_tags(self, roadmap_id: UUID) -> Sequence[Row[UUID, Tag]]:
         """Each `(item id, tag)` the roadmap's items are marked with, retired tags too.
 
         By the tag's English name as its unique key folds it, then by id (STY-137 D1).
@@ -54,7 +54,7 @@ class RoadmapItemsRepository:
         )
         return self._session.execute(statement).all()
 
-    def organisation_ids(self, roadmap_id: UUID) -> Sequence[Row[UUID, UUID]]:
+    def item_organisation_ids(self, roadmap_id: UUID) -> Sequence[Row[UUID, UUID]]:
         """Each `(item id, organisation id)` the roadmap's items are for, by organisation id.
 
         Retired organisations too: what references an entry keeps it (ADR-015).

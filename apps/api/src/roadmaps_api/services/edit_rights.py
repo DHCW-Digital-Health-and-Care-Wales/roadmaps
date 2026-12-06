@@ -5,18 +5,37 @@ A holder of `roadmaps:edit-any` may edit every roadmap of the tenant, and a hold
 whatever assignment it still has. Neither question asks an admin or such a role for its
 assignments.
 
-This is the caller's right alone, whether or not the roadmap is retired: who holds it
+This is the caller's right alone, and it takes the roadmap as given: ask only about a
+roadmap already loaded under the tenant's scope, since `roadmaps:edit-any` answers yes to
+any id without reading it. It does not look at retirement either: who holds the right
 still sees a retired roadmap (ADR-015 Option 33), and a write route refuses a retired
 roadmap itself before asking (STY-141 D3).
 """
 
 from dataclasses import dataclass
+from enum import Enum, auto
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from roadmaps_api.authz import Permission, TenantContext
 from roadmaps_api.repositories.roadmap_assignments import RoadmapAssignmentRepository
+
+
+class _Reach(Enum):
+    """Which of the tenant's roadmaps a role's permissions let it edit."""
+
+    EVERY = auto()
+    ASSIGNED = auto()
+    NONE = auto()
+
+
+def _reach(tenant: TenantContext) -> _Reach:
+    if Permission.ROADMAPS_EDIT_ANY in tenant.permissions:
+        return _Reach.EVERY
+    if Permission.ROADMAPS_EDIT in tenant.permissions:
+        return _Reach.ASSIGNED
+    return _Reach.NONE
 
 
 @dataclass(frozen=True)
@@ -32,10 +51,9 @@ class EditRights:
 
 def can_edit_roadmap(session: Session, tenant: TenantContext, roadmap_id: UUID) -> bool:
     """Whether the caller may edit the roadmap, asking for one assignment at most."""
-    if Permission.ROADMAPS_EDIT_ANY in tenant.permissions:
-        return True
-    if Permission.ROADMAPS_EDIT not in tenant.permissions:
-        return False
+    reach = _reach(tenant)
+    if reach is not _Reach.ASSIGNED:
+        return reach is _Reach.EVERY
     return RoadmapAssignmentRepository(session, tenant.tenant_id).is_assigned(
         roadmap_id=roadmap_id, person_id=tenant.person_id
     )
@@ -43,10 +61,9 @@ def can_edit_roadmap(session: Session, tenant: TenantContext, roadmap_id: UUID) 
 
 def edit_rights(session: Session, tenant: TenantContext) -> EditRights:
     """The roadmaps the caller may edit, for a list: one query for their assignments at most."""
-    if Permission.ROADMAPS_EDIT_ANY in tenant.permissions:
-        return EditRights(every=True, assigned=frozenset())
-    if Permission.ROADMAPS_EDIT not in tenant.permissions:
-        return EditRights(every=False, assigned=frozenset())
+    reach = _reach(tenant)
+    if reach is not _Reach.ASSIGNED:
+        return EditRights(every=reach is _Reach.EVERY, assigned=frozenset())
     assigned = RoadmapAssignmentRepository(session, tenant.tenant_id).assigned_roadmap_ids(
         person_id=tenant.person_id
     )

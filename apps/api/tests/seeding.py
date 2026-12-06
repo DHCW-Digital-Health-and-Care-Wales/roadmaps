@@ -334,9 +334,10 @@ def roadmap(  # noqa: PLR0913 - one keyword per field a test sets
     family_id: UUID | None = None,
     category_id: UUID | None = None,
     published: bool = False,
+    roadmap_id: UUID | None = None,
 ) -> Roadmap:
     """A roadmap titled after its slug, made in a `'system'` import change set of its own."""
-    roadmap_id = uuid7()
+    roadmap_id = roadmap_id or uuid7()
     with roadmap_change_set(session, tenant_id, roadmap_id, f"roadmap:{slug}"):
         return create_roadmap(
             session,

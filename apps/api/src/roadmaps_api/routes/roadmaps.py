@@ -25,9 +25,9 @@ from roadmaps_api.routes.lists import (
 from roadmaps_api.services.roadmaps import (
     NewRoadmap,
     RoadmapItemEntry,
-    RoadmapItemTag,
     RoadmapsSvc,
     RoadmapSummary,
+    RoadmapTag,
 )
 from roadmaps_api.short_name import check_short_name
 from roadmaps_api.wire import (
@@ -152,7 +152,7 @@ def _roadmap(roadmap: RoadmapSummary) -> RoadmapResponse:
     )
 
 
-def _item_tag(tag: RoadmapItemTag) -> RoadmapItemTagResponse:
+def _item_tag(tag: RoadmapTag) -> RoadmapItemTagResponse:
     return RoadmapItemTagResponse(id=tag.id, name=localised(tag.name))
 
 

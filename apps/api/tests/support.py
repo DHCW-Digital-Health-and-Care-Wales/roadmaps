@@ -30,7 +30,7 @@ from opentelemetry.sdk.trace.export import SpanExporter
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import SpanKind, Status, StatusCode
 from requests.adapters import BaseAdapter
-from sqlalchemy import text
+from sqlalchemy import Connection, Engine, event, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -134,6 +134,28 @@ def free_port() -> int:
 
 
 DEFAULT_TEST_SESSION_ID: Final = UUID("01950000-0000-7000-8000-000000000099")
+
+
+@contextmanager
+def statements_run(engine: Engine) -> Generator[list[str]]:
+    """The SQL each statement the engine runs inside the block sends, in order."""
+    statements: list[str] = []
+
+    def record(
+        _connection: Connection,
+        _cursor: object,
+        statement: str,
+        _parameters: object,
+        _context: object,
+        _executemany: bool,  # noqa: FBT001 - SQLAlchemy's event signature
+    ) -> None:
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        yield statements
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
 
 
 def make_principal(

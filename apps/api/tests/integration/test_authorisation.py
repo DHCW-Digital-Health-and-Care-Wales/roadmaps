@@ -54,9 +54,7 @@ from tests.support import (
     make_settings,
 )
 from tools.seed.factories import (
-    RoadmapInput,
     SessionInput,
-    create_roadmap,
     create_session,
 )
 
@@ -187,18 +185,7 @@ def authz_data(
 
         with seeding.lists_change_set(session, tenant_a_id, "lists-a"):
             seeding.family(session, tenant_a_id, "Family A", family_id=FAMILY_A_ID)
-        with seeding.roadmap_change_set(session, tenant_a_id, ROADMAP_A_ID, "roadmap-a"):
-            create_roadmap(
-                session,
-                RoadmapInput(
-                    tenant_id=tenant_a_id,
-                    roadmap_id=ROADMAP_A_ID,
-                    short_name="Roadmap A",
-                    slug="roadmap-a",
-                    title_en="Roadmap A",
-                    created_at=SEED_TIME,
-                ),
-            )
+        seeding.roadmap(session, tenant_a_id, "roadmap-a", roadmap_id=ROADMAP_A_ID)
 
         session.commit()
 

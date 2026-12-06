@@ -62,6 +62,12 @@ Traceback excerpt (worker `[gw0]`, `1 failed, 1179 passed in 37.32s`):
   host load about 2.4 on 8 cores. Failed 1 of 1428 with the same `ROLLBACK` traceback;
   `pnpm api:test tests/test_database_waits.py` then passed alone (11 of 11), as had the
   full suite at `c31ee287` an hour earlier.
+- **2026-12-06 (STY-145, local full gate)**: `pnpm api:test` on `f2053817` (base
+  `1e2e6d3f`, a pure merge module and its tests touching no connection or wait code), host
+  load about 2–3 on 8 cores. Failed 1 of 1636 with the same `ROLLBACK` traceback;
+  `pnpm api:test tests/test_database_waits.py` alone then failed the same case too (1 of
+  11), the first failure seen outside a full run; the full suite then passed (1636 of
+  1636, coverage 100%).
 
 ## Cause
 

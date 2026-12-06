@@ -63,7 +63,8 @@ SESSION_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000aa")
 FAMILY_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000fa")
 FAMILY_A_COLOUR: Final = "#12a3c9"
 # Tenant A's one roadmap, active, whose items every member reads (STY-137) and which its
-# Admin and its assigned Product Lead publish and unpublish (STY-141).
+# Admin and its assigned Product Lead publish and unpublish (STY-141) and keep a scratch
+# of (STY-153).
 ROADMAP_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a1")
 
 # Shared probe-table SQL, raw since the harness's probe table has no model (PROBE_TABLE is a
@@ -73,14 +74,16 @@ PROBE_INSERT: Final = text(
 )
 PROBE_SELECT: Final = text(f"SELECT tenant_id FROM {PROBE_TABLE}")  # noqa: S608 - harness constant
 # The rows a tenant write leaves, counted raw in one read since the probe table, counted
-# beside the change sets, roadmaps, families and publications, has no model.
+# beside the change sets, roadmaps, families, publications and scratches, has no model.
 WRITE_COUNTS_SQL: Final = (
     f"SELECT (SELECT count(*) FROM {PROBE_TABLE}),"  # noqa: S608 - harness constant
     " (SELECT count(*) FROM public.change_sets), (SELECT count(*) FROM public.roadmaps),"
     " (SELECT count(*) FROM public.families),"
     " (SELECT max(updated_at) FROM public.families),"
     " (SELECT count(*) FROM public.publications),"
-    " (SELECT count(*) FROM public.publications WHERE ended_at IS NULL)"
+    " (SELECT count(*) FROM public.publications WHERE ended_at IS NULL),"
+    " (SELECT count(*) FROM public.roadmap_scratches),"
+    " (SELECT max(updated_at) FROM public.roadmap_scratches)"
 ).encode()
 PROBE_CTE_INSERT: Final = text(
     f"WITH inserted AS (INSERT INTO {PROBE_TABLE} (tenant_id)"  # noqa: S608 - harness constant
@@ -90,6 +93,9 @@ PROBE_CTE_INSERT: Final = text(
 CURRENT_RLS_SETTINGS: Final = text(
     "SELECT current_setting('app.tenant_id', true), current_setting('app.person_id', true)"
 )
+
+# Either right to edit a roadmap: every one of the tenant's, or those assigned (ADR-019).
+ROADMAP_EDIT_RIGHTS: Final = frozenset({Permission.ROADMAPS_EDIT_ANY, Permission.ROADMAPS_EDIT})
 
 # Standing S4 exemption list: only the OIDC callback route may write on GET (D4, D15, STY-106).
 READ_ONLY_GET_EXEMPTIONS: Final[frozenset[str]] = frozenset({"/api/v1/auth/callback/{provider}"})
@@ -341,7 +347,8 @@ class CallSpec:
     """How the standing matrix, sweeps and read-only GET suite call and expect one route.
 
     `new_request` gives a write that must differ on each call its body and headers, such
-    as a new roadmap's id and idempotency key.
+    as a new roadmap's id and idempotency key. `edits_roadmap` marks a member's route whose
+    service also asks for the right to edit its roadmap (ADR-019), which a Viewer lacks.
     """
 
     policy: RoutePolicy
@@ -350,6 +357,7 @@ class CallSpec:
     success_status: int = 200
     needs_live_session: bool = False
     new_request: Callable[[], tuple[dict[str, Any] | None, dict[str, str]]] | None = None
+    edits_roadmap: bool = False
 
     def request(self) -> tuple[dict[str, Any] | None, dict[str, str]]:
         """The body and extra headers of one call."""
@@ -465,6 +473,12 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/unpublish",
         new_request=_new_key,
     ),
+    ("PUT", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_MEMBER),
+        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/scratch",
+        json_body={"baseRevision": 1},
+        edits_roadmap=True,
+    ),
     ("GET", "/api/v1/probe/public"): CallSpec(
         RoutePolicy(PolicyKind.PUBLIC), lambda _slug: "/api/v1/probe/public"
     ),
@@ -534,10 +548,17 @@ def _expected_status(
         return spec.success_status
     if role_key is None:
         return 404
+    held = SHIPPED_ROLES[role_key]
     if policy.kind is PolicyKind.TENANT_MEMBER:
-        return spec.success_status
-    assert policy.permission is not None
-    return spec.success_status if policy.permission in SHIPPED_ROLES[role_key] else 403
+        # A member's route needs no permission.
+        permitted = True
+    else:
+        assert policy.permission is not None
+        permitted = policy.permission in held
+    # A route that edits a roadmap needs either right to edit it, as Tenant A's Product
+    # Lead is assigned to the roadmap every such route names.
+    may_edit = not spec.edits_roadmap or bool(held & ROADMAP_EDIT_RIGHTS)
+    return spec.success_status if permitted and may_edit else 403
 
 
 def _authorised_person_for(policy: RoutePolicy, data: AuthzFixture) -> uuid.UUID:

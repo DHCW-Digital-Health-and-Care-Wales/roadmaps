@@ -96,9 +96,10 @@ What agents delivering or reviewing this epic's stories need, beside
   `STY-148`) check `retired_at IS NULL` before `can_edit_roadmap()`
   (`services/edit_rights.py`, which never reads `retired_at`) and re-check under the lock,
   so retired roadmaps answer `404` uniformly and never leak retirement status to
-  unassigned leads. Check with `RoadmapsRepository.is_active`, which reads no `Roadmap`:
-  a `Roadmap` the session still holds from before the open would answer the re-check
-  with its stale `retired_at`.
+  unassigned leads. Call `services/edit_rights.refuse_unless_editable` (`STY-153`), which
+  checks with `RoadmapsRepository.is_active` and reads no `Roadmap`: a `Roadmap` the
+  session still holds from before the open would answer the re-check with its stale
+  `retired_at`.
 - **A roadmap write already made rolls back, then reads the roadmap again** (`STY-141`):
   the no-op is checked under the lock, after `open_roadmap_change_set` moved
   `roadmaps.revision`, so a roadmap read in that transaction holds the moved revision;
@@ -122,12 +123,21 @@ What agents delivering or reviewing this epic's stories need, beside
   `session_info` carries both; owner-only row-level security answers any other with
   `42501`, and no policy lets `roadmaps_app` reach another person's scratch, a Tenant
   Admin's session included.
-- **A scratch's 2 MiB bound covers `jsonb::text` spacing alone** (`STY-143` D4): the
-  wire model must refuse with a `422` what the database would refuse as a `500` — a dump
-  past 2 MiB (defaulted keys written out, numbers `jsonb` prints in full, as `1e100000`)
-  and a NUL in any string; test near the limit with many minimal entries too.
-- **A save trusts nothing in a scratch but its owner** (`STY-143`): the
-  database holds only "a JSON object of at most 2 MiB", so `STY-147` parses the stored
-  payload through the bounded model for its `schema_version`, and deletes the scratch by
-  the `version` it read, asserting one row, since a `PUT /scratch` landing mid-save
-  rotates it and a mismatched delete affects no row silently.
+- **A scratch's 2 MiB bound covers `jsonb::text` spacing alone** (`STY-143` D4):
+  `roadmaps_api/scratch_payload.py` (`STY-153`) refuses with a `422` what the database
+  would refuse as a `500`: a dump past 2 MiB, measured by `jsonb_text_bytes` (equal to
+  `octet_length(payload::text)`), and a NUL in any string, each checked storable. A field
+  added to the payload keeps both: a string through `REQUEST_TEXT` or `STORED_TEXT`
+  (`wire.py`), a number bounded, no float, and a list carrying `FailFast()`.
+- **A scratch's `value` is trimmed, its `base` and `baseline` kept as read** (`STY-153`):
+  compare a base with the stored column exactly (`STY-145`), never trimmed; a details
+  `value` is already canonical, its lines parted as the editor's `parseDetailLines` parts
+  them and their white space collapsed as its `detailText` does. Bilingual roadmap and
+  item field changes carry English text alone (`STY-147` D4), `null` for none; `tagIds`
+  and `organisationIds` are id lists to compare as sets, with no duplicate.
+- **A save trusts nothing in a scratch but its owner** (`STY-143`): the database holds
+  only "a JSON object of at most 2 MiB", so `STY-147` parses the stored payload through
+  the bounded model for its `schema_version` (`RoadmapScratchPayload.model_validate`,
+  `SCRATCH_SCHEMA_VERSION`), and deletes the scratch by the `version` it read, asserting
+  one row, since a `PUT /scratch` landing mid-save rotates it and a mismatched delete
+  affects no row silently.

@@ -7,7 +7,7 @@ marks tables whose rows soft-end via `ended_at` and are filtered by default in
 """
 
 from datetime import date, datetime
-from typing import Any, Final
+from typing import Any, Final, Literal, get_args
 from uuid import UUID
 
 from sqlalchemy import (
@@ -847,11 +847,14 @@ ROADMAP_SLUG_MAX_LENGTH: Final = 1000
 # holds both.
 ROADMAP_TITLE_MAX_LENGTH: Final = LIST_NAME_MAX_LENGTH
 ROADMAP_PRODUCT_LEAD_MAX_LENGTH: Final = 200
+ROADMAP_STATUS_LABEL_MAX_LENGTH: Final = 100
+ROADMAP_VISION_MAX_LENGTH: Final = 2000
+ROADMAP_SERVICE_DESCRIPTION_MAX_LENGTH: Final = 4000
 # A roadmap's optional bilingual fields and their bounds (STY-116 S1, CHO-076).
 _ROADMAP_OPTIONAL_BILINGUAL_MAX_LENGTHS: Final = {
-    "status_label": 100,
-    "vision": 2000,
-    "service_description": 4000,
+    "status_label": ROADMAP_STATUS_LABEL_MAX_LENGTH,
+    "vision": ROADMAP_VISION_MAX_LENGTH,
+    "service_description": ROADMAP_SERVICE_DESCRIPTION_MAX_LENGTH,
 }
 
 
@@ -1080,25 +1083,23 @@ class Publication(SoftEndMixin, Base):
     ended_by_change_set_id: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)
 
 
-# An item's placement, in the order its page shows them (ADR-014, STY-135 S1).
-ROADMAP_ITEM_PLACEMENTS: Final = (
-    "recently-delivered",
-    "now",
-    "next",
-    "later",
-    "delivered-this-year",
-    "not-doing",
-)
+# An item's placement, in the order its page shows them (ADR-014, STY-135 S1). A `type`
+# statement, so the OpenAPI document names it once.
+type RoadmapItemPlacement = Literal[
+    "recently-delivered", "now", "next", "later", "delivered-this-year", "not-doing"
+]
+ROADMAP_ITEM_PLACEMENTS: Final[tuple[str, ...]] = get_args(RoadmapItemPlacement.__value__)
 _ROADMAP_ITEM_PLACEMENT_VALUES: Final = ", ".join(f"'{p}'" for p in ROADMAP_ITEM_PLACEMENTS)
 # An item's title is bounded as a roadmap's, and its optional fields as the roadmap fields
 # they mirror: a phase as a status label, an outcome as a vision, a description as a
 # service description (STY-135 D4).
 ROADMAP_ITEM_TITLE_MAX_LENGTH: Final = ROADMAP_TITLE_MAX_LENGTH
+ROADMAP_ITEM_DETAILS_MAX_LENGTH: Final = 8000
 _ROADMAP_ITEM_OPTIONAL_BILINGUAL_MAX_LENGTHS: Final = {
-    "phase": _ROADMAP_OPTIONAL_BILINGUAL_MAX_LENGTHS["status_label"],
-    "expected_outcome": _ROADMAP_OPTIONAL_BILINGUAL_MAX_LENGTHS["vision"],
-    "description": _ROADMAP_OPTIONAL_BILINGUAL_MAX_LENGTHS["service_description"],
-    "details": 8000,
+    "phase": ROADMAP_STATUS_LABEL_MAX_LENGTH,
+    "expected_outcome": ROADMAP_VISION_MAX_LENGTH,
+    "description": ROADMAP_SERVICE_DESCRIPTION_MAX_LENGTH,
+    "details": ROADMAP_ITEM_DETAILS_MAX_LENGTH,
 }
 # One line of an item's details: no ASCII control character, no space at either end and none,
 # nor a hyphen, at its start (ADR-015 _STY-135 to STY-138 amendments_, STY-135 D3).

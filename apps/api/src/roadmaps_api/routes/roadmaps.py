@@ -1,10 +1,10 @@
-"""The tenant's roadmaps: listing, adding, reading items of and publishing one.
+"""The tenant's roadmaps: listing, adding, reading items of, publishing and editing one.
 
-The list (STY-116 S4), adding one (STY-128), their items (STY-137), and publishing or
-unpublishing one (STY-141).
+The list (STY-116 S4), adding one (STY-128), their items (STY-137), publishing or
+unpublishing one (STY-141), and keeping the caller's scratch of one (STY-153).
 """
 
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -19,13 +19,15 @@ from roadmaps_api.authz import (
     tenant_member,
     tenant_permission,
 )
-from roadmaps_api.models import ROADMAP_PRODUCT_LEAD_MAX_LENGTH, ROADMAP_SHORT_NAME_MAX_LENGTH
+from roadmaps_api.models import ROADMAP_SHORT_NAME_MAX_LENGTH
 from roadmaps_api.routes.lists import (
     RoadmapCategoryResponse,
     RoadmapFamilyResponse,
     category_response,
     family_response,
 )
+from roadmaps_api.scratch_payload import PutRoadmapScratchRequest
+from roadmaps_api.services.roadmap_scratches import RoadmapScratchesSvc
 from roadmaps_api.services.roadmaps import (
     NewRoadmap,
     RoadmapItemEntry,
@@ -35,11 +37,11 @@ from roadmaps_api.services.roadmaps import (
 )
 from roadmaps_api.short_name import check_short_name
 from roadmaps_api.wire import (
-    REQUEST_TEXT,
     ApiRequestModel,
     ApiResponseModel,
     LocalisedTextRequest,
     LocalisedTextResponse,
+    ProductLeadValue,
     localised,
     localised_text,
     optional_localised,
@@ -107,6 +109,13 @@ class RoadmapItemsResponse(ApiResponseModel):
     items: list[RoadmapItemResponse]
 
 
+class RoadmapScratchResponse(ApiResponseModel):
+    """The scratch as written: its new version, fresh on every write, which a save names."""
+
+    version: UUID
+    updated_at: datetime
+
+
 def _short_name(typed: str) -> str:
     """The short name trimmed and joined, refused by its first problem (STY-128 S4)."""
     checked = check_short_name(typed)
@@ -128,12 +137,7 @@ class CreateRoadmapRequest(ApiRequestModel):
     title: LocalisedTextRequest
     family_id: UUID | None = None
     category_id: UUID | None = None
-    product_lead: (
-        Annotated[
-            str, REQUEST_TEXT, Field(min_length=1, max_length=ROADMAP_PRODUCT_LEAD_MAX_LENGTH)
-        ]
-        | None
-    ) = None
+    product_lead: ProductLeadValue | None = None
 
 
 def _roadmap(roadmap: RoadmapSummary) -> RoadmapResponse:
@@ -267,3 +271,22 @@ def unpublish_roadmap(
     return _roadmap(
         roadmaps.unpublish_roadmap(tenant, idempotency_key=idempotency_key, roadmap_id=roadmap_id)
     )
+
+
+@router.put("/roadmaps/{roadmapId}/scratch", dependencies=[tenant_member()])
+def put_roadmap_scratch(
+    tenant: CurrentTenant,
+    scratches: RoadmapScratchesSvc,
+    roadmap_id: Annotated[UUID, Path(alias="roadmapId")],
+    body: PutRoadmapScratchRequest,
+) -> RoadmapScratchResponse:
+    """Keeps the caller's pending edits to the roadmap, replacing any they kept (STY-153 S1).
+
+    An unconditional upsert, opening no change set: it takes no `Idempotency-Key` and no
+    version to match, and each write answers a fresh `version`. A retired or unknown
+    roadmap answers `404`, and one the caller may not edit `403`.
+    """
+    written = scratches.put_scratch(
+        tenant, roadmap_id, base_revision=body.base_revision, scratch=body
+    )
+    return RoadmapScratchResponse(version=written.version, updated_at=written.updated_at)

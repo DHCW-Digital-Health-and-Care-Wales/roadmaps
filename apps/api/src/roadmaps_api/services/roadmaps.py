@@ -32,7 +32,11 @@ from roadmaps_api.repositories.publications import PublicationsRepository
 from roadmaps_api.repositories.roadmap_assignments import RoadmapAssignmentRepository
 from roadmaps_api.repositories.roadmap_items import RoadmapItemsRepository
 from roadmaps_api.repositories.roadmaps import ReadRoadmap, RoadmapsRepository
-from roadmaps_api.services.edit_rights import can_edit_roadmap, edit_rights
+from roadmaps_api.services.edit_rights import (
+    can_edit_roadmap,
+    edit_rights,
+    refuse_unless_editable,
+)
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.lists import (
     RoadmapCategory,
@@ -199,18 +203,6 @@ ROADMAP_CONFLICTS: Final[ConflictCodes] = {
 }
 
 type PublicationChange = Literal["publish", "unpublish"]
-
-
-def _refuse_unless_editable(session: Session, tenant: TenantContext, roadmap_id: UUID) -> None:
-    """Refuses a roadmap that is missing or retired, then a caller who may not edit it.
-
-    Missing and retired answer alike, to every caller, so a lead not assigned to a roadmap
-    learns nothing of its retirement (STY-141 D3).
-    """
-    if not RoadmapsRepository(session, tenant.tenant_id).is_active(roadmap_id):
-        raise ApiError(ErrorCode.NOT_FOUND)
-    if not can_edit_roadmap(session, tenant, roadmap_id):
-        raise ApiError(ErrorCode.FORBIDDEN)
 
 
 def _roadmap_now(
@@ -381,7 +373,7 @@ class RoadmapsService:
         and again once the open holds the roadmap, for a retirement or unassignment
         committed meanwhile, which also refuses a replay (STY-141 S3, D3).
         """
-        _refuse_unless_editable(session, tenant, roadmap_id)
+        refuse_unless_editable(session, tenant, roadmap_id)
         change_sets = RoadmapChangeSetRepository(
             session, tenant.tenant_id, roadmap_id=roadmap_id, kind=kind
         )
@@ -389,7 +381,7 @@ class RoadmapsService:
             idempotency_key=str(idempotency_key),
             request_hash=request_hash({"op": f"roadmap.{kind}", "roadmapId": str(roadmap_id)}),
         )
-        _refuse_unless_editable(session, tenant, roadmap_id)
+        refuse_unless_editable(session, tenant, roadmap_id)
         return change_sets, opened
 
     @staticmethod

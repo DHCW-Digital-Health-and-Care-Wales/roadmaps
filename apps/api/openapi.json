@@ -564,6 +564,58 @@
         "title": "Permission",
         "type": "string"
       },
+      "PutRoadmapScratchRequest": {
+        "additionalProperties": false,
+        "description": "The caller's pending edits to a roadmap, and the draft revision their bases were read at.\n\nA text `value` is trimmed, and bounded and checked once trimmed, so one of white space\nalone is refused; a `base` or `baseline` is kept as sent, for a save to compare with\nthe stored value exactly. A list left out is empty, and `roadmap` left out edits none\nof its fields. No list names an item, a new item's id or a placement twice\n(`duplicate_id`, `duplicate_placement`). Edits whose stored form passes the scratch's\n2 MiB bound are refused whole (`payload_too_large`).",
+        "properties": {
+          "baseRevision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Baserevision",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScratchItemChange"
+            },
+            "maxItems": 500,
+            "title": "Items",
+            "type": "array"
+          },
+          "newItems": {
+            "items": {
+              "$ref": "#/components/schemas/ScratchNewItem"
+            },
+            "maxItems": 500,
+            "title": "Newitems",
+            "type": "array"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/ScratchPlacementOrder"
+            },
+            "maxItems": 6,
+            "title": "Orders",
+            "type": "array"
+          },
+          "removals": {
+            "items": {
+              "$ref": "#/components/schemas/ScratchItemRemoval"
+            },
+            "maxItems": 500,
+            "title": "Removals",
+            "type": "array"
+          },
+          "roadmap": {
+            "$ref": "#/components/schemas/ScratchRoadmapFieldChanges"
+          }
+        },
+        "required": [
+          "baseRevision"
+        ],
+        "title": "PutRoadmapScratchRequest",
+        "type": "object"
+      },
       "RoadmapCategoryResponse": {
         "properties": {
           "id": {
@@ -604,6 +656,17 @@
         ],
         "title": "RoadmapFamilyResponse",
         "type": "object"
+      },
+      "RoadmapItemPlacement": {
+        "enum": [
+          "recently-delivered",
+          "now",
+          "next",
+          "later",
+          "delivered-this-year",
+          "not-doing"
+        ],
+        "type": "string"
       },
       "RoadmapItemResponse": {
         "description": "An item on a roadmap, with every tag and organisation linked to it, retired or not.\n\nIts details are canonical hyphen-per-level text, an outline per language (ADR-015\n_STY-135 to STY-138 amendments_); its tags are by English name, its organisations by id.",
@@ -897,6 +960,27 @@
         "title": "RoadmapResponse",
         "type": "object"
       },
+      "RoadmapScratchResponse": {
+        "description": "The scratch as written: its new version, fresh on every write, which a save names.",
+        "properties": {
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "format": "uuid",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "updatedAt"
+        ],
+        "title": "RoadmapScratchResponse",
+        "type": "object"
+      },
       "RoadmapsResponse": {
         "properties": {
           "roadmaps": {
@@ -911,6 +995,927 @@
           "roadmaps"
         ],
         "title": "RoadmapsResponse",
+        "type": "object"
+      },
+      "ScratchBaselineDescription": {
+        "additionalProperties": false,
+        "description": "A removed item's description as loaded: English, and Welsh `null` when none.",
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en"
+        ],
+        "title": "ScratchBaselineDescription",
+        "type": "object"
+      },
+      "ScratchBaselineDetails": {
+        "additionalProperties": false,
+        "description": "A removed item's canonical details as loaded: English, and Welsh `null` when none.",
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en"
+        ],
+        "title": "ScratchBaselineDetails",
+        "type": "object"
+      },
+      "ScratchBaselineLabel": {
+        "additionalProperties": false,
+        "description": "A removed item's phase as loaded: English, and Welsh `null` when none.",
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en"
+        ],
+        "title": "ScratchBaselineLabel",
+        "type": "object"
+      },
+      "ScratchBaselineOutcome": {
+        "additionalProperties": false,
+        "description": "A removed item's expected outcome as loaded: English, and Welsh `null` when none.",
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en"
+        ],
+        "title": "ScratchBaselineOutcome",
+        "type": "object"
+      },
+      "ScratchBaselineTitle": {
+        "additionalProperties": false,
+        "description": "A removed item's title as loaded: English, and Welsh `null` when none.",
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en"
+        ],
+        "title": "ScratchBaselineTitle",
+        "type": "object"
+      },
+      "ScratchChoiceChange": {
+        "additionalProperties": false,
+        "description": "A roadmap's family or category, by id; `null` is none.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "ScratchChoiceChange",
+        "type": "object"
+      },
+      "ScratchDescriptionChange": {
+        "additionalProperties": false,
+        "description": "A roadmap's English service description or an item's description; `null` is none.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "ScratchDescriptionChange",
+        "type": "object"
+      },
+      "ScratchDetailsChange": {
+        "additionalProperties": false,
+        "description": "An item's English details, canonical hyphen-per-level text; `null` is none.\n\nA value must be canonical but for how its lines are parted (a carriage return, a line\nfeed or both) and spaced: those are made canonical as the editor keeps them, and a\nblank line, a skipped level or a hyphen with no space after it is refused. A base must\nalready be canonical, as the stored value is.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "ScratchDetailsChange",
+        "type": "object"
+      },
+      "ScratchIdSetChange": {
+        "additionalProperties": false,
+        "description": "An item's tags or organisations, by id: an unordered set, with no id twice.",
+        "properties": {
+          "base": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Base",
+            "type": "array",
+            "uniqueItems": true
+          },
+          "value": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Value",
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "ScratchIdSetChange",
+        "type": "object"
+      },
+      "ScratchItemBaseline": {
+        "additionalProperties": false,
+        "description": "A removed item as the caller loaded it, English and Welsh (ADR-012 _STY-070_).\n\nAn optional field absent or `null` was none when loaded, as is a Welsh text left out.\nIts tag and organisation ids hold no id twice.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchBaselineDescription"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchBaselineDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedOutcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchBaselineOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organisationIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Organisationids",
+            "type": "array",
+            "uniqueItems": true
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchBaselineLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "placement": {
+            "$ref": "#/components/schemas/RoadmapItemPlacement"
+          },
+          "tagIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Tagids",
+            "type": "array",
+            "uniqueItems": true
+          },
+          "title": {
+            "$ref": "#/components/schemas/ScratchBaselineTitle"
+          }
+        },
+        "required": [
+          "placement",
+          "title"
+        ],
+        "title": "ScratchItemBaseline",
+        "type": "object"
+      },
+      "ScratchItemChange": {
+        "additionalProperties": false,
+        "description": "An existing item's edited fields.",
+        "properties": {
+          "fields": {
+            "$ref": "#/components/schemas/ScratchItemFieldChanges"
+          },
+          "itemId": {
+            "format": "uuid",
+            "title": "Itemid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "itemId",
+          "fields"
+        ],
+        "title": "ScratchItemChange",
+        "type": "object"
+      },
+      "ScratchItemFieldChanges": {
+        "additionalProperties": false,
+        "description": "An item's edited fields; a field absent or `null` is not edited.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchDescriptionChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchDetailsChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedOutcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchOutcomeChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organisationIds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchIdSetChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchLabelChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "placement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchPlacementChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tagIds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchIdSetChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchTitleChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ScratchItemFieldChanges",
+        "type": "object"
+      },
+      "ScratchItemRemoval": {
+        "additionalProperties": false,
+        "description": "An item the caller removed, with what they loaded so a save can tell it changed.",
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/ScratchItemBaseline"
+          },
+          "itemId": {
+            "format": "uuid",
+            "title": "Itemid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "itemId",
+          "baseline"
+        ],
+        "title": "ScratchItemRemoval",
+        "type": "object"
+      },
+      "ScratchLabelChange": {
+        "additionalProperties": false,
+        "description": "A roadmap's English status label or an item's phase; `null` is none.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "ScratchLabelChange",
+        "type": "object"
+      },
+      "ScratchLastUpdatedChange": {
+        "additionalProperties": false,
+        "description": "A roadmap's `Last updated` date, a value no later than today at UTC+14; `null` is none.\n\n`overwrite` marks the date to be set whatever it is when saved, not only while it is\nstill `base` (absent is `false`).",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "overwrite": {
+            "default": false,
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "ScratchLastUpdatedChange",
+        "type": "object"
+      },
+      "ScratchNewItem": {
+        "additionalProperties": false,
+        "description": "An item the caller added, its id made by the editor so a retried save names it again.\n\nEach field is a value, trimmed; an optional one absent or `null` is none. Its tag and\norganisation ids hold no id twice.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "expectedOutcome": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedoutcome"
+          },
+          "id": {
+            "description": "A UUIDv7 the editor makes for the new item.",
+            "format": "uuid7",
+            "title": "Id",
+            "type": "string"
+          },
+          "organisationIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Organisationids",
+            "type": "array",
+            "uniqueItems": true
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
+          "placement": {
+            "$ref": "#/components/schemas/RoadmapItemPlacement"
+          },
+          "tagIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Tagids",
+            "type": "array",
+            "uniqueItems": true
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "placement"
+        ],
+        "title": "ScratchNewItem",
+        "type": "object"
+      },
+      "ScratchOutcomeChange": {
+        "additionalProperties": false,
+        "description": "A roadmap's English vision or an item's expected outcome; `null` is none.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "ScratchOutcomeChange",
+        "type": "object"
+      },
+      "ScratchPlacementChange": {
+        "additionalProperties": false,
+        "description": "An item moved from the placement it was loaded in.",
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/RoadmapItemPlacement"
+          },
+          "value": {
+            "$ref": "#/components/schemas/RoadmapItemPlacement"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "ScratchPlacementChange",
+        "type": "object"
+      },
+      "ScratchPlacementOrder": {
+        "additionalProperties": false,
+        "description": "A placement's items reordered: as loaded (`base`) and as the caller left them.",
+        "properties": {
+          "base": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Base",
+            "type": "array",
+            "uniqueItems": true
+          },
+          "items": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Items",
+            "type": "array",
+            "uniqueItems": true
+          },
+          "placement": {
+            "$ref": "#/components/schemas/RoadmapItemPlacement"
+          }
+        },
+        "required": [
+          "placement",
+          "base",
+          "items"
+        ],
+        "title": "ScratchPlacementOrder",
+        "type": "object"
+      },
+      "ScratchProductLeadChange": {
+        "additionalProperties": false,
+        "description": "A roadmap's product lead, as the public roadmap names them; `null` is none.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "ScratchProductLeadChange",
+        "type": "object"
+      },
+      "ScratchRoadmapFieldChanges": {
+        "additionalProperties": false,
+        "description": "The roadmap's edited fields; a field absent or `null` is not edited.",
+        "properties": {
+          "categoryId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchChoiceChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "familyId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchChoiceChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastUpdated": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchLastUpdatedChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "productLead": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchProductLeadChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "serviceDescription": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchDescriptionChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "statusLabel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchLabelChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchTitleChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScratchOutcomeChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ScratchRoadmapFieldChanges",
+        "type": "object"
+      },
+      "ScratchTitleChange": {
+        "additionalProperties": false,
+        "description": "A roadmap's or an item's English title, edited from `base`; never cleared.",
+        "properties": {
+          "base": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Base",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "ScratchTitleChange",
         "type": "object"
       },
       "SignInStartRequest": {
@@ -1590,6 +2595,65 @@
           }
         },
         "summary": "Publish Roadmap"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch": {
+      "put": {
+        "description": "Keeps the caller's pending edits to the roadmap, replacing any they kept (STY-153 S1).\n\nAn unconditional upsert, opening no change set: it takes no `Idempotency-Key` and no\nversion to match, and each write answers a fresh `version`. A retired or unknown\nroadmap answers `404`, and one the caller may not edit `403`.",
+        "operationId": "put_roadmap_scratch_api_v1_tenants__tenantSlug__roadmaps__roadmapId__scratch_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roadmapId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Roadmapid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutRoadmapScratchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapScratchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Roadmap Scratch"
       }
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/unpublish": {

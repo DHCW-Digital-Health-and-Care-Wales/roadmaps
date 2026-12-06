@@ -331,6 +331,42 @@ export type OrganisationsResponse = {
 export type Permission = 'roadmaps:create' | 'roadmaps:edit' | 'roadmaps:edit-any' | 'roadmaps:publish' | 'tags:edit' | 'lists:edit' | 'members:manage' | 'assignments:manage' | 'content:redact' | 'tenant:settings';
 
 /**
+ * PutRoadmapScratchRequest
+ *
+ * The caller's pending edits to a roadmap, and the draft revision their bases were read at.
+ *
+ * A text `value` is trimmed, and bounded and checked once trimmed, so one of white space
+ * alone is refused; a `base` or `baseline` is kept as sent, for a save to compare with
+ * the stored value exactly. A list left out is empty, and `roadmap` left out edits none
+ * of its fields. No list names an item, a new item's id or a placement twice
+ * (`duplicate_id`, `duplicate_placement`). Edits whose stored form passes the scratch's
+ * 2 MiB bound are refused whole (`payload_too_large`).
+ */
+export type PutRoadmapScratchRequest = {
+    /**
+     * Baserevision
+     */
+    baseRevision: number;
+    /**
+     * Items
+     */
+    items?: Array<ScratchItemChange>;
+    /**
+     * Newitems
+     */
+    newItems?: Array<ScratchNewItem>;
+    /**
+     * Orders
+     */
+    orders?: Array<ScratchPlacementOrder>;
+    /**
+     * Removals
+     */
+    removals?: Array<ScratchItemRemoval>;
+    roadmap?: ScratchRoadmapFieldChanges;
+};
+
+/**
  * RoadmapCategoryResponse
  */
 export type RoadmapCategoryResponse = {
@@ -355,6 +391,8 @@ export type RoadmapFamilyResponse = {
     id: string;
     name: LocalisedTextResponse;
 };
+
+export type RoadmapItemPlacement = 'recently-delivered' | 'now' | 'next' | 'later' | 'delivered-this-year' | 'not-doing';
 
 /**
  * RoadmapItemResponse
@@ -496,6 +534,22 @@ export type RoadmapResponse = {
 };
 
 /**
+ * RoadmapScratchResponse
+ *
+ * The scratch as written: its new version, fresh on every write, which a save names.
+ */
+export type RoadmapScratchResponse = {
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+    /**
+     * Version
+     */
+    version: string;
+};
+
+/**
  * RoadmapsResponse
  */
 export type RoadmapsResponse = {
@@ -503,6 +557,398 @@ export type RoadmapsResponse = {
      * Roadmaps
      */
     roadmaps: Array<RoadmapResponse>;
+};
+
+/**
+ * ScratchBaselineDescription
+ *
+ * A removed item's description as loaded: English, and Welsh `null` when none.
+ */
+export type ScratchBaselineDescription = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
+ * ScratchBaselineDetails
+ *
+ * A removed item's canonical details as loaded: English, and Welsh `null` when none.
+ */
+export type ScratchBaselineDetails = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
+ * ScratchBaselineLabel
+ *
+ * A removed item's phase as loaded: English, and Welsh `null` when none.
+ */
+export type ScratchBaselineLabel = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
+ * ScratchBaselineOutcome
+ *
+ * A removed item's expected outcome as loaded: English, and Welsh `null` when none.
+ */
+export type ScratchBaselineOutcome = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
+ * ScratchBaselineTitle
+ *
+ * A removed item's title as loaded: English, and Welsh `null` when none.
+ */
+export type ScratchBaselineTitle = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
+ * ScratchChoiceChange
+ *
+ * A roadmap's family or category, by id; `null` is none.
+ */
+export type ScratchChoiceChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * ScratchDescriptionChange
+ *
+ * A roadmap's English service description or an item's description; `null` is none.
+ */
+export type ScratchDescriptionChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * ScratchDetailsChange
+ *
+ * An item's English details, canonical hyphen-per-level text; `null` is none.
+ *
+ * A value must be canonical but for how its lines are parted (a carriage return, a line
+ * feed or both) and spaced: those are made canonical as the editor keeps them, and a
+ * blank line, a skipped level or a hyphen with no space after it is refused. A base must
+ * already be canonical, as the stored value is.
+ */
+export type ScratchDetailsChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * ScratchIdSetChange
+ *
+ * An item's tags or organisations, by id: an unordered set, with no id twice.
+ */
+export type ScratchIdSetChange = {
+    /**
+     * Base
+     */
+    base: Array<string>;
+    /**
+     * Value
+     */
+    value: Array<string>;
+};
+
+/**
+ * ScratchItemBaseline
+ *
+ * A removed item as the caller loaded it, English and Welsh (ADR-012 _STY-070_).
+ *
+ * An optional field absent or `null` was none when loaded, as is a Welsh text left out.
+ * Its tag and organisation ids hold no id twice.
+ */
+export type ScratchItemBaseline = {
+    description?: ScratchBaselineDescription | null;
+    details?: ScratchBaselineDetails | null;
+    expectedOutcome?: ScratchBaselineOutcome | null;
+    /**
+     * Organisationids
+     */
+    organisationIds?: Array<string>;
+    phase?: ScratchBaselineLabel | null;
+    placement: RoadmapItemPlacement;
+    /**
+     * Tagids
+     */
+    tagIds?: Array<string>;
+    title: ScratchBaselineTitle;
+};
+
+/**
+ * ScratchItemChange
+ *
+ * An existing item's edited fields.
+ */
+export type ScratchItemChange = {
+    fields: ScratchItemFieldChanges;
+    /**
+     * Itemid
+     */
+    itemId: string;
+};
+
+/**
+ * ScratchItemFieldChanges
+ *
+ * An item's edited fields; a field absent or `null` is not edited.
+ */
+export type ScratchItemFieldChanges = {
+    description?: ScratchDescriptionChange | null;
+    details?: ScratchDetailsChange | null;
+    expectedOutcome?: ScratchOutcomeChange | null;
+    organisationIds?: ScratchIdSetChange | null;
+    phase?: ScratchLabelChange | null;
+    placement?: ScratchPlacementChange | null;
+    tagIds?: ScratchIdSetChange | null;
+    title?: ScratchTitleChange | null;
+};
+
+/**
+ * ScratchItemRemoval
+ *
+ * An item the caller removed, with what they loaded so a save can tell it changed.
+ */
+export type ScratchItemRemoval = {
+    baseline: ScratchItemBaseline;
+    /**
+     * Itemid
+     */
+    itemId: string;
+};
+
+/**
+ * ScratchLabelChange
+ *
+ * A roadmap's English status label or an item's phase; `null` is none.
+ */
+export type ScratchLabelChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * ScratchLastUpdatedChange
+ *
+ * A roadmap's `Last updated` date, a value no later than today at UTC+14; `null` is none.
+ *
+ * `overwrite` marks the date to be set whatever it is when saved, not only while it is
+ * still `base` (absent is `false`).
+ */
+export type ScratchLastUpdatedChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Overwrite
+     */
+    overwrite?: boolean;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * ScratchNewItem
+ *
+ * An item the caller added, its id made by the editor so a retried save names it again.
+ *
+ * Each field is a value, trimmed; an optional one absent or `null` is none. Its tag and
+ * organisation ids hold no id twice.
+ */
+export type ScratchNewItem = {
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Details
+     */
+    details?: string | null;
+    /**
+     * Expectedoutcome
+     */
+    expectedOutcome?: string | null;
+    /**
+     * Id
+     *
+     * A UUIDv7 the editor makes for the new item.
+     */
+    id: string;
+    /**
+     * Organisationids
+     */
+    organisationIds?: Array<string>;
+    /**
+     * Phase
+     */
+    phase?: string | null;
+    placement: RoadmapItemPlacement;
+    /**
+     * Tagids
+     */
+    tagIds?: Array<string>;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * ScratchOutcomeChange
+ *
+ * A roadmap's English vision or an item's expected outcome; `null` is none.
+ */
+export type ScratchOutcomeChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * ScratchPlacementChange
+ *
+ * An item moved from the placement it was loaded in.
+ */
+export type ScratchPlacementChange = {
+    base: RoadmapItemPlacement;
+    value: RoadmapItemPlacement;
+};
+
+/**
+ * ScratchPlacementOrder
+ *
+ * A placement's items reordered: as loaded (`base`) and as the caller left them.
+ */
+export type ScratchPlacementOrder = {
+    /**
+     * Base
+     */
+    base: Array<string>;
+    /**
+     * Items
+     */
+    items: Array<string>;
+    placement: RoadmapItemPlacement;
+};
+
+/**
+ * ScratchProductLeadChange
+ *
+ * A roadmap's product lead, as the public roadmap names them; `null` is none.
+ */
+export type ScratchProductLeadChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * ScratchRoadmapFieldChanges
+ *
+ * The roadmap's edited fields; a field absent or `null` is not edited.
+ */
+export type ScratchRoadmapFieldChanges = {
+    categoryId?: ScratchChoiceChange | null;
+    familyId?: ScratchChoiceChange | null;
+    lastUpdated?: ScratchLastUpdatedChange | null;
+    productLead?: ScratchProductLeadChange | null;
+    serviceDescription?: ScratchDescriptionChange | null;
+    statusLabel?: ScratchLabelChange | null;
+    title?: ScratchTitleChange | null;
+    vision?: ScratchOutcomeChange | null;
+};
+
+/**
+ * ScratchTitleChange
+ *
+ * A roadmap's or an item's English title, edited from `base`; never cleared.
+ */
+export type ScratchTitleChange = {
+    /**
+     * Base
+     */
+    base: string;
+    /**
+     * Value
+     */
+    value: string;
 };
 
 /**
@@ -921,6 +1367,37 @@ export type PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResp
 };
 
 export type PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponse = PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponses[keyof PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponses];
+
+export type PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutData = {
+    body: PutRoadmapScratchRequest;
+    path: {
+        tenantSlug: string;
+        /**
+         * Roadmapid
+         */
+        roadmapId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch';
+};
+
+export type PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutError = PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutErrors[keyof PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutErrors];
+
+export type PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapScratchResponse;
+};
+
+export type PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutResponse = PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutResponses[keyof PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutResponses];
 
 export type UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostData = {
     body?: never;

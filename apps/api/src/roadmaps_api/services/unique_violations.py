@@ -5,7 +5,7 @@ ADR-017 _STY-128 amendments_: by SQLSTATE and constraint name, never the error's
 
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
-from typing import cast
+from typing import Final, cast
 
 import psycopg
 from psycopg import errors as pg_errors
@@ -15,6 +15,15 @@ from roadmaps_api.errors import ApiError, ErrorCode
 
 type ConflictCodes = Mapping[str | None, ErrorCode]
 """A write's answer to each unique violation, by constraint name; `None` names none."""
+
+# Every write that opens a change set under the caller's `Idempotency-Key` answers these
+# alike: a key reused with another request names no constraint, from the scope's open
+# routine, and the change sets' key index is a race on one key. A write's own table adds
+# its constraints beside them.
+IDEMPOTENCY_CONFLICTS: Final[ConflictCodes] = {
+    None: ErrorCode.IDEMPOTENCY_CONFLICT,
+    "uq_change_sets_tenant_id_idempotency_key": ErrorCode.IDEMPOTENCY_CONFLICT,
+}
 
 
 def unique_violation_code(error: IntegrityError, codes: ConflictCodes) -> ErrorCode | None:

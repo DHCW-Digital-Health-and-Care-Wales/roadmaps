@@ -21,7 +21,11 @@ from roadmaps_api.repositories.change_set import ListsChangeSetRepository
 from roadmaps_api.repositories.lists import TenantListsRepository
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.lists import RoadmapFamily, family_entry
-from roadmaps_api.services.unique_violations import ConflictCodes, answering_conflicts
+from roadmaps_api.services.unique_violations import (
+    IDEMPOTENCY_CONFLICTS,
+    ConflictCodes,
+    answering_conflicts,
+)
 
 
 @dataclass(frozen=True)
@@ -109,17 +113,15 @@ class FamilyChange:
         }
 
 
-# A unique violation's answer, by the constraint it names (ADR-017 _STY-128 amendments_):
-# a key reused with another request names none, from `open_lists_change_set`, and the
-# change sets' key index is a race on one key. An id any family holds, in this tenant or
-# another, names the primary key (or the tenant's own key on it), and answers as a reused
-# key does, so no answer tells whose it is.
+# A unique violation's answer, by the constraint it names (ADR-017 _STY-128 amendments_),
+# beside a reused key's: an id any family holds, in this tenant or another, names the
+# primary key (or the tenant's own key on it), and answers as a reused key does, so no
+# answer tells whose it is.
 FAMILY_CONFLICTS: Final[ConflictCodes] = {
+    **IDEMPOTENCY_CONFLICTS,
     "uq_families_tenant_id_name_en_key": ErrorCode.FAMILY_NAME_TAKEN,
-    None: ErrorCode.IDEMPOTENCY_CONFLICT,
     "pk_families": ErrorCode.IDEMPOTENCY_CONFLICT,
     "uq_families_tenant_id_id": ErrorCode.IDEMPOTENCY_CONFLICT,
-    "uq_change_sets_tenant_id_idempotency_key": ErrorCode.IDEMPOTENCY_CONFLICT,
 }
 
 

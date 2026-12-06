@@ -884,3 +884,77 @@ export type ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetRespo
 };
 
 export type ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponse = ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponses[keyof ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponses];
+
+export type PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostData = {
+    body?: never;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+        /**
+         * Roadmapid
+         */
+        roadmapId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/publish';
+};
+
+export type PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostError = PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostErrors[keyof PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostErrors];
+
+export type PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapResponse;
+};
+
+export type PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponse = PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponses[keyof PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponses];
+
+export type UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostData = {
+    body?: never;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+        /**
+         * Roadmapid
+         */
+        roadmapId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/unpublish';
+};
+
+export type UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostError = UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostErrors[keyof UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostErrors];
+
+export type UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapResponse;
+};
+
+export type UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostResponse = UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostResponses[keyof UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostResponses];

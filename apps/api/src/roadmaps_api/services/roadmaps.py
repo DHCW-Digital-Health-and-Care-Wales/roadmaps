@@ -1,17 +1,18 @@
-"""Service for `GET` and `POST …/roadmaps` and `GET …/roadmaps/{roadmapId}/items`.
+"""Service for `GET` and `POST …/roadmaps`, `GET …/roadmaps/{roadmapId}/items` and publishing.
 
 Lists the tenant's active roadmaps in one read-only transaction, shaped as the wire has
 them: bilingual text as one `{ en, cy }` value, absent when its English is (ADR-017
 _STY-116 amendments_), each with what the caller may do to it (STY-137 S1). Creates one
 in one transaction that writes its `'create'` change set and, for a creator holding
 `roadmaps:edit`, their assignment in an `'access'` one (STY-128). Reads a roadmap's
-items and their links from one snapshot (STY-137 S2).
+items and their links from one snapshot (STY-137 S2). Publishes a roadmap's latest
+snapshot, or unpublishes it, in one `'publish'` or `'unpublish'` change set (STY-141).
 """
 
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
-from typing import Annotated, Final
+from typing import Annotated, Final, Literal
 from uuid import UUID, uuid7
 
 from fastapi import Depends
@@ -23,9 +24,11 @@ from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import RoadmapItem
 from roadmaps_api.repositories.change_set import (
     AccessChangeSetRepository,
+    ChangeSetOpenResult,
     RoadmapChangeSetRepository,
 )
 from roadmaps_api.repositories.lists import TenantListsRepository
+from roadmaps_api.repositories.publications import PublicationsRepository
 from roadmaps_api.repositories.roadmap_assignments import RoadmapAssignmentRepository
 from roadmaps_api.repositories.roadmap_items import RoadmapItemsRepository
 from roadmaps_api.repositories.roadmaps import ReadRoadmap, RoadmapsRepository
@@ -37,7 +40,11 @@ from roadmaps_api.services.lists import (
     category_entry,
     family_entry,
 )
-from roadmaps_api.services.unique_violations import ConflictCodes, answering_conflicts
+from roadmaps_api.services.unique_violations import (
+    IDEMPOTENCY_CONFLICTS,
+    ConflictCodes,
+    answering_conflicts,
+)
 from roadmaps_api.short_name import short_name_slug
 
 
@@ -181,16 +188,38 @@ def _begin_one_snapshot(session: Session) -> None:
     )
 
 
-# A unique violation's answer, by the constraint it names (ADR-017 _STY-128 amendments_):
-# none, from `open_roadmap_change_set`, is a key reused with another request or an id
-# already in the tenant, and the primary key's an id in another tenant, which answers the
-# same so as not to tell the two apart. The change sets' key index is a race on one key.
+# A unique violation's answer, by the constraint it names (ADR-017 _STY-128 amendments_),
+# beside a reused key's: none, from `open_roadmap_change_set`, is also an id already in
+# the tenant, and the primary key's an id in another tenant, which answers the same so as
+# not to tell the two apart.
 ROADMAP_CONFLICTS: Final[ConflictCodes] = {
+    **IDEMPOTENCY_CONFLICTS,
     "uq_roadmaps_tenant_id_slug": ErrorCode.ROADMAP_SHORT_NAME_TAKEN,
-    None: ErrorCode.IDEMPOTENCY_CONFLICT,
     "pk_roadmaps": ErrorCode.IDEMPOTENCY_CONFLICT,
-    "uq_change_sets_tenant_id_idempotency_key": ErrorCode.IDEMPOTENCY_CONFLICT,
 }
+
+type PublicationChange = Literal["publish", "unpublish"]
+
+
+def _refuse_unless_editable(session: Session, tenant: TenantContext, roadmap_id: UUID) -> None:
+    """Refuses a roadmap that is missing or retired, then a caller who may not edit it.
+
+    Missing and retired answer alike, to every caller, so a lead not assigned to a roadmap
+    learns nothing of its retirement (STY-141 D3).
+    """
+    if not RoadmapsRepository(session, tenant.tenant_id).is_active(roadmap_id):
+        raise ApiError(ErrorCode.NOT_FOUND)
+    if not can_edit_roadmap(session, tenant, roadmap_id):
+        raise ApiError(ErrorCode.FORBIDDEN)
+
+
+def _roadmap_now(
+    session: Session, tenant: TenantContext, roadmap_id: UUID, *, editable: bool
+) -> RoadmapSummary:
+    """The roadmap as the session's transaction reads it, given the caller's right to edit it."""
+    return _summary(
+        RoadmapsRepository(session, tenant.tenant_id).get(roadmap_id), tenant, editable=editable
+    )
 
 
 class RoadmapsService:
@@ -290,6 +319,109 @@ class RoadmapsService:
             tenant,
             editable=can_edit_roadmap(session, tenant, roadmap.id),
         )
+
+    def publish_roadmap(
+        self, tenant: TenantContext, *, idempotency_key: UUID, roadmap_id: UUID
+    ) -> RoadmapSummary:
+        """Publishes the roadmap's latest snapshot, or replays the request that did (STY-141 S1).
+
+        An older publication is ended first, in the same change set; a roadmap already
+        published at its latest snapshot keeps no change set (STY-141 D3). A replay and the
+        change's own answer come after the re-check under the lock, which found the caller
+        may edit the roadmap.
+        """
+        with answering_conflicts(IDEMPOTENCY_CONFLICTS), tenant.open_session() as session:
+            change_sets, opened = self._open_publication_change(
+                session, tenant, roadmap_id, "publish", idempotency_key
+            )
+            if opened.is_replay:
+                return _roadmap_now(session, tenant, roadmap_id, editable=True)
+            publications = PublicationsRepository(session, tenant.tenant_id, roadmap_id)
+            active = publications.active()
+            latest = publications.latest_snapshot_id()
+            if active is not None and active.snapshot_id == latest:
+                return self._roll_back_unchanged(session, tenant, roadmap_id)
+            if active is not None:
+                publications.end(active.id, change_set_id=opened.change_set_id)
+            publications.publish(latest, change_set_id=opened.change_set_id)
+            return self._sign_off_and_commit(session, tenant, roadmap_id, change_sets, opened)
+
+    def unpublish_roadmap(
+        self, tenant: TenantContext, *, idempotency_key: UUID, roadmap_id: UUID
+    ) -> RoadmapSummary:
+        """Ends the roadmap's active publication, or replays the request that did (STY-141 S2).
+
+        A roadmap already unpublished keeps no change set (STY-141 D3).
+        """
+        with answering_conflicts(IDEMPOTENCY_CONFLICTS), tenant.open_session() as session:
+            change_sets, opened = self._open_publication_change(
+                session, tenant, roadmap_id, "unpublish", idempotency_key
+            )
+            if opened.is_replay:
+                return _roadmap_now(session, tenant, roadmap_id, editable=True)
+            publications = PublicationsRepository(session, tenant.tenant_id, roadmap_id)
+            active = publications.active()
+            if active is None:
+                return self._roll_back_unchanged(session, tenant, roadmap_id)
+            publications.end(active.id, change_set_id=opened.change_set_id)
+            return self._sign_off_and_commit(session, tenant, roadmap_id, change_sets, opened)
+
+    @staticmethod
+    def _open_publication_change(
+        session: Session,
+        tenant: TenantContext,
+        roadmap_id: UUID,
+        kind: PublicationChange,
+        idempotency_key: UUID,
+    ) -> tuple[RoadmapChangeSetRepository, ChangeSetOpenResult]:
+        """Opens (or replays) the change set on an active roadmap the caller may edit.
+
+        Checked before the open, so an unknown id never meets the open's refusal and a
+        caller who may not edit the roadmap neither takes its lock nor probes its keys;
+        and again once the open holds the roadmap, for a retirement or unassignment
+        committed meanwhile, which also refuses a replay (STY-141 S3, D3).
+        """
+        _refuse_unless_editable(session, tenant, roadmap_id)
+        change_sets = RoadmapChangeSetRepository(
+            session, tenant.tenant_id, roadmap_id=roadmap_id, kind=kind
+        )
+        opened = change_sets.open(
+            idempotency_key=str(idempotency_key),
+            request_hash=request_hash({"op": f"roadmap.{kind}", "roadmapId": str(roadmap_id)}),
+        )
+        _refuse_unless_editable(session, tenant, roadmap_id)
+        return change_sets, opened
+
+    @staticmethod
+    def _roll_back_unchanged(
+        session: Session, tenant: TenantContext, roadmap_id: UUID
+    ) -> RoadmapSummary:
+        """Rolls back the open of a change already made; the roadmap as it then is.
+
+        No empty change set is kept and the revision stays, so a retry with the key is
+        judged afresh (STY-141 D3). Read anew after the rollback, the caller's right too.
+        """
+        session.rollback()
+        return _roadmap_now(
+            session, tenant, roadmap_id, editable=can_edit_roadmap(session, tenant, roadmap_id)
+        )
+
+    @staticmethod
+    def _sign_off_and_commit(
+        session: Session,
+        tenant: TenantContext,
+        roadmap_id: UUID,
+        change_sets: RoadmapChangeSetRepository,
+        opened: ChangeSetOpenResult,
+    ) -> RoadmapSummary:
+        """Signs off and commits the change set; the roadmap as it leaves it.
+
+        The caller's right to edit it was checked under its lock, in this transaction.
+        """
+        change_sets.sign_off(opened.change_set_id)
+        changed = _roadmap_now(session, tenant, roadmap_id, editable=True)
+        session.commit()
+        return changed
 
     @staticmethod
     def _lock_choices(lists: TenantListsRepository, roadmap: NewRoadmap) -> None:

@@ -158,6 +158,38 @@ def statements_run(engine: Engine) -> Generator[list[str]]:
         event.remove(engine, "before_cursor_execute", record)
 
 
+@contextmanager
+def before_first(
+    engine: Engine, sql: str, act: Callable[[Connection], None]
+) -> Generator[list[str]]:
+    """Runs `act` once, just before the engine first sends a statement holding `sql`.
+
+    `act` is given the connection about to send it. Yields a list that holds that one
+    statement once `act` has run, so a test can assert it did: a commit from `act` on
+    another connection lands between this transaction's statements.
+    """
+    triggered_by: list[str] = []
+
+    def act_once(
+        connection: Connection,
+        _cursor: object,
+        statement: str,
+        _parameters: object,
+        _context: object,
+        _executemany: bool,  # noqa: FBT001 - SQLAlchemy's event signature
+    ) -> None:
+        if triggered_by or sql not in statement:
+            return
+        triggered_by.append(statement)
+        act(connection)
+
+    event.listen(engine, "before_cursor_execute", act_once)
+    try:
+        yield triggered_by
+    finally:
+        event.remove(engine, "before_cursor_execute", act_once)
+
+
 def make_principal(
     person_id: UUID,
     *,

@@ -17,15 +17,21 @@ import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, Engine, event, text
+from sqlalchemy import Connection, Engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import ShippedRoleKey, get_current_principal
-from roadmaps_api.models import Organisation, Roadmap, Tag
+from roadmaps_api.models import Organisation, Tag
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
-from tests.support import RESPONSE_HEADERS, make_principal, make_settings, statements_run
+from tests.support import (
+    RESPONSE_HEADERS,
+    before_first,
+    make_principal,
+    make_settings,
+    statements_run,
+)
 
 NOT_FOUND: Final = {
     "detail": "Nothing is found at this path.",
@@ -115,9 +121,7 @@ def items_env(
             session.get_one(Tag, cherry.id).retired_at = SEED_TIME
             session.get_one(Organisation, organisations[0].id).retired_at = SEED_TIME
             session.flush()
-        with seeding.roadmap_change_set(session, alpha, retired, "retire", kind="retire"):
-            session.get_one(Roadmap, retired).retired_at = SEED_TIME
-            session.flush()
+        seeding.retire(session, alpha, retired, "retire")
         with seeding.access_change_set(session, alpha, "members"):
             roles = seeding.shipped_roles(session, alpha)
             for person_id, role_key in (
@@ -280,9 +284,7 @@ def test_a_save_between_the_reads_is_not_half_seen(
     saved: list[uuid.UUID] = []
     modes: list[tuple[object, ...]] = []
 
-    def save_once(connection: Connection, *args: object) -> None:
-        if saved or "roadmap_items" not in str(args[1]):
-            return
+    def save(connection: Connection) -> None:
         dbapi = connection.connection.dbapi_connection
         assert dbapi is not None
         probe = dbapi.cursor()
@@ -303,11 +305,8 @@ def test_a_save_between_the_reads_is_not_half_seen(
                 )
             session.commit()
 
-    event.listen(app.state.engine, "before_cursor_execute", save_once)
-    try:
+    with before_first(app.state.engine, "roadmap_items", save):
         during = _get(app, client, items_env.viewer, items_env.active)
-    finally:
-        event.remove(app.state.engine, "before_cursor_execute", save_once)
     after = _get(app, client, items_env.viewer, items_env.active)
 
     assert len(saved) == 1

@@ -1,10 +1,10 @@
 # STY-142: Editor API-mode publish and unpublish state toggle, tenant-scoped hold and E2E
 
-- **Status**: Proposed — grilled with owner (2026-12-05, round 1, with Opus); awaits `STY-141` (`STY-139` done)
+- **Status**: Proposed — grilled with owner (2026-12-05, round 1, with Opus); `STY-141` and `STY-139` done; ready once selected
 - **Type**: Feature
 - **Area**: Infrastructure + Features/UI + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-141](../EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md) (hard), [STY-139](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md) (hard, Done)
+- **Depends on**: [STY-141](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md) (hard, Done), [STY-139](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-015 §Publication, ADR-017 §Errors, §The contract with the editor, ADR-019 §What members and assigned leads may do
 - **Suggested model**: Sonnet — wires state-only `setRoadmapPublished`, tenant-scopes `useSetRoadmapPublished`/`usePublishedState` via start-bound scope variables, updates `FakeApi` and adds parallel-safe full-stack E2E
 

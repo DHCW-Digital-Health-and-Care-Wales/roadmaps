@@ -35,7 +35,8 @@
   whole-outline fallback across editor and public site; by STY-140, 2026-12-06: a
   publication pins its roadmap's snapshot by `snapshot_id` and takes its actor from the
   change set that published it, is soft-ended rather than deleted, and the interim
-  `roadmaps.published` is frozen until `CHO-074` drops it)
+  `roadmaps.published` is frozen until `CHO-074` drops it; by STY-141, 2026-12-06: the
+  convergent no-op amendment covers state-only `POST /publish` and `POST /unpublish`)
 
 ## Context
 
@@ -581,15 +582,20 @@ they hold; the rest stands.
   valid and as stored, so a reader of past snapshots handles both
   (`apps/api/tests/integration/test_snapshots.py`,
   `test_version_1_lists_snapshots_stay_as_stored_beside_version_2`).
-- **A convergent no-op `PATCH` keeps no change set** (_History_'s "returns the first
-  result"; `STY-132` D3, Q5B-a): when a `PATCH` (today `PATCH /families/{familyId}`)
+- **A convergent no-op `PATCH`, `POST /publish` or `POST /unpublish` keeps no change
+  set** (_History_'s "returns the first result"; `STY-132` D3, Q5B-a; broadened by
+  `STY-141` D3, grilling R1 Q6a): when a `PATCH` (today `PATCH /families/{familyId}`)
   asks only for values the stored row already holds (a co-Admin made the identical
-  change), the transaction rolls back without committing an empty change set or moving the
-  scope's revision, and answers `200 OK` with the current row. Because no change set is
-  stored, a later retry with the same `Idempotency-Key` is judged afresh against the row as
-  it is then, not replayed
+  change), or a state-only `POST /roadmaps/{roadmapId}/publish` finds the roadmap already
+  published at its latest snapshot or `…/unpublish` finds it already unpublished (checked
+  under the scope's lock, after the open), the transaction rolls back without committing
+  an empty change set or moving the scope's revision, and answers `200 OK` with the
+  current row. Because no change set is stored, a later retry with the same
+  `Idempotency-Key` is judged afresh against the row as it is then, not replayed
   (`apps/api/tests/integration/test_family_writes.py`,
   `test_a_change_already_made_answers_the_family_and_keeps_no_change_set`;
+  `apps/api/tests/integration/test_publish_roadmap.py`,
+  `test_a_call_already_made_keeps_no_change_set_and_its_key_is_judged_afresh`;
   `ADR-017` _STY-130 and STY-132 amendments_).
 
 ### STY-135 to STY-138 amendments

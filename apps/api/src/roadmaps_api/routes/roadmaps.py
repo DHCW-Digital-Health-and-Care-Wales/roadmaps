@@ -1,4 +1,8 @@
-"""The tenant's roadmaps: the list (STY-116 S4), adding one (STY-128) and their items (STY-137)."""
+"""The tenant's roadmaps: listing, adding, reading items of and publishing one.
+
+The list (STY-116 S4), adding one (STY-128), their items (STY-137), and publishing or
+unpublishing one (STY-141).
+"""
 
 from datetime import date
 from typing import Annotated
@@ -221,3 +225,45 @@ def list_roadmap_items(
     """
     read = roadmaps.list_roadmap_items(tenant, roadmap_id)
     return RoadmapItemsResponse(revision=read.revision, items=[_item(item) for item in read.items])
+
+
+@router.post(
+    "/roadmaps/{roadmapId}/publish",
+    dependencies=[tenant_permission(Permission.ROADMAPS_PUBLISH)],
+)
+def publish_roadmap(
+    tenant: CurrentTenant,
+    roadmaps: RoadmapsSvc,
+    roadmap_id: Annotated[UUID, Path(alias="roadmapId")],
+    idempotency_key: Annotated[UUID, Header(alias="Idempotency-Key")],
+) -> RoadmapResponse:
+    """Publishes the roadmap's latest snapshot, ending an older publication (STY-141 S1).
+
+    Bodyless. A roadmap already published at its latest snapshot is answered as it is,
+    with nothing written; an exact retry answers the roadmap as it is now. A retired or
+    unknown roadmap answers `404`, and one the caller may not edit `403`.
+    """
+    return _roadmap(
+        roadmaps.publish_roadmap(tenant, idempotency_key=idempotency_key, roadmap_id=roadmap_id)
+    )
+
+
+@router.post(
+    "/roadmaps/{roadmapId}/unpublish",
+    dependencies=[tenant_permission(Permission.ROADMAPS_PUBLISH)],
+)
+def unpublish_roadmap(
+    tenant: CurrentTenant,
+    roadmaps: RoadmapsSvc,
+    roadmap_id: Annotated[UUID, Path(alias="roadmapId")],
+    idempotency_key: Annotated[UUID, Header(alias="Idempotency-Key")],
+) -> RoadmapResponse:
+    """Ends the roadmap's active publication (STY-141 S2).
+
+    Bodyless. A roadmap already unpublished is answered as it is, with nothing written; an
+    exact retry answers the roadmap as it is now. A retired or unknown roadmap answers
+    `404`, and one the caller may not edit `403`.
+    """
+    return _roadmap(
+        roadmaps.unpublish_roadmap(tenant, idempotency_key=idempotency_key, roadmap_id=roadmap_id)
+    )

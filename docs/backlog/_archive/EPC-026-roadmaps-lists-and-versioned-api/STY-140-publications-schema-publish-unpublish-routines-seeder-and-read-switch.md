@@ -105,7 +105,7 @@ API database migration and paired `.sql` file (`CHO-064`), ORM models (`Publicat
 
 ## Out of scope
 
-- `POST /roadmaps/{roadmapId}/publish` and `POST /roadmaps/{roadmapId}/unpublish` HTTP routes ([STY-141](../../EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md)).
+- `POST /roadmaps/{roadmapId}/publish` and `POST /roadmaps/{roadmapId}/unpublish` HTTP routes ([STY-141](STY-141-publish-and-unpublish-roadmap-api.md)).
 - Dropping the frozen `roadmaps.published` column in a later release ([CHO-074](../../chores/CHO-074-drop-interim-roadmaps-published-column.md)).
 - Public unauthenticated read API over `publications` ([EPC-028](../../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)).
 

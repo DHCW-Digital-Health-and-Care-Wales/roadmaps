@@ -5,10 +5,12 @@ import { describe, expect, it } from "vitest"
 import { parse } from "yaml"
 
 /**
- * The API's local containers are reachable only from this machine, and what they run is
- * pinned by digest: the image each pulls, and the base its database is built on
- * (apps/api/db/Dockerfile), which CI's API and full-stack jobs build too. The database is
- * in apps/api/compose.yaml; the Jaeger every worktree shares in
+ * The API's local containers publish ports only on 127.0.0.1 (the database also shares
+ * Docker's default bridge with other default-bridge containers on this machine, accepted
+ * because it holds local fixture data only), pin what they run by digest (the image each
+ * pulls, and the base its database is built on in apps/api/db/Dockerfile, which CI's API
+ * and full-stack jobs build too), and allocate no per-slot Docker network for the
+ * database. The database is in apps/api/compose.yaml; the Jaeger every worktree shares in
  * apps/api/jaeger/compose.yaml.
  */
 const ROOT = join(import.meta.dirname, "..")

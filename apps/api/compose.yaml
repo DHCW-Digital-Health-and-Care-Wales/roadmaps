@@ -1,8 +1,9 @@
 # The API's local database, one per worktree slot (ADR-017 Operation), and the one CI's
 # API job tests against. Run it through `pnpm api:db:up`, `pnpm api:dev`,
 # `pnpm api:migrate` or `pnpm api:test` (scripts/api.sh), which name the Compose project
-# for the slot and set DB_PORT from it. The credentials are for this local container
-# alone, reachable only from this machine (build/api-compose.test.ts).
+# for the slot and set DB_PORT from it. The credentials are for this local fixture
+# database alone, published only on 127.0.0.1 and sharing Docker's default bridge with
+# other default-bridge containers on this machine (build/api-compose.test.ts).
 services:
   db:
     # PostgreSQL 18 with plpgsql_check, on a base pinned by digest (CHO-064). Built on
@@ -18,7 +19,8 @@ services:
     ports:
       - "127.0.0.1:${DB_PORT:?run through scripts/api.sh, which sets it}:5432"
     # Share Docker's default bridge network instead of allocating a per-slot Compose
-    # subnet, which exhausts Docker's address pools across parallel worktrees.
+    # subnet, which can exhaust Docker's address pools when many worktree slots run on
+    # one host.
     network_mode: bridge
     volumes:
       # PostgreSQL 18's image keeps its data under /var/lib/postgresql/18/docker.

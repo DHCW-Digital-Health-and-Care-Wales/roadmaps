@@ -174,7 +174,8 @@ def test_only_the_app_is_granted_and_policed_and_no_trigger_guards_the_table(
 
     `test_schema_and_privileges.py` holds what the app is granted.
     """
-    # Catalog probes: who holds a privilege on the table or a column, PUBLIC included.
+    # Catalog probes: who holds a privilege on the table or a column, PUBLIC included,
+    # and the table's policies and triggers, a foreign key's aside.
     grantees = (
         "SELECT DISTINCT CASE g.grantee WHEN 0 THEN 'PUBLIC' ELSE g.grantee::regrole::text END"
     )
@@ -188,7 +189,6 @@ def test_only_the_app_is_granted_and_policed_and_no_trigger_guards_the_table(
     ).fetchall()
     assert set(table_grantees) == {(OWNER_ROLE,), (APP_ROLE,)}
     assert column_grantees == [(APP_ROLE,)]
-    # Catalog probes: the table's policies and its triggers, a foreign key's aside.
     policies = worker_admin.execute(
         "SELECT policyname, roles::text[], cmd, qual, with_check FROM pg_policies"
         " WHERE schemaname = 'public' AND tablename = 'roadmap_scratches'"

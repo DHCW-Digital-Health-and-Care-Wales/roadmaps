@@ -122,12 +122,11 @@ What agents delivering or reviewing this epic's stories need, beside
   `session_info` carries both; owner-only row-level security answers any other with
   `42501`, and no policy lets `roadmaps_app` reach another person's scratch, a Tenant
   Admin's session included.
-- **A scratch's 2 MiB bound covers `jsonb::text` spacing alone** (`STY-143` D4, round 1
-  review): `STY-153`'s wire model bounds what its dump adds (defaulted keys written out,
-  numbers `jsonb` prints in full, as `1e100000`) and refuses a NUL in any string, which
-  `jsonb` refuses, so neither the size CHECK nor the type answers a `500`; its near-limit
-  test uses many minimal entries as well as one long string.
-- **A save trusts nothing in a scratch but its owner** (`STY-143` round 1 review): the
+- **A scratch's 2 MiB bound covers `jsonb::text` spacing alone** (`STY-143` D4): the
+  wire model must refuse with a `422` what the database would refuse as a `500` — a dump
+  past 2 MiB (defaulted keys written out, numbers `jsonb` prints in full, as `1e100000`)
+  and a NUL in any string; test near the limit with many minimal entries too.
+- **A save trusts nothing in a scratch but its owner** (`STY-143`): the
   database holds only "a JSON object of at most 2 MiB", so `STY-147` parses the stored
   payload through the bounded model for its `schema_version`, and deletes the scratch by
   the `version` it read, asserting one row, since a `PUT /scratch` landing mid-save

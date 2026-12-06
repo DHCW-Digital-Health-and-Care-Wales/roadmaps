@@ -8,15 +8,18 @@ normalised (values trimmed, every defaulted key written out), never the request'
 
 Every string and collection is bounded natively (ADR-020 _DEF-043 amendments_), by the
 `char_length` bounds of the columns its value is written to (`models.py`), so a save
-(`STY-147`) parses a stored payload through this model again. What the database holds a
-payload to, a JSON object of at most `ROADMAP_SCRATCH_PAYLOAD_MAX_BYTES` as `jsonb::text`
-spells it, is refused here first as a `422`, never met there as a `500` (STY-143 D4):
-every string is checked storable, so none holds a NUL, and the normalised dump is
-measured.
+(`STY-147`) parses a stored payload through this model again. Every list stops at its
+first invalid entry, so a refused body costs no more to answer than its first errors.
+What the database holds a payload to, a JSON object of at most
+`ROADMAP_SCRATCH_PAYLOAD_MAX_BYTES` as `jsonb::text` spells it, is refused here first as a
+`422`, never met there as a `500` (STY-143 D4): every string is checked storable, so none
+holds a NUL, and the normalised dump is measured.
 
-A `value` is trimmed as the editor trims it, and details canonicalised as it keeps them;
-a `base` or `baseline` is kept as sent: it is compared with the stored value as it was
-read, untrimmed.
+A `value` is what the caller edited the field to: trimmed as the editor trims it, and
+details canonicalised as it keeps them. A `base` or `baseline` is what the caller loaded:
+kept as sent, since a save compares it with the stored value as it was read, untrimmed. An
+optional field is cleared by a `null` value, and a key left out (or `null`) of a fields
+object is a field not edited.
 """
 
 import json
@@ -26,12 +29,13 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Final, Literal, LiteralString
 from uuid import UUID
 
-from pydantic import UUID7, AfterValidator, Field, model_validator
+from pydantic import UUID7, AfterValidator, FailFast, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from roadmaps_api.models import (
     ROADMAP_ITEM_DETAILS_MAX_LENGTH,
     ROADMAP_ITEM_DETAILS_PATTERN,
+    ROADMAP_ITEM_PLACEMENTS,
     ROADMAP_PRODUCT_LEAD_MAX_LENGTH,
     ROADMAP_SCRATCH_PAYLOAD_MAX_BYTES,
     ROADMAP_SERVICE_DESCRIPTION_MAX_LENGTH,
@@ -39,48 +43,52 @@ from roadmaps_api.models import (
     ROADMAP_TITLE_MAX_LENGTH,
     ROADMAP_VISION_MAX_LENGTH,
 )
-from roadmaps_api.text import collapse_white_space, is_storable, trim
-from roadmaps_api.wire import REQUEST_TEXT, ApiRequestModel
+from roadmaps_api.text import collapse_white_space, trim
+from roadmaps_api.wire import (
+    REQUEST_TEXT,
+    STORED_TEXT,
+    ApiRequestModel,
+    LocalisedTextValue,
+    ProductLeadValue,
+)
 
 # The payload's shape as `roadmap_scratches.schema_version` names it.
 SCRATCH_SCHEMA_VERSION: Final = 1
-# How many entries each of the payload's lists holds at most: more items than a roadmap
-# shows on its pages, and every placement once.
+# How many entries a list holds at most: the items a scratch names in each of `items`,
+# `newItems`, `removals` and one placement's order, far past the tens a roadmap shows; the
+# tags or organisations of one item; and every placement once.
 SCRATCH_MAX_ITEMS: Final = 500
 SCRATCH_MAX_LINKS: Final = 100
-SCRATCH_MAX_ORDERS: Final = 6
+SCRATCH_MAX_ORDERS: Final = len(ROADMAP_ITEM_PLACEMENTS)
 # A revision both `roadmaps.revision`, a `bigint`, and a JSON number hold exactly.
 _MAX_REVISION: Final = 2**53 - 1
 # `CHO-005`: any honest client's local today is at most UTC+14's.
 _LATEST_OFFSET: Final = timedelta(hours=14)
 
 _DETAILS: Final = re.compile(ROADMAP_ITEM_DETAILS_PATTERN)
+# A line break however it is written, as the editor's `parseDetailLines` reads one.
+_LINE_BREAK: Final = re.compile(r"\r\n|\r|\n")
 
-Placement = Literal[
+# `ROADMAP_ITEM_PLACEMENTS`, in its order (a test holds them equal). A `type` statement,
+# so the OpenAPI document names it once.
+type RoadmapItemPlacement = Literal[
     "recently-delivered", "now", "next", "later", "delivered-this-year", "not-doing"
 ]
 
 
-def _stored_text(value: str) -> str:
-    """A base's text as sent, or `text_not_storable`."""
-    if not is_storable(value):
-        error_type = "text_not_storable"
-        raise PydanticCustomError(error_type, "The text holds a character that cannot be stored.")
-    return value
+def _canonicalise_details(value: str) -> str:
+    """Details as typed: each line's white space collapsed and trimmed, then checked.
 
-
-def _canonicalised_details(value: str) -> str:
-    """Details typed: each line's white space collapsed and trimmed, then checked.
-
-    As the editor's `detailText` keeps a line (ADR-015 _STY-135 to STY-138 amendments_),
-    so a carriage return or a tab inside a line becomes a space; only a line feed parts
-    lines (STY-135).
+    As the editor's `parseDetailLines` and `detailText` keep a line (ADR-015 _STY-135 to
+    STY-138 amendments_): a carriage return, a line feed or the two together part lines,
+    kept as a line feed (STY-135); a tab or other white space inside a line becomes a
+    space.
     """
-    lines = (trim(collapse_white_space(line)) for line in value.split("\n"))
-    return _canonical_details("\n".join(lines))
+    lines = (trim(collapse_white_space(line)) for line in _LINE_BREAK.split(value))
+    return _require_canonical_details("\n".join(lines))
 
 
-def _canonical_details(value: str) -> str:
+def _require_canonical_details(value: str) -> str:
     """Details in canonical hyphen-per-level form, or `details_not_canonical` (STY-135 D3).
 
     Run after the length bound, so the pattern meets at most 8000 code points. Matched
@@ -112,220 +120,248 @@ def _unique[T](key: Callable[[T], Hashable], error_type: LiteralString) -> After
     return AfterValidator(check)
 
 
-_UNIQUE_IDS: Final = _unique(lambda entry: entry, "duplicate_id")
+def _ids(max_length: int) -> Any:  # noqa: ANN401 - a `Field`, which Pydantic types `Any`
+    """A list of ids' bound, which the OpenAPI document gives with `uniqueItems`."""
+    return Field(max_length=max_length, json_schema_extra={"uniqueItems": True})
 
-
-_STORED_TEXT: Final = AfterValidator(_stored_text)
 
 # A value as written: trimmed, non-blank, bounded as its column is. A base as read:
 # untrimmed, non-empty, bounded alike. An item's title, phase, expected outcome and
 # description are bounded as the roadmap's title, status label, vision and service
 # description (STY-135 D4). Plain aliases, which the OpenAPI document inlines.
-TitleValue = Annotated[str, REQUEST_TEXT, Field(min_length=1, max_length=ROADMAP_TITLE_MAX_LENGTH)]
-TitleBase = Annotated[str, _STORED_TEXT, Field(min_length=1, max_length=ROADMAP_TITLE_MAX_LENGTH)]
+TitleValue = LocalisedTextValue
+TitleBase = Annotated[str, STORED_TEXT, Field(min_length=1, max_length=ROADMAP_TITLE_MAX_LENGTH)]
 LabelValue = Annotated[
     str, REQUEST_TEXT, Field(min_length=1, max_length=ROADMAP_STATUS_LABEL_MAX_LENGTH)
 ]
 LabelBase = Annotated[
-    str, _STORED_TEXT, Field(min_length=1, max_length=ROADMAP_STATUS_LABEL_MAX_LENGTH)
-]
-ProductLeadValue = Annotated[
-    str, REQUEST_TEXT, Field(min_length=1, max_length=ROADMAP_PRODUCT_LEAD_MAX_LENGTH)
+    str, STORED_TEXT, Field(min_length=1, max_length=ROADMAP_STATUS_LABEL_MAX_LENGTH)
 ]
 ProductLeadBase = Annotated[
-    str, _STORED_TEXT, Field(min_length=1, max_length=ROADMAP_PRODUCT_LEAD_MAX_LENGTH)
+    str, STORED_TEXT, Field(min_length=1, max_length=ROADMAP_PRODUCT_LEAD_MAX_LENGTH)
 ]
 OutcomeValue = Annotated[
     str, REQUEST_TEXT, Field(min_length=1, max_length=ROADMAP_VISION_MAX_LENGTH)
 ]
-OutcomeBase = Annotated[
-    str, _STORED_TEXT, Field(min_length=1, max_length=ROADMAP_VISION_MAX_LENGTH)
-]
+OutcomeBase = Annotated[str, STORED_TEXT, Field(min_length=1, max_length=ROADMAP_VISION_MAX_LENGTH)]
 DescriptionValue = Annotated[
     str, REQUEST_TEXT, Field(min_length=1, max_length=ROADMAP_SERVICE_DESCRIPTION_MAX_LENGTH)
 ]
 DescriptionBase = Annotated[
-    str, _STORED_TEXT, Field(min_length=1, max_length=ROADMAP_SERVICE_DESCRIPTION_MAX_LENGTH)
+    str, STORED_TEXT, Field(min_length=1, max_length=ROADMAP_SERVICE_DESCRIPTION_MAX_LENGTH)
 ]
-
 DetailsValue = Annotated[
     str,
     REQUEST_TEXT,
     Field(min_length=1, max_length=ROADMAP_ITEM_DETAILS_MAX_LENGTH),
-    AfterValidator(_canonicalised_details),
+    AfterValidator(_canonicalise_details),
 ]
 DetailsBase = Annotated[
     str,
-    _STORED_TEXT,
+    STORED_TEXT,
     Field(min_length=1, max_length=ROADMAP_ITEM_DETAILS_MAX_LENGTH),
-    AfterValidator(_canonical_details),
+    AfterValidator(_require_canonical_details),
 ]
 LastUpdatedValue = Annotated[date, AfterValidator(_not_after_latest_today)]
-IdSet = Annotated[list[UUID], Field(max_length=SCRATCH_MAX_LINKS), _UNIQUE_IDS]
-ItemIds = Annotated[list[UUID], Field(max_length=SCRATCH_MAX_ITEMS), _UNIQUE_IDS]
+_UNIQUE_IDS: Final = _unique(lambda entry: entry, "duplicate_id")
+# An item's tags or organisations; a placement's items, in order.
+LinkIds = Annotated[list[UUID], _ids(SCRATCH_MAX_LINKS), FailFast(), _UNIQUE_IDS]
+ItemIds = Annotated[list[UUID], _ids(SCRATCH_MAX_ITEMS), FailFast(), _UNIQUE_IDS]
 
 
-class TitleChange(ApiRequestModel):
-    """A roadmap's or an item's English title, edited from `base`."""
+class ScratchTitleChange(ApiRequestModel):
+    """A roadmap's or an item's English title, edited from `base`; never cleared."""
 
     base: TitleBase
     value: TitleValue
 
 
-class LabelChange(ApiRequestModel):
+class ScratchLabelChange(ApiRequestModel):
     """A roadmap's English status label or an item's phase; `null` is none."""
 
     base: LabelBase | None
     value: LabelValue | None
 
 
-class ProductLeadChange(ApiRequestModel):
+class ScratchProductLeadChange(ApiRequestModel):
+    """A roadmap's product lead, as the public roadmap names them; `null` is none."""
+
     base: ProductLeadBase | None
     value: ProductLeadValue | None
 
 
-class OutcomeChange(ApiRequestModel):
+class ScratchOutcomeChange(ApiRequestModel):
     """A roadmap's English vision or an item's expected outcome; `null` is none."""
 
     base: OutcomeBase | None
     value: OutcomeValue | None
 
 
-class DescriptionChange(ApiRequestModel):
+class ScratchDescriptionChange(ApiRequestModel):
     """A roadmap's English service description or an item's description; `null` is none."""
 
     base: DescriptionBase | None
     value: DescriptionValue | None
 
 
-class DetailsChange(ApiRequestModel):
-    """An item's English details, canonical hyphen-per-level text; `null` is none."""
+class ScratchDetailsChange(ApiRequestModel):
+    """An item's English details, canonical hyphen-per-level text; `null` is none.
+
+    A value's lines may be parted by a carriage return, a line feed or both, and spaced
+    loosely: it is kept canonical. A base must already be canonical, as the stored value is.
+    """
 
     base: DetailsBase | None
     value: DetailsValue | None
 
 
-class ChoiceChange(ApiRequestModel):
+class ScratchChoiceChange(ApiRequestModel):
     """A roadmap's family or category, by id; `null` is none."""
 
     base: UUID | None
     value: UUID | None
 
 
-class LastUpdatedChange(ApiRequestModel):
-    """A roadmap's `Last updated` date; `overwrite` marks it updated whatever it now is."""
+class ScratchLastUpdatedChange(ApiRequestModel):
+    """A roadmap's `Last updated` date, a value no later than today at UTC+14; `null` is none.
+
+    `overwrite` marks the date to be set whatever it is when saved, not only while it is
+    still `base` (absent is `false`).
+    """
 
     base: date | None
     value: LastUpdatedValue | None
     overwrite: bool = False
 
 
-class PlacementChange(ApiRequestModel):
-    base: Placement
-    value: Placement
+class ScratchPlacementChange(ApiRequestModel):
+    """An item moved from the placement it was loaded in."""
+
+    base: RoadmapItemPlacement
+    value: RoadmapItemPlacement
 
 
-class IdSetChange(ApiRequestModel):
-    """An item's tags or organisations, by id, an unordered set (D3)."""
+class ScratchIdSetChange(ApiRequestModel):
+    """An item's tags or organisations, by id, an unordered set with no id twice (D3)."""
 
-    base: IdSet
-    value: IdSet
-
-
-class RoadmapFieldChanges(ApiRequestModel):
-    """The roadmap's edited fields; a field left out is not edited."""
-
-    title: TitleChange | None = None
-    status_label: LabelChange | None = None
-    product_lead: ProductLeadChange | None = None
-    vision: OutcomeChange | None = None
-    service_description: DescriptionChange | None = None
-    family_id: ChoiceChange | None = None
-    category_id: ChoiceChange | None = None
-    last_updated: LastUpdatedChange | None = None
+    base: LinkIds
+    value: LinkIds
 
 
-class ItemFieldChanges(ApiRequestModel):
-    """An item's edited fields; a field left out is not edited."""
+class ScratchRoadmapFieldChanges(ApiRequestModel):
+    """The roadmap's edited fields; a field absent or `null` is not edited."""
 
-    title: TitleChange | None = None
-    description: DescriptionChange | None = None
-    expected_outcome: OutcomeChange | None = None
-    phase: LabelChange | None = None
-    placement: PlacementChange | None = None
-    details: DetailsChange | None = None
-    tag_ids: IdSetChange | None = None
-    organisation_ids: IdSetChange | None = None
+    title: ScratchTitleChange | None = None
+    status_label: ScratchLabelChange | None = None
+    product_lead: ScratchProductLeadChange | None = None
+    vision: ScratchOutcomeChange | None = None
+    service_description: ScratchDescriptionChange | None = None
+    family_id: ScratchChoiceChange | None = None
+    category_id: ScratchChoiceChange | None = None
+    last_updated: ScratchLastUpdatedChange | None = None
 
 
-class ItemChange(ApiRequestModel):
+class ScratchItemFieldChanges(ApiRequestModel):
+    """An item's edited fields; a field absent or `null` is not edited."""
+
+    title: ScratchTitleChange | None = None
+    description: ScratchDescriptionChange | None = None
+    expected_outcome: ScratchOutcomeChange | None = None
+    phase: ScratchLabelChange | None = None
+    placement: ScratchPlacementChange | None = None
+    details: ScratchDetailsChange | None = None
+    tag_ids: ScratchIdSetChange | None = None
+    organisation_ids: ScratchIdSetChange | None = None
+
+
+class ScratchItemChange(ApiRequestModel):
+    """An existing item's edited fields."""
+
     item_id: UUID
-    fields: ItemFieldChanges
+    fields: ScratchItemFieldChanges
 
 
-class NewScratchItem(ApiRequestModel):
-    """An item the caller added, its id made by the editor so a retried save names it again."""
+class ScratchNewItem(ApiRequestModel):
+    """An item the caller added, its id made by the editor so a retried save names it again.
+
+    Each field is a value, trimmed; an optional one absent or `null` is none.
+    """
 
     id: UUID7
     title: TitleValue
-    placement: Placement
+    placement: RoadmapItemPlacement
     description: DescriptionValue | None = None
     expected_outcome: OutcomeValue | None = None
     phase: LabelValue | None = None
     details: DetailsValue | None = None
-    tag_ids: IdSet = Field(default_factory=list)
-    organisation_ids: IdSet = Field(default_factory=list)
+    tag_ids: LinkIds = Field(default_factory=list)
+    organisation_ids: LinkIds = Field(default_factory=list)
 
 
-class PlacementOrder(ApiRequestModel):
+class ScratchPlacementOrder(ApiRequestModel):
     """A placement's items reordered: as loaded (`base`) and as the caller left them."""
 
-    placement: Placement
+    placement: RoadmapItemPlacement
     base: ItemIds
     items: ItemIds
 
 
-class BaselineTitle(ApiRequestModel):
+class ScratchBaselineTitle(ApiRequestModel):
+    """A removed item's title as loaded, English and Welsh (absent or `null` is none)."""
+
     en: TitleBase
     cy: TitleBase | None = None
 
 
-class BaselineLabel(ApiRequestModel):
+class ScratchBaselineLabel(ApiRequestModel):
+    """A removed item's phase as loaded, English and Welsh (absent or `null` is none)."""
+
     en: LabelBase
     cy: LabelBase | None = None
 
 
-class BaselineOutcome(ApiRequestModel):
+class ScratchBaselineOutcome(ApiRequestModel):
+    """A removed item's expected outcome as loaded, English and Welsh (absent or `null`)."""
+
     en: OutcomeBase
     cy: OutcomeBase | None = None
 
 
-class BaselineDescription(ApiRequestModel):
+class ScratchBaselineDescription(ApiRequestModel):
+    """A removed item's description as loaded, English and Welsh (absent or `null`)."""
+
     en: DescriptionBase
     cy: DescriptionBase | None = None
 
 
-class BaselineDetails(ApiRequestModel):
+class ScratchBaselineDetails(ApiRequestModel):
+    """A removed item's details as loaded, English and Welsh (absent or `null`), canonical."""
+
     en: DetailsBase
     cy: DetailsBase | None = None
 
 
-class ItemBaseline(ApiRequestModel):
-    """A removed item as the caller loaded it, English and Welsh (ADR-012 _STY-070_)."""
+class ScratchItemBaseline(ApiRequestModel):
+    """A removed item as the caller loaded it, English and Welsh (ADR-012 _STY-070_).
 
-    placement: Placement
-    title: BaselineTitle
-    description: BaselineDescription | None = None
-    expected_outcome: BaselineOutcome | None = None
-    phase: BaselineLabel | None = None
-    details: BaselineDetails | None = None
-    tag_ids: IdSet = Field(default_factory=list)
-    organisation_ids: IdSet = Field(default_factory=list)
+    An optional field absent or `null` was none when loaded.
+    """
+
+    placement: RoadmapItemPlacement
+    title: ScratchBaselineTitle
+    description: ScratchBaselineDescription | None = None
+    expected_outcome: ScratchBaselineOutcome | None = None
+    phase: ScratchBaselineLabel | None = None
+    details: ScratchBaselineDetails | None = None
+    tag_ids: LinkIds = Field(default_factory=list)
+    organisation_ids: LinkIds = Field(default_factory=list)
 
 
-class ItemRemoval(ApiRequestModel):
+class ScratchItemRemoval(ApiRequestModel):
+    """An item the caller removed, with what they loaded so a save can tell it changed."""
+
     item_id: UUID
-    baseline: ItemBaseline
+    baseline: ScratchItemBaseline
 
 
 def jsonb_text_bytes(value: dict[str, Any]) -> int:
@@ -339,27 +375,35 @@ def jsonb_text_bytes(value: dict[str, Any]) -> int:
 
 
 class RoadmapScratchPayload(ApiRequestModel):
-    """A person's pending edits to one roadmap, as a scratch keeps them."""
+    """A person's pending edits to one roadmap, as a scratch keeps them.
 
-    roadmap: RoadmapFieldChanges = Field(default_factory=RoadmapFieldChanges)
+    No list names an item, or a placement, twice. The whole, as stored, is refused with
+    `payload_too_large` past the scratch's byte bound.
+    """
+
+    roadmap: ScratchRoadmapFieldChanges = Field(default_factory=ScratchRoadmapFieldChanges)
     items: Annotated[
-        list[ItemChange],
+        list[ScratchItemChange],
         Field(max_length=SCRATCH_MAX_ITEMS),
+        FailFast(),
         _unique(lambda change: change.item_id, "duplicate_id"),
     ] = Field(default_factory=list)
     new_items: Annotated[
-        list[NewScratchItem],
+        list[ScratchNewItem],
         Field(max_length=SCRATCH_MAX_ITEMS),
+        FailFast(),
         _unique(lambda item: item.id, "duplicate_id"),
     ] = Field(default_factory=list)
     orders: Annotated[
-        list[PlacementOrder],
+        list[ScratchPlacementOrder],
         Field(max_length=SCRATCH_MAX_ORDERS),
+        FailFast(),
         _unique(lambda order: order.placement, "duplicate_placement"),
     ] = Field(default_factory=list)
     removals: Annotated[
-        list[ItemRemoval],
+        list[ScratchItemRemoval],
         Field(max_length=SCRATCH_MAX_ITEMS),
+        FailFast(),
         _unique(lambda removal: removal.item_id, "duplicate_id"),
     ] = Field(default_factory=list)
 

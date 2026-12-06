@@ -11,16 +11,19 @@ import json
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final
+from typing import Any, Final, get_args
 
 import pytest
 from pydantic import ValidationError
 
 from roadmaps_api import scratch_payload
+from roadmaps_api.models import ROADMAP_ITEM_PLACEMENTS
 from roadmaps_api.scratch_payload import (
     SCRATCH_MAX_ITEMS,
     SCRATCH_MAX_LINKS,
+    SCRATCH_MAX_ORDERS,
     PutRoadmapScratchRequest,
+    RoadmapItemPlacement,
     RoadmapScratchPayload,
     jsonb_text_bytes,
 )
@@ -142,7 +145,7 @@ def test_a_scratch_is_stored_normalised_with_every_key_written_out() -> None:
         }
     ]
     assert stored["removals"][0]["baseline"]["description"] is None
-    # Split on `\n` alone: a line separator is white space within its line (STY-135).
+    # A line separator is white space within its line, not a line break (STY-135).
     assert stored["items"][0]["fields"]["details"] == {
         "base": "a\n- b",
         "value": "a\n- b\n-- c\nd - e",
@@ -157,14 +160,24 @@ def test_a_scratch_is_stored_normalised_with_every_key_written_out() -> None:
         ("a  b\n-   c", "a b\n- c"),
         (" a \n - b\t\u00a0c \n-- d", "a\n- b c\n-- d"),
         ("a\r\n- b\u2028 c", "a\n- b c"),
+        ("a\r- b\r-- c", "a\n- b\n-- c"),
         ("a\u3000\u3000b", "a b"),
     ],
-    ids=["spaces", "line ends and tabs", "carriage return and separator", "ideographic"],
+    ids=[
+        "spaces",
+        "line ends and tabs",
+        "carriage return and separator",
+        "lone carriage returns",
+        "ideographic",
+    ],
 )
 def test_a_details_value_is_canonicalised_line_by_line_as_the_editor_keeps_it(
     typed: str, canonical: str
 ) -> None:
-    """Each line's white space collapsed and trimmed as `detailText` does (ADR-015 STY-135)."""
+    """Lines parted and each one's white space collapsed and trimmed as the editor does.
+
+    As `parseDetailLines` and `detailText` (ADR-015 _STY-135 to STY-138 amendments_).
+    """
     body = _with((*FIELDS, "details"), {"base": None, "value": typed})
     body["newItems"] = [{"id": NEW_ITEM, "title": "x", "placement": "now", "details": typed}]
 
@@ -206,7 +219,7 @@ REFUSALS: Final[list[tuple[str, tuple[str | int, ...], Any, tuple[str | int, ...
     ("tag ids", (*FIELDS, "tagIds", "value"), [TAG] * 101, (), "too_long"),
     ("order items", ("orders", 0, "items"), [ITEM] * 501, (), "too_long"),
     ("baseline organisations", (*BASELINE, "organisationIds"), [TAG] * 101, (), "too_long"),
-    # Details out of canonical form, split on `\n` alone (STY-135 D3).
+    # Details out of canonical form (STY-135 D3).
     (
         "details first line nested",
         (*FIELDS, "details", "value"),
@@ -312,6 +325,13 @@ REFUSALS: Final[list[tuple[str, tuple[str | int, ...], Any, tuple[str | int, ...
 ]
 
 
+def _appended(key: str, value: Any) -> dict[str, Any]:  # noqa: ANN401 - any JSON
+    """`_full()` with `value` appended to its top-level list `key`."""
+    body = _full()
+    body[key].append(copy.deepcopy(value))
+    return body
+
+
 @pytest.mark.parametrize(
     ("path", "value", "loc", "error_type"),
     [refusal[1:] for refusal in REFUSALS],
@@ -328,13 +348,6 @@ def test_a_scratch_out_of_bounds_or_shape_is_refused_at_its_location(
     assert _refusals(body) == [(loc or path, error_type)]
 
 
-def _appended(key: str, value: Any) -> dict[str, Any]:  # noqa: ANN401 - any JSON
-    """`_full()` with `value` appended to its top-level list `key`."""
-    body = _full()
-    body[key].append(copy.deepcopy(value))
-    return body
-
-
 def test_last_updated_admits_today_at_utc_plus_14_and_any_base() -> None:
     body = _with(("roadmap", "lastUpdated"), {"base": "2999-01-01", "value": _latest_today()})
 
@@ -345,23 +358,83 @@ def test_last_updated_admits_today_at_utc_plus_14_and_any_base() -> None:
     }
 
 
-def test_each_list_admits_its_cap() -> None:
-    body = {
+def test_every_list_admits_its_cap() -> None:
+    def ids(count: int) -> list[str]:
+        return [str(uuid.uuid7()) for _ in range(count)]
+
+    def removal(item: str, **links: list[str]) -> dict[str, Any]:
+        return {"itemId": item, "baseline": {"placement": "now", "title": {"en": "x"}, **links}}
+
+    body: dict[str, Any] = {
         "baseRevision": 1,
-        "items": [{"itemId": str(uuid.uuid7()), "fields": {}} for _ in range(SCRATCH_MAX_ITEMS)],
+        "items": [{"itemId": item, "fields": {}} for item in ids(SCRATCH_MAX_ITEMS)],
         "newItems": [
-            {
-                "id": str(uuid.uuid7()),
-                "title": "x",
-                "placement": "now",
-                "tagIds": [str(uuid.uuid7()) for _ in range(SCRATCH_MAX_LINKS)],
-            }
+            {"id": item, "title": "x", "placement": "now"} for item in ids(SCRATCH_MAX_ITEMS)
         ],
+        "orders": [
+            {"placement": placement, "base": ids(SCRATCH_MAX_ITEMS), "items": []}
+            for placement in ROADMAP_ITEM_PLACEMENTS
+        ],
+        "removals": [removal(item) for item in ids(SCRATCH_MAX_ITEMS)],
     }
+    # One entry's links at their caps, as every entry's would pass the payload's bound.
+    body["removals"][0] = removal(
+        str(uuid.uuid7()),
+        tagIds=ids(SCRATCH_MAX_LINKS),
+        organisationIds=ids(SCRATCH_MAX_LINKS),
+    )
 
     stored = _parse(body).stored_payload()
 
-    assert (len(stored["items"]), len(stored["newItems"][0]["tagIds"])) == (500, 100)
+    assert [len(stored[key]) for key in ("items", "newItems", "orders", "removals")] == [
+        SCRATCH_MAX_ITEMS,
+        SCRATCH_MAX_ITEMS,
+        SCRATCH_MAX_ORDERS,
+        SCRATCH_MAX_ITEMS,
+    ]
+    assert len(stored["orders"][0]["base"]) == SCRATCH_MAX_ITEMS
+    assert len(stored["removals"][0]["baseline"]["organisationIds"]) == SCRATCH_MAX_LINKS
+
+
+def _every_entry_invalid(entries: int, links: int) -> dict[str, Any]:
+    """Every list holding `entries` entries, each of their id lists `links` invalid ids."""
+    bad = ["x"] * links
+    fields = {"tagIds": {"base": bad, "value": bad}, "organisationIds": {"base": bad, "value": bad}}
+    return {
+        "baseRevision": 1,
+        "items": [{"itemId": "x", "fields": fields}] * entries,
+        "newItems": [
+            {"id": "x", "title": "x", "placement": "x", "tagIds": bad, "organisationIds": bad}
+        ]
+        * entries,
+        "orders": [{"placement": "x", "base": ["x"] * entries, "items": ["x"] * entries}]
+        * SCRATCH_MAX_ORDERS,
+        "removals": [
+            {
+                "itemId": "x",
+                "baseline": {"placement": "x", "title": {"en": "x"}, "tagIds": bad},
+            }
+        ]
+        * entries,
+    }
+
+
+def test_every_list_stops_at_its_first_invalid_entry() -> None:
+    """So a body of invalid entries at every cap is refused as cheaply as one of two each."""
+
+    def error_count(body: dict[str, Any]) -> int:
+        with pytest.raises(ValidationError) as refused:
+            _parse(body)
+        return refused.value.error_count()
+
+    smallest = error_count(_every_entry_invalid(2, 2))
+
+    assert error_count(_every_entry_invalid(SCRATCH_MAX_ITEMS, SCRATCH_MAX_LINKS)) == smallest
+    assert smallest < 20
+
+
+def test_the_placements_are_the_items_placements_in_their_order() -> None:
+    assert get_args(RoadmapItemPlacement.__value__) == ROADMAP_ITEM_PLACEMENTS
 
 
 @pytest.mark.parametrize(

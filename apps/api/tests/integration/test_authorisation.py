@@ -549,12 +549,16 @@ def _expected_status(
     if role_key is None:
         return 404
     held = SHIPPED_ROLES[role_key]
-    # A member's route needs no permission; one that edits a roadmap needs either right to
-    # edit, as Tenant A's Product Lead is assigned to the roadmap every such route names.
-    allowed = (policy.permission is None or policy.permission in held) and (
-        not spec.edits_roadmap or bool(held & ROADMAP_EDIT_RIGHTS)
-    )
-    return spec.success_status if allowed else 403
+    if policy.kind is PolicyKind.TENANT_MEMBER:
+        # A member's route needs no permission.
+        permitted = True
+    else:
+        assert policy.permission is not None
+        permitted = policy.permission in held
+    # A route that edits a roadmap needs either right to edit it, as Tenant A's Product
+    # Lead is assigned to the roadmap every such route names.
+    may_edit = not spec.edits_roadmap or bool(held & ROADMAP_EDIT_RIGHTS)
+    return spec.success_status if permitted and may_edit else 403
 
 
 def _authorised_person_for(policy: RoutePolicy, data: AuthzFixture) -> uuid.UUID:

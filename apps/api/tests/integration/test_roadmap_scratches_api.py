@@ -2,10 +2,11 @@
 
 Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
 principal injected. Which roles reach the route, its same-origin and person guards and
-the cross-tenant sweep are `test_authorisation.py`'s; which callers may write a scratch of
-one roadmap rests on the roadmap and its assignments, so it is here. What the wire model
-refuses is `tests/test_scratch_payload.py`'s; one refusal here proves the route answers it.
-What the table and its owner-only row-level security hold is `test_roadmap_scratches.py`'s.
+the cross-tenant sweep are `test_authorisation.py`'s; which callers may edit which
+roadmap, missing and retired ones included, is `test_edit_rights.py`'s, and one `404` and
+one `403` here prove the route asks it. What the wire model refuses is
+`tests/test_scratch_payload.py`'s; one refusal here proves the route answers it. What the
+table and its owner-only row-level security hold is `test_roadmap_scratches.py`'s.
 """
 
 import dataclasses
@@ -21,11 +22,12 @@ import psycopg
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import Text, cast, delete, func, select, update
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
 from roadmaps_api.models import (
+    ROADMAP_ITEM_PLACEMENTS,
     ROADMAP_SCRATCH_PAYLOAD_MAX_BYTES,
     ChangeSet,
     ChangeSummary,
@@ -49,15 +51,12 @@ NOT_FOUND: Final = {
 }
 FORBIDDEN_CODE: Final = "authz.forbidden"
 SUBMITTED: Final = "SUBMITTED-VALUE"
-# No roadmap's id in any tenant.
-UNKNOWN_ROADMAP: Final = uuid.UUID("01950000-0000-7000-8000-0000000000ee")
 NEW_ITEM: Final = "01950000-0000-7000-8000-0000000000b1"
 BODY: Final[dict[str, Any]] = {
     "baseRevision": 1,
     "roadmap": {"title": {"base": "Roadmap ", "value": "  Renamed  "}},
     "newItems": [{"id": NEW_ITEM, "title": "New item", "placement": "now"}],
 }
-PLACEMENTS: Final = ("recently-delivered", "now", "next", "later", "delivered-this-year")
 
 
 @dataclass(frozen=True)
@@ -65,18 +64,12 @@ class ScratchApiFixture:
     alpha: uuid.UUID
     admin: uuid.UUID
     lead: uuid.UUID
-    other_lead: uuid.UUID
-    ended_lead: uuid.UUID
     viewer: uuid.UUID
     active: uuid.UUID
     retired: uuid.UUID
-    other_tenant: uuid.UUID
 
     def person(self, name: str) -> uuid.UUID:
         return getattr(self, name)
-
-    def roadmap(self, name: str) -> uuid.UUID:
-        return UNKNOWN_ROADMAP if name == "unknown" else getattr(self, name)
 
 
 @pytest.fixture
@@ -84,43 +77,28 @@ def env(
     database_url: str,  # noqa: ARG001 - requests teardown emptying
     worker_database: str,
 ) -> ScratchApiFixture:
-    """Tenant alpha's Admin, Viewer and leads: one assigned, one never, one whose ended."""
+    """Tenant alpha's Admin, Viewer and a lead assigned to its active and retired roadmaps."""
     with harness.admin_session(worker_database) as session:
         alpha = seeding.tenant(session, "alpha").id
-        beta = seeding.tenant(session, "beta").id
-        admin, lead, other_lead, ended_lead, viewer = (
-            seeding.person(session, name)[0].id
-            for name in ("Admin", "Lead", "Other Lead", "Ended Lead", "Viewer")
+        admin, lead, viewer = (
+            seeding.person(session, name)[0].id for name in ("Admin", "Lead", "Viewer")
         )
         active = seeding.roadmap(session, alpha, "active").id
         retired = seeding.roadmap(session, alpha, "retired").id
         seeding.retire(session, alpha, retired, "retire")
-        other_tenant = seeding.roadmap(session, beta, "other").id
         with seeding.access_change_set(session, alpha, "members"):
             roles = seeding.shipped_roles(session, alpha)
             for person_id, role_key in (
                 (admin, ShippedRoleKey.ADMIN),
                 (lead, ShippedRoleKey.PRODUCT_LEAD),
-                (other_lead, ShippedRoleKey.PRODUCT_LEAD),
-                (ended_lead, ShippedRoleKey.PRODUCT_LEAD),
                 (viewer, ShippedRoleKey.VIEWER),
             ):
                 seeding.membership(session, alpha, person_id, roles[role_key].id)
             for roadmap_id in (active, retired):
                 seeding.roadmap_assignment(session, alpha, roadmap_id, lead)
-                seeding.roadmap_assignment(session, alpha, roadmap_id, ended_lead)
-        seeding.unassign(session, alpha, ended_lead, "unassign")
         session.commit()
         return ScratchApiFixture(
-            alpha=alpha,
-            admin=admin,
-            lead=lead,
-            other_lead=other_lead,
-            ended_lead=ended_lead,
-            viewer=viewer,
-            active=active,
-            retired=retired,
-            other_tenant=other_tenant,
+            alpha=alpha, admin=admin, lead=lead, viewer=viewer, active=active, retired=retired
         )
 
 
@@ -256,23 +234,19 @@ def test_each_person_keeps_their_own_scratch(
     assert scratches == {env.admin: 1, env.lead: 2}
 
 
-@pytest.mark.parametrize("roadmap", ["unknown", "retired", "other_tenant"])
-@pytest.mark.parametrize("caller", ["admin", "lead", "other_lead", "viewer"])
-def test_a_missing_retired_or_other_tenant_roadmap_answers_404_and_keeps_nothing(
-    put: Put, env: ScratchApiFixture, worker_database: str, roadmap: str, caller: str
+def test_a_retired_roadmap_answers_404_even_to_its_lead_and_keeps_nothing(
+    put: Put, env: ScratchApiFixture, worker_database: str
 ) -> None:
-    """Alike to every caller: who may not edit the roadmap learns nothing of its retirement."""
-    response = put(env.roadmap(roadmap), person_id=env.person(caller))
+    response = put(env.retired, person_id=env.lead)
 
     assert (response.status_code, response.json()) == (404, NOT_FOUND)
     assert _scratches(worker_database) == []
 
 
-@pytest.mark.parametrize("caller", ["viewer", "other_lead", "ended_lead"])
 def test_a_caller_who_may_not_edit_the_roadmap_answers_403_and_keeps_nothing(
-    put: Put, env: ScratchApiFixture, worker_database: str, caller: str
+    put: Put, env: ScratchApiFixture, worker_database: str
 ) -> None:
-    response = put(env.active, person_id=env.person(caller))
+    response = put(env.active, person_id=env.viewer)
 
     assert (response.status_code, response.json()["code"]) == (403, FORBIDDEN_CODE)
     assert _scratches(worker_database) == []
@@ -313,7 +287,10 @@ def _near_limit_body() -> bytes:
         "baseRevision": 1,
         "items": [{"itemId": new_id(), "fields": {}} for _ in range(SCRATCH_MAX_ITEMS)],
         "newItems": new_items,
-        "orders": [{"placement": placement, "base": [], "items": []} for placement in PLACEMENTS],
+        "orders": [
+            {"placement": placement, "base": [], "items": []}
+            for placement in ROADMAP_ITEM_PLACEMENTS
+        ],
         "removals": [
             {"itemId": new_id(), "baseline": {"placement": "now", "title": {"en": "x"}}}
             for _ in range(SCRATCH_MAX_ITEMS)
@@ -329,7 +306,7 @@ def _near_limit_body() -> bytes:
 
 
 def test_a_body_near_its_limit_of_minimal_entries_is_kept_however_its_dump_grows(
-    put: Put, env: ScratchApiFixture, worker_admin: psycopg.Connection
+    put: Put, env: ScratchApiFixture, worker_database: str
 ) -> None:
     content = _near_limit_body()
     assert MAX_BODY_BYTES - 64 < len(content) <= MAX_BODY_BYTES
@@ -337,12 +314,10 @@ def test_a_body_near_its_limit_of_minimal_entries_is_kept_however_its_dump_grows
     response = put(env.active, content=content)
 
     assert response.status_code == 200, response.text[:200]
-    # Raw: the size PostgreSQL's own spelling of the stored payload takes.
-    row = worker_admin.execute(
-        "SELECT octet_length(payload::text) FROM roadmap_scratches"
-    ).fetchone()
-    assert row is not None
-    assert len(content) < row[0] <= ROADMAP_SCRATCH_PAYLOAD_MAX_BYTES
+    with harness.admin_session(worker_database) as session:
+        stored_bytes = session.scalar(select(func.octet_length(cast(RoadmapScratch.payload, Text))))
+    assert stored_bytes is not None
+    assert len(content) < stored_bytes <= ROADMAP_SCRATCH_PAYLOAD_MAX_BYTES
 
 
 def _oversize_body() -> dict[str, Any]:

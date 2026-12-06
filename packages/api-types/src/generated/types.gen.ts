@@ -15,76 +15,6 @@ export type AuthProvidersResponse = {
 };
 
 /**
- * BaselineDescription
- */
-export type BaselineDescription = {
-    /**
-     * Cy
-     */
-    cy?: string | null;
-    /**
-     * En
-     */
-    en: string;
-};
-
-/**
- * BaselineDetails
- */
-export type BaselineDetails = {
-    /**
-     * Cy
-     */
-    cy?: string | null;
-    /**
-     * En
-     */
-    en: string;
-};
-
-/**
- * BaselineLabel
- */
-export type BaselineLabel = {
-    /**
-     * Cy
-     */
-    cy?: string | null;
-    /**
-     * En
-     */
-    en: string;
-};
-
-/**
- * BaselineOutcome
- */
-export type BaselineOutcome = {
-    /**
-     * Cy
-     */
-    cy?: string | null;
-    /**
-     * En
-     */
-    en: string;
-};
-
-/**
- * BaselineTitle
- */
-export type BaselineTitle = {
-    /**
-     * Cy
-     */
-    cy?: string | null;
-    /**
-     * En
-     */
-    en: string;
-};
-
-/**
  * CategoriesResponse
  */
 export type CategoriesResponse = {
@@ -102,22 +32,6 @@ export type CategoriesResponse = {
 export type ChangeFamilyRequest = {
     colour?: FamilyColourChange | null;
     nameEn?: FamilyNameChange | null;
-};
-
-/**
- * ChoiceChange
- *
- * A roadmap's family or category, by id; `null` is none.
- */
-export type ChoiceChange = {
-    /**
-     * Base
-     */
-    base: string | null;
-    /**
-     * Value
-     */
-    value: string | null;
 };
 
 /**
@@ -164,38 +78,6 @@ export type CreateRoadmapRequest = {
      */
     shortName: string;
     title: LocalisedTextRequest;
-};
-
-/**
- * DescriptionChange
- *
- * A roadmap's English service description or an item's description; `null` is none.
- */
-export type DescriptionChange = {
-    /**
-     * Base
-     */
-    base: string | null;
-    /**
-     * Value
-     */
-    value: string | null;
-};
-
-/**
- * DetailsChange
- *
- * An item's English details, canonical hyphen-per-level text; `null` is none.
- */
-export type DetailsChange = {
-    /**
-     * Base
-     */
-    base: string | null;
-    /**
-     * Value
-     */
-    value: string | null;
 };
 
 /**
@@ -279,126 +161,11 @@ export type FamilyNameChange = {
 };
 
 /**
- * IdSetChange
- *
- * An item's tags or organisations, by id, an unordered set (D3).
- */
-export type IdSetChange = {
-    /**
-     * Base
-     */
-    base: Array<string>;
-    /**
-     * Value
-     */
-    value: Array<string>;
-};
-
-/**
  * IdentityProvider
  *
  * Closed set of identity providers surfaced by `/api/v1/me` (D13).
  */
 export type IdentityProvider = 'google' | 'entra' | 'local_mock';
-
-/**
- * ItemBaseline
- *
- * A removed item as the caller loaded it, English and Welsh (ADR-012 _STY-070_).
- */
-export type ItemBaseline = {
-    description?: BaselineDescription | null;
-    details?: BaselineDetails | null;
-    expectedOutcome?: BaselineOutcome | null;
-    /**
-     * Organisationids
-     */
-    organisationIds?: Array<string>;
-    phase?: BaselineLabel | null;
-    /**
-     * Placement
-     */
-    placement: 'recently-delivered' | 'now' | 'next' | 'later' | 'delivered-this-year' | 'not-doing';
-    /**
-     * Tagids
-     */
-    tagIds?: Array<string>;
-    title: BaselineTitle;
-};
-
-/**
- * ItemChange
- */
-export type ItemChange = {
-    fields: ItemFieldChanges;
-    /**
-     * Itemid
-     */
-    itemId: string;
-};
-
-/**
- * ItemFieldChanges
- *
- * An item's edited fields; a field left out is not edited.
- */
-export type ItemFieldChanges = {
-    description?: DescriptionChange | null;
-    details?: DetailsChange | null;
-    expectedOutcome?: OutcomeChange | null;
-    organisationIds?: IdSetChange | null;
-    phase?: LabelChange | null;
-    placement?: PlacementChange | null;
-    tagIds?: IdSetChange | null;
-    title?: TitleChange | null;
-};
-
-/**
- * ItemRemoval
- */
-export type ItemRemoval = {
-    baseline: ItemBaseline;
-    /**
-     * Itemid
-     */
-    itemId: string;
-};
-
-/**
- * LabelChange
- *
- * A roadmap's English status label or an item's phase; `null` is none.
- */
-export type LabelChange = {
-    /**
-     * Base
-     */
-    base: string | null;
-    /**
-     * Value
-     */
-    value: string | null;
-};
-
-/**
- * LastUpdatedChange
- *
- * A roadmap's `Last updated` date; `overwrite` marks it updated whatever it now is.
- */
-export type LastUpdatedChange = {
-    /**
-     * Base
-     */
-    base: string | null;
-    /**
-     * Overwrite
-     */
-    overwrite?: boolean;
-    /**
-     * Value
-     */
-    value: string | null;
-};
 
 /**
  * LocalisedTextRequest
@@ -542,50 +309,6 @@ export type MeSessionResponse = {
 };
 
 /**
- * NewScratchItem
- *
- * An item the caller added, its id made by the editor so a retried save names it again.
- */
-export type NewScratchItem = {
-    /**
-     * Description
-     */
-    description?: string | null;
-    /**
-     * Details
-     */
-    details?: string | null;
-    /**
-     * Expectedoutcome
-     */
-    expectedOutcome?: string | null;
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Organisationids
-     */
-    organisationIds?: Array<string>;
-    /**
-     * Phase
-     */
-    phase?: string | null;
-    /**
-     * Placement
-     */
-    placement: 'recently-delivered' | 'now' | 'next' | 'later' | 'delivered-this-year' | 'not-doing';
-    /**
-     * Tagids
-     */
-    tagIds?: Array<string>;
-    /**
-     * Title
-     */
-    title: string;
-};
-
-/**
  * OidcProviderId
  *
  * Enabled v1 OIDC providers accepted by `/api/v1/auth/sign-in` and callbacks.
@@ -603,73 +326,9 @@ export type OrganisationsResponse = {
 };
 
 /**
- * OutcomeChange
- *
- * A roadmap's English vision or an item's expected outcome; `null` is none.
- */
-export type OutcomeChange = {
-    /**
-     * Base
-     */
-    base: string | null;
-    /**
-     * Value
-     */
-    value: string | null;
-};
-
-/**
  * Permission
  */
 export type Permission = 'roadmaps:create' | 'roadmaps:edit' | 'roadmaps:edit-any' | 'roadmaps:publish' | 'tags:edit' | 'lists:edit' | 'members:manage' | 'assignments:manage' | 'content:redact' | 'tenant:settings';
-
-/**
- * PlacementChange
- */
-export type PlacementChange = {
-    /**
-     * Base
-     */
-    base: 'recently-delivered' | 'now' | 'next' | 'later' | 'delivered-this-year' | 'not-doing';
-    /**
-     * Value
-     */
-    value: 'recently-delivered' | 'now' | 'next' | 'later' | 'delivered-this-year' | 'not-doing';
-};
-
-/**
- * PlacementOrder
- *
- * A placement's items reordered: as loaded (`base`) and as the caller left them.
- */
-export type PlacementOrder = {
-    /**
-     * Base
-     */
-    base: Array<string>;
-    /**
-     * Items
-     */
-    items: Array<string>;
-    /**
-     * Placement
-     */
-    placement: 'recently-delivered' | 'now' | 'next' | 'later' | 'delivered-this-year' | 'not-doing';
-};
-
-/**
- * ProductLeadChange
- */
-export type ProductLeadChange = {
-    /**
-     * Base
-     */
-    base: string | null;
-    /**
-     * Value
-     */
-    value: string | null;
-};
 
 /**
  * PutRoadmapScratchRequest
@@ -684,20 +343,20 @@ export type PutRoadmapScratchRequest = {
     /**
      * Items
      */
-    items?: Array<ItemChange>;
+    items?: Array<ScratchItemChange>;
     /**
      * Newitems
      */
-    newItems?: Array<NewScratchItem>;
+    newItems?: Array<ScratchNewItem>;
     /**
      * Orders
      */
-    orders?: Array<PlacementOrder>;
+    orders?: Array<ScratchPlacementOrder>;
     /**
      * Removals
      */
-    removals?: Array<ItemRemoval>;
-    roadmap?: RoadmapFieldChanges;
+    removals?: Array<ScratchItemRemoval>;
+    roadmap?: ScratchRoadmapFieldChanges;
 };
 
 /**
@@ -726,21 +385,7 @@ export type RoadmapFamilyResponse = {
     name: LocalisedTextResponse;
 };
 
-/**
- * RoadmapFieldChanges
- *
- * The roadmap's edited fields; a field left out is not edited.
- */
-export type RoadmapFieldChanges = {
-    categoryId?: ChoiceChange | null;
-    familyId?: ChoiceChange | null;
-    lastUpdated?: LastUpdatedChange | null;
-    productLead?: ProductLeadChange | null;
-    serviceDescription?: DescriptionChange | null;
-    statusLabel?: LabelChange | null;
-    title?: TitleChange | null;
-    vision?: OutcomeChange | null;
-};
+export type RoadmapItemPlacement = 'recently-delivered' | 'now' | 'next' | 'later' | 'delivered-this-year' | 'not-doing';
 
 /**
  * RoadmapItemResponse
@@ -908,6 +553,392 @@ export type RoadmapsResponse = {
 };
 
 /**
+ * ScratchBaselineDescription
+ *
+ * A removed item's description as loaded, English and Welsh (absent or `null`).
+ */
+export type ScratchBaselineDescription = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
+ * ScratchBaselineDetails
+ *
+ * A removed item's details as loaded, English and Welsh (absent or `null`), canonical.
+ */
+export type ScratchBaselineDetails = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
+ * ScratchBaselineLabel
+ *
+ * A removed item's phase as loaded, English and Welsh (absent or `null` is none).
+ */
+export type ScratchBaselineLabel = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
+ * ScratchBaselineOutcome
+ *
+ * A removed item's expected outcome as loaded, English and Welsh (absent or `null`).
+ */
+export type ScratchBaselineOutcome = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
+ * ScratchBaselineTitle
+ *
+ * A removed item's title as loaded, English and Welsh (absent or `null` is none).
+ */
+export type ScratchBaselineTitle = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
+ * ScratchChoiceChange
+ *
+ * A roadmap's family or category, by id; `null` is none.
+ */
+export type ScratchChoiceChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * ScratchDescriptionChange
+ *
+ * A roadmap's English service description or an item's description; `null` is none.
+ */
+export type ScratchDescriptionChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * ScratchDetailsChange
+ *
+ * An item's English details, canonical hyphen-per-level text; `null` is none.
+ *
+ * A value's lines may be parted by a carriage return, a line feed or both, and spaced
+ * loosely: it is kept canonical. A base must already be canonical, as the stored value is.
+ */
+export type ScratchDetailsChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * ScratchIdSetChange
+ *
+ * An item's tags or organisations, by id, an unordered set with no id twice (D3).
+ */
+export type ScratchIdSetChange = {
+    /**
+     * Base
+     */
+    base: Array<string>;
+    /**
+     * Value
+     */
+    value: Array<string>;
+};
+
+/**
+ * ScratchItemBaseline
+ *
+ * A removed item as the caller loaded it, English and Welsh (ADR-012 _STY-070_).
+ *
+ * An optional field absent or `null` was none when loaded.
+ */
+export type ScratchItemBaseline = {
+    description?: ScratchBaselineDescription | null;
+    details?: ScratchBaselineDetails | null;
+    expectedOutcome?: ScratchBaselineOutcome | null;
+    /**
+     * Organisationids
+     */
+    organisationIds?: Array<string>;
+    phase?: ScratchBaselineLabel | null;
+    placement: RoadmapItemPlacement;
+    /**
+     * Tagids
+     */
+    tagIds?: Array<string>;
+    title: ScratchBaselineTitle;
+};
+
+/**
+ * ScratchItemChange
+ *
+ * An existing item's edited fields.
+ */
+export type ScratchItemChange = {
+    fields: ScratchItemFieldChanges;
+    /**
+     * Itemid
+     */
+    itemId: string;
+};
+
+/**
+ * ScratchItemFieldChanges
+ *
+ * An item's edited fields; a field absent or `null` is not edited.
+ */
+export type ScratchItemFieldChanges = {
+    description?: ScratchDescriptionChange | null;
+    details?: ScratchDetailsChange | null;
+    expectedOutcome?: ScratchOutcomeChange | null;
+    organisationIds?: ScratchIdSetChange | null;
+    phase?: ScratchLabelChange | null;
+    placement?: ScratchPlacementChange | null;
+    tagIds?: ScratchIdSetChange | null;
+    title?: ScratchTitleChange | null;
+};
+
+/**
+ * ScratchItemRemoval
+ *
+ * An item the caller removed, with what they loaded so a save can tell it changed.
+ */
+export type ScratchItemRemoval = {
+    baseline: ScratchItemBaseline;
+    /**
+     * Itemid
+     */
+    itemId: string;
+};
+
+/**
+ * ScratchLabelChange
+ *
+ * A roadmap's English status label or an item's phase; `null` is none.
+ */
+export type ScratchLabelChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * ScratchLastUpdatedChange
+ *
+ * A roadmap's `Last updated` date, a value no later than today at UTC+14; `null` is none.
+ *
+ * `overwrite` marks the date to be set whatever it is when saved, not only while it is
+ * still `base` (absent is `false`).
+ */
+export type ScratchLastUpdatedChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Overwrite
+     */
+    overwrite?: boolean;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * ScratchNewItem
+ *
+ * An item the caller added, its id made by the editor so a retried save names it again.
+ *
+ * Each field is a value, trimmed; an optional one absent or `null` is none.
+ */
+export type ScratchNewItem = {
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Details
+     */
+    details?: string | null;
+    /**
+     * Expectedoutcome
+     */
+    expectedOutcome?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Organisationids
+     */
+    organisationIds?: Array<string>;
+    /**
+     * Phase
+     */
+    phase?: string | null;
+    placement: RoadmapItemPlacement;
+    /**
+     * Tagids
+     */
+    tagIds?: Array<string>;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * ScratchOutcomeChange
+ *
+ * A roadmap's English vision or an item's expected outcome; `null` is none.
+ */
+export type ScratchOutcomeChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * ScratchPlacementChange
+ *
+ * An item moved from the placement it was loaded in.
+ */
+export type ScratchPlacementChange = {
+    base: RoadmapItemPlacement;
+    value: RoadmapItemPlacement;
+};
+
+/**
+ * ScratchPlacementOrder
+ *
+ * A placement's items reordered: as loaded (`base`) and as the caller left them.
+ */
+export type ScratchPlacementOrder = {
+    /**
+     * Base
+     */
+    base: Array<string>;
+    /**
+     * Items
+     */
+    items: Array<string>;
+    placement: RoadmapItemPlacement;
+};
+
+/**
+ * ScratchProductLeadChange
+ *
+ * A roadmap's product lead, as the public roadmap names them; `null` is none.
+ */
+export type ScratchProductLeadChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * ScratchRoadmapFieldChanges
+ *
+ * The roadmap's edited fields; a field absent or `null` is not edited.
+ */
+export type ScratchRoadmapFieldChanges = {
+    categoryId?: ScratchChoiceChange | null;
+    familyId?: ScratchChoiceChange | null;
+    lastUpdated?: ScratchLastUpdatedChange | null;
+    productLead?: ScratchProductLeadChange | null;
+    serviceDescription?: ScratchDescriptionChange | null;
+    statusLabel?: ScratchLabelChange | null;
+    title?: ScratchTitleChange | null;
+    vision?: ScratchOutcomeChange | null;
+};
+
+/**
+ * ScratchTitleChange
+ *
+ * A roadmap's or an item's English title, edited from `base`; never cleared.
+ */
+export type ScratchTitleChange = {
+    /**
+     * Base
+     */
+    base: string;
+    /**
+     * Value
+     */
+    value: string;
+};
+
+/**
  * SignInStartRequest
  */
 export type SignInStartRequest = {
@@ -940,22 +971,6 @@ export type SignOutResponse = {
      * Status
      */
     status?: 'ok';
-};
-
-/**
- * TitleChange
- *
- * A roadmap's or an item's English title, edited from `base`.
- */
-export type TitleChange = {
-    /**
-     * Base
-     */
-    base: string;
-    /**
-     * Value
-     */
-    value: string;
 };
 
 export type SignInCallbackApiV1AuthCallbackProviderGetData = {

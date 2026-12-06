@@ -8,9 +8,9 @@ assignments.
 This is the caller's right alone, and it takes the roadmap as given: ask only about a
 roadmap already loaded under the tenant's scope, since `roadmaps:edit-any` answers yes to
 any id without reading it. It does not look at retirement either: who holds the right
-still sees a retired roadmap (ADR-015 Option 33), and a write route refuses a retired
-roadmap itself before asking (STY-141 D3), as `refuse_unless_editable` does for every
-roadmap write route.
+still sees a retired roadmap (ADR-015 Option 33). A write route asks
+`refuse_unless_editable` instead, which refuses a missing or retired roadmap before it
+asks about the right (STY-141 D3).
 """
 
 from dataclasses import dataclass

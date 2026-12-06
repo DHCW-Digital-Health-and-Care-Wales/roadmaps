@@ -127,12 +127,12 @@ What agents delivering or reviewing this epic's stories need, beside
   `roadmaps_api/scratch_payload.py` (`STY-153`) refuses with a `422` what the database
   would refuse as a `500`: a dump past 2 MiB, measured by `jsonb_text_bytes` (equal to
   `octet_length(payload::text)`), and a NUL in any string, each checked storable. A field
-  added to the payload keeps both: a string through `REQUEST_TEXT` or `_STORED_TEXT`, a
-  number bounded, and no float.
+  added to the payload keeps both: a string through `REQUEST_TEXT` or `STORED_TEXT`
+  (`wire.py`), a number bounded, and no float; a list beside `FailFast()`.
 - **A scratch's `value` is trimmed, its `base` and `baseline` kept as read** (`STY-153`):
   compare a base with the stored column exactly (`STY-145`), never trimmed; a details
-  `value` is already canonical, its lines' white space collapsed as the editor's
-  `detailText` does. Bilingual roadmap and item field changes carry English text alone
+  `value` is already canonical, its lines parted as the editor's `parseDetailLines` parts
+  them and their white space collapsed as its `detailText` does. Bilingual roadmap and item field changes carry English text alone
   (`STY-147` D4), `null` for none; `tagIds` and `organisationIds` are id lists to compare
   as sets, with no duplicate.
 - **A save trusts nothing in a scratch but its owner** (`STY-143`): the

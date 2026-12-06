@@ -19,7 +19,7 @@ from roadmaps_api.authz import (
     tenant_member,
     tenant_permission,
 )
-from roadmaps_api.models import ROADMAP_PRODUCT_LEAD_MAX_LENGTH, ROADMAP_SHORT_NAME_MAX_LENGTH
+from roadmaps_api.models import ROADMAP_SHORT_NAME_MAX_LENGTH
 from roadmaps_api.routes.lists import (
     RoadmapCategoryResponse,
     RoadmapFamilyResponse,
@@ -37,11 +37,11 @@ from roadmaps_api.services.roadmaps import (
 )
 from roadmaps_api.short_name import check_short_name
 from roadmaps_api.wire import (
-    REQUEST_TEXT,
     ApiRequestModel,
     ApiResponseModel,
     LocalisedTextRequest,
     LocalisedTextResponse,
+    ProductLeadValue,
     localised,
     localised_text,
     optional_localised,
@@ -137,12 +137,7 @@ class CreateRoadmapRequest(ApiRequestModel):
     title: LocalisedTextRequest
     family_id: UUID | None = None
     category_id: UUID | None = None
-    product_lead: (
-        Annotated[
-            str, REQUEST_TEXT, Field(min_length=1, max_length=ROADMAP_PRODUCT_LEAD_MAX_LENGTH)
-        ]
-        | None
-    ) = None
+    product_lead: ProductLeadValue | None = None
 
 
 def _roadmap(roadmap: RoadmapSummary) -> RoadmapResponse:
@@ -287,9 +282,9 @@ def put_roadmap_scratch(
 ) -> RoadmapScratchResponse:
     """Keeps the caller's pending edits to the roadmap, replacing any they kept (STY-153 S1).
 
-    An unconditional upsert with no `Idempotency-Key` or `expectedVersion` (D3), opening no
-    change set; each write answers a fresh `version`. A retired or unknown roadmap answers
-    `404`, and one the caller may not edit `403`.
+    An unconditional upsert, opening no change set: it takes no `Idempotency-Key` and no
+    version to match (D3), and each write answers a fresh `version`. A retired or unknown
+    roadmap answers `404`, and one the caller may not edit `403`.
     """
     written = scratches.put_scratch(
         tenant, roadmap_id, base_revision=body.base_revision, scratch=body

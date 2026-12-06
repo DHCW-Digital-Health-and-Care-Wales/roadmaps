@@ -7,7 +7,7 @@
 - **Depends on**: none
 - **Binding ADRs**: ADR-021
 - **Suggested model**: Sonnet — two small shell scripts, one Cloud Build config step and unit tests
-- **Delivered**: _(add on delivery)_
+- **Delivered**: [#468](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/468)
 
 ## Summary
 

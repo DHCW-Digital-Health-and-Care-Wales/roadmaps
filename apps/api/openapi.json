@@ -17,6 +17,151 @@
         "title": "AuthProvidersResponse",
         "type": "object"
       },
+      "BaselineDescription": {
+        "additionalProperties": false,
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en"
+        ],
+        "title": "BaselineDescription",
+        "type": "object"
+      },
+      "BaselineDetails": {
+        "additionalProperties": false,
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en"
+        ],
+        "title": "BaselineDetails",
+        "type": "object"
+      },
+      "BaselineLabel": {
+        "additionalProperties": false,
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en"
+        ],
+        "title": "BaselineLabel",
+        "type": "object"
+      },
+      "BaselineOutcome": {
+        "additionalProperties": false,
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en"
+        ],
+        "title": "BaselineOutcome",
+        "type": "object"
+      },
+      "BaselineTitle": {
+        "additionalProperties": false,
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en"
+        ],
+        "title": "BaselineTitle",
+        "type": "object"
+      },
       "CategoriesResponse": {
         "properties": {
           "categories": {
@@ -59,6 +204,42 @@
           }
         },
         "title": "ChangeFamilyRequest",
+        "type": "object"
+      },
+      "ChoiceChange": {
+        "additionalProperties": false,
+        "description": "A roadmap's family or category, by id; `null` is none.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "ChoiceChange",
         "type": "object"
       },
       "CreateFamilyRequest": {
@@ -148,6 +329,82 @@
           "title"
         ],
         "title": "CreateRoadmapRequest",
+        "type": "object"
+      },
+      "DescriptionChange": {
+        "additionalProperties": false,
+        "description": "A roadmap's English service description or an item's description; `null` is none.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "DescriptionChange",
+        "type": "object"
+      },
+      "DetailsChange": {
+        "additionalProperties": false,
+        "description": "An item's English details, canonical hyphen-per-level text; `null` is none.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "DetailsChange",
         "type": "object"
       },
       "ErrorCode": {
@@ -280,6 +537,36 @@
         "title": "FamilyNameChange",
         "type": "object"
       },
+      "IdSetChange": {
+        "additionalProperties": false,
+        "description": "An item's tags or organisations, by id, an unordered set (D3).",
+        "properties": {
+          "base": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Base",
+            "type": "array"
+          },
+          "value": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Value",
+            "type": "array"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "IdSetChange",
+        "type": "object"
+      },
       "IdentityProvider": {
         "description": "Closed set of identity providers surfaced by `/api/v1/me` (D13).",
         "enum": [
@@ -289,6 +576,296 @@
         ],
         "title": "IdentityProvider",
         "type": "string"
+      },
+      "ItemBaseline": {
+        "additionalProperties": false,
+        "description": "A removed item as the caller loaded it, English and Welsh (ADR-012 _STY-070_).",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BaselineDescription"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BaselineDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedOutcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BaselineOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organisationIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Organisationids",
+            "type": "array"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BaselineLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "placement": {
+            "enum": [
+              "recently-delivered",
+              "now",
+              "next",
+              "later",
+              "delivered-this-year",
+              "not-doing"
+            ],
+            "title": "Placement",
+            "type": "string"
+          },
+          "tagIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Tagids",
+            "type": "array"
+          },
+          "title": {
+            "$ref": "#/components/schemas/BaselineTitle"
+          }
+        },
+        "required": [
+          "placement",
+          "title"
+        ],
+        "title": "ItemBaseline",
+        "type": "object"
+      },
+      "ItemChange": {
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "$ref": "#/components/schemas/ItemFieldChanges"
+          },
+          "itemId": {
+            "format": "uuid",
+            "title": "Itemid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "itemId",
+          "fields"
+        ],
+        "title": "ItemChange",
+        "type": "object"
+      },
+      "ItemFieldChanges": {
+        "additionalProperties": false,
+        "description": "An item's edited fields; a field left out is not edited.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DescriptionChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DetailsChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedOutcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutcomeChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organisationIds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdSetChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabelChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "placement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacementChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tagIds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdSetChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TitleChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ItemFieldChanges",
+        "type": "object"
+      },
+      "ItemRemoval": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/ItemBaseline"
+          },
+          "itemId": {
+            "format": "uuid",
+            "title": "Itemid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "itemId",
+          "baseline"
+        ],
+        "title": "ItemRemoval",
+        "type": "object"
+      },
+      "LabelChange": {
+        "additionalProperties": false,
+        "description": "A roadmap's English status label or an item's phase; `null` is none.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "LabelChange",
+        "type": "object"
+      },
+      "LastUpdatedChange": {
+        "additionalProperties": false,
+        "description": "A roadmap's `Last updated` date; `overwrite` marks it updated whatever it now is.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "overwrite": {
+            "default": false,
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "LastUpdatedChange",
+        "type": "object"
       },
       "LocalisedTextRequest": {
         "additionalProperties": false,
@@ -523,6 +1100,112 @@
         "title": "MeSessionResponse",
         "type": "object"
       },
+      "NewScratchItem": {
+        "additionalProperties": false,
+        "description": "An item the caller added, its id made by the editor so a retried save names it again.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "expectedOutcome": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedoutcome"
+          },
+          "id": {
+            "format": "uuid7",
+            "title": "Id",
+            "type": "string"
+          },
+          "organisationIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Organisationids",
+            "type": "array"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
+          "placement": {
+            "enum": [
+              "recently-delivered",
+              "now",
+              "next",
+              "later",
+              "delivered-this-year",
+              "not-doing"
+            ],
+            "title": "Placement",
+            "type": "string"
+          },
+          "tagIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Tagids",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "placement"
+        ],
+        "title": "NewScratchItem",
+        "type": "object"
+      },
       "OidcProviderId": {
         "description": "Enabled v1 OIDC providers accepted by `/api/v1/auth/sign-in` and callbacks.",
         "enum": [
@@ -548,6 +1231,44 @@
         "title": "OrganisationsResponse",
         "type": "object"
       },
+      "OutcomeChange": {
+        "additionalProperties": false,
+        "description": "A roadmap's English vision or an item's expected outcome; `null` is none.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "OutcomeChange",
+        "type": "object"
+      },
       "Permission": {
         "enum": [
           "roadmaps:create",
@@ -563,6 +1284,173 @@
         ],
         "title": "Permission",
         "type": "string"
+      },
+      "PlacementChange": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "enum": [
+              "recently-delivered",
+              "now",
+              "next",
+              "later",
+              "delivered-this-year",
+              "not-doing"
+            ],
+            "title": "Base",
+            "type": "string"
+          },
+          "value": {
+            "enum": [
+              "recently-delivered",
+              "now",
+              "next",
+              "later",
+              "delivered-this-year",
+              "not-doing"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "PlacementChange",
+        "type": "object"
+      },
+      "PlacementOrder": {
+        "additionalProperties": false,
+        "description": "A placement's items reordered: as loaded (`base`) and as the caller left them.",
+        "properties": {
+          "base": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Base",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Items",
+            "type": "array"
+          },
+          "placement": {
+            "enum": [
+              "recently-delivered",
+              "now",
+              "next",
+              "later",
+              "delivered-this-year",
+              "not-doing"
+            ],
+            "title": "Placement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "placement",
+          "base",
+          "items"
+        ],
+        "title": "PlacementOrder",
+        "type": "object"
+      },
+      "ProductLeadChange": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "ProductLeadChange",
+        "type": "object"
+      },
+      "PutRoadmapScratchRequest": {
+        "additionalProperties": false,
+        "description": "The caller's scratch of a roadmap, and the draft revision its bases were read at.",
+        "properties": {
+          "baseRevision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Baserevision",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemChange"
+            },
+            "maxItems": 500,
+            "title": "Items",
+            "type": "array"
+          },
+          "newItems": {
+            "items": {
+              "$ref": "#/components/schemas/NewScratchItem"
+            },
+            "maxItems": 500,
+            "title": "Newitems",
+            "type": "array"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/PlacementOrder"
+            },
+            "maxItems": 6,
+            "title": "Orders",
+            "type": "array"
+          },
+          "removals": {
+            "items": {
+              "$ref": "#/components/schemas/ItemRemoval"
+            },
+            "maxItems": 500,
+            "title": "Removals",
+            "type": "array"
+          },
+          "roadmap": {
+            "$ref": "#/components/schemas/RoadmapFieldChanges"
+          }
+        },
+        "required": [
+          "baseRevision"
+        ],
+        "title": "PutRoadmapScratchRequest",
+        "type": "object"
       },
       "RoadmapCategoryResponse": {
         "properties": {
@@ -603,6 +1491,94 @@
           "colour"
         ],
         "title": "RoadmapFamilyResponse",
+        "type": "object"
+      },
+      "RoadmapFieldChanges": {
+        "additionalProperties": false,
+        "description": "The roadmap's edited fields; a field left out is not edited.",
+        "properties": {
+          "categoryId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChoiceChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "familyId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChoiceChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastUpdated": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastUpdatedChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "productLead": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductLeadChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "serviceDescription": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DescriptionChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "statusLabel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabelChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TitleChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutcomeChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "RoadmapFieldChanges",
         "type": "object"
       },
       "RoadmapItemResponse": {
@@ -897,6 +1873,27 @@
         "title": "RoadmapResponse",
         "type": "object"
       },
+      "RoadmapScratchResponse": {
+        "description": "The scratch as written: its new version, which a save names (STY-153 S1, D4).",
+        "properties": {
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "format": "uuid",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "updatedAt"
+        ],
+        "title": "RoadmapScratchResponse",
+        "type": "object"
+      },
       "RoadmapsResponse": {
         "properties": {
           "roadmaps": {
@@ -960,6 +1957,30 @@
           }
         },
         "title": "SignOutResponse",
+        "type": "object"
+      },
+      "TitleChange": {
+        "additionalProperties": false,
+        "description": "A roadmap's or an item's English title, edited from `base`.",
+        "properties": {
+          "base": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Base",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "base",
+          "value"
+        ],
+        "title": "TitleChange",
         "type": "object"
       }
     }
@@ -1590,6 +2611,65 @@
           }
         },
         "summary": "Publish Roadmap"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch": {
+      "put": {
+        "description": "Keeps the caller's pending edits to the roadmap, replacing any they kept (STY-153 S1).\n\nAn unconditional upsert with no `Idempotency-Key` or `expectedVersion` (D3), opening no\nchange set; each write answers a fresh `version`. A retired or unknown roadmap answers\n`404`, and one the caller may not edit `403`.",
+        "operationId": "put_roadmap_scratch_api_v1_tenants__tenantSlug__roadmaps__roadmapId__scratch_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roadmapId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Roadmapid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutRoadmapScratchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapScratchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Roadmap Scratch"
       }
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/unpublish": {

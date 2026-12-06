@@ -15,6 +15,76 @@ export type AuthProvidersResponse = {
 };
 
 /**
+ * BaselineDescription
+ */
+export type BaselineDescription = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
+ * BaselineDetails
+ */
+export type BaselineDetails = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
+ * BaselineLabel
+ */
+export type BaselineLabel = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
+ * BaselineOutcome
+ */
+export type BaselineOutcome = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
+ * BaselineTitle
+ */
+export type BaselineTitle = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
+
+/**
  * CategoriesResponse
  */
 export type CategoriesResponse = {
@@ -32,6 +102,22 @@ export type CategoriesResponse = {
 export type ChangeFamilyRequest = {
     colour?: FamilyColourChange | null;
     nameEn?: FamilyNameChange | null;
+};
+
+/**
+ * ChoiceChange
+ *
+ * A roadmap's family or category, by id; `null` is none.
+ */
+export type ChoiceChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
 };
 
 /**
@@ -78,6 +164,38 @@ export type CreateRoadmapRequest = {
      */
     shortName: string;
     title: LocalisedTextRequest;
+};
+
+/**
+ * DescriptionChange
+ *
+ * A roadmap's English service description or an item's description; `null` is none.
+ */
+export type DescriptionChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * DetailsChange
+ *
+ * An item's English details, canonical hyphen-per-level text; `null` is none.
+ */
+export type DetailsChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
 };
 
 /**
@@ -161,11 +279,126 @@ export type FamilyNameChange = {
 };
 
 /**
+ * IdSetChange
+ *
+ * An item's tags or organisations, by id, an unordered set (D3).
+ */
+export type IdSetChange = {
+    /**
+     * Base
+     */
+    base: Array<string>;
+    /**
+     * Value
+     */
+    value: Array<string>;
+};
+
+/**
  * IdentityProvider
  *
  * Closed set of identity providers surfaced by `/api/v1/me` (D13).
  */
 export type IdentityProvider = 'google' | 'entra' | 'local_mock';
+
+/**
+ * ItemBaseline
+ *
+ * A removed item as the caller loaded it, English and Welsh (ADR-012 _STY-070_).
+ */
+export type ItemBaseline = {
+    description?: BaselineDescription | null;
+    details?: BaselineDetails | null;
+    expectedOutcome?: BaselineOutcome | null;
+    /**
+     * Organisationids
+     */
+    organisationIds?: Array<string>;
+    phase?: BaselineLabel | null;
+    /**
+     * Placement
+     */
+    placement: 'recently-delivered' | 'now' | 'next' | 'later' | 'delivered-this-year' | 'not-doing';
+    /**
+     * Tagids
+     */
+    tagIds?: Array<string>;
+    title: BaselineTitle;
+};
+
+/**
+ * ItemChange
+ */
+export type ItemChange = {
+    fields: ItemFieldChanges;
+    /**
+     * Itemid
+     */
+    itemId: string;
+};
+
+/**
+ * ItemFieldChanges
+ *
+ * An item's edited fields; a field left out is not edited.
+ */
+export type ItemFieldChanges = {
+    description?: DescriptionChange | null;
+    details?: DetailsChange | null;
+    expectedOutcome?: OutcomeChange | null;
+    organisationIds?: IdSetChange | null;
+    phase?: LabelChange | null;
+    placement?: PlacementChange | null;
+    tagIds?: IdSetChange | null;
+    title?: TitleChange | null;
+};
+
+/**
+ * ItemRemoval
+ */
+export type ItemRemoval = {
+    baseline: ItemBaseline;
+    /**
+     * Itemid
+     */
+    itemId: string;
+};
+
+/**
+ * LabelChange
+ *
+ * A roadmap's English status label or an item's phase; `null` is none.
+ */
+export type LabelChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * LastUpdatedChange
+ *
+ * A roadmap's `Last updated` date; `overwrite` marks it updated whatever it now is.
+ */
+export type LastUpdatedChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Overwrite
+     */
+    overwrite?: boolean;
+    /**
+     * Value
+     */
+    value: string | null;
+};
 
 /**
  * LocalisedTextRequest
@@ -309,6 +542,50 @@ export type MeSessionResponse = {
 };
 
 /**
+ * NewScratchItem
+ *
+ * An item the caller added, its id made by the editor so a retried save names it again.
+ */
+export type NewScratchItem = {
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Details
+     */
+    details?: string | null;
+    /**
+     * Expectedoutcome
+     */
+    expectedOutcome?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Organisationids
+     */
+    organisationIds?: Array<string>;
+    /**
+     * Phase
+     */
+    phase?: string | null;
+    /**
+     * Placement
+     */
+    placement: 'recently-delivered' | 'now' | 'next' | 'later' | 'delivered-this-year' | 'not-doing';
+    /**
+     * Tagids
+     */
+    tagIds?: Array<string>;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
  * OidcProviderId
  *
  * Enabled v1 OIDC providers accepted by `/api/v1/auth/sign-in` and callbacks.
@@ -326,9 +603,102 @@ export type OrganisationsResponse = {
 };
 
 /**
+ * OutcomeChange
+ *
+ * A roadmap's English vision or an item's expected outcome; `null` is none.
+ */
+export type OutcomeChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
  * Permission
  */
 export type Permission = 'roadmaps:create' | 'roadmaps:edit' | 'roadmaps:edit-any' | 'roadmaps:publish' | 'tags:edit' | 'lists:edit' | 'members:manage' | 'assignments:manage' | 'content:redact' | 'tenant:settings';
+
+/**
+ * PlacementChange
+ */
+export type PlacementChange = {
+    /**
+     * Base
+     */
+    base: 'recently-delivered' | 'now' | 'next' | 'later' | 'delivered-this-year' | 'not-doing';
+    /**
+     * Value
+     */
+    value: 'recently-delivered' | 'now' | 'next' | 'later' | 'delivered-this-year' | 'not-doing';
+};
+
+/**
+ * PlacementOrder
+ *
+ * A placement's items reordered: as loaded (`base`) and as the caller left them.
+ */
+export type PlacementOrder = {
+    /**
+     * Base
+     */
+    base: Array<string>;
+    /**
+     * Items
+     */
+    items: Array<string>;
+    /**
+     * Placement
+     */
+    placement: 'recently-delivered' | 'now' | 'next' | 'later' | 'delivered-this-year' | 'not-doing';
+};
+
+/**
+ * ProductLeadChange
+ */
+export type ProductLeadChange = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * PutRoadmapScratchRequest
+ *
+ * The caller's scratch of a roadmap, and the draft revision its bases were read at.
+ */
+export type PutRoadmapScratchRequest = {
+    /**
+     * Baserevision
+     */
+    baseRevision: number;
+    /**
+     * Items
+     */
+    items?: Array<ItemChange>;
+    /**
+     * Newitems
+     */
+    newItems?: Array<NewScratchItem>;
+    /**
+     * Orders
+     */
+    orders?: Array<PlacementOrder>;
+    /**
+     * Removals
+     */
+    removals?: Array<ItemRemoval>;
+    roadmap?: RoadmapFieldChanges;
+};
 
 /**
  * RoadmapCategoryResponse
@@ -354,6 +724,22 @@ export type RoadmapFamilyResponse = {
      */
     id: string;
     name: LocalisedTextResponse;
+};
+
+/**
+ * RoadmapFieldChanges
+ *
+ * The roadmap's edited fields; a field left out is not edited.
+ */
+export type RoadmapFieldChanges = {
+    categoryId?: ChoiceChange | null;
+    familyId?: ChoiceChange | null;
+    lastUpdated?: LastUpdatedChange | null;
+    productLead?: ProductLeadChange | null;
+    serviceDescription?: DescriptionChange | null;
+    statusLabel?: LabelChange | null;
+    title?: TitleChange | null;
+    vision?: OutcomeChange | null;
 };
 
 /**
@@ -496,6 +882,22 @@ export type RoadmapResponse = {
 };
 
 /**
+ * RoadmapScratchResponse
+ *
+ * The scratch as written: its new version, which a save names (STY-153 S1, D4).
+ */
+export type RoadmapScratchResponse = {
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+    /**
+     * Version
+     */
+    version: string;
+};
+
+/**
  * RoadmapsResponse
  */
 export type RoadmapsResponse = {
@@ -538,6 +940,22 @@ export type SignOutResponse = {
      * Status
      */
     status?: 'ok';
+};
+
+/**
+ * TitleChange
+ *
+ * A roadmap's or an item's English title, edited from `base`.
+ */
+export type TitleChange = {
+    /**
+     * Base
+     */
+    base: string;
+    /**
+     * Value
+     */
+    value: string;
 };
 
 export type SignInCallbackApiV1AuthCallbackProviderGetData = {
@@ -921,6 +1339,37 @@ export type PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResp
 };
 
 export type PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponse = PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponses[keyof PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponses];
+
+export type PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutData = {
+    body: PutRoadmapScratchRequest;
+    path: {
+        tenantSlug: string;
+        /**
+         * Roadmapid
+         */
+        roadmapId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch';
+};
+
+export type PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutError = PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutErrors[keyof PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutErrors];
+
+export type PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapScratchResponse;
+};
+
+export type PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutResponse = PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutResponses[keyof PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutResponses];
 
 export type UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostData = {
     body?: never;

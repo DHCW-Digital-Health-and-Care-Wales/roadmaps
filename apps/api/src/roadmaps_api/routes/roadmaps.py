@@ -1,10 +1,10 @@
-"""The tenant's roadmaps: listing, adding, reading items of and publishing one.
+"""The tenant's roadmaps: listing, adding, reading items of, publishing and editing one.
 
-The list (STY-116 S4), adding one (STY-128), their items (STY-137), and publishing or
-unpublishing one (STY-141).
+The list (STY-116 S4), adding one (STY-128), their items (STY-137), publishing or
+unpublishing one (STY-141), and keeping the caller's scratch of one (STY-153).
 """
 
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -26,6 +26,8 @@ from roadmaps_api.routes.lists import (
     category_response,
     family_response,
 )
+from roadmaps_api.scratch_payload import PutRoadmapScratchRequest
+from roadmaps_api.services.roadmap_scratches import RoadmapScratchesSvc
 from roadmaps_api.services.roadmaps import (
     NewRoadmap,
     RoadmapItemEntry,
@@ -105,6 +107,13 @@ class RoadmapItemsResponse(ApiResponseModel):
 
     revision: int
     items: list[RoadmapItemResponse]
+
+
+class RoadmapScratchResponse(ApiResponseModel):
+    """The scratch as written: its new version, which a save names (STY-153 S1, D4)."""
+
+    version: UUID
+    updated_at: datetime
 
 
 def _short_name(typed: str) -> str:
@@ -267,3 +276,22 @@ def unpublish_roadmap(
     return _roadmap(
         roadmaps.unpublish_roadmap(tenant, idempotency_key=idempotency_key, roadmap_id=roadmap_id)
     )
+
+
+@router.put("/roadmaps/{roadmapId}/scratch", dependencies=[tenant_member()])
+def put_roadmap_scratch(
+    tenant: CurrentTenant,
+    scratches: RoadmapScratchesSvc,
+    roadmap_id: Annotated[UUID, Path(alias="roadmapId")],
+    body: PutRoadmapScratchRequest,
+) -> RoadmapScratchResponse:
+    """Keeps the caller's pending edits to the roadmap, replacing any they kept (STY-153 S1).
+
+    An unconditional upsert with no `Idempotency-Key` or `expectedVersion` (D3), opening no
+    change set; each write answers a fresh `version`. A retired or unknown roadmap answers
+    `404`, and one the caller may not edit `403`.
+    """
+    written = scratches.put_scratch(
+        tenant, roadmap_id, base_revision=body.base_revision, scratch=body
+    )
+    return RoadmapScratchResponse(version=written.version, updated_at=written.updated_at)

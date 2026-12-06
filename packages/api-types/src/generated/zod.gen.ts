@@ -3,6 +3,76 @@
 import * as z from 'zod/mini';
 
 /**
+ * BaselineDescription
+ */
+export const zBaselineDescription = z.object({
+    cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(4000))),
+    en: z.string().check(z.minLength(1), z.maxLength(4000))
+});
+
+/**
+ * BaselineDetails
+ */
+export const zBaselineDetails = z.object({
+    cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(8000))),
+    en: z.string().check(z.minLength(1), z.maxLength(8000))
+});
+
+/**
+ * BaselineLabel
+ */
+export const zBaselineLabel = z.object({
+    cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(100))),
+    en: z.string().check(z.minLength(1), z.maxLength(100))
+});
+
+/**
+ * BaselineOutcome
+ */
+export const zBaselineOutcome = z.object({
+    cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(2000))),
+    en: z.string().check(z.minLength(1), z.maxLength(2000))
+});
+
+/**
+ * BaselineTitle
+ */
+export const zBaselineTitle = z.object({
+    cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(300))),
+    en: z.string().check(z.minLength(1), z.maxLength(300))
+});
+
+/**
+ * ChoiceChange
+ *
+ * A roadmap's family or category, by id; `null` is none.
+ */
+export const zChoiceChange = z.object({
+    base: z.nullable(z.uuid()),
+    value: z.nullable(z.uuid())
+});
+
+/**
+ * DescriptionChange
+ *
+ * A roadmap's English service description or an item's description; `null` is none.
+ */
+export const zDescriptionChange = z.object({
+    base: z.nullable(z.string().check(z.minLength(1), z.maxLength(4000))),
+    value: z.nullable(z.string().check(z.minLength(1), z.maxLength(4000)))
+});
+
+/**
+ * DetailsChange
+ *
+ * An item's English details, canonical hyphen-per-level text; `null` is none.
+ */
+export const zDetailsChange = z.object({
+    base: z.nullable(z.string().check(z.minLength(1), z.maxLength(8000))),
+    value: z.nullable(z.string().check(z.minLength(1), z.maxLength(8000)))
+});
+
+/**
  * ErrorCode
  */
 export const zErrorCode = z.enum([
@@ -76,6 +146,16 @@ export const zChangeFamilyRequest = z.object({
 });
 
 /**
+ * IdSetChange
+ *
+ * An item's tags or organisations, by id, an unordered set (D3).
+ */
+export const zIdSetChange = z.object({
+    base: z.array(z.uuid()).check(z.maxLength(100)),
+    value: z.array(z.uuid()).check(z.maxLength(100))
+});
+
+/**
  * IdentityProvider
  *
  * Closed set of identity providers surfaced by `/api/v1/me` (D13).
@@ -85,6 +165,58 @@ export const zIdentityProvider = z.enum([
     'entra',
     'local_mock'
 ]);
+
+/**
+ * ItemBaseline
+ *
+ * A removed item as the caller loaded it, English and Welsh (ADR-012 _STY-070_).
+ */
+export const zItemBaseline = z.object({
+    description: z.nullish(zBaselineDescription),
+    details: z.nullish(zBaselineDetails),
+    expectedOutcome: z.nullish(zBaselineOutcome),
+    organisationIds: z.optional(z.array(z.uuid()).check(z.maxLength(100))),
+    phase: z.nullish(zBaselineLabel),
+    placement: z.enum([
+        'recently-delivered',
+        'now',
+        'next',
+        'later',
+        'delivered-this-year',
+        'not-doing'
+    ]),
+    tagIds: z.optional(z.array(z.uuid()).check(z.maxLength(100))),
+    title: zBaselineTitle
+});
+
+/**
+ * ItemRemoval
+ */
+export const zItemRemoval = z.object({
+    baseline: zItemBaseline,
+    itemId: z.uuid()
+});
+
+/**
+ * LabelChange
+ *
+ * A roadmap's English status label or an item's phase; `null` is none.
+ */
+export const zLabelChange = z.object({
+    base: z.nullable(z.string().check(z.minLength(1), z.maxLength(100))),
+    value: z.nullable(z.string().check(z.minLength(1), z.maxLength(100)))
+});
+
+/**
+ * LastUpdatedChange
+ *
+ * A roadmap's `Last updated` date; `overwrite` marks it updated whatever it now is.
+ */
+export const zLastUpdatedChange = z.object({
+    base: z.nullable(z.iso.date()),
+    overwrite: z._default(z.optional(z.boolean()), false),
+    value: z.nullable(z.iso.date())
+});
 
 /**
  * LocalisedTextRequest
@@ -168,6 +300,30 @@ export const zMeSessionResponse = z.object({
 });
 
 /**
+ * NewScratchItem
+ *
+ * An item the caller added, its id made by the editor so a retried save names it again.
+ */
+export const zNewScratchItem = z.object({
+    description: z.nullish(z.string().check(z.minLength(1), z.maxLength(4000))),
+    details: z.nullish(z.string().check(z.minLength(1), z.maxLength(8000))),
+    expectedOutcome: z.nullish(z.string().check(z.minLength(1), z.maxLength(2000))),
+    id: z.string(),
+    organisationIds: z.optional(z.array(z.uuid()).check(z.maxLength(100))),
+    phase: z.nullish(z.string().check(z.minLength(1), z.maxLength(100))),
+    placement: z.enum([
+        'recently-delivered',
+        'now',
+        'next',
+        'later',
+        'delivered-this-year',
+        'not-doing'
+    ]),
+    tagIds: z.optional(z.array(z.uuid()).check(z.maxLength(100))),
+    title: z.string().check(z.minLength(1), z.maxLength(300))
+});
+
+/**
  * OidcProviderId
  *
  * Enabled v1 OIDC providers accepted by `/api/v1/auth/sign-in` and callbacks.
@@ -179,6 +335,16 @@ export const zOidcProviderId = z.enum(['google', 'local_mock']);
  */
 export const zAuthProvidersResponse = z.object({
     providers: z.array(zOidcProviderId)
+});
+
+/**
+ * OutcomeChange
+ *
+ * A roadmap's English vision or an item's expected outcome; `null` is none.
+ */
+export const zOutcomeChange = z.object({
+    base: z.nullable(z.string().check(z.minLength(1), z.maxLength(2000))),
+    value: z.nullable(z.string().check(z.minLength(1), z.maxLength(2000)))
 });
 
 /**
@@ -217,6 +383,54 @@ export const zMeResponse = z.object({
     memberships: z.array(zMeMembershipResponse),
     personId: z.uuid(),
     session: zMeSessionResponse
+});
+
+/**
+ * PlacementChange
+ */
+export const zPlacementChange = z.object({
+    base: z.enum([
+        'recently-delivered',
+        'now',
+        'next',
+        'later',
+        'delivered-this-year',
+        'not-doing'
+    ]),
+    value: z.enum([
+        'recently-delivered',
+        'now',
+        'next',
+        'later',
+        'delivered-this-year',
+        'not-doing'
+    ])
+});
+
+/**
+ * PlacementOrder
+ *
+ * A placement's items reordered: as loaded (`base`) and as the caller left them.
+ */
+export const zPlacementOrder = z.object({
+    base: z.array(z.uuid()).check(z.maxLength(500)),
+    items: z.array(z.uuid()).check(z.maxLength(500)),
+    placement: z.enum([
+        'recently-delivered',
+        'now',
+        'next',
+        'later',
+        'delivered-this-year',
+        'not-doing'
+    ])
+});
+
+/**
+ * ProductLeadChange
+ */
+export const zProductLeadChange = z.object({
+    base: z.nullable(z.string().check(z.minLength(1), z.maxLength(200))),
+    value: z.nullable(z.string().check(z.minLength(1), z.maxLength(200)))
 });
 
 /**
@@ -334,6 +548,16 @@ export const zRoadmapResponse = z.object({
 });
 
 /**
+ * RoadmapScratchResponse
+ *
+ * The scratch as written: its new version, which a save names (STY-153 S1, D4).
+ */
+export const zRoadmapScratchResponse = z.object({
+    updatedAt: z.iso.datetime(),
+    version: z.uuid()
+});
+
+/**
  * RoadmapsResponse
  */
 export const zRoadmapsResponse = z.object({
@@ -361,6 +585,70 @@ export const zSignInStartResponse = z.object({
  */
 export const zSignOutResponse = z.object({
     status: z._default(z.optional(z.literal('ok')), 'ok')
+});
+
+/**
+ * TitleChange
+ *
+ * A roadmap's or an item's English title, edited from `base`.
+ */
+export const zTitleChange = z.object({
+    base: z.string().check(z.minLength(1), z.maxLength(300)),
+    value: z.string().check(z.minLength(1), z.maxLength(300))
+});
+
+/**
+ * ItemFieldChanges
+ *
+ * An item's edited fields; a field left out is not edited.
+ */
+export const zItemFieldChanges = z.object({
+    description: z.nullish(zDescriptionChange),
+    details: z.nullish(zDetailsChange),
+    expectedOutcome: z.nullish(zOutcomeChange),
+    organisationIds: z.nullish(zIdSetChange),
+    phase: z.nullish(zLabelChange),
+    placement: z.nullish(zPlacementChange),
+    tagIds: z.nullish(zIdSetChange),
+    title: z.nullish(zTitleChange)
+});
+
+/**
+ * ItemChange
+ */
+export const zItemChange = z.object({
+    fields: zItemFieldChanges,
+    itemId: z.uuid()
+});
+
+/**
+ * RoadmapFieldChanges
+ *
+ * The roadmap's edited fields; a field left out is not edited.
+ */
+export const zRoadmapFieldChanges = z.object({
+    categoryId: z.nullish(zChoiceChange),
+    familyId: z.nullish(zChoiceChange),
+    lastUpdated: z.nullish(zLastUpdatedChange),
+    productLead: z.nullish(zProductLeadChange),
+    serviceDescription: z.nullish(zDescriptionChange),
+    statusLabel: z.nullish(zLabelChange),
+    title: z.nullish(zTitleChange),
+    vision: z.nullish(zOutcomeChange)
+});
+
+/**
+ * PutRoadmapScratchRequest
+ *
+ * The caller's scratch of a roadmap, and the draft revision its bases were read at.
+ */
+export const zPutRoadmapScratchRequest = z.object({
+    baseRevision: z.int().check(z.gte(1), z.lte(9007199254740991)),
+    items: z.optional(z.array(zItemChange).check(z.maxLength(500))),
+    newItems: z.optional(z.array(zNewScratchItem).check(z.maxLength(500))),
+    orders: z.optional(z.array(zPlacementOrder).check(z.maxLength(6))),
+    removals: z.optional(z.array(zItemRemoval).check(z.maxLength(500))),
+    roadmap: z.optional(zRoadmapFieldChanges)
 });
 
 export const zSignInCallbackApiV1AuthCallbackProviderGetPath = z.object({
@@ -510,6 +798,18 @@ export const zPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostPa
  * Successful Response
  */
 export const zPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponse = zRoadmapResponse;
+
+export const zPutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutBody = zPutRoadmapScratchRequest;
+
+export const zPutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutPath = z.object({
+    tenantSlug: z.string(),
+    roadmapId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zPutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutResponse = zRoadmapScratchResponse;
 
 export const zUnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostHeaders = z.object({
     'Idempotency-Key': z.uuid()

@@ -1,10 +1,10 @@
 # STY-145: Pure three-way merge engine for fields, sets, removals and missing items
 
-- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3, with Opus); ready to select once `STY-153` lands
+- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3, with Opus); `STY-153` done, ready to select
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-153](STY-153-put-roadmap-scratch-upsert-api.md) (preferred order)
+- **Depends on**: [STY-153](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-153-put-roadmap-scratch-upsert-api.md) (preferred order, Done)
 - **Binding ADRs**: ADR-012, ADR-015 §Editing, §CHO-005 amendments, §EPC-026 amendments
 - **Suggested model**: Opus — pure domain three-way merge logic with shared cross-language conflict vectors matching `ADR-012` at 100% branch coverage
 - **Delivered**: _(add on delivery)_

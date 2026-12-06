@@ -1,9 +1,11 @@
 """Text as the editor treats it, so a value the editor checked reads the same here.
 
 `trim` removes what ECMAScript's `String.prototype.trim` removes, not what `str.strip`
-does, and `fold_text` is the editor's `foldText` (`apps/editor/src/lib/text.ts`).
+does, `collapse_white_space` collapses what ECMAScript's white space class matches, and
+`fold_text` is the editor's `foldText` (`apps/editor/src/lib/text.ts`).
 """
 
+import re
 import unicodedata
 from typing import Final
 
@@ -16,11 +18,17 @@ _ECMASCRIPT_WHITE_SPACE: Final = (
     "\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
 )
 _MARK: Final = frozenset({"Mn", "Mc", "Me"})
+_WHITE_SPACE_RUN: Final = re.compile(f"[{re.escape(_ECMASCRIPT_WHITE_SPACE)}]+")
 
 
 def trim(value: str) -> str:
     """The value without leading or trailing white space, as JavaScript's `trim()` has it."""
     return value.strip(_ECMASCRIPT_WHITE_SPACE)
+
+
+def collapse_white_space(value: str) -> str:
+    """Each run of white space as one space, as JavaScript's white space class matches it."""
+    return _WHITE_SPACE_RUN.sub(" ", value)
 
 
 def is_storable(value: str) -> bool:

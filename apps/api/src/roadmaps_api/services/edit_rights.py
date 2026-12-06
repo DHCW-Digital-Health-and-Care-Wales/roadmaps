@@ -9,7 +9,8 @@ This is the caller's right alone, and it takes the roadmap as given: ask only ab
 roadmap already loaded under the tenant's scope, since `roadmaps:edit-any` answers yes to
 any id without reading it. It does not look at retirement either: who holds the right
 still sees a retired roadmap (ADR-015 Option 33), and a write route refuses a retired
-roadmap itself before asking (STY-141 D3).
+roadmap itself before asking (STY-141 D3), as `refuse_unless_editable` does for every
+roadmap write route.
 """
 
 from dataclasses import dataclass
@@ -19,7 +20,9 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from roadmaps_api.authz import Permission, TenantContext
+from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.repositories.roadmap_assignments import RoadmapAssignmentRepository
+from roadmaps_api.repositories.roadmaps import RoadmapsRepository
 
 
 class _Reach(Enum):
@@ -68,3 +71,16 @@ def edit_rights(session: Session, tenant: TenantContext) -> EditRights:
         person_id=tenant.person_id
     )
     return EditRights(every=False, assigned=assigned)
+
+
+def refuse_unless_editable(session: Session, tenant: TenantContext, roadmap_id: UUID) -> None:
+    """Refuses a roadmap that is missing or retired, then a caller who may not edit it.
+
+    Missing and retired answer alike, to every caller, so a lead not assigned to a roadmap
+    learns nothing of its retirement (STY-141 D3). Checked with `is_active`, which reads
+    no `Roadmap`, so a re-check under a lock never meets one the session still holds.
+    """
+    if not RoadmapsRepository(session, tenant.tenant_id).is_active(roadmap_id):
+        raise ApiError(ErrorCode.NOT_FOUND)
+    if not can_edit_roadmap(session, tenant, roadmap_id):
+        raise ApiError(ErrorCode.FORBIDDEN)

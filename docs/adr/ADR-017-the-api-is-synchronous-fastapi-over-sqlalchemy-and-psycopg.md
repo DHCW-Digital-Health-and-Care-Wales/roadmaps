@@ -9,8 +9,9 @@
   (_STY-103 amendments_), STY-105's route authorisation (_STY-105 amendments_), STY-116
   grilling (_STY-116 amendments_), CHO-049's decisions (_CHO-049 amendments_), EPC-023
   planning (_EPC-023 amendments_), STY-128 grilling (_STY-128 amendments_) and the
-  amendment notes of STY-130 and STY-132 (_STY-130 and STY-132 amendments_), and CHO-076's
-  delivery of the bounds STY-130 left pending (_CHO-076 amendments_).
+  amendment notes of STY-130 and STY-132 (_STY-130 and STY-132 amendments_), CHO-076's
+  delivery of the bounds STY-130 left pending (_CHO-076 amendments_), STY-141's convergent
+  no-op broadening, and STY-143 to STY-150 grilling (_STY-143 to STY-150 amendments_).
 - Date: 2026-11-21 (amended by ADR-020: CORS, serving the editor, response rules;
   STY-090: URL paths, tracing after the skeleton; STY-091: roles, migrations, `/ready`
   and the test workers; STY-101: two plain-text refusals, log messages; STY-092:

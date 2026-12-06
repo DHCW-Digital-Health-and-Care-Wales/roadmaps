@@ -11,7 +11,7 @@
 
 ## Summary
 
-Adds `roadmap_scratches` — one private JSONB scratch row per person per roadmap — enforced by owner-only forced row-level security (so not even a Tenant Admin can read, modify or delete another person's scratch via `roadmaps_app`) and exempt from change-set guards. Exposes `PUT /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch` (unconditional upsert for parity, carrying per-field, placement-order and bilingual item-removal bases plus `baseRevision` metadata) returning the scratch's incremented `version`, so `STY-147`/`STY-148` enforce `ADR-015`'s scratch-version check across concurrent tabs. `GET`/`DELETE /scratch` and `expectedVersion` wait for post-parity live server-scratch UX.
+Adds `roadmap_scratches` — one private JSONB scratch row per person per roadmap — enforced by owner-only forced row-level security (so not even a Tenant Admin can read, modify or delete another person's scratch via `roadmaps_app`) and exempt from change-set guards. Exposes `PUT /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch` (unconditional upsert for parity, carrying per-field, placement-order and bilingual item-removal bases plus `baseRevision` metadata) returning the scratch's fresh `UUIDv7` `version`, so `STY-147`/`STY-148` enforce `ADR-015`'s scratch-version check across concurrent tabs. `GET`/`DELETE /scratch` and `expectedVersion` wait for post-parity live server-scratch UX.
 
 ## Scope
 

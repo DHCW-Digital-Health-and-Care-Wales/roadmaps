@@ -1,11 +1,11 @@
 # CHO-074: Drop the interim `roadmaps.published` column after `publications` ships
 
 - **Status**: Placeholder — second-release expand-contract cleanup (`ADR-015` _STY-115 and
-  STY-116 amendments_) runnable any time once `STY-140` has shipped
+  STY-116 amendments_) runnable any time once `STY-140` (Done) has shipped
 - **Type**: Chore + Refactor
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
-- **Depends on**: [STY-140](../EPC-026-roadmaps-lists-and-versioned-api/STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md) (hard, must be deployed in an earlier release while rolling deploys serve the previous revision)
+- **Depends on**: [STY-140](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md) (hard, must be deployed in an earlier release while rolling deploys serve the previous revision)
 - **Binding ADRs**: ADR-015 §STY-115 and STY-116 amendments; ADR-017 §Migrations
 - **Suggested model**: Sonnet — single drop-column Alembic migration and model/test cleanup once `STY-140` is deployed
 

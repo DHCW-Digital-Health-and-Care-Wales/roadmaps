@@ -29,7 +29,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import DeclarativeBase, Mapped, deferred, mapped_column, relationship
 
 NAMING_CONVENTION: Final = {
     "ix": "ix_%(column_0_label)s",
@@ -687,6 +687,8 @@ class Snapshot(Base):
     __table_args__ = (
         UniqueConstraint("tenant_id", "id", name="uq_snapshots_tenant_id_id"),
         UniqueConstraint("tenant_id", "change_set_id", name="uq_snapshots_tenant_id_change_set_id"),
+        # What a publication's snapshot key refers to, so it pins its own roadmap's (STY-140).
+        UniqueConstraint("tenant_id", "scope_id", "id", name="uq_snapshots_tenant_id_scope_id_id"),
         ForeignKeyConstraint(
             ["tenant_id", "change_set_id"],
             ["change_sets.tenant_id", "change_sets.id"],
@@ -878,8 +880,10 @@ class Roadmap(Base):
     A roadmap is retired, never deleted; its slug stays reserved within its tenant across
     active and retired roadmaps, and neither it nor the short name changes (STY-116 D10).
     `revision` is written only by the `'roadmap'` change set that opens on it (STY-116 D6).
-    `published` is interim until `publications` lands (ADR-015 _STY-115 and STY-116
-    amendments_).
+    Whether it is published is whether it has an active `Publication` (STY-140 S3).
+
+    `published` is the interim column `publications` replaced, frozen until `CHO-074`
+    drops it: no statement selects, sets or returns it, and reading it raises (D5).
     """
 
     __tablename__ = "roadmaps"
@@ -924,7 +928,9 @@ class Roadmap(Base):
     slug: Mapped[str] = mapped_column(Text, nullable=False)
     title_en: Mapped[str] = mapped_column(Text, nullable=False)
     title_cy: Mapped[str | None] = mapped_column(Text, nullable=True)
-    published: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    published: Mapped[bool] = deferred(
+        mapped_column(Boolean, nullable=False, server_default=text("false")), raiseload=True
+    )
     family_id: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)
     category_id: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)
     status_label_en: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -998,6 +1004,78 @@ class RoadmapAssignment(SoftEndMixin, Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class Publication(SoftEndMixin, Base):
+    """A roadmap's published snapshot, ended rather than deleted (ADR-015 _Publication_).
+
+    Inserted only by a `'publish'` change set open on its roadmap, which it names, and
+    ended once, by a `'publish'`, `'unpublish'` or `'retire'` one, which it names too: its
+    actors are those change sets' (STY-140 S1, S2). A roadmap has at most one active
+    publication, pinning a snapshot of that roadmap alone. `roadmaps_app` inserts only
+    its keys, so `published_at` is the database's `now()`, and has no `DELETE`.
+    """
+
+    __tablename__ = "publications"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_publications_tenant_id_id"),
+        ForeignKeyConstraint(
+            ["tenant_id", "roadmap_id"],
+            ["roadmaps.tenant_id", "roadmaps.id"],
+            ondelete="RESTRICT",
+            name="fk_publications_tenant_id_roadmap_id_roadmaps",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "roadmap_id", "snapshot_id"],
+            ["snapshots.tenant_id", "snapshots.scope_id", "snapshots.id"],
+            ondelete="RESTRICT",
+            name="fk_publications_tenant_id_snapshot_id_snapshots",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "published_by_change_set_id"],
+            ["change_sets.tenant_id", "change_sets.id"],
+            ondelete="RESTRICT",
+            name="fk_publications_published_by_change_set_id_change_sets",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "ended_by_change_set_id"],
+            ["change_sets.tenant_id", "change_sets.id"],
+            ondelete="RESTRICT",
+            name="fk_publications_ended_by_change_set_id_change_sets",
+        ),
+        CheckConstraint(
+            "(ended_at IS NULL) = (ended_by_change_set_id IS NULL)", name="ended_together"
+        ),
+        CheckConstraint(
+            "ended_at IS NULL OR ended_at >= published_at", name="ended_after_published"
+        ),
+        CheckConstraint(
+            "ended_by_change_set_id IS NULL"
+            " OR ended_by_change_set_id <> published_by_change_set_id",
+            name="ended_by_another_change_set",
+        ),
+        Index(
+            "uq_publications_tenant_id_roadmap_id_active",
+            "tenant_id",
+            "roadmap_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=UUIDV7_DEFAULT)
+    tenant_id: Mapped[UUID] = mapped_column(
+        Uuid,
+        ForeignKey("tenants.id", ondelete="RESTRICT", name="fk_publications_tenant_id_tenants"),
+        nullable=False,
+    )
+    roadmap_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    snapshot_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    published_by_change_set_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
+    published_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    ended_by_change_set_id: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)
 
 
 # An item's placement, in the order its page shows them (ADR-014, STY-135 S1).

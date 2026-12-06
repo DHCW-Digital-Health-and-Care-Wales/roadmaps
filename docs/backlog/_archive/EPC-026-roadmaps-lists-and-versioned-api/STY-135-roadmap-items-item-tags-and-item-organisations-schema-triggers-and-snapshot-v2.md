@@ -102,7 +102,7 @@ API database migration, ORM models (`RoadmapItem`, `ItemTag`, `ItemOrganisation`
 
 - Deterministic item seed factories and seeded items ([STY-136](STY-136-deterministic-roadmap-item-seed-factories-and-seeded-items.md)).
 - `GET /roadmaps/{roadmapId}/items` endpoint and `canEdit`/`canPublish` capability hints ([STY-137](STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md)).
-- Dropping the interim `roadmaps.published` column ([STY-140](../../EPC-026-roadmaps-lists-and-versioned-api/STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md) freezes it; [CHO-074](../../chores/CHO-074-drop-interim-roadmaps-published-column.md) drops it in a later release).
+- Dropping the interim `roadmaps.published` column ([STY-140](STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md) freezes it; [CHO-074](../../chores/CHO-074-drop-interim-roadmaps-published-column.md) drops it in a later release).
 
 ## Delivery
 

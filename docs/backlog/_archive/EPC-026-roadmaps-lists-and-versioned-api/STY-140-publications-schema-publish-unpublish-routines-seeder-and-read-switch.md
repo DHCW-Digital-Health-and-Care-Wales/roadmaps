@@ -1,12 +1,13 @@
 # STY-140: Publications schema, publish and unpublish routines, seeder and read switch
 
-- **Status**: Proposed — grilled with owner (2026-12-05, round 1, with Opus); `STY-135` is done, ready once selected
+- **Status**: Done — soft-ended `publications` pinning each roadmap's own snapshot, the `'publish'` and `'unpublish'` kinds and their invariants in PostgreSQL, a frozen `roadmaps.published`, seeded publications and reads from active publications
 - **Type**: Feature
 - **Area**: API
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-135](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-135-roadmap-items-item-tags-and-item-organisations-schema-triggers-and-snapshot-v2.md) (hard, Done)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Depends on**: [STY-135](STY-135-roadmap-items-item-tags-and-item-organisations-schema-triggers-and-snapshot-v2.md) (hard, Done)
 - **Binding ADRs**: ADR-015 §History, §Publication, §STY-115 and STY-116 amendments; ADR-017 §Schema conventions, §Migrations
 - **Suggested model**: Opus — Alembic migration for soft-ended `publications`, kind-separated change-set triggers and sign-off invariants, deferred `roadmaps.published` freeze and PostgreSQL proofs
+- **Delivered**: <PR URL>
 
 ## Summary
 
@@ -104,6 +105,62 @@ API database migration and paired `.sql` file (`CHO-064`), ORM models (`Publicat
 
 ## Out of scope
 
-- `POST /roadmaps/{roadmapId}/publish` and `POST /roadmaps/{roadmapId}/unpublish` HTTP routes ([STY-141](STY-141-publish-and-unpublish-roadmap-api.md)).
-- Dropping the frozen `roadmaps.published` column in a later release ([CHO-074](../chores/CHO-074-drop-interim-roadmaps-published-column.md)).
-- Public unauthenticated read API over `publications` ([EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)).
+- `POST /roadmaps/{roadmapId}/publish` and `POST /roadmaps/{roadmapId}/unpublish` HTTP routes ([STY-141](../../EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md)).
+- Dropping the frozen `roadmaps.published` column in a later release ([CHO-074](../../chores/CHO-074-drop-interim-roadmaps-published-column.md)).
+- Public unauthenticated read API over `publications` ([EPC-028](../../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)).
+
+## Delivery
+
+### Departures
+
+- **A publication is never ended in the change set that added it** (agent, S1, S2): the
+  `ended_by_another_change_set` CHECK holds it, so republishing ends the active row and
+  inserts the new one in one `'publish'` change set, and an empty `'publish'` cannot pass
+  sign-off by adding and ending its own row.
+- **Reads return a `ReadRoadmap`** (agent, S3): `RoadmapsRepository.list_active()`,
+  `get()` and `get_or_none()` return `ReadRoadmap(roadmap, published)`, `published` read
+  by a correlated `EXISTS` in the roadmaps' own statement, so no caller can reach the
+  frozen attribute by habit.
+- **Seeded publications take the tenant's change time** (agent, S4): each published seeded
+  roadmap is published at the time the tenant's saves and retirement take, so a retired
+  one's publication starts and ends at that one time and `published_at <= ended_at` holds
+  with deterministic timestamps. A publication's id is deterministic; its change sets and
+  pinned snapshot are the database's, so `test_seed.py` compares them by revision, and
+  their `change_summaries` with database ids left out.
+- **`TRUNCATE snapshots` now needs `CASCADE`** (agent): `publications` references
+  `snapshots`, so `test_snapshots.py`'s immutability loop truncates with `CASCADE`, which
+  the immutability trigger still refuses.
+- **Test order** (agent): the read switch was test-first (`test_roadmaps_repository.py`
+  ran red before `ReadRoadmap`); the migration's routines came before
+  `test_publications.py`, whose guard, sign-off and snapshot-skip conditions were then
+  each shown red by breaking them (Scenario evidence).
+
+### Contract for dependents
+
+- `'publish'` and `'unpublish'` are person kinds of `RoadmapChangeSetRepository`
+  (`PersonRoadmapChangeKind`). A publish inserts a `Publication` naming `tenant_id`,
+  `roadmap_id`, the latest roadmap snapshot's `snapshot_id` and its own change set as
+  `published_by_change_set_id`, after ending any active one with `ended_at` and
+  `ended_by_change_set_id`; an unpublish ends the active one. Sign-off refuses either when
+  it changed nothing (`P0001`), and refuses any roadmap change set that leaves a retired
+  roadmap published, so a retire route ends the active publication in its own change set.
+- Publishing and unpublishing open on an existing roadmap, move its revision by one and
+  store no snapshot; `STY-141` checks `retired_at` itself before opening (its D3), as the
+  database refuses only a publication's insert for a retired roadmap.
+- `Roadmap.published` raises on access until `CHO-074` drops the column; insert a roadmap
+  with `insert(Roadmap).values(...)`, never `.returning(Roadmap)`.
+- `tests/seeding.py`: `roadmap(..., published=True)` publishes the new roadmap, and
+  `publish(session, tenant_id, roadmap_id, key)` publishes (again) through a `'system'`
+  `'publish'` change set. `tools/seed/factories.py` adds `latest_roadmap_snapshot_id`,
+  `create_publication` and `end_publication`.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `test_schema_and_privileges.py` (`test_expected_tables_keys_timestamps_composite_fks_and_no_native_enums`, `test_every_table_except_alembic_version_has_forced_rls_and_a_policy`, `test_exact_privileges_and_definer_bounds_after_migration`, `test_check_constraints_reject_invalid_values`); `test_migrations.py` (`test_the_models_match_the_migrations`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| S1       | `test_publications.py` (`test_a_publication_pins_only_its_own_roadmap_s_snapshot`, `test_publishing_again_ends_the_active_publication_in_the_same_change_set`, `test_row_level_security_keeps_each_tenant_s_publications_its_own`, `test_the_app_neither_deletes_a_publication_nor_chooses_when_it_was_published`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| S2       | `test_publications.py` (`test_publishing_pins_its_roadmap_s_latest_snapshot_and_stores_none`, `test_unpublishing_ends_the_active_publication_and_stores_no_snapshot`, `test_only_publishing_adds_a_publication`, `test_a_publication_names_the_change_set_that_adds_it_on_its_own_roadmap`, `test_a_publication_is_written_only_inside_a_change_set`, `test_only_publishing_unpublishing_or_retiring_ends_a_publication`, `test_a_publication_changes_only_by_ending_once_naming_its_change_set`, `test_publishing_writes_no_roadmap_content_nor_items`, `test_an_empty_publish_or_unpublish_is_refused_at_sign_off`, `test_a_retired_roadmap_is_neither_published_nor_left_published`, `test_publish_and_unpublish_open_only_on_an_existing_roadmap`); `test_roadmap_change_sets.py` (kinds and the roadmap summary's fields); `test_plpgsql_check.py` |
+| S2       | breaks shown red, each restored: inserting under any kind, ending under any kind, no retired-roadmap check at sign-off, no content refusal in a `'publish'` or `'unpublish'` change set, no empty publish or unpublish check, a snapshot stored for either                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| S3       | `test_roadmaps_repository.py` (`test_each_read_says_published_from_active_publications_in_one_statement`, `test_creating_names_no_published_column_and_a_loaded_roadmap_refuses_reading_it`); `test_roadmaps_list.py`, `test_create_roadmap.py`; `test_schema_and_privileges.py` (no `UPDATE (published)` for the app, no `SELECT (published)` for the definer)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| S4       | `test_seed.py` (`test_seed_publishes_each_published_roadmap_and_ends_the_retired_one_s_publication`, `test_repeated_runs_are_deterministic_and_alternate_seed_varies_generated_data`, `test_seed_snapshots_every_lists_and_roadmap_change_set_and_assigns_leads_before_saves`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |

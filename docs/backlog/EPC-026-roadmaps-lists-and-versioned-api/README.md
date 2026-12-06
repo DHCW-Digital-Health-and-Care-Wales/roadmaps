@@ -1,11 +1,11 @@
 # EPC-026: Roadmaps, lists and versioned API — the full data model behind the API
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
-  `STY-135`–`STY-137` and `CHO-076` done; `STY-140`–`STY-141` grilled and
+  `STY-135`–`STY-137`, `STY-140` and `CHO-076` done; `STY-141` grilled and
   `Proposed` (2026-12-05); remaining Sheets-mode parity stories (`STY-143`–`STY-148`,
   `CHO-074`) stay `Placeholder` awaiting grilling; post-parity capabilities reserved for
   later stories
-- **Progress**: 10 of 18 terminal; next selectable: `STY-140`
+- **Progress**: 11 of 18 terminal; next selectable: `STY-141`
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -128,7 +128,7 @@ authorisation and error-envelope contracts of
 | [STY-135](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-135-roadmap-items-item-tags-and-item-organisations-schema-triggers-and-snapshot-v2.md) | Roadmap items, item tags and item organisations schema, triggers and roadmap snapshot v2 | API                  | `STY-130`                       | ✅    |
 | [STY-136](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-136-deterministic-roadmap-item-seed-factories-and-seeded-items.md)                     | Deterministic roadmap item seed factories and seeded items                               | API                  | `STY-135`                       | ✅    |
 | [STY-137](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md)                  | Roadmap items read API, shared edit-right check and caller capability hints              | API                  | `STY-136`, `STY-131`            | ✅    |
-| [STY-140](STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md)                                                               | Publications schema, publish and unpublish routines, seeder and read switch              | API                  | `STY-135`                       |       |
+| [STY-140](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md)          | Publications schema, publish and unpublish routines, seeder and read switch              | API                  | `STY-135`                       | ✅    |
 | [STY-141](STY-141-publish-and-unpublish-roadmap-api.md)                                                                                                   | Publish and unpublish roadmap API                                                        | API + Infrastructure | `STY-140`, `STY-137`            |       |
 | [STY-143](STY-143-roadmap-scratches-schema-owner-rls-and-put-scratch-api.md)                                                                              | Roadmap scratches schema, owner-only RLS and PUT scratch API                             | API + Infrastructure | `STY-135`, `STY-137`            |       |
 | [STY-144](STY-144-tenant-tags-match-or-create-api.md)                                                                                                     | Tenant tags match-or-create API                                                          | API + Infrastructure | `STY-130`, `STY-128`            |       |

@@ -1,11 +1,12 @@
-"""Reusable ORM seed factories and change-set helpers (`STY-093`, `STY-115` to `STY-136`).
+"""Reusable ORM seed factories and change-set helpers (`STY-093`, `STY-115` to `STY-140`).
 
 Every factory flushes before returning so generated primary keys and dependent rows
 (such as `TenantScope`) are immediately visible even when `autoflush=False`. Every
 tenant-owned write (`roles`, `role_permissions`, `memberships`, `invitations`,
 `roadmap_assignments` in an access change set; `families`, `categories`, `organisations`,
 `tags` in a lists change set; a `roadmaps` row in its own roadmap change set, and its
-`roadmap_items`, `item_tags` and `item_organisations` in that or a later one) runs with
+`roadmap_items`, `item_tags` and `item_organisations` in that or a later one, and its
+`publications` in a `'publish'`, `'unpublish'` or `'retire'` one) runs with
 `session_replication_role = 'origin'` and all triggers active through the real
 open/sign-off routines, whose lists and roadmap sign-offs store their snapshots.
 """
@@ -19,7 +20,7 @@ from functools import partial
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import TextClause, text
+from sqlalchemy import TextClause, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -33,6 +34,7 @@ from roadmaps_api.database import PERSON_SETTING, TENANT_SETTING
 from roadmaps_api.models import (
     AuthSession,
     Category,
+    ChangeSet,
     Family,
     Identity,
     Invitation,
@@ -41,12 +43,14 @@ from roadmaps_api.models import (
     Membership,
     Organisation,
     Person,
+    Publication,
     Roadmap,
     RoadmapAssignment,
     RoadmapItem,
     Role,
     RolePermission,
     SignInTransaction,
+    Snapshot,
     Tag,
     Tenant,
     TenantScope,
@@ -61,8 +65,9 @@ from roadmaps_api.services.sessions import hash_token
 from tools.seed.deterministic import hash_invitation_token, request_hash_for
 from tools.seed.personas import LOCAL_MOCK_ISSUER, TenantSpec
 
-# The kinds a `'system'` roadmap change set takes (STY-116 D8); a person creates (STY-127).
-type SystemRoadmapChangeKind = Literal["import", "save", "retire"]
+# The kinds a `'system'` roadmap change set takes (STY-116 D8, STY-140); a person creates
+# (STY-127).
+type SystemRoadmapChangeKind = Literal["import", "save", "retire", "publish", "unpublish"]
 
 
 @dataclass(frozen=True)
@@ -239,7 +244,6 @@ class RoadmapInput:
     title_en: str
     created_at: datetime
     title_cy: str | None = None
-    published: bool = False
     family_id: UUID | None = None
     category_id: UUID | None = None
     status_label_en: str | None = None
@@ -250,6 +254,18 @@ class RoadmapInput:
     vision_cy: str | None = None
     service_description_en: str | None = None
     service_description_cy: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class PublicationInput:
+    """An active publication of a roadmap's snapshot by the `'publish'` change set open on it."""
+
+    tenant_id: UUID
+    roadmap_id: UUID
+    snapshot_id: UUID
+    published_by_change_set_id: UUID
+    published_at: datetime
+    publication_id: UUID | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -758,7 +774,6 @@ def create_roadmap(session: Session, data: RoadmapInput) -> Roadmap:
         slug=data.slug,
         title_en=data.title_en,
         title_cy=data.title_cy,
-        published=data.published,
         family_id=data.family_id,
         category_id=data.category_id,
         status_label_en=data.status_label_en,
@@ -776,6 +791,45 @@ def create_roadmap(session: Session, data: RoadmapInput) -> Roadmap:
     session.add(roadmap)
     session.flush()
     return roadmap
+
+
+def latest_roadmap_snapshot_id(session: Session, tenant_id: UUID, roadmap_id: UUID) -> UUID:
+    """The id of the snapshot the roadmap's latest snapshot-storing change set stored."""
+    return session.scalars(
+        select(Snapshot.id)
+        .join(
+            ChangeSet,
+            (ChangeSet.tenant_id == Snapshot.tenant_id) & (ChangeSet.id == Snapshot.change_set_id),
+        )
+        .where(Snapshot.tenant_id == tenant_id, Snapshot.scope_id == roadmap_id)
+        .order_by(ChangeSet.revision.desc())
+        .limit(1)
+    ).one()
+
+
+def create_publication(session: Session, data: PublicationInput) -> Publication:
+    """Creates and flushes an active `Publication` inside the `'publish'` change set it names."""
+    publication = Publication(
+        tenant_id=data.tenant_id,
+        roadmap_id=data.roadmap_id,
+        snapshot_id=data.snapshot_id,
+        published_by_change_set_id=data.published_by_change_set_id,
+        published_at=data.published_at,
+    )
+    if data.publication_id is not None:
+        publication.id = data.publication_id
+    session.add(publication)
+    session.flush()
+    return publication
+
+
+def end_publication(
+    session: Session, publication: Publication, *, ended_by_change_set_id: UUID, ended_at: datetime
+) -> None:
+    """Ends an active publication in the `'publish'`, `'unpublish'` or `'retire'` it names."""
+    publication.ended_at = ended_at
+    publication.ended_by_change_set_id = ended_by_change_set_id
+    session.flush()
 
 
 def create_roadmap_assignment(session: Session, data: RoadmapAssignmentInput) -> RoadmapAssignment:

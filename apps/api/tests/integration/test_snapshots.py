@@ -610,7 +610,7 @@ def test_version_1_roadmap_snapshots_stay_as_stored_beside_version_2() -> None:
         _upgrade_to(database, "0009_text_column_bounds")
         with harness.admin_session(database) as session:
             tenant_id = seeding.tenant(session, "alpha").id
-            roadmap_id = seeding.roadmap(session, tenant_id, "nhs-app", published=True).id
+            roadmap_id = seeding.roadmap(session, tenant_id, "nhs-app").id
             session.commit()
             before = session.scalars(
                 select(ChangeSet.id).where(ChangeSet.scope_id == roadmap_id)
@@ -627,7 +627,7 @@ def test_version_1_roadmap_snapshots_stay_as_stored_beside_version_2() -> None:
 
         kept = _snapshot(database, before)
         assert (kept.schema_version, kept.content) == (1, stored.content)
-        assert kept.content["published"] is True
+        assert kept.content["published"] is False
         assert "items" not in kept.content
         added = _snapshot(database, after)
         assert added.schema_version == 2
@@ -685,7 +685,8 @@ def test_the_app_reads_its_tenant_s_snapshots_and_nobody_rewrites_one(
     for statement in (
         b"UPDATE public.snapshots SET content = '{}'",
         b"DELETE FROM public.snapshots",
-        b"TRUNCATE public.snapshots",
+        # With the publications that pin them, which a plain TRUNCATE refuses first.
+        b"TRUNCATE public.snapshots CASCADE",
     ):
         with (
             worker_admin.transaction(force_rollback=True),

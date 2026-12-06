@@ -5,7 +5,7 @@
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-141](STY-141-publish-and-unpublish-roadmap-api.md) (hard), [STY-147](STY-147-scratch-backed-save-api-conflict-contract-and-merge-proofs.md) (hard)
+- **Depends on**: [STY-141](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md) (hard, Done), [STY-147](STY-147-scratch-backed-save-api-conflict-contract-and-merge-proofs.md) (hard)
 - **Binding ADRs**: ADR-015 §Editing, §History, §Publication; ADR-017 §Errors, §The contract with the editor; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Opus — two-change-set atomic transaction (`'save'` + `'publish'`), lock-checked republish-if-published mode and deadlock-free concurrency proofs
 

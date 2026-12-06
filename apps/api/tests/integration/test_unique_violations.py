@@ -1,9 +1,10 @@
-"""STY-128 S3 and STY-132 S1-S2: a write's unique violation is answered by its constraint.
+"""STY-128 S3, STY-132 S1-S2, STY-141 S3: a write's unique violation is answered by its constraint.
 
 Each table entry against a real violation naming that constraint, raised on a table of
 the test's own that the transaction rolls back: two writers racing on one key reach the
 change sets' key index, and an id another tenant holds reaches the primary key. The
-routes' own wiring is `test_create_roadmap.py`'s and `test_family_writes.py`'s.
+routes' own wiring is `test_create_roadmap.py`'s, `test_family_writes.py`'s and
+`test_publish_roadmap.py`'s.
 """
 
 import psycopg
@@ -14,6 +15,7 @@ from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.services.families import FAMILY_CONFLICTS
 from roadmaps_api.services.roadmaps import ROADMAP_CONFLICTS
 from roadmaps_api.services.unique_violations import (
+    IDEMPOTENCY_CONFLICTS,
     ConflictCodes,
     answering_conflicts,
     unique_violation_code,
@@ -33,22 +35,18 @@ def _violation(worker_admin: psycopg.Connection, constraint: str) -> IntegrityEr
 @pytest.mark.parametrize(
     ("codes", "constraint", "expected"),
     [
-        (ROADMAP_CONFLICTS, "uq_roadmaps_tenant_id_slug", ErrorCode.ROADMAP_SHORT_NAME_TAKEN),
-        (ROADMAP_CONFLICTS, "pk_roadmaps", ErrorCode.IDEMPOTENCY_CONFLICT),
         (
-            ROADMAP_CONFLICTS,
+            IDEMPOTENCY_CONFLICTS,
             "uq_change_sets_tenant_id_idempotency_key",
             ErrorCode.IDEMPOTENCY_CONFLICT,
         ),
+        (IDEMPOTENCY_CONFLICTS, "uq_publications_tenant_id_roadmap_id_active", None),
+        (ROADMAP_CONFLICTS, "uq_roadmaps_tenant_id_slug", ErrorCode.ROADMAP_SHORT_NAME_TAKEN),
+        (ROADMAP_CONFLICTS, "pk_roadmaps", ErrorCode.IDEMPOTENCY_CONFLICT),
         (ROADMAP_CONFLICTS, "uq_roadmap_assignments_tenant_id_roadmap_id_person_id_active", None),
         (FAMILY_CONFLICTS, "uq_families_tenant_id_name_en_key", ErrorCode.FAMILY_NAME_TAKEN),
         (FAMILY_CONFLICTS, "pk_families", ErrorCode.IDEMPOTENCY_CONFLICT),
         (FAMILY_CONFLICTS, "uq_families_tenant_id_id", ErrorCode.IDEMPOTENCY_CONFLICT),
-        (
-            FAMILY_CONFLICTS,
-            "uq_change_sets_tenant_id_idempotency_key",
-            ErrorCode.IDEMPOTENCY_CONFLICT,
-        ),
         (FAMILY_CONFLICTS, "uq_categories_tenant_id_name_en_key", None),
     ],
 )
@@ -62,6 +60,10 @@ def test_a_unique_violation_is_classified_by_its_constraint_name(
 
 
 @pytest.mark.parametrize("codes", [ROADMAP_CONFLICTS, FAMILY_CONFLICTS])
+def test_each_write_s_table_answers_a_reused_key_as_every_write_does(codes: ConflictCodes) -> None:
+    assert codes.items() >= IDEMPOTENCY_CONFLICTS.items()
+
+
 @pytest.mark.parametrize(
     ("error", "expected"),
     [
@@ -73,9 +75,12 @@ def test_a_unique_violation_is_classified_by_its_constraint_name(
     ],
 )
 def test_a_violation_naming_no_constraint_is_a_reused_key(
-    codes: ConflictCodes, error: psycopg.Error, expected: ErrorCode | None
+    error: psycopg.Error, expected: ErrorCode | None
 ) -> None:
-    assert unique_violation_code(IntegrityError("SELECT", {}, error), codes) == expected
+    assert (
+        unique_violation_code(IntegrityError("SELECT", {}, error), IDEMPOTENCY_CONFLICTS)
+        == expected
+    )
 
 
 def test_a_classified_violation_is_refused_with_its_code_and_any_other_re_raised(

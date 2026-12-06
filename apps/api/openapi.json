@@ -1532,6 +1532,124 @@
         },
         "summary": "List Roadmap Items"
       }
+    },
+    "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/publish": {
+      "post": {
+        "description": "Publishes the roadmap's latest snapshot, ending an older publication (STY-141 S1).\n\nBodyless. A roadmap already published at its latest snapshot is answered as it is,\nwith nothing written; an exact retry answers the roadmap as it is now. A retired or\nunknown roadmap answers `404`, and one the caller may not edit `403`.",
+        "operationId": "publish_roadmap_api_v1_tenants__tenantSlug__roadmaps__roadmapId__publish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roadmapId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Roadmapid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Roadmap"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/unpublish": {
+      "post": {
+        "description": "Ends the roadmap's active publication (STY-141 S2).\n\nBodyless. A roadmap already unpublished is answered as it is, with nothing written; an\nexact retry answers the roadmap as it is now. A retired or unknown roadmap answers\n`404`, and one the caller may not edit `403`.",
+        "operationId": "unpublish_roadmap_api_v1_tenants__tenantSlug__roadmaps__roadmapId__unpublish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roadmapId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Roadmapid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unpublish Roadmap"
+      }
     }
   }
 }

@@ -1,12 +1,13 @@
 # STY-141: Publish and unpublish roadmap API
 
-- **Status**: Proposed — grilled with owner (2026-12-05, round 1, with Opus); `STY-140` and `STY-137` done; ready once selected
+- **Status**: Done — bodyless `POST …/publish` and `…/unpublish` behind `roadmaps:publish` and the edit-right check, convergent no-ops, idempotent replay and shared idempotency conflicts
 - **Type**: Feature
 - **Area**: API + Infrastructure
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-140](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md) (hard, Done), [STY-137](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard, Done)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Depends on**: [STY-140](STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md) (hard, Done), [STY-137](STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard, Done)
 - **Binding ADRs**: ADR-015 §History, §Publication, §STY-130 and STY-132 amendments; ADR-017 §Errors, §The contract with the editor, §STY-130 and STY-132 amendments; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Sonnet — two bodyless idempotent roadmap state routes reusing `STY-137`'s edit-right check, shared idempotency conflict extraction, OpenAPI regeneration and role-by-route matrix
+- **Delivered**: _(PR to follow)_
 
 ## Summary
 
@@ -86,6 +87,64 @@ API repositories (`repositories/publications.py` or `repositories/roadmaps.py` f
 
 ## Out of scope
 
-- Editor `ApiRoadmapRepository.setRoadmapPublished` wiring and tenant-scoped hook ([STY-142](../EPC-027-editor-roadmap-editing-on-the-api/STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md)).
-- Atomic `save-and-publish`, lock-checked `republish_if_published`, and any future content-snapshot publish precondition or `publishedRevision`/`hasUnpublishedChanges` fields ([STY-148](STY-148-atomic-save-and-publish-and-republish-if-published-api.md)).
-- Public unauthenticated read API ([EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)).
+- Editor `ApiRoadmapRepository.setRoadmapPublished` wiring and tenant-scoped hook ([STY-142](../../EPC-027-editor-roadmap-editing-on-the-api/STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md)).
+- Atomic `save-and-publish`, lock-checked `republish_if_published`, and any future content-snapshot publish precondition or `publishedRevision`/`hasUnpublishedChanges` fields ([STY-148](../../EPC-026-roadmaps-lists-and-versioned-api/STY-148-atomic-save-and-publish-and-republish-if-published-api.md)).
+- Public unauthenticated read API ([EPC-028](../../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)).
+
+## Delivery
+
+### Departures
+
+- **One repository per roadmap's publications** (agent, routine path):
+  `repositories/publications.py`'s `PublicationsRepository(session, tenant_id, roadmap_id)`
+  reads the active publication and the latest roadmap snapshot, ends a publication and adds
+  one; `RoadmapsRepository` is unchanged.
+- **No ORM flush between ending and adding** (agent, S1): both are Core statements, run in
+  order as they are issued, so the older publication is ended before the new one is
+  inserted with no flush to call.
+- **A call already made answers from a read after the rollback** (agent, S1, S2, D3): the
+  open has moved `roadmaps.revision` by the time the no-op is known, so the service rolls
+  back first and answers the roadmap as it then is, with its unmoved revision.
+- **Viewer and cross-tenant callers are the matrix's** (agent, S3): a Viewer's `403` and
+  another tenant's member's `404` come from the route policy, held by
+  `test_authorisation.py`'s matrix and cross-tenant sweep; `test_publish_roadmap.py` holds
+  what rests on the roadmap and its assignments, including a member naming another
+  tenant's roadmap.
+- **Test order** (agent): `test_publish_roadmap.py` ran red (each route answered `404`)
+  before the routes, service and repository; the re-check under the lock and
+  `GREATEST(clock_timestamp(), published_at)` were then each shown red by breaking them
+  (Scenario evidence).
+- **A superseding publication can start before the one it ends** (agent): the concurrency
+  test showed a new publication's `published_at` (its transaction's start) earlier than
+  the one it superseded; recorded as `DEF-053` (`Needs triage`), since moving
+  `published_at` needs a revision.
+
+### Contract for dependents
+
+- `POST /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/publish` and `…/unpublish`:
+  bodyless, `Idempotency-Key` UUID header, `200 OK` with `RoadmapResponse` (also for a
+  call already made and an exact replay, answering the roadmap as it is now). Refusals:
+  `404 request.not_found` for a missing, retired or other tenant's roadmap, before
+  `403 authz.forbidden` for a caller who may not edit it (a replay too);
+  `409 request.idempotency_conflict` for a key used by another call; `422 request.invalid`
+  for a missing or malformed key; `415 request.unsupported_media_type` for a body that is
+  not JSON. No new `ErrorCode`.
+- `RoadmapsService.publish_roadmap` and `unpublish_roadmap` (`services/roadmaps.py`); a
+  republish in another change set (`STY-148`) can reuse `PublicationsRepository`'s
+  `active`, `latest_snapshot_id`, `end` and `publish`, ending before adding.
+- `IDEMPOTENCY_CONFLICTS` (`services/unique_violations.py`): spread into a write's own
+  conflict table (`ROADMAP_CONFLICTS`, `FAMILY_CONFLICTS`), or passed alone.
+- `test_authorisation.py`: `lead_a` is assigned to `ROADMAP_A_ID`, and `WRITE_COUNTS_SQL`
+  counts publications, all and active.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `test_publish_roadmap.py` (`test_an_admin_publishes_a_roadmap_s_latest_snapshot_in_a_publish_change_set`, `test_publishing_after_a_newer_save_ends_the_older_publication_before_adding_its_own`, `test_a_publication_committed_after_the_request_began_is_ended_after_it_started[publish]`, `test_a_call_already_made_keeps_no_change_set_and_its_key_is_judged_afresh[publish-published]`)                                                                                                                                                                                                                                                                                                     |
+| S2       | `test_publish_roadmap.py` (`test_an_assigned_lead_unpublishes_a_roadmap_ending_its_publication`, `test_a_publication_committed_after_the_request_began_is_ended_after_it_started[unpublish]`, `test_a_call_already_made_keeps_no_change_set_and_its_key_is_judged_afresh[unpublish-draft]`)                                                                                                                                                                                                                                                                                                                                                                                                     |
+| S1, S2   | break shown red, restored: ending at `now()` rather than `GREATEST(clock_timestamp(), published_at)` fails both concurrency cases on `ck_publications_ended_after_published`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| S3       | `test_publish_roadmap.py` (`test_an_exact_replay_writes_nothing_and_answers_the_roadmap_as_it_is_now`, `test_a_replay_on_a_roadmap_since_retired_answers_not_found`, `test_a_replay_by_a_lead_since_unassigned_answers_forbidden`, `test_a_key_reused_for_another_call_is_refused_and_nothing_is_kept`, `test_a_retired_or_missing_roadmap_answers_not_found_to_every_caller`, `test_a_lead_not_assigned_to_an_active_roadmap_is_forbidden_and_nothing_is_kept`, `test_a_retirement_or_unassignment_committed_before_the_lock_is_seen_under_it`, `test_a_missing_or_malformed_idempotency_key_is_refused`, `test_a_body_that_is_not_json_is_refused`, `test_a_malformed_roadmap_id_is_refused`) |
+| S3       | break shown red, restored: dropping the re-check under the lock fails all four cases of `test_a_retirement_or_unassignment_committed_before_the_lock_is_seen_under_it`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| S3       | `test_authorisation.py` (role-by-route matrix, same-origin and person sweeps, cross-tenant sweep counting publications); `test_unique_violations.py` (`IDEMPOTENCY_CONFLICTS`, and each write's table holding it); `tools/check_permissions.py` in `pnpm api:lint`                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| S4       | `pnpm api:contract` regenerated `apps/api/openapi.json` and `packages/api-types/src/generated/` with no `ErrorCode` change; `pnpm api:openapi:check`, `pnpm api-types:check` and the editor's gate (PR)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |

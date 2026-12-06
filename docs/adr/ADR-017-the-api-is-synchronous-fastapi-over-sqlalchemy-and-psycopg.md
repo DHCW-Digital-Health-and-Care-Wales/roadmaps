@@ -27,7 +27,9 @@
   STY-130 and STY-132, 2026-12-05: every new `text` column bounded, 35 legacy columns
   pending CHO-076; a tenant-wide scope's `request_hash` binding its operation and path
   entity ID; a convergent no-op `PATCH` and family conflict mapping; CHO-076, 2026-12-05:
-  the 35 legacy columns bounded, no column exempt, sign-in claims bounded at the callback)
+  the 35 legacy columns bounded, no column exempt, sign-in claims bounded at the callback;
+  STY-141, 2026-12-06: the convergent no-op amendment covers `POST /publish` and
+  `POST /unpublish`)
 
 ## Context
 
@@ -441,9 +443,12 @@ rest of each stands.
   `apps/api/tests/integration/test_family_writes.py`
   (`test_a_key_replays_only_on_the_family_it_changed`,
   `test_a_reused_key_or_id_is_refused_alike_and_nothing_is_kept`).
-- **A convergent no-op `PATCH` answers `200 OK` with no change set** (`ADR-015` _STY-130
-  and STY-132 amendments_; `STY-132` D3, Q5B-a): it rolls back without committing an empty
-  change set, so a later retry with its key is judged afresh against the current row.
+- **A convergent no-op `PATCH`, `POST /publish` or `POST /unpublish` answers `200 OK`
+  with no change set** (`ADR-015` _STY-130 and STY-132 amendments_; `STY-132` D3,
+  Q5B-a; broadened by `STY-141` D3, R1 Q6a): it rolls back without committing an empty
+  change set, so a later retry with its key is judged afresh against the current row. A
+  roadmap state route checks it under the roadmap's lock, after the open, whose move of
+  `roadmaps.revision` the rollback undoes.
 - **Family conflicts answer the server's values only** (_Errors_, _STY-128 amendments_;
   `STY-132` D2, D3, Q4a): a per-field conflict answers `409 family.conflict` with
   `params = { conflicts: [{ field, current }] }`, the stored value alone. It never echoes

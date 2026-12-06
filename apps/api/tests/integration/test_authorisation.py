@@ -62,7 +62,8 @@ SESSION_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000aa")
 # Tenant A's one family, which the matrix changes (STY-132).
 FAMILY_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000fa")
 FAMILY_A_COLOUR: Final = "#12a3c9"
-# Tenant A's one roadmap, active, whose items every member reads (STY-137).
+# Tenant A's one roadmap, active, whose items every member reads (STY-137) and which its
+# Admin and its assigned Product Lead publish and unpublish (STY-141).
 ROADMAP_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a1")
 
 # Shared probe-table SQL, raw since the harness's probe table has no model (PROBE_TABLE is a
@@ -72,12 +73,14 @@ PROBE_INSERT: Final = text(
 )
 PROBE_SELECT: Final = text(f"SELECT tenant_id FROM {PROBE_TABLE}")  # noqa: S608 - harness constant
 # The rows a tenant write leaves, counted raw in one read since the probe table, counted
-# beside the change sets, roadmaps and families, has no model.
+# beside the change sets, roadmaps, families and publications, has no model.
 WRITE_COUNTS_SQL: Final = (
     f"SELECT (SELECT count(*) FROM {PROBE_TABLE}),"  # noqa: S608 - harness constant
     " (SELECT count(*) FROM public.change_sets), (SELECT count(*) FROM public.roadmaps),"
     " (SELECT count(*) FROM public.families),"
-    " (SELECT max(updated_at) FROM public.families)"
+    " (SELECT max(updated_at) FROM public.families),"
+    " (SELECT count(*) FROM public.publications),"
+    " (SELECT count(*) FROM public.publications WHERE ended_at IS NULL)"
 ).encode()
 PROBE_CTE_INSERT: Final = text(
     f"WITH inserted AS (INSERT INTO {PROBE_TABLE} (tenant_id)"  # noqa: S608 - harness constant
@@ -186,6 +189,9 @@ def authz_data(
         with seeding.lists_change_set(session, tenant_a_id, "lists-a"):
             seeding.family(session, tenant_a_id, "Family A", family_id=FAMILY_A_ID)
         seeding.roadmap(session, tenant_a_id, "roadmap-a", roadmap_id=ROADMAP_A_ID)
+        # So the Product Lead, whose role publishes, may publish this one (STY-141).
+        with seeding.access_change_set(session, tenant_a_id, "assignments-a"):
+            seeding.roadmap_assignment(session, tenant_a_id, ROADMAP_A_ID, lead_a)
 
         session.commit()
 
@@ -343,7 +349,7 @@ class CallSpec:
     json_body: dict[str, Any] | None = None
     success_status: int = 200
     needs_live_session: bool = False
-    new_request: Callable[[], tuple[dict[str, Any], dict[str, str]]] | None = None
+    new_request: Callable[[], tuple[dict[str, Any] | None, dict[str, str]]] | None = None
 
     def request(self) -> tuple[dict[str, Any] | None, dict[str, str]]:
         """The body and extra headers of one call."""
@@ -366,6 +372,11 @@ def _new_family() -> tuple[dict[str, Any], dict[str, str]]:
     family_id = uuid.uuid7()
     body = {"id": str(family_id), "name": {"en": f"Matrix {family_id.hex}"}, "colour": "#00a3e0"}
     return body, {"Idempotency-Key": str(uuid.uuid4())}
+
+
+def _new_key() -> tuple[dict[str, Any] | None, dict[str, str]]:
+    """No body, and a new idempotency key: a bodyless write admitted twice answers 200 again."""
+    return None, {"Idempotency-Key": str(uuid.uuid4())}
 
 
 def _family_change() -> tuple[dict[str, Any], dict[str, str]]:
@@ -443,6 +454,16 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
     ("GET", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/items"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
         lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/items",
+    ),
+    ("POST", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/publish"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.ROADMAPS_PUBLISH),
+        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/publish",
+        new_request=_new_key,
+    ),
+    ("POST", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/unpublish"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.ROADMAPS_PUBLISH),
+        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/unpublish",
+        new_request=_new_key,
     ),
     ("GET", "/api/v1/probe/public"): CallSpec(
         RoutePolicy(PolicyKind.PUBLIC), lambda _slug: "/api/v1/probe/public"

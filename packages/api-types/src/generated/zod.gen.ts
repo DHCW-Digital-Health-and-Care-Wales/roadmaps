@@ -496,3 +496,31 @@ export const zListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetPat
  * Successful Response
  */
 export const zListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponse = zRoadmapItemsResponse;
+
+export const zPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostPath = z.object({
+    tenantSlug: z.string(),
+    roadmapId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponse = zRoadmapResponse;
+
+export const zUnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zUnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostPath = z.object({
+    tenantSlug: z.string(),
+    roadmapId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostResponse = zRoadmapResponse;

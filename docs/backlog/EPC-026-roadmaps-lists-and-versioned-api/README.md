@@ -1,11 +1,11 @@
 # EPC-026: Roadmaps, lists and versioned API — the full data model behind the API
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
-  `STY-135`–`STY-137`, `STY-140` and `CHO-076` done; `STY-141` grilled and
-  `Proposed` (2026-12-05); remaining Sheets-mode parity stories (`STY-143`–`STY-148`,
+  `STY-135`–`STY-137`, `STY-140`–`STY-141` and `CHO-076` done; remaining Sheets-mode parity stories (`STY-143`–`STY-148`,
   `CHO-074`) stay `Placeholder` awaiting grilling; post-parity capabilities reserved for
   later stories
-- **Progress**: 11 of 18 terminal; next selectable: `STY-141`
+- **Progress**: 12 of 18 terminal; next selectable: none (`STY-143`–`STY-148` and
+  `CHO-074` await grilling)
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -129,7 +129,7 @@ authorisation and error-envelope contracts of
 | [STY-136](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-136-deterministic-roadmap-item-seed-factories-and-seeded-items.md)                     | Deterministic roadmap item seed factories and seeded items                               | API                  | `STY-135`                       | ✅    |
 | [STY-137](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md)                  | Roadmap items read API, shared edit-right check and caller capability hints              | API                  | `STY-136`, `STY-131`            | ✅    |
 | [STY-140](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md)          | Publications schema, publish and unpublish routines, seeder and read switch              | API                  | `STY-135`                       | ✅    |
-| [STY-141](STY-141-publish-and-unpublish-roadmap-api.md)                                                                                                   | Publish and unpublish roadmap API                                                        | API + Infrastructure | `STY-140`, `STY-137`            |       |
+| [STY-141](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md)                                              | Publish and unpublish roadmap API                                                        | API + Infrastructure | `STY-140`, `STY-137`            | ✅    |
 | [STY-143](STY-143-roadmap-scratches-schema-owner-rls-and-put-scratch-api.md)                                                                              | Roadmap scratches schema, owner-only RLS and PUT scratch API                             | API + Infrastructure | `STY-135`, `STY-137`            |       |
 | [STY-144](STY-144-tenant-tags-match-or-create-api.md)                                                                                                     | Tenant tags match-or-create API                                                          | API + Infrastructure | `STY-130`, `STY-128`            |       |
 | [STY-145](STY-145-pure-three-way-merge-engine-fields-sets-and-removals.md)                                                                                | Pure three-way merge engine for fields, sets, removals and missing items                 | API                  | `STY-143`                       |       |
@@ -182,9 +182,10 @@ replaces its editor stub.
 
 ## Defects
 
-| ID                                                                               | Defect                                          | Status       |
-| -------------------------------------------------------------------------------- | ----------------------------------------------- | ------------ |
-| [DEF-045](../defects/DEF-045-most-check-constraints-carry-their-prefix-twice.md) | Most CHECK constraints carry their prefix twice | Needs triage |
+| ID                                                                                    | Defect                                               | Status       |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------ |
+| [DEF-045](../defects/DEF-045-most-check-constraints-carry-their-prefix-twice.md)      | Most CHECK constraints carry their prefix twice      | Needs triage |
+| [DEF-053](../defects/DEF-053-a-publication-can-start-before-the-one-it-supersedes.md) | A publication can start before the one it supersedes | Needs triage |
 
 ## Related
 

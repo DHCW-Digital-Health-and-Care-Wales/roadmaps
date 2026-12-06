@@ -57,6 +57,11 @@ Traceback excerpt (worker `[gw0]`, `1 failed, 1179 passed in 37.32s`):
   [47455817321](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/actions/runs/47455817321/job/145468924935)
   on `470b3bb3` (base `b3be1753`). Failed 1 of 1180 tests in `API: verify`. Rerunning
   failed jobs (`gh run rerun 47455817321 --failed`, attempt 2) passed with no code change.
+- **2026-12-06 (STY-143, local full gate)**: `pnpm api:test` on `2abdff8f` (base
+  `a8e2732e`, a migration and repository change touching no connection or wait code),
+  host load about 2.4 on 8 cores. Failed 1 of 1428 with the same `ROLLBACK` traceback;
+  `pnpm api:test tests/test_database_waits.py` then passed alone (11 of 11), as had the
+  full suite at `c31ee287` an hour earlier.
 
 ## Cause
 

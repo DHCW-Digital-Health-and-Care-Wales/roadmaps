@@ -92,7 +92,7 @@ What agents delivering or reviewing this epic's stories need, beside
   a final `\n`.
 - **Write routes refuse retired roadmaps with `404` (`request.not_found`)** (`STY-141`
   D3): even for callers (`roadmaps:edit-any` or assigned `roadmaps:edit`) whose reads
-  return `200` (`STY-137` D4), roadmap write routes (`STY-141`, `STY-143`, `STY-147`,
+  return `200` (`STY-137` D4), roadmap write routes (`STY-141`, `STY-153`, `STY-147`,
   `STY-148`) check `retired_at IS NULL` before `can_edit_roadmap()`
   (`services/edit_rights.py`, which never reads `retired_at`) and re-check under the lock,
   so retired roadmaps answer `404` uniformly and never leak retirement status to
@@ -117,3 +117,17 @@ What agents delivering or reviewing this epic's stories need, beside
   since a save may commit between two `READ COMMITTED` statements; a test can commit a
   save from a `before_cursor_execute` hook to prove it
   (`test_a_save_between_the_reads_is_not_half_seen`).
+- **A scratch is its session's person's alone** (`STY-143`): build
+  `RoadmapScratchesRepository` with the caller's tenant and person, in a session whose
+  `session_info` carries both; owner-only row-level security answers any other with
+  `42501`, and no policy lets `roadmaps_app` reach another person's scratch, a Tenant
+  Admin's session included.
+- **A scratch's 2 MiB bound covers `jsonb::text` spacing alone** (`STY-143` D4): the
+  wire model must refuse with a `422` what the database would refuse as a `500` — a dump
+  past 2 MiB (defaulted keys written out, numbers `jsonb` prints in full, as `1e100000`)
+  and a NUL in any string; test near the limit with many minimal entries too.
+- **A save trusts nothing in a scratch but its owner** (`STY-143`): the
+  database holds only "a JSON object of at most 2 MiB", so `STY-147` parses the stored
+  payload through the bounded model for its `schema_version`, and deletes the scratch by
+  the `version` it read, asserting one row, since a `PUT /scratch` landing mid-save
+  rotates it and a mismatched delete affects no row silently.

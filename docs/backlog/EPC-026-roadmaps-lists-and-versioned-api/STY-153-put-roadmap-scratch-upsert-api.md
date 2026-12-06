@@ -1,10 +1,10 @@
 # STY-153: PUT roadmap scratch upsert API, bounded wire model and authz
 
-- **Status**: Proposed — split from `STY-143` with owner (2026-12-06, sizing refinement); ready to select once `STY-143` lands (`STY-137` done)
+- **Status**: Proposed — split from `STY-143` with owner (2026-12-06, sizing refinement); `STY-143` and `STY-137` done, ready to select
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-143](STY-143-roadmap-scratches-schema-owner-rls-and-put-scratch-api.md) (hard), [STY-137](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard, Done)
+- **Depends on**: [STY-143](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-143-roadmap-scratches-schema-owner-rls-and-put-scratch-api.md) (hard, Done), [STY-137](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard, Done)
 - **Binding ADRs**: ADR-015 §Editing, §Tenancy, §CHO-005 amendments, §EPC-026 amendments; ADR-017 §The contract with the editor; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Opus — bounded scratch payload wire model with per-field bases, `PUT /scratch` route, OpenAPI regeneration and authorisation proofs
 - **Delivered**: _(add on delivery)_

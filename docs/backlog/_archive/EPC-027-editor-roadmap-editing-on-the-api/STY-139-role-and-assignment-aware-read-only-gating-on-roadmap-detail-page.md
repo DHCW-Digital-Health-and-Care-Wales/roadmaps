@@ -126,6 +126,9 @@ Domain `Roadmap` type (`canEdit: boolean`, `canPublish: boolean`), Sheets/API/in
   `tests/e2e/full-stack/roadmap-rights.spec.ts`.
 - **`RefreshButton` takes a `className`** (agent, S2): it stands in More's cell of the
   header's grid narrower than a tablet.
+- **Jump to starts the narrow row without Add** (agent, S2, from review): narrower than
+  a tablet, with no "Add an item" before it, Jump to spans the header's third row from
+  its start, rather than sit a gap in from the title.
 - **Changes pending before a role is lost** (agent, S2): a member whose `canEdit` a
   Refresh reads as gone keeps each card's and row's tags and a placement's "Order
   changed", with no Edit, Move, Remove, Undo changes or Undo order. The pending bar's

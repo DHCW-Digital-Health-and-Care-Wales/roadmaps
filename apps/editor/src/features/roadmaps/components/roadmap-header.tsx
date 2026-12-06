@@ -74,6 +74,7 @@ const LAYOUT_CLASSES = {
     addItem: "",
     more: "",
     jumpTo: "flex-1",
+    jumpToAlone: "flex-1",
     links: "border-b-0 md:col-span-2",
   },
   tablet: {
@@ -84,6 +85,7 @@ const LAYOUT_CLASSES = {
     addItem: "",
     more: "",
     jumpTo: "flex-1",
+    jumpToAlone: "flex-1",
     links: "col-span-2 mt-3",
   },
   narrow: {
@@ -94,6 +96,8 @@ const LAYOUT_CLASSES = {
     addItem: "row-start-3 mt-4",
     more: "col-start-3 row-start-1",
     jumpTo: "col-span-2 col-start-2 row-start-3 mt-4",
+    // With no "Add an item" before it, from the row's start (STY-139 S2).
+    jumpToAlone: "col-span-3 row-start-3 mt-4",
     links: "",
   },
 } as const
@@ -212,7 +216,7 @@ export function RoadmapHeader({
               <div
                 className={cn(
                   "flex min-w-0 justify-end gap-3",
-                  layoutClasses.jumpTo,
+                  canEdit ? layoutClasses.jumpTo : layoutClasses.jumpToAlone,
                 )}
               >
                 {navigation && <JumpToMenu navigation={navigation} />}

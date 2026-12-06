@@ -2,11 +2,12 @@ import { boxOf, scrollsSideways } from "../fixtures/layout"
 import { useLanguage } from "../fixtures/look"
 import { expect, test } from "./fixtures/test"
 
-// STY-139: a roadmap's page to a member who may only read it, in Cymraeg, whose copy is the longer: Refresh
-// stands where More would, a labelled button from 640px and an icon narrower, beside
-// the title below 768px and at the row's end from it, where 1024px gives the room beside
-// the navigation. The note under the facts and Refresh stay whole on screen, at the top
-// and once stuck, with no sideways scroll. What shows is held by the page tests.
+// STY-139: a roadmap's page to a member who may only read it, in Cymraeg, whose copy is
+// the longer: Refresh stands where More would, a labelled button from 640px and an icon
+// narrower, beside the title below 768px and at the row's end from it, where 1024px
+// gives the room beside the navigation. The note under the facts and Refresh stay whole
+// on screen, at the top and once stuck, with no sideways scroll. What shows is held by
+// the page tests.
 
 const NOTE =
   "Dim ond gweinyddwyr ac arweinwyr cynnyrch penodedig sy'n gallu newid y map trywydd hwn."

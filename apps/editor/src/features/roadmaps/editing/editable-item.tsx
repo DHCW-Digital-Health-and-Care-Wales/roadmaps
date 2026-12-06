@@ -365,7 +365,8 @@ export function EditableItem({
             onDrop={drop}
           />
         ) : (
-          // Read only, as a row is: what is pending stays tagged, with no control.
+          // Read only, as a row is: what is pending stays tagged, with no control. Tested
+          // here, not only in `PendingMarks`, so a card with nothing to tag gets no actions.
           Boolean(mark ?? pending) && (
             <PendingMarks
               pending={pending}

@@ -217,8 +217,30 @@ export interface EditControlsProps {
 
 /**
  * The moved mark's label, if the item carries it, then "Changed", "New" or "Removed",
- * together; then "Undo changes" or "Undo removal" while something can be dropped, then
- * `remove`, `move` and Edit.
+ * together, where one line can't hold both, the second wrapping under the first; nothing
+ * when it has neither.
+ */
+export function PendingMarks({
+  pending,
+  mark,
+  subject,
+}: {
+  pending: Pending
+  mark?: ReactNode
+  subject: string
+}) {
+  if (!(mark ?? pending)) return null
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {mark}
+      <PendingTag pending={pending} subject={subject} />
+    </div>
+  )
+}
+
+/**
+ * `PendingMarks`; then "Undo changes" or "Undo removal" while something can be dropped,
+ * then `remove`, `move` and Edit.
  */
 export function EditControls({
   subject,
@@ -237,13 +259,7 @@ export function EditControls({
 }: EditControlsProps) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      {Boolean(mark ?? pending) && (
-        // Together: where one line can't hold both, the second wraps under the first.
-        <div className="flex flex-wrap items-center gap-2">
-          {mark}
-          <PendingTag pending={pending} subject={subject} />
-        </div>
-      )}
+      <PendingMarks pending={pending} mark={mark} subject={subject} />
       <div
         className={cn("flex flex-wrap gap-2", align === "end" && "sm:ml-auto")}
       >

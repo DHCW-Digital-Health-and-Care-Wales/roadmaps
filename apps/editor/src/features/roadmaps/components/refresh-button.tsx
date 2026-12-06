@@ -9,6 +9,7 @@ export interface RefreshButtonProps {
   /** A read is in flight: the button is busy and spins. */
   fetching: boolean
   onRefresh: () => void
+  className?: string | undefined
 }
 
 /**
@@ -16,7 +17,11 @@ export interface RefreshButtonProps {
  * it asks to reconnect first, then reads (STY-057). On a phone, below 640px, it is a
  * square icon button, still named "Refresh" (STY-058).
  */
-export function RefreshButton({ fetching, onRefresh }: RefreshButtonProps) {
+export function RefreshButton({
+  fetching,
+  onRefresh,
+  className,
+}: RefreshButtonProps) {
   const { t } = useTranslation()
   const refresh = useSessionAction(onRefresh)
   return (
@@ -25,7 +30,10 @@ export function RefreshButton({ fetching, onRefresh }: RefreshButtonProps) {
       disabled={fetching}
       focusableWhenDisabled
       // The last class beats the size's padding for an icon at the start.
-      className="max-sm:w-10 max-sm:gap-0 max-sm:px-0 max-sm:has-data-[icon=inline-start]:px-0"
+      className={cn(
+        "max-sm:w-10 max-sm:gap-0 max-sm:px-0 max-sm:has-data-[icon=inline-start]:px-0",
+        className,
+      )}
       aria-busy={fetching}
       onClick={(event) => {
         refresh(event.currentTarget)

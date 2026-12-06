@@ -36,11 +36,14 @@ export interface CompactItemRowProps {
   tag?: ReactNode
   /**
    * Move and Edit, at the row's end: in words on a desktop's line (`wide`), as icons on
-   * a phone's (D12).
+   * a phone's (D12). None for a member who may not change the roadmap (STY-139 S2).
    */
-  actions: (wide: boolean) => ReactNode
-  /** "Undo changes" and Remove, or "Undo removal", at the foot of the opened row. */
-  drop: ReactNode
+  actions?: ((wide: boolean) => ReactNode) | undefined
+  /**
+   * "Undo changes" and Remove, or "Undo removal", at the foot of the opened row; none,
+   * as `actions`.
+   */
+  drop?: ReactNode
   /**
    * Whether its text is struck through, as an item removed and not yet published is
    * (STY-049 S2): its controls are not.
@@ -82,7 +85,9 @@ export interface CompactItemRowProps {
  * stretch, so it can't be selected.
  *
  * Opened, its title and its flag show whole, then every field the item has, as a card
- * labels and cuts them (S6, S7), and `drop`. Its text is struck through when `struck`.
+ * labels and cuts them (S6, S7), and `drop`. Without `actions` and `drop`, it draws no
+ * place for them, and still opens and closes (STY-139 S2). Its text is struck through
+ * when `struck`.
  * Each row opens and closes by itself; it starts closed, as the view does when it is
  * drawn again (D11). A list item, for a list of rows.
  */
@@ -219,7 +224,11 @@ export function CompactItemRow({
             )}
           </div>
         )}
-        <div className="relative z-10 flex shrink-0 gap-2">{actions(wide)}</div>
+        {actions && (
+          <div className="relative z-10 flex shrink-0 gap-2">
+            {actions(wide)}
+          </div>
+        )}
       </div>
       <CollapsibleContent
         className={cn(
@@ -235,7 +244,7 @@ export function CompactItemRow({
             columns={wide}
           />
         </div>
-        <div className="flex">{drop}</div>
+        {drop !== undefined && <div className="flex">{drop}</div>}
       </CollapsibleContent>
     </Collapsible>
   )

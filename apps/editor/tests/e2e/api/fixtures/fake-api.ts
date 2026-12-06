@@ -485,6 +485,22 @@ export class FakeApi {
     )
   }
 
+  /**
+   * Lists the roadmap at `slug` as one the person signed in may only read, as the API
+   * answers a Viewer or a Product Lead not assigned to it (ADR-019, STY-139).
+   */
+  readOnly(slug: string, tenantSlug = "dhcw"): void {
+    const roadmaps = this.roadmaps.get(tenantSlug) ?? []
+    this.roadmaps.set(
+      tenantSlug,
+      roadmaps.map((roadmap) =>
+        roadmap.slug === slug
+          ? { ...roadmap, canEdit: false, canPublish: false }
+          : roadmap,
+      ),
+    )
+  }
+
   /** `/me`'s answer for `person`, as the API would give it now. */
   me(person: FakePerson): MeResponse {
     const now = Date.now()

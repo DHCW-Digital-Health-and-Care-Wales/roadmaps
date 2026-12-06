@@ -471,6 +471,9 @@ function toEntry(
       colour: family?.colour ?? ownColour,
       vision: text("Vision"),
       serviceDescription: text("Service description"),
+      // A spreadsheet has no roles: whoever it is shared with edits and publishes.
+      canEdit: true,
+      canPublish: true,
     },
   }
 }

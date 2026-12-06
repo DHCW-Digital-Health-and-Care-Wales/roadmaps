@@ -162,8 +162,9 @@ enables (the local mock provider's, under `pnpm api:dev`): start the API first
 (`pnpm api:dev`, [its README](../api/README.md)), which the dev server proxies at `/api`,
 and open the editor on `localhost`, not `127.0.0.1`. It lists the
 tenant's roadmaps, families, categories and organisations and a roadmap's items from the
-API, adds a roadmap, and adds and changes a family for an Admin; every other change says
-it isn't available yet until the API serves it.
+API, adds a roadmap, and adds and changes a family for an Admin; a roadmap's page offers
+its controls to change or publish it only to a member the API says may (STY-139); every other
+change says it isn't available yet until the API serves it.
 
 `pnpm editor:build && pnpm editor:preview` serves the production build at
 <http://localhost:4173>. Both

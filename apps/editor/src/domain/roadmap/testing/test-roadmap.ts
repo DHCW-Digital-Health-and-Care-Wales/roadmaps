@@ -2,7 +2,8 @@ import type { Roadmap } from "../roadmap"
 
 /**
  * A roadmap for tests (test code only): published, with an English title, its items
- * kept under its id, and nothing else unless `overrides` adds it.
+ * kept under its id, editable and publishable, and nothing else unless `overrides`
+ * adds it.
  */
 export function createTestRoadmap(
   id: string,
@@ -27,6 +28,8 @@ export function createTestRoadmap(
     vision: null,
     serviceDescription: null,
     copied: { family: null, colour: null, category: "" },
+    canEdit: true,
+    canPublish: true,
     ...overrides,
   }
   // In step unless `overrides` says otherwise: the row copies what is shown.

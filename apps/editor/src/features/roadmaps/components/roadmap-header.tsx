@@ -1,4 +1,5 @@
 import type { ReactNode, RefObject } from "react"
+import { useTranslation } from "react-i18next"
 
 import { NavigationMenuButton } from "@/components/layout/navigation-drawer"
 import { LEFT_OUT } from "@/components/layout/left-out"
@@ -24,10 +25,11 @@ import { ContentText } from "./content-text"
 import { ItemsViewSwitch } from "./items-view-switch"
 import { ListMismatchBadges } from "./list-mismatch-badges"
 import { NotPublishedNotice } from "./not-published-notice"
+import { RefreshButton } from "./refresh-button"
 import { RoadmapMoreMenu } from "./roadmap-more-menu"
 
 export interface RoadmapHeaderProps {
-  /** The roadmap as read. */
+  /** The roadmap as read, with what the member may do with it (STY-139). */
   roadmap: Roadmap
   /** The title as shown, pending edits applied. */
   title: LocalisedText
@@ -72,6 +74,7 @@ const LAYOUT_CLASSES = {
     addItem: "",
     more: "",
     jumpTo: "flex-1",
+    jumpToAlone: "flex-1",
     links: "border-b-0 md:col-span-2",
   },
   tablet: {
@@ -82,6 +85,7 @@ const LAYOUT_CLASSES = {
     addItem: "",
     more: "",
     jumpTo: "flex-1",
+    jumpToAlone: "flex-1",
     links: "col-span-2 mt-3",
   },
   narrow: {
@@ -92,6 +96,8 @@ const LAYOUT_CLASSES = {
     addItem: "row-start-3 mt-4",
     more: "col-start-3 row-start-1",
     jumpTo: "col-span-2 col-start-2 row-start-3 mt-4",
+    // With no "Add an item" before it, from the row's start (STY-139 S2).
+    jumpToAlone: "col-span-3 row-start-3 mt-4",
     links: "",
   },
 } as const
@@ -128,6 +134,12 @@ const LAYOUT_CLASSES = {
  * The controls come before the details in the page's order from a tablet's width, as
  * they are drawn, and after them narrower, where only More is drawn out of that order
  * (STY-065 D8).
+ *
+ * A member who may not change the roadmap (`roadmap.canEdit`) has no "Add an item" and
+ * no "Edit product details", and a quiet line under the facts says who can change it;
+ * one who may not publish it (`roadmap.canPublish`) has no "Publish roadmap" or
+ * "Unpublish roadmap", and the Not published notice has no action. With neither, More
+ * would hold Refresh alone, so Refresh stands in its place (STY-139 S2, S3, D3).
  */
 export function RoadmapHeader({
   roadmap,
@@ -146,9 +158,11 @@ export function RoadmapHeader({
   itemsView,
   onChooseView,
 }: RoadmapHeaderProps) {
+  const { t } = useTranslation()
   const phone = !useMediaQuery(WIDER_THAN_A_PHONE)
   const tablet = useMediaQuery(TABLET_WIDTH)
   const notPublished = !roadmap.published
+  const { canEdit, canPublish } = roadmap
   return (
     <StickyHeader>
       {(stuck) => {
@@ -167,28 +181,42 @@ export function RoadmapHeader({
         const controls = (
           <div key="controls" className={layoutClasses.controls}>
             {tablet && viewSwitch}
-            <AddItemButton
-              ref={addItemButton}
-              compact={stuck && phone}
-              disabled={!canAddItem}
-              onAdd={onAddItem}
-              className={layoutClasses.addItem}
-            />
-            <RoadmapMoreMenu
-              fetching={fetching}
-              onRefresh={onRefresh}
-              onEdit={onEditRoadmap}
-              compact={stuck ? phone : !tablet}
-              className={layoutClasses.more}
-              // In the Not published notice at the top, in More once stuck (D7).
-              publishedState={notPublished && !stuck ? null : publishedState}
-            />
+            {canEdit && (
+              <AddItemButton
+                ref={addItemButton}
+                compact={stuck && phone}
+                disabled={!canAddItem}
+                onAdd={onAddItem}
+                className={layoutClasses.addItem}
+              />
+            )}
+            {canEdit || canPublish ? (
+              <RoadmapMoreMenu
+                fetching={fetching}
+                onRefresh={onRefresh}
+                onEdit={canEdit ? onEditRoadmap : undefined}
+                compact={stuck ? phone : !tablet}
+                className={layoutClasses.more}
+                // In the Not published notice at the top, in More once stuck (D7).
+                publishedState={
+                  !canPublish || (notPublished && !stuck)
+                    ? null
+                    : publishedState
+                }
+              />
+            ) : (
+              <RefreshButton
+                fetching={fetching}
+                onRefresh={onRefresh}
+                className={layoutClasses.more}
+              />
+            )}
             {!tablet && (
               // "Jump to" fills the room up to "Compact view", at the row's end.
               <div
                 className={cn(
                   "flex min-w-0 justify-end gap-3",
-                  layoutClasses.jumpTo,
+                  canEdit ? layoutClasses.jumpTo : layoutClasses.jumpToAlone,
                 )}
               >
                 {navigation && <JumpToMenu navigation={navigation} />}
@@ -206,9 +234,16 @@ export function RoadmapHeader({
             {...(stuck ? LEFT_OUT : {})}
           >
             {details}
+            {!canEdit && (
+              <p className="text-body-xs text-muted-foreground">
+                {t("roadmaps.readOnly")}
+              </p>
+            )}
             {notPublished && (
               <NotPublishedNotice
-                action={<PublishRoadmapButton state={publishedState} />}
+                action={
+                  canPublish && <PublishRoadmapButton state={publishedState} />
+                }
               />
             )}
           </div>

@@ -323,7 +323,8 @@ function RoadmapView({
           }
         />
         <RoadmapDialog {...roadmapEdit.dialog} />
-        <MatchListsAction roadmap={roadmap} />
+        {/* A write, so only for a member who may change the roadmap (STY-139). */}
+        {roadmap.canEdit && <MatchListsAction roadmap={roadmap} />}
         {addedNotice.shown && (
           <AddedRoadmapNotice
             title={shown.title}
@@ -337,6 +338,7 @@ function RoadmapView({
         pageItems={pageItems}
         groups={groups}
         view={itemsView}
+        canEdit={roadmap.canEdit}
         itemDialog={itemDialog}
         movedMark={movedMark}
         action={publishAction(roadmap)}
@@ -352,6 +354,7 @@ interface RoadmapItemsAreaProps extends Pick<
   | "pageItems"
   | "groups"
   | "view"
+  | "canEdit"
   | "itemDialog"
   | "movedMark"
   | "action"

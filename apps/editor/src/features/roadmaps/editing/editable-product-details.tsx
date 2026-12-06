@@ -26,7 +26,8 @@ export interface EditableProductDetailsProps {
  * changes", while a change is pending, and an Edit that opens the roadmap dialog on
  * them (STY-043, STY-065 S3): the roadmap's title, status, product lead, vision and
  * service description (STY-025 S5), its family and category (STY-028), and when it was
- * last updated (STY-036). The details stay as they are behind the dialog.
+ * last updated (STY-036). The details stay as they are behind the dialog. To a member
+ * who may not change the roadmap they end in nothing, still there to read (STY-139 S2).
  */
 export function EditableProductDetails({
   roadmap,
@@ -44,21 +45,23 @@ export function EditableProductDetails({
       roadmap={shown}
       changed={changed}
       actions={
-        <EditControls
-          subject={t("roadmaps.productDetails.title")}
-          size="default"
-          align="start"
-          pending={changed ? "changed" : undefined}
-          editButton={editButtonRef}
-          onEdit={() => {
-            onEdit(editButtonRef.current)
-          }}
-          onDrop={() => {
-            store.update(roadmap.id, undoRoadmap)
-            // "Undo changes" goes with the changes.
-            editButtonRef.current?.focus()
-          }}
-        />
+        roadmap.canEdit && (
+          <EditControls
+            subject={t("roadmaps.productDetails.title")}
+            size="default"
+            align="start"
+            pending={changed ? "changed" : undefined}
+            editButton={editButtonRef}
+            onEdit={() => {
+              onEdit(editButtonRef.current)
+            }}
+            onDrop={() => {
+              store.update(roadmap.id, undoRoadmap)
+              // "Undo changes" goes with the changes.
+              editButtonRef.current?.focus()
+            }}
+          />
+        )
       }
     />
   )

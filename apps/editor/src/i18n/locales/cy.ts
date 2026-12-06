@@ -455,6 +455,8 @@ export const cy = {
     notPublished: "Heb ei gyhoeddi",
     notPublishedNote:
       "Dydy'r wefan gyhoeddus ddim yn dangos y map trywydd hwn.",
+    readOnly:
+      "Dim ond gweinyddwyr ac arweinwyr cynnyrch penodedig sy'n gallu newid y map trywydd hwn.",
     empty: {
       title: "Dim mapiau trywydd eto",
       description:
@@ -529,6 +531,8 @@ export const cy = {
         title: "Dim eitemau eto",
         description:
           "Ychwanegwch yr hyn mae'r cynnyrch yn ei wneud nawr, nesaf ac yn hwyrach.",
+        readOnly:
+          "Bydd yr hyn mae'r cynnyrch yn ei wneud nawr, nesaf ac yn hwyrach yn ymddangos yma.",
       },
       noneInPlacement: "Dim eitemau",
       quickAdd: {

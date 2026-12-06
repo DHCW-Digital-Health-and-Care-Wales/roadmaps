@@ -19,8 +19,14 @@ export interface SeededPerson {
   readonly displayName: string
 }
 
-/** The seeded Product Lead in DHCW. */
+/**
+ * The seeded Product Lead in DHCW, assigned to Choose Pharmacy and the NHS Wales App
+ * alone (`apps/api/tools/seed/roadmaps.py`).
+ */
 export const LOWRI: SeededPerson = { displayName: "Lowri Williams" }
+
+/** The seeded Admin in DHCW, who edits and publishes every roadmap there. */
+export const RHIANNON: SeededPerson = { displayName: "Rhiannon Davies" }
 
 /** The seeded Product Lead in Cwm Aur, whose roadmaps no other spec reads. */
 export const CARYS: SeededPerson = { displayName: "Carys Lewis" }

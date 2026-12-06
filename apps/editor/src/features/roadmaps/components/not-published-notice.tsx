@@ -3,14 +3,14 @@ import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 export interface NotPublishedNoticeProps {
-  /** "Publish roadmap", at the notice's end. */
-  action: ReactNode
+  /** "Publish roadmap", at the notice's end, for a member who may publish it. */
+  action?: ReactNode
 }
 
 /**
  * Says a roadmap is not on the public site, on its page, with the action that puts it
- * there: one strip under the facts, the only thing in the header that asks for
- * attention, gone once the roadmap is published.
+ * there for a member who may (STY-139 S2): one strip under the facts, the only thing in
+ * the header that asks for attention, gone once the roadmap is published.
  */
 export function NotPublishedNotice({ action }: NotPublishedNoticeProps) {
   const { t } = useTranslation()

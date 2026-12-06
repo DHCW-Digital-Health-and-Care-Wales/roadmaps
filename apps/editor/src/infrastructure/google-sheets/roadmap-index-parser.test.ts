@@ -105,6 +105,8 @@ describe("parseRoadmapIndex", () => {
           en: "What Product A does and who it helps. Also used as the summary on the landing page card.",
           cy: "",
         },
+        canEdit: true,
+        canPublish: true,
       })
     })
 
@@ -140,6 +142,8 @@ describe("parseRoadmapIndex", () => {
           en: "What Product B does and who it helps. This roadmap has no vision, so a general intro sentence shows instead.",
           cy: "Beth mae Cynnyrch B yn ei wneud a phwy mae’n ei helpu. Nid oes gan y trywydd hwn weledigaeth, felly mae brawddeg gyflwyno gyffredinol yn ymddangos yn lle hynny.",
         },
+        canEdit: true,
+        canPublish: true,
       })
     })
 
@@ -169,6 +173,8 @@ describe("parseRoadmapIndex", () => {
           en: "Not published because Enabled is not exactly Yes.",
           cy: "",
         },
+        canEdit: true,
+        canPublish: true,
       })
     })
   })

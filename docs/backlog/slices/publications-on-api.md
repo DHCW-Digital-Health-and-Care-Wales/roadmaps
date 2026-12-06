@@ -19,12 +19,15 @@
 
 - `snapshots` (`STY-127`, Done) and `roadmap_items` + v2 snapshots omitting interim
   `published` (`STY-135`, Done)
+- `Roadmap.canPublish` and the roadmap page's publish controls shown only with it
+  ([STY-139](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md),
+  Done)
 
 ## Path
 
-Once the remaining prerequisite from the items slice lands (`STY-139`'s `canPublish`
-detail-page gating for `STY-142`; `STY-137`'s shared roadmap edit-right service check for
-`STY-141` is done), this slice delivers: land the soft-ended `publications` schema (with
+With the items slice's prerequisites done (`STY-139`'s `canPublish` detail-page gating for
+`STY-142` and `STY-137`'s shared roadmap edit-right service check for `STY-141`), this
+slice delivers: land the soft-ended `publications` schema (with
 native snapshot-ownership composite FK and zero `DELETE` for `roadmaps_app`),
 kind-separated `'publish'`/`'unpublish'` change-set routines and sign-off invariants,
 person-attributed seeded publications, and read switch while freezing `roadmaps.published`

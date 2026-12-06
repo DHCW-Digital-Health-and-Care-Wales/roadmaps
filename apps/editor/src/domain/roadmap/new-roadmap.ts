@@ -162,6 +162,9 @@ export function planNewRoadmap(
       colour: family?.colour ?? null,
       vision: null,
       serviceDescription: null,
+      // A data source with no roles, such as a spreadsheet, lets everyone (STY-139 S1).
+      canEdit: true,
+      canPublish: true,
     },
   }
 }

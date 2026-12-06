@@ -68,7 +68,8 @@ function toOptionalText(
 /**
  * A listed roadmap as the domain's (S2): known by its slug, with its UUID only to find it
  * again. Its family and category are the tenant's lists' own, so it is always in step
- * with them, and its copied cells (ADR-013) are what it shows.
+ * with them, and its copied cells (ADR-013) are what it shows. What the caller may do
+ * with it is the API's answer (ADR-019, STY-139 S1).
  */
 function toRoadmap(roadmap: RoadmapResponse): Roadmap {
   const family = roadmap.family && toLocalisedText(roadmap.family.name)
@@ -96,6 +97,8 @@ function toRoadmap(roadmap: RoadmapResponse): Roadmap {
     lastUpdated: roadmap.lastUpdated,
     vision: toOptionalText(roadmap.vision),
     serviceDescription: toOptionalText(roadmap.serviceDescription),
+    canEdit: roadmap.canEdit,
+    canPublish: roadmap.canPublish,
   }
 }
 

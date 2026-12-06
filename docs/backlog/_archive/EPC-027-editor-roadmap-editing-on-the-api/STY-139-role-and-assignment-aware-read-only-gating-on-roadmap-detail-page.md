@@ -1,13 +1,14 @@
 # STY-139: Role- and assignment-aware read-only gating on the roadmap detail page
 
-- **Status**: Proposed — grilled with owner (2026-12-05, rounds 1–2, with Opus); ready
-  (`STY-138` done)
+- **Status**: Done — `Roadmap` carries required `canEdit`/`canPublish`, and the roadmap's
+  page shows a Viewer or an unassigned Product Lead a clean read-only page
 - **Type**: Feature + Copy
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-138](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md) (hard)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
+- **Depends on**: [STY-138](STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-019 §What members and assigned leads may do
 - **Suggested model**: Sonnet — adds required `canEdit`/`canPublish` booleans on `Roadmap`, wires clean read-only states on `RoadmapDetailPage` with no interim flags, and adds multi-role E2E
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/461
 
 ## Summary
 
@@ -91,6 +92,74 @@ Domain `Roadmap` type (`canEdit: boolean`, `canPublish: boolean`), Sheets/API/in
 
 ## Out of scope
 
-- Wiring `setRoadmapPublished` (`POST /publish`, `POST /unpublish`) in the editor ([STY-142](STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md)).
-- Wiring `publishRoadmapChanges` and editing/conflict review ([STY-149](STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md), [STY-150](STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)).
+- Wiring `setRoadmapPublished` (`POST /publish`, `POST /unpublish`) in the editor ([STY-142](../../EPC-027-editor-roadmap-editing-on-the-api/STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md)).
+- Wiring `publishRoadmapChanges` and editing/conflict review ([STY-149](../../EPC-027-editor-roadmap-editing-on-the-api/STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md), [STY-150](../../EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)).
 - Mid-session role-drop handling for open edit forms (covered naturally once editing writes go live in `STY-149`).
+
+## Delivery
+
+### Departures
+
+- **The capability cases at the page seam** (agent, S4): each control's rule reads the
+  roadmap the page holds, so every capability case is one test in
+  `roadmap-detail-page-read-only.test.tsx`, the lowest seam that holds them all (root
+  `AGENTS.md`), rather than one file per component as _Tests_ lists.
+- **"Make it match" is gated too** (agent, S2): it writes, so it shows only with
+  `canEdit`, and its hint "Choose its family under Product details." goes with it. No
+  roadmap the API lists is out of step (`STY-138`) and every Sheets roadmap has
+  `canEdit`, so neither mode changes today.
+- **A data source with no roles** (agent, S1): `planNewRoadmap` (the domain's plan of an
+  added roadmap, used by the Sheets adapter and the in-memory double) and the Sheets
+  roadmap index parser set both `true`; `createTestRoadmap` defaults both to `true`,
+  overridable. The parser test's three literal roadmaps gained the two fields.
+- **The read-only empty roadmap keeps its title** (agent, S2, `copywriter`): "No items
+  yet" stays and the description becomes "What the product is doing now, next and later
+  will show here.", since the record's example said the title again.
+- **The permission note says "change"** (agent, S3, `copywriter`): "Only admins and
+  assigned product leads can change this roadmap.", as `STY-133`'s note on the Families
+  page says "add or change".
+- **The API suite scans and measures; the journeys run full-stack** (agent, S4): as
+  `STY-138`, axe scans the read-only page and an empty, not published, read-only page in
+  both themes from `FakeApi` (`tests/e2e/api/accessibility.spec.ts`), and
+  `tests/e2e/api/read-only-roadmap.spec.ts` holds the Welsh widths: 375 px, then 639 and
+  640, 767 and 768, 1023 and 1024 px, at the top and once stuck. `FakeApi.readOnly(slug)`
+  lists a roadmap as a Viewer gets it. The roles' journeys are
+  `tests/e2e/full-stack/roadmap-rights.spec.ts`.
+- **`RefreshButton` takes a `className`** (agent, S2): it stands in More's cell of the
+  header's grid narrower than a tablet.
+- **Jump to starts the narrow row without Add** (agent, S2, from review): narrower than
+  a tablet, with no "Add an item" before it, Jump to spans the header's third row from
+  its start, rather than sit a gap in from the title.
+- **Changes pending before a role is lost** (agent, S2): a member whose `canEdit` a
+  Refresh reads as gone keeps each card's and row's tags and a placement's "Order
+  changed", with no Edit, Move, Remove, Undo changes or Undo order. The pending bar's
+  publish and discard still follow the pending changes, not `canEdit`: the API's
+  refusal of the write is the control there (`STY-149`), and gating the bar for a role
+  dropped mid-session is out of scope.
+
+### Contract for dependents
+
+- `Roadmap.canEdit` and `Roadmap.canPublish` are required: the API adapter maps them from
+  `RoadmapResponse`, and a data source with no roles sets both `true`.
+- The roadmap's page reads them from the roadmap as read. With `canEdit` it offers "Add
+  an item", "Edit product details", quick add, each item's Edit, Move, Remove and Undo
+  changes, each placement's Undo order, and "Make it match"; with `canPublish`, "Publish
+  roadmap" and "Unpublish roadmap" (the notice's and More's). `STY-142` and `STY-149`
+  wire those controls' writes behind these gates. The pending bar is behind neither: it
+  follows pending changes, which a member may hold after losing `canEdit`, so `STY-149`
+  handles the API's refusal of its write.
+- `RoadmapMoreMenu`'s `onEdit`, `NotPublishedNotice`'s `action` and `CompactItemRow`'s
+  `actions` and `drop` are optional; `EditableItem`, `RoadmapItems` and
+  `PlacementHeading` take `canEdit`, and `PendingMarks` (`edit-controls.tsx`) shows an
+  item's tags with no control.
+- `FakeApi.readOnly(slug, tenantSlug = "dhcw")` lists that roadmap with both `false`;
+  the full-stack fixture names DHCW's seeded Admin, `RHIANNON`.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `api-roadmap-repository.test.ts` (each roadmap's rights as the API answers them, three combinations, and the whole mapping), `new-roadmap.test.ts`, the repository contract's lists for the Sheets adapter and the in-memory double: red before the code                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| S2, S3   | `roadmap-detail-page-read-only.test.tsx` (15 tests): the header's controls for each capability combination, Refresh in place of More and reading again, items with no control and _No items_ under each empty placement, Jump to keeping all six and jumping to an empty one, product details with no Edit, a compact row opening and closing with no control, the empty not published roadmap, the notice with and without Publish roadmap, changes pending before the rights were lost (tags kept, no Undo order), "Make it match", and the Welsh copy. Written after the code; each new condition shown red by breaking it alone, but the compact row's two omitted wrappers, a gap jsdom can't see (the screenshots show it) |
+| S4       | `tests/e2e/full-stack/roadmap-rights.spec.ts` (4 tests: Viewer on three roadmaps, unassigned Product Lead, Admin, assigned Product Lead); `tests/e2e/api/accessibility.spec.ts` (2 new scans, both themes); `tests/e2e/api/read-only-roadmap.spec.ts` (7 widths in Welsh); Sheets-mode `pnpm editor:test:e2e` green; screenshots in the PR                                                                                                                                                                                                                                                                                                                                                                                       |
+| Gate     | full gate on the branch before review, and again at the reviewed head after the review fixes: `pnpm repo:test` 379; `pnpm editor:test` 183 files, 3810 tests (3811 after); `pnpm editor:build`; `pnpm editor:test:e2e` 455 passed; `pnpm editor:test:e2e:api` 35 passed; `pnpm editor:test:e2e:full-stack` 14 passed, 1 skipped (as before); `pnpm knip`, `api-types` checks (9 tests), skill scripts (75), `pnpm test:docs` (159)                                                                                                                                                                                                                                                                                               |

@@ -54,6 +54,11 @@ export interface RoadmapItemsProps {
   groups: RoadmapItemGroups<PageItem>
   /** Whether the items show as cards or as rows (STY-067). */
   view: ItemsView
+  /**
+   * Whether the member may change the roadmap (`Roadmap.canEdit`): without it nothing
+   * here adds, moves, edits or removes an item (STY-139 S2).
+   */
+  canEdit: boolean
   /** The page's one item dialog (`useItemDialog`). */
   itemDialog: PageItemDialog
   /** The page's moved mark (`useMovedMark`, STY-071). */
@@ -86,6 +91,11 @@ export interface RoadmapItemsProps {
  * A move from the Move menu travels there first, across lists too, and "Undo order"
  * has the items travel back, each item paired with itself by its view transition name
  * (STY-072, STY-073).
+ *
+ * To a member who may not change the roadmap (`canEdit`) the items are only read: no
+ * quick add, no item controls and no dialogs; a placement with no items says so under
+ * its heading, which stays for the placement navigation, and a roadmap with none says
+ * what will show, with no "Add an item" (STY-139 S2, D3).
  */
 export function RoadmapItems({
   roadmapId,
@@ -94,6 +104,7 @@ export function RoadmapItems({
   pageItems,
   groups,
   view,
+  canEdit,
   itemDialog,
   movedMark,
   action,
@@ -169,6 +180,7 @@ export function RoadmapItems({
       items={items}
       organisations={organisations}
       view={view}
+      canEdit={canEdit}
       placed={placed}
       ordered={ordered}
       labelledBy={labelledBy}
@@ -192,14 +204,20 @@ export function RoadmapItems({
         <StatusPanel
           compact
           title={t("roadmaps.items.empty.title")}
-          description={t("roadmaps.items.empty.description")}
+          description={t(
+            canEdit
+              ? "roadmaps.items.empty.description"
+              : "roadmaps.items.empty.readOnly",
+          )}
           action={
-            <AddItemButton
-              ref={panelAddButtonRef}
-              onAdd={() => {
-                itemDialog.add(panelAddButtonRef)
-              }}
-            />
+            canEdit && (
+              <AddItemButton
+                ref={panelAddButtonRef}
+                onAdd={() => {
+                  itemDialog.add(panelAddButtonRef)
+                }}
+              />
+            )
           }
         />
       ) : (
@@ -234,22 +252,31 @@ export function RoadmapItems({
                   roadmapId={roadmapId}
                   placement={placement}
                   id={id}
+                  canEdit={canEdit}
                   onAnnounce={cardHandlers.announce}
                   onUndone={movedMark.orderUndone}
                 />
-                {list(
-                  placed,
-                  id,
-                  true,
-                  <QuickAdd
-                    roadmapId={roadmapId}
-                    items={items}
-                    placement={placement}
-                    view={view}
-                    first={placed.length === 0}
-                    onAnnounce={cardHandlers.announce}
-                    onExpand={itemDialog.add}
-                  />,
+                {!canEdit && placed.length === 0 ? (
+                  <p className="text-muted-foreground">
+                    {t("roadmaps.items.noneInPlacement")}
+                  </p>
+                ) : (
+                  list(
+                    placed,
+                    id,
+                    true,
+                    canEdit && (
+                      <QuickAdd
+                        roadmapId={roadmapId}
+                        items={items}
+                        placement={placement}
+                        view={view}
+                        first={placed.length === 0}
+                        onAnnounce={cardHandlers.announce}
+                        onExpand={itemDialog.add}
+                      />
+                    ),
+                  )
                 )}
               </div>
             )
@@ -293,6 +320,7 @@ interface ItemListProps {
   items: readonly RoadmapItem[]
   organisations: readonly Organisation[]
   view: ItemsView
+  canEdit: boolean
   /** The items listed, each with its position among the page's items. */
   placed: readonly Positioned<PageItem>[]
   /** Whether they are a placement's, in its order: the unplaced items are in none. */
@@ -324,6 +352,7 @@ function ItemList({
   items,
   organisations,
   view,
+  canEdit,
   placed,
   ordered,
   labelledBy,
@@ -352,6 +381,7 @@ function ItemList({
           pageItem={pageItem}
           organisations={organisations}
           view={view}
+          canEdit={canEdit}
           position={position}
           order={orderOf(ordered, stopAt.get(position), stops.length)}
           onAnnounce={cardHandlers.announce}

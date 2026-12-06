@@ -55,7 +55,15 @@ class CommitGuardTest(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls.tmp.cleanup()
 
-    def guard(self, state: object, commit: str, failing_read: bool = False) -> subprocess.CompletedProcess[str]:
+    def guard(
+        self,
+        state: object,
+        commit: str,
+        failing_read: bool = False,
+        *,
+        failing_rm: bool = False,
+        git_log: Path | None = None,
+    ) -> subprocess.CompletedProcess[str]:
         """Runs the guard with the bucket holding `state` (a state file's text, or NO_STATE)."""
         with tempfile.TemporaryDirectory() as stubs:
             bin_dir = Path(stubs)
@@ -70,10 +78,26 @@ class CommitGuardTest(unittest.TestCase):
                 + f'case "$*" in *"?prefix=dev%2Fdefault.tfstate"*) cat {bin_dir}/listing ;; '
                 + f'*"/o/dev%2Fdefault.tfstate?alt=media"*) cat {bin_dir}/state ;; *) exit 1 ;; esac\n'
             )
-            for stub in ("gcloud", "wget"):
+            stub_names = ["gcloud", "wget"]
+            if failing_rm:
+                (bin_dir / "rm").write_text(
+                    "#!/bin/sh\n"
+                    "echo \"rm: can't remove '/tmp/tmp.EggoMk/.git/objects': Directory not empty\" >&2\n"
+                    "exit 1\n"
+                )
+                stub_names.append("rm")
+            if git_log is not None:
+                real_git = subprocess.run(["which", "git"], check=True, capture_output=True, text=True).stdout.strip()
+                (bin_dir / "git").write_text(
+                    "#!/bin/sh\n"
+                    f'printf "%s\\n" "$*" >> "{git_log}"\n'
+                    f'exec "{real_git}" "$@"\n'
+                )
+                stub_names.append("git")
+            for stub in stub_names:
                 (bin_dir / stub).chmod(0o755)
             query = json.dumps({"repository": self.repo, "state_bucket": "b", "state_object": OBJECT, "commit": commit})
-            env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+            env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "TMPDIR": stubs}
             return subprocess.run(["sh", str(GUARD)], input=query, capture_output=True, text=True, env=env, check=False)
 
     def verdict(self, state: object, commit: str) -> dict[str, str]:
@@ -108,6 +132,28 @@ class CommitGuardTest(unittest.TestCase):
     def test_a_failed_read_of_the_state_bucket_fails_the_plan(self) -> None:
         result = self.guard(state_with(self.first), self.second, failing_read=True)
         self.assertNotEqual(result.returncode, 0)
+
+    def test_a_cleanup_failure_neither_fails_a_verdict_nor_masks_an_error(self) -> None:
+        with self.subTest(case="verdict survives temp-dir rm failure"):
+            result = self.guard(state_with(self.first), self.second, failing_rm=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)["ok"], "true")
+            self.assertNotIn("Directory not empty", result.stderr)
+
+        with self.subTest(case="state read failure still exits non-zero when rm fails"):
+            result = self.guard(state_with(self.first), self.second, failing_read=True, failing_rm=True)
+            self.assertNotEqual(result.returncode, 0)
+
+    def test_disables_background_git_gc_and_maintenance_before_fetch(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            log = Path(td) / "git.log"
+            result = self.guard(state_with(self.first), self.second, git_log=log)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            calls = log.read_text().splitlines()
+            fetch_index = next(i for i, line in enumerate(calls) if " fetch " in f" {line} ")
+            before_or_on_fetch = "\n".join(calls[: fetch_index + 1])
+            self.assertIn("gc.auto", before_or_on_fetch)
+            self.assertIn("maintenance.auto", before_or_on_fetch)
 
 
 if __name__ == "__main__":

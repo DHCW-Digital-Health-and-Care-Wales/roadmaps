@@ -56,8 +56,16 @@ esac
 [ -z "$previous" ] || is_sha "$previous" || verdict false "the commit last applied is not a full SHA"
 
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+cleanup() {
+  status=$?
+  rm -rf -- "$work" 2> /dev/null || true
+  exit "$status"
+}
+trap cleanup EXIT
 git init -q "$work"
+# Disable background maintenance/auto-gc so no detached git process races with cleanup.
+git -C "$work" config gc.auto 0
+git -C "$work" config maintenance.auto false
 git -C "$work" fetch -q --filter=blob:none --no-tags "$repository" "+refs/heads/main:refs/remotes/origin/main"
 
 git -C "$work" merge-base --is-ancestor "$commit" origin/main 2> /dev/null \

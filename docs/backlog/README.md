@@ -208,6 +208,7 @@ Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status toke
 | [DEF-051](_archive/defects/DEF-051-deploy-dev-fails-with-a-traceback-not-a-reason-when-a-read-fails-early.md)       | `deploy-dev` fails with a traceback, not a reason, when a read fails early (EPC-023)                    | Done           |
 | [DEF-052](defects/DEF-052-the-tcp-user-timeout-test-fails-now-and-then-on-rollback-after-disconnect.md)             | The `tcp_user_timeout` test fails now and then on rollback during cleanup                               | Needs triage   |
 | [DEF-053](defects/DEF-053-a-publication-can-start-before-the-one-it-supersedes.md)                                  | A publication can start before the one it supersedes (EPC-026)                                          | Needs triage   |
+| [DEF-054](_archive/defects/DEF-054-infra-apply-fails-on-commit-guard-cleanup-and-probes-bucket-layout.md)           | `infra-apply` fails on `commit-guard` temp-dir cleanup and probes bucket layout (EPC-023)               | Done           |
 
 A defect found during delivery is recorded in `defects/` with
 Status `Needs triage` and listed here until the owner triages it.

@@ -1,11 +1,14 @@
-"""Service for `GET` and `POST /api/v1/tenants/{tenantSlug}/roadmaps` (STY-116 S4, STY-128).
+"""Service for `GET` and `POST …/roadmaps` and `GET …/roadmaps/{roadmapId}/items`.
 
 Lists the tenant's active roadmaps in one read-only transaction, shaped as the wire has
 them: bilingual text as one `{ en, cy }` value, absent when its English is (ADR-017
-_STY-116 amendments_). Creates one in one transaction that writes its `'create'` change
-set and, for a creator holding `roadmaps:edit`, their assignment in an `'access'` one.
+_STY-116 amendments_), each with what the caller may do to it (STY-137 S1). Creates one
+in one transaction that writes its `'create'` change set and, for a creator holding
+`roadmaps:edit`, their assignment in an `'access'` one (STY-128). Reads a roadmap's
+items and their links from one snapshot (STY-137 S2).
 """
 
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 from typing import Annotated, Final
@@ -17,14 +20,16 @@ from sqlalchemy.orm import Session
 from roadmaps_api.authz import Permission, TenantContext
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.localised_text import LocalisedText
-from roadmaps_api.models import Roadmap
+from roadmaps_api.models import Roadmap, RoadmapItem
 from roadmaps_api.repositories.change_set import (
     AccessChangeSetRepository,
     RoadmapChangeSetRepository,
 )
 from roadmaps_api.repositories.lists import TenantListsRepository
 from roadmaps_api.repositories.roadmap_assignments import RoadmapAssignmentRepository
+from roadmaps_api.repositories.roadmap_items import RoadmapItemsRepository
 from roadmaps_api.repositories.roadmaps import RoadmapsRepository
+from roadmaps_api.services.edit_rights import can_edit_roadmap, edit_rights
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.lists import (
     RoadmapCategory,
@@ -51,6 +56,37 @@ class RoadmapSummary:
     vision: LocalisedText | None
     service_description: LocalisedText | None
     revision: int
+    # Hints for the editor's controls; each write route checks for itself (ADR-019).
+    can_edit: bool
+    can_publish: bool
+
+
+@dataclass(frozen=True)
+class RoadmapTag:
+    id: UUID
+    name: LocalisedText
+
+
+@dataclass(frozen=True)
+class RoadmapItemEntry:
+    id: UUID
+    placement: str
+    position: int
+    title: LocalisedText
+    description: LocalisedText | None
+    expected_outcome: LocalisedText | None
+    phase: LocalisedText | None
+    details: LocalisedText | None
+    tags: tuple[RoadmapTag, ...]
+    organisation_ids: tuple[UUID, ...]
+
+
+@dataclass(frozen=True)
+class RoadmapItems:
+    """A roadmap's items at one revision of it."""
+
+    revision: int
+    items: tuple[RoadmapItemEntry, ...]
 
 
 @dataclass(frozen=True)
@@ -87,7 +123,13 @@ def _optional_text(en: str | None, cy: str | None) -> LocalisedText | None:
     return None if en is None else LocalisedText(en=en, cy=cy)
 
 
-def _summary(roadmap: Roadmap) -> RoadmapSummary:
+def _summary(roadmap: Roadmap, tenant: TenantContext, *, editable: bool) -> RoadmapSummary:
+    """The roadmap, with what the caller may do to it given their right to edit it.
+
+    A retired roadmap is neither edited nor published until it is reinstated (ADR-015,
+    STY-137 D4).
+    """
+    can_edit = editable and roadmap.retired_at is None
     return RoadmapSummary(
         id=roadmap.id,
         slug=roadmap.slug,
@@ -104,6 +146,37 @@ def _summary(roadmap: Roadmap) -> RoadmapSummary:
             roadmap.service_description_en, roadmap.service_description_cy
         ),
         revision=roadmap.revision,
+        can_edit=can_edit,
+        can_publish=can_edit and Permission.ROADMAPS_PUBLISH in tenant.permissions,
+    )
+
+
+def _item_entry(
+    item: RoadmapItem, tags: list[RoadmapTag], organisation_ids: list[UUID]
+) -> RoadmapItemEntry:
+    return RoadmapItemEntry(
+        id=item.id,
+        placement=item.placement,
+        position=item.position,
+        title=LocalisedText(en=item.title_en, cy=item.title_cy),
+        description=_optional_text(item.description_en, item.description_cy),
+        expected_outcome=_optional_text(item.expected_outcome_en, item.expected_outcome_cy),
+        phase=_optional_text(item.phase_en, item.phase_cy),
+        details=_optional_text(item.details_en, item.details_cy),
+        tags=tuple(tags),
+        organisation_ids=tuple(organisation_ids),
+    )
+
+
+def _begin_one_snapshot(session: Session) -> None:
+    """Begins the session's transaction as one read-only snapshot (STY-137 S2).
+
+    A save committed between two of its reads is then seen whole or not at all, so a
+    revision is never paired with another revision's items. Call it before the session's
+    first statement: SQLAlchemy drops options given to a transaction already begun.
+    """
+    session.connection(
+        execution_options={"isolation_level": "REPEATABLE READ", "postgresql_readonly": True}
     )
 
 
@@ -120,12 +193,46 @@ ROADMAP_CONFLICTS: Final[ConflictCodes] = {
 
 
 class RoadmapsService:
-    """Lists a tenant's roadmaps for any of its members, and creates one (ADR-019)."""
+    """Lists a tenant's roadmaps and their items for its members, and creates one (ADR-019)."""
 
     def list_roadmaps(self, tenant: TenantContext) -> tuple[RoadmapSummary, ...]:
         with tenant.open_session() as session:
+            rights = edit_rights(session, tenant)
             roadmaps = RoadmapsRepository(session, tenant.tenant_id).list_active()
-            return tuple(_summary(roadmap) for roadmap in roadmaps)
+            return tuple(
+                _summary(roadmap, tenant, editable=rights.covers(roadmap.id))
+                for roadmap in roadmaps
+            )
+
+    def list_roadmap_items(self, tenant: TenantContext, roadmap_id: UUID) -> RoadmapItems:
+        """The roadmap's revision and its items in page order, each with every link.
+
+        A retired roadmap is seen only by who may edit it, and is otherwise answered as one
+        that does not exist (ADR-015 Option 33, STY-137 D4).
+        """
+        with tenant.open_session() as session:
+            _begin_one_snapshot(session)
+            roadmap = RoadmapsRepository(session, tenant.tenant_id).get_or_none(roadmap_id)
+            if roadmap is None or (
+                roadmap.retired_at is not None and not can_edit_roadmap(session, tenant, roadmap_id)
+            ):
+                raise ApiError(ErrorCode.NOT_FOUND)
+            items = RoadmapItemsRepository(session, tenant.tenant_id)
+            tags: defaultdict[UUID, list[RoadmapTag]] = defaultdict(list)
+            for item_id, tag in items.item_tags(roadmap_id):
+                tags[item_id].append(
+                    RoadmapTag(id=tag.id, name=LocalisedText(en=tag.name_en, cy=tag.name_cy))
+                )
+            organisation_ids: defaultdict[UUID, list[UUID]] = defaultdict(list)
+            for item_id, organisation_id in items.item_organisation_ids(roadmap_id):
+                organisation_ids[item_id].append(organisation_id)
+            return RoadmapItems(
+                revision=roadmap.revision,
+                items=tuple(
+                    _item_entry(item, tags[item.id], organisation_ids[item.id])
+                    for item in items.in_page_order(roadmap_id)
+                ),
+            )
 
     def create_roadmap(
         self, tenant: TenantContext, *, idempotency_key: UUID, roadmap: NewRoadmap
@@ -177,7 +284,11 @@ class RoadmapsService:
                 roadmap_id=roadmap.id, person_id=tenant.person_id
             )
             access.sign_off(assignment.change_set_id)
-        return _summary(roadmaps.get(roadmap.id))
+        return _summary(
+            roadmaps.get(roadmap.id),
+            tenant,
+            editable=can_edit_roadmap(session, tenant, roadmap.id),
+        )
 
     @staticmethod
     def _lock_choices(lists: TenantListsRepository, roadmap: NewRoadmap) -> None:
@@ -197,19 +308,12 @@ class RoadmapsService:
     def _replayed(session: Session, tenant: TenantContext, roadmap: Roadmap) -> RoadmapSummary:
         """The roadmap as it is now, if the caller may still see it (ADR-019).
 
-        A retired roadmap is seen by holders of `roadmaps:edit-any` and its assigned leads.
+        A retired roadmap is seen only by who may edit it (ADR-015 Option 33).
         """
-        if roadmap.retired_at is not None and not (
-            Permission.ROADMAPS_EDIT_ANY in tenant.permissions
-            or (
-                Permission.ROADMAPS_EDIT in tenant.permissions
-                and RoadmapAssignmentRepository(session, tenant.tenant_id).is_assigned(
-                    roadmap_id=roadmap.id, person_id=tenant.person_id
-                )
-            )
-        ):
+        editable = can_edit_roadmap(session, tenant, roadmap.id)
+        if roadmap.retired_at is not None and not editable:
             raise ApiError(ErrorCode.NOT_FOUND)
-        return _summary(roadmap)
+        return _summary(roadmap, tenant, editable=editable)
 
 
 def get_roadmaps_service() -> RoadmapsService:

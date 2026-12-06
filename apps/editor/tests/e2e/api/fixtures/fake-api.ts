@@ -203,7 +203,10 @@ const DHCW_ORGANISATIONS: OrganisationsResponse["organisations"] = [
   },
 ]
 
-/** A roadmap as the API lists it, with nothing optional unless `roadmap` gives it. */
+/**
+ * A roadmap as the API lists it, with nothing optional unless `roadmap` gives it, and
+ * editable and publishable by whoever signs in.
+ */
 function listed(
   roadmap: Pick<RoadmapResponse, "id" | "slug" | "title"> &
     Partial<RoadmapResponse>,
@@ -219,6 +222,8 @@ function listed(
     lastUpdated: null,
     vision: null,
     serviceDescription: null,
+    canEdit: true,
+    canPublish: true,
     ...roadmap,
   }
 }

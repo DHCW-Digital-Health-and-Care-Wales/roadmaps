@@ -19,11 +19,15 @@ import psycopg
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import event, func, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from roadmaps_api.app import create_app
-from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
+from roadmaps_api.authz import (
+    PERSON_ASSERTION_HEADER,
+    ShippedRoleKey,
+    get_current_principal,
+)
 from roadmaps_api.models import (
     ChangeSet,
     ChangeSummary,
@@ -35,7 +39,13 @@ from roadmaps_api.models import (
 from roadmaps_api.repositories.roadmaps import RoadmapsRepository
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
-from tests.support import RESPONSE_HEADERS, SAME_ORIGIN_HEADERS, make_principal, make_settings
+from tests.support import (
+    RESPONSE_HEADERS,
+    SAME_ORIGIN_HEADERS,
+    make_principal,
+    make_settings,
+    statements_run,
+)
 from tools.seed.factories import RoadmapAssignmentInput, create_roadmap_assignment
 
 URL: Final = "/api/v1/tenants/alpha/roadmaps"
@@ -225,6 +235,8 @@ def test_a_product_lead_creates_an_unpublished_roadmap_and_is_assigned_to_it(
         "vision": None,
         "serviceDescription": None,
         "revision": 1,
+        "canEdit": True,
+        "canPublish": True,
     }
 
     create, access = _change_sets(worker_database, create_env.alpha)
@@ -307,6 +319,8 @@ def test_an_admin_creates_a_roadmap_unassigned_with_only_what_is_given(
         "vision": None,
         "serviceDescription": None,
         "revision": 1,
+        "canEdit": True,
+        "canPublish": True,
     }
     [create] = _change_sets(worker_database, create_env.alpha)
     assert (create.kind, create.actor_person_id, create.batch_ref) == (
@@ -377,19 +391,11 @@ def test_the_writes_run_in_lock_order(
     creator: str,
     expected: tuple[str, ...],
 ) -> None:
-    seen: list[str] = []
-
-    def record(*args: object) -> None:
-        statement = str(args[2])
-        seen.extend(marker for marker in sorted(MARKERS) if marker in statement)
-
-    event.listen(app.state.engine, "before_cursor_execute", record)
-    try:
+    with statements_run(app.state.engine) as statements:
         response = post(getattr(create_env, creator), _body(create_env))
-    finally:
-        event.remove(app.state.engine, "before_cursor_execute", record)
 
     assert response.status_code == 201, response.text
+    seen = [marker for each in statements for marker in sorted(MARKERS) if marker in each]
     assert tuple(seen) == expected
 
 
@@ -473,7 +479,32 @@ def test_a_replay_of_a_roadmap_since_retired_answers_only_who_may_see_it(  # noq
             "params": {},
         }
     else:
-        assert replay.json()["id"] == str(roadmap_id)
+        # Seen, but neither edited nor published until reinstated (STY-137 D4).
+        assert (replay.json()["id"], replay.json()["canEdit"], replay.json()["canPublish"]) == (
+            str(roadmap_id),
+            False,
+            False,
+        )
+
+
+def test_a_replay_answers_what_the_creator_may_do_now(
+    post: Post, create_env: CreateFixture, worker_database: str
+) -> None:
+    """STY-137 S1: from the caller's edit right at the replay, not at the create."""
+    key = uuid.uuid4()
+    body = _body(create_env)
+    first = post(create_env.lead, body, key)
+    assert (first.json()["canEdit"], first.json()["canPublish"]) == (True, True)
+    with harness.admin_session(worker_database) as session:
+        with seeding.access_change_set(session, create_env.alpha, "unassign"):
+            session.scalars(select(RoadmapAssignment)).one().ended_at = SEED_TIME
+            session.flush()
+        session.commit()
+
+    replay = post(create_env.lead, body, key)
+
+    assert replay.status_code == 201, replay.text
+    assert (replay.json()["canEdit"], replay.json()["canPublish"]) == (False, False)
 
 
 def test_a_replay_answers_an_assigned_lead_again_after_another_assignment(

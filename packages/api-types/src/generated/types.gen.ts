@@ -357,6 +357,69 @@ export type RoadmapFamilyResponse = {
 };
 
 /**
+ * RoadmapItemResponse
+ *
+ * An item on a roadmap, with every tag and organisation linked to it, retired or not.
+ *
+ * Its details are canonical hyphen-per-level text, an outline per language (ADR-015
+ * _STY-135 to STY-138 amendments_); its tags are by English name, its organisations by id.
+ */
+export type RoadmapItemResponse = {
+    description: LocalisedTextResponse | null;
+    details: LocalisedTextResponse | null;
+    expectedOutcome: LocalisedTextResponse | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Organisationids
+     */
+    organisationIds: Array<string>;
+    phase: LocalisedTextResponse | null;
+    /**
+     * Placement
+     */
+    placement: string;
+    /**
+     * Position
+     */
+    position: number;
+    /**
+     * Tags
+     */
+    tags: Array<RoadmapItemTagResponse>;
+    title: LocalisedTextResponse;
+};
+
+/**
+ * RoadmapItemTagResponse
+ */
+export type RoadmapItemTagResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    name: LocalisedTextResponse;
+};
+
+/**
+ * RoadmapItemsResponse
+ *
+ * A roadmap's items in page order, at the revision they were read at (STY-137 S2).
+ */
+export type RoadmapItemsResponse = {
+    /**
+     * Items
+     */
+    items: Array<RoadmapItemResponse>;
+    /**
+     * Revision
+     */
+    revision: number;
+};
+
+/**
  * RoadmapOrganisationResponse
  */
 export type RoadmapOrganisationResponse = {
@@ -383,8 +446,19 @@ export type RoadmapOrganisationResponse = {
  * RoadmapResponse
  *
  * A roadmap in a list; it has no colour of its own, its family's is used (D3).
+ *
+ * `canEdit` and `canPublish` say what the caller may do to it, for the editor's
+ * controls; every write route checks for itself (ADR-019, STY-137 S1).
  */
 export type RoadmapResponse = {
+    /**
+     * Canedit
+     */
+    canEdit: boolean;
+    /**
+     * Canpublish
+     */
+    canPublish: boolean;
     category: RoadmapCategoryResponse | null;
     family: RoadmapFamilyResponse | null;
     /**
@@ -779,3 +853,34 @@ export type CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponses = {
 };
 
 export type CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponse = CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponses[keyof CreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponses];
+
+export type ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetData = {
+    body?: never;
+    path: {
+        tenantSlug: string;
+        /**
+         * Roadmapid
+         */
+        roadmapId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/items';
+};
+
+export type ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetError = ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetErrors[keyof ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetErrors];
+
+export type ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapItemsResponse;
+};
+
+export type ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponse = ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponses[keyof ListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponses];

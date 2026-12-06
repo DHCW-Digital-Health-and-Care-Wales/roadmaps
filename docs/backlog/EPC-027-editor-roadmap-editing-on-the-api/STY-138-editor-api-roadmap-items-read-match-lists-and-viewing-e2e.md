@@ -1,11 +1,11 @@
 # STY-138: Editor API-mode roadmap items read, matchRoadmapToLists and item-viewing E2E
 
 - **Status**: Proposed — grilled with owner (2026-12-05, rounds 1–2, with Opus); `S1` split
-  to `STY-151` (D3); awaits `STY-137` and `STY-151` (`STY-133` done)
+  to `STY-151` (D3); awaits `STY-151` (`STY-133` and `STY-137` done)
 - **Type**: Feature
 - **Area**: Infrastructure + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-151](STY-151-independent-per-language-roadmap-item-details-outlines.md) (hard), [STY-137](../EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard), [STY-133](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md) (hard, Done)
+- **Depends on**: [STY-151](STY-151-independent-per-language-roadmap-item-details-outlines.md) (hard), [STY-137](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard, Done), [STY-133](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-011, ADR-014, ADR-015 §Model the domain, not the spreadsheet, §STY-135 to STY-138 amendments; ADR-017 §The contract with the editor
 - **Suggested model**: Sonnet — wires `listRoadmapItems` and `matchRoadmapToLists` over `STY-151`'s `LocalisedDetails` model, updates `FakeApi` and adds viewing E2E
 

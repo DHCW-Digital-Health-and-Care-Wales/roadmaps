@@ -251,6 +251,45 @@ export const zFamiliesResponse = z.object({
 });
 
 /**
+ * RoadmapItemTagResponse
+ */
+export const zRoadmapItemTagResponse = z.object({
+    id: z.uuid(),
+    name: zLocalisedTextResponse
+});
+
+/**
+ * RoadmapItemResponse
+ *
+ * An item on a roadmap, with every tag and organisation linked to it, retired or not.
+ *
+ * Its details are canonical hyphen-per-level text, an outline per language (ADR-015
+ * _STY-135 to STY-138 amendments_); its tags are by English name, its organisations by id.
+ */
+export const zRoadmapItemResponse = z.object({
+    description: z.nullable(zLocalisedTextResponse),
+    details: z.nullable(zLocalisedTextResponse),
+    expectedOutcome: z.nullable(zLocalisedTextResponse),
+    id: z.uuid(),
+    organisationIds: z.array(z.uuid()),
+    phase: z.nullable(zLocalisedTextResponse),
+    placement: z.string(),
+    position: z.int(),
+    tags: z.array(zRoadmapItemTagResponse),
+    title: zLocalisedTextResponse
+});
+
+/**
+ * RoadmapItemsResponse
+ *
+ * A roadmap's items in page order, at the revision they were read at (STY-137 S2).
+ */
+export const zRoadmapItemsResponse = z.object({
+    items: z.array(zRoadmapItemResponse),
+    revision: z.int()
+});
+
+/**
  * RoadmapOrganisationResponse
  */
 export const zRoadmapOrganisationResponse = z.object({
@@ -272,8 +311,13 @@ export const zOrganisationsResponse = z.object({
  * RoadmapResponse
  *
  * A roadmap in a list; it has no colour of its own, its family's is used (D3).
+ *
+ * `canEdit` and `canPublish` say what the caller may do to it, for the editor's
+ * controls; every write route checks for itself (ADR-019, STY-137 S1).
  */
 export const zRoadmapResponse = z.object({
+    canEdit: z.boolean(),
+    canPublish: z.boolean(),
     category: z.nullable(zRoadmapCategoryResponse),
     family: z.nullable(zRoadmapFamilyResponse),
     id: z.uuid(),
@@ -442,3 +486,13 @@ export const zCreateRoadmapApiV1TenantsTenantSlugRoadmapsPostPath = z.object({
  * Successful Response
  */
 export const zCreateRoadmapApiV1TenantsTenantSlugRoadmapsPostResponse = zRoadmapResponse;
+
+export const zListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetPath = z.object({
+    tenantSlug: z.string(),
+    roadmapId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zListRoadmapItemsApiV1TenantsTenantSlugRoadmapsRoadmapIdItemsGetResponse = zRoadmapItemsResponse;

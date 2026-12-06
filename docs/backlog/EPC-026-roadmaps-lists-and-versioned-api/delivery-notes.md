@@ -56,8 +56,9 @@ What agents delivering or reviewing this epic's stories need, beside
   only with the same key on the same roadmap; and SQLSTATE 23505 answers a key reused with
   another payload or roadmap (no constraint name, or
   `uq_change_sets_tenant_id_idempotency_key`) as well as a revision collision
-  (`uq_change_sets_roadmap_revision`). App sessions set no lock or statement timeout, so
-  an open queued behind a stalled writer on the same roadmap waits for it.
+  (`uq_change_sets_roadmap_revision`). An open queued behind a stalled writer on the same
+  roadmap waits until the route's lock timeout (`ROUTE_DEADLINES`, `CHO-049`), then
+  answers `503 service.unavailable`.
 - **A write route that opens a change set** (`STY-128`, refined in `STY-132`): it takes
   `Idempotency-Key` as a typed `Header(alias=…)` parameter, hashes its normalised body
   with `services/idempotency.request_hash` — for scopes that share one tenant-wide slot
@@ -93,6 +94,13 @@ What agents delivering or reviewing this epic's stories need, beside
 - **Write routes refuse retired roadmaps with `404` (`request.not_found`)** (`STY-141`
   D3): even for callers (`roadmaps:edit-any` or assigned `roadmaps:edit`) whose reads
   return `200` (`STY-137` D4), roadmap write routes (`STY-141`, `STY-143`, `STY-147`,
-  `STY-148`) check `retired_at IS NULL` before `can_edit_roadmap()` (and re-check under
-  the lock) so retired roadmaps answer `404` uniformly and never leak retirement status to
+  `STY-148`) check `retired_at IS NULL` before `can_edit_roadmap()`
+  (`services/edit_rights.py`, which never reads `retired_at`) and re-check under the lock,
+  so retired roadmaps answer `404` uniformly and never leak retirement status to
   unassigned leads.
+- **A read that pairs a roadmap's revision with its rows takes one snapshot** (`STY-137`
+  S2): its service begins the session with `REPEATABLE READ` and `postgresql_readonly`
+  before the first statement, as `_begin_one_snapshot` in `services/roadmaps.py` does,
+  since a save may commit between two `READ COMMITTED` statements; a test can commit a
+  save from a `before_cursor_execute` hook to prove it
+  (`test_a_save_between_the_reads_is_not_half_seen`).

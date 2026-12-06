@@ -1,10 +1,10 @@
 # STY-141: Publish and unpublish roadmap API
 
-- **Status**: Proposed — grilled with owner (2026-12-05, round 1, with Opus); awaits `STY-140` and `STY-137`
+- **Status**: Proposed — grilled with owner (2026-12-05, round 1, with Opus); awaits `STY-140` (`STY-137` done)
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-140](STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md) (hard), [STY-137](STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard)
+- **Depends on**: [STY-140](STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md) (hard), [STY-137](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard, Done)
 - **Binding ADRs**: ADR-015 §History, §Publication, §STY-130 and STY-132 amendments; ADR-017 §Errors, §The contract with the editor, §STY-130 and STY-132 amendments; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Sonnet — two bodyless idempotent roadmap state routes reusing `STY-137`'s edit-right check, shared idempotency conflict extraction, OpenAPI regeneration and role-by-route matrix
 

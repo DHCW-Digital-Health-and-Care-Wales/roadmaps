@@ -45,3 +45,12 @@ class RoadmapAssignmentRepository:
             )
         )
         return bool(self._session.scalar(statement))
+
+    def assigned_roadmap_ids(self, *, person_id: UUID) -> frozenset[UUID]:
+        """The roadmaps the person has an active assignment to, in one query (STY-137 S1)."""
+        statement = select(RoadmapAssignment.roadmap_id).where(
+            RoadmapAssignment.tenant_id == self._tenant_id,
+            RoadmapAssignment.person_id == person_id,
+            RoadmapAssignment.ended_at.is_(None),
+        )
+        return frozenset(self._session.scalars(statement))

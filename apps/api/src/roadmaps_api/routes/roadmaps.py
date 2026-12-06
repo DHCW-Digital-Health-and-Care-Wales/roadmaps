@@ -1,10 +1,10 @@
-"""The tenant's roadmaps: the list any member reads (STY-116 S4) and adding one (STY-128)."""
+"""The tenant's roadmaps: the list (STY-116 S4), adding one (STY-128) and their items (STY-137)."""
 
 from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Header, Path
 from pydantic import UUID7, AfterValidator, Field
 from pydantic_core import PydanticCustomError
 
@@ -22,7 +22,13 @@ from roadmaps_api.routes.lists import (
     category_response,
     family_response,
 )
-from roadmaps_api.services.roadmaps import NewRoadmap, RoadmapsSvc, RoadmapSummary
+from roadmaps_api.services.roadmaps import (
+    NewRoadmap,
+    RoadmapItemEntry,
+    RoadmapsSvc,
+    RoadmapSummary,
+    RoadmapTag,
+)
 from roadmaps_api.short_name import check_short_name
 from roadmaps_api.wire import (
     REQUEST_TEXT,
@@ -39,7 +45,11 @@ router = APIRouter(route_class=PolicyAPIRoute)
 
 
 class RoadmapResponse(ApiResponseModel):
-    """A roadmap in a list; it has no colour of its own, its family's is used (D3)."""
+    """A roadmap in a list; it has no colour of its own, its family's is used (D3).
+
+    `canEdit` and `canPublish` say what the caller may do to it, for the editor's
+    controls; every write route checks for itself (ADR-019, STY-137 S1).
+    """
 
     id: UUID
     slug: str
@@ -54,10 +64,43 @@ class RoadmapResponse(ApiResponseModel):
     vision: LocalisedTextResponse | None
     service_description: LocalisedTextResponse | None
     revision: int
+    can_edit: bool
+    can_publish: bool
 
 
 class RoadmapsResponse(ApiResponseModel):
     roadmaps: list[RoadmapResponse]
+
+
+class RoadmapItemTagResponse(ApiResponseModel):
+    id: UUID
+    name: LocalisedTextResponse
+
+
+class RoadmapItemResponse(ApiResponseModel):
+    """An item on a roadmap, with every tag and organisation linked to it, retired or not.
+
+    Its details are canonical hyphen-per-level text, an outline per language (ADR-015
+    _STY-135 to STY-138 amendments_); its tags are by English name, its organisations by id.
+    """
+
+    id: UUID
+    placement: str
+    position: int
+    title: LocalisedTextResponse
+    description: LocalisedTextResponse | None
+    expected_outcome: LocalisedTextResponse | None
+    phase: LocalisedTextResponse | None
+    details: LocalisedTextResponse | None
+    tags: list[RoadmapItemTagResponse]
+    organisation_ids: list[UUID]
+
+
+class RoadmapItemsResponse(ApiResponseModel):
+    """A roadmap's items in page order, at the revision they were read at (STY-137 S2)."""
+
+    revision: int
+    items: list[RoadmapItemResponse]
 
 
 def _short_name(typed: str) -> str:
@@ -104,6 +147,27 @@ def _roadmap(roadmap: RoadmapSummary) -> RoadmapResponse:
         vision=optional_localised(roadmap.vision),
         service_description=optional_localised(roadmap.service_description),
         revision=roadmap.revision,
+        can_edit=roadmap.can_edit,
+        can_publish=roadmap.can_publish,
+    )
+
+
+def _item_tag(tag: RoadmapTag) -> RoadmapItemTagResponse:
+    return RoadmapItemTagResponse(id=tag.id, name=localised(tag.name))
+
+
+def _item(item: RoadmapItemEntry) -> RoadmapItemResponse:
+    return RoadmapItemResponse(
+        id=item.id,
+        placement=item.placement,
+        position=item.position,
+        title=localised(item.title),
+        description=optional_localised(item.description),
+        expected_outcome=optional_localised(item.expected_outcome),
+        phase=optional_localised(item.phase),
+        details=optional_localised(item.details),
+        tags=[_item_tag(tag) for tag in item.tags],
+        organisation_ids=list(item.organisation_ids),
     )
 
 
@@ -143,3 +207,17 @@ def create_roadmap(
         ),
     )
     return _roadmap(created)
+
+
+@router.get("/roadmaps/{roadmapId}/items", dependencies=[tenant_member()])
+def list_roadmap_items(
+    tenant: CurrentTenant,
+    roadmaps: RoadmapsSvc,
+    roadmap_id: Annotated[UUID, Path(alias="roadmapId")],
+) -> RoadmapItemsResponse:
+    """Returns the roadmap's revision and its items, by placement in page order, then position.
+
+    A retired roadmap answers `404`, as an unknown one does, to all but who may edit it.
+    """
+    read = roadmaps.list_roadmap_items(tenant, roadmap_id)
+    return RoadmapItemsResponse(revision=read.revision, items=[_item(item) for item in read.items])

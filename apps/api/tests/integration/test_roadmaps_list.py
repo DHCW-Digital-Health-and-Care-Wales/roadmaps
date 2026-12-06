@@ -2,9 +2,10 @@
 
 Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
 principal injected: the body is the settled wire contract, ordered by slug, holding
-neither retired roadmaps nor another tenant's. Which members and non-members reach the
-route is `test_authorisation.py`'s matrix and cross-tenant sweep (S5); an unknown tenant,
-which neither sweeps, has one wiring check here.
+neither retired roadmaps nor another tenant's, each with what the caller may do to it
+(STY-137 S1). Which members and non-members reach the route is `test_authorisation.py`'s
+matrix and cross-tenant sweep (S5); an unknown tenant, which neither sweeps, has one
+wiring check here.
 """
 
 import uuid
@@ -16,16 +17,19 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from roadmaps_api.app import create_app
-from roadmaps_api.authz import ShippedRoleKey, get_current_principal
+from roadmaps_api.authz import Permission, ShippedRoleKey, get_current_principal
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
-from tests.support import RESPONSE_HEADERS, make_principal, make_settings
+from tests.support import RESPONSE_HEADERS, make_principal, make_settings, statements_run
 from tools.seed.factories import RoadmapInput, create_roadmap
 
 
 @dataclass(frozen=True)
 class ListFixture:
     member_a: uuid.UUID
+    admin: uuid.UUID
+    lead: uuid.UUID
+    editor: uuid.UUID
     family_a: uuid.UUID
     category_a: uuid.UUID
     full_roadmap: uuid.UUID
@@ -47,10 +51,20 @@ def list_env(
     with harness.admin_session(worker_database) as session:
         tenant_a = seeding.tenant(session, "alpha").id
         tenant_b = seeding.tenant(session, "beta").id
-        member_a = seeding.person(session, "Member A")[0].id
+        member_a, admin, lead, editor = (
+            seeding.person(session, name)[0].id for name in ("Member A", "Admin", "Lead", "Editor")
+        )
         with seeding.access_change_set(session, tenant_a, "roles-a"):
-            viewer = seeding.shipped_roles(session, tenant_a)[ShippedRoleKey.VIEWER].id
-            seeding.membership(session, tenant_a, member_a, viewer)
+            roles = seeding.shipped_roles(session, tenant_a)
+            # May edit what they are assigned to, but publish nothing.
+            no_publish = seeding.role(session, tenant_a, "Editor", Permission.ROADMAPS_EDIT)
+            for person_id, role_id in (
+                (member_a, roles[ShippedRoleKey.VIEWER].id),
+                (admin, roles[ShippedRoleKey.ADMIN].id),
+                (lead, roles[ShippedRoleKey.PRODUCT_LEAD].id),
+                (editor, no_publish.id),
+            ):
+                seeding.membership(session, tenant_a, person_id, role_id)
         with seeding.lists_change_set(session, tenant_a, "lists-a"):
             family_a = seeding.family(session, tenant_a, "Single Record", name_cy="Cofnod Sengl").id
             category_a = seeding.category(session, tenant_a, "GP & Community Services").id
@@ -97,9 +111,17 @@ def list_env(
             retired.retired_at = SEED_TIME
         # Another tenant's roadmap, sorting first, must never leak.
         seeding.roadmap(session, tenant_b, "aaa-other-tenant")
+        with seeding.access_change_set(session, tenant_a, "assign"):
+            for person_id in (lead, editor):
+                seeding.roadmap_assignment(session, tenant_a, full_roadmap, person_id)
+            # Assigned to the retired roadmap too, which is still not listed.
+            seeding.roadmap_assignment(session, tenant_a, retired.id, lead)
         session.commit()
     return ListFixture(
         member_a=member_a,
+        admin=admin,
+        lead=lead,
+        editor=editor,
         family_a=family_a,
         category_a=category_a,
         full_roadmap=full_roadmap,
@@ -133,6 +155,8 @@ def test_a_member_lists_the_tenant_s_active_roadmaps_in_the_wire_contract(
                 "vision": None,
                 "serviceDescription": None,
                 "revision": 1,
+                "canEdit": False,
+                "canPublish": False,
             },
             {
                 "id": str(list_env.full_roadmap),
@@ -155,6 +179,8 @@ def test_a_member_lists_the_tenant_s_active_roadmaps_in_the_wire_contract(
                 "vision": {"en": "Health in your pocket", "cy": "Iechyd yn eich poced"},
                 "serviceDescription": {"en": "The national app", "cy": None},
                 "revision": 1,
+                "canEdit": False,
+                "canPublish": False,
             },
         ]
     }
@@ -165,3 +191,36 @@ def test_an_unknown_tenant_answers_not_found(database_url: str, list_env: ListFi
         unknown = client.get("/api/v1/tenants/no-such-tenant/roadmaps")
 
     assert (unknown.status_code, unknown.json()["code"]) == (404, "request.not_found")
+
+
+@pytest.mark.parametrize(
+    ("caller", "full", "bare", "assignment_reads"),
+    [
+        ("admin", (True, True), (True, True), 0),
+        ("lead", (True, True), (False, False), 1),
+        ("editor", (True, False), (False, False), 1),
+    ],
+)
+def test_each_roadmap_says_what_the_caller_may_do_to_it(  # noqa: PLR0913, PLR0917
+    database_url: str,
+    list_env: ListFixture,
+    caller: str,
+    full: tuple[bool, bool],
+    bare: tuple[bool, bool],
+    assignment_reads: int,
+) -> None:
+    """S1: from one read of the caller's edit rights.
+
+    Which callers have them is `test_edit_rights.py`'s.
+    """
+    app = _app_as(database_url, getattr(list_env, caller))
+
+    with TestClient(app) as client, statements_run(app.state.engine) as statements:
+        response = client.get("/api/v1/tenants/alpha/roadmaps")
+
+    assert response.status_code == 200, response.text
+    assert {
+        roadmap["slug"]: (roadmap["canEdit"], roadmap["canPublish"])
+        for roadmap in response.json()["roadmaps"]
+    } == {"nhs-wales-app": full, "data-platform": bare}
+    assert sum("roadmap_assignments" in each for each in statements) == assignment_reads

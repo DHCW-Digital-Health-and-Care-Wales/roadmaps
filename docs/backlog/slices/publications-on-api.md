@@ -22,9 +22,9 @@
 
 ## Path
 
-Once the remaining prerequisites from the items slice land (`STY-137`'s shared roadmap
-edit-right service check for `STY-141`, and `STY-139`'s `canPublish` detail-page gating
-for `STY-142`), this slice delivers: land the soft-ended `publications` schema (with
+Once the remaining prerequisite from the items slice lands (`STY-139`'s `canPublish`
+detail-page gating for `STY-142`; `STY-137`'s shared roadmap edit-right service check for
+`STY-141` is done), this slice delivers: land the soft-ended `publications` schema (with
 native snapshot-ownership composite FK and zero `DELETE` for `roadmaps_app`),
 kind-separated `'publish'`/`'unpublish'` change-set routines and sign-off invariants,
 person-attributed seeded publications, and read switch while freezing `roadmaps.published`

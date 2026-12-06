@@ -1,10 +1,10 @@
 # STY-145: Pure three-way merge engine for fields, sets, removals and missing items
 
-- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3, with Opus); ready to select once `STY-143` lands
+- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3, with Opus); ready to select once `STY-153` lands
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-143](STY-143-roadmap-scratches-schema-owner-rls-and-put-scratch-api.md) (preferred order)
+- **Depends on**: [STY-153](STY-153-put-roadmap-scratch-upsert-api.md) (preferred order)
 - **Binding ADRs**: ADR-012, ADR-015 §Editing, §CHO-005 amendments, §EPC-026 amendments
 - **Suggested model**: Opus — pure domain three-way merge logic with shared cross-language conflict vectors matching `ADR-012` at 100% branch coverage
 - **Delivered**: _(add on delivery)_
@@ -71,7 +71,7 @@ Pure, framework-free Python module under `apps/api/src/roadmaps_api/` (zero SQL,
 ## Starting point
 
 - Audited at `1af5178b`:
-  - `apps/editor/src/domain/roadmap/publish-plan.ts`, `item-removal.ts` and `find-edited-item.ts` hold the exact `ADR-012` reference rules to match.
+  - `apps/editor/src/domain/roadmap/publish-plan.ts`, `item-removal.ts` and `find-edited-item.ts` hold the exact `ADR-012` reference rules to match (`publish-plan.ts` works on spreadsheet rows with positions, repeated IDs and `gainedWelsh`, so the `vitest` runner adapts shared vectors into `planRoadmapPublish`'s inputs).
   - `fixtures/short-names/vectors.json` (exercised by `apps/api/tests/test_short_name.py` and `apps/editor/src/domain/roadmap/short-name.test.ts`) is the repository's worked example for shared cross-language fixtures.
 
 ## Out of scope

@@ -55,7 +55,8 @@ test("a Product Lead sees DHCW's roadmaps by family, and opens one (S4)", async 
   await expect(
     main.getByRole("heading", { level: 1, name: "NHS Wales App" }),
   ).toBeVisible()
+  // Its items, read from the API (STY-138): `roadmap-items.spec.ts` reads them whole.
   await expect(
-    main.getByRole("status").filter({ hasText: "Not available yet" }),
+    main.getByRole("heading", { level: 3, name: "Book GP appointments" }),
   ).toBeVisible()
 })

@@ -58,9 +58,8 @@ test("a Product Lead adds a roadmap in Cwm Aur, with its family and category, an
   await expect(
     main.getByRole("list", { name: "Roadmap details", exact: true }),
   ).toContainText("Product lead: Carys Lewis")
-  await expect(
-    main.getByRole("status").filter({ hasText: "Not available yet" }),
-  ).toBeVisible()
+  // Its items read by the UUID the write answered with (STY-138): none yet.
+  await expect(main.getByText("No items yet")).toBeVisible()
   await expect(
     page
       .getByRole("navigation", { name: "Roadmaps" })

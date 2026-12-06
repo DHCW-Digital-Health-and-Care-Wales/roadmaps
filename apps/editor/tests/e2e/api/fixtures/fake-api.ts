@@ -10,6 +10,7 @@ import {
   zMeResponse,
   zOrganisationsResponse,
   zRoadmapFamilyResponse,
+  zRoadmapItemsResponse,
   zRoadmapResponse,
   zRoadmapsResponse,
   zSignInStartRequest,
@@ -21,6 +22,7 @@ import {
   type MeResponse,
   type OidcProviderId,
   type OrganisationsResponse,
+  type RoadmapItemResponse,
   type RoadmapResponse,
 } from "@roadmaps/api-types"
 import type { BrowserContext, Request, Route } from "@playwright/test"
@@ -276,6 +278,145 @@ const DHCW_ROADMAPS: readonly RoadmapResponse[] = [
   }),
 ]
 
+const ALL_WALES = "c0ffee00-0000-4000-8000-000000000031"
+const BETSI_CADWALADR = "c0ffee00-0000-4000-8000-000000000032"
+const CARDIFF_AND_VALE = "c0ffee00-0000-4000-8000-000000000033"
+const DIGITAL_HEALTH = "c0ffee00-0000-4000-8000-000000000034"
+const PUBLIC_HEALTH_WALES = "c0ffee00-0000-4000-8000-000000000035"
+
+const ACCESSIBILITY = {
+  id: "c0ffee00-0000-4000-8000-000000000041",
+  name: { en: "Accessibility", cy: "Hygyrchedd" },
+}
+const CYBER_SECURITY = {
+  id: "c0ffee00-0000-4000-8000-000000000042",
+  name: { en: "Cyber security", cy: "Seiberddiogelwch" },
+}
+const DATA_SHARING = {
+  id: "c0ffee00-0000-4000-8000-000000000043",
+  name: { en: "Data sharing", cy: "Rhannu data" },
+}
+const PATIENT_SAFETY = {
+  id: "c0ffee00-0000-4000-8000-000000000044",
+  name: { en: "Patient safety", cy: "Diogelwch cleifion" },
+}
+
+/** An item as the API lists it, with nothing optional unless `fields` gives it. */
+function item(
+  fields: Pick<RoadmapItemResponse, "id" | "placement" | "position" | "title"> &
+    Partial<RoadmapItemResponse>,
+): RoadmapItemResponse {
+  return {
+    description: null,
+    expectedOutcome: null,
+    phase: null,
+    details: null,
+    tags: [],
+    organisationIds: [],
+    ...fields,
+  }
+}
+
+/**
+ * The NHS Wales App's items, like the API's seeded ones (`apps/api/tools/seed/roadmaps.py`),
+ * in page order: every placement, details whose Welsh outline matches the English, has
+ * fewer lines or is missing, and tags by English name.
+ */
+const NHS_WALES_APP_ITEMS: readonly RoadmapItemResponse[] = [
+  item({
+    id: "c0ffee00-0000-4000-8000-000000000101",
+    placement: "recently-delivered",
+    position: 0,
+    title: {
+      en: "Order repeat prescriptions",
+      cy: "Archebu presgripsiynau amlroddadwy",
+    },
+    phase: { en: "Live", cy: "Byw" },
+    tags: [ACCESSIBILITY, PATIENT_SAFETY],
+    organisationIds: [ALL_WALES],
+  }),
+  item({
+    id: "c0ffee00-0000-4000-8000-000000000102",
+    placement: "now",
+    position: 0,
+    title: {
+      en: "Book GP appointments",
+      cy: "Trefnu apwyntiadau meddyg teulu",
+    },
+    description: {
+      en: "See and book the appointments your practice offers online.",
+      cy: "Gweld a threfnu'r apwyntiadau y mae eich practis yn eu cynnig ar-lein.",
+    },
+    details: {
+      en: "Choose a time that suits you\n- See free appointments at your practice\n-- Morning and evening slots\nReminders before your appointment",
+      cy: "Dewiswch amser sy'n addas i chi\n- Gweld apwyntiadau rhydd yn eich practis\n-- Slotiau bore a min nos\nNodiadau atgoffa cyn eich apwyntiad",
+    },
+    tags: [ACCESSIBILITY, DATA_SHARING],
+    organisationIds: [CARDIFF_AND_VALE, BETSI_CADWALADR],
+  }),
+  item({
+    id: "c0ffee00-0000-4000-8000-000000000103",
+    placement: "now",
+    position: 1,
+    title: {
+      en: "Test results in the app",
+      cy: "Canlyniadau profion yn yr ap",
+    },
+    phase: { en: "Alpha", cy: "Alffa" },
+    details: {
+      en: "Results arrive as soon as they are ready\n- Blood tests first\n-- Then scans and X-rays\n- A clinician's note with each result",
+      cy: "Canlyniadau'n cyrraedd cyn gynted ag y byddant yn barod\n- Profion gwaed, sganiau a phelydrau-X\n- Nodyn gan glinigydd gyda phob canlyniad",
+    },
+    tags: [DATA_SHARING, PATIENT_SAFETY],
+    organisationIds: [PUBLIC_HEALTH_WALES, ALL_WALES],
+  }),
+  item({
+    id: "c0ffee00-0000-4000-8000-000000000104",
+    placement: "next",
+    position: 0,
+    title: {
+      en: "Proxy access for carers",
+      cy: "Mynediad dirprwy i ofalwyr",
+    },
+    details: {
+      en: "Consent recorded by the practice\n- Reviewed every year\nAccess ends when consent does",
+      cy: null,
+    },
+    tags: [CYBER_SECURITY],
+    organisationIds: [ALL_WALES],
+  }),
+  item({
+    id: "c0ffee00-0000-4000-8000-000000000105",
+    placement: "later",
+    position: 0,
+    title: { en: "Share data from wearable devices", cy: null },
+  }),
+  item({
+    id: "c0ffee00-0000-4000-8000-000000000106",
+    placement: "delivered-this-year",
+    position: 0,
+    title: {
+      en: "Sign in with your fingerprint or face",
+      cy: "Mewngofnodi gyda'ch ôl bys neu'ch wyneb",
+    },
+    expectedOutcome: {
+      en: "One secure sign-in for every NHS Wales service.",
+      cy: "Un ffordd ddiogel o fewngofnodi i bob gwasanaeth GIG Cymru.",
+    },
+    tags: [ACCESSIBILITY, CYBER_SECURITY],
+    organisationIds: [DIGITAL_HEALTH, ALL_WALES],
+  }),
+  item({
+    id: "c0ffee00-0000-4000-8000-000000000107",
+    placement: "not-doing",
+    position: 0,
+    title: {
+      en: "Video consultations in the app",
+      cy: "Ymgynghoriadau fideo yn yr ap",
+    },
+  }),
+]
+
 /**
  * The Roadmaps API and its sign-in provider, faked in the browser for API mode's E2E
  * suite (STY-109 D20). One per browser context, so a tab it opens shares its session, as
@@ -306,6 +447,13 @@ export class FakeApi {
   readonly families = new Map([["dhcw", DHCW_FAMILIES]])
   readonly categories = new Map([["dhcw", DHCW_CATEGORIES]])
   readonly organisations = new Map([["dhcw", DHCW_ORGANISATIONS]])
+  /**
+   * Each roadmap's items, by its UUID, as the API lists them; a roadmap with none has
+   * none. Read only through a tenant that lists the roadmap.
+   */
+  readonly items = new Map<string, readonly RoadmapItemResponse[]>([
+    ["c0ffee00-0000-4000-8000-000000000023", NHS_WALES_APP_ITEMS],
+  ])
   /** The `returnPath` each sign-in started with, in order. */
   readonly returnPaths: string[] = []
   readonly violations: string[] = []
@@ -401,6 +549,16 @@ export class FakeApi {
             decodeURIComponent(familyId),
           )
         }
+        const itemsCall =
+          /^GET \/tenants\/([^/]+)\/roadmaps\/([^/]+)\/items$/.exec(call)
+        if (itemsCall) {
+          const [, slug = "", roadmapId = ""] = itemsCall
+          return this.listItems(
+            route,
+            decodeURIComponent(slug),
+            decodeURIComponent(roadmapId),
+          )
+        }
         const tenantCall =
           /^(GET|POST) \/tenants\/([^/]+)\/(roadmaps|families|categories|organisations)$/.exec(
             call,
@@ -463,6 +621,36 @@ export class FakeApi {
       return refuse(route, 404, "request.not_found")
     }
     return route.fulfill({ json: zRoadmapsResponse.parse({ roadmaps }) })
+  }
+
+  /**
+   * A roadmap's items (STY-137), to any member, as a signed-in GET, which asserts no
+   * person: at the roadmap's revision. A roadmap the tenant doesn't list, another
+   * tenant's included, is `request.not_found`.
+   */
+  private async listItems(
+    route: Route,
+    tenantSlug: string,
+    roadmapId: string,
+  ): Promise<void> {
+    if ((await route.request().headerValue(PERSON_HEADER)) !== null) {
+      this.violations.push("a GET asserted a person")
+    }
+    if (!this.signedIn) return refuse(route, 401, "auth.unauthenticated")
+    if (!this.membershipOf(this.signedIn, tenantSlug)) {
+      this.violations.push(`items read from a tenant not held: ${tenantSlug}`)
+      return refuse(route, 404, "request.not_found")
+    }
+    const roadmap = (this.roadmaps.get(tenantSlug) ?? []).find(
+      ({ id }) => id === roadmapId,
+    )
+    if (!roadmap) return refuse(route, 404, "request.not_found")
+    return route.fulfill({
+      json: zRoadmapItemsResponse.parse({
+        items: this.items.get(roadmapId) ?? [],
+        revision: roadmap.revision,
+      }),
+    })
   }
 
   /**

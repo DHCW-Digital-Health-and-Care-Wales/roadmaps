@@ -3,6 +3,7 @@ import {
   zFamiliesResponse,
   zOrganisationsResponse,
   zRoadmapFamilyResponse,
+  zRoadmapItemsResponse,
   zRoadmapResponse,
   zRoadmapsResponse,
   type ChangeFamilyRequest,
@@ -10,6 +11,7 @@ import {
   type CreateRoadmapRequest,
   type LocalisedTextResponse,
   type RoadmapFamilyResponse,
+  type RoadmapItemResponse,
   type RoadmapResponse,
 } from "@roadmaps/api-types"
 import { z } from "zod/mini"
@@ -24,6 +26,8 @@ import {
   type FamilyInput,
   type FamilyOutcome,
 } from "@/domain/roadmap/family-changes"
+import { detailsOf } from "@/domain/roadmap/item-details"
+import { planListMatch, type MatchOutcome } from "@/domain/roadmap/list-match"
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Category } from "@/domain/roadmap/category"
 import type { Family } from "@/domain/roadmap/family"
@@ -37,6 +41,8 @@ import {
 import type { PublishedStateChange } from "@/domain/roadmap/published-state"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapChanges } from "@/domain/roadmap/roadmap-changes"
+import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
+import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import type {
   RepositoryReadOptions,
   RoadmapRepository,
@@ -90,6 +96,42 @@ function toRoadmap(roadmap: RoadmapResponse): Roadmap {
     lastUpdated: roadmap.lastUpdated,
     vision: toOptionalText(roadmap.vision),
     serviceDescription: toOptionalText(roadmap.serviceDescription),
+  }
+}
+
+/**
+ * An item as the API lists it, as the domain's (STY-138 S2): known by its UUID, each
+ * language's details its own outline (ADR-015, STY-151), and nothing that only a
+ * spreadsheet holds, so no Welsh locks its tags or details (D1). Its tags are in the
+ * API's order, by English name. A placement the editor doesn't know is outside the
+ * contract.
+ */
+function toRoadmapItem(item: RoadmapItemResponse): RoadmapItem {
+  const { placement, details } = item
+  if (!isRoadmapPlacement(placement)) {
+    throw new AppError("invalid-response", {
+      message:
+        "Roadmaps API listed an item in a placement the editor doesn't know",
+    })
+  }
+  return {
+    id: item.id,
+    title: toLocalisedText(item.title),
+    placement,
+    writtenHorizon: null,
+    description: toOptionalText(item.description),
+    expectedOutcome: toOptionalText(item.expectedOutcome),
+    phase: toOptionalText(item.phase),
+    tags: item.tags.map(({ name }) => toLocalisedText(name)),
+    hasWelshTags: false,
+    organisationIds: [...item.organisationIds],
+    unknownOrganisationCodes: [],
+    details: {
+      en: details ? detailsOf(details.en) : [],
+      cy: details?.cy ? detailsOf(details.cy) : [],
+    },
+    hasWelshDetails: false,
+    writtenWelshDetails: null,
   }
 }
 
@@ -222,15 +264,22 @@ interface ApiRoadmapRepositoryOptions {
 /**
  * The roadmap repository in API mode, bound to one tenant (STY-117 D1). It lists the
  * tenant's roadmaps, families and categories, adds a roadmap (STY-129), lists the
- * tenant's organisations (STY-133) and adds and changes a family (STY-134); every other
- * call is still a stub (STY-107 D1),
- * rejecting with `not-implemented`, so each screen shows its calm "not available yet"
- * panel until EPC-026 and EPC-027 serve it from the API.
+ * tenant's organisations (STY-133), adds and changes a family (STY-134) and lists a
+ * roadmap's items and settles its match to the lists (STY-138); every other call is
+ * still a stub (STY-107 D1), rejecting with `not-implemented`, so each screen shows its
+ * calm "not available yet" panel until EPC-027 serves it from the API.
  */
 export class ApiRoadmapRepository implements RoadmapRepository {
   readonly #http: ApiHttpClient
   /** The tenant's own path, its slug one encoded segment. */
   readonly #tenantPath: string
+  /**
+   * Each roadmap's UUID by its slug, as this tenant's roadmaps were listed or added: a
+   * slug is never changed or used again (ADR-015), so one found stays right.
+   */
+  readonly #roadmapUuids = new Map<string, string>()
+  /** The revision each roadmap's items were last read at, by its UUID (STY-138 S2). */
+  readonly #itemsRevisions = new Map<string, number>()
 
   constructor({ http, tenantSlug }: ApiRoadmapRepositoryOptions) {
     this.#http = http
@@ -244,7 +293,13 @@ export class ApiRoadmapRepository implements RoadmapRepository {
       zRoadmapsResponse,
       { signal },
     )
-    return roadmaps.map(toRoadmap)
+    return roadmaps.map((roadmap) => this.#found(toRoadmap(roadmap)))
+  }
+
+  /** `roadmap`, its UUID kept by its slug for reading its items. */
+  #found(roadmap: Roadmap): Roadmap {
+    this.#roadmapUuids.set(roadmap.id, roadmap.itemsLocation)
+    return roadmap
   }
 
   /**
@@ -292,8 +347,52 @@ export class ApiRoadmapRepository implements RoadmapRepository {
     )
   }
 
-  listRoadmapItems(_roadmapId: string, options?: RepositoryReadOptions) {
-    return notImplemented("listRoadmapItems", options)
+  /**
+   * The roadmap's items, in the API's order (STY-138 S2): by its UUID, found among the
+   * roadmaps listed or added, or else by one read of them. A roadmap the tenant doesn't
+   * list, retired or unknown, is `not-found`, and its items are not read. Keeps the
+   * revision they were read at, for a write to start from (`itemsRevision`).
+   */
+  async listRoadmapItems(
+    roadmapId: string,
+    { signal }: RepositoryReadOptions = {},
+  ): Promise<RoadmapItem[]> {
+    const uuid = await this.#roadmapUuid(roadmapId, { signal })
+    const { items, revision } = await this.#http.get(
+      `${this.#tenantPath}/roadmaps/${encodeURIComponent(uuid)}/items`,
+      zRoadmapItemsResponse,
+      { signal },
+    )
+    const mapped = items.map(toRoadmapItem)
+    this.#itemsRevisions.set(uuid, revision)
+    return mapped
+  }
+
+  /**
+   * The revision the roadmap's items were last read at by `listRoadmapItems`, from the
+   * same read as the items, never the roadmap list's; `undefined` before they are read.
+   */
+  itemsRevision(roadmapId: string): number | undefined {
+    const uuid = this.#roadmapUuids.get(roadmapId)
+    return uuid === undefined ? undefined : this.#itemsRevisions.get(uuid)
+  }
+
+  /** The UUID of the roadmap with the slug `roadmapId`, read once if not yet found. */
+  async #roadmapUuid(
+    roadmapId: string,
+    options: RepositoryReadOptions,
+  ): Promise<string> {
+    const found = this.#roadmapUuids.get(roadmapId)
+    if (found !== undefined) return found
+    const listed = (await this.listRoadmaps(options)).find(
+      ({ id }) => id === roadmapId,
+    )
+    if (!listed) {
+      throw new AppError("not-found", {
+        message: "The tenant lists no roadmap with this id",
+      })
+    }
+    return listed.itemsLocation
   }
 
   publishRoadmapChanges(
@@ -338,7 +437,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
         zRoadmapResponse,
         { body, idempotencyKey: crypto.randomUUID() },
       )
-      return { status: "added", roadmap: toRoadmap(created) }
+      return { status: "added", roadmap: this.#found(toRoadmap(created)) }
     } catch (error) {
       if (isAppError(error) && error.kind === "network") {
         return this.#settleLostRoadmap(id, input.shortName, error)
@@ -502,8 +601,25 @@ export class ApiRoadmapRepository implements RoadmapRepository {
     return settled
   }
 
-  matchRoadmapToLists(_loaded: Roadmap, options?: RepositoryReadOptions) {
-    return notImplemented("matchRoadmapToLists", options)
+  /**
+   * Settles "Make it match" by one read of the roadmaps, writing nothing (STY-138 S3,
+   * D1): a roadmap the API lists is always in step with its lists, so it is
+   * `changed`, as it is now, or `roadmap-not-found`.
+   */
+  async matchRoadmapToLists(
+    loaded: Roadmap,
+    { signal }: RepositoryReadOptions = {},
+  ): Promise<MatchOutcome> {
+    const current = (await this.listRoadmaps({ signal })).find(
+      ({ id }) => id === loaded.id,
+    )
+    const plan = planListMatch(loaded, current)
+    if (plan.kind === "write") {
+      throw new AppError("unknown", {
+        message: "Roadmaps API listed a roadmap out of step with its lists",
+      })
+    }
+    return plan.outcome
   }
 
   setRoadmapPublished(

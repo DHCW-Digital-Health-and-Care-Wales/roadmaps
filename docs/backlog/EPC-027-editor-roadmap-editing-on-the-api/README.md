@@ -1,13 +1,12 @@
 # EPC-027: Editor roadmap editing on the API — wiring roadmaps, drafts and role-aware editing
 
-- **Status**: Active — `STY-117`, `STY-129`, `STY-133`, `STY-134` and `STY-151` done;
-  `STY-138`–`STY-139` and `STY-142` grilled and `Proposed` (2026-12-05; `STY-138` waits
-  on `STY-137` and `STY-151`, both done, `STY-139` on `STY-138`,
-  `STY-142` on `STY-141` and `STY-139`); remaining Sheets-mode parity stories
+- **Status**: Active — `STY-117`, `STY-129`, `STY-133`, `STY-134`, `STY-151` and
+  `STY-138` done; `STY-139` and `STY-142` grilled and `Proposed` (2026-12-05; `STY-139`
+  waits on `STY-138`, done, `STY-142` on `STY-141` and `STY-139`); remaining Sheets-mode parity stories
   (`STY-149`–`STY-150`) stay `Placeholder` awaiting grilling, with `DEF-046` and
   standalone `DEF-044` queued for one API-mode copy pass once parity editing lands;
   post-parity API-era UX reserved for later stories
-- **Progress**: 5 of 10 terminal; next selectable: `STY-138`
+- **Progress**: 6 of 10 terminal; next selectable: `STY-139`
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -16,6 +15,7 @@ The editor's optional API mode (`VITE_DATA_SOURCE=api`) runs sign-in, account ma
 and tenant members/invitations against the API. Its tenant-bound `ApiRoadmapRepository`
 lists the tenant's roadmaps (`STY-117`), families and categories and adds a roadmap
 (`STY-129`), lists its organisations (`STY-133`), adds and changes a family (`STY-134`),
+reads a roadmap's items and settles its match to the lists by one re-read (`STY-138`),
 and rejects every other roadmap and list call with a clear "not yet available" error.
 This epic incrementally replaces those stub methods as
 [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md) delivers endpoints, and
@@ -100,7 +100,7 @@ keeping the Sheets adapter unaffected until
 | [STY-133](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md) | Editor API-mode organisations read, Admin-only Families page gating and read-only E2E                    | Infrastructure + Features/UI + i18n (en + cy) + E2E          | `STY-131`, `STY-129`            | ✅    |
 | [STY-134](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-134-editor-api-family-add-change-wiring-tenant-holds-and-admin-e2e.md)   | Editor API-mode family add and change wiring, tenant-scoped holds and Admin E2E                          | Domain + Infrastructure + Features/UI + E2E                  | `STY-132`, `STY-133`            | ✅    |
 | [STY-151](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-151-independent-per-language-roadmap-item-details-outlines.md)           | Independent per-language roadmap item details outlines                                                   | Domain + Infrastructure + Features/UI + E2E                  | none                            | ✅    |
-| [STY-138](STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md)                                                              | Editor API-mode roadmap items read, matchRoadmapToLists and item-viewing E2E                             | Infrastructure + E2E                                         | `STY-151`, `STY-137`, `STY-133` |       |
+| [STY-138](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md)        | Editor API-mode roadmap items read, matchRoadmapToLists and item-viewing E2E                             | Infrastructure + E2E                                         | `STY-151`, `STY-137`, `STY-133` | ✅    |
 | [STY-139](STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md)                                                      | Role- and assignment-aware read-only gating on the roadmap detail page                                   | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-138`                       |       |
 | [STY-142](STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md)                                                                | Editor API-mode publish and unpublish state toggle, tenant-scoped hold and E2E                           | Infrastructure + Features/UI + E2E                           | `STY-141`, `STY-139`            |       |
 | [STY-149](STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md)                                                             | Editor API-mode roadmap and item editing wiring, scoped publish hook and happy-path E2E                  | Domain + Infrastructure + Features/UI + E2E                  | `STY-148`, `STY-142`            |       |

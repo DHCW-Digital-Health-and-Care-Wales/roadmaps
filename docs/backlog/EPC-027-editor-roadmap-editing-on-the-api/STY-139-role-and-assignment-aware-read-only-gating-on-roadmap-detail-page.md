@@ -1,11 +1,11 @@
 # STY-139: Role- and assignment-aware read-only gating on the roadmap detail page
 
-- **Status**: Proposed — grilled with owner (2026-12-05, rounds 1–2, with Opus); awaits
-  `STY-138`
+- **Status**: Proposed — grilled with owner (2026-12-05, rounds 1–2, with Opus); ready
+  (`STY-138` done)
 - **Type**: Feature + Copy
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-138](STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md) (hard)
+- **Depends on**: [STY-138](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md) (hard)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-019 §What members and assigned leads may do
 - **Suggested model**: Sonnet — adds required `canEdit`/`canPublish` booleans on `Roadmap`, wires clean read-only states on `RoadmapDetailPage` with no interim flags, and adds multi-role E2E
 

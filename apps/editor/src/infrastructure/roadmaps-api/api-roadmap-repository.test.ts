@@ -10,6 +10,7 @@ import type { FamilyEdit } from "@/domain/roadmap/family-changes"
 import type { NewRoadmapInput } from "@/domain/roadmap/new-roadmap"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
+import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type {
   RepositoryReadOptions,
   RoadmapRepository,
@@ -20,6 +21,7 @@ import { server } from "@/test/msw-server"
 
 import { createApiHttpClient } from "./api-http-client"
 import { ApiRoadmapRepository } from "./api-roadmap-repository"
+import { createTestRoadmapItemResponse } from "./testing/roadmap-item-response"
 import { createTestRoadmapResponse } from "./testing/roadmap-response"
 
 const roadmap = createTestRoadmap("producta", "Product A roadmap")
@@ -1291,6 +1293,403 @@ describe("ApiRoadmapRepository's family writes, once their answer is lost (STY-1
   )
 })
 
+const ITEMS_PATH = "/api/v1/tenants/:tenantSlug/roadmaps/:roadmapId/items"
+const ORGANISATION_A = "5b0f1c2a-1d2e-4f30-8a41-000000000031"
+const ORGANISATION_B = "5b0f1c2a-1d2e-4f30-8a41-000000000032"
+
+/** Items as the API lists them, in its order: out of page order, so none is re-sorted. */
+const WEARABLES = createTestRoadmapItemResponse({
+  id: "5b0f1c2a-1d2e-4f30-8a41-000000000102",
+  placement: "later",
+  title: { en: "Share data from wearable devices", cy: null },
+})
+const BOOKING = createTestRoadmapItemResponse({
+  id: "5b0f1c2a-1d2e-4f30-8a41-000000000101",
+  placement: "now",
+  title: { en: "Book GP appointments", cy: "Trefnu apwyntiadau meddyg teulu" },
+  description: {
+    en: "See and book the appointments\nyour practice offers.",
+    cy: "Gweld a threfnu apwyntiadau.",
+  },
+  expectedOutcome: { en: "Fewer phone calls.", cy: null },
+  phase: { en: "Beta", cy: "Beta" },
+  // Its Welsh outline is its own: shorter, and nested otherwise.
+  details: {
+    en: "Choose a time\n- See free appointments\n-- Morning and evening slots\nReminders",
+    cy: "Dewiswch amser\n- Gweld apwyntiadau rhydd",
+  },
+  tags: [
+    {
+      id: "5b0f1c2a-1d2e-4f30-8a41-000000000201",
+      name: { en: "Accessibility", cy: "Hygyrchedd" },
+    },
+    {
+      id: "5b0f1c2a-1d2e-4f30-8a41-000000000202",
+      name: { en: "Data sharing", cy: null },
+    },
+  ],
+  organisationIds: [ORGANISATION_B, ORGANISATION_A],
+})
+const PROXY = createTestRoadmapItemResponse({
+  id: "5b0f1c2a-1d2e-4f30-8a41-000000000103",
+  placement: "next",
+  title: { en: "Proxy access for carers", cy: "Mynediad dirprwy i ofalwyr" },
+  details: { en: "Consent recorded\n- Reviewed every year", cy: null },
+})
+
+/** Each item above, as the domain's, in the same order. */
+const MAPPED: RoadmapItem[] = [
+  {
+    id: WEARABLES.id,
+    title: { en: "Share data from wearable devices", cy: "" },
+    placement: "later",
+    writtenHorizon: null,
+    description: null,
+    expectedOutcome: null,
+    phase: null,
+    tags: [],
+    hasWelshTags: false,
+    organisationIds: [],
+    unknownOrganisationCodes: [],
+    details: { en: [], cy: [] },
+    hasWelshDetails: false,
+    writtenWelshDetails: null,
+  },
+  {
+    id: BOOKING.id,
+    title: {
+      en: "Book GP appointments",
+      cy: "Trefnu apwyntiadau meddyg teulu",
+    },
+    placement: "now",
+    writtenHorizon: null,
+    description: {
+      en: "See and book the appointments\nyour practice offers.",
+      cy: "Gweld a threfnu apwyntiadau.",
+    },
+    expectedOutcome: { en: "Fewer phone calls.", cy: "" },
+    phase: { en: "Beta", cy: "Beta" },
+    tags: [
+      { en: "Accessibility", cy: "Hygyrchedd" },
+      { en: "Data sharing", cy: "" },
+    ],
+    hasWelshTags: false,
+    organisationIds: [ORGANISATION_B, ORGANISATION_A],
+    unknownOrganisationCodes: [],
+    details: {
+      en: [
+        { text: "Choose a time", level: 0 },
+        { text: "See free appointments", level: 1 },
+        { text: "Morning and evening slots", level: 2 },
+        { text: "Reminders", level: 0 },
+      ],
+      cy: [
+        { text: "Dewiswch amser", level: 0 },
+        { text: "Gweld apwyntiadau rhydd", level: 1 },
+      ],
+    },
+    hasWelshDetails: false,
+    writtenWelshDetails: null,
+  },
+  {
+    id: PROXY.id,
+    title: { en: "Proxy access for carers", cy: "Mynediad dirprwy i ofalwyr" },
+    placement: "next",
+    writtenHorizon: null,
+    description: null,
+    expectedOutcome: null,
+    phase: null,
+    tags: [],
+    hasWelshTags: false,
+    organisationIds: [],
+    unknownOrganisationCodes: [],
+    details: {
+      en: [
+        { text: "Consent recorded", level: 0 },
+        { text: "Reviewed every year", level: 1 },
+      ],
+      cy: [],
+    },
+    hasWelshDetails: false,
+    writtenWelshDetails: null,
+  },
+]
+
+/**
+ * Serves the tenant's roadmaps, `response` alone unless `roadmaps` says otherwise, and
+ * the items of any roadmap as `answer` gives them, recording each request.
+ */
+function serveItems(
+  answer: () => Response | Promise<Response> = () =>
+    HttpResponse.json({ items: [WEARABLES, BOOKING, PROXY], revision: 7 }),
+  roadmaps: readonly RoadmapResponse[] = [response],
+) {
+  return {
+    roadmapReads: answerGet("/api/v1/tenants/:tenantSlug/roadmaps", () =>
+      HttpResponse.json({ roadmaps }),
+    ),
+    itemReads: answerGet(ITEMS_PATH, answer),
+  }
+}
+
+function pathsOf(requests: readonly Request[]): string[] {
+  return requests.map(({ url }) => new URL(url).pathname)
+}
+
+describe("ApiRoadmapRepository.listRoadmapItems (STY-138 S2)", () => {
+  it("reads a roadmap's items by its UUID, found by one read of the roadmaps, mapped to the domain's in the API's order", async () => {
+    const { roadmapReads, itemReads } = serveItems()
+
+    const items = await repositoryFor().listRoadmapItems("nhs-wales-app")
+
+    expect(items).toStrictEqual(MAPPED)
+    expect(pathsOf(roadmapReads)).toEqual(["/api/v1/tenants/dhcw/roadmaps"])
+    expect(pathsOf(itemReads)).toEqual([
+      `/api/v1/tenants/dhcw/roadmaps/${ROADMAP_ID}/items`,
+    ])
+  })
+
+  it("finds a roadmap it listed by its UUID, reading the roadmaps no more", async () => {
+    const { roadmapReads, itemReads } = serveItems()
+    const repository = repositoryFor()
+
+    await repository.listRoadmaps()
+    await repository.listRoadmapItems("nhs-wales-app")
+    await repository.listRoadmapItems("nhs-wales-app")
+
+    expect(roadmapReads).toHaveLength(1)
+    expect(itemReads).toHaveLength(2)
+  })
+
+  it("finds a roadmap it added by its UUID, reading no roadmaps", async () => {
+    answerAdd((each) => HttpResponse.json(created(each), { status: 201 }))
+    const { roadmapReads, itemReads } = serveItems(() =>
+      HttpResponse.json({ items: [], revision: 1 }),
+    )
+    const repository = repositoryFor()
+
+    const outcome = await repository.addRoadmap(newRoadmap())
+    const items = await repository.listRoadmapItems("community-nursing")
+
+    expect(items).toEqual([])
+    expect(roadmapReads).toHaveLength(0)
+    expect(pathsOf(itemReads)).toEqual([
+      `/api/v1/tenants/dhcw/roadmaps/${outcome.status === "added" ? outcome.roadmap.itemsLocation : ""}/items`,
+    ])
+  })
+
+  it("keeps each tenant's roadmaps apart: another tenant's repository finds its own", async () => {
+    const { roadmapReads, itemReads } = serveItems()
+    await repositoryFor().listRoadmaps()
+
+    await repositoryFor("cwm-aur").listRoadmapItems("nhs-wales-app")
+
+    expect(pathsOf(roadmapReads)).toEqual([
+      "/api/v1/tenants/dhcw/roadmaps",
+      "/api/v1/tenants/cwm-aur/roadmaps",
+    ])
+    expect(pathsOf(itemReads)).toEqual([
+      `/api/v1/tenants/cwm-aur/roadmaps/${ROADMAP_ID}/items`,
+    ])
+  })
+
+  it("is not found, reading no items, for a roadmap the tenant doesn't list: unknown or retired", async () => {
+    const { roadmapReads, itemReads } = serveItems()
+
+    const error: unknown = await repositoryFor()
+      .listRoadmapItems("welsh-patient-administration")
+      .catch((reason: unknown) => reason)
+
+    expect(error).toBeInstanceOf(AppError)
+    expect(error).toMatchObject({ kind: "not-found", retryable: false })
+    expect(roadmapReads).toHaveLength(1)
+    expect(itemReads).toEqual([])
+  })
+
+  it("asserts no person, and names its tenant as one encoded path segment", async () => {
+    const { itemReads } = serveItems()
+
+    await repositoryFor("a b%2F").listRoadmapItems("nhs-wales-app")
+
+    const [read = expect.fail("no items read")] = itemReads
+    expect(new URL(read.url).pathname).toBe(
+      `/api/v1/tenants/a%20b%252F/roadmaps/${ROADMAP_ID}/items`,
+    )
+    expect(read.headers.get("X-Roadmaps-Person-Id")).toBeNull()
+  })
+
+  it("keeps the revision the items were read at, from their own read, for each roadmap", async () => {
+    let revision = 7
+    serveItems(() => HttpResponse.json({ items: [], revision }))
+    const repository = repositoryFor()
+    expect(repository.itemsRevision("nhs-wales-app")).toBeUndefined()
+
+    await repository.listRoadmapItems("nhs-wales-app")
+    expect(repository.itemsRevision("nhs-wales-app")).toBe(7)
+    expect(response.revision).not.toBe(7)
+
+    revision = 8
+    await repository.listRoadmapItems("nhs-wales-app")
+    expect(repository.itemsRevision("nhs-wales-app")).toBe(8)
+    expect(repository.itemsRevision("choose-pharmacy")).toBeUndefined()
+  })
+
+  it.each([
+    [
+      "a roadmap gone since it was listed",
+      () => envelope(404, "request.not_found"),
+      { kind: "not-found", status: 404, retryable: false },
+    ],
+    [
+      "a refusal",
+      () => envelope(403, "authz.forbidden"),
+      { kind: "forbidden", status: 403, retryable: false },
+    ],
+    [
+      "an answer outside the contract",
+      () => HttpResponse.json({ items: [{ id: "x" }], revision: 1 }),
+      { kind: "invalid-response", retryable: false },
+    ],
+    [
+      "an item in a placement the editor doesn't know",
+      () =>
+        HttpResponse.json({
+          items: [createTestRoadmapItemResponse({ placement: "someday" })],
+          revision: 1,
+        }),
+      { kind: "invalid-response", retryable: false },
+    ],
+    [
+      "a request that did not complete",
+      () => HttpResponse.error(),
+      { kind: "network", retryable: true },
+    ],
+  ])("rejects %s", async (_name, answer, expected) => {
+    serveItems(answer)
+    const repository = repositoryFor()
+
+    const error: unknown = await repository
+      .listRoadmapItems("nhs-wales-app")
+      .catch((reason: unknown) => reason)
+
+    expect(error).toBeInstanceOf(AppError)
+    expect(error).toMatchObject(expected)
+    expect(repository.itemsRevision("nhs-wales-app")).toBeUndefined()
+  })
+
+  it("rejects as the roadmaps' read does when it can't find the roadmap, reading no items", async () => {
+    const { itemReads } = serveItems()
+    answerRoadmaps(() => envelope(403, "authz.forbidden"))
+
+    await expect(
+      repositoryFor().listRoadmapItems("nhs-wales-app"),
+    ).rejects.toMatchObject({ kind: "forbidden" })
+    expect(itemReads).toEqual([])
+  })
+
+  it.each([
+    ["finding the roadmap", "/api/v1/tenants/dhcw/roadmaps"],
+    ["reading its items", ITEMS_PATH],
+  ])(
+    "rejects with the abort reason once cancelled while %s",
+    async (_name, held) => {
+      serveItems()
+      answerGet(held, async () => {
+        await delay("infinite")
+        return HttpResponse.json({})
+      })
+      const controller = new AbortController()
+      const reason = new DOMException("Cancelled", "AbortError")
+
+      const listing = repositoryFor().listRoadmapItems("nhs-wales-app", {
+        signal: controller.signal,
+      })
+      controller.abort(reason)
+
+      await expect(listing).rejects.toBe(reason)
+    },
+  )
+})
+
+describe("ApiRoadmapRepository.matchRoadmapToLists (STY-138 S3)", () => {
+  /** Records every call to the API, so a test sees that nothing was written. */
+  function recordCalls(): string[] {
+    const calls: string[] = []
+    server.use(
+      http.all("/api/v1/*", ({ request }) => {
+        calls.push(`${request.method} ${new URL(request.url).pathname}`)
+      }),
+    )
+    return calls
+  }
+
+  it("is changed, as the roadmaps read again once list it now, writing nothing", async () => {
+    answerRoadmaps(() => HttpResponse.json({ roadmaps: [response] }))
+    const repository = repositoryFor()
+    const [loaded = expect.fail("no roadmap")] = await repository.listRoadmaps()
+    answerRoadmaps(() =>
+      HttpResponse.json({
+        roadmaps: [
+          createTestRoadmapResponse({ family: null, statusLabel: null }),
+        ],
+      }),
+    )
+    const calls = recordCalls()
+
+    const outcome = await repository.matchRoadmapToLists(loaded)
+
+    expect(outcome).toEqual({
+      status: "changed",
+      roadmap: {
+        ...loaded,
+        family: null,
+        familyId: null,
+        colour: null,
+        copied: { ...loaded.copied, family: null, colour: null },
+        statusLabel: null,
+      },
+    })
+    expect(calls).toEqual(["GET /api/v1/tenants/dhcw/roadmaps"])
+  })
+
+  it("is roadmap-not-found when the roadmaps read again no longer list it", async () => {
+    answerRoadmaps(() => HttpResponse.json({ roadmaps: [] }))
+    const calls = recordCalls()
+
+    const outcome = await repositoryFor().matchRoadmapToLists(roadmap)
+
+    expect(outcome).toEqual({ status: "roadmap-not-found" })
+    expect(calls).toEqual(["GET /api/v1/tenants/dhcw/roadmaps"])
+  })
+
+  it("rejects as the roadmaps' read does", async () => {
+    answerRoadmaps(() => envelope(403, "authz.forbidden"))
+
+    const error: unknown = await repositoryFor()
+      .matchRoadmapToLists(roadmap)
+      .catch((reason: unknown) => reason)
+
+    expect(error).toBeInstanceOf(AppError)
+    expect(error).toMatchObject({ kind: "forbidden", retryable: false })
+  })
+
+  it("rejects with the abort reason once cancelled", async () => {
+    answerRoadmaps(async () => {
+      await delay("infinite")
+      return HttpResponse.json({ roadmaps: [] })
+    })
+    const controller = new AbortController()
+    const reason = new DOMException("Cancelled", "AbortError")
+
+    const matching = repositoryFor().matchRoadmapToLists(roadmap, {
+      signal: controller.signal,
+    })
+    controller.abort(reason)
+
+    await expect(matching).rejects.toBe(reason)
+  })
+})
+
 /** Every repository method the API does not serve yet, with arguments of the right shape. */
 const STUBBED: Record<
   Exclude<
@@ -1302,16 +1701,16 @@ const STUBBED: Record<
     | "addRoadmap"
     | "addFamily"
     | "changeFamily"
+    | "listRoadmapItems"
+    | "matchRoadmapToLists"
   >,
   (
     repository: RoadmapRepository,
     options: RepositoryReadOptions,
   ) => Promise<unknown>
 > = {
-  listRoadmapItems: (r, o) => r.listRoadmapItems("producta", o),
   publishRoadmapChanges: (r, o) =>
     r.publishRoadmapChanges("producta", { items: new Map() } as never, o),
-  matchRoadmapToLists: (r, o) => r.matchRoadmapToLists(roadmap, o),
   setRoadmapPublished: (r, o) => r.setRoadmapPublished(roadmap, {} as never, o),
 }
 

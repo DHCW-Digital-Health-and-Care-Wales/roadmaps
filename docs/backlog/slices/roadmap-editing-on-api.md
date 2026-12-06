@@ -7,9 +7,9 @@
   API-mode Google/Sheets copy cleanup and list-name whitespace alignment.
 - **Status**: Active — grilled with owner (2026-12-06, R1–R3, with Opus) and sizing
   refined with owner (2026-12-06, splitting `STY-143`/`STY-147`/`STY-149`/`STY-150` into
-  `STY-153`–`STY-156`); epic-order bypass accepted; `STY-143`–`STY-150`,
-  `STY-153`–`STY-156`, `DEF-046`, `DEF-044` and `CHO-077` are `Proposed` (`STY-143`,
-  `STY-144` and `STY-155` ready to select)
+  `STY-153`–`STY-156`); epic-order bypass accepted; `STY-143` done; `STY-144`–`STY-150`,
+  `STY-153`–`STY-156`, `DEF-046`, `DEF-044` and `CHO-077` are `Proposed` (`STY-144`,
+  `STY-153` and `STY-155` ready to select)
 - **Spans**: [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Binding ADRs**:
@@ -48,7 +48,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
 | Step | Epic                                                                           | Story                                                                                                                                                                                                          | Summary                                                                                                                             |
 | ---- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)               | [STY-143](../EPC-026-roadmaps-lists-and-versioned-api/STY-143-roadmap-scratches-schema-owner-rls-and-put-scratch-api.md)                                                                                       | `roadmap_scratches` schema, JSONB bounds, repository upsert and owner-only forced RLS proofs                                        |
+| 1    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)               | [STY-143](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-143-roadmap-scratches-schema-owner-rls-and-put-scratch-api.md)                                                                              | `roadmap_scratches` schema, JSONB bounds, repository upsert and owner-only forced RLS proofs                                        |
 | 2    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)               | [STY-153](../EPC-026-roadmaps-lists-and-versioned-api/STY-153-put-roadmap-scratch-upsert-api.md)                                                                                                               | `PUT /roadmaps/{id}/scratch` upsert API, bounded wire model, OpenAPI and authz matrix                                               |
 | 3    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)               | [STY-144](../EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md)                                                                                                              | `POST /api/v1/tenants/{tenantSlug}/tags` match-or-create API (`tags:edit`, `200`/`201`, collapsed whitespace, `409 tag.retired`)    |
 | 4    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)               | [STY-145](../EPC-026-roadmaps-lists-and-versioned-api/STY-145-pure-three-way-merge-engine-fields-sets-and-removals.md)                                                                                         | Pure three-way merge engine: roadmap/item fields, unordered tag/org sets, bilingual removals, missing items and shared vectors      |

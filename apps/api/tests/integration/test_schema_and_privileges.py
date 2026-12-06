@@ -55,6 +55,7 @@ EXPECTED_TABLES = frozenset(
         "item_tags",
         "item_organisations",
         "publications",
+        "roadmap_scratches",
     }
 )
 
@@ -116,6 +117,8 @@ EXPECTED_APP_PRIVILEGES: dict[str, frozenset[str]] = {
     "item_organisations": frozenset({"SELECT", "INSERT", "DELETE"}),
     # Inserted and ended by column, never deleted (STY-140 S1).
     "publications": frozenset({"SELECT"}),
+    # A person's own scratch, written and deleted under owner-only RLS (STY-143 S1).
+    "roadmap_scratches": frozenset({"SELECT", "INSERT", "DELETE"}),
 }
 
 ROADMAP_COLUMNS: Final = frozenset(
@@ -201,6 +204,21 @@ PUBLICATION_COLUMNS: Final = frozenset(
     }
 )
 
+ROADMAP_SCRATCH_COLUMNS: Final = frozenset(
+    {
+        "tenant_id",
+        "roadmap_id",
+        "person_id",
+        "schema_version",
+        "base_revision",
+        "version",
+        "payload",
+        "warned_at",
+        "created_at",
+        "updated_at",
+    }
+)
+
 EXPECTED_APP_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
     ("memberships", "UPDATE"): frozenset({"role_id", "ended_at", "updated_at"}),
     ("invitations", "INSERT"): frozenset(
@@ -269,6 +287,10 @@ EXPECTED_APP_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
         {"tenant_id", "roadmap_id", "snapshot_id", "published_by_change_set_id"}
     ),
     ("publications", "UPDATE"): frozenset({"ended_at", "ended_by_change_set_id"}),
+    # A write replaces a scratch's content, never its keys or `created_at` (STY-143 S1).
+    ("roadmap_scratches", "INSERT"): ROADMAP_SCRATCH_COLUMNS,
+    ("roadmap_scratches", "UPDATE"): ROADMAP_SCRATCH_COLUMNS
+    - {"tenant_id", "roadmap_id", "person_id", "created_at"},
 }
 
 EXPECTED_HISTORY_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
@@ -356,6 +378,7 @@ EXPECTED_COMPOSITE_TENANT_FKS = frozenset(
             ("publications", ("tenant_id", column), "change_sets", ("tenant_id", "id"))
             for column in ("published_by_change_set_id", "ended_by_change_set_id")
         ),
+        ("roadmap_scratches", ("tenant_id", "roadmap_id"), "roadmaps", ("tenant_id", "id")),
     }
 )
 
@@ -972,6 +995,36 @@ def _publication_check_cases(tenant_id: uuid.UUID) -> dict[str, InvalidInsert]:
     }
 
 
+def _roadmap_scratch_check_cases(
+    tenant_id: uuid.UUID, person_id: uuid.UUID
+) -> dict[str, InvalidInsert]:
+    """Each scratch CHECK but its byte bound, met before any key is checked (STY-143 S1).
+
+    `test_roadmap_scratches.py` holds the byte bound at its edge.
+    """
+    statement = (
+        "INSERT INTO roadmap_scratches (tenant_id, roadmap_id, person_id, schema_version,"
+        " base_revision, payload)"
+        " VALUES (%(t)s, uuidv7(), %(p)s, {schema_version}, {base_revision}, {payload}::jsonb)"
+    )
+    cases = {
+        "scratch schema_version 0": ("0", "1", "'{}'", "schema_version_positive"),
+        "scratch base_revision 0": ("1", "0", "'{}'", "base_revision_positive"),
+        **{
+            f"scratch {kind} payload": ("1", "1", payload, "payload_object")
+            for kind, payload in (("array", "'[]'"), ("string", "'\"a\"'"), ("null", "'null'"))
+        },
+    }
+    return {
+        name: InvalidInsert(
+            statement.format(schema_version=version, base_revision=revision, payload=payload),
+            {"t": tenant_id, "p": person_id},
+            f"ck_roadmap_scratches_{constraint}",
+        )
+        for name, (version, revision, payload, constraint) in cases.items()
+    }
+
+
 def _over_length_cases(
     tenant_id: uuid.UUID, person_id: uuid.UUID, role_id: uuid.UUID
 ) -> dict[str, InvalidInsert]:
@@ -1233,6 +1286,7 @@ def test_check_constraints_reject_invalid_values(
         ),
         **_roadmap_check_cases(tenant_id),
         **_publication_check_cases(tenant_id),
+        **_roadmap_scratch_check_cases(tenant_id, person_id),
         **_over_length_cases(tenant_id, person_id, role_id),
         "sessions short token_hash": InvalidInsert(
             "INSERT INTO sessions (token_hash, person_id, identity_id, provider,"

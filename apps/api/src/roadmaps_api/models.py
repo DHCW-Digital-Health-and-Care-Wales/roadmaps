@@ -1244,6 +1244,64 @@ class ItemOrganisation(_ItemLink, Base):
     organisation_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
 
 
+# A scratch's payload as `jsonb::text` spells it, in bytes: twice the API's 1 MiB body
+# limit, so the spacing PostgreSQL adds never refuses a body the API took (STY-143 D4).
+ROADMAP_SCRATCH_PAYLOAD_MAX_BYTES: Final = 2 * 1024 * 1024
+
+
+class RoadmapScratch(Base):
+    """A person's unsaved edits to a roadmap, private to them (ADR-015 _Editing_, STY-143).
+
+    One per person per roadmap, never history: no change set guards or summarises it.
+    Owner-only forced row-level security hides it from every other person, a Tenant Admin
+    included. Each write takes a fresh `uuidv7()` `version`, so a scratch deleted and
+    written again never repeats one (D4).
+    """
+
+    __tablename__ = "roadmap_scratches"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "roadmap_id"],
+            ["roadmaps.tenant_id", "roadmaps.id"],
+            ondelete="RESTRICT",
+            name="fk_roadmap_scratches_tenant_id_roadmap_id_roadmaps",
+        ),
+        CheckConstraint("schema_version >= 1", name="schema_version_positive"),
+        CheckConstraint("base_revision >= 1", name="base_revision_positive"),
+        CheckConstraint("jsonb_typeof(payload) = 'object'", name="payload_object"),
+        CheckConstraint(
+            f"octet_length(payload::text) <= {ROADMAP_SCRATCH_PAYLOAD_MAX_BYTES}",
+            name="payload_max_bytes",
+        ),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        Uuid,
+        ForeignKey(
+            "tenants.id", ondelete="RESTRICT", name="fk_roadmap_scratches_tenant_id_tenants"
+        ),
+        primary_key=True,
+    )
+    roadmap_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    person_id: Mapped[UUID] = mapped_column(
+        Uuid,
+        ForeignKey("people.id", ondelete="RESTRICT", name="fk_roadmap_scratches_person_id_people"),
+        primary_key=True,
+    )
+    schema_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    # The draft revision the scratch started from; its bases are in the payload (D2).
+    base_revision: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    version: Mapped[UUID] = mapped_column(Uuid, nullable=False, server_default=UUIDV7_DEFAULT)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    warned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
 class AuthSession(Base):
     """Opaque server-side session storing only the SHA-256 hash of its token (ADR-018)."""
 

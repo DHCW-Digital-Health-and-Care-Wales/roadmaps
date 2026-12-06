@@ -9,6 +9,7 @@
 - **Depends on**: [STY-151](STY-151-independent-per-language-roadmap-item-details-outlines.md) (hard, Done), [STY-137](../EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard, Done), [STY-133](STY-133-editor-api-organisations-read-admin-only-families-gating-and-e2e.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-011, ADR-014, ADR-015 §Model the domain, not the spreadsheet, §STY-135 to STY-138 amendments; ADR-017 §The contract with the editor
 - **Suggested model**: Sonnet — wires `listRoadmapItems` and `matchRoadmapToLists` over `STY-151`'s `LocalisedDetails` model, updates `FakeApi` and adds viewing E2E
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/459
 
 ## Summary
 

@@ -1,6 +1,6 @@
 # STY-146: Pure three-way merge engine for placement orders, moves and new-item positions
 
-- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3, with Opus); ready to select once `STY-145` lands
+- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3, with Opus); ready to select
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)

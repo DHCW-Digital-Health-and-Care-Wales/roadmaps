@@ -67,7 +67,7 @@ _ATTRIBUTES: Final = {
 }
 _ID_FIELDS: Final = frozenset({"familyId", "categoryId"})
 _ID_SET_FIELDS: Final = frozenset({"tagIds", "organisationIds"})
-_LOCALISED_FIELDS: Final = ("description", "expectedOutcome", "phase", "details")
+_OPTIONAL_TEXT_FIELDS: Final = ("description", "expectedOutcome", "phase", "details")
 
 
 def _value(field: str, raw: Any) -> Any:  # noqa: ANN401 - a vector's JSON value, as a field's
@@ -77,10 +77,14 @@ def _value(field: str, raw: Any) -> Any:  # noqa: ANN401 - a vector's JSON value
     if field in _ID_FIELDS:
         return UUID(raw)
     if field in _ID_SET_FIELDS:
-        return frozenset(UUID(each) for each in raw)
+        return _ids(raw)
     if field == "lastUpdated":
         return date.fromisoformat(raw)
     return raw
+
+
+def _ids(raw: list[str]) -> frozenset[UUID]:
+    return frozenset(UUID(each) for each in raw)
 
 
 def _localised(raw: Mapping[str, str | None] | None) -> LocalisedText | None:
@@ -93,9 +97,9 @@ def _content(raw: Mapping[str, Any]) -> ItemContent:
     return ItemContent(
         placement=raw["placement"],
         title=title,
-        **{_ATTRIBUTES[field]: _localised(raw.get(field)) for field in _LOCALISED_FIELDS},
-        tag_ids=frozenset(UUID(each) for each in raw.get("tagIds", [])),
-        organisation_ids=frozenset(UUID(each) for each in raw.get("organisationIds", [])),
+        **{_ATTRIBUTES[field]: _localised(raw.get(field)) for field in _OPTIONAL_TEXT_FIELDS},
+        tag_ids=_ids(raw.get("tagIds", [])),
+        organisation_ids=_ids(raw.get("organisationIds", [])),
     )
 
 
@@ -128,9 +132,9 @@ def _new_item(raw: Mapping[str, Any]) -> NewItem:
         id=UUID(raw["id"]),
         placement=raw["placement"],
         title=raw["title"],
-        **{_ATTRIBUTES[field]: raw.get(field) for field in _LOCALISED_FIELDS},
-        tag_ids=frozenset(UUID(each) for each in raw.get("tagIds", [])),
-        organisation_ids=frozenset(UUID(each) for each in raw.get("organisationIds", [])),
+        **{_ATTRIBUTES[field]: raw.get(field) for field in _OPTIONAL_TEXT_FIELDS},
+        tag_ids=_ids(raw.get("tagIds", [])),
+        organisation_ids=_ids(raw.get("organisationIds", [])),
     )
 
 

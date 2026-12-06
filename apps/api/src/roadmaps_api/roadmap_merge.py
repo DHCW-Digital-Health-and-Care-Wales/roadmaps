@@ -278,6 +278,23 @@ class MergeRefused:
 type MergeOutcome = MergeWrites | MergeConverged | MergeRefused
 
 
+def _english(text: LocalisedText | None) -> str | None:
+    return None if text is None else text.en
+
+
+# The value an item holds for each field a scratch edits: its English for text.
+_ITEM_VALUES: Final[dict[ItemField, Callable[[ItemContent], FieldValue]]] = {
+    "title": lambda content: content.title.en,
+    "description": lambda content: _english(content.description),
+    "expectedOutcome": lambda content: _english(content.expected_outcome),
+    "phase": lambda content: _english(content.phase),
+    "placement": lambda content: content.placement,
+    "tagIds": lambda content: content.tag_ids,
+    "organisationIds": lambda content: content.organisation_ids,
+    "details": lambda content: _english(content.details),
+}
+
+
 def merge_scratch(draft: Draft, scratch: ScratchChanges) -> MergeOutcome:
     """What saving `scratch` over `draft` writes, all or nothing.
 
@@ -343,14 +360,16 @@ def _merge_items(
     conflicts: list[ItemFieldConflict] = []
     missing: list[UUID] = []
     for item_change in scratch.items:
+        if item_change.item_id in removed:
+            continue
         edited = [
             (name, change)
             for name, change in _item_fields(item_change.fields)
             if change.value != change.base
         ]
-        content = read.get(item_change.item_id)
-        if item_change.item_id in removed or not edited:
+        if not edited:
             continue
+        content = read.get(item_change.item_id)
         if content is None:
             missing.append(item_change.item_id)
             continue
@@ -439,20 +458,3 @@ def _item_fields(changes: ItemFieldChanges) -> list[tuple[ItemField, _Edit]]:
         ("details", changes.details),
     ]
     return [(name, change) for name, change in fields if change is not None]
-
-
-def _english(text: LocalisedText | None) -> str | None:
-    return None if text is None else text.en
-
-
-# The value an item holds for each field a scratch edits: its English for text.
-_ITEM_VALUES: Final[dict[ItemField, Callable[[ItemContent], FieldValue]]] = {
-    "title": lambda content: content.title.en,
-    "description": lambda content: _english(content.description),
-    "expectedOutcome": lambda content: _english(content.expected_outcome),
-    "phase": lambda content: _english(content.phase),
-    "placement": lambda content: content.placement,
-    "tagIds": lambda content: content.tag_ids,
-    "organisationIds": lambda content: content.organisation_ids,
-    "details": lambda content: _english(content.details),
-}

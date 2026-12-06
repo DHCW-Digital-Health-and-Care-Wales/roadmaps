@@ -238,9 +238,7 @@ catalogs:
       version: 4.6.7
 
 overrides:
-  '@typescript-eslint/typescript-estree>minimatch': ^11.0.1
   eslint-plugin-jsx-a11y-x>minimatch: ^11.0.1
-  '@ts-morph/common>minimatch': ^11.0.1
   get-uri>basic-ftp: ^6.2.4
   '@lhci/cli>chrome-launcher': ^0.15.2
   '@hey-api/json-schema-ref-parser>js-yaml': ^4.3.2

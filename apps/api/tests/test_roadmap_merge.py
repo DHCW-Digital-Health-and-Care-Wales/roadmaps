@@ -91,16 +91,18 @@ def _ids(raw: list[str]) -> frozenset[UUID]:
     return frozenset(UUID(each) for each in raw)
 
 
+def _text(raw: Mapping[str, str | None]) -> LocalisedText:
+    return LocalisedText(en=str(raw["en"]), cy=raw.get("cy"))
+
+
 def _localised(raw: Mapping[str, str | None] | None) -> LocalisedText | None:
-    return None if raw is None else LocalisedText(en=str(raw["en"]), cy=raw.get("cy"))
+    return None if raw is None else _text(raw)
 
 
 def _content(raw: Mapping[str, Any]) -> ItemContent:
-    title = _localised(raw["title"])
-    assert title is not None
     return ItemContent(
         placement=raw["placement"],
-        title=title,
+        title=_text(raw["title"]),
         **{_ATTRIBUTES[field]: _localised(raw.get(field)) for field in _OPTIONAL_TEXT_FIELDS},
         tag_ids=_ids(raw.get("tagIds", [])),
         organisation_ids=_ids(raw.get("organisationIds", [])),
@@ -221,7 +223,7 @@ def _expected(raw: Mapping[str, Any], draft: Draft, scratch: ScratchChanges) -> 
             OrderConflict(
                 placement=each["placement"],
                 current=tuple(
-                    OrderConflictItem(item_id=UUID(item["itemId"]), title=_localised(item["title"]))
+                    OrderConflictItem(item_id=UUID(item["itemId"]), title=_text(item["title"]))
                     for item in each["current"]
                 ),
             )

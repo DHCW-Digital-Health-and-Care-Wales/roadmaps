@@ -17,7 +17,7 @@ import pytest
 from pydantic import ValidationError
 
 from roadmaps_api import scratch_payload
-from roadmaps_api.models import ROADMAP_ITEM_PLACEMENTS
+from roadmaps_api.item_placements import ROADMAP_ITEM_PLACEMENTS
 from roadmaps_api.scratch_payload import (
     SCRATCH_MAX_ITEMS,
     SCRATCH_MAX_LINKS,

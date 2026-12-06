@@ -320,6 +320,12 @@
           "field": "placement",
           "value": "next"
         }
+      ],
+      "placements": [
+        {
+          "placement": "next",
+          "items": ["019b0000-0000-7000-8000-0000000000a1"]
+        }
       ]
     }
   },
@@ -573,7 +579,13 @@
     },
     "outcome": {
       "status": "write",
-      "removals": ["019b0000-0000-7000-8000-0000000000a1"]
+      "removals": ["019b0000-0000-7000-8000-0000000000a1"],
+      "placements": [
+        {
+          "placement": "now",
+          "items": ["019b0000-0000-7000-8000-0000000000a2"]
+        }
+      ]
     }
   },
   {
@@ -873,7 +885,13 @@
     },
     "outcome": {
       "status": "write",
-      "newItems": ["019b0000-0000-7000-8000-0000000000f1"]
+      "newItems": ["019b0000-0000-7000-8000-0000000000f1"],
+      "placements": [
+        {
+          "placement": "next",
+          "items": ["019b0000-0000-7000-8000-0000000000f1"]
+        }
+      ]
     }
   },
   {
@@ -900,6 +918,1201 @@
     "outcome": { "status": "converged" }
   },
   {
+    "case": "a placement reordered from the order it holds is written, and no other placement",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "now",
+          "title": { "en": "Waiting lists" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a3",
+          "placement": "now",
+          "title": { "en": "Online booking" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a4",
+          "placement": "next",
+          "title": { "en": "Test results" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a5",
+          "placement": "next",
+          "title": { "en": "Video calls" }
+        }
+      ]
+    },
+    "scratch": {
+      "orders": [
+        {
+          "placement": "now",
+          "base": [
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000a3"
+          ],
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000a2"
+          ]
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "placements": [
+        {
+          "placement": "now",
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000a2"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "case": "a placement a co-lead reordered is an order conflict naming only its current items",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "now",
+          "title": { "en": "Waiting lists" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a3",
+          "placement": "now",
+          "title": { "en": "Online booking" }
+        }
+      ]
+    },
+    "scratch": {
+      "orders": [
+        {
+          "placement": "now",
+          "base": [
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000a3"
+          ],
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000a2"
+          ]
+        }
+      ]
+    },
+    "outcome": {
+      "status": "refused",
+      "orderConflicts": [
+        {
+          "placement": "now",
+          "current": [
+            {
+              "itemId": "019b0000-0000-7000-8000-0000000000a2",
+              "title": { "en": "Waiting lists" }
+            },
+            {
+              "itemId": "019b0000-0000-7000-8000-0000000000a1",
+              "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+            },
+            {
+              "itemId": "019b0000-0000-7000-8000-0000000000a3",
+              "title": { "en": "Online booking" }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "case": "a placement a co-lead added an item to is an order conflict",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "now",
+          "title": { "en": "Waiting lists" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a3",
+          "placement": "now",
+          "title": { "en": "Online booking" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a4",
+          "placement": "now",
+          "title": { "en": "Test results" }
+        }
+      ]
+    },
+    "scratch": {
+      "orders": [
+        {
+          "placement": "now",
+          "base": [
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000a3"
+          ],
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000a2"
+          ]
+        }
+      ]
+    },
+    "outcome": {
+      "status": "refused",
+      "orderConflicts": [
+        {
+          "placement": "now",
+          "current": [
+            {
+              "itemId": "019b0000-0000-7000-8000-0000000000a1",
+              "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+            },
+            {
+              "itemId": "019b0000-0000-7000-8000-0000000000a2",
+              "title": { "en": "Waiting lists" }
+            },
+            {
+              "itemId": "019b0000-0000-7000-8000-0000000000a3",
+              "title": { "en": "Online booking" }
+            },
+            {
+              "itemId": "019b0000-0000-7000-8000-0000000000a4",
+              "title": { "en": "Test results" }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "case": "a placement a co-lead removed an item from is an order conflict",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a3",
+          "placement": "now",
+          "title": { "en": "Online booking" }
+        }
+      ]
+    },
+    "scratch": {
+      "orders": [
+        {
+          "placement": "now",
+          "base": [
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000a3"
+          ],
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000a1"
+          ]
+        }
+      ]
+    },
+    "outcome": {
+      "status": "refused",
+      "orderConflicts": [
+        {
+          "placement": "now",
+          "current": [
+            {
+              "itemId": "019b0000-0000-7000-8000-0000000000a1",
+              "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+            },
+            {
+              "itemId": "019b0000-0000-7000-8000-0000000000a3",
+              "title": { "en": "Online booking" }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "case": "an item removed already leaves the order's base, so the order is no conflict",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a3",
+          "placement": "now",
+          "title": { "en": "Online booking" }
+        }
+      ]
+    },
+    "scratch": {
+      "orders": [
+        {
+          "placement": "now",
+          "base": [
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000a3"
+          ],
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000a1"
+          ]
+        }
+      ],
+      "removals": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a2",
+          "baseline": { "placement": "now", "title": { "en": "Waiting lists" } }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "placements": [
+        {
+          "placement": "now",
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a1"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "case": "an edited item gone from a reordered placement is missing, and the order no conflict",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a3",
+          "placement": "now",
+          "title": { "en": "Online booking" }
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a2",
+          "fields": {
+            "title": { "base": "Waiting lists", "value": "Shorter lists" }
+          }
+        }
+      ],
+      "orders": [
+        {
+          "placement": "now",
+          "base": [
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000a3"
+          ],
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000a1"
+          ]
+        }
+      ]
+    },
+    "outcome": {
+      "status": "refused",
+      "missingItemIds": ["019b0000-0000-7000-8000-0000000000a2"]
+    }
+  },
+  {
+    "case": "an order a co-lead made too is a convergent no-op",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a3",
+          "placement": "now",
+          "title": { "en": "Online booking" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "now",
+          "title": { "en": "Waiting lists" }
+        }
+      ]
+    },
+    "scratch": {
+      "orders": [
+        {
+          "placement": "now",
+          "base": [
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000a3"
+          ],
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000a2"
+          ]
+        }
+      ]
+    },
+    "outcome": { "status": "converged" }
+  },
+  {
+    "case": "a moved item goes last in a placement not reordered, and the one it left closes up",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "now",
+          "title": { "en": "Waiting lists" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a3",
+          "placement": "next",
+          "title": { "en": "Online booking" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a4",
+          "placement": "next",
+          "title": { "en": "Test results" }
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": { "placement": { "base": "now", "value": "next" } }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "field": "placement",
+          "value": "next"
+        }
+      ],
+      "placements": [
+        {
+          "placement": "now",
+          "items": ["019b0000-0000-7000-8000-0000000000a2"]
+        },
+        {
+          "placement": "next",
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a4",
+            "019b0000-0000-7000-8000-0000000000a1"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "case": "items moved to one placement go last in the order they were moved",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "now",
+          "title": { "en": "Waiting lists" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a3",
+          "placement": "now",
+          "title": { "en": "Online booking" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a4",
+          "placement": "later",
+          "title": { "en": "Test results" }
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a2",
+          "fields": { "placement": { "base": "now", "value": "later" } }
+        },
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": { "placement": { "base": "now", "value": "later" } }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a2",
+          "field": "placement",
+          "value": "later"
+        },
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "field": "placement",
+          "value": "later"
+        }
+      ],
+      "placements": [
+        {
+          "placement": "now",
+          "items": ["019b0000-0000-7000-8000-0000000000a3"]
+        },
+        {
+          "placement": "later",
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a4",
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000a1"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "case": "an item moved into a reordered placement goes where its order puts it",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "now",
+          "title": { "en": "Waiting lists" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a3",
+          "placement": "next",
+          "title": { "en": "Online booking" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a4",
+          "placement": "next",
+          "title": { "en": "Test results" }
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": { "placement": { "base": "now", "value": "next" } }
+        }
+      ],
+      "orders": [
+        {
+          "placement": "next",
+          "base": [
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a4"
+          ],
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a4",
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000a3"
+          ]
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "field": "placement",
+          "value": "next"
+        }
+      ],
+      "placements": [
+        {
+          "placement": "now",
+          "items": ["019b0000-0000-7000-8000-0000000000a2"]
+        },
+        {
+          "placement": "next",
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a4",
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000a3"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "case": "an item moved into a reordered placement its order does not name goes last",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "now",
+          "title": { "en": "Waiting lists" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a3",
+          "placement": "next",
+          "title": { "en": "Online booking" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a4",
+          "placement": "next",
+          "title": { "en": "Test results" }
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": { "placement": { "base": "now", "value": "next" } }
+        }
+      ],
+      "orders": [
+        {
+          "placement": "next",
+          "base": [
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a4"
+          ],
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a4",
+            "019b0000-0000-7000-8000-0000000000a3"
+          ]
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "field": "placement",
+          "value": "next"
+        }
+      ],
+      "placements": [
+        {
+          "placement": "now",
+          "items": ["019b0000-0000-7000-8000-0000000000a2"]
+        },
+        {
+          "placement": "next",
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a4",
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a1"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "case": "an item moved out of a reordered placement leaves its order",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "now",
+          "title": { "en": "Waiting lists" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a3",
+          "placement": "now",
+          "title": { "en": "Online booking" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a4",
+          "placement": "next",
+          "title": { "en": "Test results" }
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a2",
+          "fields": { "placement": { "base": "now", "value": "next" } }
+        }
+      ],
+      "orders": [
+        {
+          "placement": "now",
+          "base": [
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000a3"
+          ],
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000a1"
+          ]
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a2",
+          "field": "placement",
+          "value": "next"
+        }
+      ],
+      "placements": [
+        {
+          "placement": "now",
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a1"
+          ]
+        },
+        {
+          "placement": "next",
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a4",
+            "019b0000-0000-7000-8000-0000000000a2"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "case": "an item moved out of the only place it held empties that placement, with nothing to write there",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "next",
+          "title": { "en": "Waiting lists" }
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": { "placement": { "base": "now", "value": "next" } }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "field": "placement",
+          "value": "next"
+        }
+      ],
+      "placements": [
+        {
+          "placement": "next",
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000a1"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "case": "a move and an order a co-lead made too converge",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "next",
+          "title": { "en": "Waiting lists" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "next",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": { "placement": { "base": "now", "value": "next" } }
+        }
+      ],
+      "orders": [
+        {
+          "placement": "next",
+          "base": ["019b0000-0000-7000-8000-0000000000a2"],
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000a1"
+          ]
+        }
+      ]
+    },
+    "outcome": { "status": "converged" }
+  },
+  {
+    "case": "a new item goes last in a placement not reordered",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "now",
+          "title": { "en": "Waiting lists" }
+        }
+      ]
+    },
+    "scratch": {
+      "newItems": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000f1",
+          "placement": "now",
+          "title": "Text reminders"
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "newItems": ["019b0000-0000-7000-8000-0000000000f1"],
+      "placements": [
+        {
+          "placement": "now",
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000f1"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "case": "a new item goes where a reordered placement's order puts it",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "now",
+          "title": { "en": "Waiting lists" }
+        }
+      ]
+    },
+    "scratch": {
+      "newItems": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000f1",
+          "placement": "now",
+          "title": "Text reminders"
+        }
+      ],
+      "orders": [
+        {
+          "placement": "now",
+          "base": [
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000a2"
+          ],
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000f1",
+            "019b0000-0000-7000-8000-0000000000a2"
+          ]
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "newItems": ["019b0000-0000-7000-8000-0000000000f1"],
+      "placements": [
+        {
+          "placement": "now",
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000f1",
+            "019b0000-0000-7000-8000-0000000000a2"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "case": "new items a reordered placement's order puts in another sequence than added go there",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        }
+      ]
+    },
+    "scratch": {
+      "newItems": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000f1",
+          "placement": "now",
+          "title": "Text reminders"
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000f2",
+          "placement": "now",
+          "title": "Self check-in"
+        }
+      ],
+      "orders": [
+        {
+          "placement": "now",
+          "base": ["019b0000-0000-7000-8000-0000000000a1"],
+          "items": [
+            "019b0000-0000-7000-8000-0000000000f2",
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000f1"
+          ]
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "newItems": [
+        "019b0000-0000-7000-8000-0000000000f1",
+        "019b0000-0000-7000-8000-0000000000f2"
+      ],
+      "placements": [
+        {
+          "placement": "now",
+          "items": [
+            "019b0000-0000-7000-8000-0000000000f2",
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000f1"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "case": "a new item goes after the items moved into its placement",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "later",
+          "title": { "en": "Waiting lists" }
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": { "placement": { "base": "now", "value": "later" } }
+        }
+      ],
+      "newItems": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000f1",
+          "placement": "later",
+          "title": "Text reminders"
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "field": "placement",
+          "value": "later"
+        }
+      ],
+      "newItems": ["019b0000-0000-7000-8000-0000000000f1"],
+      "placements": [
+        {
+          "placement": "later",
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000f1"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "case": "a removal closes up its placement",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters", "cy": "Llythyrau clinig" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "now",
+          "title": { "en": "Waiting lists" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a3",
+          "placement": "now",
+          "title": { "en": "Online booking" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a4",
+          "placement": "next",
+          "title": { "en": "Test results" }
+        }
+      ]
+    },
+    "scratch": {
+      "removals": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a2",
+          "baseline": { "placement": "now", "title": { "en": "Waiting lists" } }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "removals": ["019b0000-0000-7000-8000-0000000000a2"],
+      "placements": [
+        {
+          "placement": "now",
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a1",
+            "019b0000-0000-7000-8000-0000000000a3"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "case": "a move a co-lead made too is a convergent no-op",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "next",
+          "title": { "en": "Waiting lists" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "next",
+          "title": { "en": "Clinic letters" }
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": { "placement": { "base": "now", "value": "next" } }
+        }
+      ]
+    },
+    "outcome": { "status": "converged" }
+  },
+  {
+    "case": "an item whose placement is back at its base stays where a co-lead moved it",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "now",
+          "title": { "en": "Waiting lists" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "next",
+          "title": { "en": "Clinic letters" }
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": {
+            "title": { "base": "Clinic letters", "value": "Letters" },
+            "placement": { "base": "now", "value": "now" }
+          }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "field": "title",
+          "value": "Letters"
+        }
+      ]
+    }
+  },
+  {
+    "case": "a move beneath a removal moves nothing",
+    "draft": {
+      "roadmap": { "title": "Product A" },
+      "items": [
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a1",
+          "placement": "now",
+          "title": { "en": "Clinic letters" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "now",
+          "title": { "en": "Waiting lists" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a3",
+          "placement": "next",
+          "title": { "en": "Online booking" }
+        }
+      ]
+    },
+    "scratch": {
+      "items": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "fields": { "placement": { "base": "now", "value": "next" } }
+        }
+      ],
+      "removals": [
+        {
+          "itemId": "019b0000-0000-7000-8000-0000000000a1",
+          "baseline": {
+            "placement": "now",
+            "title": { "en": "Clinic letters" }
+          }
+        }
+      ]
+    },
+    "outcome": {
+      "status": "write",
+      "removals": ["019b0000-0000-7000-8000-0000000000a1"],
+      "placements": [
+        {
+          "placement": "now",
+          "items": ["019b0000-0000-7000-8000-0000000000a2"]
+        }
+      ]
+    }
+  },
+  {
     "case": "any conflict or missing item refuses every other change",
     "draft": {
       "roadmap": { "title": "Product A", "vision": "Theirs" },
@@ -908,6 +2121,21 @@
           "id": "019b0000-0000-7000-8000-0000000000a1",
           "placement": "now",
           "title": { "en": "Clinic letters" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a3",
+          "placement": "later",
+          "title": { "en": "Online booking" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a2",
+          "placement": "later",
+          "title": { "en": "Waiting lists" }
+        },
+        {
+          "id": "019b0000-0000-7000-8000-0000000000a4",
+          "placement": "later",
+          "title": { "en": "Test results" }
         }
       ]
     },
@@ -937,11 +2165,45 @@
             "title": { "en": "Clinic letters" }
           }
         }
+      ],
+      "orders": [
+        {
+          "placement": "later",
+          "base": [
+            "019b0000-0000-7000-8000-0000000000a2",
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a4"
+          ],
+          "items": [
+            "019b0000-0000-7000-8000-0000000000a4",
+            "019b0000-0000-7000-8000-0000000000a3",
+            "019b0000-0000-7000-8000-0000000000a2"
+          ]
+        }
       ]
     },
     "outcome": {
       "status": "refused",
       "roadmapConflicts": [{ "field": "vision", "current": "Theirs" }],
+      "orderConflicts": [
+        {
+          "placement": "later",
+          "current": [
+            {
+              "itemId": "019b0000-0000-7000-8000-0000000000a3",
+              "title": { "en": "Online booking" }
+            },
+            {
+              "itemId": "019b0000-0000-7000-8000-0000000000a2",
+              "title": { "en": "Waiting lists" }
+            },
+            {
+              "itemId": "019b0000-0000-7000-8000-0000000000a4",
+              "title": { "en": "Test results" }
+            }
+          ]
+        }
+      ],
       "missingItemIds": ["019b0000-0000-7000-8000-0000000000a9"]
     }
   }

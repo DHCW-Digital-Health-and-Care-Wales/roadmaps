@@ -1,4 +1,4 @@
-"""A scratch's edits merged three ways with its roadmap's draft (STY-145, ADR-012).
+"""A scratch's edits merged three ways with its roadmap's draft (STY-145, STY-146, ADR-012).
 
 A save (`STY-147`) reads the roadmap's draft under its lock and merges the caller's scratch
 into it: each edited field against the `base` it was edited from, each removal against the
@@ -11,15 +11,17 @@ Pure: it reads no database and imports no framework, which import-linter holds
 (`pyproject.toml`). A field's values are compared exactly as read, never trimmed, a base
 as the scratch kept it and a value as the scratch normalised it (`scratch_payload.py`):
 details as canonical hyphen-per-level text, tags and organisations as unordered sets of
-ids. Placement orders and positions are not merged here (`STY-146`).
+ids. A placement's items are its draft items in position order, and a merge that writes
+gives each placement whose items change its whole sequence, to number from 1 (`STY-146`).
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Final, Literal, Protocol
 from uuid import UUID
 
+from roadmaps_api.item_placements import ROADMAP_ITEM_PLACEMENTS
 from roadmaps_api.localised_text import LocalisedText
 
 # A roadmap's or an item's field a scratch edits, as the scratch names it.
@@ -150,12 +152,29 @@ class NewItem:
 
 
 @dataclass(frozen=True)
+class PlacementOrder:
+    """A placement reordered: its items as loaded (`base`) and as the caller left them.
+
+    ADR-012 _STY-050 amendments_: one value, compared whole.
+    """
+
+    placement: str
+    base: tuple[UUID, ...]
+    items: tuple[UUID, ...]
+
+
+@dataclass(frozen=True)
 class ScratchChanges:
-    """A scratch's edits to one roadmap: its fields, its items', new items and removals."""
+    """A scratch's edits to one roadmap: its fields, items', new items, orders and removals.
+
+    Items moved to another placement come in the order they were moved (STY-051 D3). As
+    the scratch holds them, no two new items share an id and no two orders a placement.
+    """
 
     roadmap: RoadmapFieldChanges = field(default_factory=RoadmapFieldChanges)
     items: tuple[ItemChange, ...] = ()
     new_items: tuple[NewItem, ...] = ()
+    orders: tuple[PlacementOrder, ...] = ()
     removals: tuple[ItemRemoval, ...] = ()
 
 
@@ -183,7 +202,10 @@ class DraftItem:
 
 @dataclass(frozen=True)
 class Draft:
-    """The roadmap's draft as read under its lock: its fields and its items."""
+    """The roadmap's draft as read under its lock: its fields and its items.
+
+    The items of each placement come in their position order.
+    """
 
     roadmap: DraftRoadmap
     items: tuple[DraftItem, ...] = ()
@@ -248,13 +270,50 @@ class RemovalConflict:
 
 
 @dataclass(frozen=True)
+class OrderConflictItem:
+    """An item a placement in an order conflict holds now: its id and bilingual title."""
+
+    item_id: UUID
+    title: LocalisedText
+
+
+@dataclass(frozen=True)
+class OrderConflict:
+    """A placement whose items someone else changed since its order's base.
+
+    Only the items it holds now, in order: never the scratch's `base` or `items` (STY-146
+    D2).
+    """
+
+    placement: str
+    current: tuple[OrderConflictItem, ...]
+
+
+@dataclass(frozen=True)
+class PlacementPositions:
+    """A placement's items once merged, in order: each at a position from 1 up, no gaps."""
+
+    placement: str
+    item_ids: tuple[UUID, ...]
+
+    @property
+    def positions(self) -> tuple[tuple[UUID, int], ...]:
+        """Each item with its position: the first 1, then each one more."""
+        return tuple((item_id, at) for at, item_id in enumerate(self.item_ids, start=1))
+
+
+@dataclass(frozen=True)
 class MergeWrites:
-    """A merge with something to write: fields, items to delete and new items to add."""
+    """A merge with something to write: fields, deletes, new items and positions.
+
+    `placements` holds only those whose items change, in their page order.
+    """
 
     roadmap: tuple[RoadmapFieldWrite, ...] = ()
     items: tuple[ItemFieldWrite, ...] = ()
     removals: tuple[UUID, ...] = ()
     new_items: tuple[NewItem, ...] = ()
+    placements: tuple[PlacementPositions, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -271,6 +330,7 @@ class MergeRefused:
 
     roadmap_conflicts: tuple[RoadmapFieldConflict, ...] = ()
     item_conflicts: tuple[ItemFieldConflict, ...] = ()
+    order_conflicts: tuple[OrderConflict, ...] = ()
     removal_conflicts: tuple[RemovalConflict, ...] = ()
     missing_item_ids: tuple[UUID, ...] = ()
 
@@ -307,27 +367,54 @@ def merge_scratch(draft: Draft, scratch: ScratchChanges) -> MergeOutcome:
     item is written unless the draft holds its id, which an earlier save of it left. Any
     conflict or missing item refuses the whole; a merge writing nothing has converged.
 
+    A reordered placement is in conflict unless the draft holds its items in its order's
+    base, bar any edited or removed item gone already, or in the order it is to take
+    (converged). A placement's items once merged are those it holds, bar any removed or
+    moved out, then those moved in, in the order moved, then its new items: in its
+    order's sequence when reordered, the rest after them (ADR-012 _STY-050_, _STY-051_).
+
     Raises `ValueError` for two new items with one id, which a scratch never holds.
     """
     if len({new_item.id for new_item in scratch.new_items}) != len(scratch.new_items):
         message = "A scratch never holds two new items with one id."
         raise ValueError(message)
     read = {item.id: item.content for item in draft.items}
+    removing = frozenset(removal.item_id for removal in scratch.removals)
     roadmap_writes, roadmap_conflicts = _merge_roadmap(scratch.roadmap, draft.roadmap)
-    item_writes, item_conflicts, missing_item_ids = _merge_items(scratch, read)
+    item_writes, item_conflicts, missing_item_ids = _merge_items(scratch.items, read, removing)
     removals, removal_conflicts = _merge_removals(scratch.removals, read)
-    if roadmap_conflicts or item_conflicts or removal_conflicts or missing_item_ids:
+    new_items = tuple(new_item for new_item in scratch.new_items if new_item.id not in read)
+    layout = _Layout(
+        read,
+        moved_to=_moves(scratch.items, read, removing),
+        deleted=frozenset(removals),
+        new_items=new_items,
+    )
+    gone = removing.difference(read)
+    order_conflicts = _merge_orders(scratch.orders, layout, gone.union(missing_item_ids))
+    if (
+        roadmap_conflicts
+        or item_conflicts
+        or order_conflicts
+        or removal_conflicts
+        or missing_item_ids
+    ):
         return MergeRefused(
             roadmap_conflicts=roadmap_conflicts,
             item_conflicts=item_conflicts,
+            order_conflicts=order_conflicts,
             removal_conflicts=removal_conflicts,
             missing_item_ids=missing_item_ids,
         )
-    new_items = tuple(new_item for new_item in scratch.new_items if new_item.id not in read)
-    if not (roadmap_writes or item_writes or removals or new_items):
+    placements = _placement_positions(scratch.orders, layout)
+    if not (roadmap_writes or item_writes or removals or new_items or placements):
         return MergeConverged()
     return MergeWrites(
-        roadmap=roadmap_writes, items=item_writes, removals=removals, new_items=new_items
+        roadmap=roadmap_writes,
+        items=item_writes,
+        removals=removals,
+        new_items=new_items,
+        placements=placements,
     )
 
 
@@ -348,19 +435,18 @@ def _merge_roadmap(
 
 
 def _merge_items(
-    scratch: ScratchChanges, read: Mapping[UUID, ItemContent]
+    items: tuple[ItemChange, ...], read: Mapping[UUID, ItemContent], removing: frozenset[UUID]
 ) -> tuple[tuple[ItemFieldWrite, ...], tuple[ItemFieldConflict, ...], tuple[UUID, ...]]:
     """The items' fields to write, those in conflict, and the edited items `read` lacks.
 
-    An item's edits wait beneath its removal (ADR-012 _STY-070_), and an item none of whose
-    edits changes its field is no edit, so neither is missing.
+    An item's edits wait beneath its removal (`removing`, ADR-012 _STY-070_), and an item
+    none of whose edits changes its field is no edit, so neither is missing.
     """
-    removed = {removal.item_id for removal in scratch.removals}
     writes: list[ItemFieldWrite] = []
     conflicts: list[ItemFieldConflict] = []
     missing: list[UUID] = []
-    for item_change in scratch.items:
-        if item_change.item_id in removed:
+    for item_change in items:
+        if item_change.item_id in removing:
             continue
         edited = [
             (name, change)
@@ -402,6 +488,116 @@ def _merge_removals(
         else:
             conflicts.append(RemovalConflict(removal.item_id, content))
     return tuple(deleted), tuple(conflicts)
+
+
+def _moves(
+    items: tuple[ItemChange, ...], read: Mapping[UUID, ItemContent], removing: frozenset[UUID]
+) -> dict[UUID, str]:
+    """Where each item `read` holds is moved, in the order moved, its move written or not.
+
+    An item being removed moves nowhere, whatever its edits beneath the removal say, as the
+    editor's `movedTo` has it.
+    """
+    return {
+        change.item_id: change.fields.placement.value
+        for change in items
+        if change.fields.placement is not None
+        and change.fields.placement.value != change.fields.placement.base
+        and change.item_id in read
+        and change.item_id not in removing
+    }
+
+
+class _Layout:
+    """Each placement's items in the draft, and the items it is to hold once merged.
+
+    `read` is the draft's items, each placement's in position order; `moved_to` where items
+    are moved (`_moves`), `deleted` the items the merge deletes and `new_items` those it adds.
+    """
+
+    def __init__(
+        self,
+        read: Mapping[UUID, ItemContent],
+        *,
+        moved_to: Mapping[UUID, str],
+        deleted: frozenset[UUID],
+        new_items: tuple[NewItem, ...],
+    ) -> None:
+        self._read = read
+        self._moved_to = moved_to
+        self._deleted = deleted
+        self._new_items = new_items
+
+    def held(self, placement: str) -> list[UUID]:
+        """The items `placement` holds in the draft, in position order."""
+        return [
+            item_id for item_id, content in self._read.items() if content.placement == placement
+        ]
+
+    def title(self, item_id: UUID) -> LocalisedText:
+        """The title of an item the draft holds."""
+        return self._read[item_id].title
+
+    def arranged(self, placement: str, order: Iterable[UUID] = ()) -> list[UUID]:
+        """The items `placement` is to hold: those `order` names, in its sequence, then the rest.
+
+        The items it is to hold are those it holds bar any deleted or moved out, then those
+        moved in, then its new items, as the editor's `arrangedOrder` takes them (STY-050
+        S5, S11).
+        """
+        present = [
+            *(
+                item_id
+                for item_id in self.held(placement)
+                if item_id not in self._deleted
+                and self._moved_to.get(item_id, placement) == placement
+            ),
+            *(
+                item_id
+                for item_id, to in self._moved_to.items()
+                if to == placement and self._read[item_id].placement != placement
+            ),
+            *(new_item.id for new_item in self._new_items if new_item.placement == placement),
+        ]
+        listed = list(dict.fromkeys(item_id for item_id in order if item_id in present))
+        return [*listed, *(item_id for item_id in present if item_id not in listed)]
+
+
+def _merge_orders(
+    orders: tuple[PlacementOrder, ...], layout: _Layout, not_found: frozenset[UUID]
+) -> tuple[OrderConflict, ...]:
+    """The reordered placements in conflict (ADR-012 _STY-050_).
+
+    An item edited or removed that is gone already (`not_found`) has left both orders, so
+    an order that differs by it alone is none.
+    """
+    conflicts: list[OrderConflict] = []
+    for order in orders:
+        held = layout.held(order.placement)
+        base = [item_id for item_id in order.base if item_id not in not_found]
+        if base != held and layout.arranged(order.placement, order.items) != held:
+            current = tuple(OrderConflictItem(item_id, layout.title(item_id)) for item_id in held)
+            conflicts.append(OrderConflict(order.placement, current))
+    return tuple(conflicts)
+
+
+def _placement_positions(
+    orders: tuple[PlacementOrder, ...], layout: _Layout
+) -> tuple[PlacementPositions, ...]:
+    """Each placement whose items change, with its items once merged, in page order.
+
+    A placement left with no items has no position to write.
+    """
+    pending = {order.placement: order.items for order in orders}
+    sequences = (
+        (placement, layout.arranged(placement, pending.get(placement, ())))
+        for placement in ROADMAP_ITEM_PLACEMENTS
+    )
+    return tuple(
+        PlacementPositions(placement, tuple(items))
+        for placement, items in sequences
+        if items and items != layout.held(placement)
+    )
 
 
 class _Edit(Protocol):

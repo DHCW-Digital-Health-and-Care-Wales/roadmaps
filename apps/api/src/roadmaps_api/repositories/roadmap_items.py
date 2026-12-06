@@ -10,8 +10,8 @@ from uuid import UUID
 from sqlalchemy import Row, case, func, select
 from sqlalchemy.orm import Session
 
+from roadmaps_api.item_placements import ROADMAP_ITEM_PLACEMENTS
 from roadmaps_api.models import (
-    ROADMAP_ITEM_PLACEMENTS,
     ItemOrganisation,
     ItemTag,
     RoadmapItem,

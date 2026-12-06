@@ -1,4 +1,4 @@
-"""STY-145: a scratch's field edits, removals and new items merged three ways with the draft.
+"""STY-145, STY-146: a scratch's edits merged three ways with the draft, and its positions.
 
 The shared cases are `fixtures/roadmap-merge/vectors.json`, which the editor's
 `apps/editor/src/domain/roadmap/roadmap-merge-vectors.test.ts` also runs through
@@ -34,6 +34,10 @@ from roadmaps_api.roadmap_merge import (
     MergeRefused,
     MergeWrites,
     NewItem,
+    OrderConflict,
+    OrderConflictItem,
+    PlacementOrder,
+    PlacementPositions,
     RemovalConflict,
     RoadmapFieldChanges,
     RoadmapFieldConflict,
@@ -87,16 +91,18 @@ def _ids(raw: list[str]) -> frozenset[UUID]:
     return frozenset(UUID(each) for each in raw)
 
 
+def _text(raw: Mapping[str, str | None]) -> LocalisedText:
+    return LocalisedText(en=str(raw["en"]), cy=raw.get("cy"))
+
+
 def _localised(raw: Mapping[str, str | None] | None) -> LocalisedText | None:
-    return None if raw is None else LocalisedText(en=str(raw["en"]), cy=raw.get("cy"))
+    return None if raw is None else _text(raw)
 
 
 def _content(raw: Mapping[str, Any]) -> ItemContent:
-    title = _localised(raw["title"])
-    assert title is not None
     return ItemContent(
         placement=raw["placement"],
-        title=title,
+        title=_text(raw["title"]),
         **{_ATTRIBUTES[field]: _localised(raw.get(field)) for field in _OPTIONAL_TEXT_FIELDS},
         tag_ids=_ids(raw.get("tagIds", [])),
         organisation_ids=_ids(raw.get("organisationIds", [])),
@@ -148,6 +154,14 @@ def _scratch(raw: Mapping[str, Any]) -> ScratchChanges:
             for each in raw.get("items", [])
         ),
         new_items=tuple(_new_item(each) for each in raw.get("newItems", [])),
+        orders=tuple(
+            PlacementOrder(
+                placement=each["placement"],
+                base=tuple(UUID(item_id) for item_id in each["base"]),
+                items=tuple(UUID(item_id) for item_id in each["items"]),
+            )
+            for each in raw.get("orders", [])
+        ),
         removals=tuple(
             ItemRemoval(item_id=UUID(each["itemId"]), baseline=_content(each["baseline"]))
             for each in raw.get("removals", [])
@@ -181,6 +195,13 @@ def _expected(raw: Mapping[str, Any], draft: Draft, scratch: ScratchChanges) -> 
                 next(new_item for new_item in scratch.new_items if new_item.id == UUID(each))
                 for each in raw.get("newItems", [])
             ),
+            placements=tuple(
+                PlacementPositions(
+                    placement=each["placement"],
+                    item_ids=tuple(UUID(item_id) for item_id in each["items"]),
+                )
+                for each in raw.get("placements", [])
+            ),
         )
     read = {item.id: item.content for item in draft.items}
     return MergeRefused(
@@ -197,6 +218,16 @@ def _expected(raw: Mapping[str, Any], draft: Draft, scratch: ScratchChanges) -> 
                 current=_value(each["field"], each["current"]),
             )
             for each in raw.get("itemConflicts", [])
+        ),
+        order_conflicts=tuple(
+            OrderConflict(
+                placement=each["placement"],
+                current=tuple(
+                    OrderConflictItem(item_id=UUID(item["itemId"]), title=_text(item["title"]))
+                    for item in each["current"]
+                ),
+            )
+            for each in raw.get("orderConflicts", [])
         ),
         removal_conflicts=tuple(
             RemovalConflict(item_id=UUID(each), current=read[UUID(each)])
@@ -226,8 +257,10 @@ def test_the_vectors_cover_every_outcome_and_part_of_one() -> None:
         "items",
         "removals",
         "newItems",
+        "placements",
         "roadmapConflicts",
         "itemConflicts",
+        "orderConflicts",
         "removalConflicts",
         "missingItemIds",
     }
@@ -312,7 +345,14 @@ def test_a_new_item_to_write_is_handed_back_whole() -> None:
 
     outcome = merge_scratch(_tagged(), ScratchChanges(new_items=(new_item,)))
 
-    assert outcome == MergeWrites(new_items=(new_item,))
+    assert isinstance(outcome, MergeWrites)
+    assert outcome.new_items == (new_item,)
+
+
+def test_placement_positions_number_from_one_without_a_gap() -> None:
+    placement = PlacementPositions("now", (NEW_ID, ITEM_ID, TAG_1))
+
+    assert placement.positions == ((NEW_ID, 1), (ITEM_ID, 2), (TAG_1, 3))
 
 
 def test_two_new_items_with_one_id_are_refused_as_never_sent() -> None:

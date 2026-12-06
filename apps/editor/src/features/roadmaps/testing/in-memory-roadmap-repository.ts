@@ -8,7 +8,6 @@ import {
   planNewFamily,
   type FamilyOutcome,
 } from "@/domain/roadmap/family-changes"
-import { movedItems } from "@/domain/roadmap/item-moves"
 import { planListMatch } from "@/domain/roadmap/list-match"
 import {
   planNewRoadmap,
@@ -52,6 +51,7 @@ import { TEST_ORGANISATIONS } from "@/domain/roadmap/testing/test-organisations"
 import type { SyncFault } from "@/domain/roadmap/testing/roadmap-repository-contract"
 import { inStep } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
+import { writtenItems } from "@/domain/roadmap/testing/written-items"
 import { AppError } from "@/lib/errors"
 
 /**
@@ -239,23 +239,14 @@ export function createInMemoryRoadmapRepository(
       const item = stored[index]
       if (item) item.id = id
     }
-    // Each moved item last in its new placement, or where its placement's pending order
-    // has it, as the Google adapter moves its row (STY-051, STY-050).
-    const asRead = [...stored]
-    stored.splice(0, stored.length, ...movedItems(stored, writes.moves))
-    // After the roadmap's last item, as the Google adapter appends a row (STY-045), or
-    // just before the item a pending order puts after it, as it inserts one (STY-050).
-    for (const { id, fields, before } of writes.newItems) {
+    // Moved, added and removed where the Google adapter moves, inserts, appends and
+    // deletes rows (STY-051, STY-050, STY-045, STY-070).
+    const written = writtenItems(stored, writes, ({ id, fields }) => {
       const item = createTestRoadmapItem("", { id, placement: null })
       for (const { field, value } of fields) setItemValue(item, field, value)
-      const next = before === undefined ? undefined : asRead[before]
-      stored.splice(next ? stored.indexOf(next) : stored.length, 0, item)
-    }
-    // Last, as the Google adapter deletes a removed item's row (STY-070).
-    for (const { index } of writes.removals) {
-      const at = stored.findIndex((each) => each === asRead[index])
-      if (at >= 0) stored.splice(at, 1)
-    }
+      return item
+    })
+    stored.splice(0, stored.length, ...written)
   }
 
   /** A row as `findPublishedStateRow` reads it. */

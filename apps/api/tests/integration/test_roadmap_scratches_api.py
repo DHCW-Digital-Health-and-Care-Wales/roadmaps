@@ -26,8 +26,8 @@ from sqlalchemy import Text, cast, delete, func, select, update
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
+from roadmaps_api.item_placements import ROADMAP_ITEM_PLACEMENTS
 from roadmaps_api.models import (
-    ROADMAP_ITEM_PLACEMENTS,
     ROADMAP_SCRATCH_PAYLOAD_MAX_BYTES,
     ChangeSet,
     ChangeSummary,

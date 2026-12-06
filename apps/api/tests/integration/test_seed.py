@@ -38,9 +38,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.authz import SHIPPED_ROLES, Permission, ShippedRoleKey
 from roadmaps_api.database import PERSON_SETTING, TENANT_SETTING, session_info
+from roadmaps_api.item_placements import ROADMAP_ITEM_PLACEMENTS
 from roadmaps_api.migrations import latest_revision
 from roadmaps_api.models import (
-    ROADMAP_ITEM_PLACEMENTS,
     AuthSession,
     Base,
     Category,

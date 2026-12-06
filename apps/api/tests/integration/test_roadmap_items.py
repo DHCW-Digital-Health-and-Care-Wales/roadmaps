@@ -22,9 +22,9 @@ from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.database import session_info
+from roadmaps_api.item_placements import ROADMAP_ITEM_PLACEMENTS
 from roadmaps_api.models import (
     ROADMAP_ITEM_DETAILS_PATTERN,
-    ROADMAP_ITEM_PLACEMENTS,
     ChangeSummary,
     ItemOrganisation,
     ItemTag,

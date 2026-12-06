@@ -32,17 +32,16 @@ from uuid import UUID
 from pydantic import UUID7, AfterValidator, FailFast, Field, model_validator
 from pydantic_core import PydanticCustomError
 
+from roadmaps_api.item_placements import ROADMAP_ITEM_PLACEMENTS, RoadmapItemPlacement
 from roadmaps_api.models import (
     ROADMAP_ITEM_DETAILS_MAX_LENGTH,
     ROADMAP_ITEM_DETAILS_PATTERN,
-    ROADMAP_ITEM_PLACEMENTS,
     ROADMAP_PRODUCT_LEAD_MAX_LENGTH,
     ROADMAP_SCRATCH_PAYLOAD_MAX_BYTES,
     ROADMAP_SERVICE_DESCRIPTION_MAX_LENGTH,
     ROADMAP_STATUS_LABEL_MAX_LENGTH,
     ROADMAP_TITLE_MAX_LENGTH,
     ROADMAP_VISION_MAX_LENGTH,
-    RoadmapItemPlacement,
 )
 from roadmaps_api.text import collapse_white_space, trim
 from roadmaps_api.wire import (

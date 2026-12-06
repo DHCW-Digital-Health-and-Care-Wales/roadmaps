@@ -121,18 +121,20 @@ class ListsChangeSetRepository(TenantScopeChangeSetRepository):
     _sign_off = text("SELECT public.sign_off_lists_change_set(:change_set_id)")
 
 
-type PersonRoadmapChangeKind = Literal["create", "save", "retire"]
+type PersonRoadmapChangeKind = Literal["create", "save", "retire", "publish", "unpublish"]
 
 
 class RoadmapChangeSetRepository(ChangeSetRepository):
-    """One roadmap of the tenant, changed by a person: its creation, a save or a retirement.
+    """One roadmap of the tenant, changed by a person: created, saved, retired or published.
 
     Opening queues on the roadmap's id, locks its row when it exists and moves its revision
     on. `'create'` opens only on a roadmap that does not exist (SQLSTATE 23505, naming no
     constraint, otherwise), from revision 0, and must insert the roadmap at 1, since
     sign-off refuses a change set whose roadmap is not at its revision (STY-116 D11);
-    `'save'` and `'retire'` open only on one that does (P0001 otherwise). A replay of the
-    request is answered first (STY-127 S2).
+    `'save'`, `'retire'`, `'publish'` and `'unpublish'` open only on one that does (P0001
+    otherwise). A replay of the request is answered first (STY-127 S2). `'publish'` and
+    `'unpublish'` write `publications` alone, and their sign-off stores no snapshot
+    (STY-140 S2).
     """
 
     _open = text(

@@ -80,7 +80,6 @@ def list_env(
                     slug="nhs-wales-app",
                     title_en="NHS Wales App roadmap",
                     title_cy="Map ffordd Ap GIG Cymru",
-                    published=True,
                     family_id=family_a,
                     category_id=category_a,
                     status_label_en="Live",
@@ -93,6 +92,7 @@ def list_env(
                     created_at=SEED_TIME,
                 ),
             )
+        seeding.publish(session, tenant_a, full_roadmap, "publish-full")
         # English only, with no family, category or optional field.
         with seeding.roadmap_change_set(session, tenant_a, bare_roadmap, "bare"):
             create_roadmap(
@@ -178,7 +178,7 @@ def test_a_member_lists_the_tenant_s_active_roadmaps_in_the_wire_contract(
                 "lastUpdated": "2026-11-02",
                 "vision": {"en": "Health in your pocket", "cy": "Iechyd yn eich poced"},
                 "serviceDescription": {"en": "The national app", "cy": None},
-                "revision": 1,
+                "revision": 2,
                 "canEdit": False,
                 "canPublish": False,
             },

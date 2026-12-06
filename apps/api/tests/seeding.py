@@ -6,8 +6,9 @@ Each helper calls one factory in `tools/seed/factories.py` over a harness admin 
 issued now for seven days, so it is still pending, under a fresh token. A test passes a
 value only when its assertions depend on it. Write access rows inside `access_change_set`,
 families, categories, organisations and tags inside `lists_change_set`, and make a
-roadmap with `roadmap`, which opens its own change set; write a roadmap's later changes,
-its items and their links among them, inside `roadmap_change_set`.
+roadmap with `roadmap`, which opens its own change set, and publish it with `publish` or
+`roadmap(…, published=True)`; write a roadmap's later changes, its items and their links
+among them, inside `roadmap_change_set`.
 """
 
 import re
@@ -18,6 +19,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Final
 from uuid import UUID, uuid4, uuid7
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from roadmaps_api.authz import Permission, ShippedRoleKey
@@ -31,6 +33,7 @@ from roadmaps_api.models import (
     Membership,
     Organisation,
     Person,
+    Publication,
     Roadmap,
     RoadmapAssignment,
     RoadmapItem,
@@ -49,6 +52,7 @@ from tools.seed.factories import (
     MembershipInput,
     OrganisationInput,
     PersonInput,
+    PublicationInput,
     RoadmapAssignmentInput,
     RoadmapInput,
     RoadmapItemInput,
@@ -64,6 +68,7 @@ from tools.seed.factories import (
     create_membership,
     create_organisation,
     create_person_with_identity,
+    create_publication,
     create_roadmap,
     create_roadmap_assignment,
     create_roadmap_item,
@@ -71,6 +76,8 @@ from tools.seed.factories import (
     create_shipped_roles,
     create_tag,
     create_tenant,
+    end_publication,
+    latest_roadmap_snapshot_id,
     system_access_change_set,
     system_lists_change_set,
     system_roadmap_change_set,
@@ -336,10 +343,13 @@ def roadmap(  # noqa: PLR0913 - one keyword per field a test sets
     published: bool = False,
     roadmap_id: UUID | None = None,
 ) -> Roadmap:
-    """A roadmap titled after its slug, made in a `'system'` import change set of its own."""
+    """A roadmap titled after its slug, made in a `'system'` import change set of its own.
+
+    `published` publishes it after, at revision 2, in a `'publish'` change set of its own.
+    """
     roadmap_id = roadmap_id or uuid7()
     with roadmap_change_set(session, tenant_id, roadmap_id, f"roadmap:{slug}"):
-        return create_roadmap(
+        row = create_roadmap(
             session,
             RoadmapInput(
                 tenant_id=tenant_id,
@@ -348,10 +358,44 @@ def roadmap(  # noqa: PLR0913 - one keyword per field a test sets
                 slug=slug,
                 title_en=f"{slug.title()} roadmap",
                 title_cy=title_cy,
-                published=published,
                 family_id=family_id,
                 category_id=category_id,
                 created_at=SEED_TIME,
+            ),
+        )
+    if published:
+        publish(session, tenant_id, roadmap_id, f"publish:{slug}")
+        # Publishing moved its revision in the database.
+        session.refresh(row)
+    return row
+
+
+def publish(session: Session, tenant_id: UUID, roadmap_id: UUID, key: str) -> Publication:
+    """The roadmap's latest snapshot published in a `'system'` `'publish'` change set.
+
+    Ends the roadmap's active publication first, as publishing again does, at `SEED_TIME`
+    or, for one published later (by the app, at its time), at that time.
+    """
+    with roadmap_change_set(session, tenant_id, roadmap_id, key, kind="publish") as change_set_id:
+        active = session.scalars(
+            select(Publication).where(
+                Publication.tenant_id == tenant_id,
+                Publication.roadmap_id == roadmap_id,
+                Publication.ended_at.is_(None),
+            )
+        ).one_or_none()
+        at = SEED_TIME
+        if active is not None:
+            at = max(at, active.published_at)
+            end_publication(session, active, ended_by_change_set_id=change_set_id, ended_at=at)
+        return create_publication(
+            session,
+            PublicationInput(
+                tenant_id=tenant_id,
+                roadmap_id=roadmap_id,
+                snapshot_id=latest_roadmap_snapshot_id(session, tenant_id, roadmap_id),
+                published_by_change_set_id=change_set_id,
+                published_at=at,
             ),
         )
 

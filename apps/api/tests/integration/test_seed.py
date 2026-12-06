@@ -12,7 +12,9 @@ by the seed and saved or retired by a member); and
 STY-127 S4 (a snapshot of every lists and roadmap change set, and each tenant's roadmap
 assignments, one ended, written by its admin before any save); and
 STY-136 (item factories, each tenant's bilingual items imported with their roadmaps and
-changed by a save, identical across runs and isolated by tenant).
+changed by a save, identical across runs and isolated by tenant); and
+STY-140 S4 (each published roadmap published by its tenant's admin, its publication ended
+when the roadmap is retired, identical across runs).
 """
 
 import json
@@ -54,6 +56,7 @@ from roadmaps_api.models import (
     Organisation,
     Person,
     PlatformAuditLog,
+    Publication,
     Roadmap,
     RoadmapAssignment,
     RoadmapItem,
@@ -154,7 +157,14 @@ ORM_MODELS: tuple[type[Base], ...] = (
     ItemTag,
     ItemOrganisation,
 )
-ALL_SEEDED_MODELS = (*ORM_MODELS, ChangeSet, ChangeSummary, ChangeSetSignoff, Snapshot)
+ALL_SEEDED_MODELS = (
+    *ORM_MODELS,
+    ChangeSet,
+    ChangeSummary,
+    ChangeSetSignoff,
+    Snapshot,
+    Publication,
+)
 PENDING_TOKEN_PATTERN = re.compile(r"<\s*([^>\s]+)\s*>\s+token=([A-Za-z0-9_-]+)")
 
 
@@ -170,6 +180,7 @@ class _DatabaseSnapshot:
     change_sets: list[_ChangeSetRow]
     summaries: list[tuple[Any, ...]]
     snapshots: list[tuple[Any, ...]]
+    publications: list[tuple[Any, ...]]
 
 
 def _snapshot_database(connection: psycopg.Connection) -> _DatabaseSnapshot:
@@ -205,14 +216,23 @@ def _snapshot_database(connection: psycopg.Connection) -> _DatabaseSnapshot:
         for row in raw_change_sets
     ]
 
+    # A publication's summary names its snapshot and change sets by the database's ids,
+    # which `publications` below compares by their revisions instead.
     summaries = connection.execute(
         "SELECT cs.tenant_id, cs.scope, cs.scope_id, cs.revision, sm.entity_type,"
-        " sm.entity_id, sm.action, sm.field, sm.old_value, sm.new_value"
+        " sm.entity_id, sm.action, sm.field,"
+        " CASE WHEN sm.entity_type <> 'publication' THEN sm.old_value"
+        "   WHEN sm.field IS NULL THEN sm.old_value - %(ids)s::text[]"
+        "   WHEN sm.field = ANY(%(ids)s::text[]) THEN NULL ELSE sm.old_value END,"
+        " CASE WHEN sm.entity_type <> 'publication' THEN sm.new_value"
+        "   WHEN sm.field IS NULL THEN sm.new_value - %(ids)s::text[]"
+        "   WHEN sm.field = ANY(%(ids)s::text[]) THEN NULL ELSE sm.new_value END"
         " FROM public.change_summaries AS sm"
         " JOIN public.change_sets AS cs"
         "   ON cs.tenant_id = sm.tenant_id AND cs.id = sm.change_set_id"
         " ORDER BY cs.tenant_id, cs.scope, cs.scope_id NULLS FIRST, cs.revision,"
-        "   sm.entity_type, sm.entity_id, sm.action, coalesce(sm.field, '')"
+        "   sm.entity_type, sm.entity_id, sm.action, coalesce(sm.field, '')",
+        {"ids": ["snapshot_id", "published_by_change_set_id", "ended_by_change_set_id"]},
     ).fetchall()
 
     # A snapshot's change set by its scope and revision, since its id is the database's.
@@ -224,8 +244,27 @@ def _snapshot_database(connection: psycopg.Connection) -> _DatabaseSnapshot:
         "   ON cs.tenant_id = sn.tenant_id AND cs.id = sn.change_set_id"
         " ORDER BY cs.tenant_id, cs.scope, cs.scope_id NULLS FIRST, cs.revision"
     ).fetchall()
+    # A publication's change sets and snapshot by their revisions, as above.
+    publications = connection.execute(
+        "SELECT p.id, p.tenant_id, p.roadmap_id, p.published_at, p.ended_at,"
+        " published_by.revision, ended_by.revision, pinned.revision"
+        " FROM public.publications AS p"
+        " JOIN public.change_sets AS published_by"
+        "   ON published_by.tenant_id = p.tenant_id"
+        "   AND published_by.id = p.published_by_change_set_id"
+        " LEFT JOIN public.change_sets AS ended_by"
+        "   ON ended_by.tenant_id = p.tenant_id AND ended_by.id = p.ended_by_change_set_id"
+        " JOIN public.snapshots AS sn ON sn.tenant_id = p.tenant_id AND sn.id = p.snapshot_id"
+        " JOIN public.change_sets AS pinned"
+        "   ON pinned.tenant_id = sn.tenant_id AND pinned.id = sn.change_set_id"
+        " ORDER BY p.id"
+    ).fetchall()
     return _DatabaseSnapshot(
-        orm_rows=orm_rows, change_sets=change_sets, summaries=summaries, snapshots=snapshots
+        orm_rows=orm_rows,
+        change_sets=change_sets,
+        summaries=summaries,
+        snapshots=snapshots,
+        publications=publications,
     )
 
 
@@ -539,11 +578,17 @@ def test_seed_writes_each_tenant_s_bilingual_roadmaps_through_roadmap_change_set
                 "roadmap_item",
                 "item_tag",
                 "item_organisation",
+                "publication",
             }
 
             if tenant.slug == DHCW_SLUG:
                 assert len(active) in {5, 6}
-                assert {r.published for r in active} == {True, False}
+                published = set(
+                    session.scalars(
+                        select(Publication.roadmap_id).where(Publication.ended_at.is_(None))
+                    )
+                )
+                assert {r.id in published for r in active} == {True, False}
                 assert None in {r.family_id for r in active}
                 assert len({r.family_id for r in active if r.family_id}) == 3
                 assert None in {r.title_cy for r in active}
@@ -576,6 +621,61 @@ def test_seed_writes_each_tenant_s_bilingual_roadmaps_through_roadmap_change_set
 
 
 @pytest.mark.usefixtures("database_url")
+def test_seed_publishes_each_published_roadmap_and_ends_the_retired_one_s_publication(
+    worker_database: str,
+) -> None:
+    result = run_seed(harness.admin_url(worker_database), now=FIXED_NOW, environ=SEED_ENV)
+    persona = {p.key: p.id for p in result.personas}
+
+    with harness.admin_session(worker_database) as session:
+        for tenant in result.tenants:
+            spec = TENANT_ROADMAPS[tenant.slug]
+            ids = {
+                r.slug: r.id
+                for r in session.scalars(select(Roadmap).where(Roadmap.tenant_id == tenant.id))
+            }
+            rows = session.execute(
+                select(Publication, ChangeSet)
+                .join(ChangeSet, ChangeSet.id == Publication.published_by_change_set_id)
+                .where(Publication.tenant_id == tenant.id)
+            ).all()
+            by_roadmap = {publication.roadmap_id: (publication, cs) for publication, cs in rows}
+            # One publication per published roadmap, published by the tenant's admin.
+            assert len(rows) == len(by_roadmap)
+            assert set(by_roadmap) == {ids[r.slug] for r in spec.roadmaps if r.published}
+            assert {
+                (cs.kind, cs.actor_kind, cs.actor_person_id) for _p, cs in by_roadmap.values()
+            } == {("publish", "person", persona[spec.assigned_by])}
+            for publication, cs in by_roadmap.values():
+                # It pins the latest snapshot, and its own change set stores none.
+                pinned = session.get_one(Snapshot, publication.snapshot_id)
+                pinned_by = session.get_one(ChangeSet, pinned.change_set_id)
+                assert (pinned.scope_id, pinned_by.revision) == (
+                    publication.roadmap_id,
+                    cs.revision - 1,
+                )
+                assert (
+                    session.scalars(
+                        select(Snapshot.id).where(Snapshot.change_set_id == cs.id)
+                    ).one_or_none()
+                    is None
+                )
+            # The retired roadmap's publication, if it had one, ended in its retirement.
+            retired_id = ids[spec.retired_slug]
+            for roadmap_id, (publication, _cs) in by_roadmap.items():
+                if roadmap_id != retired_id:
+                    assert publication.ended_at is None
+                    continue
+                ended_by = session.get_one(ChangeSet, publication.ended_by_change_set_id)
+                assert ended_by.kind == "retire"
+                assert publication.ended_at is not None
+                assert publication.published_at <= publication.ended_at
+            if tenant.slug == DHCW_SLUG:
+                assert spec.retired_slug == "welsh-patient-administration"
+                assert retired_id in by_roadmap
+
+
+@pytest.mark.usefixtures("database_url")
 def test_seed_snapshots_every_lists_and_roadmap_change_set_and_assigns_leads_before_saves(
     worker_database: str,
 ) -> None:
@@ -584,7 +684,8 @@ def test_seed_snapshots_every_lists_and_roadmap_change_set_and_assigns_leads_bef
     tenant_slugs = {t.id: t.slug for t in result.tenants}
 
     with harness.admin_session(worker_database) as session:
-        # One snapshot per lists and roadmap change set, of its scope; none for access.
+        # One snapshot per lists and roadmap change set, of its scope; none for access, nor
+        # for a publish, which pins one (STY-140 S2).
         snapshotted = session.execute(
             select(ChangeSet.scope, ChangeSet.scope_id, Snapshot.scope, Snapshot.scope_id)
             .outerjoin(
@@ -594,7 +695,7 @@ def test_seed_snapshots_every_lists_and_roadmap_change_set_and_assigns_leads_bef
                     Snapshot.change_set_id == ChangeSet.id,
                 ),
             )
-            .where(ChangeSet.scope != "access")
+            .where(ChangeSet.scope != "access", ChangeSet.kind != "publish")
         ).all()
         assert snapshotted
         assert all(
@@ -930,6 +1031,7 @@ def test_repeated_runs_are_deterministic_and_alternate_seed_varies_generated_dat
     assert first_snapshot.change_sets == second_snapshot.change_sets
     assert first_snapshot.summaries == second_snapshot.summaries
     assert first_snapshot.snapshots == second_snapshot.snapshots
+    assert first_snapshot.publications == second_snapshot.publications
     assert all(row.is_signed_off for row in first_snapshot.change_sets)
 
     # Different --seed varies Faker members and invitation tokens while keeping fixed contracts.

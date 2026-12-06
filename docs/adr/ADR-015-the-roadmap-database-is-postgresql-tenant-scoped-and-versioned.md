@@ -32,7 +32,10 @@
   STY-138, 2026-12-05: item `details_en`/`details_cy` use canonical hyphen-per-level text
   rather than two-space indents, `roadmap_items` drops the legacy 8-character `public_id`
   column, and bilingual item details are independent per-language outlines with
-  whole-outline fallback across editor and public site)
+  whole-outline fallback across editor and public site; by STY-140, 2026-12-06: a
+  publication pins its roadmap's snapshot by `snapshot_id` and takes its actor from the
+  change set that published it, is soft-ended rather than deleted, and the interim
+  `roadmaps.published` is frozen until `CHO-074` drops it)
 
 ## Context
 
@@ -620,6 +623,31 @@ rows_ and Option 10 above, they hold; the rest stands.
   `serviceDescription`). When `apps/public-site/` switches to the public read API
   (`EPC-028`), its `DetailLine` contract and `DetailList` switch to the same per-language
   outline model.
+
+### STY-140 amendments
+
+From the owner's grilling of `STY-140` (2026-12-05, round 1, with Opus; D3–D5). Where
+these bullets refine _Publication_ and the _STY-115 and STY-116_ interim deferral above,
+they hold; the rest stands.
+
+- **A publication pins a snapshot by its id, and its actor is its change set's**
+  (_Publication_): a `publications` row names its roadmap and `snapshot_id`, which a
+  composite foreign key onto `snapshots (tenant_id, scope_id, id)` holds to its own
+  roadmap's snapshots alone, and the `'publish'` change set that added it
+  (`published_by_change_set_id`), whose actor is who published it, so the row carries no
+  person column. `published_at` is always the database's time.
+- **Unpublishing and republishing end the current publication, never delete it**
+  (_Publication_): a publication is ended once, by a `'publish'`, `'unpublish'` or
+  `'retire'` change set on its roadmap (`ended_at`, `ended_by_change_set_id`), and is
+  otherwise immutable; at most one per roadmap is current, and ended ones are its
+  publication history. The database refuses a publication for a retired roadmap and any
+  roadmap sign-off that leaves a retired roadmap published, and `'publish'` and
+  `'unpublish'` change sets write no draft content and store no snapshot (_History_).
+- **`roadmaps.published` is frozen, then dropped** (_STY-115 and STY-116 amendments_):
+  from `STY-140` nothing updates or snapshots it and the API derives a roadmap's
+  published state from its current publication; the release before keeps inserting its
+  default while a deploy migrates, and `CHO-074` drops the column a release later
+  (`ADR-017` _Migrations_).
 
 ## Consequences
 

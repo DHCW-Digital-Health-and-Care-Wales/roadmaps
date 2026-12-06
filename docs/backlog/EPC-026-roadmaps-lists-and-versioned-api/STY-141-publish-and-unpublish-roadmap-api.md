@@ -1,10 +1,10 @@
 # STY-141: Publish and unpublish roadmap API
 
-- **Status**: Proposed — grilled with owner (2026-12-05, round 1, with Opus); awaits `STY-140` (`STY-137` done)
+- **Status**: Proposed — grilled with owner (2026-12-05, round 1, with Opus); `STY-140` and `STY-137` done; ready once selected
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-140](STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md) (hard), [STY-137](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard, Done)
+- **Depends on**: [STY-140](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md) (hard, Done), [STY-137](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard, Done)
 - **Binding ADRs**: ADR-015 §History, §Publication, §STY-130 and STY-132 amendments; ADR-017 §Errors, §The contract with the editor, §STY-130 and STY-132 amendments; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Sonnet — two bodyless idempotent roadmap state routes reusing `STY-137`'s edit-right check, shared idempotency conflict extraction, OpenAPI regeneration and role-by-route matrix
 
@@ -81,6 +81,7 @@ API repositories (`repositories/publications.py` or `repositories/roadmaps.py` f
   - `apps/api/src/roadmaps_api/authz/guards.py:35-57` already supports bodyless `POST` routes (allowing omitted `Content-Type` when `Transfer-Encoding` is absent and `Content-Length` is absent or `"0"`).
   - `apps/api/src/roadmaps_api/services/unique_violations.py` already holds `answering_conflicts`; `ROADMAP_CONFLICTS` (`services/roadmaps.py:114`) and `FAMILY_CONFLICTS` (`services/families.py:117`) both repeat `None` and `"uq_change_sets_tenant_id_idempotency_key"` → `ErrorCode.IDEMPOTENCY_CONFLICT` — extract a shared constant (`IDEMPOTENCY_CONFLICTS`) here per `EPC-026` delivery notes.
   - `apps/api/tests/integration/test_authorisation.py:741-775` tests `product_lead` (`authz_data.lead_a`) against every route whose declared policy `Product Lead` holds (`Permission.ROADMAPS_PUBLISH`), expecting `200`; seed an active roadmap in `authz_data` with `lead_a` assigned to it (and add `publications` to `WRITE_COUNTS_SQL`) while testing unassigned `Product Lead` `403` separately.
+  - After `STY-140` (2026-12-06): `PersonRoadmapChangeKind` (`repositories/change_set.py`) already admits `"publish"` and `"unpublish"`; `RoadmapsRepository` reads return `ReadRoadmap(roadmap, published)`; `tools/seed/factories.py` holds `latest_roadmap_snapshot_id`, and `tests/seeding.py` `publish`.
   - When replacing an older active publication in `POST /publish`, always `UPDATE` (`ended_at`, `ended_by_change_set_id`) and flush the previous row **before** `INSERT`ing the new active row, because `uq_publications_tenant_id_roadmap_id_active` is checked row-by-row.
 
 ## Out of scope

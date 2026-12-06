@@ -50,8 +50,9 @@ What agents delivering or reviewing this epic's stories need, beside
   and insert a new roadmap at the change set's revision, 1. Opens on one roadmap queue on
   its id, and sign-off refuses a change set whose roadmap is not at its revision (D11).
 - **The first roadmap write route holds what the database does not** (`STY-116` round 1
-  review): a `save` change set may still change `published` and `retired_at`, either way,
-  though publishing and reinstating are kinds and permissions of their own (ADR-019);
+  review): a `save` change set may still change `retired_at`, either way, though
+  reinstating is a kind and permission of its own (ADR-019), and the database refuses a
+  retirement only while the roadmap stays published (`STY-140`);
   a retry replays
   only with the same key on the same roadmap; and SQLSTATE 23505 answers a key reused with
   another payload or roadmap (no constraint name, or
@@ -98,6 +99,14 @@ What agents delivering or reviewing this epic's stories need, beside
   (`services/edit_rights.py`, which never reads `retired_at`) and re-check under the lock,
   so retired roadmaps answer `404` uniformly and never leak retirement status to
   unassigned leads.
+- **A roadmap's published state is its active publication** (`STY-140`): read it from
+  `RoadmapsRepository`'s `ReadRoadmap.published`; `Roadmap.published` is the frozen
+  interim column, and loading it raises. A `'publish'` change set inserts a publication
+  pinning the roadmap's latest snapshot, ending any active one first in the same change
+  set; `'unpublish'` ends it. Neither writes the roadmap or its items, and sign-off stores
+  no snapshot for either but refuses one that leaves nothing changed. In tests,
+  `seeding.roadmap(..., published=True)` or `seeding.publish` publish over the admin
+  session.
 - **A read that pairs a roadmap's revision with its rows takes one snapshot** (`STY-137`
   S2): its service begins the session with `REPEATABLE READ` and `postgresql_readonly`
   before the first statement, as `_begin_one_snapshot` in `services/roadmaps.py` does,

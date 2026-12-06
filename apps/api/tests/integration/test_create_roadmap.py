@@ -32,6 +32,7 @@ from roadmaps_api.models import (
     ChangeSet,
     ChangeSummary,
     Family,
+    Publication,
     Roadmap,
     RoadmapAssignment,
     Snapshot,
@@ -264,6 +265,7 @@ def test_a_product_lead_creates_an_unpublished_roadmap_and_is_assigned_to_it(
     assert access.batch_ref == create.batch_ref
     with harness.admin_session(worker_database) as session:
         roadmap = session.get_one(Roadmap, roadmap_id)
+        publications = session.scalars(select(func.count()).select_from(Publication)).one()
         assignments = list(session.scalars(select(RoadmapAssignment)))
         snapshot = session.scalars(
             select(Snapshot).where(Snapshot.change_set_id == create.id)
@@ -272,9 +274,10 @@ def test_a_product_lead_creates_an_unpublished_roadmap_and_is_assigned_to_it(
             (summary.change_set_id, summary.entity_type)
             for summary in session.scalars(select(ChangeSummary))
         }
-    assert (roadmap.tenant_id, roadmap.published, roadmap.revision, roadmap.retired_at) == (
+    # Unpublished: it has no publication (STY-140 S3).
+    assert (roadmap.tenant_id, publications, roadmap.revision, roadmap.retired_at) == (
         create_env.alpha,
-        False,
+        0,
         1,
         None,
     )

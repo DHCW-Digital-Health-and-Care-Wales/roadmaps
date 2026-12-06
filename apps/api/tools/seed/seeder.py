@@ -1,8 +1,8 @@
-"""Deterministic seeder for access, lists, roadmaps, their items and roadmap assignments.
+"""Deterministic seeder for access, lists, roadmaps, their items, assignments and publications.
 
 Access (`STY-093`), lists (`STY-115`, with organisations and tags from `STY-130`), roadmaps
-(`STY-116`) with their items (`STY-136`) and roadmap assignments (`STY-127`), each lists
-and roadmap change set storing its snapshot.
+(`STY-116`) with their items (`STY-136`), roadmap assignments (`STY-127`) and publications
+(`STY-140`), each lists and roadmap change set but a publish storing its snapshot.
 """
 
 import os
@@ -21,6 +21,7 @@ from roadmaps_api.models import (
     Membership,
     Person,
     PlatformAuditLog,
+    Publication,
     Roadmap,
     RoadmapAssignment,
     RoadmapItem,
@@ -44,6 +45,7 @@ from tools.seed.factories import (
     MembershipInput,
     OrganisationInput,
     PersonInput,
+    PublicationInput,
     RoadmapAssignmentInput,
     RoadmapInput,
     RoadmapItemInput,
@@ -56,12 +58,15 @@ from tools.seed.factories import (
     create_membership,
     create_organisation,
     create_person_with_identity,
+    create_publication,
     create_roadmap,
     create_roadmap_assignment,
     create_roadmap_item,
     create_shipped_roles,
     create_tag,
     create_tenant,
+    end_publication,
+    latest_roadmap_snapshot_id,
     person_access_change_set,
     person_roadmap_change_set,
     system_access_change_set,
@@ -574,7 +579,6 @@ def _roadmap_input(
         slug=spec.slug,
         title_en=spec.title.en,
         title_cy=spec.title.cy,
-        published=spec.published,
         family_id=None if spec.family is None else lists.families[spec.family],
         category_id=None if spec.category is None else lists.categories[spec.category],
         status_label_en=status_en,
@@ -591,10 +595,14 @@ def _roadmap_input(
 
 @dataclass
 class _SeededRoadmap:
-    """A seeded roadmap's row and its items' rows by key, which its saves add to."""
+    """A seeded roadmap's row, its items' rows by key and its active publication, if any.
+
+    Its saves add to its items.
+    """
 
     row: Roadmap
     items: dict[str, RoadmapItem] = field(default_factory=dict)
+    publication: Publication | None = None
 
 
 def _seed_roadmap_items(  # noqa: PLR0913 - the roadmap's tenant, lists and items to place
@@ -762,14 +770,48 @@ def _seed_roadmap_save(  # noqa: PLR0913 - the saved roadmap, its tenant and lis
         _seed_roadmap_items(ctx, tenant, saved, save.added_items, lists, at=at)
 
 
+def _seed_roadmap_publication(
+    ctx: _SeedContext,
+    tenant: Tenant,
+    spec: TenantRoadmapsSpec,
+    published: _SeededRoadmap,
+    *,
+    at: datetime,
+) -> None:
+    """The tenant's admin publishes the roadmap's latest snapshot (`STY-140` S4, D6)."""
+    roadmap = published.row
+    with person_roadmap_change_set(
+        ctx.session,
+        tenant.id,
+        ctx.named_people[spec.assigned_by].id,
+        roadmap.id,
+        ChangeSetRequest.seeded(ctx.seed, f"seed:{tenant.slug}:publish:{roadmap.slug}"),
+        kind="publish",
+    ) as change_set_id:
+        published.publication = create_publication(
+            ctx.session,
+            PublicationInput(
+                tenant_id=tenant.id,
+                roadmap_id=roadmap.id,
+                snapshot_id=latest_roadmap_snapshot_id(ctx.session, tenant.id, roadmap.id),
+                published_by_change_set_id=change_set_id,
+                published_at=at,
+                publication_id=deterministic_uuidv7(
+                    f"publication:{tenant.slug}:{roadmap.slug}", at
+                ),
+            ),
+        )
+
+
 def _seed_tenant_roadmaps(
     ctx: _SeedContext, tenant_slug: str, lists: _TenantListIds, *, minute_offset: int
 ) -> None:
     """Each roadmap and its items imported in a `'system'` change set, then members' changes.
 
-    The tenant's admin assigns the leads before a Product Lead's save and an Admin's
-    retirement, which go through the person-scoped routines, so their change sets name
-    the member (`STY-116` S3, `STY-127` S4).
+    The tenant's admin assigns the leads before a Product Lead's save, then publishes
+    each published roadmap, before an Admin's retirement, which ends its publication. All
+    go through the person-scoped routines, so their change sets name the member (`STY-116`
+    S3, `STY-127` S4, `STY-140` S4). Each publication is at or before the retirement.
     """
     tenant = ctx.tenants[tenant_slug]
     spec = TENANT_ROADMAPS[tenant_slug]
@@ -798,18 +840,29 @@ def _seed_tenant_roadmaps(
     changed_at = created_at + timedelta(hours=1)
     for save in spec.saves:
         _seed_roadmap_save(ctx, tenant, save, roadmaps[save.slug], lists, at=changed_at)
+    for roadmap in spec.roadmaps:
+        if roadmap.published:
+            _seed_roadmap_publication(ctx, tenant, spec, roadmaps[roadmap.slug], at=changed_at)
 
-    retired = roadmaps[spec.retired_slug].row
+    retired = roadmaps[spec.retired_slug]
     with person_roadmap_change_set(
         ctx.session,
         tenant.id,
         ctx.named_people[spec.retired_by].id,
-        retired.id,
+        retired.row.id,
         ChangeSetRequest.seeded(ctx.seed, f"seed:{tenant.slug}:retire:{spec.retired_slug}"),
         kind="retire",
-    ):
-        retired.retired_at = changed_at
-        retired.updated_at = changed_at
+    ) as change_set_id:
+        retired.row.retired_at = changed_at
+        retired.row.updated_at = changed_at
+        # A retired roadmap is never left published (ADR-015 _Publication_).
+        if retired.publication is not None:
+            end_publication(
+                ctx.session,
+                retired.publication,
+                ended_by_change_set_id=change_set_id,
+                ended_at=changed_at,
+            )
 
 
 def _seed_platform_audit_log(ctx: _SeedContext) -> None:

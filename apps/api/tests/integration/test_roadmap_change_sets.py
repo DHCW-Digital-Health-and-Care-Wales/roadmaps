@@ -36,7 +36,6 @@ ROADMAP_SUMMARY_FIELDS = {
     "slug",
     "title_en",
     "title_cy",
-    "published",
     "family_id",
     "category_id",
     "status_label_en",
@@ -142,7 +141,8 @@ def _refusal(exc_info: pytest.ExceptionInfo[ProgrammingError]) -> str | None:
 def test_roadmaps_table_holds_the_story_s_columns_and_no_colour(
     worker_admin: psycopg.Connection,
 ) -> None:
-    # Catalog probe: colour lives on families only (D3); published is interim (D2).
+    # Catalog probe: colour lives on families only (D3); published is interim (D2), frozen
+    # until CHO-074 drops it (STY-140 S3).
     columns = set(
         worker_admin.execute(
             "SELECT column_name, data_type, is_nullable FROM information_schema.columns"
@@ -304,7 +304,6 @@ def test_open_write_sign_off_moves_the_roadmap_s_revision_and_records_summaries(
             "slug": "choose-pharmacy",
             "title_en": "Choose Pharmacy roadmap",
             "title_cy": "Map ffordd Dewis Fferyllfa",
-            "published": False,
             "family_id": str(roadmaps_env.family_a),
             "category_id": None,
             "status_label_en": None,
@@ -591,9 +590,9 @@ def test_routines_refuse_bad_input_with_static_messages(
         assert isinstance(no_tenant.value.orig, psycopg.errors.InvalidParameterValue)
         assert no_tenant.value.orig.diag.message_primary == "tenant context is required"
 
-    # A person creates, saves or retires: an import, a publish or another scope's kind is
-    # refused.
-    for kind in ("import", "publish", "list_change"):
+    # A person creates, saves, retires, publishes or unpublishes: an import, a kind no story
+    # opens yet or another scope's kind is refused.
+    for kind in ("import", "reinstate", "list_change"):
         with (
             _person_session(sessions, roadmaps_env.tenant_a, roadmaps_env.person_a1) as session,
             pytest.raises(DataError) as kind_exc,
@@ -633,7 +632,7 @@ def test_routines_refuse_bad_input_with_static_messages(
             "invalid roadmap change set kind",
         ),
         "a kind no story opens yet": (
-            (tenant, roadmap, "publish", "system", None, "test", secret, HASH_ONE, None),
+            (tenant, roadmap, "reinstate", "system", None, "test", secret, HASH_ONE, None),
             "invalid roadmap change set kind",
         ),
         "person actor with a ref": (

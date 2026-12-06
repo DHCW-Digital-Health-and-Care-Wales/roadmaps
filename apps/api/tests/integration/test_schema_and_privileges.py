@@ -54,6 +54,7 @@ EXPECTED_TABLES = frozenset(
         "roadmap_items",
         "item_tags",
         "item_organisations",
+        "publications",
     }
 )
 
@@ -81,6 +82,7 @@ TABLES_WITH_UUIDV7_PK = frozenset(
         "roadmap_items",
         "item_tags",
         "item_organisations",
+        "publications",
     }
 )
 
@@ -112,6 +114,8 @@ EXPECTED_APP_PRIVILEGES: dict[str, frozenset[str]] = {
     "roadmap_items": frozenset({"SELECT", "INSERT", "DELETE"}),
     "item_tags": frozenset({"SELECT", "INSERT", "DELETE"}),
     "item_organisations": frozenset({"SELECT", "INSERT", "DELETE"}),
+    # Inserted and ended by column, never deleted (STY-140 S1).
+    "publications": frozenset({"SELECT"}),
 }
 
 ROADMAP_COLUMNS: Final = frozenset(
@@ -184,6 +188,18 @@ ITEM_TAG_COLUMNS: Final = frozenset(
 ITEM_ORGANISATION_COLUMNS: Final = frozenset(
     {"id", "tenant_id", "roadmap_id", "item_id", "organisation_id", "created_at"}
 )
+PUBLICATION_COLUMNS: Final = frozenset(
+    {
+        "id",
+        "tenant_id",
+        "roadmap_id",
+        "snapshot_id",
+        "published_by_change_set_id",
+        "published_at",
+        "ended_at",
+        "ended_by_change_set_id",
+    }
+)
 
 EXPECTED_APP_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
     ("memberships", "UPDATE"): frozenset({"role_id", "ended_at", "updated_at"}),
@@ -230,9 +246,10 @@ EXPECTED_APP_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
     ("categories", "UPDATE"): frozenset({"name_en", "name_cy", "retired_at", "updated_at"}),
     # The revision is the change set's to move (STY-116 D6), the keys never change.
     ("roadmaps", "INSERT"): ROADMAP_COLUMNS,
-    # A slug and short name never change (ADR-015 _Names stay reserved_, STY-116 D10).
+    # A slug and short name never change (ADR-015 _Names stay reserved_, STY-116 D10), nor
+    # the frozen interim `published`, which an older release still inserts (STY-140 D5).
     ("roadmaps", "UPDATE"): ROADMAP_COLUMNS
-    - {"id", "tenant_id", "created_at", "revision", "slug", "short_name"},
+    - {"id", "tenant_id", "created_at", "revision", "slug", "short_name", "published"},
     # An assignment is inserted active and only ever ended (STY-127 D3).
     ("roadmap_assignments", "INSERT"): frozenset({"tenant_id", "roadmap_id", "person_id"}),
     ("roadmap_assignments", "UPDATE"): frozenset({"ended_at", "updated_at"}),
@@ -247,6 +264,11 @@ EXPECTED_APP_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
     - {"id", "tenant_id", "roadmap_id", "created_at"},
     ("item_tags", "INSERT"): ITEM_TAG_COLUMNS,
     ("item_organisations", "INSERT"): ITEM_ORGANISATION_COLUMNS,
+    # Inserted active by its keys, so `published_at` is `now()`, and only ended (STY-140 S1).
+    ("publications", "INSERT"): frozenset(
+        {"tenant_id", "roadmap_id", "snapshot_id", "published_by_change_set_id"}
+    ),
+    ("publications", "UPDATE"): frozenset({"ended_at", "ended_by_change_set_id"}),
 }
 
 EXPECTED_HISTORY_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
@@ -260,7 +282,8 @@ EXPECTED_HISTORY_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
 # What opening a roadmap change set reads, locks and moves on (STY-116 D6), and what its
 # sign-off and a lists sign-off snapshot (STY-127 S1): never a timestamp of record.
 EXPECTED_HISTORY_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
-    ("roadmaps", "SELECT"): ROADMAP_COLUMNS - {"created_at", "updated_at"},
+    # Never the frozen `published`, which no snapshot has held since version 2 (STY-140 S3).
+    ("roadmaps", "SELECT"): ROADMAP_COLUMNS - {"created_at", "updated_at", "published"},
     ("roadmaps", "UPDATE"): frozenset({"revision"}),
     ("families", "SELECT"): frozenset(
         {"id", "tenant_id", "name_en", "name_cy", "colour", "retired_at"}
@@ -272,6 +295,8 @@ EXPECTED_HISTORY_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]
     ("roadmap_items", "SELECT"): ROADMAP_ITEM_COLUMNS - {"created_at", "updated_at"},
     ("item_tags", "SELECT"): ITEM_TAG_COLUMNS - {"id", "created_at"},
     ("item_organisations", "SELECT"): ITEM_ORGANISATION_COLUMNS - {"id", "created_at"},
+    # What sign-off reads to hold the publication invariants (STY-140 S1, S2).
+    ("publications", "SELECT"): PUBLICATION_COLUMNS - {"published_at"},
 }
 
 EXPECTED_AUTH_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
@@ -318,6 +343,18 @@ EXPECTED_COMPOSITE_TENANT_FKS = frozenset(
             ("tenant_id", "change_set_id"),
             "change_sets",
             ("tenant_id", "id"),
+        ),
+        # A publication pins its own roadmap's snapshot and names its change sets (STY-140).
+        ("publications", ("tenant_id", "roadmap_id"), "roadmaps", ("tenant_id", "id")),
+        (
+            "publications",
+            ("tenant_id", "roadmap_id", "snapshot_id"),
+            "snapshots",
+            ("tenant_id", "scope_id", "id"),
+        ),
+        *(
+            ("publications", ("tenant_id", column), "change_sets", ("tenant_id", "id"))
+            for column in ("published_by_change_set_id", "ended_by_change_set_id")
         ),
     }
 )
@@ -367,6 +404,8 @@ DEFINER_TRIGGER_ROUTINES = frozenset(
         "record_roadmap_change_summary()",
         "guard_roadmap_item_write()",
         "record_roadmap_item_change_summary()",
+        "guard_publication_write()",
+        "record_publication_change_summary()",
     }
 )
 
@@ -756,6 +795,7 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         (HISTORY_DEFINER_ROLE, "item_organisations", "SELECT"),
         (HISTORY_DEFINER_ROLE, "item_tags", "SELECT"),
         (HISTORY_DEFINER_ROLE, "organisations", "SELECT"),
+        (HISTORY_DEFINER_ROLE, "publications", "SELECT"),
         (HISTORY_DEFINER_ROLE, "roadmap_items", "SELECT"),
         (HISTORY_DEFINER_ROLE, "roadmaps", "SELECT"),
         (HISTORY_DEFINER_ROLE, "roadmaps", "UPDATE"),
@@ -883,6 +923,53 @@ def _roadmap_check_cases(tenant_id: uuid.UUID) -> dict[str, InvalidInsert]:
             {"t": tenant_id},
         )
     return invalid
+
+
+def _publication_check_cases(tenant_id: uuid.UUID) -> dict[str, InvalidInsert]:
+    """Each publication CHECK (STY-140 S1), met before any key is checked."""
+    published_by, ended_by = uuid.uuid7(), uuid.uuid7()
+    statement = (
+        "INSERT INTO publications (tenant_id, roadmap_id, snapshot_id,"
+        " published_by_change_set_id, published_at, ended_at, ended_by_change_set_id)"
+        " VALUES (%(tenant)s, %(roadmap)s, %(snapshot)s, %(published_by)s,"
+        " now(), {ended_at}, %(ended_by)s)"
+    )
+    cases = {
+        "publication ended with no change set": (
+            "now()",
+            None,
+            "ck_publications_ended_together",
+        ),
+        "publication ended by a change set with no time": (
+            "NULL",
+            ended_by,
+            "ck_publications_ended_together",
+        ),
+        "publication ended before it was published": (
+            "now() - interval '1 second'",
+            ended_by,
+            "ck_publications_ended_after_published",
+        ),
+        "publication ended by the change set that published it": (
+            "now()",
+            published_by,
+            "ck_publications_ended_by_another_change_set",
+        ),
+    }
+    return {
+        name: InvalidInsert(
+            statement.format(ended_at=ended_at),
+            {
+                "tenant": tenant_id,
+                "roadmap": uuid.uuid7(),
+                "snapshot": uuid.uuid7(),
+                "published_by": published_by,
+                "ended_by": ended_by_id,
+            },
+            constraint,
+        )
+        for name, (ended_at, ended_by_id, constraint) in cases.items()
+    }
 
 
 def _over_length_cases(
@@ -1145,6 +1232,7 @@ def test_check_constraints_reject_invalid_values(
             {"t": tenant_id},
         ),
         **_roadmap_check_cases(tenant_id),
+        **_publication_check_cases(tenant_id),
         **_over_length_cases(tenant_id, person_id, role_id),
         "sessions short token_hash": InvalidInsert(
             "INSERT INTO sessions (token_hash, person_id, identity_id, provider,"

@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from roadmaps_api.authz import Permission, TenantContext
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.localised_text import LocalisedText
-from roadmaps_api.models import Roadmap, RoadmapItem
+from roadmaps_api.models import RoadmapItem
 from roadmaps_api.repositories.change_set import (
     AccessChangeSetRepository,
     RoadmapChangeSetRepository,
@@ -28,7 +28,7 @@ from roadmaps_api.repositories.change_set import (
 from roadmaps_api.repositories.lists import TenantListsRepository
 from roadmaps_api.repositories.roadmap_assignments import RoadmapAssignmentRepository
 from roadmaps_api.repositories.roadmap_items import RoadmapItemsRepository
-from roadmaps_api.repositories.roadmaps import RoadmapsRepository
+from roadmaps_api.repositories.roadmaps import ReadRoadmap, RoadmapsRepository
 from roadmaps_api.services.edit_rights import can_edit_roadmap, edit_rights
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.lists import (
@@ -123,19 +123,20 @@ def _optional_text(en: str | None, cy: str | None) -> LocalisedText | None:
     return None if en is None else LocalisedText(en=en, cy=cy)
 
 
-def _summary(roadmap: Roadmap, tenant: TenantContext, *, editable: bool) -> RoadmapSummary:
+def _summary(read: ReadRoadmap, tenant: TenantContext, *, editable: bool) -> RoadmapSummary:
     """The roadmap, with what the caller may do to it given their right to edit it.
 
     A retired roadmap is neither edited nor published until it is reinstated (ADR-015,
     STY-137 D4).
     """
+    roadmap = read.roadmap
     can_edit = editable and roadmap.retired_at is None
     return RoadmapSummary(
         id=roadmap.id,
         slug=roadmap.slug,
         short_name=roadmap.short_name,
         title=LocalisedText(en=roadmap.title_en, cy=roadmap.title_cy),
-        published=roadmap.published,
+        published=read.published,
         family=None if roadmap.family is None else family_entry(roadmap.family),
         category=None if roadmap.category is None else category_entry(roadmap.category),
         status_label=_optional_text(roadmap.status_label_en, roadmap.status_label_cy),
@@ -200,8 +201,7 @@ class RoadmapsService:
             rights = edit_rights(session, tenant)
             roadmaps = RoadmapsRepository(session, tenant.tenant_id).list_active()
             return tuple(
-                _summary(roadmap, tenant, editable=rights.covers(roadmap.id))
-                for roadmap in roadmaps
+                _summary(read, tenant, editable=rights.covers(read.roadmap.id)) for read in roadmaps
             )
 
     def list_roadmap_items(self, tenant: TenantContext, roadmap_id: UUID) -> RoadmapItems:
@@ -212,9 +212,10 @@ class RoadmapsService:
         """
         with tenant.open_session() as session:
             _begin_one_snapshot(session)
-            roadmap = RoadmapsRepository(session, tenant.tenant_id).get_or_none(roadmap_id)
-            if roadmap is None or (
-                roadmap.retired_at is not None and not can_edit_roadmap(session, tenant, roadmap_id)
+            read = RoadmapsRepository(session, tenant.tenant_id).get_or_none(roadmap_id)
+            if read is None or (
+                read.roadmap.retired_at is not None
+                and not can_edit_roadmap(session, tenant, roadmap_id)
             ):
                 raise ApiError(ErrorCode.NOT_FOUND)
             items = RoadmapItemsRepository(session, tenant.tenant_id)
@@ -227,7 +228,7 @@ class RoadmapsService:
             for item_id, organisation_id in items.item_organisation_ids(roadmap_id):
                 organisation_ids[item_id].append(organisation_id)
             return RoadmapItems(
-                revision=roadmap.revision,
+                revision=read.roadmap.revision,
                 items=tuple(
                     _item_entry(item, tags[item.id], organisation_ids[item.id])
                     for item in items.in_page_order(roadmap_id)
@@ -305,15 +306,15 @@ class RoadmapsService:
             raise ApiError(ErrorCode.ROADMAP_CHOICE_NOT_LISTED, {"fields": unlisted})
 
     @staticmethod
-    def _replayed(session: Session, tenant: TenantContext, roadmap: Roadmap) -> RoadmapSummary:
+    def _replayed(session: Session, tenant: TenantContext, read: ReadRoadmap) -> RoadmapSummary:
         """The roadmap as it is now, if the caller may still see it (ADR-019).
 
         A retired roadmap is seen only by who may edit it (ADR-015 Option 33).
         """
-        editable = can_edit_roadmap(session, tenant, roadmap.id)
-        if roadmap.retired_at is not None and not editable:
+        editable = can_edit_roadmap(session, tenant, read.roadmap.id)
+        if read.roadmap.retired_at is not None and not editable:
             raise ApiError(ErrorCode.NOT_FOUND)
-        return _summary(roadmap, tenant, editable=editable)
+        return _summary(read, tenant, editable=editable)
 
 
 def get_roadmaps_service() -> RoadmapsService:

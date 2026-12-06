@@ -58,8 +58,11 @@ class ListedTag:
 # A unique violation's answer, by the constraint it names (ADR-017 _STY-128 amendments_),
 # beside a reused key's: an id any tag holds, in this tenant or another, names the primary
 # key (or the tenant's own key on it), and answers as a reused key does, so no answer
-# tells whose it is. The lists lock holds every tag writer, so a name the match missed
-# cannot meet the name index; should one, it answers alike rather than as the code's fault.
+# tells whose it is. The name index is the record's race safeguard (S2): the lists lock
+# holds every tag writer and the match folds as the index does, so only a match that
+# missed reaches it. It answers the same 409 for the client, which retries under a new
+# key and meets the tag, though its detail speaks of a key or id; the route's match
+# tests, not this answer, catch such a miss.
 TAG_CONFLICTS: Final[ConflictCodes] = {
     **IDEMPOTENCY_CONFLICTS,
     "pk_tags": ErrorCode.IDEMPOTENCY_CONFLICT,

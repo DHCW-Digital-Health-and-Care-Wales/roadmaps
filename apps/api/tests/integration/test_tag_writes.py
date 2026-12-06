@@ -3,7 +3,8 @@
 Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
 principal injected. Which members reach the route, its same-origin and person guards and
 the cross-tenant sweep are `test_authorisation.py`'s; how a unique violation is
-classified is `test_unique_violations.py`'s.
+classified is `test_unique_violations.py`'s; what the wire model admits and refuses is
+`test_tag_request.py`'s.
 """
 
 import hashlib
@@ -256,28 +257,11 @@ def test_a_new_name_adds_a_tag_in_a_signed_off_lists_change_set(
     assert [(s.entity_type, s.entity_id, s.action) for s in summaries] == [("tag", tag_id, "added")]
 
 
-@pytest.mark.parametrize(
-    ("name_en", "stored"),
-    [
-        ("\U0001d400" * 100, "\U0001d400" * 100),
-        # 101 code points as sent, 100 once its space run is collapsed.
-        ("x" * 50 + "  " + "x" * 49, "x" * 50 + " " + "x" * 49),
-        # Form feed, vertical tab and the line separator collapse as the editor's `\s` does.
-        ("Patient\f\v\u2028Flow", "Patient Flow"),
-    ],
-    ids=["the longest name, astral", "bounded once collapsed", "other white space"],
-)
-def test_a_tag_with_no_welsh_name_is_added_with_its_name_collapsed(
-    send: Send, name_en: str, stored: str
-) -> None:
-    response = send(_new_tag(name={"en": name_en}))
+def test_a_name_in_use_in_another_tenant_is_free_and_welsh_is_optional(send: Send) -> None:
+    response = send(_new_tag(name={"en": "Beta tag"}))
 
     assert response.status_code == 201, response.text
-    assert response.json()["name"] == {"en": stored, "cy": None}
-
-
-def test_a_name_in_use_in_another_tenant_is_free(send: Send) -> None:
-    assert send(_new_tag(name={"en": "Beta tag"})).status_code == 201
+    assert response.json()["name"] == {"en": "Beta tag", "cy": None}
 
 
 # S1: a name an active tag holds answers that tag.
@@ -459,44 +443,16 @@ def test_two_new_tags_with_one_name_race_and_the_second_matches_the_first(
     assert len(_change_sets(worker_database, tags_env.alpha)) == 1
 
 
-# S1: request validation, separators refused before white space is collapsed.
+# S1: request validation; what the model admits and refuses is `tests/test_tag_request.py`'s.
 
 
 @pytest.mark.parametrize(
     ("change", "loc", "error_type"),
     [
+        ({"name": {"en": f"{SUBMITTED}\nSafety"}}, ["body", "name", "en"], "tag_name_separator"),
         ({SUBMITTED: 1}, ["body"], "extra_forbidden"),
-        ({"name": {"en": "Name", SUBMITTED: 1}}, ["body", "name"], "extra_forbidden"),
-        ({"name": {"cy": "Enw"}}, ["body", "name", "en"], "missing"),
-        ({"id": str(uuid.uuid4())}, ["body", "id"], "uuid_version"),
-        ({"id": SUBMITTED}, ["body", "id"], "uuid_parsing"),
-        ({"name": {"en": " \t\u3000 "}}, ["body", "name", "en"], "too_short"),
-        ({"name": {"en": "n" * 101}}, ["body", "name", "en"], "too_long"),
-        ({"name": {"en": "Name", "cy": " "}}, ["body", "name", "cy"], "too_short"),
-        ({"name": {"en": "Name", "cy": "c" * 101}}, ["body", "name", "cy"], "too_long"),
-        ({"name": {"en": "Clinical, Safety"}}, ["body", "name", "en"], "tag_name_separator"),
-        ({"name": {"en": "Clinical\nSafety"}}, ["body", "name", "en"], "tag_name_separator"),
-        ({"name": {"en": "Clinical\rSafety"}}, ["body", "name", "en"], "tag_name_separator"),
-        ({"name": {"en": "Clinical Safety\n"}}, ["body", "name", "en"], "tag_name_separator"),
-        ({"name": {"en": "\r\nClinical"}}, ["body", "name", "en"], "tag_name_separator"),
-        (
-            {"name": {"en": "Name", "cy": "Diogelwch,"}},
-            ["body", "name", "cy"],
-            "tag_name_separator",
-        ),
-        (
-            {"name": {"en": "Name", "cy": "Llif\nCleifion"}},
-            ["body", "name", "cy"],
-            "tag_name_separator",
-        ),
-        (
-            {"name": {"en": "Name", "cy": "Llif\rCleifion"}},
-            ["body", "name", "cy"],
-            "tag_name_separator",
-        ),
-        ({"name": {"en": "Patient\u0000Flow"}}, ["body", "name", "en"], "text_not_storable"),
-        ({"name": {"en": "Name", "cy": "Llif\ud800"}}, ["body", "name", "cy"], "text_not_storable"),
     ],
+    ids=["a line break", "an unknown key"],
 )
 def test_an_invalid_tag_is_refused_without_echoing_it(  # noqa: PLR0913, PLR0917
     send: Send,

@@ -80,6 +80,15 @@ What agents delivering or reviewing this epic's stories need, beside
   (`lower(btrim(name_en))`), never with Python's case folding; a name collapsed as the
   editor's tag input collapses it takes `wire.COLLAPSED_TEXT`, after refusing what it must
   not collapse.
+- **The save's merge is pure and held twice** (`STY-145`): `roadmaps_api/roadmap_merge.py`
+  takes plain `Draft` and `ScratchChanges` values, never the scratch's Pydantic models or
+  a row, and an import-linter contract (`apps/api/pyproject.toml`) refuses it any
+  framework, directly or through another module. Its rules and the editor's
+  `planRoadmapPublish` run the same cases, `fixtures/roadmap-merge/vectors.json`
+  (`apps/api/tests/test_roadmap_merge.py`,
+  `apps/editor/src/domain/roadmap/roadmap-merge-vectors.test.ts`); a rule changed or added
+  (`STY-146`'s orders) adds its vectors, and a case only the API holds, such as tags as a
+  set, stays in the API's tests.
 - **The short-name rule is held twice** (`STY-128`): `roadmaps_api/short_name.py` and the
   editor's `domain/roadmap/short-name.ts`, both tested against
   `fixtures/short-names/vectors.json`; a change to either updates the vectors.

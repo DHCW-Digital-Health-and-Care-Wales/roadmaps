@@ -46,13 +46,19 @@ def test_ruff_bans_python_jose_and_deprecated_authlib_jose(code: str, expected: 
             "from roadmaps_api.repositories.sessions import SessionRepository\n",
             "Only roadmaps_api.services.sessions",
         ),
+        (
+            "src/roadmaps_api/roadmap_merge.py",
+            "from roadmaps_api.models import ROADMAP_ITEM_PLACEMENTS\n",
+            "The roadmap merge is pure",
+        ),
     ],
     ids=[
         "authlib outside identity",
         "SessionRepository from routes",
+        "the roadmap merge reaching SQLAlchemy through the models",
     ],
 )
-def test_import_linter_rejects_oidc_and_session_repository_confinement_breaks(
+def test_import_linter_rejects_confinement_breaks(
     tmp_path: Path, target_relpath: str, bad_import: str, contract_snippet: str
 ) -> None:
     """Copies pyproject.toml and src/ into tmp_path with one bad import and runs lint-imports."""

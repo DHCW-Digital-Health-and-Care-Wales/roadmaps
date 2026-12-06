@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from "react"
+import { type ReactNode, type RefObject, useCallback, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import { NavigationMenuButton } from "@/components/layout/navigation-drawer"
@@ -49,9 +49,17 @@ export interface RoadmapHeaderProps {
   /** The roadmap's items are read, so one can be added. */
   canAddItem: boolean
   onAddItem: () => void
-  /** The placement navigation, while the page has placements to jump to (STY-053). */
+  /**
+   * The placement navigation, while the page has placements to jump to (STY-053): while
+   * the items show under their headings, so the view can be switched too.
+   */
   navigation?: PlacementNavigation | undefined
-  /** The view the items show in, and the choice of the other (STY-067 S1, S2). */
+  /**
+   * The view the items show in, and the choice of the other: narrower than a tablet the
+   * switch's one button (STY-067 S2); from a tablet's width, once stuck and while there
+   * is `navigation`, More's View group, as the page's switch beside the first section's
+   * heading has scrolled away.
+   */
   itemsView: ItemsView
   onChooseView: (view: ItemsView) => void
 }
@@ -66,7 +74,7 @@ const LAYOUT_CLASSES = {
   stuck: {
     // From a tablet: the title, the controls on its right, then the links across.
     block:
-      "grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center",
+      "grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center",
     title: "",
     // Out of sight but still reachable (`LEFT_OUT`).
     details: "sr-only",
@@ -78,9 +86,10 @@ const LAYOUT_CLASSES = {
     links: "border-b-0 md:col-span-2",
   },
   tablet: {
-    block: "grid-cols-[minmax(0,1fr)_auto] gap-x-3",
+    block: "grid-cols-[minmax(0,1fr)_auto] gap-x-4",
     title: "row-start-1 flex-wrap",
-    details: "col-span-2 row-start-2 mt-1 flex flex-col gap-3",
+    // Clear of the buttons' shadow and of "Product details"' 44px press target.
+    details: "col-span-2 row-start-2 mt-3 flex flex-col gap-3",
     controls: "flex min-w-0 items-start gap-3",
     addItem: "",
     more: "",
@@ -109,9 +118,11 @@ const LAYOUT_CLASSES = {
  * a roadmap not published, the Not published notice with "Publish roadmap" (S4); then
  * the jump control.
  *
- * From a tablet's width the actions sit at the end of the title's row, after the switch
- * between the items' views (STY-067 S1), where they stay once stuck, and the jump
- * control is the row of placement links, the same at the top and once stuck (S6).
+ * From a tablet's width the actions sit at the end of the title's row, where they stay
+ * once stuck, and the jump control is the row of placement links, the same at the top
+ * and once stuck (S6). The switch between the items' views (STY-067 S1) is not here but
+ * beside the first section's heading, and once stuck More holds the choice of view,
+ * while the items show under their headings.
  * Narrower, More is "…" at the end of the title's row, and "Add an item", "Jump to"
  * and the switch's one button, "Compact view", share the row under the details, "Jump
  * to" growing to fill it (S7, STY-067 S2).
@@ -120,16 +131,17 @@ const LAYOUT_CLASSES = {
  * D5), slimmed to the title and the controls (STY-060 S3, S4): narrower than a tablet
  * two rows, the menu button and the title, then the controls, "Jump to" growing to fill
  * the row before "Compact view", and on a phone the title cut after two lines and Add an
- * item and More icons (D2); from a tablet the title with the switch, Add an item and
- * More on its right, then the links.
+ * item and More icons (D2); from a tablet the title with Add an item and More on its
+ * right, then the links.
  * Its full title stays its name. Stuck, the details and the notice are visually
  * hidden, never unmounted, so the product details keep their state, and More holds
  * "Publish roadmap" at every width (STY-059 D7). A control among them reached from
  * after it, by Shift+Tab or a screen reader, scrolls the page back, so the block lets
  * go and shows it; tabbed into from before, focus goes on past it (`LEFT_OUT`). Every
  * control keeps its parent as the row sticks and lets go, so focus on it stays
- * (`StickyHeader`). The strip starts with the shell's menu button, so the navigation
- * is one press away (STY-054 D8).
+ * (`StickyHeader`), but a read-only member's Refresh and More, which take each other's
+ * place and hand focus on (`useFocusHandOff`). The strip starts with the shell's menu
+ * button, so the navigation is one press away (STY-054 D8).
  *
  * The controls come before the details in the page's order from a tablet's width, as
  * they are drawn, and after them narrower, where only More is drawn out of that order
@@ -139,7 +151,9 @@ const LAYOUT_CLASSES = {
  * no "Edit product details", and a quiet line under the facts says who can change it;
  * one who may not publish it (`roadmap.canPublish`) has no "Publish roadmap" or
  * "Unpublish roadmap", and the Not published notice has no action. With neither, More
- * would hold Refresh alone, so Refresh stands in its place (STY-139 S2, S3, D3).
+ * would hold Refresh alone, so Refresh stands in its place (STY-139 S2, S3, D3), except
+ * from a tablet's width once stuck, while the items show under their headings, where
+ * More holds the choice of view too.
  */
 export function RoadmapHeader({
   roadmap,
@@ -163,6 +177,7 @@ export function RoadmapHeader({
   const tablet = useMediaQuery(TABLET_WIDTH)
   const notPublished = !roadmap.published
   const { canEdit, canPublish } = roadmap
+  const handOffFocus = useFocusHandOff()
   return (
     <StickyHeader>
       {(stuck) => {
@@ -171,16 +186,36 @@ export function RoadmapHeader({
           : tablet
             ? LAYOUT_CLASSES.tablet
             : LAYOUT_CLASSES.narrow
-        const viewSwitch = (
-          <ItemsViewSwitch
-            view={itemsView}
-            onChoose={onChooseView}
-            single={!tablet}
-          />
-        )
+        // From a tablet's width, once stuck, the choice of view is More's while the
+        // items show under their headings: the page's switch is beside the first.
+        const viewChoice =
+          stuck && tablet && navigation
+            ? { current: itemsView, onChoose: onChooseView }
+            : undefined
+        const readOnly = !canEdit && !canPublish
+        const moreOrRefresh =
+          !readOnly || viewChoice ? (
+            <RoadmapMoreMenu
+              fetching={fetching}
+              onRefresh={onRefresh}
+              onEdit={canEdit ? onEditRoadmap : undefined}
+              compact={stuck ? phone : !tablet}
+              className={layoutClasses.more}
+              // In the Not published notice at the top, in More once stuck (D7).
+              publishedState={
+                !canPublish || (notPublished && !stuck) ? null : publishedState
+              }
+              viewChoice={viewChoice}
+            />
+          ) : (
+            <RefreshButton
+              fetching={fetching}
+              onRefresh={onRefresh}
+              className={layoutClasses.more}
+            />
+          )
         const controls = (
           <div key="controls" className={layoutClasses.controls}>
-            {tablet && viewSwitch}
             {canEdit && (
               <AddItemButton
                 ref={addItemButton}
@@ -190,26 +225,18 @@ export function RoadmapHeader({
                 className={layoutClasses.addItem}
               />
             )}
-            {canEdit || canPublish ? (
-              <RoadmapMoreMenu
-                fetching={fetching}
-                onRefresh={onRefresh}
-                onEdit={canEdit ? onEditRoadmap : undefined}
-                compact={stuck ? phone : !tablet}
-                className={layoutClasses.more}
-                // In the Not published notice at the top, in More once stuck (D7).
-                publishedState={
-                  !canPublish || (notPublished && !stuck)
-                    ? null
-                    : publishedState
-                }
-              />
+            {readOnly ? (
+              // A read-only member's Refresh and More swap as the header sticks with a
+              // view to choose: focus on the one going goes to the one coming.
+              <span
+                key={viewChoice ? "more" : "refresh"}
+                ref={handOffFocus}
+                className="contents"
+              >
+                {moreOrRefresh}
+              </span>
             ) : (
-              <RefreshButton
-                fetching={fetching}
-                onRefresh={onRefresh}
-                className={layoutClasses.more}
-              />
+              moreOrRefresh
             )}
             {!tablet && (
               // "Jump to" fills the room up to "Compact view", at the row's end.
@@ -220,7 +247,11 @@ export function RoadmapHeader({
                 )}
               >
                 {navigation && <JumpToMenu navigation={navigation} />}
-                {viewSwitch}
+                <ItemsViewSwitch
+                  view={itemsView}
+                  onChoose={onChooseView}
+                  single
+                />
               </div>
             )}
           </div>
@@ -291,4 +322,25 @@ export function RoadmapHeader({
       }}
     </StickyHeader>
   )
+}
+
+/**
+ * The ref for a holder that another, keyed apart, replaces: focus inside the one going
+ * moves to the first button of the one coming, as `StickyHeader` keeps focus on a
+ * control that stays. The holder going lets go of its ref before it leaves the page,
+ * and the one coming takes it before the page is drawn. For one pair of holders only:
+ * a holder that goes with none coming leaves the hand-off for the next one.
+ */
+function useFocusHandOff() {
+  const handingOffRef = useRef(false)
+  return useCallback((holder: HTMLElement | null) => {
+    if (!holder) return
+    if (handingOffRef.current) {
+      handingOffRef.current = false
+      holder.querySelector("button")?.focus({ preventScroll: true })
+    }
+    return () => {
+      handingOffRef.current = holder.contains(document.activeElement)
+    }
+  }, [])
 }

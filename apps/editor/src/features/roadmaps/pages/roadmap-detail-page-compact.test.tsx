@@ -113,23 +113,43 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+/** The row of the section heading `name`: the heading and what goes beside it. */
+function headingRow(name: string) {
+  return main().getByRole("heading", { level: 2, name }).parentElement
+}
+
 describe("the switch, from a tablet's width (S1, S3)", () => {
-  it("is a group named View, Cards pressed, before Add an item and More", async () => {
-    await renderPage()
+  it.each([
+    ["the unplaced items, first", items, "Not on the public roadmap"],
+    [
+      "the first placement, with no unplaced items",
+      items.filter(({ placement }) => placement !== null),
+      "Recently delivered",
+    ],
+  ])(
+    "is a group named View, Cards pressed, beside the heading of %s, after Add an item and More",
+    async (_, pageItems, first) => {
+      await renderPage({
+        repository: createInMemoryRoadmapRepository(roadmaps, {
+          producta: pageItems,
+        }),
+      })
 
-    const group = main().getByRole("group", { name: "View" })
-    const cards = within(group).getByRole("button", { name: "Cards" })
-    const compact = within(group).getByRole("button", { name: "Compact" })
-    expect(cards).toHaveAttribute("aria-pressed", "true")
-    expect(compact).toHaveAttribute("aria-pressed", "false")
+      const group = main().getByRole("group", { name: "View" })
+      const cards = within(group).getByRole("button", { name: "Cards" })
+      const compact = within(group).getByRole("button", { name: "Compact" })
+      expect(cards).toHaveAttribute("aria-pressed", "true")
+      expect(compact).toHaveAttribute("aria-pressed", "false")
+      expect(headingRow(first)).toContainElement(group)
 
-    const buttons = main().getAllByRole("button")
-    const at = (name: string) =>
-      buttons.findIndex((button) => button.textContent.startsWith(name))
-    expect(at("Cards")).toBeLessThan(at("Compact"))
-    expect(at("Compact")).toBeLessThan(at("Add an item"))
-    expect(at("Add an item")).toBeLessThan(at("More"))
-  })
+      const buttons = main().getAllByRole("button")
+      const at = (name: string) =>
+        buttons.findIndex((button) => button.textContent.startsWith(name))
+      expect(at("Add an item")).toBeLessThan(at("More"))
+      expect(at("More")).toBeLessThan(at("Cards"))
+      expect(at("Cards")).toBeLessThan(at("Compact"))
+    },
+  )
 
   it("shows the items as rows under the same headings, in the same order, focus staying on Compact, and Cards brings the cards back", async () => {
     const { user } = await renderPage()
@@ -491,10 +511,9 @@ describe("the view kept on the device (S11)", () => {
 })
 
 describe("the states the items area already has (S12)", () => {
-  it("draws the loading placeholder as rows, the switch in place and usable", async () => {
+  it("draws the loading placeholder as rows, with no switch while there is no heading to put it by", async () => {
     localStorage.setItem(ITEMS_VIEW_STORAGE_KEY, "compact")
     matchMediaQueries(TABLET_WIDTH, DESKTOP_WIDTH)
-    const user = userEvent.setup()
     await renderWithProviders({
       path: "/roadmaps/producta",
       authState: connected,
@@ -508,14 +527,10 @@ describe("the states the items area already has (S12)", () => {
     expect(status.closest("[role=status]")?.querySelector("ul")).toHaveClass(
       "border",
     )
-    await user.click(main().getByRole("button", { name: "Cards" }))
-    expect(main().getByRole("button", { name: "Cards" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    )
+    expect(main().queryByRole("group", { name: "View" })).toBeNull()
   })
 
-  it("shows a failed read as today, the switch in place", async () => {
+  it("shows a failed read as today, with no switch", async () => {
     localStorage.setItem(ITEMS_VIEW_STORAGE_KEY, "compact")
     matchMediaQueries(TABLET_WIDTH, DESKTOP_WIDTH)
     await renderWithProviders({
@@ -533,10 +548,10 @@ describe("the states the items area already has (S12)", () => {
         name: "Couldn't load this roadmap's items",
       }),
     ).toBeInTheDocument()
-    expect(main().getByRole("group", { name: "View" })).toBeVisible()
+    expect(main().queryByRole("group", { name: "View" })).toBeNull()
   })
 
-  it("shows an expired session as today, the switch in place", async () => {
+  it("shows an expired session as today, with no switch", async () => {
     localStorage.setItem(ITEMS_VIEW_STORAGE_KEY, "compact")
     matchMediaQueries(TABLET_WIDTH, DESKTOP_WIDTH)
     await renderWithProviders({
@@ -552,10 +567,10 @@ describe("the states the items area already has (S12)", () => {
       await main().findByRole("button", { name: /^Reconnect/ }),
     ).toBeVisible()
     expect(main().queryByText("Loading roadmap items…")).toBeNull()
-    expect(main().getByRole("group", { name: "View" })).toBeVisible()
+    expect(main().queryByRole("group", { name: "View" })).toBeNull()
   })
 
-  it("shows a roadmap with no items as today", async () => {
+  it("shows a roadmap with no items as today, with no switch, as there is nothing to switch", async () => {
     localStorage.setItem(ITEMS_VIEW_STORAGE_KEY, "compact")
     matchMediaQueries(TABLET_WIDTH, DESKTOP_WIDTH)
     await renderWithProviders({
@@ -565,7 +580,7 @@ describe("the states the items area already has (S12)", () => {
     })
 
     expect(await main().findByText("No items yet")).toBeVisible()
-    expect(main().getByRole("group", { name: "View" })).toBeVisible()
+    expect(main().queryByRole("group", { name: "View" })).toBeNull()
   })
 })
 

@@ -1,5 +1,6 @@
 import { TriangleAlertIcon } from "lucide-react"
 import {
+  type ReactElement,
   type ReactNode,
   type RefObject,
   useMemo,
@@ -38,6 +39,7 @@ import { jumpTargetHeadingId } from "../placement-navigation/jump-targets"
 import { AddItemButton } from "./add-item-button"
 import { CardGrid } from "./card-grid"
 import { CompactList } from "./compact-list"
+import { SectionHeadingRow } from "./section-heading-row"
 import { StatusPanel } from "./status-panel"
 
 export interface RoadmapItemsProps {
@@ -67,6 +69,11 @@ export interface RoadmapItemsProps {
   action: PublishAction
   /** A new item was removed, its card or row with it: focus needs somewhere to go (S6). */
   onItemRemoved: () => void
+  /**
+   * The switch between the views, at the end of the first section's heading row, from a
+   * tablet's width; none on a roadmap with no items, where there is nothing to switch.
+   */
+  viewSwitch?: ReactElement | undefined
 }
 
 /**
@@ -109,6 +116,7 @@ export function RoadmapItems({
   movedMark,
   action,
   onItemRemoved,
+  viewSwitch,
 }: RoadmapItemsProps) {
   const { t } = useTranslation()
   const store = usePendingChangesStore()
@@ -229,22 +237,24 @@ export function RoadmapItems({
           </p>
           {unplaced.length > 0 && (
             <div className="flex flex-col gap-3 border-l-8 border-status-warning-border pl-4 sm:pl-6">
-              <h2
-                id={unplacedId}
-                // Where the placement navigation moves focus (STY-053 S4).
-                tabIndex={-1}
-                className="flex items-center gap-2 text-heading-m outline-none focus-visible:focus-ring [&>svg]:size-6 [&>svg]:shrink-0"
-              >
-                <TriangleAlertIcon aria-hidden="true" />
-                {t("roadmaps.items.unplaced.title")}
-              </h2>
+              <SectionHeadingRow end={viewSwitch}>
+                <h2
+                  id={unplacedId}
+                  // Where the placement navigation moves focus (STY-053 S4).
+                  tabIndex={-1}
+                  className="flex items-center gap-2 text-heading-m outline-none focus-visible:focus-ring [&>svg]:size-6 [&>svg]:shrink-0"
+                >
+                  <TriangleAlertIcon aria-hidden="true" />
+                  {t("roadmaps.items.unplaced.title")}
+                </h2>
+              </SectionHeadingRow>
               <p className="text-pretty">
                 {t("roadmaps.items.unplaced.description")}
               </p>
               {list(unplaced, unplacedId, false)}
             </div>
           )}
-          {placements.map(({ placement, items: placed }) => {
+          {placements.map(({ placement, items: placed }, index) => {
             const id = jumpTargetHeadingId(placement)
             return (
               <div key={placement} className="flex flex-col gap-3">
@@ -255,6 +265,12 @@ export function RoadmapItems({
                   canEdit={canEdit}
                   onAnnounce={cardHandlers.announce}
                   onUndone={movedMark.orderUndone}
+                  // The first section's: this one's, unless the unplaced come first.
+                  end={
+                    index === 0 && unplaced.length === 0
+                      ? viewSwitch
+                      : undefined
+                  }
                 />
                 {!canEdit && placed.length === 0 ? (
                   <p className="text-muted-foreground">

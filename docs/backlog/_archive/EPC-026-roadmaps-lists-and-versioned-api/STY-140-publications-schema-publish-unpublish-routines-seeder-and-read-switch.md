@@ -7,7 +7,7 @@
 - **Depends on**: [STY-135](STY-135-roadmap-items-item-tags-and-item-organisations-schema-triggers-and-snapshot-v2.md) (hard, Done)
 - **Binding ADRs**: ADR-015 §History, §Publication, §STY-115 and STY-116 amendments; ADR-017 §Schema conventions, §Migrations
 - **Suggested model**: Opus — Alembic migration for soft-ended `publications`, kind-separated change-set triggers and sign-off invariants, deferred `roadmaps.published` freeze and PostgreSQL proofs
-- **Delivered**: <PR URL>
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/464
 
 ## Summary
 

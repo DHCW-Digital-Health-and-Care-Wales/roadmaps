@@ -7,7 +7,7 @@
 - **Depends on**: [STY-145](STY-145-pure-three-way-merge-engine-fields-sets-and-removals.md) (hard, Done)
 - **Binding ADRs**: ADR-012, ADR-015 §Model the domain, not the spreadsheet, §Editing, §EPC-026 amendments
 - **Suggested model**: Opus — placement order conflict detection, move-to-end ordering, new-item insertion positions and shared cross-language vectors at 100% branch coverage
-- **Delivered**: _(add on delivery)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/479
 
 ## Summary
 

@@ -30,7 +30,10 @@ import {
  * the tab may have moved to another tenant by the time it answers.
  */
 export interface PublishedStateWriteScope {
-  /** The keys its answer patches and reads again. */
+  /**
+   * The keys its answer patches and reads again (D4): the starting tenant's, which the
+   * tenant-named mutation key also keeps, as it resets the observer on a scope change.
+   */
   keys: RoadmapKeys
   /** The hold its answer may make (DEF-015), under the tenant it was made in. */
   hold: (request: ScopeWriteHoldRequest) => Promise<void>
@@ -47,7 +50,7 @@ interface SetPublishedCall {
 }
 
 /** What a publish or unpublish came to, and whether the reads once it settled did. */
-export interface SetPublishedResult {
+interface SetPublishedResult {
   outcome: PublishedStateOutcome
   readBack: boolean
 }

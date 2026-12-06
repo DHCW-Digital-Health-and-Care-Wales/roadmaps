@@ -11,7 +11,10 @@ import {
 import { toAppError, type AppErrorKind } from "@/lib/errors"
 import { localToday } from "@/lib/local-today"
 
-import { useSetRoadmapPublished } from "../hooks/use-set-roadmap-published"
+import {
+  type PublishedStateWriteScope,
+  useSetRoadmapPublished,
+} from "../hooks/use-set-roadmap-published"
 import { useRoadmapKeys } from "../roadmap-scope"
 import { holdAfterWrite, writeAnswer } from "../write-hold/hold-after-write"
 import { roadmapPageReads } from "../write-hold/read-back"
@@ -145,7 +148,7 @@ export function usePublishedState(
     const kept = sent !== undefined
     const action = publishAction(roadmap)
     // The scope it is made in, for its answer, though the tab may move (STY-142 S2).
-    const scope = { keys, hold, since: stampWrite() }
+    const scope: PublishedStateWriteScope = { keys, hold, since: stampWrite() }
     let stored: PublishNotice | null = null
     let shown: PublishedStateOutcomeNotice | null = null
     try {

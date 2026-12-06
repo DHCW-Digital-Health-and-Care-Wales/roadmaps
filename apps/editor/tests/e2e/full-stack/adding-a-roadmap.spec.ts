@@ -4,8 +4,8 @@ import { CARYS, HUW, expect, signInAs, test } from "./fixtures/test"
 
 // Adding a roadmap through the real API (STY-129 S4): the dialog's live family and
 // category, the write, and the new roadmap on its page, in the navigation and in its
-// group. In Cwm Aur, which no other spec reads, under a short name new to each attempt,
-// so parallel specs and CI's retries never meet it. The dialog's rules are held by
+// group. In Cwm Aur, under a short name new to each attempt, so parallel specs and CI's
+// retries never meet it. The dialog's rules are held by
 // `roadmaps-page-adding.test.tsx`.
 
 /** The toolbar's "Add a roadmap", once the list has loaded. */

@@ -780,8 +780,8 @@ export class FakeApi {
   /**
    * A roadmap published or unpublished, its state alone (STY-141), in the API's order:
    * a bodyless request, as the route's media-type guard allows; the session and person;
-   * the tenant; the role's `roadmaps:publish`; an `Idempotency-Key` that is a UUID; the
-   * roadmap, among the tenant's that are not retired; then the caller's right to edit
+   * the tenant; the role's `roadmaps:publish`; an `Idempotency-Key` and a roadmap id
+   * that are UUIDs; the roadmap, among the tenant's that are not retired; then the caller's right to edit
    * it, as `canEdit` answers it. A key sent again for the same write answers the roadmap
    * as it is now, and one taken for another is `request.idempotency_conflict`. A roadmap
    * already as asked is answered as it is, its revision kept and no key taken;
@@ -796,9 +796,10 @@ export class FakeApi {
   ): Promise<void> {
     const contentType = await request.headerValue("content-type")
     const body = request.postDataBuffer()
-    if (contentType !== null || (body !== null && body.length > 0)) {
+    const bytes = body?.length ?? 0
+    if (contentType !== null || bytes > 0) {
       this.violations.push(
-        `a publish or unpublish sent ${contentType ?? "no type"} and a body`,
+        `a publish or unpublish sent type ${contentType ?? "none"}, body ${String(bytes)} bytes`,
       )
       // The guard (`authz/guards.py`): JSON with no body passes, as the route reads none.
       const media = contentType?.split(";", 1)[0]?.trim().toLowerCase()
@@ -819,8 +820,11 @@ export class FakeApi {
       return refuse(route, 403, "authz.forbidden")
     }
     const key = await request.headerValue("idempotency-key")
-    if (key === null || !UUID.test(key)) {
-      this.violations.push(`a publish or unpublish keyed ${String(key)}`)
+    // The route's path and header parameters are UUIDs.
+    if (key === null || !UUID.test(key) || !UUID.test(roadmapId)) {
+      this.violations.push(
+        `a publish or unpublish of ${roadmapId} keyed ${String(key)}`,
+      )
       return refuse(route, 422, "request.invalid")
     }
     const roadmaps = this.roadmaps.get(tenantSlug) ?? []
@@ -832,7 +836,7 @@ export class FakeApi {
     const write = `${published ? "publish" : "unpublish"} ${roadmapId} ${person.personId}`
     const kept = this.publishedStateKeys.get(keyed)
     if (kept !== undefined && kept !== write) {
-      this.violations.push(`a publish or unpublish key sent again for another`)
+      this.violations.push("a publish or unpublish key sent again for another")
       return refuse(route, 409, "request.idempotency_conflict")
     }
     if (kept !== undefined || roadmap.published === published) {

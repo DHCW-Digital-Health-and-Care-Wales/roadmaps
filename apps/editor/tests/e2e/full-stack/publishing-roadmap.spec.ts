@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test"
 
+import { choosePublishedState } from "../fixtures/published-state"
 import {
   CARYS,
   IWAN,
@@ -48,19 +49,6 @@ async function addRoadmapAs(page: Page, person: SeededPerson) {
   return title
 }
 
-/** Chooses `action`, from the page or its More menu, then confirms it in its dialog. */
-async function choose(page: Page, action: string, from: "page" | "menu") {
-  if (from === "page") {
-    await main(page).getByRole("button", { name: action }).click()
-  } else {
-    await main(page).getByRole("button", { name: "More", exact: true }).click()
-    await page.getByRole("menuitem", { name: action }).click()
-  }
-  const dialog = page.getByRole("alertdialog")
-  await dialog.getByRole("button", { name: action }).click()
-  await expect(dialog).toBeHidden()
-}
-
 /** The roadmap's entry in the tenant's list. */
 function listEntry(page: Page, title: string) {
   return main(page)
@@ -86,7 +74,7 @@ for (const [role, person] of [
     const title = await addRoadmapAs(page, person)
     await expect(notPublished(page)).toBeVisible()
 
-    await choose(page, "Publish roadmap", "page")
+    await choosePublishedState(page, "Publish roadmap", "page")
 
     await expect(notPublished(page)).toHaveCount(0)
     await reload(page, title)
@@ -98,7 +86,7 @@ for (const [role, person] of [
     )
     await listEntry(page, title).getByRole("link", { name: title }).click()
 
-    await choose(page, "Unpublish roadmap", "menu")
+    await choosePublishedState(page, "Unpublish roadmap", "menu")
 
     await expect(notPublished(page)).toBeVisible()
     await reload(page, title)

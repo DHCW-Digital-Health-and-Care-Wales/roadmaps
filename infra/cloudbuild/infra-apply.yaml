@@ -1,16 +1,18 @@
 # infra-apply (bootstrap's trigger, as dev-infra-apply, on each push to main): applies
-# infra/envs/dev/ with the private variables file from the config bucket. The apply waits
-# for the state lock, and refuses a commit older than the one last applied inside it
+# infra/envs/dev/ with the private variables file fetched from the config bucket via the
+# GCS JSON API (storage.objects.get alone, avoiding gcloud storage cp's bucket-level
+# getStorageLayout probe under the dev-variables-only IAM condition, DEF-054). The apply
+# waits for the state lock, and refuses a commit older than the one last applied inside it
 # (infra/envs/dev/commit-guard.tf, STY-119 D21). policy-check runs after it, whatever its
 # status. Every step image is pinned in step-images.compose.yaml.
 steps:
-  - name: gcr.io/google.com/cloudsdktool/google-cloud-cli:594.0.1-slim@sha256:934bb306bc5a5e103baaf1f95d39d2ccc7e8bf0c778f6450ad7574783203df3b
+  - name: hashicorp/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475
     id: config
-    entrypoint: gcloud
+    entrypoint: sh
     args:
-      - storage
-      - cp
-      - gs://${_CONFIG_BUCKET}/dev.tfvars.json
+      - infra/envs/dev/scripts/fetch-config.sh
+      - ${_CONFIG_BUCKET}
+      - dev.tfvars.json
       - infra/envs/dev/private.auto.tfvars.json
   - name: hashicorp/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475
     id: init

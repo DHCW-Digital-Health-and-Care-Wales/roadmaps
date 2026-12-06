@@ -575,6 +575,7 @@ flowchart LR
 | [DEF-049](../_archive/defects/DEF-049-an-iap-accessor-with-a-capital-letter-fails-policy-check.md)               | An IAP accessor with a capital letter fails `policy-check`, so `deploy-dev` stays closed      | Done   |
 | [DEF-050](../_archive/defects/DEF-050-deploy-dev-cannot-update-dev-without-reading-its-postgresql-image.md)      | `deploy-dev` cannot update `dev`, since it cannot read `dev`'s PostgreSQL image               | Done   |
 | [DEF-051](../_archive/defects/DEF-051-deploy-dev-fails-with-a-traceback-not-a-reason-when-a-read-fails-early.md) | `deploy-dev` fails with a traceback, not a reason, when a read fails early                    | Done   |
+| [DEF-054](../_archive/defects/DEF-054-infra-apply-fails-on-commit-guard-cleanup-and-probes-bucket-layout.md)     | `infra-apply` fails on `commit-guard` temp-dir cleanup and probes bucket layout               | Done   |
 
 ## Related
 

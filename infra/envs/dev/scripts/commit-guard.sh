@@ -38,26 +38,28 @@ is_sha() {
 is_sha "$commit" || verdict false "the commit is not a full SHA"
 
 # The commit last applied, from the state object if it exists. Any failed read stops here.
-token="$(access_token)"
-[ -n "$token" ] || {
-  echo "commit-guard: no access token" >&2
-  exit 1
-}
-storage="https://storage.googleapis.com/storage/v1/b/$bucket/o"
-encoded="$(printf '%s' "$object" | sed 's#/#%2F#g')"
-listing="$(wget -q -O - --header "Authorization: Bearer $token" "$storage?prefix=$encoded&fields=items(name)")"
+token="$(require_access_token commit-guard)"
+listing="$(wget -q -O - --header "Authorization: Bearer $token" "$(gcs_listing_url "$bucket" "$object")")"
 previous=""
 case "$(printf '%s' "$listing" | tr -d '\n ')" in
   *"\"name\":\"$object\""*)
-    previous="$(wget -q -O - --header "Authorization: Bearer $token" "$storage/$encoded?alt=media" \
+    previous="$(wget -q -O - --header "Authorization: Bearer $token" "$(gcs_object_url "$bucket" "$object")" \
       | tr -d '\n' | sed -n 's/.*"applied_commit": *{[^}]*"value": *"\([^"]*\)".*/\1/p')"
     ;;
 esac
 [ -z "$previous" ] || is_sha "$previous" || verdict false "the commit last applied is not a full SHA"
 
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+cleanup() {
+  status=$?
+  rm -rf -- "$work" 2> /dev/null || true
+  exit "$status"
+}
+trap cleanup EXIT
 git init -q "$work"
+# Disable background maintenance/auto-gc so no detached git process races with cleanup.
+git -C "$work" config gc.auto 0
+git -C "$work" config maintenance.auto false
 git -C "$work" fetch -q --filter=blob:none --no-tags "$repository" "+refs/heads/main:refs/remotes/origin/main"
 
 git -C "$work" merge-base --is-ancestor "$commit" origin/main 2> /dev/null \

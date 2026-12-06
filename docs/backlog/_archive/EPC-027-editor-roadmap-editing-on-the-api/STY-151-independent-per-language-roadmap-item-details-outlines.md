@@ -9,6 +9,7 @@
 - **Depends on**: none
 - **Binding ADRs**: ADR-002, ADR-008, ADR-011, ADR-012 §STY-070 amendments, ADR-015 §Model the domain, not the spreadsheet, §STY-135 to STY-138 amendments
 - **Suggested model**: Sonnet — domain, editing/conflict, Sheets parser and test-suite refactor to `LocalisedDetails` (`{ en, cy }`); design decisions already settled
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/458
 
 ## Summary
 

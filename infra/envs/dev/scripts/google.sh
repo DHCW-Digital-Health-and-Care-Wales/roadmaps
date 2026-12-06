@@ -1,6 +1,7 @@
-# Shared by the external data sources' scripts here, sourced, never run: the external
-# protocol's query fields, and an access token from gcloud for an operator or from the
-# metadata server inside Cloud Build, which stays in the calling script's process.
+# Shared by the `dev` stack's scripts here (Terraform external data sources and
+# infra-apply's config fetch), sourced, never run: the external protocol's query fields,
+# access-token acquisition (from gcloud for an operator or the metadata server inside
+# Cloud Build, kept in the calling script's process) and GCS JSON API object URLs.
 # POSIX sh, busybox wget and sed, as hashicorp/terraform's image has.
 
 # field <name>: the query's string field <name>; the query is in $query.
@@ -17,4 +18,28 @@ access_token() {
       'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token' \
       | sed -n 's/.*"access_token" *: *"\([^"]*\)".*/\1/p'
   fi
+}
+
+# require_access_token <caller>: prints a non-empty, whitespace-free token or exits 1
+# without logging the token value.
+require_access_token() {
+  _token="$(access_token)"
+  case "$_token" in
+    "" | *[[:space:]]*)
+      echo "$1: no access token" >&2
+      return 1
+      ;;
+  esac
+  printf '%s\n' "$_token"
+}
+
+# encode_object <object>: percent-encodes path separators for the GCS JSON API.
+encode_object() {
+  printf '%s' "$1" | sed 's#/#%2F#g'
+}
+
+# gcs_object_url <bucket> <object>: GCS JSON API media URL for one object.
+gcs_object_url() {
+  printf 'https://storage.googleapis.com/storage/v1/b/%s/o/%s?alt=media\n' \
+    "$1" "$(encode_object "$2")"
 }

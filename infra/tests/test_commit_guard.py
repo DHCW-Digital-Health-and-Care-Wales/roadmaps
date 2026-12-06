@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -61,6 +62,7 @@ class CommitGuardTest(unittest.TestCase):
         commit: str,
         failing_read: bool = False,
         *,
+        repository: str | None = None,
         failing_rm: bool = False,
         git_log: Path | None = None,
     ) -> subprocess.CompletedProcess[str]:
@@ -82,12 +84,13 @@ class CommitGuardTest(unittest.TestCase):
             if failing_rm:
                 (bin_dir / "rm").write_text(
                     "#!/bin/sh\n"
-                    "echo \"rm: can't remove '/tmp/tmp.EggoMk/.git/objects': Directory not empty\" >&2\n"
+                    "echo \"rm: can't remove '/tmp/tmp.example/.git/objects': Directory not empty\" >&2\n"
                     "exit 1\n"
                 )
                 stub_names.append("rm")
             if git_log is not None:
-                real_git = subprocess.run(["which", "git"], check=True, capture_output=True, text=True).stdout.strip()
+                real_git = shutil.which("git")
+                self.assertIsNotNone(real_git)
                 (bin_dir / "git").write_text(
                     "#!/bin/sh\n"
                     f'printf "%s\\n" "$*" >> "{git_log}"\n'
@@ -96,7 +99,14 @@ class CommitGuardTest(unittest.TestCase):
                 stub_names.append("git")
             for stub in stub_names:
                 (bin_dir / stub).chmod(0o755)
-            query = json.dumps({"repository": self.repo, "state_bucket": "b", "state_object": OBJECT, "commit": commit})
+            query = json.dumps(
+                {
+                    "repository": self.repo if repository is None else repository,
+                    "state_bucket": "b",
+                    "state_object": OBJECT,
+                    "commit": commit,
+                }
+            )
             env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "TMPDIR": stubs}
             return subprocess.run(["sh", str(GUARD)], input=query, capture_output=True, text=True, env=env, check=False)
 
@@ -140,9 +150,12 @@ class CommitGuardTest(unittest.TestCase):
             self.assertEqual(json.loads(result.stdout)["ok"], "true")
             self.assertNotIn("Directory not empty", result.stderr)
 
-        with self.subTest(case="state read failure still exits non-zero when rm fails"):
-            result = self.guard(state_with(self.first), self.second, failing_read=True, failing_rm=True)
+        with self.subTest(case="git fetch failure after trap setup still exits non-zero when rm fails"):
+            with tempfile.TemporaryDirectory() as missing_parent:
+                missing_repo = str(Path(missing_parent) / "nonexistent.git")
+                result = self.guard(state_with(self.first), self.second, repository=missing_repo, failing_rm=True)
             self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("Directory not empty", result.stderr)
 
     def test_disables_background_git_gc_and_maintenance_before_fetch(self) -> None:
         with tempfile.TemporaryDirectory() as td:

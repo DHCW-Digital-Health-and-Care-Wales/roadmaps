@@ -12,13 +12,13 @@
 ## Summary
 
 Found during a review of `dev`'s Google Cloud logs from 00:00 to 08:00 UTC on 2026-12-06.
-One `infra-apply` build (commit `5bbf3c64`) failed during Terraform's `commit_order` check
-with `rm: can't remove '/tmp/tmp.EggoMk/.git/objects': Directory not empty`, which left
+One `infra-apply` build (commit `5bbf3c64`) failed during Terraform's commit-order check
+when removing its temporary git directory errored with `Directory not empty`, which left
 `deploy-dev` refusing to deploy that commit until the next push nearly an hour later. In
-the same review, every `infra-apply` run logged three `storage.buckets.getStorageLayout`
-`Permission Denied` audit errors (24 in eight hours) plus a `GenerateIdToken` denial
-because its `config` step ran `gcloud storage cp` against a bucket whose IAM condition
-grants read access only to the single `dev.tfvars.json` object.
+the same review, every `infra-apply` run logged three bucket-layout permission denials
+(24 in eight hours) plus a token-generation denial because its configuration-fetch step
+used `gcloud storage cp` against a bucket whose IAM condition grants read access only to
+the single `dev` private variables object.
 
 ## Reproduce
 
@@ -65,8 +65,8 @@ Verified by reading and running the scripts (`rg -n 'trap |git.*fetch|mktemp|sto
 **Then** it disables `gc.auto` and `maintenance.auto` before fetching
 **And** a failure in `rm -rf` during the `EXIT` trap neither prints `rm:` noise to `stderr`
 nor turns a passing verdict into a non-zero exit
-**And** a real failure (such as a failed state-bucket read) still exits non-zero even when
-`rm` also fails.
+**And** a real failure after the trap is registered (such as a failed `git fetch`) still
+exits non-zero even when `rm` also fails.
 
 ### S2: `infra-apply` fetches `dev.tfvars.json` via `storage.objects.get` alone and fails closed
 
@@ -90,8 +90,12 @@ and leave no destination or temp file behind).
 ### Departures
 
 - None from S1 or S2. Moving `infra-apply`'s `config` step onto the pinned Terraform
-  image also removes the ~30 s `google-cloud-cli` image pull and `dev-infra-apply`'s
-  `GenerateIdToken` audit denial on every push to `main`.
+  image also removes the ~30 s `google-cloud-cli` image pull and is expected to remove
+  `dev-infra-apply`'s `GenerateIdToken` audit denial on every push to `main` (to be
+  confirmed on the next live `infra-apply` run). Shared access-token validation and GCS
+  object URL helpers were extracted into `infra/envs/dev/scripts/google.sh` so
+  `commit-guard.sh`, `effective-org-policy.sh` and `fetch-config.sh` validate tokens and
+  encode GCS paths identically.
 
 ### Scenario evidence
 

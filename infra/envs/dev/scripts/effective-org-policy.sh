@@ -22,11 +22,7 @@ for name in "$project" "$constraint"; do
   esac
 done
 
-token="$(access_token)"
-[ -n "$token" ] || {
-  echo "effective-org-policy: no access token" >&2
-  exit 1
-}
+token="$(require_access_token effective-org-policy)"
 
 # Fails, and so fails the plan, on any answer but 200.
 policy="$(wget -q -O - --header "Authorization: Bearer $token" \

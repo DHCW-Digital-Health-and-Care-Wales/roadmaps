@@ -40,13 +40,7 @@ if [ -z "$destination" ]; then
   exit 1
 fi
 
-token="$(access_token)"
-case "$token" in
-  "" | *[[:space:]]*)
-    echo "fetch-config: no access token" >&2
-    exit 1
-    ;;
-esac
+token="$(require_access_token fetch-config)"
 
 dest_dir="$(dirname -- "$destination")"
 tmp="$(mktemp "$dest_dir/.fetch-config.XXXXXX")"
@@ -57,11 +51,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-encoded="$(printf '%s' "$object" | sed 's#/#%2F#g')"
 # BusyBox wget -q suppresses progress output while still printing HTTP errors to stderr
 # and exiting non-zero on any non-2xx response.
 wget -q -O "$tmp" --header "Authorization: Bearer $token" \
-  "https://storage.googleapis.com/storage/v1/b/$bucket/o/$encoded?alt=media"
+  "$(gcs_object_url "$bucket" "$object")"
 
 if [ ! -s "$tmp" ]; then
   echo "fetch-config: downloaded object is empty" >&2

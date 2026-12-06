@@ -38,18 +38,14 @@ is_sha() {
 is_sha "$commit" || verdict false "the commit is not a full SHA"
 
 # The commit last applied, from the state object if it exists. Any failed read stops here.
-token="$(access_token)"
-[ -n "$token" ] || {
-  echo "commit-guard: no access token" >&2
-  exit 1
-}
+token="$(require_access_token commit-guard)"
 storage="https://storage.googleapis.com/storage/v1/b/$bucket/o"
-encoded="$(printf '%s' "$object" | sed 's#/#%2F#g')"
+encoded="$(encode_object "$object")"
 listing="$(wget -q -O - --header "Authorization: Bearer $token" "$storage?prefix=$encoded&fields=items(name)")"
 previous=""
 case "$(printf '%s' "$listing" | tr -d '\n ')" in
   *"\"name\":\"$object\""*)
-    previous="$(wget -q -O - --header "Authorization: Bearer $token" "$storage/$encoded?alt=media" \
+    previous="$(wget -q -O - --header "Authorization: Bearer $token" "$(gcs_object_url "$bucket" "$object")" \
       | tr -d '\n' | sed -n 's/.*"applied_commit": *{[^}]*"value": *"\([^"]*\)".*/\1/p')"
     ;;
 esac

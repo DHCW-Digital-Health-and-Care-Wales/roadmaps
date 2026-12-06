@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -93,7 +94,9 @@ class FetchConfigTest(unittest.TestCase):
             body.write_text(json.dumps(CONFIG))
             # Symlink only the POSIX tools the script and stub use so gcloud is absent on PATH.
             for tool in ("cat", "dirname", "mktemp", "mv", "rm", "sed"):
-                real = subprocess.run(["which", tool], check=True, capture_output=True, text=True).stdout.strip()
+                real = shutil.which(tool)
+                self.assertIsNotNone(real)
+                assert real is not None
                 (bin_dir / tool).symlink_to(real)
             (bin_dir / "wget").write_text(
                 "#!/bin/sh\n"

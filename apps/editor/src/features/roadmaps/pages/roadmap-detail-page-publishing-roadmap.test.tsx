@@ -1,7 +1,11 @@
 import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
+import {
+  apiConnected,
+  createTestApiSession,
+} from "@/domain/auth/testing/test-api-session"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type { ContractWrite } from "@/domain/roadmap/testing/contract-write"
@@ -16,6 +20,8 @@ import type { Language } from "@/i18n"
 import { connected } from "@/test/connected-state"
 import { renderWithProviders } from "@/test/render-with-providers"
 
+import { roadmapKeysFor } from "../hooks/roadmap-queries"
+import { holdCall } from "../testing/held-call"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { editRoadmapText } from "../testing/roadmap-dialog"
 import {
@@ -546,5 +552,80 @@ describe("publishing a roadmap the public would see with no items (STY-042 S3)",
     ).toHaveAccessibleDescription(
       "Bydd yn ymddangos ar y wefan gyhoeddus ar ôl ei diweddariad nesaf dros nos. Bydd y wefan gyhoeddus yn ei ddangos heb eitemau.",
     )
+  })
+})
+
+describe("publishing a roadmap, then moving to another tenant's with the same id (STY-142 S2)", () => {
+  const [dhcw] = createTestApiSession().memberships
+  if (!dhcw) throw new Error("No DHCW membership")
+  const both = createTestApiSession({
+    memberships: [dhcw, { ...dhcw, tenantSlug: "cwm-aur" }],
+  })
+  const cwmAurs = createTestRoadmap("producta", "Cwm Aur product", {
+    published: false,
+  })
+
+  it("leaves the other tenant's page with no dialog and no notice of it, though it answers there", async () => {
+    const user = userEvent.setup()
+    const dhcwRepository = createInMemoryRoadmapRepository([draft], {
+      producta: [item],
+    })
+    const { held, release, released } = holdCall(
+      dhcwRepository.setRoadmapPublished.bind(dhcwRepository),
+    )
+    vi.spyOn(dhcwRepository, "setRoadmapPublished").mockImplementation(held)
+    const cwmAurRepository = createInMemoryRoadmapRepository([cwmAurs], {
+      producta: [item],
+    })
+    const { router, queryClient } = await renderWithProviders({
+      authMode: "api",
+      authState: apiConnected(both),
+      path: "/cwm-aur/roadmaps/producta",
+      repositoryFor: (tenantSlug) =>
+        tenantSlug === "cwm-aur" ? cwmAurRepository : dhcwRepository,
+    })
+    const main = within(screen.getByRole("main"))
+    await main.findByRole("heading", { level: 1, name: "Cwm Aur product" })
+    await act(() =>
+      router.navigate({
+        to: "/$tenantSlug/roadmaps/$roadmapId",
+        params: { tenantSlug: "dhcw", roadmapId: "producta" },
+      }),
+    )
+    await main.findByRole("heading", { level: 1, name: "Product A roadmap" })
+    await user.click(main.getByRole("button", { name: "Publish roadmap" }))
+    const dialog = await screen.findByRole("alertdialog")
+    await user.click(
+      within(dialog).getByRole("button", { name: "Publish roadmap" }),
+    )
+    await waitFor(() => {
+      expect(held).toHaveBeenCalledOnce()
+    })
+
+    // Back to Cwm Aur's roadmap, read before, while the publish is under way.
+    await act(() =>
+      router.navigate({
+        to: "/$tenantSlug/roadmaps/$roadmapId",
+        params: { tenantSlug: "cwm-aur", roadmapId: "producta" },
+      }),
+    )
+    await main.findByRole("heading", { level: 1, name: "Cwm Aur product" })
+    expect(screen.queryByRole("alertdialog")).toBeNull()
+    await act(async () => {
+      release()
+      await released
+    })
+
+    // Answered in DHCW, whose list now has it published.
+    await waitFor(() => {
+      expect(
+        queryClient.getQueryData<readonly Roadmap[]>(
+          roadmapKeysFor("dhcw").list(),
+        )?.[0]?.published,
+      ).toBe(true)
+    })
+    expect(main.queryByText(/is published/)).toBeNull()
+    expect(main.getByText("Not published")).toBeVisible()
+    expect(main.getByRole("button", { name: "Publish roadmap" })).toBeEnabled()
   })
 })

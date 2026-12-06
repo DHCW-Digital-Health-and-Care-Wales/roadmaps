@@ -9,7 +9,9 @@ import type { Family } from "@/domain/roadmap/family"
 import type { FamilyEdit } from "@/domain/roadmap/family-changes"
 import type { NewRoadmapInput } from "@/domain/roadmap/new-roadmap"
 import type { Organisation } from "@/domain/roadmap/organisation"
+import type { PublishedStateChange } from "@/domain/roadmap/published-state"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
+import { markedUpdated, NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type {
   RepositoryReadOptions,
@@ -1738,6 +1740,268 @@ describe("ApiRoadmapRepository.matchRoadmapToLists (STY-138 S3)", () => {
   })
 })
 
+/** The roadmap as its page loaded it: known by its slug, its UUID to write it by. */
+const LOADED: Roadmap = {
+  ...createTestRoadmap("nhs-wales-app", "NHS Wales App"),
+  itemsLocation: ROADMAP_ID,
+  published: false,
+}
+
+interface SentState {
+  readonly path: string
+  readonly headers: Headers
+  readonly body: string
+}
+
+/**
+ * Answers the roadmap's `POST /publish` and `/unpublish` with `answer`, recording each
+ * request's path, headers and raw body.
+ */
+function answerStateWrite(
+  answer: (sent: SentState) => Response | Promise<Response>,
+): SentState[] {
+  const sent: SentState[] = []
+  server.use(
+    http.post(
+      "/api/v1/tenants/dhcw/roadmaps/:roadmapId/:action",
+      async ({ request }) => {
+        const each = {
+          path: new URL(request.url).pathname,
+          headers: request.headers,
+          body: await request.text(),
+        }
+        sent.push(each)
+        return answer(each)
+      },
+    ),
+  )
+  return sent
+}
+
+/** The roadmap as the API answers a state write with: in the state asked. */
+function stateAnswer({ path }: SentState): Response {
+  return HttpResponse.json(
+    createTestRoadmapResponse({ published: path.endsWith("/publish") }),
+  )
+}
+
+const STATE_WRITES: readonly (readonly [
+  string,
+  PublishedStateChange,
+  "publish" | "unpublish",
+])[] = [
+  ["publishes", { published: true }, "publish"],
+  ["unpublishes", { published: false }, "unpublish"],
+]
+
+describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1)", () => {
+  it.each(STATE_WRITES)(
+    "%s by a bodyless POST to the roadmap's UUID, under a new idempotency key, as the signed-in person",
+    async (_name, change, action) => {
+      const sent = answerStateWrite(stateAnswer)
+      const repository = repositoryFor()
+
+      await expect(
+        repository.setRoadmapPublished(LOADED, change),
+      ).resolves.toEqual({ status: "set" })
+      await repository.setRoadmapPublished(LOADED, change)
+
+      const [first = expect.fail("nothing sent"), second] = sent
+      expect(first.path).toBe(
+        `/api/v1/tenants/dhcw/roadmaps/${ROADMAP_ID}/${action}`,
+      )
+      expect(first.body).toBe("")
+      expect(first.headers.get("Content-Type")).toBeNull()
+      expect(first.headers.get("Idempotency-Key")).toMatch(UUID)
+      expect(first.headers.get("X-Roadmaps-Person-Id")).toBe(PERSON_ID)
+      expect(second?.headers.get("Idempotency-Key")).not.toBe(
+        first.headers.get("Idempotency-Key"),
+      )
+    },
+  )
+
+  it.each([
+    [
+      "pending edits",
+      {
+        ...NO_CHANGES,
+        roadmap: { title: { base: "NHS Wales App", value: "NHS App" } },
+      },
+    ],
+    ["Last updated marked today", markedUpdated(NO_CHANGES, "2026-12-06")],
+  ])(
+    "rejects a publish with %s as not implemented yet, sending nothing",
+    async (_name, changes) => {
+      const sent = answerStateWrite(stateAnswer)
+
+      const error: unknown = await repositoryFor()
+        .setRoadmapPublished(LOADED, { published: true, changes })
+        .catch((reason: unknown) => reason)
+
+      expect(error).toBeInstanceOf(AppError)
+      expect(error).toMatchObject({ kind: "not-implemented", retryable: false })
+      expect(sent).toEqual([])
+    },
+  )
+
+  it.each([
+    ...STATE_WRITES.map(([name, change]) => [name, change] as const),
+    [
+      "publishes with pending edits",
+      { published: true, changes: NO_CHANGES },
+    ] as const,
+  ])(
+    "%s: rejects with the abort reason once cancelled before it is sent, sending nothing",
+    async (_name, change) => {
+      const sent = answerStateWrite(stateAnswer)
+      const reason = new DOMException("Cancelled", "AbortError")
+
+      await expect(
+        repositoryFor().setRoadmapPublished(LOADED, change, {
+          signal: AbortSignal.abort(reason),
+        }),
+      ).rejects.toBe(reason)
+      expect(sent).toEqual([])
+    },
+  )
+
+  it("waits for the write's answer once it is sent, however it is cancelled", async () => {
+    const controller = new AbortController()
+    answerStateWrite((each) => {
+      // Cancelled while the write is on its way.
+      controller.abort()
+      return stateAnswer(each)
+    })
+
+    const outcome = await repositoryFor().setRoadmapPublished(
+      LOADED,
+      { published: true },
+      { signal: controller.signal },
+    )
+
+    expect(outcome).toEqual({ status: "set" })
+  })
+
+  it.each(STATE_WRITES)(
+    "%s: is roadmap-not-found when the API finds no roadmap it may write, unknown or retired",
+    async (_name, change) => {
+      const sent = answerStateWrite(() => envelope(404, "request.not_found"))
+
+      await expect(
+        repositoryFor().setRoadmapPublished(LOADED, change),
+      ).resolves.toEqual({ status: "roadmap-not-found" })
+      expect(sent).toHaveLength(1)
+    },
+  )
+
+  it.each([
+    [
+      "a refusal of the caller's right",
+      () => envelope(403, "authz.forbidden"),
+      { kind: "forbidden", status: 403, retryable: false },
+    ],
+    [
+      "an ended session",
+      () => envelope(401, "auth.unauthenticated"),
+      { kind: "unauthenticated", status: 401 },
+    ],
+    [
+      "a key already used for another write",
+      () => refusal("request.idempotency_conflict"),
+      { kind: "unknown", status: 409, retryable: false },
+    ],
+    [
+      "an answer outside the contract",
+      () => HttpResponse.json({ published: true }),
+      { kind: "invalid-response", retryable: false },
+    ],
+  ])("rejects %s, sending it once", async (_name, answer, expected) => {
+    const sent = answerStateWrite(answer)
+
+    const error: unknown = await repositoryFor()
+      .setRoadmapPublished(LOADED, { published: true })
+      .catch((reason: unknown) => reason)
+
+    expect(error).toBeInstanceOf(AppError)
+    expect(error).toMatchObject(expected)
+    expect(sent).toHaveLength(1)
+  })
+})
+
+describe("ApiRoadmapRepository.setRoadmapPublished, once its answer is lost (STY-142 S1, D3)", () => {
+  /** Loses the write's answer, then lists `listed` when the roadmaps are read again. */
+  function loseAnswer(listed: () => Response) {
+    const sent = answerStateWrite(() => HttpResponse.error())
+    const reads = answerRoadmaps(listed)
+    return { sent, reads }
+  }
+
+  it.each(STATE_WRITES)(
+    "%s: set when the roadmaps read again list it in the state asked, read once and never sent again",
+    async (_name, change) => {
+      const { sent, reads } = loseAnswer(() =>
+        HttpResponse.json({
+          roadmaps: [
+            createTestRoadmapResponse({ published: change.published }),
+          ],
+        }),
+      )
+
+      await expect(
+        repositoryFor().setRoadmapPublished(LOADED, change),
+      ).resolves.toEqual({ status: "set" })
+      expect(reads).toHaveLength(1)
+      expect(sent).toHaveLength(1)
+    },
+  )
+
+  it("is roadmap-not-found when the roadmaps read again no longer list it", async () => {
+    const { sent } = loseAnswer(() =>
+      HttpResponse.json({
+        roadmaps: [
+          createTestRoadmapResponse({
+            id: "5b0f1c2a-1d2e-4f30-8a41-0000000000ff",
+          }),
+        ],
+      }),
+    )
+
+    await expect(
+      repositoryFor().setRoadmapPublished(LOADED, { published: true }),
+    ).resolves.toEqual({ status: "roadmap-not-found" })
+    expect(sent).toHaveLength(1)
+  })
+
+  it.each(STATE_WRITES)(
+    "%s: rejects as the write did when the roadmaps read again list it as it was",
+    async (_name, change) => {
+      const { sent } = loseAnswer(() =>
+        HttpResponse.json({
+          roadmaps: [
+            createTestRoadmapResponse({ published: !change.published }),
+          ],
+        }),
+      )
+
+      const error: unknown = await repositoryFor()
+        .setRoadmapPublished(LOADED, change)
+        .catch((reason: unknown) => reason)
+
+      expect(error).toMatchObject({ kind: "network", retryable: true })
+      expect(sent).toHaveLength(1)
+    },
+  )
+
+  it("is unconfirmed when the roadmaps can't be read again", async () => {
+    const { sent } = loseAnswer(() => envelope(503, "service.unavailable"))
+
+    await expect(
+      repositoryFor().setRoadmapPublished(LOADED, { published: true }),
+    ).resolves.toEqual({ status: "unconfirmed" })
+    expect(sent).toHaveLength(1)
+  })
+})
+
 /** Every repository method the API does not serve yet, with arguments of the right shape. */
 const STUBBED: Record<
   Exclude<
@@ -1751,6 +2015,7 @@ const STUBBED: Record<
     | "changeFamily"
     | "listRoadmapItems"
     | "matchRoadmapToLists"
+    | "setRoadmapPublished"
   >,
   (
     repository: RoadmapRepository,
@@ -1759,7 +2024,6 @@ const STUBBED: Record<
 > = {
   publishRoadmapChanges: (r, o) =>
     r.publishRoadmapChanges("producta", { items: new Map() } as never, o),
-  setRoadmapPublished: (r, o) => r.setRoadmapPublished(roadmap, {} as never, o),
 }
 
 describe("ApiRoadmapRepository, the calls the API does not serve yet (STY-107 S4)", () => {

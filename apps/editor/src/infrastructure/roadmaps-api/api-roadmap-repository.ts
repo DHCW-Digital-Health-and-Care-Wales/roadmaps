@@ -38,7 +38,10 @@ import {
   type NewRoadmapInput,
   type NewRoadmapOutcome,
 } from "@/domain/roadmap/new-roadmap"
-import type { PublishedStateChange } from "@/domain/roadmap/published-state"
+import type {
+  PublishedStateChange,
+  PublishedStateOutcome,
+} from "@/domain/roadmap/published-state"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapChanges } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
@@ -267,10 +270,11 @@ interface ApiRoadmapRepositoryOptions {
 /**
  * The roadmap repository in API mode, bound to one tenant (STY-117 D1). It lists the
  * tenant's roadmaps, families and categories, adds a roadmap (STY-129), lists the
- * tenant's organisations (STY-133), adds and changes a family (STY-134) and lists a
- * roadmap's items and settles its match to the lists (STY-138); every other call is
- * still a stub (STY-107 D1), rejecting with `not-implemented`, so each screen shows its
- * calm "not available yet" panel until EPC-027 serves it from the API.
+ * tenant's organisations (STY-133), adds and changes a family (STY-134), lists a
+ * roadmap's items and settles its match to the lists (STY-138), and publishes or
+ * unpublishes a roadmap with no pending edits (STY-142); every other call is still a
+ * stub (STY-107 D1), rejecting with `not-implemented`, so each screen shows its calm
+ * "not available yet" panel until EPC-027 serves it from the API.
  */
 export class ApiRoadmapRepository implements RoadmapRepository {
   readonly #http: ApiHttpClient
@@ -636,11 +640,66 @@ export class ApiRoadmapRepository implements RoadmapRepository {
     return plan.outcome
   }
 
-  setRoadmapPublished(
-    _loaded: Roadmap,
-    _change: PublishedStateChange,
-    options?: RepositoryReadOptions,
-  ) {
-    return notImplemented("setRoadmapPublished", options)
+  /**
+   * Publishes or unpublishes the roadmap, its state alone (STY-142 S1, D2), by its UUID
+   * and under an idempotency key new to this call, sending no body: the API checks the
+   * roadmap and the caller's right as it writes, so nothing is read first, and a roadmap
+   * already as asked is answered as it is. So this is never `changed` or
+   * `unpublishable`. A publish with pending edits, or with `Last updated` marked today,
+   * is not served yet (D1). `signal` cancels only until the write is sent; a write
+   * whose answer is lost is settled by one read of the roadmaps, never sent again (D3).
+   */
+  async setRoadmapPublished(
+    loaded: Roadmap,
+    change: PublishedStateChange,
+    options: RepositoryReadOptions = {},
+  ): Promise<PublishedStateOutcome> {
+    if (change.published && change.changes !== undefined) {
+      return notImplemented("setRoadmapPublished", options)
+    }
+    options.signal?.throwIfAborted()
+
+    const action = change.published ? "publish" : "unpublish"
+    try {
+      await this.#http.post(
+        `${this.#tenantPath}/roadmaps/${encodeURIComponent(loaded.itemsLocation)}/${action}`,
+        zRoadmapResponse,
+        { idempotencyKey: crypto.randomUUID() },
+      )
+      return { status: "set" }
+    } catch (error) {
+      if (isAppError(error) && error.kind === "network") {
+        return this.#settleLostPublishedState(loaded, change, error)
+      }
+      // Unknown or retired alike, to every caller (STY-141 S3).
+      if (error instanceof ApiError && error.code === "request.not_found") {
+        return { status: "roadmap-not-found" }
+      }
+      throw error
+    }
+  }
+
+  /**
+   * Reads the roadmaps once after a publish or unpublish whose answer was lost: the
+   * roadmap listed as asked is `set`, and not listed is `roadmap-not-found`; listed as it
+   * was, `lost` is rethrown. A failed read is unconfirmed.
+   */
+  async #settleLostPublishedState(
+    loaded: Roadmap,
+    change: PublishedStateChange,
+    lost: AppError,
+  ): Promise<PublishedStateOutcome> {
+    let roadmaps: Roadmap[]
+    try {
+      roadmaps = await this.listRoadmaps()
+    } catch {
+      return { status: "unconfirmed" }
+    }
+    const current = roadmaps.find(
+      ({ itemsLocation }) => itemsLocation === loaded.itemsLocation,
+    )
+    if (!current) return { status: "roadmap-not-found" }
+    if (current.published === change.published) return { status: "set" }
+    throw lost
   }
 }

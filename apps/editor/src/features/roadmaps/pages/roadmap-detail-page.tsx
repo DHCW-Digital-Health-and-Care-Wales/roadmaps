@@ -1,7 +1,7 @@
 import type { RefetchOptions } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { LockKeyholeIcon, MapPinOffIcon } from "lucide-react"
-import { useCallback, useLayoutEffect, useMemo, useRef } from "react"
+import { use, useCallback, useLayoutEffect, useMemo, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import { buttonVariants } from "@/components/ui/button"
@@ -50,6 +50,7 @@ import { isRoadmapGone, useRoadmapItems } from "../hooks/use-roadmap-items"
 import { useRoadmapLists } from "../hooks/use-roadmap-lists"
 import { useRoadmap } from "../hooks/use-roadmaps"
 import { useRoadmapsProblem } from "../hooks/use-roadmaps-problem"
+import { RoadmapScopeContext } from "../roadmap-scope"
 import type { JumpTarget } from "../placement-navigation/jump-targets"
 import { usePlacementNavigation } from "../placement-navigation/use-placement-navigation"
 import { useWorkspaceLinks } from "../navigation/workspace-links"
@@ -75,6 +76,7 @@ function RoadmapDetail({ roadmapId }: RoadmapDetailPageProps) {
   const { t } = useTranslation()
   const links = useWorkspaceLinks()
   const { mode, state } = useAuth()
+  const tenantSlug = use(RoadmapScopeContext)
   const connected = state.status === "connected"
   const { data: roadmap, error, isFetching, refetch } = useRoadmap(roadmapId)
   const problem = useRoadmapsProblem(error)
@@ -87,8 +89,9 @@ function RoadmapDetail({ roadmapId }: RoadmapDetailPageProps) {
   if (roadmap && !removed) {
     return (
       <RoadmapView
-        // The view's state (dialog, outcome notice) is one roadmap's: another starts afresh.
-        key={roadmap.id}
+        // The view's state (dialog, outcome notice) is one roadmap's: another starts
+        // afresh, as does one with the same id in another tenant (STY-142 S2).
+        key={`${tenantSlug ?? ""}/${roadmap.id}`}
         roadmap={roadmap}
         listProblem={problem}
         listFetching={isFetching}

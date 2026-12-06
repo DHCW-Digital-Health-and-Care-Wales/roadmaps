@@ -460,6 +460,8 @@ export class FakeApi {
   readonly violations: string[] = []
   /** Each lists write's key, by tenant, with the request it was taken for. */
   private readonly listsWriteKeys = new Map<string, string>()
+  /** Each publish or unpublish's key, by tenant, with the write it was taken for. */
+  private readonly publishedStateKeys = new Map<string, string>()
   private signInAt = Date.now() - 5 * MINUTE
   private readonly pending = new Map<string, string>()
   /** Sign-ins started, so each gets its own `state`. */
@@ -564,6 +566,20 @@ export class FakeApi {
             request,
             decodeURIComponent(slug),
             decodeURIComponent(familyId),
+          )
+        }
+        const stateCall =
+          /^POST \/tenants\/([^/]+)\/roadmaps\/([^/]+)\/(publish|unpublish)$/.exec(
+            call,
+          )
+        if (stateCall) {
+          const [, slug = "", roadmapId = "", action = ""] = stateCall
+          return this.setPublished(
+            route,
+            request,
+            decodeURIComponent(slug),
+            decodeURIComponent(roadmapId),
+            action === "publish",
           )
         }
         const itemsCall =
@@ -759,6 +775,85 @@ export class FakeApi {
     )
     this.roadmaps.set(tenantSlug, [...roadmaps, created])
     return route.fulfill({ status: 201, json: created })
+  }
+
+  /**
+   * A roadmap published or unpublished, its state alone (STY-141), in the API's order:
+   * a bodyless request, as the route's media-type guard allows; the session and person;
+   * the tenant; the role's `roadmaps:publish`; an `Idempotency-Key` and a roadmap id
+   * that are UUIDs; the roadmap, among the tenant's that are not retired; then the
+   * caller's right to edit it, as `canEdit` answers it. A key sent again for the same
+   * write answers the roadmap as it is now, and one taken for another is
+   * `request.idempotency_conflict`. A roadmap already as asked is answered as it is, its
+   * revision kept and no key taken; otherwise its state changes and its revision moves
+   * on.
+   */
+  private async setPublished(
+    route: Route,
+    request: Request,
+    tenantSlug: string,
+    roadmapId: string,
+    published: boolean,
+  ): Promise<void> {
+    const contentType = await request.headerValue("content-type")
+    const body = request.postDataBuffer()
+    const bytes = body?.length ?? 0
+    if (contentType !== null || bytes > 0) {
+      this.violations.push(
+        `a publish or unpublish sent type ${contentType ?? "none"}, body ${String(bytes)} bytes`,
+      )
+      // The guard (`authz/guards.py`): JSON with no body passes, as the route reads none.
+      const media = contentType?.split(";", 1)[0]?.trim().toLowerCase()
+      if (media !== "application/json") {
+        return refuse(route, 415, "request.unsupported_media_type")
+      }
+    }
+    if (!(await this.assertsSignedInPerson(route, request))) return
+    const person = this.signedIn
+    const membership = person && this.membershipOf(person, tenantSlug)
+    if (!person || !membership) {
+      this.violations.push(
+        `a roadmap published in a tenant not held: ${tenantSlug}`,
+      )
+      return refuse(route, 404, "request.not_found")
+    }
+    if (!membership.permissions.includes("roadmaps:publish")) {
+      return refuse(route, 403, "authz.forbidden")
+    }
+    const key = await request.headerValue("idempotency-key")
+    // The route's path and header parameters are UUIDs.
+    if (key === null || !UUID.test(key) || !UUID.test(roadmapId)) {
+      this.violations.push(
+        `a publish or unpublish of ${roadmapId} keyed ${String(key)}`,
+      )
+      return refuse(route, 422, "request.invalid")
+    }
+    const roadmaps = this.roadmaps.get(tenantSlug) ?? []
+    const roadmap = roadmaps.find(({ id }) => id === roadmapId)
+    // Unknown or retired alike: the tenant's list holds neither.
+    if (!roadmap) return refuse(route, 404, "request.not_found")
+    if (!roadmap.canEdit) return refuse(route, 403, "authz.forbidden")
+    const keyed = `${tenantSlug} ${key}`
+    const write = `${published ? "publish" : "unpublish"} ${roadmapId} ${person.personId}`
+    const kept = this.publishedStateKeys.get(keyed)
+    if (kept !== undefined && kept !== write) {
+      this.violations.push("a publish or unpublish key sent again for another")
+      return refuse(route, 409, "request.idempotency_conflict")
+    }
+    if (kept !== undefined || roadmap.published === published) {
+      return route.fulfill({ json: zRoadmapResponse.parse(roadmap) })
+    }
+    const written = zRoadmapResponse.parse({
+      ...roadmap,
+      published,
+      revision: roadmap.revision + 1,
+    })
+    this.roadmaps.set(
+      tenantSlug,
+      roadmaps.map((each) => (each.id === roadmapId ? written : each)),
+    )
+    this.publishedStateKeys.set(keyed, write)
+    return route.fulfill({ json: written })
   }
 
   /**

@@ -9,7 +9,9 @@ What agents delivering or reviewing this epic's stories need, beside
   store per tenant (`HeldState.pendingChanges.storeFor(tenantSlug)`), `cachedRoadmapItems`
   takes the tenant, and a write hold records its tenant and reads back through that
   tenant's repository and keys (`STY-129`). A write served next goes through
-  `useWriteHold()` and the scope's store, never a store or key without a tenant.
+  `useWriteHold()` and the scope's store, never a store or key without a tenant, and a
+  page's state held per roadmap is keyed by tenant and roadmap, as `RoadmapView` is
+  (`STY-142`).
 - **A write to the API** passes `idempotencyKey` to `ApiHttpClient.post` or `patch`, no
   `signal`, and settles only a lost answer (`AppError("network")`) by one re-read, never
   by sending again (`STY-129` and `STY-134`, `ApiRoadmapRepository.addRoadmap`,
@@ -23,7 +25,8 @@ What agents delivering or reviewing this epic's stories need, beside
   nothing, and use them in `onSuccess`, `onSettled` and `holdAfterWrite`, as `useAddRoadmap`
   does (`STY-129`). A mutation key naming the tenant (`["family-write", tenantSlug]`,
   `STY-134`) resets the observer on a scope change, so a page test can't see the
-  start-bound binding: hold it in a hook test through `renderHookWithProviders`' `scope`.
+  start-bound binding: hold what it adds (the hold's tenant, `since`, a per-call
+  read-back) in a hook test through `renderHookWithProviders`' `scope`.
   The Sheets-mode write hooks predate this and don't.
 - **A roadmap's page shows a write only to a member who may make it** (`STY-139`): a new
   control that changes the roadmap renders only with `roadmap.canEdit`, and one that

@@ -112,7 +112,9 @@ options?)` seeds the fake with roadmaps, their items, and how a publish's write
    STY-117); the repository's `listRoadmaps`, `listFamilies`, `listCategories`,
    `listOrganisations`, `listRoadmapItems` and `matchRoadmapToLists` read the API, and its
    `addRoadmap`, `addFamily` and `changeFamily` write to it (STY-129, STY-133, STY-134,
-   STY-138). The auth port holds no
+   STY-138). Each roadmap's `canEdit` and `canPublish` are the API's answer, which the
+   roadmap's page follows; a spreadsheet, with no roles, gives both to everyone
+   (STY-139). The auth port holds no
    token, `signIn(provider)` posts the sign-in start and navigates to the address it
    returns, and the signed-in state comes from a "who am I" call. What remains is to replace
    `ApiRoadmapRepository`'s other stub methods (EPC-027), each calling the API through

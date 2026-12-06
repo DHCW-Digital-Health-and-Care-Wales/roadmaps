@@ -7,7 +7,7 @@
 - **Depends on**: [STY-143](STY-143-roadmap-scratches-schema-owner-rls-and-put-scratch-api.md) (hard, Done), [STY-137](STY-137-roadmap-items-read-api-shared-edit-check-and-capability-hints.md) (hard, Done)
 - **Binding ADRs**: ADR-015 §Editing, §Tenancy, §CHO-005 amendments, §EPC-026 amendments; ADR-017 §The contract with the editor; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Opus — bounded scratch payload wire model with per-field bases, `PUT /scratch` route, OpenAPI regeneration and authorisation proofs
-- **Delivered**: _(add on delivery)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/476
 
 ## Summary
 

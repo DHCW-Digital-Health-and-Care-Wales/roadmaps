@@ -36,7 +36,12 @@
   publication pins its roadmap's snapshot by `snapshot_id` and takes its actor from the
   change set that published it, is soft-ended rather than deleted, and the interim
   `roadmaps.published` is frozen until `CHO-074` drops it; by STY-141, 2026-12-06: the
-  convergent no-op amendment covers state-only `POST /publish` and `POST /unpublish`)
+  convergent no-op amendment covers state-only `POST /publish` and `POST /unpublish`; by
+  STY-143 to STY-150, 2026-12-06: parity `PUT /scratch` omits `expectedVersion` and
+  rotates a `uuidv7()` `version` while `POST /save` enforces `scratchVersion` with a
+  single editor retry, clearing optional English clears paired `*_cy`, `TM-40` item-ID
+  collision check joins `roadmaps_history_definer`, and cross-person scratch deletion
+  waits for post-parity `EPC-026`)
 
 ## Context
 
@@ -654,6 +659,42 @@ they hold; the rest stands.
   published state from its current publication; the release before keeps inserting its
   default while a deploy migrates, and `CHO-074` drops the column a release later
   (`ADR-017` _Migrations_).
+
+### STY-143 to STY-150 amendments
+
+From the owner's grilling of `STY-143`–`STY-150` (2026-12-06, rounds 1–3, with Opus;
+`STY-143` D3–D4, `STY-147` D4–D5, `STY-148` D3–D4, `STY-149` D5). Where these bullets
+refine _Tenancy_, _Editing_ and _EPC-026 amendments_ above, they hold; the rest stands.
+
+- **Parity `PUT /scratch` omits `expectedVersion` and rotates a `uuidv7()` `version`**
+  (_Editing_, _EPC-026 amendments_; `STY-143` D3–D4, `STY-149` D5): while browser memory
+  holds pending edits before `GET /scratch` and live multi-tab scratch UX land,
+  `PUT /scratch` is an unconditional upsert generating a fresh `uuidv7()` `version` on
+  every insert and update (never repeating across deletion and recreation). `POST /save`
+  and `POST /save-and-publish` require `scratchVersion` (`409 scratch.version_conflict` on
+  mismatch or missing non-replay scratch), and the parity editor retries `PUT /scratch` +
+  save once with a new `Idempotency-Key` before showing a non-destructive failure;
+  optional `expectedVersion` on `PUT /scratch` and refresh-on-conflict return with live
+  server-scratch UX.
+- **Clearing an optional English bilingual field clears its paired `*_cy` column**
+  (_Model the domain, not the spreadsheet_; `STY-147` D4): while the editor edits English
+  only, clearing any of the seven optional bilingual columns (`roadmaps`: `status_label`,
+  `vision`, `service_description`; `roadmap_items`: `description`, `expected_outcome`,
+  `phase`, `details`) to `NULL` clears its paired `*_cy` column in the save apply step
+  (preserving `*_cy IS NULL OR *_en IS NOT NULL` natively, with history snapshots retaining
+  previous Welsh); non-empty English edits leave `*_cy` untouched.
+- **Upfront cross-tenant `roadmap_items.id` collision check (`TM-40`)** (_Tenancy_;
+  `STY-147` D5): `roadmaps_history_definer`'s closed definer list gains one narrow
+  boolean-only `SECURITY DEFINER` helper (pinned `search_path`, `EXECUTE` granted to
+  `roadmaps_app`, reading `roadmap_items(id, tenant_id, roadmap_id)`) so `POST /save`
+  detects `newItems[].id` collisions across all tenants before domain checks under forced
+  RLS.
+- **Cross-person scratch deletion waits for post-parity `EPC-026`** (_Editing_; `STY-143`
+  D3): parity enforces strictly owner-only forced RLS on `roadmap_scratches` for
+  `roadmaps_app` (`ondelete="RESTRICT"`), deleting scratches on Save only; membership-end,
+  assignment-end, retirement and 30-day expiry deletion land in post-parity `EPC-026`
+  scratch-lifecycle work via a dedicated `SECURITY DEFINER` role with a `DELETE`-only RLS
+  policy and its own amendment.
 
 ## Consequences
 

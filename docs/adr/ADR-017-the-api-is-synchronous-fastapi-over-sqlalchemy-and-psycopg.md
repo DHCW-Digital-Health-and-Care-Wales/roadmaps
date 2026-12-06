@@ -9,8 +9,9 @@
   (_STY-103 amendments_), STY-105's route authorisation (_STY-105 amendments_), STY-116
   grilling (_STY-116 amendments_), CHO-049's decisions (_CHO-049 amendments_), EPC-023
   planning (_EPC-023 amendments_), STY-128 grilling (_STY-128 amendments_) and the
-  amendment notes of STY-130 and STY-132 (_STY-130 and STY-132 amendments_), and CHO-076's
-  delivery of the bounds STY-130 left pending (_CHO-076 amendments_).
+  amendment notes of STY-130 and STY-132 (_STY-130 and STY-132 amendments_), CHO-076's
+  delivery of the bounds STY-130 left pending (_CHO-076 amendments_), STY-141's convergent
+  no-op broadening, and STY-143 to STY-150 grilling (_STY-143 to STY-150 amendments_).
 - Date: 2026-11-21 (amended by ADR-020: CORS, serving the editor, response rules;
   STY-090: URL paths, tracing after the skeleton; STY-091: roles, migrations, `/ready`
   and the test workers; STY-101: two plain-text refusals, log messages; STY-092:
@@ -29,7 +30,9 @@
   entity ID; a convergent no-op `PATCH` and family conflict mapping; CHO-076, 2026-12-05:
   the 35 legacy columns bounded, no column exempt, sign-in claims bounded at the callback;
   STY-141, 2026-12-06: the convergent no-op amendment covers `POST /publish` and
-  `POST /unpublish`)
+  `POST /unpublish`; STY-143 to STY-150, 2026-12-06: convergent no-op extends to
+  `POST /tags` active matches and `POST /save` zero-write merges, server-values-only `409`
+  extends to `roadmap.conflict`, and `roadmap.choice_not_listed` unifies `{ fields, items }`)
 
 ## Context
 
@@ -475,6 +478,26 @@ columns _STY-130 and STY-132 amendments_ left exempt; the rest of that amendment
   holding a NUL or an unpaired surrogate) refuses the sign-in as `invalid_sub` or
   `invalid_email`, and such a `name` is treated as no name, so the stored name stays
   (`_verified_identity` in `apps/api/src/roadmaps_api/identity/client.py`).
+
+### STY-143 to STY-150 amendments
+
+From the owner's grilling of `STY-143`–`STY-150` (2026-12-06, rounds 1–3, with Opus;
+`STY-144` D4, `STY-147` D4–D5, `STY-148` D3–D4). Where these bullets extend
+_STY-130 and STY-132 amendments_ above, they hold; the rest stands.
+
+- **Convergent no-ops extend to `POST /tags` and `POST /save`** (`STY-144` D4, `STY-147`
+  D4–D5, `STY-148` D4): matching an existing active tag on `POST /tags` (via SQL
+  `lower(btrim(name_en))` under the `'lists'` lock) and a `POST /save` (or
+  `POST /save-and-publish` on an already-published latest snapshot) whose merge produces
+  zero effective writes roll back without committing an empty change set and answer
+  `200 OK`; a convergent `POST /save` deletes the scratch conditionally by `version` after
+  rollback, so a subsequent retry with the same key is judged afresh and answers
+  `409 scratch.version_conflict`.
+- **Server-values-only `409 roadmap.conflict` and unified `roadmap.choice_not_listed`**
+  (`STY-147` D4): `POST /save` and `POST /save-and-publish` extend `family.conflict`'s
+  no-echo rule to `409 roadmap.conflict` (returning server current values/items only,
+  never submitted `base`/`value`), and both `POST /roadmaps` and `POST /save` share one
+  `409 roadmap.choice_not_listed` `params` shape (`{ fields, items }`).
 
 ## Consequences
 

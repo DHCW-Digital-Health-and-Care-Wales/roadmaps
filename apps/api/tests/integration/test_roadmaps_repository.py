@@ -38,6 +38,7 @@ class ReadFixture:
     unpublished: uuid.UUID
     republished: uuid.UUID
     retired: uuid.UUID
+    other_tenant: uuid.UUID
 
 
 @pytest.fixture
@@ -69,7 +70,7 @@ def read_env(
             )
         # Another tenant's published roadmap.
         other = seeding.tenant(session, "beta").id
-        seeding.roadmap(session, other, "other", published=True)
+        other_tenant = seeding.roadmap(session, other, "other", published=True).id
         session.commit()
     return ReadFixture(
         tenant=tenant,
@@ -78,6 +79,7 @@ def read_env(
         unpublished=unpublished,
         republished=republished,
         retired=retired_id,
+        other_tenant=other_tenant,
     )
 
 
@@ -117,6 +119,25 @@ def test_each_read_says_published_from_active_publications_in_one_statement(
     assert all("FROM roadmaps" in each for each in _reads_of(statements, "publications"))
     assert len(_reads_of(statements, "publications")) == len(_reads_of(statements, "roadmaps"))
     assert [each for each in statements if PUBLISHED_COLUMN.search(each)] == []
+
+
+@pytest.mark.parametrize(
+    ("roadmap", "active"),
+    [
+        ("published", True),
+        ("unpublished", True),
+        ("retired", False),
+        ("other_tenant", False),
+        ("missing", False),
+    ],
+)
+def test_a_roadmap_is_active_only_when_it_is_the_tenant_s_and_not_retired(
+    sessions: sessionmaker[Session], read_env: ReadFixture, roadmap: str, *, active: bool
+) -> None:
+    """STY-141: the check before and under the lock reads no `Roadmap`, only `EXISTS`."""
+    roadmap_id = uuid.uuid7() if roadmap == "missing" else getattr(read_env, roadmap)
+    with _session(sessions, read_env) as session:
+        assert RoadmapsRepository(session, read_env.tenant).is_active(roadmap_id) is active
 
 
 def test_creating_names_no_published_column_and_a_loaded_roadmap_refuses_reading_it(

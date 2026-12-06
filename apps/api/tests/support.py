@@ -164,11 +164,11 @@ def before_first(
 ) -> Generator[list[str]]:
     """Runs `act` once, just before the engine first sends a statement holding `sql`.
 
-    `act` is given the connection about to send it. Yields the statements it ran before,
-    so a test asserts that it ran: a commit from `act` on another connection lands
-    between this transaction's statements.
+    `act` is given the connection about to send it. Yields a list that holds that one
+    statement once `act` has run, so a test can assert it did: a commit from `act` on
+    another connection lands between this transaction's statements.
     """
-    ran_before: list[str] = []
+    triggered_by: list[str] = []
 
     def act_once(
         connection: Connection,
@@ -178,14 +178,14 @@ def before_first(
         _context: object,
         _executemany: bool,  # noqa: FBT001 - SQLAlchemy's event signature
     ) -> None:
-        if ran_before or sql not in statement:
+        if triggered_by or sql not in statement:
             return
-        ran_before.append(statement)
+        triggered_by.append(statement)
         act(connection)
 
     event.listen(engine, "before_cursor_execute", act_once)
     try:
-        yield ran_before
+        yield triggered_by
     finally:
         event.remove(engine, "before_cursor_execute", act_once)
 

@@ -103,7 +103,7 @@ API repositories (`repositories/publications.py` or `repositories/roadmaps.py` f
 - **The service asks whether the roadmap is active without loading it** (agent, S3):
   `RoadmapsRepository.is_active` selects no `Roadmap`, so the re-check under the lock
   reads `retired_at` as the database holds it then, never from a roadmap the session
-  loaded before the open.
+  loaded before the open; `test_roadmaps_repository.py` holds its cases.
 - **No ORM flush between ending and adding** (agent, S1): both are Core statements, run in
   order as they are issued, so the older publication is ended before the new one is
   inserted with no flush to call.
@@ -132,8 +132,8 @@ API repositories (`repositories/publications.py` or `repositories/roadmaps.py` f
   for a body that is not JSON. No new `ErrorCode`.
 - `RoadmapsService.publish_roadmap` and `unpublish_roadmap` (`services/roadmaps.py`); a
   republish in another change set (`STY-148`) can reuse `PublicationsRepository`'s
-  `active`, `latest_snapshot_id`, `end` and `publish`, ending before adding, and a roadmap
-  write route `RoadmapsRepository.is_active` for its checks before and under the lock.
+  `active`, `latest_snapshot_id`, `end` and `publish`, ending before adding; any roadmap
+  write can use `RoadmapsRepository.is_active` for its checks before and under the lock.
 - `IDEMPOTENCY_CONFLICTS` (`services/unique_violations.py`): spread into a write's own
   conflict table (`ROADMAP_CONFLICTS`, `FAMILY_CONFLICTS`), or passed alone.
 - Tests: `seeding.save`, `seeding.retire` (ending any active publication) and

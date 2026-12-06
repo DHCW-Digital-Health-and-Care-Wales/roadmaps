@@ -1,6 +1,7 @@
 """The tenant's families, categories and organisations: the choices any member reads.
 
-Families and categories are STY-128 S1's; organisations STY-131 S1's.
+Families and categories are STY-128 S1's; organisations STY-131 S1's. A tag's answer is
+shared by an item's tags (STY-137) and `POST …/tags` (STY-144).
 """
 
 from uuid import UUID
@@ -13,6 +14,7 @@ from roadmaps_api.services.lists import (
     RoadmapCategory,
     RoadmapFamily,
     RoadmapOrganisation,
+    RoadmapTag,
 )
 from roadmaps_api.wire import ApiResponseModel, LocalisedTextResponse, localised
 
@@ -26,6 +28,11 @@ class RoadmapFamilyResponse(ApiResponseModel):
 
 
 class RoadmapCategoryResponse(ApiResponseModel):
+    id: UUID
+    name: LocalisedTextResponse
+
+
+class RoadmapTagResponse(ApiResponseModel):
     id: UUID
     name: LocalisedTextResponse
 
@@ -56,6 +63,10 @@ def family_response(family: RoadmapFamily) -> RoadmapFamilyResponse:
 
 def category_response(category: RoadmapCategory) -> RoadmapCategoryResponse:
     return RoadmapCategoryResponse(id=category.id, name=localised(category.name))
+
+
+def tag_response(tag: RoadmapTag) -> RoadmapTagResponse:
+    return RoadmapTagResponse(id=tag.id, name=localised(tag.name))
 
 
 def organisation_response(organisation: RoadmapOrganisation) -> RoadmapOrganisationResponse:

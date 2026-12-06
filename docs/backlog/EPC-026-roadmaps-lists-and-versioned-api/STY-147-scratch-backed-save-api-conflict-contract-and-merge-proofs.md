@@ -1,10 +1,10 @@
 # STY-147: Transactional roadmap save service, TM-40 item-ID guard and PostgreSQL merge proofs
 
-- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3) and split from `POST /save` route (`STY-154`); `STY-153` done; ready to select once `STY-144` and `STY-146` land
+- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3) and split from `POST /save` route (`STY-154`); `STY-153` and `STY-144` done; ready to select once `STY-146` lands
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-153](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-153-put-roadmap-scratch-upsert-api.md) (hard, Done), [STY-144](STY-144-tenant-tags-match-or-create-api.md) (hard), [STY-146](STY-146-pure-three-way-merge-engine-placement-orders-moves-and-new-items.md) (hard)
+- **Depends on**: [STY-153](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-153-put-roadmap-scratch-upsert-api.md) (hard, Done), [STY-144](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-144-tenant-tags-match-or-create-api.md) (hard, Done), [STY-146](STY-146-pure-three-way-merge-engine-placement-orders-moves-and-new-items.md) (hard)
 - **Binding ADRs**: ADR-012, ADR-015 §Editing, §History, §CHO-005 amendments, §EPC-026 amendments; ADR-017 §Errors, §STY-130 and STY-132 amendments; ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — `TM-40` `SECURITY DEFINER` migration, transactional roadmap/item persistence, `FOR SHARE` list locks, merge apply, paired `*_cy` clearing and PostgreSQL concurrency proofs
 - **Delivered**: _(add on delivery)_

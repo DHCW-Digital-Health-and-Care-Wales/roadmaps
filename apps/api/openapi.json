@@ -167,6 +167,7 @@
           "roadmap.choice_not_listed",
           "family.name_taken",
           "family.conflict",
+          "tag.retired",
           "service.not_ready",
           "service.unavailable",
           "server.internal_error"
@@ -344,6 +345,26 @@
           "cy"
         ],
         "title": "LocalisedTextResponse",
+        "type": "object"
+      },
+      "MatchOrAddTagRequest": {
+        "additionalProperties": false,
+        "description": "A tag the editor names on an item; its id is used only if the tag is added.",
+        "properties": {
+          "id": {
+            "format": "uuid7",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/TagNameRequest"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "MatchOrAddTagRequest",
         "type": "object"
       },
       "MeIdentityResponse": {
@@ -734,7 +755,7 @@
           },
           "tags": {
             "items": {
-              "$ref": "#/components/schemas/RoadmapItemTagResponse"
+              "$ref": "#/components/schemas/RoadmapTagResponse"
             },
             "title": "Tags",
             "type": "array"
@@ -756,24 +777,6 @@
           "organisationIds"
         ],
         "title": "RoadmapItemResponse",
-        "type": "object"
-      },
-      "RoadmapItemTagResponse": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "$ref": "#/components/schemas/LocalisedTextResponse"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "RoadmapItemTagResponse",
         "type": "object"
       },
       "RoadmapItemsResponse": {
@@ -979,6 +982,24 @@
           "updatedAt"
         ],
         "title": "RoadmapScratchResponse",
+        "type": "object"
+      },
+      "RoadmapTagResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "RoadmapTagResponse",
         "type": "object"
       },
       "RoadmapsResponse": {
@@ -1966,6 +1987,36 @@
         },
         "title": "SignOutResponse",
         "type": "object"
+      },
+      "TagNameRequest": {
+        "additionalProperties": false,
+        "description": "A tag's name: English always, Welsh optional (absent or `null`).",
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en"
+        ],
+        "title": "TagNameRequest",
+        "type": "object"
       }
     }
   },
@@ -2713,6 +2764,75 @@
           }
         },
         "summary": "Unpublish Roadmap"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/tags": {
+      "post": {
+        "description": "Answers the tenant's active tag of the name (`200`), or adds it (`201`) (STY-144).\n\nThe name matches ignoring case and outer white space; a retired tag of the name answers\n`tag.retired`. An exact retry of an addition answers the tag as it is now, with `201`\nagain and no `Location`.",
+        "operationId": "match_or_add_tag_api_v1_tenants__tenantSlug__tags_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchOrAddTagRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapTagResponse"
+                }
+              }
+            },
+            "description": "The active tag of the name"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapTagResponse"
+                }
+              }
+            },
+            "description": "The tag added, or the tag an exact retry added"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Match Or Add Tag"
       }
     }
   }

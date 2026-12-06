@@ -49,6 +49,7 @@ class ErrorCode(StrEnum):
     ROADMAP_CHOICE_NOT_LISTED = "roadmap.choice_not_listed"
     FAMILY_NAME_TAKEN = "family.name_taken"
     FAMILY_CONFLICT = "family.conflict"
+    TAG_RETIRED = "tag.retired"
     SERVICE_NOT_READY = "service.not_ready"
     SERVICE_UNAVAILABLE = "service.unavailable"
     INTERNAL_ERROR = "server.internal_error"
@@ -109,6 +110,10 @@ _ERRORS: Final[dict[ErrorCode, tuple[HTTPStatus, str]]] = {
     ErrorCode.FAMILY_CONFLICT: (
         HTTPStatus.CONFLICT,
         "This family was changed by someone else.",
+    ),
+    ErrorCode.TAG_RETIRED: (
+        HTTPStatus.CONFLICT,
+        "This tag has been retired.",
     ),
     ErrorCode.SERVICE_NOT_READY: (
         HTTPStatus.SERVICE_UNAVAILABLE,

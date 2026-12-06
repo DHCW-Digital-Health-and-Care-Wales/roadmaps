@@ -23,8 +23,10 @@ from roadmaps_api.models import ROADMAP_SHORT_NAME_MAX_LENGTH
 from roadmaps_api.routes.lists import (
     RoadmapCategoryResponse,
     RoadmapFamilyResponse,
+    RoadmapTagResponse,
     category_response,
     family_response,
+    tag_response,
 )
 from roadmaps_api.scratch_payload import PutRoadmapScratchRequest
 from roadmaps_api.services.roadmap_scratches import RoadmapScratchesSvc
@@ -33,7 +35,6 @@ from roadmaps_api.services.roadmaps import (
     RoadmapItemEntry,
     RoadmapsSvc,
     RoadmapSummary,
-    RoadmapTag,
 )
 from roadmaps_api.short_name import check_short_name
 from roadmaps_api.wire import (
@@ -78,11 +79,6 @@ class RoadmapsResponse(ApiResponseModel):
     roadmaps: list[RoadmapResponse]
 
 
-class RoadmapItemTagResponse(ApiResponseModel):
-    id: UUID
-    name: LocalisedTextResponse
-
-
 class RoadmapItemResponse(ApiResponseModel):
     """An item on a roadmap, with every tag and organisation linked to it, retired or not.
 
@@ -98,7 +94,7 @@ class RoadmapItemResponse(ApiResponseModel):
     expected_outcome: LocalisedTextResponse | None
     phase: LocalisedTextResponse | None
     details: LocalisedTextResponse | None
-    tags: list[RoadmapItemTagResponse]
+    tags: list[RoadmapTagResponse]
     organisation_ids: list[UUID]
 
 
@@ -160,10 +156,6 @@ def _roadmap(roadmap: RoadmapSummary) -> RoadmapResponse:
     )
 
 
-def _item_tag(tag: RoadmapTag) -> RoadmapItemTagResponse:
-    return RoadmapItemTagResponse(id=tag.id, name=localised(tag.name))
-
-
 def _item(item: RoadmapItemEntry) -> RoadmapItemResponse:
     return RoadmapItemResponse(
         id=item.id,
@@ -174,7 +166,7 @@ def _item(item: RoadmapItemEntry) -> RoadmapItemResponse:
         expected_outcome=optional_localised(item.expected_outcome),
         phase=optional_localised(item.phase),
         details=optional_localised(item.details),
-        tags=[_item_tag(tag) for tag in item.tags],
+        tags=[tag_response(tag) for tag in item.tags],
         organisation_ids=list(item.organisation_ids),
     )
 

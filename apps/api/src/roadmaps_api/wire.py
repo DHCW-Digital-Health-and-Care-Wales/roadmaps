@@ -14,7 +14,7 @@ from pydantic_core import PydanticCustomError
 
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import LIST_NAME_MAX_LENGTH, ROADMAP_PRODUCT_LEAD_MAX_LENGTH
-from roadmaps_api.text import is_storable, trim
+from roadmaps_api.text import collapse_white_space, is_storable, trim
 
 
 class ApiRequestModel(BaseModel):
@@ -82,11 +82,23 @@ def request_text(value: str) -> str:
     return trim(stored_text(value))
 
 
-# A field placing a `Field` bound after either is bounded in code points, once trimmed
-# for `REQUEST_TEXT`, answering `too_short` or `too_long`. `STORED_TEXT` keeps text as
-# sent, for a value compared with one stored as it was read.
+def collapsed_text(value: str) -> str:
+    r"""Text trimmed with each inner run of white space one space, as the editor's tag input.
+
+    The editor's `text.replace(/\s+/g, " ").trim()` (`item-tags.ts`); check the text
+    storable first, with `STORED_TEXT`, and refuse any white space it must not collapse
+    before it, as a tag's name refuses a line break.
+    """
+    return trim(collapse_white_space(value))
+
+
+# A field placing a `Field` bound after any of these is bounded in code points, once
+# trimmed for `REQUEST_TEXT` or collapsed for `COLLAPSED_TEXT`, answering `too_short` or
+# `too_long`. `STORED_TEXT` keeps text as sent, for a value compared with one stored as it
+# was read.
 REQUEST_TEXT: Final = AfterValidator(request_text)
 STORED_TEXT: Final = AfterValidator(stored_text)
+COLLAPSED_TEXT: Final = AfterValidator(collapsed_text)
 
 # A list's name and a roadmap's title, each as its column holds it.
 LOCALISED_TEXT_MAX_LENGTH: Final = LIST_NAME_MAX_LENGTH

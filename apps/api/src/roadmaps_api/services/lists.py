@@ -13,7 +13,7 @@ from fastapi import Depends
 
 from roadmaps_api.authz import TenantContext
 from roadmaps_api.localised_text import LocalisedText
-from roadmaps_api.models import Category, Family, Organisation
+from roadmaps_api.models import Category, Family, Organisation, Tag
 from roadmaps_api.repositories.lists import TenantListsRepository
 
 
@@ -26,6 +26,12 @@ class RoadmapFamily:
 
 @dataclass(frozen=True)
 class RoadmapCategory:
+    id: UUID
+    name: LocalisedText
+
+
+@dataclass(frozen=True)
+class RoadmapTag:
     id: UUID
     name: LocalisedText
 
@@ -51,6 +57,10 @@ def category_entry(category: Category) -> RoadmapCategory:
     return RoadmapCategory(
         id=category.id, name=LocalisedText(en=category.name_en, cy=category.name_cy)
     )
+
+
+def tag_entry(tag: Tag) -> RoadmapTag:
+    return RoadmapTag(id=tag.id, name=LocalisedText(en=tag.name_en, cy=tag.name_cy))
 
 
 def organisation_entry(organisation: Organisation) -> RoadmapOrganisation:

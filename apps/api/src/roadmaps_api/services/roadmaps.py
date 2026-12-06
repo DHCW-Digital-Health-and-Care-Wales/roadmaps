@@ -41,8 +41,10 @@ from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.lists import (
     RoadmapCategory,
     RoadmapFamily,
+    RoadmapTag,
     category_entry,
     family_entry,
+    tag_entry,
 )
 from roadmaps_api.services.unique_violations import (
     IDEMPOTENCY_CONFLICTS,
@@ -70,12 +72,6 @@ class RoadmapSummary:
     # Hints for the editor's controls; each write route checks for itself (ADR-019).
     can_edit: bool
     can_publish: bool
-
-
-@dataclass(frozen=True)
-class RoadmapTag:
-    id: UUID
-    name: LocalisedText
 
 
 @dataclass(frozen=True)
@@ -242,9 +238,7 @@ class RoadmapsService:
             items = RoadmapItemsRepository(session, tenant.tenant_id)
             tags: defaultdict[UUID, list[RoadmapTag]] = defaultdict(list)
             for item_id, tag in items.item_tags(roadmap_id):
-                tags[item_id].append(
-                    RoadmapTag(id=tag.id, name=LocalisedText(en=tag.name_en, cy=tag.name_cy))
-                )
+                tags[item_id].append(tag_entry(tag))
             organisation_ids: defaultdict[UUID, list[UUID]] = defaultdict(list)
             for item_id, organisation_id in items.item_organisation_ids(roadmap_id):
                 organisation_ids[item_id].append(organisation_id)

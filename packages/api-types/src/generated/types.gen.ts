@@ -83,7 +83,7 @@ export type CreateRoadmapRequest = {
 /**
  * ErrorCode
  */
-export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'family.name_taken' | 'family.conflict' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
+export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'family.name_taken' | 'family.conflict' | 'tag.retired' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
 
 /**
  * ErrorResponse
@@ -203,6 +203,19 @@ export type LocalisedTextResponse = {
      * En
      */
     en: string;
+};
+
+/**
+ * MatchOrAddTagRequest
+ *
+ * A tag the editor names on an item; its id is used only if the tag is added.
+ */
+export type MatchOrAddTagRequest = {
+    /**
+     * Id
+     */
+    id: string;
+    name: TagNameRequest;
 };
 
 /**
@@ -426,19 +439,8 @@ export type RoadmapItemResponse = {
     /**
      * Tags
      */
-    tags: Array<RoadmapItemTagResponse>;
+    tags: Array<RoadmapTagResponse>;
     title: LocalisedTextResponse;
-};
-
-/**
- * RoadmapItemTagResponse
- */
-export type RoadmapItemTagResponse = {
-    /**
-     * Id
-     */
-    id: string;
-    name: LocalisedTextResponse;
 };
 
 /**
@@ -547,6 +549,17 @@ export type RoadmapScratchResponse = {
      * Version
      */
     version: string;
+};
+
+/**
+ * RoadmapTagResponse
+ */
+export type RoadmapTagResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    name: LocalisedTextResponse;
 };
 
 /**
@@ -984,6 +997,22 @@ export type SignOutResponse = {
      * Status
      */
     status?: 'ok';
+};
+
+/**
+ * TagNameRequest
+ *
+ * A tag's name: English always, Welsh optional (absent or `null`).
+ */
+export type TagNameRequest = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
 };
 
 export type SignInCallbackApiV1AuthCallbackProviderGetData = {
@@ -1435,3 +1464,40 @@ export type UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPost
 };
 
 export type UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostResponse = UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostResponses[keyof UnpublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdUnpublishPostResponses];
+
+export type MatchOrAddTagApiV1TenantsTenantSlugTagsPostData = {
+    body: MatchOrAddTagRequest;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/tags';
+};
+
+export type MatchOrAddTagApiV1TenantsTenantSlugTagsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type MatchOrAddTagApiV1TenantsTenantSlugTagsPostError = MatchOrAddTagApiV1TenantsTenantSlugTagsPostErrors[keyof MatchOrAddTagApiV1TenantsTenantSlugTagsPostErrors];
+
+export type MatchOrAddTagApiV1TenantsTenantSlugTagsPostResponses = {
+    /**
+     * The active tag of the name
+     */
+    200: RoadmapTagResponse;
+    /**
+     * The tag added, or the tag an exact retry added
+     */
+    201: RoadmapTagResponse;
+};
+
+export type MatchOrAddTagApiV1TenantsTenantSlugTagsPostResponse = MatchOrAddTagApiV1TenantsTenantSlugTagsPostResponses[keyof MatchOrAddTagApiV1TenantsTenantSlugTagsPostResponses];

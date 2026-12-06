@@ -1,8 +1,8 @@
-"""The tenant's lists: families, categories (STY-128) and organisations (STY-131).
+"""The tenant's lists: families, categories (STY-128), organisations (STY-131) and tags.
 
-Families and categories group a roadmap; organisations are those an item is for. Read,
-and families written (STY-132), under tenant-scoped row-level security. Never ends a
-transaction (ADR-017 _Layering_).
+Families and categories group a roadmap; organisations are those an item is for, and tags
+mark it. Read, and families (STY-132) and tags (STY-144) written, under tenant-scoped
+row-level security. Never ends a transaction (ADR-017 _Layering_).
 """
 
 from collections.abc import Sequence
@@ -12,7 +12,7 @@ from sqlalchemy import ColumnElement, func, insert, select
 from sqlalchemy.orm import Session
 
 from roadmaps_api.localised_text import LocalisedText
-from roadmaps_api.models import Category, Family, Organisation
+from roadmaps_api.models import Category, Family, Organisation, Tag
 
 
 class TenantListsRepository:
@@ -75,6 +75,38 @@ class TenantListsRepository:
             family.colour = colour
         family.updated_at = func.now()
         self._session.flush()
+
+    def tag(self, tag_id: UUID) -> Tag | None:
+        """The tag, active or retired, if the tenant has it."""
+        return self._session.scalar(
+            select(Tag).where(Tag.tenant_id == self._tenant_id, Tag.id == tag_id)
+        )
+
+    def tag_named(self, name_en: str) -> Tag | None:
+        """The tag, active or retired, whose English name folds as `name_en` does.
+
+        Folded as `uq_tags_tenant_id_name_en_key` folds it, by PostgreSQL's `lower` and
+        `btrim`, so at most one tag matches and any tag that would collide does.
+        """
+        return self._session.scalar(
+            select(Tag).where(
+                Tag.tenant_id == self._tenant_id,
+                func.lower(func.btrim(Tag.name_en)) == func.lower(func.btrim(name_en)),
+            )
+        )
+
+    def add_tag(self, tag_id: UUID, *, name: LocalisedText) -> None:
+        """Inserts an active tag, in the transaction's open lists change set.
+
+        A name any of the tenant's tags holds, ignoring case and outer spaces, raises
+        `IntegrityError` on `uq_tags_tenant_id_name_en_key`, and an id any tenant's tag
+        holds on `pk_tags`.
+        """
+        self._session.execute(
+            insert(Tag).values(
+                id=tag_id, tenant_id=self._tenant_id, name_en=name.en, name_cy=name.cy
+            )
+        )
 
     def lock_active_family(self, family_id: UUID) -> bool:
         """Locks the family against retirement until the transaction ends, if it is active."""

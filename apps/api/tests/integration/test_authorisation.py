@@ -74,12 +74,13 @@ PROBE_INSERT: Final = text(
 )
 PROBE_SELECT: Final = text(f"SELECT tenant_id FROM {PROBE_TABLE}")  # noqa: S608 - harness constant
 # The rows a tenant write leaves, counted raw in one read since the probe table, counted
-# beside the change sets, roadmaps, families, publications and scratches, has no model.
+# beside the change sets, roadmaps, families, tags, publications and scratches, has no model.
 WRITE_COUNTS_SQL: Final = (
     f"SELECT (SELECT count(*) FROM {PROBE_TABLE}),"  # noqa: S608 - harness constant
     " (SELECT count(*) FROM public.change_sets), (SELECT count(*) FROM public.roadmaps),"
     " (SELECT count(*) FROM public.families),"
     " (SELECT max(updated_at) FROM public.families),"
+    " (SELECT count(*) FROM public.tags),"
     " (SELECT count(*) FROM public.publications),"
     " (SELECT count(*) FROM public.publications WHERE ended_at IS NULL),"
     " (SELECT count(*) FROM public.roadmap_scratches),"
@@ -382,6 +383,12 @@ def _new_family() -> tuple[dict[str, Any], dict[str, str]]:
     return body, {"Idempotency-Key": str(uuid.uuid4())}
 
 
+def _new_tag() -> tuple[dict[str, Any], dict[str, str]]:
+    tag_id = uuid.uuid7()
+    body = {"id": str(tag_id), "name": {"en": f"Matrix {tag_id.hex}"}}
+    return body, {"Idempotency-Key": str(uuid.uuid4())}
+
+
 def _new_key() -> tuple[dict[str, Any] | None, dict[str, str]]:
     """No body, and a new idempotency key: a bodyless write admitted twice answers 200 again."""
     return None, {"Idempotency-Key": str(uuid.uuid4())}
@@ -440,6 +447,12 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.LISTS_EDIT),
         lambda slug: f"/api/v1/tenants/{slug}/families/{FAMILY_A_ID}",
         new_request=_family_change,
+    ),
+    ("POST", "/api/v1/tenants/{tenantSlug}/tags"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.TAGS_EDIT),
+        lambda slug: f"/api/v1/tenants/{slug}/tags",
+        success_status=201,
+        new_request=_new_tag,
     ),
     ("GET", "/api/v1/tenants/{tenantSlug}/categories"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),

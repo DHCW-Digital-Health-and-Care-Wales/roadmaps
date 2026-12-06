@@ -1,10 +1,10 @@
 # STY-144: Tenant tags match-or-create API
 
-- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3, with Opus); `STY-130` and `STY-128` done, ready to select
+- **Status**: Done — `POST /tags` matches the tenant's active tag of a folded name (`200`, no change set), refuses a retired one (`409 tag.retired`) or adds the tag in a `'lists'` change set (`201`), with names refused on a separator before white space collapses, its authorisation matrix and regenerated contract
 - **Type**: Feature
 - **Area**: API + Infrastructure
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-130](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md) (hard, Done), [STY-128](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-128-families-categories-and-create-roadmap-api.md) (hard, Done)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Depends on**: [STY-130](STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md) (hard, Done), [STY-128](STY-128-families-categories-and-create-roadmap-api.md) (hard, Done)
 - **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet, §History; ADR-017 §Errors, §The contract with the editor, §STY-130 and STY-132 amendments; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Sonnet — single `'lists'` change-set endpoint for matching or creating a tenant tag, OpenAPI regeneration and error mapping
 - **Delivered**: _(add on delivery)_
@@ -78,3 +78,53 @@ API wire models and route (`routes/tags.py` or `routes/lists.py` mounted in `rou
 - `GET /tags`, renaming tags, or retiring/reinstating tags (post-parity `EPC-026`; tags created via `POST /tags` before a refused or abandoned roadmap save remain active in the tenant's tag list until post-parity tag management lands).
 - Collapsing internal whitespace on `families` (`CHO-077`).
 - Wiring `POST /tags` in `ApiRoadmapRepository` (`STY-149`).
+
+## Delivery
+
+### Departures
+
+- **Test-first in one slice** (agent): `test_tag_writes.py` was written before the route,
+  service and repository and observed red (38 failing, the route answering `404`), then
+  S1 and S2 were built together rather than in per-scenario red-green slices. The
+  `CALL_SPECS` entry followed the route, whose fail-closed coverage check fails without it.
+- **One tag answer for item reads and `POST /tags`** (agent, _Scope_): STY-137's
+  `RoadmapItemTagResponse` became `RoadmapTagResponse` in `routes/lists.py`, beside
+  `tag_response`, and `RoadmapTag` with `tag_entry` moved to `services/lists.py`. The JSON
+  is unchanged; the generated type's name changes, which nothing in the editor imports.
+- **A name past the match answers as a reused id does** (agent, S2): read as one code with
+  `pk_tags` and `uq_tags_tenant_id_id`, `uq_tags_tenant_id_name_en_key` answers
+  `409 request.idempotency_conflict` rather than `500`. The `'lists'` lock holds every tag
+  writer, so only a match that missed reaches it;
+  `test_a_name_taken_past_the_match_answers_as_a_reused_id_does` stubs the match to prove
+  the mapping.
+- **The separator check and the collapse** (agent, S1): a comma, carriage return or line
+  feed anywhere answers `tag_name_separator`, after `text_not_storable` and before any
+  white space is collapsed. The collapse is the editor's `\s+`, every ECMAScript white
+  space (so a form feed, vertical tab or `U+2028` becomes a space too), through
+  `wire.COLLAPSED_TEXT` (`collapsed_text`), which `CHO-077` reuses. The route is
+  `match_or_add_tag`, its body `MatchOrAddTagRequest` with `TagNameRequest`, and its
+  `Idempotency-Key` a `UUID`, as `POST /families` takes it.
+
+### Contract for dependents
+
+- `POST /api/v1/tenants/{tenantSlug}/tags` (`tags:edit`, `Idempotency-Key: UUID`) takes
+  `MatchOrAddTagRequest` `{ id: UUID7, name: { en, cy? } }`, each name at most 100 code
+  points once collapsed, and answers `RoadmapTagResponse` `{ id, name: { en, cy } }`:
+  `200` with the tenant's active tag of the folded name (its own `id` and names, the
+  request's `id` and Welsh name unused; no change set, so the key is judged afresh on its
+  next use); `201` with the tag added under the request's `id`, or as it is now on an exact
+  replay (no `Location`); `404 request.not_found` on a replay once the tag is retired;
+  `409 tag.retired` when a retired tag holds the name; `409 request.idempotency_conflict`
+  for a key reused with another request (any `'lists'` operation) or an id any tenant's
+  tag holds; `422 request.invalid` with `tag_name_separator`, `text_not_storable`,
+  `too_short` or `too_long` at `["body", "name", "en" | "cy"]`.
+- The editor's `api-error.ts` maps `tag.retired` to non-retryable `unknown`; `STY-149`
+  reads the code itself for its `not-listed` refusal.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/integration/test_tag_writes.py` (`test_a_new_name_adds_a_tag_in_a_signed_off_lists_change_set`: `201`, headers, collapsed names, change set, hash with `"op"`, revision, v2 snapshot, `added` summary; `test_a_tag_with_no_welsh_name_is_added_with_its_name_collapsed`; `test_a_name_an_active_tag_holds_answers_that_tag_and_writes_nothing`; `test_a_name_a_retired_tag_holds_is_refused_and_nothing_is_kept`; `test_two_new_tags_with_one_name_race_and_the_second_matches_the_first`; `test_an_invalid_tag_is_refused_without_echoing_it`, including `"Clinical\nSafety"` and `"Clinical\rSafety"`)            |
+| S2       | `apps/api/tests/integration/test_tag_writes.py` (`test_a_key_that_matched_a_tag_is_judged_afresh_on_its_next_use`, `test_an_exact_replay_writes_nothing_and_answers_the_tag_as_it_is_now`, `test_a_replay_of_a_tag_since_retired_answers_not_found`, `test_a_reused_key_or_id_is_refused_alike_and_nothing_is_kept`, `test_a_name_taken_past_the_match_answers_as_a_reused_id_does`, `test_a_missing_or_malformed_idempotency_key_is_refused`); `apps/api/tests/integration/test_authorisation.py` (`CALL_SPECS` entry through the role matrix, same-origin, person-mismatch and cross-tenant sweeps; `tags` in `WRITE_COUNTS_SQL`) |
+| S3       | `pnpm api:contract`, then `pnpm api:openapi:check` and `pnpm api-types:check` with no drift; `apps/editor/src/infrastructure/roadmaps-api/api-error.test.ts` (`tag.retired` row); editor typecheck, lint and tests                                                                                                                                                                                                                                                                                                                                                                                                                  |

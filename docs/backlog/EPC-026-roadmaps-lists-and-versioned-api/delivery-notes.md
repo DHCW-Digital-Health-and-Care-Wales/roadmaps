@@ -96,11 +96,13 @@ What agents delivering or reviewing this epic's stories need, beside
   `STY-148`) check `retired_at IS NULL` before `can_edit_roadmap()`
   (`services/edit_rights.py`, which never reads `retired_at`) and re-check under the lock,
   so retired roadmaps answer `404` uniformly and never leak retirement status to
-  unassigned leads.
+  unassigned leads. Check with `RoadmapsRepository.is_active`, which reads no `Roadmap`:
+  a `Roadmap` the session still holds from before the open would answer the re-check
+  with its stale `retired_at`.
 - **A roadmap write already made rolls back, then reads the roadmap again** (`STY-141`):
   the no-op is checked under the lock, after `open_roadmap_change_set` moved
   `roadmaps.revision`, so a roadmap read in that transaction holds the moved revision;
-  answer from a read after `session.rollback()`, as `RoadmapsService._unchanged` does.
+  answer from a read after `session.rollback()`, as `RoadmapsService._roll_back_unchanged` does.
 - **A roadmap's published state is its active publication** (`STY-140`): read it from
   `RoadmapsRepository`'s `ReadRoadmap.published`; `Roadmap.published` is the frozen
   interim column, and loading it raises. A `'publish'` change set inserts a publication

@@ -377,13 +377,7 @@ def publish(session: Session, tenant_id: UUID, roadmap_id: UUID, key: str) -> Pu
     or, for one published later (by the app, at its time), at that time.
     """
     with roadmap_change_set(session, tenant_id, roadmap_id, key, kind="publish") as change_set_id:
-        active = session.scalars(
-            select(Publication).where(
-                Publication.tenant_id == tenant_id,
-                Publication.roadmap_id == roadmap_id,
-                Publication.ended_at.is_(None),
-            )
-        ).one_or_none()
+        active = _active_publication(session, tenant_id, roadmap_id)
         at = SEED_TIME
         if active is not None:
             at = max(at, active.published_at)
@@ -398,6 +392,56 @@ def publish(session: Session, tenant_id: UUID, roadmap_id: UUID, key: str) -> Pu
                 published_at=at,
             ),
         )
+
+
+def _active_publication(session: Session, tenant_id: UUID, roadmap_id: UUID) -> Publication | None:
+    return session.scalars(
+        select(Publication).where(
+            Publication.tenant_id == tenant_id,
+            Publication.roadmap_id == roadmap_id,
+            Publication.ended_at.is_(None),
+        )
+    ).one_or_none()
+
+
+def save(session: Session, tenant_id: UUID, roadmap_id: UUID, key: str) -> None:
+    """A newer snapshot of the roadmap: its title saved in a `'system'` `'save'` change set."""
+    with roadmap_change_set(session, tenant_id, roadmap_id, key, kind="save"):
+        session.get_one(Roadmap, roadmap_id).title_en = f"Saved {key}"
+        session.flush()
+
+
+def retire(session: Session, tenant_id: UUID, roadmap_id: UUID, key: str) -> None:
+    """The roadmap retired at `SEED_TIME` in a `'system'` `'retire'` change set.
+
+    Ends its active publication in the same change set, as sign-off requires, at
+    `SEED_TIME` or, for one published later, at that time.
+    """
+    with roadmap_change_set(session, tenant_id, roadmap_id, key, kind="retire") as change_set_id:
+        active = _active_publication(session, tenant_id, roadmap_id)
+        if active is not None:
+            end_publication(
+                session,
+                active,
+                ended_by_change_set_id=change_set_id,
+                ended_at=max(SEED_TIME, active.published_at),
+            )
+        session.get_one(Roadmap, roadmap_id).retired_at = SEED_TIME
+        session.flush()
+
+
+def unassign(session: Session, tenant_id: UUID, person_id: UUID, key: str) -> None:
+    """Ends each of the person's active roadmap assignments in the tenant, at `SEED_TIME`."""
+    with access_change_set(session, tenant_id, key):
+        for assignment in session.scalars(
+            select(RoadmapAssignment).where(
+                RoadmapAssignment.tenant_id == tenant_id,
+                RoadmapAssignment.person_id == person_id,
+                RoadmapAssignment.ended_at.is_(None),
+            )
+        ):
+            assignment.ended_at = SEED_TIME
+        session.flush()
 
 
 def roadmap_assignment(

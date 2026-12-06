@@ -1,9 +1,9 @@
 # EPC-026: Roadmaps, lists and versioned API — the full data model behind the API
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
-  `STY-135`–`STY-137`, `STY-140`–`STY-141` and `CHO-076` done; remaining Sheets-mode parity stories (`STY-143`–`STY-148`,
-  `CHO-074`) stay `Placeholder` awaiting grilling; post-parity capabilities reserved for
-  later stories
+  `STY-135`–`STY-137`, `STY-140`–`STY-141` and `CHO-076` done; remaining Sheets-mode
+  parity stories (`STY-143`–`STY-148`, `CHO-074`) stay `Placeholder` awaiting grilling;
+  post-parity capabilities reserved for later stories
 - **Progress**: 12 of 18 terminal; next selectable: none (`STY-143`–`STY-148` and
   `CHO-074` await grilling)
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Final
 from uuid import UUID
 
-from sqlalchemy import Row, Select, insert, select
+from sqlalchemy import Row, Select, exists, insert, select
 from sqlalchemy.orm import Session, joinedload
 
 from roadmaps_api.localised_text import LocalisedText
@@ -79,6 +79,20 @@ class RoadmapsRepository:
         )
         row = self._session.execute(statement).one_or_none()
         return None if row is None else _read(row)
+
+    def is_active(self, roadmap_id: UUID) -> bool:
+        """Whether the tenant has the roadmap and it is not retired, as the database holds it now.
+
+        Reads no `Roadmap`, so no roadmap the session loaded before can answer for it.
+        """
+        statement = select(
+            exists().where(
+                Roadmap.tenant_id == self._tenant_id,
+                Roadmap.id == roadmap_id,
+                Roadmap.retired_at.is_(None),
+            )
+        )
+        return bool(self._session.scalar(statement))
 
     def create(  # noqa: PLR0913 - one keyword per column a new roadmap is given
         self,

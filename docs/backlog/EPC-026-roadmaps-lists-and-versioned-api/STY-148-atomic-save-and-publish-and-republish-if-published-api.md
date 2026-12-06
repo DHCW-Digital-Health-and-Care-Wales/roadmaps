@@ -1,7 +1,7 @@
 # STY-148: Atomic save-and-publish and republish-if-published API
 
 - **Status**: Placeholder — Sheets-mode parity split agreed with owner (2026-12-05);
-  promoted to `Needs grilling` once `STY-141` and `STY-147` land
+  promoted to `Needs grilling` once `STY-147` lands (`STY-141` done)
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)

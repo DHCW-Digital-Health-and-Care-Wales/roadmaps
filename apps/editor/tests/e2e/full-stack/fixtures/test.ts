@@ -98,7 +98,7 @@ export async function signInAs(page: Page, person: SeededPerson) {
     .click()
   await expect(page).toHaveURL((url) => url.origin === PROVIDER_ORIGIN)
   await page
-    .getByRole("button", { name: new RegExp(`^${person.displayName} \\(`) })
+    .getByRole("button", { name: new RegExp(`^${person.displayName}\\b`) })
     .click()
   await expect(accountTrigger(page)).toHaveAccessibleName(
     `Account, ${person.displayName}`,

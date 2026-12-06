@@ -13,13 +13,12 @@ the editor's own callback, sends no-store and a locked-down CSP, and serves neit
 import base64
 import hashlib
 import hmac
-import html
 import json
 import secrets
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Final
 from urllib.parse import parse_qs, urlencode
 
 from fastapi import FastAPI, Request, Response
@@ -35,6 +34,7 @@ from roadmaps_api.identity.providers import (
     OidcProviderId,
     callback_url,
 )
+from tools.mock_oidc.picker import CANCEL_PERSONA_KEY, PICKER_STYLE_SRC, render_picker_html
 from tools.seed.personas import (
     LOCAL_MOCK_ISSUER,
     NAMED_PERSONAS,
@@ -46,11 +46,24 @@ ALL_PERSONAS: dict[str, PersonaSpec] = {
     persona.key: persona for persona in (*NAMED_PERSONAS, UNINVITED_PERSONA)
 }
 
-# Every hosted response's: nothing cached, sniffed, framed, loaded or posted elsewhere.
-HOSTED_HEADERS: dict[str, str] = {
+
+def _hosted_csp(*, style_src: str | None = None) -> str:
+    directives = ["default-src 'none'"]
+    if style_src is not None:
+        directives.append(f"style-src {style_src}")
+    directives.extend(("form-action 'self'", "frame-ancestors 'none'"))
+    return "; ".join(directives)
+
+
+HOSTED_CSP: Final = _hosted_csp()
+HOSTED_PICKER_CSP: Final = _hosted_csp(style_src=PICKER_STYLE_SRC)
+
+# Forced on every hosted response: nothing cached or sniffed. The CSP defaults to
+# `HOSTED_CSP` (nothing loaded, framed or posted elsewhere) unless a route sets its own,
+# as the picker does with `HOSTED_PICKER_CSP`.
+HOSTED_COMMON_HEADERS: dict[str, str] = {
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": ("default-src 'none'; form-action 'self'; frame-ancestors 'none'"),
 }
 
 
@@ -158,40 +171,6 @@ class MockOidcState:
         return jwt.encode(header, claims, self.active_key)
 
 
-def _render_picker_html(params: dict[str, str], *, form_action: str) -> str:
-    hidden = "\n".join(
-        f'<input type="hidden" name="{html.escape(k)}" value="{html.escape(v)}" />'
-        for k, v in params.items()
-    )
-    buttons: list[str] = []
-    for persona in (*NAMED_PERSONAS, UNINVITED_PERSONA):
-        badges: list[str] = []
-        if persona.disabled:
-            badges.append("disabled")
-        if persona.ended_in_tenants:
-            badges.append("ended")
-        if not persona.memberships:
-            badges.append("uninvited")
-        else:
-            badges.extend(f"{slug}:{role.value}" for slug, role in persona.memberships)
-        label = f"{persona.display_name} ({persona.email}) — {', '.join(badges)}"
-        buttons.append(
-            f'<button type="submit" name="persona" value="{html.escape(persona.key)}">'
-            f"{html.escape(label)}</button>"
-        )
-    buttons.append(
-        '<button type="submit" name="persona" value="__cancel__">Cancel sign-in</button>'
-    )
-    rows = "\n".join(f"<li>{btn}</li>" for btn in buttons)
-    return (
-        "<!doctype html>"
-        '<html lang="en"><head><meta charset="utf-8"><title>Local Mock OIDC</title></head>'
-        "<body><h1>Local Mock OIDC — Choose Persona</h1>"
-        f'<form method="post" action="{html.escape(form_action)}">{hidden}<ul>{rows}</ul></form>'
-        "</body></html>"
-    )
-
-
 async def _parse_form_urlencoded(request: Request) -> dict[str, str]:
     raw = (await request.body()).decode("utf-8", errors="strict")
     parsed = parse_qs(raw, keep_blank_values=True)
@@ -225,7 +204,7 @@ class _AuthorizeRequest:
 def _issue_authorize_redirect(
     state: MockOidcState, auth_req: _AuthorizeRequest
 ) -> RedirectResponse | JSONResponse:
-    if auth_req.persona_key == "__cancel__":
+    if auth_req.persona_key == CANCEL_PERSONA_KEY:
         query = urlencode({"error": "access_denied", "state": auth_req.auth_state})
         return RedirectResponse(f"{auth_req.redirect_uri}?{query}", status_code=302)
     persona = ALL_PERSONAS.get(auth_req.persona_key)
@@ -253,6 +232,8 @@ class _SignInPage:
     callback: str | None
     # The `GET /authorize?persona=` shortcut the E2E suites take, locally alone.
     serves_persona_shortcut: bool
+    # Hosted, the hash-pinned CSP allowing only the picker's inline `<style>`.
+    picker_csp: str | None = None
 
     def admits_redirect_uri(self, redirect_uri: str) -> bool:
         return self.callback is None or redirect_uri == self.callback
@@ -328,8 +309,9 @@ def _register_authorize_routes(app: FastAPI, state: MockOidcState, page: _SignIn
                     code_challenge=code_challenge,
                 ),
             )
+        headers = {"Content-Security-Policy": page.picker_csp} if page.picker_csp else None
         return HTMLResponse(
-            _render_picker_html(
+            render_picker_html(
                 {
                     "client_id": client_id,
                     "redirect_uri": redirect_uri,
@@ -341,7 +323,8 @@ def _register_authorize_routes(app: FastAPI, state: MockOidcState, page: _SignIn
                     "code_challenge_method": code_challenge_method,
                 },
                 form_action=page.form_action,
-            )
+            ),
+            headers=headers,
         )
 
     @app.post("/authorize", response_model=None)
@@ -429,7 +412,8 @@ def _send_hosted_headers(app: FastAPI) -> None:
     @app.middleware("http")
     async def hosted_headers(request: Request, call_next: RequestResponseEndpoint) -> Response:
         response = await call_next(request)
-        response.headers.update(HOSTED_HEADERS)
+        response.headers.update(HOSTED_COMMON_HEADERS)
+        response.headers.setdefault("Content-Security-Policy", HOSTED_CSP)
         return response
 
 
@@ -453,6 +437,7 @@ def create_mock_oidc_app(
             form_action=DEV_OIDC_AUTHORIZE_PATH,
             callback=callback_url(editor_origin, OidcProviderId.LOCAL_MOCK),
             serves_persona_shortcut=False,
+            picker_csp=HOSTED_PICKER_CSP,
         )
         _send_hosted_headers(app)
     else:

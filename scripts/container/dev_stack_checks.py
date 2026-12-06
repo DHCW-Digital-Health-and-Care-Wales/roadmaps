@@ -21,8 +21,11 @@ Its helpers mirror http_checks.py's rather than import them: each file reaches i
 container on stdin alone.
 """
 
+import base64
+import hashlib
 import http.client
 import json
+import re
 import sys
 import threading
 import time
@@ -37,7 +40,6 @@ MOCK = 8001
 HOSTED_HEADERS = {
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
-    "content-security-policy": "default-src 'none'; form-action 'self'; frame-ancestors 'none'",
 }
 IAP_HEADERS = {
     "X-Goog-Authenticated-User-Email": "accounts.google.com:dev@example.com",
@@ -130,6 +132,18 @@ def ingress() -> None:
     status, headers, body = request(INGRESS, f"{url.path}?{url.query}")
     check(status == 200, f"the sign-in page answered {status}: {body[:200]!r}")
     check(HOSTED_HEADERS.items() <= headers.items(), f"the sign-in page's headers: {headers}")
+    style_match = re.search(rb"<style>(.*?)</style>", body, re.DOTALL)
+    if style_match is None:
+        raise CheckError("the sign-in page has no inline stylesheet")
+    style_digest = base64.b64encode(hashlib.sha256(style_match.group(1)).digest()).decode("ascii")
+    expected_csp = (
+        f"default-src 'none'; style-src 'sha256-{style_digest}'; "
+        "form-action 'self'; frame-ancestors 'none'"
+    )
+    check(
+        headers.get("content-security-policy") == expected_csp,
+        f"the sign-in page's CSP: {headers.get('content-security-policy')!r}",
+    )
     check(b'action="/__dev-oidc/authorize"' in body, "the picker posts elsewhere")
     print("ok: the sign-in page answers 200 with the hosted mock's headers")
 

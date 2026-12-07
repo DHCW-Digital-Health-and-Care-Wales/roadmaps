@@ -129,7 +129,7 @@ function gate(args: string[], fail?: string): Run {
 
 /** The stages a dry run lists, in order. */
 const stages = (stdout: string): string[] =>
-  [...stdout.matchAll(/^== (\S+)$/gm)].map(([, name]) => name)
+  [...stdout.matchAll(/^== (\S+)$/gm)].map((match) => match[1] ?? "")
 
 describe("verify-gate.sh", () => {
   it.each([

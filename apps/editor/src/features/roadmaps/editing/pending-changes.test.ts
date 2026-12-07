@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { createItemId } from "@/domain/roadmap/item-id"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { removeItem } from "@/domain/roadmap/item-removal"
 import { addNewItem } from "@/domain/roadmap/new-item"
@@ -219,9 +220,9 @@ describe("matchItemChanges", () => {
     ],
     [
       "tags",
-      { tags: [{ en: "Patients", cy: "" }] },
+      { tags: [{ id: null, en: "Patients", cy: "" }] },
       { tags: "Carers" },
-      { tags: [{ en: "Carers", cy: "" }] },
+      { tags: [{ id: null, en: "Carers", cy: "" }] },
     ],
     [
       "details",
@@ -763,7 +764,8 @@ describe("a choice of organisations (STY-034)", () => {
 })
 
 describe("a change of tags (STY-037)", () => {
-  const tagged = (...tags: string[]) => tags.map((en) => ({ en, cy: "" }))
+  const tagged = (...tags: string[]) =>
+    tags.map((en) => ({ id: null, en, cy: "" }))
   const booking = createTestRoadmapItem("Online booking", {
     id: "bookingx",
     tags: tagged("Patients", "Video consultations"),
@@ -827,11 +829,58 @@ describe("a change of tags (STY-037)", () => {
     })
     const theirs = {
       ...booking,
-      tags: [{ en: "Patients", cy: "Cleifion" }],
+      tags: [{ id: null, en: "Patients", cy: "Cleifion" }],
       hasWelshTags: true,
     }
 
     expect(reconcileItems(retagged, [theirs]).items[0]?.item).toEqual(theirs)
+  })
+})
+
+describe("tags known by their IDs (STY-155 S1)", () => {
+  const PATIENTS = "0190f1c2-0000-7000-8000-000000000001"
+  const VIDEO = "0190f1c2-0000-7000-8000-000000000002"
+  const CARERS = "0190f1c2-0000-7000-8000-000000000003"
+  const booking = createTestRoadmapItem("Online booking", {
+    id: "0190f1c2-0000-7000-8000-0000000000aa",
+    tags: [
+      { id: PATIENTS, en: "Patients", cy: "Cleifion" },
+      { id: VIDEO, en: "Video consultations", cy: "" },
+    ],
+  })
+
+  it("keeps the item as loaded, each tag with its ID, under an edit", () => {
+    const retagged = editItem(NO_CHANGES, undefined, booking, 0, {
+      tags: "Carers, Patients",
+    })
+
+    expect(retagged.items[0]?.item).toBe(booking)
+  })
+
+  it("shows a pending tag the item holds as it holds it, and one typed new with no ID", () => {
+    const retagged = editItem(NO_CHANGES, undefined, booking, 0, {
+      tags: "Carers, Patients",
+    })
+
+    expect(applyItemChanges(booking, retagged.items[0]).tags).toEqual([
+      { id: null, en: "Carers", cy: "" },
+      { id: PATIENTS, en: "Patients", cy: "Cleifion" },
+    ])
+  })
+
+  it("takes a read's tags, with their IDs, once it holds the pending tags", () => {
+    const retagged = editItem(NO_CHANGES, undefined, booking, 0, {
+      tags: "Carers",
+      title: "Booking online",
+    })
+    const theirs = {
+      ...booking,
+      tags: [{ id: CARERS, en: "Carers", cy: "" }],
+    }
+
+    expect(reconcileItems(retagged, [theirs]).items[0]?.item.tags).toEqual([
+      { id: CARERS, en: "Carers", cy: "" },
+    ])
   })
 })
 
@@ -1152,13 +1201,16 @@ describe("a new item (STY-045)", () => {
     editItem(NO_CHANGES, undefined, first, 0, { phase: "Beta" }),
     clinic,
     [first, second],
+    createItemId,
   )
   const [newItem] = added.newItems
   if (newItem === undefined) throw new Error("The new item is pending")
 
   it("is one pending change, beside the fields edited (S1)", () => {
     expect(countChanges(added)).toBe(2)
-    expect(countChanges(addNewItem(NO_CHANGES, clinic, []))).toBe(1)
+    expect(countChanges(addNewItem(NO_CHANGES, clinic, [], createItemId))).toBe(
+      1,
+    )
   })
 
   it("stays pending over a read that doesn't hold it (S4)", () => {
@@ -1182,6 +1234,7 @@ describe("a new item (STY-045)", () => {
       added,
       { title: "Text reminders", placement: "later" },
       [first, second],
+      createItemId,
     )
 
     const settled = settlePublished(since, added)
@@ -1210,6 +1263,7 @@ describe("a new item (STY-045)", () => {
         details: "Appointment letters\n- Outpatients\n-- Adult clinics first",
       },
       [],
+      createItemId,
     ).newItems
     if (letters === undefined) throw new Error("The new item is pending")
 
@@ -1221,8 +1275,8 @@ describe("a new item (STY-045)", () => {
         expectedOutcome: { en: "Fewer lost letters", cy: "" },
         phase: { en: "Discovery", cy: "" },
         tags: [
-          { en: "Patients", cy: "" },
-          { en: "Carers", cy: "" },
+          { id: null, en: "Patients", cy: "" },
+          { id: null, en: "Carers", cy: "" },
         ],
         organisationIds: ["national", "sbuhb"],
         details: {

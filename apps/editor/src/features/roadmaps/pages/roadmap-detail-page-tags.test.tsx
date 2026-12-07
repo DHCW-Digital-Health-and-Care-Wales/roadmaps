@@ -31,7 +31,8 @@ import {
 
 const roadmaps = [createTestRoadmap("producta", "Product A roadmap")]
 
-const tagged = (...tags: string[]) => tags.map((en) => ({ en, cy: "" }))
+const tagged = (...tags: string[]) =>
+  tags.map((en) => ({ id: null, en, cy: "" }))
 
 /** S3's roadmap: the others carry Patients (3), Appointments (2), Clinic staff (2), Waiting lists (1). */
 const items: RoadmapItem[] = [
@@ -734,7 +735,7 @@ describe("What the Tags field keeps (STY-037, review round 1)", () => {
         "carers",
       )
       repository.coLead((_list, itemsOf) => {
-        itemsOf("producta")[2]?.tags.push({ en: "Carers", cy: "" })
+        itemsOf("producta")[2]?.tags.push({ id: null, en: "Carers", cy: "" })
       })
       await land()
 
@@ -820,8 +821,8 @@ describe("An item with Welsh tags (STY-037 S20, S22)", () => {
     createTestRoadmapItem("Paired", {
       id: "item-1",
       tags: [
-        { en: "Patients", cy: "Cleifion" },
-        { en: "Carers", cy: "Gofalwyr" },
+        { id: null, en: "Patients", cy: "Cleifion" },
+        { id: null, en: "Carers", cy: "Gofalwyr" },
       ],
       hasWelshTags: true,
     }),
@@ -890,7 +891,7 @@ describe("An item with Welsh tags (STY-037 S20, S22)", () => {
     repository.coLead((_list, itemsOf) => {
       const item = itemsOf("producta")[2]
       if (!item) return
-      item.tags = [{ en: "Patients", cy: "Cleifion" }]
+      item.tags = [{ id: null, en: "Patients", cy: "Cleifion" }]
       item.hasWelshTags = true
     })
 
@@ -917,7 +918,7 @@ describe("An item with Welsh tags (STY-037 S20, S22)", () => {
       })
     }
 
-    welsh([{ en: "Patients", cy: "Cleifion" }], true)
+    welsh([{ id: null, en: "Patients", cy: "Cleifion" }], true)
     await land()
     expect(form.getByText(NOTICE)).toBeVisible()
     welsh(tagged("Patients"), false)
@@ -940,7 +941,7 @@ describe("An item with Welsh tags (STY-037 S20, S22)", () => {
     repository.coLead((_list, itemsOf) => {
       const item = itemsOf("producta")[2]
       if (!item) return
-      item.tags = [{ en: "Patients", cy: "Cleifion" }]
+      item.tags = [{ id: null, en: "Patients", cy: "Cleifion" }]
       item.hasWelshTags = true
     })
 
@@ -964,7 +965,7 @@ describe("An item with Welsh tags (STY-037 S20, S22)", () => {
     expect(conflict.queryByRole("button", { name: /^Use theirs/ })).toBeNull()
     expect(within(review).queryByText(/^Choose which to keep/)).toBeNull()
     expect((await repository.listRoadmapItems("producta"))[2]?.tags).toEqual([
-      { en: "Patients", cy: "Cleifion" },
+      { id: null, en: "Patients", cy: "Cleifion" },
     ])
 
     await user.click(

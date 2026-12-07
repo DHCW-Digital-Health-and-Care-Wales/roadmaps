@@ -1,6 +1,7 @@
 import type { Category } from "@/domain/roadmap/category"
 import type { Family } from "@/domain/roadmap/family"
 import { detailsOf, detailsValue } from "@/domain/roadmap/item-details"
+import { createItemId } from "@/domain/roadmap/item-id"
 import {
   familyHeld,
   familyMembers,
@@ -256,6 +257,11 @@ export class GoogleSheetsRoadmapRepository implements RoadmapRepository {
       })
     }
     return read.items.items
+  }
+
+  /** A new item's ID in the `Item ID` format (ADR-012 Option 6, STY-155 S1). */
+  newItemId(): string {
+    return createItemId()
   }
 
   /**

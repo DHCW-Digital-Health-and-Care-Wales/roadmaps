@@ -20,6 +20,12 @@ export function words(count: number): string {
 }
 
 /**
+ * A title as long as an editing form takes, 295 of its 300 characters (STY-155 S2): the
+ * longest a person can type, where a spreadsheet's may be longer.
+ */
+export const LONGEST_TITLE = `Long ${words(32)}`
+
+/**
  * A description of three lines on a card at 1280px beside the open navigation, and four
  * once the navigation is folded, its cards narrower, or on a phone.
  */

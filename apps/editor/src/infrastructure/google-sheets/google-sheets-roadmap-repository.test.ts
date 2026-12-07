@@ -573,6 +573,19 @@ describeRoadmapRepositoryContract("GoogleSheetsRoadmapRepository", {
   },
 })
 
+describe("GoogleSheetsRoadmapRepository.newItemId (STY-155 S1)", () => {
+  it("makes a new item's ID in the Item ID format", () => {
+    const { repository } = stubRepository({})
+
+    const ids = [repository.newItemId(), repository.newItemId()]
+
+    for (const id of ids) {
+      expect(id).toMatch(/^[bcdfghjkmnpqrstvwxz][bcdfghjkmnpqrstvwxz2-9]{7}$/)
+    }
+    expect(ids[0]).not.toBe(ids[1])
+  })
+})
+
 describe("GoogleSheetsRoadmapRepository", () => {
   describe("what it reads", () => {
     it("reads the tab list, then the first tab's formatted values, with exact parameters", async () => {

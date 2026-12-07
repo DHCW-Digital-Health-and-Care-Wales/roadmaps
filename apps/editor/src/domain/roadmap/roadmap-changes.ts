@@ -1,7 +1,7 @@
 import { detailsValue } from "./item-details"
 import type { LocalisedText } from "./localised-text"
 import type { Roadmap } from "./roadmap"
-import type { RoadmapItem } from "./roadmap-item"
+import type { RoadmapItem, RoadmapTag } from "./roadmap-item"
 import type { RoadmapPlacement } from "./roadmap-placement"
 
 /** The roadmap's own text a Product Lead may edit, in English only (ADR-012). */
@@ -350,6 +350,12 @@ export type FieldConflict = (
   /** The pending value, trimmed. */
   pending: string
   current: string
+  /**
+   * With an item's `tags`, the tags `current` names, each with its ID, where the data
+   * source gives them, as the API's conflict does (STY-155 S1): "Keep mine" then edits
+   * from them, so the tags it is based on travel with the change, held nowhere else.
+   */
+  currentTags?: readonly RoadmapTag[]
   /**
    * The item's tags, or its details, have gained Welsh versions since it was read, so
    * the pending ones can't be written whatever `current` holds (STY-037 S22, STY-039

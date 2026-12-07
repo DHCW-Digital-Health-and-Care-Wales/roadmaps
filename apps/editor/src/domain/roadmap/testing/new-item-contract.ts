@@ -45,8 +45,8 @@ const lettersRead = createTestRoadmapItem("Letters by email", {
   phase: { en: "Discovery", cy: "" },
   placement: "delivered-this-year",
   tags: [
-    { en: "Patients", cy: "" },
-    { en: "Carers", cy: "" },
+    { id: null, en: "Patients", cy: "" },
+    { id: null, en: "Carers", cy: "" },
   ],
   organisationIds: ["national", "sbuhb"],
   details: {

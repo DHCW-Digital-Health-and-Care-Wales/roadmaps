@@ -51,6 +51,12 @@ export interface RoadmapRepository {
     options?: RepositoryReadOptions,
   ): Promise<RoadmapItem[]>
   /**
+   * A new item's ID, in the form this data source keeps it (STY-155 S1): a spreadsheet's
+   * `Item ID`, or a UUIDv7, the API's item key. Made at once, asking nothing, and not
+   * checked against the roadmap's IDs: `addNewItem` asks again for one in use.
+   */
+  newItemId(): string
+  /**
    * Publishes one roadmap's pending changes, all or nothing (ADR-012): re-reads the
    * roadmap, then writes every changed field, each new item after the roadmap's last
    * (STY-045) and an ID for each item without one, unless a co-lead's change conflicts

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { createItemId } from "@/domain/roadmap/item-id"
 import { removeItem } from "@/domain/roadmap/item-removal"
 import { addNewItem } from "@/domain/roadmap/new-item"
 import { orderedItem } from "@/domain/roadmap/placement-order"
@@ -83,6 +84,7 @@ describe("reviewedOrders (STY-050 S11)", () => {
         ),
         { title: "New", placement: "now" },
         read,
+        createItemId,
       ),
       read,
     )

@@ -15,6 +15,7 @@ import type {
   ItemDialogProps,
 } from "../dialogs/item-dialog"
 import type { OpenedItem } from "../dialogs/item-form"
+import { useRoadmapRepository } from "../roadmap-repository-context"
 import { tagsInUse } from "./item-tags"
 import type { MarkMoved } from "./moved-mark"
 import { editPageItem, newItemCardKey, type PageItem } from "./page-items"
@@ -134,6 +135,7 @@ export function useItemDialog({
   onMoved,
 }: ItemDialogOptions): PageItemDialog {
   const store = usePendingChangesStore()
+  const repository = useRoadmapRepository()
   const [opening, setOpening] = useState<Opening | null>(null)
   const cardOpenerRef = useRef<HTMLButtonElement>(null)
   const cardKey =
@@ -189,10 +191,12 @@ export function useItemDialog({
   /** Keeps a new item with `values` pending; closing, focus goes to its card's Edit. */
   const added = (values: ItemValues, then: AfterAdding) => {
     // A closing dialog's form can still be pressed: a double click adds one item.
-    if (!items || !opening?.open) return
+    if (!items || !repository || !opening?.open) return
     let newItem: NewItem | undefined
     store.update(roadmap.id, (changes) => {
-      const next = addNewItem(changes, values, items)
+      const next = addNewItem(changes, values, items, () =>
+        repository.newItemId(),
+      )
       newItem = next.newItems.at(-1)
       return next
     })

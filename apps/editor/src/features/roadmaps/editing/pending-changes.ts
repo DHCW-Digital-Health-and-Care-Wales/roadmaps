@@ -33,7 +33,7 @@ import {
   tagsOf,
   UNLISTED_FAMILY,
 } from "@/domain/roadmap/roadmap-changes"
-import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
+import type { RoadmapItem, RoadmapTag } from "@/domain/roadmap/roadmap-item"
 import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 
 import type { RoadmapLists } from "../hooks/use-roadmap-lists"
@@ -561,8 +561,9 @@ function chosenCategory(
 /**
  * The item as it will read once its pending English, placement, tags, organisations
  * and details are published: a placed item has no horizon as written (STY-031 S4),
- * changed tags are English alone, as only an item with no Welsh ones has them changed
- * (STY-037 S20), changed details keep the Welsh outline as it was (STY-039 S18,
+ * changed tags keep those the item holds and add the rest in English alone, as only an
+ * item with no Welsh ones has them changed in a spreadsheet (STY-037 S20, STY-155 S1),
+ * changed details keep the Welsh outline as it was (STY-039 S18,
  * STY-151 S1), and chosen organisations have no unknown codes (STY-034 S4).
  */
 export function applyItemChanges(
@@ -585,9 +586,7 @@ function withValues(item: RoadmapItem, values: ItemValues): RoadmapItem {
     ...item,
     ...(placement !== undefined &&
       isRoadmapPlacement(placement) && { placement, writtenHorizon: null }),
-    ...(tags !== undefined && {
-      tags: tagsOf(tags).map((en) => ({ en, cy: "" })),
-    }),
+    ...(tags !== undefined && { tags: pendingTags(item, tags) }),
     ...(organisationIds !== undefined && {
       organisationIds: organisationIdsOf(organisationIds),
       unknownOrganisationCodes: [],
@@ -600,6 +599,16 @@ function withValues(item: RoadmapItem, values: ItemValues): RoadmapItem {
     expectedOutcome: withEnglish(item.expectedOutcome, values.expectedOutcome),
     phase: withEnglish(item.phase, values.phase),
   }
+}
+
+/**
+ * The tags of `value`, a pending `tagsValue`, in its order: each the item holds by that
+ * name as it holds it, its ID and any Welsh kept, and one typed new in English alone,
+ * with no ID until it is published (STY-155 S1).
+ */
+function pendingTags(item: RoadmapItem, value: string): RoadmapTag[] {
+  const held = new Map(item.tags.map((tag) => [tag.en, tag]))
+  return tagsOf(value).map((en) => held.get(en) ?? { id: null, en, cy: "" })
 }
 
 /** An item with nothing in it and no horizon, which a new item's values go over. */

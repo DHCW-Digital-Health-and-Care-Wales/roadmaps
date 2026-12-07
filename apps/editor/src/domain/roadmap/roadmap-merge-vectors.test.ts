@@ -190,7 +190,11 @@ function itemOf(content: VectorContent, id: string): RoadmapItem {
         ? localised(content.expectedOutcome)
         : null,
       phase: content.phase ? localised(content.phase) : null,
-      tags: (content.tagIds ?? []).map((tag) => ({ en: tag, cy: "" })),
+      tags: (content.tagIds ?? []).map((tag) => ({
+        id: null,
+        en: tag,
+        cy: "",
+      })),
       organisationIds: [...(content.organisationIds ?? [])],
       // The API keeps each language's outline apart (STY-151 S1).
       details: {

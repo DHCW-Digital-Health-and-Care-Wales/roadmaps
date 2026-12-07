@@ -129,9 +129,10 @@ function sameContent(
 /**
  * Each field, in the form's order, whose content differs between two reads of an item,
  * as `itemHoldsLoaded` compares content: its English and Welsh, a placement with its
- * horizon as written, organisations as a set with the codes the list doesn't know, and
- * tags and details with their Welsh, details as the lists the card shows, with any Welsh
- * they leave out as written (STY-070 S4, STY-151 S1).
+ * horizon as written, organisations as a set with the codes the list doesn't know, tags
+ * with their Welsh, or as a set of IDs where they have them (STY-155 S1), and details
+ * with their Welsh, as the lists the card shows, with any Welsh they leave out as
+ * written (STY-070 S4, STY-151 S1).
  */
 export function changedFields(
   loaded: RoadmapItem,
@@ -149,7 +150,7 @@ function fieldContent(item: RoadmapItem, field: EditableItemField): unknown {
     case "placement":
       return [item.placement, item.writtenHorizon]
     case "tags":
-      return [item.tags, item.hasWelshTags]
+      return tagIdSet(item) ?? [item.tags, item.hasWelshTags]
     case "organisationIds":
       return [itemValue(item, field), item.unknownOrganisationCodes]
     case "details":
@@ -161,6 +162,17 @@ function fieldContent(item: RoadmapItem, field: EditableItemField): unknown {
     default:
       return item[field]
   }
+}
+
+/**
+ * An item's tags as a set of IDs, when the data source knows each by one, as the API
+ * does (STY-145 D2, STY-155 S1): in no order, and the same set under a rename in the
+ * tenant's list, as the API compares them. `null` for a spreadsheet's, compared in order
+ * by name with whether they have Welsh, and for none, which that compares too.
+ */
+function tagIdSet({ tags }: RoadmapItem): string[] | null {
+  const ids = tags.flatMap(({ id }) => (id === null ? [] : [id]))
+  return ids.length > 0 && ids.length === tags.length ? ids.toSorted() : null
 }
 
 /**

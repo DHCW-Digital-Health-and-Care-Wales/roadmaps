@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type Ref,
 } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -54,6 +55,10 @@ export interface TagsFieldProps {
    * (S8, S15).
    */
   onChange: (tags: readonly string[]) => void
+  /** What is wrong with the tags, as an instruction (STY-155 S2). */
+  error?: string | undefined
+  /** The field's button, which the form focuses when the tags keep it open. */
+  ref?: Ref<HTMLButtonElement> | undefined
 }
 
 /**
@@ -62,7 +67,14 @@ export interface TagsFieldProps {
  * a field for a new tag and the roadmap's other tags as buttons (design B, D11).
  * Shutting keeps what is half done, as confirming the form does.
  */
-export function TagsField({ label, initial, inUse, onChange }: TagsFieldProps) {
+export function TagsField({
+  label,
+  initial,
+  inUse,
+  onChange,
+  error,
+  ref,
+}: TagsFieldProps) {
   const { t } = useTranslation()
   // The tags being edited are the English ones.
   const written = useWritten()
@@ -87,8 +99,10 @@ export function TagsField({ label, initial, inUse, onChange }: TagsFieldProps) {
 
   return (
     <OpeningField
+      ref={ref}
       label={label}
       subject={t("roadmaps.edit.tags.subject")}
+      error={error}
       summary={
         tags.length > 0 ? (
           <TagList

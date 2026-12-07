@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { isAppError } from "@/lib/errors"
 
+import { createItemId } from "./item-id"
 import {
   addNewItem,
   checkNewItem,
@@ -90,11 +91,45 @@ describe("checkNewItem (STY-045 S1)", () => {
       ).toEqual({ placement: "none" })
     },
   )
+
+  it("refuses each field longer than its bound, a tag each (STY-155 S2)", () => {
+    const { problems } = checkNewItem({
+      title: "😀".repeat(301),
+      description: "a".repeat(4001),
+      expectedOutcome: "a".repeat(2001),
+      phase: "a".repeat(101),
+      placement: "next",
+      tags: `Patients, ${"a".repeat(101)}`,
+      organisationIds: "cavuhb",
+      details: `Outpatients\n- ${"a".repeat(7988)}`,
+    })
+
+    expect(problems).toEqual({
+      title: "too-long",
+      description: "too-long",
+      expectedOutcome: "too-long",
+      phase: "too-long",
+      tags: "too-long",
+      details: "too-long",
+    })
+  })
+
+  it("passes each field at its bound, counted once trimmed (STY-155 S2)", () => {
+    expect(
+      checkNewItem({
+        title: ` ${"😀".repeat(300)} `,
+        placement: "next",
+        tags: "a".repeat(100),
+        // 14 code points of "Outpatients\n- ", then the rest of the 8,000.
+        details: `Outpatients\n- ${"a".repeat(7986)}`,
+      }).problems,
+    ).toEqual({})
+  })
 })
 
 describe("addNewItem (STY-045 S1)", () => {
   it("holds the new item with an ID made then, in the Item ID format", () => {
-    const changes = addNewItem(NO_CHANGES, clinic, [])
+    const changes = addNewItem(NO_CHANGES, clinic, [], createItemId)
 
     expect(changes).toEqual({
       ...NO_CHANGES,
@@ -102,6 +137,14 @@ describe("addNewItem (STY-045 S1)", () => {
         { id: expect.stringMatching(ITEM_ID) as string, values: clinicValues },
       ],
     })
+  })
+
+  it("takes its ID from the data source's factory, in that one's format (STY-155 S1)", () => {
+    const uuid = "01890a5d-ac96-774b-bcce-b302099a8057"
+
+    const changes = addNewItem(NO_CHANGES, clinic, [], idsOf(uuid))
+
+    expect(changes.newItems).toEqual([{ id: uuid, values: clinicValues }])
   })
 
   it("gives it an ID no item of the roadmap as read has, nor another new item", () => {
@@ -166,12 +209,13 @@ describe("addNewItem (STY-045 S1)", () => {
 
   it.each<ItemValues>([
     { title: " ", placement: "next" },
+    { title: "a".repeat(301), placement: "next" },
     { title: "Online booking" },
     { title: "Online booking", placement: "Soon" },
   ])("refuses input that was not checked: %o", (input) => {
     let thrown: unknown
     try {
-      addNewItem(NO_CHANGES, input, [])
+      addNewItem(NO_CHANGES, input, [], createItemId)
     } catch (error) {
       thrown = error
     }

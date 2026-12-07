@@ -970,6 +970,13 @@ export const en = {
       dateInFuture: "Enter today's date or an earlier one",
       /** A date field the browser couldn't read as a date, such as one half typed. */
       dateInvalid: "Enter a real date, or clear the field",
+      /**
+       * Text longer than its field may hold, counted as the API counts it (STY-155 S2):
+       * a field's text, an item's details, or a quick add's title.
+       */
+      tooLong: "Use {{max, number}} characters or fewer",
+      /** A tag added or renamed longer than a tag may hold (STY-155 S2). */
+      tagTooLong: "Use {{max, number}} characters or fewer in each tag",
       /** The choices that leave a roadmap in no family or category (STY-028). */
       noFamily: "No family",
       noCategory: "No category",

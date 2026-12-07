@@ -555,7 +555,8 @@ describe("planRoadmapPublish", () => {
   })
 
   describe("tags, decided as the ordered list (STY-037)", () => {
-    const tagged = (...tags: string[]) => tags.map((en) => ({ en, cy: "" }))
+    const tagged = (...tags: string[]) =>
+      tags.map((en) => ({ id: null, en, cy: "" }))
     const item = createTestRoadmapItem("Online booking", {
       id: "bookingx",
       tags: tagged("Patients", "Video consultations"),
@@ -1975,7 +1976,13 @@ describe("a removed item (STY-070)", () => {
         "Theirs",
       ],
       ["its horizon", { placement: "later" }, "placement", "now", "later"],
-      ["its tags", { tags: [{ en: "Carers", cy: "" }] }, "tags", "", "Carers"],
+      [
+        "its tags",
+        { tags: [{ id: null, en: "Carers", cy: "" }] },
+        "tags",
+        "",
+        "Carers",
+      ],
     ])(
       "refuses the publish when they changed %s, loaded beside current",
       (_, changed, field, base, current) => {
@@ -2029,8 +2036,11 @@ describe("a removed item (STY-070)", () => {
       ],
       [
         "its tags' Welsh",
-        { tags: [{ en: "Carers", cy: "" }] },
-        { tags: [{ en: "Carers", cy: "Gofalwyr" }], hasWelshTags: true },
+        { tags: [{ id: null, en: "Carers", cy: "" }] },
+        {
+          tags: [{ id: null, en: "Carers", cy: "Gofalwyr" }],
+          hasWelshTags: true,
+        },
         "tags",
       ],
     ])(

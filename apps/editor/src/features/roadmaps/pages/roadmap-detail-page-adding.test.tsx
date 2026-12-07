@@ -49,7 +49,7 @@ const roadmaps: Roadmap[] = [
 
 const booking = createTestRoadmapItem("Online booking", {
   id: "item-1",
-  tags: [{ en: "Patients", cy: "" }],
+  tags: [{ id: null, en: "Patients", cy: "" }],
 })
 const reminders = createTestRoadmapItem("Text reminders", {
   id: "item-2",

@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react"
+import {
+  type Ref,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
@@ -7,6 +14,8 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
+
+import { FieldError } from "../components/field-error"
 
 export interface OpeningFieldProps {
   label: ReactNode
@@ -21,6 +30,13 @@ export interface OpeningFieldProps {
   none: string
   /** Said of the field under its label, shut or open (STY-038 S5). */
   hint?: string | undefined
+  /**
+   * What is wrong with what the field holds, as an instruction: said under its hint,
+   * shut or open, and describing its button and its controls (STY-155 S2).
+   */
+  error?: string | undefined
+  /** The field's button, which a form focuses when the field keeps it open. */
+  ref?: Ref<HTMLButtonElement> | undefined
   /**
    * The field's controls, drawn only while it is open; `focusOnOpen` is the `ref` of
    * the one that takes focus as it opens, which is whenever that control is first
@@ -50,6 +66,8 @@ export function OpeningField({
   summary,
   none,
   hint,
+  error,
+  ref,
   children,
   onShut,
 }: OpeningFieldProps) {
@@ -57,8 +75,17 @@ export function OpeningField({
   const id = useId()
   const labelId = `${id}-label`
   const hintId = hint ? `${id}-hint` : undefined
+  const errorId = error ? `${id}-error` : undefined
+  const describedBy =
+    [hintId, errorId].filter((each) => each !== undefined).join(" ") ||
+    undefined
   const [open, setOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const setButton = (button: HTMLButtonElement | null) => {
+    buttonRef.current = button
+    if (typeof ref === "function") ref(button)
+    else if (ref) ref.current = button
+  }
   // The control is drawn only while the field is open, so it arrives as the field opens.
   const [control, setControl] = useState<HTMLElement | null>(null)
   useEffect(() => {
@@ -87,11 +114,11 @@ export function OpeningField({
         <CollapsibleTrigger
           render={
             <Button
-              ref={buttonRef}
+              ref={setButton}
               type="button"
               variant="secondary"
               size="sm"
-              aria-describedby={hintId}
+              aria-describedby={describedBy}
             />
           }
         >
@@ -104,6 +131,7 @@ export function OpeningField({
           {hint}
         </p>
       )}
+      {error && errorId && <FieldError id={errorId}>{error}</FieldError>}
       {!open &&
         (summary === null ? (
           <p className="text-muted-foreground">{none}</p>
@@ -114,7 +142,7 @@ export function OpeningField({
         render={
           <fieldset
             aria-labelledby={labelId}
-            aria-describedby={hintId}
+            aria-describedby={describedBy}
             className="flex min-w-0 flex-col gap-2.5"
           />
         }

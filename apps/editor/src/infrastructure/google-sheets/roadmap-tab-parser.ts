@@ -8,7 +8,7 @@
  */
 
 import type { LocalisedText } from "@/domain/roadmap/localised-text"
-import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
+import type { RoadmapItem, RoadmapTag } from "@/domain/roadmap/roadmap-item"
 import {
   ROADMAP_PLACEMENTS,
   type RoadmapPlacement,
@@ -319,8 +319,11 @@ function readText(row: ItemRow, column: TextColumn): LocalisedText | null {
   return text.en === "" ? null : text
 }
 
-/** Comma or line separated; blank and repeated English tags are dropped after pairing. */
-function readTags(row: ItemRow): LocalisedText[] {
+/**
+ * Comma or line separated; blank and repeated English tags are dropped after pairing.
+ * A spreadsheet names a tag by its text alone, so none has an ID (STY-155 S1).
+ */
+function readTags(row: ItemRow): RoadmapTag[] {
   const { en, cy } = readCells(row, "Labels")
   const seen = new Set<string>()
   return pairByPosition(
@@ -329,10 +332,10 @@ function readTags(row: ItemRow): LocalisedText[] {
     cy,
     splitEntries(en, LIST_SEPARATOR),
     splitEntries(cy, LIST_SEPARATOR).map(orBlank),
-  ).filter((tag) => {
-    if (tag.en === "" || seen.has(tag.en)) return false
+  ).flatMap((tag) => {
+    if (tag.en === "" || seen.has(tag.en)) return []
     seen.add(tag.en)
-    return true
+    return [{ id: null, ...tag }]
   })
 }
 

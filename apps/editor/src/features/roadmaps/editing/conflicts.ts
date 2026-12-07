@@ -335,10 +335,12 @@ function withConflictField(
 
 /**
  * "Keep mine": the pending change stays, now edited from the co-lead's text, so the
- * next publish writes it, and still stops for any later change by a co-lead (D3). An
- * order stays pending from the order found: the next publish writes the Product Lead's
- * order of the items they know, a co-lead's last (STY-050 S12). A removal stays, from
- * the item found: "Remove anyway" (STY-070 S4).
+ * next publish writes it, and still stops for any later change by a co-lead (D3). Tags
+ * the conflict gives with their IDs become the item's as loaded too, so the next
+ * publish names the tags it is based on (STY-155 S1). An order stays pending from the
+ * order found: the next publish writes the Product Lead's order of the items they
+ * know, a co-lead's last (STY-050 S12). A removal stays, from the item found: "Remove
+ * anyway" (STY-070 S4).
  */
 export function keepMine(
   changes: RoadmapChanges,
@@ -354,10 +356,26 @@ export function keepMine(
       ),
     }
   }
-  return withConflictField(changes, conflict, (change) => ({
+  const kept = withConflictField(changes, conflict, (change) => ({
     ...change,
     base: conflict.current,
   }))
+  const { currentTags } = conflict
+  if (
+    conflict.subject !== "item" ||
+    conflict.field !== "tags" ||
+    !currentTags
+  ) {
+    return kept
+  }
+  return {
+    ...kept,
+    items: kept.items.map((entry) =>
+      sameTarget(entry, conflict.item)
+        ? { ...entry, item: { ...entry.item, tags: [...currentTags] } }
+        : entry,
+    ),
+  }
 }
 
 /**

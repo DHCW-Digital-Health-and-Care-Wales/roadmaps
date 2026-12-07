@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next"
 
+import { ROADMAP_MAX_LENGTH } from "@/domain/roadmap/field-length"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import {
   ROADMAP_TEXT_FIELDS,
@@ -33,7 +34,8 @@ export interface EditRoadmapFormProps {
  * and no short name, which can't be changed. Its title, status, product lead, vision
  * and service description are typed (STY-025 S5), its family and category chosen from
  * the lists (STY-028), and the date it was last updated picked, none after today
- * (STY-036). Done writes nothing: the caller keeps the values pending.
+ * (STY-036); typed text is held to the bounds the API's database sets (STY-155 S2).
+ * Done writes nothing: the caller keeps the values pending.
  */
 export function EditRoadmapForm({
   labelledBy,
@@ -48,6 +50,7 @@ export function EditRoadmapForm({
     {
       multiline: multilineRoadmapFields,
       required: { title: "productNameRequired" },
+      maxLength: ROADMAP_MAX_LENGTH,
     },
   )
   const chosen = useRoadmapChoices(true).fields(roadmap)

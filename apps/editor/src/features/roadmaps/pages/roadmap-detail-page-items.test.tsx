@@ -63,8 +63,8 @@ const everyColumn = welshTitled(
       cy: "Beth sy’n newid i ddefnyddwyr.",
     },
     tags: [
-      { en: "Service X", cy: "Gwasanaeth X" },
-      { en: "Service Y", cy: "Gwasanaeth Y" },
+      { id: null, en: "Service X", cy: "Gwasanaeth X" },
+      { id: null, en: "Service Y", cy: "Gwasanaeth Y" },
     ],
     organisationIds: ["cavuhb", "sbuhb"],
     // The Welsh an outline of its own, a line shorter than the English (STY-151 S1).
@@ -783,6 +783,7 @@ describe("RoadmapDetailPage items", () => {
         listRoadmaps,
         listRoadmapItems,
         publishRoadmapChanges: vi.fn(),
+        newItemId: vi.fn(),
         listFamilies: vi.fn(),
         listCategories: vi.fn(),
         listOrganisations: vi.fn().mockResolvedValue([]),

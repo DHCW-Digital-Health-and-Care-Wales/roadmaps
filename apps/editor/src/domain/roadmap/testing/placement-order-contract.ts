@@ -36,7 +36,7 @@ const d: RoadmapItem = {
   ...item("D"),
   title: { en: "D", cy: "Ch" },
   phase: { en: "Beta", cy: "Beta" },
-  tags: [{ en: "Patients", cy: "Cleifion" }],
+  tags: [{ id: null, en: "Patients", cy: "Cleifion" }],
   hasWelshTags: true,
   organisationIds: ["national"],
 }

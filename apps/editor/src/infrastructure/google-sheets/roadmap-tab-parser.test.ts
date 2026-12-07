@@ -102,8 +102,8 @@ describe("parseRoadmapTab", () => {
         },
         phase: { en: "Beta", cy: "Beta" },
         tags: [
-          { en: "Service X", cy: "Gwasanaeth X" },
-          { en: "Service Y", cy: "Gwasanaeth Y" },
+          { id: null, en: "Service X", cy: "Gwasanaeth X" },
+          { id: null, en: "Service Y", cy: "Gwasanaeth Y" },
         ],
         hasWelshTags: true,
         organisationIds: ["cavuhb", "sbuhb"],
@@ -186,7 +186,7 @@ describe("parseRoadmapTab", () => {
           placement: "next",
           expectedOutcome: { en: "An outcome", cy: "" },
           phase: { en: "Discovery", cy: "Darganfod" },
-          tags: [{ en: "A tag", cy: "Tag Cymraeg" }],
+          tags: [{ id: null, en: "A tag", cy: "Tag Cymraeg" }],
           hasWelshTags: true,
         }),
       ])
@@ -408,8 +408,8 @@ describe("parseRoadmapTab", () => {
         "Labels (cy)": "-, Gwasanaeth Y",
       })
       expect(tab.items[0]?.tags).toEqual([
-        { en: "Service X", cy: "" },
-        { en: "Service Y", cy: "" },
+        { id: null, en: "Service X", cy: "" },
+        { id: null, en: "Service Y", cy: "" },
       ])
       expect(tab.problems).toEqual([
         problem("welsh-count-mismatch", {
@@ -485,6 +485,7 @@ describe("parseRoadmapTab", () => {
       expect(tab.items[0]?.hasWelshDetails).toBe(false)
     })
 
+    // A spreadsheet names a tag by its text alone: no tag has an ID (STY-155 S1).
     it("pairs tags by position, a `-` or blank Welsh tag showing the English", () => {
       const tab = parseRows({
         Title: "An item",
@@ -493,9 +494,9 @@ describe("parseRoadmapTab", () => {
         "Labels (cy)": "Y\n, -",
       })
       expect(tab.items[0]?.tags).toEqual([
-        { en: "A", cy: "Y" },
-        { en: "B", cy: "" },
-        { en: "C", cy: "" },
+        { id: null, en: "A", cy: "Y" },
+        { id: null, en: "B", cy: "" },
+        { id: null, en: "C", cy: "" },
       ])
       expect(tab.problems).toEqual([])
     })
@@ -678,8 +679,8 @@ describe("parseRoadmapTab", () => {
         "Details (cy)": "Cyntaf\n\n- Trydydd",
       })
       expect(tab.items[0]?.tags).toEqual([
-        { en: "A", cy: "Y" },
-        { en: "B", cy: "Z" },
+        { id: null, en: "A", cy: "Y" },
+        { id: null, en: "B", cy: "Z" },
       ])
       expect(tab.items[0]?.details).toEqual({
         en: [

@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next"
 
 import { InsetText } from "@/components/layout/inset-text"
+import { ITEM_MAX_LENGTH, TAG_MAX_LENGTH } from "@/domain/roadmap/field-length"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import {
   ITEM_TEXT_FIELDS,
@@ -70,7 +71,8 @@ export interface ItemFormProps {
 /**
  * The item dialog's form (STY-044, STY-046): an item's title, description, expected
  * outcome, phase and placement (STY-025 S1–S4; STY-031 S3), its tags (STY-037),
- * organisations (STY-034) and details (STY-039), the last three shut until asked for.
+ * organisations (STY-034) and details (STY-039), the last three shut until asked for,
+ * its text, tags and details held to the bounds the API's database sets (STY-155 S2).
  * Done keeps the values changed. Adding is the same form over an item with nothing in
  * it: a horizon or section is required, a note says when the item is published, and its
  * buttons are "Add item" and "Add and start another". Either way it writes nothing: the
@@ -93,7 +95,11 @@ export function ItemForm({
     ITEM_TEXT_FIELDS,
     (field) => itemValue(item, field),
     (field) => t(`roadmaps.edit.itemFields.${field}`),
-    { multiline: multilineItemFields, required: { title: "titleRequired" } },
+    {
+      multiline: multilineItemFields,
+      required: { title: "titleRequired" },
+      maxLength: ITEM_MAX_LENGTH,
+    },
   )
   // The form keeps the placement it opened on, so its options follow that one: a
   // co-lead's placing the item since can't take the none option from the form's value.
@@ -148,6 +154,7 @@ export function ItemForm({
         label: t("roadmaps.edit.itemFields.tags"),
         multiline: false,
         tags: { inUse: tagsInUse },
+        maxLength: TAG_MAX_LENGTH,
       }
 
   // Short names and codes stay English; the order is the card's (ADR-014).
@@ -208,6 +215,8 @@ export function ItemForm({
         name: "details",
         label: t("roadmaps.edit.itemFields.details"),
         multiline: false,
+        // As the one value the form keeps them as: a hyphen per level, a line each.
+        maxLength: ITEM_MAX_LENGTH.details,
         // As the form opened on them, as its value is; in English, as the field's
         // own are: Welsh details are never changed here.
         details: { asListed: opened.shown.details.en },
@@ -246,6 +255,7 @@ export function ItemForm({
         )
       }
       takesFocus={adding?.takesFocus}
+      adds={adding !== undefined}
     />
   )
 }

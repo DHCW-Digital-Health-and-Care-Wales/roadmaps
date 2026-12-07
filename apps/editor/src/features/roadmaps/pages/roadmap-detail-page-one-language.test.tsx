@@ -36,7 +36,7 @@ const detailed = (text: string) => ({ en: [{ text, level: 0 }], cy: [] })
 const booking: RoadmapItem = {
   ...createTestRoadmapItem("Online booking", {
     id: "item-1",
-    tags: [{ en: "Patients", cy: "" }],
+    tags: [{ id: null, en: "Patients", cy: "" }],
     organisationIds: ["national"],
     details: detailed("Book by phone"),
   }),
@@ -45,7 +45,7 @@ const booking: RoadmapItem = {
 
 const other = createTestRoadmapItem("Reminders", {
   id: "item-2",
-  tags: [{ en: "Clinics", cy: "" }],
+  tags: [{ id: null, en: "Clinics", cy: "" }],
 })
 
 function main() {

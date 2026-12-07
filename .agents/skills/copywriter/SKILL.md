@@ -147,9 +147,9 @@ from the shape rather than from a blank line.
 No script enforces length, so these are yours to hold: a **page notice** is
 one sentence, about 80 characters; an **alert or empty-state title** is a short
 phrase (about 40) and its **description** at most two sentences; a **button** is
-a verb or a verb and its object. A **field hint** is one short sentence. No
-character limit is enforced on roadmap items yet; when one is, show it, not
-only enforce it. Sentence case everywhere, including titles and
+a verb or a verb and its object. A **field hint** is one short sentence. The
+editing forms enforce a character limit on roadmap and item text: show it,
+not only enforce it. Sentence case everywhere, including titles and
 buttons, with the product name as the only capitalised proper noun. British
 English spelling.
 

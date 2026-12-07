@@ -11,7 +11,8 @@
 
 import { AppError } from "@/lib/errors"
 
-import { createItemId, createUnusedId } from "./item-id"
+import { itemValueTooLong } from "./field-length"
+import { createUnusedId } from "./item-id"
 import {
   EDITABLE_ITEM_FIELDS,
   type EditableItemField,
@@ -22,9 +23,14 @@ import {
 import type { RoadmapItem } from "./roadmap-item"
 import { isRoadmapPlacement } from "./roadmap-placement"
 
-/** Why a new item can't be added: it needs a title and a placement (ADR-014). */
-export interface NewItemProblems {
-  title?: "blank"
+/**
+ * Why a new item can't be added: it needs a title and a placement (ADR-014), and no
+ * field longer than it may hold (`itemValueTooLong`, STY-155 S2).
+ */
+export type NewItemProblems = Partial<
+  Record<Exclude<EditableItemField, "title" | "placement">, "too-long">
+> & {
+  title?: "blank" | "too-long"
   /** None chosen, or none of the six. */
   placement?: "none"
 }
@@ -45,15 +51,15 @@ export function checkNewItem(input: ItemValues): {
     organisationIds: value("organisationIds"),
     details: value("details"),
   }
-  return {
-    values,
-    problems: {
-      ...(values.title === "" && { title: "blank" as const }),
-      ...(!isRoadmapPlacement(values.placement) && {
-        placement: "none" as const,
-      }),
-    },
+  const problems: NewItemProblems = {}
+  for (const field of EDITABLE_ITEM_FIELDS) {
+    if (field !== "placement" && itemValueTooLong(field, values[field])) {
+      problems[field] = "too-long"
+    }
   }
+  if (values.title === "") problems.title = "blank"
+  if (!isRoadmapPlacement(values.placement)) problems.placement = "none"
+  return { values, problems }
 }
 
 /**
@@ -84,15 +90,15 @@ export function hasOnlyTitle({ values }: NewItem): boolean {
 
 /**
  * `changes` with a new item added after those already pending, from input `checkNewItem`
- * passed. Its ID is made now, in the `Item ID` format: one that none of `items`, the
- * roadmap's items as read, has, nor any other new item. Throws for input `checkNewItem`
- * refuses.
+ * passed. Its ID is made now by `createId`, in the data source's own format
+ * (`RoadmapRepository.newItemId`, STY-155 S1): one that none of `items`, the roadmap's
+ * items as read, has, nor any other new item. Throws for input `checkNewItem` refuses.
  */
 export function addNewItem(
   changes: RoadmapChanges,
   input: ItemValues,
   items: readonly RoadmapItem[],
-  createId: () => string = createItemId,
+  createId: () => string,
 ): RoadmapChanges {
   const values = checkedValues(input)
   const taken = new Set([

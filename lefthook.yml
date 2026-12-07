@@ -21,7 +21,8 @@ pre-commit:
 
     - name: eslint (editor)
       root: apps/editor/
-      glob: "*.{ts,tsx}"
+      # Every extension the editor's layer rules read (eslint.config.ts's sources()).
+      glob: "*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
       run: node_modules/.bin/eslint --max-warnings=0 --no-warn-ignored {staged_files}
 
     - name: eslint (public site)
@@ -45,7 +46,7 @@ pre-commit:
     # The Python outside apps/api, by the root's ruff.toml and apps/api's locked ruff.
     - name: ruff (scripts and infra)
       glob:
-        - "scripts/container/**/*.py"
+        - "scripts/container/*.py"
         - "infra/**/*.py"
       # --force-exclude, so a staged file ruff.toml excludes stays excluded when named.
       run: uv run --locked --project apps/api ruff format --force-exclude {staged_files} && uv run --locked --project apps/api ruff check --force-exclude --fix {staged_files}

@@ -9,17 +9,19 @@ its router is included with among them.
 - A response is declared by the return annotation alone: no `response_model=` apart from
   it, and every model it reaches, nested ones included, inherits `ApiResponseModel`. A
   `Response` subclass, `None` and a plain type such as the probes' `dict[str, str]` reach
-  no model.
+  no model; nothing outside a model may be `Any` or `object`.
 - Every model a request reaches (its body, query, header, cookie and path parameters, its
   dependencies' included, and every model nested in those) inherits `ApiRequestModel`.
-- Every collection in a reachable `ApiRequestModel`, nested type arguments included, is a
-  concrete builtin bounded by `max_length`, with `FailFast()` on a `dict`, `set`,
-  `frozenset` and variadic `tuple`, and a `dict`'s `str` key bounded by `max_length`.
+- Every collection in a reachable `ApiRequestModel`, and in a parameter outside one,
+  nested type arguments included, is a concrete builtin bounded by `max_length`, with
+  `FailFast()` on a `dict`, `set`, `frozenset` and variadic `tuple`, and a `dict`'s `str`
+  key bounded by `max_length`. A bound on a union holds only a nullable type, since
+  Pydantic checks it on any other union once every entry is validated.
 
 A redundant `response_model=` naming the return annotation itself is the one breach a
 running app cannot tell apart, and declares nothing other than the annotation does. A
-field typed `Any` or `object`, or by a generic this module cannot read, is refused, since
-no bound can be read from it.
+field typed `Any`, `object` or a bare `Json`, or by a generic this module cannot read, is
+refused, since no bound can be read from it.
 """
 
 import dataclasses
@@ -40,10 +42,11 @@ from typing import (
 
 import annotated_types
 from fastapi import FastAPI, Response
+from fastapi._compat import ModelField
 from fastapi.dependencies.models import Dependant
 from fastapi.dependencies.utils import get_typed_return_annotation
 from fastapi.routing import APIRoute, RouteContext, iter_route_contexts
-from pydantic import BaseModel, FailFast
+from pydantic import BaseModel, FailFast, Json
 from pydantic.fields import FieldInfo
 
 from roadmaps_api.wire import ApiRequestModel, ApiResponseModel
@@ -90,15 +93,42 @@ def _response_violations(endpoint: Callable[..., object], response_model: object
     if response_model != declared:
         return [f"it sets response_model={response_model!r} apart from its return annotation"]
     return [
-        f"its response reaches {model.__qualname__}, not an ApiResponseModel"
-        for model in reachable_models(annotation)
-        if not issubclass(model, ApiResponseModel)
+        *(
+            f"its response reaches {model.__qualname__}, not an ApiResponseModel"
+            for model in reachable_models(annotation)
+            if not issubclass(model, ApiResponseModel)
+        ),
+        *_response_value_violations(annotation, "its response"),
+    ]
+
+
+def _response_value_violations(annotation: object, where: str) -> list[str]:
+    """Each part of a response outside its models that may hold any value, as `Any` may."""
+    node, _ = _unwrap(annotation, ())
+    if node in _UNBOUNDED:
+        return [f"{where} takes any value, which no bound holds"]
+    if _is_model(node) or get_origin(node) is Literal:
+        return []
+    entry = where if get_origin(node) in {Union, UnionType} else f"{where} entry"
+    return [
+        violation
+        for argument in get_args(node)
+        if argument is not Ellipsis
+        for violation in _response_value_violations(argument, entry)
     ]
 
 
 def request_violations(dependant: Dependant) -> list[str]:
-    """What the models a request reaches through `dependant` break of the contract."""
+    """What a request's parameters, and the models they reach, break of the contract.
+
+    A parameter outside a model, as `ids: Annotated[list[UUID], Query()]`, is held to the
+    bounds a model's field is.
+    """
     found: list[str] = []
+    for parameter in _request_parameters(dependant):
+        where = f"parameter {parameter.name}"
+        info = parameter.field_info
+        found.extend(_bound_violations(info.annotation, tuple(info.metadata), where))
     for model in _request_models(dependant):
         if issubclass(model, ApiRequestModel):
             found.extend(collection_violations(model))
@@ -111,11 +141,11 @@ def _request_models(dependant: Dependant) -> list[type]:
     """Each model reached by `dependant`'s parameters and its dependencies', once."""
     models: dict[type, None] = {}
     for parameter in _request_parameters(dependant):
-        models.update(dict.fromkeys(reachable_models(parameter)))
+        models.update(dict.fromkeys(reachable_models(parameter.field_info.annotation)))
     return list(models)
 
 
-def _request_parameters(dependant: Dependant) -> Iterator[object]:
+def _request_parameters(dependant: Dependant) -> Iterator[ModelField]:
     parameters = (
         *dependant.path_params,
         *dependant.query_params,
@@ -123,8 +153,7 @@ def _request_parameters(dependant: Dependant) -> Iterator[object]:
         *dependant.cookie_params,
         *dependant.body_params,
     )
-    for parameter in parameters:
-        yield parameter.field_info.annotation
+    yield from parameters
     for dependency in dependant.dependencies:
         yield from _request_parameters(dependency)
 
@@ -169,8 +198,12 @@ def _bound_violations(annotation: object, metadata: tuple[object, ...], where: s
     origin = get_origin(node) or node
     arguments = get_args(node)
     if origin in {Union, UnionType}:
-        # A bound on a union, as `Annotated[list[int] | None, Field(...)]`, holds its members.
-        return [v for member in arguments for v in _bound_violations(member, metadata, where)]
+        # A bound on a nullable type, as `Annotated[list[int] | None, Field(...)]`, holds that
+        # type. On any other union Pydantic checks it only once every entry is validated, so
+        # each member needs a bound of its own.
+        members = [member for member in arguments if member is not type(None)]
+        held = metadata if len(members) == 1 else ()
+        return [v for member in members for v in _bound_violations(member, held, where)]
     if isinstance(origin, type) and origin in _CONCRETE_COLLECTIONS:
         return _concrete_collection_violations(origin, arguments, metadata, where)
     violation = _leaf_violation(node, origin, arguments)
@@ -181,6 +214,8 @@ def _leaf_violation(node: object, origin: object, arguments: tuple[object, ...])
     """What is wrong with a type that is neither a union nor a concrete collection."""
     if node in _UNBOUNDED:
         return "takes any value, which no bound holds"
+    if node is Json:
+        return "takes any JSON, which no bound holds"
     if origin is Literal or _is_model(node):
         return None
     if (

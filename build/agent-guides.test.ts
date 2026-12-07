@@ -201,7 +201,9 @@ function invocationPolicyMismatches(
 const repositoryFiles = listRepositoryFiles()
 const inCheckout = checkoutMembership(repositoryFiles)
 const guides = selectGuides(repositoryFiles)
-const pathCheckedGuides = [...guides, RECORDS_GUIDE]
+const pathCheckedGuides = [...guides, RECORDS_GUIDE].filter((path) =>
+  path.endsWith(".md"),
+)
 
 describe("agent guides", () => {
   it(`keeps the root AGENTS.md within ${String(ROOT_GUIDE_WORD_BUDGET)} words`, () => {

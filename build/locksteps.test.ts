@@ -136,3 +136,22 @@ describe("ci.yml's Playwright image", () => {
     }
   })
 })
+
+describe("the worktree script's teardown of a slot's containers", () => {
+  it("removes each container apps/api/scripts/api.sh runs outside Compose", () => {
+    const run = [
+      ...read("apps/api/scripts/api.sh").matchAll(
+        /"\$DB_PROJECT-([a-z0-9-]+)"/g,
+      ),
+    ].map((match) => match[1])
+    const removed = [
+      ...read("scripts/worktree/worktree.sh").matchAll(/"\$1-([a-z0-9-]+)"/g),
+    ].map((match) => match[1])
+
+    expect(
+      removed.toSorted(),
+      "worktree.sh's remove_database must remove what api.sh names",
+    ).toEqual(run.toSorted())
+    expect(run.length).toBeGreaterThan(0)
+  })
+})

@@ -149,17 +149,25 @@ slot_ports_free() {
   return 0
 }
 
-# Sets SLOT to this worktree's slot, claiming the first free one if it has none.
-claim_slot() {
-  reap_stale_slots
-  local file slot
+# Prints the slot the registry holds for this worktree, if any. Read without the lock:
+# only this worktree claims or releases it while its path exists.
+own_slot() {
+  local file
   for file in "$REGISTRY"/[0-9]*; do
     [ -e "$file" ] || continue
     if [ "$(sed -n 1p "$file")" = "$ROOT" ]; then
-      SLOT="$(basename "$file")"
+      basename "$file"
       return
     fi
   done
+}
+
+# Sets SLOT to this worktree's slot, claiming the first free one if it has none.
+claim_slot() {
+  reap_stale_slots
+  local slot
+  SLOT="$(own_slot)"
+  [ -n "$SLOT" ] && return
   for slot in $(seq 1 "$MAX_SLOT"); do
     [ -e "$REGISTRY/$slot" ] && continue
     slot_ports_free "$slot" || continue
@@ -213,8 +221,8 @@ require_env() {
   for var in "${PORT_VARS[@]}"; do
     [ -n "${!var:-}" ] || { echo "worktree: .env.worktree has no $var — rerun pnpm worktree:setup" >&2; exit 1; }
   done
-  # The slot and its Compose project name what teardown and apps/api/scripts/api.sh
-  # remove, so neither may name another slot's.
+  # A slot out of range, or a Compose project not the slot's, is a file edited or
+  # written by something else; apps/api/scripts/api.sh starts and stops that project.
   if ! [[ "${WORKTREE_SLOT:-}" =~ ^[1-9][0-9]*$ ]] || [ "$WORKTREE_SLOT" -gt "$MAX_SLOT" ]; then
     echo "worktree: .env.worktree has no valid WORKTREE_SLOT — rerun pnpm worktree:setup" >&2
     exit 1
@@ -261,20 +269,18 @@ setup() {
   info
 }
 
+# Removes what the registry's slot for this worktree owns, never what .env.worktree
+# names: a copied or stale file names another worktree's database and ports.
 teardown() {
-  if [ -f "$ENV_FILE" ]; then
-    # shellcheck disable=SC1090
-    . "$ENV_FILE"
+  local slot removed=true offset
+  slot="$(own_slot)"
+  if [ -n "$slot" ]; then
     # The database first, so stopping DB_PORT's listener below finds none; if Docker
     # cannot remove it, DB_PORT is Docker's own listener, left alone.
-    local removed=true var
-    if [ -n "${WORKTREE_SLOT:-}" ]; then
-      remove_database "${API_DB_PROJECT:-$(db_project "$WORKTREE_SLOT")}" || removed=false
-    fi
-    for var in "${PORT_VARS[@]}"; do
-      [ "$removed" = false ] && [ "$var" = DB_PORT ] && continue
-      # A file written before a port was added lacks its line.
-      if [ -n "${!var:-}" ]; then stop_port "${!var}"; fi
+    remove_database "$(db_project "$slot")" || removed=false
+    for offset in "${!PORT_VARS[@]}"; do
+      [ "$removed" = false ] && [ "${PORT_VARS[$offset]}" = DB_PORT ] && continue
+      stop_port $((PORT_BASE + slot * 10 + offset))
     done
     # The slot stays claimed until its database is gone.
     [ "$removed" = true ] || exit 1

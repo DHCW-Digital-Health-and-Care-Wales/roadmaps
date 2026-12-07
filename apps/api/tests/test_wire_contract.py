@@ -12,7 +12,7 @@ from uuid import UUID
 import pytest
 from fastapi import Depends, FastAPI, Query
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, FailFast, Field, StringConstraints, create_model
+from pydantic import BaseModel, FailFast, Field, Json, StringConstraints, create_model
 
 from roadmaps_api.app import create_app
 from roadmaps_api.wire import ApiRequestModel, ApiResponseModel
@@ -88,6 +88,11 @@ UNBOUNDED: dict[str, tuple[object, list[str]]] = {
         Annotated[dict[str, int], Bound, FailFast()],
         ["Probe.value has a str key without max_length"],
     ),
+    "a list bounded only on a union with another type": (
+        Annotated[list[int] | str, Bound],
+        ["Probe.value is a list without max_length"],
+    ),
+    "any JSON": (Json, ["Probe.value takes any JSON, which no bound holds"]),
     "a dict whose str key, in a union, has no max_length": (
         Annotated[dict[str | UUID, int], Bound, FailFast()],
         ["Probe.value has a str key without max_length"],
@@ -246,6 +251,18 @@ def _unbounded_body(app: FastAPI) -> None:
         return Found(name=str(len(body.ids)))
 
 
+def _unbounded_query_list(app: FastAPI) -> None:
+    @app.get("/probe")
+    def probe(ids: Annotated[list[str], Query()]) -> Found:
+        return Found(name=str(len(ids)))
+
+
+def _any_response(app: FastAPI) -> None:
+    @app.get("/probe")
+    def probe() -> dict[str, Any]:
+        return {}
+
+
 # Each route breaking the contract, and what the check finds wrong with it.
 BROKEN: dict[str, tuple[Callable[[FastAPI], None], list[str]]] = {
     "an asynchronous handler": (
@@ -292,6 +309,14 @@ BROKEN: dict[str, tuple[Callable[[FastAPI], None], list[str]]] = {
     "a plain body model in a dependency": (
         _plain_dependency_body,
         ["POST /probe: its request reaches Plain, not an ApiRequestModel"],
+    ),
+    "an unbounded list as a query parameter": (
+        _unbounded_query_list,
+        ["GET /probe: parameter ids is a list without max_length"],
+    ),
+    "a response of any value": (
+        _any_response,
+        ["GET /probe: its response entry takes any value, which no bound holds"],
     ),
     "an unbounded collection in a body model": (
         _unbounded_body,

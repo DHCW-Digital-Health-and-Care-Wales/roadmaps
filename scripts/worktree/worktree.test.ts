@@ -326,6 +326,27 @@ describe("worktree.sh teardown", () => {
     expect(stopped).not.toContain(String(base + 5))
   })
 
+  it("removes only its own slot's database and ports when its .env.worktree names another's", async () => {
+    const root = worktree("copied")
+    const slot = await setup(root)
+    const other = worktree("other")
+    const otherSlot = await setup(other)
+    copyFileSync(join(other, ".env.worktree"), join(root, ".env.worktree"))
+
+    await script(root, "teardown")
+
+    expect(called("docker")).toEqual(databaseRemoved(slot))
+    const otherBase = 21000 + otherSlot * 10
+    const stopped = called("lsof").map((call) =>
+      Number(/tcp:(\d+)/.exec(call)?.[1]),
+    )
+    expect(stopped).toContain(21000 + slot * 10)
+    expect(
+      stopped.filter((port) => port >= otherBase && port < otherBase + 10),
+    ).toEqual([])
+    expect(readdirSync(registry)).toContain(String(otherSlot))
+  })
+
   it("removes the slot's database container and its volume, and releases the slot", async () => {
     const root = worktree("done")
     const slot = await setup(root)

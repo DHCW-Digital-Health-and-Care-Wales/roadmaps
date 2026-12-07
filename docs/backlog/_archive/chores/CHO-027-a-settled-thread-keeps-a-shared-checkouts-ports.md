@@ -108,7 +108,7 @@ or 4173; a main checkout and CI keep the canonical ports
   download without git) keeps the defaults, as a main checkout does.
 - `apps/editor/vite.config.ts` now resolves its ports only to serve (the dev server and
   `vite preview`), as the public site's already did, so in such a worktree only Vite's
-  servers and Playwright stop; `vitest` and `vite build` need no ports.
+  servers and Playwright stop (and a tool that loads a Playwright config, such as knip); `vitest` and `vite build` need no ports.
 
 ### Contract for dependents
 

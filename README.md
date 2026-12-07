@@ -59,7 +59,9 @@ pnpm install --frozen-lockfile
 
 The install also installs the Git hooks (`lefthook.yml`): a commit formats its staged
 files with Prettier and runs the touched package's ESLint on them (ruff format and fix,
-for the API's Python), and a push runs `pnpm typecheck`, ty included. `LEFTHOOK=0 git …` skips them for one command; CI runs the same
+for the Python; the API's import, transaction and permission checks; ShellCheck, which
+downloads its pinned build on first use; and the public-identifier test for `infra/`),
+and a push runs `pnpm typecheck`, ty included. `LEFTHOOK=0 git …` skips them for one command; CI runs the same
 checks in full.
 
 Each app's README says how to run it: [the editor's](apps/editor/README.md#getting-started),

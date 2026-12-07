@@ -44,6 +44,35 @@ hosted identity provider configuration.
 - **Methodology**: STRIDE (Spoofing, Tampering, Repudiation, Information Disclosure, Denial
   of Service, Elevation of Privilege) applied flow by flow across all trust boundaries.
 
+## Contents
+
+- [Public-safe document rules and disposition legend](#public-safe-document-rules-and-disposition-legend)
+- [1. Domain vocabulary, assets and actors](#1-domain-vocabulary-assets-and-actors)
+  - [Key domain terms](#key-domain-terms)
+  - [Protected assets](#protected-assets)
+  - [Threat actors](#threat-actors)
+- [2. Architecture, trust boundaries and privilege roles](#2-architecture-trust-boundaries-and-privilege-roles)
+  - [System architecture and trust boundaries](#system-architecture-and-trust-boundaries)
+  - [Trust boundary summary](#trust-boundary-summary)
+  - [PostgreSQL roles and definer-function privilege boundaries](#postgresql-roles-and-definer-function-privilege-boundaries)
+- [3. Identity data flows](#3-identity-data-flows)
+  - [Flow A: OIDC sign-in, callback and session lifecycle](#flow-a-oidc-sign-in-callback-and-session-lifecycle)
+  - [Flow B: Invitation creation, fragment preview and atomic redemption](#flow-b-invitation-creation-fragment-preview-and-atomic-redemption)
+  - [Flow C: Phase 2 guarded identity linking and platform operator CLI flows](#flow-c-phase-2-guarded-identity-linking-and-platform-operator-cli-flows)
+- [4. STRIDE threat and control analysis by flow](#4-stride-threat-and-control-analysis-by-flow)
+  - [Flow 1: OIDC sign-in start and provider redirect (`POST /api/v1/auth/sign-in`)](#flow-1-oidc-sign-in-start-and-provider-redirect-post-apiv1authsign-in)
+  - [Flow 2: OIDC callback, ID token validation and identity lookup (`GET /api/v1/auth/callback/{provider}`)](#flow-2-oidc-callback-id-token-validation-and-identity-lookup-get-apiv1authcallbackprovider)
+  - [Flow 3: Server-side session lifecycle, `/me`, expiry, extension and sign-out](#flow-3-server-side-session-lifecycle-me-expiry-extension-and-sign-out)
+  - [Flow 4: Invitation creation, listing, revocation, preview and atomic redemption](#flow-4-invitation-creation-listing-revocation-preview-and-atomic-redemption)
+  - [Flow 5: Tenant-scoped requests, route authorisation and cross-tenant isolation](#flow-5-tenant-scoped-requests-route-authorisation-and-cross-tenant-isolation)
+  - [Flow 6: Guarded identity linking and Google-to-Entra transition (Phase 2)](#flow-6-guarded-identity-linking-and-google-to-entra-transition-phase-2)
+  - [Flow 7: Platform operator CLI flows and database privilege boundaries](#flow-7-platform-operator-cli-flows-and-database-privilege-boundaries)
+- [5. Accepted residual-risk register](#5-accepted-residual-risk-register)
+- [6. Pending Entra spike items and open grilling points](#6-pending-entra-spike-items-and-open-grilling-points)
+  - [Entra ID spike items (`Pending Entra spike` — gates Phase 2)](#entra-id-spike-items-pending-entra-spike--gates-phase-2)
+  - [Open implementation design questions in unstarted stories](#open-implementation-design-questions-in-unstarted-stories)
+- [7. Cyber security sign-off](#7-cyber-security-sign-off)
+
 ## Public-safe document rules and disposition legend
 
 This repository is public, so DHCW maintains a two-layer governance split:

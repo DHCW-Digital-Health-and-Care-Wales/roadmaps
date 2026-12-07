@@ -4,7 +4,8 @@
   `EPC-{nnn}-{kebab-title}` (IDs as in `story.md`); its live stories beside it
   (`STY-{nnn}-{kebab-title}.md`), terminal ones in `docs/backlog/_archive/{epic}/`.
   When every row is terminal the epic's `README.md` moves to `_archive/{epic}/`
-  too, and its row in `docs/backlog/README.md` points there.
+  too, and its row in `docs/backlog/README.md` moves to
+  `docs/backlog/_archive/README.md`.
 - **Readers**: the owner reads the top block (to `## Owner decisions
 waiting`). Agents read the rest: selection and orchestration read Stories
   and Sequencing; implementers read Design and Contracts; grilling reads

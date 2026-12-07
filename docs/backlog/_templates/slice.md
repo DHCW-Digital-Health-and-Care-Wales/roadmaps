@@ -2,8 +2,8 @@
 
 - **File**: `docs/backlog/slices/{kebab-title}.md`, named after the slice (no numeric ID
   series). Indexed under `## Slices` in `docs/backlog/README.md`. On a terminal status
-  (`Done`, `Won't do`), move it to `docs/backlog/_archive/slices/` and keep its index row
-  pointing there.
+  (`Done`, `Won't do`), move it to `docs/backlog/_archive/slices/` and its index row to
+  `docs/backlog/_archive/README.md`.
 - **One-way references only**: a slice points to epics, stories, chores, defects and
   ADRs; never reference a slice from an epic or story.
 - **Keep it concise and non-duplicative**: point to epics, stories and ADRs rather than

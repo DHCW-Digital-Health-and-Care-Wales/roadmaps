@@ -2,8 +2,24 @@
 
 The shared vocabulary for Product Leads managing their public-facing roadmaps.
 Interface copy speaks the user's words below; code speaks the same words, and data-source
-words stay inside infrastructure (ADR-002). Terms marked _(planned)_ name things the
-product brief describes and the code does not have yet.
+words stay inside infrastructure (ADR-002). The editor has two data sources: a Google
+spreadsheet (Sheets mode) and the PostgreSQL-backed API (API mode). Terms marked
+_(planned)_ name things the product brief describes and the code does not have yet; terms
+marked _(API only)_ name what the API stores and the editor does not yet use.
+
+## Contents
+
+- [People](#people): Product Lead, Public reader, Public site
+- [Roadmaps](#roadmaps): Roadmap, Short name, Horizon, Placement, Roadmap item, Tag,
+  Pending edit, Publish, Save, Conflict, Roadmap list, Product family and more
+- [Data source](#data-source): Data source, Roadmap repository, Connected spreadsheet,
+  Roadmap index, Worksheet, Item ID
+- [Tenancy and history](#tenancy-and-history): Tenant, Membership, Sign-in identity,
+  Admin, Viewer, Assignment, Scratch, Draft, Change set, Snapshot, Publication, Retired
+- [Connection](#connection): Connection, Session, Expired session, Renew, Access token
+- [Problems](#problems): Problem kind, Retryable problem, Forbidden
+- [Languages](#languages): Supported language, Catalogue, Endonym
+- [Delivery](#delivery): Record, Story, Defect, Chore, Epic, Owner
 
 ## Language
 
@@ -13,7 +29,9 @@ product brief describes and the code does not have yet.
 A DHCW member of staff who leads one or more products and manages their roadmaps in
 this tool; a product may have several. The primary user
 (`docs/backlog/personas/product-lead.md`). A roadmap names its product lead as free
-text; the app does not know which Product Lead is using it.
+text. In Sheets mode the app does not know which Product Lead is using it; in API mode a
+Product Lead is a signed-in member holding a tenant's Product Lead role, who adds
+roadmaps and edits those they hold an assignment for (ADR-019).
 _Avoid_: Product owner, admin, editor
 
 **Public reader**:
@@ -105,9 +123,10 @@ _Avoid_: Deliverable, benefit, KPI
 
 **Tag**:
 A short label on a roadmap item for grouping and filtering, such as a theme or an
-audience. Free text chosen by the Product Lead today, who is offered the tags the
-roadmap's other items carry; a shared list may follow. A comma or a line break ends a
-tag, so a tag holds neither.
+audience. In Sheets mode it is free text, and the Product Lead is offered the tags the
+roadmap's other items carry; in API mode each tenant keeps one list of tags, which an
+item's tags name, matched by name or added to it. A comma or a line break ends a tag, so
+a tag holds neither.
 _Avoid_: Label, category, keyword
 
 **Detail**:
@@ -139,7 +158,7 @@ the value it was edited from, which a co-lead's change is found by; a removal wi
 item as loaded; a new item has none, so it never conflicts with one. A removed item's
 other changes wait beneath its removal until it is undone (STY-070). It is lost on
 closing the tab, after asking (ADR-012).
-_Avoid_: Unsaved change, draft (drafts are a later feature)
+_Avoid_: Unsaved change, draft (an API-mode term)
 
 **Publish**:
 To write a published roadmap's pending edits to the shared data source in one deliberate
@@ -155,14 +174,15 @@ publishing, and nothing becomes public until the roadmap is published (ADR-012,
 STY-035).
 _Avoid_: Publish (for a roadmap that is not published), store
 
-**Conflict** _(planned)_:
+**Conflict**:
 A field, or a placement's order, a co-lead changed in the data source, to a different
 value, after the Product Lead loaded what they have edited. Any change a co-lead makes
 to a placement's items is one to its order: a reorder, or an item added, moved in,
 moved out or removed (STY-050). Any change a co-lead makes to a field of an item the
 Product Lead has removed is one to the removal; a reorder alone is not (STY-070).
 Publishing stops until, for each conflict, the Product Lead keeps their change or uses
-the co-lead's (ADR-012).
+the co-lead's (ADR-012). _(Planned)_ In API mode a save is to merge a scratch with the
+draft the same way, on the server (ADR-015).
 _Avoid_: Clash, merge conflict
 
 **Last updated**:
@@ -246,9 +266,9 @@ confused with an item card.
 
 **Data source**:
 Where roadmaps are read from and published to, hidden behind the roadmap repository,
-and shared with the public site, so its format is a contract between the two apps. Today
-it is one shared Google spreadsheet; a PostgreSQL-backed HTTP API is expected to replace
-it.
+and shared with the public site, so its format is a contract between the two apps. In
+Sheets mode it is one shared Google spreadsheet, which the public site reads; in API mode
+it is the PostgreSQL-backed HTTP API, which is expected to replace the spreadsheet.
 _Avoid_: Backend, database
 
 **Roadmap repository**:
@@ -284,9 +304,10 @@ _Avoid_: Row number, key
 
 ### Tenancy and history
 
-Planned with the database that replaces the spreadsheet (ADR-015).
+The API's model of who holds what, and of every version (ADR-015, ADR-018, ADR-019);
+API mode uses these terms, and Sheets mode has none of them.
 
-**Tenant** _(planned)_:
+**Tenant**:
 An NHS Wales organisation that keeps its own roadmaps, lists and people in this tool;
 DHCW is the first. Nothing one tenant holds is visible to another.
 _Avoid_: Organisation (a body a roadmap item's work is for), account, workspace
@@ -303,15 +324,15 @@ tenant's first admin, a platform operator), redeemed by that person signing in w
 link; the only way into a tenant (ADR-018).
 _Avoid_: Sign-up, registration
 
-**Membership** _(planned)_:
+**Membership**:
 A person's place in one tenant, with the role they hold there; a person can have
 memberships in several tenants (ADR-015, ADR-019, STY-103).
 _Avoid_: Account, seat
 
-**Sign-in identity** _(planned)_:
-One account a person signs in with, at Google or in the NHS Wales directory, known by
-its issuer and that issuer's ID for it, never by email; a person can have more than
-one (ADR-018).
+**Sign-in identity**:
+One account a person signs in with, at Google or (planned) in the NHS Wales directory,
+known by its issuer and that issuer's ID for it, never by email; a person can have more
+than one (ADR-018).
 _Avoid_: Login, account, user
 
 **Platform operator** _(planned)_:
@@ -319,47 +340,47 @@ A DHCW engineer who runs the platform's jobs, such as creating a tenant; holds n
 access unless invited like anyone else (ADR-019).
 _Avoid_: Admin (a tenant's role), superuser
 
-**Admin** _(planned)_:
+**Admin**:
 A tenant's role that holds every permission but `roadmaps:edit`, and edits every
 roadmap (ADR-019; `docs/backlog/personas/tenant-admin.md`).
 _Avoid_: Owner, superuser, operator (someone who runs the platform, not a tenant)
 
-**Viewer** _(planned)_:
+**Viewer**:
 A tenant's role that reads every current roadmap, draft and history and changes nothing
 (ADR-019; `docs/backlog/personas/viewer.md`).
 _Avoid_: Reader, guest
 
-**Assignment** _(planned)_:
+**Assignment**:
 A Product Lead's right to edit one roadmap. Admins edit every roadmap without one. Not
 the roadmap's public "Product Lead" text.
 _Avoid_: Ownership, lead (as a permission)
 
-**Scratch** _(planned)_:
+**Scratch** _(API only)_:
 A person's own unsaved edits to one roadmap, kept for them alone until they save or
 discard them, or until they expire. Never public, never history.
 _Avoid_: Pending edit (the browser-held edits of the spreadsheet era), draft
 
-**Draft** _(planned)_:
+**Draft**:
 A roadmap's saved content that is not yet published, shared by its assigned leads; each
 save adds to it.
 _Avoid_: Pending edit, working copy
 
-**Change set** _(planned)_:
+**Change set**:
 One saved step by one person: a save, a publish, a restore, a list or access change.
 History is the list of a roadmap's change sets, each saying who, when and what changed.
 _Avoid_: Commit, revision (its number), audit entry
 
-**Snapshot** _(planned)_:
+**Snapshot**:
 A roadmap, or a tenant's lists, exactly as it stood after one change set; every past
 version is one.
 _Avoid_: Backup, copy
 
-**Publication** _(planned)_:
-The snapshot of a roadmap the public site shows, chosen by publishing; unpublishing
-leaves a roadmap with none.
+**Publication**:
+The snapshot of a roadmap chosen by publishing, which the public site is to show once it
+reads from the API; unpublishing leaves a roadmap with none.
 _Avoid_: Release, live version
 
-**Retired** _(planned)_:
+**Retired** _(API only)_:
 Of a roadmap or a list entry: taken out of use but kept, with its history and its name,
 and able to be reinstated. Nothing a roadmap shows is deleted.
 _Avoid_: Deleted, archived, removed
@@ -386,8 +407,10 @@ them, or cancel (ADR-012).
 _Avoid_: Log out, sign out
 
 **Session**:
-The period during which the app holds a valid access token. It ends by disconnecting or by
-expiring.
+In Sheets mode, the period during which the app holds a valid access token; it ends by
+disconnecting or by expiring. In API mode, the server-side session the API keeps after a
+person signs in, held by a cookie page scripts cannot read; it ends on signing out, after
+60 minutes without a request or 10 hours after sign-in (ADR-018).
 
 **Expired session**:
 A session whose access token has lapsed or was rejected by the data source; the user
@@ -432,8 +455,11 @@ A problem kind that may succeed if tried again: rate limited, network, or a data
 failure on its side.
 
 **Forbidden**:
-The connected account may not read the connected spreadsheet; the remedy is to ask its
-owner for access.
+In Sheets mode, the connected account may not read the connected spreadsheet; the remedy
+is to ask its owner for access. In API mode, the signed-in person's role in the tenant
+does not hold the permission the action needs, or, without `roadmaps:edit-any`, an edit is
+to a roadmap they hold no assignment for (`authz.forbidden`, ADR-019); a tenant they are
+not a member of answers as not found.
 _Avoid_: Unauthorised (which means an expired session)
 
 ### Languages

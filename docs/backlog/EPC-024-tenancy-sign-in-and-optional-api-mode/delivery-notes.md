@@ -1,7 +1,9 @@
 # EPC-024 delivery notes
 
 What agents delivering or reviewing this epic's (and EPC-025's) API stories need; carried
-from EPC-022 when the backend work moved here. See `docs/AGENTS.md`.
+from EPC-022 when the backend work moved here. See `docs/AGENTS.md`. The editor's
+API-mode rules (its HTTP client, tenant routes and keys, and its E2E suites) live in
+`apps/editor/AGENTS.md` and `apps/editor/tests/e2e/AGENTS.md`.
 
 - **A thread keeps the request's trace only if it is given it**: a service that starts a
   thread runs it in `contextvars.copy_context()`, as `ReadinessService.check` does, or
@@ -83,23 +85,3 @@ CREATE ON SCHEMA public FROM <definer>` before commit. If `roadmaps_owner` itsel
 - **`public.create_sign_in_transaction` refuses non-`'sign-in'` purposes (`STY-106`)**:
   `STY-110` (`redeem`) and `EPC-028` (`link`) must extend it with database-side binding
   checks for `invitation_id` / `initiating_session_id` / `initiating_person_id`.
-- **The editor calls the API only through `createApiHttpClient`
-  (`apps/editor/src/infrastructure/roadmaps-api/`)**: it asserts the confirmed person on a
-  signed-in `POST`, reports activity and signs the tab out on `auth.person_mismatch`, so
-  `EPC-027`'s repository methods pass it a generated `zod/mini` schema rather than calling
-  `fetch` themselves, and encode each path segment built from an ID or slug (it joins
-  `path` as given). In jsdom it needs an absolute URL, which it builds from
-  `window.location.origin`.
-- **API mode's editor routes (`STY-109`)**: a page outside any tenant sets
-  `staticData: { shell: "gate" }`; a tenant page lives under `routes/$tenantSlug/`; links
-  into the workspace come from `useWorkspaceLinks()` and roadmap query keys from
-  `useRoadmapKeys()`, never a flat path or the module's keys. The session warning,
-  reconnect dialog and write hold render above the router, so nothing in them may use a
-  router `Link` or hook.
-- **API mode's E2E (`pnpm editor:test:e2e:api`, `STY-109` D20)**: specs under
-  `apps/editor/tests/e2e/api/` drive the `local_mock` build against `FakeApi`, whose
-  answers pass the generated schemas; extend it only for states the real API cannot reach
-  on cue, since a new route's round trip goes in the full-stack suite
-  (`apps/editor/tests/e2e/full-stack/`, `CHO-061`). Headless Chromium fires no
-  focus or visibility event when tabs change: dispatch the window's `focus` to check a
-  tab coming back.

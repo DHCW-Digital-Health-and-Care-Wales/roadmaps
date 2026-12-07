@@ -43,6 +43,37 @@
   collision check joins `roadmaps_history_definer`, and cross-person scratch deletion
   waits for post-parity `EPC-026`)
 
+## Current summary
+
+_A navigational synthesis of the Decision and every amendment below, as they stand; the
+sections below are authoritative where this summary and they differ._
+
+- **Engine and schema**: Cloud SQL for PostgreSQL 18 in `europe-west2`; normalised tables,
+  names never copied, `CHECK` not enum types; retired, never deleted, names reserved
+  (_Engine_, _Model the domain, not the spreadsheet_).
+- **Fields and keys**: English and Welsh columns; item details are independent
+  hyphen-per-level outlines; clearing optional English clears its `*_cy`; `Last updated`
+  is a `date` capped at UTC+14; `roadmap_items.id` is a global UUIDv7 key, no `public_id`
+  (_Identity of rows_; _CHO-005_, _STY-135 to STY-138_, _STY-143 to STY-150 amendments_).
+- **Tenancy**: `tenant_id` on every tenant-owned row and foreign key; forced RLS on all
+  tables but `alembic_version`, failing closed; unset-tenant person-keyed policies read
+  active memberships only (_Tenancy_; _STY-091_, _STY-103_, _STY-106 amendments_).
+- **Roles**: no-login owner, migration and application roles, each login in exactly one;
+  the app runs no DDL, bypasses no RLS; each closed-list `SECURITY DEFINER` routine has a
+  dedicated definer owner (_Roles, operation and data protection_; _STY-091_, _STY-102_).
+- **Access**: identities are `(issuer, subject)`; members join by invitation with one
+  `NOT NULL` role; memberships and assignments soft-end (_People, access and permissions_;
+  _ADR-018 and ADR-019_, _STY-103_, _STY-127 and STY-128 amendments_).
+- **Scratch and merge**: saves read the saver's scratch and require its `scratchVersion`;
+  parity `PUT /scratch` upserts a fresh `version`, only Save deletes it; changes merge
+  three-way against carried bases (_Editing_; _EPC-026_, _STY-143 to STY-150 amendments_).
+- **History**: each draft, list or access write is one idempotent change set raising its
+  scope's revision (none for a convergent no-op); the commit function builds snapshots;
+  only redaction rewrites history (_History_; _STY-130 and STY-132 amendments_).
+- **Publication**: pins its roadmap's `snapshot_id`; ended, never deleted; read publicly
+  via the API with live list names; `roadmaps.published` frozen until `CHO-074` drops it
+  (_Publication_; _STY-140 amendments_).
+
 ## Context
 
 Google Sheets is a temporary data source; a PostgreSQL-backed HTTP API replaces it

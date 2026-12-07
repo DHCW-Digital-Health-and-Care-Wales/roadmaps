@@ -15,15 +15,16 @@ public through it. The data source's format is a contract with the public site: 
 what is written, or how, is stated in its record and its PR (`README.md`, _What the editor
 writes_).
 
-| Area                          | Its guide                                                                            |
-| ----------------------------- | ------------------------------------------------------------------------------------ |
-| `apps/editor/`                | `apps/editor/AGENTS.md`, with `apps/typescript-react-conventions.md`                 |
-| `apps/public-site/`           | `apps/public-site/AGENTS.md`, with `apps/typescript-react-conventions.md`            |
-| `apps/api/`                   | `apps/api/AGENTS.md`                                                                 |
-| `packages/api-types/`         | `apps/api/AGENTS.md`, _The contract_                                                 |
-| `docs/`                       | `docs/AGENTS.md`                                                                     |
-| `.agents/skills/`, `.claude/` | The `writing-for-agents` skill and `docs/operations/authoring-agent-instructions.md` |
-| Anything else                 | This file                                                                            |
+| Area                                         | Its guide                                                                            |
+| -------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `apps/editor/`                               | `apps/editor/AGENTS.md`, with `apps/typescript-react-conventions.md`                 |
+| `apps/public-site/`                          | `apps/public-site/AGENTS.md`, with `apps/typescript-react-conventions.md`            |
+| `apps/api/`                                  | `apps/api/AGENTS.md`                                                                 |
+| `packages/api-types/`                        | `apps/api/AGENTS.md`, _The contract_                                                 |
+| `infra/`, `Dockerfile`, `scripts/container/` | `infra/AGENTS.md`                                                                    |
+| `docs/`                                      | `docs/AGENTS.md`                                                                     |
+| `.agents/skills/`, `.claude/`                | The `writing-for-agents` skill and `docs/operations/authoring-agent-instructions.md` |
+| Anything else                                | This file                                                                            |
 
 ## Commands
 

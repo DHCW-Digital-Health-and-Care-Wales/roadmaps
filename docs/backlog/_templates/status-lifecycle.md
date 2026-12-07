@@ -53,15 +53,17 @@ stateDiagram-v2
 - **Won't fix / Won't do need the owner's word.** An agent may recommend one
   (as option (a) of an Open question) but sets it only against an owner
   answer. The record gains a Decisions entry: who, date, source, the reason,
-  and the trigger that would reopen it. Then the file moves to `_archive/` and
-  its row in the epic or index is marked `✗` with the token, not deleted.
+  and the trigger that would reopen it. Then the file moves to `_archive/`, its
+  row in its epic is marked `✗` with the token, not deleted, and its index row
+  moves, marked, to `_archive/README.md`.
 - **Superseded** is an agent's call only when the successor already holds
   every remaining scenario verbatim or by reference; otherwise it is the
   owner's decision. Never use Superseded to mean Won't fix.
 - **Partial delivery is not Done.** A scenario the owner drops or moves is a
   Decisions entry, not a departure, and the story can then be Done.
 - **Done moves with the PR.** The PR that delivers a record sets Done, moves
-  the file to `_archive/` and marks its epic row. `Delivered` links that PR,
+  the file to `_archive/`, marks its epic row and moves any index row to
+  `_archive/README.md`. `Delivered` links that PR,
   added in a commit pushed once the PR exists. Records, an epic's lines and rows
   included, state delivery (Done, ✅) and leave merge state to the PR: words
   about merging go stale the moment it merges. Dependents wait for the required
@@ -69,9 +71,9 @@ stateDiagram-v2
 - **An umbrella chore** (`chore.md`) is not selectable whatever its token:
   selection takes one of its sub-chores, the records naming it as their Parent.
   The PR that delivers the last of them also sets the umbrella Done, moves it to
-  `_archive/` and marks its row.
-- **Reopening** a Won't fix / Won't do: move the file back to the live tree,
-  set Proposed or Needs grilling, and add a Decisions entry citing the
+  `_archive/` and moves its index row to `_archive/README.md`.
+- **Reopening** a Won't fix / Won't do: move the file and any index row back to
+  the live tree, set Proposed or Needs grilling, and add a Decisions entry citing the
   trigger. The ID is kept.
 - **Terminal tokens and location agree**: Done, Won't fix, Won't do and
   Superseded live in `_archive/`; nothing else does.
@@ -83,8 +85,9 @@ stateDiagram-v2
 - **Needs grilling**: an owner decision blocks the epic's design or story split; Owner
   decisions waiting lists them. Its stories, if any, are not selectable. It becomes
   Active once those decisions are taken, in the change that records them.
-- A Won't do epic stays in place with its stories each closed as Won't do or
-  Superseded. A Done epic moves to `_archive/{epic}/`.
+- A Won't do epic stays in place, its row in `docs/backlog/README.md` with it, with its
+  stories each closed as Won't do or Superseded. A Done epic moves to `_archive/{epic}/`,
+  and its row in `docs/backlog/README.md` moves to `_archive/README.md`.
 
 ## Slices
 
@@ -97,7 +100,7 @@ stateDiagram-v2
   names a grilled `Proposed` story (or existing `Proposed` stories cover its path), the
   slice becomes `Active`.
 - A terminal slice moves to `_archive/slices/`, and its row in `docs/backlog/README.md`
-  still points there.
+  moves to `_archive/README.md`.
 
 ## ADRs
 

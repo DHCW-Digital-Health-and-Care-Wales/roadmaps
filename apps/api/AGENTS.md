@@ -36,8 +36,9 @@ the root, unversioned (ADR-017's amendments).
   It upgrades only, stays compatible with the version before it, which serves while a
   deploy migrates, and grants `roadmaps_app` exactly what each object it creates needs,
   routines included. Give each tenant-owned table forced row-level security with
-  `TENANT_POLICY` (`apps/api/src/roadmaps_api/database.py`); `alembic_version` is the
-  one table without it.
+  `ddl.force_row_level_security` and `ddl.create_tenant_policy`
+  (`apps/api/src/roadmaps_api/migrations/ddl.py`); `alembic_version` is the one table
+  without it.
 - A test that reaches the database follows `apps/api/tests/integration/AGENTS.md`.
 
 ## The contract (ADR-017)

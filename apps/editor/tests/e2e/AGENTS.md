@@ -50,11 +50,26 @@ End-to-end tests of the production build, with Google faked (ADR-006).
   releasing it, and asserting once when the helper returns — never with a hope-it-collides
   delay.
 
-## The full-stack suite
+## API mode's suites
 
-`apps/editor/tests/e2e/full-stack/` runs the API-mode build against the real API, with
-nothing faked. A story that moves a journey onto the API adds its round trip here,
-replacing that page's _Not available yet_ case.
+- `apps/editor/tests/e2e/api/` drives the API-mode build against `FakeApi`
+  (`apps/editor/tests/e2e/api/fixtures/fake-api.ts`), which fakes the API and its sign-in
+  provider in the browser. Import its specs' `test` from
+  `apps/editor/tests/e2e/api/fixtures/test.ts`.
+- Keep `FakeApi` in step with the real API: its answers pass the generated schemas, and
+  it refuses as the API does, in the API's order and with its codes (the session, the
+  tenant, the role's permission, the body, the `Idempotency-Key`). A request the
+  contract forbids, a signed-in call asserting no person, or a key sent again for another
+  write is also a violation, which fails the test; a call asserting another person is
+  refused `auth.person_mismatch`, as the API refuses it. Extend it only for
+  states the real API cannot reach on cue.
+- `apps/editor/tests/e2e/full-stack/` runs the API-mode build against the real API, with
+  nothing faked, over a `roadmaps_e2e` database seeded afresh each run. A journey moved
+  onto the API adds its round trip here. Read specs assert the seed's counts, so a write
+  spec writes in a tenant they do not read, under a name new to each attempt, so parallel
+  specs and CI's retries never meet it.
+- Headless Chromium fires no focus or visibility event when tabs change: dispatch the
+  window's `focus` to check a tab coming back.
 
 ## What earns an E2E test
 

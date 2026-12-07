@@ -97,7 +97,7 @@ jobs:
       # pattern. The UX prototype suites launch Chromium: the runner's Chrome, as the
       # Lighthouse job uses, so no browser is installed.
       - name: Test the skills' scripts
-        run: node --test '.agents/skills/*/scripts/*.test.mjs'
+        run: pnpm skills:test
         env:
           PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: /usr/bin/google-chrome
       # Unused files, exports and dependencies across the pnpm workspace (knip.jsonc).
@@ -112,10 +112,7 @@ jobs:
       # Pinned by version and checksum (scripts/ci/pinned-tools.sh); actionlint runs
       # shellcheck on each run: block.
       - name: Lint the workflows with actionlint
-        run: |
-          source scripts/ci/pinned-tools.sh
-          install_actionlint "${RUNNER_TEMP}"
-          "${RUNNER_TEMP}/actionlint" -color
+        run: scripts/ci/actionlint.sh -color
       # Every audit, pedantic ones included; a finding is fixed or justified inline with
       # a `zizmor: ignore[<audit>]` comment where it is raised.
       - name: Audit the workflows and Dependabot with zizmor

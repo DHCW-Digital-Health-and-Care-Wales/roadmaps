@@ -8,8 +8,9 @@
   STY-102 grilling and review follow-up (_EPC-024 amendments_), STY-103 grilling and
   review follow-up (_STY-103 amendments_), STY-108 grilling (_STY-108 amendments_),
   STY-106 grilling (_STY-106 amendments_), the owner's CHO-067 local testing session
-  (_CHO-067 amendments_), EPC-023 planning (_EPC-023 amendments_), and the owner's
-  DEF-048 decision (_DEF-048 amendments_).
+  (_CHO-067 amendments_), EPC-023 planning (_EPC-023 amendments_), the owner's
+  DEF-048 decision (_DEF-048 amendments_), and the owner's STY-147 decision
+  (_Consequences_).
 - Date: 2026-11-21 (amended in STY-101: the log allow-list's codes, local messages;
   amended in EPC-024, 2026-11-25: threat model review gates deployment and real data
   rather than local/dev identity implementation, phased by Google Workspace / Entra and
@@ -27,7 +28,8 @@
   before Phase 1 sign-off, with the local mock provider as a loopback sidecar there
   alone; amended in DEF-048, 2026-12-04: in hosted `dev` the mock and the other sidecars
   listen on the instance's interfaces for Cloud Run's startup probes, reached on
-  loopback alone)
+  loopback alone; amended in STY-147, 2026-12-07: an accepted risk on reused roadmap item
+  ids, recorded here as the threat model's register of accepted risks)
 
 ## Current summary
 
@@ -540,7 +542,7 @@ did not reach a sidecar listening on loopback. It amends _The API runs the sign-
 ## Consequences
 
 - **Accepted risks** (owner, 2026-11-21; 2026-11-25; 2026-11-26, `STY-102` D14, D16;
-  2026-12-02, _EPC-023 amendments_):
+  2026-12-02, _EPC-023 amendments_; 2026-12-07, `STY-147` D7):
   no MFA evidence required on sign-in, for every role; up to 10 hours of access for a
   leaver whose session is open; no step-up on Google; on a shared browser after signing
   out of Google, the last person's Google account remains one click away behind
@@ -557,7 +559,12 @@ did not reach a sidecar listening on loopback. It amends _The API runs the sign-
   loopback mock provider in `dev`. A real-data environment would
   accept mock sign-ins only if set to `ROADMAPS_ENV=dev` with a mock beside the app and its
   database on loopback, which only someone who can already deploy there could arrange,
-  and which `pre-prod`/`prod`'s Terraform and promotion checks refuse.
+  and which `pre-prod`/`prod`'s Terraform and promotion checks refuse. And, accepted by
+  the owner on 2026-12-07 (`STY-147` D7), an item id removed from a roadmap's draft can
+  later name another roadmap's item while the first roadmap's snapshots still hold it:
+  the item-ID check refuses any id another roadmap's live item holds, each snapshot is
+  keyed by its own tenant and roadmap, and a restore gives an item a new id when another
+  roadmap's live item holds its own (ADR-015 _STY-147 amendments_).
 - **ADR-015 is amended** (its _ADR-018 and ADR-019 amendments_):
   - ADR-015 Option 11: an identity is `(issuer, subject)`; only the person attaches one; the
     person (never their last) or a platform operator removes one, never a tenant admin.

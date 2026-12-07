@@ -99,7 +99,8 @@ lands):_
 - Category and organisation write routes, tag rename, and retiring/reinstating all four
   lists (`lists:edit`) and roadmaps (`POST /retire`, `POST /reinstate`, `STY-048`).
 - Version history, change summaries and `POST /restore` across snapshot schema versions
-  (flagging retired list entries).
+  (flagging retired list entries, and giving a restored item a new id when another
+  roadmap's live item holds its own: `ADR-015` _STY-147 amendments_, `STY-147` D7).
 - Audited `content:redact` procedure (`roadmaps_redaction_definer`) and the scratch-expiry
   scheduled CLI job (30 days, warned at 23).
 

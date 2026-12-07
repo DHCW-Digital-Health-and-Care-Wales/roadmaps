@@ -41,7 +41,9 @@
   rotates a `uuidv7()` `version` while `POST /save` enforces `scratchVersion` with a
   single editor retry, clearing optional English clears paired `*_cy`, `TM-40` item-ID
   collision check joins `roadmaps_history_definer`, and cross-person scratch deletion
-  waits for post-parity `EPC-026`; by STY-157, 2026-12-07: fifth mutually exclusive
+  waits for post-parity `EPC-026`; by STY-147, 2026-12-07: the item-ID check guards live
+  items alone, and a restore gives an item a new id when another roadmap's live item
+  holds its own; by STY-157, 2026-12-07: fifth mutually exclusive
   read-only caller role `roadmaps_site_reader` with restrictive published-only RLS on
   `publications` and `snapshots` and an exact-slug GUC `tenants` policy, plus immutable `key`
   and `position` on `categories` bumping `'lists'` snapshots to `schema_version = 3`)
@@ -73,7 +75,9 @@ sections below are authoritative where this summary and they differ._
   three-way against carried bases (_Editing_; _EPC-026_, _STY-143 to STY-150 amendments_).
 - **History**: each draft, list or access write is one idempotent change set raising its
   scope's revision (none for a convergent no-op); the commit function builds snapshots;
-  only redaction rewrites history (_History_; _STY-130 and STY-132 amendments_).
+  only redaction rewrites history; a restore gives an item a new id when another
+  roadmap's live item holds its own (_History_; _STY-130 and STY-132_, _STY-147
+  amendments_).
 - **Publication**: pins its roadmap's `snapshot_id`; ended, never deleted; read publicly
   via the API under `roadmaps_site_reader` with restrictive published-only RLS and live list
   names; `roadmaps.published` frozen until `CHO-074` drops it (_Publication_; _STY-140_,
@@ -734,6 +738,19 @@ refine _Tenancy_, _Editing_ and _EPC-026 amendments_ above, they hold; the rest 
   assignment-end, retirement and 30-day expiry deletion land in post-parity `EPC-026`
   scratch-lifecycle work via a dedicated `SECURITY DEFINER` role with a `DELETE`-only RLS
   policy and its own amendment.
+
+### STY-147 amendments
+
+From the owner's decision after `STY-147`'s delivery (2026-12-07, `STY-147` D7). Where
+these bullets refine _History_'s "Restoring writes forward" and the item-ID check in
+_STY-143 to STY-150 amendments_, they hold; the rest stands.
+
+- **The item-ID check guards live items alone**: `roadmap_item_ids_taken_elsewhere` and
+  the `roadmap_items` keys compare a save's new ids with live rows, so an id removed from
+  a draft can later name another roadmap's item while the first roadmap's snapshots
+  still hold it. The owner accepts that residual (ADR-018 _Consequences_).
+- **A restore gives an item a new id when another roadmap's live item holds its own**:
+  it keeps every other snapshot item's id, so the roadmap's own items keep theirs.
 
 ### STY-157 amendments
 

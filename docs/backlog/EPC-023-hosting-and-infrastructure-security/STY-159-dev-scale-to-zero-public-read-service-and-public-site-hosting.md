@@ -46,8 +46,9 @@ Five design and infrastructure questions need grilling before scenarios are writ
      seeded public-mode API to sync and build the static site (never granting CI IAP access
      to hosted `dev`); if served through the API process it also requires amending
      `ADR-019` (_STY-118 amendments_, where `verify_app_routes` admits static routes only
-     in `editor` mode) and `ADR-020` (_STY-118 amendments_, where public mode returns `404`
-     on `/` and `/assets/*`), adding public-site CSP/header tiers (including Simple
+     in `editor` mode) and `ADR-020` (_STY-118 amendments_, where the static header tiers
+     cover only the editor's endpoints, and `STY-118` S2 returns `404` on `/` and
+     `/assets/*` in public mode), adding public-site CSP/header tiers (including Simple
      Analytics handling), and weighing alignment with `ADR-016` (_The public site_).
    - _Option B — Host the built public site in a separate static container/service in
      `dev`, or keep `dev` Cloud Run to the public-read API alone and prove the built site

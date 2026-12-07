@@ -4,7 +4,8 @@
   decomposition (2026-11-25); `STY-157` and `STY-158` opened as `Placeholder` stories
   (2026-12-07) for separate grilling, with remaining cut-over work designed later
 - **Progress**: 0 of 2 terminal (`STY-157`, `STY-158` Placeholder); next selectable: none;
-  blocked on: EPC-023, EPC-026, EPC-027 and grilling of `STY-157` and `STY-158`
+  blocked on: EPC-023 (except `STY-159`, which follows `STY-157`), EPC-026, EPC-027 and
+  grilling of `STY-157` and `STY-158`
 - **Binding ADRs**: ADR-002, ADR-007, ADR-015, ADR-016, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -128,7 +129,8 @@ split into stories when grilled.
 
 Follows [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
 [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) and
-[EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md). Within this epic,
+[EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md) (except `STY-159`,
+which follows `STY-157`). Within this epic,
 `STY-157` (public read API) comes before `STY-158` (optional build-time API source in
 `apps/public-site` alongside Google Sheets), ahead of Sheets import, Entra and full
 switch-over. The Entra spike can run earlier once the NHS Wales Entra app registration lead

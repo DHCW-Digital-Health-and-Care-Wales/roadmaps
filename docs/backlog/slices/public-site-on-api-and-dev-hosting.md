@@ -59,7 +59,9 @@ _Awaiting owner acceptance during grilling:_
   public-site API sync (`STY-157`, `STY-158`) ahead of remaining `EPC-024` (`STY-104`),
   `EPC-025` (`STY-094`, `STY-110`–`STY-114`), non-MVP `EPC-026`/`EPC-027` stories and
   `EPC-023`'s `pre-prod`/`prod` edge and promotion (`STY-120`–`STY-122`, which wait on
-  Phase 1 cyber sign-off, DNS ownership and org-policy confirmation). None of those is a
+  Phase 1 cyber sign-off, DNS ownership and org-policy confirmation). `EPC-023`'s
+  `STY-159` depends on `STY-157` (and conditionally `STY-158`), so starting `STY-159`
+  ahead of `STY-120`–`STY-122` relies on this bypass too. None of the bypassed work is a
   technical prerequisite for validating the public read API and public site locally, in CI
   and in fake-data `dev`.
 - **Remaining `EPC-028` cut-over work (kept for later)**: Google Sheets quarantine import,

@@ -64,7 +64,8 @@ The API design and contract need grilling before scenarios are written:
      policy), plus the `ADR-019` `verify_app_routes` public route policy;
    - whether the internet-facing public service connects as `roadmaps_app` (matching
      `ADR-015` _Publication_'s "the database has no public role", with the read/write login
-     accepted as a named residual risk) or uses a narrower read-only database role.
+     accepted as a named residual risk) or uses a narrower read-only database role
+     (amending `ADR-015` _Roles_ and _Publication_).
 6. **Local and CI public-mode startup**: how developers and CI start the API locally in
    `ROADMAPS_SERVE_MODE=public` against the seeded database so the public site's optional
    API sync and contract tests can run against it.

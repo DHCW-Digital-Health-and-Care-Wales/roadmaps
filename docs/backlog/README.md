@@ -58,8 +58,6 @@ story detail.
 | [CHO-022](chores/CHO-022-the-prototype-stylesheet-draws-todays-shell.md)              | The `ux-prototypes` stylesheet draws a roadmap's page in today's shell: the navigation, the stuck header and the pinned foot bar | Proposed       |
 | [CHO-023](chores/CHO-023-prototype-a-layout-in-the-apps-own-code.md)                  | Add an owner-requested in-code layout prototype shape to `ux-prototypes`, with guardrails                                        | Proposed       |
 | [CHO-024](chores/CHO-024-the-session-warning-draws-its-x-as-a-dialog-does.md)         | The session warning's corner X is level with its title and drawn once, as a dialog's is                                          | Proposed       |
-| [CHO-027](chores/CHO-027-a-settled-thread-keeps-a-shared-checkouts-ports.md)          | Settling a thread stops tearing down the ports and servers of a checkout the next orchestrated item still uses                   | Proposed       |
-| [CHO-033](chores/CHO-033-the-markdown-link-check-checks-anchors.md)                   | The Markdown link check checks each link's anchor, not only its file                                                             | Proposed       |
 | [CHO-035](chores/CHO-035-test-regexes-match-interpolated-strings-literally.md)        | Test regexes match the strings they interpolate literally                                                                        | Proposed       |
 | [CHO-052](chores/CHO-052-upgrade-typescript-to-7-and-remove-dependabot-ignore.md)     | Upgrade TypeScript to 7 and remove the Dependabot major-version ignore                                                           | Proposed       |
 | [CHO-069](chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md)               | Enforce Trusted Types on the editor document once signed-in `dev` and `pre-prod` trials run clean (`STY-118` D9 exit condition)  | Proposed       |
@@ -74,8 +72,6 @@ Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status toke
 
 | ID                                                                                                         | Defect                                                                                 | Status       |
 | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------ |
-| [DEF-035](defects/DEF-035-the-editors-layering-lint-misses-dynamic-imports.md)                             | The editor's layering lint misses `import()` and `import("…")` types                   | Needs triage |
-| [DEF-037](defects/DEF-037-the-editors-layering-lint-skips-files-that-are-not-typescript.md)                | The editor's layering lint skips files under `src/` that are not `.ts` or `.tsx`       | Needs triage |
 | [DEF-041](defects/DEF-041-the-editors-status-messages-quote-english-it-cannot-mark.md)                     | The editor's status messages quote English it cannot mark                              | Needs triage |
 | [DEF-042](defects/DEF-042-the-editors-fields-hold-english-with-no-lang.md)                                 | The editor's fields hold English with no lang                                          | Needs triage |
 | [DEF-044](defects/DEF-044-the-api-mode-editor-describes-itself-as-a-google-account-tool.md)                | The API-mode editor describes itself as a tool for a connected Google account          | Proposed     |

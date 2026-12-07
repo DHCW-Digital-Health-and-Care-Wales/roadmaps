@@ -41,14 +41,14 @@ Under `apps/editor/src/`:
 - Only `infrastructure/` imports `@roadmaps/api-types`, the types and `zod/mini`
   schemas generated from the API's contract (`packages/api-types/`, ADR-017); parse the
   API's answers with them rather than a hand-written schema.
-- `apps/editor/eslint.config.ts` enforces these imports; its message names the rule.
+- `apps/editor/eslint.config.ts` enforces these imports and keeps HTTP in
+  `infrastructure/`; its message names the rule.
 
 Rules no lint catches:
 
 - UI code speaks `Roadmap`, `RoadmapItem` and `AppError`, never spreadsheets, sheets,
   tabs, cell ranges or Google response types.
-- HTTP lives in `infrastructure/`; components and hooks call the repository. Call the
-  API only through `createApiHttpClient`, passing it a generated schema and encoding each
+- Call the API only through `createApiHttpClient`, passing it a generated schema and encoding each
   path segment built from an ID or slug: it asserts the signed-in person and signs the
   tab out on a mismatch.
 - Parse untrusted external data with Zod (`zod/mini`) at the infrastructure boundary.
@@ -93,8 +93,7 @@ Rules no lint catches:
 Follow `apps/typescript-react-conventions.md`, the TypeScript and React conventions both
 apps share, and these, the editor's own:
 
-- E2E lives in `apps/editor/tests/e2e/`. Every file in `apps/editor/src/routes/` becomes
-  a route, so route tests live elsewhere; commit the generated
+- E2E lives in `apps/editor/tests/e2e/`; commit the generated
   `apps/editor/src/routeTree.gen.ts` when routes change.
 - The seams of the root guide's test rule, lowest first: a domain or editing-state
   function, a component, a page, the app. A rule every repository adapter must honour

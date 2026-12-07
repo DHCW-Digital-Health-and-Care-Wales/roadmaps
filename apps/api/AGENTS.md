@@ -22,6 +22,17 @@ the root, unversioned (ADR-017's amendments).
   `services/` and `repositories/` beside it), its service given to the route as a
   dependency.
 
+## Route policies (ADR-019)
+
+- Build every router with `route_class=PolicyAPIRoute` and give each route one policy,
+  first among its dependencies: `public()`, `signed_in()`, `tenant_member()` or
+  `tenant_permission(Permission.…)` (`apps/api/src/roadmaps_api/authz/policies.py`).
+  `create_app` refuses to start on a route `verify_app_routes` cannot admit
+  (`apps/api/src/roadmaps_api/authz/routing.py`).
+- Add each new route to `CALL_SPECS` (`apps/api/tests/integration/test_authorisation.py`),
+  which the role-by-route, cross-tenant and same-origin sweeps run from, and a new
+  `public()` route to `PUBLIC_ROUTES` too.
+
 ## The database (ADR-015, ADR-017)
 
 - The API connects as a login of `roadmaps_app`, the application's role; migrations
@@ -39,6 +50,12 @@ the root, unversioned (ADR-017's amendments).
   `ddl.force_row_level_security` and `ddl.create_tenant_policy`
   (`apps/api/src/roadmaps_api/migrations/ddl.py`); `alembic_version` is the one table
   without it.
+- The engine bounds each database wait on its own (a statement, a lock wait, a stalled
+  network path), not a request as a whole (ADR-017). Give a route no thread or timeout of
+  its own, and let a service catch neither `OperationalError` nor the pool's
+  `TimeoutError`, which answer `503 service.unavailable`; a CLI job whose bulk statement
+  may run long builds its engine with `JOB_DEADLINES`
+  (`apps/api/src/roadmaps_api/database.py`).
 - A test that reaches the database follows `apps/api/tests/integration/AGENTS.md`.
 
 ## The contract (ADR-017)
@@ -114,3 +131,7 @@ the root, unversioned (ADR-017's amendments).
   service, FastAPI's `TestClient` (`apps/api/tests/support.py`), then the real uvicorn
   server (`apps/api/tests/test_server.py`) only for server-level behaviour such as its
   own logging.
+- Send a state-changing `TestClient` call `SAME_ORIGIN_HEADERS`, or
+  `SAME_ORIGIN_JSON_HEADERS` for a route with a body (`apps/api/tests/support.py`), plus
+  `X-Roadmaps-Person-Id` when signed in (ADR-020). Sign a test in by overriding
+  `get_current_principal` in `app.dependency_overrides` with `make_principal`.

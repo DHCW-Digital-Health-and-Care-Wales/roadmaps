@@ -5,9 +5,8 @@ End-to-end tests of the production build, with Google faked (ADR-006).
 ## Fakes and fixtures
 
 - Import `test`, `expect`, `connect` and `roadmapCards` from
-  `apps/editor/tests/e2e/fixtures/test.ts`, never from `@playwright/test`, so every test
-  gets the fakes and the hermetic guard. Import nothing from `apps/editor/src/`: tests
-  drive the app as a user does, through roles and copy.
+  `apps/editor/tests/e2e/fixtures/test.ts`, so every test gets the fakes and the
+  hermetic guard.
 - `gis` (`apps/editor/tests/e2e/fixtures/fake-gis.ts`) fakes Google Identity Services and
   `sheets` (`apps/editor/tests/e2e/fixtures/fake-sheets.ts`) the Sheets API over the
   root `fixtures/sheets/`; their docblocks are the API (writes record in `sheets.writes`,

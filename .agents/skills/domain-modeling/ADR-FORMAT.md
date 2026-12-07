@@ -10,7 +10,7 @@ one before writing the first of a new area.
   a `# ADR-{nnn}: {Title}` heading. The title names the decision
   ("Static deployment to GitHub Pages"), not a topic.
 - Scan `docs/adr/` for the highest number and increment it; never renumber.
-- Add the ADR to the table in `docs/adr/README.md` (link, title, status) in the
+- Add the ADR to the table in `docs/adr/README.md` (link, title, `Applies to`, status) in the
   same change, and keep that status in step with the file's.
 
 ## Lifecycle

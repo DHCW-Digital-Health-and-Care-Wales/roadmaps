@@ -20,7 +20,7 @@
    conventional commit subject naming the record, e.g.
    `feat(roadmaps): STY-010 show each roadmap's owner`.
 4. Rebase per _Update a branch_ if the base moved, then push only once step 2
-   passes (except for step 5's draft or `validation.md`'s CI-workflow row): a
+   passes (except for step 5's draft or `validation.md`'s CI workflows item): a
    pushed commit stays fetchable by SHA after a force-push. Do not create a
    duplicate if a PR already exists. Create the PR with
    `gh pr create --base <base branch> --head <branch> --title '<title>' --body-file <body-file>`,

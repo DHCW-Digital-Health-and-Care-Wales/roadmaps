@@ -9,6 +9,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs"
+import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
@@ -33,7 +34,6 @@ const PORTS = {
   EDITOR_API_PREVIEW_PORT: "41003",
   EDITOR_FULL_STACK_PORT: "41004",
 }
-const DEFAULT_PORTS = ["4173", "4174", "4175", "4176"]
 /** What the gate and the classifier run, for a PATH without the system's other tools. */
 const TOOLS = [
   "bash",
@@ -57,6 +57,16 @@ const stub = (name: string): string =>
   `#!/usr/bin/env bash\necho "${name} $*" >> "${calls}"\n` +
   `[ "${name} $*" != "\${READS_STDIN:-}" ] || cat > /dev/null\n` +
   `[ -z "\${FAIL:-}" ] || [ "${name} $*" != "$FAIL" ] || exit 1\n`
+
+/** Writes .env.worktree with <ports>, as worktree.sh does. */
+function writePorts(ports: Record<string, string>): void {
+  write(
+    ".env.worktree",
+    Object.entries(ports)
+      .map(([name, port]) => `${name}=${port}\n`)
+      .join(""),
+  )
+}
 
 function write(path: string, content: string, mode = 0o644): void {
   mkdirSync(dirname(join(repo, path)), { recursive: true })
@@ -100,12 +110,7 @@ beforeEach(() => {
     write(`.bin/${command}`, stub(command), 0o755)
   }
   write(".gitignore", ".bin/\n.tools/\n.calls\n.env.worktree\n")
-  write(
-    ".env.worktree",
-    Object.entries(PORTS)
-      .map(([name, port]) => `${name}=${port}\n`)
-      .join(""),
-  )
+  writePorts(PORTS)
   git("init", "-q", "-b", "main")
   commit("README.md")
   git("checkout", "-q", "-b", "work")
@@ -231,6 +236,7 @@ describe("verify-gate.sh", () => {
     const passed = spawnSync("git", ["rev-parse", "HEAD"], {
       cwd: repo,
       encoding: "utf8",
+      env: ENV,
     }).stdout.trim()
     commit("apps/public-site/src/b.ts", "docs/a.md")
 
@@ -275,27 +281,69 @@ describe("verify-gate.sh", () => {
   })
 
   it.each([
-    ["this worktree's", Object.values(PORTS)],
-    ["the default", DEFAULT_PORTS],
+    ["this worktree's", PORTS, "41001 41002 41003 41004"],
+    ["the defaults without .env.worktree", null, "4173 4174 4175 4176"],
   ])(
-    "stops what listens on %s preview ports before each Playwright suite",
-    (_case, ports) => {
-      if (ports === DEFAULT_PORTS) rmSync(join(repo, ".env.worktree"))
+    "stops the preview ports Playwright resolves: %s",
+    (_case, ports, expected) => {
+      if (ports === null) rmSync(join(repo, ".env.worktree"))
+      commit("apps/editor/src/a.ts")
+
+      const run = gate(["--base", "main", "--dry-run"])
+
+      expect(run.stdout).toContain(
+        `  # stop what listens on ports ${expected}\n`,
+      )
+    },
+  )
+
+  it("fails a Playwright stage, stopping no port, when .env.worktree lacks a preview port", () => {
+    writePorts({ PREVIEW_PORT: "41001" })
+    commit("apps/editor/src/a.ts")
+
+    const run = gate(["--base", "main", "--skip-container"])
+
+    expect(run.status).toBe(1)
+    expect(run.calls.some((call) => call.startsWith("fuser"))).toBe(false)
+    expect(run.calls).not.toContain("pnpm editor:test:e2e")
+    expect(run.stdout).toMatch(/^ {2}editor: failed: @stop-preview-ports/m)
+  })
+
+  it("stops what listens on the preview ports before each Playwright suite", () => {
+    commit("apps/editor/src/a.ts")
+
+    const run = gate(["--base", "main", "--skip-container"])
+
+    const stops = Object.values(PORTS).map((port) => `fuser -k ${port}/tcp`)
+    expect(run.status).toBe(0)
+    const build = run.calls.indexOf("pnpm editor:build")
+    const e2e = run.calls.indexOf("pnpm editor:test:e2e")
+    expect(run.calls.slice(build + 1, e2e)).toEqual(stops)
+    const fullStack = run.calls.indexOf("pnpm editor:test:e2e:full-stack")
+    expect(run.calls.slice(fullStack - stops.length, fullStack)).toEqual(stops)
+  })
+
+  it("fails a Playwright stage, running no suite, when a server still listens on a preview port", async () => {
+    // fuser's stub kills nothing, as fuser cannot kill another user's server.
+    const server = createServer()
+    await new Promise<void>((resolve) => {
+      server.listen(0, "localhost", resolve)
+    })
+    try {
+      const address = server.address()
+      if (address === null || typeof address === "string") throw new Error()
+      writePorts({ ...PORTS, PREVIEW_PORT: String(address.port) })
       commit("apps/editor/src/a.ts")
 
       const run = gate(["--base", "main", "--skip-container"])
 
-      const stops = ports.map((port) => `fuser -k ${port}/tcp`)
-      expect(run.status).toBe(0)
-      const build = run.calls.indexOf("pnpm editor:build")
-      const e2e = run.calls.indexOf("pnpm editor:test:e2e")
-      expect(run.calls.slice(build + 1, e2e)).toEqual(stops)
-      const fullStack = run.calls.indexOf("pnpm editor:test:e2e:full-stack")
-      expect(run.calls.slice(fullStack - stops.length, fullStack)).toEqual(
-        stops,
-      )
-    },
-  )
+      expect(run.status).toBe(1)
+      expect(run.calls).not.toContain("pnpm editor:test:e2e")
+      expect(run.stdout).toMatch(/^ {2}editor: failed: @stop-preview-ports/m)
+    } finally {
+      server.close()
+    }
+  })
 
   it("fails a Playwright stage, running no suite, when it cannot stop the preview ports", () => {
     commit("apps/editor/src/a.ts")

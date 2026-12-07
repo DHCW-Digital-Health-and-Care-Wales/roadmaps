@@ -8,17 +8,18 @@
 # The changed paths are what differs between the merge base with --base (origin/main by
 # default) and the working tree, uncommitted changes and files not yet added included,
 # listed with --no-renames as ci.yml's changes job lists them, so a moved file keeps its
-# old path; classify-changes.sh picks each gate from them. The root's checks always run, then the rest of CI's
-# Repository job, then each gate the paths mark: editor, site, api, full-stack (the
-# production image's checks, as CI's container-verify job runs them), image-deps (Trivy
-# on both images) and infra. With --since <sha>, the head a full gate passed, it runs the
-# delta gate instead: the root's checks and only the gates marked both since the base and
-# since <sha>. With --skip-container, full-stack runs the editor's full-stack suite from
-# source rather than against the images, and image-deps does not run. --dry-run prints
-# each stage's commands and runs none.
+# old path; classify-changes.sh picks each gate from them. The root's checks always run,
+# then the rest of CI's Repository job, then each gate the paths mark: editor, site, api,
+# full-stack (the production image's checks, as CI's container-verify job runs them),
+# image-deps (Trivy on both images) and infra. With --since <sha>, the head a full gate
+# passed, it runs the delta gate instead: the root's checks and only the gates marked both
+# since the base and since <sha>. With --skip-container, full-stack runs the editor's
+# full-stack suite from source rather than against the images, and image-deps does not
+# run. --dry-run prints each stage's commands and runs none.
 #
 # Before each Playwright suite it stops what listens on the preview ports, by port, since
-# Playwright reuses a server already listening there; without fuser, that stage fails.
+# Playwright reuses a server already listening there; that stage fails without fuser,
+# when .env.worktree lacks a preview port, or when a server still listens there after it.
 # Each stage stops at its first failing command and the next stage still runs, but for
 # image-deps, which scans only images a passing full-stack stage built. The summary lists
 # each stage's result and seconds, and the gate fails if any stage failed.
@@ -134,23 +135,61 @@ if gate infra; then
   stage infra "pnpm infra:verify"
 fi
 
-# Stops the listener on each preview port Playwright starts a server on, by its port: the
-# ports the Playwright configs resolve (scripts/worktree/dev-ports.ts), .env.worktree's or
-# else their defaults.
+# The ports Playwright serves a suite's build on, as the Playwright configs resolve them
+# (scripts/worktree/dev-ports.ts): .env.worktree's, or their defaults without the file.
+# Like them it fails, printing nothing, when the file lacks one, rather than stopping a
+# default port another checkout serves on.
+preview_ports() {
+  if [ ! -f .env.worktree ]; then
+    echo 4173 4174 4175 4176
+    return
+  fi
+  local PREVIEW_PORT="" SITE_PREVIEW_PORT="" EDITOR_API_PREVIEW_PORT="" \
+    EDITOR_FULL_STACK_PORT=""
+  # shellcheck disable=SC1091
+  . ./.env.worktree
+  [ -n "$PREVIEW_PORT" ] && [ -n "$SITE_PREVIEW_PORT" ] \
+    && [ -n "$EDITOR_API_PREVIEW_PORT" ] && [ -n "$EDITOR_FULL_STACK_PORT" ] || return 1
+  echo "$PREVIEW_PORT $SITE_PREVIEW_PORT $EDITOR_API_PREVIEW_PORT $EDITOR_FULL_STACK_PORT"
+}
+read -r -a ports <<< "$(preview_ports || true)"
+if [ "${#ports[@]}" -gt 0 ]; then
+  stopping="stop what listens on ports ${ports[*]}"
+else
+  stopping="fail: .env.worktree lacks a preview port, so rerun pnpm worktree:setup"
+fi
+
+# listens <port>: whether a server accepts connections at localhost:<port>, the host
+# Playwright's url names.
+listens() {
+  (: <> "/dev/tcp/localhost/$1") 2> /dev/null
+}
+
+# Stops the listener on each preview port, by its port, and fails while one still
+# listens two seconds later: a server fuser cannot kill, such as another user's.
 stop_preview_ports() {
+  local port tries
   if ! command -v fuser > /dev/null 2>&1; then
     echo "verify-gate: fuser is not installed, so a stale preview server could be tested" >&2
     return 1
   fi
-  local PREVIEW_PORT="" SITE_PREVIEW_PORT="" EDITOR_API_PREVIEW_PORT="" \
-    EDITOR_FULL_STACK_PORT="" port
-  if [ -f .env.worktree ]; then
-    # shellcheck disable=SC1091
-    . ./.env.worktree
+  if [ "${#ports[@]}" -eq 0 ]; then
+    echo "verify-gate: .env.worktree lacks a preview port; rerun pnpm worktree:setup" >&2
+    return 1
   fi
-  for port in "${PREVIEW_PORT:-4173}" "${SITE_PREVIEW_PORT:-4174}" \
-    "${EDITOR_API_PREVIEW_PORT:-4175}" "${EDITOR_FULL_STACK_PORT:-4176}"; do
+  for port in "${ports[@]}"; do
     fuser -k "$port/tcp" > /dev/null 2>&1 || true
+  done
+  for port in "${ports[@]}"; do
+    tries=0
+    while listens "$port"; do
+      if [ "$tries" -ge 20 ]; then
+        echo "verify-gate: a server still listens on port $port, so Playwright would test it" >&2
+        return 1
+      fi
+      sleep 0.1
+      tries=$((tries + 1))
+    done
   done
 }
 
@@ -171,7 +210,7 @@ if [ "$dry_run" = true ]; then
   for i in "${!stages[@]}"; do
     echo "== ${stages[$i]}"
     printf '%s\n' "${commands[$i]}" \
-      | sed -e 's/^@stop-preview-ports$/# stop what listens on the preview ports/' -e 's/^/  /'
+      | sed -e "s/^@stop-preview-ports\$/# $stopping/" -e 's/^/  /'
   done
   exit 0
 fi

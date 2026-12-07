@@ -9,13 +9,12 @@ The commands below identify families; the scripts remain authoritative. Run
 from the repository root.
 
 The full gate before a PR runs what CI runs for the change: `pnpm verify:gate`
-(`scripts/ci/verify-gate.sh`; `--dry-run` lists its commands and runs none). It runs the
-root's checks and the rest of CI's Repository job but zizmor (the CI workflows item
-below), then the gate of each output that `scripts/ci/classify-changes.sh` marks for the
-paths changed since the merge base with `origin/main` (`--base <ref>` for another),
-uncommitted and new files included, listed with `--no-renames` so a moved file keeps its
-old path. A root file that runs every CI job runs every gate. To rerun one gate by hand,
-take its commands from here:
+(`--dry-run` lists its commands and runs none). It runs the root's checks and the rest of
+CI's Repository job but zizmor (the CI workflows item below), then the gate of each
+output that `scripts/ci/classify-changes.sh` marks for the paths changed since
+`origin/main` (`--base <ref>` for another), uncommitted and new files included. A root
+file that runs every CI job runs every gate. To rerun one gate by hand, take its commands
+from here:
 
 | Output       | Its gate                                                                                                                                                            |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -42,9 +41,9 @@ Each kind of change additionally needs:
 - **Copy**: `copywriter` judgement; both catalogues (`en.ts`, `cy.ts`); `pnpm typecheck` (catalogue parity and key types) and `pnpm lint` (`i18next/no-literal-string`); a Welsh rendering in at least one test
 - **Visible UI**: Screenshots (`screenshots.md`) in light and dark, desktop (1280 px) and phone (375 px) where layout changes; for a changed editor control row, one E2E test in Welsh at a width each side of each breakpoint where it changes (640 px `sm`, 768 px `md`, 1024 px `lg`); the axe spec (`apps/editor/tests/e2e/accessibility.spec.ts` or `apps/public-site/e2e/site.spec.ts`) for new states
 - **Build, chunks, base path, E2E config**: App build with no new warnings (`pnpm editor:build` or `ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:build`); under `GITHUB_REPOSITORY=DHCW-Digital-Health-and-Care-Wales/roadmaps` (CI's base path comes from it, and `vite preview` reads it again), run every editor E2E suite for editor base-path work, and a Playwright config's suite when that config or its web server command is new or changed
-- **CI workflows, Dependabot**: `scripts/ci/actionlint.sh` and zizmor with `--persona auditor`, at the version `ci.yml` pins, as CI's Repository job runs them; actions stay pinned to commit SHAs with the version in a comment; observe a changed step before review by pushing the branch and running `gh workflow run ci.yml --ref <branch>`, then reading its steps with `gh api repos/<repo>/actions/runs/<id>/jobs`. A manual run skips what tests the event or the ref (what reads a pull request's changed files; deploy and the Pages steps, which run only on `main`): observe a changed condition there (an `if:`, a job's `needs`) in a throwaway workflow that reproduces that part of the job graph with stand-in steps, triggered by a push to a scratch branch, with each event or ref term swapped for one that push meets, so no variant skips on it, then delete the branch; list what only a run on the real event and ref shows, such as a deploy, as outstanding until one
+- **CI workflows, Dependabot**: `scripts/ci/actionlint.sh` and zizmor with `--persona auditor` (`uvx zizmor@<the version ci.yml pins>`), as CI's Repository job runs them; actions stay pinned to commit SHAs with the version in a comment; observe a changed step before review by pushing the branch and running `gh workflow run ci.yml --ref <branch>`, then reading its steps with `gh api repos/<repo>/actions/runs/<id>/jobs`. A manual run skips what tests the event or the ref (what reads a pull request's changed files; deploy and the Pages steps, which run only on `main`): observe a changed condition there (an `if:`, a job's `needs`) in a throwaway workflow that reproduces that part of the job graph with stand-in steps, triggered by a push to a scratch branch, with each event or ref term swapped for one that push meets, so no variant skips on it, then delete the branch; list what only a run on the real event and ref shows, such as a deploy, as outstanding until one
 - **Dependencies**: `pnpm install --frozen-lockfile` from a clean `node_modules`; keep `@playwright/test` pinned exactly to the installed browser revision; a bump also changes the image tag and digest of each E2E job in `ci.yml`, whose check steps fail and say so when they lag
-- **Rules, skills, agents, hooks**: First check whether a type, an existing lint rule (`eslint.base.ts`, app `eslint.config.ts`, `apps/api/pyproject.toml`) or a test already covers the rule; a new check states its rung, where it runs, and meets the test bar for checks and tooling in `docs/operations/authoring-agent-instructions.md` (_Where it goes_). Then `pnpm format:check && pnpm test:docs` and any changed skill's script tests (`node --test '.agents/skills/<skill>/scripts/*.test.mjs'`; `pnpm skills:test` runs every skill's)
+- **Rules, skills, agents, hooks**: First check whether a type, an existing lint rule (`eslint.base.ts`, app `eslint.config.ts`, `apps/api/pyproject.toml`) or a test already covers the rule; a new check states its rung, where it runs, and meets the test bar for checks and tooling in `docs/operations/authoring-agent-instructions.md` (_Where it goes_). Then `pnpm format:check && pnpm test:docs` and any changed skill's script tests (`node --test '.agents/skills/<skill>/scripts/*.test.mjs'`)
 - **Configuration values**: As `SKILL.md` step 3 sets: record an observed run showing the effect (log line or run URL) in Delivery's Scenario evidence rather than a test restating it; behaviour a value delivers keeps its regression test
 - **Documentation only**: Read every deleted line in `git diff` before committing a scripted edit; `pnpm format:check && pnpm test:docs` (part of CI's Repository job). Verify factual claims against source; an owner's answer, a moved obligation or an edited scenario needs the `docs/AGENTS.md` sweep, shown as the greps run
 
@@ -88,11 +87,12 @@ round's reviewers. Round 1 and every head you push wait for the full gate
 first, on the current base: fetch the base before that gate and rebase when it
 has moved
 (`pull-requests.md`, _Update a branch_), since a base found moved at the push
-costs the gate again. After a passing full gate, a later head needs only: the evidence above for what the
-branch's own commits changed since then; the root checks; and each gate
-`classify-changes.sh` marks in both `<base>..<head>` and `<passed head>..<head>`
-(with `--no-renames`), which `pnpm verify:gate --since <passed head>` runs. If only Markdown changed, run only that evidence plus
-`pnpm format:check` and `pnpm test:docs`.
+costs the gate again. After a passing full gate, a later head needs only each
+kind of change's evidence (the list above) for what the branch's own commits
+changed since then, the root checks, and each gate `classify-changes.sh` marks
+in both `<base>..<head>` and `<passed head>..<head>`:
+`pnpm verify:gate --since <passed head>` runs the last two. If only Markdown
+changed, run only that evidence plus `pnpm format:check` and `pnpm test:docs`.
 
 CI is the shared merge gate, and independent review covers requirements and
 judgement beyond deterministic checks. Never rely on one as a replacement for

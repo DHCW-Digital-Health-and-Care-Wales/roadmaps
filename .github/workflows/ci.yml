@@ -92,10 +92,10 @@ jobs:
       - run: pnpm repo:typecheck
       - run: pnpm repo:lint
       - run: pnpm repo:test
-      # The node --test suites of the skills' scripts: every *.test.mjs directly in a
-      # skill's scripts/, so a new one there runs unlisted; node expands the quoted
-      # pattern. The UX prototype suites launch Chromium: the runner's Chrome, as the
-      # Lighthouse job uses, so no browser is installed.
+      # The node --test suites of the skills' scripts: skills:test (package.json) runs
+      # every *.test.mjs directly in a skill's scripts/, so a new one there runs unlisted.
+      # The UX prototype suites launch Chromium: the runner's Chrome, as the Lighthouse
+      # job uses, so no browser is installed.
       - name: Test the skills' scripts
         run: pnpm skills:test
         env:

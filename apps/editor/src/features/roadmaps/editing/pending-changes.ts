@@ -447,6 +447,20 @@ export function settlePublished(
 }
 
 /**
+ * `settlePublished`, then reconciled with `items`, the roadmap's items as read back after
+ * the publish, when they were: that read lands before the publish settles, so an edit
+ * made while it ran is based on the read's tags, each with its ID, only now (STY-149).
+ */
+export function settleReadBack(
+  changes: RoadmapChanges,
+  sent: RoadmapChanges,
+  items: readonly RoadmapItem[] | undefined,
+): RoadmapChanges {
+  const settled = settlePublished(changes, sent)
+  return items ? reconcileItems(settled, items) : settled
+}
+
+/**
  * An entry's turn among the items that show last in their placement (STY-051 S1): its
  * place among the roadmap's pending moves, in the order they were made (D3); none for
  * an entry that moves nothing. A new item's turn follows them all: `newItemTurn`.

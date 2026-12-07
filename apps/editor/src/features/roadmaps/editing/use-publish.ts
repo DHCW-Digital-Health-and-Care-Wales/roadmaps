@@ -16,7 +16,7 @@ import {
   withCurrentItemText,
   withCurrentRoadmapText,
 } from "./conflicts"
-import { countChanges, settlePublished } from "./pending-changes"
+import { countChanges, settleReadBack } from "./pending-changes"
 import { usePendingChangesStore } from "./pending-changes-context"
 import {
   actionWhile,
@@ -99,7 +99,11 @@ export function usePublish(
           const published: PublishNotice = { action: did, kind: "published" }
           const settle = () => {
             store.update(roadmap.id, (changes) =>
-              settlePublished(changes, sent),
+              settleReadBack(
+                changes,
+                sent,
+                queryClient.getQueryData(scope.keys.items(roadmap.id)),
+              ),
             )
           }
           if (!holding) {

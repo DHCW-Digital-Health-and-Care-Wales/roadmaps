@@ -16,14 +16,17 @@ import {
   TEST_FAMILIES,
 } from "@/domain/roadmap/testing/test-lists"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { AppError } from "@/lib/errors"
 import { renderHookWithProviders } from "@/test/render-with-providers"
 
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
+import { useRoadmapItems } from "../hooks/use-roadmap-items"
 import { holdCall } from "../testing/held-call"
 import { LET_GO } from "../testing/let-go"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import type { HeldState } from "./held-state"
+import { editItem } from "./pending-changes"
 import { usePendingChangesStore } from "./pending-changes-context"
 import { usePublish } from "./use-publish"
 
@@ -249,6 +252,83 @@ describe("usePublish, bound to the tenant it was made in (STY-149 S3, as STY-142
       write: "save",
       landed: true,
     })
+  })
+
+  it("bases an edit made while it ran on the tags read back, each with its ID, for the next publish (STY-149)", async () => {
+    const PATIENTS = "0190f1c2-0000-7000-8000-000000000001"
+    const CARERS = "0190f1c2-0000-7000-8000-000000000003"
+    const booking = createTestRoadmapItem("Online booking", {
+      id: "0190f1c2-0000-7000-8000-0000000000aa",
+      tags: [{ id: PATIENTS, en: "Patients", cy: "" }],
+    })
+    const repository = createInMemoryRoadmapRepository([roadmap], {
+      [roadmap.id]: [booking],
+    })
+    const { held, release, released } = holdCall(() => {
+      // The save lands, Carers added to the tenant's list.
+      repository.coLead((_roadmaps, itemsOf) => {
+        const [stored] = itemsOf(roadmap.id)
+        if (stored) {
+          stored.tags = [
+            { id: PATIENTS, en: "Patients", cy: "" },
+            { id: CARERS, en: "Carers", cy: "" },
+          ]
+        }
+      })
+      return Promise.resolve<PublishOutcome>({ status: "published" })
+    })
+    vi.spyOn(repository, "publishRoadmapChanges").mockImplementation(held)
+    const { result } = renderHookWithProviders(
+      () => ({
+        items: useRoadmapItems(roadmap.id),
+        publish: usePublish(roadmap),
+        store: usePendingChangesStore(),
+      }),
+      {
+        authMode: "api",
+        authState: apiConnected(both),
+        repository,
+        scope: () => "dhcw",
+      },
+    )
+    await waitFor(() => {
+      expect(result.current.items.data).toBeDefined()
+    })
+    const { store } = result.current
+    act(() => {
+      store.update(roadmap.id, (changes) =>
+        editItem(changes, undefined, booking, 0, {
+          tags: "Patients, Carers",
+        }),
+      )
+    })
+    let publishing: Promise<void> = Promise.resolve()
+    act(() => {
+      publishing = result.current.publish()
+    })
+    await waitFor(() => {
+      expect(held).toHaveBeenCalledOnce()
+    })
+    act(() => {
+      store.update(roadmap.id, (changes) =>
+        editItem(changes, changes.items[0], booking, 0, {
+          tags: "Patients, Staff",
+        }),
+      )
+    })
+
+    await act(async () => {
+      release()
+      await released
+      await publishing
+    })
+
+    const [entry] = store.getSnapshot().changes.get(roadmap.id)?.items ?? []
+    expect(entry?.fields.tags).toEqual({
+      base: "Patients, Carers",
+      value: "Patients, Staff",
+    })
+    expect(entry?.item.tags.map(({ id }) => id)).toEqual([PATIENTS, CARERS])
   })
 
   it("names choices no longer listed by the lists as they were when it began, keeping every change", async () => {

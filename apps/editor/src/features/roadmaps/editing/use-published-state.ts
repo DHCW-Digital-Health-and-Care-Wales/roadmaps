@@ -20,7 +20,7 @@ import { discardItems, openConflicts } from "./conflicts"
 import {
   countChanges,
   publishesNoItems,
-  settlePublished,
+  settleReadBack,
 } from "./pending-changes"
 import {
   usePendingChanges,
@@ -191,7 +191,11 @@ export function usePublishedState(
           const settle = () => {
             if (sent) {
               store.update(roadmap.id, (changes) =>
-                settlePublished(changes, sent),
+                settleReadBack(
+                  changes,
+                  sent,
+                  queryClient.getQueryData(scope.keys.items(roadmap.id)),
+                ),
               )
             }
           }

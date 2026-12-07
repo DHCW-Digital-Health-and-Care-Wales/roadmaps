@@ -26,6 +26,7 @@ import {
   reconcileItems,
   reconcileRoadmap,
   settlePublished,
+  settleReadBack,
   shownNewItem,
   undoItem,
 } from "./pending-changes"
@@ -883,14 +884,13 @@ describe("tags known by their IDs (STY-155 S1)", () => {
     ])
   })
 
-  it("bases a later edit, pending once a publish settles, on the read's tags, each with its ID (STY-149)", () => {
+  it("bases a later edit, pending once a publish settles, on the tags read back, each with its ID (STY-149)", () => {
     const sent = editItem(NO_CHANGES, undefined, booking, 0, {
       tags: "Patients, Carers",
     })
     const later = editItem(sent, sent.items[0], booking, 0, {
       tags: "Patients, Staff",
     })
-    const settled = settlePublished(later, sent)
     const theirs = {
       ...booking,
       tags: [
@@ -899,7 +899,7 @@ describe("tags known by their IDs (STY-155 S1)", () => {
       ],
     }
 
-    expect(reconcileItems(settled, [theirs]).items).toEqual([
+    expect(settleReadBack(later, sent, [theirs]).items).toEqual([
       {
         item: theirs,
         position: 0,

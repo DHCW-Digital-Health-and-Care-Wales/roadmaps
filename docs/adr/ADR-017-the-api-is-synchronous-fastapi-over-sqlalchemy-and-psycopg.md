@@ -34,6 +34,37 @@
   `POST /tags` active matches and `POST /save` zero-write merges, server-values-only `409`
   extends to `roadmap.conflict`, and `roadmap.choice_not_listed` unifies `{ fields, items }`)
 
+## Current summary
+
+_A navigational synthesis of the Decision and every amendment below, as they stand; the
+sections below are authoritative where this summary and they differ._
+
+- **Runtime and layering**: Python 3.15 FastAPI, plain `def` routes, synchronous
+  SQLAlchemy 2.1 on psycopg 3, `lazy="raise"`; route → service → `authz` → repository, and
+  only services end transactions; an `after_begin` listener sets tenant and person per
+  transaction (_Runtime and project_, _Layering_, _Tenant and person_, _STY-105_).
+- **Schema**: text enums with a `CHECK`; UTC `timestamptz`; every foreign key states
+  `ondelete`; every `text` column bounded, none exempt (_Schema conventions_, _CHO-076_).
+- **Wire and contract**: camelCase; request models refuse unknown keys; bilingual text is
+  `{ en, cy }`, `cy` nullable; committed OpenAPI generates `packages/api-types`, imported
+  only in the editor's `src/infrastructure/` (_STY-092_, _CHO-047_, _STY-116 amendments_).
+- **Errors**: refusals are `{detail, code, params}` but Starlette's plain-text 400 and
+  413; the editor maps each code, else falls back by status; a route's failed database
+  wait answers `503 service.unavailable` (_Errors_, _STY-101_, _STY-092_, _CHO-049_).
+- **Idempotent writes**: change-set routes require a `UUID` `Idempotency-Key`; a replayed
+  `POST /roadmaps` (client `UUID7` `id`) answers `201`; `family.conflict` and
+  `roadmap.conflict` carry server values only; convergent no-ops answer `200`, no change
+  set (_STY-128_, _STY-130 and STY-132_, _STY-143 to STY-150 amendments_).
+- **HTTP surface**: contract routes under `/api/v1`, probes `/health` and `/ready` at the
+  root; editor endpoints are same-origin, no CORS; the keyless public read allows `*`
+  (_The public read_, _STY-090_, _ADR-020 amendments_).
+- **Migrations and tests**: Alembic, upgrade-only, before a version serves; eight
+  no-login roles in `bootstrap.sql`; tests as the app role on PostgreSQL 18 template
+  clones, at most four xdist workers (_Migrations_, _Tests_, _STY-091_, _STY-103_).
+- **Tooling and operation**: Ruff and a pinned ty; settings fail closed; JSON logs;
+  OpenTelemetry; a deterministic seeder, local and `dev`; scheduled jobs are CLI commands
+  (_Tooling_, _Operation_, _STY-090_, _STY-101_, _EPC-023 amendments_).
+
 ## Context
 
 ADR-015 binds the database: PostgreSQL 18, forced row-level security keyed on a tenant

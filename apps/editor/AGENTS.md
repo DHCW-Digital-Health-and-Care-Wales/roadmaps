@@ -14,12 +14,17 @@ Design for the editor's personas in `docs/backlog/personas/` (`product-lead.md`,
 examples); the connection to the data source is plumbing that stays out of their
 way. The interface is in English and Welsh (ADR-008).
 
-It is a static, frontend-only React SPA on GitHub Pages. It connects a Google account
-(Google Identity Services, token model), reads and writes one Google Spreadsheet, and
-treats Google Sheets as a _temporary_ data source: a PostgreSQL-backed HTTP API must be
-able to replace it without touching the presentation layer (ADR-002).
-The spreadsheet format it reads and writes, the contract with the public site, is the root
-README's _Spreadsheet format_.
+It is a React SPA with two data sources behind the same ports (ADR-002), chosen per
+build by `VITE_DATA_SOURCE` (`apps/editor/src/app/config.ts`):
+
+- **Sheets** (blank or `sheets`), the _temporary_ source: the static build on GitHub
+  Pages connects a Google account (Google Identity Services, token model) and reads and
+  writes one Google Spreadsheet. Its format, the contract with the public site, is the
+  root README's _Spreadsheet format_.
+- **API** (`api`): the PostgreSQL-backed HTTP API (`apps/api/`), reached on the editor's
+  own origin (ADR-020) through `apps/editor/src/infrastructure/roadmaps-api/`, with a
+  server-side session (ADR-018), per-tenant data under `routes/$tenantSlug/` and
+  per-route permissions (ADR-019).
 
 ## Layering (ADR-002)
 
@@ -27,8 +32,8 @@ Under `apps/editor/src/`:
 
 - `domain/` is framework-free: types and the `RoadmapRepository` and `AuthClient`
   ports.
-- `infrastructure/` holds the adapters (Google Sheets, Google Identity Services); it
-  depends on `domain` and `lib` only.
+- `infrastructure/` holds the adapters (Google Sheets and Google Identity Services, and
+  the API's in `roadmaps-api/`); it depends on `domain` and `lib` only.
 - `features/<name>/` holds one feature's hooks, components and pages; it never imports
   `infrastructure`, `app` or `routes`.
 - `app/` is the composition root, the only place that wires concrete adapters to the
@@ -42,9 +47,17 @@ Rules no lint catches:
 
 - UI code speaks `Roadmap`, `RoadmapItem` and `AppError`, never spreadsheets, sheets,
   tabs, cell ranges or Google response types.
-- HTTP lives in `infrastructure/`; components and hooks call the repository.
+- HTTP lives in `infrastructure/`; components and hooks call the repository. Call the
+  API only through `createApiHttpClient`, passing it a generated schema and encoding each
+  path segment built from an ID or slug: it asserts the signed-in person and signs the
+  tab out on a mismatch.
 - Parse untrusted external data with Zod (`zod/mini`) at the infrastructure boundary.
 - Access tokens live in memory only: never in storage, URLs or logs.
+- Key everything held for a tenant by its tenant: React subtrees and forms, query and
+  mutation keys, write holds and adapter caches take `(tenantSlug, …)`, since a roadmap's
+  slug is unique only within its tenant. A write binds its tenant scope (keys, read-back,
+  hold) when it starts, in `onMutate` or its variables, never from the render that
+  settles it, so state, notices and caches never cross a tenant switch or a sign-out.
 - Prefer deleting code to adding abstraction. Only the repository and auth boundaries
   are sanctioned abstractions "for the future".
 
@@ -55,10 +68,19 @@ Rules no lint catches:
 - `pnpm editor:dev` needs `apps/editor/.env.local`
   (`cp apps/editor/.env.example apps/editor/.env.local`); a local _build_ override goes
   in `apps/editor/.env.production.local`, since builds prefer `.env.production`.
-- `pnpm editor:test:e2e` builds and serves on port 4173, reusing a server already there
-  locally; install the browser once per Playwright version with
-  `apps/editor/node_modules/.bin/playwright install --with-deps chromium`. A
-  parallel worktree has its own dev and E2E ports (`pnpm worktree:info`).
+- `pnpm editor:dev:api` serves API mode and proxies `/api` to `pnpm api:dev`, so run
+  both; open it on `localhost`, not `127.0.0.1`.
+- Each E2E suite builds and serves on its own port (`pnpm worktree:info`), reusing a
+  server already there locally; install the browser once per Playwright version with
+  `apps/editor/node_modules/.bin/playwright install --with-deps chromium`.
+  `pnpm editor:test:e2e` runs Sheets mode against the Google fakes and
+  `pnpm editor:test:e2e:api` API mode against `FakeApi`.
+- `pnpm editor:test:e2e:full-stack` starts the slot's database (Docker), API (the `uv`
+  environment `apps/api/AGENTS.md` names) and mock provider on `pnpm api:dev`'s ports, so
+  stop `pnpm api:dev` first.
+- `pnpm image:verify` builds the production image, then runs
+  `pnpm editor:test:e2e:container` (its CSP check) against it and its container proof;
+  it needs Docker with host networking.
 
 ## Conventions
 
@@ -82,6 +104,11 @@ apps share, and these, the editor's own:
   `apps/editor/src/features/auth/testing/account-menu.ts` and
   `apps/editor/src/features/auth/testing/reconnect-dialog.ts` (the header has no
   Disconnect button).
+- In API mode, a page outside any tenant sets `staticData: { shell: "gate" }` and a
+  tenant page lives under `apps/editor/src/routes/$tenantSlug/`; link into the workspace
+  with `useWorkspaceLinks()` and key roadmap reads with `useRoadmapKeys()`, never a flat
+  path or a module's own keys. The session warning, reconnect dialog and write hold
+  render above the router, so they use no router `Link` or hook.
 - Add shadcn components with the local CLI (read `.agents/skills/shadcn/SKILL.md`), Base
   UI flavour; never Radix or a hand-rolled competing primitive.
 - Route every user-facing string (text, aria-labels, notices, titles) through `t()`, in

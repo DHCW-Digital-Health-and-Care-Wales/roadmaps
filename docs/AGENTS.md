@@ -7,20 +7,20 @@ GitHub issues, and its destination lands here as records.
 
 ## Layout
 
-| Path                  | What goes in it                                                                                  |
-| --------------------- | ------------------------------------------------------------------------------------------------ |
-| `GLOSSARY.md`         | The domain vocabulary (`.agents/skills/domain-modeling/GLOSSARY-FORMAT.md`)                      |
-| `adr/`                | One decision per `ADR-<nnn>-<kebab-title>.md`, indexed in `adr/README.md`                        |
-| `backlog/README.md`   | The index: epics and slices with status, then standalone chores and defects                      |
-| `backlog/<epic>/`     | An epic `EPC-<nnn>-<kebab-title>/`: `README.md`, `delivery-notes.md`, live stories `STY-<nnn>-…` |
-| `backlog/chores/`     | Live chores `CHO-<nnn>-…`: work with no user-facing change                                       |
-| `backlog/defects/`    | Live defects `DEF-<nnn>-…`                                                                       |
-| `backlog/slices/`     | Vertical slices across epics: concise `<kebab-title>.md` maps of stories to select or add        |
-| `backlog/_archive/`   | Terminal records, mirroring the live tree (`<epic>/`, `chores/`, `defects/`, `slices/`)          |
-| `backlog/_templates/` | Templates for every record type, and the status lifecycle                                        |
-| `backlog/personas/`   | Who the product is for, one file per persona; read before UX, copy or a new story                |
-| `analysis/`           | Investigations written to reach a decision; `delivery-runs/` has run notes                       |
-| `operations/`         | Runbooks and authoring policy for what a person or agent does by hand                            |
+| Path                  | What goes in it                                                                                             |
+| --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `GLOSSARY.md`         | The domain vocabulary (`.agents/skills/domain-modeling/GLOSSARY-FORMAT.md`)                                 |
+| `adr/`                | One decision per `ADR-<nnn>-<kebab-title>.md`, indexed in `adr/README.md`                                   |
+| `backlog/README.md`   | The live index: epics and slices with status, then standalone chores and defects                            |
+| `backlog/<epic>/`     | An epic `EPC-<nnn>-<kebab-title>/`: `README.md`, `delivery-notes.md`, live stories `STY-<nnn>-…`            |
+| `backlog/chores/`     | Live chores `CHO-<nnn>-…`: work with no user-facing change                                                  |
+| `backlog/defects/`    | Live defects `DEF-<nnn>-…`                                                                                  |
+| `backlog/slices/`     | Vertical slices across epics: concise `<kebab-title>.md` maps of stories to select or add                   |
+| `backlog/_archive/`   | Terminal records, mirroring the live tree, and their index rows in `_archive/README.md`                     |
+| `backlog/_templates/` | Templates for every record type, and the status lifecycle                                                   |
+| `backlog/personas/`   | Who the product is for, one file per persona; read before UX, copy or a new story                           |
+| `analysis/`           | Investigations written to reach a decision, indexed in `analysis/README.md`; `delivery-runs/` has run notes |
+| `operations/`         | Runbooks and authoring policy for what a person or agent does by hand                                       |
 
 Put nothing else in the root of `docs/`. A record's ID is a prefix, a dash and
 three digits: `EPC` epic, `STY` story, `DEF` defect, `CHO` chore (e.g.
@@ -37,8 +37,9 @@ the next free number across the live tree, `docs/backlog/_archive/` and open PRs
   or deleted. Keep the section order, so an agent can reach a section without
   reading the whole file.
 - A record in a terminal status (Done, Won't fix, Won't do, Superseded) moves to
-  `docs/backlog/_archive/` in the same change that sets it, and its row in the epic or
-  index is marked, not deleted. An epic whose rows are all terminal moves too.
+  `docs/backlog/_archive/` in the same change that sets it. Its row in its epic is
+  marked, not deleted; its row in `docs/backlog/README.md` moves, marked, to
+  `docs/backlog/_archive/README.md`. An epic whose rows are all terminal moves too.
 - A record that departs from its claim says so in Delivery; an owner's change
   of mind is a Decisions entry. Never reword the Acceptance criteria.
 - After any record change (an owner's answer, a moved obligation, a new or edited

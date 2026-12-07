@@ -29,6 +29,37 @@
   listen on the instance's interfaces for Cloud Run's startup probes, reached on
   loopback alone)
 
+## Current summary
+
+_A navigational synthesis of the Decision and every amendment below, as they stand; the
+sections below are authoritative where this summary and they differ._
+
+- **Sign-in**: the API is a confidential OIDC client (PKCE, `state`, `nonce`), keeps no
+  provider token, validates ID tokens in full by one library, and admits a fixed issuer
+  allow-list, stored canonical (_The API runs the sign-in_, _STY-103 amendments_).
+- **Mock provider**: one code path; a loopback process locally; on Cloud Run only in `dev`
+  (a `dev`-only image), reached on loopback (_STY-106_, _EPC-023_, _DEF-048 amendments_).
+- **Transaction**: a same-origin `POST` (`sign-in`, `link`, `redeem`) holds state for ten
+  minutes; the callback is the one state-changing `GET`; Google starts send
+  `prompt=select_account` (_The sign-in transaction_, _STY-106 amendments_).
+- **Identity**: `(issuer, subject)`, never email; Google admits DHCW's Workspace only,
+  Entra any non-guest NHS Wales directory user (_Who a person is_).
+- **Getting in**: only a redeemed invitation creates a person: a single-use link plus a
+  matching verified email, for seven days, one role (_Getting in_, _STY-103 amendments_).
+- **Linking**: only the person links an identity (Entra, fresh session); they (never their
+  last) or a platform operator remove one; once linked, Entra only (_Linking identities
+  and the move to Entra_).
+- **Sessions**: an opaque PostgreSQL row; 60 minutes idle, 10 hours absolute; a `__Host-`,
+  `Secure`, `HttpOnly`, `SameSite=Strict` cookie, except on local plain-HTTP loopback
+  (_Sessions_, _CHO-067 amendments_).
+- **Editor**: no token reaches the browser; "Sign in again" opens a new tab; the Account
+  menu has no switcher until EPC-030 (_The editor_, _STY-108 amendments_).
+- **Records**: logs carry IDs, codes and names, messages only locally; invitation
+  summaries omit email (_Records and retention_, _STY-101_ and _STY-103 amendments_).
+- **Assurance**: threat model first; Phase 1 sign-off gates hosted deployment and real
+  data (isolated fake-data `dev` excepted), Phase 2 hosted Entra; a pen test precedes the
+  switch-over (_Assurance_, _EPC-024 amendments_, _EPC-023 amendments_).
+
 ## Context
 
 ADR-003 connects the editor to Google Sheets with a browser-held access token and never

@@ -21,6 +21,7 @@ writes_).
 | `apps/public-site/`           | `apps/public-site/AGENTS.md`, with `apps/typescript-react-conventions.md`            |
 | `apps/api/`                   | `apps/api/AGENTS.md`                                                                 |
 | `packages/api-types/`         | `apps/api/AGENTS.md`, _The contract_                                                 |
+| `infra/`                      | `infra/AGENTS.md`                                                                    |
 | `docs/`                       | `docs/AGENTS.md`                                                                     |
 | `.agents/skills/`, `.claude/` | The `writing-for-agents` skill and `docs/operations/authoring-agent-instructions.md` |
 | Anything else                 | This file                                                                            |

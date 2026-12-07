@@ -33,7 +33,9 @@ import { toRoadmapItem } from "./to-roadmap-item"
 // STY-149 S2 and STY-150 S1: a roadmap's pending changes saved on the API, as `POST /tags`
 // for each tag typed new, the caller's scratch (`PUT …/scratch`) and its save: published
 // as the roadmap is (`POST …/save`), or with it ("Save and publish",
-// `POST …/save-and-publish`). Each case of the pipeline they share runs for both.
+// `POST …/save-and-publish`). The pipeline they share is held once, on
+// `publishRoadmapChanges`; what each route changes (its wiring, outcomes and replay) is
+// held for both.
 
 const PERSON_ID = "6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40"
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/

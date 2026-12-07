@@ -804,12 +804,12 @@ export class ApiRoadmapRepository implements RoadmapRepository {
    * roadmap's state alone, by its UUID with no body. Either way the API checks the
    * roadmap and the caller's right as it writes, so nothing is read first but what a
    * save needs, and a roadmap already as asked is answered as it is: this is never
-   * `changed` or `unpublishable`. `signal` cancels only until the first write is sent. The save or state write is sent under an idempotency key new to
-   * it, and once more under the same key when its answer is lost (`sendReplayingOnce`,
-   * STY-150 S2, D1), `unconfirmed` once that is lost too or fails on the server, or once
-   * the replay answers the roadmap as it now is, published otherwise than asked (a
-   * co-lead's write between the two). A refusal of the caller's right rejects as
-   * `forbidden`.
+   * `changed` or `unpublishable`. `signal` cancels only until the first write is sent.
+   * The save or state write is sent under an idempotency key new to it, and once more
+   * under the same key when its answer is lost (`sendReplayingOnce`, STY-150 S2, D1):
+   * `unconfirmed` once that is lost too or fails on the server, or once the replay
+   * answers the roadmap as it now is, published otherwise than asked (a co-lead's write
+   * between the two). A refusal of the caller's right rejects as `forbidden`.
    */
   async setRoadmapPublished(
     loaded: Roadmap,

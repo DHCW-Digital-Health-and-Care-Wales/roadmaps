@@ -143,8 +143,8 @@ Infrastructure (`apps/editor/src/infrastructure/roadmaps-api/api-roadmap-reposit
 - `setRoadmapPublished(loaded, { published: true, changes })` resolves as a publish of the
   changes does, `published` read as `set`: `not-listed`, `refused`, `roadmap-not-found`,
   `unconfirmed`, or a rejection (`forbidden` among them). With changes or not, an answer
-  whose `published` is not as asked, which only a replay gives, is `unconfirmed`. It is never `changed` or
-  `unpublishable` in API mode.
+  whose `published` is not as asked, which only a replay gives, is `unconfirmed`.
+  `setRoadmapPublished` is never `changed` or `unpublishable` in API mode.
 - `refusedSave` returns `SaveRefusal` (`refused` or `not-listed`).
 - E2E fixtures loading no Sheets fake: `tests/e2e/fixtures/form-dialogs.ts` and
   `product-details.ts`, for either suite; `full-stack/fixtures/roadmap-journey.ts` (`main`,

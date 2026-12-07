@@ -13,6 +13,7 @@ import unittest
 from dataclasses import replace
 
 import support  # puts the scripts on the path
+
 from provenance import Expectation, PinnedKey, ProvenanceError, pae, verify
 
 REPOSITORY = "git+https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps"

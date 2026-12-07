@@ -206,16 +206,21 @@ def _concrete_collection_violations(
     entries = [argument for argument in arguments if argument is not Ellipsis] or [Any]
     if origin is dict:
         key, value = (entries * 2)[:2]
-        key_type, key_metadata = _unwrap(key, ())
-        if isinstance(key_type, type) and issubclass(key_type, str):
-            if not _has_max_length(key_metadata):
-                found.append(f"{where} has a str key without max_length")
-        else:
-            found.extend(_bound_violations(key, (), f"{where} key"))
+        found.extend(_key_violations(key, (), where))
         entries = [value]
     for entry in entries:
         found.extend(_bound_violations(entry, (), f"{where} entry"))
     return found
+
+
+def _key_violations(key: object, metadata: tuple[object, ...], where: str) -> list[str]:
+    """A `dict` key's breaches: each `str` it may be, union members included, needs a bound."""
+    node, metadata = _unwrap(key, metadata)
+    if get_origin(node) in {Union, UnionType}:
+        return [v for member in get_args(node) for v in _key_violations(member, metadata, where)]
+    if isinstance(node, type) and issubclass(node, str):
+        return [] if _has_max_length(metadata) else [f"{where} has a str key without max_length"]
+    return _bound_violations(node, metadata, f"{where} key")
 
 
 def _unwrap(annotation: object, metadata: tuple[object, ...]) -> tuple[object, tuple[object, ...]]:

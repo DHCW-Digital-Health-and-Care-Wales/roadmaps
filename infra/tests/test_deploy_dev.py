@@ -21,8 +21,10 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-import deploy_dev
 import support  # puts the scripts on the path
+from support import FakeResponse, make_http_error
+
+import deploy_dev
 from deploy_dev import (
     BLOCKED,
     Conflict,
@@ -54,7 +56,6 @@ from deploy_dev import (
     wanted_images,
 )
 from provenance import PinnedKey
-from support import FakeResponse, make_http_error
 
 CONTAINERS = load_containers()
 PIPELINE = load_pipeline()

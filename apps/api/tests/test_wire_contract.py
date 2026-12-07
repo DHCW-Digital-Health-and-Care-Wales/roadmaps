@@ -88,6 +88,10 @@ UNBOUNDED: dict[str, tuple[object, list[str]]] = {
         Annotated[dict[str, int], Bound, FailFast()],
         ["Probe.value has a str key without max_length"],
     ),
+    "a dict whose str key, in a union, has no max_length": (
+        Annotated[dict[str | UUID, int], Bound, FailFast()],
+        ["Probe.value has a str key without max_length"],
+    ),
     "a dict whose key is unbounded": (
         Annotated[dict[tuple[int, ...], int], Bound, FailFast()],
         [
@@ -150,6 +154,7 @@ class Bounded(ApiRequestModel):
     names: Annotated[list[Annotated[str, Field(max_length=5)]], Bound]
     by_key: Annotated[dict[Key, Annotated[list[int], Bound]], Bound, FailFast()]
     by_id: Annotated[dict[UUID, int], Bound, FailFast()]
+    by_either: Annotated[dict[Key | UUID, int], Bound, FailFast()]
     unique: Annotated[set[int], Bound, FailFast()]
     frozen: Annotated[frozenset[int], Bound, FailFast()]
     variadic: Annotated[tuple[int, ...], Bound, FailFast()]

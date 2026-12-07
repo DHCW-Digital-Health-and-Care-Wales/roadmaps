@@ -82,7 +82,7 @@ lock() {
     tries=$((tries + 1))
     # Wait budget is RE_WORKTREE_LOCK_TRIES * RE_WORKTREE_LOCK_POLL (60s by default).
     [ "$tries" -lt "${RE_WORKTREE_LOCK_TRIES:-600}" ] || {
-      echo "worktree: registry lock held by pid ${owner:-?}; remove $LOCK and $LOCK.break if no worktree command is running" >&2
+      echo "worktree: registry lock held by pid ${owner:-?}; remove $LOCK and each $LOCK.break* if no worktree command is running" >&2
       exit 1
     }
     sleep "${RE_WORKTREE_LOCK_POLL:-0.1}"
@@ -97,15 +97,18 @@ lock() {
 # waiter that saw the dead owner never removes the lock another waiter has
 # taken since: it re-reads the owner first. Fails while another waiter holds
 # the second lock, so the caller waits its turn. A second lock whose holder died
-# mid-break is removed too, and the caller polls before it next tries: a waiter
-# that saw the same dead holder removes it well within that poll, never the
-# second lock a live waiter has taken since.
+# mid-break is removed the same way, under a third named after that holder, which
+# only one waiter can take: the dead holder's second lock is gone before any
+# other waiter re-reads it, so none removes the second lock a live waiter has
+# taken since. A third lock left by a crash runs the wait out to the error.
 break_dead_lock() {
   local breaker
   if ! ln -s "$$" "$LOCK.break" 2>/dev/null; then
     breaker="$(readlink "$LOCK.break" 2>/dev/null || true)"
-    if [ -n "$breaker" ] && ! kill -0 "$breaker" 2>/dev/null; then
-      rm -f "$LOCK.break"
+    if [ -n "$breaker" ] && ! kill -0 "$breaker" 2>/dev/null \
+      && ln -s "$$" "$LOCK.break.$breaker" 2>/dev/null; then
+      [ "$(readlink "$LOCK.break" 2>/dev/null || true)" = "$breaker" ] && rm -f "$LOCK.break"
+      rm -f "$LOCK.break.$breaker"
     fi
     return 1
   fi

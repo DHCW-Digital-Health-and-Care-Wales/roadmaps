@@ -16,6 +16,8 @@ import urllib.request
 from typing import Any
 
 import support  # noqa: F401 - puts the scripts on the path
+from support import FakeResponse, make_http_error
+
 from policy_check import (
     FETCH_RETRY_DELAYS,
     WATCHED,
@@ -24,7 +26,6 @@ from policy_check import (
     gather,
     http_fetch,
 )
-from support import FakeResponse, make_http_error
 
 PN = "123"
 DEPLOYER = "serviceAccount:dev-app-deployer@p.iam.gserviceaccount.com"

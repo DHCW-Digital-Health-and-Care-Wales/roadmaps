@@ -47,7 +47,8 @@ pre-commit:
       glob:
         - "scripts/container/**/*.py"
         - "infra/**/*.py"
-      run: uv run --locked --project apps/api ruff format {staged_files} && uv run --locked --project apps/api ruff check --fix {staged_files}
+      # --force-exclude, so a staged file ruff.toml excludes stays excluded when named.
+      run: uv run --locked --project apps/api ruff format --force-exclude {staged_files} && uv run --locked --project apps/api ruff check --force-exclude --fix {staged_files}
       stage_fixed: true
 
     # The API's other checks, which read the whole package, so they run whenever any of

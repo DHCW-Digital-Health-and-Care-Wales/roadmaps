@@ -32,6 +32,14 @@ ignore = [
   "PT027",  # and self.assertRaises
 ]
 
+[lint.isort]
+# infra/tests' support module puts the scripts under test on sys.path, so it is imported
+# before them: its own section, ahead of the scripts (which ruff reads as third-party).
+section-order = ["future", "standard-library", "support", "third-party", "first-party", "local-folder"]
+
+[lint.isort.sections]
+support = ["support"]
+
 [lint.per-file-ignores]
 # Puts the scripts under test on sys.path first, so their imports follow it.
 "infra/cloudbuild/scripts/deploy_dev.py" = ["E402"]

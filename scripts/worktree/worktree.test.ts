@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -196,6 +197,24 @@ describe("worktree.sh setup", () => {
 
     expect(readdirSync(registry)).not.toContain(".lock")
     expect(readdirSync(registry)).not.toContain(".lock.break")
+  }, 10_000)
+
+  it("leaves a dead lock breaker to the live waiter already removing it", async () => {
+    mkdirSync(registry, { recursive: true })
+    const crashed = deadPid()
+    symlinkSync(String(deadPid()), join(registry, ".lock"))
+    symlinkSync(String(crashed), join(registry, ".lock.break"))
+    // Another waiter, alive, has claimed the removal of the crashed breaker's lock
+    // and may by now have put a breaker of its own in its place.
+    symlinkSync(
+      String(process.pid),
+      join(registry, `.lock.break.${String(crashed)}`),
+    )
+
+    const failure = setup(worktree("waiting"), { RE_WORKTREE_LOCK_TRIES: "5" })
+
+    await expect(failure).rejects.toThrow(/registry lock held/)
+    expect(readlinkSync(join(registry, ".lock.break"))).toBe(String(crashed))
   }, 10_000)
 
   it("stops with the fix named while a live process holds the lock breaker", async () => {

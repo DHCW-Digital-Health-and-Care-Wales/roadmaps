@@ -33,7 +33,8 @@ not post, change code, merge or message other people as part of reviewing.
    lines at a time, until every line has arrived whole. A diff read through
    `head`, `cut` or a pattern filter still has lines unread. A generated file
    whose generator check the brief reports passing is read structurally, as
-   `.agents/skills/implement-story/references/delegation.md` (_Generated files_) sets.
+   `.agents/skills/implement-story/references/delegation.md` (_Generated
+   files_) sets.
 2. **Find the requirements.** Read the user's instructions and the linked
    story, defect or chore (`docs/backlog/`, ids `STY-<nnn>`, `DEF-<nnn>`, `CHO-<nnn>`) with
    its acceptance criteria, the PR body and the binding ADRs in `docs/adr/`,

@@ -3,11 +3,11 @@
 # (scripts/agent/preflight.sh) on the session's checkout, bootstrapping only a remote
 # (web) session, since a local checkout is set up by its owner.
 #
-# The code it runs is always the launch checkout's ($CLAUDE_PROJECT_DIR), which the
-# session was started in and so is trusted. The session's checkout, which may be any
-# branch, supplies only its data (plus scripts/worktree/worktree.sh info, which the
-# preflight runs there), and only when it belongs to the launch checkout's repository:
-# its own copy of the preflight is never run, and any other repository is skipped.
+# The preflight it runs is always the launch checkout's ($CLAUDE_PROJECT_DIR), which
+# the session was started in, and only for a session checkout of the same repository;
+# any other repository is skipped. The session checkout's own copy of the preflight is
+# never run, but the preflight still runs that checkout's worktree.sh info and, with
+# --bootstrap, its installs, as the hook did before it.
 set -euo pipefail
 
 launch=${CLAUDE_PROJECT_DIR:-}

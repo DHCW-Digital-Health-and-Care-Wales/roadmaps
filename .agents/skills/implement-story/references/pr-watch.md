@@ -68,8 +68,9 @@ watch a PR.
    notification. A wait that ends at once with no checks reported leaves the
    head pending and may be repeated once, after the head's CI run exists
    (_Read current PR state_). When checks are still pending after that wait,
-   or on any other runtime, tell the user what is pending and stop; resume on their request. Never poll with sleeps,
-   loops, repeated waits, `gh run watch` or scheduled wake-ups.
+   or on any other runtime, tell the user what is pending and stop; resume on
+   their request. Never poll with sleeps, loops, waits beyond these,
+   `gh run watch` or scheduled wake-ups.
 4. Once the PR reads merged or closed, is blocked, or is handed back to the
    user, remove any PR watch. Merge only when the Done conditions hold and the
    user authorized merging; a request to leave it open remains binding. A

@@ -122,9 +122,9 @@ line, naming its handoff record) and `report`, plus `owner-question` at any
 stage, logged as a `note` when a decision only the owner can make appears.
 Stages a policy skips (`ci-wait`, `merge`, `retro-merge` on an unmerged run)
 get no lines; a skipped retro logs `retro done skipped (no triggers observed)`.
-As soon as screenshots are saved to `.artifacts/screenshots/<ITEM>/` at the root of
-the checkout (`.agents/skills/implement-story/references/screenshots.md`), it
-logs `<ITEM> screenshots note <absolute paths>`.
+As soon as screenshots are saved to `.artifacts/screenshots/<ITEM>/` at the
+root of the checkout (`.agents/skills/implement-story/references/screenshots.md`),
+it logs `<ITEM> screenshots note <absolute paths>`.
 
 ## Final report
 

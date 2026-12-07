@@ -105,11 +105,11 @@ few keys that need them. Where who puts a failure right differs by source, API
 mode's words sit in a sibling group (`errorsApi`, `roadmaps.writeFailureApi`).
 Word why a read or write failed through `useFailureMessages()`
 (`apps/editor/src/features/roadmaps/failure-messages.ts`), which picks the
-words of the tab's source; an expired session has its own words per mode
-(`roadmaps.expired.*`). Never show a spreadsheet ID, worksheet name, HTTP
-status, error code, token or raw Google message: the domain and infrastructure
-layers emit codes (`AppError.kind`, `AuthErrorCode`), and the UI maps them to
-copy.
+words of the tab's source; a read that finds the session expired shows
+`roadmaps.expired.*`, per mode. Never show a spreadsheet ID, worksheet name,
+HTTP status, error code, token or raw Google message: the domain and
+infrastructure layers emit codes (`AppError.kind`, `AuthErrorCode`), and the UI
+maps them to copy.
 
 ## Shapes to copy
 

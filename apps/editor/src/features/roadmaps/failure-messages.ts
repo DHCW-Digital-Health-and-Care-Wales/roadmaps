@@ -3,7 +3,11 @@ import { useTranslation } from "react-i18next"
 
 import type { AuthMode } from "@/domain/auth/auth-client"
 import { useAuth } from "@/features/auth/use-auth"
-import type { AppErrorKind, SourceWordedErrorKind } from "@/lib/errors"
+import {
+  SOURCE_WORDED_ERROR_KINDS,
+  type AppErrorKind,
+  type SourceWordedErrorKind,
+} from "@/lib/errors"
 
 /** What a write changes, which names it in the messages that differ. */
 export type WriteSubject = "lists" | "publish" | "families" | "add"
@@ -11,12 +15,9 @@ export type WriteSubject = "lists" | "publish" | "families" | "add"
 /** What couldn't be read: the roadmap list, one roadmap's items, or the lists. */
 export type LoadSubject = "roadmaps" | "items" | "families"
 
-const SOURCE_WORDED: ReadonlySet<AppErrorKind> = new Set([
-  "forbidden",
-  "protected",
-  "not-found",
-  "invalid-data",
-] satisfies SourceWordedErrorKind[])
+const SOURCE_WORDED: ReadonlySet<AppErrorKind> = new Set(
+  SOURCE_WORDED_ERROR_KINDS,
+)
 
 /** Whether who can put `kind` right differs by data source. */
 function isSourceWorded(kind: AppErrorKind): kind is SourceWordedErrorKind {
@@ -57,8 +58,8 @@ export function writeFailureMessage(
 export function loadFailureMessage(
   t: TFunction,
   source: AuthMode,
-  kind: AppErrorKind,
   subject: LoadSubject,
+  kind: AppErrorKind,
 ): string {
   if (source === "api" && isSourceWorded(kind)) {
     return t(`errorsApi.${kind}`)
@@ -73,7 +74,7 @@ export function loadFailureMessage(
 /** Why a write or a read failed, by kind: the hook's answer, for a helper it is passed to. */
 export interface FailureMessages {
   write: (subject: WriteSubject, kind: AppErrorKind) => string
-  load: (kind: AppErrorKind, subject?: LoadSubject) => string
+  load: (subject: LoadSubject, kind: AppErrorKind) => string
 }
 
 /** The failure messages, in the language shown and the words of the tab's data source. */
@@ -83,7 +84,7 @@ export function useFailureMessages(): FailureMessages {
   return {
     write: (subject: WriteSubject, kind: AppErrorKind) =>
       writeFailureMessage(t, mode, subject, kind),
-    load: (kind: AppErrorKind, subject: LoadSubject = "roadmaps") =>
-      loadFailureMessage(t, mode, kind, subject),
+    load: (subject: LoadSubject, kind: AppErrorKind) =>
+      loadFailureMessage(t, mode, subject, kind),
   }
 }

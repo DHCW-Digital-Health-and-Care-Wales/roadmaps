@@ -4,5 +4,5 @@
     - button "Ychwanegu map trywydd"
     - button "Adnewyddu"
     - heading "Dim mapiau trywydd eto" [level=2]
-    - text: Dydy'r daenlen gysylltiedig ddim yn rhestru unrhyw fapiau trywydd eto.
+    - text: Bydd mapiau trywydd yn ymddangos yma ar ôl eu hychwanegu.
     - button "Ychwanegu map trywydd"

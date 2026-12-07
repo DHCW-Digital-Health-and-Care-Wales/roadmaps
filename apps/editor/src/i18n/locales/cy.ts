@@ -1063,9 +1063,9 @@ export const cy = {
       protected:
         "Mae rhan o hyn wedi'i diogelu, felly newidiwyd dim byd. Gofynnwch i weinyddwr adael i chi ei newid.",
       "not-found":
-        "Doedd dim modd dod o hyd iddo, felly newidiwyd dim byd. Gofynnwch i weinyddwr wirio bod gennych fynediad o hyd.",
+        "Efallai fod yr hyn roeddech chi'n gweithio arno wedi'i ddileu, neu fod eich mynediad wedi dod i ben, felly newidiwyd dim byd. Gofynnwch i weinyddwr wirio.",
       "invalid-data":
-        "Dydy e ddim yn y fformat disgwyliedig, felly newidiwyd dim byd. Rhowch gynnig arall arni yn nes ymlaen.",
+        "Doedd yr ateb ddim yn y fformat disgwyliedig, felly newidiwyd dim byd. Rhowch gynnig arall arni yn nes ymlaen.",
     },
     families: {
       title: "Teuluoedd, categorïau a sefydliadau",
@@ -1235,11 +1235,11 @@ export const cy = {
   },
   errorsApi: {
     forbidden:
-      "Nid oes gennych fynediad at y mapiau trywydd hyn. Gofynnwch i weinyddwr am fynediad.",
+      "Nid oes gennych fynediad at fapiau trywydd y sefydliad hwn. Gofynnwch i weinyddwr am fynediad.",
     protected:
       "Mae rhan o hyn wedi'i diogelu, felly newidiwyd dim byd. Gofynnwch i weinyddwr adael i chi ei newid.",
     "not-found":
-      "Doedd dim modd dod o hyd i'r mapiau trywydd hyn. Gofynnwch i weinyddwr wirio bod gennych fynediad o hyd.",
+      "Efallai fod yr hyn rydych chi'n chwilio amdano wedi'i ddileu, neu fod eich mynediad wedi dod i ben. Gofynnwch i weinyddwr wirio.",
     "invalid-data":
       "Dydy data'r mapiau trywydd ddim yn y fformat disgwyliedig. Rhowch gynnig arall arni yn nes ymlaen.",
   },

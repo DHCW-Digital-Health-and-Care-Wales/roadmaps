@@ -57,7 +57,7 @@ Vite writes it into every build unchanged.
 
 ### Departures
 
-None. The description reads "Manage your product roadmaps.", D2's example.
+None. The description reads "Manage your product roadmaps.", S1's example.
 
 ### Scenario evidence
 

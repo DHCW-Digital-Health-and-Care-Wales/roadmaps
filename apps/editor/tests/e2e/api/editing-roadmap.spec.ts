@@ -213,7 +213,9 @@ test("a roadmap the Product Lead may no longer edit refuses their changes, keepi
     .getByRole("button", { name: "Publish changes" })
     .click()
 
-  await expect(main(page).getByRole("alert")).toContainText("isn't allowed")
+  await expect(main(page).getByRole("alert")).toContainText(
+    "Your role doesn't let you change this roadmap. Ask an admin for access.",
+  )
   expect(api.writes).toEqual([
     `PUT /tenants/dhcw/roadmaps/${NHS_WALES_APP}/scratch`,
   ])

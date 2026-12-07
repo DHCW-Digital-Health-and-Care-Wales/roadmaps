@@ -1259,9 +1259,9 @@ export const en = {
       protected:
         "Part of this is protected, so nothing was changed. Ask an admin to let you change it.",
       "not-found":
-        "It couldn't be found, so nothing was changed. Ask an admin to check you still have access.",
+        "What you were working on may have been removed, or your access may have ended, so nothing was changed. Ask an admin to check.",
       "invalid-data":
-        "It isn't in the expected format, so nothing was changed. Try again later.",
+        "The answer wasn't in the expected format, so nothing was changed. Try again later.",
     } satisfies Record<SourceWordedErrorKind, string>,
     /** The page listing the families, categories and organisations (STY-029, STY-033), linked from the list. */
     families: {
@@ -1430,11 +1430,11 @@ export const en = {
    */
   errorsApi: {
     forbidden:
-      "You don't have access to these roadmaps. Ask an admin for access.",
+      "You don't have access to this organisation's roadmaps. Ask an admin for access.",
     protected:
       "Part of this is protected, so nothing was changed. Ask an admin to let you change it.",
     "not-found":
-      "These roadmaps couldn't be found. Ask an admin to check you still have access.",
+      "What you're looking for may have been removed, or your access may have ended. Ask an admin to check.",
     "invalid-data":
       "The roadmap data isn't in the expected format. Try again later.",
   } satisfies Record<SourceWordedErrorKind, string>,

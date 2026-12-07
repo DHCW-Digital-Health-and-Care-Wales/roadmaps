@@ -9,13 +9,13 @@ import {
   createTestApiSession,
 } from "@/domain/auth/testing/test-api-session"
 import { roadmapKeysFor } from "@/features/roadmaps/hooks/roadmap-queries"
-import type { Language } from "@/i18n"
 import { createApiHttpClient } from "@/infrastructure/roadmaps-api"
 import { createTestRoadmapItemResponse } from "@/infrastructure/roadmaps-api/testing/roadmap-item-response"
 import { createTestRoadmapResponse } from "@/infrastructure/roadmaps-api/testing/roadmap-response"
 import { DESKTOP_WIDTH } from "@/lib/use-media-query"
 import { matchMediaQueries } from "@/test/media-query"
 import { server } from "@/test/msw-server"
+import { NAMES_THE_SPREADSHEET } from "@/test/names-the-spreadsheet"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import { apiRoadmapRepositoryFor } from "./composition"
@@ -149,17 +149,12 @@ function apiRepositories() {
   return apiRoadmapRepositoryFor(client)
 }
 
-function renderApi(
-  path: string,
-  authState: AuthState = apiConnected(),
-  language: Language = "en",
-) {
+function renderApi(path: string, authState: AuthState = apiConnected()) {
   return renderWithProviders({
     path,
     authMode: "api",
     authState,
     repositoryFor: apiRepositories(),
-    language,
   })
 }
 
@@ -295,58 +290,40 @@ describe("API mode's roadmap reads, bound to the tab's tenant (STY-117 S1)", () 
   })
 })
 
-/** Google, its Sheets, or a spreadsheet, in English or Welsh (_taenlen_ and its mutations). */
-const NAMES_THE_SPREADSHEET = /google|sheets|spreadsheet|[tdn]h?aenlen/i
-
 describe("API mode's roadmap messages, naming neither Google nor a spreadsheet (DEF-046)", () => {
-  it.each([
-    ["en", "No roadmaps yet"],
-    ["cy", "Dim mapiau trywydd eto"],
-  ] as const)(
-    "says a tenant with no roadmaps has none yet (%s, S1)",
-    async (language, title) => {
-      server.use(
-        http.get("/api/v1/tenants/:tenantSlug/roadmaps", () =>
-          HttpResponse.json({ roadmaps: [] }),
+  // Each message's cases, in both languages, are `failure-messages.test.ts`'s and
+  // `roadmaps-page.test.tsx`'s; these wire them through the API's adapter.
+  it("says a tenant with no roadmaps has none yet (S1)", async () => {
+    server.use(
+      http.get("/api/v1/tenants/:tenantSlug/roadmaps", () =>
+        HttpResponse.json({ roadmaps: [] }),
+      ),
+    )
+
+    await renderApi("/dhcw/")
+
+    expect(
+      await main().findByRole("heading", { name: "No roadmaps yet" }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("main")).not.toHaveTextContent(
+      NAMES_THE_SPREADSHEET,
+    )
+  })
+
+  it("sends a member the API refuses the list to an admin (S1)", async () => {
+    server.use(
+      http.get("/api/v1/tenants/:tenantSlug/roadmaps", () =>
+        HttpResponse.json(
+          { code: "authz.forbidden", detail: "authz.forbidden", params: {} },
+          { status: 403 },
         ),
-      )
+      ),
+    )
 
-      await renderApi("/dhcw/", apiConnected(), language)
+    await renderApi("/dhcw/")
 
-      expect(
-        await main().findByRole("heading", { name: title }),
-      ).toBeInTheDocument()
-      expect(screen.getByRole("main")).not.toHaveTextContent(
-        NAMES_THE_SPREADSHEET,
-      )
-    },
-  )
-
-  it.each([
-    ["en", "You don't have access to these roadmaps. Ask an admin for access."],
-    [
-      "cy",
-      "Nid oes gennych fynediad at y mapiau trywydd hyn. Gofynnwch i weinyddwr am fynediad.",
-    ],
-  ] as const)(
-    "sends a member the API refuses the list to an admin (%s, S1)",
-    async (language, description) => {
-      server.use(
-        http.get("/api/v1/tenants/:tenantSlug/roadmaps", () =>
-          HttpResponse.json(
-            {
-              code: "authz.forbidden",
-              detail: "authz.forbidden",
-              params: {},
-            },
-            { status: 403 },
-          ),
-        ),
-      )
-
-      await renderApi("/dhcw/", apiConnected(), language)
-
-      expect(await main().findByRole("alert")).toHaveTextContent(description)
-    },
-  )
+    expect(await main().findByRole("alert")).toHaveTextContent(
+      "You don't have access to this organisation's roadmaps. Ask an admin for access.",
+    )
+  })
 })

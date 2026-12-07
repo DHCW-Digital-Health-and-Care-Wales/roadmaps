@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { createI18n } from "@/i18n/create-i18n"
 import { supportedLanguages } from "@/i18n/languages"
 import type { AppErrorKind } from "@/lib/errors"
+import { NAMES_THE_SPREADSHEET } from "@/test/names-the-spreadsheet"
 
 import {
   loadFailureMessage,
@@ -36,9 +37,6 @@ const LOAD_SUBJECTS = Object.keys({
   items: true,
   families: true,
 } satisfies Record<LoadSubject, true>) as LoadSubject[]
-
-/** Google, its Sheets, or a spreadsheet, in English or Welsh (_taenlen_ and its mutations). */
-const NAMES_THE_SPREADSHEET = /google|sheets|spreadsheet|[tdn]h?aenlen/i
 
 describe("failure messages", () => {
   const { t } = createI18n()
@@ -106,13 +104,13 @@ describe("failure messages", () => {
     expect(writeFailureMessage(t, "sheets", "add", "forbidden")).toBe(
       "This Google account isn't allowed to add roadmaps. Ask the spreadsheet owner for edit access.",
     )
-    expect(loadFailureMessage(t, "sheets", "forbidden", "roadmaps")).toBe(
+    expect(loadFailureMessage(t, "sheets", "roadmaps", "forbidden")).toBe(
       "You don't have access to this spreadsheet. Ask the spreadsheet owner for access.",
     )
-    expect(loadFailureMessage(t, "sheets", "invalid-data", "items")).toBe(
+    expect(loadFailureMessage(t, "sheets", "items", "invalid-data")).toBe(
       "This roadmap's items aren't in the expected format in the spreadsheet. Ask the spreadsheet owner to check them.",
     )
-    expect(loadFailureMessage(t, "sheets", "invalid-data", "roadmaps")).toBe(
+    expect(loadFailureMessage(t, "sheets", "roadmaps", "invalid-data")).toBe(
       "The list of roadmaps in the spreadsheet isn't in the expected format. Ask the spreadsheet owner to check it.",
     )
   })
@@ -121,11 +119,11 @@ describe("failure messages", () => {
     expect(writeFailureMessage(t, "api", "add", "forbidden")).toBe(
       "Your role doesn't let you add roadmaps. Ask an admin for access.",
     )
-    expect(loadFailureMessage(t, "api", "forbidden", "roadmaps")).toBe(
-      "You don't have access to these roadmaps. Ask an admin for access.",
+    expect(loadFailureMessage(t, "api", "roadmaps", "forbidden")).toBe(
+      "You don't have access to this organisation's roadmaps. Ask an admin for access.",
     )
-    expect(loadFailureMessage(t, "api", "not-found", "items")).toBe(
-      "These roadmaps couldn't be found. Ask an admin to check you still have access.",
+    expect(loadFailureMessage(t, "api", "items", "not-found")).toBe(
+      "What you're looking for may have been removed, or your access may have ended. Ask an admin to check.",
     )
   })
 
@@ -151,7 +149,7 @@ describe("failure messages", () => {
         (subject) => {
           for (const kind of KINDS) {
             expect(
-              loadFailureMessage(tIn, "api", kind, subject),
+              loadFailureMessage(tIn, "api", subject, kind),
               kind,
             ).not.toMatch(NAMES_THE_SPREADSHEET)
           }
@@ -165,7 +163,7 @@ describe("failure messages", () => {
     (language) => {
       const { t: tIn } = createI18n({ language })
       for (const kind of ["forbidden", "not-found", "invalid-data"] as const) {
-        expect(loadFailureMessage(tIn, "sheets", kind, "roadmaps")).toMatch(
+        expect(loadFailureMessage(tIn, "sheets", "roadmaps", kind)).toMatch(
           NAMES_THE_SPREADSHEET,
         )
         expect(writeFailureMessage(tIn, "sheets", "families", kind)).toMatch(

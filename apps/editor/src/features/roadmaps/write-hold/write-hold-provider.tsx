@@ -155,7 +155,9 @@ function WriteHoldContent({ held, store }: WriteHoldContentProps) {
           <TriangleAlertIcon aria-hidden="true" />
           <AlertContent>
             <AlertTitle>{t("roadmaps.refreshFailed")}</AlertTitle>
-            <AlertDescription>{failures.load(refresh.error)}</AlertDescription>
+            <AlertDescription>
+              {failures.load("roadmaps", refresh.error)}
+            </AlertDescription>
           </AlertContent>
         </Alert>
       )}

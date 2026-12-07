@@ -4,5 +4,5 @@
     - button "Add a roadmap"
     - button "Refresh"
     - heading "No roadmaps yet" [level=2]
-    - text: The connected spreadsheet doesn't list any roadmaps yet.
+    - text: Roadmaps will show here once they're added.
     - button "Add a roadmap"

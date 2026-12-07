@@ -1126,7 +1126,9 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
       await submit()
 
       expect(
-        within(await main().findByRole("alert")).getByText(/isn't allowed to/),
+        within(await main().findByRole("alert")).getByText(
+          "Your role doesn't let you change families. Ask an admin for access.",
+        ),
       ).toBeInTheDocument()
       expect(form.getByLabelText("Colour")).toHaveValue("#00796b")
       expect(write).toHaveBeenCalledOnce()

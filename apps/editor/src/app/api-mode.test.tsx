@@ -15,6 +15,7 @@ import { createTestRoadmapResponse } from "@/infrastructure/roadmaps-api/testing
 import { DESKTOP_WIDTH } from "@/lib/use-media-query"
 import { matchMediaQueries } from "@/test/media-query"
 import { server } from "@/test/msw-server"
+import { NAMES_THE_SPREADSHEET } from "@/test/names-the-spreadsheet"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import { apiRoadmapRepositoryFor } from "./composition"
@@ -286,5 +287,43 @@ describe("API mode's roadmap reads, bound to the tab's tenant (STY-117 S1)", () 
       queryClient.getQueryState(roadmapKeysFor(null).list()),
     ).toMatchObject({ status: "pending", fetchStatus: "idle" })
     expect(paths).toEqual([])
+  })
+})
+
+describe("API mode's roadmap messages, naming neither Google nor a spreadsheet (DEF-046)", () => {
+  // Each message's cases, in both languages, are `failure-messages.test.ts`'s and
+  // `roadmaps-page.test.tsx`'s; these wire them through the API's adapter.
+  it("says a tenant with no roadmaps has none yet (S1)", async () => {
+    server.use(
+      http.get("/api/v1/tenants/:tenantSlug/roadmaps", () =>
+        HttpResponse.json({ roadmaps: [] }),
+      ),
+    )
+
+    await renderApi("/dhcw/")
+
+    expect(
+      await main().findByRole("heading", { name: "No roadmaps yet" }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("main")).not.toHaveTextContent(
+      NAMES_THE_SPREADSHEET,
+    )
+  })
+
+  it("sends a member the API refuses the list to an admin (S1)", async () => {
+    server.use(
+      http.get("/api/v1/tenants/:tenantSlug/roadmaps", () =>
+        HttpResponse.json(
+          { code: "authz.forbidden", detail: "authz.forbidden", params: {} },
+          { status: 403 },
+        ),
+      ),
+    )
+
+    await renderApi("/dhcw/")
+
+    expect(await main().findByRole("alert")).toHaveTextContent(
+      "You don't have access to this organisation's roadmaps. Ask an admin for access.",
+    )
   })
 })

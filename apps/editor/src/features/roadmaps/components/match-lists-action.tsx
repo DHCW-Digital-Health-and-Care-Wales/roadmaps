@@ -21,9 +21,9 @@ import { useSessionAction } from "@/features/auth/session-action"
 import { useLanguage } from "@/i18n"
 import { isAppError, type AppErrorKind } from "@/lib/errors"
 
+import { type FailureMessages, useFailureMessages } from "../failure-messages"
 import { useMatchRoadmap } from "../hooks/use-match-roadmap"
 import { ContentText } from "./content-text"
-import { writeFailureMessage } from "../write-failure-message"
 
 export interface MatchListsActionProps {
   roadmap: Roadmap
@@ -44,10 +44,11 @@ function noticeText(
   notice: Notice,
   title: LocalisedText,
   t: TFunction,
+  failures: FailureMessages,
 ): ReactNode {
   switch (notice.kind) {
     case "failed":
-      return writeFailureMessage(t, "lists", notice.error)
+      return failures.write("lists", notice.error)
     case "changed":
       return t("roadmaps.lists.match.notice.changed")
     case "matched":
@@ -73,6 +74,7 @@ function noticeText(
  */
 export function MatchListsAction({ roadmap }: MatchListsActionProps) {
   const { t } = useTranslation()
+  const failures = useFailureMessages()
   const language = useLanguage()
   const match = useMatchRoadmap()
   const [asking, setAsking] = useState(false)
@@ -148,7 +150,7 @@ export function MatchListsAction({ roadmap }: MatchListsActionProps) {
           }}
           className="max-w-2xl"
         >
-          <p>{noticeText(notice, roadmap.title, t)}</p>
+          <p>{noticeText(notice, roadmap.title, t, failures)}</p>
         </DismissibleNotice>
       )}
       <AlertDialog

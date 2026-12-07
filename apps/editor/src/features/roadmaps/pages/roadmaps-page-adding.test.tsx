@@ -1273,8 +1273,11 @@ describe("adding a roadmap in API mode (STY-129)", () => {
       "Community Nursing roadmap",
     )
     await submit(user)
+    // An admin, not a spreadsheet's owner, can grant it (DEF-046 S1).
     expect(
-      within(await form.findByRole("alert")).getByText(/isn't allowed to/),
+      within(await form.findByRole("alert")).getByText(
+        "Your role doesn't let you add roadmaps. Ask an admin for access.",
+      ),
     ).toBeInTheDocument()
     expect(form.getByRole("textbox", { name: "Product name" })).toHaveValue(
       "Community Nursing roadmap",

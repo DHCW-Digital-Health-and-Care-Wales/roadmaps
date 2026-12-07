@@ -1,13 +1,13 @@
 # DEF-044: The API-mode editor describes itself as a Google-account tool
 
-- **Status**: Proposed — grilled with owner (2026-12-06, R1 Q11a, with Opus); sequenced with `DEF-046` after `STY-150` (D1)
+- **Status**: Done
 - **Severity**: Low — a wrong description in link previews of an editor not yet hosted
 - **Area**: Features/UI
 - **Epic**: standalone
-- **Depends on**: [STY-150](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md) (Done; preferred order — single copy pass once parity editing lands, D1)
+- **Depends on**: [STY-150](../EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md) (Done; preferred order — single copy pass once parity editing lands, D1)
 - **Binding ADRs**: none
 - **Suggested model**: Haiku — one string in one file, once the wording is chosen
-- **Delivered**: _(add on delivery)_
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
@@ -52,3 +52,16 @@ Vite writes it into every build unchanged.
   [DEF-046](DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md)
   in one API-mode copy pass at the end of Sheets-mode parity (`STY-150`).
 - **D2** (owner, 2026-12-06, grilling R1 Q11a, with Opus; answers Q1 and Q2): keep `<meta name="description">` for internal chat link previews and replace its text with one source-neutral sentence true for both Sheets and API builds.
+
+## Delivery
+
+### Departures
+
+None. The description reads "Manage your product roadmaps.", S1's example.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1       | `apps/editor/src/app/index-html.test.ts` (`stays, for link previews`; `names neither Google nor a spreadsheet, true of either data source`, which failed before the fix) |
+| S1       | observed run: the API-mode build's `index.html` (`VITE_DATA_SOURCE=api`) carries the same `<meta name="description">`, as Vite copies it unchanged                       |

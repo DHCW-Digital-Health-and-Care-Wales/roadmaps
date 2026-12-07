@@ -9,7 +9,7 @@ import type { PublishProblem } from "@/domain/roadmap/published-state"
 import { useNoticeDwell } from "@/features/auth/use-notice-dwell"
 
 import { ContentText } from "../components/content-text"
-import { writeFailureMessage } from "../write-failure-message"
+import { useFailureMessages } from "../failure-messages"
 import type { PublishedStateOutcomeNotice } from "./use-published-state"
 
 export interface PublishedStateNoticeProps {
@@ -33,6 +33,7 @@ export function PublishedStateNotice({
   onDismiss,
 }: PublishedStateNoticeProps) {
   const { t } = useTranslation()
+  const failures = useFailureMessages()
   const confirmed = notice.kind === "set"
   const dwell = useNoticeDwell(confirmed, onDismiss)
   const verb = (published: boolean) => (published ? "publish" : "unpublish")
@@ -81,7 +82,7 @@ export function PublishedStateNotice({
           title: naming(
             `roadmaps.publishRoadmap.notice.failed.${verb(notice.published)}`,
           ),
-          line: writeFailureMessage(t, "publish", notice.error),
+          line: failures.write("publish", notice.error),
         } as const
     }
   })()

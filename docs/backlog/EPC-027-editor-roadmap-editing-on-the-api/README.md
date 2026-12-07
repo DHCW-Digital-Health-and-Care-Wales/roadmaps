@@ -1,11 +1,10 @@
 # EPC-027: Editor roadmap editing on the API — wiring roadmaps, drafts and role-aware editing
 
 - **Status**: Active — `STY-117`, `STY-129`, `STY-133`, `STY-134`, `STY-151`, `STY-138`,
-  `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150` and `STY-156` done; the copy
-  defects (`DEF-046` and standalone `DEF-044`) are `Proposed`; post-parity API-era UX
-  reserved for later stories
-- **Progress**: 12 of 12 terminal; next selectable: none in this table (`DEF-046` is
-  sequenced next)
+  `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150` and `STY-156` done, with the copy
+  defects (`DEF-046` and standalone `DEF-044`); `DEF-056` and `DEF-058` await triage; post-parity
+  API-era UX reserved for later stories
+- **Progress**: 12 of 12 terminal; next selectable: none in this table
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -138,11 +137,13 @@ ahead.
 
 ## Defects
 
-- [DEF-046](../defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md):
-  the API-mode editor names Google and the spreadsheet in its roadmap messages (`Proposed`,
-  sequenced after `STY-150`)
+- [DEF-046](../_archive/defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md):
+  the API-mode editor names Google and the spreadsheet in its roadmap messages ✅
 - [DEF-056](../defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md):
   the editing forms say a length bound only once it is passed (`Needs triage`)
+- [DEF-058](../defects/DEF-058-api-mode-says-the-public-site-shows-a-publish-after-its-next-nightly-update.md):
+  API mode says the public site shows a publish after its next nightly update
+  (`Needs triage`)
 
 ## Related
 

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import type { AppError } from "@/lib/errors"
 
-import { writeFailureMessage } from "../write-failure-message"
+import { useFailureMessages } from "../failure-messages"
 
 export interface AddRoadmapFailedProps {
   failure: AppError
@@ -23,6 +23,7 @@ export function AddRoadmapFailed({
   className,
 }: AddRoadmapFailedProps) {
   const { t } = useTranslation()
+  const failures = useFailureMessages()
   return (
     <DismissibleNotice
       role="alert"
@@ -32,7 +33,7 @@ export function AddRoadmapFailed({
       title={t("roadmaps.add.failed.title")}
       onDismiss={onDismiss}
     >
-      <p>{writeFailureMessage(t, "add", failure.kind)}</p>
+      <p>{failures.write("add", failure.kind)}</p>
     </DismissibleNotice>
   )
 }

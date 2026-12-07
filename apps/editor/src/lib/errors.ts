@@ -21,6 +21,19 @@ export type AppErrorKind =
   | "not-implemented"
   | "unknown"
 
+/**
+ * The kinds whose recourse lies with whoever keeps the data source (the spreadsheet's
+ * owner, or an admin), so their copy is worded per data source (DEF-046).
+ */
+export const SOURCE_WORDED_ERROR_KINDS = [
+  "forbidden",
+  "protected",
+  "not-found",
+  "invalid-data",
+] as const satisfies readonly AppErrorKind[]
+
+export type SourceWordedErrorKind = (typeof SOURCE_WORDED_ERROR_KINDS)[number]
+
 export interface AppErrorOptions {
   /** Developer diagnostics; defaults to the kind. Never shown to users. */
   message?: string | undefined

@@ -459,8 +459,7 @@ export const cy = {
       "Dim ond gweinyddwyr ac arweinwyr cynnyrch penodedig sy'n gallu newid y map trywydd hwn.",
     empty: {
       title: "Dim mapiau trywydd eto",
-      description:
-        "Dydy'r daenlen gysylltiedig ddim yn rhestru unrhyw fapiau trywydd eto.",
+      description: "Bydd mapiau trywydd yn ymddangos yma ar ôl eu hychwanegu.",
     },
     loadFailed: "Doedd dim modd llwytho eich mapiau trywydd",
     refreshFailed: "Doedd dim modd adnewyddu eich mapiau trywydd",
@@ -1058,6 +1057,16 @@ export const cy = {
           "Mae'r templed ar gyfer mapiau trywydd newydd ar goll neu ddim yn y fformat disgwyliedig yn y daenlen. Gofynnwch i berchennog y daenlen ei wirio.",
       },
     },
+    writeFailureApi: {
+      forbidden:
+        "Dydy eich rôl ddim yn caniatáu i chi {{action}}. Gofynnwch i weinyddwr am fynediad.",
+      protected:
+        "Mae rhan o hyn wedi'i diogelu, felly newidiwyd dim byd. Gofynnwch i weinyddwr adael i chi ei newid.",
+      "not-found":
+        "Efallai fod yr hyn roeddech chi'n gweithio arno wedi'i ddileu, neu fod eich mynediad wedi dod i ben, felly newidiwyd dim byd. Gofynnwch i weinyddwr wirio.",
+      "invalid-data":
+        "Doedd yr ateb ddim yn y fformat disgwyliedig, felly newidiwyd dim byd. Rhowch gynnig arall arni yn nes ymlaen.",
+    },
     families: {
       title: "Teuluoedd, categorïau a sefydliadau",
       description:
@@ -1223,6 +1232,16 @@ export const cy = {
       "Nid yw'r rhestr o fapiau trywydd yn y daenlen yn y fformat disgwyliedig. Gofynnwch i berchennog y daenlen ei gwirio.",
     "not-implemented": "Dydy'r rhan hon o'r golygydd ddim ar gael eto.",
     unknown: "Aeth rhywbeth o'i le. Rhowch gynnig arall arni.",
+  },
+  errorsApi: {
+    forbidden:
+      "Nid oes gennych fynediad at fapiau trywydd y sefydliad hwn. Gofynnwch i weinyddwr am fynediad.",
+    protected:
+      "Mae rhan o hyn wedi'i diogelu, felly newidiwyd dim byd. Gofynnwch i weinyddwr adael i chi ei newid.",
+    "not-found":
+      "Efallai fod yr hyn rydych chi'n chwilio amdano wedi'i ddileu, neu fod eich mynediad wedi dod i ben. Gofynnwch i weinyddwr wirio.",
+    "invalid-data":
+      "Dydy data'r mapiau trywydd ddim yn y fformat disgwyliedig. Rhowch gynnig arall arni yn nes ymlaen.",
   },
   notFound: {
     title: "Heb ddod o hyd i'r dudalen",

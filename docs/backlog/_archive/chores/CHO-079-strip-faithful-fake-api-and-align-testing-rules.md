@@ -113,9 +113,9 @@ At commit `39908f0a` (after #494 merged):
   `api-roadmap-repository-publish.test.ts`, its lost answers and refusals included.
 - **S1, `FakeApi`'s seed** (agent): `SIAN`, the Admin persona, and DHCW's tag list went
   with the write specs that alone used them, since no read the editor makes lists tags.
-- **S4, the epic and slice** (agent): `EPC-027`'s README and the
-  `roadmap-editing-on-api` slice keep `STY-156` as delivered, each noting that
-  `CHO-079` stripped it.
+- **S4, the epic** (agent): `EPC-027`'s README keeps `STY-156` as delivered and notes
+  that `CHO-079` stripped it (`CHO-077` archived the `roadmap-editing-on-api` slice
+  before this rebase).
 
 ### Contract for dependents
 

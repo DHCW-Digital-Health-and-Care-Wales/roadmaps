@@ -26,13 +26,14 @@ import json
 import re
 from collections.abc import Callable, Hashable
 from datetime import UTC, date, datetime, timedelta
-from typing import Annotated, Any, Final, LiteralString
+from typing import Annotated, Any, Final, LiteralString, Protocol
 from uuid import UUID
 
 from pydantic import UUID7, AfterValidator, FailFast, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from roadmaps_api.item_placements import ROADMAP_ITEM_PLACEMENTS, RoadmapItemPlacement
+from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import (
     ROADMAP_ITEM_DETAILS_MAX_LENGTH,
     ROADMAP_ITEM_DETAILS_PATTERN,
@@ -42,6 +43,19 @@ from roadmaps_api.models import (
     ROADMAP_STATUS_LABEL_MAX_LENGTH,
     ROADMAP_TITLE_MAX_LENGTH,
     ROADMAP_VISION_MAX_LENGTH,
+)
+from roadmaps_api.roadmap_merge import (
+    FieldChange,
+    FieldValue,
+    ItemChange,
+    ItemContent,
+    ItemFieldChanges,
+    ItemRemoval,
+    LastUpdatedChange,
+    NewItem,
+    PlacementOrder,
+    RoadmapFieldChanges,
+    ScratchChanges,
 )
 from roadmaps_api.text import collapse_white_space, trim
 from roadmaps_api.wire import (
@@ -364,6 +378,94 @@ class ScratchItemRemoval(ApiRequestModel):
     baseline: ScratchItemBaseline
 
 
+class _Edit[T](Protocol):
+    """Any scratch field's edit, as the merge reads it."""
+
+    @property
+    def base(self) -> T: ...
+
+    @property
+    def value(self) -> T: ...
+
+
+def _change[T: FieldValue](edit: _Edit[T] | None) -> FieldChange[T] | None:
+    return None if edit is None else FieldChange(edit.base, edit.value)
+
+
+def _id_set_change(edit: ScratchIdSetChange | None) -> FieldChange[frozenset[UUID]] | None:
+    return None if edit is None else FieldChange(frozenset(edit.base), frozenset(edit.value))
+
+
+def _roadmap_changes(fields: ScratchRoadmapFieldChanges) -> RoadmapFieldChanges:
+    last_updated = fields.last_updated
+    return RoadmapFieldChanges(
+        title=_change(fields.title),
+        status_label=_change(fields.status_label),
+        product_lead=_change(fields.product_lead),
+        vision=_change(fields.vision),
+        service_description=_change(fields.service_description),
+        family_id=_change(fields.family_id),
+        category_id=_change(fields.category_id),
+        last_updated=None
+        if last_updated is None
+        else LastUpdatedChange(
+            last_updated.base, last_updated.value, overwrite=last_updated.overwrite
+        ),
+    )
+
+
+def _item_changes(fields: ScratchItemFieldChanges) -> ItemFieldChanges:
+    return ItemFieldChanges(
+        title=_change(fields.title),
+        description=_change(fields.description),
+        expected_outcome=_change(fields.expected_outcome),
+        phase=_change(fields.phase),
+        placement=_change(fields.placement),
+        tag_ids=_id_set_change(fields.tag_ids),
+        organisation_ids=_id_set_change(fields.organisation_ids),
+        details=_change(fields.details),
+    )
+
+
+def _new_item(item: ScratchNewItem) -> NewItem:
+    return NewItem(
+        id=item.id,
+        placement=item.placement,
+        title=item.title,
+        description=item.description,
+        expected_outcome=item.expected_outcome,
+        phase=item.phase,
+        details=item.details,
+        tag_ids=frozenset(item.tag_ids),
+        organisation_ids=frozenset(item.organisation_ids),
+    )
+
+
+class _BaselineText(Protocol):
+    @property
+    def en(self) -> str: ...
+
+    @property
+    def cy(self) -> str | None: ...
+
+
+def _text(text: _BaselineText | None) -> LocalisedText | None:
+    return None if text is None else LocalisedText(en=text.en, cy=text.cy)
+
+
+def _baseline(baseline: ScratchItemBaseline) -> ItemContent:
+    return ItemContent(
+        placement=baseline.placement,
+        title=LocalisedText(en=baseline.title.en, cy=baseline.title.cy),
+        description=_text(baseline.description),
+        expected_outcome=_text(baseline.expected_outcome),
+        phase=_text(baseline.phase),
+        details=_text(baseline.details),
+        tag_ids=frozenset(baseline.tag_ids),
+        organisation_ids=frozenset(baseline.organisation_ids),
+    )
+
+
 def jsonb_text_bytes(value: dict[str, Any]) -> int:
     """How many bytes `value::jsonb::text` spells, as PostgreSQL writes it.
 
@@ -410,6 +512,27 @@ class RoadmapScratchPayload(ApiRequestModel):
     def stored_payload(self) -> dict[str, Any]:
         """The edits as the scratch stores them: JSON, camelCase, every key written out."""
         return self.model_dump(mode="json", include=set(RoadmapScratchPayload.model_fields))
+
+    def changes(self) -> ScratchChanges:
+        """The edits as the merge takes them (`roadmap_merge.py`, STY-147).
+
+        Each id list becomes a set, and a removal's baseline the item's content.
+        """
+        return ScratchChanges(
+            roadmap=_roadmap_changes(self.roadmap),
+            items=tuple(
+                ItemChange(change.item_id, _item_changes(change.fields)) for change in self.items
+            ),
+            new_items=tuple(_new_item(item) for item in self.new_items),
+            orders=tuple(
+                PlacementOrder(order.placement, tuple(order.base), tuple(order.items))
+                for order in self.orders
+            ),
+            removals=tuple(
+                ItemRemoval(removal.item_id, _baseline(removal.baseline))
+                for removal in self.removals
+            ),
+        )
 
     @model_validator(mode="after")
     def _fits_the_scratch(self) -> RoadmapScratchPayload:

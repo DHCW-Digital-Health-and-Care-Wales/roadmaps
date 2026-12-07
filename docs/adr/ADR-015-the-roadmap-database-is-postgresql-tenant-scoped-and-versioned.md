@@ -716,10 +716,12 @@ refine _Tenancy_, _Editing_ and _EPC-026 amendments_ above, they hold; the rest 
   previous Welsh); non-empty English edits leave `*_cy` untouched.
 - **Upfront cross-tenant `roadmap_items.id` collision check (`TM-40`)** (_Tenancy_;
   `STY-147` D5): `roadmaps_history_definer`'s closed definer list gains one narrow
-  boolean-only `SECURITY DEFINER` helper (pinned `search_path`, `EXECUTE` granted to
-  `roadmaps_app`, reading `roadmap_items(id, tenant_id, roadmap_id)`) so `POST /save`
-  detects `newItems[].id` collisions across all tenants before domain checks under forced
-  RLS.
+  boolean-only `SECURITY DEFINER` helper, `roadmap_item_ids_taken_elsewhere(uuid, uuid[])`
+  (pinned `search_path`, `EXECUTE` granted to `roadmaps_app` alone, reading
+  `roadmap_items(id, tenant_id, roadmap_id)`), so `POST /save` detects `newItems[].id`
+  collisions across all tenants before domain checks under forced RLS. The delivery bounds
+  it further: it answers only inside the transaction's open `'save'` change set on its
+  roadmap (`STY-147` _Departures_).
 - **Cross-person scratch deletion waits for post-parity `EPC-026`** (_Editing_; `STY-143`
   D3): parity enforces strictly owner-only forced RLS on `roadmap_scratches` for
   `roadmaps_app` (`ondelete="RESTRICT"`), deleting scratches on Save only; membership-end,

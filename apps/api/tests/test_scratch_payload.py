@@ -10,7 +10,7 @@ import copy
 import json
 import time
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
 
 import pytest
@@ -18,6 +18,19 @@ from pydantic import ValidationError
 
 from roadmaps_api import scratch_payload
 from roadmaps_api.item_placements import ROADMAP_ITEM_PLACEMENTS
+from roadmaps_api.localised_text import LocalisedText
+from roadmaps_api.roadmap_merge import (
+    FieldChange,
+    ItemChange,
+    ItemContent,
+    ItemFieldChanges,
+    ItemRemoval,
+    LastUpdatedChange,
+    NewItem,
+    PlacementOrder,
+    RoadmapFieldChanges,
+    ScratchChanges,
+)
 from roadmaps_api.scratch_payload import (
     SCRATCH_MAX_ITEMS,
     SCRATCH_MAX_LINKS,
@@ -468,3 +481,57 @@ def test_a_payload_whose_dump_passes_the_bound_is_refused_whole(
 
 def test_jsonb_text_bytes_spaces_each_separator_and_counts_utf_8() -> None:
     assert jsonb_text_bytes({"a": [1, "é"], "b": {}}) == len('{"a": [1, "é"], "b": {}}'.encode())
+
+
+def test_a_stored_scratch_reads_back_as_the_merge_takes_it() -> None:
+    """STY-147 S1: the save parses what the scratch stored, and merges its edits as sets."""
+    stored = RoadmapScratchPayload.model_validate(_parse(_full()).stored_payload())
+
+    item, other_item, gone, new_item, tag, other_tag, family = (
+        uuid.UUID(value)
+        for value in (ITEM, OTHER_ITEM, GONE_ITEM, NEW_ITEM, TAG, OTHER_TAG, FAMILY)
+    )
+    assert stored.changes() == ScratchChanges(
+        roadmap=RoadmapFieldChanges(
+            title=FieldChange(" Roadmap ", "Renamed"),
+            status_label=FieldChange(None, "Beta"),
+            product_lead=FieldChange("Ana", None),
+            vision=FieldChange("See", "Seen"),
+            service_description=FieldChange("Does", "Did"),
+            family_id=FieldChange(None, family),
+            category_id=FieldChange(family, None),
+            last_updated=LastUpdatedChange(
+                date(2026, 11, 1), date.fromisoformat(_latest_today()), overwrite=True
+            ),
+        ),
+        items=(
+            ItemChange(
+                item,
+                ItemFieldChanges(
+                    title=FieldChange("Item", "Item 2"),
+                    description=FieldChange(None, "Describe"),
+                    expected_outcome=FieldChange("Out", None),
+                    phase=FieldChange("Alpha", "Beta"),
+                    placement=FieldChange("now", "next"),
+                    tag_ids=FieldChange(frozenset({tag}), frozenset({tag, other_tag})),
+                    organisation_ids=FieldChange(frozenset(), frozenset({tag})),
+                    details=FieldChange("a\n- b", "a\n- b\n-- c\nd - e"),
+                ),
+            ),
+        ),
+        new_items=(NewItem(new_item, "later", "New", tag_ids=frozenset({tag})),),
+        orders=(PlacementOrder("now", (item, other_item), (other_item, item)),),
+        removals=(
+            ItemRemoval(
+                gone,
+                ItemContent(
+                    placement="not-doing",
+                    title=LocalisedText(en="Gone ", cy="Wedi mynd"),
+                    details=LocalisedText(en="x", cy=None),
+                    organisation_ids=frozenset({tag}),
+                ),
+            ),
+        ),
+    )
+    # A field left out is no edit, and an optional baseline text absent is none.
+    assert RoadmapScratchPayload.model_validate({}).changes() == ScratchChanges()

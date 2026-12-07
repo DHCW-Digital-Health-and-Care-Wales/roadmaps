@@ -5,16 +5,18 @@ names the frozen `roadmaps.published` column. Never ends a transaction (ADR-017
 _Layering_).
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final
 from uuid import UUID
 
-from sqlalchemy import Row, Select, exists, insert, select
+from sqlalchemy import Row, Select, exists, func, insert, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import Publication, Roadmap
+from roadmaps_api.repositories.field_columns import FieldColumns, columns_written
+from roadmaps_api.roadmap_merge import RoadmapField, RoadmapFieldWrite
 
 # Read in the statement that reads the roadmap, so a listing makes no query per roadmap.
 _HAS_ACTIVE_PUBLICATION: Final = (
@@ -27,6 +29,18 @@ _HAS_ACTIVE_PUBLICATION: Final = (
     .exists()
     .label("has_active_publication")
 )
+
+# Each field a save writes, never `retired_at` or `published` (STY-147 D4).
+_FIELD_COLUMNS: Final[FieldColumns[RoadmapField]] = {
+    "title": (Roadmap.title_en, None),
+    "statusLabel": (Roadmap.status_label_en, Roadmap.status_label_cy),
+    "productLead": (Roadmap.product_lead, None),
+    "vision": (Roadmap.vision_en, Roadmap.vision_cy),
+    "serviceDescription": (Roadmap.service_description_en, Roadmap.service_description_cy),
+    "familyId": (Roadmap.family_id, None),
+    "categoryId": (Roadmap.category_id, None),
+    "lastUpdated": (Roadmap.last_updated, None),
+}
 
 
 @dataclass(frozen=True)
@@ -124,4 +138,17 @@ class RoadmapsRepository:
                 product_lead=product_lead,
                 revision=1,
             )
+        )
+
+    def write_fields(self, roadmap_id: UUID, writes: Iterable[RoadmapFieldWrite]) -> None:
+        """Writes the fields a save's merge writes, in its open change set.
+
+        A cleared optional English field's Welsh goes with it (STY-147 D4). Never the
+        roadmap's `revision`, which opening the change set moved (STY-116 D6).
+        """
+        self._session.execute(
+            update(Roadmap)
+            .where(Roadmap.tenant_id == self._tenant_id, Roadmap.id == roadmap_id)
+            .values({**columns_written(writes, _FIELD_COLUMNS), "updated_at": func.now()})
+            .execution_options(synchronize_session=False)
         )

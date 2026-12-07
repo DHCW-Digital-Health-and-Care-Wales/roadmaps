@@ -15,19 +15,19 @@
 `AppError("not-implemented")`, a calm "Not available yet" notice on the roadmaps' error
 state, and a line in each errors catalogue. `STY-150` served the last stub
 (`setRoadmapPublished` with changes), so nothing in `apps/editor/src/` raises the kind any
-more. Done is either the kind, its notice and its catalogue entries deleted, or the owner
-keeping them for a method a later API story may stub again.
+more. Done is the kind, its notice and its catalogue entries deleted, once the owner
+answers Q1.
 
 ## Measurement
 
-At the head of the `STY-150` PR, `rg -n '"not-implemented"' apps/editor/src` outside the
-catalogues:
+At `1a9dd943`, the `STY-150` commit that served the last stub,
+`rg -n 'not-implemented|notAvailableTitle' apps/editor/src`:
 
-| Area                                                        | Measurement                                                                       | Verdict     |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------- | ----------- |
-| `src/lib/errors.ts`                                         | The `AppErrorKind` member, and its row in `errors.test.ts`                        | Unraised    |
-| `src/features/roadmaps/components/roadmaps-error-state.tsx` | The "Not available yet" branch and its `Exclude`, with two tests                  | Unreachable |
-| `src/i18n/locales/en.ts`, `cy.ts`                           | `roadmaps.notAvailableTitle` and a `not-implemented` line in each errors list (2) | Unshown     |
+| Area                                                        | Measurement                                                      | Verdict     |
+| ----------------------------------------------------------- | ---------------------------------------------------------------- | ----------- |
+| `src/lib/errors.ts`                                         | The `AppErrorKind` member, and its row in `errors.test.ts`       | Unraised    |
+| `src/features/roadmaps/components/roadmaps-error-state.tsx` | The "Not available yet" branch and its `Exclude`, with two tests | Unreachable |
+| `src/i18n/locales/en.ts`, `cy.ts`                           | Six lines: `en.ts` 506, 1236, 1409; `cy.ts` 467, 1047, 1224      | Unshown     |
 
 ## Acceptance criteria
 
@@ -36,7 +36,16 @@ catalogues:
 **Given** the editor in either data source
 **When** its error kinds, the roadmaps' error state and both catalogues are read
 **Then** none holds `not-implemented` or its notice, and every kind left is raised by an
-adapter, unless the owner keeps them (Decisions).
+adapter.
+
+## Open questions
+
+- **Q1**: Delete the `not-implemented` kind, its "Not available yet" notice and its copy,
+  or keep them for an API method a later story may stub again? Today no screen can show
+  them: every method `ApiRoadmapRepository` holds is served.
+  - (a) Delete them (recommended) — the error kinds are only those an adapter raises; a
+    later stub adds its kind and copy back with it.
+  - (b) Keep them — nothing changes, and this chore is closed as Won't do.
 
 ## Decisions
 

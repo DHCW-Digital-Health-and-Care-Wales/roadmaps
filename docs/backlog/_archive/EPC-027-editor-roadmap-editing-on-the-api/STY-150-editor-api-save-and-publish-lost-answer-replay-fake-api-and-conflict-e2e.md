@@ -88,8 +88,9 @@ Infrastructure (`apps/editor/src/infrastructure/roadmaps-api/api-roadmap-reposit
   so `publishRoadmapChanges` and `setRoadmapPublished` with changes share
   `#saveChanges(roadmapId, changes, route, signal)` (`POST /tags`, `PUT …/scratch`, then
   `POST …/save` with `republishIfPublished: true` or `POST …/save-and-publish` with the
-  scratch's version alone). Its tests run each case of the pipeline for both writes
-  (`describe.each(SAVES)`), rather than a copy per write.
+  scratch's version alone). Its tests run each case of the pipeline once, on
+  `publishRoadmapChanges`, and what the route changes for both writes
+  (`describe.each(SAVES)`): the route, body and key, the outcomes and the replay.
 - **"Save and publish" finds the roadmap by its slug** (agent, S1), as "Publish changes"
   does, for the revision its items were read at: a roadmap the tenant no longer lists is
   `roadmap-not-found`, nothing written. Its state alone is still sent by the UUID the page
@@ -98,6 +99,11 @@ Infrastructure (`apps/editor/src/infrastructure/roadmaps-api/api-roadmap-reposit
   S2 over `STY-148`'s _Contract for dependents_, which suggested reading the roadmap): the
   fresh save under a new key converges and keeps nothing on a roadmap already published at
   its latest snapshot, so its answer settles the write, as `STY-149`'s save already did.
+- **A replay answering the roadmap published otherwise than asked is `unconfirmed`**
+  (agent, S2, review): a replay answers the roadmap as it now is, so a co-lead's publish
+  or unpublish between the two sends leaves it unknown whether this write landed first;
+  `set` would have the page say the state asked for. It is held for a Refresh, as a
+  replay lost again is.
 - **A first send failing on the server rejects, unreplayed** (agent, S2): its answer
   came, so it is not lost, as `STY-149` D5 sets for a save; only a lost first answer is
   replayed, state alone included.
@@ -114,38 +120,42 @@ Infrastructure (`apps/editor/src/infrastructure/roadmaps-api/api-roadmap-reposit
   full-stack policy check `guardPolicy`, and `otherPage` opens a context of its own held to
   all three. The co-lead is Cwm Aur's Admin, who saves and publishes first; the Product
   Lead's page, as it was, is refused.
-- **The copied helpers moved to `full-stack/fixtures/roadmap-page.ts`** (agent, S4), with
-  `sendChanges`, `quickAdd`, `addItem`, `saveAndPublish` and `shownToday`;
-  `detailOf` gave way to `item-locators.ts`' `fieldOf`, the same locator. A roadmap with no
-  items offers no quick add, so its first item is added by the form.
-
-- **The `not-implemented` kind is left for the owner** (agent): nothing raises it now,
-  but its notice and copy are `STY-107` D11's, so deleting them is
-  [CHO-078](../../chores/CHO-078-retire-the-not-implemented-error-kind.md) (`Needs
-grilling`).
+- **The copied helpers are shared, not copied** (agent, S4, review): the form dialogs
+  (`openDialog`, the roadmap and item dialogs, `addItem`, `backToTop`) moved from the
+  Sheets suite's `dialogs.ts` to `tests/e2e/fixtures/form-dialogs.ts`, and "Product
+  details" and the facts line from its `roadmap-page.ts` to `product-details.ts`, both
+  loading no Sheets fake, which both suites import. What only the full-stack specs do
+  (`quickAdd`, `move`, `sendChanges`, `saveAndPublish`, `shownToday`) is in
+  `full-stack/fixtures/roadmap-journey.ts`; `detailOf` gave way to `item-locators.ts`'
+  `fieldOf`, the same locator. A roadmap with no items offers no quick add, so its first
+  item is added by the form.
 
 ### Contract for dependents
 
 - `ApiRoadmapRepository` has no `not-implemented` method left; `notImplemented` is gone.
+  Nothing raises the kind now, but its notice and copy are `STY-107` D11's, so deleting
+  them waits on the owner in
+  [CHO-078](../../chores/CHO-078-retire-the-not-implemented-error-kind.md).
   `STY-156`'s `FakeApi` serves the routes it now calls: `POST …/save-and-publish`
   (`{ scratchVersion }`, `Idempotency-Key`), and `POST …/save` and `…/save-and-publish`
   replayed under their key, answering the roadmap as it now is, as it already answers a
   replay of `…/publish` and `…/unpublish`.
 - `setRoadmapPublished(loaded, { published: true, changes })` resolves as a publish of the
   changes does, `published` read as `set`: `not-listed`, `refused`, `roadmap-not-found`,
-  `unconfirmed`, or a rejection (`forbidden` among them). It is never `changed` or
+  `unconfirmed`, or a rejection (`forbidden` among them). With changes or not, an answer
+  whose `published` is not as asked, which only a replay gives, is `unconfirmed`. It is never `changed` or
   `unpublishable` in API mode.
 - `refusedSave` returns `SaveRefusal` (`refused` or `not-listed`).
-- Full-stack fixtures: `fixtures/roadmap-page.ts` (`main`, `openDialog`,
-  `openProductDetails`, `openEditProductDetails`, `roadmapFact`, `titlesUnder`, `addItem`,
-  `quickAdd`, `move`, `backToTop`, `sendChanges`, `saveAndPublish`, `shownToday`);
-  `fixtures/roadmaps.ts`' `AddedRoadmap.slug` and `openRoadmapAs`; `fixtures/test.ts`'
-  `otherPage`.
+- E2E fixtures loading no Sheets fake: `tests/e2e/fixtures/form-dialogs.ts` and
+  `product-details.ts`, for either suite; `full-stack/fixtures/roadmap-journey.ts` (`main`,
+  `roadmapFact`, `titlesUnder`, `quickAdd`, `move`, `sendChanges`, `saveAndPublish`,
+  `shownToday`); `full-stack/fixtures/roadmaps.ts`' `AddedRoadmap.slug` and
+  `openRoadmapAs`; `full-stack/fixtures/test.ts`' `otherPage`.
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| S1       | `api-roadmap-repository-publish.test.ts`, each case for both writes (`describe.each(SAVES)`): `POST /tags` → `PUT …/scratch` → `POST …/save-and-publish` with `{ scratchVersion }` alone and a key; `Last updated` marked today alone; `200` → `set`; `404` → `roadmap-not-found`; `roadmap.conflict` → `refused`; `tag.retired` and `roadmap.choice_not_listed` → `not-listed`; `403` → `forbidden`; refusals outside the contract; `scratch.version_conflict` once and twice. Test first: the 40 "Save and publish" cases ran red (`not-implemented`) before the code. `use-published-state.test.tsx` (`STY-149` S3): `not-listed` keeps the edits sent                                                                                                          |
-| S2       | `api-roadmap-repository.test.ts` (_its state alone, once its answer is lost_): publish and unpublish replayed under the same key and `set`, reading nothing; the replay's `404` → `roadmap-not-found`, `403` → `forbidden`; lost again or `503` → `unconfirmed`; a first `503` rejects, sent once. Test first: the 6 ran red before the code. `api-roadmap-repository-publish.test.ts` (_once the save's answer is lost_, both writes): replay under the same key; lost again or `503` → `unconfirmed`; its `roadmap.conflict` and `404` read as the save's, its `403` rejects; `scratch.version_conflict` → scratch afresh under a new key, and that save lost twice → `unconfirmed`; a lost `POST /tags` or `PUT …/scratch` rejects as `network`, saving nothing |
-| S4       | `apps/editor/tests/e2e/full-stack/saving-and-publishing-roadmap.spec.ts`: a Product Lead's "Save and publish" with an edit, an item and `Last updated` marked today; the Admin's "Save and publish" first, the Product Lead's refused, reviewed ("Use theirs" Status, "Keep mine" Now's order) and published again, both read back by both people. `editing-roadmap.spec.ts` on the shared fixtures. At base (`22f503f0`), "Save and publish" in API mode ended in "This can't be changed here yet." (the PR's before captures)                                                                                                                                                                                                                                    |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `api-roadmap-repository-publish.test.ts` (_saved by its route_, both writes): `POST /tags` → `PUT …/scratch` → `POST …/save-and-publish` with `{ scratchVersion }` alone and a key; `Last updated` marked today alone; `200` → `set`; a roadmap the tenant no longer lists and `404` → `roadmap-not-found`; `roadmap.conflict` → `refused`; `roadmap.choice_not_listed` → `not-listed`; `403` → `forbidden`. The pipeline's cases, on `publishRoadmapChanges`: `tag.retired` → `not-listed`, refusals outside the contract, `scratch.version_conflict` once and twice. Written first, red (`not-implemented`) before the code. `use-published-state.test.tsx` (`STY-149` S3): `not-listed` keeps the edits sent                                                                                                                                                                                                                   |
+| S2       | `api-roadmap-repository.test.ts` (_its state alone, once its answer is lost_): publish and unpublish replayed under the same key and `set`, reading nothing; the replay answering the other state → `unconfirmed`; the replay's `404` → `roadmap-not-found`, `403` → `forbidden`; lost again or `503` → `unconfirmed`; a first `503` rejects, sent once. Written first, red before the code. `api-roadmap-repository-publish.test.ts` (_once the save's answer is lost_, both writes): replay under the same key; lost again or `503` → `unconfirmed`; `scratch.version_conflict` → scratch afresh under a new key; "Save and publish"'s replay answering it unpublished → `unconfirmed`. On `publishRoadmapChanges`: the replay's `roadmap.conflict` and `404` read as the save's, its `403` rejects, the fresh save lost twice → `unconfirmed`, and a lost `POST /tags` or `PUT …/scratch` rejects as `network`, saving nothing |
+| S4       | `apps/editor/tests/e2e/full-stack/saving-and-publishing-roadmap.spec.ts`: a Product Lead's "Save and publish" with an edit, an item and `Last updated` marked today; the Admin's "Save and publish" first, the Product Lead's refused, reviewed ("Use theirs" Status, "Keep mine" Now's order) and published again, both read back by both people. `editing-roadmap.spec.ts` on the shared fixtures. At base (`22f503f0`), "Save and publish" in API mode ended in "This can't be changed here yet." (the PR's before captures)                                                                                                                                                                                                                                                                                                                                                                                                   |

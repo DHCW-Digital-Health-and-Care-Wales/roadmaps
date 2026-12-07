@@ -1,15 +1,17 @@
 import type { Locator, Page } from "@playwright/test"
 
 import {
-  addItem,
   changeItem,
   confirmPublish,
+  openAddRoadmapDialog,
+} from "./fixtures/dialogs"
+import {
+  addItem,
   editRoadmapButton,
   openAddItemDialog,
-  openAddRoadmapDialog,
-  openEditItemDialog,
   openEditRoadmapDialog,
-} from "./fixtures/dialogs"
+  openEditItemDialog,
+} from "./fixtures/form-dialogs"
 import { EXAMPLE_SPREADSHEET_WITH_LISTS } from "./fixtures/fake-sheets"
 import { escapeFrom, tabTo } from "./fixtures/keyboard"
 import {
@@ -23,9 +25,9 @@ import {
 import {
   openLongRoadmap,
   placementLinks,
-  productDetailsDisclosure,
   refusal,
 } from "./fixtures/roadmap-page"
+import { productDetailsDisclosure } from "./fixtures/product-details"
 import { connect, expect, roadmapCards, test } from "./fixtures/test"
 
 // DHCW's yellow focus indicator (ADR-010). Its contrast in both themes is held by

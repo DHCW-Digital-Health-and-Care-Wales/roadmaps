@@ -1,8 +1,6 @@
 import type { Page } from "@playwright/test"
 
 import {
-  addItem,
-  addItemButtons,
   askToRemove,
   clickOutside,
   confirmPublish,
@@ -10,6 +8,7 @@ import {
   publishOnce,
   confirmRemoval,
 } from "./fixtures/dialogs"
+import { addItem, addItemButtons } from "./fixtures/form-dialogs"
 import { openConflictReview, refusal } from "./fixtures/roadmap-page"
 import { connect, expect, test } from "./fixtures/test"
 

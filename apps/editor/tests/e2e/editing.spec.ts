@@ -3,11 +3,13 @@ import type { Locator, Page } from "@playwright/test"
 import { disconnectFromHeader } from "./fixtures/account-menu"
 import {
   confirmPublish,
-  openEditItemDialog,
-  openEditRoadmapDialog,
   publishOnce,
   reviewFooterClose,
 } from "./fixtures/dialogs"
+import {
+  openEditRoadmapDialog,
+  openEditItemDialog,
+} from "./fixtures/form-dialogs"
 import {
   EXAMPLE_LISTS,
   EXAMPLE_SPREADSHEET,
@@ -16,13 +18,11 @@ import {
   withTabRows,
 } from "./fixtures/fake-sheets"
 import { boxesOf, scrollsSideways } from "./fixtures/layout"
+import { goToList, openConflictReview, refusal } from "./fixtures/roadmap-page"
 import {
   productDetailsField,
-  goToList,
   openProductDetails,
-  openConflictReview,
-  refusal,
-} from "./fixtures/roadmap-page"
+} from "./fixtures/product-details"
 import { connect, expect, roadmapCards, test } from "./fixtures/test"
 
 /**

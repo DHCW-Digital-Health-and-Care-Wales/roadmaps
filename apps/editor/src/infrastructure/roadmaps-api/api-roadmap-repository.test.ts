@@ -1971,6 +1971,23 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone, once its an
     },
   )
 
+  it.each(STATE_WRITES)(
+    "%s: is unconfirmed when the replay answers the roadmap the other way, a co-lead having changed it since",
+    async (_name, change) => {
+      const { sent, reads } = loseFirstAnswer(() =>
+        HttpResponse.json(
+          createTestRoadmapResponse({ published: !change.published }),
+        ),
+      )
+
+      await expect(
+        repositoryFor().setRoadmapPublished(LOADED, change),
+      ).resolves.toEqual({ status: "unconfirmed" })
+      expect(sent).toHaveLength(2)
+      expect(reads).toEqual([])
+    },
+  )
+
   it("is roadmap-not-found when the replay finds no roadmap it may write", async () => {
     const { sent } = loseFirstAnswer(() => envelope(404, "request.not_found"))
 

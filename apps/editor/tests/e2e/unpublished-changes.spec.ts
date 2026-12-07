@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test"
 
-import { changeItem, openEditItemDialog } from "./fixtures/dialogs"
+import { openEditItemDialog } from "./fixtures/form-dialogs"
+import { changeItem } from "./fixtures/dialogs"
 import { tokenColour } from "./fixtures/look"
 import { openLongRoadmap } from "./fixtures/roadmap-page"
 import { connect, expect, test } from "./fixtures/test"

@@ -1,20 +1,23 @@
 import type { Locator } from "@playwright/test"
 
-import { fieldOf, itemOf } from "../fixtures/item-locators"
-import { choosePublishedState } from "../fixtures/published-state"
 import {
   backToTop,
+  openAddItemDialog,
+  openEditItemDialog,
+  openEditRoadmapDialog,
+} from "../fixtures/form-dialogs"
+import { fieldOf, itemOf } from "../fixtures/item-locators"
+import { openProductDetails } from "../fixtures/product-details"
+import { choosePublishedState } from "../fixtures/published-state"
+import {
   main,
   move,
-  openDialog,
-  openEditProductDetails,
-  openProductDetails,
   quickAdd,
   roadmapFact,
   sendChanges,
   shownToday,
   titlesUnder,
-} from "./fixtures/roadmap-page"
+} from "./fixtures/roadmap-journey"
 import { addRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
 import { CARYS, expect, test } from "./fixtures/test"
 
@@ -50,7 +53,7 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
   const today = await shownToday(page)
 
   // The product details, its family chosen from the tenant's list.
-  const about = await openEditProductDetails(page)
+  const about = await openEditRoadmapDialog(page)
   await about.getByRole("textbox", { name: "Status" }).fill("Beta")
   await about.getByRole("textbox", { name: "Product lead" }).fill("Carys Lewis")
   await about
@@ -64,14 +67,7 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
 
   // An item by the form, with a tag the tenant lists and one new to it, an
   // organisation and nested details.
-  const add = await openDialog(
-    page,
-    main(page)
-      .getByRole("button", { name: "Add an item", exact: true })
-      .first(),
-    "Add an item",
-    "Title",
-  )
+  const add = await openAddItemDialog(page)
   await add.getByRole("textbox", { name: "Title" }).fill(board)
   await add
     .getByRole("combobox", { name: "Horizon or section" })
@@ -115,12 +111,7 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
   // a reorder and a removal.
   await backToTop(page)
   await choosePublishedState(page, "Publish roadmap", "page")
-  const edit = await openDialog(
-    page,
-    main(page).getByRole("button", { name: `Edit ${letters}`, exact: true }),
-    "Edit this item",
-    "Title",
-  )
+  const edit = await openEditItemDialog(page, letters)
   await edit.getByRole("textbox", { name: "Phase" }).fill("Beta")
   await edit.getByRole("button", { name: "Add tags" }).click()
   await edit

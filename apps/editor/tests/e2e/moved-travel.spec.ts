@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test"
 
+import { openEditItemDialog } from "./fixtures/form-dialogs"
 import {
   confirmPublish,
   holdPublishDialogClosing,
-  openEditItemDialog,
   publishOnce,
 } from "./fixtures/dialogs"
 import { withTabItems } from "./fixtures/fake-sheets"

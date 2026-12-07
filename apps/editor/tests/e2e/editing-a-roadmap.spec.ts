@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 
-import { openEditRoadmapDialog } from "./fixtures/dialogs"
+import { openEditRoadmapDialog } from "./fixtures/form-dialogs"
 import { useLanguage } from "./fixtures/look"
 import { connect, expect, test } from "./fixtures/test"
 

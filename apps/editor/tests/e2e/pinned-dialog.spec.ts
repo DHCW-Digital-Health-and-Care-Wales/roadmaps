@@ -4,10 +4,9 @@ import {
   askToRemove,
   cornerClose,
   isInView,
-  openAddItemDialog,
   openAddRoadmapDialog,
-  openEditItemDialog,
 } from "./fixtures/dialogs"
+import { openAddItemDialog, openEditItemDialog } from "./fixtures/form-dialogs"
 import { tabTo } from "./fixtures/keyboard"
 import { boxOf, boxesOf } from "./fixtures/layout"
 import { LONGEST_TITLE } from "./fixtures/long-fields"

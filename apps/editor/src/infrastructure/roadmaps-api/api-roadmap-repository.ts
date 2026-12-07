@@ -233,9 +233,22 @@ function isRoadmapGone(error: unknown): boolean {
 type SaveRoute = "save" | "save-and-publish"
 
 /**
+ * `set` when the roadmap answered is published as asked; otherwise `unconfirmed`, as
+ * only a replay answers it otherwise, the roadmap as it now is (STY-148), and whether
+ * the write was applied before a co-lead's is not known.
+ */
+function asAsked(
+  answered: RoadmapResponse,
+  published: boolean,
+): PublishedStateOutcome {
+  return answered.published === published
+    ? { status: "set" }
+    : { status: "unconfirmed" }
+}
+
+/**
  * What saving a roadmap's changes came to, by either route: the roadmap as the save
- * answered it, or the outcome of a save lost, refused or not served, as `PublishOutcome`
- * says it.
+ * answered it, or the outcome of a save lost or refused, as `PublishOutcome` says it.
  */
 type SavedChanges =
   | { status: "saved"; roadmap: RoadmapResponse }
@@ -421,7 +434,8 @@ export class ApiRoadmapRepository implements RoadmapRepository {
    * roadmap's UUID and the revision its items were read at. `signal` cancels only those
    * reads: once a write is sent, the call waits for its answer. A tag retired, or a
    * choice no longer listed, is `not-listed`; a co-lead's change or an item gone is
-   * `refused`; a roadmap gone is `roadmap-not-found`. Any other refusal rejects.
+   * `refused`; a roadmap gone is `roadmap-not-found`; a save whose answer is lost, and
+   * then its replay's, is `unconfirmed` (`#saveScratch`). Any other refusal rejects.
    */
   async #saveChanges(
     roadmapId: string,
@@ -512,7 +526,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
    * A save that finds the scratch replaced (`scratch.version_conflict`) is written and
    * saved once more under a new key, as a replay finds it after a save that converged
    * and kept nothing (STY-148 _Contract for dependents_); found replaced again, it
-   * rejects as `unknown`. The PUT takes no key and is never sent again: a lost answer
+   * rejects as `unknown`. The PUT takes no key and is never replayed: a lost answer
    * rejects as `network`, before anything is saved.
    */
   async #saveScratch(
@@ -786,14 +800,16 @@ export class ApiRoadmapRepository implements RoadmapRepository {
    * Publishes or unpublishes the roadmap (STY-142 S1, D2). With pending edits, or with
    * `Last updated` marked today, a publish saves them and publishes the roadmap in one
    * write ("Save and publish", STY-150 S1), as `#saveChanges` saves them by
-   * `POST …/save-and-publish`. Its state alone is sent by its UUID with no body. Either
-   * way the API checks the roadmap and the caller's right as it writes, so nothing is
-   * read first but what a save needs, and a roadmap already as asked is answered as it
-   * is: this is never `changed` or `unpublishable`. `signal` cancels only until the
-   * first write is sent. Each write is sent under an idempotency key new to it, and once
-   * more under the same key when its answer is lost (`sendReplayingOnce`, STY-150 S2,
-   * D1), `unconfirmed` once that is lost too or fails on the server. A refusal of the
-   * caller's right rejects as `forbidden`.
+   * `POST …/save-and-publish`. A publish without them, or an unpublish, sends the
+   * roadmap's state alone, by its UUID with no body. Either way the API checks the
+   * roadmap and the caller's right as it writes, so nothing is read first but what a
+   * save needs, and a roadmap already as asked is answered as it is: this is never
+   * `changed` or `unpublishable`. `signal` cancels only until the first write is sent. The save or state write is sent under an idempotency key new to
+   * it, and once more under the same key when its answer is lost (`sendReplayingOnce`,
+   * STY-150 S2, D1), `unconfirmed` once that is lost too or fails on the server, or once
+   * the replay answers the roadmap as it now is, published otherwise than asked (a
+   * co-lead's write between the two). A refusal of the caller's right rejects as
+   * `forbidden`.
    */
   async setRoadmapPublished(
     loaded: Roadmap,
@@ -807,7 +823,8 @@ export class ApiRoadmapRepository implements RoadmapRepository {
         "save-and-publish",
         signal,
       )
-      return saved.status === "saved" ? { status: "set" } : saved
+      if (saved.status !== "saved") return saved
+      return asAsked(saved.roadmap, true)
     }
     signal?.throwIfAborted()
 
@@ -820,7 +837,9 @@ export class ApiRoadmapRepository implements RoadmapRepository {
           { idempotencyKey },
         ),
       )
-      return sent.answered ? { status: "set" } : { status: "unconfirmed" }
+      return sent.answered
+        ? asAsked(sent.answer, change.published)
+        : { status: "unconfirmed" }
     } catch (error) {
       if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
       throw error

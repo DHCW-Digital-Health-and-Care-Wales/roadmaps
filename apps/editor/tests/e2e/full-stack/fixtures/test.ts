@@ -103,27 +103,10 @@ export const test = hermeticTest([PROVIDER_ORIGIN]).extend<{
     await use(context)
     check()
   },
-  otherPage: async (
-    {
-      browser,
-      baseURL,
-      locale,
-      timezoneId,
-      colorScheme,
-      serviceWorkers,
-      viewport,
-    },
-    use,
-  ) => {
-    // The options `page`'s context takes from the config, which a new one doesn't.
-    const context = await browser.newContext({
-      ...(baseURL === undefined ? {} : { baseURL }),
-      ...(locale === undefined ? {} : { locale }),
-      ...(timezoneId === undefined ? {} : { timezoneId }),
-      colorScheme,
-      serviceWorkers,
-      viewport,
-    })
+  otherPage: async ({ browser, baseURL }, use) => {
+    // The runner gives it the config's options, and its trace and screenshots, as it
+    // gives `page`'s context.
+    const context = await browser.newContext()
     const checks = [
       await guardRequests(context, baseURL, [PROVIDER_ORIGIN]),
       await guardPolicy(context),

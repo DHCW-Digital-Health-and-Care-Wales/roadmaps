@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test"
 
-import { openEditItemDialog } from "./fixtures/dialogs"
+import { openEditItemDialog } from "./fixtures/form-dialogs"
 import { type FakeTab, withTabItems } from "./fixtures/fake-sheets"
 import { escapeFrom } from "./fixtures/keyboard"
 import { boxOf, scrollsSideways } from "./fixtures/layout"

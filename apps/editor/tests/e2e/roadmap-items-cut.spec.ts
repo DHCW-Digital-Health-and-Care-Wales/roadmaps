@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright"
 import type { Locator, Page } from "@playwright/test"
 
-import { openEditItemDialog } from "./fixtures/dialogs"
+import { openEditItemDialog } from "./fixtures/form-dialogs"
 import { fieldOf, itemOf } from "./fixtures/item-locators"
 import { boxOf, boxesOf, scrollsSideways } from "./fixtures/layout"
 import {

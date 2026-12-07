@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test"
 
-import { openEditItemDialog } from "./fixtures/dialogs"
+import { openEditItemDialog } from "./fixtures/form-dialogs"
 import { escapeFrom } from "./fixtures/keyboard"
 import { boxesOf, boxOf } from "./fixtures/layout"
 import { tokenColour } from "./fixtures/look"

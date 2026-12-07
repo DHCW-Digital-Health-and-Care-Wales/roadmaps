@@ -1,11 +1,11 @@
 import type { Locator, Page } from "@playwright/test"
 
+import { confirmPublish } from "./fixtures/dialogs"
 import {
   addItemButtons,
-  confirmPublish,
-  editItemButton,
   openAddItemDialog,
-} from "./fixtures/dialogs"
+  editItemButton,
+} from "./fixtures/form-dialogs"
 import { goToList, refreshRoadmap } from "./fixtures/roadmap-page"
 import { connect, expect, test } from "./fixtures/test"
 

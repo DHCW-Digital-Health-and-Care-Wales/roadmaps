@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test"
 
-import { addItem, confirmRemoval, openEditItemDialog } from "./fixtures/dialogs"
+import { confirmRemoval } from "./fixtures/dialogs"
+import { addItem, openEditItemDialog } from "./fixtures/form-dialogs"
 import { withTabItems } from "./fixtures/fake-sheets"
 import { itemOf } from "./fixtures/item-locators"
 import { boxesOf, boxOf, centre, levelWithOrUnder } from "./fixtures/layout"

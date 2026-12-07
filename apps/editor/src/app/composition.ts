@@ -84,9 +84,9 @@ export function apiRoadmapRepositoryFor(
 
 /**
  * The API on the editor's own origin (ADR-018, ADR-020), with a repository per tenant,
- * which reads the tenant's roadmaps and stubs the rest until EPC-026 and EPC-027 serve
- * it. The HTTP client asserts the person the auth client last confirmed,
- * reports each signed-in call as activity, and signs the tab out when the API finds
+ * which reads and writes the tenant's roadmaps, families, categories and organisations.
+ * The HTTP client asserts the person the auth client last confirmed, reports each
+ * signed-in call as activity, and signs the tab out when the API finds
  * another person's session (D8). When the tab's session ends, it lets go of what it held
  * for it, unsent (STY-109 D10).
  */

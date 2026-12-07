@@ -7,9 +7,11 @@ import {
   moreButton,
   openLongRoadmap,
   placementLinks,
+} from "./fixtures/roadmap-page"
+import {
   productDetailsDisclosure,
   roadmapFacts,
-} from "./fixtures/roadmap-page"
+} from "./fixtures/product-details"
 import { expect, test } from "./fixtures/test"
 
 /**

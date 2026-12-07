@@ -3,20 +3,22 @@ import type { Page } from "@playwright/test"
 
 import { disconnectFromHeader } from "./fixtures/account-menu"
 import {
-  addItem,
   askToRemove,
   changeItem,
-  addItemButtons,
   clickOutside,
   confirmPublish,
-  openAddItemDialog,
   openAddRoadmapDialog,
-  openEditItemDialog,
-  openEditRoadmapDialog,
   publishOnce,
   reconnectButton,
   reviewFooterClose,
 } from "./fixtures/dialogs"
+import {
+  addItem,
+  addItemButtons,
+  openAddItemDialog,
+  openEditRoadmapDialog,
+  openEditItemDialog,
+} from "./fixtures/form-dialogs"
 import { SESSION_WARNING_MS, sessionMs } from "./fixtures/fake-gis"
 import { scrollsSideways } from "./fixtures/layout"
 import { openWithItems, withItems, words } from "./fixtures/long-fields"
@@ -37,15 +39,17 @@ import {
   useTheme,
 } from "./fixtures/look"
 import {
-  productDetailsField,
   conflictReview,
   goToList,
   moreButton,
   openLongRoadmap,
-  openProductDetails,
   openConflictReview,
   refusal,
 } from "./fixtures/roadmap-page"
+import {
+  productDetailsField,
+  openProductDetails,
+} from "./fixtures/product-details"
 import { connect, expect, roadmapCards, test } from "./fixtures/test"
 
 const [header = []] = EXAMPLE_INDEX_ROWS

@@ -1,17 +1,16 @@
 import type { Page } from "@playwright/test"
 
+import { addItem, openEditRoadmapDialog } from "../fixtures/form-dialogs"
 import {
-  addItem,
   main,
   move,
-  openEditProductDetails,
   quickAdd,
   roadmapFact,
   saveAndPublish,
   sendChanges,
   shownToday,
   titlesUnder,
-} from "./fixtures/roadmap-page"
+} from "./fixtures/roadmap-journey"
 import { addRoadmapAs, openRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
 import { CARYS, IWAN, expect, test } from "./fixtures/test"
 
@@ -27,7 +26,7 @@ function notPublished(page: Page) {
 
 /** Sets the roadmap's Status in "Edit product details". */
 async function editStatus(page: Page, status: string): Promise<void> {
-  const about = await openEditProductDetails(page)
+  const about = await openEditRoadmapDialog(page)
   await about.getByRole("textbox", { name: "Status" }).fill(status)
   await about.getByRole("button", { name: "Done" }).click()
   await expect(about).toBeHidden()

@@ -23,13 +23,13 @@ The delivery child owns `.agents/skills/implement-story/SKILL.md` steps 1–4
 and link the PR, and mark its handoff record as handed back). The top-level
 orchestrator owns everything after (reporting the PR, any authorized PR
 monitoring/merge per `.agents/skills/implement-story/references/pr-watch.md`,
-and per-item + orchestration retros); children never watch PRs or launch
+and the per-item and orchestration retro checks); children never watch PRs or launch
 successor sessions, and end their report with
 `PR <full URL>, head <SHA>, checks and reviews <state>` when a PR exists.
 
 Carry into `brief-common.md` the runtime's delegation facts (no inherited
-conversation, shared read-only reviewer checkout, async notifications vs
-foreground waits, no parent polling) and require a current handoff at
+conversation, reviewers under `.agents/roles/shared-checkout.md`, async
+notifications vs foreground waits, no parent polling) and require a current handoff at
 `<run-folder>/progress/<ITEM>-handoff.md` (with open owner questions, reviewer
 IDs/heads, verification, PR URL/head and remaining work). Fix workers and
 retrospective children follow the same ownership boundary and usage rules
@@ -54,10 +54,10 @@ grows far beyond the rest, it is delivered separately and reported.
 
 ## Reviews
 
-Point to the review rounds and fresh reviewer briefs in
-`.agents/skills/implement-story/references/delegation.md`. Name the provider,
-model and settings of each of its lanes, and any
-trial the user set. Name any recurring miss from earlier items for the
+Point to the review rounds in
+`.agents/skills/implement-story/references/delegation.md` and the lanes and
+role briefs in `.agents/lanes.md`. Name the provider, model and settings each
+lane runs on in this run, and any trial the user set. Name any recurring miss from earlier items for the
 reviewers to check, such as a token reaching storage, a URL or a log, copy
 missing its Welsh string, or an untrusted response not parsed with Zod.
 
@@ -74,9 +74,8 @@ Carry forward what earlier items learned, for example:
   notification that looks like its hand-back;
 - for UI work, whether an economy or standard subagent can run the screenshot
   check `.agents/skills/implement-story/references/screenshots.md` sets;
-- the run's PR policy (default open, or authorized babysit/merge/stacking per
-  `.agents/skills/implement-story/SKILL.md` and
-  `.agents/skills/implement-story/references/pr-watch.md`);
+- the run's PR policy (`.agents/skills/implement-story/SKILL.md`, _PR
+  policy_), with any authorized babysit, merge or stacking;
 - that it creates the `.agents/skills/implement-story/references/delegation.md`
   handoff record when its branch is cut, before the first heavy command, and
   keeps it current at `<run-folder>/progress/<ITEM>-handoff.md`, in place of
@@ -85,8 +84,7 @@ Carry forward what earlier items learned, for example:
 ## Run policies
 
 - **Ownership & PRs**: state the run's merge/stacking policy; delivery children
-  stop once the reviewed PR is open and linked, and per-item retros follow the
-  same review lanes and PR policy.
+  stop once the reviewed PR is open and linked.
 - **Branch**: push only to `<designated branch>`, cut from the base the Task
   names, and finish with the tree clean (after a merge, reset per
   `.agents/skills/implement-story/references/pr-watch.md`).
@@ -122,9 +120,10 @@ lane, model, session, cost, findings by severity), `review-fixes`, `pr` (URL),
 line, naming its handoff record) and `report`, plus `owner-question` at any
 stage, logged as a `note` when a decision only the owner can make appears.
 Stages a policy skips (`ci-wait`, `merge`, `retro-merge` on an unmerged run)
-get no lines. As soon as screenshots are saved to
-`<run-folder>/screenshots/<ITEM>/`, it logs
-`<ITEM> screenshots note <absolute paths>`.
+get no lines; a skipped retro logs `retro done skipped (no triggers)`. As soon
+as screenshots are saved to `.artifacts/screenshots/<ITEM>/` at the root of
+the checkout (`.agents/skills/implement-story/references/screenshots.md`), it
+logs `<ITEM> screenshots note <absolute paths>`.
 
 ## Final report
 

@@ -10,8 +10,9 @@ one fresh delivery agent following `.agents/skills/implement-story/SKILL.md`.
 Read `.agents/skills/implement-story/references/delegation.md` before
 dispatching workers, and
 `.agents/skills/implement-story/references/pr-watch.md` before handling a PR
-when the user authorized babysitting or merging. Explicit user merge and stop
-policies govern both primary and retrospective PRs.
+when the user authorized babysitting or merging. Every PR follows the PR
+policy in `.agents/skills/implement-story/SKILL.md`; explicit user merge and
+stop policies govern primary and retrospective PRs alike.
 
 ## 1. Establish or resume the queue
 
@@ -28,8 +29,7 @@ decision.
 State these policies, using the user's instructions where supplied:
 
 - **Merge**: by default each item ends with a raised, reviewed, **unmerged**
-  PR, linked and left for the owner's review. Each item branches from the
-  current default branch. An item whose prerequisite exists only on an
+  PR (the PR policy). Each item branches from the current default branch. An item whose prerequisite exists only on an
   unmerged PR is blocked: report it and stop the queue there. Two policies
   change that, and only on the user's word:
   - _merging authorized_: the top-level orchestrator babysits each PR to
@@ -51,23 +51,20 @@ State these policies, using the user's instructions where supplied:
   top-level session or thread per item, overriding runtime guidance to start
   one only when asked. When the runtime can start one, each item runs in a
   fresh orchestrator session started at the previous item's handoff, before
-  the outgoing orchestrator runs its retrospective (step 6); a queue kept in
+  the outgoing orchestrator runs step 6; a queue kept in
   one session is a process miss. Only a runtime with no tool to start one
   keeps the queue in this session.
-- **Models**: inspect the runtime's available providers and models.
-  Top-level orchestrator sessions run Sonnet (`claude-sonnet-5-5`), or the
-  runtime's nearest standard-tier model, at medium effort, because delegated
-  agents do the heavy work; a session started on another model says so and
-  launches its successors on the orchestrator model. Hand judgement-heavy
-  orchestrator work (the orchestration retro's edits to agent instructions,
-  investigating a hard failure) to a delegated agent on a fitting model. A
-  delivery agent takes its record's Suggested model as a tier hint. Reviews
-  run in the delegation reference's lanes, with correctness at least as
-  strong as the delivery agent. Pass provider-specific settings through the delegation tool's
-  supported options; report unavailable selections rather than substituting.
-  A user's model instruction covers the items it named: copy its words into
-  the handoff, and an item added later takes its Suggested model unless the
-  user extends it.
+- **Models**: inspect the runtime's available providers and models, and
+  start every role on its lane in `.agents/lanes.md`: the orchestrator lane
+  for top-level orchestrator sessions, since delegated agents do the heavy
+  work; a session started on another model says so and launches its
+  successors on the orchestrator lane. Hand judgement-heavy orchestrator work
+  (the orchestration retro's edits to agent instructions, investigating a
+  hard failure) to a delegated agent on a fitting model. Reviews run in the
+  delegation reference's lanes, with correctness at least as strong as the
+  delivery agent. Report unavailable selections rather than substituting. A
+  user's model instruction covers the items it named: copy its words into the
+  handoff, and an item added later takes its lane unless the user extends it.
 - **Batching**: unrelated small defects or chores may share one agent/PR with
   separate test-then-fix commits. An item closing several defects, changing a
   domain port or touching `.github/workflows/` runs separately.
@@ -88,8 +85,8 @@ remote default branch with `--prune`. Use the existing isolated checkout;
 request a separate checkout through the delegation tool only when authorized.
 
 Create a unique run folder with `mktemp -d /tmp/orchestrate-<slug>-XXXXXX`.
-Keep `run-handoff.md`, `brief-common.md`, and progress, report and
-screenshot folders there. Resume in the existing run folder when supplied.
+Keep `run-handoff.md`, `brief-common.md`, and progress and report folders
+there; screenshots stay in each checkout's `.artifacts/screenshots/<ITEM>/`. Resume in the existing run folder when supplied.
 Write briefs using `references/brief.md`. Read `references/run-summary.md`
 to establish collection ownership and the run-summary destination.
 
@@ -176,12 +173,13 @@ agent and `<run-folder>/progress/<ITEM>-handoff.md`.
    PR, and record any other answer after. Log the post-PR stages as they
    happen per `references/brief.md`; delivery children cannot report future
    CI, merge or retrospective outcomes.
-5. After the primary outcome (raised, or merged when authorized), run one
-   separate retrospective per item (implement-story step 6). Its PR follows
-   the same review lifecycle and the same PR policy, so it too stays unmerged
-   by default, and it has no retrospective of its own. It branches from the
-   default branch and stays independent of an unmerged primary PR; otherwise
-   record the finding as deferred per the retro skill.
+5. After the primary outcome (raised, or merged when authorized), check the
+   item against implement-story step 6's triggers, from its handoff, the
+   progress log and the PR state, and run one separate retrospective only
+   when one fired; otherwise record its skip line. A retro PR follows the
+   same review lifecycle and PR policy and has no retrospective of its own.
+   It branches from the default branch and stays independent of an unmerged
+   primary PR; otherwise record the finding as deferred per the retro skill.
 
 Use completion reports and compact handoffs instead of reading full
 transcripts. For a specific question or suspected failure, read targeted
@@ -226,8 +224,8 @@ the invocation authorizes the launch (step 1's session-handoff policy):
    duplicates.
 4. The new session owns the queue and shared checkout. It reads the handoff,
    checks prior outcomes and starts only the next item with a fresh delivery
-   subagent. The outgoing session runs its orchestration retro (step 6) from
-   its saved evidence, then ends; it never delivers another queued item.
+   subagent. The outgoing session runs step 6 from its saved evidence, then
+   ends; it never delivers another queued item.
    After launch, the outgoing session must not change the shared checkout or
    shared run records. Use a separately authorized checkout for retro edits,
    or save findings in its own scratch record and defer publication.
@@ -239,8 +237,9 @@ without creating a session, preserve the handoff and report the exact blocker
 and resume command. At the final item or stop point, skip the launch and use
 step 5 instead.
 
-Completion per item: primary and retro raised and left open (the default),
-merged when authorized, or blocked with exact outstanding work; user updated;
+Completion per item: the primary raised and left open (the default), merged
+when authorized, or blocked with exact outstanding work, and its retro raised
+or its skip recorded; user updated;
 handoff and metrics current.
 
 ## 4. Report metrics
@@ -282,8 +281,10 @@ work or watches, and exact handoff/publication state for anything blocked.
 
 ## 6. Retro the orchestration
 
-Run this retro after each successful session handoff and at the final stop.
-Review only the outgoing session's actual orchestration friction using the
+Check the outgoing session's orchestration against implement-story step 6's
+triggers after each successful session handoff and at the final stop. With
+none fired, record its skip line in the run handoff and make no retro PR.
+Otherwise review only the outgoing session's actual orchestration friction using the
 writing-for-agents skill and `docs/operations/authoring-agent-instructions.md`.
 Use metrics, progress, reports and user corrections as evidence. Per-item
 retrospectives already own item-specific improvements; change orchestration
@@ -299,9 +300,9 @@ owner: orchestration retrospective PRs are not babysat or merged. At
 intermediate handoffs, keep the run summary as a checkpoint in the shared
 handoff saved before launch; publish no separate partial summary per item. The final orchestrator includes the
 queue's run summary in its retro PR, or publishes a report-only PR when that
-retro is a no-op, following `references/run-summary.md`. Intermediate retro
+retro is a no-op or skipped, following `references/run-summary.md`. Intermediate retro
 findings/PRs remain in the outgoing session's report for the final
 orchestrator to reconcile.
 
-Completion: one independent PR left open and linked, a documented no-op, or
-a justified deferral with preserved work.
+Completion: one independent PR left open and linked, a recorded skip, a
+documented no-op, or a justified deferral with preserved work.

@@ -5,36 +5,28 @@ alone creates neither independence nor expertise. Use a worker when its bounded
 output saves the main agent context, improves verification or costs less than
 having the main agent inspect every site. Do small edits directly.
 
-| Work                                                      | Model                                                        | Context and handoff                                                         |
-| --------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| File inventory, search, bounded exploration               | Economy (Haiku or equivalent)                                | Read-only; paths, evidence, uncertainties and short conclusion              |
-| Mechanical edits requiring per-site reading               | Economy (`mechanical-worker`) with constrained brief         | Disjoint files, explicit pattern/exceptions, changed paths and verification |
-| Architecture, auth/token handling, ambiguous requirements | Main agent or a stronger worker                              | Relevant domain context and trade-offs; main retains decision               |
-| Correctness review                                        | **Opus** (`code-reviewer`) **and Sol** (Codex `gpt-6.1-sol`) | Fresh pinned scope; `code-review` skill; two independent reviews            |
-| Maintainability and conventions review                    | **Sonnet**, high effort (`quality-reviewer`)                 | Fresh pinned scope; `quality-review` skill                                  |
-| Security review, on a security-relevant PR                | **Fable 5.2**, high effort (`security-reviewer`)             | Fresh pinned scope; `threat-review` skill                                   |
+| Work                                                      | Lane (`.agents/lanes.md`)            | Context and handoff                                                         |
+| --------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------- |
+| File inventory, search, bounded exploration               | Economy tier                         | Read-only; paths, evidence, uncertainties and short conclusion              |
+| Mechanical edits requiring per-site reading               | Mechanical worker, constrained brief | Disjoint files, explicit pattern/exceptions, changed paths and verification |
+| Architecture, auth/token handling, ambiguous requirements | Main agent or a stronger worker      | Relevant domain context and trade-offs; main retains decision               |
+| Correctness review                                        | Correctness, reviewers A and B       | Fresh pinned scope; `code-review` skill; two independent reviews            |
+| Maintainability and conventions review                    | Quality                              | Fresh pinned scope; `quality-review` skill                                  |
+| Security review, on a security-relevant PR                | Security                             | Fresh pinned scope; `threat-review` skill                                   |
 
-Model names in Claude agent frontmatter are Claude-specific preferences. At
-runtime inspect the available providers and models; choose the cheapest capable
-one for ordinary work, then escalate after a concrete failure or when reasoning
-risk warrants it. The reviewers' models are fixed: never substitute another model
-for one silently, claim an unavailable model ran, or downshift
-security-sensitive judgement just for cost. A record's Suggested model is a
-tier hint: Haiku is economy, Sonnet standard, Opus stronger; a runtime without
-Claude models picks its nearest model per tier. Select the provider and model
-explicitly when it differs from yours; a role name alone does not select its
-cost tier.
+`.agents/lanes.md` sets each lane's model, how to start it from any runtime
+and what to do when its model is unavailable. For ordinary work choose the
+cheapest capable model, then escalate after a concrete failure or when
+reasoning risk warrants it.
 
 ## Worker contract
 
 Supply the objective, exact file/search boundary, applicable guides, allowed
 edits, shared-checkout constraint, output location, verification and stop
-condition. Workers read their own scoped rules. A child started through a
-delegation tool receives only its brief, not `.claude/agents/`, so a read-only
-worker's or reviewer's brief carries its shared-checkout constraint in full:
-leave HEAD, the branch, the index, the stash and the files as found; read other
-revisions with `git show <sha>:<path>` and `git diff <base> <head>`; never run
-`git checkout`, `switch`, `reset`, `stash`, `commit` or `fetch`. Assign one
+condition. Workers read their own scoped rules. A child receives only its
+brief, so name its role brief from `.agents/roles/` as the first thing it
+reads; a read-only worker's or reviewer's role brief carries the
+shared-checkout constraint (`.agents/roles/shared-checkout.md`). Assign one
 owner per file; concurrent readers are safe, concurrent writers to the same
 file are not.
 
@@ -59,7 +51,13 @@ the input or workflow in this repository that produces it. A finding without
 one is a decline candidate. Ask too for each part of the pinned diff the
 reviewer left unread, by path and lines, which Dispatch step 5 gives to a
 fresh reviewer: a reviewer not asked may report a diff it read in part as
-read. Tell a delivery PR's reviewers to report each incidental guide change
+read. A **generated file** (`apps/api/openapi.json`,
+`packages/api-types/src/generated/**`, `pnpm-lock.yaml`, `apps/api/uv.lock`,
+`apps/editor/src/routeTree.gen.ts`) is read structurally, not line by line,
+when its sources were reviewed in full and its generator's check passed on the
+head (`pnpm api:openapi:check`, `pnpm api-types:check`, a frozen or locked
+install, a clean regeneration); the brief states those results, and a
+generated file so read is not an unread part. Tell a delivery PR's reviewers to report each incidental guide change
 in its diff as a blocker (P1 or 🔴), judged by each line's change from the
 PR's base, so an edit between heads to a line the PR itself added takes that
 line's standing, not a standing of its own, and to check that each correction
@@ -71,23 +69,15 @@ goes_). When a PR changes a guide file, add
 reviewers check each added line against their recur bar, co-location, single
 source of truth and sharpen, prune or disclose rules.
 
-For role-specific briefs, use `.claude/agents/mechanical-worker.md`,
-`.claude/agents/quality-reviewer.md`, `.claude/agents/code-reviewer.md` and
-`.claude/agents/security-reviewer.md`. A reviewer started on another provider gets
-its brief's body in full (Sol the `code-reviewer` body; Fable, from Codex, the
-`security-reviewer` body), since a child on another provider does not read Claude
-agent files. Exploration gets a fresh read-only brief per
-the Worker contract.
+Role briefs live in `.agents/roles/`, one per lane or worker that
+`.agents/lanes.md` names; runtime-specific agent definitions only wrap them.
+Exploration gets a fresh read-only brief per the Worker contract.
 
 ## Dispatch and completion
 
-Start the reviewers of a round together so they run concurrently: a
-reviewer on your own provider through the runtime's native subagent tool with
-the model and effort set explicitly (Opus; Sonnet at high effort; Fable 5.2 at
-high effort for the security lane), and one on another provider (Sol; or Opus,
-Sonnet at high effort and Fable 5.2 at high effort, when you run on Codex) through a
-cross-provider delegation tool.
-Start any background delegation first, then the foreground ones, so nothing
+Start the reviewers of a round together so they run concurrently, each on
+its lane's model as `.agents/lanes.md` sets (_Starting a lane from any
+runtime_). Start any background delegation first, then the foreground ones, so nothing
 waits on another.
 
 Where the runtime offers asynchronous delegation with completion
@@ -114,11 +104,10 @@ notifications, use this lifecycle at every nesting level:
    approvals, and any part of the pinned diff a reviewer reports unread, as
    unresolved work, never a passing review. Surface the exact blocker; route
    a child's question to the user. Give an unread part to a fresh reviewer on
-   the same model, in the same round. On a reported usage limit,
-   rerun a Sol review with the same brief on `gpt-6.1-sol` through the other
-   provider that serves it (Codex or GitHub Copilot), naming that provider in
-   the PR's Review record; for any other worker, or when both are limited, save
-   its reset time (or unknown), pending tasks and next action. Once the worker
+   the same model, in the same round; a generated file read as the Worker
+   contract sets is not unread. On a reported usage limit, follow
+   `.agents/lanes.md` (_When a lane's model is unavailable_); for any other
+   worker, or when no provider can take the lane, save its reset time (or unknown), pending tasks and next action. Once the worker
    is terminal, resume it by messaging it where the runtime can, since it
    keeps its context; a message the limit still refuses is sent again after
    the reset. Replace the worker from that handoff only when the runtime
@@ -147,14 +136,15 @@ pass.
 
 ## Review rounds
 
-- **Lanes**: _correctness_, with two reviewers (Opus and Sol), each following
-  `code-review`; _quality_, with one reviewer (Sonnet, high effort) following
-  `quality-review`; and, on a security-relevant PR, _security_, with one reviewer
-  (Fable 5.2, high effort) following `threat-review`. Each reviewer is its own track
-  for re-checks. A docs-only PR, one that changes only Markdown under `docs/` or
-  `.agents/skills/` or an `AGENTS.md`/`CLAUDE.md` (an agent definition under
-  `.claude/agents/` or a skill's script is config or code, not docs), takes the
-  correctness lane alone (Opus and Sol), with the security lane when it is
+- **Lanes** (models in `.agents/lanes.md`): _correctness_, with two reviewers
+  (A and B), each following `code-review`; _quality_, with one reviewer
+  following `quality-review`; and, on a security-relevant PR, _security_, with
+  one reviewer following `threat-review`. Each reviewer is its own track for
+  re-checks. A docs-only PR, one that changes only Markdown under `docs/`,
+  `.agents/skills/`, `.agents/roles/` or `.agents/lanes.md` or an
+  `AGENTS.md`/`CLAUDE.md` (an agent definition under `.claude/agents/` or a
+  skill's script is config or code, not docs), takes the correctness lane
+  alone, with the security lane when it is
   security-relevant; its briefs add the record sweep (`docs/AGENTS.md`), and
   its cap is round 1 and one re-check per reviewer, with no final fresh pass.
 - **Security-relevant**: a PR that records a decision on, or implements or changes
@@ -182,10 +172,10 @@ pass.
   re-check: list them in the PR body's Review record.
 - **Final fresh pass**: when a fix changes runtime behaviour (logic, data, auth
   or UI behaviour), not only wording, docs, tests or renames, start one fresh
-  reviewer over the whole diff in the lane that owns that behaviour: Sol for
-  correctness, Sonnet at high effort for quality. A fix to a security control on a
-  PR whose security lane ran also gets a Fable 5.2 pass at high effort. A fix for a
-  CI finding counts.
+  reviewer over the whole diff in the lane that owns that behaviour: correctness
+  reviewer B for correctness, quality for quality. A fix to a security control
+  on a PR whose security lane ran also gets a security pass. A fix for a CI
+  finding counts.
   The pass is its own task beside its lane's re-checks, briefed as a first
   round at the new head with the requirements and pinned SHAs, and asked to
   judge from those and the pinned diff alone, not the PR's body or comments. Its

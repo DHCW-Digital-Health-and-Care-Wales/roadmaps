@@ -18,7 +18,7 @@ Durations are elapsed minutes; parallel stages may overlap.
 
 - Type / risk: <story, defect, chore or docs; relevant risk flags>
 - PR / assessed head / outcome: <public PR link, SHA, left-open/merged/blocked>
-- Models: <observed delivery, correctness (Opus, Sol), quality (Sonnet) and fix-worker models; unknown if unavailable>
+- Models: <observed delivery, correctness (Opus, Sol), quality (Sonnet), security (Fable) and fix-worker models; unknown if unavailable>
 - Timing: <delivery, verification, review, CI wait (babysat PRs only), retro and total elapsed minutes; sources/coverage>
 - Reviews: <distinct reviewer tasks; rounds per lane; accepted findings by severity; declined count>
 - Escapes: <accepted findings after every required lane passed this head, grouped by CI/bot/human; or unknown>
@@ -26,7 +26,7 @@ Durations are elapsed minutes; parallel stages may overlap.
 - Recovery: <failures, cancellations, questions/approvals, usage limits, head drift, stalls and action taken>
 - Human interventions: <observed count and brief reasons, excluding new scope requests and the owner's review of an open PR>
 - Bot status at readiness: <completed-current / completed-old-head / running / absent / failed / not babysat / unknown>
-- Retro: <improvement PR link and state / no-op and reason / deferred and reason>
+- Retro: <improvement PR link and state / no-op and reason / deferred and reason / skipped, no triggers>
 - Evidence limits: <missing coverage, exposed token/cost units if any, observed compaction incidents>
 
 ## Learnings and next evaluation

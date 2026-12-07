@@ -31,7 +31,10 @@ not post, change code, merge or message other people as part of reviewing.
    command is cut or saved to a file, and one record's diff can be that long:
    read the saved file with the file-reading tool, or the same diff a range of
    lines at a time, until every line has arrived whole. A diff read through
-   `head`, `cut` or a pattern filter still has lines unread.
+   `head`, `cut` or a pattern filter still has lines unread. A generated file whose generator check the brief reports passing is read
+   structurally, not line by line, as
+   `.agents/skills/implement-story/references/delegation.md` (_Worker
+   contract_) sets.
 2. **Find the requirements.** Read the user's instructions and the linked
    story, defect or chore (`docs/backlog/`, ids `STY-<nnn>`, `DEF-<nnn>`, `CHO-<nnn>`) with
    its acceptance criteria, the PR body and the binding ADRs in `docs/adr/`,
@@ -241,6 +244,7 @@ Regression findings
 
 Verification: <checks actually run/read; relevant checks unavailable>
 Handed off: <quality concerns or unrelated existing defects; or None>
+Unread: <parts of the scope left unread, by path and lines; or None>
 ```
 
 When re-reviewing, state whether each earlier finding is fixed, still open or

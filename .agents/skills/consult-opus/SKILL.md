@@ -1,6 +1,7 @@
 ---
 name: consult-opus
-description: Get an independent Claude Opus view on open decisions. Use when the user asks to "consult Opus", or for an Opus view on questions, options or a plan.
+description: Get an independent Claude Opus view on open questions, options or a plan.
+disable-model-invocation: true
 ---
 
 # Consult Opus

@@ -14,7 +14,7 @@ only, and passes over an umbrella chore (_Rules_). The bootstrap stories in
 | Needs grilling | all          | A product decision blocks it; Open questions lists them         | agent                    | no         | live       |
 | Proposed       | all          | Specified and agreed; may be selected once Depends on is met    | agent after grilling     | yes        | live       |
 | In progress    | all          | A delivery agent holds it; note names the branch or PR          | delivering agent         | no         | live       |
-| Done           | all          | Implemented and verified in a PR; `Delivered` links it          | delivering agent         | no         | `_archive` |
+| Done           | all          | Implemented and verified in a PR, found from its merge history  | delivering agent         | no         | `_archive` |
 | Won't fix      | defect       | Owner decided not to fix                                        | owner only               | no         | `_archive` |
 | Won't do       | story, chore | Owner decided against doing it                                  | owner only               | no         | `_archive` |
 | Superseded     | all          | Another record holds all its remaining scenarios; note names it | agent, citing the record | no         | `_archive` |
@@ -63,8 +63,10 @@ stateDiagram-v2
   Decisions entry, not a departure, and the story can then be Done.
 - **Done moves with the PR.** The PR that delivers a record sets Done, moves
   the file to `_archive/`, marks its epic row and moves any index row to
-  `_archive/README.md`. `Delivered` links that PR,
-  added in a commit pushed once the PR exists. Records, an epic's lines and rows
+  `_archive/README.md`. `Delivered` reads _(PR link in merge history)_: no
+  commit is pushed only to fill it, so the PR's head stays the reviewed head,
+  and a commit pushed to the PR for another reason may set it to the PR URL.
+  Records, an epic's lines and rows
   included, state delivery (Done, ✅) and leave merge state to the PR: words
   about merging go stale the moment it merges. Dependents wait for the required
   behaviour on the default branch.

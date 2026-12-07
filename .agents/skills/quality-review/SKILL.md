@@ -41,7 +41,10 @@ report in the conversation only.
    too long for one command is cut or saved to a file, and one record's diff
    can be that long: read the saved file with the file-reading tool, or the
    same diff a range of lines at a time, until every line has arrived whole. A
-   diff read through `head`, `cut` or a pattern filter still has lines unread.
+   diff read through `head`, `cut` or a pattern filter still has lines unread. A generated file whose generator check the brief reports passing is read
+   structurally, not line by line, as
+   `.agents/skills/implement-story/references/delegation.md` (_Worker
+   contract_) sets.
    Read the root `AGENTS.md`, the `AGENTS.md` along each changed path's
    directory ancestry and the shared conventions files those guides point to,
    the epic's `delivery-notes.md` when the change belongs to an epic, and the

@@ -70,6 +70,7 @@
     "verify:gate": "./scripts/ci/verify-gate.sh",
     "build": "pnpm -r build",
     "postinstall": "node node_modules/lefthook/postinstall.js",
+    "agent:preflight": "./scripts/agent/preflight.sh",
     "worktree:setup": "./scripts/worktree/worktree.sh setup",
     "worktree:info": "./scripts/worktree/worktree.sh info",
     "worktree:reap": "./scripts/worktree/worktree.sh reap",

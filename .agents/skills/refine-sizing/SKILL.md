@@ -1,10 +1,7 @@
 ---
 name: refine-sizing
-description: >-
-  Size and optionally split backlog entries so each fits one delivery context window
-  without compaction and a full-diff review. Use for "refine <target> sizing" (e.g.
-  story, chore, defect, slice or epic sizing) or checking whether backlog work should
-  be split.
+description: Size, and optionally split, backlog entries so each fits one delivery context window and a full-diff review.
+disable-model-invocation: true
 ---
 
 # Refine sizing

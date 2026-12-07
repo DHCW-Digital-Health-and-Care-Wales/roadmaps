@@ -84,19 +84,34 @@ def openssl_verify(public_key_pem: bytes, message: bytes, signature: bytes) -> b
     """ECDSA or RSA over SHA-256, as Cloud KMS signs, by the openssl binary."""
     with tempfile.TemporaryDirectory() as work:
         paths = {}
-        for name, content in (("key.pem", public_key_pem), ("message", message), ("signature", signature)):
+        for name, content in (
+            ("key.pem", public_key_pem),
+            ("message", message),
+            ("signature", signature),
+        ):
             paths[name] = os.path.join(work, name)
             with open(paths[name], "wb") as file:
                 file.write(content)
         result = subprocess.run(
-            ["openssl", "dgst", "-sha256", "-verify", paths["key.pem"], "-signature", paths["signature"], paths["message"]],
+            [
+                "openssl",
+                "dgst",
+                "-sha256",
+                "-verify",
+                paths["key.pem"],
+                "-signature",
+                paths["signature"],
+                paths["message"],
+            ],
             capture_output=True,
             check=False,
         )
         return result.returncode == 0
 
 
-def verify_envelope(envelope: Mapping[str, Any], key: PinnedKey, verifier: Verifier = openssl_verify) -> bytes:
+def verify_envelope(
+    envelope: Mapping[str, Any], key: PinnedKey, verifier: Verifier = openssl_verify
+) -> bytes:
     """The envelope's payload, once a signature on it verifies against the pinned key."""
     if not key.kms_key or not key.public_key_sha256 or not key.public_key_pem:
         raise ProvenanceError(
@@ -128,7 +143,9 @@ def check_statement(payload: bytes, expected: Expectation) -> Mapping[str, Any]:
         problems.append(f"statement type {statement.get('_type')!r}")
     if statement.get("predicateType") != PREDICATE_TYPE:
         problems.append(f"predicate type {statement.get('predicateType')!r}")
-    if not any(s.get("digest", {}).get("sha256") == expected.digest for s in statement.get("subject") or []):
+    if not any(
+        s.get("digest", {}).get("sha256") == expected.digest for s in statement.get("subject") or []
+    ):
         problems.append(f"no subject with digest sha256:{expected.digest}")
 
     definition = (statement.get("predicate") or {}).get("buildDefinition") or {}
@@ -138,7 +155,11 @@ def check_statement(payload: bytes, expected: Expectation) -> Mapping[str, Any]:
         ("repository", source.get("repository"), expected.repository),
         ("ref", source.get("ref"), MAIN),
         ("build config path", source.get("path"), expected.config_path),
-        ("trigger", (definition.get("internalParameters") or {}).get("triggerUri"), expected.trigger_uri),
+        (
+            "trigger",
+            (definition.get("internalParameters") or {}).get("triggerUri"),
+            expected.trigger_uri,
+        ),
     ):
         if got != want:
             problems.append(f"{what} {got!r}, not {want!r}")
@@ -163,7 +184,10 @@ def check_statement(payload: bytes, expected: Expectation) -> Mapping[str, Any]:
 
 
 def verify(
-    envelope: Mapping[str, Any], key: PinnedKey, expected: Expectation, verifier: Verifier = openssl_verify
+    envelope: Mapping[str, Any],
+    key: PinnedKey,
+    expected: Expectation,
+    verifier: Verifier = openssl_verify,
 ) -> Mapping[str, Any]:
     """Verifies the envelope's signature, then asserts from that same payload."""
     return check_statement(verify_envelope(envelope, key, verifier), expected)

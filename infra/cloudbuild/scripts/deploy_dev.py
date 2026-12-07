@@ -61,7 +61,10 @@ PINNED_KEY = ROOT / "infra" / "cloudbuild" / "provenance-key.json"
 
 REPO_TRIGGER_NAMES = ("infra-apply", "build-prod", "build-dev-tools")
 POLICY_TRIGGERS = ("policy-check", "policy-check-schedule")
-IMAGES = {"prod": ("build-prod", "roadmaps", "roadmaps"), "tools": ("build-dev-tools", "roadmaps-dev-tools", "roadmaps-dev-tools")}
+IMAGES = {
+    "prod": ("build-prod", "roadmaps", "roadmaps"),
+    "tools": ("build-dev-tools", "roadmaps-dev-tools", "roadmaps-dev-tools"),
+}
 MAX_ROUNDS = 3
 REASON_LIMIT = 500
 ERROR_BODY_LIMIT = 65536
@@ -87,7 +90,11 @@ class DeployState:
     checked: bool
 
     def label(self) -> str:
-        return f"dev runs {self.commit}, checked" if self.checked else f"dev updated to {self.commit}, not yet checked"
+        return (
+            f"dev runs {self.commit}, checked"
+            if self.checked
+            else f"dev updated to {self.commit}, not yet checked"
+        )
 
 
 def _one_line(text: str) -> str:
@@ -175,7 +182,11 @@ def load_pipeline(path: Path = PIPELINE_PATH) -> Pipeline:
     triggers = data.get("triggers")
     if not isinstance(service, str) or not service:
         raise Failed(f"reading {path.name}", "missing or invalid 'service'")
-    if not isinstance(terminal, list) or "SUCCESS" not in terminal or not all(isinstance(s, str) and s for s in terminal):
+    if (
+        not isinstance(terminal, list)
+        or "SUCCESS" not in terminal
+        or not all(isinstance(s, str) and s for s in terminal)
+    ):
         raise Failed(f"reading {path.name}", "missing or invalid 'terminal_statuses'")
     if not isinstance(triggers, Mapping):
         raise Failed(f"reading {path.name}", "missing or invalid 'triggers'")
@@ -222,7 +233,9 @@ def load_pinned_key(path: Path = PINNED_KEY) -> PinnedKey:
         key = PinnedKey.load(str(path))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as error:
         raise Failed(f"reading {path.name}", _describe_error(error)) from None
-    if not all(isinstance(v, str) for v in (key.kms_key, key.public_key_sha256, key.public_key_pem)):
+    if not all(
+        isinstance(v, str) for v in (key.kms_key, key.public_key_sha256, key.public_key_pem)
+    ):
         raise Failed(f"reading {path.name}", "key fields must be strings")
     return key
 
@@ -260,7 +273,9 @@ class Target:
 
 def _runs_as(resource: Mapping[str, Any], account: str, context: Context) -> bool:
     service_account = resource.get("serviceAccount")
-    return isinstance(service_account, str) and service_account.endswith(f"/{context.email(account)}")
+    return isinstance(service_account, str) and service_account.endswith(
+        f"/{context.email(account)}"
+    )
 
 
 def _mapping(value: Any) -> Mapping[str, Any]:
@@ -332,7 +347,12 @@ def _digest(build: Build, image: str) -> str:
         if not isinstance(result, Mapping):
             continue
         name, digest = result.get("name", ""), result.get("digest", "")
-        if isinstance(name, str) and isinstance(digest, str) and name.split(":")[0] == image and digest.startswith("sha256:"):
+        if (
+            isinstance(name, str)
+            and isinstance(digest, str)
+            and name.split(":")[0] == image
+            and digest.startswith("sha256:")
+        ):
             return digest.removeprefix("sha256:")
     raise Refused(f"build {build.get('id')} published no {image}")
 
@@ -344,7 +364,10 @@ def choose(builds: Mapping[str, Sequence[Build]], context: Context) -> Target:
         raise NotReady("build-prod has never run")
     # The newest run's commit; _for_commit waits for that run to succeed.
     commit = _commit(runs[0])
-    chosen = {name: _for_commit(builds[name], name, commit, context) for name in context.pipeline.repo_triggers}
+    chosen = {
+        name: _for_commit(builds[name], name, commit, context)
+        for name in context.pipeline.repo_triggers
+    }
 
     infra_id = chosen["infra-apply"].get("id")
     policy_runs = [b for name in POLICY_TRIGGERS for b in builds[name]]
@@ -362,13 +385,19 @@ def choose(builds: Mapping[str, Sequence[Build]], context: Context) -> Target:
         or not _runs_as(policy, context.pipeline.policy_checker, context)
         or _mapping(policy.get("substitutions")).get("_INFRA_BUILD_ID") != infra_id
     ):
-        raise Refused(f"policy-check build {policy.get('id')} is not policy-check's run for infra-apply {infra_id}")
+        raise Refused(
+            f"policy-check build {policy.get('id')} is not policy-check's run for infra-apply {infra_id}"
+        )
     finished = [b for b in _newest(policy_runs) if b.get("status") in context.pipeline.terminal]
     if finished[0].get("status") != "SUCCESS":
-        raise Refused(f"the latest policy-check, {finished[0].get('id')}, is {finished[0].get('status')}")
+        raise Refused(
+            f"the latest policy-check, {finished[0].get('id')}, is {finished[0].get('status')}"
+        )
     chosen["policy-check"] = policy
 
-    digests = {kind: _digest(chosen[name], context.image(kind)) for kind, (name, _, _) in IMAGES.items()}
+    digests = {
+        kind: _digest(chosen[name], context.image(kind)) for kind, (name, _, _) in IMAGES.items()
+    }
     return Target(commit, chosen, digests)
 
 
@@ -391,23 +420,38 @@ def deployed(service: Mapping[str, Any]) -> Deployed:
         commit=commit if isinstance(commit, str) else None,
         images={c.get("name"): c.get("image", "") for c in containers if isinstance(c, Mapping)},
         etag=str(service.get("etag", "")),
-        ready=bool(service.get("latestReadyRevision")) and service.get("latestReadyRevision") == service.get("latestCreatedRevision"),
+        ready=bool(service.get("latestReadyRevision"))
+        and service.get("latestReadyRevision") == service.get("latestCreatedRevision"),
         reconciling=service.get("reconciling") is True,
     )
 
 
-def wanted_images(target: Target, context: Context, containers: Mapping[str, Any]) -> dict[str, str]:
-    return {name: target.ref(context, spec["image"]) for name, spec in containers["deployed"].items()}
+def wanted_images(
+    target: Target, context: Context, containers: Mapping[str, Any]
+) -> dict[str, str]:
+    return {
+        name: target.ref(context, spec["image"]) for name, spec in containers["deployed"].items()
+    }
 
 
-def gate(target: Target, current: Deployed, wanted: Mapping[str, str], placeholder: str, is_ancestor: Callable[[str, str], bool]) -> bool:
+def gate(
+    target: Target,
+    current: Deployed,
+    wanted: Mapping[str, str],
+    placeholder: str,
+    is_ancestor: Callable[[str, str], bool],
+) -> bool:
     """Whether to deploy: False when `dev` already runs the target; Refused when it may not;
     NotReady while Cloud Run is still rolling a revision out."""
     if current.reconciling:
         raise NotReady("Cloud Run is still rolling out a revision of dev")
-    if current.commit == target.commit and all(current.images.get(n) == ref for n, ref in wanted.items()):
+    if current.commit == target.commit and all(
+        current.images.get(n) == ref for n, ref in wanted.items()
+    ):
         if not current.ready:
-            raise Refused(f"dev's revision for {target.commit} never became ready; it serves an older one")
+            raise Refused(
+                f"dev's revision for {target.commit} never became ready; it serves an older one"
+            )
         return False
     if not is_ancestor(target.commit, "main"):
         raise Refused(f"{target.commit} is not on main")
@@ -420,7 +464,9 @@ def gate(target: Target, current: Deployed, wanted: Mapping[str, str], placehold
     return True
 
 
-def updated_service(service: Mapping[str, Any], target: Target, context: Context, containers: Mapping[str, Any]) -> dict[str, Any]:
+def updated_service(
+    service: Mapping[str, Any], target: Target, context: Context, containers: Mapping[str, Any]
+) -> dict[str, Any]:
     """The service as read, with each application container's verified image, command and
     arguments from containers.json and the commit's label, and the etag it was read with.
     Everything Terraform set stays as it was read."""
@@ -430,12 +476,16 @@ def updated_service(service: Mapping[str, Any], target: Target, context: Context
     for container in body.get("template", {}).get("containers", []):
         spec = containers["deployed"].get(container.get("name"))
         if spec:
-            container.update(image=target.ref(context, spec["image"]), command=spec["command"], args=spec["args"])
+            container.update(
+                image=target.ref(context, spec["image"]), command=spec["command"], args=spec["args"]
+            )
     body.setdefault("labels", {})[COMMIT_LABEL] = target.commit
     return body
 
 
-def _checked(check: Callable[[], list[str]], *, action: str, state: DeployState | None = None) -> int:
+def _checked(
+    check: Callable[[], list[str]], *, action: str, state: DeployState | None = None
+) -> int:
     problems = check()
     for problem in problems:
         print(f"deploy-dev: post-deploy check FAILED: {problem}", file=sys.stderr)
@@ -487,9 +537,13 @@ def deploy(
                 print(f"deploy-dev: dev already runs {target.commit}; checking it")
                 state = None
                 try:
-                    return _checked(check, action=f"checking dev's {target.commit}: post-deploy check")
+                    return _checked(
+                        check, action=f"checking dev's {target.commit}: post-deploy check"
+                    )
                 except Failed as error:
-                    raise Failed(f"checking dev's {target.commit}: {error.action}", error.detail) from None
+                    raise Failed(
+                        f"checking dev's {target.commit}: {error.action}", error.detail
+                    ) from None
             verify_images(target)
             try:
                 update(updated_service(service, target, context, containers))
@@ -512,9 +566,17 @@ def deploy(
                 raise Failed(f"updating dev to {target.commit}", error.detail) from None
             state = DeployState(target.commit, checked=False)
             after = deployed(read_service())
-            if after.commit != target.commit or any(after.images.get(n) != ref for n, ref in wanted.items()):
-                if after.commit and after.commit != target.commit and is_ancestor(target.commit, after.commit):
-                    print(f"deploy-dev: superseded: dev already runs {after.commit}, which descends from {target.commit}")
+            if after.commit != target.commit or any(
+                after.images.get(n) != ref for n, ref in wanted.items()
+            ):
+                if (
+                    after.commit
+                    and after.commit != target.commit
+                    and is_ancestor(target.commit, after.commit)
+                ):
+                    print(
+                        f"deploy-dev: superseded: dev already runs {after.commit}, which descends from {target.commit}"
+                    )
                     state = None
                     continue
                 raise Refused(f"dev does not run {target.commit} after its update")
@@ -533,7 +595,9 @@ def deploy(
 
 # The post-deploy check (STY-119 D28) ------------------------------------------------
 
-Request = Callable[[str, str, Mapping[str, str], bytes | None], tuple[int, Mapping[str, str], bytes]]
+Request = Callable[
+    [str, str, Mapping[str, str], bytes | None], tuple[int, Mapping[str, str], bytes]
+]
 
 
 def smoke(origin: str, jwt: str, request: Request) -> list[str]:
@@ -541,7 +605,9 @@ def smoke(origin: str, jwt: str, request: Request) -> list[str]:
     problems = []
     auth = {"Authorization": f"Bearer {jwt}"}
     status, headers, _ = request("GET", f"{origin}/", {}, None)
-    if status not in (302, 401, 403) or (status == 302 and not headers.get("location", "").startswith("https://accounts.google.com/")):
+    if status not in (302, 401, 403) or (
+        status == 302 and not headers.get("location", "").startswith("https://accounts.google.com/")
+    ):
         problems.append(f"IAP let a request with no JWT through: {status}")
     status, headers, _ = request("GET", f"{origin}/", auth, None)
     if status != 200:
@@ -559,22 +625,37 @@ def smoke(origin: str, jwt: str, request: Request) -> list[str]:
     status, _, body = request(
         "POST",
         f"{origin}/api/v1/auth/sign-in",
-        {**auth, "Origin": origin, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json"},
+        {
+            **auth,
+            "Origin": origin,
+            "Sec-Fetch-Site": "same-origin",
+            "Content-Type": "application/json",
+        },
         json.dumps({"provider": "local_mock"}).encode(),
     )
     try:
-        authorize = urllib.parse.urlsplit(json.loads(body)["authorizationUrl"]) if status == 200 else None
+        authorize = (
+            urllib.parse.urlsplit(json.loads(body)["authorizationUrl"]) if status == 200 else None
+        )
     except (ValueError, KeyError, TypeError):
         authorize = None
-    if authorize is None or f"{authorize.scheme}://{authorize.netloc}{authorize.path}" != f"{origin}/__dev-oidc/authorize":
-        problems.append(f"the sign-in start did not send the browser to {origin}/__dev-oidc/authorize: {status}")
+    if (
+        authorize is None
+        or f"{authorize.scheme}://{authorize.netloc}{authorize.path}"
+        != f"{origin}/__dev-oidc/authorize"
+    ):
+        problems.append(
+            f"the sign-in start did not send the browser to {origin}/__dev-oidc/authorize: {status}"
+        )
     else:
         status, _, _ = request("GET", f"{origin}{authorize.path}?{authorize.query}", auth, None)
         if status != 200:
             problems.append(f"the sign-in page answered {status}")
     for method, path in BLOCKED:
         if path.startswith("/"):
-            status, _, _ = request(method, f"{origin}{path}", auth, b"" if method == "POST" else None)
+            status, _, _ = request(
+                method, f"{origin}{path}", auth, b"" if method == "POST" else None
+            )
             if status != 404:
                 problems.append(f"{method} {path} answered {status}, not 404")
     return problems
@@ -585,14 +666,20 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def http_request(method: str, url: str, headers: Mapping[str, str], body: bytes | None) -> tuple[int, Mapping[str, str], bytes]:
+def http_request(
+    method: str, url: str, headers: Mapping[str, str], body: bytes | None
+) -> tuple[int, Mapping[str, str], bytes]:
     request = urllib.request.Request(url, data=body, method=method, headers=dict(headers))
     opener = urllib.request.build_opener(_NoRedirect)
     path = urllib.parse.urlsplit(url).path or "/"
     what = f"post-deploy check {method} {path}"
     try:
         with opener.open(request, timeout=30) as response:
-            return response.status, {k.lower(): v for k, v in response.headers.items()}, response.read()
+            return (
+                response.status,
+                {k.lower(): v for k, v in response.headers.items()},
+                response.read(),
+            )
     except urllib.error.HTTPError as error:
         try:
             resp_headers = {k.lower(): v for k, v in error.headers.items()} if error.headers else {}
@@ -699,7 +786,9 @@ def read_builds(google: Google, context: Context) -> dict[str, list[Build]]:
     builds = {}
     for name, trigger in context.triggers.items():
         query = urllib.parse.urlencode({"filter": f'trigger_id="{trigger["id"]}"', "pageSize": 50})
-        answer = _google_call(google, f"reading builds for trigger {name}", "GET", f"{base}?{query}")
+        answer = _google_call(
+            google, f"reading builds for trigger {name}", "GET", f"{base}?{query}"
+        )
         items = answer.get("builds", [])
         if not isinstance(items, list) or not all(isinstance(b, Mapping) for b in items):
             raise Failed(f"reading builds for trigger {name}", "expected a builds list")
@@ -712,7 +801,9 @@ def service_url(context: Context) -> str:
 
 
 def read_service(google: Google, context: Context) -> Mapping[str, Any]:
-    return _google_call(google, f"reading service {context.pipeline.service}", "GET", service_url(context))
+    return _google_call(
+        google, f"reading service {context.pipeline.service}", "GET", service_url(context)
+    )
 
 
 def update_service(
@@ -744,13 +835,20 @@ def update_service(
         raise UpdateOutcomeUnknown(error.action, error.detail) from None
     for _ in range(180):
         try:
-            service = _google_call(google, f"waiting for rollout of service {service_name}", "GET", service_url(context))
+            service = _google_call(
+                google,
+                f"waiting for rollout of service {service_name}",
+                "GET",
+                service_url(context),
+            )
         except Failed as error:
             raise RolloutFailed(error.action, error.detail) from None
         if not service.get("reconciling"):
             condition = _mapping(service.get("terminalCondition"))
             if condition.get("state") != "CONDITION_SUCCEEDED" or not deployed(service).ready:
-                raise Refused(f"the new revision did not become ready: {condition.get('message', condition)}")
+                raise Refused(
+                    f"the new revision did not become ready: {condition.get('message', condition)}"
+                )
             return
         sleep(5)
     raise Refused("Cloud Run did not finish rolling out the update in 15 minutes")
@@ -772,7 +870,17 @@ def git_is_ancestor(work: str) -> Callable[[str, str], bool]:
     """Ancestry on the public repository's main, fetched once into `work`."""
     _run(["git", "init", "-q", work], "running git init")
     _run(
-        ["git", "-C", work, "fetch", "-q", "--filter=blob:none", "--no-tags", GITHUB, "+refs/heads/main:refs/heads/main"],
+        [
+            "git",
+            "-C",
+            work,
+            "fetch",
+            "-q",
+            "--filter=blob:none",
+            "--no-tags",
+            GITHUB,
+            "+refs/heads/main:refs/heads/main",
+        ],
         "fetching main from GitHub",
     )
 
@@ -795,7 +903,16 @@ def verify_images(target: Target, context: Context, key: PinnedKey) -> None:
         ref = target.ref(context, kind)
         what = f"describing image {ref}"
         stdout = _run(
-            ["gcloud", "artifacts", "docker", "images", "describe", ref, "--show-provenance", "--format=json"],
+            [
+                "gcloud",
+                "artifacts",
+                "docker",
+                "images",
+                "describe",
+                ref,
+                "--show-provenance",
+                "--format=json",
+            ],
             what,
         )
         try:
@@ -832,7 +949,9 @@ def verify_images(target: Target, context: Context, key: PinnedKey) -> None:
             except OSError as error:
                 raise Failed(f"verifying provenance of {ref}", _describe_error(error)) from None
         else:
-            raise Refused(f"{ref}'s provenance does not verify: {'; '.join(failures) or 'none found'}")
+            raise Refused(
+                f"{ref}'s provenance does not verify: {'; '.join(failures) or 'none found'}"
+            )
         print(f"deploy-dev: verified {ref}'s provenance")
 
 
@@ -871,7 +990,9 @@ def main(argv: list[str] | None = None) -> int:
         triggers_base = f"https://cloudbuild.googleapis.com/v1/projects/{args.project}/locations/{args.region}/triggers"
         triggers: dict[str, Mapping[str, Any]] = {}
         for name in (*pipeline.repo_triggers, *POLICY_TRIGGERS):
-            trigger = _google_call(google, f"reading trigger {name}", "GET", f"{triggers_base}/{name}")
+            trigger = _google_call(
+                google, f"reading trigger {name}", "GET", f"{triggers_base}/{name}"
+            )
             if not isinstance(trigger.get("id"), str) or not trigger["id"]:
                 raise Failed(f"reading trigger {name}", "response lacked trigger id")
             triggers[name] = trigger
@@ -887,7 +1008,9 @@ def main(argv: list[str] | None = None) -> int:
                 verify_images=lambda target: verify_images(target, context, key),
                 update=lambda body: update_service(google, context, body),
                 is_ancestor=is_ancestor,
-                check=lambda: smoke(context.origin, sign_jwt(google, context, context.origin), http_request),
+                check=lambda: smoke(
+                    context.origin, sign_jwt(google, context, context.origin), http_request
+                ),
             )
     except Refused as reason:
         print(f"deploy-dev: REFUSED: {reason}", file=sys.stderr)

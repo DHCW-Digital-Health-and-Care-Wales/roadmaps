@@ -16,7 +16,11 @@ from pathlib import Path
 import support
 
 SCRIPT = support.INFRA / "envs" / "dev" / "scripts" / "fetch-config.sh"
-CONFIG = {"project_id": "example-project", "project_number": "123456", "iap_members": ["user:developer@example.com"]}
+CONFIG = {
+    "project_id": "example-project",
+    "project_number": "123456",
+    "iap_members": ["user:developer@example.com"],
+}
 
 
 class FetchConfigTest(unittest.TestCase):
@@ -42,9 +46,9 @@ class FetchConfigTest(unittest.TestCase):
                 'while [ "$#" -gt 0 ]; do\n'
                 '  case "$1" in\n'
                 '    -O) out="$2"; shift 2 ;;\n'
-                '    *) shift ;;\n'
-                '  esac\n'
-                'done\n'
+                "    *) shift ;;\n"
+                "  esac\n"
+                "done\n"
                 f'if [ -n "$out" ]; then cat "{body_file}" > "$out"; fi\n'
                 + (f'printf "%s\\n" "{wget_stderr}" >&2\n' if wget_stderr else "")
                 + f"exit {wget_exit}\n"
@@ -56,7 +60,9 @@ class FetchConfigTest(unittest.TestCase):
             for stub in stub_names:
                 (Path(bin_dir) / stub).chmod(0o755)
             env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
-            result = subprocess.run(["sh", str(SCRIPT), *args], capture_output=True, text=True, env=env, check=False)
+            result = subprocess.run(
+                ["sh", str(SCRIPT), *args], capture_output=True, text=True, env=env, check=False
+            )
             calls = log.read_text() if log.exists() else ""
             return result, calls
 
@@ -76,7 +82,9 @@ class FetchConfigTest(unittest.TestCase):
     def test_percent_encodes_nested_object_paths(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             dest = Path(td) / "out.json"
-            result, calls = self.run_script(["example-config-bucket", "envs/dev.tfvars.json", str(dest)])
+            result, calls = self.run_script(
+                ["example-config-bucket", "envs/dev.tfvars.json", str(dest)]
+            )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn(
                 "https://storage.googleapis.com/storage/v1/b/example-config-bucket/o/envs%2Fdev.tfvars.json?alt=media",
@@ -104,16 +112,16 @@ class FetchConfigTest(unittest.TestCase):
                 'case "$*" in\n'
                 '  *"Metadata-Flavor: Google"*"metadata.google.internal"*"/token"*)\n'
                 '    printf \'{"access_token":"meta-token"}\\n\'\n'
-                '    exit 0\n'
-                '    ;;\n'
-                'esac\n'
+                "    exit 0\n"
+                "    ;;\n"
+                "esac\n"
                 'out=""\n'
                 'while [ "$#" -gt 0 ]; do\n'
                 '  case "$1" in\n'
                 '    -O) out="$2"; shift 2 ;;\n'
-                '    *) shift ;;\n'
-                '  esac\n'
-                'done\n'
+                "    *) shift ;;\n"
+                "  esac\n"
+                "done\n"
                 f'if [ -n "$out" ]; then cat "{body}" > "$out"; fi\n'
             )
             (bin_dir / "wget").chmod(0o755)
@@ -128,7 +136,10 @@ class FetchConfigTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(dest.read_text()), CONFIG)
             calls = log.read_text()
-            self.assertIn("http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token", calls)
+            self.assertIn(
+                "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+                calls,
+            )
             self.assertIn("Authorization: Bearer meta-token", calls)
 
     def test_refuses_invalid_arguments_without_calling_network(self) -> None:
@@ -163,19 +174,32 @@ class FetchConfigTest(unittest.TestCase):
             ("whitespace token", {"token": "bad token"}),
             (
                 "http 403 error",
-                {"wget_exit": 1, "wget_body": "partial", "wget_stderr": "wget: server returned error: HTTP/1.1 403 Forbidden"},
+                {
+                    "wget_exit": 1,
+                    "wget_body": "partial",
+                    "wget_stderr": "wget: server returned error: HTTP/1.1 403 Forbidden",
+                },
             ),
             (
                 "http 404 error",
-                {"wget_exit": 1, "wget_body": "", "wget_stderr": "wget: server returned error: HTTP/1.1 404 Not Found"},
+                {
+                    "wget_exit": 1,
+                    "wget_body": "",
+                    "wget_stderr": "wget: server returned error: HTTP/1.1 404 Not Found",
+                },
             ),
             ("empty body", {"wget_exit": 0, "wget_body": ""}),
-            ("http error with rm failure", {"wget_exit": 1, "wget_body": "partial", "failing_rm": True}),
+            (
+                "http error with rm failure",
+                {"wget_exit": 1, "wget_body": "partial", "failing_rm": True},
+            ),
         ]
         for case, kwargs in cases:
             with self.subTest(case=case), tempfile.TemporaryDirectory() as td:
                 dest = Path(td) / "private.auto.tfvars.json"
-                result, _ = self.run_script(["example-config-bucket", "dev.tfvars.json", str(dest)], **kwargs)
+                result, _ = self.run_script(
+                    ["example-config-bucket", "dev.tfvars.json", str(dest)], **kwargs
+                )
                 self.assertNotEqual(result.returncode, 0)
                 self.assertFalse(dest.exists())
                 if not kwargs.get("failing_rm"):

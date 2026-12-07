@@ -18,7 +18,9 @@ for directory in (INFRA / "cloudbuild" / "scripts", INFRA / "bootstrap" / "polic
 
 
 class FakeResponse:
-    def __init__(self, body: bytes | Exception, status: int = 200, headers: Mapping[str, str] | None = None) -> None:
+    def __init__(
+        self, body: bytes | Exception, status: int = 200, headers: Mapping[str, str] | None = None
+    ) -> None:
         self._body = body
         self.status = status
         self.headers = dict(headers or {})

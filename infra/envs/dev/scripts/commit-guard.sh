@@ -50,6 +50,7 @@ esac
 [ -z "$previous" ] || is_sha "$previous" || verdict false "the commit last applied is not a full SHA"
 
 work="$(mktemp -d)"
+# shellcheck disable=SC2329 # run by the EXIT trap below
 cleanup() {
   status=$?
   rm -rf -- "$work" 2> /dev/null || true

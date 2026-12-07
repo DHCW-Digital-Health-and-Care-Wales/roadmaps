@@ -57,9 +57,11 @@ pnpm install --frozen-lockfile
 (cd apps/api && uv sync --locked)
 ```
 
-The install also installs the Git hooks (`lefthook.yml`): a commit formats its staged
-files with Prettier and runs the touched package's ESLint on them (ruff format and fix,
-for the API's Python), and a push runs `pnpm typecheck`, ty included. `LEFTHOOK=0 git …` skips them for one command; CI runs the same
+The install also installs the Git hooks (`lefthook.yml`). A commit formats its staged
+files with Prettier and runs the touched package's ESLint on them, or ruff for Python.
+It also runs the API's import, transaction and permission checks on the API's Python,
+ShellCheck on shell scripts, and the public-identifier test on `infra/` and the hosting
+runbook. A push runs `pnpm typecheck`, ty included. `LEFTHOOK=0 git …` skips them for one command; CI runs the same
 checks in full.
 
 Each app's README says how to run it: [the editor's](apps/editor/README.md#getting-started),

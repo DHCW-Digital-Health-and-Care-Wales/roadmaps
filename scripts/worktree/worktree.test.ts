@@ -1,4 +1,5 @@
-import { execFile, spawnSync } from "node:child_process"
+import { execFile, spawn, spawnSync } from "node:child_process"
+import { once } from "node:events"
 import {
   chmodSync,
   copyFileSync,
@@ -7,6 +8,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -15,7 +17,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { promisify } from "node:util"
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 /**
  * Drives `worktree.sh` in scratch worktrees against a scratch registry, with `pnpm`,
@@ -110,6 +112,15 @@ function slotOf(root: string): number {
   return Number(/^WORKTREE_SLOT=(\d+)$/m.exec(text)?.[1])
 }
 
+/** The docker calls that remove a slot's database and the image commands' containers. */
+function databaseRemoved(slot: number): string[] {
+  const project = `roadmaps-slot-${String(slot)}`
+  return [
+    `/ rm --force ${project}-image-smoke ${project}-image-e2e ${project}-host-network-probe`,
+    `/ compose --project-name ${project} down --volumes --remove-orphans`,
+  ]
+}
+
 /** The pid of a process that has exited, as a crashed lock holder leaves behind. */
 function deadPid(): number {
   // spawnSync returns once the process it ran has exited.
@@ -174,20 +185,100 @@ describe("worktree.sh setup", () => {
     rmSync(deleted, { recursive: true })
 
     expect(await setup(worktree("next"))).toBe(slot)
-    expect(called("docker")).toEqual([
-      `/ compose --project-name roadmaps-slot-${String(slot)} down --volumes --remove-orphans`,
-    ])
+    expect(called("docker")).toEqual(databaseRemoved(slot))
   })
 
-  it("stops with the fix named when a crashed setup left both of its locks", async () => {
+  it("recovers when a crashed setup left both of its locks", async () => {
     mkdirSync(registry, { recursive: true })
     symlinkSync(String(deadPid()), join(registry, ".lock"))
     symlinkSync(String(deadPid()), join(registry, ".lock.break"))
+
+    await setup(worktree("recovered"), { RE_WORKTREE_LOCK_TRIES: "50" })
+
+    expect(readdirSync(registry)).not.toContain(".lock")
+    expect(readdirSync(registry)).not.toContain(".lock.break")
+  }, 10_000)
+
+  it("leaves a dead lock breaker to the live waiter already removing it", async () => {
+    mkdirSync(registry, { recursive: true })
+    const crashed = deadPid()
+    symlinkSync(String(deadPid()), join(registry, ".lock"))
+    symlinkSync(String(crashed), join(registry, ".lock.break"))
+    // Another waiter, alive, has claimed the removal of the crashed breaker's lock
+    // and may by now have put a breaker of its own in its place.
+    symlinkSync(
+      String(process.pid),
+      join(registry, `.lock.break.${String(crashed)}`),
+    )
+
+    const failure = setup(worktree("waiting"), { RE_WORKTREE_LOCK_TRIES: "5" })
+
+    await expect(failure).rejects.toThrow(/registry lock held/)
+    expect(readlinkSync(join(registry, ".lock.break"))).toBe(String(crashed))
+  }, 10_000)
+
+  it("stops with the fix named while a live process holds the lock breaker", async () => {
+    mkdirSync(registry, { recursive: true })
+    symlinkSync(String(deadPid()), join(registry, ".lock"))
+    symlinkSync(String(process.pid), join(registry, ".lock.break"))
 
     const failure = setup(worktree("blocked"), { RE_WORKTREE_LOCK_TRIES: "5" })
 
     await expect(failure).rejects.toThrow(/remove .*\.lock and .*\.lock\.break/)
   }, 10_000)
+
+  it.each(["SIGINT", "SIGTERM"] as const)(
+    "releases the registry lock when stopped by %s",
+    async (signal) => {
+      const deleted = worktree("deleted")
+      await setup(deleted)
+      rmSync(deleted, { recursive: true })
+      // Docker hangs removing the deleted worktree's database, under the lock.
+      const removing = join(scratch, "removing")
+      writeFileSync(
+        join(bin, "docker"),
+        `#!/bin/sh\ntouch "${removing}"\nexec sleep 30\n`,
+      )
+      const root = worktree("stopped")
+      const child = spawn(
+        join(root, "scripts", "worktree", "worktree.sh"),
+        ["setup"],
+        { env, detached: true, stdio: "ignore" },
+      )
+      const exited = once(child, "exit")
+      await vi.waitFor(
+        () => {
+          expect(existsSync(removing)).toBe(true)
+        },
+        { timeout: 10_000 },
+      )
+
+      // As a terminal's Ctrl-C does, to the script's whole process group.
+      if (child.pid === undefined) throw new Error("setup did not start")
+      process.kill(-child.pid, signal)
+      await exited
+
+      expect(readdirSync(registry)).not.toContain(".lock")
+    },
+    20_000,
+  )
+
+  it("refuses a slot layout of more than ten ports", async () => {
+    const root = worktree("wide")
+    const path = join(root, "scripts", "worktree", "worktree.sh")
+    writeFileSync(
+      path,
+      readFileSync(path, "utf8").replace(
+        "EDITOR_FULL_STACK_PORT)",
+        "EDITOR_FULL_STACK_PORT NEXT_PORT ANOTHER_PORT)",
+      ),
+    )
+
+    await expect(setup(root)).rejects.toThrow(
+      /11 ports overrun a slot's block of 10/,
+    )
+    expect(called("pnpm")).toEqual([])
+  })
 
   it("gives concurrent setups distinct slots after a crashed setup left its lock", async () => {
     const roots = Array.from({ length: 8 }, (_, i) => worktree(`w${String(i)}`))
@@ -235,15 +326,47 @@ describe("worktree.sh teardown", () => {
     expect(stopped).not.toContain(String(base + 5))
   })
 
+  it("removes only its own slot's database and ports when its .env.worktree names another's", async () => {
+    const root = worktree("copied")
+    const slot = await setup(root)
+    const other = worktree("other")
+    const otherSlot = await setup(other)
+    copyFileSync(join(other, ".env.worktree"), join(root, ".env.worktree"))
+
+    await script(root, "teardown")
+
+    expect(called("docker")).toEqual(databaseRemoved(slot))
+    const otherBase = 21000 + otherSlot * 10
+    const stopped = called("lsof").map((call) =>
+      Number(/tcp:(\d+)/.exec(call)?.[1]),
+    )
+    expect(stopped).toContain(21000 + slot * 10)
+    expect(
+      stopped.filter((port) => port >= otherBase && port < otherBase + 10),
+    ).toEqual([])
+    expect(readdirSync(registry)).toContain(String(otherSlot))
+  })
+
+  it("removes nothing, and says so, when no registry slot holds the worktree", async () => {
+    const root = worktree("unregistered")
+    const slot = await setup(root)
+    rmSync(join(registry, String(slot)))
+
+    const { stderr } = await script(root, "teardown")
+
+    expect(stderr).toMatch(/no registry slot holds .*unregistered/)
+    expect(called("docker")).toEqual([])
+    expect(called("lsof")).toEqual([])
+    expect(existsSync(join(root, ".env.worktree"))).toBe(false)
+  })
+
   it("removes the slot's database container and its volume, and releases the slot", async () => {
     const root = worktree("done")
     const slot = await setup(root)
 
     await script(root, "teardown")
 
-    expect(called("docker")).toEqual([
-      `/ compose --project-name roadmaps-slot-${String(slot)} down --volumes --remove-orphans`,
-    ])
+    expect(called("docker")).toEqual(databaseRemoved(slot))
     expect(readdirSync(registry).filter((f) => /^\d+$/.test(f))).toEqual([])
   })
 })
@@ -265,9 +388,7 @@ describe("worktree.sh reap", () => {
     expect(output).toContain(
       `worktree: reclaimed slot ${String(deletedSlot)} from deleted ${deleted}`,
     )
-    expect(called("docker")).toEqual([
-      `/ compose --project-name roadmaps-slot-${String(deletedSlot)} down --volumes --remove-orphans`,
-    ])
+    expect(called("docker")).toEqual(databaseRemoved(deletedSlot))
     expect(called("lsof")).toEqual([])
     expect(called("fuser")).toEqual([])
     expect(readdirSync(registry).filter((f) => /^\d+$/.test(f))).toEqual([
@@ -326,6 +447,31 @@ describe("worktree.sh info", () => {
       new RegExp(
         `mock OIDC\\)\\s+http://127\\.0\\.0\\.1:${String(base + 6)}\\n`,
       ),
+    )
+  })
+
+  it.each([
+    ["a slot that is not a number", "WORKTREE_SLOT=", "WORKTREE_SLOT=../1"],
+    ["a slot out of range", "WORKTREE_SLOT=", "WORKTREE_SLOT=100"],
+    ["no database project", "API_DB_PROJECT=", "OTHER="],
+    [
+      "another slot's database project",
+      "API_DB_PROJECT=",
+      "API_DB_PROJECT=roadmaps-slot-0",
+    ],
+  ])("asks for setup again for %s", async (_fault, line, replacement) => {
+    const root = worktree("corrupt")
+    await setup(root)
+    const path = join(root, ".env.worktree")
+    const text = readFileSync(path, "utf8")
+    writeFileSync(
+      path,
+      text.replace(new RegExp(`^${line}.*$`, "m"), replacement),
+    )
+
+    const variable = line.slice(0, -1)
+    await expect(info(root)).rejects.toThrow(
+      new RegExp(`no valid ${variable} — rerun pnpm worktree:setup`),
     )
   })
 

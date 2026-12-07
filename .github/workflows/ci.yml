@@ -72,8 +72,9 @@ jobs:
   # package's own code and tests (the Markdown links, the agent-guide budget, the
   # backlog's status lines, the worktree and CI scripts, that CI result needs every job,
   # and that infra/ and the hosting runbook hold no internal identifier and pin their
-  # step images in lockstep), the skills' script tests, knip, the API's generated package
-  # and the workflows.
+  # step images in lockstep), ShellCheck of the shell scripts, ruff of the Python outside
+  # the API, the skills' script tests, knip, the API's generated package and the
+  # workflows.
   repository:
     name: Repository
     runs-on: ubuntu-latest
@@ -92,6 +93,16 @@ jobs:
       - run: pnpm repo:typecheck
       - run: pnpm repo:lint
       - run: pnpm repo:test
+      # ShellCheck over every tracked *.sh, by the version scripts/ci/pinned-tools.sh pins
+      # and checks by SHA-256, so CI and a developer's machine raise the same findings.
+      - run: pnpm repo:shellcheck
+      # The Python outside apps/api (scripts/container/, infra/) by the root's ruff.toml,
+      # run by apps/api's locked ruff, so the uv version apps/api/pyproject.toml pins
+      # (required-version) is installed first.
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          working-directory: apps/api
+      - run: pnpm repo:python:lint
       # The node --test suites of the skills' scripts: skills:test (package.json) runs
       # every *.test.mjs directly in a skill's scripts/, so a new one there runs unlisted.
       # The UX prototype suites launch Chromium: the runner's Chrome, as the Lighthouse

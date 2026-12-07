@@ -17,6 +17,9 @@
         ".agents/skills/*/scripts/*.mjs",
         ".agents/skills/ux-prototypes/assets/review-chrome.js",
       ],
+      // repo:python:lint runs apps/api's locked ruff through uv, which CI's setup-uv
+      // step and the developer install; it is not an npm binary.
+      "ignoreBinaries": ["uv"],
     },
     "apps/editor": {
       // Read as input by build/design-token-lint.test.ts, never imported.

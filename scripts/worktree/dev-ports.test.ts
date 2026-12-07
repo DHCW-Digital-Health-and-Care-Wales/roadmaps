@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -51,12 +51,30 @@ describe("resolveDevPorts", () => {
     directory = undefined
   })
 
-  function envFile(contents?: string): URL {
+  /**
+   * A checkout's `.env.worktree`, beside its `.git`: none, as a container build copies
+   * the sources alone; a directory, as a main checkout and CI's hold; or a file, as a
+   * linked worktree holds.
+   */
+  function envFile(
+    contents?: string,
+    git: "none" | "directory" | "file" = "none",
+  ): URL {
     directory = mkdtempSync(join(tmpdir(), "dev-ports-"))
+    if (git === "directory") mkdirSync(join(directory, ".git"))
+    if (git === "file") {
+      writeFileSync(
+        join(directory, ".git"),
+        "gitdir: /elsewhere/.git/worktrees/a\n",
+      )
+    }
     const path = join(directory, ".env.worktree")
     if (contents !== undefined) writeFileSync(path, contents)
     return pathToFileURL(path)
   }
+
+  const WITHOUT_SETUP =
+    "this linked git worktree has no .env.worktree, so it would take the ports another checkout serves; run pnpm worktree:setup"
 
   it.each(APPS)(
     "keeps $name's default ports outside a parallel worktree",
@@ -66,9 +84,29 @@ describe("resolveDevPorts", () => {
   )
 
   it.each(APPS)(
+    "keeps $name's default ports in a main checkout",
+    ({ app, defaults }) => {
+      expect(resolveDevPorts(app, envFile(undefined, "directory"))).toEqual(
+        defaults,
+      )
+    },
+  )
+
+  it.each(APPS)(
     "reads $name's own ports from the shared .env.worktree",
     ({ app, fromFile }) => {
-      expect(resolveDevPorts(app, envFile(WORKTREE_ENV))).toEqual(fromFile)
+      expect(resolveDevPorts(app, envFile(WORKTREE_ENV, "file"))).toEqual(
+        fromFile,
+      )
+    },
+  )
+
+  it.each(APPS)(
+    "stops $name in a linked worktree without .env.worktree, naming the fix",
+    ({ app }) => {
+      expect(() => resolveDevPorts(app, envFile(undefined, "file"))).toThrow(
+        WITHOUT_SETUP,
+      )
     },
   )
 
@@ -124,6 +162,12 @@ describe("resolveDevPorts", () => {
   describe("resolveServicePort", () => {
     it("keeps the API's default port outside a parallel worktree", () => {
       expect(resolveServicePort(API_PORT, envFile())).toBe(8000)
+    })
+
+    it("stops in a linked worktree without .env.worktree, naming the fix", () => {
+      expect(() =>
+        resolveServicePort(API_PORT, envFile(undefined, "file")),
+      ).toThrow(WITHOUT_SETUP)
     })
 
     it("reads the API's own port from the shared .env.worktree", () => {

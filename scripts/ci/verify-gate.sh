@@ -101,9 +101,9 @@ stage() {
 stage root "pnpm format:check" "pnpm repo:typecheck" "pnpm repo:lint" "pnpm repo:test"
 if [ -z "$since" ]; then
   # zizmor runs in CI alone, through its action.
-  stage repository "pnpm knip" "pnpm api-types:typecheck" "pnpm api-types:lint" \
-    "pnpm api-types:test" "pnpm api-types:check" "pnpm skills:test" \
-    "scripts/ci/actionlint.sh"
+  stage repository "pnpm repo:shellcheck" "pnpm repo:python:lint" "pnpm knip" \
+    "pnpm api-types:typecheck" "pnpm api-types:lint" "pnpm api-types:test" \
+    "pnpm api-types:check" "pnpm skills:test" "scripts/ci/actionlint.sh"
 fi
 if gate editor; then
   stage editor "pnpm editor:typecheck" "pnpm editor:lint" "pnpm editor:test" \

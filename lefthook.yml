@@ -11,8 +11,9 @@ pre-commit:
       stage_fixed: true
 
     # Each package's ESLint, from its own directory, so its config is the one found.
+    # The root's own TypeScript and the skills' scripts.
     - name: eslint (root)
-      glob: "*.ts"
+      glob: "*.{ts,mjs,js}"
       exclude:
         - "apps/**"
         - "packages/**"
@@ -20,7 +21,8 @@ pre-commit:
 
     - name: eslint (editor)
       root: apps/editor/
-      glob: "*.{ts,tsx}"
+      # Every extension the editor's layer rules read (eslint.config.ts's sources()).
+      glob: "*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"
       run: node_modules/.bin/eslint --max-warnings=0 --no-warn-ignored {staged_files}
 
     - name: eslint (public site)
@@ -40,6 +42,43 @@ pre-commit:
       glob: "*.py"
       run: uv run --locked ruff format {staged_files} && uv run --locked ruff check --fix {staged_files}
       stage_fixed: true
+
+    # The Python outside apps/api, by the root's ruff.toml and apps/api's locked ruff.
+    - name: ruff (scripts and infra)
+      glob:
+        - "scripts/container/*.py"
+        - "infra/**/*.py"
+      # --force-exclude, so a staged file ruff.toml excludes stays excluded when named.
+      run: uv run --locked --project apps/api ruff format --force-exclude {staged_files} && uv run --locked --project apps/api ruff check --force-exclude --fix {staged_files}
+      stage_fixed: true
+
+    # The API's other checks, which read the whole package, so they run whenever any of
+    # its Python is staged (`pnpm api:lint` runs them all, ruff included).
+    - name: import contracts (api)
+      root: apps/api/
+      glob: "*.py"
+      run: uv run --locked lint-imports
+    - name: transactions (api)
+      root: apps/api/
+      glob: "*.py"
+      run: uv run --locked python tools/check_transactions.py
+    - name: permissions (api)
+      root: apps/api/
+      glob: "*.py"
+      run: uv run --locked python tools/check_permissions.py
+
+    # An internal Google Cloud identifier in infra/ or its runbook, caught before the push
+    # rather than by CI's Repository job.
+    - name: public identifiers
+      glob:
+        - "infra/**"
+        - "docs/operations/google-cloud-hosting.md"
+      run: node_modules/.bin/vitest run build/public-identifiers.test.ts
+
+    # Shell scripts, by the pinned ShellCheck CI runs (downloaded on first use).
+    - name: shellcheck
+      glob: "*.sh"
+      run: scripts/ci/shellcheck.sh
 
 pre-push:
   jobs:

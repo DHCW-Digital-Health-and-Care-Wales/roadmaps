@@ -5,13 +5,12 @@ import { ESLint } from "eslint"
 import { describe, expect, it } from "vitest"
 
 const EDITOR = join(import.meta.dirname, "..")
-const BOUNDARY_RULES = new Set([
-  "no-restricted-imports",
-  "api-types/no-deferred-import",
-])
+const EXPRESSION = "layering/no-restricted-import-expressions"
+const BOUNDARY_RULES = new Set(["no-restricted-imports", EXPRESSION])
 
 /**
- * The editor's own config, running the two rules that hold the boundary. Neither reads
+ * The editor's own config, running the two rules that hold the boundary
+ * (build/layering-lint.ts). Neither reads
  * types, and the parser's project service fails when one file is linted again with new
  * text, so it is off.
  */
@@ -33,7 +32,7 @@ async function reports(code: string, filePath: string): Promise<string[]> {
 
 /**
  * A file of every folder under `src/` but `infrastructure/`, and one at its root. Each
- * layer's block sets `no-restricted-imports` anew, so each is tried.
+ * layer's block sets both import rules anew, so each is tried.
  */
 const OUTSIDE = [
   "src/app/main.tsx",
@@ -101,9 +100,15 @@ describe("only src/infrastructure/ may import the API's generated package", () =
     }
   })
 
-  it.each(OUTSIDE)("rejects a static import of it in %s", async (file) => {
-    expect(await reports(STATIC_PROBE, file)).toEqual(["no-restricted-imports"])
-  })
+  it.each(OUTSIDE)(
+    "rejects a static and a deferred import of it in %s",
+    async (file) => {
+      expect(await reports(STATIC_PROBE, file)).toEqual([
+        "no-restricted-imports",
+      ])
+      expect(await reports(DEFERRED_PROBE, file)).toEqual([EXPRESSION])
+    },
+  )
 
   it("rejects every static import spelling outside infrastructure", async () => {
     for (const code of STATIC) {
@@ -113,12 +118,9 @@ describe("only src/infrastructure/ may import the API's generated package", () =
     }
   })
 
-  // `api-types/no-deferred-import` is one global block outside `src/infrastructure/`.
   it("rejects every deferred import spelling outside infrastructure", async () => {
     for (const code of DEFERRED) {
-      expect(await reports(code, REPRESENTATIVE), code).toEqual([
-        "api-types/no-deferred-import",
-      ])
+      expect(await reports(code, REPRESENTATIVE), code).toEqual([EXPRESSION])
     }
   })
 

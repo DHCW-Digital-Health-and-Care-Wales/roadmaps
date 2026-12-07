@@ -114,6 +114,15 @@ describe("ci.yml's deploy", () => {
   })
 })
 
+describe("ci.yml's Repository job", () => {
+  const runs = (workflow.jobs.repository?.steps ?? []).map((step) => step.run)
+
+  it("runs ShellCheck and the Python lint of what the app jobs do not cover", () => {
+    expect(runs).toContain("pnpm repo:shellcheck")
+    expect(runs).toContain("pnpm repo:python:lint")
+  })
+})
+
 describe("ci.yml's app jobs", () => {
   it("skip only on an explicit false from the changes job, so a missing output runs them", () => {
     const conditions = Object.values(workflow.jobs)

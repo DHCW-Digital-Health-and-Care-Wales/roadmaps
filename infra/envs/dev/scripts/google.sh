@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # Shared by the `dev` stack's scripts here (Terraform external data sources and
 # infra-apply's config fetch), sourced, never run: the external protocol's query fields,
 # access-token acquisition (from gcloud for an operator or the metadata server inside

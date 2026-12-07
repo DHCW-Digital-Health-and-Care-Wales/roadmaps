@@ -1,9 +1,14 @@
-import { existsSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { basename, dirname, extname, join } from "node:path"
 
 import { describe, expect, it } from "vitest"
 
-import { listRepositoryFiles, ROOT, SKIPPED_PROSE } from "./markdown-helpers.ts"
+import {
+  checkoutMembership,
+  listRepositoryFiles,
+  ROOT,
+  SKIPPED_PROSE,
+} from "./markdown-helpers.ts"
 
 /**
  * The root guide loads into every agent session, so its size is a budget and it holds
@@ -67,13 +72,18 @@ function citedRecordIds(path: string): string[] {
 }
 
 /**
- * Repo-root backticked paths in AGENTS.md files exist on disk. `markdown-links.test.ts`
- * checks only Markdown links, which agent guides avoid in favour of plain code spans.
+ * Repo-root backticked paths in every Markdown guide file, `docs/AGENTS.md` among them
+ * (a skill's scripts and assets are code, whose strings are not citations), name a
+ * file or directory in the checkout: tracked or untracked but not ignored, so a path
+ * that exists only as a local artifact fails here as it would in CI.
+ * `markdown-links.test.ts` checks only Markdown links, which agent guides avoid in
+ * favour of plain code spans.
  * Incident: in November 2026 a review found broken/relative `fixtures/…` paths in
- * `apps/editor/tests/e2e/AGENTS.md` that looked like repo-root paths. Review by 2027-02-24.
+ * `apps/editor/tests/e2e/AGENTS.md` that looked like repo-root paths, and a skill
+ * reference cited its script by a path relative to the skill. Review by 2027-02-24.
  */
 const REPO_ROOT_PREFIX =
-  /^(?:apps|packages|docs|build|scripts|fixtures|\.agents|\.claude|\.github)\//
+  /^(?:apps|packages|docs|build|scripts|fixtures|infra|\.agents|\.claude|\.github)\//
 const PLACEHOLDER = /[<>*…{}$]/
 const GITIGNORED_PATH =
   /(?:^|\/)(?:\.env[^/]*\.local|\.data|node_modules|\.artifacts)(?:\/|$)/
@@ -138,9 +148,9 @@ function claudeShimMismatches(
 }
 
 /**
- * Every `SKILL.md` with `disable-model-invocation: true` must match any sibling
- * `agents/openai.y*ml` (`allow_implicit_invocation: false`) so Claude and Codex runtimes
- * agree on discovery.
+ * A `SKILL.md` with `disable-model-invocation: true` has a sibling `agents/openai.y*ml`
+ * with `allow_implicit_invocation: false`, and a skill whose `openai.y*ml` sets that has
+ * `disable-model-invocation: true`, so Claude and Codex runtimes agree on discovery.
  * Incident: in November 2026 adding `disable-model-invocation: true` to SKILL.md left
  * sibling `agents/openai.yaml` files with `allow_implicit_invocation: true`.
  * Review by 2027-02-24.
@@ -158,30 +168,31 @@ function invocationPolicyMismatches(
     const frontmatter = /^---\n([\s\S]*?)\n---/.exec(
       readContent(skillPath),
     )?.[1]
-    if (
-      !frontmatter ||
-      !/^disable-model-invocation:\s*true$/m.test(frontmatter)
-    ) {
-      continue
-    }
+    const modelInvocationOff = /^disable-model-invocation:\s*true$/m.test(
+      frontmatter ?? "",
+    )
     const dir = dirname(skillPath)
     const openaiPath = [
       `${dir}/agents/openai.yaml`,
       `${dir}/agents/openai.yml`,
     ].find((candidate) => pathSet.has(candidate))
     if (!openaiPath) {
-      mismatches.push(
-        `missing ${dir}/agents/openai.yaml with allow_implicit_invocation: false to match ${skillPath}`,
-      )
+      if (modelInvocationOff) {
+        mismatches.push(
+          `missing ${dir}/agents/openai.yaml with allow_implicit_invocation: false to match ${skillPath}`,
+        )
+      }
       continue
     }
-    if (
-      !/^\s*allow_implicit_invocation:\s*false(?:\s|$)/m.test(
+    const implicitInvocationOff =
+      /^\s*allow_implicit_invocation:\s*false(?:\s|$)/m.test(
         readContent(openaiPath),
       )
-    ) {
+    if (modelInvocationOff !== implicitInvocationOff) {
       mismatches.push(
-        `${openaiPath} must set allow_implicit_invocation: false to match ${skillPath}`,
+        modelInvocationOff
+          ? `${openaiPath} must set allow_implicit_invocation: false to match ${skillPath}`
+          : `${skillPath} must set disable-model-invocation: true to match ${openaiPath}`,
       )
     }
   }
@@ -189,9 +200,10 @@ function invocationPolicyMismatches(
 }
 
 const repositoryFiles = listRepositoryFiles()
+const inCheckout = checkoutMembership(repositoryFiles)
 const guides = selectGuides(repositoryFiles)
-const agentsGuides = repositoryFiles.filter(
-  (path) => basename(path) === "AGENTS.md",
+const pathCheckedGuides = [...guides, RECORDS_GUIDE].filter((path) =>
+  path.endsWith(".md"),
 )
 
 describe("agent guides", () => {
@@ -310,17 +322,45 @@ describe("agent guides", () => {
     ])
   })
 
-  it.each(agentsGuides)("%s names only repo-root paths that exist", (path) => {
-    const missing = repoRootPathsIn(read(path)).filter(
-      (target) => !existsSync(join(ROOT, target)),
-    )
+  it("reads a path as in the checkout only when a listed file is or is under it", () => {
+    const inSample = checkoutMembership([
+      "apps/editor/AGENTS.md",
+      "docs/adr/ADR-001.md",
+    ])
     expect(
-      missing,
-      `${path} cites a path that does not exist on disk: update or remove it.`,
+      [
+        "apps/editor/AGENTS.md",
+        "apps/editor",
+        "apps/editor/",
+        "docs/adr/../adr/ADR-001.md",
+        ".",
+      ].filter(inSample),
+    ).toHaveLength(5)
+    expect(
+      [
+        "apps/editor/node_modules",
+        "apps/edit",
+        "apps/editor/AGENTS",
+        "../docs/adr/ADR-001.md",
+        "docs/adr/ADR-001.md/x",
+      ].filter(inSample),
     ).toEqual([])
   })
 
-  it("detects SKILL.md disable-model-invocation mismatches with openai.yaml", () => {
+  it.each(pathCheckedGuides)(
+    "%s names only repo-root paths in the checkout",
+    (path) => {
+      const missing = repoRootPathsIn(read(path)).filter(
+        (target) => !inCheckout(target),
+      )
+      expect(
+        missing,
+        `${path} cites a path that is neither tracked nor an untracked file outside .gitignore: update or remove it.`,
+      ).toEqual([])
+    },
+  )
+
+  it("detects SKILL.md disable-model-invocation mismatches with openai.yaml, both ways", () => {
     const disabled = "---\nname: x\ndisable-model-invocation: true\n---\n"
     const files: Record<string, string> = {
       ".agents/skills/ok/SKILL.md": disabled,
@@ -336,6 +376,9 @@ describe("agent guides", () => {
       ".agents/skills/model-invoked/SKILL.md": "---\nname: y\n---\n",
       ".agents/skills/model-invoked/agents/openai.yaml":
         "policy:\n  allow_implicit_invocation: true\n",
+      ".agents/skills/codex-only/SKILL.md": "---\nname: z\n---\n",
+      ".agents/skills/codex-only/agents/openai.yaml":
+        "policy:\n  allow_implicit_invocation: false\n",
     }
     expect(
       invocationPolicyMismatches(Object.keys(files), (p) => files[p] ?? ""),
@@ -343,6 +386,7 @@ describe("agent guides", () => {
       ".agents/skills/true/agents/openai.yaml must set allow_implicit_invocation: false to match .agents/skills/true/SKILL.md",
       ".agents/skills/commented/agents/openai.yml must set allow_implicit_invocation: false to match .agents/skills/commented/SKILL.md",
       "missing .agents/skills/missing/agents/openai.yaml with allow_implicit_invocation: false to match .agents/skills/missing/SKILL.md",
+      ".agents/skills/codex-only/SKILL.md must set disable-model-invocation: true to match .agents/skills/codex-only/agents/openai.yaml",
     ])
   })
 

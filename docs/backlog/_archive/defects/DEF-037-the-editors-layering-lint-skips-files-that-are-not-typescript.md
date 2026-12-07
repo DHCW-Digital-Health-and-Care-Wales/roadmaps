@@ -1,6 +1,6 @@
 # DEF-037: The editor's layering lint skips files under `src/` that are not `.ts` or `.tsx`
 
-- **Status**: Needs triage — found by STY-092 delivery (its security review)
+- **Status**: Done
 - **Severity**: Low — a JavaScript or `.mts` file could cross a layer unreported; the
   editor holds none today
 - **Area**: CI/CD
@@ -8,6 +8,7 @@
 - **Depends on**: none
 - **Binding ADRs**: ADR-002
 - **Suggested model**: Sonnet — a lint rule with tests
+- **Delivered**: [#486](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/486)
 
 ## Summary
 
@@ -52,4 +53,26 @@ extensions.
 
 ## Decisions
 
-_None yet: awaiting triage._
+- **D1** (owner, 2026-12-07, the agent-readiness mechanical-guardrails brief): fix — the
+  owner asked for it, with DEF-035, in one PR of lint guardrails.
+
+## Delivery
+
+### Departures
+
+- The layers hold rather than the extension failing: every import block and the
+  confined globals name `src/**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}` (`sources()` in
+  `apps/editor/build/layering-lint.ts`), and those other extensions are parsed as
+  TypeScript; the copy rule also names `.jsx`.
+- The design-token rules (`apps/editor/build/design-token-lint.ts`) still name `.ts`
+  and `.tsx` alone, outside this record's layering scope.
+
+### Contract for dependents
+
+- A new block for `src/` takes its globs from `sources()`, so it covers every extension.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/editor/build/layering-lint.test.ts` (_holds the layers in a .js/.jsx/.mjs/.mts/.cts/.cjs file_; a `fetch` in a `.js` file). Test-first: all six failed red, `.jsx`, `.mts` and `.cts` as files no config matched |

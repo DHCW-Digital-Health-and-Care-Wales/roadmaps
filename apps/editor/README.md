@@ -182,7 +182,8 @@ _n_ owns `21000 + 10n` for `pnpm editor:dev` and `21000 + 10n + 1` for
 `pnpm editor:preview` and `pnpm editor:test:e2e`; `apps/editor/vite.config.ts` and
 `apps/editor/playwright.config.ts` read the file
 (`scripts/worktree/dev-ports.ts`).
-A checkout without it keeps 5173 and 4173. The public site takes the slot's next two
+A main checkout without it keeps 5173 and 4173; a linked worktree without it stops,
+naming `pnpm worktree:setup`. The public site takes the slot's next two
 ports for `pnpm site:dev` and for `site:preview`, `site:test:e2e` and `site:lighthouse`
 (the same module), or 5174 and 4174.
 

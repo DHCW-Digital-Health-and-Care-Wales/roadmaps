@@ -46,8 +46,11 @@ export default defineConfig({
     },
   ],
   webServer: {
-    // vite preview listens on the same port (vite.config.ts).
-    command: "pnpm build && pnpm preview",
+    // vite preview listens on the same port (vite.config.ts). `--bypass-lock`: Vite's
+    // command lock keys by project root, not port, so this server and Lighthouse's
+    // (lighthouserc.json) would collide; `pnpm build` chains three commands, so it keeps
+    // the lock, which also stops two builds writing the one dist/ at once.
+    command: "pnpm build && pnpm preview --bypass-lock",
     env: { ROADMAPS_DATA: "e2e/fixtures/roadmaps.json" },
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,

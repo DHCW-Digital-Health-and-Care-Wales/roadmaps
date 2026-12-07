@@ -1,0 +1,53 @@
+# Ruff for the Python outside apps/api: infra/ (the Cloud Build scripts and the policy
+# check, with their unittest suites) and scripts/container/. apps/api has its own
+# configuration in its pyproject.toml, which ruff finds first there. Run through
+# apps/api's locked ruff (`pnpm repo:python:lint`), so one version lints all the Python.
+line-length = 100
+target-version = "py312"
+
+[lint]
+# A bug-finding set, not apps/api's "ALL": these are standard-library-only scripts and
+# unittest suites, which the API's conventions (pytest-style asserts, typed signatures,
+# docstring and security rules) do not fit.
+select = [
+  "E",   # pycodestyle errors
+  "W",   # pycodestyle warnings
+  "F",   # pyflakes
+  "I",   # import order
+  "B",   # likely bugs
+  "UP",  # outdated syntax
+  "SIM", # needless complexity
+  "RUF", # ruff's own
+  "PT",  # pytest-style, narrowed below
+  "PLE", # pylint errors
+]
+ignore = [
+  "E501",   # the formatter wraps code; a long comment, URL or string is left to the author
+  "RUF100", # the scripts' noqa comments answer apps/api's stricter rules
+  "SIM102", # a nested if or with is kept where each level is a separate step: a subTest
+  "SIM117", # case's mock around its assertion, a guard before a check
+  "RUF012", # a unittest's class constants are never mutated
+  "B023",   # a test's helper closure is called within the loop iteration that defines it
+  "PT009",  # unittest suites assert with self.assertEqual
+  "PT027",  # and self.assertRaises
+]
+
+[lint.isort]
+# infra/tests' support module puts the scripts under test on sys.path, so it is imported
+# before them: its own section, ahead of the scripts (which ruff reads as third-party).
+section-order = ["future", "standard-library", "support", "third-party", "first-party", "local-folder"]
+
+[lint.isort.sections]
+support = ["support"]
+
+[lint.per-file-ignores]
+# Puts the scripts under test on sys.path first, so their imports follow it.
+"infra/cloudbuild/scripts/deploy_dev.py" = ["E402"]
+
+
+[format]
+# Inlined into the policy-check trigger as one gzipped, base64 build-step argument,
+# which Cloud Build caps at 10,000 characters (infra/bootstrap/tests/bootstrap.tftest.hcl):
+# the formatter's wrapping would take it past the cap, and reformatting it would also
+# change the deployed trigger. Linted all the same.
+exclude = ["infra/bootstrap/policy-check/policy_check.py"]

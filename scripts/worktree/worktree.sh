@@ -8,10 +8,10 @@
 # app. Each app's vite.config.ts and playwright.config.ts (and the public site's
 # Lighthouse script) read that file through scripts/worktree/dev-ports.ts, and the
 # API's commands through apps/api/scripts/api.sh, which also names the slot's
-# database container's Compose project from it; without it they keep their
-# canonical ports (the editor 5173 dev and 4173 preview and E2E, the public site
-# 5174 and 4174, the API 8000, the local mock OIDC provider 8001 and its database
-# 15432), so a main checkout is unaffected.
+# database container's Compose project from it. Without it a main checkout keeps
+# the canonical ports (the editor 5173 dev and 4173 preview and E2E, the public
+# site 5174 and 4174, the API 8000, the local mock OIDC provider 8001 and its
+# database 15432); in a linked worktree dev-ports.ts stops, naming setup.
 #
 #   setup      claim a slot, write .env.worktree, install dependencies (pnpm's,
 #              and the API's with uv), create apps/editor/.env.local (idempotent:
@@ -36,6 +36,12 @@ MAX_SLOT=99
 # A slot's ports, in offset order from its base: the one place the layout is
 # written down.
 PORT_VARS=(DEV_PORT PREVIEW_PORT SITE_DEV_PORT SITE_PREVIEW_PORT API_PORT DB_PORT OIDC_PORT EDITOR_API_PREVIEW_PORT EDITOR_FULL_STACK_PORT)
+# Each slot owns a block of 10 from PORT_BASE + 10 * slot: an 11th port would be the
+# next slot's first.
+if [ "${#PORT_VARS[@]}" -gt 10 ]; then
+  echo "worktree: ${#PORT_VARS[@]} ports overrun a slot's block of 10; widen the block in worktree.sh and dev-ports.ts together" >&2
+  exit 1
+fi
 
 # The Compose project of a slot's database container (apps/api/compose.yaml).
 db_project() {
@@ -43,13 +49,17 @@ db_project() {
 }
 
 # Removes a slot's database container and its volume, so the slot's next worktree
-# starts with an empty database. By project name alone, with no Compose file, so it
+# starts with an empty database, and the containers apps/api/scripts/api.sh's image
+# commands run outside Compose under the project's name (which would otherwise hold
+# EDITOR_FULL_STACK_PORT). By project name alone, with no Compose file, so it
 # works for a worktree already deleted. Fails, naming the fix, when Docker is installed
 # but cannot remove them (its daemon stopped, say): the caller then keeps the slot, so
 # no worktree inherits the data. A host without Docker has no database to remove.
 remove_database() {
   command -v docker >/dev/null 2>&1 || return 0
-  ( cd / && docker compose --project-name "$1" down --volumes --remove-orphans >/dev/null 2>&1 ) && return 0
+  # `docker rm` fails for a container that is not there, so only Compose's answer counts.
+  ( cd / && { docker rm --force "$1-image-smoke" "$1-image-e2e" "$1-host-network-probe" >/dev/null 2>&1 || true; } \
+    && docker compose --project-name "$1" down --volumes --remove-orphans >/dev/null 2>&1 ) && return 0
   echo "worktree: could not remove Compose project $1; start Docker and rerun, or run docker compose --project-name $1 down --volumes" >&2
   return 1
 }
@@ -72,28 +82,43 @@ lock() {
     tries=$((tries + 1))
     # Wait budget is RE_WORKTREE_LOCK_TRIES * RE_WORKTREE_LOCK_POLL (60s by default).
     [ "$tries" -lt "${RE_WORKTREE_LOCK_TRIES:-600}" ] || {
-      echo "worktree: registry lock held by pid ${owner:-?}; remove $LOCK and $LOCK.break if no worktree command is running" >&2
+      echo "worktree: registry lock held by pid ${owner:-?}; remove $LOCK and each $LOCK.break* if no worktree command is running" >&2
       exit 1
     }
     sleep "${RE_WORKTREE_LOCK_POLL:-0.1}"
   done
+  # Released however the script ends: Ctrl-C, a terminal or T3 stopping it, or an error.
   trap unlock EXIT
+  trap 'unlock; exit 130' INT
+  trap 'unlock; exit 143' TERM
 }
 
 # Removes the lock if the dead owner still holds it. Under a second lock, so a
 # waiter that saw the dead owner never removes the lock another waiter has
 # taken since: it re-reads the owner first. Fails while another waiter holds
-# the second lock, so the caller waits its turn; a second lock left by a crash
-# runs that wait out to the error naming both locks.
+# the second lock, so the caller waits its turn. A second lock whose holder died
+# mid-break is removed the same way, under a third named after that holder, which
+# only one waiter can take: the dead holder's second lock is gone before any
+# other waiter re-reads it, so none removes the second lock a live waiter has
+# taken since. A third lock left by a crash runs the wait out to the error.
 break_dead_lock() {
-  ln -s "$$" "$LOCK.break" 2>/dev/null || return 1
+  local breaker
+  if ! ln -s "$$" "$LOCK.break" 2>/dev/null; then
+    breaker="$(readlink "$LOCK.break" 2>/dev/null || true)"
+    if [ -n "$breaker" ] && ! kill -0 "$breaker" 2>/dev/null \
+      && ln -s "$$" "$LOCK.break.$breaker" 2>/dev/null; then
+      [ "$(readlink "$LOCK.break" 2>/dev/null || true)" = "$breaker" ] && rm -f "$LOCK.break"
+      rm -f "$LOCK.break.$breaker"
+    fi
+    return 1
+  fi
   [ "$(readlink "$LOCK" 2>/dev/null || true)" = "$1" ] && rm -f "$LOCK"
   rm -f "$LOCK.break"
 }
 
 unlock() {
   rm -f "$LOCK"
-  trap - EXIT
+  trap - EXIT INT TERM
 }
 
 # Each slot file holds its worktree's path. A worktree deleted without
@@ -124,17 +149,26 @@ slot_ports_free() {
   return 0
 }
 
-# Sets SLOT to this worktree's slot, claiming the first free one if it has none.
-claim_slot() {
-  reap_stale_slots
-  local file slot
+# Prints the slot the registry holds for this worktree, if any. Read without the lock:
+# only this worktree claims or releases it while its path exists.
+own_slot() {
+  local file
   for file in "$REGISTRY"/[0-9]*; do
     [ -e "$file" ] || continue
+    [[ "$(basename "$file")" =~ ^[1-9][0-9]?$ ]] || continue
     if [ "$(sed -n 1p "$file")" = "$ROOT" ]; then
-      SLOT="$(basename "$file")"
+      basename "$file"
       return
     fi
   done
+}
+
+# Sets SLOT to this worktree's slot, claiming the first free one if it has none.
+claim_slot() {
+  reap_stale_slots
+  local slot
+  SLOT="$(own_slot)"
+  [ -n "$SLOT" ] && return
   for slot in $(seq 1 "$MAX_SLOT"); do
     [ -e "$REGISTRY/$slot" ] && continue
     slot_ports_free "$slot" || continue
@@ -188,15 +222,27 @@ require_env() {
   for var in "${PORT_VARS[@]}"; do
     [ -n "${!var:-}" ] || { echo "worktree: .env.worktree has no $var — rerun pnpm worktree:setup" >&2; exit 1; }
   done
+  # A slot out of range, or a Compose project not the slot's, is a file edited or
+  # written by something else; apps/api/scripts/api.sh starts and stops that project.
+  if ! [[ "${WORKTREE_SLOT:-}" =~ ^[1-9][0-9]?$ ]] || [ "$WORKTREE_SLOT" -gt "$MAX_SLOT" ]; then
+    echo "worktree: .env.worktree has no valid WORKTREE_SLOT — rerun pnpm worktree:setup" >&2
+    exit 1
+  fi
+  if [ "${API_DB_PROJECT:-}" != "$(db_project "$WORKTREE_SLOT")" ]; then
+    echo "worktree: .env.worktree has no valid API_DB_PROJECT — rerun pnpm worktree:setup" >&2
+    exit 1
+  fi
 }
 
 # Stops the listener on a port by its PID, never by a name pattern: worktrees
 # share one host.
 stop_port() {
-  local pids
+  local pid
   if command -v lsof >/dev/null 2>&1; then
-    pids="$(lsof -ti "tcp:$1" -sTCP:LISTEN 2>/dev/null || true)"
-    [ -n "$pids" ] && kill $pids 2>/dev/null || true
+    # One pid a line; lsof fails when nothing listens.
+    { lsof -ti "tcp:$1" -sTCP:LISTEN 2>/dev/null || true; } | while read -r pid; do
+      kill "$pid" 2>/dev/null || true
+    done
   elif command -v fuser >/dev/null 2>&1; then
     fuser -k "$1/tcp" >/dev/null 2>&1 || true
   fi
@@ -224,29 +270,30 @@ setup() {
   info
 }
 
+# Removes what the registry's slot for this worktree owns, never what .env.worktree
+# names: a copied or stale file names another worktree's database and ports.
 teardown() {
-  if [ -f "$ENV_FILE" ]; then
-    # shellcheck disable=SC1090
-    . "$ENV_FILE"
+  local slot removed=true offset
+  slot="$(own_slot)"
+  if [ -n "$slot" ]; then
     # The database first, so stopping DB_PORT's listener below finds none; if Docker
     # cannot remove it, DB_PORT is Docker's own listener, left alone.
-    local removed=true var
-    if [ -n "${WORKTREE_SLOT:-}" ]; then
-      remove_database "${API_DB_PROJECT:-$(db_project "$WORKTREE_SLOT")}" || removed=false
-    fi
-    for var in "${PORT_VARS[@]}"; do
-      [ "$removed" = false ] && [ "$var" = DB_PORT ] && continue
-      # A file written before a port was added lacks its line.
-      if [ -n "${!var:-}" ]; then stop_port "${!var}"; fi
+    remove_database "$(db_project "$slot")" || removed=false
+    for offset in "${!PORT_VARS[@]}"; do
+      [ "$removed" = false ] && [ "${PORT_VARS[$offset]}" = DB_PORT ] && continue
+      stop_port $((PORT_BASE + slot * 10 + offset))
     done
     # The slot stays claimed until its database is gone.
     [ "$removed" = true ] || exit 1
+  elif [ -f "$ENV_FILE" ]; then
+    echo "worktree: no registry slot holds $ROOT, so no database or listener was removed; find what .env.worktree named with docker compose ls" >&2
   fi
   lock
   release_slot
   unlock
   rm -f "$ENV_FILE"
-  echo "worktree: released this worktree's slot"
+  [ -n "$slot" ] && echo "worktree: released this worktree's slot"
+  return 0
 }
 
 reap() {

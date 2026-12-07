@@ -1,13 +1,20 @@
 import i18next from "eslint-plugin-i18next"
+import type { Linter } from "eslint"
 import { globalIgnores } from "eslint/config"
 
 import { reactAppConfig } from "../../eslint.base.ts"
-import { apiTypesImport, apiTypesRules } from "./build/api-types-lint.ts"
+import { apiTypesImport } from "./build/api-types-lint.ts"
 import { designTokenRules } from "./build/design-token-lint.ts"
 import { e2eRules } from "./build/e2e-lint.ts"
+import {
+  forbidImports,
+  layeringRules,
+  sources,
+  type PatternRestriction,
+} from "./build/layering-lint.ts"
 
 /** Forbid imports of the given `src/` layers, via the `@/` alias or relative paths. */
-function layers(...names: string[]) {
+function layers(...names: string[]): PatternRestriction[] {
   return names.map((name) => ({
     regex: String.raw`^(?:@/|(?:\.\.?/)+)${name}(?:/|$)`,
     message: `Layering (ADR-002): this layer must not import from "${name}".`,
@@ -24,36 +31,53 @@ const unconfiguredCn = {
     'Import cn from "@/lib/utils": the bare package drops type tokens such as text-body as colours.',
 }
 
-/** `no-restricted-imports` with the given patterns, always forbidding the bare `cn`. */
-function infrastructureImports(
-  patterns: unknown[] = [],
-): ["error", { paths: (typeof unconfiguredCn)[]; patterns: unknown[] }] {
-  return ["error", { paths: [unconfiguredCn], patterns }]
+/** Both import rules (build/layering-lint.ts) with the given patterns, always forbidding the bare `cn`. */
+function infrastructureImports(...patterns: PatternRestriction[]) {
+  return forbidImports({ paths: [unconfiguredCn], patterns })
 }
 
 /**
- * The rule for every file outside `src/infrastructure/`: it also forbids the API's
+ * The rules for every file outside `src/infrastructure/`: they also forbid the API's
  * generated package (build/api-types-lint.ts).
  */
-function restrictedImports(patterns: unknown[] = []) {
-  return infrastructureImports([apiTypesImport, ...patterns])
+function restrictedImports(...patterns: PatternRestriction[]) {
+  return infrastructureImports(apiTypesImport, ...patterns)
 }
 
-const frameworks = [
+const frameworks: PatternRestriction[] = [
   {
-    group: ["react", "react/**", "react-dom", "react-dom/**"],
+    regex: "^react(?:-dom)?(?:/|$)",
     message: "Layering (ADR-002): no React here.",
   },
   {
-    group: ["@tanstack/**"],
+    regex: "^@tanstack/",
     message: "Layering (ADR-002): no TanStack here.",
   },
   {
-    group: ["i18next", "react-i18next", "lucide-react", "@base-ui/**"],
+    regex: "^(?:i18next|react-i18next|lucide-react)(?:/|$)|^@base-ui/",
     message:
       "Layering (ADR-002, ADR-008): no UI or copy here; emit codes, not text.",
   },
 ]
+
+const gis = {
+  name: "google",
+  message:
+    "Only src/infrastructure/google-identity may use the Google Identity Services global (ADR-003).",
+}
+
+/** HTTP lives in infrastructure (ADR-002): components and hooks call the repository. */
+const http = ["fetch", "XMLHttpRequest"].map((name) => ({
+  name,
+  message: `Only src/infrastructure/ may use ${name} (ADR-002): call the repository.`,
+}))
+
+/** `no-restricted-globals`, also catching `window.<name>` and `globalThis.<name>`. */
+function restrictedGlobals(
+  ...globals: { name: string; message: string }[]
+): Linter.RuleEntry {
+  return ["error", { checkGlobalObject: true, globals }]
+}
 
 export default reactAppConfig(
   {
@@ -81,8 +105,8 @@ export default reactAppConfig(
   {
     // All copy comes from the i18n catalogues (ADR-008): no literal JSX text or literal
     // user-facing attributes. Tests and generated shadcn components are exempt.
-    files: ["src/**/*.tsx"],
-    ignores: ["src/**/*.test.tsx", "src/test/**", "src/components/ui/**"],
+    files: ["src/**/*.{tsx,jsx}"],
+    ignores: ["src/**/*.test.{tsx,jsx}", "src/test/**", "src/components/ui/**"],
     plugins: { i18next },
     rules: {
       "i18next/no-literal-string": [
@@ -104,94 +128,74 @@ export default reactAppConfig(
     files: ["src/routes/**/*.tsx", "src/components/ui/**/*.tsx"],
     rules: { "react-refresh/only-export-components": "off" },
   },
+  // Every source extension, and the E2E suite's boundary: build/layering-lint.ts.
+  ...layeringRules,
   {
-    // Later blocks set the rule again for their layer, so each is built the same way,
+    // Later blocks set the rules again for their layer, so each is built the same way,
     // keeping `unconfiguredCn` and, outside infrastructure, the API's generated package.
-    files: ["src/**/*.{ts,tsx}"],
-    rules: { "no-restricted-imports": restrictedImports() },
+    files: [sources()],
+    rules: restrictedImports(),
   },
   {
-    files: ["src/domain/**/*.{ts,tsx}"],
-    rules: {
-      "no-restricted-imports": restrictedImports([
-        ...frameworks,
-        ...layers(
-          "infrastructure",
-          "features",
-          "app",
-          "routes",
-          "components",
-          "i18n",
-        ),
-      ]),
-    },
-  },
-  {
-    files: ["src/infrastructure/**/*.{ts,tsx}"],
-    rules: {
-      "no-restricted-imports": infrastructureImports([
-        ...frameworks,
-        ...layers("features", "app", "routes", "components", "i18n"),
-      ]),
-    },
-  },
-  {
-    // Only the Google Identity Services adapter may touch the `google` global (ADR-003).
-    files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/infrastructure/google-identity/**"],
-    rules: {
-      "no-restricted-globals": [
-        "error",
-        {
-          // Also catches `window.google` and `globalThis.google`.
-          checkGlobalObject: true,
-          globals: [
-            {
-              name: "google",
-              message:
-                "Only src/infrastructure/google-identity may use the Google Identity Services global (ADR-003).",
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    files: ["src/features/**/*.{ts,tsx}"],
-    rules: {
-      "no-restricted-imports": restrictedImports(
-        layers("infrastructure", "app", "routes"),
+    files: [sources("domain")],
+    rules: restrictedImports(
+      ...frameworks,
+      ...layers(
+        "infrastructure",
+        "features",
+        "app",
+        "routes",
+        "components",
+        "i18n",
       ),
-    },
+    ),
+  },
+  {
+    files: [sources("infrastructure")],
+    rules: infrastructureImports(
+      ...frameworks,
+      ...layers("features", "app", "routes", "components", "i18n"),
+    ),
+  },
+  {
+    files: [sources("features")],
+    rules: restrictedImports(...layers("infrastructure", "app", "routes")),
   },
   {
     // Shared building blocks sit below features, so they never reach back up.
-    files: ["src/components/**/*.{ts,tsx}", "src/i18n/**/*.{ts,tsx}"],
-    rules: {
-      "no-restricted-imports": restrictedImports(
-        layers("infrastructure", "features", "app", "routes"),
-      ),
-    },
+    files: [sources("components"), sources("i18n")],
+    rules: restrictedImports(
+      ...layers("infrastructure", "features", "app", "routes"),
+    ),
   },
   {
     // Utilities everything else builds on, the domain included.
-    files: ["src/lib/**/*.{ts,tsx}"],
-    rules: {
-      "no-restricted-imports": restrictedImports(
-        layers(
-          "domain",
-          "infrastructure",
-          "features",
-          "app",
-          "routes",
-          "components",
-          "i18n",
-        ),
+    files: [sources("lib")],
+    rules: restrictedImports(
+      ...layers(
+        "domain",
+        "infrastructure",
+        "features",
+        "app",
+        "routes",
+        "components",
+        "i18n",
       ),
-    },
+    ),
   },
-  // Only infrastructure imports the API's generated package: build/api-types-lint.ts.
-  ...apiTypesRules,
+  {
+    // Only infrastructure makes HTTP requests, and only its Google Identity Services
+    // adapter touches the `google` global (ADR-003). The test support's msw server is
+    // proven by a fetch of its own.
+    files: [sources()],
+    ignores: ["src/infrastructure/**", "src/test/**"],
+    rules: { "no-restricted-globals": restrictedGlobals(gis, ...http) },
+  },
+  {
+    files: [sources("infrastructure"), sources("test")],
+    ignores: ["src/infrastructure/google-identity/**"],
+    rules: { "no-restricted-globals": restrictedGlobals(gis) },
+  },
   // Off-brand styling fails lint (ADR-010): build/design-token-lint.ts.
   ...designTokenRules,
   // A Playwright test never slows the machine: build/e2e-lint.ts.

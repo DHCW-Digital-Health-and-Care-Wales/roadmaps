@@ -3,12 +3,14 @@ import { readFileSync } from "node:fs"
 import tailwindcss from "@tailwindcss/vite"
 import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import react from "@vitejs/plugin-react"
+import type { UserConfig } from "vite"
 import { defineConfig } from "vitest/config"
 
 import { apiProxy } from "./build/api-proxy.ts"
 import { resolveBasePath } from "./build/resolve-base-path.ts"
 import { resolveBuildVersion } from "./build/resolve-build-version.ts"
 import {
+  type DevPorts,
   EDITOR_PORTS,
   resolveDevPorts,
 } from "../../scripts/worktree/dev-ports.ts"
@@ -16,12 +18,8 @@ import {
 const { version } = JSON.parse(
   readFileSync(new URL("./package.json", import.meta.url), "utf8"),
 ) as { version: string }
-// A parallel worktree's own ports, from the .env.worktree that the worktree script
-// (scripts/worktree/worktree.sh) writes at the repository's root, else 5173 and 4173.
-const ports = resolveDevPorts(EDITOR_PORTS)
-
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ command, mode }) => ({
   // GitHub Pages project sites live under /<repo>/ (ADR-007).
   base: resolveBasePath(process.env),
   // The footer's version: the package version and commit of a CI build, "dev" locally.
@@ -39,15 +37,13 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
-  // Strict, so a busy port fails instead of drifting onto another worktree's port or
-  // onto an origin the OAuth client does not list.
-  server: {
-    port: ports.dev,
-    strictPort: true,
-    // To this worktree's API, else port 8000's.
-    proxy: apiProxy(),
-  },
-  preview: { port: ports.preview, strictPort: true },
+  // A parallel worktree's own ports, from the .env.worktree that the worktree script
+  // (scripts/worktree/worktree.sh) writes at the repository's root, else (in a main
+  // checkout) 5173 and 4173; read only to start the dev server or `vite preview`, so a
+  // build or a test run needs no ports.
+  ...(command === "serve" &&
+    mode !== "test" &&
+    serverPorts(resolveDevPorts(EDITOR_PORTS))),
   build: {
     // Every asset a file of its own, never a `data:` URI, so the CSP the API serves the
     // editor with holds `img-src 'self'` and `font-src 'self'` (STY-118 D6).
@@ -112,4 +108,18 @@ export default defineConfig({
       VITE_GOOGLE_SPREADSHEET_ID: "test-spreadsheet-id",
     },
   },
-})
+}))
+
+// Strict, so a busy port fails instead of drifting onto another worktree's port or onto
+// an origin the OAuth client does not list.
+function serverPorts(ports: DevPorts): UserConfig {
+  return {
+    server: {
+      port: ports.dev,
+      strictPort: true,
+      // To this worktree's API, else port 8000's.
+      proxy: apiProxy(),
+    },
+    preview: { port: ports.preview, strictPort: true },
+  }
+}

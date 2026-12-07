@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process"
 import { existsSync } from "node:fs"
-import { join } from "node:path"
+import { join, posix } from "node:path"
 
 /** Repository root, shared by the root package's Markdown and guide tests. */
 export const ROOT = join(import.meta.dirname, "..")
@@ -36,4 +36,26 @@ export function listRepositoryFiles(...pathspecs: string[]): string[] {
   return listing
     .split("\0")
     .filter((path) => path !== "" && existsSync(join(ROOT, path)))
+}
+
+/**
+ * Whether a repo-root path names a file `listRepositoryFiles` lists, or a directory
+ * holding one, so a path that resolves only to an ignored local artifact or an empty
+ * directory fails here as it would in CI. `.` and `..` segments resolve first; a path
+ * that leaves the root names nothing.
+ */
+export function checkoutMembership(
+  files: readonly string[],
+): (path: string) => boolean {
+  const paths = new Set(["."])
+  for (const file of files) {
+    for (
+      let path = file;
+      path !== "." && !paths.has(path);
+      path = posix.dirname(path)
+    ) {
+      paths.add(path)
+    }
+  }
+  return (path) => paths.has(posix.normalize(path).replace(/(?<=.)\/+$/, ""))
 }

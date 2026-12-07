@@ -29,7 +29,11 @@ NO_STATE = object()
 
 def state_with(applied_commit: str | None) -> str:
     """A state file as Terraform writes it, pretty-printed, with or without the output."""
-    outputs = {"applied_commit": {"value": applied_commit, "type": "string"}} if applied_commit is not None else {}
+    outputs = (
+        {"applied_commit": {"value": applied_commit, "type": "string"}}
+        if applied_commit is not None
+        else {}
+    )
     return json.dumps({"version": 4, "outputs": outputs, "resources": []}, indent=2)
 
 
@@ -40,7 +44,13 @@ class CommitGuardTest(unittest.TestCase):
         cls.repo = cls.tmp.name
 
         def git(*args: str) -> str:
-            return subprocess.run(["git", "-C", cls.repo, *args], check=True, capture_output=True, text=True, env=GIT_ENV).stdout.strip()
+            return subprocess.run(
+                ["git", "-C", cls.repo, *args],
+                check=True,
+                capture_output=True,
+                text=True,
+                env=GIT_ENV,
+            ).stdout.strip()
 
         git("init", "-q", "-b", "main")
         git("commit", "-q", "--allow-empty", "-m", "first")
@@ -76,7 +86,7 @@ class CommitGuardTest(unittest.TestCase):
             (bin_dir / "wget").write_text(
                 "#!/bin/sh\n"
                 + ("exit 1\n" if failing_read else "")
-                + f'case "$*" in *"Authorization: Bearer token"*) ;; *) exit 1 ;; esac\n'
+                + 'case "$*" in *"Authorization: Bearer token"*) ;; *) exit 1 ;; esac\n'
                 + f'case "$*" in *"?prefix=dev%2Fdefault.tfstate"*) cat {bin_dir}/listing ;; '
                 + f'*"/o/dev%2Fdefault.tfstate?alt=media"*) cat {bin_dir}/state ;; *) exit 1 ;; esac\n'
             )
@@ -112,7 +122,14 @@ class CommitGuardTest(unittest.TestCase):
                 }
             )
             env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "TMPDIR": stubs}
-            return subprocess.run(["sh", str(GUARD)], input=query, capture_output=True, text=True, env=env, check=False)
+            return subprocess.run(
+                ["sh", str(GUARD)],
+                input=query,
+                capture_output=True,
+                text=True,
+                env=env,
+                check=False,
+            )
 
     def verdict(self, state: object, commit: str) -> dict[str, str]:
         result = self.guard(state, commit)
@@ -131,11 +148,19 @@ class CommitGuardTest(unittest.TestCase):
 
     def test_an_older_commit_a_side_commit_or_a_malformed_one_is_refused(self) -> None:
         cases = {
-            "older than the last applied": (state_with(self.second), self.first, "does not descend"),
+            "older than the last applied": (
+                state_with(self.second),
+                self.first,
+                "does not descend",
+            ),
             "off main": (NO_STATE, self.side, "not on main"),
             "off main after an apply": (state_with(self.first), self.side, "not on main"),
             "a short SHA": (NO_STATE, self.second[:12], "not a full SHA"),
-            "a malformed last applied": (state_with("HEAD"), self.second, "last applied is not a full SHA"),
+            "a malformed last applied": (
+                state_with("HEAD"),
+                self.second,
+                "last applied is not a full SHA",
+            ),
         }
         for case, (state, commit, reason) in cases.items():
             with self.subTest(case=case):
@@ -154,10 +179,14 @@ class CommitGuardTest(unittest.TestCase):
             self.assertEqual(json.loads(result.stdout)["ok"], "true")
             self.assertNotIn("Directory not empty", result.stderr)
 
-        with self.subTest(case="git fetch failure after trap setup still exits non-zero when rm fails"):
+        with self.subTest(
+            case="git fetch failure after trap setup still exits non-zero when rm fails"
+        ):
             with tempfile.TemporaryDirectory() as missing_parent:
                 missing_repo = str(Path(missing_parent) / "nonexistent.git")
-                result = self.guard(state_with(self.first), self.second, repository=missing_repo, failing_rm=True)
+                result = self.guard(
+                    state_with(self.first), self.second, repository=missing_repo, failing_rm=True
+                )
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("Directory not empty", result.stderr)
 

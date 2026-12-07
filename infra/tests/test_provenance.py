@@ -13,6 +13,7 @@ import unittest
 from dataclasses import replace
 
 import support  # puts the scripts on the path
+
 from provenance import Expectation, PinnedKey, ProvenanceError, pae, verify
 
 REPOSITORY = "git+https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps"
@@ -28,17 +29,25 @@ EXPECTED = Expectation(
 )
 STATEMENT = {
     "_type": "https://in-toto.io/Statement/v1",
-    "subject": [{"name": "europe-west2-docker.pkg.dev/p/roadmaps/roadmaps", "digest": {"sha256": DIGEST}}],
+    "subject": [
+        {"name": "europe-west2-docker.pkg.dev/p/roadmaps/roadmaps", "digest": {"sha256": DIGEST}}
+    ],
     "predicateType": "https://slsa.dev/provenance/v1",
     "predicate": {
         "buildDefinition": {
             "buildType": "https://cloud.google.com/build/gcb-buildtypes/google-worker/v1",
             "externalParameters": {
-                "buildConfigSource": {"repository": REPOSITORY, "ref": "refs/heads/main", "path": "infra/cloudbuild/build-prod.yaml"},
+                "buildConfigSource": {
+                    "repository": REPOSITORY,
+                    "ref": "refs/heads/main",
+                    "path": "infra/cloudbuild/build-prod.yaml",
+                },
                 "substitutions": {},
             },
             "internalParameters": {"triggerUri": TRIGGER},
-            "resolvedDependencies": [{"uri": f"{REPOSITORY}@refs/heads/main", "digest": {"gitCommit": COMMIT}}],
+            "resolvedDependencies": [
+                {"uri": f"{REPOSITORY}@refs/heads/main", "digest": {"gitCommit": COMMIT}}
+            ],
         },
         "runDetails": {"builder": {"id": "https://cloudbuild.googleapis.com/GoogleHostedWorker"}},
     },
@@ -55,8 +64,18 @@ class Keys:
     def __init__(self, work: str) -> None:
         self.work = work
         for name in ("pinned", "other"):
-            _openssl("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", self.path(f"{name}.key"))
-            _openssl("ec", "-in", self.path(f"{name}.key"), "-pubout", "-out", self.path(f"{name}.pem"))
+            _openssl(
+                "ecparam",
+                "-name",
+                "prime256v1",
+                "-genkey",
+                "-noout",
+                "-out",
+                self.path(f"{name}.key"),
+            )
+            _openssl(
+                "ec", "-in", self.path(f"{name}.key"), "-pubout", "-out", self.path(f"{name}.pem")
+            )
 
     def path(self, name: str) -> str:
         return os.path.join(self.work, name)
@@ -77,7 +96,9 @@ class Keys:
         message = self.path("message")
         with open(message, "wb") as file:
             file.write(pae("application/vnd.in-toto+json", payload))
-        _openssl("dgst", "-sha256", "-sign", self.path(f"{name}.key"), "-out", self.path("sig"), message)
+        _openssl(
+            "dgst", "-sha256", "-sign", self.path(f"{name}.key"), "-out", self.path("sig"), message
+        )
         with open(self.path("sig"), "rb") as file:
             return base64.b64encode(file.read()).decode()
 
@@ -150,7 +171,11 @@ class VerifyTest(unittest.TestCase):
             verify(signed, self.keys.pinned(), EXPECTED)
 
     def test_the_pinned_key_passes_whatever_keyid_the_envelope_names(self) -> None:
-        verify(envelope(self.keys, STATEMENT, keyid="projects/attacker/keys/1"), self.keys.pinned(), EXPECTED)
+        verify(
+            envelope(self.keys, STATEMENT, keyid="projects/attacker/keys/1"),
+            self.keys.pinned(),
+            EXPECTED,
+        )
 
     def test_no_signature_or_another_payload_type_fails(self) -> None:
         signed = envelope(self.keys, STATEMENT)
@@ -172,20 +197,54 @@ class VerifyTest(unittest.TestCase):
             return statement
 
         source = ["predicate", "buildDefinition", "externalParameters", "buildConfigSource"]
-        dependency = ["predicate", "buildDefinition", "resolvedDependencies", 0, "digest", "gitCommit"]
+        dependency = [
+            "predicate",
+            "buildDefinition",
+            "resolvedDependencies",
+            0,
+            "digest",
+            "gitCommit",
+        ]
         cases = {
-            "repository": (changed([*source, "repository"], "git+https://github.com/someone/fork"), "repository"),
+            "repository": (
+                changed([*source, "repository"], "git+https://github.com/someone/fork"),
+                "repository",
+            ),
             "ref": (changed([*source, "ref"], "refs/heads/feature"), "ref"),
             "manual run by SHA": (changed([*source, "ref"], ""), "ref"),
             "config path": (changed([*source, "path"], "cloudbuild.yaml"), "build config path"),
-            "inline config": (changed(source, {"repository": REPOSITORY, "ref": "refs/heads/main"}), "build config path"),
-            "trigger": (changed(["predicate", "buildDefinition", "internalParameters", "triggerUri"], "projects/123/locations/europe-west2/triggers/other"), "trigger"),
-            "substitution": (changed(["predicate", "buildDefinition", "externalParameters", "substitutions"], {"_IMAGE": "elsewhere"}), "substitution _IMAGE"),
+            "inline config": (
+                changed(source, {"repository": REPOSITORY, "ref": "refs/heads/main"}),
+                "build config path",
+            ),
+            "trigger": (
+                changed(
+                    ["predicate", "buildDefinition", "internalParameters", "triggerUri"],
+                    "projects/123/locations/europe-west2/triggers/other",
+                ),
+                "trigger",
+            ),
+            "substitution": (
+                changed(
+                    ["predicate", "buildDefinition", "externalParameters", "substitutions"],
+                    {"_IMAGE": "elsewhere"},
+                ),
+                "substitution _IMAGE",
+            ),
             "commit": (changed(dependency, "c" * 40), "source commit"),
-            "no commit": (changed(["predicate", "buildDefinition", "resolvedDependencies"], []), "source commit"),
+            "no commit": (
+                changed(["predicate", "buildDefinition", "resolvedDependencies"], []),
+                "source commit",
+            ),
             "digest": (changed(["subject", 0, "digest", "sha256"], "c" * 64), "no subject"),
-            "predicate type": (changed(["predicateType"], "https://slsa.dev/provenance/v0.2"), "predicate type"),
-            "statement type": (changed(["_type"], "https://in-toto.io/Statement/v0.1"), "statement type"),
+            "predicate type": (
+                changed(["predicateType"], "https://slsa.dev/provenance/v0.2"),
+                "predicate type",
+            ),
+            "statement type": (
+                changed(["_type"], "https://in-toto.io/Statement/v0.1"),
+                "statement type",
+            ),
         }
         for case, (statement, pattern) in cases.items():
             with self.subTest(case=case), self.assertRaisesRegex(ProvenanceError, pattern):
@@ -193,10 +252,21 @@ class VerifyTest(unittest.TestCase):
 
     def test_an_allowed_substitution_with_its_value_passes(self) -> None:
         statement = copy.deepcopy(STATEMENT)
-        statement["predicate"]["buildDefinition"]["externalParameters"]["substitutions"] = {"_TARGET": "dev", "COMMIT_SHA": COMMIT}
-        verify(envelope(self.keys, statement), self.keys.pinned(), replace(EXPECTED, substitutions={"_TARGET": "dev"}))
+        statement["predicate"]["buildDefinition"]["externalParameters"]["substitutions"] = {
+            "_TARGET": "dev",
+            "COMMIT_SHA": COMMIT,
+        }
+        verify(
+            envelope(self.keys, statement),
+            self.keys.pinned(),
+            replace(EXPECTED, substitutions={"_TARGET": "dev"}),
+        )
         with self.assertRaisesRegex(ProvenanceError, "substitution _TARGET"):
-            verify(envelope(self.keys, statement), self.keys.pinned(), replace(EXPECTED, substitutions={"_TARGET": "prod"}))
+            verify(
+                envelope(self.keys, statement),
+                self.keys.pinned(),
+                replace(EXPECTED, substitutions={"_TARGET": "prod"}),
+            )
 
 
 class CommittedKeyTest(unittest.TestCase):
@@ -208,10 +278,22 @@ class CommittedKeyTest(unittest.TestCase):
 
     def test_the_committed_key_is_pinned_and_consistent(self) -> None:
         key = PinnedKey.load(str(support.INFRA / "cloudbuild" / "provenance-key.json"))
-        self.assertTrue(all((key.kms_key, key.public_key_sha256, key.public_key_pem)), "every field is pinned")
-        self.assertRegex(key.kms_key, r"^projects/verified-builder/locations/[^/]+/keyRings/[^/]+/cryptoKeys/[^/]+/cryptoKeyVersions/\d+\Z")
-        self.assertEqual(hashlib.sha256(key.public_key_pem.encode()).hexdigest(), key.public_key_sha256)
-        parsed = subprocess.run(["openssl", "pkey", "-pubin", "-noout"], input=key.public_key_pem.encode(), capture_output=True, check=False)
+        self.assertTrue(
+            all((key.kms_key, key.public_key_sha256, key.public_key_pem)), "every field is pinned"
+        )
+        self.assertRegex(
+            key.kms_key,
+            r"^projects/verified-builder/locations/[^/]+/keyRings/[^/]+/cryptoKeys/[^/]+/cryptoKeyVersions/\d+\Z",
+        )
+        self.assertEqual(
+            hashlib.sha256(key.public_key_pem.encode()).hexdigest(), key.public_key_sha256
+        )
+        parsed = subprocess.run(
+            ["openssl", "pkey", "-pubin", "-noout"],
+            input=key.public_key_pem.encode(),
+            capture_output=True,
+            check=False,
+        )
         self.assertEqual(parsed.returncode, 0, parsed.stderr.decode())
 
 

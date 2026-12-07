@@ -2,7 +2,7 @@
 
 The list (STY-116 S4), adding one (STY-128), their items (STY-137), publishing or
 unpublishing one (STY-141), keeping the caller's scratch of one (STY-153) and saving it
-(STY-154).
+(STY-154), publishing it too or republishing it if published (STY-148).
 """
 
 from collections.abc import Generator
@@ -12,7 +12,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Header, Path
-from pydantic import UUID7, AfterValidator, Field
+from pydantic import UUID7, AfterValidator, Field, StrictBool
 from pydantic_core import PydanticCustomError
 
 from roadmaps_api.authz import (
@@ -42,6 +42,7 @@ from roadmaps_api.scratch_payload import PutRoadmapScratchRequest
 from roadmaps_api.services.lists import RoadmapTag
 from roadmaps_api.services.roadmap_save import (
     ConflictValue,
+    PublishMode,
     RoadmapSaveConflictError,
     RoadmapSaveSvc,
     SaveConflicts,
@@ -137,7 +138,18 @@ class RoadmapScratchResponse(ApiResponseModel):
 
 
 class SaveRoadmapRequest(ApiRequestModel):
-    """The scratch to save, named by the version its last write answered (STY-147 D4)."""
+    """The scratch to save, named by the version its last write answered (STY-147 D4).
+
+    `republishIfPublished` also republishes the roadmap if it is published once the save
+    holds its lock, so a co-lead's unpublish is never undone (STY-148 D1).
+    """
+
+    scratch_version: UUID
+    republish_if_published: StrictBool = False
+
+
+class SaveAndPublishRoadmapRequest(ApiRequestModel):
+    """The scratch to save before publishing, named as a save names it (STY-148 D3)."""
 
     scratch_version: UUID
 
@@ -467,6 +479,38 @@ def save_roadmap(
     `409 roadmap.choice_not_listed`; and a new item's id held elsewhere, in any tenant,
     `409 request.idempotency_conflict`. A retired or unknown roadmap answers `404`, and one
     the caller may not edit `403`.
+
+    With `republishIfPublished`, a roadmap published when the save holds its lock is
+    republished in the same transaction, and one a caller may not publish answers `403`,
+    nothing saved (STY-148 S1).
+    """
+    publish = PublishMode.IF_PUBLISHED if body.republish_if_published else PublishMode.NONE
+    with _answering_save_refusals():
+        saved = saves.save_roadmap(
+            tenant,
+            idempotency_key=idempotency_key,
+            roadmap_id=roadmap_id,
+            scratch_version=body.scratch_version,
+            publish=publish,
+        )
+    return _roadmap(saved)
+
+
+@router.post(
+    "/roadmaps/{roadmapId}/save-and-publish",
+    dependencies=[tenant_permission(Permission.ROADMAPS_PUBLISH)],
+)
+def save_and_publish_roadmap(
+    tenant: CurrentTenant,
+    saves: RoadmapSaveSvc,
+    roadmap_id: Annotated[UUID, Path(alias="roadmapId")],
+    body: SaveAndPublishRoadmapRequest,
+    idempotency_key: Annotated[UUID, Header(alias="Idempotency-Key")],
+) -> RoadmapResponse:
+    """Saves the caller's scratch and publishes the roadmap, in one transaction (STY-148 S1).
+
+    Answers as `POST …/save` does, and refuses as it does, nothing saved or published; the
+    roadmap is published at its latest snapshot whether or not the save changed it.
     """
     with _answering_save_refusals():
         saved = saves.save_roadmap(
@@ -474,5 +518,6 @@ def save_roadmap(
             idempotency_key=idempotency_key,
             roadmap_id=roadmap_id,
             scratch_version=body.scratch_version,
+            publish=PublishMode.ALWAYS,
         )
     return _roadmap(saved)

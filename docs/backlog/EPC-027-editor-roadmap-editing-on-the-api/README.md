@@ -4,8 +4,8 @@
   `STY-139` and `STY-142` done; remaining Sheets-mode parity stories
   (`STY-155`, `STY-149`–`STY-150`, `STY-156`) and copy defects (`DEF-046` and standalone
   `DEF-044`) are `Proposed`; post-parity API-era UX reserved for later stories
-- **Progress**: 8 of 12 terminal; next selectable: `STY-155` (`STY-149` waits on `STY-148`
-  and `STY-155`)
+- **Progress**: 8 of 12 terminal; next selectable: `STY-155` (`STY-149` waits on `STY-155`;
+  `STY-148` done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary

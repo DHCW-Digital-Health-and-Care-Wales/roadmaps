@@ -271,6 +271,22 @@ def roll_back_unchanged(
     )
 
 
+def publish_latest(publications: PublicationsRepository, *, change_set_id: UUID) -> bool:
+    """Publishes the roadmap's latest snapshot in its open `'publish'` change set.
+
+    Ends an older publication first, in the same change set (STY-141 S1). False, writing
+    nothing, when the roadmap is published at its latest snapshot already (STY-141 D3).
+    """
+    active = publications.active()
+    latest = publications.latest_snapshot_id()
+    if active is not None and active.snapshot_id == latest:
+        return False
+    if active is not None:
+        publications.end(active.id, change_set_id=change_set_id)
+    publications.publish(latest, change_set_id=change_set_id)
+    return True
+
+
 class RoadmapsService:
     """Lists a tenant's roadmaps and their items for its members, and creates one (ADR-019)."""
 
@@ -375,13 +391,8 @@ class RoadmapsService:
             if opened.is_replay:
                 return roadmap_now(session, tenant, roadmap_id, editable=True)
             publications = PublicationsRepository(session, tenant.tenant_id, roadmap_id)
-            active = publications.active()
-            latest = publications.latest_snapshot_id()
-            if active is not None and active.snapshot_id == latest:
+            if not publish_latest(publications, change_set_id=opened.change_set_id):
                 return roll_back_unchanged(session, tenant, roadmap_id)
-            if active is not None:
-                publications.end(active.id, change_set_id=opened.change_set_id)
-            publications.publish(latest, change_set_id=opened.change_set_id)
             return self._sign_off_and_commit(session, tenant, roadmap_id, change_sets, opened)
 
     def unpublish_roadmap(

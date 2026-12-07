@@ -1,11 +1,10 @@
 # EPC-026: Roadmaps, lists and versioned API — the full data model behind the API
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
-  `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-147`, `STY-153`, `STY-154` and
-  `CHO-076` done; the remaining Sheets-mode parity story (`STY-148`) and `CHO-077` are
-  `Proposed` (`CHO-074` stays `Placeholder`); post-parity capabilities reserved for later
-  stories
-- **Progress**: 19 of 20 terminal; next selectable: `STY-148` (`CHO-077` sequenced after
+  `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154` and
+  `CHO-076` done, completing its Sheets-mode parity stories; `CHO-077` is `Proposed`
+  (`CHO-074` stays `Placeholder`); post-parity capabilities reserved for later stories
+- **Progress**: 20 of 20 terminal; next selectable: none (`CHO-077` sequenced after
   parity editing and copy stories per `CHO-077` D1)
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
@@ -139,7 +138,7 @@ authorisation and error-envelope contracts of
 | [STY-146](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-146-pure-three-way-merge-engine-placement-orders-moves-and-new-items.md)               | Pure three-way merge engine for placement orders, moves and new-item positions           | API                  | `STY-145`                       | ✅    |
 | [STY-147](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-147-scratch-backed-save-api-conflict-contract-and-merge-proofs.md)                     | Transactional roadmap save service, TM-40 item-ID guard and PostgreSQL merge proofs      | API                  | `STY-153`, `STY-144`, `STY-146` | ✅    |
 | [STY-154](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-154-post-roadmap-save-route-conflict-contract-and-authz.md)                            | POST roadmap save HTTP route, conflict wire contract, OpenAPI and authz                  | API + Infrastructure | `STY-147`                       | ✅    |
-| [STY-148](STY-148-atomic-save-and-publish-and-republish-if-published-api.md)                                                                              | Atomic save-and-publish and republish-if-published API                                   | API + Infrastructure | `STY-141`, `STY-154`            |       |
+| [STY-148](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-148-atomic-save-and-publish-and-republish-if-published-api.md)                         | Atomic save-and-publish and republish-if-published API                                   | API + Infrastructure | `STY-141`, `STY-154`            | ✅    |
 
 Follow-up chores:
 

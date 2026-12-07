@@ -11,13 +11,18 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Final
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
-from roadmaps_api.authz import ShippedRoleKey
+from roadmaps_api.authz import SHIPPED_ROLES, Permission, ShippedRoleKey, TenantContext
 from roadmaps_api.models import Category, Family, Roadmap
+from roadmaps_api.scratch_payload import RoadmapScratchPayload
+from roadmaps_api.services.roadmap_scratches import RoadmapScratchesService
 from tests import harness, seeding
 from tests.seeding import SEED_TIME
 
+ADMIN: Final = SHIPPED_ROLES[ShippedRoleKey.ADMIN]
+LEAD: Final = SHIPPED_ROLES[ShippedRoleKey.PRODUCT_LEAD]
+VIEWER: Final = SHIPPED_ROLES[ShippedRoleKey.VIEWER]
 LAST_UPDATED: Final = date(2026, 11, 1)
 DETAILS: Final = "Plan\n- Build\n-- Test"
 DETAILS_CY: Final = "Cynllun\n- Adeiladu"
@@ -179,6 +184,37 @@ def seed_save_fixture(worker_database: str) -> SaveFixture:
         retired=retired,
         items=items,
         entries=entries,
+    )
+
+
+def as_caller(
+    sessions: sessionmaker[Session],
+    env: SaveFixture,
+    person: str,
+    permissions: frozenset[Permission] = LEAD,
+) -> TenantContext:
+    """The person, by name, as a member of alpha holding `permissions`."""
+    return TenantContext(
+        tenant_id=env.alpha,
+        tenant_slug="alpha",
+        person_id=env.people[person],
+        role_id=uuid.uuid7(),
+        permissions=permissions,
+        _sessions=sessions,
+    )
+
+
+def put_scratch(caller: TenantContext, roadmap_id: uuid.UUID, edits: dict[str, Any]) -> uuid.UUID:
+    """Writes the caller's scratch as `PUT …/scratch` does; its new version."""
+    return (
+        RoadmapScratchesService()
+        .put_scratch(
+            caller,
+            roadmap_id,
+            base_revision=1,
+            scratch=RoadmapScratchPayload.model_validate(edits),
+        )
+        .version
     )
 
 

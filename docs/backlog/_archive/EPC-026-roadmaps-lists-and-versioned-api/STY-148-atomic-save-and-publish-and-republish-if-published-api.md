@@ -1,13 +1,13 @@
 # STY-148: Atomic save-and-publish and republish-if-published API
 
-- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3, with Opus); `STY-141` and `STY-154` done; ready to select
+- **Status**: Done
 - **Type**: Feature
 - **Area**: API + Infrastructure
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-141](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md) (hard, Done), [STY-154](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-154-post-roadmap-save-route-conflict-contract-and-authz.md) (hard, Done)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Depends on**: [STY-141](STY-141-publish-and-unpublish-roadmap-api.md) (hard, Done), [STY-154](STY-154-post-roadmap-save-route-conflict-contract-and-authz.md) (hard, Done)
 - **Binding ADRs**: ADR-015 §Editing, §History, §Publication; ADR-017 §Errors, §The contract with the editor; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Opus — two-change-set atomic transaction (`'save'` + `'publish'`), lock-checked republish-if-published mode and deadlock-free concurrency proofs
-- **Delivered**: _(add on delivery)_
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
@@ -85,3 +85,80 @@ API route and request models in `routes/roadmaps.py`, shared internal `PublishMo
 - Editor wiring (`STY-149` for `publishRoadmapChanges`, `STY-150` for `setRoadmapPublished` with changes).
 - `POST /publish` content-snapshot precondition and `RoadmapResponse` `publishedRevision`/`hasUnpublishedChanges` (deferred to post-parity shared-draft UX, D2).
 - Cross-roadmap "Save all" (`ADR-015` Option 30).
+
+## Delivery
+
+### Departures
+
+- **Every save locks the roadmap before its key is looked up** (agent, S1, D4): D4 set
+  the lock-first replay check for `POST /save-and-publish`; `republishIfPublished` can
+  publish under the bare key too, so `POST /save` takes the same path in every mode.
+  `edit_rights.lock_editable` refuses, locks and refuses again, its lock
+  (`RoadmapsRepository.lock`) taking the roadmap's change-set queue before its row
+  `FOR UPDATE`, in the open's own order, since a writer locking the row alone first waits
+  in a cycle with one opening; `ChangeSetRepository.keyed` then reads the key
+  tenant-wide. `open_editable_change` stays for publish and unpublish.
+- **`IF_PUBLISHED` publishes as `ALWAYS` does when the roadmap is published** (agent, S1):
+  a convergent save of a roadmap published at an older snapshot publishes under the bare
+  key, and one published at its latest keeps nothing, as `ALWAYS`'s scenarios set.
+- **A replay that published needs `roadmaps:publish`** (agent, S1): a replay whose key
+  holds a `'publish'` (under the key or `<key>:publish`) answers `403 authz.forbidden` to
+  a caller without the permission; one that saved alone does not ask for it.
+- **A converged publication deletes the scratch as a converged save does** (agent, S1):
+  by its version, so a scratch written meanwhile stays and the publication commits.
+- **`republishIfPublished` takes a JSON boolean alone** (agent, S1): `StrictBool`, so
+  `"true"` answers `422`; `POST /save`'s request hash now names it, `false` included,
+  before any client sends `POST /save` (`STY-149`).
+- **Shared publication step** (agent): `services/roadmaps.publish_latest` ends any older
+  publication and pins the latest snapshot for `POST /publish` and a save alike.
+- **Test homes** (agent, routine path): the service's scenarios are in
+  `test_save_and_publish.py`, the routes' wiring beside `STY-154`'s in
+  `test_roadmap_save_api.py`, the lock's order in `test_roadmaps_repository.py` and the
+  custom role's refusal in `test_authorisation.py`; `as_caller` and `put_scratch` moved
+  into `tests/roadmap_saves.py`, and `support.poll_until` holds the one poll interval
+  `wait_until_serving` had.
+
+### Contract for dependents
+
+- `POST /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/save` (`tenant_member()`) takes
+  `{ scratchVersion: UUID, republishIfPublished?: boolean = false }`. With `true`, a
+  roadmap published when the save holds its lock is republished in the same transaction
+  (`published: true`), and a caller without `roadmaps:publish` is refused
+  `403 authz.forbidden` with nothing written and the scratch kept; an unpublished one is
+  saved alone (`published: false`).
+- `POST …/roadmaps/{roadmapId}/save-and-publish` (`roadmaps:publish`, `Idempotency-Key`
+  UUID, `{ scratchVersion: UUID }`, no other key) answers `200` with `RoadmapResponse`,
+  `published: true`, and refuses as `POST /save` does, nothing saved or published. No new
+  `ErrorCode`; `POST /publish` and `RoadmapResponse` are unchanged.
+- A key is one call's on one route and mode: `'save'` under the key and `'publish'` under
+  `<key>:publish`, sharing `batch_ref`, or a convergent save's `'publish'` under the key; a
+  replay answers the roadmap as it is now, and the key on any other call, route or mode
+  answers `409 request.idempotency_conflict`.
+- `RoadmapSaveService.save_roadmap(..., publish=PublishMode.NONE | IF_PUBLISHED | ALWAYS)`,
+  `edit_rights.lock_editable`, `RoadmapsRepository.lock`, `ChangeSetRepository.keyed` and
+  `services/roadmaps.publish_latest`.
+- Tests: `tests/roadmap_saves.py`'s `as_caller`, `put_scratch` and the shipped roles'
+  permissions; `support.poll_until`; `test_authorisation.py`'s `ROADMAP_A_PUBLISHING_ID`,
+  whose Admin's and Product Lead's scratches `POST /save-and-publish` saves once each.
+
+### Scenario evidence
+
+| Scenario                                                              | Held by (`apps/api/tests/integration/test_save_and_publish.py` unless named)                                                                                                                                                                                       |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1 `ALWAYS` with changes, one batch, older publication ended          | `test_save_and_publish_saves_then_publishes_the_new_snapshot_in_one_batch` (unpublished, published)                                                                                                                                                                |
+| S1 convergent `ALWAYS` under the bare key, replay                     | `test_a_converged_save_and_publish_publishes_under_its_own_key` (unpublished, published at an older snapshot)                                                                                                                                                      |
+| S1 convergent keeps the roadmap locked through the savepoint          | `test_a_converged_save_and_publish_holds_the_roadmap_until_it_has_published`                                                                                                                                                                                       |
+| S1 the key reserved tenant-wide                                       | `test_a_key_a_converged_save_and_publish_kept_is_refused_on_any_other_write` (`POST /save` in both modes, `POST /families`)                                                                                                                                        |
+| S1 convergent at the latest snapshot keeps nothing                    | `test_a_converged_save_and_publish_of_a_roadmap_published_at_its_latest_keeps_nothing`                                                                                                                                                                             |
+| S1 `IF_PUBLISHED` published, unpublished, unpublished before the lock | `test_republishing_if_published_republishes_only_a_published_roadmap`, `test_republishing_if_published_saves_alone_a_roadmap_unpublished_before_the_lock`                                                                                                          |
+| S1, S3 caller without `roadmaps:publish`                              | `test_republishing_if_published_without_the_right_to_publish_writes_nothing`; `test_authorisation.py` (`test_a_role_that_edits_but_may_not_publish_saves_nothing_it_must_republish`, a seeded custom role, `WRITE_COUNTS_SQL`)                                     |
+| S1, S2 a failure or refusal after the save keeps neither              | `test_a_publish_failing_after_the_save_signed_off_keeps_neither`, `test_a_scratch_written_while_saving_and_publishing_refuses_both`                                                                                                                                |
+| S1 replay, key reuse across route, mode, version and person           | `test_a_replay_answers_the_roadmap_now_and_the_key_is_refused_for_any_other_call`; `test_roadmap_save_api.py` (`test_save_and_publish_answers_the_roadmap_published_and_a_replay_answers_it_again`)                                                                |
+| S1 replay re-checks publish, edit and active                          | `test_a_replay_is_refused_once_the_caller_may_no_longer_make_it`, `test_a_replay_of_a_save_that_did_not_republish_needs_no_right_to_publish`                                                                                                                       |
+| S1 `404`/`403` before and under the lock                              | `test_roadmap_save.py` (`…_refused_before_its_lock`, `…_refused_under_it`, the hook now on the lock's statement); `test_roadmap_save_api.py` (`test_a_caller_who_may_not_save_or_a_roadmap_not_there_is_refused`, both routes)                                     |
+| S1 the routes' wire                                                   | `test_roadmap_save_api.py` (`test_a_save_republishes_a_published_roadmap_only_when_asked`, `test_save_and_publish_answers_a_save_s_refusals_as_a_save_does`, `test_save_and_publish_takes_no_republish_flag`, `…_refused_before_the_save[a republish no boolean]`) |
+| S2 deadlock freedom, both orders                                      | `test_a_list_write_and_a_save_and_publish_on_its_entries_complete_without_deadlock` (each started while the other holds its locks); `test_roadmaps_repository.py` (`test_locking_a_roadmap_queues_on_it_as_opening_its_change_set_does`)                           |
+| S3 matrix, sweeps                                                     | `test_authorisation.py` (`CALL_SPECS` entry under `roadmaps:publish`, `edits_roadmap`, `ROADMAP_A_PUBLISHING_ID` scratches)                                                                                                                                        |
+| S3 OpenAPI and `@roadmaps/api-types`                                  | `pnpm api:contract`; `pnpm api:openapi:check`, `pnpm api-types:check`                                                                                                                                                                                              |
+| S1–S3 test first                                                      | the new tests ran red before the code: `PublishMode` not importable, both routes `404`/`405`, `RoadmapsRepository.lock` missing                                                                                                                                    |
+| S1, S2 breaks shown red, restored                                     | the lock without its queue fails the lock-order test; a replay not re-checking publish fails both replay-refusal cases; `IF_PUBLISHED` always publishing fails four; a whole rollback for the savepoint's fails the lock-held test (`[True, False]`)               |

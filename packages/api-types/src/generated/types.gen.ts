@@ -573,11 +573,30 @@ export type RoadmapsResponse = {
 };
 
 /**
+ * SaveAndPublishRoadmapRequest
+ *
+ * The scratch to save before publishing, named as a save names it (STY-148 D3).
+ */
+export type SaveAndPublishRoadmapRequest = {
+    /**
+     * Scratchversion
+     */
+    scratchVersion: string;
+};
+
+/**
  * SaveRoadmapRequest
  *
  * The scratch to save, named by the version its last write answered (STY-147 D4).
+ *
+ * `republishIfPublished` also republishes the roadmap if it is published once the save
+ * holds its lock, so a co-lead's unpublish is never undone (STY-148 D1).
  */
 export type SaveRoadmapRequest = {
+    /**
+     * Republishifpublished
+     */
+    republishIfPublished?: boolean;
     /**
      * Scratchversion
      */
@@ -1445,6 +1464,43 @@ export type SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostResponses 
 };
 
 export type SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostResponse = SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostResponses[keyof SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostResponses];
+
+export type SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostData = {
+    body: SaveAndPublishRoadmapRequest;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+        /**
+         * Roadmapid
+         */
+        roadmapId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/save-and-publish';
+};
+
+export type SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostError = SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostErrors[keyof SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostErrors];
+
+export type SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapResponse;
+};
+
+export type SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostResponse = SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostResponses[keyof SaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostResponses];
 
 export type PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutData = {
     body: PutRoadmapScratchRequest;

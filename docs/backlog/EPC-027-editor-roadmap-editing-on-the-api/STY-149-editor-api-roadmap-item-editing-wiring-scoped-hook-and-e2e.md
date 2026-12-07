@@ -1,10 +1,10 @@
 # STY-149: Editor API-mode roadmap and item editing wiring, scoped publish hook and happy-path E2E
 
-- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3) and split from domain/form groundwork (`STY-155`); ready to select once `STY-148` and `STY-155` land (`STY-142` done)
+- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3) and split from domain/form groundwork (`STY-155`); ready to select once `STY-155` lands (`STY-142` and `STY-148` done)
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-148](../EPC-026-roadmaps-lists-and-versioned-api/STY-148-atomic-save-and-publish-and-republish-if-published-api.md) (hard), [STY-155](STY-155-editor-roadmap-tag-ids-uuidv7-items-and-field-length-bounds.md) (hard), [STY-142](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md) (hard, Done)
+- **Depends on**: [STY-148](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-148-atomic-save-and-publish-and-republish-if-published-api.md) (hard, Done), [STY-155](STY-155-editor-roadmap-tag-ids-uuidv7-items-and-field-length-bounds.md) (hard), [STY-142](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-012, ADR-015 §Editing, §EPC-026 amendments, ADR-017 §Errors, §The contract with the editor, ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — wires `publishRoadmapChanges` through `POST /tags` + `PUT /scratch` + `POST /save`, unified `not-listed` refusal, single-replay helper, scoped publish hook and happy-path E2E
 - **Delivered**: _(add on delivery)_

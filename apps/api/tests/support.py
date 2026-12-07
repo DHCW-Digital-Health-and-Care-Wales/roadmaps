@@ -332,19 +332,29 @@ def freezing_proxy(url: str, *, least_window: bool = False) -> Generator[tuple[s
         proxy.close()
 
 
-def wait_until_serving(base_url: str, *, timeout: float) -> None:
-    """Polls `base_url`'s `/health` until it answers 200, failing the test after `timeout`.
+def poll_until(condition: Callable[[], bool], *, timeout: float, failure: str) -> None:
+    """Checks `condition` until it holds, failing the test with `failure` after `timeout`.
 
     The one pause the tests allow, `time.sleep` being banned elsewhere: an interval
     between checks of a condition, never a fixed wait standing in for one.
     """
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        with contextlib.suppress(httpx2.TransportError):
-            if httpx2.get(f"{base_url}/health").status_code == HTTPStatus.OK:
-                return
+        if condition():
+            return
         time.sleep(0.05)  # noqa: TID251 - a poll interval, not a wait for an outcome
-    pytest.fail(f"no server answered at {base_url}")
+    pytest.fail(failure)
+
+
+def wait_until_serving(base_url: str, *, timeout: float) -> None:
+    """Polls `base_url`'s `/health` until it answers 200, failing the test after `timeout`."""
+
+    def serving() -> bool:
+        with contextlib.suppress(httpx2.TransportError):
+            return httpx2.get(f"{base_url}/health").status_code == HTTPStatus.OK
+        return False
+
+    poll_until(serving, timeout=timeout, failure=f"no server answered at {base_url}")
 
 
 @contextmanager

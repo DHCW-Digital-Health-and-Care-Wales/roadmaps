@@ -88,7 +88,7 @@ API repositories (`repositories/publications.py` or `repositories/roadmaps.py` f
 ## Out of scope
 
 - Editor `ApiRoadmapRepository.setRoadmapPublished` wiring and tenant-scoped hook ([STY-142](../EPC-027-editor-roadmap-editing-on-the-api/STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md)).
-- Atomic `save-and-publish`, lock-checked `republish_if_published`, and any future content-snapshot publish precondition or `publishedRevision`/`hasUnpublishedChanges` fields ([STY-148](../../EPC-026-roadmaps-lists-and-versioned-api/STY-148-atomic-save-and-publish-and-republish-if-published-api.md)).
+- Atomic `save-and-publish`, lock-checked `republish_if_published`, and any future content-snapshot publish precondition or `publishedRevision`/`hasUnpublishedChanges` fields ([STY-148](STY-148-atomic-save-and-publish-and-republish-if-published-api.md)).
 - Public unauthenticated read API ([EPC-028](../../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)).
 
 ## Delivery

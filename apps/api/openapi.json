@@ -1020,10 +1020,31 @@
         "title": "RoadmapsResponse",
         "type": "object"
       },
+      "SaveAndPublishRoadmapRequest": {
+        "additionalProperties": false,
+        "description": "The scratch to save before publishing, named as a save names it (STY-148 D3).",
+        "properties": {
+          "scratchVersion": {
+            "format": "uuid",
+            "title": "Scratchversion",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scratchVersion"
+        ],
+        "title": "SaveAndPublishRoadmapRequest",
+        "type": "object"
+      },
       "SaveRoadmapRequest": {
         "additionalProperties": false,
-        "description": "The scratch to save, named by the version its last write answered (STY-147 D4).",
+        "description": "The scratch to save, named by the version its last write answered (STY-147 D4).\n\n`republishIfPublished` also republishes the roadmap if it is published once the save\nholds its lock, so a co-lead's unpublish is never undone (STY-148 D1).",
         "properties": {
+          "republishIfPublished": {
+            "default": false,
+            "title": "Republishifpublished",
+            "type": "boolean"
+          },
           "scratchVersion": {
             "format": "uuid",
             "title": "Scratchversion",
@@ -2668,7 +2689,7 @@
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/save": {
       "post": {
-        "description": "Saves the caller's scratch into the roadmap's draft, whole or not at all (STY-154 S1).\n\nAnswers the roadmap saved, the same on an exact retry, whose save deleted the scratch,\nand as it is when the draft held every edit already. A scratch missing or not at\n`scratchVersion` answers `409 scratch.version_conflict`; edits in conflict with the\ndraft `409 roadmap.conflict`, with its values; an entry newly chosen but not listed\n`409 roadmap.choice_not_listed`; and a new item's id held elsewhere, in any tenant,\n`409 request.idempotency_conflict`. A retired or unknown roadmap answers `404`, and one\nthe caller may not edit `403`.",
+        "description": "Saves the caller's scratch into the roadmap's draft, whole or not at all (STY-154 S1).\n\nAnswers the roadmap saved, the same on an exact retry, whose save deleted the scratch,\nand as it is when the draft held every edit already. A scratch missing or not at\n`scratchVersion` answers `409 scratch.version_conflict`; edits in conflict with the\ndraft `409 roadmap.conflict`, with its values; an entry newly chosen but not listed\n`409 roadmap.choice_not_listed`; and a new item's id held elsewhere, in any tenant,\n`409 request.idempotency_conflict`. A retired or unknown roadmap answers `404`, and one\nthe caller may not edit `403`.\n\nWith `republishIfPublished`, a roadmap published when the save holds its lock is\nrepublished in the same transaction, and one a caller may not publish answers `403`,\nnothing saved (STY-148 S1).",
         "operationId": "save_roadmap_api_v1_tenants__tenantSlug__roadmaps__roadmapId__save_post",
         "parameters": [
           {
@@ -2733,6 +2754,75 @@
           }
         },
         "summary": "Save Roadmap"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/save-and-publish": {
+      "post": {
+        "description": "Saves the caller's scratch and publishes the roadmap, in one transaction (STY-148 S1).\n\nAnswers as `POST …/save` does, and refuses as it does, nothing saved or published; the\nroadmap is published at its latest snapshot whether or not the save changed it.",
+        "operationId": "save_and_publish_roadmap_api_v1_tenants__tenantSlug__roadmaps__roadmapId__save_and_publish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roadmapId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Roadmapid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAndPublishRoadmapRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save And Publish Roadmap"
       }
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch": {

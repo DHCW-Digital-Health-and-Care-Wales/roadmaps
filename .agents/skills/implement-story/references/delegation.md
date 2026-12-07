@@ -163,10 +163,15 @@ pass.
   tokens, OAuth scopes, authorisation, tenant isolation, secrets, untrusted input at a
   trust boundary, browser hardening (origin checks, CORS, CSP, redirects), personal
   data in logs, the identity and permissions CI or a deploy runs with, what CI runs
-  from untrusted input (triggers, action pinning), a new runtime dependency, or
-  infrastructure-held protections. A PR that only tunes CI (a timeout, a cache) is
-  not. The delivering agent judges; the PR body's
-  Review record says whether the lane ran, and why not when it did not.
+  from untrusted input (triggers, action pinning), a new runtime dependency,
+  infrastructure-held protections, or agent governance, in code, configuration or a
+  guide file: the hooks agents run under, a reviewer's independence or read-only
+  constraint, and the rules for watching or merging a PR. A PR that only tunes CI (a
+  timeout, a cache) is not, nor one that only rewords a governance rule, changing
+  nothing it allows, forbids or requires: its correctness briefs and Review record list
+  each such rewording, and those reviewers confirm each changes no rule, or the PR is
+  security-relevant. The delivering agent judges; the PR body's Review record says
+  whether the lane ran, and why not when it did not.
 - **Round 1**: the PR's reviewers, fresh and concurrent, briefed as the
   Worker contract sets.
 - **Round 2, the re-check**: only for a reviewer whose round 1 found anything

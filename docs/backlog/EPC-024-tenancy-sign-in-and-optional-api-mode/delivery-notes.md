@@ -1,8 +1,10 @@
 # EPC-024 delivery notes
 
 What agents delivering or reviewing this epic's (and EPC-025's) API stories need; carried
-from EPC-022 when the backend work moved here. See `docs/AGENTS.md`. The editor's
-API-mode rules (its HTTP client, tenant routes and keys, and its E2E suites) live in
+from EPC-022 when the backend work moved here. See `docs/AGENTS.md`. The API-wide rules
+(route policies, `CALL_SPECS` and `PUBLIC_ROUTES`, test requests' same-origin and person
+headers, and the engine's database waits) live in `apps/api/AGENTS.md`; the editor's
+API-mode rules (its HTTP client, tenant routes and keys, and its E2E suites) in
 `apps/editor/AGENTS.md` and `apps/editor/tests/e2e/AGENTS.md`.
 
 - **A thread keeps the request's trace only if it is given it**: a service that starts a
@@ -49,32 +51,6 @@ CREATE ON SCHEMA public FROM <definer>` before commit. If `roadmaps_owner` itsel
   owner (`roadmaps_history_definer`), not the statement's caller; put caller-role checks
   in the trigger's `WHEN` clause (as `invitations` does for `roadmaps_auth_definer`'s
   purge `DELETE`).
-- **Every API router sets `route_class=PolicyAPIRoute` and every route declares one
-  policy** (`public()`, `signed_in()`, `tenant_member()`, or
-  `tenant_permission(Permission.…)`): `create_app` calls `verify_app_routes` and fails
-  closed on missing/duplicate policies, include-time dependencies or non-policy router
-  dependencies placed ahead of a route's policy, plain `APIRoute`s, mounts, hosts,
-  `frontend()` routes, tenant routes lacking `{tenantSlug}` or unlisted `public()` routes.
-- **Every new route needs a `CALL_SPECS` entry** in
-  `apps/api/tests/integration/test_authorisation.py` (failing the standing role-by-route
-  matrix, cross-tenant sweep, non-`GET` same-origin sweep and read-only `GET` suite
-  immediately if omitted). A new `public()` route also requires a reviewed entry in
-  `PUBLIC_ROUTES` (`apps/api/src/roadmaps_api/authz/routing.py`); the OIDC callback is
-  registered in `READ_ONLY_GET_EXEMPTIONS`.
-- **State-changing API test calls send same-origin and person-assertion headers**:
-  non-`GET` requests need `Sec-Fetch-Site: same-origin` (or `Origin: <editor_origin>`),
-  `Content-Type: application/json` for routes declaring a body parameter, and
-  `X-Roadmaps-Person-Id` when authenticated. Inject test principals by overriding
-  `app.dependency_overrides[get_current_principal]` (with `tests/support.py`'s
-  `make_principal`). The editor's `createApiHttpClient` keeps `fetch`'s default mode
-  (not `no-cors` under `no-referrer`) so the browser never sends `Origin: null`; open the
-  local editor (`pnpm editor:dev:api`) on `localhost:<DEV_PORT>` rather than `127.0.0.1`.
-- **The engine bounds each database wait (`CHO-049`, `ADR-017` _CHO-049 amendments_)**:
-  each statement, lock wait and stalled network path on its own, not a request as a
-  whole, and not a frozen database process. A route needs no thread or timeout of its
-  own, and a service catches neither `OperationalError` nor the pool's `TimeoutError`,
-  which answer `503 service.unavailable`; a CLI job whose bulk statement may run long
-  builds its engine with `JOB_DEADLINES`, as `run_purge` does.
 - **Retention purge runner (`STY-106`)**: `roadmaps_api.purge.runner.run_purge` is the
   shared zero-arg, fail-closed runner for retention CLIs (`roadmaps-purge-transactions`,
   `roadmaps-purge-sessions`; reuse for `STY-110`'s `roadmaps-purge-invitations`).

@@ -436,9 +436,9 @@ def _publish(
 ) -> bool:
     """Publishes the roadmap's latest snapshot in a signed-off `'publish'` change set.
 
-    Of the call's request and batch. False, keeping the change set open to be rolled
-    back, when the roadmap is published at its latest snapshot already, which only a call
-    whose save wrote nothing meets.
+    Under the call's request hash, in `batch_ref`'s batch if given. False, keeping the
+    change set open to be rolled back, when the roadmap is published at its latest
+    snapshot already, which only a call whose save wrote nothing meets.
     """
     change_sets = RoadmapChangeSetRepository(
         session, call.tenant.tenant_id, roadmap_id=call.roadmap_id, kind="publish"

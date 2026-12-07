@@ -2,7 +2,7 @@
 
 - **Goal**: `apps/public-site` can build from the new unauthenticated public read API as an
   opt-in build-time source alongside Google Sheets (keeping live GitHub Pages on Sheets
-  while validating the API/database path), and a separate IAP-gated scale-to-zero public
+  while validating the API data source), and a separate IAP-gated scale-to-zero public
   service in `dev` proves `ROADMAPS_SERVE_MODE=public` and the grilled `dev` public-site
   hosting approach ahead of production cut-over and Google Sheets removal.
 - **Status**: Needs grilling — skeleton slice created (2026-12-07) following owner choices
@@ -72,15 +72,18 @@ _Awaiting owner acceptance during grilling:_
 - **[STY-157](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md)**:
   API shape and granularity (bulk tenant snapshot JSON vs per-roadmap REST endpoints or
   both), URL layout, caching/ETag and open CORS headers, OGL v3.0 attribution, and
-  unauthenticated tenant lookup under RLS.
+  unauthenticated tenant lookup (`ADR-015` amendment) and database role.
 - **[STY-158](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-158-optional-api-data-source-for-the-public-site.md)**:
-  build-time source selector (`ROADMAPS_SOURCE=sheets|api`), adopting independent
-  `{ en, cy }` details outlines now for clean Sheets removal, single-tenant vs
-  multi-tenant URL addressing for MVP, publish freshness / rebuild cadence (alongside
+  build-time source selector (`ROADMAPS_SOURCE=sheets|api`) and fetch safety bounds,
+  adopting independent `{ en, cy }` details outlines now for clean Sheets removal,
+  single-tenant vs multi-tenant URL addressing for MVP, publish freshness and
+  unpublish/redaction take-down latency (alongside
   [DEF-058](../defects/DEF-058-api-mode-says-the-public-site-shows-a-publish-after-its-next-nightly-update.md)),
   and production static hosting boundary (GitHub Pages vs `STY-120`'s public host/CDN).
 - **[STY-159](../EPC-023-hosting-and-infrastructure-security/STY-159-dev-scale-to-zero-public-read-service-and-public-site-hosting.md)**:
-  pros and cons of serving the built static `apps/public-site` bundle from the `dev`
-  public-mode Cloud Run service (behind IAP) vs separate static serving vs API-only in
-  `dev` + CI-built site; seed-only sidecar startup without `dev-oidc`; and multi-service
-  `policy-check`, `deploy-dev`, alert and bootstrap runbook updates.
+  pros and cons of serving the built static `apps/public-site` bundle alongside the `dev`
+  public-mode Cloud Run service (behind IAP, as a `dev`-only artifact) vs separate static
+  serving vs API-only in `dev` + CI-built site; seed-only sidecar startup without
+  `dev-oidc`; multi-service `policy-check` (including IAP `allow_http_options` off),
+  `deploy-dev`, alert and bootstrap runbook updates; and `ADR-021` (plus any
+  `ADR-019`/`ADR-020`) amendments.

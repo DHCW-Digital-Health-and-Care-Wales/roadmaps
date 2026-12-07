@@ -4,8 +4,7 @@
   decomposition (2026-11-25); `STY-157` and `STY-158` opened as `Placeholder` stories
   (2026-12-07) for separate grilling, with remaining cut-over work designed later
 - **Progress**: 0 of 2 terminal (`STY-157`, `STY-158` Placeholder); next selectable: none;
-  blocked on: grilling of `STY-157` and `STY-158` (later migration, Entra and cut-over
-  work also blocked on EPC-023, EPC-026, EPC-027)
+  blocked on: EPC-023, EPC-026, EPC-027 and grilling of `STY-157` and `STY-158`
 - **Binding ADRs**: ADR-002, ADR-007, ADR-015, ADR-016, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -59,7 +58,7 @@ _Candidate scope, to be grilled and split into stories when this epic is planned
    host-routed public-only read endpoints (`ROADMAPS_SERVE_MODE=public`: current
    publications, live list names, OGL v3.0 notice, open CORS), plus adding an optional
    build-time API sync source in `apps/public-site` alongside Google Sheets (keeping
-   Google Sheets as the default for GitHub Pages while validating the API/database path,
+   Google Sheets as the default for GitHub Pages while validating the API data source,
    adopting independent per-language `{ en, cy }` details outlines with whole-outline
    fallback per `ADR-015` _STY-135 to STY-138 amendments_ so Google Sheets becomes a
    removable adapter, and updating `classify-changes.sh` to route `packages/api-types` to
@@ -75,10 +74,13 @@ _Candidate scope, to be grilled and split into stories when this epic is planned
    other sessions, refusing Google once Entra is linked), Account page linking UI, step-up
    amendment to ADR-018, and cut-over revoking Google sessions and disabling Google sign-in.
 4. **Assurance, switch-over and cleanup**: close DHCW cyber threat-model review and
-   independent penetration test; switch deployed editor off GitHub Pages/Sheets; record
-   superseding ADR amending ADR-002 and superseding ADR-007, ADR-009, ADR-011, ADR-012,
-   ADR-013, ADR-014; remove Sheets copy, `google-sheets/`, `google-identity/` and the
-   temporary build-time switch.
+   independent penetration test; switch the deployed editor off GitHub Pages/Sheets and
+   switch `apps/public-site` to make the public read API its default and only data source;
+   record superseding ADR amending ADR-002 and superseding ADR-007, ADR-009, ADR-011,
+   ADR-012, ADR-013, ADR-014; remove Sheets copy, editor `google-sheets/`,
+   `google-identity/` and `VITE_DATA_SOURCE` switch, and public-site Sheets sync/CSV/parser
+   code (`sync-roadmaps.ts` Sheets path, `csv.ts`, `parse-roadmap.ts`, `STY-158`'s source
+   selector and `product-roadmaps`' `check-sheet.yml`).
 
 ## Shared assumptions and contracts
 
@@ -113,10 +115,10 @@ independent penetration test (ADR-018).
 
 ## Stories
 
-| ID      | Story                                                                                                                                      | Area                                       | Depends on                      | State |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ | ------------------------------- | ----- |
-| STY-157 | [Unauthenticated public read API for published roadmaps](STY-157-unauthenticated-public-read-api-for-published-roadmaps.md)                | API + Docs                                 | `STY-118`, `STY-140`, `STY-148` |       |
-| STY-158 | [Optional build-time API data source for the public site alongside Google Sheets](STY-158-optional-api-data-source-for-the-public-site.md) | Infrastructure + Features/UI + CI/CD + E2E | `STY-157`                       |       |
+| ID      | Story                                                                                                                                      | Area                                              | Depends on                      | State |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- | ------------------------------- | ----- |
+| STY-157 | [Unauthenticated public read API for published roadmaps](STY-157-unauthenticated-public-read-api-for-published-roadmaps.md)                | API + Docs                                        | `STY-118`, `STY-140`, `STY-148` |       |
+| STY-158 | [Optional build-time API data source for the public site alongside Google Sheets](STY-158-optional-api-data-source-for-the-public-site.md) | Infrastructure + Features/UI + CI/CD + E2E + Docs | `STY-157`                       |       |
 
 Remaining epic scope (Sheets quarantine import, Microsoft Entra ID & identity linking,
 Google sign-in retirement, penetration test, production cut-over and Sheets removal) is
@@ -124,13 +126,13 @@ split into stories when grilled.
 
 ## Sequencing
 
-`STY-157` (public read API) comes first, building on delivered `STY-118`, `STY-140` and
-`STY-148`, followed by `STY-158` (optional build-time API source in `apps/public-site`
-alongside Google Sheets). Later migration, Entra and production cut-over stories follow
-[EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
+Follows [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
 [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) and
-[EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md). The Entra spike can
-run earlier once the NHS Wales Entra app registration lead time starts (EPC-023).
+[EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md). Within this epic,
+`STY-157` (public read API) comes before `STY-158` (optional build-time API source in
+`apps/public-site` alongside Google Sheets), ahead of Sheets import, Entra and full
+switch-over. The Entra spike can run earlier once the NHS Wales Entra app registration lead
+time starts (EPC-023).
 
 ## Out of scope
 

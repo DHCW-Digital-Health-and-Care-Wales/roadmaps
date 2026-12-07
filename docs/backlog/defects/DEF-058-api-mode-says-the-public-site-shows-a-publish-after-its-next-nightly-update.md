@@ -15,11 +15,13 @@
 In API mode, publishing a roadmap's changes, publishing or unpublishing the roadmap,
 changing a family its published roadmaps show, and making a roadmap match its family and
 category each say the public site shows it "after its next nightly update". That is the Google Sheets
-public site's sync. API mode's publishes land in the API's publications, which the public
-site does not read until EPC-028, so when the public site shows them is not yet decided.
-Two delivered stories (STY-134, STY-142) left this wording to DEF-046, whose scope, as the
-owner grilled it, is Google and the spreadsheet only. Nobody sees it yet: no API-mode
-editor is hosted.
+public site's sync. API mode's publishes land in the API's publications: the owner chose
+build-time sync for the public site's optional API mode
+([STY-158](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-158-optional-api-data-source-for-the-public-site.md)
+D1), leaving exact rebuild cadence and publish/unpublish timing open for `STY-158`
+grilling (Q5). Two delivered stories (STY-134, STY-142) left this wording to DEF-046, whose
+scope, as the owner grilled it, is Google and the spreadsheet only. Nobody sees it yet: no
+API-mode editor is hosted.
 
 ## Reproduce
 
@@ -49,8 +51,9 @@ _Needs the owner's answer to the open question before scenarios are written._
 
 ## Open questions
 
-- **Q1**: In API mode, when does the public site show a publish, and should the editor
-  say so (a time, "soon", or nothing) until EPC-028 decides how the public site reads
-  publications?
+- **Q1**: In API mode, when does the public site show a publish (given
+  [STY-158](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-158-optional-api-data-source-for-the-public-site.md)
+  D1 chose build-time sync, with rebuild cadence still open in `STY-158` Q5), and should
+  the editor say so (a time, "soon", or nothing)?
 
 ## Decisions

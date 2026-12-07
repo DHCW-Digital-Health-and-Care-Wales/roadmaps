@@ -80,6 +80,27 @@ function relativeLinks(markdown: string): Link[] {
     })
 }
 
+/** Drops inline `<...>` tags from a heading slice by scanning brackets linearly. */
+function stripHtmlTags(text: string): string {
+  let out = ""
+  let cursor = 0
+  while (cursor < text.length) {
+    const open = text.indexOf("<", cursor)
+    if (open === -1) {
+      out += text.slice(cursor)
+      break
+    }
+    const close = text.indexOf(">", open + 1)
+    if (close === -1) {
+      out += text.slice(cursor)
+      break
+    }
+    out += text.slice(cursor, open)
+    cursor = close + 1
+  }
+  return out
+}
+
 /**
  * A heading's text as GitHub slugs it: a code span's content kept as written, a link's
  * text in place of the link, and images, emphasis, HTML tags and entities dropped. A
@@ -96,14 +117,14 @@ function headingText(heading: string): string {
         return /^ .*[^ ].* $/.test(code) ? code.slice(1, -1) : code
       }
       if (index % 3 === 2) return ""
-      let text = part
-        .replace(/\\_/g, ESCAPED_UNDERSCORE)
-        .replace(/\\([!-/:-@[-`{-~])/g, "$1")
-        .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-        .replace(/<((?:https?|mailto):[^>\s]*)>/g, "$1")
-        .replace(/<[^>]*>/g, "")
-        .replace(/&(?:[a-z][a-z\d]*|#\d+|#x[\da-f]+);/gi, "")
+      let text = stripHtmlTags(
+        part
+          .replace(/\\_/g, ESCAPED_UNDERSCORE)
+          .replace(/\\([!-/:-@[-`{-~])/g, "$1")
+          .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+          .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+          .replace(/<((?:https?|mailto):[^>\s]*)>/g, "$1"),
+      ).replace(/&(?:[a-z][a-z\d]*|#\d+|#x[\da-f]+);/gi, "")
       for (let previous = ""; previous !== text;) {
         previous = text
         text = text.replace(

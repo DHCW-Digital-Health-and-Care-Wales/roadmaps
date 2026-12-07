@@ -93,7 +93,7 @@ Domain `Roadmap` type (`canEdit: boolean`, `canPublish: boolean`), Sheets/API/in
 ## Out of scope
 
 - Wiring `setRoadmapPublished` (`POST /publish`, `POST /unpublish`) in the editor ([STY-142](STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md)).
-- Wiring `publishRoadmapChanges` and editing/conflict review ([STY-149](STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md), [STY-150](../../EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)).
+- Wiring `publishRoadmapChanges` and editing/conflict review ([STY-149](STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md), [STY-150](STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)).
 - Mid-session role-drop handling for open edit forms (covered naturally once editing writes go live in `STY-149`).
 
 ## Delivery

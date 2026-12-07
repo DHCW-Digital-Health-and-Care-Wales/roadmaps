@@ -4,7 +4,7 @@
 - **Severity**: Low — a wrong description in link previews of an editor not yet hosted
 - **Area**: Features/UI
 - **Epic**: standalone
-- **Depends on**: [STY-150](../EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md) (preferred order — single copy pass once parity editing lands, D1)
+- **Depends on**: [STY-150](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md) (Done; preferred order — single copy pass once parity editing lands, D1)
 - **Binding ADRs**: none
 - **Suggested model**: Haiku — one string in one file, once the wording is chosen
 - **Delivered**: _(add on delivery)_

@@ -1,10 +1,14 @@
-import { expect, type Page } from "@playwright/test"
+import { expect, type BrowserContext, type Page } from "@playwright/test"
 
 import {
   OIDC_PORT,
   resolveServicePort,
 } from "../../../../../../scripts/worktree/dev-ports.ts"
-import { hermeticTest } from "../../fixtures/hermetic"
+import {
+  guardPageErrors,
+  guardRequests,
+  hermeticTest,
+} from "../../fixtures/hermetic"
 
 export { expect }
 
@@ -51,39 +55,84 @@ declare global {
 }
 
 /**
- * The full-stack suite's `test`: the app, the real API on its origin and the local mock
- * provider are its whole world (`hermeticTest`). Its tests run in parallel over one
- * database, seeded once per run: a test reads the seed and what it writes itself, never
- * another test's writes.
- *
- * Any Content Security Policy violation, enforced or report-only (Trusted Types, until
- * CHO-069 enforces it), in any document of the context fails the test at teardown
- * (CHO-070 D2). A listener installed before each document's own scripts reports each
- * violation to the test process as it fires, so a navigation, to another origin
- * included, loses none. Remove a sink a violation names; never loosen this guard.
+ * Reports each Content Security Policy violation, enforced or report-only (Trusted
+ * Types, until CHO-069 enforces it), in any document of `context`, and returns the check
+ * that fails the test for any, at its teardown (CHO-070 D2). A listener installed before
+ * each document's own scripts reports each violation to the test process as it fires,
+ * so a navigation, to another origin included, loses none. Remove a sink a violation
+ * names; never loosen this guard.
  */
-export const test = hermeticTest([PROVIDER_ORIGIN]).extend({
-  context: async ({ context }, use) => {
-    const violations: string[] = []
-    await context.exposeBinding(
-      "__reportPolicyViolation",
-      (_source, violation: string) => {
-        violations.push(violation)
-      },
-    )
-    await context.addInitScript(() => {
-      document.addEventListener("securitypolicyviolation", (event) => {
-        void window.__reportPolicyViolation?.(
-          `${event.disposition} ${event.effectiveDirective} (${event.blockedURI || "inline"}) on ${event.documentURI}`,
-        )
-      })
+async function guardPolicy(context: BrowserContext): Promise<() => void> {
+  const violations: string[] = []
+  await context.exposeBinding(
+    "__reportPolicyViolation",
+    (_source, violation: string) => {
+      violations.push(violation)
+    },
+  )
+  await context.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (event) => {
+      void window.__reportPolicyViolation?.(
+        `${event.disposition} ${event.effectiveDirective} (${event.blockedURI || "inline"}) on ${event.documentURI}`,
+      )
     })
-
-    await use(context)
-
+  })
+  return () => {
     expect
       .soft(violations, "Content Security Policy and Trusted Types violations")
       .toEqual([])
+  }
+}
+
+/**
+ * The full-stack suite's `test`: the app, the real API on its origin and the local mock
+ * provider are its whole world (`hermeticTest`). Its tests run in parallel over one
+ * database, seeded once per run: a test reads the seed and what it writes itself, never
+ * another test's writes. Any policy violation in any document of the context fails the
+ * test at teardown (`guardPolicy`).
+ *
+ * `otherPage` is a page in a browser context of its own, with its own session, so a
+ * second person signs in beside `page`'s, as a co-lead does in another browser. It is
+ * held to every guard `page` is.
+ */
+export const test = hermeticTest([PROVIDER_ORIGIN]).extend<{
+  otherPage: Page
+}>({
+  context: async ({ context }, use) => {
+    const check = await guardPolicy(context)
+    await use(context)
+    check()
+  },
+  otherPage: async (
+    {
+      browser,
+      baseURL,
+      locale,
+      timezoneId,
+      colorScheme,
+      serviceWorkers,
+      viewport,
+    },
+    use,
+  ) => {
+    // The options `page`'s context takes from the config, which a new one doesn't.
+    const context = await browser.newContext({
+      ...(baseURL === undefined ? {} : { baseURL }),
+      ...(locale === undefined ? {} : { locale }),
+      ...(timezoneId === undefined ? {} : { timezoneId }),
+      colorScheme,
+      serviceWorkers,
+      viewport,
+    })
+    const checks = [
+      await guardRequests(context, baseURL, [PROVIDER_ORIGIN]),
+      await guardPolicy(context),
+    ]
+    const page = await context.newPage()
+    checks.push(guardPageErrors(page))
+    await use(page)
+    await context.close()
+    for (const check of checks) check()
   },
 })
 

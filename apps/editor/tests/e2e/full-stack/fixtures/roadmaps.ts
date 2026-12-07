@@ -6,10 +6,14 @@ import { type SeededPerson, expect, signInAs } from "./test"
 // parallel specs and CI's retries never meet it, and DHCW's seeded list stays as the read
 // specs read it. It imports nothing that loads the Sheets fakes.
 
-/** A roadmap added by `addRoadmapAs`: its title, and the suffix new to this attempt. */
+/**
+ * A roadmap added by `addRoadmapAs`: its title, the suffix new to this attempt, and its
+ * address in Cwm Aur.
+ */
 export interface AddedRoadmap {
   title: string
   suffix: string
+  slug: string
 }
 
 /**
@@ -37,7 +41,25 @@ export async function addRoadmapAs(
   await expect(
     main.getByRole("heading", { level: 1, name: title }),
   ).toBeVisible()
-  return { title, suffix }
+  return { title, suffix, slug }
+}
+
+/**
+ * Signs `person` in, at Cwm Aur's list, then opens the roadmap `added` on its page, as a
+ * co-lead finds a roadmap another has added.
+ */
+export async function openRoadmapAs(
+  page: Page,
+  person: SeededPerson,
+  { title, slug }: AddedRoadmap,
+): Promise<void> {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto("./#/cwm-aur/")
+  await signInAs(page, person)
+  await page.goto(`./#/cwm-aur/roadmaps/${slug}`)
+  await expect(
+    page.getByRole("main").getByRole("heading", { level: 1, name: title }),
+  ).toBeVisible()
 }
 
 /** Reloads the roadmap's page, read again from the API, and waits for it. */

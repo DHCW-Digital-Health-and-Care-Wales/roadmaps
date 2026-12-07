@@ -7,6 +7,8 @@ import type {
   RoadmapItemResponse,
 } from "@roadmaps/api-types"
 
+import type { PublishedStateOutcome } from "@/domain/roadmap/published-state"
+import type { Roadmap } from "@/domain/roadmap/roadmap"
 import {
   type ItemChanges,
   type ItemRemoval,
@@ -17,6 +19,8 @@ import {
   type PublishOutcome,
   type RoadmapChanges,
 } from "@/domain/roadmap/roadmap-changes"
+import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
+import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { AppError } from "@/lib/errors"
 import { server } from "@/test/msw-server"
 
@@ -26,8 +30,10 @@ import { createTestRoadmapItemResponse } from "./testing/roadmap-item-response"
 import { createTestRoadmapResponse } from "./testing/roadmap-response"
 import { toRoadmapItem } from "./to-roadmap-item"
 
-// STY-149 S2: publishing a roadmap's pending changes on the API, as `POST /tags` for each
-// tag typed new, the caller's scratch (`PUT …/scratch`) and its save (`POST …/save`).
+// STY-149 S2 and STY-150 S1: a roadmap's pending changes saved on the API, as `POST /tags`
+// for each tag typed new, the caller's scratch (`PUT …/scratch`) and its save: published
+// as the roadmap is (`POST …/save`), or with it ("Save and publish",
+// `POST …/save-and-publish`). Each case of the pipeline they share runs for both.
 
 const PERSON_ID = "6f1c3a52-8a8e-4c1e-9d55-0b6a3c1e2f40"
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -262,7 +268,8 @@ const saved: Answer = () => HttpResponse.json(response)
 
 /**
  * Serves the tenant's roadmaps and the roadmap's items at revision 7, and answers each
- * tag, scratch and save write as given, recording every write in the order sent.
+ * tag, scratch and save write as given, either save alike, recording every write in the
+ * order sent.
  */
 function serve({
   tags = matchOrAdd,
@@ -299,8 +306,9 @@ function serve({
     http.post("/api/v1/tenants/dhcw/tags", record(tags)),
     http.put(`${ROADMAP_PATH}/scratch`, record(scratch)),
     http.post(`${ROADMAP_PATH}/save`, record(save)),
+    http.post(`${ROADMAP_PATH}/save-and-publish`, record(save)),
   )
-  const sentTo = (path: "tags" | "scratch" | "save") =>
+  const sentTo = (path: "tags" | "scratch" | SaveRoute) =>
     writes.filter((each) => each.path.endsWith(`/${path}`))
   return { writes, reads, sentTo }
 }
@@ -314,13 +322,69 @@ function repositoryFor() {
   return new ApiRoadmapRepository({ http: client, tenantSlug: "dhcw" })
 }
 
-/** Publishes `changes` to the roadmap, its items read first as its page reads them. */
-async function publish(
+type SaveRoute = "save" | "save-and-publish"
+
+/** A write that saves a roadmap's changes, as a test sends it. */
+interface SaveWrite {
+  name: string
+  /** The route that saves the scratch. */
+  route: SaveRoute
+  /** What its save sends beside the scratch's version. */
+  body: Record<string, unknown>
+  /** Sends `changes` to the roadmap with the slug `roadmapId`. */
+  send: (
+    repository: ApiRoadmapRepository,
+    roadmapId: string,
+    changes: RoadmapChanges,
+    options?: RepositoryReadOptions,
+  ) => Promise<PublishOutcome | PublishedStateOutcome>
+  /** What it comes to once its save answers. */
+  done: PublishOutcome | PublishedStateOutcome
+}
+
+/** The roadmap with the slug `roadmapId`, as its page loaded it, not published. */
+function loadedAs(roadmapId: string): Roadmap {
+  return {
+    ...createTestRoadmap(roadmapId, "NHS Wales App"),
+    itemsLocation: ROADMAP_ID,
+    published: false,
+  }
+}
+
+/** "Publish changes": the changes alone, republishing a roadmap that is published. */
+const PUBLISH_CHANGES: SaveWrite = {
+  name: "publishRoadmapChanges",
+  route: "save",
+  body: { republishIfPublished: true },
+  send: (repository, roadmapId, changes, options) =>
+    repository.publishRoadmapChanges(roadmapId, changes, options),
+  done: { status: "published", public: true },
+}
+
+/** "Save and publish": the changes and the roadmap published, together. */
+const SAVE_AND_PUBLISH: SaveWrite = {
+  name: "setRoadmapPublished with changes",
+  route: "save-and-publish",
+  body: {},
+  send: (repository, roadmapId, changes, options) =>
+    repository.setRoadmapPublished(
+      loadedAs(roadmapId),
+      { published: true, changes },
+      options,
+    ),
+  done: { status: "set" },
+}
+
+const SAVES = [PUBLISH_CHANGES, SAVE_AND_PUBLISH]
+
+/** Sends `changes` to the roadmap by `save`, its items read first as its page reads them. */
+async function send(
+  save: SaveWrite,
   changes: RoadmapChanges = CHANGES,
-): Promise<PublishOutcome> {
+): Promise<PublishOutcome | PublishedStateOutcome> {
   const repository = repositoryFor()
   await repository.listRoadmapItems("nhs-wales-app")
-  return repository.publishRoadmapChanges("nhs-wales-app", changes)
+  return save.send(repository, "nhs-wales-app", changes)
 }
 
 async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
@@ -332,225 +396,240 @@ async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
 
 const keyOf = ({ headers }: Sent) => headers.get("Idempotency-Key")
 
-describe("ApiRoadmapRepository.publishRoadmapChanges (STY-149 S2)", () => {
-  it("adds each tag typed new, writes the scratch at the revision its items were read at, then saves it, republishing a roadmap that is published", async () => {
-    const { writes, reads, sentTo } = serve()
+describe.each(SAVES)(
+  "ApiRoadmapRepository.$name (STY-149 S2, STY-150 S1)",
+  (save) => {
+    it("adds each tag typed new, writes the scratch at the revision its items were read at, then saves it by its route", async () => {
+      const { writes, reads, sentTo } = serve()
 
-    await expect(publish()).resolves.toEqual({
-      status: "published",
-      public: true,
-    })
+      await expect(send(save)).resolves.toEqual(save.done)
 
-    expect(writes.map(({ method, path }) => `${method} ${path}`)).toEqual([
-      "POST /api/v1/tenants/dhcw/tags",
-      "POST /api/v1/tenants/dhcw/tags",
-      `PUT ${ROADMAP_PATH}/scratch`,
-      `POST ${ROADMAP_PATH}/save`,
-    ])
-    // Read once, by the page; nothing read again to publish.
-    expect(reads).toEqual(["roadmaps", "items"])
-    const [carers, wheelchairUsers] = sentTo("tags")
-    expect(carers?.body).toEqual({
-      id: expect.stringMatching(UUID7) as unknown,
-      name: { en: "Carers", cy: null },
-    })
-    const added = (wheelchairUsers?.body as { id: string }).id
-    expect(wheelchairUsers?.body).toEqual({
-      id: expect.stringMatching(UUID7) as unknown,
-      name: { en: "Wheelchair users", cy: null },
-    })
-    expect(keyOf(carers ?? expect.fail())).toMatch(UUID)
-    expect(keyOf(wheelchairUsers ?? expect.fail())).not.toBe(
-      keyOf(carers ?? expect.fail()),
-    )
-    const [scratch] = sentTo("scratch")
-    expect(scratch?.body).toEqual(scratchOf(added))
-    expect(scratch?.headers.get("Idempotency-Key")).toBeNull()
-    const [save] = sentTo("save")
-    expect(save?.body).toEqual({
-      scratchVersion: expect.stringMatching(UUID) as unknown,
-      republishIfPublished: true,
-    })
-    expect(keyOf(save ?? expect.fail())).toMatch(UUID)
-    for (const write of writes) {
-      expect(write.headers.get("X-Roadmaps-Person-Id")).toBe(PERSON_ID)
-    }
-  })
-
-  it("sends no tag an item already holds, a retired one included, to be added", async () => {
-    const { sentTo } = serve()
-
-    await publish({ ...NO_CHANGES, items: [BOOKING_EDIT] })
-
-    expect(sentTo("tags").map(({ body }) => body)).toEqual([
-      {
+      expect(writes.map(({ method, path }) => `${method} ${path}`)).toEqual([
+        "POST /api/v1/tenants/dhcw/tags",
+        "POST /api/v1/tenants/dhcw/tags",
+        `PUT ${ROADMAP_PATH}/scratch`,
+        `POST ${ROADMAP_PATH}/${save.route}`,
+      ])
+      // Read once, by the page; nothing read again to publish.
+      expect(reads).toEqual(["roadmaps", "items"])
+      const [carers, wheelchairUsers] = sentTo("tags")
+      expect(carers?.body).toEqual({
         id: expect.stringMatching(UUID7) as unknown,
         name: { en: "Carers", cy: null },
-      },
-      {
+      })
+      const added = (wheelchairUsers?.body as { id: string }).id
+      expect(wheelchairUsers?.body).toEqual({
         id: expect.stringMatching(UUID7) as unknown,
         name: { en: "Wheelchair users", cy: null },
-      },
-    ])
-  })
-
-  it("names the save's scratch by the version its write answered", async () => {
-    const version = "0190f1c2-0000-7000-8000-00000000beef"
-    const { sentTo } = serve({
-      scratch: () =>
-        HttpResponse.json({ version, updatedAt: "2026-12-07T10:00:00Z" }),
-    })
-
-    await publish()
-
-    expect(sentTo("save")[0]?.body).toMatchObject({ scratchVersion: version })
-  })
-
-  it("says the roadmap isn't public when the save didn't republish it, a co-lead having unpublished it (STY-148 D1)", async () => {
-    serve({
-      save: () => HttpResponse.json({ ...response, published: false }),
-    })
-
-    await expect(publish()).resolves.toEqual({
-      status: "published",
-      public: false,
-    })
-  })
-
-  it("reads the roadmap's items for their revision when none were read before", async () => {
-    const { reads, sentTo } = serve()
-
-    await repositoryFor().publishRoadmapChanges("nhs-wales-app", CHANGES)
-
-    expect(reads).toEqual(["roadmaps", "items"])
-    expect(sentTo("scratch")[0]?.body).toMatchObject({ baseRevision: 7 })
-  })
-
-  it("sends nothing for a change whose value is its base, and no edit beneath a removal", async () => {
-    const { sentTo } = serve()
-
-    await publish({
-      ...NO_CHANGES,
-      roadmap: { title: { base: "NHS Wales App", value: "NHS Wales App " } },
-      items: [
-        { ...PROXY_EDIT, fields: { phase: { base: "", value: "  " } } },
-        WEARABLES_EDIT,
-      ],
-      removals: [WEARABLES_REMOVAL],
-    })
-
-    const [scratch] = sentTo("scratch")
-    expect(scratch?.body).toMatchObject({ items: [] })
-    expect((scratch?.body as PutRoadmapScratchRequest).roadmap).toEqual({})
-  })
-
-  it("is roadmap-not-found when the tenant no longer lists the roadmap, writing nothing", async () => {
-    const { writes } = serve()
-
-    await expect(
-      repositoryFor().publishRoadmapChanges("retired-roadmap", CHANGES),
-    ).resolves.toEqual({ status: "roadmap-not-found" })
-    expect(writes).toEqual([])
-  })
-
-  it.each([
-    ["its scratch", { scratch: () => refusal(404, "request.not_found") }],
-    ["its save", { save: () => refusal(404, "request.not_found") }],
-  ])(
-    "is roadmap-not-found when the API finds no roadmap to write %s to, unknown or retired",
-    async (_name, answers) => {
-      serve(answers)
-
-      await expect(publish()).resolves.toEqual({
-        status: "roadmap-not-found",
       })
-    },
-  )
-
-  it("rejects a save refused for the caller's right as forbidden, which keeps the changes (D4)", async () => {
-    serve({ save: () => refusal(403, "authz.forbidden") })
-
-    const error = await rejectionOf(publish())
-
-    expect(error).toBeInstanceOf(AppError)
-    expect(error).toMatchObject({ kind: "forbidden", retryable: false })
-  })
-
-  it("rejects with the abort reason once cancelled before it starts, sending nothing", async () => {
-    const { writes, reads } = serve()
-    const reason = new DOMException("Cancelled", "AbortError")
-
-    await expect(
-      repositoryFor().publishRoadmapChanges("nhs-wales-app", CHANGES, {
-        signal: AbortSignal.abort(reason),
-      }),
-    ).rejects.toBe(reason)
-    expect(reads).toEqual([])
-    expect(writes).toEqual([])
-  })
-
-  it("waits for the save's answer once a write is sent, however it is cancelled", async () => {
-    const controller = new AbortController()
-    serve({
-      tags: (sent, call) => {
-        // Cancelled while the first write is on its way.
-        controller.abort()
-        return matchOrAdd(sent, call)
-      },
-    })
-    const repository = repositoryFor()
-    await repository.listRoadmapItems("nhs-wales-app")
-
-    await expect(
-      repository.publishRoadmapChanges("nhs-wales-app", CHANGES, {
-        signal: controller.signal,
-      }),
-    ).resolves.toEqual({ status: "published", public: true })
-  })
-})
-
-describe("ApiRoadmapRepository.publishRoadmapChanges, a tag typed new (STY-149 S2)", () => {
-  it("is not-listed, naming each tag typed that a retired tag holds, and writes no scratch", async () => {
-    const { sentTo } = serve({
-      tags: (sent, call) =>
-        (sent.body as { name: { en: string } }).name.en === "Wheelchair users"
-          ? refusal(409, "tag.retired")
-          : matchOrAdd(sent, call),
+      expect(keyOf(carers ?? expect.fail())).toMatch(UUID)
+      expect(keyOf(wheelchairUsers ?? expect.fail())).not.toBe(
+        keyOf(carers ?? expect.fail()),
+      )
+      const [scratch] = sentTo("scratch")
+      expect(scratch?.body).toEqual(scratchOf(added))
+      expect(scratch?.headers.get("Idempotency-Key")).toBeNull()
+      const [saveSent] = sentTo(save.route)
+      expect(saveSent?.body).toEqual({
+        scratchVersion: expect.stringMatching(UUID) as unknown,
+        ...save.body,
+      })
+      expect(keyOf(saveSent ?? expect.fail())).toMatch(UUID)
+      for (const write of writes) {
+        expect(write.headers.get("X-Roadmaps-Person-Id")).toBe(PERSON_ID)
+      }
     })
 
-    await expect(publish()).resolves.toEqual({
-      status: "not-listed",
-      unlisted: {
-        fields: [],
-        tags: [{ en: "Wheelchair users", cy: "" }],
-        organisationIds: [],
+    it("sends no tag an item already holds, a retired one included, to be added", async () => {
+      const { sentTo } = serve()
+
+      await send(save, { ...NO_CHANGES, items: [BOOKING_EDIT] })
+
+      expect(sentTo("tags").map(({ body }) => body)).toEqual([
+        {
+          id: expect.stringMatching(UUID7) as unknown,
+          name: { en: "Carers", cy: null },
+        },
+        {
+          id: expect.stringMatching(UUID7) as unknown,
+          name: { en: "Wheelchair users", cy: null },
+        },
+      ])
+    })
+
+    it("sends Last updated marked today alone, adding no tag", async () => {
+      const { sentTo } = serve()
+
+      await expect(
+        send(save, markedUpdated(NO_CHANGES, "2026-12-07")),
+      ).resolves.toEqual(save.done)
+
+      expect(sentTo("tags")).toEqual([])
+      expect(sentTo("scratch")[0]?.body).toEqual({
+        baseRevision: 7,
+        roadmap: {
+          lastUpdated: { base: null, value: "2026-12-07", overwrite: true },
+        },
+        items: [],
+        newItems: [],
+        orders: [],
+        removals: [],
+      })
+      expect(sentTo(save.route)).toHaveLength(1)
+    })
+
+    it("names the save's scratch by the version its write answered", async () => {
+      const version = "0190f1c2-0000-7000-8000-00000000beef"
+      const { sentTo } = serve({
+        scratch: () =>
+          HttpResponse.json({ version, updatedAt: "2026-12-07T10:00:00Z" }),
+      })
+
+      await send(save)
+
+      expect(sentTo(save.route)[0]?.body).toMatchObject({
+        scratchVersion: version,
+      })
+    })
+
+    it("reads the roadmap's items for their revision when none were read before", async () => {
+      const { reads, sentTo } = serve()
+
+      await save.send(repositoryFor(), "nhs-wales-app", CHANGES)
+
+      expect(reads).toEqual(["roadmaps", "items"])
+      expect(sentTo("scratch")[0]?.body).toMatchObject({ baseRevision: 7 })
+    })
+
+    it("sends nothing for a change whose value is its base, and no edit beneath a removal", async () => {
+      const { sentTo } = serve()
+
+      await send(save, {
+        ...NO_CHANGES,
+        roadmap: { title: { base: "NHS Wales App", value: "NHS Wales App " } },
+        items: [
+          { ...PROXY_EDIT, fields: { phase: { base: "", value: "  " } } },
+          WEARABLES_EDIT,
+        ],
+        removals: [WEARABLES_REMOVAL],
+      })
+
+      const [scratch] = sentTo("scratch")
+      expect(scratch?.body).toMatchObject({ items: [] })
+      expect((scratch?.body as PutRoadmapScratchRequest).roadmap).toEqual({})
+    })
+
+    it("is roadmap-not-found when the tenant no longer lists the roadmap, writing nothing", async () => {
+      const { writes } = serve()
+
+      await expect(
+        save.send(repositoryFor(), "retired-roadmap", CHANGES),
+      ).resolves.toEqual({ status: "roadmap-not-found" })
+      expect(writes).toEqual([])
+    })
+
+    it.each([
+      ["its scratch", { scratch: () => refusal(404, "request.not_found") }],
+      ["its save", { save: () => refusal(404, "request.not_found") }],
+    ])(
+      "is roadmap-not-found when the API finds no roadmap to write %s to, unknown or retired",
+      async (_name, answers) => {
+        serve(answers)
+
+        await expect(send(save)).resolves.toEqual({
+          status: "roadmap-not-found",
+        })
       },
-    } satisfies PublishOutcome)
-    expect(sentTo("tags")).toHaveLength(2)
-    expect(sentTo("scratch")).toEqual([])
-    expect(sentTo("save")).toEqual([])
-  })
+    )
 
-  it("rejects a tag whose answer is lost as a network failure, writing no scratch", async () => {
-    const { sentTo } = serve({ tags: () => HttpResponse.error() })
+    it("rejects a save refused for the caller's right as forbidden, which keeps the changes (D4)", async () => {
+      serve({ save: () => refusal(403, "authz.forbidden") })
 
-    const error = await rejectionOf(publish())
+      const error = await rejectionOf(send(save))
 
-    expect(error).toMatchObject({ kind: "network" })
-    expect(sentTo("tags")).toHaveLength(1)
-    expect(sentTo("scratch")).toEqual([])
-  })
+      expect(error).toBeInstanceOf(AppError)
+      expect(error).toMatchObject({ kind: "forbidden", retryable: false })
+    })
 
-  it("rejects a scratch whose answer is lost as a network failure, saving nothing", async () => {
-    const { sentTo } = serve({ scratch: () => HttpResponse.error() })
+    it("rejects with the abort reason once cancelled before it starts, sending nothing", async () => {
+      const { writes, reads } = serve()
+      const reason = new DOMException("Cancelled", "AbortError")
 
-    const error = await rejectionOf(publish())
+      await expect(
+        save.send(repositoryFor(), "nhs-wales-app", CHANGES, {
+          signal: AbortSignal.abort(reason),
+        }),
+      ).rejects.toBe(reason)
+      expect(reads).toEqual([])
+      expect(writes).toEqual([])
+    })
 
-    expect(error).toMatchObject({ kind: "network" })
-    expect(sentTo("scratch")).toHaveLength(1)
-    expect(sentTo("save")).toEqual([])
-  })
-})
+    it("waits for the save's answer once a write is sent, however it is cancelled", async () => {
+      const controller = new AbortController()
+      serve({
+        tags: (sent, call) => {
+          // Cancelled while the first write is on its way.
+          controller.abort()
+          return matchOrAdd(sent, call)
+        },
+      })
+      const repository = repositoryFor()
+      await repository.listRoadmapItems("nhs-wales-app")
+
+      await expect(
+        save.send(repository, "nhs-wales-app", CHANGES, {
+          signal: controller.signal,
+        }),
+      ).resolves.toEqual(save.done)
+    })
+  },
+)
+
+describe.each(SAVES)(
+  "ApiRoadmapRepository.$name, a tag typed new (STY-149 S2, STY-150 S1)",
+  (save) => {
+    it("is not-listed, naming each tag typed that a retired tag holds, and writes no scratch", async () => {
+      const { sentTo } = serve({
+        tags: (sent, call) =>
+          (sent.body as { name: { en: string } }).name.en === "Wheelchair users"
+            ? refusal(409, "tag.retired")
+            : matchOrAdd(sent, call),
+      })
+
+      await expect(send(save)).resolves.toEqual({
+        status: "not-listed",
+        unlisted: {
+          fields: [],
+          tags: [{ en: "Wheelchair users", cy: "" }],
+          organisationIds: [],
+        },
+      } satisfies PublishOutcome)
+      expect(sentTo("tags")).toHaveLength(2)
+      expect(sentTo("scratch")).toEqual([])
+      expect(sentTo(save.route)).toEqual([])
+    })
+
+    it("rejects a tag whose answer is lost as a network failure, writing no scratch", async () => {
+      const { sentTo } = serve({ tags: () => HttpResponse.error() })
+
+      const error = await rejectionOf(send(save))
+
+      expect(error).toMatchObject({ kind: "network" })
+      expect(sentTo("tags")).toHaveLength(1)
+      expect(sentTo("scratch")).toEqual([])
+    })
+
+    it("rejects a scratch whose answer is lost as a network failure, saving nothing", async () => {
+      const { sentTo } = serve({ scratch: () => HttpResponse.error() })
+
+      const error = await rejectionOf(send(save))
+
+      expect(error).toMatchObject({ kind: "network" })
+      expect(sentTo("scratch")).toHaveLength(1)
+      expect(sentTo(save.route)).toEqual([])
+    })
+  },
+)
 
 /** A conflict on every kind of thing `CHANGES` sends, as the draft holds each now. */
 const CONFLICT = {
@@ -603,336 +682,398 @@ const CONFLICT = {
   missingItemIds: [],
 }
 
-describe("ApiRoadmapRepository.publishRoadmapChanges, refused (STY-149 S2)", () => {
-  it("is refused with each conflict matched to the change sent, as a spreadsheet's publish orders them", async () => {
-    serve({ save: () => refusal(409, "roadmap.conflict", CONFLICT) })
+describe.each(SAVES)(
+  "ApiRoadmapRepository.$name, refused (STY-149 S2, STY-150 S1)",
+  (save) => {
+    it("is refused with each conflict matched to the change sent, as a spreadsheet's publish orders them", async () => {
+      serve({ save: () => refusal(409, "roadmap.conflict", CONFLICT) })
 
-    const outcome = await publish()
+      const outcome = await send(save)
 
-    expect(outcome).toEqual({
-      status: "refused",
-      conflicts: [
-        {
-          subject: "roadmap",
-          field: "title",
-          base: "NHS Wales App",
-          pending: "NHS App",
-          current: "Their title",
-        },
-        {
-          subject: "roadmap",
-          field: "familyId",
-          base: FAMILY_ID,
-          pending: NEW_FAMILY,
-          current: OTHER_FAMILY,
-        },
-        {
-          subject: "item",
-          item: BOOKING_EDIT,
-          field: "tags",
-          base: "Patients, Paper forms",
-          pending: "Paper forms, Carers, Wheelchair users",
-          current: "Carers, Patients",
-          currentTags: [
-            { id: CARERS, en: "Carers", cy: "Gofalwyr" },
-            { id: PATIENTS, en: "Patients", cy: "Cleifion" },
+      expect(outcome).toEqual({
+        status: "refused",
+        conflicts: [
+          {
+            subject: "roadmap",
+            field: "title",
+            base: "NHS Wales App",
+            pending: "NHS App",
+            current: "Their title",
+          },
+          {
+            subject: "roadmap",
+            field: "familyId",
+            base: FAMILY_ID,
+            pending: NEW_FAMILY,
+            current: OTHER_FAMILY,
+          },
+          {
+            subject: "item",
+            item: BOOKING_EDIT,
+            field: "tags",
+            base: "Patients, Paper forms",
+            pending: "Paper forms, Carers, Wheelchair users",
+            current: "Carers, Patients",
+            currentTags: [
+              { id: CARERS, en: "Carers", cy: "Gofalwyr" },
+              { id: PATIENTS, en: "Patients", cy: "Cleifion" },
+            ],
+          },
+          {
+            subject: "item",
+            item: BOOKING_EDIT,
+            field: "organisationIds",
+            base: ORG_1,
+            pending: [ORG_1, ORG_2].join(","),
+            current: [ORG_1, ORG_3].join(","),
+          },
+          {
+            subject: "item",
+            item: BOOKING_EDIT,
+            field: "details",
+            base: "Choose a time\n- Morning",
+            pending: "Choose a time\n- Morning\n-- Early",
+            current: "Choose a time\n- Evening",
+          },
+          {
+            subject: "item",
+            item: PROXY_EDIT,
+            field: "phase",
+            base: "",
+            pending: "Beta",
+            current: "",
+          },
+          {
+            subject: "removal",
+            removal: WEARABLES_REMOVAL,
+            current: { ...WEARABLES, phase: { en: "Beta", cy: "" } },
+            fields: [{ field: "phase", base: "Alpha", current: "Beta" }],
+          },
+          {
+            subject: "order",
+            placement: "next",
+            base: NEXT_ORDER.base,
+            pending: NEXT_ORDER.items,
+            current: [
+              {
+                item: { id: PROXY_RESPONSE.id },
+                title: { en: "Proxy access", cy: "" },
+              },
+              {
+                item: { id: BOOKING_RESPONSE.id },
+                title: { en: "Book GP appointments", cy: "" },
+              },
+            ],
+          },
+        ],
+        missingItems: [],
+      } satisfies PublishOutcome)
+    })
+
+    it("is refused with each item edited that is gone, as the very change sent", async () => {
+      serve({
+        save: () =>
+          refusal(409, "roadmap.conflict", {
+            ...CONFLICT,
+            roadmapConflicts: [],
+            itemConflicts: [],
+            orderConflicts: [],
+            removalConflicts: [],
+            missingItemIds: [PROXY_RESPONSE.id],
+          }),
+      })
+
+      await expect(send(save)).resolves.toEqual({
+        status: "refused",
+        conflicts: [],
+        missingItems: [PROXY_EDIT],
+      })
+    })
+
+    it("is not-listed, naming the family chosen, the tags by the names sent and the organisations", async () => {
+      serve({
+        save: () =>
+          refusal(409, "roadmap.choice_not_listed", {
+            fields: ["familyId"],
+            items: [
+              {
+                itemId: BOOKING_RESPONSE.id,
+                tagIds: [PAPER_FORMS],
+                organisationIds: [ORG_2],
+              },
+              { itemId: NEW_ITEM, tagIds: [CARERS], organisationIds: [] },
+            ],
+          }),
+      })
+
+      await expect(send(save)).resolves.toEqual({
+        status: "not-listed",
+        unlisted: {
+          fields: [{ field: "familyId", id: NEW_FAMILY }],
+          tags: [
+            { en: "Paper forms", cy: "Ffurflenni papur" },
+            { en: "Carers", cy: "" },
           ],
+          organisationIds: [ORG_2],
         },
-        {
-          subject: "item",
-          item: BOOKING_EDIT,
-          field: "organisationIds",
-          base: ORG_1,
-          pending: [ORG_1, ORG_2].join(","),
-          current: [ORG_1, ORG_3].join(","),
-        },
-        {
-          subject: "item",
-          item: BOOKING_EDIT,
-          field: "details",
-          base: "Choose a time\n- Morning",
-          pending: "Choose a time\n- Morning\n-- Early",
-          current: "Choose a time\n- Evening",
-        },
-        {
-          subject: "item",
-          item: PROXY_EDIT,
-          field: "phase",
-          base: "",
-          pending: "Beta",
-          current: "",
-        },
-        {
-          subject: "removal",
-          removal: WEARABLES_REMOVAL,
-          current: { ...WEARABLES, phase: { en: "Beta", cy: "" } },
-          fields: [{ field: "phase", base: "Alpha", current: "Beta" }],
-        },
-        {
-          subject: "order",
-          placement: "next",
-          base: NEXT_ORDER.base,
-          pending: NEXT_ORDER.items,
-          current: [
-            {
-              item: { id: PROXY_RESPONSE.id },
-              title: { en: "Proxy access", cy: "" },
-            },
-            {
-              item: { id: BOOKING_RESPONSE.id },
-              title: { en: "Book GP appointments", cy: "" },
-            },
-          ],
-        },
-      ],
-      missingItems: [],
-    } satisfies PublishOutcome)
-  })
+      } satisfies PublishOutcome)
+    })
 
-  it("is refused with each item edited that is gone, as the very change sent", async () => {
-    serve({
-      save: () =>
+    it.each([
+      [
+        "a conflict on a field not sent",
         refusal(409, "roadmap.conflict", {
           ...CONFLICT,
+          roadmapConflicts: [{ field: "vision", current: null }],
+        }),
+      ],
+      [
+        "a conflict on an item not sent",
+        refusal(409, "roadmap.conflict", {
+          ...CONFLICT,
+          missingItemIds: [id("ff")],
+        }),
+      ],
+      [
+        "tags that are not tags",
+        refusal(409, "roadmap.conflict", {
+          ...CONFLICT,
+          itemConflicts: [
+            { itemId: BOOKING_RESPONSE.id, field: "tagIds", current: "Carers" },
+          ],
+        }),
+      ],
+      ["conflict params of another shape", refusal(409, "roadmap.conflict")],
+      [
+        "a tag not sent no longer listed",
+        refusal(409, "roadmap.choice_not_listed", {
+          fields: [],
+          items: [
+            { itemId: NEW_ITEM, tagIds: [id("fe")], organisationIds: [] },
+          ],
+        }),
+      ],
+      [
+        "a choice not chosen no longer listed",
+        refusal(409, "roadmap.choice_not_listed", {
+          fields: ["categoryId"],
+          items: [],
+        }),
+      ],
+      [
+        "an item not sent given a choice no longer listed",
+        refusal(409, "roadmap.choice_not_listed", {
+          fields: [],
+          items: [{ itemId: id("fd"), tagIds: [], organisationIds: [ORG_2] }],
+        }),
+      ],
+      [
+        "an organisation not sent no longer listed",
+        refusal(409, "roadmap.choice_not_listed", {
+          fields: [],
+          items: [
+            {
+              itemId: BOOKING_RESPONSE.id,
+              tagIds: [],
+              organisationIds: [ORG_3],
+            },
+          ],
+        }),
+      ],
+      [
+        "nothing no longer listed",
+        refusal(409, "roadmap.choice_not_listed", { fields: [], items: [] }),
+      ],
+      [
+        "a conflict on nothing",
+        refusal(409, "roadmap.conflict", {
           roadmapConflicts: [],
           itemConflicts: [],
           orderConflicts: [],
           removalConflicts: [],
-          missingItemIds: [PROXY_RESPONSE.id],
+          missingItemIds: [],
         }),
-    })
-
-    await expect(publish()).resolves.toEqual({
-      status: "refused",
-      conflicts: [],
-      missingItems: [PROXY_EDIT],
-    })
-  })
-
-  it("is not-listed, naming the family chosen, the tags by the names sent and the organisations", async () => {
-    serve({
-      save: () =>
-        refusal(409, "roadmap.choice_not_listed", {
-          fields: ["familyId"],
-          items: [
+      ],
+      [
+        "a family that is not an ID",
+        refusal(409, "roadmap.conflict", {
+          ...CONFLICT,
+          roadmapConflicts: [{ field: "familyId", current: "Community Care" }],
+        }),
+      ],
+      [
+        "a title that is none",
+        refusal(409, "roadmap.conflict", {
+          ...CONFLICT,
+          roadmapConflicts: [{ field: "title", current: null }],
+        }),
+      ],
+      [
+        "a placement that is none of the six",
+        refusal(409, "roadmap.conflict", {
+          ...CONFLICT,
+          itemConflicts: [
             {
               itemId: BOOKING_RESPONSE.id,
-              tagIds: [PAPER_FORMS],
-              organisationIds: [ORG_2],
+              field: "placement",
+              current: "soon",
             },
-            { itemId: NEW_ITEM, tagIds: [CARERS], organisationIds: [] },
           ],
         }),
+      ],
+    ])("rejects %s as outside the contract", async (_name, answer) => {
+      serve({ save: () => answer.clone() })
+
+      const error = await rejectionOf(send(save))
+
+      expect(error).toMatchObject({ kind: "invalid-response" })
+    })
+  },
+)
+
+describe.each(SAVES)(
+  "ApiRoadmapRepository.$name, a scratch replaced as it is saved (STY-149 S2, D5, STY-150 S1)",
+  (save) => {
+    it("writes and saves the scratch once more, under a new key, when the save finds it replaced", async () => {
+      const { sentTo } = serve({
+        save: (sent, call) =>
+          call === 1
+            ? refusal(409, "scratch.version_conflict")
+            : saved(sent, call),
+      })
+
+      await expect(send(save)).resolves.toEqual(save.done)
+
+      expect(sentTo("scratch")).toHaveLength(2)
+      const [first, second] = sentTo(save.route)
+      expect(keyOf(second ?? expect.fail())).toMatch(UUID)
+      expect(keyOf(second ?? expect.fail())).not.toBe(
+        keyOf(first ?? expect.fail()),
+      )
     })
 
-    await expect(publish()).resolves.toEqual({
-      status: "not-listed",
-      unlisted: {
-        fields: [{ field: "familyId", id: NEW_FAMILY }],
-        tags: [
-          { en: "Paper forms", cy: "Ffurflenni papur" },
-          { en: "Carers", cy: "" },
-        ],
-        organisationIds: [ORG_2],
+    it("rejects, keeping the changes, when the scratch is replaced again", async () => {
+      const { sentTo } = serve({
+        save: () => refusal(409, "scratch.version_conflict"),
+      })
+
+      const error = await rejectionOf(send(save))
+
+      expect(error).toBeInstanceOf(AppError)
+      expect(error).toMatchObject({ kind: "unknown", retryable: false })
+      expect(sentTo("scratch")).toHaveLength(2)
+      expect(sentTo(save.route)).toHaveLength(2)
+    })
+  },
+)
+
+describe.each(SAVES)(
+  "ApiRoadmapRepository.$name, once the save's answer is lost (STY-149 S2, D5, STY-150 S2)",
+  (save) => {
+    /** Loses the first save's answer, then answers the next with `replay`. */
+    function loseFirstSave(replay: Answer) {
+      return serve({
+        save: (sent, call) =>
+          call === 1 ? HttpResponse.error() : replay(sent, call),
+      })
+    }
+
+    it("sends the save once more under the same key, and takes its answer", async () => {
+      const { sentTo } = loseFirstSave(saved)
+
+      await expect(send(save)).resolves.toEqual(save.done)
+
+      const [first, replay] = sentTo(save.route)
+      expect(keyOf(replay ?? expect.fail())).toBe(keyOf(first ?? expect.fail()))
+      expect(replay?.body).toEqual(first?.body)
+      expect(sentTo("scratch")).toHaveLength(1)
+    })
+
+    it.each([
+      ["lost too", () => HttpResponse.error()],
+      ["failing on the server", () => refusal(503, "service.unavailable")],
+    ])(
+      "is unconfirmed when the replay is %s, sending nothing more",
+      async (_name, replay) => {
+        const { sentTo } = loseFirstSave(replay)
+
+        await expect(send(save)).resolves.toEqual({ status: "unconfirmed" })
+        expect(sentTo("scratch")).toHaveLength(1)
+        expect(sentTo(save.route)).toHaveLength(2)
       },
-    } satisfies PublishOutcome)
-  })
-
-  it.each([
-    [
-      "a conflict on a field not sent",
-      refusal(409, "roadmap.conflict", {
-        ...CONFLICT,
-        roadmapConflicts: [{ field: "vision", current: null }],
-      }),
-    ],
-    [
-      "a conflict on an item not sent",
-      refusal(409, "roadmap.conflict", {
-        ...CONFLICT,
-        missingItemIds: [id("ff")],
-      }),
-    ],
-    [
-      "tags that are not tags",
-      refusal(409, "roadmap.conflict", {
-        ...CONFLICT,
-        itemConflicts: [
-          { itemId: BOOKING_RESPONSE.id, field: "tagIds", current: "Carers" },
-        ],
-      }),
-    ],
-    ["conflict params of another shape", refusal(409, "roadmap.conflict")],
-    [
-      "a tag not sent no longer listed",
-      refusal(409, "roadmap.choice_not_listed", {
-        fields: [],
-        items: [{ itemId: NEW_ITEM, tagIds: [id("fe")], organisationIds: [] }],
-      }),
-    ],
-    [
-      "a choice not chosen no longer listed",
-      refusal(409, "roadmap.choice_not_listed", {
-        fields: ["categoryId"],
-        items: [],
-      }),
-    ],
-    [
-      "an item not sent given a choice no longer listed",
-      refusal(409, "roadmap.choice_not_listed", {
-        fields: [],
-        items: [{ itemId: id("fd"), tagIds: [], organisationIds: [ORG_2] }],
-      }),
-    ],
-    [
-      "an organisation not sent no longer listed",
-      refusal(409, "roadmap.choice_not_listed", {
-        fields: [],
-        items: [
-          {
-            itemId: BOOKING_RESPONSE.id,
-            tagIds: [],
-            organisationIds: [ORG_3],
-          },
-        ],
-      }),
-    ],
-    [
-      "nothing no longer listed",
-      refusal(409, "roadmap.choice_not_listed", { fields: [], items: [] }),
-    ],
-    [
-      "a conflict on nothing",
-      refusal(409, "roadmap.conflict", {
-        roadmapConflicts: [],
-        itemConflicts: [],
-        orderConflicts: [],
-        removalConflicts: [],
-        missingItemIds: [],
-      }),
-    ],
-    [
-      "a family that is not an ID",
-      refusal(409, "roadmap.conflict", {
-        ...CONFLICT,
-        roadmapConflicts: [{ field: "familyId", current: "Community Care" }],
-      }),
-    ],
-    [
-      "a title that is none",
-      refusal(409, "roadmap.conflict", {
-        ...CONFLICT,
-        roadmapConflicts: [{ field: "title", current: null }],
-      }),
-    ],
-    [
-      "a placement that is none of the six",
-      refusal(409, "roadmap.conflict", {
-        ...CONFLICT,
-        itemConflicts: [
-          { itemId: BOOKING_RESPONSE.id, field: "placement", current: "soon" },
-        ],
-      }),
-    ],
-  ])("rejects %s as outside the contract", async (_name, answer) => {
-    serve({ save: () => answer.clone() })
-
-    const error = await rejectionOf(publish())
-
-    expect(error).toMatchObject({ kind: "invalid-response" })
-  })
-})
-
-describe("ApiRoadmapRepository.publishRoadmapChanges, a scratch replaced as it is saved (STY-149 S2, D5)", () => {
-  it("writes and saves the scratch once more, under a new key, when the save finds it replaced", async () => {
-    const { sentTo } = serve({
-      save: (sent, call) =>
-        call === 1
-          ? refusal(409, "scratch.version_conflict")
-          : saved(sent, call),
-    })
-
-    await expect(publish()).resolves.toEqual({
-      status: "published",
-      public: true,
-    })
-
-    expect(sentTo("scratch")).toHaveLength(2)
-    const [first, second] = sentTo("save")
-    expect(keyOf(second ?? expect.fail())).toMatch(UUID)
-    expect(keyOf(second ?? expect.fail())).not.toBe(
-      keyOf(first ?? expect.fail()),
     )
-  })
 
-  it("rejects, keeping the changes, when the scratch is replaced again", async () => {
-    const { sentTo } = serve({
-      save: () => refusal(409, "scratch.version_conflict"),
+    it("writes and saves the scratch afresh, under a new key, when the replay finds it gone, as after a save that converged", async () => {
+      const { sentTo } = serve({
+        save: (sent, call) => {
+          if (call === 1) return HttpResponse.error()
+          if (call === 2) return refusal(409, "scratch.version_conflict")
+          return saved(sent, call)
+        },
+      })
+
+      await expect(send(save)).resolves.toEqual(save.done)
+
+      expect(sentTo("scratch")).toHaveLength(2)
+      const [first, replay, fresh] = sentTo(save.route)
+      expect(keyOf(replay ?? expect.fail())).toBe(keyOf(first ?? expect.fail()))
+      expect(keyOf(fresh ?? expect.fail())).not.toBe(
+        keyOf(first ?? expect.fail()),
+      )
     })
 
-    const error = await rejectionOf(publish())
+    it.each([
+      [
+        "a co-lead's change",
+        () => refusal(409, "roadmap.conflict", { ...CONFLICT }),
+        "refused",
+      ],
+      [
+        "the roadmap gone",
+        () => refusal(404, "request.not_found"),
+        "roadmap-not-found",
+      ],
+    ])(
+      "reads the replay's refusal for %s as the save's",
+      async (_name, replay, status) => {
+        loseFirstSave(replay)
 
-    expect(error).toBeInstanceOf(AppError)
-    expect(error).toMatchObject({ kind: "unknown", retryable: false })
-    expect(sentTo("scratch")).toHaveLength(2)
-    expect(sentTo("save")).toHaveLength(2)
-  })
-})
-
-describe("ApiRoadmapRepository.publishRoadmapChanges, once the save's answer is lost (STY-149 S2, D5)", () => {
-  /** Loses the first save's answer, then answers the next with `replay`. */
-  function loseFirstSave(replay: Answer) {
-    return serve({
-      save: (sent, call) =>
-        call === 1 ? HttpResponse.error() : replay(sent, call),
-    })
-  }
-
-  it("sends the save once more under the same key, and takes its answer", async () => {
-    const { sentTo } = loseFirstSave(saved)
-
-    await expect(publish()).resolves.toEqual({
-      status: "published",
-      public: true,
-    })
-
-    const [first, replay] = sentTo("save")
-    expect(keyOf(replay ?? expect.fail())).toBe(keyOf(first ?? expect.fail()))
-    expect(replay?.body).toEqual(first?.body)
-    expect(sentTo("scratch")).toHaveLength(1)
-  })
-
-  it("is unconfirmed when the replay is lost too", async () => {
-    loseFirstSave(() => HttpResponse.error())
-
-    await expect(publish()).resolves.toEqual({ status: "unconfirmed" })
-  })
-
-  it("writes and saves the scratch afresh, under a new key, when the replay finds it gone, as after a save that converged", async () => {
-    const { sentTo } = serve({
-      save: (sent, call) => {
-        if (call === 1) return HttpResponse.error()
-        if (call === 2) return refusal(409, "scratch.version_conflict")
-        return saved(sent, call)
+        await expect(send(save)).resolves.toMatchObject({ status })
       },
-    })
-
-    await expect(publish()).resolves.toEqual({
-      status: "published",
-      public: true,
-    })
-
-    expect(sentTo("scratch")).toHaveLength(2)
-    const [first, replay, fresh] = sentTo("save")
-    expect(keyOf(replay ?? expect.fail())).toBe(keyOf(first ?? expect.fail()))
-    expect(keyOf(fresh ?? expect.fail())).not.toBe(
-      keyOf(first ?? expect.fail()),
     )
-  })
 
-  it("reads the replay's refusal as the save's", async () => {
-    loseFirstSave(() => refusal(409, "roadmap.conflict", { ...CONFLICT }))
+    it("rejects the replay's refusal of the caller's right as forbidden", async () => {
+      loseFirstSave(() => refusal(403, "authz.forbidden"))
 
-    await expect(publish()).resolves.toMatchObject({ status: "refused" })
+      const error = await rejectionOf(send(save))
+
+      expect(error).toMatchObject({ kind: "forbidden", retryable: false })
+    })
+
+    it("is unconfirmed when the replay's fresh save, after it found the scratch gone, is lost twice", async () => {
+      const { sentTo } = serve({
+        save: (_sent, call) =>
+          call === 2
+            ? refusal(409, "scratch.version_conflict")
+            : HttpResponse.error(),
+      })
+
+      await expect(send(save)).resolves.toEqual({ status: "unconfirmed" })
+      expect(sentTo("scratch")).toHaveLength(2)
+      expect(sentTo(save.route)).toHaveLength(4)
+    })
+  },
+)
+
+describe("ApiRoadmapRepository.publishRoadmapChanges, as the save answers (STY-149 S2)", () => {
+  it("says the roadmap isn't public when the save didn't republish it, a co-lead having unpublished it (STY-148 D1)", async () => {
+    serve({
+      save: () => HttpResponse.json({ ...response, published: false }),
+    })
+
+    await expect(send(PUBLISH_CHANGES)).resolves.toEqual({
+      status: "published",
+      public: false,
+    })
   })
 })

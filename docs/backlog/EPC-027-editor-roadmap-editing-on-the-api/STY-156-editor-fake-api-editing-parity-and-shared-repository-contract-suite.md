@@ -1,10 +1,10 @@
 # STY-156: Editor FakeApi editing parity and shared repository contract suite
 
-- **Status**: Proposed — split from `STY-150` with owner (2026-12-06, sizing refinement); ready to select once `STY-150` lands
+- **Status**: Proposed — split from `STY-150` with owner (2026-12-06, sizing refinement); ready to select (`STY-150` done)
 - **Type**: Feature
 - **Area**: Infrastructure + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-150](STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md) (hard)
+- **Depends on**: [STY-150](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-006, ADR-012, ADR-015 §Editing, §Publication, ADR-017 §Errors, §The contract with the editor
 - **Suggested model**: Opus — completes `FakeApi` editing/merge/conflict/idempotency parity and runs the shared `RoadmapRepository` contract suite against `ApiRoadmapRepository`
 - **Delivered**: _(add on delivery)_

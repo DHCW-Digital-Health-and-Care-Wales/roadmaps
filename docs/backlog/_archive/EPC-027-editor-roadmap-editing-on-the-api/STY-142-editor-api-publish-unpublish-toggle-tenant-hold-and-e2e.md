@@ -89,7 +89,7 @@ Infrastructure (`apps/editor/src/infrastructure/roadmaps-api/api-roadmap-reposit
 
 ## Out of scope
 
-- Wiring `setRoadmapPublished` with pending `changes` / `"Mark as updated today"` and moving both `setRoadmapPublished` paths to single-replay lost-answer settlement ([STY-150](../../EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)).
+- Wiring `setRoadmapPublished` with pending `changes` / `"Mark as updated today"` and moving both `setRoadmapPublished` paths to single-replay lost-answer settlement ([STY-150](STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)).
 - Removing Sheets-era `"after its next nightly update"` wording in publish confirmation and notices ([DEF-046](../../defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md)).
 - Public-site reading of `publications` ([EPC-028](../../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)).
 

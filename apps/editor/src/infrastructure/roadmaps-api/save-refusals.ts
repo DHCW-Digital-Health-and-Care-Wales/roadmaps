@@ -113,6 +113,12 @@ function outsideContract(code: string): AppError {
   })
 }
 
+/** What a save refused for a co-lead's change or a choice no longer listed comes to. */
+export type SaveRefusal = Extract<
+  PublishOutcome,
+  { status: "refused" | "not-listed" }
+>
+
 /**
  * What a refused save of `changes`, written as `write`, came to (STY-149 S2): fields,
  * orders or removals a co-lead changed, or items edited that are gone
@@ -125,7 +131,7 @@ export function refusedSave(
   error: unknown,
   changes: RoadmapChanges,
   write: ScratchWrite,
-): PublishOutcome | null {
+): SaveRefusal | null {
   if (!(error instanceof ApiError)) return null
   if (error.code === "roadmap.conflict") {
     const params = zRoadmapConflictParams.safeParse(error.params)
@@ -146,7 +152,7 @@ export function refusedSave(
 function conflictsOf(
   params: z.infer<typeof zRoadmapConflictParams>,
   changes: RoadmapChanges,
-): PublishOutcome {
+): SaveRefusal {
   const entryOf = (itemId: string): ItemChanges => {
     const entry = changes.items.find(({ item }) => item.id === itemId)
     if (!entry) throw outsideContract("roadmap.conflict")

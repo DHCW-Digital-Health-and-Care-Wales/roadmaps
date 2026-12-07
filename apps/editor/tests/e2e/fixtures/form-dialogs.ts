@@ -222,13 +222,3 @@ export async function addItem(
   await dialog.getByRole("button", { name: names.submit, exact: true }).click()
   await expect(dialog).toBeHidden()
 }
-
-/** Types `tag` into the item dialog's open Tags field, and adds it. */
-export async function typeTag(dialog: Locator, tag: string): Promise<void> {
-  const field = dialog
-    .getByRole("group", { name: "Tags" })
-    .getByRole("textbox", { name: "Add a tag" })
-  await field.fill(tag)
-  await field.press("Enter")
-  await expect(field).toHaveValue("")
-}

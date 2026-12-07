@@ -10,13 +10,13 @@ import {
   sendChanges,
   shownToday,
   titlesUnder,
-} from "../fixtures/roadmap-journey"
+} from "./fixtures/roadmap-journey"
 import { addRoadmapAs, openRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
 import { CARYS, IWAN, expect, test } from "./fixtures/test"
 
 // A roadmap's changes saved and published in one write through the real API ("Save and
-// publish", STY-150 S4), and a co-lead's conflicting changes reviewed, decided and
-// published again. Each test adds its own roadmap in Cwm Aur, its items under names new
+// publish", STY-150 S4), a co-lead's conflicting changes reviewed, decided and published
+// again, and a save whose answer is lost replayed under its key. Each test adds its own roadmap in Cwm Aur, its items under names new
 // to each attempt. What the page shows of each outcome is held by the page tests; here,
 // that each makes the round trip whole.
 
@@ -143,4 +143,30 @@ test("a co-lead's changes published first: the Product Lead's conflicting ones a
       discharges,
     ])
   }
+})
+
+test("a save whose answer is lost after the API kept it is sent once more under its key, and kept once after a reload", async ({
+  page,
+}) => {
+  const { title, suffix } = await addRoadmapAs(page, CARYS, "Bed Board")
+  const board = `Ward board ${suffix}`
+  await addItem(page, board, "Now")
+  // The first save reaches the API, which keeps it and its key, and its answer is then
+  // lost on the way back; any later one goes through untouched.
+  const keys: (string | null)[] = []
+  let kept: number | undefined
+  await page.route("**/api/v1/tenants/*/roadmaps/*/save", async (route) => {
+    keys.push(await route.request().headerValue("idempotency-key"))
+    if (keys.length > 1) return route.continue()
+    kept = (await route.fetch()).status()
+    return route.abort("connectionreset")
+  })
+
+  await sendChanges(page, "Save changes", "Changes saved")
+
+  expect(kept).toBe(200)
+  expect(keys).toHaveLength(2)
+  expect(keys[1]).toBe(keys[0])
+  await reloadRoadmap(page, title)
+  await expect(titlesUnder(page, "Now")).toHaveText([board])
 })

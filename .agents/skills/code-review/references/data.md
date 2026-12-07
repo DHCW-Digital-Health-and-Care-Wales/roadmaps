@@ -8,10 +8,11 @@ working order, and grade and report findings as it sets.
   spreadsheets, worksheets, ranges, `sheetId`, Google response types or
   statuses. The domain stays framework-free; `app/composition.ts` is the only
   importer of `@/infrastructure`. A change to `RoadmapRepository` or
-  `AuthClient` updates every implementation (Sheets adapter, in-memory double,
-  fake) and its shared contract test
-  (`describeRoadmapRepositoryContract`), and a new adapter behavior is
-  something a future HTTP API adapter could honour. No `fetch()` in components
+  `AuthClient` updates every implementation (Sheets adapter, API adapter,
+  in-memory double), the shared contract test
+  (`describeRoadmapRepositoryContract`, which the Sheets adapter and the
+  in-memory double run) and the API adapter's MSW tests, and a new adapter
+  behavior is one the API adapter honours too. No `fetch()` in components
   or hooks. A shortcut that lets a feature reach an adapter, or a Google
   detail leak into `Roadmap`, is a finding even where lint passes (a re-export
   or a barrel that sidesteps the rule).

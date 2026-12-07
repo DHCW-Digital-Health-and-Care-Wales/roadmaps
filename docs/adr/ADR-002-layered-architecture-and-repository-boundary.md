@@ -5,7 +5,7 @@
   `AuthClient` port in `domain/auth/`; STY-009: lint rules for `lib/`, `components/`, `i18n/`; ADR-009: the `Roadmap`
   shape and the roadmap list's source; ADR-011: `listRoadmapItems`, delivered in STY-020; ADR-012: a
   write call, for STY-023; STY-040: a call that adds a roadmap; STY-117: a repository per
-  scope; see below)
+  scope; CHO-079: what runs the contract test; see below)
 
 ## Context
 
@@ -111,6 +111,20 @@ its one repository for every scope and in API mode one tenant-bound
 `useRoadmapRepository()` reads the tab's scope, the one its query keys name, and is
 `null` where the scope has none, which disables reads. The port itself is unchanged, and
 features still never import `app/` or `infrastructure/`.
+
+### CHO-079 amendments
+
+`describeRoadmapRepositoryContract` is run by `GoogleSheetsRoadmapRepository` and the
+in-memory repository the page tests render with, not by `ApiRoadmapRepository` (the
+owner's choice in `CHO-079` D1). The API adapter is held at its HTTP boundary by
+stateless MSW tests (`api-roadmap-repository.test.ts`,
+`api-roadmap-repository-publish.test.ts`), each answer typed by the API's generated
+contract, and against the real API and PostgreSQL by the full-stack E2E suite
+(`apps/editor/tests/e2e/full-stack/`). Running the contract against the API would need
+a stateful TypeScript copy of the API's rules (validation, authorisation, idempotency,
+the three-way merge), which this repository owns and CI already runs for real; that
+copy (`STY-156`) cost more to keep in step than it caught. The port, the layering and
+the contract's place for every Sheets-era rule stand.
 
 ## Consequences
 

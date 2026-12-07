@@ -107,6 +107,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-075](chores/CHO-075-policy-check-retries-transient-google-api-errors.md)                           | `policy-check` retries transient Google API errors before failing closed                                                            | Done     |
 | [CHO-076](chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)                                 | Bound all 35 pre-existing non-list `text` columns in PostgreSQL and clear `STY-130`'s legacy allow-list (EPC-026)                   | Done     |
 | [CHO-077](chores/CHO-077-collapse-internal-whitespace-on-family-and-list-names.md)                      | Collapse runs of internal whitespace on `families` and tenant list names to align with `STY-144` tags (EPC-026)                     | Done     |
+| [CHO-079](chores/CHO-079-strip-faithful-fake-api-and-align-testing-rules.md)                            | Strip the faithful API fake and align repository and E2E testing rules with the real API                                            | Done     |
 
 ## Defects
 

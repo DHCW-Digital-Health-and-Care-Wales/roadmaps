@@ -24,9 +24,9 @@ import {
 } from "@/domain/roadmap/testing/test-new-item"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import {
-  type SpreadsheetContractOptions,
-  describeSpreadsheetRepositoryContract,
-} from "@/domain/roadmap/testing/spreadsheet-repository-contract"
+  type ContractOptions,
+  describeRoadmapRepositoryContract,
+} from "@/domain/roadmap/testing/roadmap-repository-contract"
 import { AppError } from "@/lib/errors"
 import { server } from "@/test/msw-server"
 
@@ -381,7 +381,7 @@ function serveStatefulSpreadsheet(
   {
     write,
     beforeWrite,
-  }: Pick<SpreadsheetContractOptions, "write"> & {
+  }: Pick<ContractOptions, "write"> & {
     /** A co-lead's change, made after the reads and before the write lands. */
     beforeWrite?: (tabs: FakeTab[]) => FakeTab[]
   } = {},
@@ -500,7 +500,7 @@ function changedCells(
   )
 }
 
-describeSpreadsheetRepositoryContract("GoogleSheetsRoadmapRepository", {
+describeRoadmapRepositoryContract("GoogleSheetsRoadmapRepository", {
   withRoadmaps(
     roadmaps,
     items = {},

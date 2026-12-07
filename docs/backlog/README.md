@@ -63,7 +63,6 @@ None is active; terminal slices are listed in [`_archive/README.md`](_archive/RE
 | [CHO-073](chores/CHO-073-guard-cloud-build-configs-against-substitutions-in-shell.md) | No Cloud Build config puts a substitution into shell text                                                                        | Needs grilling |
 | [CHO-074](chores/CHO-074-drop-interim-roadmaps-published-column.md)                   | Drop the interim `roadmaps.published` column in a release after `STY-140` (`publications`) ships (EPC-026)                       | Placeholder    |
 | [CHO-078](chores/CHO-078-retire-the-not-implemented-error-kind.md)                    | No error kind or notice is kept for an API method not served yet                                                                 | Needs grilling |
-| [CHO-079](chores/CHO-079-strip-faithful-fake-api-and-align-testing-rules.md)          | Strip the faithful API fake and align repository and E2E testing rules with the real API                                         | Proposed       |
 | [CHO-080](chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)           | A tenant list's name holds no character that cannot be seen: refuse control and format characters, or keep them (EPC-026)        | Needs grilling |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.

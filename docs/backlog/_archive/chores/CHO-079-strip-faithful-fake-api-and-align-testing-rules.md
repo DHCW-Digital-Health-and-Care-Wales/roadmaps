@@ -1,6 +1,8 @@
 # CHO-079: Strip the faithful API fake and align repository and E2E testing rules with the real API
 
-- **Status**: Proposed — owner requested (2026-12-07) after `STY-156` (#494) landed; ready for delivery
+- **Status**: Done — 2026-12-07; the TypeScript API fake and the two-tier contract gone, `FakeApi` an
+  auth and read-only stub, lost-answer replay proved against the real API, and the guides,
+  review skills and ADRs aligned
 - **Type**: Chore + Refactor + Docs
 - **Area**: Domain + Infrastructure + E2E + Docs
 - **Epic**: standalone
@@ -79,3 +81,62 @@ At commit `39908f0a` (after #494 merged):
 - Removing Google Sheets, `GoogleSheetsRoadmapRepository`, or the Sheets/GIS E2E fakes (`apps/editor/tests/e2e/fixtures/fake-sheets.ts`, `fake-gis.ts`): `EPC-028` retires them at switch-over.
 - Running `describeRoadmapRepositoryContract` against a live FastAPI + PostgreSQL instance: revisit only if a concrete need arises; post-parity `EPC-027` will diverge from the Sheets-shaped `RoadmapRepository` port.
 - Removing `InMemoryRoadmapRepository` or its contract run: jsdom component and page tests still depend on it.
+
+## Delivery
+
+### Departures
+
+- **S2, the faked write specs' other cases** (agent): only lost-answer replay moved to
+  `full-stack/`, as S2 names. The deleted `api/editing-roadmap.spec.ts` also covered a
+  tag new to the tenant, save-and-publish and a co-lead's conflict, which
+  `full-stack/editing-roadmap.spec.ts` and `full-stack/saving-and-publishing-roadmap.spec.ts`
+  already run against the real API. It also covered a right taken away after the page
+  loaded, which the page tests and the API's own authz tests hold. `api/families.spec.ts`
+  and `api/publishing-roadmap.spec.ts` repeated `full-stack/families-admin.spec.ts` and
+  `full-stack/publishing-roadmap.spec.ts`.
+- **S2, the replay test's save** (agent): the replay test loses the answer to a plain
+  "Save changes" (`POST …/save`) on a roadmap the test adds, not to a republish, since a
+  full-stack write spec writes in Cwm Aur under its own roadmap
+  (`apps/editor/tests/e2e/AGENTS.md`). `sendReplayingOnce` is the one replay path for
+  every save route, and `api-roadmap-repository-publish.test.ts` holds each route's
+  replay.
+- **S3, restored, not rewritten** (agent): `domain/roadmap/testing/`, the page tests that
+  name `ContractWrite` and `SyncFault`, the in-memory repository, and the Google and API
+  adapters' tests are restored byte for byte from `abd79a73`, the base #494 merged onto.
+  So every pre-#494 Sheets and in-memory case runs once, under its old title.
+- **S3, no new MSW test** (agent): no gap was found. #494 changed nothing in
+  `api-roadmap-repository.ts`. Every method the fake-backed contract run reached
+  (`listRoadmaps`, the three lists, `listRoadmapItems` and `itemsRevision`,
+  `matchRoadmapToLists`, `addRoadmap`, `addFamily`, `changeFamily`, `newItemId`,
+  `publishRoadmapChanges`, `setRoadmapPublished` with changes or without) has direct
+  stateless MSW tests in `api-roadmap-repository.test.ts` or
+  `api-roadmap-repository-publish.test.ts`, its lost answers and refusals included.
+- **S1, `FakeApi`'s seed** (agent): `SIAN`, the Admin persona, and DHCW's tag list went
+  with the write specs that alone used them, since no read the editor makes lists tags.
+- **S4, the epic and slice** (agent): `EPC-027`'s README and the
+  `roadmap-editing-on-api` slice keep `STY-156` as delivered, each noting that
+  `CHO-079` stripped it.
+
+### Contract for dependents
+
+- `FakeApi` serves `GET /me`, `GET /auth/providers`, sign-in and its provider's
+  callback, extend, sign-out, and a tenant's `GET` of its roadmaps, families,
+  categories, organisations and a roadmap's items. Every other route, writes included,
+  is a violation that fails the test. Its state is the public `roadmaps`, `families`,
+  `categories`, `organisations` and `items` maps, plus `readOnly(slug)`.
+- An API write journey, and a fault injected around one, goes in
+  `apps/editor/tests/e2e/full-stack/`. The pattern is in
+  `saving-and-publishing-roadmap.spec.ts`: `page.route`, then `route.fetch()` so the API
+  commits, then `route.abort("connectionreset")`.
+- `describeRoadmapRepositoryContract` holds the Sheets and in-memory repositories, with
+  the pre-#494 `ContractOptions` and `ContractWrite`.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                         |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/editor/tests/e2e/api/fixtures/fake-api.ts` (no write route, no idempotency store, merge or validation port); the 5 surviving `api/` specs pass against it (`pnpm editor:test:e2e:api`); `rg` finds no `tests/fixtures/roadmaps-api` left                                                                  |
+| S2       | `apps/editor/tests/e2e/full-stack/saving-and-publishing-roadmap.spec.ts` (`a save whose answer is lost after the API kept it is sent once more under its key, and kept once after a reload`), against the real API and PostgreSQL. It went red (3 saves sent) when `sendReplayingOnce` replayed under a new key |
+| S2, S3   | `pnpm knip` reports nothing unused; `roadmap-journey.ts` is back in `full-stack/fixtures/` and `typeTag` in `full-stack/editing-roadmap.spec.ts`                                                                                                                                                                |
+| S3       | `git diff abd79a73 -- apps/editor/src` is empty; `pnpm editor:test` passes                                                                                                                                                                                                                                      |
+| S4       | `apps/editor/tests/e2e/AGENTS.md`, `apps/editor/AGENTS.md`, the `code-review` skill and its `references/data.md`, the `quality-review` skill, ADR-002 and ADR-006 _CHO-079 amendments_, `docs/operations/replacing-google-sheets.md`, `apps/editor/README.md`, `EPC-027`'s delivery notes; `pnpm repo:test`     |

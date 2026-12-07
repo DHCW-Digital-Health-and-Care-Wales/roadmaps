@@ -9,7 +9,7 @@ import type {
   RepositoryReadOptions,
   RoadmapRepository,
 } from "@/domain/roadmap/roadmap-repository"
-import type { SpreadsheetWrite } from "@/domain/roadmap/testing/contract-write"
+import type { ContractWrite } from "@/domain/roadmap/testing/contract-write"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { disconnectFromHeader } from "@/features/auth/testing/account-menu"
@@ -119,7 +119,7 @@ interface RenderOptions {
   path?: string
   authState?: AuthState
   repository?: RoadmapRepository
-  write?: SpreadsheetWrite
+  write?: ContractWrite
   language?: Language
   waitFor?: string
 }

@@ -143,6 +143,31 @@ describe("createApiHttpClient: requests (S3)", () => {
     expect(error).toMatchObject({ kind: "unauthenticated", status: 409 })
   })
 
+  it("PUTs as a POST writes: the signed-in person, a JSON body, activity, and a refusal through the error envelope (STY-149 S2)", async () => {
+    let answer: () => Response = () => HttpResponse.json({ name: "put" })
+    const requests = recordThings(() => answer())
+    const { client, onActivity, onPersonMismatch } = clientWith()
+
+    await expect(
+      client.put("/things", zThing, { body: { name: "put" } }),
+    ).resolves.toEqual({ name: "put" })
+    answer = () => envelope(409, "auth.person_mismatch")
+    const mismatch = await rejectionOf(client.put("/things", zThing))
+    answer = () => envelope(404, "request.not_found")
+    const missing = await rejectionOf(client.put("/things", zThing))
+
+    const [request] = requests
+    expect(request?.method).toBe("PUT")
+    expect(request?.headers.get(PERSON_HEADER)).toBe(PERSON_ID)
+    expect(request?.headers.get("Content-Type")).toBe("application/json")
+    expect(request?.headers.get("Idempotency-Key")).toBeNull()
+    expect(await request?.json()).toEqual({ name: "put" })
+    expect(onActivity).toHaveBeenCalledOnce()
+    expect(onPersonMismatch).toHaveBeenCalledOnce()
+    expect(mismatch).toMatchObject({ kind: "unauthenticated", status: 409 })
+    expect(missing).toMatchObject({ kind: "not-found", status: 404 })
+  })
+
   it("sends no person header while no person is known", async () => {
     const requests = recordThings()
     const { client } = clientWith({ personId: () => null })

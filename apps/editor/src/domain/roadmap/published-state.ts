@@ -20,6 +20,7 @@ import type {
   Conflict,
   ItemChanges,
   ItemRemoval,
+  NotListedRefusal,
   RoadmapChanges,
 } from "./roadmap-changes"
 
@@ -70,6 +71,8 @@ export type PublishedStateOutcome =
       conflicts: Conflict[]
       missingItems: (ItemChanges | ItemRemoval)[]
     }
+  /** A choice the pending edits sent is no longer listed, as a publish of them finds. */
+  | NotListedRefusal
 
 /** One index row with the roadmap's id, as just read, kept by the list or not. */
 export interface PublishedStateRow {

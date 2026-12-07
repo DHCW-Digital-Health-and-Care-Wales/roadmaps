@@ -26,6 +26,7 @@ import {
   type ItemValues,
   type NewItem,
   organisationIdsOf,
+  pendingTags,
   type RoadmapChanges,
   type RoadmapChoiceField,
   roadmapValue,
@@ -33,7 +34,7 @@ import {
   tagsOf,
   UNLISTED_FAMILY,
 } from "@/domain/roadmap/roadmap-changes"
-import type { RoadmapItem, RoadmapTag } from "@/domain/roadmap/roadmap-item"
+import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 
 import type { RoadmapLists } from "../hooks/use-roadmap-lists"
@@ -290,7 +291,9 @@ function reconcileEdits(
     const position = indexOf.get(entry)
     const read = position === undefined ? undefined : items[position]
     if (position === undefined || read === undefined) return [entry]
-    const fields = dropHeld(entry.fields, (field) => itemValue(read, field))
+    const fields = dropHeld(entry.fields, (field) =>
+      heldValue(read, field, entry.fields[field]?.value),
+    )
     if (isEmpty(fields)) return []
     const id = entry.item.id ?? read.id
     if (
@@ -312,6 +315,33 @@ function reconcileEdits(
     reconciled.every((entry, index) => entry === changes.items[index])
     ? changes
     : { ...changes, items: reconciled }
+}
+
+/**
+ * `read`'s value for `field`, as a pending `value` is held by it: tags known by their IDs,
+ * as the API reads them, are a set in its order, by English name, so they hold `value` in
+ * any order and in any case, as the API matches a name typed (STY-155, STY-149); tags
+ * read by name alone, as a spreadsheet's, are held only in the same order (STY-037).
+ */
+function heldValue(
+  read: RoadmapItem,
+  field: EditableItemField,
+  value: string | undefined,
+): string {
+  const current = itemValue(read, field)
+  if (
+    field !== "tags" ||
+    value === undefined ||
+    read.tags.some(({ id }) => id === null)
+  ) {
+    return current
+  }
+  const folded = (tags: string) =>
+    tagsOf(tags)
+      .map((tag) => tag.toLowerCase())
+      .toSorted()
+      .join("\n")
+  return folded(current) === folded(value) ? value : current
 }
 
 /**
@@ -599,16 +629,6 @@ function withValues(item: RoadmapItem, values: ItemValues): RoadmapItem {
     expectedOutcome: withEnglish(item.expectedOutcome, values.expectedOutcome),
     phase: withEnglish(item.phase, values.phase),
   }
-}
-
-/**
- * The tags of `value`, a pending `tagsValue`, in its order: each the item holds by that
- * name as it holds it, its ID and any Welsh kept, and one typed new in English alone,
- * with no ID until it is published (STY-155 S1).
- */
-function pendingTags(item: RoadmapItem, value: string): RoadmapTag[] {
-  const held = new Map(item.tags.map((tag) => [tag.en, tag]))
-  return tagsOf(value).map((en) => held.get(en) ?? { id: null, en, cy: "" })
 }
 
 /** An item with nothing in it and no horizon, which a new item's values go over. */

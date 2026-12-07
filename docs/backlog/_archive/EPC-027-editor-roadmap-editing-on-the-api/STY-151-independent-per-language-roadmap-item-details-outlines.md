@@ -66,7 +66,7 @@ Domain `RoadmapItem.details` model and helpers (`domain/roadmap/`), editor UI, p
 - Wiring `ApiRoadmapRepository.listRoadmapItems`, `matchRoadmapToLists`, `FakeApi` items route and API-mode viewing E2E ([STY-138](STY-138-editor-api-roadmap-items-read-match-lists-and-viewing-e2e.md)).
 - Role- and assignment-aware read-only gating on `RoadmapDetailPage` ([STY-139](STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md)).
 - Switching `apps/public-site/` to the same `{ en, cy }` per-language details model ([EPC-028](../../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)).
-- Settling clearing all English details on a bilingual item with existing `details_cy` ([STY-149](../../EPC-027-editor-roadmap-editing-on-the-api/STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md)).
+- Settling clearing all English details on a bilingual item with existing `details_cy` ([STY-149](STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md)).
 
 ## Delivery
 

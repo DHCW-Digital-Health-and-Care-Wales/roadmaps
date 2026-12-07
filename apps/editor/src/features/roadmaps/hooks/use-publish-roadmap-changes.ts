@@ -5,16 +5,22 @@ import {
   type QueryKey,
 } from "@tanstack/react-query"
 
-import { useRef } from "react"
+import { use } from "react"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
-import type { Conflict, RoadmapChanges } from "@/domain/roadmap/roadmap-changes"
+import type {
+  Conflict,
+  PublishOutcome,
+  RoadmapChanges,
+} from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 
 import { repositoryInScope } from "../repository-in-scope"
 import { useRoadmapRepository } from "../roadmap-repository-context"
-import { useRoadmapKeys } from "../roadmap-scope"
+import { RoadmapScopeContext } from "../roadmap-scope"
 import { readBackAfterWrite, roadmapPageReads } from "../write-hold/read-back"
+import type { ScopeWriteHoldRequest } from "../write-hold/write-hold-context"
+import type { WriteStamp } from "../write-hold/write-hold-store"
 import type { RoadmapKeys } from "./roadmap-queries"
 import type { RoadmapLists } from "./use-roadmap-lists"
 
@@ -46,11 +52,44 @@ export interface ReadBefore {
 }
 
 /**
+ * The scope a write from a roadmap's page is made in, taken once as it starts (STY-142
+ * S2, STY-149 S3): the tab may have moved to another tenant by the time it answers.
+ */
+export interface RoadmapWriteScope {
+  /**
+   * The keys its answer patches and reads again (STY-142 D4): the starting tenant's,
+   * which a tenant-named mutation key also keeps, as it resets the observer on a scope
+   * change.
+   */
+  keys: RoadmapKeys
+  /** The hold its answer may make (DEF-015), under the tenant it was made in. */
+  hold: (request: ScopeWriteHoldRequest) => Promise<void>
+  /** When it began, so it holds nothing once that session or tenant is let go of. */
+  since: WriteStamp
+}
+
+/** One publish of a roadmap's changes, as the mutation runs it. */
+interface PublishCall {
+  changes: RoadmapChanges
+  scope: RoadmapWriteScope
+  /** Whether the reads once it settled all succeeded: this call's, set as it settles. */
+  readBack: boolean
+}
+
+/** What a publish came to, and whether the reads once it settled did. */
+export interface PublishResult {
+  outcome: PublishOutcome
+  readBack: boolean
+}
+
+/**
  * Publishes one roadmap's changes (ADR-012). A publish is never retried; whatever its
  * result, the roadmap and its items are read again before it settles, so the page shows
- * what the data source now holds, and `readBack` then tells whether both succeeded. A
- * refusal first shows the text it found by `currentText`, so the page shows it even if
- * that read fails.
+ * what the data source now holds, and `publish` resolves with whether that call's reads
+ * all succeeded. A refusal first shows the text it found by `currentText`, so the page
+ * shows it even if that read fails. What its answer patches and reads is the `scope` it
+ * was made in, and its mutation key names the tab's scope, so a publish in one tenant
+ * never locks a roadmap with the same id in another (STY-149 S3, as STY-142 S2).
  */
 export function usePublishRoadmapChanges(
   roadmapId: string,
@@ -58,14 +97,18 @@ export function usePublishRoadmapChanges(
 ) {
   const repository = useRoadmapRepository()
   const queryClient = useQueryClient()
-  const keys = useRoadmapKeys()
-  const { readAgain, readBack } = useReadAgain(roadmapId)
-  const mutation = useMutation({
-    mutationFn: (changes: RoadmapChanges) =>
+  const mutationKey = [
+    "publish-roadmap-changes",
+    use(RoadmapScopeContext),
+    roadmapId,
+  ] as const
+  const { mutateAsync } = useMutation({
+    mutationKey,
+    mutationFn: ({ changes }: PublishCall) =>
       repositoryInScope(repository).publishRoadmapChanges(roadmapId, changes),
     retry: false,
-    onMutate: () => readBefore(queryClient, keys, roadmapId),
-    onSuccess: (outcome, _changes, before) => {
+    onMutate: ({ scope }) => readBefore(queryClient, scope.keys, roadmapId),
+    onSuccess: (outcome, { scope: { keys } }, before) => {
       if (outcome.status === "refused" && currentText) {
         showCurrentText(queryClient, {
           keys,
@@ -76,29 +119,24 @@ export function usePublishRoadmapChanges(
         })
       }
     },
-    onSettled: readAgain,
-  })
-  return { ...mutation, readBack }
-}
-
-/**
- * Reads what the roadmap's page shows again once a write has answered, and tells, by the
- * `readBack` it returns, whether all of it read, for the write that last settled
- * (`readBackAfterWrite`).
- */
-function useReadAgain(roadmapId: string) {
-  const queryClient = useQueryClient()
-  const keys = useRoadmapKeys()
-  const readRef = useRef(true)
-  return {
-    readAgain: async () => {
-      readRef.current = await readBackAfterWrite(
+    onSettled: async (_outcome, _error, call) => {
+      call.readBack = await readBackAfterWrite(
         queryClient,
-        keys,
+        call.scope.keys,
         roadmapPageReads(roadmapId),
       )
     },
-    readBack: () => readRef.current,
+  })
+  return {
+    /** Resolves once the publish has settled and its reads with it. */
+    publish: async (
+      changes: RoadmapChanges,
+      scope: RoadmapWriteScope,
+    ): Promise<PublishResult> => {
+      const call: PublishCall = { changes, scope, readBack: false }
+      const outcome = await mutateAsync(call)
+      return { outcome, readBack: call.readBack }
+    },
   }
 }
 

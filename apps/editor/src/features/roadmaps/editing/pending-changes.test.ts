@@ -882,6 +882,52 @@ describe("tags known by their IDs (STY-155 S1)", () => {
       { id: CARERS, en: "Carers", cy: "" },
     ])
   })
+
+  it.each([
+    ["in the API's order, by name", "Carers, Patients"],
+    [
+      "with a tag typed in another case, as the API matches it",
+      "carers, Patients",
+    ],
+  ])(
+    "is dropped by a read that holds the pending tags as a set: %s (STY-149)",
+    (_name, read) => {
+      const retagged = editItem(NO_CHANGES, undefined, booking, 0, {
+        tags: "Patients, Carers",
+        title: "Booking online",
+      })
+      const [carers, patients] = read.split(", ")
+      const theirs = {
+        ...booking,
+        tags: [
+          { id: CARERS, en: carers ?? "", cy: "" },
+          { id: PATIENTS, en: patients ?? "", cy: "Cleifion" },
+        ],
+      }
+
+      expect(reconcileItems(retagged, [theirs]).items).toEqual([
+        {
+          item: theirs,
+          position: 0,
+          fields: {
+            title: { base: "Online booking", value: "Booking online" },
+          },
+        },
+      ])
+    },
+  )
+
+  it("keeps pending tags a read holds only in part", () => {
+    const retagged = editItem(NO_CHANGES, undefined, booking, 0, {
+      tags: "Patients, Carers",
+    })
+    const theirs = {
+      ...booking,
+      tags: [{ id: PATIENTS, en: "Patients", cy: "Cleifion" }],
+    }
+
+    expect(reconcileItems(retagged, [theirs])).toBe(retagged)
+  })
 })
 
 describe("a change of details (STY-039)", () => {

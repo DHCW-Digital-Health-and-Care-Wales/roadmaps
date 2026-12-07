@@ -27,6 +27,7 @@ import { holdCall } from "../testing/held-call"
 import {
   usePublishRoadmapChanges,
   type CurrentText,
+  type RoadmapWriteScope,
 } from "./use-publish-roadmap-changes"
 import { useRoadmapItems } from "./use-roadmap-items"
 import { useRoadmaps } from "./use-roadmaps"
@@ -52,6 +53,13 @@ function repositoryWith(write?: { fails: "forbidden" | "unauthenticated" }) {
   )
   const publish = vi.spyOn(repository, "publishRoadmapChanges")
   return { repository, publish }
+}
+
+/** The tab's scope outside any tenant, as Sheets mode's, which every publish here is made in. */
+const SCOPE: RoadmapWriteScope = {
+  keys: roadmapKeysFor(null),
+  hold: () => Promise.resolve(),
+  since: { sessions: 0, tenant: 0 },
 }
 
 const currentText: CurrentText = {
@@ -84,12 +92,15 @@ describe("usePublishRoadmapChanges", () => {
     const { repository, publish } = repositoryWith()
     const { result, queryClient } = await renderPublish(repository)
 
-    let outcome: unknown
+    let published: unknown
     await act(async () => {
-      outcome = await result.current.publish.mutateAsync(changes)
+      published = await result.current.publish.publish(changes, SCOPE)
     })
 
-    expect(outcome).toEqual({ status: "published" })
+    expect(published).toEqual({
+      outcome: { status: "published" },
+      readBack: true,
+    })
     expect(publish).toHaveBeenCalledWith("producta", changes)
     // Already in the cache when the publish settles, not merely on its way.
     expect(
@@ -119,9 +130,11 @@ describe("usePublishRoadmapChanges", () => {
     vi.useFakeTimers({ toFake: ["Date"] })
     const { result, authClient } = await renderPublish(repository)
 
-    let settled: Promise<unknown> = Promise.resolve()
+    let settled: Promise<{ readBack: boolean }> = Promise.resolve({
+      readBack: true,
+    })
     act(() => {
-      settled = result.current.publish.mutateAsync(changes)
+      settled = result.current.publish.publish(changes, SCOPE)
     })
     // A Refresh begun before the write lands while it is under way.
     await act(() => result.current.items.refetch())
@@ -138,9 +151,9 @@ describe("usePublishRoadmapChanges", () => {
     act(() => {
       authClient.setState({ status: "expired" })
     })
-    await act(() => settled)
+    const { readBack } = await act(() => settled)
 
-    expect(result.current.publish.readBack()).toBe(false)
+    expect(readBack).toBe(false)
   })
 
   it("never retries a failed publish", async () => {
@@ -148,13 +161,13 @@ describe("usePublishRoadmapChanges", () => {
     publish.mockRejectedValue(new AppError("network"))
     const { result } = await renderPublish(repository)
 
-    await act(() =>
-      result.current.publish.mutateAsync(changes).catch(() => undefined),
+    const error = await act(() =>
+      result.current.publish
+        .publish(changes, SCOPE)
+        .catch((reason: unknown) => reason),
     )
 
-    await waitFor(() => {
-      expect(result.current.publish.error).toEqual(new AppError("network"))
-    })
+    expect(error).toEqual(new AppError("network"))
     expect(publish).toHaveBeenCalledOnce()
   })
 
@@ -163,7 +176,7 @@ describe("usePublishRoadmapChanges", () => {
     const { result, authClient } = await renderPublish(repository)
 
     await act(() =>
-      result.current.publish.mutateAsync(changes).catch(() => undefined),
+      result.current.publish.publish(changes, SCOPE).catch(() => undefined),
     )
 
     expect(authClient.reportUnauthenticated).toHaveBeenCalledOnce()
@@ -202,7 +215,7 @@ describe("usePublishRoadmapChanges", () => {
       }),
     )
     const { result, queryClient } = await renderPublish(repository)
-    const published = result.current.publish.mutateAsync(changes)
+    const published = result.current.publish.publish(changes, SCOPE)
     await vi.waitFor(() => {
       expect(publish).toHaveBeenCalled()
     })

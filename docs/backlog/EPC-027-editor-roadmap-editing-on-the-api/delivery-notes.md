@@ -15,7 +15,18 @@ What agents delivering or reviewing this epic's stories need, beside
 - **A write to the API** passes `idempotencyKey` to `ApiHttpClient.post` or `patch`, no
   `signal`, and settles only a lost answer (`AppError("network")`) by one re-read, never
   by sending again (`STY-129` and `STY-134`, `ApiRoadmapRepository.addRoadmap`,
-  `addFamily` and `changeFamily`).
+  `addFamily` and `changeFamily`). A roadmap's save is the exception (`STY-149`): its
+  answer can't be read back, so `sendReplayingOnce`
+  (`apps/editor/src/infrastructure/roadmaps-api/send-replaying-once.ts`) sends
+  `POST …/save` once more under the same `Idempotency-Key`, which the API answers as it
+  answered the first, and a replay lost again or failing with a `5xx` is `unconfirmed`,
+  held for a Refresh. `PUT …/scratch` takes no key and is never replayed: a lost answer
+  rejects. A save that sends a roadmap's state with its changes (`STY-150`) replays
+  through the same helper.
+- **A refusal naming choices no longer listed is named from the lists as cached when the
+  write began** (`STY-149`): the read after it lists them no more, so `usePublish` and
+  `usePublishedState` take `cachedChoiceLists` at the start and the notice names what
+  those hold, tags by the names the write sent.
 - **A write served on the API binds its scope when it starts**: TanStack Query hands a
   pending mutation the newest render's options, so keys, read-back and hold taken from
   the render would follow the tab to another tenant. Return them from `onMutate` (or pass
@@ -38,6 +49,8 @@ What agents delivering or reviewing this epic's stories need, beside
 - **Tags on the API are known by ID, in the API's order** (`STY-155`): a read gives each
   tag its UUID, sorted by `lower(btrim(name_en)), id`, and `changedFields` compares tags
   as an ID set when all have IDs. A pending tags value is a string in the order typed, so
-  a check that compares it with a read as text (`reconcileEdits`' held test, after a
-  publish) sees "Patients, Carers" read back as "Carers, Patients" as not held: compare
-  as a set there. A tag typed new is `id: null` until the write's read gives it one.
+  a check comparing it with a read compares names as a set, case-folded, once every tag
+  read has its ID, as `reconcileEdits`' held test does (`STY-149`): "Patients, Carers"
+  read back as "Carers, Patients" is held. A tag typed new is `id: null` until the
+  write's read gives it one; `publishRoadmapChanges` adds it by `POST /tags` first, and
+  sends every tag an item already holds, retired ones too, by its ID.

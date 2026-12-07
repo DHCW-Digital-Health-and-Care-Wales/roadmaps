@@ -1,14 +1,18 @@
+import { useQueryClient } from "@tanstack/react-query"
+
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { markedUpdated } from "@/domain/roadmap/roadmap-changes"
 import { toAppError } from "@/lib/errors"
 
 import {
-  usePublishRoadmapChanges,
   type CurrentText,
+  type RoadmapWriteScope,
+  usePublishRoadmapChanges,
 } from "../hooks/use-publish-roadmap-changes"
+import { useRoadmapKeys } from "../roadmap-scope"
 import { roadmapPageReads } from "../write-hold/read-back"
 import { holdAfterWrite, writeAnswer } from "../write-hold/hold-after-write"
-import { useWriteHold } from "../write-hold/write-hold-context"
+import { useWriteHold, useWriteStamp } from "../write-hold/write-hold-context"
 import {
   discardItems,
   withCurrentItemText,
@@ -17,6 +21,7 @@ import {
 import { countChanges, settlePublished } from "./pending-changes"
 import { usePendingChangesStore } from "./pending-changes-context"
 import { publishAction, type PublishNotice } from "./pending-changes-store"
+import { cachedChoiceLists, unlistedNames } from "./unlisted-names"
 
 /** How a refusal shows the text it found, in the roadmap and its items as cached. */
 export const CURRENT_TEXT: CurrentText = {
@@ -35,15 +40,21 @@ export const CURRENT_TEXT: CurrentText = {
  * says so.
  * A refusal discards the changes to items that are gone and leaves each conflict to the
  * review, showing the co-lead's text even if the read after it fails; a roadmap gone
- * from the list loses its changes (STY-026).
+ * from the list loses its changes (STY-026). Choices no longer listed are named, by the
+ * lists as they were when it began, and every change stays pending (STY-149 S3).
+ * What its answer reads again and holds is the tenant it was made in, and it holds
+ * nothing once that session or tenant is let go of (STY-149 S3, as STY-142 S2).
  * Works through the store alone, so leaving the page does not lose the outcome.
  */
 export function usePublish(
   roadmap: Roadmap,
 ): (today?: string) => Promise<void> {
   const store = usePendingChangesStore()
+  const queryClient = useQueryClient()
+  const keys = useRoadmapKeys()
   const hold = useWriteHold()
-  const { mutateAsync, readBack } = usePublishRoadmapChanges(roadmap.id, {
+  const stampWrite = useWriteStamp()
+  const { publish } = usePublishRoadmapChanges(roadmap.id, {
     currentText: CURRENT_TEXT,
   })
   const action = publishAction(roadmap)
@@ -52,15 +63,25 @@ export function usePublish(
     const sent = store.getSnapshot().changes.get(roadmap.id)
     if (!sent || countChanges(sent) === 0) return
     if (!store.startPublish(roadmap.id)) return
+    // The scope it is made in, for its answer, though the tab may move (STY-149 S3).
+    const scope: RoadmapWriteScope = { keys, hold, since: stampWrite() }
+    const lists = cachedChoiceLists(queryClient, scope.keys)
     let notice: PublishNotice | null
     try {
       // Settles once the roadmap and its items are read again, or have failed to be.
-      const outcome = await mutateAsync(markedUpdated(sent, today))
+      const { outcome, readBack } = await publish(
+        markedUpdated(sent, today),
+        scope,
+      )
       const holding = holdAfterWrite(
-        hold,
-        { write: action, reads: roadmapPageReads(roadmap.id) },
+        scope.hold,
+        {
+          write: action,
+          reads: roadmapPageReads(roadmap.id),
+          since: scope.since,
+        },
         writeAnswer(outcome.status, "published"),
-        readBack(),
+        readBack,
       )
       switch (outcome.status) {
         case "published": {
@@ -98,6 +119,13 @@ export function usePublish(
               item,
               position,
             })),
+          }
+          break
+        case "not-listed":
+          notice = {
+            action,
+            kind: "not-listed",
+            unlisted: unlistedNames(outcome.unlisted, lists),
           }
           break
         case "roadmap-not-found":

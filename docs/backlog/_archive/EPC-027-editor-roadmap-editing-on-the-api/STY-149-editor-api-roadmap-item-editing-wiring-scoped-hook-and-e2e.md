@@ -1,13 +1,13 @@
 # STY-149: Editor API-mode roadmap and item editing wiring, scoped publish hook and happy-path E2E
 
-- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3) and split from domain/form groundwork (`STY-155`); ready to select (`STY-155`, `STY-142` and `STY-148` done)
+- **Status**: Done — API mode publishes and saves a roadmap's pending edits through `POST /tags`, `PUT /scratch` and `POST /save`, names choices no longer listed, and binds the write to the tenant it started in
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
-- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-148](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-148-atomic-save-and-publish-and-republish-if-published-api.md) (hard, Done), [STY-155](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-155-editor-roadmap-tag-ids-uuidv7-items-and-field-length-bounds.md) (hard, Done), [STY-142](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md) (hard, Done)
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
+- **Depends on**: [STY-148](../EPC-026-roadmaps-lists-and-versioned-api/STY-148-atomic-save-and-publish-and-republish-if-published-api.md) (hard, Done), [STY-155](STY-155-editor-roadmap-tag-ids-uuidv7-items-and-field-length-bounds.md) (hard, Done), [STY-142](STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-012, ADR-015 §Editing, §EPC-026 amendments, ADR-017 §Errors, §The contract with the editor, ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — wires `publishRoadmapChanges` through `POST /tags` + `PUT /scratch` + `POST /save`, unified `not-listed` refusal, single-replay helper, scoped publish hook and happy-path E2E
-- **Delivered**: _(add on delivery)_
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
@@ -72,7 +72,7 @@ Domain (`apps/editor/src/domain/roadmap/`: unified `not-listed` refusal on `Publ
 - **D3** (owner, 2026-12-05, `STY-138`/`STY-139` grilling R1 Q2a, R2 Q2a & Q3a, with Opus): `STY-139` drops all interim edit gates so no unlock step is needed here; align item form length bounds with `STY-135`, keep `details_cy` intact when non-empty English `details` is edited, and settle clearing all English details on a bilingual item (`details_cy IS NULL OR details_en IS NOT NULL`) when `STY-149` is grilled.
 - **D4** (agent, 2026-12-06, `STY-139` delivery, its Contract for dependents): the pending bar's publish follows pending changes, not `canEdit`, so a member who lost `canEdit` with changes pending can still send them; `publishRoadmapChanges` turns the API's refusal of that write into an outcome the page shows without losing the edits.
 - **D5** (owner, 2026-12-06, grilling R1 Q1a, Q7a, Q8a, Q9a, Q10a & R3 Q2a, with Opus; settles D2's wire spelling, D3's clearing question and D4's refusal mapping, amending `ADR-015` and `ADR-017`): carry `id: string | null` on `RoadmapItem.tags` (UUIDv7 in API mode, `null` in Sheets mode; zero hidden tag-ID cache in `ApiRoadmapRepository`); send `republishIfPublished: true` on `POST /save`; let `403 authz.forbidden` reject as `AppError("forbidden")` (already shown by `usePublish` without losing pending edits); automatically retry `PUT /scratch` + `POST /save` once with a new `Idempotency-Key` on `409 scratch.version_conflict` (including if a lost-answer replay after a convergent no-op hits `scratch.version_conflict`); map both `409 tag.retired` and `409 roadmap.choice_not_listed` onto one unified `not-listed` domain refusal; land the single-replay lost-answer helper directly in `STY-149` (replaying `POST /save` once with the same `Idempotency-Key`, falling back to `{ status: "unconfirmed" }` on second drop/`5xx`, and updating `EPC-027` delivery notes); enforce shared trimmed code-point length bounds (including canonical `details` <= 8,000 and tags <= 100) with inline errors in both Sheets and API modes; rely on `STY-147` clearing paired `*_cy` columns when optional English fields are cleared.
-- **D6** (owner, 2026-12-06, sizing refinement): move original S1 (`RoadmapTag.id` and UUIDv7 `addNewItem` factory) and the shared form length-validation bullets of original S3 verbatim into [STY-155](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-155-editor-roadmap-tag-ids-uuidv7-items-and-field-length-bounds.md) ahead of `STY-149`, keeping `STY-149` focused on `publishRoadmapChanges`, tenant-scoped hooks, `not-listed` notice and happy-path E2E.
+- **D6** (owner, 2026-12-06, sizing refinement): move original S1 (`RoadmapTag.id` and UUIDv7 `addNewItem` factory) and the shared form length-validation bullets of original S3 verbatim into [STY-155](STY-155-editor-roadmap-tag-ids-uuidv7-items-and-field-length-bounds.md) ahead of `STY-149`, keeping `STY-149` focused on `publishRoadmapChanges`, tenant-scoped hooks, `not-listed` notice and happy-path E2E.
 
 ## Starting point
 
@@ -83,7 +83,80 @@ Domain (`apps/editor/src/domain/roadmap/`: unified `not-listed` refusal on `Publ
 
 ## Out of scope
 
-- `RoadmapTag.id`, UUIDv7 new-item ID factory and shared form length validation ([STY-155](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-155-editor-roadmap-tag-ids-uuidv7-items-and-field-length-bounds.md)).
+- `RoadmapTag.id`, UUIDv7 new-item ID factory and shared form length validation ([STY-155](STY-155-editor-roadmap-tag-ids-uuidv7-items-and-field-length-bounds.md)).
 - Wiring `setRoadmapPublished` with pending `changes`, moving state-only `setRoadmapPublished` onto single-replay and conflict-review E2E (`STY-150`), plus `FakeApi` editing parity and shared contract suite (`STY-156`).
 - Removing Sheets/Google wording in API-mode copy (`DEF-046`, `DEF-044`).
 - Post-parity `GET /tags` cross-roadmap autocomplete, live server scratch and Welsh content editing UI.
+
+## Delivery
+
+### Departures
+
+- **A pending tags value is held when its names match a read's as a set** (agent, S3,
+  from the STY-155 hand-off): `reconcileEdits` compared a pending tags value with the
+  read as text, so "Patients, Carers" read back as "Carers, Patients" stayed pending
+  after a publish. Once every tag read has its ID, the names are compared as a set,
+  case-folded; a Sheets-mode read (tags without IDs) is compared as before.
+- **`pendingTags` moved into the domain** (agent, S2): the scratch's `tagIds` value is
+  the pending tags as `pendingTags` gives them, so it moved from
+  `features/roadmaps/editing/pending-changes.ts` to `domain/roadmap/roadmap-changes.ts`,
+  where infrastructure may read it (ADR-002).
+- **One write scope type** (agent, S3): `RoadmapWriteScope` (`{ keys, hold, since }`,
+  `hooks/use-publish-roadmap-changes.ts`) replaces `useSetRoadmapPublished`'s
+  `PublishedStateWriteScope`, the same shape; `usePublishRoadmapChanges` returns
+  `{ publish(changes, scope) }`, resolving with `{ outcome, readBack }` as
+  `useSetRoadmapPublished` does (`STY-142`).
+- **The API's item mapping and refusal reading are modules of their own** (agent, S2):
+  `toRoadmapItem` moved out of `api-roadmap-repository.ts` to `to-roadmap-item.ts`, as a
+  `removalConflicts` entry holds an item; the scratch request is built in
+  `roadmap-scratch.ts` and a save's refusals read in `save-refusals.ts`.
+- **A choice no longer listed is named from the lists cached when the publish began**
+  (agent, S3): the read after the refusal no longer lists it. The family and category by
+  their names, the organisations by their short names, English in both languages as a
+  card shows them (ADR-014), and a tag by the name the save sent it under; a choice the
+  cached lists don't hold is left out, so the notice never shows an ID. A tag typed new
+  that `POST /tags` finds retired is named as typed, with no Welsh.
+- **A scratch replaced twice rejects as `unknown`** (agent, S2): D5 asks for a
+  non-destructive `AppError`; `AppError("unknown")`, not retryable, shows the publish's
+  failure notice with the changes kept.
+- **Save, then publish, in one journey** (agent, S4): the full-stack spec saves the new
+  roadmap's first edits while it is not published, publishes it, then publishes a second
+  round, so both `POST /save` paths (a roadmap not published, and one republished) make
+  the round trip.
+
+### Contract for dependents
+
+- `sendReplayingOnce(send)` (`infrastructure/roadmaps-api/send-replaying-once.ts`):
+  sends under a new `Idempotency-Key`, replays once under the same key on
+  `AppError("network")`, resolves `{ answered: true, answer }` or `{ answered: false }`
+  (replay lost or `5xx`), and rejects with any other refusal of either send. `STY-150`
+  moves state-only `setRoadmapPublished` and its save-and-publish onto it.
+- `ApiRoadmapRepository`'s pipeline for `STY-150`: `typedTagNames(changes)` and
+  `#typedTagIds` (`POST /tags` per name typed new, `tag.retired` names collected),
+  `scratchWrite(changes, baseRevision, typedTagIds)` (`roadmap-scratch.ts`, the request
+  and each tag ID's name), `#saveScratch` (`PUT …/scratch`, then the save through
+  `sendReplayingOnce`, once more from the scratch on `scratch.version_conflict`) and
+  `refusedSave(error, changes, tagNames)` (`save-refusals.ts`, `roadmap.conflict` and
+  `roadmap.choice_not_listed` as outcomes, anything outside the contract
+  `invalid-response`). `baseRevision` is the revision the items were last read at, or
+  read now.
+- `ApiHttpClient.put(path, schema, { body, signal? })`: no `Idempotency-Key`.
+- `PublishOutcome` and `PublishedStateOutcome` both take
+  `{ status: "not-listed", unlisted: { fields, tags, organisationIds } }`;
+  `usePublishedState` already shows it, from the lists it caches at its start.
+- `PublishNotice` gains `{ kind: "not-listed", unlisted: UnlistedNames[] }`;
+  `unlistedNames(unlisted, cachedChoiceLists(queryClient, keys))`
+  (`features/roadmaps/editing/unlisted-names.ts`). Catalogue keys
+  `roadmaps.publish.notice.notListed.{title, between, family, category, tags_*,
+organisations_*, change.publish, change.save}`.
+- `usePublishRoadmapChanges`' mutation key is
+  `["publish-roadmap-changes", tenantScope, roadmapId]`; the unscoped `useReadAgain` is
+  gone.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S2       | `api-roadmap-repository-publish.test.ts` (32 tests, written after the code): the three writes in order with the exact scratch, `overwrite: true` on `lastUpdated`, `tagIds` as UUIDs and `republishIfPublished: true`; tags an item holds, a retired one too, never sent to `POST /tags`; `tag.retired` and `roadmap.choice_not_listed` → `not-listed`; `roadmap.conflict` in all five kinds with `currentTags` and `changedFields(removal.item, current)`; six refusals outside the contract; `scratch.version_conflict` once and twice; the save replayed under the same key, `unconfirmed` when lost again or `5xx`, a fresh save after the replay's `scratch.version_conflict`, and the replay's refusals taken as the save's; `POST /tags` and `PUT` lost → `network`; `404` → `roadmap-not-found`; `403` → `forbidden`; cancelled before it starts and not once sent. `api-http-client.test.ts` (`PUTs as a POST writes…`) |
+| S3       | `pending-changes.test.ts` (2 new tests, red before the code): tags read back in the API's order and case held, a read holding only some not. `use-publish.test.tsx` (5 tests, written after the code): settled, said and read back in the tenant it started in after a move; a lost answer held for that tenant; nothing held once the tenant or session is let go of; not-listed named from the lists cached at its start. Red shown by taking the read-back's keys from another tenant (1 red). `roadmap-detail-page-not-listed.test.tsx` (2 tests, en and cy): the notice's title and lines, English names marked `lang="en"` in Welsh, the changes kept. `use-publish-roadmap-changes.test.tsx` updated to the scope                                                                                                                                                                                                         |
+| S4       | `apps/editor/tests/e2e/full-stack/editing-roadmap.spec.ts` (`a Product Lead edits a roadmap and its items, saves them, then publishes more, each kept after a reload (S4)`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |

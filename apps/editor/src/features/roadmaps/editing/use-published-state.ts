@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query"
 import { useCallback, useState } from "react"
 
 import type { PublishProblem } from "@/domain/roadmap/published-state"
@@ -11,10 +12,8 @@ import {
 import { toAppError, type AppErrorKind } from "@/lib/errors"
 import { localToday } from "@/lib/local-today"
 
-import {
-  type PublishedStateWriteScope,
-  useSetRoadmapPublished,
-} from "../hooks/use-set-roadmap-published"
+import type { RoadmapWriteScope } from "../hooks/use-publish-roadmap-changes"
+import { useSetRoadmapPublished } from "../hooks/use-set-roadmap-published"
 import { useRoadmapKeys } from "../roadmap-scope"
 import { holdAfterWrite, writeAnswer } from "../write-hold/hold-after-write"
 import { roadmapPageReads } from "../write-hold/read-back"
@@ -30,6 +29,7 @@ import {
   usePendingChangesStore,
 } from "./pending-changes-context"
 import { publishAction, type PublishNotice } from "./pending-changes-store"
+import { cachedChoiceLists, unlistedNames } from "./unlisted-names"
 import { CURRENT_TEXT } from "./use-publish"
 
 /** What the last publish or unpublish of the roadmap came to, as its page says it. */
@@ -104,6 +104,7 @@ export function usePublishedState(
   items: readonly RoadmapItem[] | undefined,
 ): PublishedState {
   const store = usePendingChangesStore()
+  const queryClient = useQueryClient()
   const keys = useRoadmapKeys()
   const hold = useWriteHold()
   const stampWrite = useWriteStamp()
@@ -148,7 +149,8 @@ export function usePublishedState(
     const kept = sent !== undefined
     const action = publishAction(roadmap)
     // The scope it is made in, for its answer, though the tab may move (STY-142 S2).
-    const scope: PublishedStateWriteScope = { keys, hold, since: stampWrite() }
+    const scope: RoadmapWriteScope = { keys, hold, since: stampWrite() }
+    const lists = cachedChoiceLists(queryClient, scope.keys)
     let stored: PublishNotice | null = null
     let shown: PublishedStateOutcomeNotice | null = null
     try {
@@ -214,6 +216,14 @@ export function usePublishedState(
               item,
               position,
             })),
+          }
+          break
+        case "not-listed":
+          // Only edits sent can name a choice, kept pending as a publish of them keeps them.
+          stored = {
+            action,
+            kind: "not-listed",
+            unlisted: unlistedNames(result.unlisted, lists),
           }
           break
         case "roadmap-not-found":

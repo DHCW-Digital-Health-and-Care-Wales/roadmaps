@@ -1113,6 +1113,26 @@ export const en = {
         },
         /** After a failed publish or save: nothing pending is lost. */
         kept: "Your changes are kept in this tab.",
+        /**
+         * A publish stopped by choices no longer listed (STY-149): a line per list naming
+         * them, as its form labels it, then what to do.
+         */
+        notListed: {
+          title: "Some choices are no longer listed",
+          /** Between two names in a line. */
+          between: ", ",
+          family: "Family: <names />",
+          category: "Category: <names />",
+          tags_one: "Tag: <names />",
+          tags_other: "Tags: <names />",
+          organisations_one: "Organisation: <names />",
+          organisations_other: "Organisations: <names />",
+          change: {
+            publish:
+              "Nothing was published. Change these choices, then publish again.",
+            save: "Nothing was saved. Change these choices, then save again.",
+          },
+        },
         /** A publish stopped by someone else's changes, reviewed field by field. */
         refused: {
           /** While any field or order is still to decide. */

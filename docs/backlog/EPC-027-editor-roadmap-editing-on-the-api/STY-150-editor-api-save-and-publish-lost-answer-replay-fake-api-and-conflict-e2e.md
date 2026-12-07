@@ -1,10 +1,10 @@
 # STY-150: Editor API-mode save-and-publish with edits, idempotent lost-answer replay and conflict E2E
 
-- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3) and split from `FakeApi`/contract suite (`STY-156`); ready to select once `STY-149` lands
+- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3) and split from `FakeApi`/contract suite (`STY-156`); ready to select (`STY-149` done)
 - **Type**: Feature
 - **Area**: Infrastructure + Features/UI + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: [STY-149](STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md) (hard)
+- **Depends on**: [STY-149](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md) (hard, Done)
 - **Binding ADRs**: ADR-002, ADR-012, ADR-015 §Editing, §History, §Publication, ADR-017 §Errors, §The contract with the editor
 - **Suggested model**: Opus — wires `setRoadmapPublished` with pending edits, unifies idempotent lost-answer replay across `setRoadmapPublished` and proves conflict review E2E
 - **Delivered**: _(add on delivery)_

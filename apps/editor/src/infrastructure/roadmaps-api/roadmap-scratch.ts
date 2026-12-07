@@ -1,0 +1,328 @@
+import type {
+  PutRoadmapScratchRequest,
+  RoadmapItemPlacement,
+  ScratchItemBaseline,
+  ScratchItemChange,
+  ScratchItemFieldChanges,
+  ScratchNewItem,
+  ScratchPlacementOrder,
+  ScratchRoadmapFieldChanges,
+} from "@roadmaps/api-types"
+
+import { detailsOf, detailsValue } from "@/domain/roadmap/item-details"
+import type { LocalisedText } from "@/domain/roadmap/localised-text"
+import {
+  type EditableItemField,
+  type EditableRoadmapField,
+  type FieldChange,
+  type ItemChanges,
+  type ItemRemoval,
+  type NewItem,
+  type OrderedItem,
+  organisationIdsOf,
+  organisationIdsValue,
+  pendingTags,
+  type RoadmapChanges,
+  sameTarget,
+  tagsOf,
+  tagsValue,
+} from "@/domain/roadmap/roadmap-changes"
+import type { RoadmapItem, RoadmapTag } from "@/domain/roadmap/roadmap-item"
+import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
+import { AppError } from "@/lib/errors"
+
+/**
+ * A roadmap's pending changes as `PUT …/scratch` takes them (STY-153), with the name of
+ * each tag ID they send, by which a refusal naming the ID is read (STY-149 S2).
+ */
+export interface ScratchWrite {
+  request: PutRoadmapScratchRequest
+  /** Each tag the request sends, by its ID: as an item holds it, or as typed new. */
+  tagNames: ReadonlyMap<string, LocalisedText>
+}
+
+/** A change that callers never send: a publish is refused before anything is written. */
+function unsendable(message: string): AppError {
+  return new AppError("unknown", { message })
+}
+
+/** The edits to items `changes` sends: none beneath a removal, which is sent alone. */
+function sentEdits(changes: RoadmapChanges): ItemChanges[] {
+  return changes.items.filter(
+    (entry) => !changes.removals.some((removal) => sameTarget(removal, entry)),
+  )
+}
+
+/**
+ * The names of the tags `changes` gives items that no item holds by that name, typed
+ * new (`id: null`), each once: what `POST /tags` resolves to an ID before the scratch is
+ * written (STY-149 S2). A tag an item already holds, retired or not, keeps its ID.
+ */
+export function typedTagNames(changes: RoadmapChanges): string[] {
+  const names = [
+    ...sentEdits(changes).flatMap(({ item, fields }) =>
+      fields.tags ? pendingTags(item, fields.tags.value) : [],
+    ),
+    ...changes.newItems.flatMap(({ values }) =>
+      tagsOf(values.tags).map((en): RoadmapTag => ({ id: null, en, cy: "" })),
+    ),
+  ].flatMap(({ id, en }) => (id === null ? [en] : []))
+  return [...new Set(names)]
+}
+
+/**
+ * `changes` as the scratch `PUT …/scratch` keeps (STY-153), its bases read at
+ * `baseRevision`, each tag typed new by the ID `typedTagIds` gives its name: every value
+ * as a publish sends it (trimmed, tags and organisations as sets of IDs, details as
+ * canonical outline text, `""` as `null`) and each base as it was read. A change whose
+ * value is its base is not sent, nor an edit beneath a removal, as a spreadsheet's
+ * publish sends neither (ADR-012). Throws for a change the editor never makes on the API:
+ * an item, tag or order entry without an ID, or a placement that is none of the six.
+ */
+export function scratchWrite(
+  changes: RoadmapChanges,
+  baseRevision: number,
+  typedTagIds: ReadonlyMap<string, string>,
+): ScratchWrite {
+  const tagNames = new Map<string, LocalisedText>()
+  const tagIdsOf = (tags: readonly RoadmapTag[]): string[] => [
+    ...new Set(
+      tags.map(({ id, en, cy }) => {
+        const tagId = id ?? typedTagIds.get(en)
+        if (tagId === undefined) throw unsendable(`No ID for the tag ${en}`)
+        if (!tagNames.has(tagId)) tagNames.set(tagId, { en, cy })
+        return tagId
+      }),
+    ),
+  ]
+  const request: PutRoadmapScratchRequest = {
+    baseRevision,
+    roadmap: roadmapFields(changes.roadmap),
+    items: sentEdits(changes).flatMap((entry) => itemChange(entry, tagIdsOf)),
+    newItems: changes.newItems.map((newItem) =>
+      scratchNewItem(newItem, tagIdsOf),
+    ),
+    orders: changes.orders.map(
+      ({ placement, base, items }): ScratchPlacementOrder => ({
+        placement,
+        base: base.map(orderedId),
+        items: items.map(orderedId),
+      }),
+    ),
+    removals: changes.removals.map((removal) => ({
+      itemId: idOf(removal.item),
+      baseline: baseline(removal, tagIdsOf),
+    })),
+  }
+  return { request, tagNames }
+}
+
+/** `""` as the API's none. */
+function orNull(value: string): string | null {
+  return value === "" ? null : value
+}
+
+/**
+ * A change's value as a publish sends it, normalised as the field is compared: trimmed,
+ * tags as `tagsValue` gives them, organisations as `organisationIdsValue` and details as
+ * `detailsValue`.
+ */
+export function sentValue(
+  field: EditableItemField | EditableRoadmapField,
+  raw: string,
+) {
+  switch (field) {
+    case "tags":
+      return tagsValue(tagsOf(raw))
+    case "organisationIds":
+      return organisationIdsValue(organisationIdsOf(raw))
+    case "details":
+      return detailsValue(detailsOf(raw))
+    default:
+      return raw.trim()
+  }
+}
+
+/** A field's change as it is sent: its base as read, its value normalised. */
+interface SentChange {
+  base: string
+  value: string
+  overwrite: boolean
+}
+
+/** A change sent, with its base, or `null` for one whose value is its base. */
+function sent(
+  field: EditableItemField | EditableRoadmapField,
+  change: FieldChange | undefined,
+): SentChange | null {
+  if (change === undefined) return null
+  const value = sentValue(field, change.value)
+  const overwrite = change.overwrite === true
+  return value === change.base && !overwrite
+    ? null
+    : { base: change.base, value, overwrite }
+}
+
+/** A text change as the scratch keeps it: `""` as `null`, its base as read. */
+function textChange(change: SentChange) {
+  return { base: orNull(change.base), value: orNull(change.value) }
+}
+
+function roadmapFields(
+  fields: RoadmapChanges["roadmap"],
+): ScratchRoadmapFieldChanges {
+  const change = (field: EditableRoadmapField) => sent(field, fields[field])
+  const title = change("title")
+  const lastUpdated = change("lastUpdated")
+  const text = (
+    field: Exclude<EditableRoadmapField, "title" | "lastUpdated">,
+  ) => {
+    const each = change(field)
+    return each ? { [field]: textChange(each) } : {}
+  }
+  return {
+    ...(title && { title: requiredTitle(title) }),
+    ...text("statusLabel"),
+    ...text("productLead"),
+    ...text("vision"),
+    ...text("serviceDescription"),
+    ...text("familyId"),
+    ...text("categoryId"),
+    ...(lastUpdated && {
+      lastUpdated: {
+        ...textChange(lastUpdated),
+        ...(lastUpdated.overwrite && { overwrite: true }),
+      },
+    }),
+  }
+}
+
+/** A title's change: never cleared, as a publish never sends one blank (ADR-012). */
+function requiredTitle({ base, value }: SentChange) {
+  if (value === "") throw unsendable("A blank title can't be published")
+  return { base, value }
+}
+
+function placementOf(value: string): RoadmapItemPlacement {
+  if (!isRoadmapPlacement(value)) {
+    throw unsendable("Only one of the six placements can be published")
+  }
+  return value
+}
+
+function idOf({ id }: RoadmapItem): string {
+  if (id === null) throw unsendable("An item on the API always has its ID")
+  return id
+}
+
+function orderedId(ordered: OrderedItem): string {
+  if (ordered.id === null) throw unsendable("An ordered item has no ID")
+  return ordered.id
+}
+
+/** An existing item's edits, or none when each value is its base. */
+function itemChange(
+  { item, fields }: ItemChanges,
+  tagIdsOf: (tags: readonly RoadmapTag[]) => string[],
+): ScratchItemChange[] {
+  const change = (field: EditableItemField) => sent(field, fields[field])
+  const title = change("title")
+  const placement = change("placement")
+  const tags = change("tags")
+  const organisations = change("organisationIds")
+  const text = (
+    field: "description" | "expectedOutcome" | "phase" | "details",
+  ) => {
+    const each = change(field)
+    return each ? { [field]: textChange(each) } : {}
+  }
+  const changed: ScratchItemFieldChanges = {
+    ...(title && { title: requiredTitle(title) }),
+    ...text("description"),
+    ...text("expectedOutcome"),
+    ...text("phase"),
+    ...(placement && {
+      placement: {
+        base: placementOf(placement.base),
+        value: placementOf(placement.value),
+      },
+    }),
+    // The tags as loaded are the base, each by its ID (STY-155 S1).
+    ...(tags && {
+      tagIds: {
+        base: tagIdsOf(item.tags),
+        value: tagIdsOf(pendingTags(item, tags.value)),
+      },
+    }),
+    ...(organisations && {
+      organisationIds: {
+        base: organisationIdsOf(organisations.base),
+        value: organisationIdsOf(organisations.value),
+      },
+    }),
+    ...text("details"),
+  }
+  return Object.keys(changed).length === 0
+    ? []
+    : [{ itemId: idOf(item), fields: changed }]
+}
+
+function scratchNewItem(
+  { id, values }: NewItem,
+  tagIdsOf: (tags: readonly RoadmapTag[]) => string[],
+): ScratchNewItem {
+  const value = (field: EditableItemField) =>
+    orNull(sentValue(field, values[field]))
+  const title = sentValue("title", values.title)
+  if (title === "") throw unsendable("A new item's title is never blank")
+  return {
+    id,
+    title,
+    placement: placementOf(values.placement),
+    description: value("description"),
+    expectedOutcome: value("expectedOutcome"),
+    phase: value("phase"),
+    details: value("details"),
+    tagIds: tagIdsOf(
+      tagsOf(values.tags).map((en): RoadmapTag => ({ id: null, en, cy: "" })),
+    ),
+    organisationIds: organisationIdsOf(
+      sentValue("organisationIds", values.organisationIds),
+    ),
+  }
+}
+
+/** Optional text as loaded: English and its Welsh, `null` for either that is none. */
+function loadedText(text: LocalisedText | null) {
+  return text === null || text.en === ""
+    ? null
+    : { en: text.en, cy: orNull(text.cy) }
+}
+
+/**
+ * A removed item as it was loaded, English and Welsh, for a save to tell whether a
+ * co-lead changed it (ADR-012 _STY-070_): its details as each language's canonical
+ * outline, none in Welsh without English, as the database holds them.
+ */
+function baseline(
+  { item }: ItemRemoval,
+  tagIdsOf: (tags: readonly RoadmapTag[]) => string[],
+): ScratchItemBaseline {
+  if (item.placement === null) {
+    throw unsendable("An item on the API is always placed")
+  }
+  const details = detailsValue(item.details.en)
+  return {
+    placement: item.placement,
+    title: { en: item.title.en, cy: orNull(item.title.cy) },
+    description: loadedText(item.description),
+    expectedOutcome: loadedText(item.expectedOutcome),
+    phase: loadedText(item.phase),
+    details:
+      details === ""
+        ? null
+        : { en: details, cy: orNull(detailsValue(item.details.cy)) },
+    tagIds: tagIdsOf(item.tags),
+    organisationIds: [...item.organisationIds],
+  }
+}

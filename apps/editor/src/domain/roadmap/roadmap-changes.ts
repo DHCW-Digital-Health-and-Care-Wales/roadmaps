@@ -188,6 +188,16 @@ export function tagsOf(value: string): string[] {
   ]
 }
 
+/**
+ * The tags of `value`, a pending `tagsValue`, in its order: each `item` holds by that
+ * name as it holds it, its ID and any Welsh kept, and one typed new in English alone,
+ * with no ID until it is published (STY-155 S1).
+ */
+export function pendingTags(item: RoadmapItem, value: string): RoadmapTag[] {
+  const held = new Map(item.tags.map((tag) => [tag.en, tag]))
+  return tagsOf(value).map((en) => held.get(en) ?? { id: null, en, cy: "" })
+}
+
 /** The item's Welsh for `field`, `""` for none: never edited, so never written. */
 export function itemWelsh(item: RoadmapItem, field: ItemTextField): string {
   return field === "title" ? item.title.cy : (item[field]?.cy ?? "")
@@ -430,3 +440,27 @@ export type PublishOutcome =
       conflicts: Conflict[]
       missingItems: (ItemChanges | ItemRemoval)[]
     }
+  | NotListedRefusal
+
+/**
+ * Choices a publish sent that their lists no longer hold (STY-149 S3): the roadmap's
+ * family or category, chosen by ID, and the tags and organisations given to its items,
+ * one a tag retired. Nothing was written.
+ */
+export interface UnlistedChoices {
+  /** The roadmap's family or category, each with the ID chosen. */
+  fields: { field: RoadmapChoiceField; id: string }[]
+  /** The tags given to items that are retired, by their names as the items hold them. */
+  tags: LocalisedText[]
+  /** The organisations given to items that the list no longer holds, by ID. */
+  organisationIds: string[]
+}
+
+/**
+ * A publish refused for choices no longer listed (STY-149 S3), as publishing the roadmap
+ * with its changes is too: the pending changes are kept for the Product Lead to change.
+ */
+export interface NotListedRefusal {
+  status: "not-listed"
+  unlisted: UnlistedChoices
+}

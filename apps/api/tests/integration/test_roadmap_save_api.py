@@ -1,0 +1,413 @@
+"""STY-154 S1: `POST …/roadmaps/{roadmapId}/save` and the wire of each refusal it answers.
+
+Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
+principal injected, each scratch written by `PUT …/scratch`. What the save decides for
+each case (its lock, its merge, its writes) is `test_roadmap_save.py`'s; here, that the
+route asks it and answers each outcome on the wire. Which roles reach the route, its
+same-origin and person guards and the cross-tenant sweep are `test_authorisation.py`'s.
+"""
+
+import uuid
+from collections.abc import Iterator
+from dataclasses import dataclass
+from typing import Any, Final
+
+import httpx2
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+
+from roadmaps_api.app import create_app
+from roadmaps_api.authz import PERSON_ASSERTION_HEADER, get_current_principal
+from roadmaps_api.models import ChangeSet, RoadmapScratch
+from tests import harness
+from tests.roadmap_saves import (
+    LAST_UPDATED,
+    SaveFixture,
+    co_lead_edits,
+    edit,
+    ids,
+    lead_edits,
+    seed_save_fixture,
+)
+from tests.seeding import UNKNOWN_ROADMAP
+from tests.support import RESPONSE_HEADERS, SAME_ORIGIN_HEADERS, make_principal, make_settings
+
+SCRATCH_VERSION_CONFLICT: Final = {
+    "detail": "The pending edits are not at the version saved.",
+    "code": "scratch.version_conflict",
+    "params": {},
+}
+IDEMPOTENCY_CONFLICT: Final = {
+    "detail": "This request's key or id was already used for another request.",
+    "code": "request.idempotency_conflict",
+    "params": {},
+}
+
+
+@pytest.fixture
+def env(
+    database_url: str,  # noqa: ARG001 - requests teardown emptying
+    worker_database: str,
+) -> SaveFixture:
+    return seed_save_fixture(worker_database)
+
+
+@dataclass(frozen=True)
+class Api:
+    """Alpha's routes, each called as one of the scenario's people."""
+
+    app: FastAPI
+    client: TestClient
+    env: SaveFixture
+
+    def headers_as(self, person: str) -> dict[str, str]:
+        person_id = self.env.people[person]
+        principal = make_principal(person_id)
+        self.app.dependency_overrides[get_current_principal] = lambda: principal
+        return {**SAME_ORIGIN_HEADERS, PERSON_ASSERTION_HEADER: str(person_id)}
+
+    def put_scratch(self, person: str, edits: dict[str, Any]) -> uuid.UUID:
+        """Writes the person's scratch of the roadmap; its version."""
+        response = self.client.put(
+            f"/api/v1/tenants/alpha/roadmaps/{self.env.roadmap}/scratch",
+            headers=self.headers_as(person),
+            json={"baseRevision": 1, **edits},
+        )
+        assert response.status_code == 200, response.text
+        return uuid.UUID(response.json()["version"])
+
+    def save(
+        self,
+        person: str,
+        version: uuid.UUID,
+        *,
+        key: uuid.UUID | None = None,
+        roadmap_id: uuid.UUID | None = None,
+    ) -> httpx2.Response:
+        return self.client.post(
+            f"/api/v1/tenants/alpha/roadmaps/{roadmap_id or self.env.roadmap}/save",
+            headers=self.headers_as(person) | {"Idempotency-Key": str(key or uuid.uuid4())},
+            json={"scratchVersion": str(version)},
+        )
+
+    def roadmap(self, person: str) -> dict[str, Any]:
+        """The roadmap as the list answers it."""
+        response = self.client.get(
+            "/api/v1/tenants/alpha/roadmaps", headers=self.headers_as(person)
+        )
+        [roadmap] = [r for r in response.json()["roadmaps"] if r["id"] == str(self.env.roadmap)]
+        return roadmap
+
+    def items(self, person: str) -> dict[str, dict[str, Any]]:
+        """The roadmap's items as their list answers them, by id."""
+        response = self.client.get(
+            f"/api/v1/tenants/alpha/roadmaps/{self.env.roadmap}/items",
+            headers=self.headers_as(person),
+        )
+        return {item["id"]: item for item in response.json()["items"]}
+
+
+@pytest.fixture
+def api(database_url: str, env: SaveFixture) -> Iterator[Api]:
+    app = create_app(make_settings(database_url))
+    with TestClient(app) as client:
+        yield Api(app, client, env)
+
+
+def _scratch_versions(database: str, env: SaveFixture) -> dict[str, uuid.UUID]:
+    """Each person's scratch of the roadmap, by name."""
+    names = {person_id: name for name, person_id in env.people.items()}
+    with harness.admin_session(database) as session:
+        rows = session.execute(
+            select(RoadmapScratch.person_id, RoadmapScratch.version).where(
+                RoadmapScratch.roadmap_id == env.roadmap
+            )
+        )
+        return {names[person_id]: version for person_id, version in rows}
+
+
+def _change_sets(database: str) -> int:
+    with harness.admin_session(database) as session:
+        return session.scalar(select(func.count()).select_from(ChangeSet)) or 0
+
+
+@pytest.mark.parametrize("caller", ["admin", "lead"])
+def test_a_save_answers_the_roadmap_saved_and_a_replay_answers_it_again(
+    api: Api, env: SaveFixture, worker_database: str, caller: str
+) -> None:
+    version = api.put_scratch(
+        caller, {"roadmap": {"title": edit("Roadmap roadmap", "  Saved title  ")}}
+    )
+    key = uuid.uuid4()
+
+    response = api.save(caller, version, key=key)
+
+    assert response.status_code == 200, response.text
+    assert RESPONSE_HEADERS.items() <= response.headers.items()
+    saved = response.json()
+    assert saved == api.roadmap(caller)
+    assert saved["title"] == {"en": "Saved title", "cy": "Map"}
+    # `RoadmapResponse` unchanged: no publication state beside the draft (R1 Q6a).
+    assert {"publishedRevision", "hasUnpublishedChanges"}.isdisjoint(saved)
+    assert _scratch_versions(worker_database, env) == {}
+    change_sets = _change_sets(worker_database)
+
+    # The scratch the save deleted is not looked for by an exact replay.
+    replayed = api.save(caller, version, key=key)
+    assert (replayed.status_code, replayed.json()) == (200, saved)
+    assert _change_sets(worker_database) == change_sets
+    # The key with another version is another request.
+    reused = api.save(caller, uuid.uuid7(), key=key)
+    assert (reused.status_code, reused.json()) == (409, IDEMPOTENCY_CONFLICT)
+
+
+def test_a_save_the_draft_holds_already_answers_it_and_its_retry_finds_no_scratch(
+    api: Api, env: SaveFixture, worker_database: str
+) -> None:
+    # The title someone else gave the roadmap already.
+    version = api.put_scratch("lead", {"roadmap": {"title": edit("Old title", "Roadmap roadmap")}})
+    change_sets = _change_sets(worker_database)
+    key = uuid.uuid4()
+
+    converged = api.save("lead", version, key=key)
+
+    assert (converged.status_code, converged.json()) == (200, api.roadmap("lead"))
+    assert _change_sets(worker_database) == change_sets
+    assert _scratch_versions(worker_database, env) == {}
+    retried = api.save("lead", version, key=key)
+    assert (retried.status_code, retried.json()) == (409, SCRATCH_VERSION_CONFLICT)
+
+
+def test_a_scratch_missing_or_at_another_version_answers_a_version_conflict(
+    api: Api, env: SaveFixture, worker_database: str
+) -> None:
+    missing = api.save("lead", uuid.uuid7())
+    version = api.put_scratch("lead", {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
+
+    other_version = api.save("lead", uuid.uuid7())
+
+    assert (missing.status_code, missing.json()) == (409, SCRATCH_VERSION_CONFLICT)
+    assert (other_version.status_code, other_version.json()) == (409, SCRATCH_VERSION_CONFLICT)
+    assert _scratch_versions(worker_database, env) == {"lead": version}
+
+
+def test_a_save_in_conflict_answers_the_draft_s_values_alone(
+    api: Api, env: SaveFixture, worker_database: str
+) -> None:
+    """All five kinds of conflict, and a value of each type a field holds, on the wire."""
+    co_lead = co_lead_edits(env)
+    co_lead["roadmap"] |= {
+        "familyId": edit(str(env.entry("family")), str(env.entry("new_family"))),
+        "lastUpdated": edit(LAST_UPDATED.isoformat(), "2026-12-01"),
+        "vision": edit("Vision", None),
+    }
+    lead = lead_edits(env)
+    lead["roadmap"] |= {
+        "familyId": edit(str(env.entry("family")), None),
+        "lastUpdated": edit(LAST_UPDATED.isoformat(), "2026-12-02"),
+        "vision": edit("Vision", "Lead vision"),
+    }
+    version = api.put_scratch("lead", lead)
+    assert api.save("co_lead", api.put_scratch("co_lead", co_lead)).status_code == 200
+    items = api.items("lead")
+    change_sets = _change_sets(worker_database)
+
+    response = api.save("lead", version)
+
+    def title(name: str) -> dict[str, Any]:
+        return {"itemId": str(env.item(name)), "title": items[str(env.item(name))]["title"]}
+
+    assert response.status_code == 409, response.text
+    assert response.json() == {
+        "detail": "This roadmap was changed by someone else.",
+        "code": "roadmap.conflict",
+        "params": {
+            "roadmapConflicts": [
+                {"field": "title", "current": "Co title"},
+                {"field": "vision", "current": None},
+                {"field": "familyId", "current": str(env.entry("new_family"))},
+                {"field": "lastUpdated", "current": "2026-12-01"},
+            ],
+            "itemConflicts": [
+                {"itemId": str(env.item("first")), "field": "title", "current": "Co first"},
+                {
+                    "itemId": str(env.item("first")),
+                    "field": "tagIds",
+                    "current": [
+                        {
+                            "id": str(env.entry("tag")),
+                            "name": {"en": "Alpha tag", "cy": "Tag alffa"},
+                        },
+                        {"id": str(env.entry("new_tag")), "name": {"en": "Beta tag", "cy": None}},
+                    ],
+                },
+                {
+                    "itemId": str(env.item("first")),
+                    "field": "organisationIds",
+                    "current": ids(env.entry("new_organisation")),
+                },
+            ],
+            "orderConflicts": [
+                {"placement": "now", "current": [title("third"), title("first"), title("second")]}
+            ],
+            "removalConflicts": [
+                {"itemId": str(env.item("next")), "current": items[str(env.item("next"))]}
+            ],
+            "missingItemIds": ids(env.item("later")),
+        },
+    }
+    for submitted in ("Lead title", "Lead first", "Lead later", "Lead vision", "2026-12-02"):
+        assert submitted not in response.text
+    assert _change_sets(worker_database) == change_sets
+    assert _scratch_versions(worker_database, env) == {"lead": version}
+
+
+def test_a_newly_chosen_entry_not_listed_answers_each_field_and_item_naming_it(
+    api: Api, env: SaveFixture, worker_database: str
+) -> None:
+    new_item = uuid.uuid7()
+    version = api.put_scratch(
+        "lead",
+        {
+            "roadmap": {
+                "familyId": edit(str(env.entry("family")), str(env.entry("retired_family")))
+            },
+            "items": [
+                {
+                    "itemId": str(env.item("first")),
+                    "fields": {
+                        "tagIds": edit(
+                            ids(env.entry("tag")), ids(env.entry("tag"), env.entry("retired_tag"))
+                        )
+                    },
+                }
+            ],
+            "newItems": [
+                {
+                    "id": str(new_item),
+                    "title": "New",
+                    "placement": "now",
+                    "organisationIds": ids(env.entry("retired_organisation")),
+                }
+            ],
+        },
+    )
+    change_sets = _change_sets(worker_database)
+
+    response = api.save("lead", version)
+
+    assert (response.status_code, response.json()) == (
+        409,
+        {
+            "detail": "A chosen family, category, tag or organisation is no longer listed.",
+            "code": "roadmap.choice_not_listed",
+            "params": {
+                "fields": ["familyId"],
+                "items": [
+                    {
+                        "itemId": str(env.item("first")),
+                        "tagIds": ids(env.entry("retired_tag")),
+                        "organisationIds": [],
+                    },
+                    {
+                        "itemId": str(new_item),
+                        "tagIds": [],
+                        "organisationIds": ids(env.entry("retired_organisation")),
+                    },
+                ],
+            },
+        },
+    )
+    assert _change_sets(worker_database) == change_sets
+    assert _scratch_versions(worker_database, env) == {"lead": version}
+
+
+def test_a_new_item_id_held_elsewhere_answers_alike_in_either_tenant(
+    api: Api, env: SaveFixture, worker_database: str
+) -> None:
+    """TM-40: another of this tenant's roadmaps' item and another tenant's, told apart by none."""
+    change_sets = _change_sets(worker_database)
+    answers = []
+    for holder in ("other", "beta"):
+        version = api.put_scratch(
+            "lead",
+            {"newItems": [{"id": str(env.item(holder)), "title": "New", "placement": "now"}]},
+        )
+        response = api.save("lead", version)
+        answers.append((response.status_code, response.json()))
+
+    assert answers == [(409, IDEMPOTENCY_CONFLICT)] * 2
+    assert _change_sets(worker_database) == change_sets
+
+
+@pytest.mark.parametrize(
+    ("caller", "roadmap", "status", "code"),
+    [
+        ("viewer", "roadmap", 403, "authz.forbidden"),
+        ("unassigned", "roadmap", 403, "authz.forbidden"),
+        ("ended", "roadmap", 403, "authz.forbidden"),
+        ("lead", "retired", 404, "request.not_found"),
+        ("admin", "unknown", 404, "request.not_found"),
+    ],
+)
+def test_a_caller_who_may_not_save_or_a_roadmap_not_there_is_refused(  # noqa: PLR0913, PLR0917
+    api: Api,
+    env: SaveFixture,
+    worker_database: str,
+    caller: str,
+    roadmap: str,
+    status: int,
+    code: str,
+) -> None:
+    roadmap_id = {"roadmap": env.roadmap, "retired": env.retired, "unknown": UNKNOWN_ROADMAP}
+    change_sets = _change_sets(worker_database)
+
+    response = api.save(caller, uuid.uuid7(), roadmap_id=roadmap_id[roadmap])
+
+    assert (response.status_code, response.json()["code"]) == (status, code)
+    assert _change_sets(worker_database) == change_sets
+
+
+@pytest.mark.parametrize(
+    ("headers", "body", "loc"),
+    [
+        ({}, {"scratchVersion": str(uuid.uuid7())}, ["header", "Idempotency-Key"]),
+        (
+            {"Idempotency-Key": "a key"},
+            {"scratchVersion": str(uuid.uuid7())},
+            ["header", "Idempotency-Key"],
+        ),
+        ({"Idempotency-Key": str(uuid.uuid4())}, {}, ["body", "scratchVersion"]),
+        (
+            {"Idempotency-Key": str(uuid.uuid4())},
+            {"scratchVersion": "a version"},
+            ["body", "scratchVersion"],
+        ),
+        (
+            {"Idempotency-Key": str(uuid.uuid4())},
+            {"scratchVersion": str(uuid.uuid7()), "baseRevision": 1},
+            ["body"],
+        ),
+    ],
+    ids=["no key", "a key no UUID", "no version", "a version no UUID", "an unknown key"],
+)
+def test_a_request_without_its_key_or_version_is_refused_before_the_save(
+    api: Api,
+    env: SaveFixture,
+    headers: dict[str, str],
+    body: dict[str, Any],
+    loc: list[str],
+) -> None:
+    response = api.client.post(
+        f"/api/v1/tenants/alpha/roadmaps/{env.roadmap}/save",
+        headers=api.headers_as("lead") | headers,
+        json=body,
+    )
+
+    assert (response.status_code, response.json()["code"]) == (422, "request.invalid")
+    [error] = response.json()["params"]["errors"]
+    assert error["loc"] == loc
+    assert "a key" not in response.text
+    assert "a version" not in response.text

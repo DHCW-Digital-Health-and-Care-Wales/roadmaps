@@ -19,6 +19,8 @@ export const zErrorCode = z.enum([
     'request.idempotency_conflict',
     'roadmap.short_name_taken',
     'roadmap.choice_not_listed',
+    'roadmap.conflict',
+    'scratch.version_conflict',
     'family.name_taken',
     'family.conflict',
     'tag.retired',
@@ -358,6 +360,15 @@ export const zRoadmapItemsResponse = z.object({
  */
 export const zRoadmapsResponse = z.object({
     roadmaps: z.array(zRoadmapResponse)
+});
+
+/**
+ * SaveRoadmapRequest
+ *
+ * The scratch to save, named by the version its last write answered (STY-147 D4).
+ */
+export const zSaveRoadmapRequest = z.object({
+    scratchVersion: z.uuid()
 });
 
 /**
@@ -832,6 +843,22 @@ export const zPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostPa
  * Successful Response
  */
 export const zPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponse = zRoadmapResponse;
+
+export const zSaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostBody = zSaveRoadmapRequest;
+
+export const zSaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zSaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostPath = z.object({
+    tenantSlug: z.string(),
+    roadmapId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostResponse = zRoadmapResponse;
 
 export const zPutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutBody = zPutRoadmapScratchRequest;
 

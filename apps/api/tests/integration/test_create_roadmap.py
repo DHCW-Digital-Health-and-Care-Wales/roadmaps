@@ -597,9 +597,9 @@ def test_an_unlisted_choice_is_refused_naming_its_fields_and_nothing_is_kept(  #
     assert (response.status_code, response.json()) == (
         409,
         {
-            "detail": "A chosen family or category is no longer listed.",
+            "detail": "A chosen family, category, tag or organisation is no longer listed.",
             "code": "roadmap.choice_not_listed",
-            "params": {"fields": fields},
+            "params": {"fields": fields, "items": []},
         },
     )
     assert _counts(worker_database) == before

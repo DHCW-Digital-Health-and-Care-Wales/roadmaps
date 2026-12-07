@@ -22,6 +22,8 @@ const CODES: Readonly<Record<ErrorCode, readonly [number, ...Mapping]>> = {
   "request.idempotency_conflict": [409, "unknown", false],
   "roadmap.short_name_taken": [409, "unknown", false],
   "roadmap.choice_not_listed": [409, "unknown", false],
+  "roadmap.conflict": [409, "unknown", false],
+  "scratch.version_conflict": [409, "unknown", false],
   "family.name_taken": [409, "unknown", false],
   "family.conflict": [409, "unknown", false],
   "tag.retired": [409, "unknown", false],
@@ -71,10 +73,14 @@ describe("toApiError", () => {
     const error = await toApiError(
       envelope(409, "roadmap.choice_not_listed", {
         fields: ["familyId", "categoryId"],
+        items: [],
       }),
     )
 
-    expect(error.params).toEqual({ fields: ["familyId", "categoryId"] })
+    expect(error.params).toEqual({
+      fields: ["familyId", "categoryId"],
+      items: [],
+    })
     expect(error.message).not.toContain("familyId")
   })
 

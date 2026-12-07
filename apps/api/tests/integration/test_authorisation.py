@@ -41,8 +41,9 @@ from roadmaps_api.authz import (
     tenant_member,
     tenant_permission,
 )
-from roadmaps_api.models import RolePermission
+from roadmaps_api.models import RoadmapScratch, RolePermission
 from roadmaps_api.repositories.change_set import AccessChangeSetRepository
+from roadmaps_api.scratch_payload import SCRATCH_SCHEMA_VERSION, RoadmapScratchPayload
 from roadmaps_api.wire import ApiRequestModel
 from tests import harness, seeding
 from tests.harness import PROBE_TABLE
@@ -64,8 +65,11 @@ FAMILY_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000fa")
 FAMILY_A_COLOUR: Final = "#12a3c9"
 # Tenant A's one roadmap, active, whose items every member reads (STY-137) and which its
 # Admin and its assigned Product Lead publish and unpublish (STY-141) and keep a scratch
-# of (STY-153).
+# of (STY-153), which each saves (STY-154).
 ROADMAP_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a1")
+# The version of Tenant A's Admin's and Product Lead's scratches of that roadmap, each of
+# no edits, so a save of it answers 200 once, writing nothing but the scratch's deletion.
+SCRATCH_A_VERSION: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a5")
 
 # Shared probe-table SQL, raw since the harness's probe table has no model (PROBE_TABLE is a
 # test harness constant, never user input).
@@ -74,7 +78,8 @@ PROBE_INSERT: Final = text(
 )
 PROBE_SELECT: Final = text(f"SELECT tenant_id FROM {PROBE_TABLE}")  # noqa: S608 - harness constant
 # The rows a tenant write leaves, counted raw in one read since the probe table, counted
-# beside the change sets, roadmaps, families, tags, publications and scratches, has no model.
+# beside the change sets, roadmaps, families, tags, publications, scratches and items, has
+# no model.
 WRITE_COUNTS_SQL: Final = (
     f"SELECT (SELECT count(*) FROM {PROBE_TABLE}),"  # noqa: S608 - harness constant
     " (SELECT count(*) FROM public.change_sets), (SELECT count(*) FROM public.roadmaps),"
@@ -84,7 +89,8 @@ WRITE_COUNTS_SQL: Final = (
     " (SELECT count(*) FROM public.publications),"
     " (SELECT count(*) FROM public.publications WHERE ended_at IS NULL),"
     " (SELECT count(*) FROM public.roadmap_scratches),"
-    " (SELECT max(updated_at) FROM public.roadmap_scratches)"
+    " (SELECT max(updated_at) FROM public.roadmap_scratches),"
+    " (SELECT count(*) FROM public.roadmap_items)"
 ).encode()
 PROBE_CTE_INSERT: Final = text(
     f"WITH inserted AS (INSERT INTO {PROBE_TABLE} (tenant_id)"  # noqa: S608 - harness constant
@@ -199,6 +205,18 @@ def authz_data(
         # So the Product Lead, whose role publishes, may publish this one (STY-141).
         with seeding.access_change_set(session, tenant_a_id, "assignments-a"):
             seeding.roadmap_assignment(session, tenant_a_id, ROADMAP_A_ID, lead_a)
+        session.add_all(
+            RoadmapScratch(
+                tenant_id=tenant_a_id,
+                roadmap_id=ROADMAP_A_ID,
+                person_id=person_id,
+                schema_version=SCRATCH_SCHEMA_VERSION,
+                base_revision=1,
+                version=SCRATCH_A_VERSION,
+                payload=RoadmapScratchPayload().stored_payload(),
+            )
+            for person_id in (admin_a, lead_a)
+        )
 
         session.commit()
 
@@ -394,6 +412,11 @@ def _new_key() -> tuple[dict[str, Any] | None, dict[str, str]]:
     return None, {"Idempotency-Key": str(uuid.uuid4())}
 
 
+def _save_scratch() -> tuple[dict[str, Any], dict[str, str]]:
+    """The seeded scratch's version, and a new idempotency key."""
+    return {"scratchVersion": str(SCRATCH_A_VERSION)}, {"Idempotency-Key": str(uuid.uuid4())}
+
+
 def _family_change() -> tuple[dict[str, Any], dict[str, str]]:
     # From the seeded colour to one fixed value, so a second admitted change is one
     # already made, answering 200 again.
@@ -485,6 +508,12 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.ROADMAPS_PUBLISH),
         lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/unpublish",
         new_request=_new_key,
+    ),
+    ("POST", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/save"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_MEMBER),
+        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/save",
+        new_request=_save_scratch,
+        edits_roadmap=True,
     ),
     ("PUT", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),

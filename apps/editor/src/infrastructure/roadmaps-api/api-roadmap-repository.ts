@@ -142,13 +142,20 @@ function toRoadmapItem(item: RoadmapItemResponse): RoadmapItem {
 }
 
 /**
- * `roadmap.choice_not_listed`'s params (STY-128): the fields whose choice is no longer
- * listed, at least one. Read here, so the API's codes and shapes stay in infrastructure.
+ * `roadmap.choice_not_listed`'s params, alike from a new roadmap and a save (STY-128,
+ * STY-154): the roadmap's fields whose choice is no longer listed, and each item given
+ * tags or organisations that are not. Read here, so the API's codes and shapes stay in
+ * infrastructure.
  */
 const zChoiceNotListedParams = z.object({
-  fields: z
-    .array(z.enum(["familyId", "categoryId"]))
-    .check(z.minLength(1), z.maxLength(2)),
+  fields: z.array(z.enum(["familyId", "categoryId"])).check(z.maxLength(2)),
+  items: z.array(
+    z.object({
+      itemId: z.uuid(),
+      tagIds: z.array(z.uuid()),
+      organisationIds: z.array(z.uuid()),
+    }),
+  ),
 })
 
 /**
@@ -162,7 +169,12 @@ function refusedOutcome(error: unknown): NewRoadmapOutcome | null {
   }
   if (error.code !== "roadmap.choice_not_listed") return null
   const params = zChoiceNotListedParams.safeParse(error.params)
-  if (!params.success) {
+  // A new roadmap has no items: its refusal names a field, and no item.
+  if (
+    !params.success ||
+    params.data.fields.length === 0 ||
+    params.data.items.length > 0
+  ) {
     throw new AppError("invalid-response", {
       message: "Roadmaps API refusal roadmap.choice_not_listed names no field",
     })

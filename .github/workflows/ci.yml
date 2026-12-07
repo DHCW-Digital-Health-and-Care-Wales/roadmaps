@@ -93,8 +93,8 @@ jobs:
       - run: pnpm repo:typecheck
       - run: pnpm repo:lint
       - run: pnpm repo:test
-      # ShellCheck over every tracked *.sh, by the version scripts/ci/shellcheck.sh pins and
-      # checks by SHA-256, so CI and a developer's machine raise the same findings.
+      # ShellCheck over every tracked *.sh, by the version scripts/ci/pinned-tools.sh pins
+      # and checks by SHA-256, so CI and a developer's machine raise the same findings.
       - run: pnpm repo:shellcheck
       # The Python outside apps/api (scripts/container/, infra/) by the root's ruff.toml,
       # run by apps/api's locked ruff, so the uv version apps/api/pyproject.toml pins

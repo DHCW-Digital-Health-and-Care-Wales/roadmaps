@@ -2,7 +2,8 @@
 # The command-line tools CI downloads rather than installs, each pinned by version and
 # SHA-256 and checked before it runs: Trivy (scripts/container/trivy-scan.sh, CHO-070 D3),
 # Terraform and TFLint with its Google ruleset (infra/ci/verify.sh, STY-119 D23),
-# actionlint (ci.yml's Repository job) and OSV-Scanner (dependency-audit.yml).
+# actionlint (ci.yml's Repository job), ShellCheck (scripts/ci/shellcheck.sh) and
+# OSV-Scanner (dependency-audit.yml).
 # Source it, then call install_<tool> <directory>. Dependabot cannot bump these: a bump
 # changes the version and checksum here, and Terraform's also changes infra-apply's step
 # image (build/infra-step-images.test.ts holds the two to one version).
@@ -24,6 +25,8 @@ TFLINT_SHA256=22be11cadc25cd02401e94c0ccc91aa63467debb8485c2a755d98f4c0a9d1e2e
 # infra/.tflint.hcl names the same version.
 TFLINT_GOOGLE_VERSION=0.41.0
 TFLINT_GOOGLE_SHA256=efb3910bbc9f0b90bebd76d475ca6cd2cf04a032f6cddc8fa7a334e5011da6d6
+SHELLCHECK_VERSION=0.11.0
+SHELLCHECK_SHA256=8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
 ACTIONLINT_VERSION=1.7.12
 ACTIONLINT_SHA256=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
 OSV_SCANNER_VERSION=2.7.1
@@ -99,6 +102,13 @@ install_actionlint() {
   _fetch "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}" \
     "$ACTIONLINT_SHA256" "$1/$archive"
   tar -xzf "$1/$archive" -C "$1" actionlint
+}
+
+install_shellcheck() {
+  local archive="shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+  _fetch "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/${archive}" \
+    "$SHELLCHECK_SHA256" "$1/$archive"
+  tar -xJf "$1/$archive" -C "$1" --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
 }
 
 install_osv_scanner() {

@@ -156,6 +156,7 @@ describe("changedFamilyFields", () => {
     expect(changedFamilyFields(base, typed, input)).toEqual(changed)
   })
 })
+
 describe("planNewFamily", () => {
   it("gives a new family an ID no row holds, and a blank Welsh name", () => {
     expect(

@@ -17,9 +17,9 @@ character that is not ECMAScript white space, as the request text and tag rules 
 it do, so a name may hold a control character (U+0001), a zero-width space (U+200B), a
 soft hyphen (U+00AD) or a bidirectional override (U+202E), or consist only of such
 characters. Two names that differ only by one look alike but are kept apart by
-`lower(btrim(name_en))`. The editor's form reports such a name as taken, since
-`nameKey` keeps only letters and digits, so only a direct API call by a `lists:edit`
-holder reaches it. Since future category and organisation write routes inherit
+`lower(btrim(name_en))`. The editor's form reports a name that differs from another only
+by such characters as taken, since `nameKey` keeps only letters and digits, but it sends
+a name made only of them, which `nameKey` matches by its trimmed text instead. Since future category and organisation write routes inherit
 `ListNameValue`, done is the owner's answer on whether a list's name refuses such
 characters, and that rule built where the answer puts it.
 
@@ -27,10 +27,10 @@ characters, and that rule built where the answer puts it.
 
 At `f172066c` (the `CHO-077` head), probing `CreateFamilyRequest` directly:
 
-| Area                                                  | Measurement                                                                                           | Verdict             |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------- |
-| `apps/api/src/roadmaps_api/wire.py` (`ListNameValue`) | A name of only U+200B, U+0085 or U+0001 is accepted as non-blank; U+202E and U+00AD are kept in place | To decide           |
-| `apps/editor/src/domain/roadmap/family-changes.ts`    | `checkFamilyInput` keeps them too; `nameKey` treats a name differing only by them as taken            | Holds in the editor |
+| Area                                                  | Measurement                                                                                                                  | Verdict      |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `apps/api/src/roadmaps_api/wire.py` (`ListNameValue`) | A name of only U+200B, U+0085 or U+0001 is accepted as non-blank; U+202E and U+00AD are kept in place                        | To decide    |
+| `apps/editor/src/domain/roadmap/family-changes.ts`    | `checkFamilyInput` keeps them too; `nameKey` treats a name differing only by them as taken, but not a name made only of them | Partly holds |
 
 ## Acceptance criteria
 

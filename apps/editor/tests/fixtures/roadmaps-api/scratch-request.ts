@@ -4,8 +4,9 @@ import type { ScratchChanges } from "./scratch-merge"
  * The request rules the API's models hold beyond the contract's schemas, for the writes
  * the fake checks them on (test code only): a scratch (`scratch_payload.py`), a tag's
  * name (`routes/tags.py`) and a family's (`routes/families.py`). Each is a fault the
- * API answers `422 request.invalid`, or the body as the API reads it before bounding it. Details' canonical form is left to the
- * API's own tests: the editor keeps details canonical.
+ * API answers `422 request.invalid`, or the body as the API reads it before bounding it.
+ * Details' canonical form is left to the API's own tests: the editor keeps details
+ * canonical.
  */
 
 /** RFC 9562's version 7, as the API's `UUID7` checks an id the editor makes. */

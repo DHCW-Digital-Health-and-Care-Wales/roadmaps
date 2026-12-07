@@ -41,6 +41,8 @@ import {
 import {
   collapsed,
   type Read,
+  readFamilyChange,
+  readNewFamily,
   readScratch,
   readTag,
   scratchFault,
@@ -1126,9 +1128,9 @@ export class FakeRoadmapsApi {
 
   /**
    * A new family (STY-132), to a member whose role holds `lists:edit`, under a new UUIDv7
-   * id. Its name in use, as the API folds names (trimmed, in any case), is
-   * `family.name_taken`; otherwise it joins the tenant's families. A key sent again with
-   * the same request answers the family as it is now.
+   * id, its names collapsed (CHO-077). Its name in use, as the API folds names (trimmed,
+   * in any case), is `family.name_taken`; otherwise it joins the tenant's families. A
+   * key sent again with the same request answers the family as it is now.
    */
   private addFamily(
     request: FakeRequest,
@@ -1137,7 +1139,9 @@ export class FakeRoadmapsApi {
   ): FakeAnswer {
     const caller = this.caller(request, session, tenantSlug, "lists:edit")
     if (!isCaller(caller)) return caller
-    const sent = this.body(request, zCreateFamilyRequest, "a lists write")
+    const sent = this.body(request, zCreateFamilyRequest, "a lists write", {
+      read: readNewFamily,
+    })
     if (!("body" in sent)) return sent
     const { id, name, colour } = sent.body
     if (!UUID7.test(id)) {
@@ -1155,13 +1159,12 @@ export class FakeRoadmapsApi {
     if (families.some((family) => family.id === id)) {
       return refusal(409, "request.idempotency_conflict")
     }
-    const en = name.en.trim()
-    if (families.some((family) => sameName(family.name.en, en))) {
+    if (families.some((family) => sameName(family.name.en, name.en))) {
       return refusal(409, "family.name_taken")
     }
     const added = zRoadmapFamilyResponse.parse({
       id,
-      name: { en, cy: name.cy?.trim() ?? null },
+      name: { en: name.en, cy: name.cy ?? null },
       colour,
     })
     this.families.set(tenantSlug, byName([...families, added]))
@@ -1185,7 +1188,9 @@ export class FakeRoadmapsApi {
   ): FakeAnswer {
     const caller = this.caller(request, session, tenantSlug, "lists:edit")
     if (!isCaller(caller)) return caller
-    const sent = this.body(request, zChangeFamilyRequest, "a lists write")
+    const sent = this.body(request, zChangeFamilyRequest, "a lists write", {
+      read: readFamilyChange,
+    })
     if (!("body" in sent)) return sent
     const call = callOf(request, sent.body)
     const kept = this.keptUnder(tenantSlug, sent.key, call, caller)
@@ -1199,11 +1204,7 @@ export class FakeRoadmapsApi {
     const family = families.find(({ id }) => id === familyId)
     if (!family) return refusal(404, "request.not_found")
     if (kept) return ok(family)
-    const nameEn = sent.body.nameEn && {
-      base: sent.body.nameEn.base.trim(),
-      value: sent.body.nameEn.value.trim(),
-    }
-    const { colour } = sent.body
+    const { nameEn, colour } = sent.body
     const conflicts = [
       ...(nameEn && ![nameEn.base, nameEn.value].includes(family.name.en)
         ? [{ field: "nameEn", current: family.name.en }]

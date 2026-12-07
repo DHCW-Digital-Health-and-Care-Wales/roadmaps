@@ -48,7 +48,7 @@ export type CreateFamilyRequest = {
      * Id
      */
     id: string;
-    name: LocalisedTextRequest;
+    name: ListNameRequest;
 };
 
 /**
@@ -148,6 +148,9 @@ export type FamilyColourChange = {
  * FamilyNameChange
  *
  * The English name the editor showed (`base`) and the one it becomes (`value`).
+ *
+ * The new name is collapsed as a new family's is; the base only trimmed, so it matches a
+ * name stored before names were collapsed (CHO-077 D2).
  */
 export type FamilyNameChange = {
     /**
@@ -166,6 +169,25 @@ export type FamilyNameChange = {
  * Closed set of identity providers surfaced by `/api/v1/me` (D13).
  */
 export type IdentityProvider = 'google' | 'entra' | 'local_mock';
+
+/**
+ * ListNameRequest
+ *
+ * A tenant list's name: English always, Welsh optional (absent or `null`).
+ *
+ * Each trimmed with each inner run of white space one space, as the editor keeps a
+ * name, non-blank and at most 300 code points once collapsed.
+ */
+export type ListNameRequest = {
+    /**
+     * Cy
+     */
+    cy?: string | null;
+    /**
+     * En
+     */
+    en: string;
+};
 
 /**
  * LocalisedTextRequest

@@ -352,6 +352,35 @@ describe("FamiliesPage (STY-029)", () => {
     expect(changeFamily).not.toHaveBeenCalled()
   })
 
+  it("recolours a family stored with inner spaces without renaming it (CHO-077)", async () => {
+    const spaced = { ...SINGLE_RECORD, name: { en: "Single  Record", cy: "" } }
+    const repository = repositoryWith(
+      {},
+      {
+        families: TEST_FAMILIES.map((family) =>
+          family.id === spaced.id ? spaced : family,
+        ),
+      },
+    )
+    const changeFamily = vi.spyOn(repository, "changeFamily")
+    const { user } = await renderPage(repository)
+
+    const form = await openChange(user)
+    await user.clear(form.getByLabelText("Colour"))
+    await user.type(form.getByLabelText("Colour"), "#00796b")
+    await user.click(form.getByRole("button", { name: "Save changes" }))
+    await user.click(
+      await screen.findByRole("button", { name: "Change family" }),
+    )
+
+    await waitFor(() => {
+      expect(changeFamily).toHaveBeenCalledOnce()
+    })
+    expect(changeFamily.mock.calls[0]?.[0].changes).toEqual({
+      colour: "#00796b",
+    })
+  })
+
   it("shows a co-lead's value beside the Product Lead's, and saves again after a choice (S5)", async () => {
     const outcomes: FamilyOutcome[] = [
       {

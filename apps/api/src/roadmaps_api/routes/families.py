@@ -16,7 +16,8 @@ from roadmaps_api.routes.lists import RoadmapFamilyResponse, family_response
 from roadmaps_api.services.families import FamiliesSvc, FamilyChange, FieldChange, NewFamily
 from roadmaps_api.wire import (
     ApiRequestModel,
-    LocalisedTextRequest,
+    ListNameRequest,
+    ListNameValue,
     LocalisedTextValue,
     localised_text,
 )
@@ -32,15 +33,19 @@ class CreateFamilyRequest(ApiRequestModel):
 
     # The editor makes the id, so a retry whose answer was lost names the same family.
     id: UUID7
-    name: LocalisedTextRequest
+    name: ListNameRequest
     colour: FamilyColour
 
 
 class FamilyNameChange(ApiRequestModel):
-    """The English name the editor showed (`base`) and the one it becomes (`value`)."""
+    """The English name the editor showed (`base`) and the one it becomes (`value`).
+
+    The new name is collapsed as a new family's is; the base only trimmed, so it matches a
+    name stored before names were collapsed (CHO-077 D2).
+    """
 
     base: LocalisedTextValue
-    value: LocalisedTextValue
+    value: ListNameValue
 
 
 class FamilyColourChange(ApiRequestModel):

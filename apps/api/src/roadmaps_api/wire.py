@@ -3,7 +3,8 @@
 A request's models, nested ones included, inherit `ApiRequestModel`, and a route's plain
 query parameter takes `Annotated[Model, Query()]` or an explicit `alias`. A response's
 inherit `ApiResponseModel`. `ApiError.params` keeps camelCase keys by hand. Bilingual text
-is `{ en, cy }` both ways: `LocalisedTextRequest` in, `LocalisedTextResponse` out.
+is `{ en, cy }` both ways: `LocalisedTextRequest` in (`ListNameRequest` for a list's
+name), `LocalisedTextResponse` out.
 """
 
 from typing import Annotated, Final
@@ -123,7 +124,25 @@ class LocalisedTextRequest(ApiRequestModel):
     cy: LocalisedTextValue | None = None
 
 
-def localised_text(text: LocalisedTextRequest) -> LocalisedText:
+# A tenant list's name: storable, then collapsed and bounded as its column holds it
+# (CHO-077), as a tag's is beside its own rules (`routes/tags.py`).
+ListNameValue = Annotated[
+    str, STORED_TEXT, COLLAPSED_TEXT, Field(min_length=1, max_length=LIST_NAME_MAX_LENGTH)
+]
+
+
+class ListNameRequest(ApiRequestModel):
+    """A tenant list's name: English always, Welsh optional (absent or `null`).
+
+    Each trimmed with each inner run of white space one space, as the editor keeps a
+    name, non-blank and at most 300 code points once collapsed.
+    """
+
+    en: ListNameValue
+    cy: ListNameValue | None = None
+
+
+def localised_text(text: LocalisedTextRequest | ListNameRequest) -> LocalisedText:
     """Maps a request's `{ en, cy }` object to the bilingual text a service takes."""
     return LocalisedText(en=text.en, cy=text.cy)
 

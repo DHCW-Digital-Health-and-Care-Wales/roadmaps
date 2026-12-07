@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  changedFamilyFields,
   checkFamilyInput,
   familyHeld,
   planFamilyChange,
@@ -8,7 +9,9 @@ import {
   settleLostFamilyChange,
   settleLostNewFamily,
   type FamilyEdit,
+  type FamilyInput,
 } from "./family-changes"
+import type { Family } from "./family"
 import {
   MEDICINES_AND_DIAGNOSTICS,
   SINGLE_RECORD,
@@ -55,8 +58,24 @@ describe("checkFamilyInput", () => {
   })
 
   it.each([
+    ["Single   Screening", "Single Screening"],
+    [" Single\tScreening\u00a0", "Single Screening"],
+    ["\u3000Sgrinio\u2003\u2003Sengl\r\n", "Sgrinio Sengl"],
+  ])(
+    "collapses each run of white space in the name %j to one space, as the API does",
+    (name, kept) => {
+      expect(
+        checkFamilyInput({ name, colour: "#00796b" }, TEST_FAMILIES),
+      ).toEqual({ input: { name: kept, colour: "#00796b" }, problems: {} })
+    },
+  )
+
+  it.each([
     ["", "blank"],
     ["   ", "blank"],
+    [" \t\u00a0\u3000\n", "blank"],
+    ["Single  Record", "taken"],
+    ["single\u00a0\tRECORD", "taken"],
     ["single record", "taken"],
     ["Single-Recórd", "taken"],
     [" MEDICINES and diagnostics", null],
@@ -84,6 +103,57 @@ describe("checkFamilyInput", () => {
       checkFamilyInput({ name: "Screening", colour: "teal" }, TEST_FAMILIES)
         .problems,
     ).toEqual({ colour: "invalid" })
+  })
+})
+
+describe("changedFamilyFields", () => {
+  /** A family stored before names were collapsed (CHO-077). */
+  const spaced: Family = {
+    ...SINGLE_RECORD,
+    name: { en: "Single  Record", cy: "Cofnod Sengl" },
+  }
+
+  it.each<[string, Family, FamilyInput, Partial<FamilyInput>]>([
+    [
+      "an untouched name stored with inner spaces",
+      spaced,
+      { name: "Single  Record", colour: spaced.colour },
+      {},
+    ],
+    [
+      "only the colour, beside such a name",
+      spaced,
+      { name: "Single  Record", colour: "#00796B" },
+      { colour: "#00796b" },
+    ],
+    [
+      "such a name typed with its outer spaces only",
+      spaced,
+      { name: " Single  Record\t", colour: spaced.colour },
+      {},
+    ],
+    [
+      "such a name retyped with one space",
+      spaced,
+      { name: "Single Record", colour: spaced.colour },
+      { name: "Single Record" },
+    ],
+    [
+      "a name typed with inner spaces that collapses to its own",
+      SINGLE_RECORD,
+      { name: "Single   Record", colour: SINGLE_RECORD.colour },
+      {},
+    ],
+    [
+      "a new name, collapsed",
+      SINGLE_RECORD,
+      { name: "Shared  Care Record", colour: SINGLE_RECORD.colour },
+      { name: "Shared Care Record" },
+    ],
+  ])("changes %s as checked", (_case, base, typed, changed) => {
+    const { input } = checkFamilyInput(typed, TEST_FAMILIES, base.id)
+
+    expect(changedFamilyFields(base, typed, input)).toEqual(changed)
   })
 })
 

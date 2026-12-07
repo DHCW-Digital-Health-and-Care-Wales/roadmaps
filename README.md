@@ -341,13 +341,14 @@ Adding, renaming or recolouring a family on the "Families, categories and organi
 at once, after a re-read, in one all-or-nothing `spreadsheets.batchUpdate`, only:
 
 - to add a family: a new `Families` row after the last row in use, with an `ID` in the
-  `Item ID` format, the `Name` as typed (trimmed) and the `Colour` in lower case, its
-  `Name (cy)` left blank, appended by Google so a family a co-lead added meanwhile is
-  kept;
-- to rename or recolour one: its `Families` row's `Name` or `Colour`, whichever changed,
-  and on the index row of each roadmap in the family (linked by ID, or by name if it
-  has no ID) its `Family ID`, `Family`, `Family (cy)` (copied from `Name (cy)`, which is
-  never written) and `Colour`, as a publish writes a chosen family; the `Family ID`
+  `Item ID` format, the `Name` as typed, trimmed with each inner run of white space one
+  space, and the `Colour` in lower case, its `Name (cy)` left blank, appended by Google
+  so a family a co-lead added meanwhile is kept;
+- to rename or recolour one: its `Families` row's `Name` (written as a new family's is)
+  or `Colour`, whichever changed (a `Name` left as read is not rewritten), and on the
+  index row of each roadmap in the family (linked by ID, or by name if it has no ID) its
+  `Family ID`, `Family`, `Family (cy)` (copied from `Name (cy)`, which is never written)
+  and `Colour`, as a publish writes a chosen family; the `Family ID`
   column is appended if missing. Nothing is written while the roadmap index is named
   `Template`, and a co-lead's change to the family's name or colour, or to which
   roadmaps are in it, since the page read it refuses the whole write. An index row the

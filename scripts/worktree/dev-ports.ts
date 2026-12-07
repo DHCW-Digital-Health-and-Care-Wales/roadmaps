@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { lstatSync, readFileSync } from "node:fs"
 
 /**
  * The ports an app's dev server and `vite preview` (and so its E2E suite) listen on.
@@ -78,7 +78,9 @@ const WORKTREE_ENV = new URL("../../.env.worktree", import.meta.url)
  * `.env.worktree` that `worktree.sh setup` writes at the repository's root, or the
  * app's defaults when there is none. Ambient variables are ignored, so a shell
  * exported from another worktree, or from a slot since released, never moves the
- * ports.
+ * ports. A linked git worktree without the file stops, naming the fix, rather than
+ * serve or test on the ports another checkout may hold (CHO-027); a main checkout,
+ * CI's and a container build's sources (which hold no `.git`) keep the defaults.
  */
 export function resolveDevPorts(
   app: AppPorts,
@@ -105,7 +107,22 @@ function readWorktreeEnv(worktreeEnvFile: URL): string | undefined {
   try {
     return readFileSync(worktreeEnvFile, "utf8")
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+  }
+  if (isLinkedWorktree(new URL(".git", worktreeEnvFile))) {
+    throw new Error(
+      "this linked git worktree has no .env.worktree, so it would take the ports another checkout serves; run pnpm worktree:setup",
+    )
+  }
+  return undefined
+}
+
+/** Whether `.git` beside the file is a file, as `git worktree add` writes one. */
+function isLinkedWorktree(git: URL): boolean {
+  try {
+    return lstatSync(git).isFile()
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false
     throw error
   }
 }

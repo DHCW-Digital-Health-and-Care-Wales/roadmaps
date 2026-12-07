@@ -1,6 +1,6 @@
 # CHO-027: A settled thread leaves alone the ports and servers of a checkout another thread uses
 
-- **Status**: Proposed — S1 done (D1, D2, PR #369); S2 ready for delivery (D3)
+- **Status**: Done
 - **Type**: Chore
 - **Area**: Docs + E2E
 - **Epic**: standalone
@@ -98,3 +98,29 @@ or 4173; a main checkout and CI keep the canonical ports
   linked git worktree (`.git` is a file) with no `.env.worktree`, naming
   `pnpm worktree:setup`; main checkouts and CI keep defaults, and `apps/editor/README.md`
   updates to match. (`apps/api/scripts/api.sh`'s shell fallbacks stay out of scope.)
+
+## Delivery
+
+### Departures
+
+- S2 reads "a linked git worktree" as a checkout whose `.git` beside `.env.worktree` is a
+  file; a checkout with no `.git` at all (the root `Dockerfile`'s build context, a CI
+  download without git) keeps the defaults, as a main checkout does.
+- `apps/editor/vite.config.ts` now resolves its ports only to serve (the dev server and
+  `vite preview`), as the public site's already did, so in such a worktree only Vite's
+  servers and Playwright stop; `vitest` and `vite build` need no ports.
+
+### Contract for dependents
+
+- `resolveDevPorts` and `resolveServicePort` (`scripts/worktree/dev-ports.ts`) throw
+  `this linked git worktree has no .env.worktree, …; run pnpm worktree:setup` there.
+- `scripts/worktree/worktree.sh` now refuses a port layout wider than a slot's block of
+  10, breaks a lock breaker whose holder died, releases its lock on `INT` and `TERM`,
+  validates `WORKTREE_SLOT` and `API_DB_PROJECT` in `info`, and removes the slot's
+  `apps/api/scripts/api.sh` image containers with its database.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                               |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S2       | `scripts/worktree/dev-ports.test.ts` (_stops … in a linked worktree without .env.worktree, naming the fix_; _keeps … default ports in a main checkout_). Test-first: the three linked-worktree cases failed red first |

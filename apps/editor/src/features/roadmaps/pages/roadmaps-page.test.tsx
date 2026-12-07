@@ -319,18 +319,28 @@ describe("RoadmapsPage", () => {
     )
   })
 
-  it("explains when there are no roadmaps", async () => {
-    await renderWithProviders({ authState: connected, roadmaps: [] })
+  it.each([
+    ["en", "No roadmaps yet", "Roadmaps will show here once they're added."],
+    [
+      "cy",
+      "Dim mapiau trywydd eto",
+      "Bydd mapiau trywydd yn ymddangos yma ar ôl eu hychwanegu.",
+    ],
+  ] as const)(
+    "explains when there are no roadmaps, naming no data source (%s, DEF-046 S1)",
+    async (language, title, description) => {
+      await renderWithProviders({
+        authState: connected,
+        roadmaps: [],
+        language,
+      })
 
-    expect(
-      await main().findByRole("heading", { name: "No roadmaps yet" }),
-    ).toBeInTheDocument()
-    expect(
-      main().getByText(
-        "The connected spreadsheet doesn't list any roadmaps yet.",
-      ),
-    ).toBeInTheDocument()
-  })
+      expect(
+        await main().findByRole("heading", { name: title }),
+      ).toBeInTheDocument()
+      expect(main().getByText(description)).toBeInTheDocument()
+    },
+  )
 
   it("asks for access on a permission error, without a pointless Retry", async () => {
     await renderWithProviders({

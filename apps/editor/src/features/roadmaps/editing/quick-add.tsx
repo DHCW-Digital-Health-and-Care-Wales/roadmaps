@@ -63,8 +63,8 @@ function tidyTitle(title: string): string {
  * a title field takes its place, focused, with Add and Cancel (S2). Enter, or Add,
  * keeps a new item with that title alone pending, last in the placement, says so, and
  * leaves the field open and empty for the next (S3); an empty title adds nothing (S6),
- * and one longer than a title may hold adds nothing and says so at the field (STY-155
- * S2). The new item's ID is the data source's (STY-155 S1).
+ * and one longer than a title may hold adds nothing and says so at the field, focused,
+ * and aloud (STY-155 S2). The new item's ID is the data source's (STY-155 S1).
  * Escape and Cancel drop what was typed and bring the control back, focused (S4).
  * Leaving the field, by a press elsewhere or Tab, drops it too, once a press that left
  * it has landed (`useLeaveAfterPress`), so the page shrinking under the pointer cannot
@@ -102,6 +102,9 @@ export function QuickAdd({
   // Whether the control takes focus back as the field closes: not when it was left.
   const returnFocusRef = useRef(false)
   const placementName = t(`roadmaps.items.placements.${placement}`)
+  const tooLongMessage = t("roadmaps.edit.tooLong", {
+    max: ITEM_MAX_LENGTH.title,
+  })
 
   useEffect(() => {
     if (open) {
@@ -128,7 +131,12 @@ export function QuickAdd({
     const tidied = tidyTitle(title)
     const problem = checkNewItem({ title: tidied, placement }).problems.title
     setTooLong(problem === "too-long")
-    // A blank title adds nothing, and the field stays (S6), as does one too long.
+    // A blank title adds nothing, and the field stays (S6), as does one too long: said
+    // at the field, focused for it from Add, and aloud, as focus may not move.
+    if (problem === "too-long") {
+      fieldRef.current?.focus()
+      onAnnounce(tooLongMessage)
+    }
     if (problem || !repository) return
     store.update(roadmapId, (changes) =>
       addNewItem(changes, { title: tidied, placement }, items, () =>
@@ -234,11 +242,7 @@ export function QuickAdd({
         onSubmit={add}
       >
         <div className={cn("flex flex-col gap-1.5", !cards && "md:flex-1")}>
-          {tooLong && (
-            <FieldError id={errorId}>
-              {t("roadmaps.edit.tooLong", { max: ITEM_MAX_LENGTH.title })}
-            </FieldError>
-          )}
+          {tooLong && <FieldError id={errorId}>{tooLongMessage}</FieldError>}
           <div className="relative">
             <Input
               ref={fieldRef}

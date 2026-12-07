@@ -47,9 +47,9 @@ export function tooLong(text: string, max: number): boolean {
   return Array.from(text.trim()).length > max
 }
 
-/** Whether any tag of `value`, a `tagsValue`, holds more than `max` code points. */
-export function tagsTooLong(value: string, max = TAG_MAX_LENGTH): boolean {
-  return tagsOf(value).some((tag) => tooLong(tag, max))
+/** Whether any tag of `value`, a `tagsValue`, holds more than `TAG_MAX_LENGTH` code points. */
+export function tagsTooLong(value: string): boolean {
+  return tagsOf(value).some((tag) => tooLong(tag, TAG_MAX_LENGTH))
 }
 
 /**

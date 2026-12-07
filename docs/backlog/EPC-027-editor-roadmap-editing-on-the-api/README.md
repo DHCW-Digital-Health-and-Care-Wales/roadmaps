@@ -139,6 +139,8 @@ ahead.
 - [DEF-046](../defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md):
   the API-mode editor names Google and the spreadsheet in its roadmap messages (`Proposed`,
   sequenced after `STY-150`)
+- [DEF-056](../defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md):
+  the editing forms say a length bound only once it is passed (`Needs triage`)
 
 ## Related
 

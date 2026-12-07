@@ -255,6 +255,7 @@ export function ItemForm({
         )
       }
       takesFocus={adding?.takesFocus}
+      adds={adding !== undefined}
     />
   )
 }

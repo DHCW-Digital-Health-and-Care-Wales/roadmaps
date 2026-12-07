@@ -120,23 +120,12 @@ describe("a removal of an item whose tags are known by their IDs (STY-155 S1)", 
     expect(removeItem(NO_CHANGES, tagged, 0).removals).toEqual([removal])
   })
 
-  it.each([
-    [
-      "in another order",
-      [
-        { id: CARERS, en: "Carers", cy: "" },
-        { id: PATIENTS, en: "Patients", cy: "" },
-      ],
-    ],
-    [
-      "renamed in the tenant's list",
-      [
-        { id: PATIENTS, en: "Patients and the public", cy: "" },
-        { id: CARERS, en: "Carers", cy: "" },
-      ],
-    ],
-  ])("finds no conflict in the same set of tags %s", (_case, tags) => {
-    const { conflicts, found } = plan({ ...tagged, tags })
+  // The comparison's cases are changedFields' (find-edited-item.test.ts).
+  it("finds no conflict in the same set of tags in another order", () => {
+    const { conflicts, found } = plan({
+      ...tagged,
+      tags: [...tagged.tags].reverse(),
+    })
 
     expect(conflicts).toEqual([])
     expect(found).toHaveLength(1)
@@ -162,22 +151,6 @@ describe("a removal of an item whose tags are known by their IDs (STY-155 S1)", 
         ],
       },
     ])
-  })
-
-  it("still finds a conflict in tags a spreadsheet holds in another order", () => {
-    const unnamed = {
-      ...tagged,
-      tags: tagged.tags.map((tag) => ({ ...tag, id: null })),
-    }
-    const reordered = { ...unnamed, tags: [...unnamed.tags].reverse() }
-
-    expect(
-      planRemovals([{ item: unnamed, position: 0 }], {
-        items: [reordered],
-        repeatedIds: new Set(),
-        takenIds: new Set([tagged.id ?? ""]),
-      }).conflicts,
-    ).toHaveLength(1)
   })
 
   it("keeps the removal from the item found, its tags' IDs too, on Remove anyway", () => {

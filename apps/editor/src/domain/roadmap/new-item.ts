@@ -51,19 +51,15 @@ export function checkNewItem(input: ItemValues): {
     organisationIds: value("organisationIds"),
     details: value("details"),
   }
-  const tooLong = EDITABLE_ITEM_FIELDS.filter((field) =>
-    itemValueTooLong(field, values[field]),
-  )
-  return {
-    values,
-    problems: {
-      ...Object.fromEntries(tooLong.map((field) => [field, "too-long"])),
-      ...(values.title === "" && { title: "blank" as const }),
-      ...(!isRoadmapPlacement(values.placement) && {
-        placement: "none" as const,
-      }),
-    },
+  const problems: NewItemProblems = {}
+  for (const field of EDITABLE_ITEM_FIELDS) {
+    if (field !== "placement" && itemValueTooLong(field, values[field])) {
+      problems[field] = "too-long"
+    }
   }
+  if (values.title === "") problems.title = "blank"
+  if (!isRoadmapPlacement(values.placement)) problems.placement = "none"
+  return { values, problems }
 }
 
 /**

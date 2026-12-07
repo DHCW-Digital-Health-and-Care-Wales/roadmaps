@@ -38,10 +38,19 @@ const NEW_ID = "01938a6e-5b2c-7d4e-8f00-000000000155"
 /** Held over-long before the bounds came: it must not block other edits. */
 const longPhase = emoji(101)
 
+/** A tag and a detail held over-long, as a spreadsheet may: nor must they. */
+const longTag = `a${emoji(100)}`
+const longDetail = "a".repeat(8001)
+
 const roadmaps: Roadmap[] = [createTestRoadmap("producta", "Product A roadmap")]
 const first: RoadmapItem = createTestRoadmapItem("First item", {
   id: "item-1",
   phase: { en: longPhase, cy: "" },
+})
+const held: RoadmapItem = createTestRoadmapItem("Held item", {
+  id: "item-2",
+  tags: [{ id: null, en: longTag, cy: "" }],
+  details: { en: [{ text: longDetail, level: 0 }], cy: [] },
 })
 
 type User = ReturnType<typeof userEvent.setup>
@@ -54,7 +63,7 @@ async function renderPage(language?: Language) {
   const user = userEvent.setup()
   const repository = createInMemoryRoadmapRepository(
     roadmaps,
-    { producta: [first] },
+    { producta: [first, held] },
     { newItemId: () => NEW_ID },
   )
   const rendered = await renderWithProviders({
@@ -146,6 +155,32 @@ describe("The item dialog's length bounds (S2)", () => {
     expect(main().getByText("1 unpublished change")).toBeInTheDocument()
   })
 
+  it("lets an edit through beside a tag and details held over-long, refusing a held tag renamed over the bound", async () => {
+    const { user } = await renderPage()
+    const form = await openEditItemDialog(user, "Held item")
+
+    await user.click(form.getByRole("button", { name: "Change tags" }))
+    await user.type(form.getByRole("textbox", { name: "Add a tag" }), "Carers")
+    await user.click(form.getByRole("button", { name: "Add tag" }))
+    await replace(user, form.getByRole("textbox", { name: "Title" }), "Renamed")
+    await confirmItemEdit(user)
+    expect(main().getByText("2 unpublished changes")).toBeInTheDocument()
+
+    const again = await openEditItemDialog(user, "Renamed")
+    await user.click(again.getByRole("button", { name: "Change tags" }))
+    await user.click(again.getByRole("button", { name: `Rename ${longTag}` }))
+    const name = again.getByRole("textbox", { name: `Rename ${longTag}` })
+    await expectOpeningFocus(() => name)
+    await user.type(name, "b{Enter}")
+    await user.click(again.getByRole("button", { name: "Done" }))
+
+    expect(
+      again.getByRole("button", { name: "Close tags" }),
+    ).toHaveAccessibleDescription(
+      "Error: Use 100 characters or fewer in each tag",
+    )
+  })
+
   it("says it in Welsh", async () => {
     const { user } = await renderPage("cy")
     const form = await openEditItemDialog(user, "First item", "cy")
@@ -182,6 +217,35 @@ describe("The item dialog's length bounds (S2)", () => {
 
     expect(newItems(rendered).map(({ id }) => id)).toEqual([NEW_ID])
   })
+})
+
+describe("A title carried from quick add into the item dialog (S2)", () => {
+  it.each(["Add item", "Add and start another"])(
+    "is held to its bound on %s, though the dialog opened with it",
+    async (button) => {
+      const rendered = await renderPage()
+      const { user } = rendered
+      await user.click(
+        main().getByRole("button", { name: "Add the first item to Next" }),
+      )
+      const field = main().getByRole("textbox", {
+        name: "Title of a new item in Next",
+      })
+      await expectOpeningFocus(() => field)
+      await user.paste(emoji(301))
+      await user.click(main().getByRole("button", { name: "Add more details" }))
+
+      const form = addItemDialog()
+      await user.click(form.getByRole("button", { name: button }))
+
+      const title = form.getByRole("textbox", { name: "Title" })
+      expect(title).toHaveAccessibleDescription(
+        "Error: Use 300 characters or fewer",
+      )
+      expect(title).toHaveFocus()
+      expect(newItems(rendered)).toEqual([])
+    },
+  )
 })
 
 describe("The roadmap dialog's length bounds (S2)", () => {
@@ -229,5 +293,34 @@ describe("Quick add's length bound (S1, S2)", () => {
 
     expect(newItems(rendered).map(({ id }) => id)).toEqual([NEW_ID])
     expect(field).not.toHaveAttribute("aria-invalid")
+  })
+
+  it("puts focus back in the field and says it aloud when Add, reached by keyboard, refuses it", async () => {
+    const { user } = await renderPage()
+    await user.click(
+      main().getByRole("button", { name: "Add the first item to Next" }),
+    )
+    const field = main().getByRole("textbox", {
+      name: "Title of a new item in Next",
+    })
+    await expectOpeningFocus(() => field)
+    await user.paste(emoji(301))
+
+    await user.tab()
+    await user.tab()
+    expect(main().getByRole("button", { name: "Add" })).toHaveFocus()
+    await user.keyboard(" ")
+
+    expect(field).toHaveFocus()
+    expect(field).toHaveAccessibleDescription(
+      "Error: Use 300 characters or fewer",
+    )
+    expect(
+      main()
+        .getAllByRole("status")
+        .some(
+          ({ textContent }) => textContent === "Use 300 characters or fewer",
+        ),
+    ).toBe(true)
   })
 })

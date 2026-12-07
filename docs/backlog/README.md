@@ -79,6 +79,7 @@ Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status toke
 | [DEF-046](defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md) | The API-mode editor names Google and the spreadsheet in its roadmap messages (EPC-027) | Proposed     |
 | [DEF-053](defects/DEF-053-a-publication-can-start-before-the-one-it-supersedes.md)                         | A publication can start before the one it supersedes (EPC-026)                         | Needs triage |
 | [DEF-055](defects/DEF-055-the-phone-jump-to-heading-focus-check-fails-now-and-then-under-load.md)          | The phone jump-to-heading focus check fails now and then under load                    | Needs triage |
+| [DEF-056](defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md)                  | The editing forms say a length bound only once it is passed (EPC-027)                  | Needs triage |
 
 A defect found during delivery is recorded in `defects/` with
 Status `Needs triage` and listed here until the owner triages it.

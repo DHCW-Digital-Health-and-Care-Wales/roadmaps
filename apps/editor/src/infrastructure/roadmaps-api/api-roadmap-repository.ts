@@ -112,8 +112,8 @@ function toRoadmap(roadmap: RoadmapResponse): Roadmap {
  * An item as the API lists it, as the domain's (STY-138 S2): known by its UUID, each
  * language's details its own outline (ADR-015, STY-151), and nothing that only a
  * spreadsheet holds, so no Welsh locks its tags or details (D1). Its tags are in the
- * API's order, by English name, each with its UUID (STY-155 S1). A placement the editor doesn't know is outside the
- * contract.
+ * API's order, by English name, each with its UUID (STY-155 S1). A placement the editor
+ * doesn't know is outside the contract.
  */
 function toRoadmapItem(item: RoadmapItemResponse): RoadmapItem {
   const { placement, details } = item

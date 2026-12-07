@@ -148,6 +148,12 @@ export interface EditFormProps<F extends string> {
    * of one just confirmed, takes it itself.
    */
   takesFocus?: boolean | undefined
+  /**
+   * Holds every value to its field's bounds, as changed, whatever the form opened
+   * with: a form that adds, whose opening values (a quick add's title) are not yet
+   * held anywhere (STY-155 S2).
+   */
+  adds?: boolean | undefined
 }
 
 /**
@@ -174,6 +180,7 @@ export function EditForm<F extends string>({
   another,
   note,
   takesFocus = false,
+  adds = false,
 }: EditFormProps<F>) {
   const { t } = useTranslation()
   const id = useId()
@@ -206,7 +213,7 @@ export function EditForm<F extends string>({
       fields.flatMap((field) => {
         const error = fieldError(field, {
           value: trimmed[field.name],
-          opened: opened[field.name].trim(),
+          opened: adds ? "" : opened[field.name].trim(),
           badInput:
             controlsRef.current.get(field.name)?.validity.badInput ?? false,
         })
@@ -435,7 +442,8 @@ type FieldControl =
  * than it that the field did not open with, a date the browser couldn't read (a
  * half-typed one reads as none), or a date changed from `opened` to one after today. A
  * value left as it opened is no edit, so one already too long, or a date already after
- * today, never holds up the other fields.
+ * today, never holds up the other fields; a form that adds opens on nothing held, so
+ * gives `opened` as `""`.
  */
 function fieldError<F extends string>(
   field: EditFormField<F>,

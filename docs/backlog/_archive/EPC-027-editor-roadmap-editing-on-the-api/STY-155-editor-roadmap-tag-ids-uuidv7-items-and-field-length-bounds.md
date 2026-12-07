@@ -86,15 +86,21 @@ Domain (`apps/editor/src/domain/roadmap/`: `RoadmapItem.tags` gaining `id: strin
 - **Only a changed value is checked** (agent, S2): a field is checked against its bound
   only when its value differs from the one the form opened with, and a tags field only
   for the tags added, so a value held over-long before the bounds came (from the
-  spreadsheet) never blocks an edit of another field. A new item checks every value.
+  spreadsheet) never blocks an edit of another field. A form that adds checks every
+  value, a title carried from quick add by "Add more details" too (from review).
 - **Code points by `Array.from`** (agent, S2): `tooLong` counts
   `Array.from(value.trim()).length`, the code points `[...value.trim()]` would give; the
   lint rule `no-misused-spread` refuses spreading a string.
 - **Errors on a field's button** (agent, S2): the tags and details fields say their error
   under their hint and describe their button and their group by it; Done focuses the
   first field in error, a tags or details field by its button. Quick add says its error
-  above its field. Copy: "Use {{max}} characters or fewer" and "… in each tag"
-  (`copywriter`).
+  above its field, puts focus back in it and says it aloud (from review). Copy: "Use {{max}} characters or fewer" and "… in each tag"
+  (`copywriter`). The bound is said only once a value passes it: showing it before is
+  `DEF-056`, for triage.
+- **Long titles in E2E at the bound** (agent): `pinned-dialog.spec.ts` typed titles of
+  770 and 1,900 characters to make a header scroll, which the bound now refuses; it
+  types `LONGEST_TITLE` (295 characters, `fixtures/long-fields.ts`), and the header
+  still scrolls at 640×500. Titles read from the spreadsheet fixtures stay long.
 
 ### Contract for dependents
 
@@ -114,8 +120,8 @@ Domain (`apps/editor/src/domain/roadmap/`: `RoadmapItem.tags` gaining `id: strin
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `api-roadmap-repository.test.ts` (tags keep their UUIDs; `newItemId` is a UUIDv7), `google-sheets-roadmap-repository.test.ts` (`newItemId` an Item ID), `roadmap-tab-parser.test.ts` (`id: null`), `item-removal.test.ts` (tags known by their IDs: reorder or rename no conflict, another set one, Remove anyway keeps IDs), `pending-changes.test.ts` (tags known by their IDs), `conflicts.test.ts` (Keep mine of tags known by their IDs), `new-item.test.ts` (the factory's ID); red before the code |
-| S1, S2   | `roadmap-detail-page-field-lengths.test.tsx` (7 tests: the item dialog's title, tag and details errors, an over-long held value not blocking, Welsh, the roadmap dialog, quick add, and both adding paths taking the repository's ID): written after the code, each shown red by breaking the count (6 failed) and the ID wiring (2 failed)                                                                                                                                                               |
-| S2       | `field-length.test.ts` (the bounds, emoji and combining marks, trimming, canonical details at 8,000), `new-item.test.ts` (too-long refusals and at-bound values); red before the code. Welsh details kept on an English edit: `pending-changes.test.ts` (`STY-151` S1); a cleared English field clearing its Welsh is the API's (`STY-147` D4). Screenshots in the PR                                                                                                                                     |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1       | `api-roadmap-repository.test.ts` (tags keep their UUIDs; `newItemId` is a UUIDv7), `google-sheets-roadmap-repository.test.ts` (`newItemId` an Item ID), `roadmap-tab-parser.test.ts` (`id: null`), `find-edited-item.test.ts` (`changedFields` of tags: the same IDs reordered or renamed, another set, Sheets' order, a tag without an ID; shown red by dropping the ID set), `item-removal.test.ts` (wiring: a reorder no conflict, another set one, Remove anyway keeps IDs), `pending-changes.test.ts` (tags known by their IDs), `conflicts.test.ts` (Keep mine of tags known by their IDs), `new-item.test.ts` (the factory's ID); red before the code |
+| S1, S2   | `roadmap-detail-page-field-lengths.test.tsx` (11 tests: the item dialog's title, tag and details errors, a held over-long phase, tag and details not blocking and a held tag renamed over the bound refused, Welsh, a quick add title carried into the dialog on both its buttons, the roadmap dialog, quick add by Enter and by keyboard Add, and both adding paths taking the repository's ID): written after the code, each shown red by breaking the count, the ID wiring, the adding form's check, the added-tags filter, the unchanged-value rule and quick add's focus                                                                                |
+| S2       | `field-length.test.ts` (the bounds, emoji and combining marks, trimming, canonical details at 8,000), `new-item.test.ts` (too-long refusals and at-bound values); red before the code. Welsh details kept on an English edit: `pending-changes.test.ts` (`STY-151` S1); a cleared English field clearing its Welsh is the API's (`STY-147` D4). Screenshots in the PR                                                                                                                                                                                                                                                                                        |

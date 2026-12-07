@@ -35,3 +35,9 @@ What agents delivering or reviewing this epic's stories need, beside
   reads `canEdit` as gone stay tagged, and the pending bar follows them, not `canEdit`:
   a write's refusal is still the control. Cover the read-only side in
   `roadmap-detail-page-read-only.test.tsx`.
+- **Tags on the API are known by ID, in the API's order** (`STY-155`): a read gives each
+  tag its UUID, sorted by `lower(btrim(name_en)), id`, and `changedFields` compares tags
+  as an ID set when all have IDs. A pending tags value is a string in the order typed, so
+  a check that compares it with a read as text (`reconcileEdits`' held test, after a
+  publish) sees "Patients, Carers" read back as "Carers, Patients" as not held: compare
+  as a set there. A tag typed new is `id: null` until the write's read gives it one.

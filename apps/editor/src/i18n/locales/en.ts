@@ -7,7 +7,7 @@ import type {
 } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import type { ShortNameProblem } from "@/domain/roadmap/short-name"
-import type { AppErrorKind } from "@/lib/errors"
+import type { AppErrorKind, SourceWordedErrorKind } from "@/lib/errors"
 
 /**
  * English copy: the source of truth for every message key (ADR-008). Other catalogues
@@ -498,7 +498,8 @@ export const en = {
     readOnly: "Only admins and assigned product leads can change this roadmap.",
     empty: {
       title: "No roadmaps yet",
-      description: "The connected spreadsheet doesn't list any roadmaps yet.",
+      /** True of either data source: it names neither (DEF-046). */
+      description: "Roadmaps will show here once they're added.",
     },
     loadFailed: "Couldn't load your roadmaps",
     refreshFailed: "Couldn't refresh your roadmaps",
@@ -1248,6 +1249,20 @@ export const en = {
           "The template for new roadmaps is missing or isn't in the expected format in the spreadsheet. Ask the spreadsheet owner to check it.",
       },
     },
+    /**
+     * In place of `writeFailure`'s, in API mode, where an admin rather than a spreadsheet's
+     * owner can put it right (DEF-046). `action` is `writeFailure.action.*`.
+     */
+    writeFailureApi: {
+      forbidden:
+        "Your role doesn't let you {{action}}. Ask an admin for access.",
+      protected:
+        "Part of this is protected, so nothing was changed. Ask an admin to let you change it.",
+      "not-found":
+        "It couldn't be found, so nothing was changed. Ask an admin to check you still have access.",
+      "invalid-data":
+        "It isn't in the expected format, so nothing was changed. Try again later.",
+    } satisfies Record<SourceWordedErrorKind, string>,
     /** The page listing the families, categories and organisations (STY-029, STY-033), linked from the list. */
     families: {
       title: "Families, categories and organisations",
@@ -1409,6 +1424,20 @@ export const en = {
     "not-implemented": "This part of the editor isn't available yet.",
     unknown: "Something went wrong. Please try again.",
   } satisfies Record<AppErrorKind, string>,
+  /**
+   * In place of `errors`', in API mode, where an admin rather than a spreadsheet's owner
+   * can put it right (DEF-046).
+   */
+  errorsApi: {
+    forbidden:
+      "You don't have access to these roadmaps. Ask an admin for access.",
+    protected:
+      "Part of this is protected, so nothing was changed. Ask an admin to let you change it.",
+    "not-found":
+      "These roadmaps couldn't be found. Ask an admin to check you still have access.",
+    "invalid-data":
+      "The roadmap data isn't in the expected format. Try again later.",
+  } satisfies Record<SourceWordedErrorKind, string>,
   notFound: {
     title: "Page not found",
     description: "The page you're looking for doesn't exist.",

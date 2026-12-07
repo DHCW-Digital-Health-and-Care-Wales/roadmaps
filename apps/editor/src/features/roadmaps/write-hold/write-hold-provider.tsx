@@ -30,6 +30,7 @@ import { SignInAgainLink } from "@/features/auth/components/sign-in-again-link"
 import { useAuth } from "@/features/auth/use-auth"
 import { toAppError } from "@/lib/errors"
 
+import { useFailureMessages } from "../failure-messages"
 import { useRoadmapRepositoryFor } from "../roadmap-repository-context"
 import { readNow } from "./read-back"
 import { WriteHoldContext } from "./write-hold-context"
@@ -75,6 +76,7 @@ interface WriteHoldContentProps {
  */
 function WriteHoldContent({ held, store }: WriteHoldContentProps) {
   const { t } = useTranslation()
+  const failures = useFailureMessages()
   const queryClient = useQueryClient()
   // Above the router, and so above `RoadmapScopeContext`: each read held names its
   // tenant, whose repository and keys it reads through (STY-129 S3).
@@ -153,7 +155,7 @@ function WriteHoldContent({ held, store }: WriteHoldContentProps) {
           <TriangleAlertIcon aria-hidden="true" />
           <AlertContent>
             <AlertTitle>{t("roadmaps.refreshFailed")}</AlertTitle>
-            <AlertDescription>{t(`errors.${refresh.error}`)}</AlertDescription>
+            <AlertDescription>{failures.load(refresh.error)}</AlertDescription>
           </AlertContent>
         </Alert>
       )}

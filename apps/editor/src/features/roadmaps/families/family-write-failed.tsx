@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import type { AppError } from "@/lib/errors"
 
-import { writeFailureMessage } from "../write-failure-message"
+import { useFailureMessages } from "../failure-messages"
 
 export interface FamilyWriteFailedProps {
   action: "add" | "change"
@@ -19,6 +19,7 @@ export function FamilyWriteFailed({
   onDismiss,
 }: FamilyWriteFailedProps) {
   const { t } = useTranslation()
+  const failures = useFailureMessages()
   return (
     <DismissibleNotice
       role="alert"
@@ -28,7 +29,7 @@ export function FamilyWriteFailed({
       onDismiss={onDismiss}
       className="max-w-2xl"
     >
-      <p>{writeFailureMessage(t, "families", error.kind)}</p>
+      <p>{failures.write("families", error.kind)}</p>
     </DismissibleNotice>
   )
 }

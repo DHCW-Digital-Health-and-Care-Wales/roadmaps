@@ -152,7 +152,7 @@ function apiRepositories() {
 function renderApi(
   path: string,
   authState: AuthState = apiConnected(),
-  language?: Language,
+  language: Language = "en",
 ) {
   return renderWithProviders({
     path,

@@ -10,7 +10,7 @@ import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import { useNoticeDwell } from "@/features/auth/use-notice-dwell"
 
 import { ContentText } from "../components/content-text"
-import { writeFailureMessage } from "../write-failure-message"
+import { useFailureMessages } from "../failure-messages"
 import type { PublishNotice } from "./pending-changes-store"
 import type { UnlistedNames } from "./unlisted-names"
 
@@ -45,6 +45,7 @@ export function PublishOutcomeNotice({
   onDismiss,
 }: PublishOutcomeNoticeProps) {
   const { t } = useTranslation()
+  const failures = useFailureMessages()
   const published = notice.kind === "published"
   const dwell = useNoticeDwell(published, onDismiss)
   const { action } = notice
@@ -91,7 +92,7 @@ export function PublishOutcomeNotice({
           Icon: CircleAlertIcon,
           title: t(`roadmaps.publish.notice.failed.${action}`),
           lines: [
-            textLine("error", writeFailureMessage(t, "publish", notice.error)),
+            textLine("error", failures.write("publish", notice.error)),
             kept,
           ],
         } as const

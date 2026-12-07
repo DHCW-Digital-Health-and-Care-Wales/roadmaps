@@ -26,6 +26,8 @@ import { ReconnectButton } from "@/features/auth/components/reconnect-button"
 import { useAuth } from "@/features/auth/use-auth"
 import type { AppError, AppErrorKind } from "@/lib/errors"
 
+import { type LoadSubject, useFailureMessages } from "../failure-messages"
+
 const icons = {
   forbidden: LockKeyholeIcon,
   protected: LockKeyholeIcon,
@@ -57,7 +59,7 @@ export interface RoadmapsErrorStateProps {
    * What couldn't be read: the roadmap list (the default), one roadmap's items, or the
    * roadmaps with the family and category lists.
    */
-  subject?: "roadmaps" | "items" | "families"
+  subject?: LoadSubject
 }
 
 const titleKeys = {
@@ -77,7 +79,7 @@ const titleKeys = {
 
 /**
  * Why roadmaps, or a roadmap's items, couldn't be loaded, in words chosen by the error's
- * kind alone (ADR-008), with the one action that can help: Reconnect after the session
+ * kind (ADR-008) and the tab's data source (DEF-046), with the one action that can help: Reconnect after the session
  * expired, Retry when trying again may work, otherwise none. A failure with nothing
  * loaded is a `destructive` notice; an expired session, or any problem above roadmaps
  * loaded earlier (which may be out of date), is a `warning`. What the data source doesn't
@@ -125,12 +127,6 @@ export function RoadmapsErrorState({
     )
   }
 
-  // `errors.invalid-data` is about the roadmap list; a roadmap's items have their own.
-  const description =
-    subject === "items" && error.kind === "invalid-data"
-      ? t("roadmaps.items.invalidData")
-      : t(`errors.${error.kind}`)
-
   const Icon = icons[error.kind]
   return (
     <Alert variant={variant === "alert" ? "warning" : "destructive"}>
@@ -139,7 +135,7 @@ export function RoadmapsErrorState({
         <AlertTitle as={titleElement}>
           {t(titleKeys[subject][variant])}
         </AlertTitle>
-        <AlertDescription>{description}</AlertDescription>
+        <LoadFailureDescription kind={error.kind} subject={subject} />
       </AlertContent>
       {error.retryable && (
         <AlertAction>
@@ -166,6 +162,18 @@ export function RoadmapsErrorState({
       )}
     </Alert>
   )
+}
+
+/** Why it couldn't be read, in the words of the tab's data source (DEF-046). */
+function LoadFailureDescription({
+  kind,
+  subject,
+}: {
+  kind: AppErrorKind
+  subject: LoadSubject
+}) {
+  const failures = useFailureMessages()
+  return <AlertDescription>{failures.load(kind, subject)}</AlertDescription>
 }
 
 /** What an expired session asks for, by mode: Reconnect, or Sign in again (STY-109 D12). */

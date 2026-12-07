@@ -126,7 +126,7 @@ describe("pinned-tools.sh's _fetch", () => {
     ["a download that fails its checksum", {}, "tampered\n"],
     ["a failed download", { CURL_FAILS: "1" }, BODY],
   ])(
-    "fails, even inside a caller's if, and caches nothing for %s",
+    "fails, even inside a caller's if, and leaves and caches nothing for %s",
     (_case, env, body) => {
       const result = fetch(
         { ROADMAPS_TOOL_CACHE: cacheDir(), ...env },
@@ -136,9 +136,45 @@ describe("pinned-tools.sh's _fetch", () => {
 
       expect(result.status).toBe(7)
       expect(result.downloads).toBe(1)
+      expect(result.file).toBeNull()
       expect(readdirSync(dir)).not.toContain("cache")
     },
   )
+
+  it("leaves an install tested by its caller nothing to run when no copy passes", () => {
+    const pinned = spawnSync(
+      "bash",
+      ["-c", `source "${SCRIPT}"; echo "$OSV_SCANNER_SHA256"`],
+      { encoding: "utf8" },
+    ).stdout.trim()
+    mkdirSync(join(cacheDir(), pinned), { recursive: true })
+    writeFileSync(
+      join(cacheDir(), pinned, "osv-scanner_linux_amd64"),
+      "planted\n",
+    )
+    const into = mkdtempSync(join(dir, "into-"))
+
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        `source "${SCRIPT}"; if install_osv_scanner "$0"; then exit 0; else exit 7; fi`,
+        into,
+      ],
+      {
+        encoding: "utf8",
+        env: {
+          PATH: `${join(dir, "bin")}:${process.env.PATH ?? ""}`,
+          CURL_LOG: join(dir, "curl.log"),
+          CURL_FAILS: "1",
+          ROADMAPS_TOOL_CACHE: cacheDir(),
+        },
+      },
+    )
+
+    expect(result.status).toBe(7)
+    expect(readdirSync(into)).toEqual([])
+  })
 
   it("still fetches, and says so, when the cache cannot be written", () => {
     writeFileSync(join(dir, "not-a-directory"), "")

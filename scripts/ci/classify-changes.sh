@@ -11,8 +11,9 @@
 # or the API's generated package runs every app's jobs, the root's configuration, the
 # lockfile, the workflows and a directory under apps/ that is no app included (STY-087 S5,
 # STY-088 S4, STY-090 S10, STY-092 S8, CHO-062, CHO-072). `image-deps` fails closed too:
-# it is false only for those paths, other than an image's Dockerfile, ignore file,
-# manifest, lockfile or Python version, so source an image copies leaves it false, the
+# it is false only for those paths, and for paths under apps/ and packages/api-types/
+# other than an image's Dockerfile, ignore file, manifest, lockfile or Python version, so
+# source an image copies leaves it false, the
 # dependency audit's to scan after merge; any other path, the default branch's included,
 # sets it, and so `full-stack`. `infra` is set by infra/, the hosting runbook and the
 # default branch. Of those, only infra/envs/dev/containers.json also runs an app's jobs:

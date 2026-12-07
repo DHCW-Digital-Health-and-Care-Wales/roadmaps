@@ -10,15 +10,12 @@ from the repository root.
 
 The full gate before a PR runs what CI runs for the change: `pnpm verify:gate`
 (`scripts/ci/verify-gate.sh`; `--dry-run` lists its commands and runs none). It runs the
-root's `pnpm format:check && pnpm repo:typecheck && pnpm repo:lint && pnpm repo:test`,
-then the rest of CI's Repository job (`pnpm knip`, `pnpm api-types:typecheck`,
-`api-types:lint`, `api-types:test` and `api-types:check`, `pnpm skills:test` and
-`scripts/ci/actionlint.sh`; zizmor runs in CI alone), then the gate of each output that
-`scripts/ci/classify-changes.sh` marks for the paths changed since the merge base with
-`origin/main` (`--base <ref>` for another), the working tree's included, listed with
-`--no-renames` so a moved file keeps its old path. A root file that runs every CI job
-runs every gate. Its summary gives each stage's result and seconds; it fails when any
-stage failed. To rerun one gate by hand, take its commands from here:
+root's checks and the rest of CI's Repository job but zizmor (the CI workflows item
+below), then the gate of each output that `scripts/ci/classify-changes.sh` marks for the
+paths changed since the merge base with `origin/main` (`--base <ref>` for another),
+uncommitted and new files included, listed with `--no-renames` so a moved file keeps its
+old path. A root file that runs every CI job runs every gate. To rerun one gate by hand,
+take its commands from here:
 
 | Output       | Its gate                                                                                                                                                            |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

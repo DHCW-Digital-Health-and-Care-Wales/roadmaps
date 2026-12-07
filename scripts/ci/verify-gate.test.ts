@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -15,8 +16,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 /**
  * Drives `verify-gate.sh` in a scratch repository holding it and the real classifier,
- * with `pnpm`, `docker`, `fuser` and the scripts it calls stubbed, each logging its call
- * and failing when its call matches `FAIL`.
+ * with `pnpm`, `docker`, `fuser` and the scripts it calls stubbed, each logging its call,
+ * failing when its call matches `FAIL` and reading its stdin when it matches
+ * `READS_STDIN`. Git runs without the caller's `GIT_*` variables, so a run from a hook
+ * never reaches the real repository.
  */
 const HERE = import.meta.dirname
 const STUBBED_SCRIPTS = [
@@ -24,17 +27,35 @@ const STUBBED_SCRIPTS = [
   "scripts/container/verify-dev-stack.sh",
   "scripts/container/trivy-scan.sh",
 ]
-const PORTS = { PREVIEW_PORT: "41001", SITE_PREVIEW_PORT: "41002" }
-const MORE_PORTS = {
+const PORTS = {
+  PREVIEW_PORT: "41001",
+  SITE_PREVIEW_PORT: "41002",
   EDITOR_API_PREVIEW_PORT: "41003",
   EDITOR_FULL_STACK_PORT: "41004",
 }
+const DEFAULT_PORTS = ["4173", "4174", "4175", "4176"]
+/** What the gate and the classifier run, for a PATH without the system's other tools. */
+const TOOLS = [
+  "bash",
+  "env",
+  "git",
+  "sed",
+  "grep",
+  "sha256sum",
+  "cut",
+  "dirname",
+  "cat",
+]
+const ENV = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
+)
 
 let repo: string
 let calls: string
 
 const stub = (name: string): string =>
   `#!/usr/bin/env bash\necho "${name} $*" >> "${calls}"\n` +
+  `[ "${name} $*" != "\${READS_STDIN:-}" ] || cat > /dev/null\n` +
   `[ -z "\${FAIL:-}" ] || [ "${name} $*" != "$FAIL" ] || exit 1\n`
 
 function write(path: string, content: string, mode = 0o644): void {
@@ -55,7 +76,7 @@ function git(...args: string[]): void {
       "commit.gpgsign=false",
       ...args,
     ],
-    { cwd: repo, encoding: "utf8" },
+    { cwd: repo, encoding: "utf8", env: ENV },
   )
   expect(result.status, result.stderr).toBe(0)
 }
@@ -78,10 +99,10 @@ beforeEach(() => {
   for (const command of ["pnpm", "docker", "fuser"]) {
     write(`.bin/${command}`, stub(command), 0o755)
   }
-  write(".gitignore", ".bin/\n.calls\n.env.worktree\n")
+  write(".gitignore", ".bin/\n.tools/\n.calls\n.env.worktree\n")
   write(
     ".env.worktree",
-    Object.entries({ ...PORTS, ...MORE_PORTS })
+    Object.entries(PORTS)
       .map(([name, port]) => `${name}=${port}\n`)
       .join(""),
   )
@@ -100,7 +121,7 @@ interface Run {
   calls: string[]
 }
 
-function gate(args: string[], fail?: string): Run {
+function gate(args: string[], env: Record<string, string> = {}): Run {
   const result = spawnSync(
     join(repo, "scripts", "ci", "verify-gate.sh"),
     args,
@@ -108,9 +129,9 @@ function gate(args: string[], fail?: string): Run {
       cwd: repo,
       encoding: "utf8",
       env: {
-        ...process.env,
+        ...ENV,
         PATH: `${join(repo, ".bin")}:${process.env.PATH ?? ""}`,
-        FAIL: fail ?? "",
+        ...env,
       },
     },
   )
@@ -174,9 +195,12 @@ describe("verify-gate.sh", () => {
     },
   )
 
-  it("counts a change not yet committed", () => {
+  it.each([
+    ["a change not yet committed", true],
+    ["a file not yet added", false],
+  ])("counts %s", (_case, added) => {
     write("apps/public-site/src/a.ts", "changed\n")
-    git("add", "-A")
+    if (added) git("add", "-A")
 
     const run = gate(["--base", "main", "--dry-run"])
 
@@ -218,7 +242,9 @@ describe("verify-gate.sh", () => {
   it("stops each stage at its first failure, runs the next and fails with a summary", () => {
     commit("apps/editor/src/a.ts", "apps/public-site/src/a.ts")
 
-    const run = gate(["--base", "main", "--skip-container"], "pnpm editor:lint")
+    const run = gate(["--base", "main", "--skip-container"], {
+      FAIL: "pnpm editor:lint",
+    })
 
     expect(run.status).toBe(1)
     expect(run.calls).toContain("pnpm site:lighthouse")
@@ -230,20 +256,66 @@ describe("verify-gate.sh", () => {
     expect(run.stdout).toMatch(/^ {2}site: passed \(\d+ s\)$/m)
   })
 
-  it("stops what listens on the preview ports before each Playwright suite", () => {
-    commit("apps/editor/src/a.ts")
+  it("keeps a command from reading the rest of its stage", () => {
+    const run = gate(["--base", "main"], { READS_STDIN: "pnpm format:check" })
 
-    const run = gate(["--base", "main", "--skip-container"])
-
-    const stops = Object.values({ ...PORTS, ...MORE_PORTS }).map(
-      (port) => `fuser -k ${port}/tcp`,
-    )
     expect(run.status).toBe(0)
-    const build = run.calls.indexOf("pnpm editor:build")
-    const e2e = run.calls.indexOf("pnpm editor:test:e2e")
-    expect(run.calls.slice(build + 1, e2e)).toEqual(stops)
-    const fullStack = run.calls.indexOf("pnpm editor:test:e2e:full-stack")
-    expect(run.calls.slice(fullStack - stops.length, fullStack)).toEqual(stops)
+    expect(run.calls).toContain("pnpm repo:test")
+  })
+
+  it("scans no image once the full-stack stage has failed", () => {
+    commit("package.json")
+
+    const run = gate(["--base", "main"], { FAIL: "pnpm image:verify" })
+
+    expect(run.status).toBe(1)
+    expect(run.calls.some((call) => call.includes("trivy-scan.sh"))).toBe(false)
+    expect(run.stdout).toMatch(/^ {2}image-deps: skipped/m)
+    expect(run.calls).toContain("pnpm infra:verify")
+  })
+
+  it.each([
+    ["this worktree's", Object.values(PORTS)],
+    ["the default", DEFAULT_PORTS],
+  ])(
+    "stops what listens on %s preview ports before each Playwright suite",
+    (_case, ports) => {
+      if (ports === DEFAULT_PORTS) rmSync(join(repo, ".env.worktree"))
+      commit("apps/editor/src/a.ts")
+
+      const run = gate(["--base", "main", "--skip-container"])
+
+      const stops = ports.map((port) => `fuser -k ${port}/tcp`)
+      expect(run.status).toBe(0)
+      const build = run.calls.indexOf("pnpm editor:build")
+      const e2e = run.calls.indexOf("pnpm editor:test:e2e")
+      expect(run.calls.slice(build + 1, e2e)).toEqual(stops)
+      const fullStack = run.calls.indexOf("pnpm editor:test:e2e:full-stack")
+      expect(run.calls.slice(fullStack - stops.length, fullStack)).toEqual(
+        stops,
+      )
+    },
+  )
+
+  it("fails a Playwright stage, running no suite, when it cannot stop the preview ports", () => {
+    commit("apps/editor/src/a.ts")
+    rmSync(join(repo, ".bin", "fuser"))
+    const tools = join(repo, ".tools")
+    mkdirSync(tools)
+    for (const tool of TOOLS) {
+      const found = spawnSync("bash", ["-c", `command -v ${tool}`], {
+        encoding: "utf8",
+      }).stdout.trim()
+      symlinkSync(found, join(tools, tool))
+    }
+
+    const run = gate(["--base", "main", "--skip-container"], {
+      PATH: `${join(repo, ".bin")}:${tools}`,
+    })
+
+    expect(run.status).toBe(1)
+    expect(run.calls).not.toContain("pnpm editor:test:e2e")
+    expect(run.stdout).toMatch(/^ {2}editor: failed: @stop-preview-ports/m)
   })
 
   it.each([

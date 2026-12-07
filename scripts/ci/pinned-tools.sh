@@ -11,7 +11,9 @@
 # ${XDG_CACHE_HOME:-~/.cache}/roadmaps/pinned-tools) under its checksum, so a later run,
 # in this checkout or another, downloads nothing. Only a copy in <directory> is used, and
 # only once it passes its checksum: a cached file that fails it is downloaded afresh, and
-# a cache that cannot be written is skipped.
+# a cache that cannot be written is skipped. A download that fails, or fails its checksum,
+# leaves no file behind, so even a caller that tests an install (`if install_<tool> …`,
+# where `set -e` stops nothing) has nothing unchecked to run.
 
 TRIVY_VERSION=0.76.2
 TRIVY_SHA256=bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
@@ -40,18 +42,23 @@ _fetch() {
   if [ -f "$cached" ] && cp "$cached" "$3" && _matches "$2" "$3"; then
     return 0
   fi
-  # Each failure returns itself, since `set -e` stops nothing inside a caller's `if`.
-  curl -sSfL -o "$3" "$1" || return
-  echo "$2  $3" | sha256sum --check --strict --quiet || return
+  if ! curl -sSfL -o "$3" "$1" || ! echo "$2  $3" | sha256sum --check --strict --quiet; then
+    rm -f "$3"
+    return 1
+  fi
   _cache "$3" "$cached" || echo "pinned-tools: not cached, $cached cannot be written" >&2
 }
 
 # _cache <file> <cached>: an atomic copy, so a concurrent run reads a whole file or none.
 _cache() {
   local partial
-  mkdir -p "$(dirname "$2")" 2> /dev/null \
-    && partial="$(mktemp "$2.XXXXXX" 2> /dev/null)" \
-    && { cp "$1" "$partial" && mv -f "$partial" "$2" || { rm -f "$partial"; false; }; }
+  mkdir -p "$(dirname "$2")" 2> /dev/null || return
+  partial="$(mktemp "$2.XXXXXX" 2> /dev/null)" || return
+  if cp "$1" "$partial" && mv -f "$partial" "$2"; then
+    return 0
+  fi
+  rm -f "$partial"
+  return 1
 }
 
 # _unzip <archive> <member> <directory>, with Python's zipfile, which every runner has.

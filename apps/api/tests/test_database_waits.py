@@ -22,7 +22,7 @@ import psycopg
 import pytest
 from fastapi import FastAPI
 from psycopg import waiting
-from sqlalchemy import Connection, Engine, text
+from sqlalchemy import Connection, Engine, event, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError
 
@@ -174,6 +174,26 @@ def test_an_error_that_leaves_a_command_in_progress_ends_the_connection(
         engine.dispose()
 
     assert raised.value.connection_invalidated
+
+
+def test_an_error_on_reconnecting_an_invalidated_connection_tries_once(database_url: str) -> None:
+    with freezing_proxy(database_url) as (target, proxy):
+        engine = create_database_engine(target)
+        attempts: list[object] = []
+        event.listen(engine, "do_connect", lambda *_args: attempts.append(None))
+        try:
+            with engine.connect() as connection:
+                connection.invalidate()
+                connection.rollback()
+                # Each new connection is now refused.
+                proxy.close()
+                attempts.clear()
+                with pytest.raises(OperationalError):
+                    connection.execute(text("SELECT 1"))
+        finally:
+            engine.dispose()
+
+    assert len(attempts) == 1
 
 
 def purge_engine(url: str, monkeypatch: pytest.MonkeyPatch) -> Engine:

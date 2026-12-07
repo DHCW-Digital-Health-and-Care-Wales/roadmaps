@@ -117,9 +117,11 @@ def _end_a_connection_left_mid_command(context: ExceptionContext) -> None:
     error: libpq then holds the connection open with the command still in progress, so
     SQLAlchemy's psycopg dialect takes it for a live one and its `ROLLBACK` fails with
     "another command is already in progress". No further command can run on such a
-    connection, so it is invalidated, as a disconnect's is, rather than rolled back.
+    connection, so it is invalidated, as a disconnect's is, rather than rolled back. A
+    connection already invalidated is left alone: reading its DBAPI connection would
+    reconnect it.
     """
-    if context.connection is None:
+    if context.connection is None or context.connection.invalidated:
         return
     dbapi_connection = context.connection.connection.dbapi_connection
     if (

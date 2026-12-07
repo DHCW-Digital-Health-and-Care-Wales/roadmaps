@@ -6,9 +6,9 @@
 #                    [--include-container | --skip-container]
 #
 # The changed paths are what differs between the merge base with --base (origin/main by
-# default) and the working tree, uncommitted changes included, listed with --no-renames
-# as ci.yml's changes job lists them, so a moved file keeps its old path; classify-changes.sh
-# picks each gate from them. The root's checks always run, then the rest of CI's
+# default) and the working tree, uncommitted changes and files not yet added included,
+# listed with --no-renames as ci.yml's changes job lists them, so a moved file keeps its
+# old path; classify-changes.sh picks each gate from them. The root's checks always run, then the rest of CI's
 # Repository job, then each gate the paths mark: editor, site, api, full-stack (the
 # production image's checks, as CI's container-verify job runs them), image-deps (Trivy
 # on both images) and infra. With --since <sha>, the head a full gate passed, it runs the
@@ -17,10 +17,11 @@
 # source rather than against the images, and image-deps does not run. --dry-run prints
 # each stage's commands and runs none.
 #
-# Before each Playwright stage it stops what listens on this worktree's preview ports
-# (.env.worktree), by port, since Playwright reuses a server already listening there. Each
-# stage stops at its first failing command and the next stage still runs; the summary
-# lists each stage's result and seconds, and the gate fails if any stage failed.
+# Before each Playwright suite it stops what listens on the preview ports, by port, since
+# Playwright reuses a server already listening there; without fuser, that stage fails.
+# Each stage stops at its first failing command and the next stage still runs, but for
+# image-deps, which scans only images a passing full-stack stage built. The summary lists
+# each stage's result and seconds, and the gate fails if any stage failed.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -60,8 +61,11 @@ done
 classify() {
   local from
   from="$(git merge-base "$1" HEAD)"
-  git -c core.quotePath=false diff --no-renames --name-only "$from" \
-    | scripts/ci/classify-changes.sh
+  {
+    git -c core.quotePath=false diff --no-renames --name-only "$from"
+    # Files not yet added, which git diff leaves out.
+    git -c core.quotePath=false ls-files --others --exclude-standard
+  } | scripts/ci/classify-changes.sh
 }
 
 # marked <outputs> <name>: whether <outputs> sets <name>.
@@ -130,23 +134,35 @@ if gate infra; then
   stage infra "pnpm infra:verify"
 fi
 
-# Stops the listener on each preview port Playwright starts a server on, by its port.
+# Stops the listener on each preview port Playwright starts a server on, by its port: the
+# ports the Playwright configs resolve (scripts/worktree/dev-ports.ts), .env.worktree's or
+# else their defaults.
 stop_preview_ports() {
-  if [ ! -f .env.worktree ]; then
-    echo "verify-gate: no .env.worktree, so no preview port is stopped; run pnpm worktree:setup" >&2
-    return 0
-  fi
   if ! command -v fuser > /dev/null 2>&1; then
-    echo "verify-gate: fuser is not installed, so no preview port is stopped" >&2
-    return 0
+    echo "verify-gate: fuser is not installed, so a stale preview server could be tested" >&2
+    return 1
   fi
-  local PREVIEW_PORT SITE_PREVIEW_PORT EDITOR_API_PREVIEW_PORT EDITOR_FULL_STACK_PORT port
-  # shellcheck disable=SC1091
-  . ./.env.worktree
-  for port in "$PREVIEW_PORT" "$SITE_PREVIEW_PORT" "$EDITOR_API_PREVIEW_PORT" \
-    "$EDITOR_FULL_STACK_PORT"; do
-    [ -n "$port" ] && fuser -k "$port/tcp" > /dev/null 2>&1 || true
+  local PREVIEW_PORT="" SITE_PREVIEW_PORT="" EDITOR_API_PREVIEW_PORT="" \
+    EDITOR_FULL_STACK_PORT="" port
+  if [ -f .env.worktree ]; then
+    # shellcheck disable=SC1091
+    . ./.env.worktree
+  fi
+  for port in "${PREVIEW_PORT:-4173}" "${SITE_PREVIEW_PORT:-4174}" \
+    "${EDITOR_API_PREVIEW_PORT:-4175}" "${EDITOR_FULL_STACK_PORT:-4176}"; do
+    fuser -k "$port/tcp" > /dev/null 2>&1 || true
   done
+}
+
+# run <command>: one command of a stage, its stdin closed so it cannot read the stage's
+# remaining commands.
+run() {
+  if [ "$1" = "@stop-preview-ports" ]; then
+    stop_preview_ports
+  else
+    echo "\$ $1"
+    bash -c "$1" < /dev/null
+  fi
 }
 
 echo "verify-gate: changes since $base${since:+, delta since $since}"
@@ -162,19 +178,20 @@ fi
 
 results=()
 failed=false
+full_stack_failed=false
 for i in "${!stages[@]}"; do
+  if [ "${stages[$i]}" = image-deps ] && [ "$full_stack_failed" = true ]; then
+    results+=("image-deps: skipped, as full-stack failed before its images were proven")
+    continue
+  fi
   echo "== ${stages[$i]}"
   started=$SECONDS
   result=passed
   while IFS= read -r command; do
-    if [ "$command" = "@stop-preview-ports" ]; then
-      stop_preview_ports
-      continue
-    fi
-    echo "\$ $command"
-    if ! bash -c "$command"; then
+    if ! run "$command"; then
       result="failed: $command"
       failed=true
+      [ "${stages[$i]}" != full-stack ] || full_stack_failed=true
       break
     fi
   done <<< "${commands[$i]}"

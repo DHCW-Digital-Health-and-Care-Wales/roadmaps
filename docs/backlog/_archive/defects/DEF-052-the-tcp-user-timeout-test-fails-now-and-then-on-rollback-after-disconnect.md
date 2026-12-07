@@ -137,6 +137,10 @@ not fail with `another command is already in progress`
   original case: the original case reaches the racy path in about 5 runs in 100, so it
   cannot show red on demand. The regression replaces psycopg's wait with one that sends
   the command and then raises as psycopg's does (agent, 2026-12-07).
+- Review added a guard: the listener leaves a connection already invalidated alone, since
+  reading its DBAPI connection would reconnect it, a second connect attempt when the first
+  reconnect failed. Its regression came after the code, shown red by removing the guard,
+  not test-first (agent, 2026-12-07).
 
 ### Contract for dependents
 
@@ -144,9 +148,10 @@ not fail with `another command is already in progress`
   connection with a command in progress (`TransactionStatus.ACTIVE`) as a disconnect:
   SQLAlchemy invalidates that connection, and the pool's others, rather than rolling it
   back (`_end_a_connection_left_mid_command` in `apps/api/src/roadmaps_api/database.py`).
+  It reads nothing from a connection already invalidated.
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                  |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `apps/api/tests/test_database_waits.py` (`test_an_error_that_leaves_a_command_in_progress_ends_the_connection`, red before the fix with the reported traceback; `test_a_wait_past_its_deadline_fails_within_it`); observed run: 100 runs of the case's sequence after the fix, all 5 on the racy path invalidated, and the file passing 12 runs in a row |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/test_database_waits.py` (`test_an_error_that_leaves_a_command_in_progress_ends_the_connection`, red before the fix with the reported traceback; `test_a_wait_past_its_deadline_fails_within_it`, and `test_an_error_on_reconnecting_an_invalidated_connection_tries_once` for the review's guard); observed run: 100 runs of the case's sequence after the fix, all 5 on the racy path invalidated, and the file passing 12 runs in a row |

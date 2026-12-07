@@ -26,10 +26,10 @@ changes ──┤                            │
 ```
 
 - `changes` classifies a pull request's files (`scripts/ci/classify-changes.sh`). An
-  app's jobs skip only when every changed file is Markdown, under `docs/`, `.agents/`,
-  `.claude/` or `build/`, `osv-scanner.toml`, in another app's directory or a shared
-  fixture that app does not read; any other file, a push to `main` or a manual run runs
-  them.
+  app's jobs skip only when every changed file is Markdown, `osv-scanner.toml`, a file
+  under `docs/`, `.agents/`, `.claude/` or `build/`, in another app's directory, or a
+  shared fixture that app does not read; any other file, a push to `main` or a manual run
+  runs them.
   `container-verify` runs when the editor's or the API's would (the `full-stack`
   output), since the production image holds both (STY-118): it runs the editor's
   full-stack Playwright suite against the image under `ROADMAPS_ENV=test`, with

@@ -12,8 +12,9 @@
 
 ## Summary
 
-In API mode, publishing a roadmap's changes, or publishing or unpublishing the roadmap,
-says the public site shows it "after its next nightly update". That is the Google Sheets
+In API mode, publishing a roadmap's changes, publishing or unpublishing the roadmap,
+changing a family its published roadmaps show, and making a roadmap match its family and
+category each say the public site shows it "after its next nightly update". That is the Google Sheets
 public site's sync. API mode's publishes land in the API's publications, which the public
 site does not read until EPC-028, so when the public site shows them is not yet decided.
 Two delivered stories (STY-134, STY-142) left this wording to DEF-046, whose scope, as the
@@ -37,8 +38,10 @@ update." (`apps/editor/tests/e2e/api/editing-roadmap.spec.ts`, `PUBLISHED_NOTICE
 _Verified._ One string per notice, written for Google Sheets mode; API mode's publish
 notices choose no other.
 
-- `rg -n 'nightly update' apps/editor/src/i18n/locales/en.ts` — the publish, save and
-  publish, unpublish and published-state notices and confirmations that name it.
+- `rg -n 'nightly update' apps/editor/src/i18n/locales/en.ts` — 11 sites: the publish,
+  save and publish, unpublish and published-state notices and confirmations, the family
+  change's confirmation and notice (`roadmaps.families`), and "Make it match"'s
+  (`roadmaps.lists.match`); line 1032 is a comment.
 
 ## Acceptance criteria
 

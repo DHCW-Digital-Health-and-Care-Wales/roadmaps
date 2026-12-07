@@ -109,7 +109,7 @@ mode screens that reach them choose no other.
   admin can't fix data the API sent in the wrong shape, so API mode's `invalid-data`
   says to try again later.
 - **"After its next nightly update" stays** (agent): STY-134 and STY-142 left this
-  wording, in API mode's publish notices, to DEF-046. This record's scope (S1, D2) is
+  wording, in API mode's publish, family-change and "Make it match" notices, to DEF-046. This record's scope (S1, D2) is
   Google and the spreadsheet only, and when the public site shows an API-mode publish is
   the owner's to say, so it moves to
   [DEF-058](../../defects/DEF-058-api-mode-says-the-public-site-shows-a-publish-after-its-next-nightly-update.md)

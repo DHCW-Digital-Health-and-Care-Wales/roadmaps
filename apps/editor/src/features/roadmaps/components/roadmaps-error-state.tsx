@@ -80,10 +80,11 @@ const titleKeys = {
 /**
  * Why roadmaps, or a roadmap's items, couldn't be loaded, in words chosen by the error's
  * kind (ADR-008) and the tab's data source (DEF-046), with the one action that can help:
- * Reconnect after the session expired, Retry when trying again may work, otherwise none. A failure with nothing
- * loaded is a `destructive` notice; an expired session, or any problem above roadmaps
- * loaded earlier (which may be out of date), is a `warning`. What the data source doesn't
- * offer yet is no failure: a calm `info` panel, whatever its subject (STY-107 D11).
+ * Reconnect after the session expired, Retry when trying again may work, otherwise
+ * none. A failure with nothing loaded is a `destructive` notice; an expired session, or
+ * any problem above roadmaps loaded earlier (which may be out of date), is a `warning`.
+ * What the data source doesn't offer yet is no failure: a calm `info` panel, whatever
+ * its subject (STY-107 D11).
  */
 export function RoadmapsErrorState({
   error,

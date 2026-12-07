@@ -28,6 +28,12 @@ branch, whose diff changes no code this test reaches:
 **Expected**: `roadmap-detail-page-field-lengths.test.tsx` passes.
 **Actual**: `TestTimeoutError: Test timed out in 15000ms.` at the test above.
 
+Seen again by the DEF-055 delivery, on its branch from `39908f0a`, whose diff also
+changes no code this test reaches: a full `pnpm editor:test` at load average about 17
+timed out the same way. Run alone from `apps/editor/`
+(`./node_modules/.bin/vitest run src/features/roadmaps/pages/roadmap-detail-page-field-lengths.test.tsx`),
+the test passed in 6,782 ms, where its file's other tests took 0.2 to 1.3 s.
+
 ## Cause
 
 Suspected, unverified: `fillAndAddItem`

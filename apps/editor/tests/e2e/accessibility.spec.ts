@@ -22,6 +22,7 @@ import {
 import { SESSION_WARNING_MS, sessionMs } from "./fixtures/fake-gis"
 import { scrollsSideways } from "./fixtures/layout"
 import { openWithItems, withItems, words } from "./fixtures/long-fields"
+import { openMenu } from "./fixtures/menus"
 import {
   EXAMPLE_INDEX_ROWS,
   EXAMPLE_SPREADSHEET_WITH_LISTS,
@@ -41,6 +42,7 @@ import {
 import {
   conflictReview,
   goToList,
+  jumpTo,
   moreButton,
   openLongRoadmap,
   openConflictReview,
@@ -182,9 +184,7 @@ for (const theme of THEMES) {
       await expect(form).toBeHidden()
       const main = page.getByRole("main")
 
-      await main.getByRole("button", { name: /^Jump to/ }).click()
-      const menu = page.getByRole("menu")
-      await expect(menu).toBeVisible()
+      const menu = await openMenu(jumpTo(page))
       await expectNoAxeViolations(page, theme, { menuOpen: true })
 
       await menu.getByRole("menuitem", { name: /^Later,/ }).click()

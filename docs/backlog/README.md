@@ -77,7 +77,6 @@ Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status toke
 | [DEF-042](defects/DEF-042-the-editors-fields-hold-english-with-no-lang.md)                                | The editor's fields hold English with no lang                                         | Needs triage |
 | [DEF-045](defects/DEF-045-most-check-constraints-carry-their-prefix-twice.md)                             | Most CHECK constraints carry their prefix twice (EPC-026)                             | Needs triage |
 | [DEF-053](defects/DEF-053-a-publication-can-start-before-the-one-it-supersedes.md)                        | A publication can start before the one it supersedes (EPC-026)                        | Needs triage |
-| [DEF-055](defects/DEF-055-the-phone-jump-to-heading-focus-check-fails-now-and-then-under-load.md)         | The phone jump-to-heading focus check fails now and then under load                   | Needs triage |
 | [DEF-056](defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md)                 | The editing forms say a length bound only once it is passed (EPC-027)                 | Needs triage |
 | [DEF-057](defects/DEF-057-the-over-long-new-item-test-times-out-under-load.md)                            | The over-long new item test times out under load                                      | Needs triage |
 | [DEF-058](defects/DEF-058-api-mode-says-the-public-site-shows-a-publish-after-its-next-nightly-update.md) | API mode says the public site shows a publish after its next nightly update (EPC-027) | Needs triage |

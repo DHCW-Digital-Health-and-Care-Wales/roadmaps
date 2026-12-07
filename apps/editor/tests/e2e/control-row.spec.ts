@@ -9,6 +9,7 @@ import { boxOf, contentRight, scrollsSideways } from "./fixtures/layout"
 import type { Language } from "./fixtures/look"
 import {
   focusClearOfBars,
+  jumpFromMenu,
   jumpTo,
   LEFT_THE_CONTENT,
   openLongRoadmap,
@@ -191,10 +192,7 @@ test("keeps a 360px phone's top to the screen's width in Cymraeg, Jump to naming
     language: "cy",
   })
 
-  await jumpTo(page, "cy").click()
-  await page
-    .getByRole("menuitem", { name: /^Ddim ar y map trywydd cyhoeddus,/ })
-    .click()
+  await jumpFromMenu(page, "Ddim ar y map trywydd cyhoeddus", "cy")
 
   const jump = jumpTo(page, "cy")
   await expect(jump).toHaveAccessibleName(
@@ -443,8 +441,7 @@ for (const [device, size] of [
         .getByRole("link", { name: /^Later,/ })
         .click()
     } else {
-      await jumpTo(page).click()
-      await page.getByRole("menuitem", { name: /^Later,/ }).click()
+      await jumpFromMenu(page, "Later")
     }
 
     await expect(

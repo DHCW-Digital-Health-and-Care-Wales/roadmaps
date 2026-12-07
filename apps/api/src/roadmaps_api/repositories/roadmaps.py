@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Final
 from uuid import UUID
 
-from sqlalchemy import Row, Select, exists, func, insert, select, update
+from sqlalchemy import Row, Select, exists, func, insert, select, text, update
 from sqlalchemy.orm import Session, joinedload
 
 from roadmaps_api.localised_text import LocalisedText
@@ -28,6 +28,13 @@ _HAS_ACTIVE_PUBLICATION: Final = (
     )
     .exists()
     .label("has_active_publication")
+)
+
+# The queue an open of a change set on the roadmap waits on before its row (STY-116 D11),
+# keyed as `open_roadmap_change_set_internal` keys it.
+_QUEUE_ON_ROADMAP: Final = text(
+    "SELECT pg_advisory_xact_lock(hashtextextended("
+    "'roadmap:' || CAST(:tenant_id AS text) || ':' || CAST(:roadmap_id AS text), 0))"
 )
 
 # Each field a save writes, never `retired_at` or `published` (STY-147 D4).
@@ -107,6 +114,21 @@ class RoadmapsRepository:
             )
         )
         return bool(self._session.scalar(statement))
+
+    def lock(self, roadmap_id: UUID) -> None:
+        """Locks the roadmap until the transaction ends, as opening its change set does.
+
+        Its queue, then its row `FOR UPDATE`, in the open's order, so a writer that locks
+        first and opens after never waits in a cycle with one that opens (STY-148 D4).
+        Opening a change set in this transaction then waits on neither.
+        """
+        params = {"tenant_id": self._tenant_id, "roadmap_id": roadmap_id}
+        self._session.execute(_QUEUE_ON_ROADMAP, params)
+        self._session.execute(
+            select(Roadmap.id)
+            .where(Roadmap.tenant_id == self._tenant_id, Roadmap.id == roadmap_id)
+            .with_for_update()
+        )
 
     def create(  # noqa: PLR0913 - one keyword per column a new roadmap is given
         self,

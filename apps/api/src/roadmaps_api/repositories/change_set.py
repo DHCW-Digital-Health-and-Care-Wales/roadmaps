@@ -12,9 +12,20 @@ from uuid import UUID
 from sqlalchemy import TextClause, select, text
 from sqlalchemy.orm import Session
 
-from roadmaps_api.models import ChangeSummary
+from roadmaps_api.models import ChangeSet, ChangeSummary
 
 _LOCK_TENANT_SCOPE: Final = text("SELECT public.lock_tenant_scope(:scope)")
+
+
+@dataclass(frozen=True)
+class KeyedChangeSet:
+    """The change set a key was used for: who made which change to what, and its request."""
+
+    scope: str
+    scope_id: UUID | None
+    kind: str
+    actor_person_id: UUID | None
+    request_hash: bytes
 
 
 @dataclass(frozen=True)
@@ -62,6 +73,25 @@ class ChangeSetRepository:
             revision=row.revision,
             is_replay=row.is_replay,
         )
+
+    def keyed(self, idempotency_key: str) -> KeyedChangeSet | None:
+        """The tenant's change set kept under the key, of any scope, if one is.
+
+        A key is the tenant's once: each scope's open refuses one kept for another call.
+        """
+        row = self._session.execute(
+            select(
+                ChangeSet.scope,
+                ChangeSet.scope_id,
+                ChangeSet.kind,
+                ChangeSet.actor_person_id,
+                ChangeSet.request_hash,
+            ).where(
+                ChangeSet.tenant_id == self._tenant_id,
+                ChangeSet.idempotency_key == idempotency_key,
+            )
+        ).one_or_none()
+        return None if row is None else KeyedChangeSet(*row)
 
     def sign_off(self, change_set_id: UUID) -> None:
         """Marks the transaction's open change set of the scope completed."""

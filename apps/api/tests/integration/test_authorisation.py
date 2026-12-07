@@ -63,13 +63,19 @@ SESSION_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000aa")
 # Tenant A's one family, which the matrix changes (STY-132).
 FAMILY_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000fa")
 FAMILY_A_COLOUR: Final = "#12a3c9"
-# Tenant A's one roadmap, active, whose items every member reads (STY-137) and which its
+# Tenant A's first roadmap, active, whose items every member reads (STY-137) and which its
 # Admin and its assigned Product Lead publish and unpublish (STY-141) and keep a scratch
 # of (STY-153), which each saves (STY-154).
 ROADMAP_A_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a1")
 # The version of Tenant A's Admin's and Product Lead's scratches of that roadmap, each of
 # no edits, so a save of it answers 200 once, writing nothing but the scratch's deletion.
 SCRATCH_A_VERSION: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a5")
+# Tenant A's second roadmap, which its Admin and its assigned Product Lead save and publish
+# (STY-148): its own scratches, as the matrix's first save of the first roadmap deletes
+# theirs. Of no edits, so the first call publishes the roadmap, under its key alone, and the
+# second finds it published at its latest snapshot already: each answers 200.
+ROADMAP_A_PUBLISHING_ID: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a2")
+SCRATCH_A_PUBLISHING_VERSION: Final = uuid.UUID("01950000-0000-7000-8000-0000000000a6")
 
 # Shared probe-table SQL, raw since the harness's probe table has no model (PROBE_TABLE is a
 # test harness constant, never user input).
@@ -142,6 +148,21 @@ class AuthzFixture:
     identity_by_person: dict[uuid.UUID, uuid.UUID]
 
 
+def _empty_scratch(
+    tenant_id: uuid.UUID, roadmap_id: uuid.UUID, person_id: uuid.UUID, version: uuid.UUID
+) -> RoadmapScratch:
+    """A person's scratch of the roadmap, of no edits, at `version`."""
+    return RoadmapScratch(
+        tenant_id=tenant_id,
+        roadmap_id=roadmap_id,
+        person_id=person_id,
+        schema_version=SCRATCH_SCHEMA_VERSION,
+        base_revision=1,
+        version=version,
+        payload=RoadmapScratchPayload().stored_payload(),
+    )
+
+
 @pytest.fixture
 def authz_data(
     database_url: str,  # noqa: ARG001 - ensures teardown empties tables
@@ -202,18 +223,18 @@ def authz_data(
         with seeding.lists_change_set(session, tenant_a_id, "lists-a"):
             seeding.family(session, tenant_a_id, "Family A", family_id=FAMILY_A_ID)
         seeding.roadmap(session, tenant_a_id, "roadmap-a", roadmap_id=ROADMAP_A_ID)
-        # So the Product Lead, whose role publishes, may publish this one (STY-141).
+        seeding.roadmap(
+            session, tenant_a_id, "roadmap-a-publishing", roadmap_id=ROADMAP_A_PUBLISHING_ID
+        )
+        # So the Product Lead, whose role publishes, may publish these (STY-141, STY-148).
         with seeding.access_change_set(session, tenant_a_id, "assignments-a"):
-            seeding.roadmap_assignment(session, tenant_a_id, ROADMAP_A_ID, lead_a)
+            for roadmap_id in (ROADMAP_A_ID, ROADMAP_A_PUBLISHING_ID):
+                seeding.roadmap_assignment(session, tenant_a_id, roadmap_id, lead_a)
         session.add_all(
-            RoadmapScratch(
-                tenant_id=tenant_a_id,
-                roadmap_id=ROADMAP_A_ID,
-                person_id=person_id,
-                schema_version=SCRATCH_SCHEMA_VERSION,
-                base_revision=1,
-                version=SCRATCH_A_VERSION,
-                payload=RoadmapScratchPayload().stored_payload(),
+            _empty_scratch(tenant_a_id, roadmap_id, person_id, version)
+            for roadmap_id, version in (
+                (ROADMAP_A_ID, SCRATCH_A_VERSION),
+                (ROADMAP_A_PUBLISHING_ID, SCRATCH_A_PUBLISHING_VERSION),
             )
             for person_id in (admin_a, lead_a)
         )
@@ -417,6 +438,13 @@ def _save_scratch() -> tuple[dict[str, Any], dict[str, str]]:
     return {"scratchVersion": str(SCRATCH_A_VERSION)}, {"Idempotency-Key": str(uuid.uuid4())}
 
 
+def _save_and_publish_scratch() -> tuple[dict[str, Any], dict[str, str]]:
+    """The second roadmap's seeded scratch's version, and a new idempotency key."""
+    return {"scratchVersion": str(SCRATCH_A_PUBLISHING_VERSION)}, {
+        "Idempotency-Key": str(uuid.uuid4())
+    }
+
+
 def _family_change() -> tuple[dict[str, Any], dict[str, str]]:
     # From the seeded colour to one fixed value, so a second admitted change is one
     # already made, answering 200 again.
@@ -513,6 +541,12 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         RoutePolicy(PolicyKind.TENANT_MEMBER),
         lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_ID}/save",
         new_request=_save_scratch,
+        edits_roadmap=True,
+    ),
+    ("POST", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/save-and-publish"): CallSpec(
+        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.ROADMAPS_PUBLISH),
+        lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_PUBLISHING_ID}/save-and-publish",
+        new_request=_save_and_publish_scratch,
         edits_roadmap=True,
     ),
     ("PUT", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch"): CallSpec(
@@ -992,6 +1026,45 @@ def test_another_tenant_s_family_is_neither_changed_nor_told_apart_by_its_id(
 
     assert (changed.status_code, changed.json()["code"]) == (404, "request.not_found")
     assert (added.status_code, added.json()["code"]) == (409, "request.idempotency_conflict")
+    assert worker_admin.execute(WRITE_COUNTS_SQL).fetchone() == before_count
+
+
+def test_a_role_that_edits_but_may_not_publish_saves_nothing_it_must_republish(
+    authz_app: FastAPI,
+    authz_data: AuthzFixture,
+    worker_database: str,
+    worker_admin: psycopg.Connection,
+) -> None:
+    """STY-148 S3: a custom role holding edit without publish, which no shipped role is.
+
+    `republishIfPublished` on a published roadmap is refused whole, its scratch kept. The
+    route that always publishes is `CALL_SPECS`'s, its permission checked before the save.
+    """
+    with harness.admin_session(worker_database) as session:
+        editor = seeding.person(session, "Editor A")[0].id
+        with seeding.access_change_set(session, authz_data.tenant_a_id, "editor-a"):
+            role = seeding.role(
+                session,
+                authz_data.tenant_a_id,
+                "Editor",
+                *(SHIPPED_ROLES[ShippedRoleKey.ADMIN] - {Permission.ROADMAPS_PUBLISH}),
+            )
+            seeding.membership(session, authz_data.tenant_a_id, editor, role.id)
+        seeding.publish(session, authz_data.tenant_a_id, ROADMAP_A_ID, "published-a")
+        session.add(_empty_scratch(authz_data.tenant_a_id, ROADMAP_A_ID, editor, SCRATCH_A_VERSION))
+        session.commit()
+    before_count = worker_admin.execute(WRITE_COUNTS_SQL).fetchone()
+    base = f"/api/v1/tenants/{authz_data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}"
+
+    _set_principal(authz_app, editor)
+    with TestClient(authz_app) as client:
+        answer = client.post(
+            f"{base}/save",
+            headers=_headers_for("POST", editor) | {"Idempotency-Key": str(uuid.uuid4())},
+            json={"scratchVersion": str(SCRATCH_A_VERSION), "republishIfPublished": True},
+        )
+
+    assert (answer.status_code, answer.json()["code"]) == (403, "authz.forbidden")
     assert worker_admin.execute(WRITE_COUNTS_SQL).fetchone() == before_count
 
 

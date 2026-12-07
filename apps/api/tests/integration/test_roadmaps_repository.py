@@ -1,4 +1,4 @@
-"""STY-140 S3: `RoadmapsRepository` reads `published` from active publications alone.
+"""STY-140 S3, STY-148: `RoadmapsRepository`'s reads of `published`, and its roadmap lock.
 
 Over real PostgreSQL 18 as `roadmaps_app`: each read says a roadmap is published when it
 has an active publication, in the one statement that reads the roadmaps, and no read or
@@ -8,20 +8,21 @@ insert names the frozen `roadmaps.published` column, whose grant the app has los
 
 import re
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import pytest
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, create_engine, select
 from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import Session, sessionmaker
 
-from roadmaps_api.database import session_info
+from roadmaps_api.database import create_sessions, session_info
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import Publication
 from roadmaps_api.repositories.change_set import RoadmapChangeSetRepository
 from roadmaps_api.repositories.roadmaps import RoadmapsRepository
 from tests import harness, seeding
-from tests.support import statements_run
+from tests.support import poll_until, statements_run
 from tools.seed.factories import end_publication
 
 # The frozen column by its name: a select list, an insert's columns or a RETURNING clause.
@@ -169,3 +170,44 @@ def test_creating_names_no_published_column_and_a_loaded_roadmap_refuses_reading
         assert created.published is False
         with pytest.raises(InvalidRequestError):
             _ = created.roadmap.published
+
+
+def test_locking_a_roadmap_queues_on_it_as_opening_its_change_set_does(
+    database_url: str, read_env: ReadFixture, worker_database: str
+) -> None:
+    """STY-148 D4: its queue, then its row, so a writer locking first meets no open in a cycle.
+
+    An open waits on the roadmap's queue the lock holds, not on its row: the lock took the
+    queue an open takes first (ADR-015 _History_).
+    """
+    engine = create_engine(database_url, pool_size=2, max_overflow=0)
+    sessions = create_sessions(engine)
+
+    def open_save() -> None:
+        with _session(sessions, read_env) as session:
+            RoadmapChangeSetRepository(
+                session, read_env.tenant, roadmap_id=read_env.unpublished, kind="save"
+            ).open(idempotency_key="queued", request_hash=HASH)
+
+    def an_open_waits_on_the_queue() -> bool:
+        with harness.admin(worker_database) as admin:
+            row = admin.execute(
+                "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted"
+                " AND database = (SELECT oid FROM pg_database WHERE datname = current_database())"
+            ).fetchone()
+        return row is not None and row[0] == 1
+
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with _session(sessions, read_env) as holder:
+                RoadmapsRepository(holder, read_env.tenant).lock(read_env.unpublished)
+                opening = pool.submit(open_save)
+                poll_until(
+                    an_open_waits_on_the_queue,
+                    timeout=20.0,
+                    failure="the open did not wait on the roadmap's queue",
+                )
+                holder.rollback()
+            opening.result(timeout=20.0)
+    finally:
+        engine.dispose()

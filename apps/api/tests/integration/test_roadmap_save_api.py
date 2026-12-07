@@ -1,10 +1,11 @@
-"""STY-154 S1: `POST …/roadmaps/{roadmapId}/save` and the wire of each refusal it answers.
+"""STY-154 S1, STY-148 S1: `POST …/save` and `…/save-and-publish`, and each refusal's wire.
 
 Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
 principal injected, each scratch written by `PUT …/scratch`. What the save decides for
-each case (its lock, its merge, its writes) is `test_roadmap_save.py`'s; here, that the
-route asks it and answers each outcome on the wire. Which roles reach the route, its
-same-origin and person guards and the cross-tenant sweep are `test_authorisation.py`'s.
+each case (its lock, its merge, its writes) is `test_roadmap_save.py`'s, and what publishing
+adds `test_save_and_publish.py`'s; here, that each route asks it in its mode and answers each
+outcome on the wire. Which roles reach each route, its same-origin and person guards and
+the cross-tenant sweep are `test_authorisation.py`'s.
 """
 
 import uuid
@@ -20,7 +21,7 @@ from sqlalchemy import func, select
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, get_current_principal
-from roadmaps_api.models import ChangeSet, RoadmapScratch
+from roadmaps_api.models import ChangeSet, Publication, RoadmapScratch
 from tests import harness
 from tests.roadmap_saves import (
     LAST_UPDATED,
@@ -79,18 +80,22 @@ class Api:
         assert response.status_code == 200, response.text
         return uuid.UUID(response.json()["version"])
 
-    def save(
+    def save(  # noqa: PLR0913 - a route, its roadmap, key and republish flag
         self,
         person: str,
         version: uuid.UUID,
         *,
         key: uuid.UUID | None = None,
         roadmap_id: uuid.UUID | None = None,
+        route: str = "save",
+        republish: bool | None = None,
     ) -> httpx2.Response:
+        """Saves the scratch at `version`, through `route`: `save` or `save-and-publish`."""
+        republishing = {} if republish is None else {"republishIfPublished": republish}
         return self.client.post(
-            f"/api/v1/tenants/alpha/roadmaps/{roadmap_id or self.env.roadmap}/save",
+            f"/api/v1/tenants/alpha/roadmaps/{roadmap_id or self.env.roadmap}/{route}",
             headers=self.sign_in_as(person) | {"Idempotency-Key": str(key or uuid.uuid4())},
-            json={"scratchVersion": str(version)},
+            json={"scratchVersion": str(version), **republishing},
         )
 
     def roadmap(self, person: str) -> dict[str, Any]:
@@ -134,6 +139,16 @@ def _change_sets(database: str) -> int:
         return session.scalar(select(func.count()).select_from(ChangeSet)) or 0
 
 
+def _active_snapshot(database: str, env: SaveFixture) -> uuid.UUID | None:
+    """The snapshot the roadmap's active publication pins, if it is published."""
+    with harness.admin_session(database) as session:
+        return session.scalars(
+            select(Publication.snapshot_id).where(
+                Publication.roadmap_id == env.roadmap, Publication.ended_at.is_(None)
+            )
+        ).one_or_none()
+
+
 @pytest.mark.parametrize("caller", ["admin", "lead"])
 def test_a_save_answers_the_roadmap_saved_and_a_replay_answers_it_again(
     api: Api, env: SaveFixture, worker_database: str, caller: str
@@ -162,6 +177,66 @@ def test_a_save_answers_the_roadmap_saved_and_a_replay_answers_it_again(
     # The key with another version is another request.
     reused = api.save(caller, uuid.uuid7(), key=key)
     assert (reused.status_code, reused.json()) == (409, IDEMPOTENCY_CONFLICT)
+
+
+def test_save_and_publish_answers_the_roadmap_published_and_a_replay_answers_it_again(
+    api: Api, env: SaveFixture, worker_database: str
+) -> None:
+    version = api.put_scratch("lead", {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
+    key = uuid.uuid4()
+
+    response = api.save("lead", version, key=key, route="save-and-publish")
+
+    assert response.status_code == 200, response.text
+    assert RESPONSE_HEADERS.items() <= response.headers.items()
+    published = response.json()
+    assert published == api.roadmap("lead")
+    assert (published["title"]["en"], published["published"]) == ("Saved", True)
+    # `RoadmapResponse` unchanged (D3).
+    assert {"publishedRevision", "hasUnpublishedChanges"}.isdisjoint(published)
+    assert _active_snapshot(worker_database, env) is not None
+    change_sets = _change_sets(worker_database)
+
+    replayed = api.save("lead", version, key=key, route="save-and-publish")
+    assert (replayed.status_code, replayed.json()) == (200, published)
+    # The key on `POST …/save` is another request (D3).
+    reused = api.save("lead", version, key=key)
+    assert (reused.status_code, reused.json()) == (409, IDEMPOTENCY_CONFLICT)
+    assert _change_sets(worker_database) == change_sets
+
+
+@pytest.mark.parametrize(("republish", "republished"), [(True, True), (None, False)])
+def test_a_save_republishes_a_published_roadmap_only_when_asked(
+    api: Api,
+    env: SaveFixture,
+    worker_database: str,
+    republish: bool | None,  # noqa: FBT001 - a parameter
+    republished: bool,  # noqa: FBT001 - a parameter
+) -> None:
+    published = api.client.post(
+        f"/api/v1/tenants/alpha/roadmaps/{env.roadmap}/publish",
+        headers=api.sign_in_as("admin") | {"Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert published.status_code == 200, published.text
+    pinned = _active_snapshot(worker_database, env)
+    version = api.put_scratch("lead", {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
+
+    response = api.save("lead", version, republish=republish)
+
+    assert (response.status_code, response.json()["published"]) == (200, True)
+    assert (_active_snapshot(worker_database, env) != pinned) is republished
+
+
+def test_save_and_publish_answers_a_save_s_refusals_as_a_save_does(
+    api: Api, env: SaveFixture, worker_database: str
+) -> None:
+    version = api.put_scratch("lead", {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
+
+    response = api.save("lead", uuid.uuid7(), route="save-and-publish")
+
+    assert (response.status_code, response.json()) == (409, SCRATCH_VERSION_CONFLICT)
+    assert _scratch_versions(worker_database, env) == {"lead": version}
+    assert _active_snapshot(worker_database, env) is None
 
 
 def test_a_save_the_draft_holds_already_answers_it_and_its_retry_finds_no_scratch(
@@ -391,8 +466,20 @@ def test_a_caller_who_may_not_save_or_a_roadmap_not_there_is_refused(  # noqa: P
             {"scratchVersion": str(uuid.uuid7()), "baseRevision": 1},
             ["body"],
         ),
+        (
+            {"Idempotency-Key": str(uuid.uuid4())},
+            {"scratchVersion": str(uuid.uuid7()), "republishIfPublished": "true"},
+            ["body", "republishIfPublished"],
+        ),
     ],
-    ids=["no key", "a key no UUID", "no version", "a version no UUID", "an unknown key"],
+    ids=[
+        "no key",
+        "a key no UUID",
+        "no version",
+        "a version no UUID",
+        "an unknown key",
+        "a republish no boolean",
+    ],
 )
 def test_a_request_without_its_key_or_version_is_refused_before_the_save(
     api: Api,
@@ -412,3 +499,16 @@ def test_a_request_without_its_key_or_version_is_refused_before_the_save(
     assert error["loc"] == loc
     assert "a key" not in response.text
     assert "a version" not in response.text
+
+
+def test_save_and_publish_takes_no_republish_flag(api: Api, env: SaveFixture) -> None:
+    """It always publishes: the flag is another route's, refused as an unknown key."""
+    response = api.client.post(
+        f"/api/v1/tenants/alpha/roadmaps/{env.roadmap}/save-and-publish",
+        headers=api.sign_in_as("lead") | {"Idempotency-Key": str(uuid.uuid4())},
+        json={"scratchVersion": str(uuid.uuid7()), "republishIfPublished": False},
+    )
+
+    assert (response.status_code, response.json()["code"]) == (422, "request.invalid")
+    [error] = response.json()["params"]["errors"]
+    assert (error["loc"], error["type"]) == (["body"], "extra_forbidden")

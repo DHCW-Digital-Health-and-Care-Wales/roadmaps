@@ -15,7 +15,7 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import date
-from typing import Any, Final
+from typing import Any
 
 import psycopg
 import pytest
@@ -24,7 +24,7 @@ from sqlalchemy import Connection, Engine, create_engine, select, text
 from sqlalchemy.exc import DataError, ProgrammingError
 from sqlalchemy.orm import Session, sessionmaker
 
-from roadmaps_api.authz import SHIPPED_ROLES, Permission, ShippedRoleKey, TenantContext
+from roadmaps_api.authz import Permission, TenantContext
 from roadmaps_api.database import session_info
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.localised_text import LocalisedText
@@ -51,7 +51,6 @@ from roadmaps_api.roadmap_merge import OrderConflict, OrderConflictItem, Roadmap
 from roadmaps_api.scratch_payload import (
     SCRATCH_MAX_ITEMS,
     SCRATCH_MAX_LINKS,
-    RoadmapScratchPayload,
 )
 from roadmaps_api.services.lists import RoadmapTag
 from roadmaps_api.services.roadmap_save import (
@@ -62,7 +61,6 @@ from roadmaps_api.services.roadmap_save import (
     SaveRemovalConflict,
     ScratchVersionConflictError,
 )
-from roadmaps_api.services.roadmap_scratches import RoadmapScratchesService
 from roadmaps_api.services.roadmaps import (
     ChoicesNotListedError,
     RoadmapItemEntry,
@@ -73,21 +71,22 @@ from roadmaps_api.services.roadmaps import (
 )
 from tests import harness, seeding
 from tests.roadmap_saves import (
+    ADMIN,
     DETAILS,
     DETAILS_CY,
+    LEAD,
+    VIEWER,
     SaveFixture,
+    as_caller,
     co_lead_edits,
     edit,
     ids,
     lead_edits,
+    put_scratch,
     seed_save_fixture,
 )
 from tests.seeding import SEED_TIME, UNKNOWN_ROADMAP
 from tests.support import before_first
-
-ADMIN: Final = SHIPPED_ROLES[ShippedRoleKey.ADMIN]
-LEAD: Final = SHIPPED_ROLES[ShippedRoleKey.PRODUCT_LEAD]
-VIEWER: Final = SHIPPED_ROLES[ShippedRoleKey.VIEWER]
 
 
 @pytest.fixture
@@ -104,36 +103,6 @@ def save_env(
     worker_database: str,
 ) -> SaveFixture:
     return seed_save_fixture(worker_database)
-
-
-def _as(
-    sessions: sessionmaker[Session],
-    env: SaveFixture,
-    person: str,
-    permissions: frozenset[Permission] = LEAD,
-) -> TenantContext:
-    return TenantContext(
-        tenant_id=env.alpha,
-        tenant_slug="alpha",
-        person_id=env.people[person],
-        role_id=uuid.uuid7(),
-        permissions=permissions,
-        _sessions=sessions,
-    )
-
-
-def _put(caller: TenantContext, roadmap_id: uuid.UUID, edits: dict[str, Any]) -> uuid.UUID:
-    """Writes the caller's scratch as `PUT …/scratch` does; its new version."""
-    return (
-        RoadmapScratchesService()
-        .put_scratch(
-            caller,
-            roadmap_id,
-            base_revision=1,
-            scratch=RoadmapScratchPayload.model_validate(edits),
-        )
-        .version
-    )
 
 
 def _save(
@@ -218,7 +187,9 @@ def _scratch_version(database: str, env: SaveFixture, person: str) -> uuid.UUID 
 def _entries(
     sessions: sessionmaker[Session], env: SaveFixture
 ) -> dict[uuid.UUID, RoadmapItemEntry]:
-    items = RoadmapsService().list_roadmap_items(_as(sessions, env, "lead"), env.roadmap).items
+    items = (
+        RoadmapsService().list_roadmap_items(as_caller(sessions, env, "lead"), env.roadmap).items
+    )
     return {entry.id: entry for entry in items}
 
 
@@ -229,9 +200,9 @@ def test_a_save_writes_its_merge_in_one_change_set_and_deletes_the_scratch(
     sessions: sessionmaker[Session], save_env: SaveFixture, worker_database: str
 ) -> None:
     env = save_env
-    lead = _as(sessions, env, "lead")
+    lead = as_caller(sessions, env, "lead")
     new_item = uuid.uuid7()
-    version = _put(
+    version = put_scratch(
         lead,
         env.roadmap,
         {
@@ -353,8 +324,8 @@ def test_clearing_an_optional_english_field_clears_its_welsh_and_editing_it_keep
     sessions: sessionmaker[Session], save_env: SaveFixture, worker_database: str
 ) -> None:
     env = save_env
-    lead = _as(sessions, env, "lead")
-    version = _put(
+    lead = as_caller(sessions, env, "lead")
+    version = put_scratch(
         lead,
         env.roadmap,
         {
@@ -411,7 +382,7 @@ def test_a_save_adds_and_takes_away_more_links_than_a_statement_has_parameters(
 ) -> None:
     """A bounded scratch may change links past the 65,535 parameters a statement binds."""
     env = save_env
-    lead = _as(sessions, env, "lead")
+    lead = as_caller(sessions, env, "lead")
     with harness.admin_session(worker_database) as session:
         with seeding.lists_change_set(session, env.alpha, "many-tags"):
             tags = ids(
@@ -433,7 +404,7 @@ def test_a_save_adds_and_takes_away_more_links_than_a_statement_has_parameters(
     _save(
         lead,
         env.roadmap,
-        _put(
+        put_scratch(
             lead,
             env.roadmap,
             {
@@ -449,7 +420,7 @@ def test_a_save_adds_and_takes_away_more_links_than_a_statement_has_parameters(
     _save(
         lead,
         env.roadmap,
-        _put(
+        put_scratch(
             lead,
             env.roadmap,
             {
@@ -470,8 +441,10 @@ def test_a_replay_answers_after_the_scratch_is_gone_until_the_caller_loses_the_r
     sessions: sessionmaker[Session], save_env: SaveFixture, worker_database: str
 ) -> None:
     env = save_env
-    lead = _as(sessions, env, "lead")
-    version = _put(lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
+    lead = as_caller(sessions, env, "lead")
+    version = put_scratch(
+        lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}}
+    )
     key = uuid.uuid4()
     saved = _save(lead, env.roadmap, version, key)
     written = _written(worker_database, env.roadmap)
@@ -481,7 +454,7 @@ def test_a_replay_answers_after_the_scratch_is_gone_until_the_caller_loses_the_r
     # The key with another version, or from another person, is another request.
     for caller, other_version in (
         (lead, uuid.uuid7()),
-        (_as(sessions, env, "co_lead"), version),
+        (as_caller(sessions, env, "co_lead"), version),
     ):
         with pytest.raises(ApiError) as reused:
             _save(caller, env.roadmap, other_version, key)
@@ -498,7 +471,7 @@ def test_a_replay_answers_after_the_scratch_is_gone_until_the_caller_loses_the_r
         seeding.retire(session, env.alpha, env.roadmap, "retire-roadmap")
         session.commit()
     with pytest.raises(ApiError) as missing:
-        _save(_as(sessions, env, "admin", ADMIN), env.roadmap, version, key)
+        _save(as_caller(sessions, env, "admin", ADMIN), env.roadmap, version, key)
     assert missing.value.code is ErrorCode.NOT_FOUND
 
 
@@ -526,7 +499,7 @@ def test_a_roadmap_missing_retired_or_not_the_caller_s_is_refused_before_its_loc
     env = save_env
     roadmap_id = {"unknown": UNKNOWN_ROADMAP, "retired": env.retired, "roadmap": env.roadmap}
     before = _written(worker_database, env.roadmap)
-    caller = _as(sessions, env, person, permissions)
+    caller = as_caller(sessions, env, person, permissions)
 
     with ThreadPoolExecutor(max_workers=1) as pool:
         with harness.admin(worker_database) as holder, holder.transaction():
@@ -556,10 +529,12 @@ def test_a_roadmap_retired_or_unassigned_before_the_lock_is_refused_under_it(  #
     change: str,
     code: ErrorCode,
 ) -> None:
-    """Checked again once the open holds the roadmap (STY-141 D3), with no `Roadmap` read."""
+    """Checked again once the save holds the roadmap's lock (STY-141 D3), with no `Roadmap` read."""
     env = save_env
-    lead = _as(sessions, env, "lead")
-    version = _put(lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
+    lead = as_caller(sessions, env, "lead")
+    version = put_scratch(
+        lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}}
+    )
 
     def commit_change(_connection: Connection) -> None:
         with harness.admin_session(worker_database) as session:
@@ -570,7 +545,7 @@ def test_a_roadmap_retired_or_unassigned_before_the_lock_is_refused_under_it(  #
             session.commit()
 
     with (
-        before_first(engine, "open_roadmap_change_set", commit_change) as triggered,
+        before_first(engine, "pg_advisory_xact_lock", commit_change) as triggered,
         pytest.raises(ApiError) as refused,
     ):
         _save(lead, env.roadmap, version)
@@ -585,12 +560,14 @@ def test_a_scratch_missing_or_at_another_version_is_refused_writing_nothing(
     sessions: sessionmaker[Session], save_env: SaveFixture, worker_database: str
 ) -> None:
     env = save_env
-    lead = _as(sessions, env, "lead")
+    lead = as_caller(sessions, env, "lead")
     before = _written(worker_database, env.roadmap)
     with pytest.raises(ScratchVersionConflictError):
         _save(lead, env.roadmap, uuid.uuid7())
 
-    version = _put(lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
+    version = put_scratch(
+        lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}}
+    )
     with pytest.raises(ScratchVersionConflictError):
         _save(lead, env.roadmap, uuid.uuid7())
 
@@ -603,11 +580,11 @@ def test_a_stale_tab_s_version_is_refused_after_another_tab_saved_and_wrote_anew
 ) -> None:
     """Two tabs of one person: a scratch deleted and written again never repeats a version."""
     env = save_env
-    lead = _as(sessions, env, "lead")
-    tab_a = _put(lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "A")}})
-    tab_b = _put(lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "B")}})
+    lead = as_caller(sessions, env, "lead")
+    tab_a = put_scratch(lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "A")}})
+    tab_b = put_scratch(lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "B")}})
     _save(lead, env.roadmap, tab_b)
-    fresh = _put(lead, env.roadmap, {"roadmap": {"vision": edit("Vision", "Later")}})
+    fresh = put_scratch(lead, env.roadmap, {"roadmap": {"vision": edit("Vision", "Later")}})
     saved = _written(worker_database, env.roadmap)
 
     with pytest.raises(ScratchVersionConflictError):
@@ -625,14 +602,16 @@ def test_a_scratch_written_while_saving_stays_and_refuses_the_save(
     worker_database: str,
 ) -> None:
     env = save_env
-    lead = _as(sessions, env, "lead")
-    version = _put(lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
+    lead = as_caller(sessions, env, "lead")
+    version = put_scratch(
+        lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}}
+    )
     before = _written(worker_database, env.roadmap)
     rewritten: list[uuid.UUID] = []
 
     def put_again(_connection: Connection) -> None:
         edits = {"roadmap": {"title": edit("Roadmap roadmap", "Newer")}}
-        rewritten.append(_put(lead, env.roadmap, edits))
+        rewritten.append(put_scratch(lead, env.roadmap, edits))
 
     with (
         before_first(engine, "DELETE FROM roadmap_scratches", put_again) as triggered,
@@ -650,9 +629,9 @@ def test_a_save_the_draft_holds_already_keeps_no_change_set_and_deletes_the_scra
 ) -> None:
     """Edited from another base to what the draft holds now: converged (STY-141 D3)."""
     env = save_env
-    lead = _as(sessions, env, "lead")
+    lead = as_caller(sessions, env, "lead")
     edits = {"roadmap": {"title": edit("Older title", "Roadmap roadmap")}}
-    version = _put(lead, env.roadmap, edits)
+    version = put_scratch(lead, env.roadmap, edits)
     before = _written(worker_database, env.roadmap)
     key = uuid.uuid4()
 
@@ -677,15 +656,15 @@ def test_a_converged_save_leaves_a_scratch_written_meanwhile(
     worker_database: str,
 ) -> None:
     env = save_env
-    lead = _as(sessions, env, "lead")
+    lead = as_caller(sessions, env, "lead")
     edits = {"roadmap": {"title": edit("Older title", "Roadmap roadmap")}}
-    version = _put(lead, env.roadmap, edits)
+    version = put_scratch(lead, env.roadmap, edits)
     rewritten: list[uuid.UUID] = []
 
     with before_first(
         engine,
         "DELETE FROM roadmap_scratches",
-        lambda _connection: rewritten.append(_put(lead, env.roadmap, edits)),
+        lambda _connection: rewritten.append(put_scratch(lead, env.roadmap, edits)),
     ) as triggered:
         _save(lead, env.roadmap, version)
 
@@ -727,8 +706,10 @@ def test_a_scratch_the_save_cannot_read_is_refused_as_one_to_write_again(  # noq
     reason: str,
 ) -> None:
     env = save_env
-    lead = _as(sessions, env, "lead")
-    version = _put(lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
+    lead = as_caller(sessions, env, "lead")
+    version = put_scratch(
+        lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}}
+    )
     with harness.admin_session(worker_database) as session:
         scratch = session.scalars(
             select(RoadmapScratch).where(RoadmapScratch.roadmap_id == env.roadmap)
@@ -760,10 +741,10 @@ def test_a_newly_chosen_entry_not_listed_refuses_the_whole_save(
     sessions: sessionmaker[Session], save_env: SaveFixture, worker_database: str
 ) -> None:
     env = save_env
-    lead = _as(sessions, env, "lead")
+    lead = as_caller(sessions, env, "lead")
     new_item = uuid.uuid7()
     unknown = uuid.uuid7()
-    version = _put(
+    version = put_scratch(
         lead,
         env.roadmap,
         {
@@ -836,8 +817,8 @@ def test_entries_retired_since_they_were_chosen_are_kept_by_a_save(
                 session.get_one(model, env.entry(name)).retired_at = SEED_TIME
             session.flush()
         session.commit()
-    lead = _as(sessions, env, "lead")
-    version = _put(
+    lead = as_caller(sessions, env, "lead")
+    version = put_scratch(
         lead,
         env.roadmap,
         {
@@ -885,11 +866,11 @@ def test_a_new_item_id_held_elsewhere_answers_alike_in_either_tenant_before_any_
     sessions: sessionmaker[Session], save_env: SaveFixture, worker_database: str
 ) -> None:
     env = save_env
-    lead = _as(sessions, env, "lead")
+    lead = as_caller(sessions, env, "lead")
     before = _written(worker_database, env.roadmap)
     answers = []
     for holder in ("other", "beta"):
-        version = _put(lead, env.roadmap, _new_item_scratch(env, env.item(holder)))
+        version = put_scratch(lead, env.roadmap, _new_item_scratch(env, env.item(holder)))
         with pytest.raises(ApiError) as refused:
             _save(lead, env.roadmap, version)
         answers.append((refused.value.code, refused.value.params, str(refused.value)))
@@ -904,8 +885,8 @@ def test_a_new_item_id_this_roadmap_holds_is_saved_already(
 ) -> None:
     """ADR-012 _STY-045_: a retried save names its new items again."""
     env = save_env
-    lead = _as(sessions, env, "lead")
-    version = _put(
+    lead = as_caller(sessions, env, "lead")
+    version = put_scratch(
         lead,
         env.roadmap,
         {
@@ -929,9 +910,9 @@ def test_a_new_item_id_another_roadmap_takes_while_saving_answers_as_one_held_be
     holder: str,
 ) -> None:
     env = save_env
-    lead = _as(sessions, env, "lead")
+    lead = as_caller(sessions, env, "lead")
     raced = uuid.uuid7()
-    version = _put(
+    version = put_scratch(
         lead,
         env.roadmap,
         {"newItems": [{"id": str(raced), "title": "New", "placement": "now"}]},
@@ -1055,10 +1036,10 @@ def test_a_save_in_conflict_with_a_co_lead_s_writes_nothing_and_answers_the_draf
     sessions: sessionmaker[Session], save_env: SaveFixture, worker_database: str
 ) -> None:
     env = save_env
-    lead = _as(sessions, env, "lead")
-    co_lead = _as(sessions, env, "co_lead")
-    version = _put(lead, env.roadmap, lead_edits(env))
-    _save(co_lead, env.roadmap, _put(co_lead, env.roadmap, co_lead_edits(env)))
+    lead = as_caller(sessions, env, "lead")
+    co_lead = as_caller(sessions, env, "co_lead")
+    version = put_scratch(lead, env.roadmap, lead_edits(env))
+    _save(co_lead, env.roadmap, put_scratch(co_lead, env.roadmap, co_lead_edits(env)))
     entries = _entries(sessions, env)
     before = _written(worker_database, env.roadmap)
 
@@ -1115,8 +1096,8 @@ def test_co_leads_saving_at_once_queue_on_the_roadmap_and_merge_or_refuse(
             }
         },
     }
-    callers = {name: _as(sessions, env, name) for name in edits}
-    versions = {name: _put(callers[name], env.roadmap, edits[name]) for name in edits}
+    callers = {name: as_caller(sessions, env, name) for name in edits}
+    versions = {name: put_scratch(callers[name], env.roadmap, edits[name]) for name in edits}
     before = _written(worker_database, env.roadmap)
     barrier = threading.Barrier(len(edits))
 
@@ -1161,8 +1142,8 @@ def test_a_save_holds_every_entry_it_newly_chooses_against_retirement(
     a foreign key's check takes lets through.
     """
     env = save_env
-    lead = _as(sessions, env, "lead")
-    version = _put(
+    lead = as_caller(sessions, env, "lead")
+    version = put_scratch(
         lead,
         env.roadmap,
         {

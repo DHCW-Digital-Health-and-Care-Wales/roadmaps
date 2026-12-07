@@ -6,23 +6,28 @@ at the `scratchVersion` they last wrote, merged three ways with the draft
 route answers each refusal raised here: a scratch not at that version, a merge in
 conflict and a list entry not listed each as its own error, beside the `ApiError`s for a
 roadmap missing, retired or not the caller's to edit and for a reused key or an item id
-held elsewhere (TM-40).
+held elsewhere (TM-40). A save may also publish the roadmap, in a `'publish'` change set of
+the same batch and transaction (STY-148, ADR-015 Option 26): always, or only if it is
+published under the lock (`PublishMode`).
 """
 
 import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from enum import Enum, auto
 from typing import Annotated, Final, Literal
-from uuid import UUID
+from uuid import UUID, uuid7
 
 from fastapi import Depends
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
-from roadmaps_api.authz import TenantContext
+from roadmaps_api.authz import Permission, TenantContext
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.models import RoadmapScratch
+from roadmaps_api.repositories.change_set import KeyedChangeSet, RoadmapChangeSetRepository
 from roadmaps_api.repositories.lists import TenantListsRepository
+from roadmaps_api.repositories.publications import PublicationsRepository
 from roadmaps_api.repositories.roadmap_items import (
     ItemLinks,
     ItemPosition,
@@ -47,7 +52,7 @@ from roadmaps_api.roadmap_merge import (
     merge_scratch,
 )
 from roadmaps_api.scratch_payload import SCRATCH_SCHEMA_VERSION, RoadmapScratchPayload
-from roadmaps_api.services.edit_rights import open_editable_change
+from roadmaps_api.services.edit_rights import lock_editable
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.lists import RoadmapTag
 from roadmaps_api.services.roadmaps import (
@@ -58,6 +63,7 @@ from roadmaps_api.services.roadmaps import (
     UnlistedChoices,
     UnlistedItemChoices,
     item_entries,
+    publish_latest,
     roadmap_now,
     roll_back_unchanged,
 )
@@ -369,8 +375,98 @@ def _apply(  # noqa: PLR0913 - the merge's writes, the draft read and each list'
     items.link_organisations(roadmap_id, _item_links(organisations.added))
 
 
+class PublishMode(Enum):
+    """Whether a save also publishes the roadmap, in its transaction (STY-148 D3).
+
+    `NONE` saves alone (`POST …/save`); `IF_PUBLISHED` also publishes when, under the
+    roadmap's lock, it is published, never republishing one a co-lead unpublished (D1;
+    `republishIfPublished`); `ALWAYS` publishes whatever its state
+    (`POST …/save-and-publish`).
+    """
+
+    NONE = auto()
+    IF_PUBLISHED = auto()
+    ALWAYS = auto()
+
+
+def _request_hash(roadmap_id: UUID, scratch_version: UUID, publish: PublishMode) -> bytes:
+    """The request's hash, naming its route and mode, so a key replays only its own call."""
+    request: dict[str, object] = {
+        "roadmapId": str(roadmap_id),
+        "scratchVersion": str(scratch_version),
+    }
+    if publish is PublishMode.ALWAYS:
+        return request_hash({"op": "roadmap.save_and_publish", **request})
+    return request_hash(
+        {
+            "op": "roadmap.save",
+            **request,
+            "republishIfPublished": publish is PublishMode.IF_PUBLISHED,
+        }
+    )
+
+
+@dataclass(frozen=True)
+class _SaveCall:
+    """One call to save: who saves which scratch of which roadmap, under which key."""
+
+    tenant: TenantContext
+    roadmap_id: UUID
+    scratch_version: UUID
+    key: str
+    hashed: bytes
+
+    @property
+    def may_publish(self) -> bool:
+        return Permission.ROADMAPS_PUBLISH in self.tenant.permissions
+
+    def replays(self, kept: KeyedChangeSet) -> bool:
+        """Whether the change set kept under the key is this call's, made already."""
+        return (
+            kept.scope == "roadmap"
+            and kept.scope_id == self.roadmap_id
+            and kept.kind in {"save", "publish"}
+            and kept.actor_person_id == self.tenant.person_id
+            and kept.request_hash == self.hashed
+        )
+
+
+def _publish(
+    session: Session, call: _SaveCall, *, idempotency_key: str, batch_ref: UUID | None
+) -> bool:
+    """Publishes the roadmap's latest snapshot in a signed-off `'publish'` change set.
+
+    Under the call's request hash, in `batch_ref`'s batch if given. False, keeping the
+    change set open to be rolled back, when the roadmap is published at its latest
+    snapshot already, which only a call whose save wrote nothing meets.
+    """
+    change_sets = RoadmapChangeSetRepository(
+        session, call.tenant.tenant_id, roadmap_id=call.roadmap_id, kind="publish"
+    )
+    opened = change_sets.open(
+        idempotency_key=idempotency_key, request_hash=call.hashed, batch_ref=batch_ref
+    )
+    publications = PublicationsRepository(session, call.tenant.tenant_id, call.roadmap_id)
+    if not publish_latest(publications, change_set_id=opened.change_set_id):
+        return False
+    change_sets.sign_off(opened.change_set_id)
+    return True
+
+
+def _commit_and_answer(session: Session, call: _SaveCall) -> RoadmapSummary:
+    """Commits what the call wrote; the roadmap as it leaves it, read under the lock."""
+    # The statements before wrote past the session's objects: read the roadmap anew.
+    session.expire_all()
+    saved = roadmap_now(session, call.tenant, call.roadmap_id, editable=True)
+    session.commit()
+    return saved
+
+
 class RoadmapSaveService:
-    """Saves a person's scratch of a roadmap they may edit into its draft (STY-147)."""
+    """Saves a person's scratch of a roadmap they may edit into its draft (STY-147).
+
+    And publishes it in the same transaction when asked (STY-148).
+    """
 
     def save_roadmap(
         self,
@@ -379,95 +475,154 @@ class RoadmapSaveService:
         idempotency_key: UUID,
         roadmap_id: UUID,
         scratch_version: UUID,
+        publish: PublishMode = PublishMode.NONE,
     ) -> RoadmapSummary:
-        """Saves the caller's scratch, at `scratch_version`, or replays the save that did.
+        """Saves the caller's scratch, at `scratch_version`, or replays the call that did.
 
         A missing or retired roadmap answers `404` to every caller before one they may not
-        edit answers `403`, checked before the open and again under its lock, which also
-        refuses a replay (STY-141 D3). A replay is answered before the scratch is looked
-        for, since the save it replays deleted it (S1). Otherwise the scratch at that
+        edit answers `403`, checked before the roadmap's lock and again under it, which
+        also refuses a replay (STY-141 D3). Under the lock, a replay is answered before the
+        scratch is looked for, since the save it replays deleted it (S1); a key kept for any
+        other call answers `409 request.idempotency_conflict`. Otherwise the scratch at that
         version is saved whole, or refused writing nothing and kept: see
         `ScratchVersionConflictError`, `RoadmapSaveConflictError` and
         `ChoicesNotListedError`, and `409 request.idempotency_conflict` for a new item's id
         another roadmap holds, in any tenant (TM-40, S2). A save that writes nothing keeps
-        no change set and deletes the scratch alone (S1).
+        no `'save'` change set (S1).
+
+        When `publish` asks for it, the roadmap's latest snapshot is then published in a
+        `'publish'` change set of the same batch and transaction, both kept or neither
+        (STY-148 S1); a caller without `roadmaps:publish` is refused that with nothing
+        written.
         """
+        call = _SaveCall(
+            tenant=tenant,
+            roadmap_id=roadmap_id,
+            scratch_version=scratch_version,
+            key=str(idempotency_key),
+            hashed=_request_hash(roadmap_id, scratch_version, publish),
+        )
         with answering_conflicts(SAVE_CONFLICTS), tenant.open_session() as session:
-            change_sets, opened = open_editable_change(
-                session,
-                tenant,
-                roadmap_id,
-                "save",
-                idempotency_key=idempotency_key,
-                request_hash=request_hash(
-                    {
-                        "op": "roadmap.save",
-                        "roadmapId": str(roadmap_id),
-                        "scratchVersion": str(scratch_version),
-                    }
-                ),
+            # Locked first, so a replay of a call still saving waits for it, and the key
+            # and publication read below hold until this transaction ends (D4).
+            lock_editable(session, tenant, roadmap_id)
+            change_sets = RoadmapChangeSetRepository(
+                session, tenant.tenant_id, roadmap_id=roadmap_id, kind="save"
             )
-            if opened.is_replay:
-                return roadmap_now(session, tenant, roadmap_id, editable=True)
-
-            scratches = RoadmapScratchesRepository(session, tenant.tenant_id, tenant.person_id)
-            changes = _read_scratch(tenant, scratches.get(roadmap_id), scratch_version)
-            new_item_ids = [new_item.id for new_item in changes.new_items]
-            if new_item_ids and RoadmapItemsRepository(
-                session, tenant.tenant_id
-            ).ids_taken_elsewhere(roadmap_id, new_item_ids):
-                raise ApiError(ErrorCode.IDEMPOTENCY_CONFLICT)
-
-            read = _read_draft(session, tenant, roadmap_id)
-            outcome = merge_scratch(read.draft, changes)
-            if isinstance(outcome, MergeRefused):
-                raise RoadmapSaveConflictError(_conflicts(outcome, read))
-            if isinstance(outcome, MergeConverged):
-                return self._converged(session, tenant, roadmap_id, scratches, scratch_version)
-
-            links = (
-                _link_changes(
-                    outcome,
-                    "tagIds",
-                    lambda item_id: read.contents[item_id].tag_ids,
-                    lambda item: item.tag_ids,
-                ),
-                _link_changes(
-                    outcome,
-                    "organisationIds",
-                    lambda item_id: read.contents[item_id].organisation_ids,
-                    lambda item: item.organisation_ids,
-                ),
+            if (kept := change_sets.keyed(call.key)) is not None:
+                return self._replayed(session, call, kept, change_sets)
+            publishes = publish is PublishMode.ALWAYS or (
+                publish is PublishMode.IF_PUBLISHED
+                and PublicationsRepository(session, tenant.tenant_id, roadmap_id).active()
+                is not None
             )
-            _lock_chosen_entries(TenantListsRepository(session, tenant.tenant_id), outcome, *links)
-            _apply(session, tenant, roadmap_id, writes=outcome, read=read, links=links)
-            change_sets.sign_off(opened.change_set_id)
-            # A `PUT …/scratch` landing since the read gave the scratch a new version: that
-            # scratch is newer than this save, so the save is refused and it stays.
-            if not scratches.delete(roadmap_id, version=scratch_version):
-                raise ScratchVersionConflictError
-            # The statements above wrote past the session's objects: read the roadmap anew.
-            session.expire_all()
-            saved = roadmap_now(session, tenant, roadmap_id, editable=True)
-            session.commit()
-            return saved
+            if publishes and not call.may_publish:
+                raise ApiError(ErrorCode.FORBIDDEN)
+            return self._save(session, call, change_sets, publishes=publishes)
+
+    def _save(
+        self,
+        session: Session,
+        call: _SaveCall,
+        change_sets: RoadmapChangeSetRepository,
+        *,
+        publishes: bool,
+    ) -> RoadmapSummary:
+        """Saves the scratch under the key, then publishes in the same batch if asked.
+
+        The `'save'` opens in a savepoint, so a save that converges rolls back to it and
+        still holds the roadmap's lock to publish under the key itself (D4).
+        """
+        tenant, roadmap_id = call.tenant, call.roadmap_id
+        batch_ref = uuid7() if publishes else None
+        savepoint = session.begin_nested()
+        opened = change_sets.open(
+            idempotency_key=call.key, request_hash=call.hashed, batch_ref=batch_ref
+        )
+
+        scratches = RoadmapScratchesRepository(session, tenant.tenant_id, tenant.person_id)
+        changes = _read_scratch(tenant, scratches.get(roadmap_id), call.scratch_version)
+        new_item_ids = [new_item.id for new_item in changes.new_items]
+        if new_item_ids and RoadmapItemsRepository(session, tenant.tenant_id).ids_taken_elsewhere(
+            roadmap_id, new_item_ids
+        ):
+            raise ApiError(ErrorCode.IDEMPOTENCY_CONFLICT)
+
+        read = _read_draft(session, tenant, roadmap_id)
+        outcome = merge_scratch(read.draft, changes)
+        if isinstance(outcome, MergeRefused):
+            raise RoadmapSaveConflictError(_conflicts(outcome, read))
+        if isinstance(outcome, MergeConverged):
+            savepoint.rollback()
+            return self._converged(session, call, scratches, publishes=publishes)
+
+        links = (
+            _link_changes(
+                outcome,
+                "tagIds",
+                lambda item_id: read.contents[item_id].tag_ids,
+                lambda item: item.tag_ids,
+            ),
+            _link_changes(
+                outcome,
+                "organisationIds",
+                lambda item_id: read.contents[item_id].organisation_ids,
+                lambda item: item.organisation_ids,
+            ),
+        )
+        _lock_chosen_entries(TenantListsRepository(session, tenant.tenant_id), outcome, *links)
+        _apply(session, tenant, roadmap_id, writes=outcome, read=read, links=links)
+        change_sets.sign_off(opened.change_set_id)
+        savepoint.commit()
+        if publishes:
+            # Always published: the save just stored a snapshot newer than any pinned.
+            _publish(session, call, idempotency_key=f"{call.key}:publish", batch_ref=batch_ref)
+        # A `PUT …/scratch` landing since the read gave the scratch a new version: that
+        # scratch is newer than this save, so the save is refused and it stays.
+        if not scratches.delete(roadmap_id, version=call.scratch_version):
+            raise ScratchVersionConflictError
+        return _commit_and_answer(session, call)
+
+    @staticmethod
+    def _replayed(
+        session: Session,
+        call: _SaveCall,
+        kept: KeyedChangeSet,
+        change_sets: RoadmapChangeSetRepository,
+    ) -> RoadmapSummary:
+        """The roadmap as it is now, if the change set kept under the key is this call's.
+
+        The caller's right to edit it was checked under the lock; a call that published,
+        under the key or its own derived key, is replayed only to who may still publish.
+        """
+        if not call.replays(kept):
+            raise ApiError(ErrorCode.IDEMPOTENCY_CONFLICT)
+        published = kept.kind == "publish" or change_sets.keyed(f"{call.key}:publish") is not None
+        if published and not call.may_publish:
+            raise ApiError(ErrorCode.FORBIDDEN)
+        return roadmap_now(session, call.tenant, call.roadmap_id, editable=True)
 
     @staticmethod
     def _converged(
         session: Session,
-        tenant: TenantContext,
-        roadmap_id: UUID,
+        call: _SaveCall,
         scratches: RoadmapScratchesRepository,
-        scratch_version: UUID,
+        *,
+        publishes: bool,
     ) -> RoadmapSummary:
-        """Rolls back the open of a save that writes nothing; deletes the scratch alone.
+        """A call whose save writes nothing: published under its key, or nothing kept.
 
-        As `roll_back_unchanged`, so a retry with the key is judged afresh, and finds no
-        scratch (STY-147 S1). The scratch is deleted only at the version saved: one written
-        since stays.
+        Its `'save'` already rolled back to its savepoint, the roadmap's lock still held. A
+        call that publishes a roadmap not yet published at its latest snapshot publishes it
+        under the key itself (D4); any other keeps no change set, as `roll_back_unchanged`,
+        so a retry with the key is judged afresh, and finds no scratch (STY-147 S1). Either
+        way the scratch is deleted, only at the version saved: one written since stays.
         """
-        current = roll_back_unchanged(session, tenant, roadmap_id)
-        scratches.delete(roadmap_id, version=scratch_version)
+        if publishes and _publish(session, call, idempotency_key=call.key, batch_ref=None):
+            scratches.delete(call.roadmap_id, version=call.scratch_version)
+            return _commit_and_answer(session, call)
+        current = roll_back_unchanged(session, call.tenant, call.roadmap_id)
+        scratches.delete(call.roadmap_id, version=call.scratch_version)
         session.commit()
         return current
 

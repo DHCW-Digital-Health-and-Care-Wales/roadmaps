@@ -11,7 +11,8 @@ any id without reading it. It does not look at retirement either: who holds the 
 still sees a retired roadmap (ADR-015 Option 33). A write route asks
 `refuse_unless_editable` instead, which refuses a missing or retired roadmap before it
 asks about the right (STY-141 D3), and a change to a roadmap opens its change set through
-`open_editable_change`, which asks it before the open and again under its lock.
+`open_editable_change`, which asks it before the open and again under its lock, or locks it
+first through `lock_editable`, which does the same.
 """
 
 from dataclasses import dataclass
@@ -95,6 +96,18 @@ def refuse_unless_editable(session: Session, tenant: TenantContext, roadmap_id: 
         raise ApiError(ErrorCode.NOT_FOUND)
     if not can_edit_roadmap(session, tenant, roadmap_id):
         raise ApiError(ErrorCode.FORBIDDEN)
+
+
+def lock_editable(session: Session, tenant: TenantContext, roadmap_id: UUID) -> None:
+    """Locks an active roadmap the caller may edit, as opening its change set does.
+
+    Checked before the lock and again once it is held, as `open_editable_change` checks
+    (STY-141 S3, D3), for a write that must look at the roadmap under its lock before it
+    opens a change set, or opens none (STY-148 D4).
+    """
+    refuse_unless_editable(session, tenant, roadmap_id)
+    RoadmapsRepository(session, tenant.tenant_id).lock(roadmap_id)
+    refuse_unless_editable(session, tenant, roadmap_id)
 
 
 def open_editable_change(  # noqa: PLR0913 - the change set's roadmap, kind and request

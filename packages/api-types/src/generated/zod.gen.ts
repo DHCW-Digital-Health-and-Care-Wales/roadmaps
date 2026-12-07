@@ -363,11 +363,24 @@ export const zRoadmapsResponse = z.object({
 });
 
 /**
+ * SaveAndPublishRoadmapRequest
+ *
+ * The scratch to save before publishing, named as a save names it (STY-148 D3).
+ */
+export const zSaveAndPublishRoadmapRequest = z.object({
+    scratchVersion: z.uuid()
+});
+
+/**
  * SaveRoadmapRequest
  *
  * The scratch to save, named by the version its last write answered (STY-147 D4).
+ *
+ * `republishIfPublished` also republishes the roadmap if it is published once the save
+ * holds its lock, so a co-lead's unpublish is never undone (STY-148 D1).
  */
 export const zSaveRoadmapRequest = z.object({
+    republishIfPublished: z._default(z.optional(z.boolean()), false),
     scratchVersion: z.uuid()
 });
 
@@ -859,6 +872,22 @@ export const zSaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostPath = z
  * Successful Response
  */
 export const zSaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostResponse = zRoadmapResponse;
+
+export const zSaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostBody = zSaveAndPublishRoadmapRequest;
+
+export const zSaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostHeaders = z.object({
+    'Idempotency-Key': z.uuid()
+});
+
+export const zSaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostPath = z.object({
+    tenantSlug: z.string(),
+    roadmapId: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSaveAndPublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSaveAndPublishPostResponse = zRoadmapResponse;
 
 export const zPutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutBody = zPutRoadmapScratchRequest;
 

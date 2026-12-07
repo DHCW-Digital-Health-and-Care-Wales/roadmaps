@@ -110,7 +110,9 @@ What agents delivering or reviewing this epic's stories need, beside
   checks with `RoadmapsRepository.is_active` and reads no `Roadmap`: a `Roadmap` the
   session still holds from before the open would answer the re-check with its stale
   `retired_at`. A change to a roadmap opens through `edit_rights.open_editable_change`
-  (`STY-147`), which checks, opens and checks again under the lock.
+  (`STY-141`), which checks, opens and checks again under the lock, or, when it reads
+  under the lock before any open, as a save does, locks through `edit_rights.lock_editable`
+  (`STY-148`) first.
 - **A roadmap write already made rolls back, then reads the roadmap again** (`STY-141`):
   the no-op is checked under the lock, after `open_roadmap_change_set` moved
   `roadmaps.revision`, so a roadmap read in that transaction holds the moved revision;
@@ -162,11 +164,18 @@ What agents delivering or reviewing this epic's stories need, beside
   `answering_conflicts(SAVE_CONFLICTS)`. Refusal `params` are built as
   `ApiResponseModel`s and dumped: `roadmap.conflict` carries the draft's values, never a
   submitted `base` or `value`, and `roadmap.choice_not_listed` only ids the scratch chose.
-- **The role matrix saves a seeded scratch once per caller** (`STY-154`):
-  `test_authorisation.py` seeds Tenant A's Admin's and Product Lead's empty scratches at
-  `SCRATCH_A_VERSION`, and the matrix's first admitted save deletes each: a second route
-  that saves a scratch (`STY-148`) needs its callers' scratches of another roadmap they
-  may edit, or its matrix answers `409 scratch.version_conflict`, not `200`.
+- **The role matrix saves a seeded scratch once per caller** (`STY-154`, `STY-148`):
+  `test_authorisation.py` seeds Tenant A's Admin's and Product Lead's empty scratches of
+  `ROADMAP_A_ID` for `POST /save` and of `ROADMAP_A_PUBLISHING_ID` for
+  `POST /save-and-publish`, and each route's first admitted call deletes them: a further
+  route that saves a scratch needs scratches of yet another roadmap, or its matrix answers
+  `409 scratch.version_conflict`, not `200`.
+- **A write that locks a roadmap before opening takes its queue first** (`STY-148`):
+  `RoadmapsRepository.lock` takes the advisory queue `open_roadmap_change_set` takes, then
+  the row, as the open does, so the two never wait in a cycle; a change set opened in a
+  savepoint (`session.begin_nested()`) and rolled back to it leaves both held. A test
+  landing a write just before such a lock hooks `before_first` on `pg_advisory_xact_lock`,
+  not on the open, which then waits on the hook's own transaction.
 - **A revision's ID fits 32 characters** (`STY-147`): `alembic_version.version_num` is a
   `varchar(32)`, so a longer `NNNN_<slug>` fails the template build on its version update.
 - **A test that writes while a save holds its lock needs a second connection**

@@ -8,8 +8,8 @@ as `0007_roadmap_ids_across_tenants` does for a new roadmap (STY-128 S3). `roadm
 reads only its own tenant's items under forced row-level security, so
 `roadmap_item_ids_taken_elsewhere` reads every tenant's, as the definer's `roadmap_items`
 policy and its `(id, tenant_id, roadmap_id)` grant already let it, and answers yes or no
-alone. It asks for the roadmap's open change set in the transaction, so only a save
-holding the roadmap's lock asks it.
+alone. It asks for the roadmap's open `'save'` change set in the transaction, so only a
+save holding the roadmap's lock asks it.
 
 The routine is `roadmaps_history_definer`'s: it creates it as that role
 (`ddl.as_definer`), takes `PUBLIC`'s `EXECUTE` and grants `roadmaps_app` its own, beside

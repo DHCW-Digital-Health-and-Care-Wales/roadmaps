@@ -12,7 +12,7 @@ import logging
 import threading
 import uuid
 from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Final
@@ -29,6 +29,7 @@ from roadmaps_api.database import session_info
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import (
+    ROADMAP_ITEM_DETAILS_MAX_LENGTH,
     Category,
     ChangeSet,
     ChangeSummary,
@@ -42,8 +43,16 @@ from roadmaps_api.models import (
     Snapshot,
     Tag,
 )
+from roadmaps_api.repositories.change_set import (
+    PersonRoadmapChangeKind,
+    RoadmapChangeSetRepository,
+)
 from roadmaps_api.roadmap_merge import OrderConflict, OrderConflictItem, RoadmapFieldConflict
-from roadmaps_api.scratch_payload import SCRATCH_MAX_ITEMS, RoadmapScratchPayload
+from roadmaps_api.scratch_payload import (
+    SCRATCH_MAX_ITEMS,
+    SCRATCH_MAX_LINKS,
+    RoadmapScratchPayload,
+)
 from roadmaps_api.services.lists import RoadmapTag
 from roadmaps_api.services.roadmap_save import (
     ChoicesNotListedError,
@@ -57,7 +66,7 @@ from roadmaps_api.services.roadmap_save import (
     UnlistedItemChoices,
 )
 from roadmaps_api.services.roadmap_scratches import RoadmapScratchesService
-from roadmaps_api.services.roadmaps import RoadmapItemEntry, RoadmapsService
+from roadmaps_api.services.roadmaps import RoadmapItemEntry, RoadmapsService, RoadmapSummary
 from tests import harness, seeding
 from tests.seeding import SEED_TIME, UNKNOWN_ROADMAP
 from tests.support import before_first
@@ -81,6 +90,7 @@ def engine(database_url: str) -> Iterator[Engine]:
 @dataclass(frozen=True)
 class SaveFixture:
     alpha: uuid.UUID
+    beta: uuid.UUID
     people: dict[str, uuid.UUID]
     roadmap: uuid.UUID
     retired: uuid.UUID
@@ -157,7 +167,14 @@ def _seed_items(
             "second": place(session, alpha, roadmap, "now", 2, title_en="Second").id,
             "third": place(session, alpha, roadmap, "now", 3, title_en="Third").id,
             "next": place(
-                session, alpha, roadmap, "next", 1, title_en="Next", description_en="Soon"
+                session,
+                alpha,
+                roadmap,
+                "next",
+                1,
+                title_en="Next",
+                description_en="Soon",
+                description_cy="Cyn bo hir",
             ).id,
             "later": place(session, alpha, roadmap, "later", 1, title_en="Later").id,
             "gone": place(session, alpha, roadmap, "later", 2, title_en="Gone").id,
@@ -201,7 +218,13 @@ def save_env(
         seeding.retire(session, alpha, retired, "retire")
         session.commit()
     return SaveFixture(
-        alpha=alpha, people=people, roadmap=roadmap, retired=retired, items=items, entries=entries
+        alpha=alpha,
+        beta=beta,
+        people=people,
+        roadmap=roadmap,
+        retired=retired,
+        items=items,
+        entries=entries,
     )
 
 
@@ -240,7 +263,7 @@ def _save(
     roadmap_id: uuid.UUID,
     version: uuid.UUID,
     key: uuid.UUID | None = None,
-) -> Any:  # noqa: ANN401 - the summary, compared by field
+) -> RoadmapSummary:
     return RoadmapSaveService().save_roadmap(
         caller,
         idempotency_key=key or uuid.uuid4(),
@@ -468,7 +491,7 @@ def test_clearing_an_optional_english_field_clears_its_welsh_and_editing_it_keep
             "roadmap": {
                 "statusLabel": _edit("Live", None),
                 "vision": _edit("Vision", None),
-                "serviceDescription": _edit("Service", "Service edited"),
+                "serviceDescription": _edit("Service", None),
             },
             "items": [
                 {
@@ -481,7 +504,11 @@ def test_clearing_an_optional_english_field_clears_its_welsh_and_editing_it_keep
                         "title": _edit("First", "First edited"),
                         "organisationIds": _edit(_ids(env.entry("organisation")), []),
                     },
-                }
+                },
+                {
+                    "itemId": str(env.item("next")),
+                    "fields": {"description": _edit("Soon", "Sooner")},
+                },
             ],
         },
     )
@@ -491,23 +518,79 @@ def test_clearing_an_optional_english_field_clears_its_welsh_and_editing_it_keep
     with harness.admin_session(worker_database) as session:
         roadmap = session.get_one(Roadmap, env.roadmap)
         item = session.get_one(RoadmapItem, env.item("first"))
+        edited = session.get_one(RoadmapItem, env.item("next"))
         assert [
             (roadmap.status_label_en, roadmap.status_label_cy),
             (roadmap.vision_en, roadmap.vision_cy),
+            (roadmap.service_description_en, roadmap.service_description_cy),
             (item.description_en, item.description_cy),
             (item.expected_outcome_en, item.expected_outcome_cy),
             (item.phase_en, item.phase_cy),
             (item.details_en, item.details_cy),
-        ] == [(None, None)] * 6
+        ] == [(None, None)] * 7
         # A field edited, not cleared, keeps its Welsh.
-        assert (roadmap.service_description_en, roadmap.service_description_cy) == (
-            "Service edited",
-            "Gwasanaeth",
-        )
+        assert (edited.description_en, edited.description_cy) == ("Sooner", "Cyn bo hir")
         assert (item.title_en, item.title_cy) == ("First edited", "Cyntaf")
         assert not session.scalars(
             select(ItemOrganisation).where(ItemOrganisation.item_id == env.item("first"))
         ).all()
+
+
+def test_a_save_adds_and_takes_away_more_links_than_a_statement_has_parameters(
+    sessions: sessionmaker[Session], save_env: SaveFixture, worker_database: str
+) -> None:
+    """A bounded scratch may change links past the 65,535 parameters a statement binds."""
+    env = save_env
+    lead = _as(sessions, env, "lead")
+    with harness.admin_session(worker_database) as session:
+        with seeding.lists_change_set(session, env.alpha, "many-tags"):
+            tags = _ids(
+                *(
+                    seeding.tag(session, env.alpha, f"Tag {number}").id
+                    for number in range(SCRATCH_MAX_LINKS)
+                )
+            )
+        session.commit()
+    # Past 65,535 parameters taking away two per link, so adding four per link too.
+    new_items = [uuid.uuid7() for _ in range(330)]
+
+    def linked() -> int:
+        with harness.admin_session(worker_database) as session:
+            return len(
+                session.scalars(select(ItemTag.tag_id).where(ItemTag.item_id.in_(new_items))).all()
+            )
+
+    _save(
+        lead,
+        env.roadmap,
+        _put(
+            lead,
+            env.roadmap,
+            {
+                "newItems": [
+                    {"id": str(item_id), "title": "New", "placement": "later", "tagIds": tags}
+                    for item_id in new_items
+                ]
+            },
+        ),
+    )
+    assert linked() == len(new_items) * SCRATCH_MAX_LINKS
+
+    _save(
+        lead,
+        env.roadmap,
+        _put(
+            lead,
+            env.roadmap,
+            {
+                "items": [
+                    {"itemId": str(item_id), "fields": {"tagIds": _edit(tags, [])}}
+                    for item_id in new_items
+                ]
+            },
+        ),
+    )
+    assert linked() == 0
 
 
 # S1: replay, the scratch's version and the convergent no-op.
@@ -569,12 +652,23 @@ def test_a_roadmap_missing_retired_or_not_the_caller_s_is_refused_before_its_loc
     roadmap: str,
     code: ErrorCode,
 ) -> None:
+    """Refused while another transaction holds the roadmap: the save never waited for it."""
     env = save_env
     roadmap_id = {"unknown": UNKNOWN_ROADMAP, "retired": env.retired, "roadmap": env.roadmap}
     before = _written(worker_database, env.roadmap)
+    caller = _as(sessions, env, person, permissions)
 
-    with pytest.raises(ApiError) as refused:
-        _save(_as(sessions, env, person, permissions), roadmap_id[roadmap], uuid.uuid7())
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with harness.admin(worker_database) as holder, holder.transaction():
+            holder.execute(
+                "SELECT 1 FROM public.roadmaps WHERE id = %s FOR UPDATE", (roadmap_id[roadmap],)
+            )
+            saving = pool.submit(_save, caller, roadmap_id[roadmap], uuid.uuid7())
+            # Generous for a loaded host: a save that waited for the lock never returns here.
+            done, _ = wait([saving], timeout=20.0)
+        assert done, "the save waited for the roadmap's lock"
+        with pytest.raises(ApiError) as refused:
+            saving.result()
 
     assert refused.value.code is code
     assert _written(worker_database, env.roadmap) == before
@@ -735,7 +829,18 @@ def test_a_converged_save_leaves_a_scratch_written_meanwhile(
         ({"schema_version": 2}, "schema_version"),
         # Details past their bound, refused before their pattern is tried.
         (
-            {"payload": {"newItems": [{"details": "x" * 8001}]}},
+            {
+                "payload": {
+                    "newItems": [
+                        {
+                            "id": str(uuid.uuid7()),
+                            "title": "New",
+                            "placement": "now",
+                            "details": "x" * (ROADMAP_ITEM_DETAILS_MAX_LENGTH + 1),
+                        }
+                    ]
+                }
+            },
             "payload",
         ),
         ({"payload": {"roadmap": {"lastUpdated": _edit(None, "2999-01-01")}}}, "payload"),
@@ -945,11 +1050,13 @@ def test_a_new_item_id_this_roadmap_holds_is_saved_already(
     assert _written(worker_database, env.roadmap).items == before.items
 
 
-def test_a_new_item_id_another_tenant_takes_while_saving_answers_as_one_held_before(
+@pytest.mark.parametrize("holder", ["other", "beta"], ids=["this tenant", "another tenant"])
+def test_a_new_item_id_another_roadmap_takes_while_saving_answers_as_one_held_before(
     sessions: sessionmaker[Session],
     engine: Engine,
     save_env: SaveFixture,
     worker_database: str,
+    holder: str,
 ) -> None:
     env = save_env
     lead = _as(sessions, env, "lead")
@@ -961,20 +1068,20 @@ def test_a_new_item_id_another_tenant_takes_while_saving_answers_as_one_held_bef
     )
     before = _written(worker_database, env.roadmap)
 
-    def take_it_in_beta(_connection: Connection) -> None:
+    def take_it(_connection: Connection) -> None:
+        """Another roadmap, of the holder's tenant, takes the id after the check."""
         with harness.admin_session(worker_database) as session:
-            beta_roadmap = session.scalars(
-                select(RoadmapItem.roadmap_id).where(RoadmapItem.id == env.item("beta"))
+            tenant, roadmap = session.execute(
+                select(RoadmapItem.tenant_id, RoadmapItem.roadmap_id).where(
+                    RoadmapItem.id == env.item(holder)
+                )
             ).one()
-            tenant = session.scalars(
-                select(RoadmapItem.tenant_id).where(RoadmapItem.id == env.item("beta"))
-            ).one()
-            with seeding.roadmap_change_set(session, tenant, beta_roadmap, "race", kind="save"):
+            with seeding.roadmap_change_set(session, tenant, roadmap, "race", kind="save"):
                 session.add(
                     RoadmapItem(
                         id=raced,
                         tenant_id=tenant,
-                        roadmap_id=beta_roadmap,
+                        roadmap_id=roadmap,
                         placement="next",
                         position=1,
                         title_en="Raced",
@@ -984,7 +1091,7 @@ def test_a_new_item_id_another_tenant_takes_while_saving_answers_as_one_held_bef
             session.commit()
 
     with (
-        before_first(engine, "INSERT INTO roadmap_items", take_it_in_beta) as triggered,
+        before_first(engine, "INSERT INTO roadmap_items", take_it) as triggered,
         pytest.raises(ApiError) as refused,
     ):
         _save(lead, env.roadmap, version)
@@ -994,29 +1101,51 @@ def test_a_new_item_id_another_tenant_takes_while_saving_answers_as_one_held_bef
     assert _written(worker_database, env.roadmap) == before
 
 
-def test_the_item_id_check_answers_yes_or_no_only_under_the_roadmap_s_open_change_set(
+def test_the_item_id_check_answers_yes_or_no_only_under_the_roadmap_s_open_save(
     sessions: sessionmaker[Session], save_env: SaveFixture
 ) -> None:
     env = save_env
     check = text("SELECT public.roadmap_item_ids_taken_elsewhere(:roadmap_id, :item_ids)")
     info = session_info(tenant_id=env.alpha, person_id=env.people["lead"])
-    open_save = text(
-        "SELECT public.open_roadmap_change_set(:roadmap_id, 'save', :key, :hash, NULL, NULL)"
-    )
 
     def ask(session: Session, roadmap_id: uuid.UUID | None, item_ids: object) -> object:
         return session.scalar(check, {"roadmap_id": roadmap_id, "item_ids": item_ids})
 
-    with sessions(info=info) as session:
-        with pytest.raises(ProgrammingError) as closed:
-            ask(session, env.roadmap, [env.item("other")])
-        assert isinstance(closed.value.orig, psycopg.errors.RaiseException)
-        assert closed.value.orig.diag.message_primary == "roadmap change set is not open"
+    def open_(session: Session, kind: PersonRoadmapChangeKind = "save") -> uuid.UUID:
+        return (
+            RoadmapChangeSetRepository(session, env.alpha, roadmap_id=env.roadmap, kind=kind)
+            .open(idempotency_key=str(uuid.uuid4()), request_hash=b"\0" * 32)
+            .change_set_id
+        )
+
+    def signed_off(session: Session) -> None:
+        RoadmapChangeSetRepository(
+            session, env.alpha, roadmap_id=env.roadmap, kind="save"
+        ).sign_off(open_(session))
+
+    def as_beta(session: Session) -> None:
+        open_(session)
+        session.execute(
+            text("SELECT set_config('app.tenant_id', :beta, true)"), {"beta": str(env.beta)}
+        )
+
+    # With no change set open, under one of the roadmap's that is not a save's, after the
+    # save's is signed off, and asked as another tenant.
+    for prepare in (
+        lambda _session: None,
+        lambda session: open_(session, "publish"),
+        signed_off,
+        as_beta,
+    ):
+        with sessions(info=info) as session:
+            prepare(session)
+            with pytest.raises(ProgrammingError) as closed:
+                ask(session, env.roadmap, [env.item("other")])
+            assert isinstance(closed.value.orig, psycopg.errors.RaiseException)
+            assert closed.value.orig.diag.message_primary == "roadmap change set is not open"
 
     with sessions(info=info) as session:
-        session.execute(
-            open_save, {"roadmap_id": env.roadmap, "key": str(uuid.uuid4()), "hash": b"\0" * 32}
-        )
+        open_(session, "save")
         assert [
             ask(session, env.roadmap, ids)
             for ids in (
@@ -1231,7 +1360,11 @@ def test_a_save_holds_every_entry_it_newly_chooses_against_retirement(
     save_env: SaveFixture,
     worker_database: str,
 ) -> None:
-    """`FOR SHARE`: retiring an entry the save chose waits for it to commit."""
+    """`FOR SHARE`: retiring an entry the save chose waits for it to commit.
+
+    Probed as a retirement locks the row, `FOR NO KEY UPDATE`, which the `FOR KEY SHARE`
+    a foreign key's check takes lets through.
+    """
     env = save_env
     lead = _as(sessions, env, "lead")
     version = _put(
@@ -1266,7 +1399,7 @@ def test_a_save_holds_every_entry_it_newly_chooses_against_retirement(
             ):
                 try:
                     other.execute(
-                        sql.SQL("SELECT 1 FROM public.{} WHERE id = %s FOR UPDATE").format(
+                        sql.SQL("SELECT 1 FROM public.{} WHERE id = %s FOR NO KEY UPDATE").format(
                             sql.Identifier(table)
                         ),
                         (env.entry(name),),

@@ -10,19 +10,30 @@ roadmap already loaded under the tenant's scope, since `roadmaps:edit-any` answe
 any id without reading it. It does not look at retirement either: who holds the right
 still sees a retired roadmap (ADR-015 Option 33). A write route asks
 `refuse_unless_editable` instead, which refuses a missing or retired roadmap before it
-asks about the right (STY-141 D3).
+asks about the right (STY-141 D3), and a change to a roadmap opens its change set through
+`open_editable_change`, which asks it before the open and again under its lock.
 """
 
 from dataclasses import dataclass
 from enum import Enum, auto
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from roadmaps_api.authz import Permission, TenantContext
 from roadmaps_api.errors import ApiError, ErrorCode
+from roadmaps_api.repositories.change_set import (
+    ChangeSetOpenResult,
+    RoadmapChangeSetRepository,
+)
 from roadmaps_api.repositories.roadmap_assignments import RoadmapAssignmentRepository
 from roadmaps_api.repositories.roadmaps import RoadmapsRepository
+
+# The changes opened on a roadmap the caller may edit: a save, a publication and an
+# unpublication (STY-141, STY-147). A creation has no roadmap to check yet, and a
+# retirement is not opened here until a story builds it on this check.
+type EditableChangeKind = Literal["save", "publish", "unpublish"]
 
 
 class _Reach(Enum):
@@ -84,3 +95,28 @@ def refuse_unless_editable(session: Session, tenant: TenantContext, roadmap_id: 
         raise ApiError(ErrorCode.NOT_FOUND)
     if not can_edit_roadmap(session, tenant, roadmap_id):
         raise ApiError(ErrorCode.FORBIDDEN)
+
+
+def open_editable_change(  # noqa: PLR0913 - the change set's roadmap, kind and request
+    session: Session,
+    tenant: TenantContext,
+    roadmap_id: UUID,
+    kind: EditableChangeKind,
+    *,
+    idempotency_key: UUID,
+    request_hash: bytes,
+) -> tuple[RoadmapChangeSetRepository, ChangeSetOpenResult]:
+    """Opens (or replays) a change set on an active roadmap the caller may edit.
+
+    Checked before the open, so an unknown id never meets the open's refusal and a caller
+    who may not edit the roadmap neither takes its lock nor probes its keys; and again
+    once the open holds the roadmap, for a retirement or unassignment committed meanwhile,
+    which also refuses a replay (STY-141 S3, D3).
+    """
+    refuse_unless_editable(session, tenant, roadmap_id)
+    change_sets = RoadmapChangeSetRepository(
+        session, tenant.tenant_id, roadmap_id=roadmap_id, kind=kind
+    )
+    opened = change_sets.open(idempotency_key=str(idempotency_key), request_hash=request_hash)
+    refuse_unless_editable(session, tenant, roadmap_id)
+    return change_sets, opened

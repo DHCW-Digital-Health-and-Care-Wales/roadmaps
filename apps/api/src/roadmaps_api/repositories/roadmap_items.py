@@ -1,19 +1,21 @@
 """A roadmap's items and their links, under tenant-scoped row-level security.
 
 Read a roadmap at a time (STY-137 S2), each read one query whatever the number of items,
-and written by a save in its open `'roadmap'` change set (STY-147 S3), each kind of write
-one statement. Never ends a transaction (ADR-017 _Layering_).
+and written by a save in its open `'save'` change set (STY-147 S3): one statement for each
+item whose fields change, and one for each other kind of write. Never ends a transaction
+(ADR-017 _Layering_).
 """
 
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Final
 from uuid import UUID
 
 from sqlalchemy import (
     ARRAY,
     Integer,
     Row,
+    TableValuedAlias,
     Text,
     Uuid,
     bindparam,
@@ -22,13 +24,14 @@ from sqlalchemy import (
     delete,
     func,
     insert,
+    literal,
     select,
     text,
     tuple_,
     update,
     values,
 )
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from roadmaps_api.item_placements import ROADMAP_ITEM_PLACEMENTS
 from roadmaps_api.models import (
@@ -37,6 +40,8 @@ from roadmaps_api.models import (
     RoadmapItem,
     Tag,
 )
+from roadmaps_api.repositories.field_columns import FieldColumns, columns_written
+from roadmaps_api.roadmap_merge import ItemField, ItemFieldWrite, NewItem
 
 # Placements in the order a roadmap's page shows them (ADR-014).
 _PAGE_ORDER = case(
@@ -45,6 +50,15 @@ _PAGE_ORDER = case(
 )
 
 
+# Each of an item's fields a save writes as a column; its placement, tags and
+# organisations are moved and linked instead (STY-147 D4).
+_FIELD_COLUMNS: Final[FieldColumns[ItemField]] = {
+    "title": (RoadmapItem.title_en, None),
+    "description": (RoadmapItem.description_en, RoadmapItem.description_cy),
+    "expectedOutcome": (RoadmapItem.expected_outcome_en, RoadmapItem.expected_outcome_cy),
+    "phase": (RoadmapItem.phase_en, RoadmapItem.phase_cy),
+    "details": (RoadmapItem.details_en, RoadmapItem.details_cy),
+}
 _IDS_TAKEN_ELSEWHERE: Final = text(
     "SELECT public.roadmap_item_ids_taken_elsewhere(:roadmap_id, :item_ids)"
 ).bindparams(bindparam("item_ids", type_=ARRAY(Uuid)))
@@ -116,8 +130,8 @@ class RoadmapItemsRepository:
 
         Asked through `roadmap_item_ids_taken_elsewhere`, a `SECURITY DEFINER` routine, as
         row-level security hides other tenants' items: it answers yes or no alone, and only
-        within the open `'roadmap'` change set on the roadmap. An id this roadmap holds is
-        not elsewhere.
+        within the roadmap's open `'save'` change set. An id this roadmap holds is not
+        elsewhere.
         """
         return bool(
             self._session.scalar(
@@ -125,18 +139,27 @@ class RoadmapItemsRepository:
             )
         )
 
-    def change(self, roadmap_id: UUID, item_id: UUID, columns: Mapping[str, Any]) -> None:
-        """Writes the item's columns given, by name, in the open change set."""
-        self._session.execute(
-            update(RoadmapItem)
-            .where(
-                RoadmapItem.tenant_id == self._tenant_id,
-                RoadmapItem.roadmap_id == roadmap_id,
-                RoadmapItem.id == item_id,
+    def write_fields(self, roadmap_id: UUID, writes: Iterable[ItemFieldWrite]) -> None:
+        """Writes the items' fields a save's merge writes, one statement for each item.
+
+        A cleared optional English field's Welsh goes with it (STY-147 D4). An item's
+        placement, tags and organisations are left to `move` and the link writes.
+        """
+        by_item: dict[UUID, list[ItemFieldWrite]] = {}
+        for write in writes:
+            if write.field in _FIELD_COLUMNS:
+                by_item.setdefault(write.item_id, []).append(write)
+        for item_id, item_writes in by_item.items():
+            self._session.execute(
+                update(RoadmapItem)
+                .where(
+                    RoadmapItem.tenant_id == self._tenant_id,
+                    RoadmapItem.roadmap_id == roadmap_id,
+                    RoadmapItem.id == item_id,
+                )
+                .values({**columns_written(item_writes, _FIELD_COLUMNS), "updated_at": func.now()})
+                .execution_options(synchronize_session=False)
             )
-            .values({**columns, "updated_at": func.now()})
-            .execution_options(synchronize_session=False)
-        )
 
     def delete(self, roadmap_id: UUID, item_ids: Collection[UUID]) -> None:
         """Deletes the items, and with them their links (STY-135 D5)."""
@@ -173,66 +196,100 @@ class RoadmapItemsRepository:
             .execution_options(synchronize_session=False)
         )
 
-    def add(self, roadmap_id: UUID, items: Sequence[Mapping[str, Any]]) -> None:
-        """Inserts the items, each given by its columns, in one statement.
+    def add(self, roadmap_id: UUID, new_items: Sequence[tuple[NewItem, ItemPosition]]) -> None:
+        """Inserts each new item, in English, where it is to sit, in one statement.
 
-        An id any tenant's item holds raises `IntegrityError` on `pk_roadmap_items`.
+        An id any tenant's item holds raises `IntegrityError` on `pk_roadmap_items`, or on
+        `uq_roadmap_items_tenant_id_id` should PostgreSQL meet that key first.
         """
         self._session.execute(
             insert(RoadmapItem).values(
-                [{**item, "tenant_id": self._tenant_id, "roadmap_id": roadmap_id} for item in items]
+                [
+                    {
+                        RoadmapItem.tenant_id: self._tenant_id,
+                        RoadmapItem.roadmap_id: roadmap_id,
+                        RoadmapItem.id: new_item.id,
+                        RoadmapItem.placement: at.placement,
+                        RoadmapItem.position: at.position,
+                        RoadmapItem.title_en: new_item.title,
+                        RoadmapItem.description_en: new_item.description,
+                        RoadmapItem.expected_outcome_en: new_item.expected_outcome,
+                        RoadmapItem.phase_en: new_item.phase,
+                        RoadmapItem.details_en: new_item.details,
+                    }
+                    for new_item, at in new_items
+                ]
             )
         )
 
     def link_tags(self, roadmap_id: UUID, links: Iterable[ItemLinks]) -> None:
         """Marks each item with the tags given, in one statement."""
-        self._link(ItemTag, ItemTag.tag_id.key, roadmap_id, links)
+        self._link(ItemTag, ItemTag.tag_id, roadmap_id, links)
 
     def unlink_tags(self, roadmap_id: UUID, links: Iterable[ItemLinks]) -> None:
         """Takes the tags given off each item, in one statement."""
-        self._unlink(ItemTag, ItemTag.tag_id.key, roadmap_id, links)
+        self._unlink(ItemTag, ItemTag.tag_id, roadmap_id, links)
 
     def link_organisations(self, roadmap_id: UUID, links: Iterable[ItemLinks]) -> None:
         """Gives each item the organisations given, in one statement."""
-        self._link(ItemOrganisation, ItemOrganisation.organisation_id.key, roadmap_id, links)
+        self._link(ItemOrganisation, ItemOrganisation.organisation_id, roadmap_id, links)
 
     def unlink_organisations(self, roadmap_id: UUID, links: Iterable[ItemLinks]) -> None:
         """Takes the organisations given off each item, in one statement."""
-        self._unlink(ItemOrganisation, ItemOrganisation.organisation_id.key, roadmap_id, links)
+        self._unlink(ItemOrganisation, ItemOrganisation.organisation_id, roadmap_id, links)
 
     def _link(
         self,
         model: type[ItemTag | ItemOrganisation],
-        entry_column: str,
+        entry: InstrumentedAttribute[UUID],
         roadmap_id: UUID,
         links: Iterable[ItemLinks],
     ) -> None:
-        rows = [
-            {
-                "tenant_id": self._tenant_id,
-                "roadmap_id": roadmap_id,
-                "item_id": link.item_id,
-                entry_column: entry_id,
-            }
-            for link in links
-            for entry_id in sorted(link.entry_ids)
-        ]
-        if rows:
-            self._session.execute(insert(model).values(rows))
+        if (pairs := _pairs(links)) is not None:
+            self._session.execute(
+                insert(model).from_select(
+                    [model.tenant_id, model.roadmap_id, model.item_id, entry],
+                    select(
+                        literal(self._tenant_id, Uuid),
+                        literal(roadmap_id, Uuid),
+                        pairs.c.item_id,
+                        pairs.c.entry_id,
+                    ),
+                )
+            )
 
     def _unlink(
         self,
         model: type[ItemTag | ItemOrganisation],
-        entry_column: str,
+        entry: InstrumentedAttribute[UUID],
         roadmap_id: UUID,
         links: Iterable[ItemLinks],
     ) -> None:
-        pairs = [(link.item_id, entry_id) for link in links for entry_id in link.entry_ids]
-        if pairs:
+        if (pairs := _pairs(links)) is not None:
             self._session.execute(
                 delete(model).where(
                     model.tenant_id == self._tenant_id,
                     model.roadmap_id == roadmap_id,
-                    tuple_(model.item_id, getattr(model, entry_column)).in_(pairs),
+                    tuple_(model.item_id, entry).in_(select(pairs.c.item_id, pairs.c.entry_id)),
                 )
             )
+
+
+def _pairs(links: Iterable[ItemLinks]) -> TableValuedAlias | None:
+    """Each `(item id, entry id)` as rows of two arrays, `None` for none.
+
+    Two parameters however many links a save changes: a bounded scratch may change more
+    than the 65,535 parameters one statement binds.
+    """
+    pairs = [(link.item_id, entry_id) for link in links for entry_id in sorted(link.entry_ids)]
+    if not pairs:
+        return None
+    item_ids, entry_ids = zip(*pairs, strict=True)
+    return (
+        func.unnest(
+            bindparam("item_ids", list(item_ids), type_=ARRAY(Uuid)),
+            bindparam("entry_ids", list(entry_ids), type_=ARRAY(Uuid)),
+        )
+        .table_valued(column("item_id", Uuid), column("entry_id", Uuid))
+        .render_derived(name="pairs")
+    )

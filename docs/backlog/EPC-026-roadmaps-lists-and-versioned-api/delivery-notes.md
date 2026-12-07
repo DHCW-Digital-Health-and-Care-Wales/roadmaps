@@ -109,11 +109,13 @@ What agents delivering or reviewing this epic's stories need, beside
   unassigned leads. Call `services/edit_rights.refuse_unless_editable` (`STY-153`), which
   checks with `RoadmapsRepository.is_active` and reads no `Roadmap`: a `Roadmap` the
   session still holds from before the open would answer the re-check with its stale
-  `retired_at`.
+  `retired_at`. A change to a roadmap opens through `edit_rights.open_editable_change`
+  (`STY-147`), which checks, opens and checks again under the lock.
 - **A roadmap write already made rolls back, then reads the roadmap again** (`STY-141`):
   the no-op is checked under the lock, after `open_roadmap_change_set` moved
   `roadmaps.revision`, so a roadmap read in that transaction holds the moved revision;
-  answer from a read after `session.rollback()`, as `RoadmapsService._roll_back_unchanged` does.
+  answer from a read after `session.rollback()`, as `services/roadmaps.roll_back_unchanged`
+  does.
 - **A roadmap's published state is its active publication** (`STY-140`): read it from
   `RoadmapsRepository`'s `ReadRoadmap.published`; `Roadmap.published` is the frozen
   interim column, and loading it raises. A `'publish'` change set inserts a publication
@@ -151,7 +153,7 @@ What agents delivering or reviewing this epic's stories need, beside
   `SCRATCH_SCHEMA_VERSION`), and deletes the scratch by the `version` it read, asserting
   one row, since a `PUT /scratch` landing mid-save rotates it and a mismatched delete
   affects no row silently.
-- **A save's refusals are typed until `STY-154` maps them** (`STY-147` D7):
+- **A save's refusals are typed until `STY-154` maps them** (`STY-147` _Departures_):
   `services/roadmap_save.py` raises `ScratchVersionConflictError`,
   `RoadmapSaveConflictError` and `ChoicesNotListedError` beside `ApiError`; a route over
   it (`STY-154`, `STY-148`) answers each, and enters nothing around the service, which

@@ -10,9 +10,9 @@ held elsewhere (TM-40).
 """
 
 import logging
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any, Final, Literal
+from typing import Final, Literal
 from uuid import UUID
 
 from pydantic import ValidationError
@@ -21,7 +21,6 @@ from sqlalchemy.orm import Session
 from roadmaps_api.authz import TenantContext
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.models import RoadmapScratch
-from roadmaps_api.repositories.change_set import RoadmapChangeSetRepository
 from roadmaps_api.repositories.lists import TenantListsRepository
 from roadmaps_api.repositories.roadmap_items import (
     ItemLinks,
@@ -37,20 +36,17 @@ from roadmaps_api.roadmap_merge import (
     FieldValue,
     ItemContent,
     ItemField,
-    ItemFieldWrite,
     MergeConverged,
     MergeRefused,
     MergeWrites,
     NewItem,
     OrderConflict,
-    RoadmapField,
     RoadmapFieldConflict,
-    RoadmapFieldWrite,
     ScratchChanges,
     merge_scratch,
 )
 from roadmaps_api.scratch_payload import SCRATCH_SCHEMA_VERSION, RoadmapScratchPayload
-from roadmaps_api.services.edit_rights import can_edit_roadmap, refuse_unless_editable
+from roadmaps_api.services.edit_rights import open_editable_change
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.lists import RoadmapTag
 from roadmaps_api.services.roadmaps import (
@@ -58,6 +54,7 @@ from roadmaps_api.services.roadmaps import (
     RoadmapSummary,
     item_entries,
     roadmap_now,
+    roll_back_unchanged,
 )
 from roadmaps_api.services.unique_violations import (
     IDEMPOTENCY_CONFLICTS,
@@ -67,31 +64,13 @@ from roadmaps_api.services.unique_violations import (
 
 logger = logging.getLogger(__name__)
 
-# A new item's id another tenant's item took after the check under the lock answers as the
-# check does, so neither tells another tenant's id from this one's (TM-40).
+# A new item's id another roadmap's item took after the check under the lock answers as
+# the check does, whichever of the item's keys PostgreSQL meets first, so neither tells
+# another tenant's id from this one's (TM-40).
 SAVE_CONFLICTS: Final[ConflictCodes] = {
     **IDEMPOTENCY_CONFLICTS,
     "pk_roadmap_items": ErrorCode.IDEMPOTENCY_CONFLICT,
-}
-
-# Each field a save writes: its English column, and the Welsh column cleared with it when
-# the English is (STY-147 D4). Never `retired_at` or `published`.
-_ROADMAP_COLUMNS: Final[Mapping[RoadmapField, tuple[str, str | None]]] = {
-    "title": ("title_en", None),
-    "statusLabel": ("status_label_en", "status_label_cy"),
-    "productLead": ("product_lead", None),
-    "vision": ("vision_en", "vision_cy"),
-    "serviceDescription": ("service_description_en", "service_description_cy"),
-    "familyId": ("family_id", None),
-    "categoryId": ("category_id", None),
-    "lastUpdated": ("last_updated", None),
-}
-_ITEM_COLUMNS: Final[Mapping[ItemField, tuple[str, str | None]]] = {
-    "title": ("title_en", None),
-    "description": ("description_en", "description_cy"),
-    "expectedOutcome": ("expected_outcome_en", "expected_outcome_cy"),
-    "phase": ("phase_en", "phase_cy"),
-    "details": ("details_en", "details_cy"),
+    "uq_roadmap_items_tenant_id_id": ErrorCode.IDEMPOTENCY_CONFLICT,
 }
 
 type ChoiceField = Literal["familyId", "categoryId"]
@@ -176,14 +155,16 @@ class ChoicesNotListedError(Exception):
 class _ReadDraft:
     """The draft as read under the lock: the merge's view of it, and its items as entries."""
 
-    draft: Draft
+    roadmap: DraftRoadmap
     entries: Mapping[UUID, RoadmapItemEntry]
+    contents: Mapping[UUID, ItemContent]
 
-    def tag_ids(self, item_id: UUID) -> frozenset[UUID]:
-        return frozenset(tag.id for tag in self.entries[item_id].tags)
-
-    def organisation_ids(self, item_id: UUID) -> frozenset[UUID]:
-        return frozenset(self.entries[item_id].organisation_ids)
+    @property
+    def draft(self) -> Draft:
+        return Draft(
+            roadmap=self.roadmap,
+            items=tuple(DraftItem(item_id, content) for item_id, content in self.contents.items()),
+        )
 
 
 def _read_draft(session: Session, tenant: TenantContext, roadmap_id: UUID) -> _ReadDraft:
@@ -191,20 +172,18 @@ def _read_draft(session: Session, tenant: TenantContext, roadmap_id: UUID) -> _R
     roadmap = RoadmapsRepository(session, tenant.tenant_id).get(roadmap_id).roadmap
     entries = item_entries(session, tenant, roadmap_id)
     return _ReadDraft(
-        draft=Draft(
-            roadmap=DraftRoadmap(
-                title=roadmap.title_en,
-                status_label=roadmap.status_label_en,
-                product_lead=roadmap.product_lead,
-                vision=roadmap.vision_en,
-                service_description=roadmap.service_description_en,
-                family_id=roadmap.family_id,
-                category_id=roadmap.category_id,
-                last_updated=roadmap.last_updated,
-            ),
-            items=tuple(DraftItem(entry.id, _content(entry)) for entry in entries),
+        roadmap=DraftRoadmap(
+            title=roadmap.title_en,
+            status_label=roadmap.status_label_en,
+            product_lead=roadmap.product_lead,
+            vision=roadmap.vision_en,
+            service_description=roadmap.service_description_en,
+            family_id=roadmap.family_id,
+            category_id=roadmap.category_id,
+            last_updated=roadmap.last_updated,
         ),
         entries={entry.id: entry for entry in entries},
+        contents={entry.id: _content(entry) for entry in entries},
     )
 
 
@@ -221,7 +200,7 @@ def _content(entry: RoadmapItemEntry) -> ItemContent:
     )
 
 
-def _scratch_changes(
+def _read_scratch(
     tenant: TenantContext, scratch: RoadmapScratch | None, scratch_version: UUID
 ) -> ScratchChanges:
     """The scratch's edits, if it is at `scratch_version`; parsed again, trusting none of it.
@@ -297,8 +276,9 @@ class _LinkChanges:
     added: Mapping[UUID, frozenset[UUID]]
     removed: Mapping[UUID, frozenset[UUID]]
 
-    def links(self, by_item: Mapping[UUID, frozenset[UUID]]) -> list[ItemLinks]:
-        return [ItemLinks(item_id, entry_ids) for item_id, entry_ids in by_item.items()]
+
+def _item_links(by_item: Mapping[UUID, frozenset[UUID]]) -> list[ItemLinks]:
+    return [ItemLinks(item_id, entry_ids) for item_id, entry_ids in by_item.items()]
 
 
 def _link_changes(
@@ -323,7 +303,7 @@ def _link_changes(
     return _LinkChanges(added=added, removed=removed)
 
 
-def _refuse_unlisted(
+def _lock_chosen_entries(
     lists: TenantListsRepository,
     writes: MergeWrites,
     tags: _LinkChanges,
@@ -336,17 +316,15 @@ def _refuse_unlisted(
     kept as it is (ADR-015). Families, categories, organisations, then tags, each by id,
     so writers naming the same entries never deadlock.
     """
-    fields: list[ChoiceField] = []
-    for write in writes.roadmap:
-        if write.field == "familyId" and isinstance(write.value, UUID):
-            if not lists.lock_active_family(write.value):
-                fields.append("familyId")
-        elif (
-            write.field == "categoryId"
-            and isinstance(write.value, UUID)
-            and not lists.lock_active_category(write.value)
-        ):
-            fields.append("categoryId")
+    chosen = {write.field: write.value for write in writes.roadmap}
+    fields: list[ChoiceField] = [
+        field
+        for field, lock in (
+            ("familyId", lists.lock_active_family),
+            ("categoryId", lists.lock_active_category),
+        )
+        if isinstance(entry_id := chosen.get(field), UUID) and not lock(entry_id)
+    ]
     listed_organisations = lists.lock_active_organisations(
         frozenset().union(*organisations.added.values())
     )
@@ -369,20 +347,6 @@ def _refuse_unlisted(
         raise ChoicesNotListedError(UnlistedChoices(fields=tuple(fields), items=tuple(items)))
 
 
-def _columns(
-    writes: Iterable[RoadmapFieldWrite | ItemFieldWrite],
-    names: Mapping[Any, tuple[str, str | None]],
-) -> dict[str, Any]:
-    """The columns the writes set, a cleared English field's Welsh with it (STY-147 D4)."""
-    columns: dict[str, Any] = {}
-    for write in writes:
-        english, welsh = names[write.field]
-        columns[english] = write.value
-        if write.clears_welsh and welsh is not None:
-            columns[welsh] = None
-    return columns
-
-
 def _apply(  # noqa: PLR0913 - the merge's writes, the draft read and each list's link changes
     session: Session,
     tenant: TenantContext,
@@ -397,18 +361,11 @@ def _apply(  # noqa: PLR0913 - the merge's writes, the draft read and each list'
     `links` are the tags' changes, then the organisations'.
     """
     if writes.roadmap:
-        RoadmapsRepository(session, tenant.tenant_id).change(
-            roadmap_id, _columns(writes.roadmap, _ROADMAP_COLUMNS)
-        )
+        RoadmapsRepository(session, tenant.tenant_id).write_fields(roadmap_id, writes.roadmap)
     items = RoadmapItemsRepository(session, tenant.tenant_id)
     if writes.removals:
         items.delete(roadmap_id, writes.removals)
-    edited: dict[UUID, list[ItemFieldWrite]] = {}
-    for write in writes.items:
-        if write.field in _ITEM_COLUMNS:
-            edited.setdefault(write.item_id, []).append(write)
-    for item_id, item_writes in edited.items():
-        items.change(roadmap_id, item_id, _columns(item_writes, _ITEM_COLUMNS))
+    items.write_fields(roadmap_id, writes.items)
     # Each item of a placement whose items change, at its place once merged: those read
     # are moved where they differ, in one statement, and the new ones inserted there.
     positions = {
@@ -425,28 +382,12 @@ def _apply(  # noqa: PLR0913 - the merge's writes, the draft read and each list'
     if moved:
         items.move(roadmap_id, moved)
     if writes.new_items:
-        items.add(
-            roadmap_id,
-            [_new_item_columns(new_item, positions[new_item.id]) for new_item in writes.new_items],
-        )
+        items.add(roadmap_id, [(new_item, positions[new_item.id]) for new_item in writes.new_items])
     tags, organisations = links
-    items.unlink_tags(roadmap_id, tags.links(tags.removed))
-    items.unlink_organisations(roadmap_id, organisations.links(organisations.removed))
-    items.link_tags(roadmap_id, tags.links(tags.added))
-    items.link_organisations(roadmap_id, organisations.links(organisations.added))
-
-
-def _new_item_columns(new_item: NewItem, at: ItemPosition) -> dict[str, Any]:
-    return {
-        "id": new_item.id,
-        "placement": at.placement,
-        "position": at.position,
-        "title_en": new_item.title,
-        "description_en": new_item.description,
-        "expected_outcome_en": new_item.expected_outcome,
-        "phase_en": new_item.phase,
-        "details_en": new_item.details,
-    }
+    items.unlink_tags(roadmap_id, _item_links(tags.removed))
+    items.unlink_organisations(roadmap_id, _item_links(organisations.removed))
+    items.link_tags(roadmap_id, _item_links(tags.added))
+    items.link_organisations(roadmap_id, _item_links(organisations.added))
 
 
 class RoadmapSaveService:
@@ -473,12 +414,12 @@ class RoadmapSaveService:
         no change set and deletes the scratch alone (S1).
         """
         with answering_conflicts(SAVE_CONFLICTS), tenant.open_session() as session:
-            refuse_unless_editable(session, tenant, roadmap_id)
-            change_sets = RoadmapChangeSetRepository(
-                session, tenant.tenant_id, roadmap_id=roadmap_id, kind="save"
-            )
-            opened = change_sets.open(
-                idempotency_key=str(idempotency_key),
+            change_sets, opened = open_editable_change(
+                session,
+                tenant,
+                roadmap_id,
+                "save",
+                idempotency_key=idempotency_key,
                 request_hash=request_hash(
                     {
                         "op": "roadmap.save",
@@ -487,12 +428,11 @@ class RoadmapSaveService:
                     }
                 ),
             )
-            refuse_unless_editable(session, tenant, roadmap_id)
             if opened.is_replay:
                 return roadmap_now(session, tenant, roadmap_id, editable=True)
 
             scratches = RoadmapScratchesRepository(session, tenant.tenant_id, tenant.person_id)
-            changes = _scratch_changes(tenant, scratches.get(roadmap_id), scratch_version)
+            changes = _read_scratch(tenant, scratches.get(roadmap_id), scratch_version)
             new_item_ids = [new_item.id for new_item in changes.new_items]
             if new_item_ids and RoadmapItemsRepository(
                 session, tenant.tenant_id
@@ -507,15 +447,20 @@ class RoadmapSaveService:
                 return self._converged(session, tenant, roadmap_id, scratches, scratch_version)
 
             links = (
-                _link_changes(outcome, "tagIds", read.tag_ids, lambda item: item.tag_ids),
+                _link_changes(
+                    outcome,
+                    "tagIds",
+                    lambda item_id: read.contents[item_id].tag_ids,
+                    lambda item: item.tag_ids,
+                ),
                 _link_changes(
                     outcome,
                     "organisationIds",
-                    read.organisation_ids,
+                    lambda item_id: read.contents[item_id].organisation_ids,
                     lambda item: item.organisation_ids,
                 ),
             )
-            _refuse_unlisted(TenantListsRepository(session, tenant.tenant_id), outcome, *links)
+            _lock_chosen_entries(TenantListsRepository(session, tenant.tenant_id), outcome, *links)
             _apply(session, tenant, roadmap_id, writes=outcome, read=read, links=links)
             change_sets.sign_off(opened.change_set_id)
             # A `PUT …/scratch` landing since the read gave the scratch a new version: that
@@ -538,15 +483,11 @@ class RoadmapSaveService:
     ) -> RoadmapSummary:
         """Rolls back the open of a save that writes nothing; deletes the scratch alone.
 
-        No empty change set is kept and the revision stays, so a retry with the key is
-        judged afresh, and finds no scratch (STY-147 S1, STY-141 D3). The scratch is
-        deleted only at the version saved: one written since stays. Read anew after the
-        rollback, the caller's right too.
+        As `roll_back_unchanged`, so a retry with the key is judged afresh, and finds no
+        scratch (STY-147 S1). The scratch is deleted only at the version saved: one written
+        since stays.
         """
-        session.rollback()
+        current = roll_back_unchanged(session, tenant, roadmap_id)
         scratches.delete(roadmap_id, version=scratch_version)
-        current = roadmap_now(
-            session, tenant, roadmap_id, editable=can_edit_roadmap(session, tenant, roadmap_id)
-        )
         session.commit()
         return current

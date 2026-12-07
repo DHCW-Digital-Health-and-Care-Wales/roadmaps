@@ -25,14 +25,15 @@ BEGIN
         RAISE EXCEPTION 'item identifiers are invalid' USING ERRCODE = '22023';
     END IF;
 
-    -- Asked only by a save holding the roadmap's lock: its open change set on the roadmap,
-    -- in its tenant, in this transaction (STY-147 S2).
+    -- Asked only by a save holding the roadmap's lock: its open `'save'` change set on the
+    -- roadmap, in its tenant, in this transaction (STY-147 S2).
     IF NOT EXISTS (
         SELECT 1
         FROM public.change_sets AS cs
         WHERE cs.tenant_id = v_tenant_id
           AND cs.scope = 'roadmap'
           AND cs.scope_id = p_roadmap_id
+          AND cs.kind = 'save'
           AND cs.opened_xid = v_xid
           AND NOT EXISTS (
               SELECT 1

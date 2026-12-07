@@ -79,9 +79,9 @@ constraint, and no model's CHECK constraint is missing from it
 
 ### Departures
 
-- None. The catalogue test also holds each migrated CHECK constraint's name to its
-  model's (S1), which Q2 asked about and D2 leaves to the delivery; the models already
-  name every CHECK constraint the migrations make, 167 in all (agent, 2026-12-07).
+- None beyond S1, which Q2 asked about and D2 left to the delivery: the catalogue test
+  also holds each migrated CHECK constraint's name to its model's, since the models
+  already name every CHECK constraint the migrations make, 167 in all (agent, 2026-12-07).
 
 ### Contract for dependents
 
@@ -96,5 +96,5 @@ constraint, and no model's CHECK constraint is missing from it
 
 | Scenario | Held by                                                                                                                                                                                                                                                                                                 |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `apps/api/tests/integration/test_check_constraint_names.py` (`test_each_check_constraint_takes_its_model_s_name`); red with `people`'s rename taken out of `0014`, naming `ck_people_ck_people_display_name_non_blank` against the model's `ck_people_display_name_non_blank`                           |
+| S1       | `apps/api/tests/integration/test_check_constraint_names.py` (`test_each_check_constraint_takes_the_name_its_model_gives_it`); red with `people`'s rename taken out of `0014`, naming `ck_people_ck_people_display_name_non_blank` against the model's `ck_people_display_name_non_blank`                |
 | S2       | `apps/api/tests/integration/test_check_constraint_names.py` (`test_no_check_constraint_doubles_its_prefix`); red with the same break, naming `ck_people_ck_people_display_name_non_blank`; observed run: `pnpm api:migrate` on the slot's database, 0 of its 167 CHECK constraints doubled after `0014` |

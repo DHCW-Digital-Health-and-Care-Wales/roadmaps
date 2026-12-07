@@ -23,7 +23,9 @@ def _migrated_check_names(connection: psycopg.Connection) -> set[tuple[str, str]
     return {(table, name) for table, name in rows}
 
 
-def test_each_check_constraint_takes_its_model_s_name(worker_admin: psycopg.Connection) -> None:
+def test_each_check_constraint_takes_the_name_its_model_gives_it(
+    worker_admin: psycopg.Connection,
+) -> None:
     modelled = {
         (table.name, str(constraint.name))
         for table in Base.metadata.tables.values()

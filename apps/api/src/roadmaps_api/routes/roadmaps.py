@@ -142,60 +142,6 @@ class SaveRoadmapRequest(ApiRequestModel):
     scratch_version: UUID
 
 
-# A conflicting field's value now, as the draft holds it: English text or a placement, a
-# family's or category's id, a date, an item's tags or its organisations' ids, or none.
-type ConflictCurrent = str | UUID | date | list[RoadmapTagResponse | UUID] | None
-
-
-class RoadmapFieldConflictParams(ApiResponseModel):
-    field: RoadmapField
-    current: ConflictCurrent
-
-
-class ItemFieldConflictParams(ApiResponseModel):
-    item_id: UUID
-    field: ItemField
-    current: ConflictCurrent
-
-
-class OrderConflictItemParams(ApiResponseModel):
-    item_id: UUID
-    title: LocalisedTextResponse
-
-
-class OrderConflictParams(ApiResponseModel):
-    placement: str
-    current: list[OrderConflictItemParams]
-
-
-class RemovalConflictParams(ApiResponseModel):
-    item_id: UUID
-    current: RoadmapItemResponse
-
-
-class RoadmapConflictParams(ApiResponseModel):
-    """`roadmap.conflict`'s params: the draft's values alone, never the scratch's (STY-147 D4)."""
-
-    roadmap_conflicts: list[RoadmapFieldConflictParams]
-    item_conflicts: list[ItemFieldConflictParams]
-    order_conflicts: list[OrderConflictParams]
-    removal_conflicts: list[RemovalConflictParams]
-    missing_item_ids: list[UUID]
-
-
-class UnlistedItemChoicesParams(ApiResponseModel):
-    item_id: UUID
-    tag_ids: list[UUID]
-    organisation_ids: list[UUID]
-
-
-class ChoiceNotListedParams(ApiResponseModel):
-    """`roadmap.choice_not_listed`'s params, alike from a new roadmap and a save (STY-147 D4)."""
-
-    fields: list[ChoiceField]
-    items: list[UnlistedItemChoicesParams]
-
-
 def _short_name(typed: str) -> str:
     """The short name trimmed and joined, refused by its first problem (STY-128 S4)."""
     checked = check_short_name(typed)
@@ -371,6 +317,60 @@ def put_roadmap_scratch(
     return RoadmapScratchResponse(version=written.version, updated_at=written.updated_at)
 
 
+# A conflicting field's value now, as the draft holds it: English text or a placement, a
+# family's or category's id, a date, an item's tags or its organisations' ids, or none.
+type ConflictCurrent = str | UUID | date | list[RoadmapTagResponse | UUID] | None
+
+
+class RoadmapFieldConflictParams(ApiResponseModel):
+    field: RoadmapField
+    current: ConflictCurrent
+
+
+class ItemFieldConflictParams(ApiResponseModel):
+    item_id: UUID
+    field: ItemField
+    current: ConflictCurrent
+
+
+class OrderConflictItemParams(ApiResponseModel):
+    item_id: UUID
+    title: LocalisedTextResponse
+
+
+class OrderConflictParams(ApiResponseModel):
+    placement: str
+    current: list[OrderConflictItemParams]
+
+
+class RemovalConflictParams(ApiResponseModel):
+    item_id: UUID
+    current: RoadmapItemResponse
+
+
+class RoadmapConflictParams(ApiResponseModel):
+    """`roadmap.conflict`'s params: the draft's values alone, never the scratch's (STY-147 D4)."""
+
+    roadmap_conflicts: list[RoadmapFieldConflictParams]
+    item_conflicts: list[ItemFieldConflictParams]
+    order_conflicts: list[OrderConflictParams]
+    removal_conflicts: list[RemovalConflictParams]
+    missing_item_ids: list[UUID]
+
+
+class UnlistedItemChoicesParams(ApiResponseModel):
+    item_id: UUID
+    tag_ids: list[UUID]
+    organisation_ids: list[UUID]
+
+
+class ChoiceNotListedParams(ApiResponseModel):
+    """`roadmap.choice_not_listed`'s params, alike from a new roadmap and a save (STY-147 D4)."""
+
+    fields: list[ChoiceField]
+    items: list[UnlistedItemChoicesParams]
+
+
 def _conflict_current(current: ConflictValue) -> ConflictCurrent:
     """Tags as entries, organisations as ids; any other value as it is."""
     if isinstance(current, tuple | frozenset):
@@ -435,7 +435,8 @@ def _choices_not_listed(unlisted: UnlistedChoices) -> ApiError:
 def _answering_save_refusals() -> Generator[None]:
     """Answers each refusal a save raises as its own `409` (STY-147 D4, STY-154 S1).
 
-    `params` carry the draft's values alone: never the scratch's `base` or `value`.
+    `roadmap.conflict` carries the draft's values alone, never a submitted `base` or
+    `value`; `roadmap.choice_not_listed` names only ids the scratch chose, as parsed UUIDs.
     """
     try:
         yield

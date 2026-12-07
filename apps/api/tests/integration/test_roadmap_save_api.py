@@ -62,7 +62,8 @@ class Api:
     client: TestClient
     env: SaveFixture
 
-    def headers_as(self, person: str) -> dict[str, str]:
+    def sign_in_as(self, person: str) -> dict[str, str]:
+        """Signs the person in; their write's guard headers."""
         person_id = self.env.people[person]
         principal = make_principal(person_id)
         self.app.dependency_overrides[get_current_principal] = lambda: principal
@@ -72,7 +73,7 @@ class Api:
         """Writes the person's scratch of the roadmap; its version."""
         response = self.client.put(
             f"/api/v1/tenants/alpha/roadmaps/{self.env.roadmap}/scratch",
-            headers=self.headers_as(person),
+            headers=self.sign_in_as(person),
             json={"baseRevision": 1, **edits},
         )
         assert response.status_code == 200, response.text
@@ -88,14 +89,14 @@ class Api:
     ) -> httpx2.Response:
         return self.client.post(
             f"/api/v1/tenants/alpha/roadmaps/{roadmap_id or self.env.roadmap}/save",
-            headers=self.headers_as(person) | {"Idempotency-Key": str(key or uuid.uuid4())},
+            headers=self.sign_in_as(person) | {"Idempotency-Key": str(key or uuid.uuid4())},
             json={"scratchVersion": str(version)},
         )
 
     def roadmap(self, person: str) -> dict[str, Any]:
         """The roadmap as the list answers it."""
         response = self.client.get(
-            "/api/v1/tenants/alpha/roadmaps", headers=self.headers_as(person)
+            "/api/v1/tenants/alpha/roadmaps", headers=self.sign_in_as(person)
         )
         [roadmap] = [r for r in response.json()["roadmaps"] if r["id"] == str(self.env.roadmap)]
         return roadmap
@@ -104,7 +105,7 @@ class Api:
         """The roadmap's items as their list answers them, by id."""
         response = self.client.get(
             f"/api/v1/tenants/alpha/roadmaps/{self.env.roadmap}/items",
-            headers=self.headers_as(person),
+            headers=self.sign_in_as(person),
         )
         return {item["id"]: item for item in response.json()["items"]}
 
@@ -402,7 +403,7 @@ def test_a_request_without_its_key_or_version_is_refused_before_the_save(
 ) -> None:
     response = api.client.post(
         f"/api/v1/tenants/alpha/roadmaps/{env.roadmap}/save",
-        headers=api.headers_as("lead") | headers,
+        headers=api.sign_in_as("lead") | headers,
         json=body,
     )
 

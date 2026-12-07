@@ -43,7 +43,10 @@ import type {
   PublishedStateOutcome,
 } from "@/domain/roadmap/published-state"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
-import type { RoadmapChanges } from "@/domain/roadmap/roadmap-changes"
+import type {
+  RoadmapChanges,
+  RoadmapChoiceField,
+} from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import type {
@@ -168,21 +171,29 @@ function refusedOutcome(error: unknown): NewRoadmapOutcome | null {
     return { status: "short-name-taken" }
   }
   if (error.code !== "roadmap.choice_not_listed") return null
-  const params = zChoiceNotListedParams.safeParse(error.params)
-  // A new roadmap has no items: its refusal names a field, and no item.
-  if (
-    !params.success ||
-    params.data.fields.length === 0 ||
-    params.data.items.length > 0
-  ) {
+  const fields = newRoadmapUnlistedFields(error.params)
+  if (!fields) {
     throw new AppError("invalid-response", {
-      message: "Roadmaps API refusal roadmap.choice_not_listed names no field",
+      message:
+        "Roadmaps API refusal roadmap.choice_not_listed is not a new roadmap's",
     })
   }
-  return {
-    status: "choice-not-listed",
-    fields: [...new Set(params.data.fields)],
-  }
+  return { status: "choice-not-listed", fields: [...new Set(fields)] }
+}
+
+/**
+ * The fields a new roadmap's `roadmap.choice_not_listed` names: at least one, and no
+ * item, since a new roadmap has none. `null` for params outside that contract.
+ */
+function newRoadmapUnlistedFields(
+  params: unknown,
+): RoadmapChoiceField[] | null {
+  const parsed = zChoiceNotListedParams.safeParse(params)
+  return parsed.success &&
+    parsed.data.fields.length > 0 &&
+    parsed.data.items.length === 0
+    ? parsed.data.fields
+    : null
 }
 
 /** A family as the API lists it or answers a write with, as the domain's. */

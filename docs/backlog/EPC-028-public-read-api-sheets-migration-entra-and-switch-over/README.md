@@ -1,10 +1,11 @@
 # EPC-028: Public read API, Sheets migration, Entra and switch-over — retiring Google Sheets
 
 - **Status**: Needs grilling — placeholder epic opened from the owner's incremental API
-  decomposition (2026-11-25); designed once EPC-026, EPC-027 and EPC-023 approach
-  readiness
-- **Progress**: 0 of 0 terminal; next selectable: none; blocked on: EPC-023, EPC-026,
-  EPC-027
+  decomposition (2026-11-25); `STY-157` and `STY-158` opened as `Placeholder` stories
+  (2026-12-07) for separate grilling, with remaining cut-over work designed later
+- **Progress**: 0 of 2 terminal (`STY-157`, `STY-158` Placeholder); next selectable: none;
+  blocked on: grilling of `STY-157` and `STY-158` (later migration, Entra and cut-over
+  work also blocked on EPC-023, EPC-026, EPC-027)
 - **Binding ADRs**: ADR-002, ADR-007, ADR-015, ADR-016, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -22,6 +23,12 @@ with ADR-020 document headers moved to [EPC-023](../EPC-023-hosting-and-infrastr
 
 ## Owner decisions waiting
 
+- [STY-157](STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) — Public
+  read API design (bulk tenant snapshot JSON vs per-roadmap REST endpoints, URL layout,
+  caching/ETag, open CORS, OGL v3.0 attribution and unauthenticated tenant lookup)
+- [STY-158](STY-158-optional-api-data-source-for-the-public-site.md) — Optional build-time
+  API sync configuration, independent `{ en, cy }` details-outline migration, MVP tenant
+  URLs, publish freshness / rebuild cadence and production static hosting boundary
 - Entra ID spike outcomes: verified email claim for invitations, client authentication
   (federated credential vs certificate), and authentication context (`acrs`) for step-up
   on access changes and redaction (ADR-018)
@@ -48,12 +55,15 @@ Greenfield for the migration and cut-over steps; inputs as of 2026-11-25:
 
 _Candidate scope, to be grilled and split into stories when this epic is planned:_
 
-1. **Public read API and public-site switch**: host-routed public-only read endpoints
-   (current publications, live list names, OGL v3.0 notice, open CORS), plus updating
-   `apps/public-site` to consume the API (including switching its item `details` contract
-   and `DetailList` from line-by-line paired `DetailLine[]` to independent per-language
-   `{ en, cy }` outlines with whole-outline fallback per `ADR-015` _STY-135 to STY-138
-   amendments_) and `classify-changes.sh` to route `packages/api-types` to `site`.
+1. **Public read API and optional public-site API data source (`STY-157`, `STY-158`)**:
+   host-routed public-only read endpoints (`ROADMAPS_SERVE_MODE=public`: current
+   publications, live list names, OGL v3.0 notice, open CORS), plus adding an optional
+   build-time API sync source in `apps/public-site` alongside Google Sheets (keeping
+   Google Sheets as the default for GitHub Pages while validating the API/database path,
+   adopting independent per-language `{ en, cy }` details outlines with whole-outline
+   fallback per `ADR-015` _STY-135 to STY-138 amendments_ so Google Sheets becomes a
+   removable adapter, and updating `classify-changes.sh` to route `packages/api-types` to
+   `site`). Full switch-over off Google Sheets stays in item 4.
 2. **Spreadsheet quarantine import**: CLI importing an exported spreadsheet into a
    tenant's first `import` change sets, measuring live sheet text lengths against
    `STY-135`/`CHO-076` bounds, quarantining constraint-violating rows and reporting partly
@@ -103,11 +113,21 @@ independent penetration test (ADR-018).
 
 ## Stories
 
-None yet: written when the epic is grilled.
+| ID      | Story                                                                                                                                      | Area                                       | Depends on                      | State |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ | ------------------------------- | ----- |
+| STY-157 | [Unauthenticated public read API for published roadmaps](STY-157-unauthenticated-public-read-api-for-published-roadmaps.md)                | API + Docs                                 | `STY-118`, `STY-140`, `STY-148` |       |
+| STY-158 | [Optional build-time API data source for the public site alongside Google Sheets](STY-158-optional-api-data-source-for-the-public-site.md) | Infrastructure + Features/UI + CI/CD + E2E | `STY-157`                       |       |
+
+Remaining epic scope (Sheets quarantine import, Microsoft Entra ID & identity linking,
+Google sign-in retirement, penetration test, production cut-over and Sheets removal) is
+split into stories when grilled.
 
 ## Sequencing
 
-Follows [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
+`STY-157` (public read API) comes first, building on delivered `STY-118`, `STY-140` and
+`STY-148`, followed by `STY-158` (optional build-time API source in `apps/public-site`
+alongside Google Sheets). Later migration, Entra and production cut-over stories follow
+[EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
 [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) and
 [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md). The Entra spike can
 run earlier once the NHS Wales Entra app registration lead time starts (EPC-023).

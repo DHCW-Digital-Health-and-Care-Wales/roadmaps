@@ -8,7 +8,7 @@
 - **Binding ADRs**: none
 - **Suggested model**: Sonnet — `scripts/worktree/dev-ports.ts`, `apps/editor/README.md`
   and tests for S2
-- **Delivered**: _(S1 in [#369](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/369); S2 to be added on delivery)_
+- **Delivered**: S1 in [#369](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/369); S2 in [#486](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/486)
 
 ## Summary
 

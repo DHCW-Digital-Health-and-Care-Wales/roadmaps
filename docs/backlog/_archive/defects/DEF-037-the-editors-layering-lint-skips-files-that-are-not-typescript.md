@@ -8,7 +8,7 @@
 - **Depends on**: none
 - **Binding ADRs**: ADR-002
 - **Suggested model**: Sonnet — a lint rule with tests
-- **Delivered**: _(add on delivery)_
+- **Delivered**: [#486](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/486)
 
 ## Summary
 

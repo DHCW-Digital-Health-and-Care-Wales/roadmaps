@@ -7,7 +7,7 @@
 - **Depends on**: none
 - **Binding ADRs**: none
 - **Suggested model**: Sonnet — a bounded test change with a slug rule to get right
-- **Delivered**: _(add on delivery)_
+- **Delivered**: [#486](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/486)
 
 ## Summary
 

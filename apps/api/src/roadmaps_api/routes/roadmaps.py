@@ -358,6 +358,7 @@ class RoadmapConflictParams(ApiResponseModel):
     missing_item_ids: list[UUID]
 
 
+# Shared with `create_roadmap`: a new roadmap's refusal takes the same shape, with no items.
 class UnlistedItemChoicesParams(ApiResponseModel):
     item_id: UUID
     tag_ids: list[UUID]

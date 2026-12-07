@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -72,3 +72,32 @@ class RoadmapScratchesRepository:
         ).returning(RoadmapScratch.version, RoadmapScratch.updated_at)
         row = self._session.execute(statement).one()
         return ScratchVersion(version=row.version, updated_at=row.updated_at)
+
+    def get(self, roadmap_id: UUID) -> RoadmapScratch | None:
+        """The person's scratch of the roadmap, if they have one."""
+        return self._session.scalar(
+            select(RoadmapScratch).where(
+                RoadmapScratch.tenant_id == self._tenant_id,
+                RoadmapScratch.roadmap_id == roadmap_id,
+                RoadmapScratch.person_id == self._person_id,
+            )
+        )
+
+    def delete(self, roadmap_id: UUID, *, version: UUID) -> bool:
+        """Deletes the person's scratch of the roadmap if it is still at `version`.
+
+        Whether it did: a write that landed since (STY-143 D4) gave the scratch a new
+        version, and that scratch stays.
+        """
+        deleted = self._session.scalar(
+            delete(RoadmapScratch)
+            .where(
+                RoadmapScratch.tenant_id == self._tenant_id,
+                RoadmapScratch.roadmap_id == roadmap_id,
+                RoadmapScratch.person_id == self._person_id,
+                RoadmapScratch.version == version,
+            )
+            .returning(RoadmapScratch.version)
+            .execution_options(synchronize_session=False)
+        )
+        return deleted is not None

@@ -394,6 +394,9 @@ APP_CALLABLE_HISTORY_ROUTINES = frozenset(
         "sign_off_roadmap_change_set(uuid)",
         # Takes its tenant and person from the session, as the open routines do (STY-127 S3).
         "lock_tenant_scope(text)",
+        # Whether a save's new item ids are held elsewhere, as a yes or no alone (TM-40,
+        # STY-147 S2).
+        "roadmap_item_ids_taken_elsewhere(uuid,uuid[])",
     }
 )
 

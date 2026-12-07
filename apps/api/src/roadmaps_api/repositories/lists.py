@@ -5,7 +5,7 @@ mark it. Read, and families (STY-132) and tags (STY-144) written, under tenant-s
 row-level security. Never ends a transaction (ADR-017 _Layering_).
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, func, insert, select
@@ -16,7 +16,7 @@ from roadmaps_api.models import Category, Family, Organisation, Tag
 
 
 class TenantListsRepository:
-    """One tenant's families, categories and organisations."""
+    """One tenant's families, categories, organisations and tags."""
 
     def __init__(self, session: Session, tenant_id: UUID) -> None:
         self._session = session
@@ -116,6 +116,14 @@ class TenantListsRepository:
         """Locks the category against retirement until the transaction ends, if it is active."""
         return self._lock_active(Category, category_id)
 
+    def lock_active_tags(self, tag_ids: Collection[UUID]) -> frozenset[UUID]:
+        """Locks those of the tags that are active until the transaction ends; their ids."""
+        return self._lock_all_active(Tag, tag_ids)
+
+    def lock_active_organisations(self, organisation_ids: Collection[UUID]) -> frozenset[UUID]:
+        """Locks those of the organisations that are active until the transaction ends."""
+        return self._lock_all_active(Organisation, organisation_ids)
+
     def _active[Entry: (Family, Category, Organisation)](
         self, model: type[Entry], *leading_order: ColumnElement[bool]
     ) -> Sequence[Entry]:
@@ -140,3 +148,22 @@ class TenantListsRepository:
             .with_for_update(read=True)
         )
         return self._session.scalar(statement) is not None
+
+    def _lock_all_active(
+        self, model: type[Tag | Organisation], entry_ids: Collection[UUID]
+    ) -> frozenset[UUID]:
+        # As `_lock_active`, by id order, so two writers naming the same entries take them
+        # in the same order and never deadlock.
+        if not entry_ids:
+            return frozenset()
+        statement = (
+            select(model.id)
+            .where(
+                model.tenant_id == self._tenant_id,
+                model.id.in_(entry_ids),
+                model.retired_at.is_(None),
+            )
+            .order_by(model.id)
+            .with_for_update(read=True)
+        )
+        return frozenset(self._session.scalars(statement))

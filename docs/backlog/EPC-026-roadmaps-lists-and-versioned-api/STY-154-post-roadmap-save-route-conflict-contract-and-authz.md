@@ -1,10 +1,10 @@
 # STY-154: POST roadmap save HTTP route, conflict wire contract, OpenAPI and authz
 
-- **Status**: Proposed — split from `STY-147` with owner (2026-12-06, sizing refinement); ready to select once `STY-147` lands
+- **Status**: Proposed — split from `STY-147` with owner (2026-12-06, sizing refinement); `STY-147` done; ready to select
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-147](STY-147-scratch-backed-save-api-conflict-contract-and-merge-proofs.md) (hard)
+- **Depends on**: [STY-147](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-147-scratch-backed-save-api-conflict-contract-and-merge-proofs.md) (hard, Done)
 - **Binding ADRs**: ADR-012, ADR-015 §Editing, §History, §CHO-005 amendments, §EPC-026 amendments; ADR-017 §Errors, §The contract with the editor, §STY-130 and STY-132 amendments; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Opus — `POST /save` route, `409` conflict and unified `choice_not_listed` wire contracts, OpenAPI regeneration, editor error mappings and authz matrix
 - **Delivered**: _(add on delivery)_

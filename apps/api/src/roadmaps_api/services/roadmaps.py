@@ -159,7 +159,7 @@ def _summary(read: ReadRoadmap, tenant: TenantContext, *, editable: bool) -> Roa
     )
 
 
-def _item_entry(
+def item_entry(
     item: RoadmapItem, tags: list[RoadmapTag], organisation_ids: list[UUID]
 ) -> RoadmapItemEntry:
     return RoadmapItemEntry(
@@ -173,6 +173,23 @@ def _item_entry(
         details=_optional_text(item.details_en, item.details_cy),
         tags=tuple(tags),
         organisation_ids=tuple(organisation_ids),
+    )
+
+
+def item_entries(
+    session: Session, tenant: TenantContext, roadmap_id: UUID
+) -> tuple[RoadmapItemEntry, ...]:
+    """The roadmap's items in page order, each with every link, in three queries."""
+    items = RoadmapItemsRepository(session, tenant.tenant_id)
+    tags: defaultdict[UUID, list[RoadmapTag]] = defaultdict(list)
+    for item_id, tag in items.item_tags(roadmap_id):
+        tags[item_id].append(tag_entry(tag))
+    organisation_ids: defaultdict[UUID, list[UUID]] = defaultdict(list)
+    for item_id, organisation_id in items.item_organisation_ids(roadmap_id):
+        organisation_ids[item_id].append(organisation_id)
+    return tuple(
+        item_entry(item, tags[item.id], organisation_ids[item.id])
+        for item in items.in_page_order(roadmap_id)
     )
 
 
@@ -201,7 +218,7 @@ ROADMAP_CONFLICTS: Final[ConflictCodes] = {
 type PublicationChange = Literal["publish", "unpublish"]
 
 
-def _roadmap_now(
+def roadmap_now(
     session: Session, tenant: TenantContext, roadmap_id: UUID, *, editable: bool
 ) -> RoadmapSummary:
     """The roadmap as the session's transaction reads it, given the caller's right to edit it."""
@@ -235,19 +252,9 @@ class RoadmapsService:
                 and not can_edit_roadmap(session, tenant, roadmap_id)
             ):
                 raise ApiError(ErrorCode.NOT_FOUND)
-            items = RoadmapItemsRepository(session, tenant.tenant_id)
-            tags: defaultdict[UUID, list[RoadmapTag]] = defaultdict(list)
-            for item_id, tag in items.item_tags(roadmap_id):
-                tags[item_id].append(tag_entry(tag))
-            organisation_ids: defaultdict[UUID, list[UUID]] = defaultdict(list)
-            for item_id, organisation_id in items.item_organisation_ids(roadmap_id):
-                organisation_ids[item_id].append(organisation_id)
             return RoadmapItems(
                 revision=read.roadmap.revision,
-                items=tuple(
-                    _item_entry(item, tags[item.id], organisation_ids[item.id])
-                    for item in items.in_page_order(roadmap_id)
-                ),
+                items=item_entries(session, tenant, roadmap_id),
             )
 
     def create_roadmap(
@@ -321,7 +328,7 @@ class RoadmapsService:
                 session, tenant, roadmap_id, "publish", idempotency_key
             )
             if opened.is_replay:
-                return _roadmap_now(session, tenant, roadmap_id, editable=True)
+                return roadmap_now(session, tenant, roadmap_id, editable=True)
             publications = PublicationsRepository(session, tenant.tenant_id, roadmap_id)
             active = publications.active()
             latest = publications.latest_snapshot_id()
@@ -344,7 +351,7 @@ class RoadmapsService:
                 session, tenant, roadmap_id, "unpublish", idempotency_key
             )
             if opened.is_replay:
-                return _roadmap_now(session, tenant, roadmap_id, editable=True)
+                return roadmap_now(session, tenant, roadmap_id, editable=True)
             publications = PublicationsRepository(session, tenant.tenant_id, roadmap_id)
             active = publications.active()
             if active is None:
@@ -388,7 +395,7 @@ class RoadmapsService:
         judged afresh (STY-141 D3). Read anew after the rollback, the caller's right too.
         """
         session.rollback()
-        return _roadmap_now(
+        return roadmap_now(
             session, tenant, roadmap_id, editable=can_edit_roadmap(session, tenant, roadmap_id)
         )
 
@@ -405,7 +412,7 @@ class RoadmapsService:
         The caller's right to edit it was checked under its lock, in this transaction.
         """
         change_sets.sign_off(opened.change_set_id)
-        changed = _roadmap_now(session, tenant, roadmap_id, editable=True)
+        changed = roadmap_now(session, tenant, roadmap_id, editable=True)
         session.commit()
         return changed
 

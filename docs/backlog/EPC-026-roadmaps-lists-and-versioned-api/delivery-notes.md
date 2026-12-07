@@ -151,3 +151,13 @@ What agents delivering or reviewing this epic's stories need, beside
   `SCRATCH_SCHEMA_VERSION`), and deletes the scratch by the `version` it read, asserting
   one row, since a `PUT /scratch` landing mid-save rotates it and a mismatched delete
   affects no row silently.
+- **A save's refusals are typed until `STY-154` maps them** (`STY-147` D7):
+  `services/roadmap_save.py` raises `ScratchVersionConflictError`,
+  `RoadmapSaveConflictError` and `ChoicesNotListedError` beside `ApiError`; a route over
+  it (`STY-154`, `STY-148`) answers each, and enters nothing around the service, which
+  opens its own session inside `answering_conflicts(SAVE_CONFLICTS)`.
+- **A revision's ID fits 32 characters** (`STY-147`): `alembic_version.version_num` is a
+  `varchar(32)`, so a longer `NNNN_<slug>` fails the template build on its version update.
+- **A test that writes while a save holds its lock needs a second connection**
+  (`STY-147`): the shared `engine` fixture pools one, so `test_roadmap_save.py` defines its
+  own of three for `before_first` writes and co-leads' threads.

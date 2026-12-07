@@ -5,12 +5,12 @@ names the frozen `roadmaps.published` column. Never ends a transaction (ADR-017
 _Layering_).
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Final
+from typing import Any, Final
 from uuid import UUID
 
-from sqlalchemy import Row, Select, exists, insert, select
+from sqlalchemy import Row, Select, exists, func, insert, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from roadmaps_api.localised_text import LocalisedText
@@ -124,4 +124,16 @@ class RoadmapsRepository:
                 product_lead=product_lead,
                 revision=1,
             )
+        )
+
+    def change(self, roadmap_id: UUID, columns: Mapping[str, Any]) -> None:
+        """Writes the roadmap's columns given, by name, and only those, in the open change set.
+
+        Never its `revision`, which opening the change set moved (STY-116 D6).
+        """
+        self._session.execute(
+            update(Roadmap)
+            .where(Roadmap.tenant_id == self._tenant_id, Roadmap.id == roadmap_id)
+            .values({**columns, "updated_at": func.now()})
+            .execution_options(synchronize_session=False)
         )

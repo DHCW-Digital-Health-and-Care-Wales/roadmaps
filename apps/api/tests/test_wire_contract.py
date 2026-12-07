@@ -12,7 +12,15 @@ from uuid import UUID
 import pytest
 from fastapi import Depends, FastAPI, Query
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, FailFast, Field, Json, StringConstraints, create_model
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    FailFast,
+    Field,
+    Json,
+    StringConstraints,
+    create_model,
+)
 
 from roadmaps_api.app import create_app
 from roadmaps_api.wire import ApiRequestModel, ApiResponseModel
@@ -58,6 +66,13 @@ def _probe(annotation: object) -> type[BaseModel]:
     return create_model("Probe", __base__=ApiRequestModel, value=(cast("Any", annotation), None))
 
 
+def _same[T](value: T) -> T:
+    return value
+
+
+type MaybeIds = list[int] | None
+type Ids = list[int]
+
 # Each field a request model may not hold, and what the check finds wrong with it.
 UNBOUNDED: dict[str, tuple[object, list[str]]] = {
     "a list without max_length": (list[int], ["Probe.value is a list without max_length"]),
@@ -93,6 +108,22 @@ UNBOUNDED: dict[str, tuple[object, list[str]]] = {
         ["Probe.value is a list without max_length"],
     ),
     "any JSON": (Json, ["Probe.value takes any JSON, which no bound holds"]),
+    "a list bounded after a validator": (
+        Annotated[list[int], AfterValidator(_same), Bound],
+        ["Probe.value is a list without max_length"],
+    ),
+    "a set bounded after a validator": (
+        Annotated[set[int], FailFast(), AfterValidator(_same), Bound],
+        ["Probe.value is a set without max_length"],
+    ),
+    "a list bounded outside its JSON": (
+        Annotated[Json[list[int]], Bound],
+        ["Probe.value is a list without max_length"],
+    ),
+    "a nullable list bounded outside its alias": (
+        Annotated[MaybeIds, Bound],
+        ["Probe.value is a list without max_length"],
+    ),
     "a dict whose str key, in a union, has no max_length": (
         Annotated[dict[str | UUID, int], Bound, FailFast()],
         ["Probe.value has a str key without max_length"],
@@ -160,6 +191,8 @@ class Bounded(ApiRequestModel):
     by_key: Annotated[dict[Key, Annotated[list[int], Bound]], Bound, FailFast()]
     by_id: Annotated[dict[UUID, int], Bound, FailFast()]
     by_either: Annotated[dict[Key | UUID, int], Bound, FailFast()]
+    checked: Annotated[list[int], Bound, AfterValidator(_same)]
+    aliased_list: Annotated[Ids, Bound]
     unique: Annotated[set[int], Bound, FailFast()]
     frozen: Annotated[frozenset[int], Bound, FailFast()]
     variadic: Annotated[tuple[int, ...], Bound, FailFast()]
@@ -257,6 +290,12 @@ def _unbounded_query_list(app: FastAPI) -> None:
         return Found(name=str(len(ids)))
 
 
+def _bare_collection_response(app: FastAPI) -> None:
+    @app.get("/probe")
+    def probe() -> dict:  # type: ignore[type-arg]  # the breach under test
+        return {}
+
+
 def _any_response(app: FastAPI) -> None:
     @app.get("/probe")
     def probe() -> dict[str, Any]:
@@ -313,6 +352,10 @@ BROKEN: dict[str, tuple[Callable[[FastAPI], None], list[str]]] = {
     "an unbounded list as a query parameter": (
         _unbounded_query_list,
         ["GET /probe: parameter ids is a list without max_length"],
+    ),
+    "a response of a bare collection": (
+        _bare_collection_response,
+        ["GET /probe: its response takes any value, which no bound holds"],
     ),
     "a response of any value": (
         _any_response,

@@ -155,6 +155,7 @@ own_slot() {
   local file
   for file in "$REGISTRY"/[0-9]*; do
     [ -e "$file" ] || continue
+    [[ "$(basename "$file")" =~ ^[1-9][0-9]?$ ]] || continue
     if [ "$(sed -n 1p "$file")" = "$ROOT" ]; then
       basename "$file"
       return
@@ -223,7 +224,7 @@ require_env() {
   done
   # A slot out of range, or a Compose project not the slot's, is a file edited or
   # written by something else; apps/api/scripts/api.sh starts and stops that project.
-  if ! [[ "${WORKTREE_SLOT:-}" =~ ^[1-9][0-9]*$ ]] || [ "$WORKTREE_SLOT" -gt "$MAX_SLOT" ]; then
+  if ! [[ "${WORKTREE_SLOT:-}" =~ ^[1-9][0-9]?$ ]] || [ "$WORKTREE_SLOT" -gt "$MAX_SLOT" ]; then
     echo "worktree: .env.worktree has no valid WORKTREE_SLOT — rerun pnpm worktree:setup" >&2
     exit 1
   fi
@@ -284,12 +285,15 @@ teardown() {
     done
     # The slot stays claimed until its database is gone.
     [ "$removed" = true ] || exit 1
+  elif [ -f "$ENV_FILE" ]; then
+    echo "worktree: no registry slot holds $ROOT, so no database or listener was removed; find what .env.worktree named with docker compose ls" >&2
   fi
   lock
   release_slot
   unlock
   rm -f "$ENV_FILE"
-  echo "worktree: released this worktree's slot"
+  [ -n "$slot" ] && echo "worktree: released this worktree's slot"
+  return 0
 }
 
 reap() {

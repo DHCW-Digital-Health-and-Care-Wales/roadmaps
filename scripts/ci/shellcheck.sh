@@ -4,7 +4,9 @@
 # checked against its SHA-256, so a developer's machine and CI lint with one version and
 # agree; a different shellcheck can raise different findings. Elsewhere, where the pinned
 # build cannot run, a shellcheck on PATH is used, and its version said when it differs.
-# Bumping the pin changes the version and checksum below together.
+# Bumping the pin changes the version and checksum below together. Kept apart from
+# scripts/ci/pinned-tools.sh, whose tools CI installs into a run's own directory: this one
+# is cached per machine and falls back to PATH, for the pre-commit hook.
 set -euo pipefail
 
 SHELLCHECK_VERSION=0.11.0

@@ -347,6 +347,19 @@ describe("worktree.sh teardown", () => {
     expect(readdirSync(registry)).toContain(String(otherSlot))
   })
 
+  it("removes nothing, and says so, when no registry slot holds the worktree", async () => {
+    const root = worktree("unregistered")
+    const slot = await setup(root)
+    rmSync(join(registry, String(slot)))
+
+    const { stderr } = await script(root, "teardown")
+
+    expect(stderr).toMatch(/no registry slot holds .*unregistered/)
+    expect(called("docker")).toEqual([])
+    expect(called("lsof")).toEqual([])
+    expect(existsSync(join(root, ".env.worktree"))).toBe(false)
+  })
+
   it("removes the slot's database container and its volume, and releases the slot", async () => {
     const root = worktree("done")
     const slot = await setup(root)

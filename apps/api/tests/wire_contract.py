@@ -9,14 +9,16 @@ its router is included with among them.
 - A response is declared by the return annotation alone: no `response_model=` apart from
   it, and every model it reaches, nested ones included, inherits `ApiResponseModel`. A
   `Response` subclass, `None` and a plain type such as the probes' `dict[str, str]` reach
-  no model; nothing outside a model may be `Any` or `object`.
+  no model; nothing outside a model may be `Any`, `object` or a bare collection.
 - Every model a request reaches (its body, query, header, cookie and path parameters, its
   dependencies' included, and every model nested in those) inherits `ApiRequestModel`.
 - Every collection in a reachable `ApiRequestModel`, and in a parameter outside one,
   nested type arguments included, is a concrete builtin bounded by `max_length`, with
   `FailFast()` on a `dict`, `set`, `frozenset` and variadic `tuple`, and a `dict`'s `str`
-  key bounded by `max_length`. A bound on a union holds only a nullable type, since
-  Pydantic checks it on any other union once every entry is validated.
+  key bounded by `max_length`. A bound holds only where Pydantic builds it into the
+  collection's own schema: on a nullable type but no other union, not through an alias of
+  a union, and not after a validator or `Json`, since there it is checked only once every
+  entry is validated.
 
 A redundant `response_model=` naming the return annotation itself is the one breach a
 running app cannot tell apart, and declares nothing other than the annotation does. A
@@ -29,6 +31,7 @@ import inspect
 from collections.abc import Callable, Iterable, Iterator
 from types import UnionType
 from typing import (
+    TYPE_CHECKING,
     Annotated,
     Any,
     Literal,
@@ -42,14 +45,24 @@ from typing import (
 
 import annotated_types
 from fastapi import FastAPI, Response
-from fastapi._compat import ModelField
 from fastapi.dependencies.models import Dependant
 from fastapi.dependencies.utils import get_typed_return_annotation
 from fastapi.routing import APIRoute, RouteContext, iter_route_contexts
-from pydantic import BaseModel, FailFast, Json
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    FailFast,
+    Json,
+    PlainValidator,
+    WrapValidator,
+)
 from pydantic.fields import FieldInfo
 
 from roadmaps_api.wire import ApiRequestModel, ApiResponseModel
+
+if TYPE_CHECKING:
+    from fastapi._compat import ModelField
 
 _CONCRETE_COLLECTIONS = (list, dict, set, frozenset, tuple)
 # Collections that must stop at their first invalid entry, besides holding a bound.
@@ -57,6 +70,8 @@ _FAIL_FAST_COLLECTIONS = (dict, set, frozenset, tuple)
 # Iterable types that are text or bytes, never a collection the rule bounds.
 _TEXT_TYPES = (str, bytes, bytearray, memoryview)
 _UNBOUNDED = (Any, object)
+# Metadata after which Pydantic checks a bound only once every entry is validated.
+_VALIDATORS = (AfterValidator, BeforeValidator, PlainValidator, WrapValidator)
 
 
 def api_routes(app: FastAPI) -> list[RouteContext]:
@@ -109,6 +124,8 @@ def _response_value_violations(annotation: object, where: str) -> list[str]:
         return [f"{where} takes any value, which no bound holds"]
     if _is_model(node) or get_origin(node) is Literal:
         return []
+    if _is_bare_collection(node):
+        return [f"{where} takes any value, which no bound holds"]
     entry = where if get_origin(node) in {Union, UnionType} else f"{where} entry"
     return [
         violation
@@ -259,15 +276,39 @@ def _key_violations(key: object, metadata: tuple[object, ...], where: str) -> li
 
 
 def _unwrap(annotation: object, metadata: tuple[object, ...]) -> tuple[object, tuple[object, ...]]:
-    """`annotation` without `Annotated` or `type` aliases, beside the metadata they held."""
+    """`annotation` without `Annotated` or `type` aliases, beside the metadata they held.
+
+    `metadata` holds what applies around `annotation`; the result keeps Pydantic's order,
+    innermost first. Pydantic applies metadata outside an alias of a union only once the
+    union is validated, so that metadata is dropped there.
+    """
     while True:
         if isinstance(annotation, TypeAliasType):
             annotation = annotation.__value__
+            if _is_union(annotation):
+                metadata = ()
         elif get_origin(annotation) is Annotated:
-            metadata = (*metadata, *getattr(annotation, "__metadata__", ()))
+            metadata = (*getattr(annotation, "__metadata__", ()), *metadata)
             annotation = getattr(annotation, "__origin__", annotation)
         else:
             return annotation, metadata
+
+
+def _is_union(annotation: object) -> bool:
+    node, _ = _unwrap(annotation, ())
+    return get_origin(node) in {Union, UnionType}
+
+
+def _native(metadata: Iterable[object]) -> Iterator[object]:
+    """The metadata Pydantic builds into a type's own schema, as a bound must be.
+
+    That is what precedes the first validator or `Json`: Pydantic checks a bound after
+    one only once every entry is validated.
+    """
+    for entry in metadata:
+        if Json in (entry, type(entry)) or isinstance(entry, _VALIDATORS):
+            return
+        yield entry
 
 
 def _constraints(metadata: Iterable[object]) -> Iterator[object]:
@@ -282,11 +323,24 @@ def _constraints(metadata: Iterable[object]) -> Iterator[object]:
 
 
 def _has_max_length(metadata: Iterable[object]) -> bool:
-    return any(isinstance(entry, annotated_types.MaxLen) for entry in _constraints(metadata))
+    return any(
+        isinstance(entry, annotated_types.MaxLen) for entry in _constraints(_native(metadata))
+    )
 
 
 def _fails_fast(metadata: Iterable[object]) -> bool:
-    return any(isinstance(entry, FailFast) and entry.fail_fast for entry in _constraints(metadata))
+    return any(
+        isinstance(entry, FailFast) and entry.fail_fast for entry in _constraints(_native(metadata))
+    )
+
+
+def _is_bare_collection(node: object) -> bool:
+    return (
+        isinstance(node, type)
+        and issubclass(node, Iterable)
+        and not issubclass(node, _TEXT_TYPES)
+        and not _is_model(node)
+    )
 
 
 def _is_model(node: object) -> TypeIs[type]:

@@ -19,6 +19,8 @@ import { parse, stringify } from "yaml"
  * postinstall, which runs on every install that builds node_modules. lefthook's own
  * install script runs only the first time the package is built on a machine: pnpm
  * restores it from its store after that, so a later clone got no hooks (DEF-028).
+ * It also runs lefthook over a scratch repository to show which pre-commit jobs a
+ * staged file starts, by lefthook.yml's own globs.
  * The test runs the root's postinstall against a scratch repository.
  */
 const ROOT = join(import.meta.dirname, "..")

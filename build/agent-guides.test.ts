@@ -72,7 +72,8 @@ function citedRecordIds(path: string): string[] {
 }
 
 /**
- * Repo-root backticked paths in every guide file, `docs/AGENTS.md` among them, name a
+ * Repo-root backticked paths in every Markdown guide file, `docs/AGENTS.md` among them
+ * (a skill's scripts and assets are code, whose strings are not citations), name a
  * file or directory in the checkout: tracked or untracked but not ignored, so a path
  * that exists only as a local artifact fails here as it would in CI.
  * `markdown-links.test.ts` checks only Markdown links, which agent guides avoid in

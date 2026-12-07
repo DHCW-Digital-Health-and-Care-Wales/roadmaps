@@ -86,7 +86,7 @@ class CommitGuardTest(unittest.TestCase):
             (bin_dir / "wget").write_text(
                 "#!/bin/sh\n"
                 + ("exit 1\n" if failing_read else "")
-                + f'case "$*" in *"Authorization: Bearer token"*) ;; *) exit 1 ;; esac\n'
+                + 'case "$*" in *"Authorization: Bearer token"*) ;; *) exit 1 ;; esac\n'
                 + f'case "$*" in *"?prefix=dev%2Fdefault.tfstate"*) cat {bin_dir}/listing ;; '
                 + f'*"/o/dev%2Fdefault.tfstate?alt=media"*) cat {bin_dir}/state ;; *) exit 1 ;; esac\n'
             )

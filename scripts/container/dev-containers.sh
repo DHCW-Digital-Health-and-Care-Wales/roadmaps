@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Sourced by the container proofs (verify-image.sh, verify-dev-stack.sh): reads hosted
 # `dev`'s containers from infra/envs/dev/containers.json, the file deploy-dev deploys
 # from, so each proof runs what `dev` runs (DEF-048). It reads with an image's own

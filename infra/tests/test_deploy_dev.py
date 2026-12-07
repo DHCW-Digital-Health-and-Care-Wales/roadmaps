@@ -21,15 +21,14 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-import support  # puts the scripts on the path
-from support import FakeResponse, make_http_error
 import deploy_dev
+import support  # puts the scripts on the path
 from deploy_dev import (
     BLOCKED,
     Conflict,
     Context,
-    DeployState,
     Deployed,
+    DeployState,
     Failed,
     HttpFailed,
     NotReady,
@@ -55,6 +54,7 @@ from deploy_dev import (
     wanted_images,
 )
 from provenance import PinnedKey
+from support import FakeResponse, make_http_error
 
 CONTAINERS = load_containers()
 PIPELINE = load_pipeline()
@@ -1470,7 +1470,8 @@ class MainTest(unittest.TestCase):
         script = support.INFRA / "cloudbuild" / "scripts" / "deploy_dev.py"
         name = "_deploy_dev_import_check"
         spec = importlib.util.spec_from_file_location(name, script)
-        assert spec is not None and spec.loader is not None
+        assert spec is not None
+        assert spec.loader is not None
         module = importlib.util.module_from_spec(spec)
         saved_path = list(sys.path)
         sys.modules[name] = module

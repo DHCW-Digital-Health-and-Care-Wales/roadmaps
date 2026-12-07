@@ -10,6 +10,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { parse } from "yaml"
 
 /**
  * `pnpm install` installs the Git hooks (lefthook.yml) through the root package's
@@ -78,5 +79,24 @@ describe("the root package's postinstall", () => {
 
   it("installs none in CI", () => {
     expect(postinstall({ ...ENV, CI: "true" })).toEqual([])
+  })
+})
+
+describe("lefthook.yml's pre-commit jobs", () => {
+  const { "pre-commit": preCommit } = parse(
+    readFileSync(join(ROOT, "lefthook.yml"), "utf8"),
+  ) as { "pre-commit": { jobs: { name: string; run: string }[] } }
+  const run = (name: string) =>
+    preCommit.jobs.find((job) => job.name === name)?.run
+
+  it.each([
+    ["import contracts (api)", "lint-imports"],
+    ["transactions (api)", "tools/check_transactions.py"],
+    ["permissions (api)", "tools/check_permissions.py"],
+    ["public identifiers", "build/public-identifiers.test.ts"],
+    ["shellcheck", "scripts/ci/shellcheck.sh"],
+    ["ruff (scripts and infra)", "ruff check"],
+  ])("has the %s job, which runs %s", (name, command) => {
+    expect(run(name)).toContain(command)
   })
 })

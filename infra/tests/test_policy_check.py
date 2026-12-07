@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-import support  # puts the scripts on the path
+import support  # noqa: F401 - puts the scripts on the path
 from policy_check import (
     FETCH_RETRY_DELAYS,
     WATCHED,

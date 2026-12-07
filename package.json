@@ -60,6 +60,8 @@
     "repo:typecheck": "tsc -p tsconfig.json",
     "repo:lint": "eslint --max-warnings=0 .",
     "repo:test": "vitest run",
+    "repo:shellcheck": "scripts/ci/shellcheck.sh",
+    "repo:python:lint": "uv run --locked --project apps/api ruff format --check scripts/container infra && uv run --locked --project apps/api ruff check scripts/container infra",
     "typecheck": "pnpm repo:typecheck && pnpm -r typecheck",
     "lint": "pnpm repo:lint && pnpm -r lint",
     "format": "prettier --write .",

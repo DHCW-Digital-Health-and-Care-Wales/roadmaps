@@ -66,8 +66,8 @@ stateDiagram-v2
   `_archive/README.md`. `Delivered` reads _(PR link in merge history)_: no
   commit is pushed only to fill it, so the PR's head stays the reviewed head,
   and a commit pushed to the PR for another reason may set it to the PR URL.
-  Records, an epic's lines and rows
-  included, state delivery (Done, ✅) and leave merge state to the PR: words
+  Records, an epic's lines and rows included, state delivery (Done, ✅) and
+  leave merge state to the PR: words
   about merging go stale the moment it merges. Dependents wait for the required
   behaviour on the default branch.
 - **An umbrella chore** (`chore.md`) is not selectable whatever its token:

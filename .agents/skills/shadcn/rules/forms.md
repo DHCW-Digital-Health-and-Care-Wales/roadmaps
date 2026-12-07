@@ -21,7 +21,6 @@ Add the rest (`Select`, `Combobox`, `Switch`, `RadioGroup`, `ToggleGroup`,
   absolutely positioned.
 - Group related checkboxes or radios in a `fieldset` with a `legend`, not a
   `div` with a heading.
-- Take every label, hint and error through `t()` (ADR-008).
 
 ```tsx
 <FormField id="title" label={t("item.title")} error={titleError}>

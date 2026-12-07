@@ -63,11 +63,12 @@ watch a PR.
    notification, reconcile the current head and act per the sections below.
    Without PR notifications, a top-level session the user asked to babysit
    or merge may wait once per head with a bounded CLI wait,
-   `timeout <seconds> gh pr checks <n> --watch --fail-fast`, the bound within
-   its command time limit, then reconcile as on a notification; a wait that
-   ends with no checks reported leaves the head pending. When checks are
-   still pending after that wait, or on any other runtime, tell the user
-   what is pending and stop; resume on their request. Never poll with sleeps,
+   `timeout <seconds> gh pr checks <n> --watch --fail-fast` (`gtimeout` on
+   macOS), the bound within its command time limit, then reconcile as on a
+   notification. A wait that ends at once with no checks reported leaves the
+   head pending and may be repeated once, after the head's CI run exists
+   (_Read current PR state_). When checks are still pending after that wait,
+   or on any other runtime, tell the user what is pending and stop; resume on their request. Never poll with sleeps,
    loops, repeated waits, `gh run watch` or scheduled wake-ups.
 4. Once the PR reads merged or closed, is blocked, or is handed back to the
    user, remove any PR watch. Merge only when the Done conditions hold and the
@@ -119,10 +120,10 @@ authorized only for this PR workflow.
 
 ## Merge
 
-Re-read the current PR state (above) just before merging;
-anything new reopens the done check. Once the required checks have passed on
-that inspected head, squash-merge pinned to it, so a concurrent push makes the
-merge fail rather than land unreviewed:
+Re-read the current PR state (above) just before merging; anything new
+reopens the done check. Once the Done conditions hold on that inspected head,
+squash-merge pinned to it, so a concurrent push makes the merge fail rather
+than land unreviewed:
 `gh pr merge <n> --squash --admin --match-head-commit <head-sha>`, where
 `--admin` merges through the owner's bypass; use it only on a PR the user
 authorised you to merge. Confirm the PR reads merged and record the merge SHA.

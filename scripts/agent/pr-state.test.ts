@@ -19,10 +19,38 @@ import {
 const SCRIPT = join(import.meta.dirname, "pr-state.sh")
 const HEAD = "0123456789abcdef0123456789abcdef01234567"
 const OLD = "fedcba9876543210fedcba9876543210fedcba98"
-/** Invisible and bidirectional formatting characters, line separators and controls. */
+/**
+ * Invisible characters the text must not hold: controls, the soft hyphen, the combining
+ * grapheme joiner, the Hangul fillers, zero-width and bidirectional formatting, line
+ * separators, invisible operators, variation selectors and plane 14's tags and
+ * selectors ("ASCII smuggling"). The combining marks (U+034F, U+FE00-FE0F) stand
+ * outside the class, where they cannot read as combining with the character before.
+ */
 const UNSAFE =
-  // eslint-disable-next-line no-control-regex
-  /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/
+  // eslint-disable-next-line no-control-regex -- the controls are what the output must not hold
+  /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u115f\u1160\u180e\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u206f\u3164\ufeff\uffa0\u{e0000}-\u{e0fff}]|\u034f|[\ufe00-\ufe0f]/u
+/** One of each, hidden in a comment the text must print as plain "eviltxt.exedone". */
+const INVISIBLE = [
+  "\u202e",
+  "\u200b",
+  "\u2028",
+  "\u2060",
+  "\ufeff",
+  "\u00ad",
+  "\u034f",
+  "\u115f",
+  "\u3164",
+  "\uffa0",
+  "\u180e",
+  "\u2061",
+  "\u206a",
+  "\ufe0f",
+  "\u{e0001}",
+  // "hi" in tag characters.
+  "\u{e0068}\u{e0069}",
+  "\u{e007f}",
+  "\u{e0100}",
+]
 
 let s: Scratch
 let fixtures: string
@@ -95,6 +123,7 @@ exit 0
     mergeable: "MERGEABLE",
     mergeStateStatus: "BLOCKED",
     reviewDecision: "",
+    changedFiles: 9,
   })
   fixture(
     "pr-checks",
@@ -205,7 +234,7 @@ exit 0
       {
         id: 21,
         user: { login: "bot" },
-        body: "<!--\nmulti-line marker\n-->\nevil\u202etxt.exe\u200b\u2028done\u2060\ufeff",
+        body: `<!--\nmulti-line marker\n-->\nevil${INVISIBLE[0] ?? ""}txt.exe${INVISIBLE.slice(1).join("")}done`,
         created_at: "2026-12-01T13:00:00Z",
         html_url: "https://github.com/o/r/pull/42#issuecomment-21",
       },
@@ -251,6 +280,7 @@ describe("pr-state.sh", () => {
     expect(out).not.toMatch(/Not green/)
     expect(out).not.toMatch(/alice CHANGES_REQUESTED:/)
     expect(out).not.toMatch(UNSAFE)
+    expect(out).not.toMatch(/Guide list incomplete/)
     expect(out).toMatch(/Guide files changed: 6\n/)
     const guides = /Guide files changed: 6\n((?: {2}.*\n)*)/.exec(out)?.[1]
     expect(
@@ -267,6 +297,9 @@ describe("pr-state.sh", () => {
       "docs/AGENTS.md -> docs/old-guide.md",
     ])
     expect(existsSync(injected)).toBe(false)
+    expect(ghCalls()).toContainEqual(
+      expect.stringMatching(/^pr view 42 --json \S*,changedFiles$/),
+    )
     expect(ghCalls()).toContain(
       `run list --commit ${HEAD} --limit 100 --json databaseId,name,status,conclusion,url`,
     )
@@ -331,6 +364,27 @@ describe("pr-state.sh", () => {
       ]) as unknown,
     })
     expect(snapshot.guideFiles).toHaveLength(6)
+    expect(snapshot.guideFilesComplete).toBe(true)
+  })
+
+  it("marks the guide list incomplete when GitHub lists fewer files than the PR changes", async () => {
+    fixture("pr-view", {
+      number: 42,
+      headRefOid: HEAD,
+      changedFiles: 3001,
+    })
+
+    const text = await prState(["42"])
+    const json = await prState(["42", "--json"])
+
+    expect(text.code).toBe(0)
+    expect(text.stdout).toMatch(
+      /^==> Guide list incomplete: 9 of 3001 files \(judge guide changes from the PR's file list\)$/m,
+    )
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      changedFiles: 3001,
+      guideFilesComplete: false,
+    })
   })
 
   it.each([

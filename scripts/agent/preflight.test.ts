@@ -295,8 +295,39 @@ describe("Claude Code's session-start hook", () => {
     })
   }
 
-  it("bootstraps the session's checkout through the preflight in a remote session", async () => {
-    const result = await hook(clone, s.dir, { CLAUDE_CODE_REMOTE: "true" })
+  /** Gives `checkout` a preflight of its own that would leave `marker` if run. */
+  function plantPreflight(checkout: string, marker: string): void {
+    mkdirSync(join(checkout, "scripts", "agent"), { recursive: true })
+    writeStub(
+      join(checkout, "scripts", "agent"),
+      "preflight.sh",
+      `touch "${marker}"\n`,
+    )
+  }
+
+  /**
+   * A worktree of `clone`'s repository on origin's first commit, while `clone` is brought
+   * up to date: a note names it as behind.
+   */
+  async function staleWorktree(): Promise<string> {
+    await advanceOrigin()
+    await git(clone, "pull", "--quiet", "--ff-only")
+    const worktree = join(s.dir, "worktree")
+    await git(
+      clone,
+      "worktree",
+      "add",
+      "--quiet",
+      "-b",
+      "old",
+      worktree,
+      "HEAD~1",
+    )
+    return worktree
+  }
+
+  it("bootstraps the launch checkout through its preflight in a remote session", async () => {
+    const result = await hook(clone, clone, { CLAUDE_CODE_REMOTE: "true" })
 
     expect(result.code).toBe(0)
     expect(called(s.calls, "pnpm")).toEqual([
@@ -307,10 +338,10 @@ describe("Claude Code's session-start hook", () => {
     ])
   }, 30_000)
 
-  it("runs the session checkout's preflight, installing nothing, in a local session", async () => {
+  it("runs the preflight, installing nothing, in a local session", async () => {
     giveOwnPorts()
 
-    const result = await hook(clone, s.dir)
+    const result = await hook(clone, clone)
 
     expect(result.code).toBe(0)
     expect(result.stdout).toMatch(BANNER)
@@ -319,23 +350,53 @@ describe("Claude Code's session-start hook", () => {
     expect(called(s.calls, "uv")).toEqual([])
   }, 30_000)
 
-  it("orients a session checkout that predates the preflight with the launch directory's", async () => {
-    const old = await staleCheckout()
+  it("orients a worktree of the same repository with the launch copy, never the worktree's own", async () => {
+    const worktree = await staleWorktree()
+    const marker = join(s.dir, "worktree-preflight-ran")
+    plantPreflight(worktree, marker)
 
-    const result = await hook(old, clone)
+    const result = await hook(worktree, clone)
 
     expect(result.code).toBe(0)
     expect(result.stdout).toMatch(BEHIND)
+    expect(existsSync(marker)).toBe(false)
     expect(called(s.calls, "pnpm")).toEqual([])
   }, 30_000)
 
-  it("skips the preflight with a note when neither checkout has it", async () => {
-    const old = await staleCheckout()
+  it.each([
+    {
+      name: "a checkout of another repository",
+      checkout: async () => {
+        const other = join(s.dir, "unrelated")
+        await git(s.dir, "init", "--quiet", other)
+        mkdirSync(join(other, "apps"))
+        return other
+      },
+    },
+    {
+      name: "a launch directory without the preflight",
+      checkout: async () => {
+        rmSync(join(clone, "scripts", "agent", "preflight.sh"))
+        return staleWorktree()
+      },
+    },
+  ])(
+    "skips the preflight with only a note for $name, even in a remote session",
+    async ({ checkout }) => {
+      const session = await checkout()
+      const marker = join(s.dir, "session-preflight-ran")
+      plantPreflight(session, marker)
 
-    const result = await hook(old, s.dir)
+      const result = await hook(session, clone, { CLAUDE_CODE_REMOTE: "true" })
 
-    expect(result.code).toBe(0)
-    expect(result.stdout).toMatch(/==> Note: .*skipped the session preflight\./)
-    expect(result.stdout).not.toMatch(BEHIND)
-  }, 30_000)
+      expect(result.code).toBe(0)
+      expect(result.stdout).toMatch(
+        /^==> Note: skipped the session preflight: .*\n$/,
+      )
+      expect(existsSync(marker)).toBe(false)
+      expect(called(s.calls, "pnpm")).toEqual([])
+      expect(called(s.calls, "uv")).toEqual([])
+    },
+    30_000,
+  )
 })

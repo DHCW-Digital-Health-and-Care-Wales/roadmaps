@@ -65,7 +65,8 @@ usage honestly; a summary does not require unavailable metrics to be filled.
 Include the record in the orchestration retrospective PR when there is one. If
 that retro is a no-op or skipped, publish one report-only PR on an authorized
 separate branch cut from the default branch; it is evidence, not a manufactured
-process improvement. Both kinds are left open for the owner per orchestrate step 6. A report-only PR gets `pnpm format:check` and `pnpm test:docs`, and no
+process improvement. Both kinds are left open for the owner per orchestrate
+step 6. A report-only PR gets `pnpm format:check` and `pnpm test:docs`, and no
 automatic retrospective, review agents or babysitting of its own. Do not create
 one PR per item or event for metrics. If branch/access constraints prevent
 publication, save the final record in the run folder, give its location and

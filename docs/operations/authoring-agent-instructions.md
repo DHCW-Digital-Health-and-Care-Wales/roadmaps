@@ -8,15 +8,9 @@ write any document an agent reads (pointers, the two loads, the information
 hierarchy, completion criteria, leading words, pruning) is the
 `writing-for-agents` skill; read it first. This file adds what is particular
 to this repository: what earns a line, where it goes, and who may change it.
-`build/agent-guides.test.ts` checks the root guide's size, that no file under
-`.agents/skills/` or `.claude/agents/`, no `AGENTS.md` but the docs guide (which
-defines the record ID format), no `CLAUDE.md` and not
-`apps/typescript-react-conventions.md` cites a record ID (bar the
-format example it lists), that every `AGENTS.md` has a sibling `@AGENTS.md`
-`CLAUDE.md`, that repo-root paths in `AGENTS.md` files exist, and that each
-`SKILL.md` setting `disable-model-invocation: true` has a sibling
-`agents/openai.yaml` with `allow_implicit_invocation: false`; review judges the
-rest, the record-ID ban on `.agents/roles/` and `.agents/lanes.md` included.
+`build/agent-guides.test.ts` enforces part of this file (its
+`GUIDE_DIRECTORIES` and `GUIDE_FILES` lists name the files it scans); review
+judges the rest, on every guide file the test does not scan.
 
 Guides are a **rulebook, not a record of work done**, and **editing one is
 rare**: most work, completed stories included, should end with no edit here.
@@ -154,6 +148,7 @@ something the delivery removes.
 
 - Imperative, present tense, one rule per bullet; rationale only where the
   rule looks wrong without it, and never more than a sentence
+- Keep a code sample only when it is the shortest correct statement of the rule
 - Write a path from the repository root (a skill's own files from its folder, as
   `` `references/…` ``), as plain `` `code` ``, never as a markdown link — the link
   form spells the path twice

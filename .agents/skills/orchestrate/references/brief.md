@@ -23,8 +23,8 @@ The delivery child owns `.agents/skills/implement-story/SKILL.md` steps 1–4
 and link the PR, and mark its handoff record as handed back). The top-level
 orchestrator owns everything after (reporting the PR, any authorized PR
 monitoring/merge per `.agents/skills/implement-story/references/pr-watch.md`,
-and the per-item and orchestration retro checks); children never watch PRs or launch
-successor sessions, and end their report with
+and the per-item and orchestration retro checks); children never watch PRs or
+launch successor sessions, and end their report with
 `PR <full URL>, head <SHA>, checks and reviews <state>` when a PR exists.
 
 Carry into `brief-common.md` the runtime's delegation facts (no inherited
@@ -121,8 +121,8 @@ lane, model, session, cost, findings by severity), `review-fixes`, `pr` (URL),
 line, naming its handoff record) and `report`, plus `owner-question` at any
 stage, logged as a `note` when a decision only the owner can make appears.
 Stages a policy skips (`ci-wait`, `merge`, `retro-merge` on an unmerged run)
-get no lines; a skipped retro logs `retro done skipped (no triggers)`. As soon
-as screenshots are saved to `.artifacts/screenshots/<ITEM>/` at the root of
+get no lines; a skipped retro logs `retro done skipped (no triggers observed)`.
+As soon as screenshots are saved to `.artifacts/screenshots/<ITEM>/` at the root of
 the checkout (`.agents/skills/implement-story/references/screenshots.md`), it
 logs `<ITEM> screenshots note <absolute paths>`.
 

@@ -1,8 +1,16 @@
 #!/bin/bash
 # Claude Code's SessionStart hook: runs the harness-neutral session preflight
-# (scripts/agent/preflight.sh) in the session's checkout, bootstrapping only a remote
+# (scripts/agent/preflight.sh) on the session's checkout, bootstrapping only a remote
 # (web) session, since a local checkout is set up by its owner.
+#
+# The code it runs is always the launch checkout's ($CLAUDE_PROJECT_DIR), which the
+# session was started in and so is trusted. The session's checkout, which may be any
+# branch, supplies only its data (plus scripts/worktree/worktree.sh info, which the
+# preflight runs there), and only when it belongs to the launch checkout's repository:
+# its own copy of the preflight is never run, and any other repository is skipped.
 set -euo pipefail
+
+launch=${CLAUDE_PROJECT_DIR:-}
 
 # Work in the session's current checkout: CLAUDE_PROJECT_DIR stays at the launch
 # directory after the session enters a worktree, while the hook input's `cwd` follows it.
@@ -13,23 +21,29 @@ process.stdin.on("data", (d) => (s += d)).on("end", () => {
   try { process.stdout.write(JSON.parse(s).cwd ?? "") } catch {}
 })' 2>/dev/null) || hook_cwd=""
 fi
-cd "$(git -C "${hook_cwd:-$CLAUDE_PROJECT_DIR}" rev-parse --show-toplevel 2>/dev/null ||
-  echo "$CLAUDE_PROJECT_DIR")"
+cd "$(git -C "${hook_cwd:-${launch:-.}}" rev-parse --show-toplevel 2>/dev/null ||
+  echo "${launch:-.}")"
 
-# The preflight's arguments, expanded as ${args[@]+…} below so that an empty list
-# survives set -u in macOS's bash 3.2.
-args=()
-if [ "${CLAUDE_CODE_REMOTE:-}" = "true" ]; then
-  args=(--bootstrap)
-fi
+# The physical path of the repository's shared git directory, the same for each of its
+# worktrees; fails outside a checkout.
+repository_of() {
+  local dir
+  dir=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) &&
+    (cd "$dir" && pwd -P)
+}
 
-# A checkout on a branch from before the preflight script (the stale case its behind
-# note is for) is oriented by the launch directory's copy, pointed at it.
-if [ -x scripts/agent/preflight.sh ]; then
-  exec ./scripts/agent/preflight.sh ${args[@]+"${args[@]}"}
+session_repo=$(repository_of "$PWD") || session_repo=""
+launch_repo=""
+[ -z "$launch" ] || launch_repo=$(repository_of "$launch") || launch_repo=""
+
+if [ -n "$session_repo" ] && [ "$session_repo" = "$launch_repo" ] &&
+  [ -x "$launch/scripts/agent/preflight.sh" ]; then
+  # Expanded as ${args[@]+…} so that an empty list survives set -u in macOS's bash 3.2.
+  args=()
+  if [ "${CLAUDE_CODE_REMOTE:-}" = "true" ]; then
+    args=(--bootstrap)
+  fi
+  exec "$launch/scripts/agent/preflight.sh" --root "$PWD" ${args[@]+"${args[@]}"}
 fi
-if [ -x "${CLAUDE_PROJECT_DIR:-}/scripts/agent/preflight.sh" ]; then
-  exec "$CLAUDE_PROJECT_DIR/scripts/agent/preflight.sh" --root "$PWD" ${args[@]+"${args[@]}"}
-fi
-echo "==> Note: neither this checkout nor the launch directory has scripts/agent/preflight.sh; skipped the session preflight."
+echo "==> Note: skipped the session preflight: the session's checkout is not in the launch directory's repository, or the launch directory has no scripts/agent/preflight.sh."
 exit 0

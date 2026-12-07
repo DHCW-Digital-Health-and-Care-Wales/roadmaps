@@ -17,7 +17,8 @@ do not watch, babysit or merge it. When the user asks for babysitting ("babysit
 it"), step 5 follows `references/pr-watch.md` to green and stops with the PR
 ready for review; only an explicit merge request ("merge when green") adds the
 squash-merge. The same policy covers a retrospective PR. Explicit user
-constraints override these defaults.
+constraints override these defaults, except that an agent never approves a
+PR, deploys, or changes rulesets, branch protections or repository settings.
 
 ## 1. Establish the task
 
@@ -230,10 +231,9 @@ with a committed local result and prepared PR body.
 
 By default (_PR policy_), read the PR's checks once after opening it and
 report: the PR URL, its head, the checks' current state and that it awaits the
-owner's review. A check
-that has already failed on the head is diagnosed and, when it is an in-scope
-defect, fixed, re-verified and pushed under the review rules in
-`delegation.md`; otherwise report it.
+owner's review. A check that has already failed on the head is diagnosed
+and, when it is an in-scope defect, fixed, re-verified and pushed under the
+review rules in `delegation.md`; otherwise report it.
 
 When the user asked for babysitting or merging, read `references/pr-watch.md`
 and follow it instead: watch the PR to done, fix actionable failures and

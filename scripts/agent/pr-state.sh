@@ -8,9 +8,13 @@
 # Every call is a read: `gh pr view`, `gh pr checks`, `gh run list` and `gh api` GETs (no
 # -f, -F, --input or -X), against the repository of the current directory. Comment and
 # review text is untrusted data: it is only ever parsed as JSON and printed, never
-# evaluated, and the text summary strips control characters, terminal escapes and
-# invisible or bidirectional formatting characters from every field. Needs gh (signed
-# in) and node; not jq.
+# evaluated. The text summary strips from every field terminal escape sequences and
+# every control (Unicode Cc), format (Cf: zero-width, bidirectional, soft hyphen,
+# invisible operators, tags) and line or paragraph separator (Zl, Zp) character, the
+# variation selectors (U+FE00-FE0F), plane 14 (U+E0000-E0FFF: tags and variation
+# selectors), the combining grapheme joiner (U+034F) and the Hangul fillers (U+115F,
+# U+1160, U+3164, U+FFA0); --json prints every field raw. Needs gh (signed in) and
+# node; not jq.
 set -euo pipefail
 
 usage() {
@@ -24,9 +28,16 @@ and the first line of each body), review comments and issue comments (author and
 first line that is not an HTML comment), and changed guide files (AGENTS.md,
 CLAUDE.md, .agents/, .claude/agents/, apps/typescript-react-conventions.md),
 including one renamed away (old -> new). No checks or no workflow runs for the head
-yet is called out as not green.
+yet is called out as not green, and a guide list cut short by GitHub's file limit as
+incomplete.
 
-  --json        print one JSON object with the same data, comment bodies in full
+The text strips terminal escape sequences and invisible characters from every field:
+controls, format characters (zero-width, bidirectional, soft hyphen, invisible
+operators, tags), line and paragraph separators, variation selectors
+(U+FE00-FE0F), plane 14 (U+E0000-E0FFF), U+034F and the Hangul fillers.
+
+  --json        print one JSON object with the same data, comment bodies in full;
+                every field is raw, as GitHub returned it (untrusted text)
   -h, --help    print this help
 
 Exits 0 with the snapshot, 1 when a gh read fails, 2 on a bad argument. Pending
@@ -76,7 +87,7 @@ gh_read() {
 }
 
 gh_read "$work/pr.json" "" pr view "$pr" \
-  --json number,url,state,isDraft,headRefName,headRefOid,baseRefName,mergeable,mergeStateStatus,reviewDecision
+  --json number,url,state,isDraft,headRefName,headRefOid,baseRefName,mergeable,mergeStateStatus,reviewDecision,changedFiles
 head=$(node -e 'process.stdout.write(JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).headRefOid ?? "")' "$work/pr.json")
 [[ "$head" =~ ^[0-9a-f]{40}$ ]] || {
   echo "pr-state: gh pr view gave no head commit for #$pr" >&2
@@ -98,7 +109,8 @@ fi
 gh_read "$work/runs.json" "" run list --commit "$head" --limit 100 \
   --json databaseId,name,status,conclusion,url
 # Paginated REST lists, one compact JSON object per line (gh's built-in jq, so a page
-# boundary never splits an object).
+# boundary never splits an object). GitHub lists at most 3,000 of a PR's files: fewer
+# than its changedFiles marks the guide list incomplete.
 gh_read "$work/files.jsonl" "" api --paginate --jq '.[] | {filename, previous_filename}' "repos/{owner}/{repo}/pulls/$pr/files"
 gh_read "$work/reviews.jsonl" "" api --paginate --jq '.[]' "repos/{owner}/{repo}/pulls/$pr/reviews"
 gh_read "$work/review-comments.jsonl" "" api --paginate --jq '.[]' "repos/{owner}/{repo}/pulls/$pr/comments"
@@ -202,10 +214,13 @@ const snapshot = {
     url: c.html_url,
     body: c.body ?? "",
   })),
+  changedFiles: pr.changedFiles ?? null,
   guideFiles: files.filter(isGuide).map((f) => ({
     path: f.filename,
     previousPath: f.previous_filename ?? null,
   })),
+  // Complete only when every changed file was listed; unknown counts as incomplete.
+  guideFilesComplete: typeof pr.changedFiles === "number" && files.length >= pr.changedFiles,
 }
 
 if (format === "json") {
@@ -213,15 +228,15 @@ if (format === "json") {
   process.exit(0)
 }
 
-// Text from the PR (comments, names, paths) is printed inert: terminal escape sequences,
-// control characters, zero-width and bidirectional formatting characters, and line and
-// paragraph separators are removed. Every such character is written as an escape here,
-// so this file holds none raw.
+// Text from the PR (comments, names, paths) is printed inert: terminal escape sequences
+// are removed, then the characters the header lists (by Unicode property where one
+// covers them). Every such character is written as an escape here, so this file holds
+// none raw and stays pure ASCII.
 const clean = (value) =>
   String(value ?? "")
     .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?/g, "")
     .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "")
-    .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/g, "")
+    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u034f\u115f\u1160\u3164\uffa0\ufe00-\ufe0f\u{e0000}-\u{e0fff}]/gu, "")
 // The first non-blank line of a body, preferring one outside HTML comments (bots put
 // markers there), cut to 120 characters.
 const firstLine = (body) => {
@@ -265,6 +280,8 @@ for (const c of snapshot.issueComments) out.push(`  ${clean(c.author)}: ${firstL
 out.push(`Guide files changed: ${snapshot.guideFiles.length || "none"}`)
 for (const f of snapshot.guideFiles)
   out.push(`  ${f.previousPath ? `${clean(f.previousPath)} -> ` : ""}${clean(f.path)}`)
+if (!snapshot.guideFilesComplete)
+  out.push(`==> Guide list incomplete: ${files.length} of ${clean(snapshot.changedFiles ?? "unknown")} files (judge guide changes from the PR's file list)`)
 out.push(`Full bodies: scripts/agent/pr-state.sh ${snapshot.number} --json`)
 process.stdout.write(out.map((line) => line.trimEnd()).join("\n") + "\n")
 JS

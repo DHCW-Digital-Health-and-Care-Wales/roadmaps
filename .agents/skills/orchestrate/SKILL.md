@@ -240,8 +240,7 @@ step 5 instead.
 
 Completion per item: the primary raised and left open (the default), merged
 when authorized, or blocked with exact outstanding work, and its retro raised
-or its skip recorded; user updated;
-handoff and metrics current.
+or its skip recorded; user updated; handoff and metrics current.
 
 ## 4. Report metrics
 
@@ -285,8 +284,9 @@ work or watches, and exact handoff/publication state for anything blocked.
 Check the outgoing session's orchestration against implement-story step 6's
 triggers after each successful session handoff and at the final stop. With
 none fired, record its skip line in the run handoff and make no retro PR.
-Otherwise review only the outgoing session's actual orchestration friction using the
-writing-for-agents skill and `docs/operations/authoring-agent-instructions.md`.
+Otherwise review only the outgoing session's actual orchestration friction
+using the writing-for-agents skill and
+`docs/operations/authoring-agent-instructions.md`.
 Use metrics, progress, reports and user corrections as evidence. Per-item
 retrospectives already own item-specific improvements; change orchestration
 guidance only for independent, repeatable orchestration costs. A no-op is

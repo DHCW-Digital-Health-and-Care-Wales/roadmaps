@@ -37,22 +37,23 @@ report in the conversation only.
 
 1. **Diff and rules.** Pin the scope as `code-review`'s _Pin the scope_ step
    does, on the same snapshot, and read every changed line of it, test bodies
-   and both catalogues included, a file or a directory at a time. An output too
-   long for one command is cut or saved to a file, and one record's diff can be
-   that long: read the saved file with the file-reading tool, or the same diff a
-   range of lines at a time, until every line has arrived whole. A diff read
-   through `head`, `cut` or a pattern filter still has lines unread. A generated
-   file whose generator check the brief reports passing is read structurally,
-   not line by line, as
-   `.agents/skills/implement-story/references/delegation.md` (_Worker contract_)
-   sets. Read the root `AGENTS.md`, the `AGENTS.md` along each changed path's
+   and both catalogues included, a file or a directory at a time. An output
+   too long for one command is cut or saved to a file, and one record's diff
+   can be that long: read the saved file with the file-reading tool, or the
+   same diff a range of lines at a time, until every line has arrived whole. A
+   diff read through `head`, `cut` or a pattern filter still has lines unread.
+   A generated file whose generator check the brief reports passing is read
+   structurally, as `.agents/skills/implement-story/references/delegation.md` (_Generated files_)
+   sets.
+   Read the root `AGENTS.md`, the `AGENTS.md` along each changed path's
    directory ancestry and the shared conventions files those guides point to,
    the epic's `delivery-notes.md` when the change belongs to an epic, and the
    binding ADRs, plus `.agents/skills/writing-for-agents/SKILL.md` and
-   `docs/operations/authoring-agent-instructions.md` whenever the diff touches a
-   guide file (as the authoring guide defines it); cite the rule by file and
-   line, never from memory. A docs-only diff is reviewed against
-   `docs/AGENTS.md` (the records guide). Repo rules outrank generic advice.
+   `docs/operations/authoring-agent-instructions.md` whenever the diff touches
+   a guide file (as the authoring guide defines it); cite the rule by file and
+   line, never from memory. A docs-only diff is reviewed against `docs/AGENTS.md` (the
+   records guide).
+   Repo rules outrank generic advice.
 2. **Context.** Open the story, defect or chore (`docs/backlog/`) the change
    implements and each touched file beyond the hunk, and see how neighbours do
    the same thing before calling anything inconsistent.

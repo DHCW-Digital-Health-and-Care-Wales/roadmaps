@@ -32,9 +32,10 @@ once the preview accepts connections, then serves in the foreground until stoppe
   --keep        keep the scratch directory on exit (default: remove it)
   -h, --help    print this help
 
-Exits 2 on a bad argument or revision, otherwise with the install's, the build's
-or the preview's status (1 when the preview accepts no connection within 60 s; 130
-or 143 when stopped by a signal).
+Exits 2 on a bad argument or revision, or when the port already accepts
+connections once built, otherwise with the install's, the build's or the
+preview's status (1 when the preview accepts no connection within 60 s; 130 or
+143 when stopped by a signal).
 USAGE
 }
 
@@ -100,11 +101,13 @@ sha=$(git -C "$ROOT" rev-parse --verify --quiet --end-of-options "$rev^{commit}"
 }
 short=$(git -C "$ROOT" rev-parse --short "$sha")
 
-# The scratch directory is removed on exit only once this script has made it or begun
-# to fill it, so a directory refused below is never touched; one that already existed
+# The scratch directory is cleaned up on exit only once this script has made it or begun
+# to fill it, so a directory refused below is never touched. What the script made is
+# removed from the topmost directory it created ($made); a --dir that already existed
 # (empty) is emptied, not removed.
 populated=false
 dir_existed=false
+made=""
 child=""
 
 # Stops a process and its descendants, by PID, children first collected.
@@ -128,10 +131,10 @@ cleanup() {
   if [ "$populated" = true ]; then
     if [ "$keep" = true ]; then
       echo "==> Kept the scratch copy: $dir"
-    elif [ "$dir_existed" = true ]; then
-      find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+    elif [ -n "$made" ]; then
+      rm -rf -- "$made"
     else
-      rm -rf -- "$dir"
+      find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
     fi
   fi
   exit "$status"
@@ -164,13 +167,26 @@ outside_checkout() {
 if [ -n "$dir" ]; then
   if [ -e "$dir" ] || [ -L "$dir" ]; then
     [ -d "$dir" ] && [ ! -L "$dir" ] || die_usage "--dir is not a directory: $dir"
-    [ -z "$(ls -A "$dir")" ] || die_usage "--dir is not empty: $dir"
+    # Fails closed: a listing that errors (unreadable, or a name ls could misread) is
+    # never taken for an empty directory.
+    entries=$(ls -A -- "$dir" 2>/dev/null) || die_usage "--dir cannot be listed: $dir"
+    [ -z "$entries" ] || die_usage "--dir is not empty: $dir"
     dir_existed=true
   fi
   # Checked before anything is made, so a refused --dir leaves no directory behind.
   planned=$(planned_path "$dir") || die_usage "--dir has . or .. below a directory still to be made: $dir"
   outside_checkout "$planned" || die_usage "--dir must be outside the checkout: $planned"
-  [ "$dir_existed" = true ] || mkdir -p -- "$planned"
+  if [ "$dir_existed" = false ]; then
+    # The topmost missing directory, made with a plain mkdir, which fails on one that
+    # appeared meanwhile, so cleanup never removes a directory it did not make.
+    made=$planned
+    while [ ! -d "$(dirname "$made")" ]; do
+      made=$(dirname "$made")
+    done
+    mkdir -- "$made"
+    populated=true
+    mkdir -p -- "$planned"
+  fi
   dir=$planned
 else
   dir=$(mktemp -d "${TMPDIR:-/tmp}/baseline-$short-XXXXXX")
@@ -179,6 +195,7 @@ else
     rmdir -- "$dir"
     die_usage "TMPDIR must be outside the checkout, or pass --dir: $dir"
   }
+  made=$dir
 fi
 populated=true
 
@@ -200,9 +217,14 @@ port_open() {
 
 # Serves the preview, "$@", in the copy as a background child; prints "$url" once it
 # accepts connections on $port, within 60 s, then waits for it to exit. A preview that
-# exits first ends the script with its status.
+# exits first ends the script with its status. A port that already accepts connections
+# is refused first (exit 2): the URL would name another server.
 serve_in_copy() {
   local status=0 tries=0
+  if port_open "$port"; then
+    echo "screenshot-baseline: port $port already accepts connections; pass a free --port, or none" >&2
+    exit 2
+  fi
   (cd "$dir" && exec "$@") &
   child=$!
   until port_open "$port"; do
@@ -255,24 +277,29 @@ if [ "$app" = editor ]; then
   shopt -u nullglob
 fi
 
-if [ -z "$port" ]; then
+# Picks a free port, unless --port named one, just before serving, so the install and
+# build leave nothing time to take it.
+pick_port() {
+  [ -z "$port" ] || return 0
   port=$(node -e 'const s = require("node:net").createServer()
 s.listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close() })')
   [[ "$port" =~ ^[0-9]+$ ]] || {
     echo "screenshot-baseline: could not pick a free port" >&2
     exit 1
   }
-fi
+}
 
 install_dependencies
 
 if [ "$app" = editor ]; then
   run_in_copy pnpm editor:build
+  pick_port
   url="http://localhost:$port/"
   echo "==> Scratch copy: $dir"
   serve_in_copy pnpm editor:preview --port "$port" --strictPort
 else
   run_in_copy env ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:build
+  pick_port
   url="http://localhost:$port/product-roadmaps/"
   echo "==> Scratch copy: $dir"
   serve_in_copy env ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:preview --port "$port" --strictPort

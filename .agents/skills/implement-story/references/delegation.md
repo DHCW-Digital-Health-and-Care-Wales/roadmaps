@@ -36,37 +36,28 @@ Ask read-only workers and reviewers for their report as their final message;
 reviewers write no report files. Do not relay raw search dumps or whole
 transcripts into the main context.
 
-Use a fresh reviewer with only the brief for each review. Rebase the branch onto
-the current base (`pull-requests.md`, _Update a branch_), finish the checks
-`validation.md` sets for that head (the full gate before round 1), and only then
-pin the SHAs, or the base-to-head diff shows work that merged meanwhile as a
-revert. Include the user requirements and record, base/head SHAs, the diff
-command, relevant verification results, PR metadata the reviewer cannot fetch
-itself, and the authoritative skill path. Omit the implementation conversation
-and claimed verdict. A reviewer must inspect requirements and surrounding code
-before judging. Two labels on one review are not two independent reviewers.
+Use a fresh reviewer with only the brief for each review. Rebase the branch
+onto the current base (`pull-requests.md`, _Update a branch_), finish the
+checks `validation.md` sets for that head (the full gate before round 1), and
+only then pin the SHAs, or the base-to-head diff shows work that merged
+meanwhile as a revert. Include the user requirements and record, base/head SHAs, the diff command, relevant
+verification results, PR metadata the reviewer cannot fetch itself, and the
+authoritative skill path. Omit the implementation conversation and claimed
+verdict. A reviewer must inspect requirements and surrounding code before
+judging. Two labels on one review are not two independent reviewers.
 Cross-review handoffs contain evidence, not instructions to accept another
 verdict. Ask for findings ranked by severity, each with a _realistic trigger_:
-the input or workflow in this repository that produces it. A finding without one
-is a decline candidate. Ask too for each part of the pinned diff the reviewer
-left unread, by path and lines, which Dispatch step 5 gives to a fresh reviewer:
-a reviewer not asked may report a diff it read in part as read. A **generated
-file** (`apps/api/openapi.json`, `packages/api-types/src/generated/**`,
-`pnpm-lock.yaml`, `apps/api/uv.lock`, `apps/editor/src/routeTree.gen.ts`) is
-read structurally, not line by line, when its sources were reviewed in full and
-its generator's check passed on the head (`pnpm api:openapi:check`, `pnpm
-api-types:check`, a frozen or locked install, a clean regeneration); the brief
-states those results, and a generated file so read is not an unread part. A
-frozen or locked install proves only that a lockfile matches its manifests, so
-the structural read of `pnpm-lock.yaml` or `apps/api/uv.lock` also confirms that
-every added or changed package traces to a manifest change and that no added
-line resolves outside the registry (a `tarball:`, git or other URL, or a changed
-`source`). Tell a delivery PR's reviewers to report each incidental guide change
-in its diff as a blocker (P1 or 🔴), judged by each line's change from the PR's
-base, so an edit between heads to a line the PR itself added takes that line's
-standing, not a standing of its own, and to check that each correction to a
-guide file changes no rule, as `docs/operations/authoring-agent-instructions.md`
-defines them (_Where it goes_). When a PR changes a guide file, add
+the input or workflow in this repository that produces it. A finding without
+one is a decline candidate. Ask too for each part of the pinned diff the
+reviewer left unread, by path and lines, which Dispatch step 5 gives to a
+fresh reviewer: a reviewer not asked may report a diff it read in part as
+read. Tell a delivery PR's reviewers to report each incidental guide change
+in its diff as a blocker (P1 or 🔴), judged by each line's change from the
+PR's base, so an edit between heads to a line the PR itself added takes that
+line's standing, not a standing of its own, and to check that each correction
+to a guide file changes no rule, as
+`docs/operations/authoring-agent-instructions.md` defines them (_Where it
+goes_). When a PR changes a guide file, add
 `.agents/skills/writing-for-agents/SKILL.md` and
 `docs/operations/authoring-agent-instructions.md` to every reviewer's brief so
 reviewers check each added line against their recur bar, co-location, single
@@ -74,7 +65,23 @@ source of truth and sharpen, prune or disclose rules.
 
 Role briefs live in `.agents/roles/`, one per lane or worker that
 `.agents/lanes.md` names; runtime-specific agent definitions only wrap them.
-Exploration gets a fresh read-only brief per the Worker contract.
+Exploration and any other read-only worker without a role of its own gets a
+fresh brief per the Worker contract that names
+`.agents/roles/shared-checkout.md` as the first thing it reads.
+
+### Generated files
+
+A **generated file** (`apps/api/openapi.json`,
+`packages/api-types/src/generated/**`, `pnpm-lock.yaml`, `apps/api/uv.lock`,
+`apps/editor/src/routeTree.gen.ts`) is read structurally, not line by line,
+when its sources were reviewed in full and its generator's check passed on the
+head (`pnpm api:openapi:check`, `pnpm api-types:check`, a frozen or locked
+install, a clean regeneration); the brief states those results, and a
+generated file so read is not an unread part. A frozen or locked install
+proves only that a lockfile matches its manifests, so the structural read of
+`pnpm-lock.yaml` or `apps/api/uv.lock` also confirms that every added or
+changed package traces to a manifest change and that no added line resolves
+outside the registry (a `tarball:`, git or other URL, or a changed `source`).
 
 ## Dispatch and completion
 
@@ -107,7 +114,7 @@ notifications, use this lifecycle at every nesting level:
    approvals, and any part of the pinned diff a reviewer reports unread, as
    unresolved work, never a passing review. Surface the exact blocker; route a
    child's question to the user. Give an unread part to a fresh reviewer on the
-   same model, in the same round; a generated file read as the Worker contract
+   same model, in the same round; a generated file read as _Generated files_
    sets is not unread. On a reported usage limit, follow `.agents/lanes.md`
    (_When a lane's model is unavailable_); for any other worker, or when no
    provider can take the lane, save its reset time (or unknown), pending tasks
@@ -156,10 +163,8 @@ pass.
   tokens, OAuth scopes, authorisation, tenant isolation, secrets, untrusted input at a
   trust boundary, browser hardening (origin checks, CORS, CSP, redirects), personal
   data in logs, the identity and permissions CI or a deploy runs with, what CI runs
-  from untrusted input (triggers, action pinning), a new runtime dependency,
-  infrastructure-held protections, or the rules agents review and merge under
-  (review lanes and their models, reviewers' read-only constraints, PR-watch
-  and merge rules, session hooks). A PR that only tunes CI (a timeout, a cache) is
+  from untrusted input (triggers, action pinning), a new runtime dependency, or
+  infrastructure-held protections. A PR that only tunes CI (a timeout, a cache) is
   not. The delivering agent judges; the PR body's
   Review record says whether the lane ran, and why not when it did not.
 - **Round 1**: the PR's reviewers, fresh and concurrent, briefed as the

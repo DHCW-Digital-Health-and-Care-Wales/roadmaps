@@ -113,9 +113,7 @@ to hosted URLs, keeping alt text and placement; an unreferenced attachment is
 appended at the end, so reference every capture. Afterwards read back the PR
 body to confirm every local reference became a hosted URL, since an upload can
 skip one without an error; re-attach any left local with `gh pr edit --attach`
-of that file, and record the URLs in the manifest. This repository is public, so its
-hosted images are public too; confirm them from the body `gh` reads back
-rather than by fetching each image.
+of that file, and record the URLs in the manifest.
 
 Add captures from later fixes without replacing other PR sections: keep
 published URLs, upload only new captures, and update superseded captions. If

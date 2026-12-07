@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs"
 import { createServer } from "node:net"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
@@ -53,17 +53,20 @@ function write(path: string, text: string): void {
 
 function baseline(
   args: string[],
-  extraEnv: NodeJS.ProcessEnv = {},
-  onSpawn?: (pid: number) => void,
+  {
+    env = {},
+    cwd = repo,
+    onSpawn,
+  }: {
+    env?: NodeJS.ProcessEnv
+    cwd?: string
+    onSpawn?: (pid: number) => void
+  } = {},
 ): Promise<Result> {
   return runScript(
     join(repo, "scripts", "agent", "screenshot-baseline.sh"),
     args,
-    {
-      cwd: repo,
-      env: { ...s.env, ...extraEnv },
-      onSpawn,
-    },
+    { cwd, env: { ...s.env, ...env }, onSpawn },
   )
 }
 
@@ -212,7 +215,9 @@ describe("screenshot-baseline.sh", () => {
   })
 
   it("installs online what pnpm's store lacks", async () => {
-    const result = await baseline(["HEAD", "editor"], { OFFLINE_FAILS: "1" })
+    const result = await baseline(["HEAD", "editor"], {
+      env: { OFFLINE_FAILS: "1" },
+    })
 
     expect(result.code).toBe(0)
     const dir = scratchCopy(result.stdout)
@@ -223,7 +228,9 @@ describe("screenshot-baseline.sh", () => {
   })
 
   it("stops with the install's log, building nothing, when the install fails", async () => {
-    const result = await baseline(["HEAD", "editor"], { INSTALL_FAILS: "1" })
+    const result = await baseline(["HEAD", "editor"], {
+      env: { INSTALL_FAILS: "1" },
+    })
 
     expect(result.code).toBe(1)
     const log = /pnpm install failed in the scratch copy \(log: (.+)\)/.exec(
@@ -239,7 +246,9 @@ describe("screenshot-baseline.sh", () => {
   })
 
   it("prints no URL, exiting with the preview's status, when it ends before serving", async () => {
-    const result = await baseline(["HEAD", "editor"], { PREVIEW_FAILS: "3" })
+    const result = await baseline(["HEAD", "editor"], {
+      env: { PREVIEW_FAILS: "3" },
+    })
 
     expect(result.code).toBe(3)
     expect(result.stdout).toContain("==> Scratch copy: ")
@@ -250,11 +259,64 @@ describe("screenshot-baseline.sh", () => {
     expect(readdirSync(temp)).toEqual([])
   })
 
+  it.each([
+    {
+      name: "a nested --dir, removing every directory it made",
+      dir: () => join(s.dir, "outer", "a", "b", "c"),
+      gone: () => join(s.dir, "outer", "a"),
+      kept: () => join(s.dir, "outer"),
+    },
+    {
+      name: "an existing empty --dir, emptying it but keeping it",
+      arrange: () =>
+        mkdirSync(join(s.dir, "outer", "empty"), { recursive: true }),
+      dir: () => join(s.dir, "outer", "empty"),
+      kept: () => join(s.dir, "outer", "empty"),
+    },
+  ])("serves from $name on exit", async ({ arrange, dir, gone, kept }) => {
+    mkdirSync(join(s.dir, "outer"))
+    arrange?.()
+
+    const result = await baseline(["HEAD", "editor", "--dir", dir()])
+
+    expect(result.code).toBe(0)
+    expect(scratchCopy(result.stdout)).toBe(dir())
+    if (gone) expect(existsSync(gone())).toBe(false)
+    expect(readdirSync(kept())).toEqual([])
+  })
+
+  it("refuses a port that already accepts connections, announcing no baseline", async () => {
+    const held = createServer()
+    const port = await new Promise<number>((resolve) => {
+      held.listen(0, "127.0.0.1", () => {
+        const address = held.address()
+        resolve(typeof address === "object" && address ? address.port : 0)
+      })
+    })
+
+    try {
+      const result = await baseline(["HEAD", "editor", "--port", String(port)])
+
+      expect(result.code).toBe(2)
+      expect(result.stderr).toMatch(
+        new RegExp(`port ${String(port)} already accepts connections`),
+      )
+      expect(result.stdout).not.toContain("==> Baseline")
+      expect(pnpmCalls().some((call) => call.includes("preview"))).toBe(false)
+      expect(readdirSync(temp)).toEqual([])
+    } finally {
+      held.close()
+    }
+  })
+
   it("stops the preview and removes the copy when stopped", async () => {
     const hold = join(s.dir, "preview.pid")
     let scriptPid = 0
-    const running = baseline(["HEAD", "editor"], { HOLD: hold }, (pid) => {
-      scriptPid = pid
+    const running = baseline(["HEAD", "editor"], {
+      env: { HOLD: hold },
+      onSpawn: (pid) => {
+        scriptPid = pid
+      },
     })
     await expect
       .poll(() => existsSync(hold) && readFileSync(hold, "utf8").trim())
@@ -327,15 +389,20 @@ describe("screenshot-baseline.sh", () => {
     },
   )
 
-  it("refuses a non-empty --dir, leaving it as it was", async () => {
-    const dir = join(s.dir, "occupied")
-    write(join(dir, "keep.txt"), "mine\n")
+  it.each([
+    { name: "a non-empty --dir", dir: () => join(s.dir, "occupied") },
+    // Relative, from outside the checkout: a name ls could read as an option.
+    { name: "a non-empty --dir named like an option", dir: () => "--occupied" },
+  ])("refuses $name, leaving it as it was", async ({ dir }) => {
+    write(resolve(s.dir, dir(), "keep.txt"), "mine\n")
 
-    const result = await baseline(["HEAD", "editor", "--dir", dir])
+    const result = await baseline(["HEAD", "editor", "--dir", dir()], {
+      cwd: s.dir,
+    })
 
     expect(result.code).toBe(2)
     expect(result.stderr).toMatch(/--dir is not empty/)
-    expect(readdirSync(dir)).toEqual(["keep.txt"])
+    expect(readdirSync(resolve(s.dir, dir()))).toEqual(["keep.txt"])
     expect(pnpmCalls()).toEqual([])
   })
 })

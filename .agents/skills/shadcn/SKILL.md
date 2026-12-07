@@ -9,9 +9,7 @@ The generated components in `apps/editor/src/components/ui/` define the contract
 
 - Keep a generated component close to upstream: edit it only for a reason the diff makes obvious, and say why in its header comment (ADR-010).
 - List `apps/editor/src/components/ui/` before reaching for a component. A component not there is one `add` away and arrives with its own files; import only what is installed.
-- Route every user-facing string, `aria-label` and title through `t()` in English and Welsh (ADR-008); `components/ui` carries no copy.
-- Show an outcome as an `Alert` at the top of the page in view, as `apps/editor/src/features/auth/components/auth-notice.tsx` does; the editor has no toasts (ADR-005).
-- Style with the semantic tokens of `apps/editor/src/styles/globals.css` (ADR-010); read `apps/editor/src/styles/AGENTS.md` before adding a token.
+- Follow `apps/editor/AGENTS.md` (_Conventions_) for copy through `t()` and for semantic tokens; `components/ui` carries no copy.
 
 ## Commands
 
@@ -33,6 +31,6 @@ Run the local binary from the repository root, never `npx`, `dlx` or a `@latest`
 
 - Colours, spacing, `cn()`, stacking: `rules/styling.md`.
 - Triggers and `render`, `nativeButton`, and the parts whose API differs from Radix (Select, ToggleGroup, Slider, Accordion): `rules/base-ui.md`.
-- Dialogs, menus and other overlays, groups, callouts, empty states, loading, Card, Tabs, Avatar: `rules/composition.md`.
+- Dialogs, menus and other overlays, groups, callouts and outcomes, empty states, loading: `rules/composition.md`.
 - Form fields (`FormField`), the choice of control and input groups: `rules/forms.md`.
 - Icons in buttons and menus: `rules/icons.md`.

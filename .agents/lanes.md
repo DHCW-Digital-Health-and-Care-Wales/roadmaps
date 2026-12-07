@@ -17,7 +17,7 @@ skill) name the lane, never its model.
 
 Tiers: economy (Haiku), standard (Sonnet), stronger (Opus). A runtime without
 a tier's Claude model picks its nearest model for that tier; the four review
-lanes take no substitute.
+lanes take no substitute without the owner's acceptance (below).
 
 ## Starting a lane from any runtime
 

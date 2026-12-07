@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import {
+  changedFamilyFields,
   familyMembers,
   type FamilyConflict,
   type FamilyInput,
@@ -83,11 +84,7 @@ export function ChangeFamilyForm({
   /** The checked input's fields that differ from the base, or `null` when it has a problem. */
   const checkedChanges = (): Partial<FamilyInput> | null => {
     const input = check(values)
-    if (input === null) return null
-    return {
-      ...(input.name === base.name.en ? {} : { name: input.name }),
-      ...(input.colour === base.colour ? {} : { colour: input.colour }),
-    }
+    return input === null ? null : changedFamilyFields(base, values, input)
   }
 
   const write = (members: readonly Roadmap[]) => {

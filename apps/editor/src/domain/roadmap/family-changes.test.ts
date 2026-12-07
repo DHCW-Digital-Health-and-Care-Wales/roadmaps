@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  changedFamilyFields,
   checkFamilyInput,
   familyHeld,
   planFamilyChange,
@@ -8,7 +9,9 @@ import {
   settleLostFamilyChange,
   settleLostNewFamily,
   type FamilyEdit,
+  type FamilyInput,
 } from "./family-changes"
+import type { Family } from "./family"
 import {
   MEDICINES_AND_DIAGNOSTICS,
   SINGLE_RECORD,
@@ -103,6 +106,56 @@ describe("checkFamilyInput", () => {
   })
 })
 
+describe("changedFamilyFields", () => {
+  /** A family stored before names were collapsed (CHO-077). */
+  const spaced: Family = {
+    ...SINGLE_RECORD,
+    name: { en: "Single  Record", cy: "Cofnod Sengl" },
+  }
+
+  it.each<[string, Family, FamilyInput, Partial<FamilyInput>]>([
+    [
+      "an untouched name stored with inner spaces",
+      spaced,
+      { name: "Single  Record", colour: spaced.colour },
+      {},
+    ],
+    [
+      "only the colour, beside such a name",
+      spaced,
+      { name: "Single  Record", colour: "#00796B" },
+      { colour: "#00796b" },
+    ],
+    [
+      "such a name typed with its outer spaces only",
+      spaced,
+      { name: " Single  Record\t", colour: spaced.colour },
+      {},
+    ],
+    [
+      "such a name retyped with one space",
+      spaced,
+      { name: "Single Record", colour: spaced.colour },
+      { name: "Single Record" },
+    ],
+    [
+      "a name typed with inner spaces that collapses to its own",
+      SINGLE_RECORD,
+      { name: "Single   Record", colour: SINGLE_RECORD.colour },
+      {},
+    ],
+    [
+      "a new name, collapsed",
+      SINGLE_RECORD,
+      { name: "Shared  Care Record", colour: SINGLE_RECORD.colour },
+      { name: "Shared Care Record" },
+    ],
+  ])("changes %s as checked", (_case, base, typed, changed) => {
+    const { input } = checkFamilyInput(typed, TEST_FAMILIES, base.id)
+
+    expect(changedFamilyFields(base, typed, input)).toEqual(changed)
+  })
+})
 describe("planNewFamily", () => {
   it("gives a new family an ID no row holds, and a blank Welsh name", () => {
     expect(

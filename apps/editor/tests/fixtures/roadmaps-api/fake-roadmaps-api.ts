@@ -1129,9 +1129,8 @@ export class FakeRoadmapsApi {
   /**
    * A new family (STY-132), to a member whose role holds `lists:edit`, under a new UUIDv7
    * id, its names collapsed (CHO-077). Its name in use, as the API folds names (trimmed,
-   * in any case), is
-   * `family.name_taken`; otherwise it joins the tenant's families. A key sent again with
-   * the same request answers the family as it is now.
+   * in any case), is `family.name_taken`; otherwise it joins the tenant's families. A
+   * key sent again with the same request answers the family as it is now.
    */
   private addFamily(
     request: FakeRequest,

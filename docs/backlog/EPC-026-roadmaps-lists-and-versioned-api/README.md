@@ -150,6 +150,8 @@ Follow-up chores:
 - [CHO-077](../_archive/chores/CHO-077-collapse-internal-whitespace-on-family-and-list-names.md)
   (collapse runs of internal whitespace on `families` and list names to align with
   `STY-144` tags; ✅ Done).
+- [CHO-080](../chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)
+  (whether a tenant list's name refuses control and format characters; `Needs grilling`).
 
 ## Sequencing
 

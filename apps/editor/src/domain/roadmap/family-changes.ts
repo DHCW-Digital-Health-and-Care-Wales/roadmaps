@@ -89,6 +89,25 @@ export function checkFamilyInput(
   return { input, problems }
 }
 
+/**
+ * The fields of `typed`, as `checkFamilyInput` gave them (`checked`), that change `base`.
+ * A name typed as `base` holds it, outer spaces aside, is not renamed, though checking
+ * collapses its inner white space: a name stored before names were collapsed stays as it
+ * is until it is renamed (CHO-077).
+ */
+export function changedFamilyFields(
+  base: Family,
+  typed: FamilyInput,
+  checked: FamilyInput,
+): Partial<FamilyInput> {
+  const renamed =
+    typed.name.trim() !== base.name.en.trim() && checked.name !== base.name.en
+  return {
+    ...(renamed ? { name: checked.name } : {}),
+    ...(checked.colour === base.colour ? {} : { colour: checked.colour }),
+  }
+}
+
 /** The roadmaps in the family, in the order given. */
 export function familyMembers(
   roadmaps: readonly Roadmap[],

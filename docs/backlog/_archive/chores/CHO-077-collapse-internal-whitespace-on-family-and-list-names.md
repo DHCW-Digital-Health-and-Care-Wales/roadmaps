@@ -81,6 +81,11 @@ At commit `1af5178b`:
   compared names by `nameKey`, which ignores every space and punctuation mark, so
   `"Single  Record"` was already flagged against `"Single Record"`; the chore adds tests
   that hold it, and changes only the name `checkFamilyInput` returns, now collapsed.
+- **S2, a name left as read** (agent, review round 1): collapsing in `checkFamilyInput`
+  made an untouched name stored with inner spaces read as a rename when only the colour
+  changed, or nothing did. `changedFamilyFields` (`family-changes.ts`) now decides a
+  change form's fields: a name typed as its base holds it, outer spaces aside, is not
+  renamed, so a stored name stays as it is until it is renamed.
 - **S2, length** (agent): `checkFamilyInput` holds no length bound (the family form's
   input caps a name at 300 characters), so the bound counted once collapsed is the API's
   alone, held by its wire-model tests.
@@ -89,13 +94,18 @@ At commit `1af5178b`:
 
 - **What is written changes** (both modes): a family's name, added or renamed, is now
   written with each inner run of white space one space, in the database (API mode) and in
-  the spreadsheet's family list (Sheets mode, through `checkFamilyInput`). Names stored
-  before stay as they are until renamed.
+  the spreadsheet's family list (Sheets mode, through `checkFamilyInput`), as the root
+  `README.md`'s _What the editor writes_ states. Names stored before stay as they are
+  until renamed: a change form sends a name only when `changedFamilyFields` finds it
+  renamed.
 - A category or organisation write route takes `wire.ListNameRequest` for a new name and
   `wire.ListNameValue` for a rename's value, with its `base` as `LocalisedTextValue` (D2).
 - The API's `family.name_taken` still compares `lower(btrim(name_en))`, so a new
   `"Single Record"` beside a stored `"Single  Record"` is not refused by the API (no
   backfill, out of scope); the editor's `nameKey` refuses it before sending.
+- Whether a list's name refuses control and format characters is
+  [CHO-080](../../chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)'s
+  question.
 - `FakeRoadmapsApi` reads a family body as the API does (`readNewFamily`,
   `readFamilyChange` in `tests/fixtures/roadmaps-api/scratch-request.ts`): storable, then
   collapsed before the schema bounds it, a rename's base only trimmed; its idempotency
@@ -103,8 +113,8 @@ At commit `1af5178b`:
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `apps/api/tests/test_family_request.py` (every case of collapse, bound once collapsed, a NUL among white space, a base kept uncollapsed and bounded as sent); `apps/api/tests/integration/test_family_writes.py` (`test_a_new_family_s_names_are_kept_and_hashed_collapsed`, `test_a_family_stored_with_inner_spaces_is_renamed_from_its_name_as_read`, `test_a_name_in_use_by_any_family_is_refused_and_nothing_is_kept[with inner white space]` and `[folded with a no-break space]`, `test_a_rename_to_a_name_in_use_is_refused_and_nothing_is_kept[with inner white space]`). Written first: 16 failed against the trim-only models. |
-| S2       | `apps/editor/src/domain/roadmap/family-changes.test.ts` (`collapses each run of white space in the name …`, `finds the name "Single  Record" taken`); `apps/editor/tests/fixtures/roadmaps-api/fake-roadmaps-api.test.ts` (`a family's name (routes/families.py)`). Written first: the three collapse cases and the three fake cases failed; the duplicate cases passed already (`nameKey`).                                                                                                                                                                                                                                             |
-| S3       | `docs/backlog/EPC-026-roadmaps-lists-and-versioned-api/delivery-notes.md` (_A tenant list's name is collapsed at its wire model_)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/test_family_request.py` (every case of collapse, bound once collapsed, a NUL among white space, a base kept uncollapsed and bounded as sent); `apps/api/tests/integration/test_family_writes.py` (`test_a_new_family_s_names_are_kept_and_hashed_collapsed`, `test_a_family_stored_with_inner_spaces_is_renamed_from_its_name_as_read`, `test_a_name_in_use_by_any_family_is_refused_and_nothing_is_kept[with inner white space]` and `[folded with a no-break space]`, `test_a_rename_to_a_name_in_use_is_refused_and_nothing_is_kept[with inner white space]`). Written first: 16 failed against the trim-only models.             |
+| S2       | `apps/editor/src/domain/roadmap/family-changes.test.ts` (`collapses each run of white space in the name …`, `finds the name "Single  Record" taken`); `apps/editor/tests/fixtures/roadmaps-api/fake-roadmaps-api.test.ts` (`a family's name (routes/families.py)`). Written first: the three collapse cases and the three fake cases failed; the duplicate cases passed already (`nameKey`). A name left as read: `family-changes.test.ts` (`changedFamilyFields`) and `families-page.test.tsx` (`recolours a family stored with inner spaces without renaming it`), written first, both failing (the page test on a `name` sent beside the colour). |
+| S3       | `docs/backlog/EPC-026-roadmaps-lists-and-versioned-api/delivery-notes.md` (_A tenant list's name is collapsed at its wire model_)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |

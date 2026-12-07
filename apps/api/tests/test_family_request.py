@@ -7,6 +7,7 @@ the models keep, and a refusal as a `422` that echoes nothing, is
 `tests/integration/test_family_writes.py`'s.
 """
 
+from collections.abc import Callable
 from typing import Any, Final
 
 import pytest
@@ -26,7 +27,7 @@ def _rename(base: str, value: str) -> ChangeFamilyRequest:
     return ChangeFamilyRequest.model_validate({"nameEn": {"base": base, "value": value}})
 
 
-def _refusals(validate: Any) -> list[tuple[tuple[str | int, ...], str]]:  # noqa: ANN401
+def _refusals(validate: Callable[[], object]) -> list[tuple[tuple[str | int, ...], str]]:
     with pytest.raises(ValidationError) as refused:
         validate()
     return [(tuple(error["loc"]), error["type"]) for error in refused.value.errors()]

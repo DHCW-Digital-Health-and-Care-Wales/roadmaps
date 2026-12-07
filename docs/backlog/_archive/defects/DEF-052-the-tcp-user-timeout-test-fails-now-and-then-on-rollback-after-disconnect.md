@@ -1,16 +1,15 @@
 # DEF-052: The `tcp_user_timeout` test fails now and then on rollback during cleanup
 
-- **Status**: Needs triage — found during Dependabot PR #411 CI run; kept open to gather
-  evidence from future runs
-- **Severity**: Low — CI's `API: verify` job failed once on an unrelated change and passed
-  on rerun; whether production connection cleanup is affected is unverified
+- **Status**: Done
+- **Severity**: Low — CI's `API: verify` job failed now and then on unrelated changes; a
+  route whose connection met `tcp_user_timeout` the same way failed its cleanup too
 - **Area**: Infrastructure + CI/CD
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: ADR-017 (_CHO-049 amendments_)
 - **Suggested model**: Sonnet — one teardown / SQLAlchemy disconnect-classification
   investigation once reproducibility is confirmed
-- **Delivered**: _(add on delivery)_
+- **Delivered**: [PR #483](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/483)
 
 ## Summary
 
@@ -76,7 +75,22 @@ Traceback excerpt (worker `[gw0]`, `1 failed, 1179 passed in 37.32s`):
 
 ## Cause
 
-_Suspected._ In `apps/api/tests/test_database_waits.py:120-129`,
+_Verified_ (see Delivery). psycopg's own wait on the socket
+(`psycopg/waiting.py`, `wait_poll` and the C `wait_c`) raises
+`OperationalError("connection socket closed")` when the kernel's first report on the
+socket is an error alone (`POLLERR`, without `POLLIN` or `POLLOUT`), as it can be while
+`tcp_user_timeout` ends a connection: the kernel raises the error before it marks the
+socket shut. libpq never reads that error, so it still reports the connection open
+(`CONNECTION_OK`) with the sent command in progress (`PQTRANS_ACTIVE`).
+SQLAlchemy's psycopg dialect deems a connection lost only when psycopg reports it
+`closed` or `broken`, so it kept this one and sent `ROLLBACK` on it, which libpq refused.
+In 100 runs of the case's sequence, 5 took this path and 95 the one libpq reads
+(`consuming input failed: server closed the connection unexpectedly`, `CONNECTION_BAD`).
+The cause was not the test's: a route's connection meeting `tcp_user_timeout` the same way
+failed its `ROLLBACK` too, and the pool then logged `Exception during reset or similar` at
+`ERROR` with a traceback before it discarded the connection.
+
+The original suspicion, kept as written: In `apps/api/tests/test_database_waits.py:120-129`,
 `test_a_wait_past_its_deadline_fails_within_it` runs `SELECT 1` (opening a transaction),
 freezes `FreezingProxy` (`apps/api/tests/support.py:269`), and catches the expected
 `OperationalError` from `payload_beyond_any_window`. On leaving `with engine.connect()`,
@@ -104,8 +118,40 @@ uninvalidated on a live route after `tcp_user_timeout` is unverified.
 **Then** the in-flight query fails within the deadline and closing the connection does
 not fail with `another command is already in progress`
 
+- [x] S1
+
 ## Decisions
 
 - **D1** (owner, 2026-12-05, Dependabot PR #411 follow-up): Keep open in `Needs triage`
   to gather evidence from future CI runs and check whether the flake is reproducible
   before investing in a fix.
+- **D2** (owner, 2026-12-07, agent-readiness delivery brief): deliver it now, fixing
+  production's disconnect handling at its seam if it is affected, with a deterministic
+  regression test.
+
+## Delivery
+
+### Departures
+
+- S1 is held by a deterministic regression at the engine's seam as well as by the
+  original case: the original case reaches the racy path in about 5 runs in 100, so it
+  cannot show red on demand. The regression replaces psycopg's wait with one that sends
+  the command and then raises as psycopg's does (agent, 2026-12-07).
+- Review added a guard: the listener leaves a connection already invalidated alone, since
+  reading its DBAPI connection would reconnect it, a second connect attempt when the first
+  reconnect failed. Its regression came after the code, shown red by removing the guard,
+  not test-first (agent, 2026-12-07).
+
+### Contract for dependents
+
+- Every engine `create_database_engine` makes treats an error that leaves its psycopg
+  connection with a command in progress (`TransactionStatus.ACTIVE`) as a disconnect:
+  SQLAlchemy invalidates that connection, and the pool's others, rather than rolling it
+  back (`_end_a_connection_left_mid_command` in `apps/api/src/roadmaps_api/database.py`).
+  It reads nothing from a connection already invalidated.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/test_database_waits.py` (`test_an_error_that_leaves_a_command_in_progress_ends_the_connection`, red before the fix with the reported traceback; `test_a_wait_past_its_deadline_fails_within_it`, and `test_an_error_on_reconnecting_an_invalidated_connection_tries_once` for the review's guard); observed run: 100 runs of the case's sequence after the fix, all 5 on the racy path invalidated, and the file passing 12 runs in a row |

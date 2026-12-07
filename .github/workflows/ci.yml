@@ -92,12 +92,12 @@ jobs:
       - run: pnpm repo:typecheck
       - run: pnpm repo:lint
       - run: pnpm repo:test
-      # The node --test suites of the skills' scripts: every *.test.mjs directly in a
-      # skill's scripts/, so a new one there runs unlisted; node expands the quoted
-      # pattern. The UX prototype suites launch Chromium: the runner's Chrome, as the
-      # Lighthouse job uses, so no browser is installed.
+      # The node --test suites of the skills' scripts: skills:test (package.json) runs
+      # every *.test.mjs directly in a skill's scripts/, so a new one there runs unlisted.
+      # The UX prototype suites launch Chromium: the runner's Chrome, as the Lighthouse
+      # job uses, so no browser is installed.
       - name: Test the skills' scripts
-        run: node --test '.agents/skills/*/scripts/*.test.mjs'
+        run: pnpm skills:test
         env:
           PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: /usr/bin/google-chrome
       # Unused files, exports and dependencies across the pnpm workspace (knip.jsonc).
@@ -109,17 +109,10 @@ jobs:
       - run: pnpm api-types:lint
       - run: pnpm api-types:test
       - run: pnpm api-types:check
-      # Pinned by version and checksum; actionlint runs shellcheck on each run: block.
+      # Pinned by version and checksum (scripts/ci/pinned-tools.sh); actionlint runs
+      # shellcheck on each run: block.
       - name: Lint the workflows with actionlint
-        env:
-          ACTIONLINT_VERSION: 1.7.12
-          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
-        run: |
-          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          curl -sSfLO "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
-          echo "${ACTIONLINT_SHA256}  ${archive}" | sha256sum --check --strict
-          tar -xzf "${archive}" actionlint
-          ./actionlint -color
+        run: scripts/ci/actionlint.sh -color
       # Every audit, pedantic ones included; a finding is fixed or justified inline with
       # a `zizmor: ignore[<audit>]` comment where it is raised.
       - name: Audit the workflows and Dependabot with zizmor

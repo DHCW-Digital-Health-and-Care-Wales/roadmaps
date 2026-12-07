@@ -10,7 +10,10 @@ from typing import Annotated, Final
 from uuid import UUID
 
 from fastapi import Depends, Request
+from psycopg import Connection as DbapiConnection
+from psycopg.pq import TransactionStatus
 from sqlalchemy import Connection, Engine, create_engine, event, text
+from sqlalchemy.engine import ExceptionContext
 from sqlalchemy.orm import (
     ORMExecuteState,
     Session,
@@ -92,7 +95,7 @@ JOB_DEADLINES: Final = replace(ROUTE_DEADLINES, statement_timeout_ms=None, lock_
 
 
 def create_database_engine(url: str, deadlines: Deadlines = ROUTE_DEADLINES) -> Engine:
-    return create_engine(
+    engine = create_engine(
         url,
         # SQL parameters never reach an exception's text, and so never a log line.
         hide_parameters=True,
@@ -102,6 +105,30 @@ def create_database_engine(url: str, deadlines: Deadlines = ROUTE_DEADLINES) -> 
         pool_timeout=TIMEOUT_SECONDS,
         connect_args=deadlines.connect_args(),
     )
+    event.listen(engine, "handle_error", _end_a_connection_left_mid_command)
+    return engine
+
+
+def _end_a_connection_left_mid_command(context: ExceptionContext) -> None:
+    """Treats an error that leaves a command in progress as a lost connection (DEF-052).
+
+    psycopg can fail its own wait on the socket before libpq reads that the peer is lost,
+    as when `tcp_user_timeout` ends a connection and the kernel first reports only an
+    error: libpq then holds the connection open with the command still in progress, so
+    SQLAlchemy's psycopg dialect takes it for a live one and its `ROLLBACK` fails with
+    "another command is already in progress". No further command can run on such a
+    connection, so it is invalidated, as a disconnect's is, rather than rolled back. A
+    connection already invalidated is left alone: reading its DBAPI connection would
+    reconnect it.
+    """
+    if context.connection is None or context.connection.invalidated:
+        return
+    dbapi_connection = context.connection.connection.dbapi_connection
+    if (
+        isinstance(dbapi_connection, DbapiConnection)
+        and dbapi_connection.info.transaction_status == TransactionStatus.ACTIVE
+    ):
+        context.is_disconnect = True
 
 
 def create_sessions(engine: Engine) -> sessionmaker[Session]:

@@ -64,7 +64,6 @@ story detail.
 | [CHO-052](chores/CHO-052-upgrade-typescript-to-7-and-remove-dependabot-ignore.md)     | Upgrade TypeScript to 7 and remove the Dependabot major-version ignore                                                           | Proposed       |
 | [CHO-069](chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md)               | Enforce Trusted Types on the editor document once signed-in `dev` and `pre-prod` trials run clean (`STY-118` D9 exit condition)  | Proposed       |
 | [CHO-071](chores/CHO-071-move-api-script-polling-and-probing-to-python.md)            | Move `api.sh` readiness polling and host-network probing into Python once the next change adds polling or probing logic          | Proposed       |
-| [CHO-072](chores/CHO-072-run-no-app-jobs-for-root-package-tests.md)                   | A pull request that changes only the root package's tests runs no app's jobs                                                     | Proposed       |
 | [CHO-073](chores/CHO-073-guard-cloud-build-configs-against-substitutions-in-shell.md) | No Cloud Build config puts a substitution into shell text                                                                        | Needs grilling |
 | [CHO-074](chores/CHO-074-drop-interim-roadmaps-published-column.md)                   | Drop the interim `roadmaps.published` column in a release after `STY-140` (`publications`) ships (EPC-026)                       | Placeholder    |
 | [CHO-077](chores/CHO-077-collapse-internal-whitespace-on-family-and-list-names.md)    | Collapse runs of internal whitespace on `families` and tenant list names to align with `STY-144` tags (EPC-026)                  | Proposed       |
@@ -82,7 +81,6 @@ Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status toke
 | [DEF-044](defects/DEF-044-the-api-mode-editor-describes-itself-as-a-google-account-tool.md)                | The API-mode editor describes itself as a tool for a connected Google account          | Proposed     |
 | [DEF-045](defects/DEF-045-most-check-constraints-carry-their-prefix-twice.md)                              | Most CHECK constraints carry their prefix twice (EPC-026)                              | Needs triage |
 | [DEF-046](defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md) | The API-mode editor names Google and the spreadsheet in its roadmap messages (EPC-027) | Proposed     |
-| [DEF-052](defects/DEF-052-the-tcp-user-timeout-test-fails-now-and-then-on-rollback-after-disconnect.md)    | The `tcp_user_timeout` test fails now and then on rollback during cleanup              | Needs triage |
 | [DEF-053](defects/DEF-053-a-publication-can-start-before-the-one-it-supersedes.md)                         | A publication can start before the one it supersedes (EPC-026)                         | Needs triage |
 
 A defect found during delivery is recorded in `defects/` with

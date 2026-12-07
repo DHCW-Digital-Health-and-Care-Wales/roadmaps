@@ -16,12 +16,13 @@ import time
 from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, ExitStack, contextmanager
 from dataclasses import dataclass, replace
-from typing import cast
+from typing import NoReturn, cast
 
 import psycopg
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import Connection, Engine, text
+from psycopg import waiting
+from sqlalchemy import Connection, Engine, event, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError
 
@@ -135,6 +136,64 @@ def test_a_wait_past_its_deadline_fails_within_it(
     # The database's own deadline ends a wait only once it has run its course.
     if not wait.drops_peer:
         assert elapsed >= SHORT_MS / 1000
+
+
+# What psycopg's own wait raises when the socket reports only an error.
+SOCKET_CLOSED = "connection socket closed"
+
+
+def abandon_once_sent(
+    gen: Generator[object, object, object], *_args: object, **_kwargs: object
+) -> NoReturn:
+    """The wait psycopg makes, meeting a lost peer before libpq reads that it is lost.
+
+    As `waiting.wait_poll` does when the kernel's first report on the socket is an error
+    alone, as it can be once `tcp_user_timeout` ends a connection: the command is sent,
+    then psycopg raises, and libpq still holds the connection open with that command in
+    progress (DEF-052).
+    """
+    next(gen)
+    raise psycopg.OperationalError(SOCKET_CLOSED)
+
+
+def test_an_error_that_leaves_a_command_in_progress_ends_the_connection(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine = create_database_engine(database_url)
+    try:
+        # Closing it sends no ROLLBACK, which libpq would refuse while the command runs.
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+            with monkeypatch.context() as patch:
+                patch.setattr(waiting, "wait", abandon_once_sent)
+                with pytest.raises(OperationalError) as raised:
+                    connection.execute(text("SELECT 1"))
+        with engine.connect() as connection:
+            assert connection.execute(text("SELECT 1")).scalar_one() == 1
+    finally:
+        engine.dispose()
+
+    assert raised.value.connection_invalidated
+
+
+def test_an_error_on_reconnecting_an_invalidated_connection_tries_once(database_url: str) -> None:
+    with freezing_proxy(database_url) as (target, proxy):
+        engine = create_database_engine(target)
+        attempts: list[object] = []
+        event.listen(engine, "do_connect", lambda *_args: attempts.append(None))
+        try:
+            with engine.connect() as connection:
+                connection.invalidate()
+                connection.rollback()
+                # Each new connection is now refused.
+                proxy.close()
+                attempts.clear()
+                with pytest.raises(OperationalError):
+                    connection.execute(text("SELECT 1"))
+        finally:
+            engine.dispose()
+
+    assert len(attempts) == 1
 
 
 def purge_engine(url: str, monkeypatch: pytest.MonkeyPatch) -> Engine:

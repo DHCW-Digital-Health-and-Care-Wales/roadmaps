@@ -7,7 +7,9 @@
   place of the Docs job; STY-088: the public site's jobs, and its publishing from
   `product-roadmaps`; STY-097: `engines` accepts Node 26 and later only; CHO-062: the
   skills and the Claude configuration skip the apps' jobs; CHO-070: the images' Trivy
-  scan leaves the deploy's gate on `main`)
+  scan leaves the deploy's gate on `main`; CHO-072: the root package's tests and the
+  audit's accepted findings skip the apps' jobs, a shared fixture runs its readers' and
+  a directory under `apps/` that is no app fails closed)
 
 ## Decision
 
@@ -96,7 +98,8 @@
   place of the Docs job. The editor's jobs, `editor-verify` and `editor-e2e`, run the
   editor's own scripts, and skip on a pull request only when every changed file is
   Markdown, under `docs/` or in another app's directory (`.agents/` and `.claude/` too,
-  since the CHO-062 amendment; `scripts/ci/classify-changes.sh`, which fails closed). A gate job, _CI result_, needs
+  since the CHO-062 amendment, and `build/` and `osv-scanner.toml` since CHO-072's;
+  `scripts/ci/classify-changes.sh`, which fails closed). A gate job, _CI result_, needs
   every other job but deploy, always runs and fails when any of them failed or was
   cancelled; it is the one check `main`'s ruleset requires, and `deploy` needs it
   (with `editor-verify`, for the artifact's name), so a deploy waits on every check.
@@ -139,6 +142,19 @@
   reads them and the Repository job, which runs on every run, holds what checks them
   (Prettier, the root's lint and tests, the skills' script tests, knip). Any other path
   still fails closed.
+
+### CHO-072 amendment
+
+- **The root package's tests and the audit's accepted findings skip the apps' jobs**: a
+  pull request's file under `build/` runs no app's jobs, on the CHO-062 amendment's
+  grounds: no app reads it and the Repository job runs it. Nor does `osv-scanner.toml`,
+  which only `dependency-audit.yml` reads.
+- **A shared fixture runs its readers' jobs**: `fixtures/roadmap-merge/` and
+  `fixtures/short-names/` run the editor's and the API's, and `fixtures/sheets/` the
+  editor's and the public site's, as each app's own directory does.
+- **Still fail closed**: a directory under `apps/` that is no app, a fixture whose
+  readers the classifier does not name, and a path that only starts as one above (such as
+  `build-tools/`).
 
 ### CHO-070 amendment
 

@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs"
 
-/** The ports an app's dev server and `vite preview` (and so its E2E suite) listen on. */
+/**
+ * The ports an app's dev server and `vite preview` (and so its E2E suite) listen on.
+ * `scripts/ci/verify-gate.sh` frees each port a suite previews on, by its variable and
+ * default, so a new one is added there too.
+ */
 export interface DevPorts {
   readonly dev: number
   readonly preview: number

@@ -33,18 +33,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Pinned by version and checksum, like actionlint in ci.yml. --recursive finds
+      # Pinned by version and checksum (scripts/ci/pinned-tools.sh). --recursive finds
       # each lockfile, pnpm-lock.yaml and any an app adds; --config applies the root's
       # osv-scanner.toml to each, which OSV-Scanner otherwise reads only beside the
       # lockfile.
       - name: Audit every lockfile with OSV-Scanner
-        env:
-          OSV_SCANNER_VERSION: 2.7.1
-          OSV_SCANNER_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
         run: |
-          curl -sSfL -o "${RUNNER_TEMP}/osv-scanner" "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
-          echo "${OSV_SCANNER_SHA256}  ${RUNNER_TEMP}/osv-scanner" | sha256sum --check --strict
-          chmod +x "${RUNNER_TEMP}/osv-scanner"
+          source scripts/ci/pinned-tools.sh
+          install_osv_scanner "${RUNNER_TEMP}"
           "${RUNNER_TEMP}/osv-scanner" scan source --recursive --config osv-scanner.toml .
 
   # The images ci.yml's container-verify job builds, scanned by the same script, whatever

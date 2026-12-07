@@ -15,6 +15,7 @@ import {
   words,
 } from "./fixtures/long-fields"
 import { type Language, useTheme } from "./fixtures/look"
+import { openMenu } from "./fixtures/menus"
 import { jumpTo, shownInStuckRow } from "./fixtures/roadmap-page"
 import { expect, test } from "./fixtures/test"
 
@@ -391,8 +392,7 @@ async function chooseFromStuckMore(page: Page, view: string) {
   const more = page
     .locator("[data-stuck]")
     .getByRole("button", { name: "More", exact: true })
-  await more.click()
-  const menu = page.getByRole("menu")
+  const menu = await openMenu(more)
   await menu.getByRole("menuitemradio", { name: view }).click()
   await expect(menu).toBeHidden()
   return more

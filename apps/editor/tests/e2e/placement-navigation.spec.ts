@@ -7,6 +7,7 @@ import { boxOf, scrollsSideways } from "./fixtures/layout"
 import type { Language } from "./fixtures/look"
 import {
   focusClearOfBars,
+  jumpFromMenu,
   jumpTo,
   openLongRoadmap,
   openRoadmapIn,
@@ -41,20 +42,6 @@ function placementHeading(page: Page, name: string): Locator {
   return page
     .getByRole("main")
     .getByRole("heading", { level: 2, name, exact: true })
-}
-
-/** Chooses `target` from "Jump to", by the start of its name. */
-async function jumpFromMenu(
-  page: Page,
-  target: string,
-  language: Language = "en",
-) {
-  await jumpTo(page, language).click()
-  await page
-    .getByRole("menu")
-    .getByRole("menuitem", { name: new RegExp(`^${target},`) })
-    .click()
-  await expect(page.getByRole("menu")).toBeHidden()
 }
 
 /** A small roadmap: one unplaced item, seven in Now, two in Next, one in Later. */

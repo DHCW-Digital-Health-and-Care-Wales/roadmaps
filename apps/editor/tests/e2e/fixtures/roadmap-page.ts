@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test"
 import { EXAMPLE_SPREADSHEET, type FakeTab, withTabRows } from "./fake-sheets"
 import { animationsDone } from "./layout"
 import { type Language, useLanguage } from "./look"
+import { openMenu } from "./menus"
 import { connect, expect } from "./test"
 
 // A roadmap's page as STY-052, STY-053, STY-059, STY-060 and STY-065 shaped it: the
@@ -63,9 +64,9 @@ async function chooseFromMore(
   item: string,
   language: Language = "en",
 ): Promise<void> {
-  await moreButton(page, language).click()
-  await page.getByRole("menu").getByRole("menuitem", { name: item }).click()
-  await expect(page.getByRole("menu")).toBeHidden()
+  const menu = await openMenu(moreButton(page, language))
+  await menu.getByRole("menuitem", { name: item }).click()
+  await expect(menu).toBeHidden()
 }
 
 /** Reads the roadmap's page again, from More. */
@@ -255,6 +256,20 @@ export function jumpTo(page: Page, language: Language = "en"): Locator {
   return page
     .getByRole("main")
     .getByRole("button", { name: new RegExp(`^${COPY[language].jumpTo}`) })
+}
+
+/**
+ * Chooses `target` from "Jump to", by the start of its name, returning once the menu has
+ * gone: the jump is made as it finishes closing, focus on the target's heading.
+ */
+export async function jumpFromMenu(
+  page: Page,
+  target: string,
+  language: Language = "en",
+): Promise<void> {
+  const menu = await openMenu(jumpTo(page, language))
+  await menu.getByRole("menuitem", { name: new RegExp(`^${target},`) }).click()
+  await expect(menu).toBeHidden()
 }
 
 /** The row of placement links, the jump control from a tablet's width (STY-065 S6). */

@@ -1,5 +1,6 @@
 import { boxOf, scrollsSideways } from "../fixtures/layout"
 import { useLanguage } from "../fixtures/look"
+import { openMenu } from "../fixtures/menus"
 import { expect, test } from "./fixtures/test"
 
 // STY-139: a roadmap's page to a member who may only read it, in Cymraeg, whose copy is
@@ -70,8 +71,7 @@ test("offers Refresh and the choice of view in More once stuck from 768px, a vie
     .scrollIntoViewIfNeeded()
   const stuck = page.locator("[data-stuck]")
   const more = stuck.getByRole("button", { name: "More", exact: true })
-  await more.click()
-  const menu = page.getByRole("menu")
+  const menu = await openMenu(more)
   await expect(menu.getByRole("menuitem")).toHaveText(["Refresh"])
   await menu.getByRole("menuitemradio", { name: "Compact" }).click()
 

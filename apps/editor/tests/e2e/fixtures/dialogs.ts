@@ -9,6 +9,7 @@ import {
   type DialogNames,
 } from "./form-dialogs"
 import type { Language } from "./look"
+import { openMenu } from "./menus"
 import { moreButton } from "./roadmap-page"
 import { connect, expect, roadmapCards } from "./test"
 
@@ -94,12 +95,10 @@ export async function openEditRoadmapDialogFromMore(
   page: Page,
   language: Language = "en",
 ): Promise<Locator> {
-  await moreButton(page, language).click()
+  const menu = await openMenu(moreButton(page, language))
   return openDialog(
     page,
-    page
-      .getByRole("menu")
-      .getByRole("menuitem", { name: EDIT_ROADMAP[language].moreItem }),
+    menu.getByRole("menuitem", { name: EDIT_ROADMAP[language].moreItem }),
     EDIT_ROADMAP[language],
   )
 }

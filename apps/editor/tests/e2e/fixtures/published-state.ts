@@ -18,6 +18,8 @@ export async function choosePublishedState(
   if (from === "page") {
     await main.getByRole("button", { name: action }).click()
   } else {
+    // By hand: More is chosen here with the header in the page's flow, where page and
+    // menu scroll together.
     await main.getByRole("button", { name: "More", exact: true }).click()
     await page.getByRole("menuitem", { name: action }).click()
   }

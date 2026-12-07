@@ -15,7 +15,9 @@ In a full local run of the editor's E2E suite on a loaded host (load average abo
 the phone case of the control row's S7 test failed once: after choosing _Later_ in the
 Jump to menu, the _Later_ heading was not focused within 5 seconds. The same test passed
 nine times out of nine run alone (`--repeat-each=3`, phone, iPad and desktop) minutes
-later. Workaround: rerun the gate's E2E command.
+later. A second full run, after a rebase onto `ffd75a7b` and with the host's load
+average about 5, failed the same way, while the spec file alone passed 19 of 19: the
+suite's own parallel workers seem load enough. Workaround: rerun the gate's E2E command.
 
 ## Reproduce
 

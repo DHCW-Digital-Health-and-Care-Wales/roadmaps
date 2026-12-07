@@ -4,11 +4,11 @@
 its own database (CHO-061); `e2e-image` serves a built image under `test`, and
 `image-smoke` under production's settings, each from that database on 127.0.0.1 and the
 slot's port (CHO-070); `test` holds the coverage floor only on a run given no pytest
-arguments; and every command refuses a `.env.worktree` not written for this checkout's own
-slot, or a linked worktree without one. CI's
-`container-verify` runs the image commands against real Docker, so these tests hold only
-the wiring it cannot tell apart, such as which database, port, container name and
-settings each command passes.
+arguments; and every command refuses a `.env.worktree` whose slot the registry does not
+hold for this checkout, or whose project or ports are invalid, and a linked worktree
+without one. CI's `container-verify` runs the image commands against real Docker, so
+these tests hold only the wiring it cannot tell apart, such as which database, port,
+container name and settings each command passes.
 """
 
 import os
@@ -112,8 +112,13 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
 
 
 def _run_script(
-    script: Path, bin_dir: Path, *args: str, stub_log: Path | None = None
+    script: Path,
+    bin_dir: Path,
+    *args: str,
+    stub_log: Path | None = None,
+    unset: tuple[str, ...] = (),
 ) -> subprocess.CompletedProcess[str]:
+    """Runs the staged script, with the variables named in `unset` removed."""
     env = {
         k: v
         for k, v in os.environ.items()
@@ -123,6 +128,8 @@ def _run_script(
     env["RE_WORKTREE_REGISTRY"] = str(_registry(script.parents[3]))
     if stub_log is not None:
         env["STUB_LOG"] = str(stub_log)
+    for name in unset:
+        env.pop(name, None)
     return subprocess.run(  # noqa: S603 - staged repo script with controlled PATH
         [BASH, str(script), *args],
         capture_output=True,
@@ -414,6 +421,8 @@ def test_api_script_serving_fails_when_worktree_env_lacks_required_port(
         ("WORKTREE_SLOT", "07"),
         ("WORKTREE_SLOT", "100"),
         ("WORKTREE_SLOT", "x"),
+        # Matched by `[1-9]` in some UTF-8 locales, such as en_GB's.
+        ("WORKTREE_SLOT", "\uff16\uff14"),
         ("API_DB_PROJECT", "roadmaps-slot-65"),
         ("API_DB_PROJECT", "roadmaps-api"),
         ("API_DB_PROJECT", "roadmaps-slot-640"),
@@ -447,25 +456,32 @@ def test_api_script_refuses_an_invalid_worktree_env(
 
 
 @pytest.mark.parametrize(
-    "registered_root",
-    ["another checkout", None],
-    ids=["slot held for another checkout", "slot held for none"],
+    "registered",
+    ["another checkout", "this checkout, by a relative path", None],
+    ids=[
+        "slot held for another checkout",
+        "slot held for a relative path",
+        "slot held for none",
+    ],
 )
 def test_api_script_refuses_a_slot_the_registry_does_not_hold_for_this_checkout(
-    tmp_path: Path, registered_root: str | None
+    tmp_path: Path, registered: str | None
 ) -> None:
     """A self-consistent `.env.worktree` can still name another checkout's database.
 
     So can one copied whole from another worktree, or left after this checkout's slot
-    was released.
+    was released. worktree.sh registers only absolute paths, so a relative one, which
+    would resolve against wherever api.sh runs, holds no slot.
     """
     script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
     slot_file = _registry(tmp_path) / "64"
-    if registered_root is None:
+    if registered is None:
         slot_file.unlink()
+    elif registered == "another checkout":
+        (tmp_path / "other").mkdir()
+        slot_file.write_text(f"{tmp_path / 'other'}\n", encoding="utf-8")
     else:
-        (tmp_path / registered_root).mkdir()
-        slot_file.write_text(f"{tmp_path / registered_root}\n", encoding="utf-8")
+        slot_file.write_text(f"{os.path.relpath(tmp_path)}\n", encoding="utf-8")
     stub_log = tmp_path / "calls.log"
 
     result = _run_script(script, bin_dir, "db-down", stub_log=stub_log)
@@ -485,6 +501,20 @@ def test_api_script_takes_a_slot_registered_through_a_symlink_to_this_checkout(
     (_registry(tmp_path) / "64").write_text(f"{link}\n", encoding="utf-8")
 
     result = _run_script(script, bin_dir, "db-down")
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_api_script_needs_no_home_outside_a_worktree(tmp_path: Path) -> None:
+    """Only a worktree's `.env.worktree` sends api.sh to the slot registry under HOME."""
+    script, bin_dir = _prepare_api_script_sandbox(tmp_path, None)
+
+    result = _run_script(
+        script,
+        bin_dir,
+        "db-down",
+        unset=("HOME", "XDG_STATE_HOME", "RE_WORKTREE_REGISTRY"),
+    )
 
     assert result.returncode == 0, result.stderr
 

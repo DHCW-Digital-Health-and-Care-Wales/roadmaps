@@ -49,8 +49,6 @@ set -euo pipefail
 API_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROOT="$(cd "$API_DIR/../.." && pwd)"
 ENV_FILE="$ROOT/.env.worktree"
-# worktree.sh's slot registry, where each claimed slot's file holds its checkout's path.
-REGISTRY="${RE_WORKTREE_REGISTRY:-${XDG_STATE_HOME:-$HOME/.local/state}/roadmaps/worktree-slots}"
 
 # The value of the last KEY=value line of .env.worktree for $1, as written, read
 # without sourcing the file; every value read is checked below before any use.
@@ -67,23 +65,34 @@ refuse_worktree_value() {
   exit 1
 }
 
-# Whether $1 is a TCP port, or empty, for a port only the serving commands need
-# (require_port). Stricter than scripts/worktree/dev-ports.ts, which takes leading
-# zeros: `[ -le ]` would read them as octal.
+# Whether $1 is a slot worktree.sh claims, 1 to 99, in ASCII digits whatever the locale.
+is_slot() {
+  local LC_ALL=C
+  [[ "$1" =~ ^[1-9][0-9]?$ ]]
+}
+
+# Whether $1 is a TCP port in ASCII digits, or empty: the check above has refused an empty
+# DEV_PORT, API_PORT or DB_PORT, and require_port refuses an empty port a serving
+# command needs. Stricter than scripts/worktree/dev-ports.ts, which takes leading zeros
+# and surrounding whitespace that worktree.sh never writes.
 is_port_or_empty() {
+  local LC_ALL=C
   [ -z "$1" ] || { [[ "$1" =~ ^[1-9][0-9]{0,4}$ ]] && [ "$1" -le 65535 ]; }
 }
 
-# Whether the slot registry holds slot $1 for this checkout, as worktree.sh's own_slot
-# reads it, its paths compared once symlinks are resolved. A file copied whole from
-# another worktree, or left after this checkout's slot was released and claimed by
-# another, is self-consistent; only the registry ties a slot to a checkout.
+# Whether worktree.sh's slot registry holds slot $1 for this checkout: its file there
+# names, on its first line, an absolute path to this checkout, compared once symlinks are
+# resolved (own_slot compares the path as written). A file copied whole from another
+# worktree, or left after this checkout's slot was released and claimed by another, is
+# self-consistent; only the registry ties a slot to a checkout.
 holds_slot() {
-  local owner=""
-  if [ -f "$REGISTRY/$1" ]; then
-    owner="$(sed -n 1p "$REGISTRY/$1")"
+  local registry="${RE_WORKTREE_REGISTRY:-${XDG_STATE_HOME:-${HOME:-}/.local/state}/roadmaps/worktree-slots}"
+  local owner="" root
+  if [ -f "$registry/$1" ]; then
+    owner="$(sed -n 1p "$registry/$1")"
   fi
-  [ -n "$owner" ] && [ "$(cd "$owner" 2>/dev/null && pwd -P)" = "$(cd "$ROOT" && pwd -P)" ]
+  root="$(cd -- "$ROOT" && pwd -P)"
+  [[ "$owner" == /* ]] && [ -n "$root" ] && [ "$(cd -- "$owner" 2>/dev/null && pwd -P)" = "$root" ]
 }
 
 if [ -f "$ENV_FILE" ]; then
@@ -99,7 +108,7 @@ if [ -f "$ENV_FILE" ]; then
     exit 1
   fi
   # A slot and project as scripts/worktree/worktree.sh writes and checks them.
-  [[ "$SLOT" =~ ^[1-9][0-9]?$ ]] || refuse_worktree_value WORKTREE_SLOT
+  is_slot "$SLOT" || refuse_worktree_value WORKTREE_SLOT
   [ "$DB_PROJECT" = "roadmaps-slot-$SLOT" ] || refuse_worktree_value API_DB_PROJECT
   is_port_or_empty "$DEV_PORT" || refuse_worktree_value DEV_PORT
   is_port_or_empty "$API_PORT" || refuse_worktree_value API_PORT

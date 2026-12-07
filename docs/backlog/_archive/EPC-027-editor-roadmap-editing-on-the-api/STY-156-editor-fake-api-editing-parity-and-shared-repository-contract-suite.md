@@ -36,6 +36,7 @@ API E2E `FakeApi` (`apps/editor/tests/e2e/api/fixtures/fake-api.ts`) and faked A
 ## Decisions
 
 - **D1** (owner, 2026-12-06, sizing refinement): split `STY-150`'s original S3 (`FakeApi` editing/merge parity and shared repository contract suite) verbatim into `STY-156`, keeping production `setRoadmapPublished` wiring, uniform single-replay settlement and full-stack conflict E2E cleanly sized in `STY-150` while giving `FakeApi` parity and contract-suite factoring dedicated review attention.
+- **D2** (owner, 2026-12-07): keep `EPC-027` `Active` (with its `delivery-notes.md` live) after `STY-156` completes the 12 parity story rows, until the reserved post-parity stories are split or moved and live defects (`DEF-046`, `DEF-056`) are handled.
 
 ## Starting point
 

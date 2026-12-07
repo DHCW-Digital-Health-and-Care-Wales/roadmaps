@@ -30,7 +30,7 @@ from roadmaps_api.services.unique_violations import (
 
 @dataclass(frozen=True)
 class NewFamily:
-    """A family to add, as its request normalised it: its names trimmed."""
+    """A family to add, as its request normalised it: its names trimmed and collapsed."""
 
     id: UUID
     name: LocalisedText

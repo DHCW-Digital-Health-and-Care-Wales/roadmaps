@@ -76,7 +76,7 @@
             "type": "string"
           },
           "name": {
-            "$ref": "#/components/schemas/LocalisedTextRequest"
+            "$ref": "#/components/schemas/ListNameRequest"
           }
         },
         "required": [
@@ -261,7 +261,7 @@
       },
       "FamilyNameChange": {
         "additionalProperties": false,
-        "description": "The English name the editor showed (`base`) and the one it becomes (`value`).",
+        "description": "The English name the editor showed (`base`) and the one it becomes (`value`).\n\nThe new name is collapsed as a new family's is; the base only trimmed, so it matches a\nname stored before names were collapsed (CHO-077 D2).",
         "properties": {
           "base": {
             "maxLength": 300,
@@ -292,6 +292,36 @@
         ],
         "title": "IdentityProvider",
         "type": "string"
+      },
+      "ListNameRequest": {
+        "additionalProperties": false,
+        "description": "A tenant list's name: English always, Welsh optional (absent or `null`).\n\nEach trimmed with each inner run of white space one space, as the editor keeps a\nname, non-blank and at most 300 code points once collapsed.",
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en"
+        ],
+        "title": "ListNameRequest",
+        "type": "object"
       },
       "LocalisedTextRequest": {
         "additionalProperties": false,

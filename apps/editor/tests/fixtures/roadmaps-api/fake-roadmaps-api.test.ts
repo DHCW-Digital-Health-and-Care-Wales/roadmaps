@@ -592,6 +592,69 @@ describe("a tag's name (routes/tags.py)", () => {
   })
 })
 
+describe("a family's name (routes/families.py)", () => {
+  const SPACED = "c0ffee00-0000-4000-8000-0000000000d1"
+
+  beforeEach(() => {
+    // Stored before names were collapsed (CHO-077 D2).
+    api.families.set("dhcw", [
+      { id: SPACED, name: text("Single  Record"), colour: "#12a3c9" },
+    ])
+  })
+
+  function sendFamily(method: string, path: string, body: unknown) {
+    return answer(
+      write(method, `/tenants/dhcw/families${path}`, body, {
+        "idempotency-key": crypto.randomUUID(),
+      }),
+      ADMIN,
+    )
+  }
+
+  it("adds names collapsed, bounding them once collapsed", () => {
+    const answered = sendFamily("POST", "", {
+      id: "019a0000-0000-7000-8000-0000000000f1",
+      name: {
+        en: ` Screening \t ${"s".repeat(289)} `,
+        cy: "Sgrinio\u00a0 Sengl",
+      },
+      colour: "#00796b",
+    })
+
+    expect(answered).toMatchObject({
+      status: 201,
+      json: {
+        name: { en: `Screening ${"s".repeat(289)}`, cy: "Sgrinio Sengl" },
+      },
+    })
+  })
+
+  it("refuses a name blank once collapsed as request.invalid", () => {
+    const answered = sendFamily("POST", "", {
+      id: "019a0000-0000-7000-8000-0000000000f1",
+      name: { en: " \t\u00a0 " },
+      colour: "#00796b",
+    })
+
+    expect([answered.status, codeOf(answered)]).toEqual([
+      422,
+      "request.invalid",
+    ])
+    expect(violations).toHaveLength(1)
+  })
+
+  it("renames a family from its name as read, collapsing only the new name", () => {
+    const answered = sendFamily("PATCH", `/${SPACED}`, {
+      nameEn: { base: " Single  Record ", value: " Single \t Record " },
+    })
+
+    expect(answered).toMatchObject({
+      status: 200,
+      json: { name: { en: "Single Record" } },
+    })
+  })
+})
+
 it("names the items whose choices aren't listed, those gaining a tag first (roadmap_save.py)", () => {
   const version = putScratch({
     baseRevision: 1,

@@ -303,6 +303,36 @@ def test_a_family_with_no_welsh_name_and_the_longest_names_is_added(send: Send) 
     assert response.json()["name"] == {"en": "\U0001d400" * 300, "cy": None}
 
 
+def test_a_new_family_s_names_are_kept_and_hashed_collapsed(
+    send: Send, families_env: FamiliesFixture, worker_database: str
+) -> None:
+    family_id = uuid.uuid7()
+    key = uuid.uuid4()
+    body = {
+        "id": str(family_id),
+        "name": {"en": " Single \t Record\u00a0", "cy": "Cofnod\u00a0\u00a0 Sengl"},
+        "colour": "#00a3e0",
+    }
+
+    response = send(body, key=key)
+
+    collapsed = {"en": "Single Record", "cy": "Cofnod Sengl"}
+    assert (response.status_code, response.json()["name"]) == (201, collapsed)
+    family = _family(worker_database, family_id)
+    assert (family.name_en, family.name_cy) == ("Single Record", "Cofnod Sengl")
+    [change_set] = _change_sets(worker_database, families_env.alpha)
+    assert change_set.request_hash == _request_hash(
+        {"op": "family.create", "id": str(family_id), "name": collapsed, "colour": "#00a3e0"}
+    )
+    before = _written(worker_database, families_env.alpha)
+
+    # The same names spaced otherwise are the same request, so its key replays.
+    replay = send(body | {"name": {"en": "Single  Record", "cy": "Cofnod Sengl"}}, key=key)
+
+    assert (replay.status_code, replay.json()) == (201, response.json())
+    assert _written(worker_database, families_env.alpha) == before
+
+
 def test_an_exact_replay_writes_nothing_and_answers_the_family_as_it_is_now(
     send: Send, families_env: FamiliesFixture, worker_database: str
 ) -> None:
@@ -340,8 +370,24 @@ def test_a_replay_of_a_family_since_retired_answers_not_found(
 
 @pytest.mark.parametrize(
     "name_en",
-    ["Nursing", " nursing ", "NURSING", "Old family", "old FAMILY"],
-    ids=["an active family's", "with spaces", "in capitals", "a retired family's", "folded"],
+    [
+        "Nursing",
+        " nursing ",
+        "NURSING",
+        "Old family",
+        "old FAMILY",
+        "Old \t family",
+        "OLD\u00a0FAMILY",
+    ],
+    ids=[
+        "an active family's",
+        "with spaces",
+        "in capitals",
+        "a retired family's",
+        "folded",
+        "with inner white space",
+        "folded with a no-break space",
+    ],
 )
 def test_a_name_in_use_by_any_family_is_refused_and_nothing_is_kept(
     send: Send, families_env: FamiliesFixture, worker_database: str, name_en: str
@@ -687,9 +733,52 @@ def test_a_change_already_made_answers_the_family_and_keeps_no_change_set(
 
 
 @pytest.mark.parametrize(
+    ("value", "renamed"),
+    [
+        ("Community Record", "Community Record"),
+        (" Community \t Record ", "Community Record"),
+        ("Single Record", "Single Record"),
+        ("Single\u00a0 Record", "Single Record"),
+    ],
+    ids=["another name", "another name, collapsed", "its name collapsed", "with a no-break space"],
+)
+def test_a_family_stored_with_inner_spaces_is_renamed_from_its_name_as_read(
+    send: Send, families_env: FamiliesFixture, worker_database: str, value: str, renamed: str
+) -> None:
+    # Stored before names were collapsed (D2): its base is sent as read, spaces and all.
+    with harness.admin_session(worker_database) as session:
+        with seeding.lists_change_set(session, families_env.alpha, "spaced"):
+            spaced = seeding.family(session, families_env.alpha, "Single  Record").id
+        session.commit()
+
+    response = send({"nameEn": {"base": " Single  Record ", "value": value}}, family_id=spaced)
+
+    assert (response.status_code, response.json()["name"]) == (
+        200,
+        {"en": renamed, "cy": None},
+    )
+    assert _family(worker_database, spaced).name_en == renamed
+    [change_set] = _change_sets(worker_database, families_env.alpha)
+    assert change_set.request_hash == _request_hash(
+        {
+            "op": "family.update",
+            "familyId": str(spaced),
+            "nameEn": {"base": "Single  Record", "value": renamed},
+            "colour": None,
+        }
+    )
+
+
+@pytest.mark.parametrize(
     "name_en",
-    ["Old family", " old family ", "OLD FAMILY", "Another"],
-    ids=["a retired family's", "with spaces", "in capitals", "an active family's"],
+    ["Old family", " old family ", "OLD FAMILY", "Another", "Old \u00a0 family"],
+    ids=[
+        "a retired family's",
+        "with spaces",
+        "in capitals",
+        "an active family's",
+        "with inner white space",
+    ],
 )
 def test_a_rename_to_a_name_in_use_is_refused_and_nothing_is_kept(
     send: Send, families_env: FamiliesFixture, worker_database: str, name_en: str

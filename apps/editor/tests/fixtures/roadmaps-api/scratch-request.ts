@@ -2,8 +2,8 @@ import type { ScratchChanges } from "./scratch-merge"
 
 /**
  * The request rules the API's models hold beyond the contract's schemas, for the writes
- * the fake checks them on (test code only): a scratch (`scratch_payload.py`) and a tag's
- * name (`routes/tags.py`). Each is a fault the API answers `422 request.invalid`, or the
+ * the fake checks them on (test code only): a scratch (`scratch_payload.py`), a tag's
+ * name (`routes/tags.py`) and a family's (`routes/families.py`). Each is a fault the API answers `422 request.invalid`, or the
  * body as the API reads it before bounding it. Details' canonical form is left to the
  * API's own tests: the editor keeps details canonical.
  */
@@ -142,15 +142,37 @@ export function readTag(sent: unknown): Read {
   ) {
     return { fault: "tag_name_separator" }
   }
+  return { sent: { ...sent, name: collapsedEach(sent.name) } }
+}
+
+/**
+ * A new family's body as `CreateFamilyRequest` reads it: storable
+ * (`text_not_storable`), then each name collapsed, so the schema bounds it once
+ * collapsed (CHO-077).
+ */
+export function readNewFamily(sent: unknown): Read {
+  if (!storable(sent)) return { fault: "text_not_storable" }
+  if (!isRecord(sent) || !isRecord(sent.name)) return { sent }
+  return { sent: { ...sent, name: collapsedEach(sent.name) } }
+}
+
+/**
+ * A family change's body as `ChangeFamilyRequest` reads it: storable
+ * (`text_not_storable`), the new English name collapsed and its base only trimmed, so it
+ * matches a name stored before names were collapsed (CHO-077 D2).
+ */
+export function readFamilyChange(sent: unknown): Read {
+  if (!storable(sent)) return { fault: "text_not_storable" }
+  if (!isRecord(sent) || !isRecord(sent.nameEn)) return { sent }
+  const { base, value } = sent.nameEn
   return {
     sent: {
       ...sent,
-      name: Object.fromEntries(
-        languages.map(([language, text]) => [
-          language,
-          typeof text === "string" ? collapsed(text) : text,
-        ]),
-      ),
+      nameEn: {
+        ...sent.nameEn,
+        base: typeof base === "string" ? base.trim() : base,
+        value: typeof value === "string" ? collapsed(value) : value,
+      },
     },
   }
 }
@@ -158,6 +180,18 @@ export function readTag(sent: unknown): Read {
 /** Text collapsed as the editor's tag input and the API's `collapsed_text` collapse it. */
 export function collapsed(text: string): string {
   return text.replace(/\s+/g, " ").trim()
+}
+
+/** Each language's text collapsed; anything else left for the schema to refuse. */
+function collapsedEach(
+  texts: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(texts).map(([language, text]) => [
+      language,
+      typeof text === "string" ? collapsed(text) : text,
+    ]),
+  )
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

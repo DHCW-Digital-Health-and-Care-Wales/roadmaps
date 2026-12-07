@@ -55,8 +55,24 @@ describe("checkFamilyInput", () => {
   })
 
   it.each([
+    ["Single   Screening", "Single Screening"],
+    [" Single\tScreening\u00a0", "Single Screening"],
+    ["\u3000Sgrinio\u2003\u2003Sengl\r\n", "Sgrinio Sengl"],
+  ])(
+    "collapses each run of white space in the name %j to one space, as the API does",
+    (name, kept) => {
+      expect(
+        checkFamilyInput({ name, colour: "#00796b" }, TEST_FAMILIES),
+      ).toEqual({ input: { name: kept, colour: "#00796b" }, problems: {} })
+    },
+  )
+
+  it.each([
     ["", "blank"],
     ["   ", "blank"],
+    [" \t\u00a0\u3000\n", "blank"],
+    ["Single  Record", "taken"],
+    ["single\u00a0\tRECORD", "taken"],
     ["single record", "taken"],
     ["Single-Recórd", "taken"],
     [" MEDICINES and diagnostics", null],

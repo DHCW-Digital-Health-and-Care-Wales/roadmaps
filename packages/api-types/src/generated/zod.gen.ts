@@ -62,6 +62,9 @@ export const zFamilyColourChange = z.object({
  * FamilyNameChange
  *
  * The English name the editor showed (`base`) and the one it becomes (`value`).
+ *
+ * The new name is collapsed as a new family's is; the base only trimmed, so it matches a
+ * name stored before names were collapsed (CHO-077 D2).
  */
 export const zFamilyNameChange = z.object({
     base: z.string().check(z.minLength(1), z.maxLength(300)),
@@ -90,14 +93,14 @@ export const zIdentityProvider = z.enum([
 ]);
 
 /**
- * LocalisedTextRequest
+ * ListNameRequest
  *
- * `LocalisedTextResponse`'s twin in a request (ADR-017 _STY-116 amendments_).
+ * A tenant list's name: English always, Welsh optional (absent or `null`).
  *
- * English always, Welsh optional (absent or `null`); each trimmed, non-blank and at
- * most 300 code points.
+ * Each trimmed with each inner run of white space one space, as the editor keeps a
+ * name, non-blank and at most 300 code points once collapsed.
  */
-export const zLocalisedTextRequest = z.object({
+export const zListNameRequest = z.object({
     cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(300))),
     en: z.string().check(z.minLength(1), z.maxLength(300))
 });
@@ -110,7 +113,20 @@ export const zLocalisedTextRequest = z.object({
 export const zCreateFamilyRequest = z.object({
     colour: z.string().check(z.regex(/^#[0-9a-f]{6}$/)),
     id: z.string(),
-    name: zLocalisedTextRequest
+    name: zListNameRequest
+});
+
+/**
+ * LocalisedTextRequest
+ *
+ * `LocalisedTextResponse`'s twin in a request (ADR-017 _STY-116 amendments_).
+ *
+ * English always, Welsh optional (absent or `null`); each trimmed, non-blank and at
+ * most 300 code points.
+ */
+export const zLocalisedTextRequest = z.object({
+    cy: z.nullish(z.string().check(z.minLength(1), z.maxLength(300))),
+    en: z.string().check(z.minLength(1), z.maxLength(300))
 });
 
 /**

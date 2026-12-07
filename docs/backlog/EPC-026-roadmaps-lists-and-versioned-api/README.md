@@ -2,10 +2,10 @@
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154` and
-  `CHO-076` done, completing its Sheets-mode parity stories; `CHO-077` is `Proposed`
+  `CHO-076` done, completing its Sheets-mode parity stories, and `CHO-077` done
   (`CHO-074` stays `Placeholder`); post-parity capabilities reserved for later stories
-- **Progress**: 20 of 20 terminal; next selectable: none (`CHO-077` sequenced after
-  parity editing and copy stories per `CHO-077` D1)
+- **Progress**: 20 of 20 terminal; next selectable: none (post-parity stories not yet
+  split; `CHO-074` is a `Placeholder`)
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -147,9 +147,9 @@ Follow-up chores:
   allow-list; ✅ Done).
 - [CHO-074](../chores/CHO-074-drop-interim-roadmaps-published-column.md) (drop interim
   `roadmaps.published` in a release after `STY-140` deploys).
-- [CHO-077](../chores/CHO-077-collapse-internal-whitespace-on-family-and-list-names.md)
+- [CHO-077](../_archive/chores/CHO-077-collapse-internal-whitespace-on-family-and-list-names.md)
   (collapse runs of internal whitespace on `families` and list names to align with
-  `STY-144` tags; `Proposed`).
+  `STY-144` tags; ✅ Done).
 
 ## Sequencing
 
@@ -171,8 +171,8 @@ tenant foreign keys land in one pass; `STY-135` precedes `STY-136` (item seeding
 column in a later release). `STY-137` establishes the shared roadmap edit-right check
 reused by `STY-141` (`publish`/`unpublish`), `STY-153` (`PUT /scratch`) and
 `STY-147`/`STY-154`/`STY-148` (`save` and `save-and-publish`); `CHO-077` (collapsing internal
-whitespace on `families` and list names, reusing `STY-144`'s normaliser) is sequenced
-after the parity editing and copy stories (`CHO-077` D1). Remaining `EPC-026` stories
+whitespace on `families` and list names, reusing `STY-144`'s normaliser) followed the
+parity editing and copy stories (`CHO-077` D1). Remaining `EPC-026` stories
 follow [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
 [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) unless explicitly sequenced
 ahead, landing incrementally alongside

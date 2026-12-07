@@ -69,15 +69,19 @@ interface Settled {
 }
 
 /**
- * The input trimmed, its colour lower case, and what is wrong with it among `families`.
- * `ownId` is the family being changed, which may keep its own name.
+ * The input trimmed, each run of white space in its name one space as the API keeps a
+ * list's name (CHO-077), its colour lower case, and what is wrong with it among
+ * `families`. `ownId` is the family being changed, which may keep its own name.
  */
 export function checkFamilyInput(
   { name, colour }: FamilyInput,
   families: readonly Family[],
   ownId?: string,
 ): { input: FamilyInput; problems: FamilyInputProblems } {
-  const input = { name: name.trim(), colour: colour.trim().toLowerCase() }
+  const input = {
+    name: name.replace(/\s+/g, " ").trim(),
+    colour: colour.trim().toLowerCase(),
+  }
   const problems: FamilyInputProblems = {}
   if (input.name === "") problems.name = "blank"
   else if (nameTaken(input.name, families, ownId)) problems.name = "taken"

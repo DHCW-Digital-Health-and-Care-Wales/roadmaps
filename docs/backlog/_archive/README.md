@@ -38,6 +38,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [Families and organisations on the API](slices/families-and-organisations-on-api.md) | EPC-026, EPC-027 | Done   |
 | [Roadmap items on the API](slices/roadmap-items-on-api.md)                           | EPC-026, EPC-027 | Done   |
 | [Publications on the API](slices/publications-on-api.md)                             | EPC-026, EPC-027 | Done   |
+| [Roadmap editing and conflict review on the API](slices/roadmap-editing-on-api.md)   | EPC-026, EPC-027 | Done   |
 
 ## Chores
 
@@ -105,6 +106,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-072](chores/CHO-072-run-no-app-jobs-for-root-package-tests.md)                                     | A pull request that changes only the root package's tests runs no app's jobs                                                        | Done     |
 | [CHO-075](chores/CHO-075-policy-check-retries-transient-google-api-errors.md)                           | `policy-check` retries transient Google API errors before failing closed                                                            | Done     |
 | [CHO-076](chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)                                 | Bound all 35 pre-existing non-list `text` columns in PostgreSQL and clear `STY-130`'s legacy allow-list (EPC-026)                   | Done     |
+| [CHO-077](chores/CHO-077-collapse-internal-whitespace-on-family-and-list-names.md)                      | Collapse runs of internal whitespace on `families` and tenant list names to align with `STY-144` tags (EPC-026)                     | Done     |
 
 ## Defects
 

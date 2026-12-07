@@ -80,6 +80,13 @@ What agents delivering or reviewing this epic's stories need, beside
   (`lower(btrim(name_en))`), never with Python's case folding; a name collapsed as the
   editor's tag input collapses it takes `wire.COLLAPSED_TEXT`, after refusing what it must
   not collapse.
+- **A tenant list's name is collapsed at its wire model** (`STY-144`, `CHO-077`): every
+  list's name a request writes (families', tags', and categories' and organisations' when
+  their write routes land) is trimmed with each inner run of white space one space, then
+  bounded. A family's, category's or organisation's takes `wire.ListNameRequest` (or
+  `wire.ListNameValue` for a rename's value); a tag's takes `COLLAPSED_TEXT` after refusing
+  its separators. A rename's `base` stays `LocalisedTextValue`, trimmed only, so it
+  matches a name stored before names were collapsed (`CHO-077` D2).
 - **The save's merge is held twice** (`STY-145`, `STY-146`): `roadmaps_api/roadmap_merge.py`
   and the editor's `planRoadmapPublish` run `fixtures/roadmap-merge/vectors.json`; a merge
   rule changed or added adds its vectors, and a case only the API holds, such as tags as

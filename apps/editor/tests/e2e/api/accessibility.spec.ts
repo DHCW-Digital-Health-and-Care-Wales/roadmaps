@@ -96,7 +96,7 @@ for (const theme of THEMES) {
       api,
     }) => {
       api.signIn()
-      api.readOnly("nhs-wales-app")
+      api.tenants.readOnly("nhs-wales-app")
       await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
       await expect(
         page
@@ -113,7 +113,7 @@ for (const theme of THEMES) {
       api,
     }) => {
       api.signIn()
-      api.readOnly("national-data-resource")
+      api.tenants.readOnly("national-data-resource")
       await page.goto("./#/dhcw/roadmaps/national-data-resource")
       await expect(
         page

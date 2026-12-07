@@ -38,7 +38,14 @@ import {
   PLACEMENTS,
   type ScratchChanges,
 } from "./scratch-merge"
-import { keptScratch, scratchFault, UUID7 } from "./scratch-request"
+import {
+  collapsed,
+  type Read,
+  readScratch,
+  readTag,
+  scratchFault,
+  UUID7,
+} from "./scratch-request"
 
 /** Who is signed in: the person and what their role allows in each tenant they hold. */
 export interface FakeSession {
@@ -166,8 +173,9 @@ const ROADMAP_ROUTE = /^\/tenants\/([^/]+)\/roadmaps\/([^/]+)\/([a-z-]+)$/
  * one fake answers API mode's E2E suite (`tests/e2e/api/fixtures/fake-api.ts`, through
  * Playwright) and the `RoadmapRepository` contract run against `ApiRoadmapRepository`
  * (through MSW) alike (test code only). It answers as the API does, in the API's order
- * and with its codes: the session and the person a write asserts, the tenant, the role's
- * permission, the body and the `Idempotency-Key`, then the roadmap and the caller's right
+ * and with its codes: a write's media type, the session and the person it asserts, the
+ * tenant, the role's permission, the body and the `Idempotency-Key`, then the roadmap and
+ * the caller's right
  * to edit it (ADR-017, ADR-019). Its answers pass the contract's generated schemas
  * (`@roadmaps/api-types`) before they are sent, and anything the real API would refuse
  * that the editor should never send is also a violation, which fails the test.
@@ -175,12 +183,12 @@ const ROADMAP_ROUTE = /^\/tenants\/([^/]+)\/roadmaps\/([^/]+)\/([a-z-]+)$/
  * Its state is public, so a test can stand in for a co-lead: each tenant's roadmaps,
  * lists and tags, by its slug, and each roadmap's items, by its UUID.
  */
-
 export class FakeRoadmapsApi {
   /**
-   * Each tenant's roadmaps that are not retired, by slug. A roadmap's `canEdit` stands in
-   * for its assignment to whoever signs in; each answer gives `canEdit` and `canPublish`
-   * as the caller's role and that assignment allow them (`edit_rights.py`).
+   * Each tenant's roadmaps that are not retired, by slug. A seeded roadmap's `canEdit`
+   * stands in for its assignment to whoever signs in; one the fake creates is assigned to
+   * its creator alone. Each answer gives `canEdit` and `canPublish` as the caller's role
+   * and assignment allow them (`edit_rights.py`).
    */
   readonly roadmaps = new Map<string, readonly RoadmapResponse[]>()
   /** Each tenant's lists that are not retired, by slug, as the API lists them. */
@@ -204,6 +212,8 @@ export class FakeRoadmapsApi {
   private readonly scratches = new Map<string, Scratch>()
   /** Each write's key, by tenant: one key space across every route, as the API's. */
   private readonly keys = new Map<string, KeptWrite>()
+  /** The people assigned to each roadmap the fake created, by its UUID. */
+  private readonly assignees = new Map<string, ReadonlySet<string>>()
   /** The roadmaps published at an older snapshot than their latest, by UUID. */
   private readonly olderPublications = new Set<string>()
 
@@ -223,12 +233,21 @@ export class FakeRoadmapsApi {
     const tenantSlug = decodeURIComponent(slug)
     const call = `${method} ${rest}`
     const roadmapRoute = ROADMAP_ROUTE.exec(path)
+    if (method !== "GET") {
+      const bodyless = /^(un)?publish$/.test(roadmapRoute?.[3] ?? "")
+      const refused = this.mediaRefusal(request, !bodyless)
+      if (refused) return refused
+    }
     if (roadmapRoute) {
       const [, , encodedId = "", action = ""] = roadmapRoute
       const roadmapId = decodeURIComponent(encodedId)
       const roadmapCall = `${method} ${action}`
       switch (roadmapCall) {
         case "GET items":
+          if (!UUID.test(roadmapId)) {
+            this.violations.push("the items of a roadmap id that is no UUID")
+            return refusal(422, "request.invalid")
+          }
           return this.read(request, session, tenantSlug, () =>
             this.listItems(tenantSlug, roadmapId),
           )
@@ -267,11 +286,11 @@ export class FakeRoadmapsApi {
     }
     switch (call) {
       case "GET roadmaps":
-        return this.read(request, session, tenantSlug, (permissions) =>
+        return this.read(request, session, tenantSlug, (reader) =>
           zRoadmapsResponse.parse({
             roadmaps: [...(this.roadmaps.get(tenantSlug) ?? [])]
               .sort((a, b) => (a.slug < b.slug ? -1 : 1))
-              .map((roadmap) => seenBy(roadmap, permissions)),
+              .map((roadmap) => this.seenBy(roadmap, reader)),
           }),
         )
       case "GET families":
@@ -308,6 +327,8 @@ export class FakeRoadmapsApi {
    * Lead: a role without `roadmaps:edit-any` may then only read it (ADR-019, STY-139).
    */
   readOnly(slug: string, tenantSlug = "dhcw"): void {
+    const roadmap = this.roadmapAt(slug, tenantSlug)
+    this.assignees.delete(roadmap.id)
     this.roadmaps.set(
       tenantSlug,
       (this.roadmaps.get(tenantSlug) ?? []).map((roadmap) =>
@@ -328,6 +349,27 @@ export class FakeRoadmapsApi {
   }
 
   /**
+   * A write's media type, refused `request.unsupported_media_type` before anything else,
+   * as `enforce_json_media_type` refuses it: a route that takes a body needs JSON; a
+   * bodyless one (publish, unpublish) takes no type and no body, or JSON. The editor
+   * sends each so, so anything else is also a violation.
+   */
+  private mediaRefusal(
+    request: FakeRequest,
+    takesBody: boolean,
+  ): FakeAnswer | null {
+    const contentType = request.header("content-type")
+    const bytes = request.body?.length ?? 0
+    const json = mediaOf(contentType) === "application/json"
+    if (takesBody ? json : contentType === null && bytes === 0) return null
+    this.violations.push(
+      `${request.method} ${request.path} sent type ${contentType ?? "none"}, body ${String(bytes)} bytes`,
+    )
+    const refused = takesBody || (contentType === null ? bytes > 0 : !json)
+    return refused ? refusal(415, "request.unsupported_media_type") : null
+  }
+
+  /**
    * A signed-in GET, which asserts no person (STY-107 D4), to a member of the tenant:
    * `answer`'s, or `null` when it finds nothing.
    */
@@ -335,7 +377,7 @@ export class FakeRoadmapsApi {
     request: FakeRequest,
     session: FakeSession | null,
     tenantSlug: string,
-    answer: (permissions: readonly string[]) => unknown,
+    answer: (reader: Caller) => unknown,
   ): FakeAnswer {
     if (request.header(PERSON_HEADER) !== null) {
       this.violations.push("a GET asserted a person")
@@ -346,7 +388,10 @@ export class FakeRoadmapsApi {
       this.violations.push(`a read from a tenant not held: ${tenantSlug}`)
       return refusal(404, "request.not_found")
     }
-    const json = answer(membership.permissions)
+    const json = answer({
+      personId: session.personId,
+      permissions: membership.permissions,
+    })
     return json === null ? refusal(404, "request.not_found") : ok(json)
   }
 
@@ -419,11 +464,11 @@ export class FakeRoadmapsApi {
   }
 
   /**
-   * The body the request sent, in the API's order: as JSON, else
-   * `request.unsupported_media_type` (`authz/guards.py`); parsed by `schema`, with no
-   * field it doesn't declare (`extra_forbidden`); and with `keyed`, an `Idempotency-Key`
-   * that is a UUID. `FakeAnswer`, refused as the API's request models refuse it, and a
-   * violation, otherwise.
+   * The body the request sent: read as the route's model reads it (`read`, which may
+   * refuse it first), parsed by `schema`, with no field it doesn't declare
+   * (`extra_forbidden`); and with `keyed`, an `Idempotency-Key` that is a UUID.
+   * `FakeAnswer`, refused as the API's request models refuse it, and a violation,
+   * otherwise.
    */
   private body<T>(
     request: FakeRequest,
@@ -431,17 +476,17 @@ export class FakeRoadmapsApi {
       safeParse: (data: unknown) => { success: boolean; data?: T }
     },
     route: string,
-    { keyed = true } = {},
+    {
+      keyed = true,
+      read: reading = (sent: unknown): Read => ({ sent }),
+    }: { keyed?: boolean; read?: (sent: unknown) => Read } = {},
   ): { body: T; sent: unknown; key: string } | FakeAnswer {
-    const contentType = request.header("content-type")
-    if (mediaOf(contentType) !== "application/json") {
-      this.violations.push(`${route} sent type ${contentType ?? "none"}`)
-      return refusal(415, "request.unsupported_media_type")
-    }
     const sent = parseJson(request.body)
-    const body = schema.safeParse(sent)
+    const read = reading(sent)
+    const body = schema.safeParse("sent" in read ? read.sent : undefined)
     const key = request.header("idempotency-key") ?? ""
     if (
+      "fault" in read ||
       !body.success ||
       !declares(body.data, sent) ||
       (keyed && !UUID.test(key))
@@ -462,6 +507,25 @@ export class FakeRoadmapsApi {
   }
 
   /**
+   * The roadmap as `caller` sees it (`edit_rights.py`): editable with
+   * `roadmaps:edit-any`, or with `roadmaps:edit` and its assignment to them; publishable
+   * when editable with `roadmaps:publish`.
+   */
+  private seenBy(roadmap: RoadmapResponse, caller: Caller): RoadmapResponse {
+    const { permissions } = caller
+    const assigned =
+      this.assignees.get(roadmap.id)?.has(caller.personId) ?? roadmap.canEdit
+    const canEdit =
+      permissions.includes("roadmaps:edit-any") ||
+      (permissions.includes("roadmaps:edit") && assigned)
+    return {
+      ...roadmap,
+      canEdit,
+      canPublish: canEdit && permissions.includes("roadmaps:publish"),
+    }
+  }
+
+  /**
    * The roadmap a write to it names, as the API finds it: its id a UUID, else
    * `request.invalid`; among the tenant's that are not retired, else
    * `request.not_found`; then the caller's right to edit it (`refuse_unless_editable`),
@@ -479,7 +543,7 @@ export class FakeRoadmapsApi {
     }
     const roadmap = this.roadmapOf(tenantSlug, roadmapId)
     if (!roadmap) return refusal(404, "request.not_found")
-    if (!seenBy(roadmap, caller.permissions).canEdit) {
+    if (!this.seenBy(roadmap, caller).canEdit) {
       return refusal(403, "authz.forbidden")
     }
     return roadmap
@@ -532,10 +596,10 @@ export class FakeRoadmapsApi {
   /**
    * A new roadmap (STY-128), to a member whose role holds `roadmaps:create`, under an
    * id that is a UUIDv7. A key sent again for the same request by the same person
-   * answers the roadmap as it is now; an id another roadmap holds is
-   * `request.idempotency_conflict`; its short name's address taken is
-   * `roadmap.short_name_taken`, a family or category not listed is
-   * `roadmap.choice_not_listed`; otherwise it joins the tenant's roadmaps, not published,
+   * answers the roadmap as it is now; then a family or category not listed is
+   * `roadmap.choice_not_listed`, an id another roadmap holds
+   * `request.idempotency_conflict` and its short name's address taken
+   * `roadmap.short_name_taken`; otherwise it joins the tenant's roadmaps, not published,
    * assigned to its creator when their role holds `roadmaps:edit`.
    */
   private createRoadmap(
@@ -560,13 +624,8 @@ export class FakeRoadmapsApi {
     const held = roadmaps.find((each) => each.id === id)
     if (kept) {
       return held
-        ? ok(zRoadmapResponse.parse(seenBy(held, caller.permissions)), 201)
+        ? ok(zRoadmapResponse.parse(this.seenBy(held, caller)), 201)
         : refusal(404, "request.not_found")
-    }
-    if (held) return refusal(409, "request.idempotency_conflict")
-    const slug = slugOf(shortName)
-    if (roadmaps.some((each) => each.slug === slug)) {
-      return refusal(409, "roadmap.short_name_taken")
     }
     const family = (this.families.get(tenantSlug) ?? []).find(
       (each) => each.id === familyId,
@@ -581,6 +640,11 @@ export class FakeRoadmapsApi {
     if (fields.length > 0) {
       return refusal(409, "roadmap.choice_not_listed", { fields, items: [] })
     }
+    if (held) return refusal(409, "request.idempotency_conflict")
+    const slug = slugOf(shortName)
+    if (roadmaps.some((each) => each.slug === slug)) {
+      return refusal(409, "roadmap.short_name_taken")
+    }
     const created = zRoadmapResponse.parse(
       listed({
         id,
@@ -591,12 +655,18 @@ export class FakeRoadmapsApi {
         family: family ?? null,
         category: category ?? null,
         productLead: productLead ?? null,
-        canEdit: caller.permissions.includes("roadmaps:edit"),
+        canEdit: false,
       }),
+    )
+    this.assignees.set(
+      id,
+      new Set(
+        caller.permissions.includes("roadmaps:edit") ? [caller.personId] : [],
+      ),
     )
     this.roadmaps.set(tenantSlug, [...roadmaps, created])
     this.keep(tenantSlug, sent.key, call, caller)
-    return ok(zRoadmapResponse.parse(seenBy(created, caller.permissions)), 201)
+    return ok(zRoadmapResponse.parse(this.seenBy(created, caller)), 201)
   }
 
   /**
@@ -617,17 +687,6 @@ export class FakeRoadmapsApi {
     roadmapId: string,
     published: boolean,
   ): FakeAnswer {
-    const contentType = request.header("content-type")
-    const bytes = request.body?.length ?? 0
-    if (contentType !== null || bytes > 0) {
-      this.violations.push(
-        `a publish or unpublish sent type ${contentType ?? "none"}, body ${String(bytes)} bytes`,
-      )
-      // The guard (`authz/guards.py`): JSON with no body passes, as the route reads none.
-      if (mediaOf(contentType) !== "application/json") {
-        return refusal(415, "request.unsupported_media_type")
-      }
-    }
     const caller = this.caller(request, session, tenantSlug, "roadmaps:publish")
     if (!isCaller(caller)) return caller
     const key = request.header("idempotency-key")
@@ -644,7 +703,7 @@ export class FakeRoadmapsApi {
       ? roadmap.published && !this.olderPublications.has(roadmapId)
       : !roadmap.published
     if (kept || asAsked) {
-      return ok(zRoadmapResponse.parse(seenBy(roadmap, caller.permissions)))
+      return ok(zRoadmapResponse.parse(this.seenBy(roadmap, caller)))
     }
     const written = zRoadmapResponse.parse({
       ...roadmap,
@@ -654,7 +713,7 @@ export class FakeRoadmapsApi {
     this.olderPublications.delete(roadmapId)
     this.write(tenantSlug, written)
     this.keep(tenantSlug, key, call, caller, published)
-    return ok(zRoadmapResponse.parse(seenBy(written, caller.permissions)))
+    return ok(zRoadmapResponse.parse(this.seenBy(written, caller)))
   }
 
   /**
@@ -676,6 +735,7 @@ export class FakeRoadmapsApi {
     }
     const sent = this.body(request, zPutRoadmapScratchRequest, "a scratch", {
       keyed: false,
+      read: readScratch,
     })
     if (!("body" in sent)) return sent
     const fault = scratchFault(sent.body)
@@ -688,7 +748,7 @@ export class FakeRoadmapsApi {
     const version = crypto.randomUUID()
     this.scratches.set(scratchKey(tenantSlug, caller.personId, roadmapId), {
       version,
-      changes: keptScratch(sent.body),
+      changes: sent.body,
     })
     return ok(
       zRoadmapScratchResponse.parse({
@@ -741,7 +801,7 @@ export class FakeRoadmapsApi {
     if (!isRoadmap(roadmap)) return roadmap
     const mayPublish = caller.permissions.includes("roadmaps:publish")
     const answer = (answered: RoadmapResponse) =>
-      ok(zRoadmapResponse.parse(seenBy(answered, caller.permissions)))
+      ok(zRoadmapResponse.parse(this.seenBy(answered, caller)))
 
     const call = `save ${roadmapId} ${mode} ${scratchVersion}`
     const kept = this.keptUnder(tenantSlug, sent.key, call, caller)
@@ -926,12 +986,12 @@ export class FakeRoadmapsApi {
     }
     // A placement an item left, or one with an item removed, is numbered again in order.
     for (const placement of PLACEMENTS) {
-      const kept = [...written.values()]
-        .filter((each) => each.placement === placement)
-        .sort((a, b) => a.position - b.position)
       if (writes.placements.some((each) => each.placement === placement)) {
         continue
       }
+      const kept = [...written.values()]
+        .filter((each) => each.placement === placement)
+        .sort((a, b) => a.position - b.position)
       kept.forEach((each, i) =>
         written.set(each.id, { ...each, position: i + 1 }),
       )
@@ -1027,7 +1087,9 @@ export class FakeRoadmapsApi {
   ): FakeAnswer {
     const caller = this.caller(request, session, tenantSlug, "tags:edit")
     if (!isCaller(caller)) return caller
-    const sent = this.body(request, zMatchOrAddTagRequest, "a tag")
+    const sent = this.body(request, zMatchOrAddTagRequest, "a tag", {
+      read: readTag,
+    })
     if (!("body" in sent)) return sent
     const { id, name } = sent.body
     if (!UUID7.test(id)) {
@@ -1077,14 +1139,14 @@ export class FakeRoadmapsApi {
     if (!isCaller(caller)) return caller
     const sent = this.body(request, zCreateFamilyRequest, "a lists write")
     if (!("body" in sent)) return sent
-    const call = callOf(request, sent.body)
-    const kept = this.keptUnder(tenantSlug, sent.key, call, caller)
-    if (kept === null) return refusal(409, "request.idempotency_conflict")
     const { id, name, colour } = sent.body
     if (!UUID7.test(id)) {
       this.violations.push(`a family id that is no UUIDv7: ${id}`)
       return refusal(422, "request.invalid")
     }
+    const call = callOf(request, sent.body)
+    const kept = this.keptUnder(tenantSlug, sent.key, call, caller)
+    if (kept === null) return refusal(409, "request.idempotency_conflict")
     const families = this.families.get(tenantSlug) ?? []
     if (kept) {
       const found = families.find((family) => family.id === id)
@@ -1242,25 +1304,6 @@ function callOf(request: FakeRequest, body: unknown): string {
   return `${request.method} ${request.path} ${JSON.stringify(body)}`
 }
 
-/**
- * The roadmap as `permissions` see it (`edit_rights.py`): editable with
- * `roadmaps:edit-any`, or with `roadmaps:edit` and its assignment (`canEdit` as kept);
- * publishable when editable with `roadmaps:publish`.
- */
-function seenBy(
-  roadmap: RoadmapResponse,
-  permissions: readonly string[],
-): RoadmapResponse {
-  const canEdit =
-    permissions.includes("roadmaps:edit-any") ||
-    (permissions.includes("roadmaps:edit") && roadmap.canEdit)
-  return {
-    ...roadmap,
-    canEdit,
-    canPublish: canEdit && permissions.includes("roadmaps:publish"),
-  }
-}
-
 function parseJson(body: string | null): unknown {
   if (body === null || body === "") return undefined
   try {
@@ -1270,7 +1313,8 @@ function parseJson(body: string | null): unknown {
   }
 }
 
-function placementIndex(placement: string): number {
+/** Where a placement's items come on the page, as the API lists them. */
+export function placementIndex(placement: string): number {
   return (PLACEMENTS as readonly string[]).indexOf(placement)
 }
 
@@ -1280,11 +1324,6 @@ function withEnglish(
   en: string | null,
 ): LocalisedTextResponse | null {
   return en === null ? null : { en, cy: held?.cy ?? null }
-}
-
-/** Text as the API's request models collapse it: trimmed, each run of space one. */
-function collapsed(text: string): string {
-  return text.trim().replace(/\s+/g, " ")
 }
 
 /** Tags as an item lists them: by English name, folded, then id (STY-155). */

@@ -6,15 +6,10 @@ import type { Category } from "../category"
 import type { Family } from "../family"
 import type { FamilyEdit } from "../family-changes"
 import type { Roadmap } from "../roadmap"
-import {
-  type FieldChange,
-  type ItemChanges,
-  markedUpdated,
-  NO_CHANGES,
-  type RoadmapChanges,
-} from "../roadmap-changes"
+import { markedUpdated, NO_CHANGES } from "../roadmap-changes"
 import type { RoadmapItem, RoadmapTag } from "../roadmap-item"
 import type { RoadmapRepository } from "../roadmap-repository"
+import { change, edit, roadmapOnly } from "./contract-changes"
 import type { ContractDataSource } from "./contract-data-source"
 import type { ContractWrite } from "./contract-write"
 import { settled } from "./contract-outcome"
@@ -62,21 +57,6 @@ export interface RoadmapRepositoryContractSetup {
   failing(): RoadmapRepository
   /** The ids its data source holds the fixtures by. */
   dataSource: ContractDataSource
-}
-
-const change = (base: string, value: string): FieldChange => ({ base, value })
-
-function edit(
-  item: RoadmapItem,
-  position: number,
-  fields: ItemChanges["fields"],
-): ItemChanges {
-  return { item, position, fields }
-}
-
-/** Only the roadmap's own text changes. */
-function roadmapOnly(roadmap: RoadmapChanges["roadmap"]): RoadmapChanges {
-  return { ...NO_CHANGES, roadmap }
 }
 
 /** An item's tags' English names, as a set: an order is only a data source's. */

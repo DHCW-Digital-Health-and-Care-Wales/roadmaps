@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest"
 
 import { orderedItem } from "../placement-order"
 import {
-  type FieldChange,
   type ItemRemoval,
   NO_CHANGES,
   type RoadmapChanges,
 } from "../roadmap-changes"
 import type { RoadmapItem } from "../roadmap-item"
 import type { RoadmapRepository } from "../roadmap-repository"
+import { change } from "./contract-changes"
 import {
   type ContractDataSource,
   SPREADSHEET_DATA_SOURCE,
@@ -20,8 +20,6 @@ import type { SpreadsheetRepositoryContractSetup } from "./spreadsheet-repositor
 import { NEW_CLINIC } from "./test-new-item"
 import { createTestRoadmap } from "./test-roadmap"
 import { createTestRoadmapItem } from "./test-roadmap-item"
-
-const change = (base: string, value: string): FieldChange => ({ base, value })
 
 const removing = (
   removals: ItemRemoval[],

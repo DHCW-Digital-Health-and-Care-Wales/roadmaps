@@ -29,10 +29,10 @@ import {
   FakeRoadmapsApi,
   type FakeTag,
   item,
+  placementIndex,
   refusal,
   UUID,
 } from "../../../../tests/fixtures/roadmaps-api/fake-roadmaps-api"
-import { PLACEMENTS } from "../../../../tests/fixtures/roadmaps-api/scratch-merge"
 import { createApiHttpClient } from "../api-http-client"
 import { ApiRoadmapRepository } from "../api-roadmap-repository"
 
@@ -197,11 +197,6 @@ function itemResponses(items: readonly RoadmapItem[]): RoadmapItemResponse[] {
   })
 }
 
-/** Where a placement's items come on the page, as the API lists them. */
-function pageOrder(placement: string): number {
-  return PLACEMENTS.findIndex((each) => each === placement)
-}
-
 function respond({ status, json }: FakeAnswer): Response {
   return HttpResponse.json(json as Record<string, unknown>, { status })
 }
@@ -280,7 +275,9 @@ export function apiContractSetup(): {
       }
       fake.items.set(
         roadmap.itemsLocation,
-        held.sort((a, b) => pageOrder(a.placement) - pageOrder(b.placement)),
+        held.sort(
+          (a, b) => placementIndex(a.placement) - placementIndex(b.placement),
+        ),
       )
     }
     fake.tags.set(tenantSlug, [...tags.values()])

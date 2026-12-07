@@ -4,14 +4,9 @@ import type { Category } from "../category"
 import type { Family } from "../family"
 import type { FamilyEdit } from "../family-changes"
 import type { Roadmap } from "../roadmap"
-import {
-  type FieldChange,
-  type ItemChanges,
-  NO_CHANGES,
-  type RoadmapChanges,
-} from "../roadmap-changes"
-import type { RoadmapItem } from "../roadmap-item"
+import { NO_CHANGES, type RoadmapChanges } from "../roadmap-changes"
 import type { RoadmapRepository } from "../roadmap-repository"
+import { change, edit, roadmapOnly } from "./contract-changes"
 import { SPREADSHEET_DATA_SOURCE } from "./contract-data-source"
 import { CO_LEAD_VALUE, type SpreadsheetWrite } from "./contract-write"
 import { familiesOf } from "./linked-lists"
@@ -22,17 +17,13 @@ import { describeSpreadsheetPlacementOrders } from "./placement-order-contract"
 import { describeSpreadsheetPublishedState } from "./published-state-contract"
 import { describeSpreadsheetRemovedItems } from "./removed-item-contract"
 import {
-  type ContractOptions,
   describeRoadmapRepositoryContract,
   type RoadmapItemsById,
 } from "./roadmap-repository-contract"
 import { createTestRoadmap, inStep } from "./test-roadmap"
 import { createTestRoadmapItem } from "./test-roadmap-item"
 
-export interface SpreadsheetContractOptions extends Omit<
-  ContractOptions,
-  "write" | "families" | "categories"
-> {
+export interface SpreadsheetContractOptions {
   /** Defaults to writes that succeed. */
   write?: SpreadsheetWrite | undefined
   /** Roadmaps whose items cannot be read: their tab is missing or invalid. */
@@ -159,21 +150,6 @@ const NEW_ID = /^[bcdfghjkmnpqrstvwxz][bcdfghjkmnpqrstvwxz2-9]{7}$/
 
 const [everyField, laterWork, unplacedWork] = itemFixtures.producta
 
-const change = (base: string, value: string): FieldChange => ({ base, value })
-
-function edit(
-  item: RoadmapItem,
-  position: number,
-  fields: ItemChanges["fields"],
-): ItemChanges {
-  return { item, position, fields }
-}
-
-/** Only the roadmap's own text changes. */
-function roadmapOnly(roadmap: RoadmapChanges["roadmap"]): RoadmapChanges {
-  return { ...NO_CHANGES, roadmap }
-}
-
 /** A roadmap fixture with these fields changed. */
 function productA(overrides: Partial<Roadmap>): Roadmap[] {
   const [first, ...rest] = fixtures
@@ -196,6 +172,12 @@ export function describeSpreadsheetRepositoryContract(
   })
 
   describe(`${adapterName} satisfies a spreadsheet's RoadmapRepository contract`, () => {
+    it("lists every roadmap as plain data in data-source order", async () => {
+      const roadmaps = await setup.withRoadmaps(fixtures).listRoadmaps()
+
+      expect(roadmaps).toStrictEqual(fixtures)
+    })
+
     it("lists no families or categories when the data source has no lists", async () => {
       const ownCells = createTestRoadmap("producta", "Product A roadmap", {
         family: { en: "Single record", cy: "" },
@@ -302,6 +284,44 @@ function describeSpreadsheetPublishing(
       expect(await repository.listRoadmapItems("0")).toStrictEqual(
         itemFixtures["0"],
       )
+    })
+
+    it("writes values exactly as typed, trimmed, and clears a field set to blank (S3)", async () => {
+      const repository = setup.withRoadmaps(fixtures, itemFixtures)
+
+      await repository.publishRoadmapChanges("producta", {
+        ...NO_CHANGES,
+        roadmap: {
+          vision: change(
+            "Where Product A is heading.\nAnd why.",
+            "  Trimmed \n",
+          ),
+          productLead: change("Alex Jones, Sam Evans", ""),
+        },
+        items: [
+          edit(everyField, 0, {
+            description: change("What it is.\nIn two lines.", ""),
+          }),
+          edit(laterWork, 1, {
+            title: change("Later work", "=SUM(A1)"),
+            description: change("", "42"),
+            expectedOutcome: change("", "1/2"),
+            phase: change("", "TRUE"),
+          }),
+        ],
+      })
+
+      expect(await repository.listRoadmaps()).toStrictEqual(
+        productA({ vision: { en: "Trimmed", cy: "" }, productLead: null }),
+      )
+      const [first, second] = await repository.listRoadmapItems("producta")
+      expect(first).toStrictEqual({ ...everyField, description: null })
+      expect(second).toMatchObject({
+        title: { en: "=SUM(A1)" },
+        description: { en: "42" },
+        expectedOutcome: { en: "1/2" },
+        phase: { en: "TRUE" },
+      })
     })
 
     it("finds an item by its ID after its row has moved (S4)", async () => {
@@ -514,6 +534,63 @@ function describeSpreadsheetPublishing(
           writtenHorizon: null,
         })
       })
+
+      it("refuses a co-lead's other move, writing nothing (S8)", async () => {
+        const movedElsewhere = { ...everyField, placement: "next" } as const
+        const repository = setup.withRoadmaps(fixtures, {
+          producta: [movedElsewhere],
+        })
+        const move = edit(everyField, 0, {
+          placement: change("recently-delivered", "now"),
+        })
+
+        const outcome = await repository.publishRoadmapChanges("producta", {
+          ...NO_CHANGES,
+          items: [move],
+        })
+
+        expect(outcome).toEqual({
+          status: "refused",
+          conflicts: [
+            {
+              subject: "item",
+              item: move,
+              field: "placement",
+              base: "recently-delivered",
+              pending: "now",
+              current: "next",
+            },
+          ],
+          missingItems: [],
+        })
+        expect(await repository.listRoadmapItems("producta")).toStrictEqual([
+          movedElsewhere,
+        ])
+      })
+
+      it("moves an item over a co-lead's change to another field, keeping it (S8)", async () => {
+        const described = {
+          ...everyField,
+          expectedOutcome: { en: "Theirs", cy: "" },
+        }
+        const repository = setup.withRoadmaps(fixtures, {
+          producta: [described],
+        })
+
+        const outcome = await repository.publishRoadmapChanges("producta", {
+          ...NO_CHANGES,
+          items: [
+            edit(everyField, 0, {
+              placement: change("recently-delivered", "now"),
+            }),
+          ],
+        })
+
+        expect(outcome).toEqual({ status: "published" })
+        expect(await repository.listRoadmapItems("producta")).toStrictEqual([
+          { ...described, placement: "now" },
+        ])
+      })
     })
 
     describe("organisations (STY-034)", () => {
@@ -547,6 +624,23 @@ function describeSpreadsheetPublishing(
         expect(outcome).toEqual({ status: "published" })
         expect(await organisationsOf(repository)).toEqual([
           { ids: ["national", "sbuhb"], unknown: [] },
+        ])
+      })
+
+      it("writes none chosen as no organisations (S5)", async () => {
+        const repository = setup.withRoadmaps(fixtures, {
+          producta: [forCardiff],
+        })
+
+        await repository.publishRoadmapChanges("producta", {
+          ...NO_CHANGES,
+          items: [
+            edit(forCardiff, 0, { organisationIds: change("cavuhb", "") }),
+          ],
+        })
+
+        expect(await organisationsOf(repository)).toEqual([
+          { ids: [], unknown: [] },
         ])
       })
 
@@ -702,6 +796,19 @@ function describeSpreadsheetPublishing(
         ])
       })
 
+      it("takes a co-lead's same tags, in the same order, as published (S13)", async () => {
+        const repository = setup.withRoadmaps(fixtures, {
+          producta: [{ ...booking, tags: tagged("Patients", "Carers") }],
+        })
+
+        const outcome = await repository.publishRoadmapChanges("producta", {
+          ...NO_CHANGES,
+          items: [retag("Patients, Carers")],
+        })
+
+        expect(outcome).toEqual({ status: "published" })
+      })
+
       it("says an item has Welsh tags even when none pairs with the English (S20)", async () => {
         const unpaired = { ...booking, hasWelshTags: true }
         const repository = setup.withRoadmaps(fixtures, {
@@ -789,6 +896,31 @@ function describeSpreadsheetPublishing(
         (await repository.listRoadmapItems("producta")).map(
           ({ details, hasWelshDetails }) => ({ details, hasWelshDetails }),
         )
+
+      it("writes the details in order, each at its level, in English alone, keeping the item's other fields (S14)", async () => {
+        const repository = setup.withRoadmaps(fixtures, {
+          producta: [video, everyField],
+        })
+
+        const outcome = await repository.publishRoadmapChanges("producta", {
+          ...NO_CHANGES,
+          items: [redetail(MINE)],
+        })
+
+        expect(outcome).toEqual({ status: "published" })
+        expect(await repository.listRoadmapItems("producta")).toStrictEqual([
+          {
+            ...video,
+            details: detailed(
+              ["Follow-up appointments", 0],
+              ["Dermatology", 1],
+              ["Adult clinics first", 2],
+              ["In person", 0],
+            ),
+          },
+          everyField,
+        ])
+      })
 
       it("takes a co-lead's details that show as the same list as published, leaving them as written (S15, S20)", async () => {
         // Every line a hyphen deeper than the editor writes it.
@@ -1183,6 +1315,54 @@ function describeSpreadsheetFamilyChanges(
   })
 
   describe("changing a family (STY-029)", () => {
+    it("renames and recolours it and every roadmap in it, keeping Welsh (S3, S9)", async () => {
+      const repository = setup.withRoadmaps(fixtures)
+      const changed = {
+        ...medicines,
+        name: { en: "Medicines", cy: medicines.name.cy },
+        colour: "#00796b",
+      }
+
+      const outcome = await repository.changeFamily(
+        recolour({ changes: { name: "Medicines", colour: "#00796b" } }),
+      )
+
+      expect(outcome).toEqual({ status: "saved", family: changed })
+      expect(await repository.listFamilies()).toStrictEqual([
+        singleRecord,
+        changed,
+      ])
+      expect(await repository.listRoadmaps()).toStrictEqual([
+        fixtures[0],
+        inStep({ ...productB, family: changed.name, colour: "#00796b" }),
+        fixtures[2],
+      ])
+    })
+
+    it("changes a family no roadmap is in, alone", async () => {
+      const roadmaps = productA({ family: null, familyId: null })
+      const repository = setup.withRoadmaps(
+        roadmaps,
+        {},
+        {
+          families: [singleRecord, medicines],
+        },
+      )
+
+      await expect(
+        repository.changeFamily({
+          family: singleRecord,
+          changes: { name: "Shared Care Record" },
+          members: [],
+        }),
+      ).resolves.toMatchObject({ status: "saved" })
+      expect(await repository.listFamilies()).toStrictEqual([
+        { ...singleRecord, name: { en: "Shared Care Record", cy: "" } },
+        medicines,
+      ])
+      expect(await repository.listRoadmaps()).toStrictEqual(roadmaps)
+    })
+
     it("gives the roadmaps in it now when they are not those confirmed, writing nothing (S8)", async () => {
       const repository = setup.withRoadmaps(fixtures)
 

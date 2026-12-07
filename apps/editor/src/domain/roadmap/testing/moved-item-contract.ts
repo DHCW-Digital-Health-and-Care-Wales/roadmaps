@@ -12,7 +12,7 @@ import {
   type ContractDataSource,
   SPREADSHEET_DATA_SOURCE,
 } from "./contract-data-source"
-import { settled } from "./contract-outcome"
+import { publishAndRead } from "./contract-publish"
 import type {
   RoadmapItemsById,
   RoadmapRepositoryContractSetup,
@@ -75,17 +75,6 @@ const movedTo = (moved: RoadmapItem, placement: RoadmapPlacement) => ({
   ...moved,
   placement,
 })
-
-/** Publishes `changes` with `repository`, then reads Product A's items. */
-async function publishAndRead(
-  repository: RoadmapRepository,
-  changes: RoadmapChanges,
-) {
-  const outcome = await repository
-    .publishRoadmapChanges("producta", changes)
-    .then(settled, (error: unknown) => error)
-  return { outcome, read: await repository.listRoadmapItems("producta") }
-}
 
 /**
  * Publishing a moved item (STY-051), as every `RoadmapRepository` does it: called from
@@ -334,6 +323,18 @@ export function describeSpreadsheetMovedItems(
       expect(read).toStrictEqual([a, b, c, added, movedTo(booking, "now")])
     })
 
+    it("leaves it where it is when that is already last in its new placement (S5)", async () => {
+      const items = [a, b, booking, letters]
+
+      const { outcome, read } = await publish(
+        items,
+        moving(move(items, booking, "now")),
+      )
+
+      expect(outcome).toEqual({ status: "published" })
+      expect(read).toStrictEqual([a, b, movedTo(booking, "now"), letters])
+    })
+
     it("leaves the one item moved into a placement with no items where it is (S5)", async () => {
       const items = [booking, a]
 
@@ -419,6 +420,19 @@ export function describeSpreadsheetMovedItems(
         b,
         { ...movedTo(booking, "now"), phase: { en: "Live", cy: "Beta" } },
       ])
+    })
+
+    it("moves nothing when a co-lead's other move refuses the publish (S3)", async () => {
+      const loaded = [booking, a, b]
+      const theirs = [movedTo(booking, "later"), a, b]
+
+      const { outcome, read } = await publish(
+        theirs,
+        moving(move(loaded, booking, "now")),
+      )
+
+      expect(outcome).toMatchObject({ status: "refused" })
+      expect(read).toStrictEqual(theirs)
     })
 
     describe("when the write's answer is lost (S8)", () => {

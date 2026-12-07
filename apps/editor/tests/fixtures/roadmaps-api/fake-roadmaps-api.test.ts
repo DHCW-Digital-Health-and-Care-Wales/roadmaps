@@ -35,7 +35,17 @@ const PRODUCT_LEAD = [
   "roadmaps:publish",
   "tags:edit",
 ]
-const ADMIN = [...PRODUCT_LEAD, "roadmaps:edit-any", "lists:edit"]
+const ADMIN = [
+  "roadmaps:create",
+  "roadmaps:edit-any",
+  "roadmaps:publish",
+  "tags:edit",
+  "lists:edit",
+  "members:manage",
+  "assignments:manage",
+  "content:redact",
+  "tenant:settings",
+]
 const EDITOR_ONLY = ["roadmaps:edit"]
 const VIEWER: string[] = []
 
@@ -281,23 +291,51 @@ describe("whose role may write a roadmap (edit_rights.py)", () => {
     expect(codeOf(answered)).toBe("authz.forbidden")
   })
 
-  it("replays a save that published only to who may still publish", () => {
+  it("replays a save that republished only to who may still publish", () => {
     const key = crypto.randomUUID()
     const version = putScratch(PHASE_EDIT)
-    expect(
-      answer(save(version, key, { route: "save-and-publish" })).status,
-    ).toBe(200)
+    const republish = () => save(version, key, { republishIfPublished: true })
+    expect(answer(republish()).status).toBe(200)
 
-    const replayed = answer(save(version, key, { route: "save-and-publish" }), [
-      ...EDITOR_ONLY,
-      "roadmaps:publish",
-    ])
-    const refused = answer(save(version, key, { route: "save-and-publish" }), [
-      ...EDITOR_ONLY,
-    ])
+    const replayed = answer(republish(), PRODUCT_LEAD)
+    const refused = answer(republish(), EDITOR_ONLY)
 
     expect(replayed.status).toBe(200)
     expect(refused.status).toBe(403)
+    expect(codeOf(refused)).toBe("authz.forbidden")
+  })
+
+  it("assigns a roadmap the fake creates to its creator alone", () => {
+    const created = answer(
+      write(
+        "POST",
+        "/tenants/dhcw/roadmaps",
+        {
+          id: "019a0000-0000-7000-8000-0000000000d1",
+          shortName: "Product B",
+          title: { en: "Product B" },
+        },
+        { "idempotency-key": crypto.randomUUID() },
+      ),
+    )
+    const listedTo = (personId: string) =>
+      api.answer(
+        {
+          method: "GET",
+          path: "/tenants/dhcw/roadmaps",
+          body: null,
+          header: () => null,
+        },
+        session(PRODUCT_LEAD, personId),
+      )?.json
+
+    expect(created).toMatchObject({ status: 201, json: { canEdit: true } })
+    expect(listedTo(PERSON)).toMatchObject({
+      roadmaps: [{ slug: "product-b", canEdit: true }, { slug: "producta" }],
+    })
+    expect(listedTo(CO_LEAD)).toMatchObject({
+      roadmaps: [{ slug: "product-b", canEdit: false, canPublish: false }, {}],
+    })
   })
 })
 
@@ -416,6 +454,54 @@ describe("a scratch's body (scratch_payload.py)", () => {
         roadmap: { lastUpdated: { base: null, value: "2999-01-01" } },
       },
     },
+    {
+      refused: "an id set's base naming one tag twice",
+      extra: {
+        items: [
+          {
+            itemId: FIRST,
+            fields: {
+              tagIds: { base: [LISTED_TAG, LISTED_TAG], value: [] },
+            },
+          },
+        ],
+      },
+    },
+    {
+      refused: "a removal's baseline naming one tag twice",
+      extra: {
+        removals: [
+          {
+            ...removal(FIRST),
+            baseline: {
+              ...removal(FIRST).baseline,
+              tagIds: [LISTED_TAG, LISTED_TAG],
+            },
+          },
+        ],
+      },
+    },
+    {
+      refused: "a placement's base naming one item twice",
+      extra: {
+        orders: [{ placement: "now", base: [FIRST, FIRST], items: [FIRST] }],
+      },
+    },
+    {
+      refused: "text a column cannot store",
+      extra: { newItems: [{ ...newItem(NEW_ITEM), title: "Ne\u0000w" }] },
+    },
+    {
+      refused: "a whole past the scratch's 2 MiB bound",
+      extra: {
+        newItems: Array.from({ length: 200 }, (_, i) => ({
+          ...newItem(`019a0000-0000-7000-8000-${String(i).padStart(12, "0")}`),
+          description: "d".repeat(4000),
+          expectedOutcome: "o".repeat(2000),
+          details: "x".repeat(8000),
+        })),
+      },
+    },
   ])("refuses $refused as request.invalid", ({ extra }) => {
     const answered = answer(
       write("PUT", `${ROADMAPS}/scratch`, { baseRevision: 1, ...extra }),
@@ -426,29 +512,33 @@ describe("a scratch's body (scratch_payload.py)", () => {
     expect(violations).toHaveLength(1)
   })
 
-  it("refuses a body not sent as JSON", () => {
-    const answered = answer(
+  it("refuses a body not sent as JSON before it asks who sent it", () => {
+    const answered = api.answer(
       write(
         "PUT",
         `${ROADMAPS}/scratch`,
         { baseRevision: 1 },
         { "content-type": "text/plain" },
       ),
+      null,
     )
 
-    expect(answered.status).toBe(415)
-    expect(codeOf(answered)).toBe("request.unsupported_media_type")
+    expect(answered?.status).toBe(415)
+    expect(answered && codeOf(answered)).toBe("request.unsupported_media_type")
+    expect(violations).toHaveLength(1)
   })
 
-  it("keeps each value trimmed, details by line, as the API keeps it", () => {
+  it("keeps each value trimmed, details by line, and bounds it once trimmed", () => {
+    const title = `  ${"T".repeat(300)}  `
     const version = putScratch({
       baseRevision: 1,
       items: [
         {
           itemId: FIRST,
           fields: {
+            title: { base: "First", value: title },
             phase: { base: null, value: "  Beta " },
-            details: { base: null, value: "- One \r\n-  Two" },
+            details: { base: null, value: "One \r\n-  Two" },
           },
         },
       ],
@@ -456,8 +546,48 @@ describe("a scratch's body (scratch_payload.py)", () => {
 
     expect(answer(save(version, crypto.randomUUID())).status).toBe(200)
     expect(api.items.get(ROADMAP)?.[0]).toMatchObject({
+      title: { en: "T".repeat(300) },
       phase: { en: "Beta" },
-      details: { en: "- One\n- Two" },
+      details: { en: "One\n- Two" },
+    })
+  })
+})
+
+describe("a tag's name (routes/tags.py)", () => {
+  function addTag(name: Record<string, unknown>) {
+    return answer(
+      write(
+        "POST",
+        "/tenants/dhcw/tags",
+        { id: "019a0000-0000-7000-8000-0000000000e1", name },
+        { "idempotency-key": crypto.randomUUID() },
+      ),
+    )
+  }
+
+  it.each([
+    { refused: "a name blank once collapsed", name: { en: "   " } },
+    { refused: "a line break", name: { en: "Patient\naccess" } },
+    { refused: "a comma", name: { en: "Patients, carers" } },
+    {
+      refused: "a Welsh name blank once collapsed",
+      name: { en: "A", cy: " " },
+    },
+    { refused: "text a column cannot store", name: { en: "Pa\u0000tient" } },
+  ])("refuses $refused as request.invalid", ({ name }) => {
+    const answered = addTag(name)
+
+    expect(answered.status).toBe(422)
+    expect(codeOf(answered)).toBe("request.invalid")
+    expect(violations).toHaveLength(1)
+  })
+
+  it("adds a name collapsed, bounding it once collapsed", () => {
+    const answered = addTag({ en: ` Patient   ${"s".repeat(91)} ` })
+
+    expect(answered).toMatchObject({
+      status: 201,
+      json: { name: { en: `Patient ${"s".repeat(91)}`, cy: null } },
     })
   })
 })

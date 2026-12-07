@@ -95,13 +95,14 @@ export const SIAN: FakePerson = {
       // The shipped Admin role's (ADR-019 _The catalogue and the shipped roles_).
       permissions: [
         "roadmaps:create",
-        "roadmaps:edit",
         "roadmaps:edit-any",
         "roadmaps:publish",
         "tags:edit",
         "lists:edit",
         "members:manage",
         "assignments:manage",
+        "content:redact",
+        "tenant:settings",
       ],
     },
   ],
@@ -451,16 +452,6 @@ export class FakeApi {
     this.tenants.items.set(NHS_WALES_APP, NHS_WALES_APP_ITEMS)
   }
 
-  /** Each tenant's roadmaps, by slug, as `FakeRoadmapsApi.roadmaps` keeps them. */
-  get roadmaps() {
-    return this.tenants.roadmaps
-  }
-
-  /** Each tenant's families, by slug, as the API lists them. */
-  get families() {
-    return this.tenants.families
-  }
-
   /** Signs `person` in before the page loads, as a session already in the browser. */
   signIn(person: FakePerson = CARYS): void {
     this.signedIn = person
@@ -472,15 +463,6 @@ export class FakeApi {
     await context.route(`${PROVIDER_ORIGIN}/**`, (route) =>
       this.provider(route),
     )
-  }
-
-  /**
-   * Takes the roadmap at `slug` from the person signed in, as an Admin unassigns a
-   * Product Lead: a role without `roadmaps:edit-any` may then only read it (ADR-019,
-   * STY-139).
-   */
-  readOnly(slug: string, tenantSlug = "dhcw"): void {
-    this.tenants.readOnly(slug, tenantSlug)
   }
 
   /**

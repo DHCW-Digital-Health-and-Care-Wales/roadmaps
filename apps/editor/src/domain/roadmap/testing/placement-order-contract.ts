@@ -14,7 +14,7 @@ import {
   type ContractDataSource,
   SPREADSHEET_DATA_SOURCE,
 } from "./contract-data-source"
-import { settled } from "./contract-outcome"
+import { publishAndRead } from "./contract-publish"
 import type {
   RoadmapItemsById,
   RoadmapRepositoryContractSetup,
@@ -83,17 +83,6 @@ const newClinic = {
 
 const titles = (read: readonly RoadmapItem[]) =>
   read.map(({ title }) => title.en)
-
-/** Publishes `changes` with `repository`, then reads Product A's items. */
-async function publishAndRead(
-  repository: RoadmapRepository,
-  changes: RoadmapChanges,
-) {
-  const outcome = await repository
-    .publishRoadmapChanges("producta", changes)
-    .then(settled, (error: unknown) => error)
-  return { outcome, read: await repository.listRoadmapItems("producta") }
-}
 
 /**
  * Publishing a placement's pending order (STY-050 S7–S10, S14), as every
@@ -481,8 +470,56 @@ export function describeSpreadsheetPlacementOrders(
       ])
     })
 
+    it("writes nothing for an order the roadmap already holds (S9)", async () => {
+      const items = [d, a, b, c]
+
+      const { outcome, read } = await publish(
+        items,
+        reordering(nowOrder([a, b, c, d], [d, a, b, c])),
+      )
+
+      expect(outcome).toEqual({ status: "published" })
+      expect(read).toStrictEqual(items)
+    })
+
     describe("when a co-lead changed the placement's items (S10)", () => {
       const order = nowOrder([a, b, c, d], [d, a, b, c])
+      const theirs = item("E")
+
+      it.each<[string, RoadmapItem[], RoadmapItem[]]>([
+        ["reordered them", [b, a, c, d], [b, a, c, d]],
+        ["added one", [a, b, c, d, theirs], [a, b, c, d, theirs]],
+        [
+          "moved one in",
+          [{ ...video, placement: "now" }, a, b, c, d],
+          [{ ...video, placement: "now" }, a, b, c, d],
+        ],
+        ["moved one out", [a, { ...b, placement: "later" }, c, d], [a, c, d]],
+        ["removed one", [a, b, d], [a, b, d]],
+      ])(
+        "publishes nothing and reports the order conflict when they %s",
+        async (_, items, current) => {
+          const { outcome, read } = await publish(items, reordering(order))
+
+          expect(outcome).toEqual({
+            status: "refused",
+            conflicts: [
+              {
+                subject: "order",
+                placement: "now",
+                base: order.base,
+                pending: order.items,
+                current: current.map((each) => ({
+                  item: { id: each.id },
+                  title: each.title,
+                })),
+              },
+            ],
+            missingItems: [],
+          })
+          expect(read).toStrictEqual(items)
+        },
+      )
 
       it("publishes the order all the same when they changed another placement, or an item's text", async () => {
         const renamed = { ...a, title: { en: "Their A", cy: "" } }
@@ -501,6 +538,37 @@ export function describeSpreadsheetPlacementOrders(
           "Theirs",
           "C",
         ])
+      })
+
+      it("reports an edited item they removed as not found, and no conflict when the order differs by it alone", async () => {
+        const edit = {
+          item: b,
+          position: 1,
+          fields: { title: { base: "B", value: "My B" } },
+        }
+
+        const { outcome } = await publish(
+          [a, c, d],
+          reordering(order, { items: [edit] }),
+        )
+
+        expect(outcome).toEqual({
+          status: "refused",
+          conflicts: [],
+          missingItems: [edit],
+        })
+      })
+
+      it("publishes the order kept over theirs, their item last (S12)", async () => {
+        const items = [a, b, c, d, theirs]
+
+        const { outcome, read } = await publish(
+          items,
+          reordering({ ...order, base: ordered(...items) }),
+        )
+
+        expect(outcome).toEqual({ status: "published" })
+        expect(read).toStrictEqual([d, a, b, c, theirs])
       })
     })
 
@@ -548,6 +616,44 @@ export function describeSpreadsheetPlacementOrders(
           repository.publishRoadmapChanges("producta", changes),
         ).resolves.toEqual({ status: "unconfirmed" })
       })
+    })
+
+    it("publishes an order alone with “Save and publish” on a roadmap a co-lead already published (S8)", async () => {
+      const draft = { ...live, published: false }
+      const items = [a, b, c, d]
+      const repository = setup.withRoadmaps([live], { producta: items })
+
+      const outcome = await repository.setRoadmapPublished(draft, {
+        published: true,
+        changes: reordering(nowOrder(items, [d, a, b, c])),
+      })
+
+      expect(outcome).toEqual({ status: "set" })
+      expect(await repository.listRoadmapItems("producta")).toStrictEqual([
+        d,
+        a,
+        b,
+        c,
+      ])
+    })
+
+    it("publishes an order with “Save and publish” too (S8)", async () => {
+      const draft = { ...live, published: false }
+      const items = [a, b, c, d]
+      const repository = setup.withRoadmaps([draft], { producta: items })
+
+      const outcome = await repository.setRoadmapPublished(draft, {
+        published: true,
+        changes: reordering(nowOrder(items, [d, a, b, c])),
+      })
+
+      expect(outcome).toEqual({ status: "set" })
+      expect(await repository.listRoadmapItems("producta")).toStrictEqual([
+        d,
+        a,
+        b,
+        c,
+      ])
     })
   })
 }

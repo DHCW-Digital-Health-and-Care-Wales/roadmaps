@@ -209,7 +209,23 @@ export function describeNewRoadmap(
 export function describeSpreadsheetNewRoadmap(
   setup: SpreadsheetRepositoryContractSetup,
 ): void {
-  const { roadmaps, input } = fixtures(SPREADSHEET_DATA_SOURCE)
+  const { input } = fixtures(SPREADSHEET_DATA_SOURCE)
+  /** A published roadmap in a family and a category, and one that is not published. */
+  const outpatients = createTestRoadmap(
+    "outpatient-booking",
+    "Outpatient Booking roadmap",
+    {
+      family: medicines,
+      familyId: "vdkxj63m",
+      colour: "#006747",
+      category: community,
+      categoryId: "khzpchkh",
+    },
+  )
+  const draft = createTestRoadmap("pharmacy", "Pharmacy roadmap", {
+    published: false,
+  })
+  const roadmaps = [outpatients, draft]
   const added = communityNursing(SPREADSHEET_DATA_SOURCE, "Community Nursing")
 
   describe("adding a roadmap (STY-040)", () => {
@@ -251,25 +267,60 @@ export function describeSpreadsheetNewRoadmap(
       expect(await repository.listRoadmaps()).toStrictEqual([...roadmaps, mon])
     })
 
-    it.each([
-      [
-        { familyId: "vdkxj63m" },
-        { families: null, categories: null },
-        ["familyId", "categoryId"],
-      ],
-    ] as const)(
-      "writes nothing for a family or category no longer listed: %j (S5)",
-      async (chosen, lists, fields) => {
-        const repository = setup.withRoadmaps(roadmaps, {}, lists)
-        const before = await repository.listRoadmaps()
+    it("allows another roadmap's title (S3)", async () => {
+      const repository = setup.withRoadmaps(roadmaps)
 
-        await expect(repository.addRoadmap(input(chosen))).resolves.toEqual({
-          status: "choice-not-listed",
-          fields,
-        })
-        expect(await repository.listRoadmaps()).toStrictEqual(before)
+      await expect(
+        repository.addRoadmap(
+          input({
+            title: "Outpatient Booking roadmap",
+            shortName: "Outpatient Booking new",
+          }),
+        ),
+      ).resolves.toMatchObject({ status: "added" })
+      expect(
+        (await repository.listRoadmaps()).map(({ id, title }) => [
+          id,
+          title.en,
+        ]),
+      ).toEqual([
+        ["outpatient-booking", "Outpatient Booking roadmap"],
+        ["pharmacy", "Pharmacy roadmap"],
+        ["outpatient-booking-new", "Outpatient Booking roadmap"],
+      ])
+    })
+
+    it.each([
+      ["a published roadmap's address", "Outpatient Booking"],
+      ["a roadmap's that is not published, in another letter case", "PHARMACY"],
+    ])(
+      "writes nothing for a short name in use: %s (S4)",
+      async (_, shortName) => {
+        const repository = setup.withRoadmaps(roadmaps)
+
+        await expect(
+          repository.addRoadmap(input({ shortName })),
+        ).resolves.toEqual({ status: "short-name-taken" })
+        expect(await repository.listRoadmaps()).toStrictEqual(roadmaps)
       },
     )
+
+    it('writes nothing for a family or category no longer listed: {"familyId":"vdkxj63m"} (S5)', async () => {
+      const repository = setup.withRoadmaps(
+        roadmaps,
+        {},
+        { families: null, categories: null },
+      )
+      const before = await repository.listRoadmaps()
+
+      await expect(
+        repository.addRoadmap(input({ familyId: "vdkxj63m" })),
+      ).resolves.toEqual({
+        status: "choice-not-listed",
+        fields: ["familyId", "categoryId"],
+      })
+      expect(await repository.listRoadmaps()).toStrictEqual(before)
+    })
 
     it("writes nothing for a name the data source keeps something else under, in any letter case (S4)", async () => {
       const repository = setup.withRoadmaps(

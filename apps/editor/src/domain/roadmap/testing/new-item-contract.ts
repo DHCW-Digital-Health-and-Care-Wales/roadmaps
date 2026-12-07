@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  type FieldChange,
   type NewItem,
   NO_CHANGES,
   organisationIdsValue,
@@ -9,6 +8,7 @@ import {
 } from "../roadmap-changes"
 import type { RoadmapItem } from "../roadmap-item"
 import type { RoadmapRepository } from "../roadmap-repository"
+import { change } from "./contract-changes"
 import {
   type ContractDataSource,
   SPREADSHEET_DATA_SOURCE,
@@ -20,8 +20,6 @@ import type { SpreadsheetRepositoryContractSetup } from "./spreadsheet-repositor
 import { addingItems, NEW_CLINIC, NEW_LETTERS } from "./test-new-item"
 import { createTestRoadmap } from "./test-roadmap"
 import { createTestRoadmapItem } from "./test-roadmap-item"
-
-const change = (base: string, value: string): FieldChange => ({ base, value })
 
 /** An item's tags' English names, as a set: an order is only a data source's. */
 const tagNames = ({ tags }: RoadmapItem) => tags.map(({ en }) => en).sort()
@@ -454,6 +452,28 @@ export function describeSpreadsheetNewItems(
       ])
     })
 
+    it("is added whatever a co-lead did to the roadmap's other items, even one with its title (S3)", async () => {
+      const added = createTestRoadmapItem("Choose a clinic closer to home", {
+        id: "theirs23",
+      })
+      const repository = setup.withRoadmaps([live, other], {
+        producta: [added, reminders, bookingLive],
+      })
+
+      const outcome = await repository.publishRoadmapChanges(
+        "producta",
+        clinicAndEdit(),
+      )
+
+      expect(outcome).toEqual({ status: "published" })
+      expect(await repository.listRoadmapItems("producta")).toStrictEqual([
+        added,
+        reminders,
+        bookingLive,
+        clinicRead,
+      ])
+    })
+
     it("fails as an edit does when the roadmap is no longer listed, or its items can't be read (S3)", async () => {
       const repository = setup.withRoadmaps([live, other], items, {
         unreadableItems: ["productb"],
@@ -539,6 +559,39 @@ export function describeSpreadsheetNewItems(
     })
 
     describe("with the roadmap published at once (“Save and publish”, STY-035)", () => {
+      it("is written with the roadmap's published state, in one write", async () => {
+        const repository = setup.withRoadmaps([draft, other], items)
+
+        await expect(
+          repository.setRoadmapPublished(draft, {
+            published: true,
+            changes: addingItems(NEW_CLINIC),
+          }),
+        ).resolves.toEqual({ status: "set" })
+        expect(await repository.listRoadmaps()).toStrictEqual([live, other])
+        expect(await repository.listRoadmapItems("producta")).toStrictEqual([
+          booking,
+          reminders,
+          clinicRead,
+        ])
+      })
+
+      it("is still written when a co-lead already published the roadmap", async () => {
+        const repository = setup.withRoadmaps([live, other], items)
+
+        await expect(
+          repository.setRoadmapPublished(draft, {
+            published: true,
+            changes: addingItems(NEW_CLINIC),
+          }),
+        ).resolves.toEqual({ status: "set" })
+        expect(await repository.listRoadmapItems("producta")).toStrictEqual([
+          booking,
+          reminders,
+          clinicRead,
+        ])
+      })
+
       it("publishes a roadmap whose items had nowhere to say their placement, which the new item adds", async () => {
         const repository = setup.withRoadmaps([draft, other], items, {
           syncFaults: { producta: ["no-horizon-column"] },

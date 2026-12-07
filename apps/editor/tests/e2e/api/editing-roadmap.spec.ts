@@ -204,7 +204,7 @@ test("a roadmap the Product Lead may no longer edit refuses their changes, keepi
   await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
   await editPhase(page, TEST_RESULTS, "Beta")
   // Their assignment to it is taken away after the page has read it.
-  api.readOnly("nhs-wales-app")
+  api.tenants.readOnly("nhs-wales-app")
   const before = structuredClone(api.tenants.items.get(NHS_WALES_APP))
 
   await main(page).getByRole("button", { name: "Publish changes" }).click()

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { createItemId } from "@/domain/roadmap/item-id"
 import { removeItem } from "@/domain/roadmap/item-removal"
 import { addNewItem } from "@/domain/roadmap/new-item"
 import {
@@ -98,6 +99,7 @@ describe("summariseJumpTargets", () => {
       NO_CHANGES,
       { title: "Online booking", placement: "next" },
       read,
+      createItemId,
     )
 
     expect(

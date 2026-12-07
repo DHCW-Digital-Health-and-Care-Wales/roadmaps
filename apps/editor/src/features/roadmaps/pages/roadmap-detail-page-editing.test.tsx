@@ -69,7 +69,7 @@ const first: RoadmapItem = {
   ...createTestRoadmapItem("First item", {
     id: "item-1",
     description: { en: "What it is.", cy: "Beth ydyw." },
-    tags: [{ en: "Records", cy: "Cofnodion" }],
+    tags: [{ id: null, en: "Records", cy: "Cofnodion" }],
   }),
   title: { en: "First item", cy: "Eitem gyntaf" },
 }

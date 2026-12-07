@@ -40,8 +40,8 @@ describe("an item's tags as one field value (STY-037)", () => {
   it("is its English tags in order, separated by a comma and a space, or nothing (S12)", () => {
     const item = createTestRoadmapItem("Online booking", {
       tags: [
-        { en: "Patients", cy: "" },
-        { en: "Video appointments", cy: "" },
+        { id: null, en: "Patients", cy: "" },
+        { id: null, en: "Video appointments", cy: "" },
       ],
     })
 

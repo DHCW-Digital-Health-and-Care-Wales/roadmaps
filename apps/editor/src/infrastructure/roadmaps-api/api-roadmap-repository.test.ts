@@ -1406,9 +1406,18 @@ const MAPPED: RoadmapItem[] = [
     },
     expectedOutcome: { en: "Fewer phone calls.", cy: "" },
     phase: { en: "Beta", cy: "Beta" },
+    // Each tag keeps the API's UUID, which a save names it by (STY-155 S1).
     tags: [
-      { en: "Accessibility", cy: "Hygyrchedd" },
-      { en: "Data sharing", cy: "" },
+      {
+        id: "5b0f1c2a-1d2e-4f30-8a41-000000000201",
+        en: "Accessibility",
+        cy: "Hygyrchedd",
+      },
+      {
+        id: "5b0f1c2a-1d2e-4f30-8a41-000000000202",
+        en: "Data sharing",
+        cy: "",
+      },
     ],
     hasWelshTags: false,
     organisationIds: [ORGANISATION_B, ORGANISATION_A],
@@ -2032,6 +2041,7 @@ const STUBBED: Record<
     | "listRoadmapItems"
     | "matchRoadmapToLists"
     | "setRoadmapPublished"
+    | "newItemId"
   >,
   (
     repository: RoadmapRepository,
@@ -2041,6 +2051,20 @@ const STUBBED: Record<
   publishRoadmapChanges: (r, o) =>
     r.publishRoadmapChanges("producta", { items: new Map() } as never, o),
 }
+
+describe("ApiRoadmapRepository.newItemId (STY-155 S1)", () => {
+  it("makes a new item's ID as a UUIDv7, the API's item key", () => {
+    const repository = repositoryFor()
+
+    const ids = [repository.newItemId(), repository.newItemId()]
+
+    for (const id of ids) {
+      // Version 7, and variant 10 (RFC 9562).
+      expect(id).toMatch(UUID7)
+    }
+    expect(ids[0]).not.toBe(ids[1])
+  })
+})
 
 describe("ApiRoadmapRepository, the calls the API does not serve yet (STY-107 S4)", () => {
   it.each(Object.entries(STUBBED))(

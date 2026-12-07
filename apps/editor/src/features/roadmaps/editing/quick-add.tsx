@@ -3,6 +3,7 @@ import {
   type RefObject,
   type SyntheticEvent,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react"
@@ -15,13 +16,16 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { ITEM_MAX_LENGTH } from "@/domain/roadmap/field-length"
 import { addNewItem, checkNewItem } from "@/domain/roadmap/new-item"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type { RoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import { firstMounted } from "@/lib/first-mounted"
 import { cn } from "@/lib/utils"
 
+import { FieldError } from "../components/field-error"
 import type { ItemsView } from "../hooks/use-items-view"
+import { useRoadmapRepository } from "../roadmap-repository-context"
 import { usePendingChangesStore } from "./pending-changes-context"
 import type { ExpandedQuickAdd } from "./use-item-dialog"
 import { useLeaveAfterPress } from "./use-leave-after-press"
@@ -58,7 +62,9 @@ function tidyTitle(title: string): string {
  * the first item" in a placement that has none, named for its placement (S1). Chosen,
  * a title field takes its place, focused, with Add and Cancel (S2). Enter, or Add,
  * keeps a new item with that title alone pending, last in the placement, says so, and
- * leaves the field open and empty for the next (S3); an empty title adds nothing (S6).
+ * leaves the field open and empty for the next (S3); an empty title adds nothing (S6),
+ * and one longer than a title may hold adds nothing and says so at the field (STY-155
+ * S2). The new item's ID is the data source's (STY-155 S1).
  * Escape and Cancel drop what was typed and bring the control back, focused (S4).
  * Leaving the field, by a press elsewhere or Tab, drops it too, once a press that left
  * it has landed (`useLeaveAfterPress`), so the page shrinking under the pointer cannot
@@ -82,8 +88,12 @@ export function QuickAdd({
 }: QuickAddProps) {
   const { t } = useTranslation()
   const store = usePendingChangesStore()
+  const repository = useRoadmapRepository()
+  const errorId = useId()
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState("")
+  // Said at the field from an Add that refused a title too long, until the next Add.
+  const [tooLong, setTooLong] = useState(false)
   // Bumped by each item added, so the field is brought into view again below it.
   const [added, setAdded] = useState(0)
   const entryRef = useRef<HTMLLIElement>(null)
@@ -110,15 +120,20 @@ export function QuickAdd({
   const close = (focusControl: boolean) => {
     returnFocusRef.current = focusControl
     setTitle("")
+    setTooLong(false)
     setOpen(false)
   }
   const add = (event: SyntheticEvent) => {
     event.preventDefault()
     const tidied = tidyTitle(title)
-    // A blank title adds nothing, and the field stays (S6).
-    if (checkNewItem({ title: tidied, placement }).problems.title) return
+    const problem = checkNewItem({ title: tidied, placement }).problems.title
+    setTooLong(problem === "too-long")
+    // A blank title adds nothing, and the field stays (S6), as does one too long.
+    if (problem || !repository) return
     store.update(roadmapId, (changes) =>
-      addNewItem(changes, { title: tidied, placement }, items),
+      addNewItem(changes, { title: tidied, placement }, items, () =>
+        repository.newItemId(),
+      ),
     )
     setTitle("")
     setAdded((count) => count + 1)
@@ -218,38 +233,49 @@ export function QuickAdd({
         )}
         onSubmit={add}
       >
-        <div className={cn("relative", !cards && "md:flex-1")}>
-          <Input
-            ref={fieldRef}
-            value={title}
-            aria-label={t("roadmaps.items.quickAdd.field", {
-              placement: placementName,
-            })}
-            autoComplete="off"
-            enterKeyHint="enter"
-            // Room for "Add more details" inside its end.
-            className="pr-11"
-            onChange={(event) => {
-              setTitle(event.target.value)
-            }}
-          />
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={t("roadmaps.items.quickAdd.more")}
-                  className="absolute top-1 right-1 text-muted-foreground hover:text-foreground"
-                  onClick={expand}
-                />
-              }
-            >
-              <Maximize2Icon aria-hidden="true" />
-            </TooltipTrigger>
-            <TooltipContent>{t("roadmaps.items.quickAdd.more")}</TooltipContent>
-          </Tooltip>
+        <div className={cn("flex flex-col gap-1.5", !cards && "md:flex-1")}>
+          {tooLong && (
+            <FieldError id={errorId}>
+              {t("roadmaps.edit.tooLong", { max: ITEM_MAX_LENGTH.title })}
+            </FieldError>
+          )}
+          <div className="relative">
+            <Input
+              ref={fieldRef}
+              value={title}
+              aria-label={t("roadmaps.items.quickAdd.field", {
+                placement: placementName,
+              })}
+              aria-invalid={tooLong || undefined}
+              aria-describedby={tooLong ? errorId : undefined}
+              autoComplete="off"
+              enterKeyHint="enter"
+              // Room for "Add more details" inside its end.
+              className="pr-11"
+              onChange={(event) => {
+                setTitle(event.target.value)
+              }}
+            />
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t("roadmaps.items.quickAdd.more")}
+                    className="absolute top-1 right-1 text-muted-foreground hover:text-foreground"
+                    onClick={expand}
+                  />
+                }
+              >
+                <Maximize2Icon aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>
+                {t("roadmaps.items.quickAdd.more")}
+              </TooltipContent>
+            </Tooltip>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="submit">{t("roadmaps.items.quickAdd.add")}</Button>

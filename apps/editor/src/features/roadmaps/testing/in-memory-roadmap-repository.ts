@@ -1,5 +1,6 @@
 import { isCalendarDate } from "@/domain/roadmap/calendar-date"
 import { detailsOf } from "@/domain/roadmap/item-details"
+import { createItemId } from "@/domain/roadmap/item-id"
 import type { Category } from "@/domain/roadmap/category"
 import type { Family } from "@/domain/roadmap/family"
 import {
@@ -85,6 +86,11 @@ export interface InMemoryRoadmapRepositoryOptions {
   noStartingPoint?: boolean | undefined
   /** Names kept for something else, which no roadmap's short name may take (STY-040 S4). */
   otherNames?: readonly string[] | undefined
+  /**
+   * Makes a new item's ID (STY-155 S1); defaults to the `Item ID` format, as the Google
+   * adapter makes them.
+   */
+  newItemId?: (() => string) | undefined
 }
 
 export interface InMemoryRoadmapRepository extends RoadmapRepository {
@@ -121,6 +127,7 @@ export function createInMemoryRoadmapRepository(
     syncFaults = {},
     noStartingPoint = false,
     otherNames = [],
+    newItemId = createItemId,
   }: InMemoryRoadmapRepositoryOptions = {},
 ): InMemoryRoadmapRepository {
   const roadmaps =
@@ -352,6 +359,7 @@ export function createInMemoryRoadmapRepository(
         if (organisations instanceof AppError) throw organisations
         return structuredClone([...organisations])
       }),
+    newItemId,
     listRoadmapItems: (roadmapId, { signal } = {}) =>
       respond(signal, (list) => {
         if (rereadFails) throw new AppError("network")
@@ -637,7 +645,7 @@ function setItemValue(
     item.writtenHorizon = placed ? null : value
   } else if (field === "tags") {
     // The plan writes tags only to an item with no Welsh ones (STY-037 S22).
-    item.tags = tagsOf(value).map((en) => ({ en, cy: "" }))
+    item.tags = tagsOf(value).map((en) => ({ id: null, en, cy: "" }))
   } else if (field === "organisationIds") {
     item.organisationIds = organisationIdsOf(value)
     item.unknownOrganisationCodes = []

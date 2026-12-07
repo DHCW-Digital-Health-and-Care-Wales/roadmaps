@@ -20,6 +20,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { isCalendarDate } from "@/domain/roadmap/calendar-date"
+import { tooLong } from "@/domain/roadmap/field-length"
 import {
   type DetailLine,
   detailsOf,
@@ -78,6 +79,13 @@ export interface EditFormField<F extends string> {
    * form opened, shown until the field is first opened or the form holds others.
    */
   details?: { asListed: readonly DetailLine[] }
+  /**
+   * The most code points the field's value may hold, trimmed, or with `tags` each tag
+   * (STY-155 S2): confirming a value changed past it keeps the form open, with an error
+   * that names the bound. One left as it opened is no edit, so it never does, and
+   * neither does a tag the field opened with.
+   */
+  maxLength?: number
   /** Held at its value, as while its options are read. */
   disabled?: boolean
   /** Shown as `text`, not edited, with a notice of why (STY-028 S6, STY-037 S20). */
@@ -90,13 +98,17 @@ export interface EditFormField<F extends string> {
   date?: { today: () => string }
 }
 
-/** Why a field keeps the form open: its message's key under `roadmaps.edit`. */
+/**
+ * Why a field keeps the form open: its message's key under `roadmaps.edit`, with the
+ * bound a length error names.
+ */
 type FieldError =
   | "titleRequired"
   | "productNameRequired"
   | "placementRequired"
   | "dateInFuture"
   | "dateInvalid"
+  | { kind: "tooLong" | "tagTooLong"; max: number }
 
 /** Why a field that must hold a value keeps the form open while it holds none. */
 export type RequiredError = Extract<
@@ -148,9 +160,10 @@ export interface EditFormProps<F extends string> {
  * this one too, over an item with nothing in it (STY-046): its buttons are named for
  * adding, and a note says when the item is published. Its first focus, Escape and
  * closing are the dialog's (`FormDialog`). A field that is `required` holds a value, as
- * a title does, and a date is a real one and not after today: confirming otherwise keeps
- * the form open with an error linked to each field, focusing the first. Writes nothing;
- * the caller keeps the values pending.
+ * a title does, a date is a real one and not after today, and text is no longer than its
+ * field may hold (STY-155 S2): confirming otherwise keeps the form open with an error
+ * linked to each field, focusing the first. Writes nothing; the caller keeps the values
+ * pending.
  */
 export function EditForm<F extends string>({
   fields,
@@ -232,7 +245,11 @@ export function EditForm<F extends string>({
           // The name of a field that has an icon carries it (STY-079).
           const name = <FieldName field={field.name}>{field.label}</FieldName>
           const error: FieldError | undefined = errors[field.name]
-          const message = error && t(`roadmaps.edit.${error}`)
+          const message =
+            error &&
+            (typeof error === "string"
+              ? t(`roadmaps.edit.${error}`)
+              : t(`roadmaps.edit.${error.kind}`, { max: error.max }))
           if (field.fixed) {
             return <FixedField key={field.name} label={name} {...field.fixed} />
           }
@@ -288,7 +305,9 @@ export function EditForm<F extends string>({
             return (
               <TagsField
                 key={field.name}
+                ref={controlRef(field.name)}
                 label={name}
+                error={message}
                 // What the form holds, so a field drawn again shows what Done keeps.
                 initial={tagsOf(values[field.name])}
                 inUse={field.tags.inUse}
@@ -302,7 +321,9 @@ export function EditForm<F extends string>({
             return (
               <DetailsField
                 key={field.name}
+                ref={controlRef(field.name)}
                 label={field.label}
+                error={message}
                 // What the form holds, so a field drawn again shows what Done keeps.
                 initial={detailsOf(values[field.name])}
                 asListed={
@@ -401,14 +422,20 @@ export function EditForm<F extends string>({
   )
 }
 
-/** A control the form focuses: a field's input, text area or select. */
-type FieldControl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+/**
+ * A control the form focuses: a field's input, text area or select, or the button of
+ * one that opens on request.
+ */
+type FieldControl =
+  HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | HTMLButtonElement
 
 /**
  * What keeps `field` from being confirmed with `value`, trimmed: a required field with
- * nothing in it, a date the browser couldn't read (a half-typed one reads as none), or a
- * date changed from `opened` to one after today. A date left as it opened is no edit, so
- * one already after today never holds up the other fields.
+ * nothing in it, text changed from `opened` to more than its `maxLength`, a tag more
+ * than it that the field did not open with, a date the browser couldn't read (a
+ * half-typed one reads as none), or a date changed from `opened` to one after today. A
+ * value left as it opened is no edit, so one already too long, or a date already after
+ * today, never holds up the other fields.
  */
 function fieldError<F extends string>(
   field: EditFormField<F>,
@@ -419,6 +446,18 @@ function fieldError<F extends string>(
   }: { value: string; opened: string; badInput: boolean },
 ): FieldError | null {
   if (field.required && value === "") return field.required
+  const max = field.maxLength
+  if (max !== undefined && value !== opened) {
+    if (field.tags) {
+      const kept = new Set(tagsOf(opened))
+      const added = tagsOf(value).filter((tag) => !kept.has(tag))
+      if (added.some((tag) => tooLong(tag, max))) {
+        return { kind: "tagTooLong", max }
+      }
+    } else if (tooLong(value, max)) {
+      return { kind: "tooLong", max }
+    }
+  }
   if (!field.date) return null
   if (badInput || (value !== "" && !isCalendarDate(value))) {
     return "dateInvalid"

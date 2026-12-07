@@ -122,8 +122,8 @@ const itemFixtures = {
       expectedOutcome: { en: "What changes.", cy: "" },
       phase: { en: "Beta", cy: "Beta" },
       tags: [
-        { en: "Service X", cy: "Gwasanaeth X" },
-        { en: "Service Y", cy: "Gwasanaeth Y" },
+        { id: null, en: "Service X", cy: "Gwasanaeth X" },
+        { id: null, en: "Service Y", cy: "Gwasanaeth Y" },
       ],
       hasWelshTags: true,
       organisationIds: ["national", "cavuhb", "sbuhb"],
@@ -1057,7 +1057,8 @@ function describePublishing(setup: RoadmapRepositoryContractSetup): void {
     })
 
     describe("tags (STY-037)", () => {
-      const tagged = (...tags: string[]) => tags.map((en) => ({ en, cy: "" }))
+      const tagged = (...tags: string[]) =>
+        tags.map((en) => ({ id: null, en, cy: "" }))
       const booking = {
         ...laterWork,
         id: "bookingx",
@@ -1165,8 +1166,8 @@ function describePublishing(setup: RoadmapRepositoryContractSetup): void {
         const withWelsh = {
           ...booking,
           tags: [
-            { en: "Patients", cy: "Cleifion" },
-            { en: "Video consultations", cy: "Ymgynghoriadau fideo" },
+            { id: null, en: "Patients", cy: "Cleifion" },
+            { id: null, en: "Video consultations", cy: "Ymgynghoriadau fideo" },
           ],
           hasWelshTags: true,
         }

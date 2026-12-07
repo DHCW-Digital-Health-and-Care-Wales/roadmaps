@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { createItemId } from "@/domain/roadmap/item-id"
 import { removeItem, undoRemoval } from "@/domain/roadmap/item-removal"
 import { addNewItem } from "@/domain/roadmap/new-item"
 import { orderedItem } from "@/domain/roadmap/placement-order"
@@ -201,6 +202,7 @@ describe("a pending order and the Product Lead's other changes (S4, S5)", () => 
           placement: "now",
         },
         items,
+        createItemId,
       ),
       items,
     )

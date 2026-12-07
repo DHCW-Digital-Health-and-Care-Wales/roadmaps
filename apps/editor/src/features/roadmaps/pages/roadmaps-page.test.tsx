@@ -50,6 +50,7 @@ function scriptedRepository(...outcomes: Outcome[]) {
     addFamily: vi.fn<RoadmapRepository["addFamily"]>(),
     changeFamily: vi.fn<RoadmapRepository["changeFamily"]>(),
     matchRoadmapToLists: vi.fn<RoadmapRepository["matchRoadmapToLists"]>(),
+    newItemId: vi.fn<RoadmapRepository["newItemId"]>(),
     setRoadmapPublished: vi.fn<RoadmapRepository["setRoadmapPublished"]>(),
   }
 }

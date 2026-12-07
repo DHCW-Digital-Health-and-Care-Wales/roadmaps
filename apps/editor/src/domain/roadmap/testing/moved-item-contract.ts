@@ -33,7 +33,7 @@ const booking: RoadmapItem = {
   ...item("Online booking", "next"),
   title: { en: "Online booking", cy: "Archebu ar-lein" },
   phase: { en: "Beta", cy: "Beta" },
-  tags: [{ en: "Patients", cy: "Cleifion" }],
+  tags: [{ id: null, en: "Patients", cy: "Cleifion" }],
   hasWelshTags: true,
   organisationIds: ["national"],
 }

@@ -38,7 +38,7 @@ const items: RoadmapItem[] = [
     description: { en: "What the first is, in a sentence.", cy: "" },
     phase: { en: "Beta", cy: "" },
     expectedOutcome: { en: "Patients book at any hour.", cy: "" },
-    tags: [{ en: "Patients", cy: "" }],
+    tags: [{ id: null, en: "Patients", cy: "" }],
   }),
   {
     ...createTestRoadmapItem("Online booking", {

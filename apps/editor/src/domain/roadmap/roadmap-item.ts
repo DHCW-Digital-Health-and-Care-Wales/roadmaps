@@ -15,6 +15,14 @@ export interface LocalisedDetails {
 }
 
 /**
+ * A tag on an item: its English name, any Welsh, and its identity in the data source,
+ * as an item's own `id` is (STY-155 S1). The API's tags are its tenant's list, each known
+ * by its UUID, which a save names it by; a spreadsheet's are text alone, `null`, as is a
+ * tag typed on an item and not yet published.
+ */
+export type RoadmapTag = LocalisedText & { readonly id: string | null }
+
+/**
  * One piece of work on a roadmap (ADR-011). Optional text is `null` when it has no
  * English; text keeps its line breaks. A roadmap's items are in the order its data source
  * holds them (ADR-012).
@@ -35,7 +43,7 @@ export interface RoadmapItem {
   expectedOutcome: LocalisedText | null
   phase: LocalisedText | null
   /** In the order written, no English repeated. */
-  tags: LocalisedText[]
+  tags: RoadmapTag[]
   /**
    * Whether the data source holds any Welsh for its tags, shown in `tags` or not: Welsh
    * that can't be paired with the English is left out of them. While it does, the tags

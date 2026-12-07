@@ -153,6 +153,55 @@ describe("keepMine", () => {
   })
 })
 
+describe("keepMine of tags known by their IDs (STY-155 S1)", () => {
+  const PATIENTS = "0190f1c2-0000-7000-8000-000000000001"
+  const CARERS = "0190f1c2-0000-7000-8000-000000000002"
+  const STAFF = "0190f1c2-0000-7000-8000-000000000003"
+  const tagged: ItemChanges = {
+    item: createTestRoadmapItem("Tagged", {
+      id: "0190f1c2-0000-7000-8000-0000000000aa",
+      tags: [{ id: PATIENTS, en: "Patients", cy: "" }],
+    }),
+    position: 0,
+    fields: {
+      tags: { base: "Patients", value: "Patients, Carers" },
+      title: { base: "Tagged", value: "Tagged, mine" },
+    },
+  }
+  const pending: RoadmapChanges = { ...NO_CHANGES, items: [tagged] }
+  const conflict: FieldConflict = {
+    subject: "item",
+    item: tagged,
+    field: "tags",
+    base: "Patients",
+    pending: "Patients, Carers",
+    current: "Staff",
+  }
+
+  it("edits the tags from those found, holding each with the ID the conflict gave", () => {
+    const found = [{ id: STAFF, en: "Staff", cy: "" }]
+
+    const [kept] = keepMine(pending, { ...conflict, currentTags: found }).items
+
+    expect(kept?.fields).toEqual({
+      tags: { base: "Staff", value: "Patients, Carers" },
+      title: { base: "Tagged", value: "Tagged, mine" },
+    })
+    expect(kept?.item).toEqual({ ...tagged.item, tags: found })
+    expect(kept?.item.tags.map(({ id }) => id)).not.toContain(CARERS)
+  })
+
+  it("keeps the item as loaded when the conflict gives no tags, as a spreadsheet's", () => {
+    const [kept] = keepMine(pending, conflict).items
+
+    expect(kept?.fields.tags).toEqual({
+      base: "Staff",
+      value: "Patients, Carers",
+    })
+    expect(kept?.item).toBe(tagged.item)
+  })
+})
+
 describe("takeTheirs", () => {
   it("drops the pending change, and the item's entry with its last field", () => {
     const fewer = takeTheirs(
@@ -335,7 +384,7 @@ describe("withCurrentItemText", () => {
 describe("Welsh tags written since an item was read (STY-037 S22)", () => {
   const booking = createTestRoadmapItem("Online booking", {
     id: "bookingx",
-    tags: [{ en: "Patients", cy: "" }],
+    tags: [{ id: null, en: "Patients", cy: "" }],
   })
   const retagged: ItemChanges = {
     item: booking,
@@ -695,8 +744,8 @@ describe("a removal's conflict (STY-070 S4)", () => {
     const loaded = createTestRoadmapItem("Fifth", {
       id: "fifth",
       tags: [
-        { en: "Patients", cy: "Cleifion" },
-        { en: "Visitors", cy: "" },
+        { id: null, en: "Patients", cy: "Cleifion" },
+        { id: null, en: "Visitors", cy: "" },
       ],
       hasWelshTags: true,
     })
@@ -706,8 +755,8 @@ describe("a removal's conflict (STY-070 S4)", () => {
       current: {
         ...loaded,
         tags: [
-          { en: "Patients", cy: "" },
-          { en: "Visitors", cy: "Cleifion" },
+          { id: null, en: "Patients", cy: "" },
+          { id: null, en: "Visitors", cy: "Cleifion" },
         ],
       },
       fields: [],

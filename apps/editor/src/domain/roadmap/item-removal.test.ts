@@ -97,6 +97,107 @@ describe("removeAnyway (STY-070 S4)", () => {
   })
 })
 
+describe("a removal of an item whose tags are known by their IDs (STY-155 S1)", () => {
+  const PATIENTS = "0190f1c2-0000-7000-8000-000000000001"
+  const CARERS = "0190f1c2-0000-7000-8000-000000000002"
+  const STAFF = "0190f1c2-0000-7000-8000-000000000003"
+  const tagged = createTestRoadmapItem("Online booking", {
+    id: "0190f1c2-0000-7000-8000-0000000000aa",
+    tags: [
+      { id: PATIENTS, en: "Patients", cy: "" },
+      { id: CARERS, en: "Carers", cy: "" },
+    ],
+  })
+  const removal: ItemRemoval = { item: tagged, position: 0 }
+  const plan = (current: typeof tagged) =>
+    planRemovals([removal], {
+      items: [current],
+      repeatedIds: new Set(),
+      takenIds: new Set([tagged.id ?? ""]),
+    })
+
+  it("holds the item as loaded, each tag with its ID", () => {
+    expect(removeItem(NO_CHANGES, tagged, 0).removals).toEqual([removal])
+  })
+
+  it.each([
+    [
+      "in another order",
+      [
+        { id: CARERS, en: "Carers", cy: "" },
+        { id: PATIENTS, en: "Patients", cy: "" },
+      ],
+    ],
+    [
+      "renamed in the tenant's list",
+      [
+        { id: PATIENTS, en: "Patients and the public", cy: "" },
+        { id: CARERS, en: "Carers", cy: "" },
+      ],
+    ],
+  ])("finds no conflict in the same set of tags %s", (_case, tags) => {
+    const { conflicts, found } = plan({ ...tagged, tags })
+
+    expect(conflicts).toEqual([])
+    expect(found).toHaveLength(1)
+  })
+
+  it("finds a conflict in another set of tags", () => {
+    const tags = [
+      { id: PATIENTS, en: "Patients", cy: "" },
+      { id: STAFF, en: "Staff", cy: "" },
+    ]
+
+    expect(plan({ ...tagged, tags }).conflicts).toEqual([
+      {
+        subject: "removal",
+        removal,
+        current: { ...tagged, tags },
+        fields: [
+          {
+            field: "tags",
+            base: "Patients, Carers",
+            current: "Patients, Staff",
+          },
+        ],
+      },
+    ])
+  })
+
+  it("still finds a conflict in tags a spreadsheet holds in another order", () => {
+    const unnamed = {
+      ...tagged,
+      tags: tagged.tags.map((tag) => ({ ...tag, id: null })),
+    }
+    const reordered = { ...unnamed, tags: [...unnamed.tags].reverse() }
+
+    expect(
+      planRemovals([{ item: unnamed, position: 0 }], {
+        items: [reordered],
+        repeatedIds: new Set(),
+        takenIds: new Set([tagged.id ?? ""]),
+      }).conflicts,
+    ).toHaveLength(1)
+  })
+
+  it("keeps the removal from the item found, its tags' IDs too, on Remove anyway", () => {
+    const current = {
+      ...tagged,
+      tags: [{ id: STAFF, en: "Staff", cy: "" }],
+    }
+    const conflict: RemovalConflict = {
+      subject: "removal",
+      removal,
+      current,
+      fields: [{ field: "tags", base: "Patients, Carers", current: "Staff" }],
+    }
+
+    expect(
+      removeAnyway({ ...NO_CHANGES, removals: [removal] }, conflict).removals,
+    ).toEqual([{ item: current, position: 0 }])
+  })
+})
+
 describe("reconcileRemovals (STY-070 S5)", () => {
   const changes: RoadmapChanges = {
     ...NO_CHANGES,

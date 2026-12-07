@@ -10,7 +10,7 @@ import {
 } from "./fixtures/dialogs"
 import { tabTo } from "./fixtures/keyboard"
 import { boxOf, boxesOf } from "./fixtures/layout"
-import { words } from "./fixtures/long-fields"
+import { LONGEST_TITLE } from "./fixtures/long-fields"
 import { focusColours, indicatorOf, useDialog } from "./fixtures/look"
 import { connect, expect, test } from "./fixtures/test"
 
@@ -252,7 +252,7 @@ test("on a laptop, the add-item dialog pins too: its buttons stay in view while 
  */
 async function askAboutALongTitle(
   page: Page,
-  title = `Long ${words(80)}`,
+  title = LONGEST_TITLE,
 ): Promise<{ dialog: Locator; header: Locator; title: string }> {
   await page.setViewportSize({ width: 640, height: 500 })
   await page.goto("./#/roadmaps/producta")
@@ -366,7 +366,7 @@ test("on the smallest pinned screen, the add-item dialog keeps its buttons in vi
   await page.goto("./#/roadmaps/producta")
   await connect(page)
   const dialog = await openAddItemDialog(page)
-  await dialog.getByRole("textbox", { name: "Title" }).fill(words(200))
+  await dialog.getByRole("textbox", { name: "Title" }).fill(LONGEST_TITLE)
   await dialog
     .getByRole("combobox", { name: "Horizon or section" })
     .selectOption({ label: "Next" })

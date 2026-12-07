@@ -10,6 +10,7 @@ import {
   type ComponentType,
   type KeyboardEvent,
   type MouseEvent,
+  type Ref,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -71,6 +72,10 @@ export interface DetailsFieldProps {
    * written, a detail with no text left out (S5, S10).
    */
   onChange: (details: readonly DetailLine[]) => void
+  /** What is wrong with the details, as an instruction (STY-155 S2). */
+  error?: string | undefined
+  /** The field's button, which the form focuses when the details keep it open. */
+  ref?: Ref<HTMLButtonElement> | undefined
 }
 
 const BLANK: DetailLine = { text: "", level: 0 }
@@ -92,6 +97,8 @@ export function DetailsField({
   initial,
   asListed,
   onChange,
+  error,
+  ref,
 }: DetailsFieldProps) {
   const { t } = useTranslation()
   const language = useLanguage()
@@ -102,8 +109,10 @@ export function DetailsField({
 
   return (
     <OpeningField
+      ref={ref}
       label={label}
       subject={t("roadmaps.edit.details.subject")}
+      error={error}
       summary={
         kept.length > 0 ? (
           <DetailList details={showEnglishDetails(kept, language)} />

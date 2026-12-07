@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
+import { createItemId } from "@/domain/roadmap/item-id"
 import { removeItem } from "@/domain/roadmap/item-removal"
 import { addNewItem } from "@/domain/roadmap/new-item"
 import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
@@ -30,7 +31,12 @@ describe("createPendingChangesStore", () => {
     const store = createPendingChangesStore()
 
     store.update("producta", (changes) =>
-      addNewItem(changes, { title: "Online booking", placement: "now" }, []),
+      addNewItem(
+        changes,
+        { title: "Online booking", placement: "now" },
+        [],
+        createItemId,
+      ),
     )
 
     expect(store.getSnapshot().changes.get("producta")?.newItems).toHaveLength(

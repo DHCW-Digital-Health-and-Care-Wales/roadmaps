@@ -30,7 +30,8 @@ import { openConflictReview } from "../testing/roadmap-page"
 
 const roadmaps = [createTestRoadmap("producta", "Product A roadmap")]
 
-const tagged = (...tags: string[]) => tags.map((en) => ({ en, cy: "" }))
+const tagged = (...tags: string[]) =>
+  tags.map((en) => ({ id: null, en, cy: "" }))
 
 const items: RoadmapItem[] = [
   createTestRoadmapItem("Video clinics", {
@@ -44,7 +45,7 @@ const items: RoadmapItem[] = [
     ...createTestRoadmapItem("Welsh tagged", {
       id: "item-3",
       hasWelshTags: true,
-      tags: [{ en: "Patients", cy: "Cleifion" }],
+      tags: [{ id: null, en: "Patients", cy: "Cleifion" }],
       organisationIds: ["sbuhb"],
     }),
     title: { en: "Welsh tagged", cy: "Wedi'i dagio" },

@@ -806,6 +806,8 @@ export const cy = {
       today: "Heddiw",
       dateInFuture: "Rhowch ddyddiad heddiw neu un cynharach",
       dateInvalid: "Rhowch ddyddiad go iawn, neu cliriwch y maes",
+      tooLong: "Defnyddiwch {{max, number}} nod neu lai",
+      tagTooLong: "Defnyddiwch {{max, number}} nod neu lai ym mhob tag",
       noFamily: "Dim teulu",
       noCategory: "Dim categori",
       familyNotListed: "{{name}} (heb ei restru)",

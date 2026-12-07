@@ -7,7 +7,7 @@
 - **Depends on**: [STY-153](STY-153-put-roadmap-scratch-upsert-api.md) (hard, Done), [STY-144](STY-144-tenant-tags-match-or-create-api.md) (hard, Done), [STY-146](STY-146-pure-three-way-merge-engine-placement-orders-moves-and-new-items.md) (hard, Done)
 - **Binding ADRs**: ADR-012, ADR-015 §Editing, §History, §CHO-005 amendments, §EPC-026 amendments; ADR-017 §Errors, §STY-130 and STY-132 amendments; ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — `TM-40` `SECURITY DEFINER` migration, transactional roadmap/item persistence, `FOR SHARE` list locks, merge apply, paired `*_cy` clearing and PostgreSQL concurrency proofs
-- **Delivered**: _(add on delivery)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/481
 
 ## Summary
 

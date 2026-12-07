@@ -37,9 +37,9 @@ app/ (composition root) is the only module that imports concrete adapters.
   roadmap from the list (TanStack Query `select`) — we do not add `getRoadmap` until a
   real need exists.
 - `domain/roadmap/testing/roadmap-repository-contract.ts`:
-  `describeRoadmapRepositoryContract(name, setup)` is the shared behavioural test every
-  adapter (and in-memory test double) runs, so a future `ApiRoadmapRepository` proves
-  parity with the Google adapter.
+  `describeRoadmapRepositoryContract(name, setup)` is the shared behavioural test the
+  Google adapter and the in-memory test double run; `ApiRoadmapRepository` is held
+  otherwise (_CHO-079 amendments_).
 - `lib/errors.ts` defines a transport-agnostic `AppError` with a discriminated `kind`
   (`unauthenticated` | `forbidden` | `not-found` | `rate-limited` | `network` |
   `invalid-response` | `unknown`) plus a `retryable` flag. Adapters translate their

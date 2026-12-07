@@ -63,8 +63,5 @@ What agents delivering or reviewing this epic's stories need, beside
   A co-lead signs in beside `page`'s person on `otherPage`, a browser context of its own
   held to the same guards. A fault the API cannot produce on cue (a lost answer) goes
   around a real request with `page.route` and `route.fetch()` (`CHO-079`).
-- **No fake of the API's writes** (`CHO-079`, ADR-006 _CHO-079 amendments_): `FakeApi`
-  stubs only the session, sign-in and read-only `GET`s (its seeded items numbered from 1
-  in each placement, as the database holds them); `ApiRoadmapRepository` is held by
-  stateless MSW tests, and every write journey runs in `full-stack/`.
-  `describeRoadmapRepositoryContract` runs on Sheets and in-memory alone.
+- **No fake of the API's writes** (`CHO-079`): how API mode is tested is ADR-006 _CHO-079
+  amendments_ and `apps/editor/tests/e2e/AGENTS.md`.

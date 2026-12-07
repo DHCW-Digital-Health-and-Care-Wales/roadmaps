@@ -16,9 +16,9 @@ import { CARYS, IWAN, expect, test } from "./fixtures/test"
 
 // A roadmap's changes saved and published in one write through the real API ("Save and
 // publish", STY-150 S4), a co-lead's conflicting changes reviewed, decided and published
-// again, and a save whose answer is lost replayed under its key. Each test adds its own roadmap in Cwm Aur, its items under names new
-// to each attempt. What the page shows of each outcome is held by the page tests; here,
-// that each makes the round trip whole.
+// again, and a save whose answer is lost replayed under its key. Each test adds its own
+// roadmap in Cwm Aur, its items under names new to each attempt. What the page shows of
+// each outcome is held by the page tests; here, that each makes the round trip whole.
 
 function notPublished(page: Page) {
   return main(page).getByText("Not published", { exact: true })

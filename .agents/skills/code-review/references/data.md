@@ -8,8 +8,8 @@ working order, and grade and report findings as it sets.
   spreadsheets, worksheets, ranges, `sheetId`, Google response types or
   statuses. The domain stays framework-free; `app/composition.ts` is the only
   importer of `@/infrastructure`. A change to `RoadmapRepository` or
-  `AuthClient` updates every implementation (Sheets adapter, API adapter,
-  in-memory double), the shared contract test
+  `AuthClient` updates every implementation (the Sheets, API and in-memory
+  repositories; the Google, API and fake auth clients), the shared contract test
   (`describeRoadmapRepositoryContract`, which the Sheets adapter and the
   in-memory double run) and the API adapter's MSW tests, and a new adapter
   behavior is one the API adapter honours too. No `fetch()` in components

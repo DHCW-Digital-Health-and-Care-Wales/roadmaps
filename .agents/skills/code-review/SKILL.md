@@ -185,12 +185,12 @@ General lenses:
   through `renderWithProviders` (real `AppProviders`, fake `AuthClient`,
   in-memory repository) and query by role and name, scoped to `main`/`banner`;
   the Sheets adapter and the in-memory repository run the shared repository
-  contract, and `ApiRoadmapRepository` stateless MSW tests; deferred responses expose races
-  immediate mocks hide; fake timers are paired with `vi.setSystemTime`. E2E
-  imports from `./fixtures/test` only, uses the fakes (`gis`, `sheets`), has no
-  sleeps, navigates with relative URLs, and extends the fakes rather than
-  loosening the hermetic guard or the token-persistence recorder. Report tool
-  diagnostics only if they mask a defect.
+  contract, and `ApiRoadmapRepository` is held by stateless MSW tests; deferred
+  responses expose races immediate mocks hide; fake timers are paired with
+  `vi.setSystemTime`. E2E imports from `./fixtures/test` only, uses the fakes
+  (`gis`, `sheets`), has no sleeps, navigates with relative URLs, and extends the
+  fakes rather than loosening the hermetic guard or the token-persistence
+  recorder. Report tool diagnostics only if they mask a defect.
 
 ## Repo contracts
 

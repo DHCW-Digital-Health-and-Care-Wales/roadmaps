@@ -61,8 +61,8 @@ End-to-end tests of the production build, with Google faked (ADR-006).
   test. Leave the API's writes, validation, authorisation, idempotency and merge to the
   real API in `full-stack/`, never re-implemented here.
 - `apps/editor/tests/e2e/full-stack/` runs the API-mode build against the real API, with
-  nothing faked, over a `roadmaps_e2e` database seeded afresh each run. Every API write
-  journey runs here; inject a fault the API cannot produce on cue around a real request
+  nothing faked, over a `roadmaps_e2e` database seeded afresh each run. An API write's
+  round trip runs here; inject a fault the API cannot produce on cue around a real request
   (`page.route` with `route.fetch()`, then `route.abort()`). Read specs assert the seed's
   counts, so a write spec writes in a tenant they do not read, under a name new to each
   attempt, so parallel specs and CI's retries never meet it.

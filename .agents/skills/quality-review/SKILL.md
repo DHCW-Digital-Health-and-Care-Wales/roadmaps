@@ -115,8 +115,8 @@ report in the conversation only.
      already gives, mocks of the unit under test or of what MSW, the fakes or
      `TestClient` cover, assertions on implementation (class names, call counts)
      rather than role and name, sleeps where fake timers or the clock fit, a
-     Sheets or in-memory repository without the shared repository contract, or API uvicorn-only
-     behaviour left untested by `apps/api/tests/test_server.py`. A repeated check: a rule's
+     Sheets or in-memory repository without the shared repository contract, or
+     API uvicorn-only behaviour left untested by `apps/api/tests/test_server.py`. A repeated check: a rule's
      cases asserted above the lowest seam that holds them (the repository
      contract's cases are not repeats), an E2E assertion its unit/page test
      already makes, a theme, language or width run that cannot fail alone, or

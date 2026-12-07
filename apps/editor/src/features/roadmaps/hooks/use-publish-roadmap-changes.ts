@@ -102,7 +102,8 @@ export interface PublishResult {
  * all succeeded. A refusal first shows the text it found by `currentText`, so the page
  * shows it even if that read fails. What its answer patches and reads is the `scope` it
  * was made in, and its mutation key names the tab's scope, so a publish in one tenant
- * never locks a roadmap with the same id in another (STY-149 S3, as STY-142 S2).
+ * never locks a roadmap with the same id in another (STY-149 S3, as STY-142 S2); once
+ * that scope is let go of, it patches and reads nothing, and is not read back.
  */
 export function usePublishRoadmapChanges(
   roadmapId: string,
@@ -121,7 +122,10 @@ export function usePublishRoadmapChanges(
       repositoryInScope(repository).publishRoadmapChanges(roadmapId, changes),
     retry: false,
     onMutate: ({ scope }) => readBefore(queryClient, scope.keys, roadmapId),
-    onSuccess: (outcome, { scope: { keys } }, before) => {
+    // Nothing of a session or tenant let go of since it began, as its cache may be the
+    // next person's (STY-149 S3).
+    onSuccess: (outcome, { scope: { keys, letGo } }, before) => {
+      if (letGo()) return
       if (outcome.status === "refused" && currentText) {
         showCurrentText(queryClient, {
           keys,
@@ -133,6 +137,7 @@ export function usePublishRoadmapChanges(
       }
     },
     onSettled: async (_outcome, _error, call) => {
+      if (call.scope.letGo()) return
       call.readBack = await readBackAfterWrite(
         queryClient,
         call.scope.keys,

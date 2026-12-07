@@ -18,8 +18,8 @@ What agents delivering or reviewing this epic's stories need, beside
   `addFamily` and `changeFamily`). A roadmap's save is the exception (`STY-149`): its
   answer can't be read back, so `sendReplayingOnce`
   (`apps/editor/src/infrastructure/roadmaps-api/send-replaying-once.ts`) sends
-  `POST …/save` once more under the same `Idempotency-Key`, which the API answers as it
-  answered the first, and a replay lost again or failing with a `5xx` is `unconfirmed`,
+  `POST …/save` once more under the same `Idempotency-Key`, which the API answers with
+  the roadmap as it now is, its rights checked again (`STY-148`), and a replay lost again or failing with a `5xx` is `unconfirmed`,
   held for a Refresh. `PUT …/scratch` takes no key and is never replayed: a lost answer
   rejects. A save that sends a roadmap's state with its changes (`STY-150`) replays
   through the same helper.
@@ -41,8 +41,9 @@ What agents delivering or reviewing this epic's stories need, beside
   The Sheets-mode write hooks predate this and don't. The stamp stops only the hold: a
   write that settles pending edits or sets a notice takes `useRoadmapWriteScope()()` as
   it starts and checks its `letGo()` once the answer comes, and again before a held
-  read-back settles, so nothing returns after a sign-out or the tenant's removal
-  (`STY-149`).
+  read-back settles, so nothing returns after a sign-out or the tenant's removal; its
+  mutation's `onSuccess` and `onSettled` check it first, as the cache's keys don't name
+  the person (`STY-149`).
 - **A roadmap's page shows a write only to a member who may make it** (`STY-139`): a new
   control that changes the roadmap renders only with `roadmap.canEdit`, and one that
   publishes or unpublishes it only with `roadmap.canPublish`, read from the roadmap as
@@ -58,3 +59,9 @@ What agents delivering or reviewing this epic's stories need, beside
   read back as "Carers, Patients" is held. A tag typed new is `id: null` until the
   write's read gives it one; `publishRoadmapChanges` adds it by `POST /tags` first, and
   sends every tag an item already holds, retired ones too, by its ID.
+- **A full-stack write spec adds its roadmap through `fixtures/roadmaps.ts`**
+  (`apps/editor/tests/e2e/full-stack/`, `STY-149`): `addRoadmapAs` and `reloadRoadmap`,
+  free of the Sheets fakes. The shared `tests/e2e/fixtures/` helpers for dialogs, product
+  details and moves import `./test`, which loads them, so `editing-roadmap.spec.ts`
+  copies `openDialog`, `openProductDetails`, `detailOf` and `move`; a spec that needs
+  them next (`STY-150` S4) moves them into a Sheets-free fixture first.

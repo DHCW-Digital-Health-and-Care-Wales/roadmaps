@@ -21,6 +21,7 @@ import { renderHookWithProviders } from "@/test/render-with-providers"
 
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { holdCall } from "../testing/held-call"
+import { LET_GO } from "../testing/let-go"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import type { HeldState } from "./held-state"
 import { usePendingChangesStore } from "./pending-changes-context"
@@ -100,24 +101,8 @@ function renderHeldPublish(
       await publishing
     })
   }
-  return { ...rendered, dhcwStore, publish, moveTo, answer }
+  return { ...rendered, repository, dhcwStore, publish, moveTo, answer }
 }
-
-/** Each way a publish's tenant is let go of while it is under way, by `HeldState`. */
-const LET_GO: [string, (heldState: HeldState) => void][] = [
-  [
-    "its tenant is let go of",
-    (heldState) => {
-      heldState.discard("tenant-removed", "dhcw")
-    },
-  ],
-  [
-    "the session ends",
-    (heldState) => {
-      heldState.discard("sign-out")
-    },
-  ],
-]
 
 describe("usePublish, bound to the tenant it was made in (STY-149 S3, as STY-142 S2)", () => {
   it("settles the changes, says so and reads the roadmap again in the tenant it was made in, though the tab has moved", async () => {
@@ -189,29 +174,22 @@ describe("usePublish, bound to the tenant it was made in (STY-149 S3, as STY-142
     },
   )
 
-  it.each(
-    LET_GO.flatMap(([letGo, discard]) =>
-      (
-        [
-          ["published", { status: "published" }],
-          [
-            "not listed",
-            {
-              status: "not-listed",
-              unlisted: {
-                fields: [],
-                tags: [{ en: "Carers", cy: "" }],
-                organisationIds: [],
-              },
-            },
-          ],
-          ["failed", new AppError("network")],
-        ] satisfies [string, PublishOutcome | AppError][]
-      ).map(([came, outcome]) => [letGo, came, discard, outcome] as const),
-    ),
-  )(
-    "changes nothing the person held once %s while it is under way, %s",
-    async (_letGo, _came, discard, outcome) => {
+  describe.each(LET_GO)("once %s while it is under way", (_letGo, discard) => {
+    it.each<[string, PublishOutcome | AppError]>([
+      ["published", { status: "published" }],
+      [
+        "not listed",
+        {
+          status: "not-listed",
+          unlisted: {
+            fields: [],
+            tags: [{ en: "Carers", cy: "" }],
+            organisationIds: [],
+          },
+        },
+      ],
+      ["failed", new AppError("network")],
+    ])("changes nothing the person held, %s", async (_came, outcome) => {
       const { heldState, dhcwStore, publish, answer } =
         renderHeldPublish(outcome)
 
@@ -226,8 +204,8 @@ describe("usePublish, bound to the tenant it was made in (STY-149 S3, as STY-142
       expect(notices.size).toBe(0)
       expect(publishing.size).toBe(0)
       expect(heldState.writeHold.getSnapshot()).toBeNull()
-    },
-  )
+    })
+  })
 
   it.each([
     ["saved", "a roadmap a co-lead unpublished", true, false, "save"],
@@ -249,6 +227,29 @@ describe("usePublish, bound to the tenant it was made in (STY-149 S3, as STY-142
       })
     },
   )
+
+  it("holds a save that landed but can't be read back as the save answered, for a roadmap a co-lead unpublished (DEF-015, STY-148 D1)", async () => {
+    const { queryClient, heldState, publish, answer } = renderHeldPublish(
+      { status: "published", public: false },
+      true,
+    )
+
+    await publish()
+    // The roadmap list, its read failing.
+    await queryClient
+      .query({
+        queryKey: roadmapKeysFor("dhcw").list(),
+        queryFn: () => Promise.reject(new AppError("network")),
+        retry: false,
+      })
+      .catch(() => undefined)
+    await answer()
+
+    expect(heldState.writeHold.getSnapshot()?.request).toMatchObject({
+      write: "save",
+      landed: true,
+    })
+  })
 
   it("names choices no longer listed by the lists as they were when it began, keeping every change", async () => {
     const { queryClient, dhcwStore, publish, answer } = renderHeldPublish({

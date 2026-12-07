@@ -19,7 +19,7 @@ import {
 import { countChanges, settlePublished } from "./pending-changes"
 import { usePendingChangesStore } from "./pending-changes-context"
 import {
-  type PublishAction,
+  actionWhile,
   publishAction,
   type PublishNotice,
 } from "./pending-changes-store"
@@ -79,10 +79,15 @@ export function usePublish(
         store.finishPublish(roadmap.id, null)
         return
       }
+      // What it did, as the data source answered, when it says (STY-148 D1).
+      const did =
+        outcome.status === "published" && outcome.public !== undefined
+          ? actionWhile(outcome.public)
+          : action
       const holding = holdAfterWrite(
         scope.hold,
         {
-          write: action,
+          write: did,
           reads: roadmapPageReads(roadmap.id),
           since: scope.since,
         },
@@ -91,10 +96,7 @@ export function usePublish(
       )
       switch (outcome.status) {
         case "published": {
-          const published: PublishNotice = {
-            action: answeredAction(outcome.public, action),
-            kind: "published",
-          }
+          const published: PublishNotice = { action: did, kind: "published" }
           const settle = () => {
             store.update(roadmap.id, (changes) =>
               settlePublished(changes, sent),
@@ -151,16 +153,4 @@ export function usePublish(
     }
     store.finishPublish(roadmap.id, notice)
   }
-}
-
-/**
- * What a publish that went through did, as the data source answered: made the changes
- * public, or saved them on a roadmap not published. `asked` when it doesn't say.
- */
-function answeredAction(
-  published: boolean | undefined,
-  asked: PublishAction,
-): PublishAction {
-  if (published === undefined) return asked
-  return published ? "publish" : "save"
 }

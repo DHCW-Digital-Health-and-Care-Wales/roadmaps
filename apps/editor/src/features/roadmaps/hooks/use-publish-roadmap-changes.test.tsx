@@ -250,6 +250,38 @@ describe("usePublishRoadmapChanges", () => {
     expect(title).toBe("Their later title")
   })
 
+  it("patches and reads nothing, and is not read back, once its session or tenant is let go of while it is under way (STY-149 S3)", async () => {
+    const { repository, publish } = repositoryWith()
+    let refuse: ((outcome: PublishOutcome) => void) | undefined
+    publish.mockReturnValue(
+      new Promise<PublishOutcome>((resolve) => {
+        refuse = resolve
+      }),
+    )
+    const { result, queryClient } = await renderPublish(repository)
+    const list = roadmapListQueryOptions(repository, roadmapKeysFor(null))
+    let letGo = false
+    const published = result.current.publish.publish(changes, {
+      ...SCOPE,
+      letGo: () => letGo,
+    })
+    await vi.waitFor(() => {
+      expect(publish).toHaveBeenCalled()
+    })
+    letGo = true
+
+    const settled = await act(async () => {
+      refuse?.(refusal)
+      return published
+    })
+
+    expect(settled).toEqual({ outcome: refusal, readBack: false })
+    expect(queryClient.getQueryData(list.queryKey)?.[0]?.title.en).toBe(
+      "Product A roadmap",
+    )
+    expect(queryClient.getQueryState(list.queryKey)?.isInvalidated).toBe(false)
+  })
+
   it("shows the refusal's text over a read during the publish that still holds the text edited from", async () => {
     const title = await titleAfterRefusal(() => undefined)
 

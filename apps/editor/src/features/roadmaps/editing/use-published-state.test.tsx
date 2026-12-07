@@ -24,6 +24,7 @@ import type { HeldState } from "./held-state"
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { useRoadmaps } from "../hooks/use-roadmaps"
 import { holdCall } from "../testing/held-call"
+import { LET_GO } from "../testing/let-go"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { usePendingChangesStore } from "./pending-changes-context"
 import { usePublishedState } from "./use-published-state"
@@ -102,22 +103,6 @@ function renderHeldPublish(
   }
   return { ...rendered, repository, dhcwStore, publish, moveTo, answer }
 }
-
-/** Each way a publish's tenant is let go of while it is under way, by `HeldState`. */
-const LET_GO: [string, (heldState: HeldState) => void][] = [
-  [
-    "its tenant is let go of",
-    (heldState) => {
-      heldState.discard("tenant-removed", "dhcw")
-    },
-  ],
-  [
-    "the session ends",
-    (heldState) => {
-      heldState.discard("sign-out")
-    },
-  ],
-]
 
 describe("usePublishedState's publish, bound to the tenant it was made in (STY-142 S2)", () => {
   it("is under way only in the tenant it was made in, not for the roadmap with the same id in another", async () => {
@@ -215,52 +200,53 @@ describe("usePublishedState's publish, bound to the tenant it was made in (STY-1
     },
   )
 
-  it.each(
-    LET_GO.flatMap(([letGo, discard]) =>
-      (
-        [
-          ["set", () => Promise.resolve({ status: "set" })],
-          [
-            "not listed",
-            () =>
-              Promise.resolve({
-                status: "not-listed",
-                unlisted: {
-                  fields: [
-                    { field: "familyId", id: MEDICINES_AND_DIAGNOSTICS.id },
-                  ],
-                  tags: [],
-                  organisationIds: [],
-                },
-              }),
-          ],
-          ["failed", () => Promise.reject(new AppError("network"))],
-        ] satisfies [string, () => Promise<PublishedStateOutcome>][]
-      ).map(([came, outcome]) => [letGo, came, discard, outcome] as const),
-    ),
-  )(
-    "changes nothing the person held once %s while it is under way, %s (STY-149 S3)",
-    async (_letGo, _came, discard, outcome) => {
-      const { result, heldState, dhcwStore, publish, answer } =
-        renderHeldPublish(outcome, CHANGES)
+  describe.each(LET_GO)("once %s while it is under way", (_letGo, discard) => {
+    it.each<[string, () => Promise<PublishedStateOutcome>]>([
+      ["set", () => Promise.resolve({ status: "set" })],
+      [
+        "not listed",
+        () =>
+          Promise.resolve({
+            status: "not-listed",
+            unlisted: {
+              fields: [{ field: "familyId", id: MEDICINES_AND_DIAGNOSTICS.id }],
+              tags: [],
+              organisationIds: [],
+            },
+          }),
+      ],
+      ["failed", () => Promise.reject(new AppError("network"))],
+    ])(
+      "changes nothing the person held, %s (STY-149 S3)",
+      async (_came, outcome) => {
+        const { result, heldState, queryClient, dhcwStore, publish, answer } =
+          renderHeldPublish(outcome, CHANGES)
+        const dhcwList = roadmapKeysFor("dhcw").list()
 
-      await publish()
-      act(() => {
-        discard(heldState)
-      })
-      await answer()
+        await publish()
+        act(() => {
+          discard(heldState)
+        })
+        // Read again by whoever holds the tab next.
+        queryClient.setQueryData<readonly Roadmap[]>(dhcwList, [roadmap])
+        await answer()
 
-      await waitFor(() => {
-        expect(result.current.pending).toBe(false)
-      })
-      const { changes, notices, publishing } = dhcwStore.getSnapshot()
-      expect(changes.size).toBe(0)
-      expect(notices.size).toBe(0)
-      expect(publishing.size).toBe(0)
-      expect(result.current.notice).toBeNull()
-      expect(heldState.writeHold.getSnapshot()).toBeNull()
-    },
-  )
+        await waitFor(() => {
+          expect(result.current.pending).toBe(false)
+        })
+        const { changes, notices, publishing } = dhcwStore.getSnapshot()
+        expect(changes.size).toBe(0)
+        expect(notices.size).toBe(0)
+        expect(publishing.size).toBe(0)
+        expect(result.current.notice).toBeNull()
+        expect(heldState.writeHold.getSnapshot()).toBeNull()
+        expect(queryClient.getQueryData<readonly Roadmap[]>(dhcwList)).toEqual([
+          roadmap,
+        ])
+        expect(queryClient.getQueryState(dhcwList)?.isInvalidated).toBe(false)
+      },
+    )
+  })
 
   it("names choices no longer listed by the lists as they were when it began, keeping the edits sent (STY-149 S3)", async () => {
     const { queryClient, dhcwStore, result, publish, answer } =

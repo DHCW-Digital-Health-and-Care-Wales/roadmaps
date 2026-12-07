@@ -148,6 +148,10 @@ export function usePublishedState(
     // The scope it is made in, for its answer, though the tab may move (STY-142 S2).
     const scope = startScope()
     const lists = cachedChoiceLists(queryClient, scope.keys)
+    /** Ends a write whose session or tenant was let go of, holding nothing of it. */
+    const endLetGo = () => {
+      if (sent) store.finishPublish(roadmap.id, null)
+    }
     let stored: PublishNotice | null = null
     let shown: PublishedStateOutcomeNotice | null = null
     try {
@@ -164,7 +168,7 @@ export function usePublishedState(
         scope,
       )
       if (scope.letGo()) {
-        if (sent) store.finishPublish(roadmap.id, null)
+        endLetGo()
         return
       }
       const holding = holdAfterWrite(
@@ -241,7 +245,7 @@ export function usePublishedState(
       }
     } catch (error) {
       if (scope.letGo()) {
-        if (sent) store.finishPublish(roadmap.id, null)
+        endLetGo()
         return
       }
       shown = {

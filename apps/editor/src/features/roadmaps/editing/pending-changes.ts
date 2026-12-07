@@ -32,6 +32,7 @@ import {
   type RoadmapChoiceField,
   roadmapValue,
   sameTarget,
+  tagsKnownById,
   UNLISTED_FAMILY,
 } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
@@ -291,10 +292,11 @@ function reconcileEdits(
     const position = indexOf.get(entry)
     const read = position === undefined ? undefined : items[position]
     if (position === undefined || read === undefined) return [entry]
-    const fields = dropHeld(entry.fields, (field) =>
+    const pending = dropHeld(entry.fields, (field) =>
       heldValue(read, field, entry.fields[field]?.value),
     )
-    if (isEmpty(fields)) return []
+    if (isEmpty(pending)) return []
+    const fields = withTagsBaseOf(read, entry.item, pending)
     const id = entry.item.id ?? read.id
     if (
       fields === entry.fields &&
@@ -304,7 +306,7 @@ function reconcileEdits(
       return [entry]
     }
     const item = changedItemFields(entry)
-      .filter((field) => !(field in fields))
+      .filter((field) => fields[field] !== entry.fields[field])
       .reduce((loaded, field) => withFieldOf(loaded, read, field), {
         ...entry.item,
         id,
@@ -315,6 +317,29 @@ function reconcileEdits(
     reconciled.every((entry, index) => entry === changes.items[index])
     ? changes
     : { ...changes, items: reconciled }
+}
+
+/**
+ * `fields` with a pending tags value based on `read`'s tags, once `read` knows each by
+ * its ID and holds the base, but the entry's item does not know them all: a publish
+ * settled with a later edit pending bases it on the tags it sent, any typed new with no
+ * ID until a read gives one (STY-149), and the scratch's base is the item's tag IDs.
+ */
+function withTagsBaseOf(
+  read: RoadmapItem,
+  item: RoadmapItem,
+  fields: ItemChanges["fields"],
+): ItemChanges["fields"] {
+  const { tags } = fields
+  if (
+    tags === undefined ||
+    tagsKnownById(item) ||
+    !tagsKnownById(read) ||
+    !holdsTags(read, tags.base)
+  ) {
+    return fields
+  }
+  return { ...fields, tags: { ...tags, base: itemValue(read, "tags") } }
 }
 
 /** `read`'s value for `field`, or pending `value` when `read`'s tags hold it. */

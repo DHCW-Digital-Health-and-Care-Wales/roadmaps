@@ -70,7 +70,10 @@ export function useSetRoadmapPublished(
       repositoryInScope(repository).setRoadmapPublished(loaded, change),
     retry: false,
     onMutate: ({ scope }) => readBefore(queryClient, scope.keys, roadmapId),
-    onSuccess: (outcome, { change, scope: { keys } }, before) => {
+    // Nothing of a session or tenant let go of since it began, as its cache may be the
+    // next person's (STY-149 S3).
+    onSuccess: (outcome, { change, scope: { keys, letGo } }, before) => {
+      if (letGo()) return
       const replaceRoadmap = (replace: (roadmap: Roadmap) => Roadmap) => {
         patchQueryData<readonly Roadmap[]>(
           queryClient,
@@ -104,6 +107,7 @@ export function useSetRoadmapPublished(
     },
     // The items too: a change of state can change which row with the id is listed.
     onSettled: async (_outcome, _error, call) => {
+      if (call.scope.letGo()) return
       call.readBack = await readBackAfterWrite(
         queryClient,
         call.scope.keys,

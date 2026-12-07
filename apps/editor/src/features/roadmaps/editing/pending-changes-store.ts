@@ -24,9 +24,14 @@ import type { UnlistedNames } from "./unlisted-names"
 /** "save" for a roadmap that is not published, whose changes go nowhere public. */
 export type PublishAction = "publish" | "save"
 
+/** What publishing changes is called while the roadmap is `published`, or not (S11). */
+export function actionWhile(published: boolean): PublishAction {
+  return published ? "publish" : "save"
+}
+
 /** What publishing `roadmap` is called (S11). */
 export function publishAction(roadmap: Roadmap): PublishAction {
-  return roadmap.published ? "publish" : "save"
+  return actionWhile(roadmap.published)
 }
 
 /** What the last publish of a roadmap came to, as its page says it. */

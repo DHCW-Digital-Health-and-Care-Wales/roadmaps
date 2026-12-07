@@ -215,9 +215,9 @@ export function tagsKnownById({ tags }: RoadmapItem): boolean {
 export function holdsTags(item: RoadmapItem, value: string): boolean {
   const held = itemValue(item, "tags")
   if (!tagsKnownById(item)) return held === value
+  // A set, as the API holds one tag for names typed in two cases.
   const folded = (tags: string) =>
-    tagsOf(tags)
-      .map((tag) => tag.toLowerCase())
+    [...new Set(tagsOf(tags).map((tag) => tag.toLowerCase()))]
       .toSorted()
       .join("\n")
   return folded(held) === folded(value)

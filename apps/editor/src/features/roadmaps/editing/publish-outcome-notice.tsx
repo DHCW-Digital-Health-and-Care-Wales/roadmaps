@@ -36,9 +36,8 @@ function textLine(key: string, text: string): NoticeLine {
  * A publish's outcome as a page notice: a confirmation clears itself after a dwell; a
  * failure, or a refusal of choices no longer listed, each named as a conflict's refusal
  * warns (STY-149 S3), interrupts and stays until dismissed or the next attempt, saying
- * the changes are kept. It shows
- * at the foot, where Publish was pressed (STY-052 D14), and focus comes here when the
- * publish dialog closes.
+ * the changes are kept. It shows at the foot, where Publish was pressed (STY-052 D14),
+ * and focus comes here when the publish dialog closes.
  */
 export function PublishOutcomeNotice({
   ref,

@@ -883,6 +883,33 @@ describe("tags known by their IDs (STY-155 S1)", () => {
     ])
   })
 
+  it("bases a later edit, pending once a publish settles, on the read's tags, each with its ID (STY-149)", () => {
+    const sent = editItem(NO_CHANGES, undefined, booking, 0, {
+      tags: "Patients, Carers",
+    })
+    const later = editItem(sent, sent.items[0], booking, 0, {
+      tags: "Patients, Staff",
+    })
+    const settled = settlePublished(later, sent)
+    const theirs = {
+      ...booking,
+      tags: [
+        { id: CARERS, en: "Carers", cy: "" },
+        { id: PATIENTS, en: "Patients", cy: "Cleifion" },
+      ],
+    }
+
+    expect(reconcileItems(settled, [theirs]).items).toEqual([
+      {
+        item: theirs,
+        position: 0,
+        fields: {
+          tags: { base: "Carers, Patients", value: "Patients, Staff" },
+        },
+      },
+    ])
+  })
+
   it("is dropped by a read whose tags hold the pending ones, in the API's order and case (STY-149)", () => {
     const retagged = editItem(NO_CHANGES, undefined, booking, 0, {
       tags: "Patients, Carers",

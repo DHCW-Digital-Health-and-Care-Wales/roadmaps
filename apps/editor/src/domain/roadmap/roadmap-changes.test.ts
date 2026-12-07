@@ -97,4 +97,10 @@ describe("whether an item's tags hold a pending value (STY-155, STY-149)", () =>
   ])("holds them, or not, when its tags are %s", (_name, item, holds) => {
     expect(holdsTags(item, "Patients, Carers")).toBe(holds)
   })
+
+  it("holds a tag typed twice in two cases as the one tag the API keeps", () => {
+    expect(
+      holdsTags(read(true, "Patients", "Carers"), "Patients, Carers, carers"),
+    ).toBe(true)
+  })
 })

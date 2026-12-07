@@ -9,8 +9,9 @@ import { CARYS, expect, test } from "./fixtures/test"
 // details, items added by the form and by quick add, a tag new to the tenant, one it
 // lists and one another item holds, organisations, nested details, a move, a reorder and
 // a removal, saved, then published, each read back after a reload. The test adds its own
-// roadmap in Cwm Aur, its items too under names new to each attempt. What the page shows of each step is held by the page tests;
-// here, that each kind of change makes the round trip whole.
+// roadmap in Cwm Aur, its items too under names new to each attempt. What the page shows
+// of each step is held by the page tests; here, that each kind of change makes the round
+// trip whole.
 
 function main(page: Page): Locator {
   return page.getByRole("main")

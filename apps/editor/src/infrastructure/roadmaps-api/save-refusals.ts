@@ -232,7 +232,8 @@ function textOf(current: ConflictCurrent): string {
   return current ?? ""
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** An ID as the contract's schemas read one. */
+const zId = z.uuid()
 
 /**
  * A text field's current value as `textOf` gives it, when the field could hold it: a
@@ -246,22 +247,23 @@ function fieldCurrent(
   current: ConflictCurrent,
 ): string {
   const text = textOf(current)
-  const holds = (() => {
-    switch (field) {
-      case "title":
-        return current !== null
-      case "familyId":
-      case "categoryId":
-        return current === null || UUID.test(text)
-      case "lastUpdated":
-        return current === null || isCalendarDate(text)
-      case "placement":
-        return isRoadmapPlacement(text)
-      default:
-        return true
-    }
-  })()
-  if (!holds) throw outsideContract("roadmap.conflict")
+  switch (field) {
+    case "title":
+      if (current === null) throw outsideContract("roadmap.conflict")
+      break
+    case "familyId":
+    case "categoryId":
+      if (current !== null && !zId.safeParse(text).success)
+        throw outsideContract("roadmap.conflict")
+      break
+    case "lastUpdated":
+      if (current !== null && !isCalendarDate(text))
+        throw outsideContract("roadmap.conflict")
+      break
+    case "placement":
+      if (!isRoadmapPlacement(text)) throw outsideContract("roadmap.conflict")
+      break
+  }
   return text
 }
 

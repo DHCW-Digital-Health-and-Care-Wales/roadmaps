@@ -29,7 +29,7 @@
   alone; amended in DEF-048, 2026-12-04: in hosted `dev` the mock and the other sidecars
   listen on the instance's interfaces for Cloud Run's startup probes, reached on
   loopback alone; amended in STY-147, 2026-12-07: an accepted risk on reused roadmap item
-  ids, recorded here as the threat model's register of accepted risks)
+  ids, recorded here because the threat model's accepted risks all are)
 
 ## Current summary
 
@@ -562,9 +562,10 @@ did not reach a sidecar listening on loopback. It amends _The API runs the sign-
   and which `pre-prod`/`prod`'s Terraform and promotion checks refuse. And, accepted by
   the owner on 2026-12-07 (`STY-147` D7), an item id removed from a roadmap's draft can
   later name another roadmap's item while the first roadmap's snapshots still hold it:
-  the item-ID check refuses any id another roadmap's live item holds, each snapshot is
-  keyed by its own tenant and roadmap, and a restore gives an item a new id when another
-  roadmap's live item holds its own (ADR-015 _STY-147 amendments_).
+  the item-ID check refuses any id another roadmap's live item holds, each roadmap
+  snapshot carries its own tenant and roadmap, and, by design for the history and restore
+  work still to come, a restore gives an item a new id when another roadmap's live item
+  holds its own (ADR-015 _STY-147 amendments_).
 - **ADR-015 is amended** (its _ADR-018 and ADR-019 amendments_):
   - ADR-015 Option 11: an identity is `(issuer, subject)`; only the person attaches one; the
     person (never their last) or a platform operator removes one, never a tenant admin.

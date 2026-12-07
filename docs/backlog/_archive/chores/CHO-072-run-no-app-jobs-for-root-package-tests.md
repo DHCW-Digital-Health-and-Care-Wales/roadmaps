@@ -8,7 +8,7 @@
 - **Binding ADRs**: ADR-007, ADR-016
 - **Suggested model**: Haiku — one case in `scripts/ci/classify-changes.sh`, its test and
   the two documents that list the skipping paths
-- **Delivered**: _(add on delivery)_
+- **Delivered**: [PR #483](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/483)
 
 ## Summary
 

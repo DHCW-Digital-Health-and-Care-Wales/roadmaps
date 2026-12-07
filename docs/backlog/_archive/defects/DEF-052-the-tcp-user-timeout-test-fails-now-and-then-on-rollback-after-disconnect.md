@@ -9,7 +9,7 @@
 - **Binding ADRs**: ADR-017 (_CHO-049 amendments_)
 - **Suggested model**: Sonnet — one teardown / SQLAlchemy disconnect-classification
   investigation once reproducibility is confirmed
-- **Delivered**: _(add on delivery)_
+- **Delivered**: [PR #483](https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/483)
 
 ## Summary
 

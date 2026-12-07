@@ -66,9 +66,9 @@ see `pnpm worktree:info`, `apps/editor/AGENTS.md` and `apps/public-site/AGENTS.m
 before running Playwright E2E, since Playwright reuses a server already listening there
 locally; `pnpm verify:gate` stops them before each suite.
 
-Run each gate command in the foreground with a timeout longer than its run;
-under host load Vitest alone can outlast a runtime's default timeout (2 minutes
-in Claude Code, which `.claude/settings.json` raises to 4 minutes). A
+Run each of a gate's commands in the foreground with a timeout longer than its
+run; under host load Vitest alone can outlast a runtime's default timeout (2
+minutes in Claude Code, which `.claude/settings.json` raises to 4 minutes). A
 `pnpm verify:gate` that runs the editor's gate outlasts the longest call a
 runtime lets run in the foreground (10 minutes in Claude Code), so start it in
 the background, or run its gates' commands one call at a time. Background a

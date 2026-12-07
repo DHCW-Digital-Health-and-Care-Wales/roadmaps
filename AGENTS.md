@@ -23,7 +23,7 @@ writes_).
 | `packages/api-types/`                        | `apps/api/AGENTS.md`, _The contract_                                                 |
 | `infra/`, `Dockerfile`, `scripts/container/` | `infra/AGENTS.md`                                                                    |
 | `docs/`                                      | `docs/AGENTS.md`                                                                     |
-| `.agents/skills/`, `.claude/`                | The `writing-for-agents` skill and `docs/operations/authoring-agent-instructions.md` |
+| `.agents/`, `.claude/`                       | The `writing-for-agents` skill and `docs/operations/authoring-agent-instructions.md` |
 | Anything else                                | This file                                                                            |
 
 ## Commands
@@ -45,8 +45,11 @@ writes_).
 
 - A `CLAUDE.md` beside each guide only imports it (`@AGENTS.md`); add one with each
   new nested guide.
-- Use the existing isolated checkout and preserve unrelated work; create a worktree
-  only when asked.
+- Use the existing isolated checkout and preserve unrelated work; create a
+  worktree only when asked. Start a session with `pnpm agent:preflight`
+  (`pnpm agent:preflight --bootstrap` in a cloud session) unless your runtime's
+  session-start hook already ran it or you are a read-only reviewer or worker in
+  a shared checkout.
 - Ask the user questions in plain chat text (numbered when there are several, with your
   recommended answer marked), never through a structured question tool.
 - Within a task's scope, prefer the cleaner structure (refactor, rename, extract) over
@@ -81,5 +84,5 @@ writes_).
   editing an agent guide, a skill or an agent definition, read the `writing-for-agents`
   skill and `docs/operations/authoring-agent-instructions.md`.
 - Skills live in `.agents/skills/` (`.claude/skills` links to it); if your runtime's
-  catalogue lacks one, read its `SKILL.md`. `.claude/agents/` holds briefs for fresh
-  reviewers and workers.
+  catalogue lacks one, read its `SKILL.md`. `.agents/roles/` holds the briefs for
+  fresh reviewers and workers, and `.agents/lanes.md` the model each runs on.

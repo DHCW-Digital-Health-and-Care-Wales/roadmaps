@@ -1,3 +1,5 @@
 interface:
   display_name: "Refine Sizing"
   short_description: "Size and optionally split backlog entries for one delivery context window and full-diff review"
+policy:
+  allow_implicit_invocation: false

@@ -5,4 +5,4 @@ model: haiku
 tools: Read, Edit, Write, Grep, Glob, Bash
 ---
 
-Follow the supplied scope and acceptance criteria. Read the `AGENTS.md` along each path you change, make only the assigned changes, and report changed paths plus focused verification. Escalate unclear product or design decisions to the primary agent; do not expand scope.
+Read and follow `.agents/roles/mechanical-worker.md`, the runtime-neutral brief for this role.

@@ -1,22 +1,20 @@
 # Authoring agent instructions
 
-Read the `writing-for-agents` skill before changing agent guides or skills.
-This policy governs `AGENTS.md` (and the `CLAUDE.md` that only imports it),
-agent definitions under `.claude/agents/`, skill instructions under
-`.agents/skills/` and `apps/typescript-react-conventions.md`.
-`build/agent-guides.test.ts` checks the root guide's size, that no guide file
-but the docs guide, which defines the record ID format, cites a record ID (bar the
-format example it lists), that every `AGENTS.md` has a sibling `@AGENTS.md`
-`CLAUDE.md`, that repo-root paths in `AGENTS.md` files exist, and that each
-`SKILL.md` setting `disable-model-invocation: true` has a sibling
-`agents/openai.y*ml` with `allow_implicit_invocation: false`; review judges the
-rest.
+This repository's policy for its **guide files**: each `AGENTS.md` (and the
+`CLAUDE.md` that only imports it), `apps/typescript-react-conventions.md`, the
+skills under `.agents/skills/`, the role briefs under `.agents/roles/`,
+`.agents/lanes.md` and the agent definitions under `.claude/agents/`. How to
+write any document an agent reads (pointers, the two loads, the information
+hierarchy, completion criteria, leading words, pruning) is the
+`writing-for-agents` skill; read it first. This file adds what is particular
+to this repository: what earns a line, where it goes, and who may change it.
+`build/agent-guides.test.ts` enforces part of this file (its
+`GUIDE_DIRECTORIES` and `GUIDE_FILES` lists name the files it scans); review
+judges the rest, on every guide file the test does not scan.
 
-Root guides are read at onboarding; nested guides and skills are read when
-their scope or trigger applies. Each extra line consumes attention on every
-task that loads it. They are a **rulebook, not a record of work done**, and
-**editing one is rare**: most work, completed stories included, should end with
-no edit here. An edit is an exception to justify, not a step in finishing.
+Guides are a **rulebook, not a record of work done**, and **editing one is
+rare**: most work, completed stories included, should end with no edit here.
+An edit is an exception to justify, not a step in finishing.
 
 ## The test for including anything
 
@@ -67,14 +65,15 @@ belongs in a comment at that site, where the next agent to touch it reads it.
   restrictions in `apps/editor/eslint.config.ts`, the `i18next/no-literal-string` rule,
   the type error for a catalogue key missing in `cy`. The failure teaches the
   rule at the moment it applies.
-- **Directory listings and file inventories.** `ls` produces those on demand.
-  A path is worth naming only when the rule is "use this one, not a local copy".
-- **Restatements of `package.json` scripts.** Document a command only when the
-  invocation is not obvious from the script name.
+- **Caches of the environment** (`writing-for-agents`, _Pruning_): directory
+  listings, file inventories and `package.json` scripts restated. Name a path
+  only when the rule is "use this one, not a local copy", and a command only
+  when its invocation is not obvious from the script name.
 - **Design rationale an ADR already carries.** State the rule, link the ADR. The
   argument is one file read away at the moment it is actually needed.
-- **Anything already written in another `AGENTS.md`.** State it once, at the
-  narrowest scope that covers it, and point at it from anywhere else.
+- **Anything already written in another guide file.** Keep its single source
+  of truth at the narrowest scope that covers it, and point at it from
+  anywhere else.
 - **API, schema, field, component or helper documentation.** The code, its
   docblocks and schemas are the contract; prose copies of them go stale
   silently.
@@ -97,7 +96,7 @@ the code is.
   so a new line sharpens an existing rule instead of duplicating or fragmenting
   it across sections. When nothing it replaces exists, prune a stale or no-op
   line or disclose branch-only detail behind a pointer (a nested guide or a
-  skill's `references/`, as _Length_ sets); when nothing is stale or
+  skill's `references/`); when nothing is stale or
   disclosable, state in the PR why the addition earns its context load. A
   retrospective deletes the lines its session showed stale, wrong or ignored
 
@@ -124,13 +123,7 @@ point here. Give a learning the first rung that holds it:
    fakes belongs in `apps/editor/tests/e2e/AGENTS.md`. The root guide takes only a rule
    that applies across most work.
 
-Read the `AGENTS.md` along each changed path's directory ancestry, including
-referenced cross-area conventions; explicit conditional navigation avoids
-loading unrelated rules.
-
-A delivery PR changes a **guide file** (an `AGENTS.md` or `CLAUDE.md`,
-`apps/typescript-react-conventions.md`, or any file under `.agents/skills/` or
-`.claude/agents/`) in two cases:
+A delivery PR changes a guide file in two cases:
 
 - **The owner asked for the change**: the Summary or acceptance criteria of
   the record it delivers, as they stand on the base branch, or the owner's
@@ -151,39 +144,36 @@ something the delivery removes.
 
 ## How to write it
 
-- Imperative, present tense: "Route every user-facing string through `t()`…",
-  not "Every user-facing string is routed through `t()`…"
-- One rule per bullet, one sentence where you can
-- Rationale only where the rule looks wrong without it, and never more than a
-  sentence
+`writing-for-agents` sets how to write; this repository adds:
+
+- Imperative, present tense, one rule per bullet; rationale only where the
+  rule looks wrong without it, and never more than a sentence
 - Keep a code sample only when it is the shortest correct statement of the rule
 - Write a path from the repository root (a skill's own files from its folder, as
   `` `references/…` ``), as plain `` `code` ``, never as a markdown link — the link
-  form spells the path twice; compact pointers preserve attention
+  form spells the path twice
 - Keep guidance runtime-neutral: name a capability ("a delegation tool that can
-  start a reviewer on a named model"), not one product's tool, so it still
-  holds when the runtime changes
+  start a reviewer on a named model"), not one product's tool, and keep model
+  identifiers in `.agents/lanes.md`, so a guide still holds when the runtime
+  or a model changes
 
 ## Length
 
-Keep each guide and each `SKILL.md` as short as it can be while still stopping
-the mistake it exists for. The root `AGENTS.md` is read on every task, twice
-in runtimes that also load `CLAUDE.md`, so it has a budget of 1,200 words,
-enforced by `build/agent-guides.test.ts`. To make room, move a line down to its
-narrowest home (_Where it goes_), or delete one only when it is stale or a no-op;
-never cut a live rule to fit. When nothing can move, ask the owner, giving the
-rule and why no line can make way; raising the budget is their call. Material
-only some tasks need belongs behind a pointer, in a nested guide or a skill's
-`references/` files.
+The root `AGENTS.md` is read on every task, twice in runtimes that also load
+`CLAUDE.md`, so it has a budget of 1,200 words, enforced by
+`build/agent-guides.test.ts`. To make room, move a line down to its narrowest
+home (_Where it goes_), or delete one only when it is stale or a no-op; never
+cut a live rule to fit. When nothing can move, ask the owner, giving the rule
+and why no line can make way; raising the budget is their call.
 
-## Skill metadata
+## Skills and roles
 
-Use a skill directory containing `SKILL.md`, with its invocation metadata in
-that file's frontmatter. Keep one authoritative skill source under
-`.agents/skills/`; the `.claude/skills` link for Claude Code points to it
-rather than copying it. Read the writing skill's mechanics reference for
-invocation choices. Describe actual trigger branches and capability needs, and
-use model identifiers only when the current runtime provides them.
+Keep one authoritative copy of each skill under `.agents/skills/` (the
+`.claude/skills` link points to it) and of each role brief under
+`.agents/roles/`; a runtime's own agent definition, such as `.claude/agents/`,
+only wraps a role brief with that runtime's metadata. A skill's invocation is
+chosen as `writing-for-agents`' mechanics reference sets, and its
+`agents/openai.yaml` policy states the same choice.
 
 ## Review
 

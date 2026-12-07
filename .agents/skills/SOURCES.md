@@ -17,8 +17,9 @@ license is preserved in `mattpocock-LICENSE`.
 | `wayfinder`                     | `skills/engineering/wayfinder` (at `5863806`)      |
 | `logic-prototype`               | `skills/engineering/prototype` (at `5863806`)      |
 
-`shadcn` and `playwright-cli` come from their tools' own distributions (the
-shadcn CLI and `@playwright/cli`; revisions unrecorded). `implement-story`,
+`shadcn` is a trimmed, repo-specific adaptation of the shadcn CLI's distributed
+skill, and `playwright-cli` comes from `@playwright/cli`'s own distribution
+(revisions unrecorded). `implement-story`,
 `orchestrate`, `code-review`, `quality-review`, `threat-review`, `copywriter`,
 `ux-prototypes`, `consult-opus` and `refine-sizing` are this repository's own.
 
@@ -35,12 +36,12 @@ shadcn CLI and `@playwright/cli`; revisions unrecorded). `implement-story`,
 - Delegating skills name the runtime capability they need (a subagent, a
   cross-provider delegate, PR notifications, a new top-level session), never a
   specific tool, with a sequential fallback where it is unavailable.
-- `shadcn` and `playwright-cli` open with a local preface: this repository's
-  guides and `pnpm` take precedence over the upstream examples. Both also name
-  this repository's paths and commands beyond the preface, in their `SKILL.md`,
-  `shadcn`'s rules and `playwright-cli`'s references: sweep them for moved paths or
-  renamed commands.
-- `wayfinder` tracks its maps as GitHub issues (`references/github-issues.md`
+- `playwright-cli` opens with a local preface: this repository's guides and
+  `pnpm` take precedence over the upstream examples. `shadcn` keeps no upstream
+  examples; it and `playwright-cli` name this repository's paths and commands in
+  their `SKILL.md`, `shadcn`'s rules and `playwright-cli`'s references: sweep them
+  for moved paths or renamed commands.
+- `wayfinder` tracks its maps as GitHub issues (`wayfinder/references/github-issues.md`
   replaces upstream's tracker setup), briefs research subagents itself in
   place of upstream's `research` skill, hands prototype tickets to
   `ux-prototypes` or `logic-prototype`, and ends by writing the destination

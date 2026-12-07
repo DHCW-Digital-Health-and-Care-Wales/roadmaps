@@ -43,10 +43,10 @@ Cover desktop (1280 px) and phone (375 px), light and dark mode where relevant,
 in English, and in Welsh (`cy`) only when the record or the owner asks for it.
 For `apps/public-site/`, build and preview the fixture data instead
 (`ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:build && pnpm site:preview --port <free port> --strictPort`,
-served under `/product-roadmaps/`); no Google fakes are needed, and base-revision
-baselines follow the same scratch-directory pattern below.
-Save captures under `.artifacts/screenshots/<record-id>/` at the root of your
-checkout (git-ignored) with descriptive names, e.g.
+served under `/product-roadmaps/`); no Google fakes are needed.
+Save every capture, in an orchestrated run too, under
+`.artifacts/screenshots/<record-id>/` at the root of your checkout
+(git-ignored) with descriptive names, e.g.
 `s1-roadmaps-desktop-dark-en-after.png`.
 
 ## Before and after
@@ -56,19 +56,16 @@ identify the screens and states that will change. Before editing their
 implementation, capture before screenshots of the existing UI with the same
 fakes, viewports and themes, and record the starting revision in the manifest.
 For newly discovered UI scope, capture its baseline before changing it. A new
-screen or state with no predecessor has no baseline and is published as new;
-a changed entry point to it gets its own before/after pair. If capture is
+screen or state with no predecessor has no baseline and is published as new; a
+changed entry point to it gets its own before/after pair. If capture is
 impossible, record the missing baseline and blocker; never reconstruct it from
 an already edited UI or label an after capture as before. Do not reset the
-checkout merely to obtain a baseline: extract the base revision into a scratch
-directory (`git archive <base> | tar -x -C <scratch-dir>`), symlink its
-`node_modules` (the root's and the touched app's: `apps/editor/` or
-`apps/public-site/`) to the checkout's, copy the checkout's ignored
-`apps/editor/.env*.local` files for editor captures so both builds and the fakes
-share one config, and capture it with that app's build and preview command on a
-free port (`pnpm editor:build && pnpm editor:preview --port <free port> --strictPort`,
-or `ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:build && pnpm site:preview --port <free port> --strictPort`;
-the checkout's preview port belongs to E2E).
+checkout merely to obtain a baseline: serve the base revision with
+`./scripts/agent/screenshot-baseline.sh <base> <editor|public-site>` (`--help`
+for its options), which builds it from a scratch copy with its own dependencies
+and the checkout's `apps/editor/.env*.local`, prints its URL once it accepts
+connections, serves until stopped and then removes the copy. Run it in the
+background and stop it by its PID once the captures are taken.
 
 After the review fixes, capture the matching after states with comparable
 viewport, data and navigation. Publish every pair and every new capture in the
@@ -87,8 +84,8 @@ after captures a risk points at, and fix what looks wrong before publishing:
 - Read a before capture only to diagnose a problem in an after capture or in
   the capture itself.
 
-For layout-heavy UI, also start a fresh read-only subagent on an economy or
-standard model (Haiku or Sonnet) with the after captures' paths and this
+For layout-heavy UI, also start a fresh read-only subagent on the economy or
+standard tier (`.agents/lanes.md`) with the after captures' paths and this
 checklist: clipped or overflowing text, overlap, dark-mode contrast, visible
 focus, breakage at 375 px. It returns only the suspect filenames, each with a
 one-line reason; open those yourself. Skip it for a copy-only or small change.
@@ -116,9 +113,7 @@ to hosted URLs, keeping alt text and placement; an unreferenced attachment is
 appended at the end, so reference every capture. Afterwards read back the PR
 body to confirm every local reference became a hosted URL, since an upload can
 skip one without an error; re-attach any left local with `gh pr edit --attach`
-of that file, and record the URLs in the manifest. A 404 from an
-unauthenticated request does not prove an attachment on this private
-repository is missing.
+of that file, and record the URLs in the manifest.
 
 Add captures from later fixes without replacing other PR sections: keep
 published URLs, upload only new captures, and update superseded captions. If

@@ -1,6 +1,6 @@
 ---
 name: implement-story
-description: Deliver a named backlog story, defect or chore, or the next logical story of an epic, through validation, independent review, a PR and one retrospective. Steps 3–6 also deliver any other change that ends in a PR.
+description: Deliver a named backlog story, defect or chore, or the next logical story of an epic, through validation, independent review, a PR and, when a trigger fires, a retrospective. Steps 3–6 also deliver any other change that ends in a PR.
 ---
 
 # Deliver a story
@@ -9,14 +9,16 @@ The main agent owns this workflow. A named defect or chore follows it as a story
 does; any other change destined for a PR reads `references/validation.md`, then
 follows steps 3–6 unasked, skipping the record updates. Treat “Implement the
 next logical story from Epic x” as authorization to select and deliver **one**
-eligible story, push its branch and open a PR, then implement one bounded
-retrospective on a separate PR. Do not start the next story automatically.
+eligible story, push its branch and open a PR, then run step 6's
+retrospective check. Do not start the next story automatically.
 
 **PR policy.** By default a PR is raised, linked and left open for the owner:
 do not watch, babysit or merge it. When the user asks for babysitting ("babysit
 it"), step 5 follows `references/pr-watch.md` to green and stops with the PR
 ready for review; only an explicit merge request ("merge when green") adds the
-squash-merge. The same policy covers the retrospective PR. Explicit user constraints override these defaults.
+squash-merge. The same policy covers a retrospective PR. Explicit user
+constraints override these defaults, except that an agent never approves a
+PR, deploys, or changes rulesets, branch protections or repository settings.
 
 ## 1. Establish the task
 
@@ -121,15 +123,20 @@ A defect fix, a change to `domain/`, a pending-edit rule (what
 `apps/editor/src/features/roadmaps/editing/` keeps, shows or drops while a change is
 pending), a public-site parser/sync rule (`apps/public-site/scripts/`,
 `apps/public-site/src/lib/`) or an API service, repository, error, logging or
-settings rule (`apps/api/`) are test-first, even when it is a review fix: write
-the unit or
-component regression, observe its intended failure, then implement the smallest
-coherent change. Slice a large story (a new repository method, several routes, a
-rewritten screen) so each such scenario's test goes red before the code that
-passes it. Any other behaviour (layout, copy, a review fix) may take its test
-after the code, once that test is shown red by breaking each condition the new
-behaviour adds, since a condition whose break leaves the test green is untested or
-dead; record the red in Delivery's Scenario evidence. Red shown by breaking finished
+settings rule (`apps/api/`) is test-first, a review fix to one included:
+write the unit or component regression, observe its intended failure, then
+implement the smallest coherent change. Slice a large story (a new repository
+method, several routes, a rewritten screen) so each such scenario's test goes
+red before the code that passes it.
+
+Any other behaviour may take its test after the code, a review fix to it
+included: layout, copy and wording, an Alembic DDL migration, a seed factory
+and a pure Pydantic wire-model definition. Show that test red by breaking each
+condition the new behaviour adds, since a condition whose break leaves the test
+green is untested or dead; for a migration, seed or wire model, a targeted
+negative case does it (a constraint rejecting a bad row, the model rejecting a
+malformed payload or telling two shapes apart). Record the red in Delivery's
+Scenario evidence; this order is no departure. Red shown by breaking finished
 code proves a test discriminates, not that it came first: on a test-first
 change, report it as a departure, never as TDD evidence. Undo a break from a
 copy of the file saved before it: `git checkout -- <file>` puts back the last
@@ -206,9 +213,9 @@ After the review fixes, capture the after screenshots per
 `.github/pull_request_template.md` once the review gates pass, following its
 comments, with actual verification and the Review record in its For agents
 block, and the screenshots attached in its Screenshots section. If the runtime can
-link a PR to the session, do so as the next call. Then fill the record's
-`Delivered` field with the PR URL in one more commit and push it; that
-record-only commit needs no further review. Confirm the PR URL and that its
+link a PR to the session, do so as the next call. Push no commit only to fill
+the record's `Delivered` field, so the PR's head stays the reviewed head
+(`docs/backlog/_templates/status-lifecycle.md`). Confirm the PR URL and that its
 head SHA equals your local head. If GitHub access blocks delivery, finish
 local work, prepare the exact PR body, and report the needed access without
 asking for a raw token in chat.
@@ -222,12 +229,11 @@ with a committed local result and prepared PR body.
 
 ## 5. Hand the PR to the owner (or babysit it when asked)
 
-By default, read the PR's checks once after opening it and report: the PR URL,
-its head, the checks' current state and that it awaits the owner's review. Do
-not watch the PR for events, answer later review comments or merge. A check
-that has already failed on the head is diagnosed and, when it is an in-scope
-defect, fixed, re-verified and pushed under the review rules in
-`delegation.md`; otherwise report it.
+By default (_PR policy_), read the PR's checks once after opening it and
+report: the PR URL, its head, the checks' current state and that it awaits the
+owner's review. A check that has already failed on the head is diagnosed
+and, when it is an in-scope defect, fixed, re-verified and pushed under the
+review rules in `delegation.md`; otherwise report it.
 
 When the user asked for babysitting or merging, read `references/pr-watch.md`
 and follow it instead: watch the PR to done, fix actionable failures and
@@ -238,18 +244,37 @@ when babysitting was requested, merged with its merge SHA recorded, done and
 left unmerged at the user's request, or blocked with its blocker reported.
 Never call an unfinished or blocked PR done.
 
-## 6. Run one retrospective
+## 6. Run a retrospective when a trigger fired
 
-After step 5, read `.agents/skills/retro/SKILL.md`. Review the session's actual
-friction and implement its evidence-based improvements on a new branch from the
-default branch. Keep the original PR unchanged. Use a new PR when there is an
-independent improvement; a no-op is valid with evidence.
+After step 5, run a retrospective only when at least one trigger fired during
+the delivery, as observed in its handoff, progress and PR state at that point:
+
+- CI failed on a pushed head;
+- an escape: a bot, a human or CI raised a finding after the review lanes
+  passed;
+- a stall, timeout, recovery, usage-limit fallback or rebase conflict;
+- an unplanned human intervention;
+- the handoff names anything for the retrospective: a recurring guide or
+  tooling learning, a guide line the change makes false, an epic note bound
+  for a guide file, or an owner answer that arrived after the PR merged.
+
+With none, record
+`Retro: skipped (clean first-push delivery, no triggers observed)` in the
+handoff and the final report, naming any check still pending, and start no
+retrospective. A session that still holds the PR (babysitting it) runs the
+retrospective when a trigger fires later.
+
+When one fired, read `.agents/skills/retro/SKILL.md`. Review the session's
+actual friction and implement its evidence-based improvements on a new branch
+from the default branch. Keep the original PR unchanged. Use a new PR when
+there is an independent improvement; a no-op is valid with evidence.
 
 Retro PRs receive validation, the same independent reviews and the same PR
-policy (raised and left open unless merging was requested), but **no further
-retro**. Explicit later requests can run one. If the platform cannot branch
-safely without losing work, preserve a handoff and report the blocker.
+policy, but **no further retro**. Explicit later requests can run one. If the
+platform cannot branch safely without losing work, preserve a handoff and
+report the blocker.
 
-Completion: a separate reviewed retro PR, or a documented no-op or external
-blocker. Report both PRs, actual checks, screenshot paths, remaining
-limitations and follow-ups. End the task; do not loop into another story.
+Completion: the skip line naming no trigger, a separate reviewed retro PR, or
+a documented no-op or external blocker. Report the PRs, actual checks,
+screenshot paths, remaining limitations and follow-ups. End the task; do not
+loop into another story.

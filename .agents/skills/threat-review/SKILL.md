@@ -27,7 +27,10 @@ secrets, tokens and keys unread, values and metadata alike.
    against its merge-base, with working-tree and untracked files when the target is
    defaulted. Keep the checkout read-only (`git show <sha>:<path>`); an empty scope is
    nothing to review, not a pass. Read every changed line, docs included: a diff read
-   through `head`, `cut` or a filter, or cut by output length, has lines unread.
+   through `head`, `cut` or a filter, or cut by output length, has lines unread. A
+   generated file whose generator check the brief reports passing is read
+   structurally, as `.agents/skills/implement-story/references/delegation.md`
+   (_Generated files_) sets.
 2. **Model the change's threats.** From the diff and the records it cites, write down,
    briefly, before judging:
    - **Assets** it touches: a session, a token or ID token, an invitation, a person's

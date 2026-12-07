@@ -1,5 +1,16 @@
 #!/bin/bash
+# Claude Code's SessionStart hook: runs the harness-neutral session preflight
+# (scripts/agent/preflight.sh) on the session's checkout, bootstrapping only a remote
+# (web) session, since a local checkout is set up by its owner.
+#
+# The preflight it runs is always the launch checkout's ($CLAUDE_PROJECT_DIR), which
+# the session was started in, and only for a session checkout of the same repository;
+# any other repository is skipped. The session checkout's own copy of the preflight is
+# never run, but the preflight still runs that checkout's worktree.sh info and, with
+# --bootstrap, its installs, as the hook did before it.
 set -euo pipefail
+
+launch=${CLAUDE_PROJECT_DIR:-}
 
 # Work in the session's current checkout: CLAUDE_PROJECT_DIR stays at the launch
 # directory after the session enters a worktree, while the hook input's `cwd` follows it.
@@ -10,60 +21,29 @@ process.stdin.on("data", (d) => (s += d)).on("end", () => {
   try { process.stdout.write(JSON.parse(s).cwd ?? "") } catch {}
 })' 2>/dev/null) || hook_cwd=""
 fi
-cd "$(git -C "${hook_cwd:-$CLAUDE_PROJECT_DIR}" rev-parse --show-toplevel 2>/dev/null ||
-  echo "$CLAUDE_PROJECT_DIR")"
+cd "$(git -C "${hook_cwd:-${launch:-.}}" rev-parse --show-toplevel 2>/dev/null ||
+  echo "${launch:-.}")"
 
-# Note when this checkout lacks commits of the remote default branch. A planning session
-# once ran on a worktree cut from a deleted, squash-merged branch and wrote its records in
-# an outdated layout, unnoticed until its PR. Review by 2027-02-10: remove it if sessions
-# no longer start on stale branches.
-note_if_behind_default_branch() {
-  local remote=origin default behind timeout_cmd
-  default=$(git symbolic-ref --quiet --short "refs/remotes/$remote/HEAD" 2>/dev/null) || return 0
-  # A shallow boundary hides HEAD's ancestors, so the count below would be wrong.
-  [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = false ] || return 0
-
-  # Best effort and never interactive: fetch only under `timeout` (at most 15 s, which
-  # also bounds credential helpers); Homebrew's coreutils names it `gtimeout`. Without
-  # either (stock macOS), compare against the refs last fetched. The user's own SSH
-  # command is kept, with batch mode added.
-  timeout_cmd=$(command -v timeout || command -v gtimeout) || timeout_cmd=""
-  if [ -n "$timeout_cmd" ]; then
-    local ssh_cmd
-    ssh_cmd=${GIT_SSH_COMMAND:-$(git config core.sshCommand 2>/dev/null || echo ssh)}
-    GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="$ssh_cmd -o BatchMode=yes -o ConnectTimeout=10" \
-      "$timeout_cmd" 15 git fetch --quiet "$remote" </dev/null 2>/dev/null || true
-  fi
-
-  behind=$(git rev-list --count "HEAD..$default" 2>/dev/null) || return 0
-  [ "$behind" -gt 0 ] || return 0
-  echo "==> Note: HEAD is $behind commit(s) behind $default. If this branch's PR has already merged, start new work on a branch from $default. Otherwise rebase onto its base before publishing, even if its PR is open (implement-story's references/pull-requests.md, \"Update a branch\")."
+# The physical path of the repository's shared git directory, the same for each of its
+# worktrees; fails outside a checkout.
+repository_of() {
+  local dir
+  dir=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) &&
+    (cd "$dir" && pwd -P)
 }
-note_if_behind_default_branch
 
-# A parallel worktree serves on its own ports (scripts/worktree/worktree.sh).
-if [ -f .env.worktree ]; then
-  echo "==> This worktree has its own ports, not 5173 and 4173:"
-  ./scripts/worktree/worktree.sh info || true
-fi
+session_repo=$(repository_of "$PWD") || session_repo=""
+launch_repo=""
+[ -z "$launch" ] || launch_repo=$(repository_of "$launch") || launch_repo=""
 
-# Only prepare remote (web) sessions; a local checkout is set up by its owner.
-if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
-  exit 0
+if [ -n "$session_repo" ] && [ "$session_repo" = "$launch_repo" ] &&
+  [ -x "$launch/scripts/agent/preflight.sh" ]; then
+  # Expanded as ${args[@]+…} so that an empty list survives set -u in macOS's bash 3.2.
+  args=()
+  if [ "${CLAUDE_CODE_REMOTE:-}" = "true" ]; then
+    args=(--bootstrap)
+  fi
+  exec "$launch/scripts/agent/preflight.sh" --root "$PWD" ${args[@]+"${args[@]}"}
 fi
-
-# Claude reads stdout only when the hook exits 0, so report a failed install there
-# rather than exit on it; the log keeps pnpm's progress lines out of context.
-install_log=$(mktemp "${TMPDIR:-/tmp}/pnpm-install.XXXXXX")
-if pnpm install --frozen-lockfile >"$install_log" 2>&1; then
-  rm -f "$install_log"
-  echo "==> Installed dependencies."
-else
-  echo "==> Warning: pnpm install --frozen-lockfile failed (log: $install_log). Fix it before running any check."
-fi
-
-# `pnpm editor:dev` needs the editor's .env.local: vite dev does not read .env.production.
-if [ ! -f apps/editor/.env.local ]; then
-  cp apps/editor/.env.example apps/editor/.env.local
-  echo "==> Created apps/editor/.env.local from apps/editor/.env.example."
-fi
+echo "==> Note: skipped the session preflight: the session's checkout is not in the launch directory's repository, or the launch directory has no scripts/agent/preflight.sh."
+exit 0

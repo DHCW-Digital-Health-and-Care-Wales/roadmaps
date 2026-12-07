@@ -1,0 +1,7 @@
+interface:
+  display_name: "shadcn/ui"
+  short_description: "Add and compose Base UI shadcn components for the editor."
+  icon_small: "./assets/shadcn-small.png"
+  icon_large: "./assets/shadcn.png"
+policy:
+  allow_implicit_invocation: true

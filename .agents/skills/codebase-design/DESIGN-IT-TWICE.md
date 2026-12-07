@@ -11,16 +11,16 @@ Uses the vocabulary in [SKILL.md](SKILL.md): **module**, **interface**, **seam**
 Before spawning sub-agents, write a user-facing explanation of the problem space for the chosen candidate:
 
 - The constraints any new interface would need to satisfy
-- The dependencies it would rely on, and which category they fall into (see [DEEPENING.md](DEEPENING.md))
+- The dependencies it would rely on, and which category they fall into (see `DEEPENING.md`)
 - A rough illustrative code sketch to ground the constraints, not a proposal, just a way to make the constraints concrete
 
 Show this to the user, then immediately proceed to Step 2. The user reads and thinks while the sub-agents work in parallel.
 
 ### 2. Spawn sub-agents
 
-Spawn 3+ sub-agents in parallel, each with a fresh context (`.agents/skills/implement-story/references/delegation.md` maps this to Claude and Codex). Each must produce a **radically different** interface for the deepened module. If the runtime cannot delegate, develop the alternatives sequentially and tell the user they were not independently designed.
+Spawn 3+ sub-agents in parallel, each with a fresh context (`.agents/lanes.md` sets how to start one from any runtime). Each must produce a **radically different** interface for the deepened module. If the runtime cannot delegate, develop the alternatives sequentially and tell the user they were not independently designed.
 
-Prompt each sub-agent with a separate technical brief (file paths, coupling details, dependency category from [DEEPENING.md](DEEPENING.md), what sits behind the seam). The brief is independent of the user-facing problem-space explanation in Step 1. Give each agent a different design constraint:
+Prompt each sub-agent with a separate technical brief (file paths, coupling details, dependency category from `DEEPENING.md`, what sits behind the seam). The brief is independent of the user-facing problem-space explanation in Step 1. Give each agent a different design constraint:
 
 - Agent 1: "Minimize the interface: aim for 1–3 entry points max. Maximise leverage per entry point."
 - Agent 2: "Maximise flexibility: support many use cases and extension."
@@ -34,7 +34,7 @@ Each sub-agent outputs:
 1. Interface (types, methods, params, plus invariants, ordering, error modes)
 2. Usage example showing how callers use it
 3. What the implementation hides behind the seam
-4. Dependency strategy and adapters (see [DEEPENING.md](DEEPENING.md))
+4. Dependency strategy and adapters (see `DEEPENING.md`)
 5. Trade-offs: where leverage is high, where it's thin
 
 ### 3. Present and compare

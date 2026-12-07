@@ -30,12 +30,10 @@
    (`gh pr view <n> --json headRefOid`) equals the reviewed local head
    (`git rev-parse HEAD`). A mismatch means the push sent another commit: a
    commit made on a detached HEAD reaches no branch.
-5. Stop there by default (SKILL step 5). Merge only through `pr-watch.md`, when
-   the user asked for merging, and never when the user said to leave it
-   unmerged. Never approve, deploy, or change rulesets, branch protections or
-   repository settings. If required
-   checks or independent reviews are unavailable, report them and create only
-   a draft PR (`--draft`) with accurate limitations; a draft is never merged.
+5. Stop there, per the PR policy (`../SKILL.md`); merge only through
+   `pr-watch.md`. If required checks or independent reviews are unavailable,
+   report them and create only a draft PR (`--draft`) with accurate
+   limitations; a draft is never merged.
 
 ## Update a branch
 

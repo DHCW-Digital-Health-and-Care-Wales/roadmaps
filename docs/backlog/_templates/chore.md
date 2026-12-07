@@ -27,7 +27,7 @@
 - **Depends on**: none
 - **Binding ADRs**: none
 - **Suggested model**: Opus | Sonnet | Haiku — <the reason>
-- **Delivered**: _(add on delivery)_
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 

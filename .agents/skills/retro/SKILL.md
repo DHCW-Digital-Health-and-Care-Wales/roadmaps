@@ -7,10 +7,11 @@ disable-model-invocation: true
 # Session retrospective
 
 Improve the coding agent's **environment** for future runs, from evidence in
-the specified session (default: this one). An automatic retrospective starts
-once the primary PR is raised and left for the owner (the default), merged
-when merging was requested, or blocked, once per primary task. Its PR gets no
-retrospective of its own.
+the specified session (default: this one). An automatic retrospective runs
+once per primary task, after its PR is raised (merged when merging was
+requested, or blocked), and only when one of the triggers in
+`.agents/skills/implement-story/SKILL.md` step 6 fired; otherwise that step
+records the skip. Its PR gets no retrospective of its own.
 
 ## Find improvements
 
@@ -107,10 +108,8 @@ unanswered question whose recommended answer it could change.
 4. Follow `.agents/skills/implement-story/references/pull-requests.md`: pin the
    final diff, review it in the lanes `delegation.md` sets, resolve findings,
    fill the body from `.github/pull_request_template.md` and open the separate
-   PR, linking it to the session where the runtime can. Leave it open for the
-   owner, like the primary; babysit it per `pr-watch.md` only when the user
-   asked for babysitting or merging, and squash-merge it only when they asked
-   for merging. Set `retro: complete`
+   PR, linking it to the session where the runtime can. It follows the PR
+   policy in `.agents/skills/implement-story/SKILL.md`. Set `retro: complete`
    in the task handoff; do not recursively invoke this skill for that PR.
 5. Report the improvements and evidence, both PR URLs (and merge SHAs where
    merged), and any outstanding limitations. For a no-op or deferral, state

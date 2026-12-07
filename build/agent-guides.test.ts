@@ -21,10 +21,17 @@ const ROOT_GUIDE_WORD_BUDGET = 1200
 /**
  * Every guide file the policy names (docs/operations/authoring-agent-instructions.md):
  * an `AGENTS.md` or `CLAUDE.md` anywhere, each file under these directories, and these
- * files, which the app guides tell every agent to follow.
+ * standalone files.
  */
-const GUIDE_DIRECTORIES = [".agents/skills/", ".claude/agents/"]
-const GUIDE_FILES = new Set(["apps/typescript-react-conventions.md"])
+const GUIDE_DIRECTORIES = [
+  ".agents/skills/",
+  ".agents/roles/",
+  ".claude/agents/",
+]
+const GUIDE_FILES = new Set([
+  "apps/typescript-react-conventions.md",
+  ".agents/lanes.md",
+])
 const GUIDE_NAMES = new Set(["AGENTS.md", "CLAUDE.md"])
 const BINARY_EXTENSIONS = new Set([".png"])
 /** `docs/` defines the record ID format, so its own guide is exempt, and no other. */
@@ -237,6 +244,8 @@ describe("agent guides", () => {
     ["apps/typescript-react-conventions.md", true],
     [".agents/skills/threat-review/SKILL.md", true],
     [".agents/skills/implement-story/references/pull-requests.md", true],
+    [".agents/roles/code-reviewer.md", true],
+    [".agents/lanes.md", true],
     [".claude/agents/code-reviewer.md", true],
     ["docs/AGENTS.md", false],
     ["docs/CLAUDE.md", true],
@@ -248,13 +257,15 @@ describe("agent guides", () => {
     expect(selectGuides([path]).length === 1).toBe(isGuide)
   })
 
-  it("reads the repository's guides, skills and agent definitions", () => {
+  it("reads the repository's guides, skills, roles, lanes and agent definitions", () => {
     expect(guides).toEqual(
       expect.arrayContaining([
         "AGENTS.md",
         "apps/editor/AGENTS.md",
         "apps/typescript-react-conventions.md",
         ".agents/skills/threat-review/SKILL.md",
+        ".agents/roles/code-reviewer.md",
+        ".agents/lanes.md",
         ".claude/agents/code-reviewer.md",
       ]),
     )

@@ -98,9 +98,10 @@ apps share, and these, the editor's own:
   `apps/editor/src/routeTree.gen.ts` when routes change.
 - The seams of the root guide's test rule, lowest first: a domain or editing-state
   function, a component, a page, the app. A rule every repository adapter must honour
-  keeps all its cases in the repository contract (ADR-002), whatever a domain test also
-  holds. What earns a Playwright spec is `apps/editor/tests/e2e/AGENTS.md` (_What earns
-  an E2E test_).
+  keeps all its cases in `describeRoadmapRepositoryContract` (ADR-002), whatever a domain
+  test also holds; a rule only a spreadsheet's rows hold goes in
+  `describeSpreadsheetRepositoryContract`. What earns a Playwright spec is
+  `apps/editor/tests/e2e/AGENTS.md` (_What earns an E2E test_).
 - In jsdom tests, await `expectOpeningFocus`
   (`apps/editor/src/features/roadmaps/testing/opening-focus.ts`) before pressing a key in
   an opened dialog, menu or field (focus lands a frame later in Base UI popups).

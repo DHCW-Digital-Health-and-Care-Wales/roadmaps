@@ -66,6 +66,7 @@ story detail.
 | [CHO-074](chores/CHO-074-drop-interim-roadmaps-published-column.md)                   | Drop the interim `roadmaps.published` column in a release after `STY-140` (`publications`) ships (EPC-026)                       | Placeholder    |
 | [CHO-077](chores/CHO-077-collapse-internal-whitespace-on-family-and-list-names.md)    | Collapse runs of internal whitespace on `families` and tenant list names to align with `STY-144` tags (EPC-026)                  | Proposed       |
 | [CHO-078](chores/CHO-078-retire-the-not-implemented-error-kind.md)                    | No error kind or notice is kept for an API method not served yet                                                                 | Needs grilling |
+| [CHO-079](chores/CHO-079-guides-name-the-api-adapters-and-their-fakes.md)             | The guides name the API adapters and their fakes beside Google's                                                                 | Proposed       |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

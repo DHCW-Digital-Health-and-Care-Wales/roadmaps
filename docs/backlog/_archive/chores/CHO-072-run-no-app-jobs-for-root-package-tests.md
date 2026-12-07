@@ -1,7 +1,6 @@
 # CHO-072: A pull request that changes only the root package's tests runs no app's jobs
 
-- **Status**: Proposed — from STY-125's retrospective; amends ADR-007's list of paths that
-  skip app jobs in place, as CHO-062 did
+- **Status**: Done
 - **Type**: Chore
 - **Area**: CI/CD
 - **Epic**: standalone
@@ -44,7 +43,29 @@ documentation
 **And** a path that only starts with `build` (for example `build-tools/`) still runs every
 app's jobs.
 
+- [x] S1
+
 ## Decisions
+
+- **D1** (owner, 2026-12-07, agent-readiness delivery brief): deliver it now, in one pull
+  request with the classifier's other corrections: each shared fixture runs only the
+  jobs of the apps that read it, `osv-scanner.toml` runs none, and a directory under
+  `apps/` that is no app fails closed instead of running none.
+
+## Delivery
+
+### Departures
+
+- D1's corrections ship beside S1, and ADR-007's CHO-072 amendment records them with it.
+  The deployment runbook (`docs/operations/github-pages-deployment.md`), which also lists
+  the skipping paths, is amended to match (agent, 2026-12-07).
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                    |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `scripts/ci/classify-changes.test.ts` (`skips every app's jobs for the root package's tests and their fixtures`, and `… for a directory whose name starts as build`); red against the classifier before it |
+| D1       | `scripts/ci/classify-changes.test.ts` (the fixtures', `osv-scanner.toml`'s and `apps/new-app/`'s cases); red against the classifier before it                                                              |
 
 ## Out of scope
 

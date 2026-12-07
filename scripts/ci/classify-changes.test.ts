@@ -45,9 +45,14 @@ describe("classify-changes.sh", () => {
     ["documentation", ["docs/adr/ADR-016.md", "docs/backlog/README.md"]],
     [
       "Markdown anywhere",
-      ["README.md", "apps/editor/AGENTS.md", "apps/public-site/README.md"],
+      [
+        "README.md",
+        "apps/editor/AGENTS.md",
+        "apps/public-site/README.md",
+        "apps/typescript-react-conventions.md",
+        "fixtures/sheets/README.md",
+      ],
     ],
-    ["a directory under apps/ that is no app", ["apps/other/app.py"]],
     [
       "the skills, their scripts included",
       [
@@ -59,6 +64,11 @@ describe("classify-changes.sh", () => {
       "the Claude configuration",
       [".claude/settings.json", ".claude/hooks/session-start.sh"],
     ],
+    [
+      "the root package's tests and their fixtures",
+      ["build/ci-workflow.test.ts", "build/fixtures/a.json"],
+    ],
+    ["the dependency audit's accepted findings", ["osv-scanner.toml"]],
     ["no files", []],
   ])("skips every app's jobs for %s", (_case, paths) => {
     expect(classify(...paths)).toBe(outputs(false, false, false, false))
@@ -102,6 +112,11 @@ describe("classify-changes.sh", () => {
       "the API's generated schemas",
       ["packages/api-types/src/generated/zod.gen.ts"],
     ],
+    [
+      "the roadmap merge's shared cases",
+      ["fixtures/roadmap-merge/vectors.json"],
+    ],
+    ["the short names' shared cases", ["fixtures/short-names/vectors.json"]],
   ])(
     "runs the editor's and the API's jobs and the full-stack E2E for %s",
     (_case, paths) => {
@@ -124,8 +139,14 @@ describe("classify-changes.sh", () => {
       "the production image's build",
       ["Dockerfile", ".dockerignore", ".trivyignore.yaml"],
     ],
-    ["the shared example sheets", ["fixtures/sheets/ProductA.csv"]],
+    ["a fixture whose readers it does not name", ["fixtures/other/a.json"]],
+    [
+      "a fixture directory whose name starts as sheets",
+      ["fixtures/sheets-old/a.csv"],
+    ],
     ["a file directly under apps/", ["apps/editor"]],
+    ["a directory under apps/ that is no app", ["apps/new-app/src/index.ts"]],
+    ["a directory whose name starts as build", ["build-tools/a.ts"]],
     ["a directory whose name starts as .agents", [".agents-old/a.ts"]],
     ["a directory whose name starts as .claude", [".claudex/a.ts"]],
     ["one code file among documentation", ["docs/a.md", "eslint.config.ts"]],
@@ -149,6 +170,12 @@ describe("classify-changes.sh", () => {
   ])("runs only the infrastructure's checks for %s", (_case, paths) => {
     expect(classify(...paths)).toBe(
       outputs(false, false, false, false, false, true),
+    )
+  })
+
+  it("runs the editor's and the public site's jobs and the full-stack E2E for the example sheets", () => {
+    expect(classify("fixtures/sheets/ProductA.csv")).toBe(
+      outputs(true, true, false, true),
     )
   })
 

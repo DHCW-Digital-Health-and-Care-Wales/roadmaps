@@ -1119,8 +1119,6 @@ export const en = {
          */
         notListed: {
           title: "Some choices are no longer listed",
-          /** Between two names in a line. */
-          between: ", ",
           family: "Family: <names />",
           category: "Category: <names />",
           tags_one: "Tag: <names />",

@@ -198,6 +198,31 @@ export function pendingTags(item: RoadmapItem, value: string): RoadmapTag[] {
   return tagsOf(value).map((en) => held.get(en) ?? { id: null, en, cy: "" })
 }
 
+/**
+ * Whether the data source knows each of `item`'s tags by an ID, as the API does
+ * (STY-145 D2, STY-155 S1): its tags are then a set, in no order, and the same set under
+ * a rename in the tenant's list. A spreadsheet's are not, and nor are none.
+ */
+export function tagsKnownById({ tags }: RoadmapItem): boolean {
+  return tags.length > 0 && tags.every(({ id }) => id !== null)
+}
+
+/**
+ * Whether `item`'s tags, as read, hold `value`, a pending `tagsValue`: tags known by their
+ * IDs as a set, by English name in any case, as the API matches a name typed (STY-155,
+ * STY-149); others only as the very value, in its order (STY-037).
+ */
+export function holdsTags(item: RoadmapItem, value: string): boolean {
+  const held = itemValue(item, "tags")
+  if (!tagsKnownById(item)) return held === value
+  const folded = (tags: string) =>
+    tagsOf(tags)
+      .map((tag) => tag.toLowerCase())
+      .toSorted()
+      .join("\n")
+  return folded(held) === folded(value)
+}
+
 /** The item's Welsh for `field`, `""` for none: never edited, so never written. */
 export function itemWelsh(item: RoadmapItem, field: ItemTextField): string {
   return field === "title" ? item.title.cy : (item[field]?.cy ?? "")
@@ -417,12 +442,19 @@ export interface RemovalConflict {
 export type Conflict = FieldConflict | OrderConflict | RemovalConflict
 
 /**
- * What publishing a roadmap's changes came to. Every outcome but `published` wrote
- * nothing, except `unconfirmed`, which may have written everything.
+ * What publishing a roadmap's changes came to. Every outcome but `published` wrote none
+ * of them to the roadmap, except `unconfirmed`, which may have written everything. A tag
+ * typed new may be in the tenant's list either way, as the API adds each before the
+ * roadmap's changes are saved (STY-155 S1).
  */
 export type PublishOutcome =
-  /** Every change is in the data source (or already was). */
-  | { status: "published" }
+  /**
+   * Every change is in the data source (or already was). `public` is whether the roadmap
+   * is published once it is, when the data source says: the API republishes only a
+   * roadmap published as it saves, which a co-lead may have changed since the page read
+   * it (STY-148 D1). Without it, the roadmap is as the page read it.
+   */
+  | { status: "published"; public?: boolean }
   /**
    * The write's answer never arrived and a check could not settle whether it was
    * applied (ADR-012 Option 16): the changes may be in the data source.
@@ -445,7 +477,7 @@ export type PublishOutcome =
 /**
  * Choices a publish sent that their lists no longer hold (STY-149 S3): the roadmap's
  * family or category, chosen by ID, and the tags and organisations given to its items,
- * one a tag retired. Nothing was written.
+ * one a tag retired. None of the changes was written to the roadmap.
  */
 export interface UnlistedChoices {
   /** The roadmap's family or category, each with the ID chosen. */

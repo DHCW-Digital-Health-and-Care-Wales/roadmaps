@@ -1,6 +1,6 @@
 # STY-149: Editor API-mode roadmap and item editing wiring, scoped publish hook and happy-path E2E
 
-- **Status**: Done — API mode publishes and saves a roadmap's pending edits through `POST /tags`, `PUT /scratch` and `POST /save`, names choices no longer listed, and binds the write to the tenant it started in
+- **Status**: Done — API mode saves and publishes pending edits through tags, scratch and save, names choices no longer listed, and binds each write to its tenant
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../../EPC-027-editor-roadmap-editing-on-the-api/README.md)
@@ -95,17 +95,28 @@ Domain (`apps/editor/src/domain/roadmap/`: unified `not-listed` refusal on `Publ
 - **A pending tags value is held when its names match a read's as a set** (agent, S3,
   from the STY-155 hand-off): `reconcileEdits` compared a pending tags value with the
   read as text, so "Patients, Carers" read back as "Carers, Patients" stayed pending
-  after a publish. Once every tag read has its ID, the names are compared as a set,
-  case-folded; a Sheets-mode read (tags without IDs) is compared as before.
+  after a publish. Once every tag read has its ID (`tagsKnownById`, which
+  `findEditedItem` shares), the names are compared as a set, case-folded (`holdsTags`,
+  `domain/roadmap/roadmap-changes.ts`); a Sheets-mode read (tags without IDs) is
+  compared as before.
 - **`pendingTags` moved into the domain** (agent, S2): the scratch's `tagIds` value is
   the pending tags as `pendingTags` gives them, so it moved from
   `features/roadmaps/editing/pending-changes.ts` to `domain/roadmap/roadmap-changes.ts`,
   where infrastructure may read it (ADR-002).
-- **One write scope type** (agent, S3): `RoadmapWriteScope` (`{ keys, hold, since }`,
-  `hooks/use-publish-roadmap-changes.ts`) replaces `useSetRoadmapPublished`'s
-  `PublishedStateWriteScope`, the same shape; `usePublishRoadmapChanges` returns
-  `{ publish(changes, scope) }`, resolving with `{ outcome, readBack }` as
-  `useSetRoadmapPublished` does (`STY-142`).
+- **One write scope type** (agent, S3): `RoadmapWriteScope` (`{ keys, hold, since,
+letGo }`, `hooks/use-publish-roadmap-changes.ts`), taken by `useRoadmapWriteScope()`
+  as a write starts, replaces `useSetRoadmapPublished`'s `PublishedStateWriteScope`;
+  `usePublishRoadmapChanges` returns `{ publish(changes, scope) }`, resolving with
+  `{ outcome, readBack }` as `useSetRoadmapPublished` does (`STY-142`).
+- **A write's answer after its tenant or session is let go of changes nothing** (review,
+  S3): the stamp kept nothing held after a sign-out, but a late answer still settled
+  changes and set a notice. `scope.letGo()` (`useWriteStart`, `write-hold-context.ts`,
+  over the store's `isLetGo`) is checked once the answer comes and before a held
+  read-back settles, in `usePublish` and `usePublishedState`: no changes settle or
+  return, no notice shows, and the publish ends.
+- **The notice says what the save did** (review, S3): `published` carries `public`, the
+  save's `published` (STY-148 D1), so a roadmap a co-lead published or unpublished since
+  the page read it is said to be published or saved as it now is.
 - **The API's item mapping and refusal reading are modules of their own** (agent, S2):
   `toRoadmapItem` moved out of `api-roadmap-repository.ts` to `to-roadmap-item.ts`, as a
   `removalConflicts` entry holds an item; the scratch request is built in
@@ -115,7 +126,16 @@ Domain (`apps/editor/src/domain/roadmap/`: unified `not-listed` refusal on `Publ
   their names, the organisations by their short names, English in both languages as a
   card shows them (ADR-014), and a tag by the name the save sent it under; a choice the
   cached lists don't hold is left out, so the notice never shows an ID. A tag typed new
-  that `POST /tags` finds retired is named as typed, with no Welsh.
+  that `POST /tags` finds retired is named as typed, with no Welsh. The notice warns, as
+  a conflict's refusal does, since the changes are kept.
+- **A refusal is read only as far as it names what was sent** (review, S2):
+  `refusedSave` rejects as `invalid-response` a `roadmap.choice_not_listed` naming an
+  item, tag or organisation not sent, or nothing, a `roadmap.conflict` on nothing, and a
+  conflict's `current` that is not its field's kind of value (an ID, a date, a
+  placement, a title).
+- **A refused save may leave a typed tag in the tenant's list** (review, S2): `POST /tags`
+  adds each before the save, so `PublishOutcome`'s comment says none of the changes
+  reached the roadmap, not that nothing was written.
 - **A scratch replaced twice rejects as `unknown`** (agent, S2): D5 asks for a
   non-destructive `AppError`; `AppError("unknown")`, not retryable, shows the publish's
   failure notice with the changes kept.
@@ -136,7 +156,7 @@ Domain (`apps/editor/src/domain/roadmap/`: unified `not-listed` refusal on `Publ
   `scratchWrite(changes, baseRevision, typedTagIds)` (`roadmap-scratch.ts`, the request
   and each tag ID's name), `#saveScratch` (`PUT …/scratch`, then the save through
   `sendReplayingOnce`, once more from the scratch on `scratch.version_conflict`) and
-  `refusedSave(error, changes, tagNames)` (`save-refusals.ts`, `roadmap.conflict` and
+  `refusedSave(error, changes, write)` (`save-refusals.ts`, `roadmap.conflict` and
   `roadmap.choice_not_listed` as outcomes, anything outside the contract
   `invalid-response`). `baseRevision` is the revision the items were last read at, or
   read now.
@@ -147,16 +167,20 @@ Domain (`apps/editor/src/domain/roadmap/`: unified `not-listed` refusal on `Publ
 - `PublishNotice` gains `{ kind: "not-listed", unlisted: UnlistedNames[] }`;
   `unlistedNames(unlisted, cachedChoiceLists(queryClient, keys))`
   (`features/roadmaps/editing/unlisted-names.ts`). Catalogue keys
-  `roadmaps.publish.notice.notListed.{title, between, family, category, tags_*,
+  `roadmaps.publish.notice.notListed.{title, family, category, tags_*,
 organisations_*, change.publish, change.save}`.
+- `PublishOutcome`'s `published` takes an optional `public`, the roadmap's published
+  state once saved, when the data source says.
+- A write in a roadmap's tenant takes `useRoadmapWriteScope()()` as it starts and checks
+  `scope.letGo()` before it settles, says or holds anything; `STY-150` builds on it.
 - `usePublishRoadmapChanges`' mutation key is
   `["publish-roadmap-changes", tenantScope, roadmapId]`; the unscoped `useReadAgain` is
   gone.
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S2       | `api-roadmap-repository-publish.test.ts` (32 tests, written after the code): the three writes in order with the exact scratch, `overwrite: true` on `lastUpdated`, `tagIds` as UUIDs and `republishIfPublished: true`; tags an item holds, a retired one too, never sent to `POST /tags`; `tag.retired` and `roadmap.choice_not_listed` → `not-listed`; `roadmap.conflict` in all five kinds with `currentTags` and `changedFields(removal.item, current)`; six refusals outside the contract; `scratch.version_conflict` once and twice; the save replayed under the same key, `unconfirmed` when lost again or `5xx`, a fresh save after the replay's `scratch.version_conflict`, and the replay's refusals taken as the save's; `POST /tags` and `PUT` lost → `network`; `404` → `roadmap-not-found`; `403` → `forbidden`; cancelled before it starts and not once sent. `api-http-client.test.ts` (`PUTs as a POST writes…`) |
-| S3       | `pending-changes.test.ts` (2 new tests, red before the code): tags read back in the API's order and case held, a read holding only some not. `use-publish.test.tsx` (5 tests, written after the code): settled, said and read back in the tenant it started in after a move; a lost answer held for that tenant; nothing held once the tenant or session is let go of; not-listed named from the lists cached at its start. Red shown by taking the read-back's keys from another tenant (1 red). `roadmap-detail-page-not-listed.test.tsx` (2 tests, en and cy): the notice's title and lines, English names marked `lang="en"` in Welsh, the changes kept. `use-publish-roadmap-changes.test.tsx` updated to the scope                                                                                                                                                                                                         |
-| S4       | `apps/editor/tests/e2e/full-stack/editing-roadmap.spec.ts` (`a Product Lead edits a roadmap and its items, saves them, then publishes more, each kept after a reload (S4)`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S2       | `api-roadmap-repository-publish.test.ts`: the three writes in order with the exact scratch, `overwrite: true` on `lastUpdated`, `tagIds` as UUIDs and `republishIfPublished: true`; tags an item holds, a retired one too, never sent to `POST /tags`; `tag.retired` and `roadmap.choice_not_listed` → `not-listed`; `roadmap.conflict` in all five kinds; refusals outside the contract; `scratch.version_conflict` once and twice; the save replayed under the same key, `unconfirmed` when lost again, a fresh save after the replay's `scratch.version_conflict`; `public` as the save answered; `404` → `roadmap-not-found`; `403` → `forbidden`; cancelled before it starts and not once sent. `send-replaying-once.test.ts`: each answer and refusal of the first send and its replay. `api-http-client.test.ts` (`PUTs as a POST writes…`) |
+| S3       | `roadmap-changes.test.ts` (`holdsTags`) and `pending-changes.test.ts`: tags read back in the API's order and case held, a Sheets read only as written. `use-publish.test.tsx` and `use-published-state.test.tsx`: settled, said and read back in the tenant it started in after a move; a lost answer held for that tenant; nothing settled, said or held once the tenant or session is let go of, whatever the answer; the notice's action as the save answered; not-listed named from the lists cached at its start. `unlisted-names.test.ts`: names by list, none for a choice not cached. `roadmap-detail-page-not-listed.test.tsx` (en and cy): the notice's title and lines, English names marked `lang="en"` in Welsh, the changes kept                                                                                                     |
+| S4       | `apps/editor/tests/e2e/full-stack/editing-roadmap.spec.ts` (`a Product Lead edits a roadmap and its items, saves them, then publishes more, each kept after a reload (S4)`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |

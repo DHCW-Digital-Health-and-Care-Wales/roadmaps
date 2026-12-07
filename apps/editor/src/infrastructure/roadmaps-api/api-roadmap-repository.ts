@@ -215,6 +215,16 @@ function refusedFamilyChange(
 }
 
 /**
+ * Whether `error` finds the roadmap gone: the API's `request.not_found`, or the tenant's
+ * list holding no roadmap by that id. Unknown or retired alike, to every caller
+ * (STY-141 S3), whichever call found it.
+ */
+function isRoadmapGone(error: unknown): boolean {
+  if (error instanceof ApiError) return error.code === "request.not_found"
+  return isAppError(error) && error.kind === "not-found"
+}
+
+/**
  * Rejects a call the API does not serve yet: with the abort reason once cancelled, as
  * every repository call does, otherwise with `not-implemented`, which is never retried.
  */
@@ -431,14 +441,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
       const write = scratchWrite(changes, baseRevision, typed.ids)
       return await this.#saveScratch(uuid, changes, write)
     } catch (error) {
-      // Unknown or retired alike, to every caller (STY-141 S3), whichever call found it.
-      if (
-        isAppError(error) &&
-        error.kind === "not-found" &&
-        (!(error instanceof ApiError) || error.code === "request.not_found")
-      ) {
-        return { status: "roadmap-not-found" }
-      }
+      if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
       throw error
     }
   }
@@ -522,7 +525,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
           }),
         )
         return saved.answered
-          ? { status: "published" }
+          ? { status: "published", public: saved.answer.published }
           : { status: "unconfirmed" }
       } catch (error) {
         if (
@@ -535,7 +538,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
               "The roadmap's scratch was replaced while it was saved, twice",
           })
         }
-        const refused = refusedSave(error, changes, write.tagNames)
+        const refused = refusedSave(error, changes, write)
         if (refused) return refused
         throw error
       }
@@ -795,10 +798,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
       if (isAppError(error) && error.kind === "network") {
         return this.#settleLostPublishedState(loaded, change, error)
       }
-      // Unknown or retired alike, to every caller (STY-141 S3).
-      if (error instanceof ApiError && error.code === "request.not_found") {
-        return { status: "roadmap-not-found" }
-      }
+      if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
       throw error
     }
   }

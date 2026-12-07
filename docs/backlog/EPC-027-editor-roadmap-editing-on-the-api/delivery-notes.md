@@ -38,7 +38,11 @@ What agents delivering or reviewing this epic's stories need, beside
   `STY-134`) resets the observer on a scope change, so a page test can't see the
   start-bound binding: hold what it adds (the hold's tenant, `since`, a per-call
   read-back) in a hook test through `renderHookWithProviders`' `scope`.
-  The Sheets-mode write hooks predate this and don't.
+  The Sheets-mode write hooks predate this and don't. The stamp stops only the hold: a
+  write that settles pending edits or sets a notice takes `useRoadmapWriteScope()()` as
+  it starts and checks its `letGo()` once the answer comes, and again before a held
+  read-back settles, so nothing returns after a sign-out or the tenant's removal
+  (`STY-149`).
 - **A roadmap's page shows a write only to a member who may make it** (`STY-139`): a new
   control that changes the roadmap renders only with `roadmap.canEdit`, and one that
   publishes or unpublishes it only with `roadmap.canPublish`, read from the roadmap as

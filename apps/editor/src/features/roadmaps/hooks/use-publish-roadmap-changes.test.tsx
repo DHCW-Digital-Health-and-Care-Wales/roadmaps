@@ -60,6 +60,7 @@ const SCOPE: RoadmapWriteScope = {
   keys: roadmapKeysFor(null),
   hold: () => Promise.resolve(),
   since: { sessions: 0, tenant: 0 },
+  letGo: () => false,
 }
 
 const currentText: CurrentText = {

@@ -16,6 +16,7 @@ import {
   TEST_FAMILIES,
 } from "@/domain/roadmap/testing/test-lists"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
+import { AppError } from "@/lib/errors"
 import { renderHookWithProviders } from "@/test/render-with-providers"
 
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
@@ -45,15 +46,27 @@ const CHANGES: RoadmapChanges = {
 /**
  * The roadmap's publish in the tab's scope, which a test moves by setting
  * `scope.current` and rerendering, with `CHANGES` pending in DHCW and its write held
- * open until `answer()`, then answered with `outcome`.
+ * open until `answer()`, then answered with `outcome`, or failing with it.
  */
-function renderHeldPublish(outcome: PublishOutcome) {
-  const { held, release, released } = holdCall(() => Promise.resolve(outcome))
-  const repository = createInMemoryRoadmapRepository([roadmap])
+function renderHeldPublish(
+  outcome: PublishOutcome | AppError,
+  published = roadmap.published,
+) {
+  const { held, release, released } = holdCall(() =>
+    outcome instanceof AppError
+      ? Promise.reject(outcome)
+      : Promise.resolve(outcome),
+  )
+  const repository = createInMemoryRoadmapRepository([
+    { ...roadmap, published },
+  ])
   vi.spyOn(repository, "publishRoadmapChanges").mockImplementation(held)
   const scope = { current: "dhcw" }
   const rendered = renderHookWithProviders(
-    () => ({ publish: usePublish(roadmap), store: usePendingChangesStore() }),
+    () => ({
+      publish: usePublish({ ...roadmap, published }),
+      store: usePendingChangesStore(),
+    }),
     {
       authMode: "api",
       authState: apiConnected(both),
@@ -89,6 +102,22 @@ function renderHeldPublish(outcome: PublishOutcome) {
   }
   return { ...rendered, dhcwStore, publish, moveTo, answer }
 }
+
+/** Each way a publish's tenant is let go of while it is under way, by `HeldState`. */
+const LET_GO: [string, (heldState: HeldState) => void][] = [
+  [
+    "its tenant is let go of",
+    (heldState) => {
+      heldState.discard("tenant-removed", "dhcw")
+    },
+  ],
+  [
+    "the session ends",
+    (heldState) => {
+      heldState.discard("sign-out")
+    },
+  ],
+]
 
 describe("usePublish, bound to the tenant it was made in (STY-149 S3, as STY-142 S2)", () => {
   it("settles the changes, says so and reads the roadmap again in the tenant it was made in, though the tab has moved", async () => {
@@ -157,6 +186,67 @@ describe("usePublish, bound to the tenant it was made in (STY-149 S3, as STY-142
       await answer()
 
       expect(heldState.writeHold.getSnapshot()).toBeNull()
+    },
+  )
+
+  it.each(
+    LET_GO.flatMap(([letGo, discard]) =>
+      (
+        [
+          ["published", { status: "published" }],
+          [
+            "not listed",
+            {
+              status: "not-listed",
+              unlisted: {
+                fields: [],
+                tags: [{ en: "Carers", cy: "" }],
+                organisationIds: [],
+              },
+            },
+          ],
+          ["failed", new AppError("network")],
+        ] satisfies [string, PublishOutcome | AppError][]
+      ).map(([came, outcome]) => [letGo, came, discard, outcome] as const),
+    ),
+  )(
+    "changes nothing the person held once %s while it is under way, %s",
+    async (_letGo, _came, discard, outcome) => {
+      const { heldState, dhcwStore, publish, answer } =
+        renderHeldPublish(outcome)
+
+      await publish()
+      act(() => {
+        discard(heldState)
+      })
+      await answer()
+
+      const { changes, notices, publishing } = dhcwStore.getSnapshot()
+      expect(changes.size).toBe(0)
+      expect(notices.size).toBe(0)
+      expect(publishing.size).toBe(0)
+      expect(heldState.writeHold.getSnapshot()).toBeNull()
+    },
+  )
+
+  it.each([
+    ["saved", "a roadmap a co-lead unpublished", true, false, "save"],
+    ["published", "a roadmap a co-lead published", false, true, "publish"],
+  ] as const)(
+    "says the changes were %s as the save answered, for %s since the page read it (STY-148 D1)",
+    async (_said, _roadmap, readPublished, answeredPublic, action) => {
+      const { dhcwStore, publish, answer } = renderHeldPublish(
+        { status: "published", public: answeredPublic },
+        readPublished,
+      )
+
+      await publish()
+      await answer()
+
+      expect(dhcwStore.getSnapshot().notices.get(roadmap.id)).toEqual({
+        action,
+        kind: "published",
+      })
     },
   )
 

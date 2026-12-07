@@ -12,12 +12,10 @@ import {
 import { toAppError, type AppErrorKind } from "@/lib/errors"
 import { localToday } from "@/lib/local-today"
 
-import type { RoadmapWriteScope } from "../hooks/use-publish-roadmap-changes"
+import { useRoadmapWriteScope } from "../hooks/use-publish-roadmap-changes"
 import { useSetRoadmapPublished } from "../hooks/use-set-roadmap-published"
-import { useRoadmapKeys } from "../roadmap-scope"
 import { holdAfterWrite, writeAnswer } from "../write-hold/hold-after-write"
 import { roadmapPageReads } from "../write-hold/read-back"
-import { useWriteHold, useWriteStamp } from "../write-hold/write-hold-context"
 import { discardItems, openConflicts } from "./conflicts"
 import {
   countChanges,
@@ -93,7 +91,8 @@ export interface PublishedState {
  * back after a write that landed, or its answer was lost, the app is held until a
  * Refresh reads them (DEF-015), any edits sent still pending; one that landed then
  * settles and says so. What its answer reads again and holds is the tenant it was made
- * in, and it holds nothing once that session or tenant is let go of (STY-142 S2).
+ * in, and once that session or tenant is let go of it changes nothing the person held:
+ * no changes settle, no notice shows and nothing is held (STY-142 S2, STY-149 S3).
  * Publishing can also set the roadmap's `Last updated` to today (STY-036 D10). It is
  * still allowed when the public would see no items, which the question then says, going
  * by `items`, the roadmap's items once read (STY-042 D3). Unavailable while a write of the
@@ -105,9 +104,7 @@ export function usePublishedState(
 ): PublishedState {
   const store = usePendingChangesStore()
   const queryClient = useQueryClient()
-  const keys = useRoadmapKeys()
-  const hold = useWriteHold()
-  const stampWrite = useWriteStamp()
+  const startScope = useRoadmapWriteScope()
   const snapshot = usePendingChanges()
   const { setPublished, writing } = useSetRoadmapPublished(roadmap, {
     currentText: CURRENT_TEXT,
@@ -149,7 +146,7 @@ export function usePublishedState(
     const kept = sent !== undefined
     const action = publishAction(roadmap)
     // The scope it is made in, for its answer, though the tab may move (STY-142 S2).
-    const scope: RoadmapWriteScope = { keys, hold, since: stampWrite() }
+    const scope = startScope()
     const lists = cachedChoiceLists(queryClient, scope.keys)
     let stored: PublishNotice | null = null
     let shown: PublishedStateOutcomeNotice | null = null
@@ -166,6 +163,10 @@ export function usePublishedState(
           : { published: false },
         scope,
       )
+      if (scope.letGo()) {
+        if (sent) store.finishPublish(roadmap.id, null)
+        return
+      }
       const holding = holdAfterWrite(
         scope.hold,
         {
@@ -196,6 +197,7 @@ export function usePublishedState(
             break
           }
           void holding.then(() => {
+            if (scope.letGo()) return
             settle()
             setNotice(set)
           })
@@ -238,6 +240,10 @@ export function usePublishedState(
           break
       }
     } catch (error) {
+      if (scope.letGo()) {
+        if (sent) store.finishPublish(roadmap.id, null)
+        return
+      }
       shown = {
         kind: "failed",
         published: publishing,

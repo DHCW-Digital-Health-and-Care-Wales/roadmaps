@@ -6,13 +6,11 @@ import { toAppError } from "@/lib/errors"
 
 import {
   type CurrentText,
-  type RoadmapWriteScope,
   usePublishRoadmapChanges,
+  useRoadmapWriteScope,
 } from "../hooks/use-publish-roadmap-changes"
-import { useRoadmapKeys } from "../roadmap-scope"
 import { roadmapPageReads } from "../write-hold/read-back"
 import { holdAfterWrite, writeAnswer } from "../write-hold/hold-after-write"
-import { useWriteHold, useWriteStamp } from "../write-hold/write-hold-context"
 import {
   discardItems,
   withCurrentItemText,
@@ -20,7 +18,11 @@ import {
 } from "./conflicts"
 import { countChanges, settlePublished } from "./pending-changes"
 import { usePendingChangesStore } from "./pending-changes-context"
-import { publishAction, type PublishNotice } from "./pending-changes-store"
+import {
+  type PublishAction,
+  publishAction,
+  type PublishNotice,
+} from "./pending-changes-store"
 import { cachedChoiceLists, unlistedNames } from "./unlisted-names"
 
 /** How a refusal shows the text it found, in the roadmap and its items as cached. */
@@ -42,8 +44,10 @@ export const CURRENT_TEXT: CurrentText = {
  * review, showing the co-lead's text even if the read after it fails; a roadmap gone
  * from the list loses its changes (STY-026). Choices no longer listed are named, by the
  * lists as they were when it began, and every change stays pending (STY-149 S3).
- * What its answer reads again and holds is the tenant it was made in, and it holds
- * nothing once that session or tenant is let go of (STY-149 S3, as STY-142 S2).
+ * What its answer reads again and holds is the tenant it was made in, and once that
+ * session or tenant is let go of it changes nothing the person held: no changes settle,
+ * no notice shows and nothing is held (STY-149 S3, as STY-142 S2). The notice says
+ * "published" or "saved" as the data source answered, when it says (STY-148 D1).
  * Works through the store alone, so leaving the page does not lose the outcome.
  */
 export function usePublish(
@@ -51,9 +55,7 @@ export function usePublish(
 ): (today?: string) => Promise<void> {
   const store = usePendingChangesStore()
   const queryClient = useQueryClient()
-  const keys = useRoadmapKeys()
-  const hold = useWriteHold()
-  const stampWrite = useWriteStamp()
+  const startScope = useRoadmapWriteScope()
   const { publish } = usePublishRoadmapChanges(roadmap.id, {
     currentText: CURRENT_TEXT,
   })
@@ -64,7 +66,7 @@ export function usePublish(
     if (!sent || countChanges(sent) === 0) return
     if (!store.startPublish(roadmap.id)) return
     // The scope it is made in, for its answer, though the tab may move (STY-149 S3).
-    const scope: RoadmapWriteScope = { keys, hold, since: stampWrite() }
+    const scope = startScope()
     const lists = cachedChoiceLists(queryClient, scope.keys)
     let notice: PublishNotice | null
     try {
@@ -73,6 +75,10 @@ export function usePublish(
         markedUpdated(sent, today),
         scope,
       )
+      if (scope.letGo()) {
+        store.finishPublish(roadmap.id, null)
+        return
+      }
       const holding = holdAfterWrite(
         scope.hold,
         {
@@ -85,7 +91,10 @@ export function usePublish(
       )
       switch (outcome.status) {
         case "published": {
-          const published: PublishNotice = { action, kind: "published" }
+          const published: PublishNotice = {
+            action: answeredAction(outcome.public, action),
+            kind: "published",
+          }
           const settle = () => {
             store.update(roadmap.id, (changes) =>
               settlePublished(changes, sent),
@@ -97,6 +106,7 @@ export function usePublish(
             break
           }
           void holding.then(() => {
+            if (scope.letGo()) return
             settle()
             store.showNotice(roadmap.id, published)
           })
@@ -135,8 +145,22 @@ export function usePublish(
           break
       }
     } catch (error) {
-      notice = { action, kind: "failed", error: toAppError(error).kind }
+      notice = scope.letGo()
+        ? null
+        : { action, kind: "failed", error: toAppError(error).kind }
     }
     store.finishPublish(roadmap.id, notice)
   }
+}
+
+/**
+ * What a publish that went through did, as the data source answered: made the changes
+ * public, or saved them on a roadmap not published. `asked` when it doesn't say.
+ */
+function answeredAction(
+  published: boolean | undefined,
+  asked: PublishAction,
+): PublishAction {
+  if (published === undefined) return asked
+  return published ? "publish" : "save"
 }

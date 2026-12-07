@@ -50,30 +50,31 @@ export function unlistedNames(
   { fields, tags, organisationIds }: UnlistedChoices,
   lists: ChoiceLists,
 ): UnlistedNames[] {
-  const nameOf = (
-    list: readonly { id: string; name: LocalisedText }[] | null | undefined,
-    id: string,
-  ) => list?.find((each) => each.id === id)?.name ?? []
-  const chosen = (field: "familyId" | "categoryId") =>
-    fields.flatMap((each) =>
-      each.field === field
-        ? nameOf(
-            field === "familyId" ? lists.families : lists.categories,
-            each.id,
+  const chosen = (field: "familyId" | "categoryId") => {
+    const list = field === "familyId" ? lists.families : lists.categories
+    return fields
+      .filter((each) => each.field === field)
+      .map(({ id }) => list?.find((each) => each.id === id)?.name)
+  }
+  const named: { list: UnlistedList; names: (LocalisedText | undefined)[] }[] =
+    [
+      { list: "family", names: chosen("familyId") },
+      { list: "category", names: chosen("categoryId") },
+      { list: "tags", names: tags },
+      {
+        list: "organisations",
+        names: organisationIds.map((id) => {
+          const organisation = lists.organisations?.find(
+            (each) => each.id === id,
           )
-        : [],
+          return organisation && { en: organisation.shortName, cy: "" }
+        }),
+      },
+    ]
+  return named.flatMap(({ list, names }) => {
+    const known = names.filter(
+      (name): name is LocalisedText => name !== undefined,
     )
-  const named: UnlistedNames[] = [
-    { list: "family", names: chosen("familyId") },
-    { list: "category", names: chosen("categoryId") },
-    { list: "tags", names: tags },
-    {
-      list: "organisations",
-      names: organisationIds.flatMap((id) => {
-        const organisation = lists.organisations?.find((each) => each.id === id)
-        return organisation ? [{ en: organisation.shortName, cy: "" }] : []
-      }),
-    },
-  ]
-  return named.filter(({ names }) => names.length > 0)
+    return known.length > 0 ? [{ list, names: known }] : []
+  })
 }

@@ -5,14 +5,15 @@ import {
 } from "@roadmaps/api-types"
 import { z } from "zod/mini"
 
+import { isCalendarDate } from "@/domain/roadmap/calendar-date"
 import { changedFields } from "@/domain/roadmap/find-edited-item"
 import { detailsOf, detailsValue } from "@/domain/roadmap/item-details"
-import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import {
   type Conflict,
   EDITABLE_ITEM_FIELDS,
   EDITABLE_ROADMAP_FIELDS,
   type EditableItemField,
+  type EditableRoadmapField,
   type FieldConflict,
   type ItemChanges,
   itemValue,
@@ -24,10 +25,11 @@ import {
   tagsValue,
 } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapTag } from "@/domain/roadmap/roadmap-item"
+import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import { AppError } from "@/lib/errors"
 
 import { ApiError } from "./api-error"
-import { sentValue } from "./roadmap-scratch"
+import { type ScratchWrite, sentValue } from "./roadmap-scratch"
 import { toLocalisedText } from "./to-localised-text"
 import { toRoadmapItem } from "./to-roadmap-item"
 
@@ -112,16 +114,17 @@ function outsideContract(code: string): AppError {
 }
 
 /**
- * What a refused save of `changes` came to (STY-149 S2): fields, orders or removals a
- * co-lead changed, or items edited that are gone (`roadmap.conflict`), each matched to
- * the very change sent, or choices no longer listed (`roadmap.choice_not_listed`), the
- * tags named as the save sent them (`tagNames`). `null` for any other refusal. A refusal
- * naming anything the save didn't send is outside the contract.
+ * What a refused save of `changes`, written as `write`, came to (STY-149 S2): fields,
+ * orders or removals a co-lead changed, or items edited that are gone
+ * (`roadmap.conflict`), each matched to the very change sent, or choices no longer
+ * listed (`roadmap.choice_not_listed`), the tags named as the save sent them. `null` for
+ * any other refusal. A refusal naming nothing, anything the save didn't send, or a
+ * current value no field could hold is outside the contract.
  */
 export function refusedSave(
   error: unknown,
   changes: RoadmapChanges,
-  tagNames: ReadonlyMap<string, LocalisedText>,
+  write: ScratchWrite,
 ): PublishOutcome | null {
   if (!(error instanceof ApiError)) return null
   if (error.code === "roadmap.conflict") {
@@ -134,7 +137,7 @@ export function refusedSave(
     if (!params.success) throw outsideContract(error.code)
     return {
       status: "not-listed",
-      unlisted: unlistedOf(params.data, changes, tagNames),
+      unlisted: unlistedOf(params.data, changes, write),
     }
   }
   return null
@@ -158,7 +161,7 @@ function conflictsOf(
         field,
         base: change.base,
         pending: sentValue(field, change.value),
-        current: textOf(current),
+        current: fieldCurrent(field, current),
       }
     },
   )
@@ -216,17 +219,50 @@ function conflictsOf(
     ...removals,
     ...orders,
   ]
-  return {
-    status: "refused",
-    conflicts,
-    missingItems: params.missingItemIds.map(entryOf),
+  const missingItems = params.missingItemIds.map(entryOf)
+  if (conflicts.length === 0 && missingItems.length === 0) {
+    throw outsideContract("roadmap.conflict")
   }
+  return { status: "refused", conflicts, missingItems }
 }
 
 /** Text, a placement, an ID or a date as a field value; `""` for none. */
 function textOf(current: ConflictCurrent): string {
   if (Array.isArray(current)) throw outsideContract("roadmap.conflict")
   return current ?? ""
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * A text field's current value as `textOf` gives it, when the field could hold it: a
+ * title never none, a family or category an ID or none, `Last updated` a date or none,
+ * and a placement one of the six.
+ */
+function fieldCurrent(
+  field:
+    | EditableRoadmapField
+    | Exclude<EditableItemField, "tags" | "organisationIds">,
+  current: ConflictCurrent,
+): string {
+  const text = textOf(current)
+  const holds = (() => {
+    switch (field) {
+      case "title":
+        return current !== null
+      case "familyId":
+      case "categoryId":
+        return current === null || UUID.test(text)
+      case "lastUpdated":
+        return current === null || isCalendarDate(text)
+      case "placement":
+        return isRoadmapPlacement(text)
+      default:
+        return true
+    }
+  })()
+  if (!holds) throw outsideContract("roadmap.conflict")
+  return text
 }
 
 /** An item field's conflict, its current value as `itemValue` gives it. */
@@ -264,27 +300,55 @@ function itemConflict(
     })
     return { ...conflict, current: organisationIdsValue(ids) }
   }
-  const text = textOf(current)
+  const text = fieldCurrent(field, current)
   return {
     ...conflict,
     current: field === "details" ? detailsValue(detailsOf(text)) : text,
   }
 }
 
-/** The unlisted choices a save's refusal names, as the save sent them. */
+/**
+ * The unlisted choices a save's refusal names, as the save sent them: each tag and
+ * organisation one the save gave that item, each tag by the name it was sent under.
+ */
 function unlistedOf(
   { fields, items }: z.infer<typeof zChoiceNotListedParams>,
   changes: RoadmapChanges,
-  tagNames: ReadonlyMap<string, LocalisedText>,
+  { request, tagNames }: ScratchWrite,
 ): UnlistedChoices {
-  const tagIds = new Set(items.flatMap(({ tagIds }) => tagIds))
-  return {
+  const sent = new Map<
+    string,
+    { tagIds: string[]; organisationIds: string[] }
+  >()
+  for (const { itemId, fields: edited } of request.items ?? []) {
+    sent.set(itemId, {
+      tagIds: edited.tagIds?.value ?? [],
+      organisationIds: edited.organisationIds?.value ?? [],
+    })
+  }
+  for (const { id, tagIds, organisationIds } of request.newItems ?? []) {
+    sent.set(id, {
+      tagIds: tagIds ?? [],
+      organisationIds: organisationIds ?? [],
+    })
+  }
+  for (const { itemId, tagIds, organisationIds } of items) {
+    const given = sent.get(itemId)
+    if (
+      !given ||
+      tagIds.some((id) => !given.tagIds.includes(id)) ||
+      organisationIds.some((id) => !given.organisationIds.includes(id))
+    ) {
+      throw outsideContract("roadmap.choice_not_listed")
+    }
+  }
+  const unlisted: UnlistedChoices = {
     fields: [...new Set(fields)].map((field) => {
       const chosen = changes.roadmap[field]?.value.trim()
       if (!chosen) throw outsideContract("roadmap.choice_not_listed")
       return { field, id: chosen }
     }),
-    tags: [...tagIds].map((id) => {
+    tags: [...new Set(items.flatMap(({ tagIds }) => tagIds))].map((id) => {
       const name = tagNames.get(id)
       if (!name) throw outsideContract("roadmap.choice_not_listed")
       return name
@@ -293,4 +357,9 @@ function unlistedOf(
       ...new Set(items.flatMap(({ organisationIds }) => organisationIds)),
     ],
   }
+  const { fields: chosen, tags, organisationIds } = unlisted
+  if (chosen.length + tags.length + organisationIds.length === 0) {
+    throw outsideContract("roadmap.choice_not_listed")
+  }
+  return unlisted
 }

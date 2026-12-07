@@ -2,14 +2,14 @@ import type { Locator, Page } from "@playwright/test"
 
 import { fieldOf, itemOf } from "../fixtures/item-locators"
 import { choosePublishedState } from "../fixtures/published-state"
-import { CARYS, expect, signInAs, test } from "./fixtures/test"
+import { addRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
+import { CARYS, expect, test } from "./fixtures/test"
 
 // Editing a roadmap and its items through the real API (STY-149 S4): its product
 // details, items added by the form and by quick add, a tag new to the tenant, one it
 // lists and one another item holds, organisations, nested details, a move, a reorder and
 // a removal, saved, then published, each read back after a reload. The test adds its own
-// roadmap in Cwm Aur, under names new to each attempt, so parallel specs and CI's
-// retries never meet it. What the page shows of each step is held by the page tests;
+// roadmap in Cwm Aur, its items too under names new to each attempt. What the page shows of each step is held by the page tests;
 // here, that each kind of change makes the round trip whole.
 
 function main(page: Page): Locator {
@@ -66,25 +66,6 @@ function titlesUnder(page: Page, placement: string): Locator {
     .getByRole("heading", { level: 3 })
 }
 
-/** Adds a roadmap as Carys, the Product Lead it is then assigned to, and opens it. */
-async function addRoadmap(page: Page, suffix: string): Promise<string> {
-  const title = `Ward Flow ${suffix}`
-  await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto("./#/cwm-aur/")
-  await signInAs(page, CARYS)
-  await main(page)
-    .getByRole("button", { name: "Add a roadmap" })
-    .first()
-    .click()
-  const form = page.getByRole("dialog", { name: "Add a roadmap" })
-  await form.getByRole("textbox", { name: "Product name" }).fill(title)
-  await form.getByRole("button", { name: "Add roadmap" }).click()
-  await expect(
-    main(page).getByRole("heading", { level: 1, name: title }),
-  ).toBeVisible()
-  return title
-}
-
 /** Types `tag` into the item dialog's open Tags field, and adds it. */
 async function typeTag(dialog: Locator, tag: string): Promise<void> {
   const field = dialog
@@ -133,8 +114,7 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
 }) => {
   // One journey through every kind of change, twice written and read back whole.
   test.slow()
-  const suffix = crypto.randomUUID().replaceAll("-", "").slice(0, 10)
-  const title = await addRoadmap(page, suffix)
+  const { title, suffix } = await addRoadmapAs(page, CARYS, "Ward Flow")
   const board = `Ward board ${suffix}`
   const letters = `Discharge letters ${suffix}`
   const forms = `Paper forms ${suffix}`
@@ -264,10 +244,7 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
   )
 
   // Each change read back from the API.
-  await page.reload()
-  await expect(
-    main(page).getByRole("heading", { level: 1, name: title }),
-  ).toBeVisible()
+  await reloadRoadmap(page, title)
   const facts = main(page).getByRole("list", {
     name: "Roadmap details",
     exact: true,

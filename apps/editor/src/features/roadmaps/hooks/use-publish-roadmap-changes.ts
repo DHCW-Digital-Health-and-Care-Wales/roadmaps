@@ -17,10 +17,14 @@ import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 
 import { repositoryInScope } from "../repository-in-scope"
 import { useRoadmapRepository } from "../roadmap-repository-context"
-import { RoadmapScopeContext } from "../roadmap-scope"
+import { RoadmapScopeContext, useRoadmapKeys } from "../roadmap-scope"
 import { readBackAfterWrite, roadmapPageReads } from "../write-hold/read-back"
-import type { ScopeWriteHoldRequest } from "../write-hold/write-hold-context"
-import type { WriteStamp } from "../write-hold/write-hold-store"
+import {
+  type ScopeWriteHoldRequest,
+  useWriteHold,
+  useWriteStart,
+  type WriteStart,
+} from "../write-hold/write-hold-context"
 import type { RoadmapKeys } from "./roadmap-queries"
 import type { RoadmapLists } from "./use-roadmap-lists"
 
@@ -55,7 +59,7 @@ export interface ReadBefore {
  * The scope a write from a roadmap's page is made in, taken once as it starts (STY-142
  * S2, STY-149 S3): the tab may have moved to another tenant by the time it answers.
  */
-export interface RoadmapWriteScope {
+export interface RoadmapWriteScope extends WriteStart {
   /**
    * The keys its answer patches and reads again (STY-142 D4): the starting tenant's,
    * which a tenant-named mutation key also keeps, as it resets the observer on a scope
@@ -64,8 +68,17 @@ export interface RoadmapWriteScope {
   keys: RoadmapKeys
   /** The hold its answer may make (DEF-015), under the tenant it was made in. */
   hold: (request: ScopeWriteHoldRequest) => Promise<void>
-  /** When it began, so it holds nothing once that session or tenant is let go of. */
-  since: WriteStamp
+}
+
+/**
+ * Takes the scope of a write from a roadmap's page as it starts: the tab's keys and hold,
+ * when it began, and whether that session or tenant has been let go of since.
+ */
+export function useRoadmapWriteScope(): () => RoadmapWriteScope {
+  const keys = useRoadmapKeys()
+  const hold = useWriteHold()
+  const startWrite = useWriteStart()
+  return () => ({ keys, hold, ...startWrite() })
 }
 
 /** One publish of a roadmap's changes, as the mutation runs it. */

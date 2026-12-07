@@ -47,3 +47,27 @@ export function useWriteStamp(): () => WriteStamp {
   const tenantSlug = use(RoadmapScopeContext)
   return useCallback(() => stamp(tenantSlug), [stamp, tenantSlug])
 }
+
+/** A write beginning in the tab's scope, as `useWriteStart` marks it. */
+export interface WriteStart {
+  /** When it began, for the `since` of a hold its answer may make. */
+  since: WriteStamp
+  /**
+   * Whether the session or tenant it began in has been let go of since: its answer then
+   * leaves the person's changes and notices as they are (STY-149 S3).
+   */
+  letGo: () => boolean
+}
+
+/**
+ * Marks a write beginning in the tab's scope, as `useWriteStamp` does, with how to tell,
+ * once it answers, that its session or tenant has been let go of meanwhile.
+ */
+export function useWriteStart(): () => WriteStart {
+  const { stamp, isLetGo } = useWriteHoldStore()
+  const tenantSlug = use(RoadmapScopeContext)
+  return useCallback(() => {
+    const since = stamp(tenantSlug)
+    return { since, letGo: () => isLetGo(since, tenantSlug) }
+  }, [stamp, isLetGo, tenantSlug])
+}

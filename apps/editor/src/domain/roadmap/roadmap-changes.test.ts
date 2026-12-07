@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  holdsTags,
   itemValue,
   markedUpdated,
   NO_CHANGES,
@@ -64,5 +65,36 @@ describe("an item's tags as one field value (STY-037)", () => {
       "carers",
     ])
     expect(tagsValue([" Carers ", "", "Carers"])).toBe("Carers")
+  })
+})
+
+describe("whether an item's tags hold a pending value (STY-155, STY-149)", () => {
+  const PATIENTS = "0190f1c2-0000-7000-8000-000000000001"
+  const CARERS = "0190f1c2-0000-7000-8000-000000000003"
+  /** An item read with `tags`, each known by its ID when `ids`. */
+  const read = (ids: boolean, ...tags: string[]) =>
+    createTestRoadmapItem("Online booking", {
+      tags: tags.map((en, index) => ({
+        id: ids ? ([PATIENTS, CARERS][index] ?? null) : null,
+        en,
+        cy: "",
+      })),
+    })
+
+  it.each([
+    ["known by IDs, the same", read(true, "Patients", "Carers"), true],
+    ["known by IDs, in another order", read(true, "Carers", "Patients"), true],
+    ["known by IDs, in another case", read(true, "patients", "Carers"), true],
+    ["known by IDs, only in part", read(true, "Patients"), false],
+    ["read by name, the same", read(false, "Patients", "Carers"), true],
+    [
+      "read by name, in another order",
+      read(false, "Carers", "Patients"),
+      false,
+    ],
+    ["read by name, in another case", read(false, "patients", "Carers"), false],
+    ["none", read(true), false],
+  ])("holds them, or not, when its tags are %s", (_name, item, holds) => {
+    expect(holdsTags(item, "Patients, Carers")).toBe(holds)
   })
 })

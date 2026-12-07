@@ -18,6 +18,7 @@ import {
   type EditableItemField,
   type EditableRoadmapField,
   type FieldChange,
+  holdsTags,
   isChoiceField,
   type ItemChanges,
   type ItemRemoval,
@@ -31,7 +32,6 @@ import {
   type RoadmapChoiceField,
   roadmapValue,
   sameTarget,
-  tagsOf,
   UNLISTED_FAMILY,
 } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
@@ -317,31 +317,15 @@ function reconcileEdits(
     : { ...changes, items: reconciled }
 }
 
-/**
- * `read`'s value for `field`, as a pending `value` is held by it: tags known by their IDs,
- * as the API reads them, are a set in its order, by English name, so they hold `value` in
- * any order and in any case, as the API matches a name typed (STY-155, STY-149); tags
- * read by name alone, as a spreadsheet's, are held only in the same order (STY-037).
- */
+/** `read`'s value for `field`, or pending `value` when `read`'s tags hold it. */
 function heldValue(
   read: RoadmapItem,
   field: EditableItemField,
   value: string | undefined,
 ): string {
-  const current = itemValue(read, field)
-  if (
-    field !== "tags" ||
-    value === undefined ||
-    read.tags.some(({ id }) => id === null)
-  ) {
-    return current
-  }
-  const folded = (tags: string) =>
-    tagsOf(tags)
-      .map((tag) => tag.toLowerCase())
-      .toSorted()
-      .join("\n")
-  return folded(current) === folded(value) ? value : current
+  return field === "tags" && value !== undefined && holdsTags(read, value)
+    ? value
+    : itemValue(read, field)
 }
 
 /**

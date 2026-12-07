@@ -12,6 +12,7 @@ import {
   type ItemTextField,
   itemValue,
   itemWelsh,
+  tagsKnownById,
 } from "./roadmap-changes"
 import type { LocalisedDetails, RoadmapItem } from "./roadmap-item"
 
@@ -165,14 +166,14 @@ function fieldContent(item: RoadmapItem, field: EditableItemField): unknown {
 }
 
 /**
- * An item's tags as a set of IDs, when the data source knows each by one, as the API
- * does (STY-145 D2, STY-155 S1): in no order, and the same set under a rename in the
- * tenant's list, as the API compares them. `null` for a spreadsheet's, compared in order
- * by name with whether they have Welsh, and for none, which that compares too.
+ * An item's tags as a set of IDs, when `tagsKnownById`, as the API compares them. `null`
+ * for a spreadsheet's, compared in order by name with whether they have Welsh, and for
+ * none, which that compares too.
  */
-function tagIdSet({ tags }: RoadmapItem): string[] | null {
-  const ids = tags.flatMap(({ id }) => (id === null ? [] : [id]))
-  return ids.length > 0 && ids.length === tags.length ? ids.toSorted() : null
+function tagIdSet(item: RoadmapItem): string[] | null {
+  return tagsKnownById(item)
+    ? item.tags.flatMap(({ id }) => (id === null ? [] : [id])).toSorted()
+    : null
 }
 
 /**

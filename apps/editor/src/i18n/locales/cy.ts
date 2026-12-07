@@ -952,7 +952,6 @@ export const cy = {
         kept: "Mae eich newidiadau wedi'u cadw yn y tab hwn.",
         notListed: {
           title: "Dydy rhai dewisiadau ddim wedi'u rhestru mwyach",
-          between: ", ",
           family: "Teulu: <names />",
           category: "Categori: <names />",
           tags_zero: "Tagiau: <names />",

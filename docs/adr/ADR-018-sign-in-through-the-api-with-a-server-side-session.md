@@ -561,11 +561,13 @@ did not reach a sidecar listening on loopback. It amends _The API runs the sign-
   database on loopback, which only someone who can already deploy there could arrange,
   and which `pre-prod`/`prod`'s Terraform and promotion checks refuse. And, accepted by
   the owner on 2026-12-07 (`STY-147` D7), an item id removed from a roadmap's draft can
-  later name another roadmap's item while the first roadmap's snapshots still hold it:
-  the item-ID check refuses any id another roadmap's live item holds, each roadmap
-  snapshot carries its own tenant and roadmap, and, by design for the history and restore
-  work still to come, a restore gives an item a new id when another roadmap's live item
-  holds its own (ADR-015 _STY-147 amendments_).
+  later name another roadmap's item while the first roadmap's history (its snapshots and
+  change summaries) still holds it: the item-ID check refuses any id another roadmap's
+  live item holds, each roadmap change set, with its snapshot and change summaries,
+  carries its own tenant and roadmap, and, by design for the history and restore work
+  still to come, a history read names an item by its roadmap and id, and a restore gives
+  an item a new id when another roadmap's live item holds its own (ADR-015 _STY-147
+  amendments_).
 - **ADR-015 is amended** (its _ADR-018 and ADR-019 amendments_):
   - ADR-015 Option 11: an identity is `(issuer, subject)`; only the person attaches one; the
     person (never their last) or a platform operator removes one, never a tenant admin.

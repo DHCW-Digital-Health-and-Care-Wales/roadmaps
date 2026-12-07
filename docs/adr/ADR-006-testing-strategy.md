@@ -31,9 +31,9 @@ choice in `CHO-079` D1):
   generated `@roadmaps/api-types`; no stateful handler models the API's writes.
 - **E2E against the real API**: `apps/editor/tests/e2e/full-stack/` runs the API-mode
   build against the API, its PostgreSQL database and the local mock provider. Each
-  kind of API write makes its round trip there, and a fault the API cannot produce on cue (an answer
-  lost after the API kept the write) is injected around a real request with
-  `page.route` and `route.fetch()`.
+  kind of API write makes its round trip there, and a fault the API cannot produce
+  on cue (an answer lost after the API kept the write) is injected around a real
+  request with `page.route` and `route.fetch()`.
 - **E2E against `FakeApi`**: `apps/editor/tests/e2e/api/` stubs only the session,
   sign-in and its provider, and the tenant's read-only `GET`s, for browser, clock,
   sign-in refusal and read-only states the real API cannot reach on cue. It serves no

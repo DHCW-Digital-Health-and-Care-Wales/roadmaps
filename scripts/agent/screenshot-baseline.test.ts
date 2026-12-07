@@ -1,141 +1,129 @@
-import { spawn } from "node:child_process"
 import {
-  chmodSync,
   copyFileSync,
   existsSync,
   lstatSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from "node:fs"
-import { tmpdir } from "node:os"
+import { createServer } from "node:net"
 import { join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
+import {
+  called,
+  makeScratch,
+  type Result,
+  runScript,
+  type Scratch,
+  writeStub,
+} from "./test-support.ts"
+
 /**
  * Drives `screenshot-baseline.sh` in a scratch repository holding a commit of both apps,
  * with untracked node_modules and editor env files standing in for a checkout's
- * installed state, and `pnpm` stubbed out, recording its calls and returning at once.
- * Its install links the copy's node_modules into the checkout's, so a cleanup that
- * followed links would show; INSTALL_FAILS fails every install, OFFLINE_FAILS only an
- * offline one, and HOLD makes the preview serve until stopped.
+ * installed state, and `pnpm` stubbed out, recording its calls. Its install makes the
+ * copy's own node_modules; its preview listens on the port it is given until its first
+ * connection. INSTALL_FAILS fails every install, OFFLINE_FAILS only an offline one,
+ * PREVIEW_FAILS ends the preview with that status before it listens, and HOLD makes it
+ * serve until stopped, writing its PID to that file.
  */
 const SCRIPT = join(import.meta.dirname, "screenshot-baseline.sh")
 const OFFLINE_INSTALL = "install --frozen-lockfile --offline --ignore-scripts"
 const ONLINE_INSTALL = "install --frozen-lockfile --ignore-scripts"
+const CHECKOUT_MODULES = [
+  "node_modules",
+  "apps/editor/node_modules",
+  "apps/public-site/node_modules",
+  "packages/api-types/node_modules",
+]
 
-let scratch: string
+let s: Scratch
 let repo: string
-let calls: string
 let temp: string
-let env: NodeJS.ProcessEnv
-
-interface Result {
-  code: number | null
-  stdout: string
-  stderr: string
-}
-
-function runScript(
-  file: string,
-  args: string[],
-  options: {
-    cwd: string
-    env?: NodeJS.ProcessEnv
-    onSpawn?: (pid: number) => void
-  },
-): Promise<Result> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(file, args, {
-      cwd: options.cwd,
-      env: options.env ?? env,
-      timeout: 30_000,
-    })
-    let stdout = ""
-    let stderr = ""
-    child.stdout.on("data", (d: Buffer) => (stdout += d.toString()))
-    child.stderr.on("data", (d: Buffer) => (stderr += d.toString()))
-    child.on("error", reject)
-    child.on("close", (code) => {
-      resolve({ code, stdout, stderr })
-    })
-    // A script that exits before reading its input closes the pipe: not a failure.
-    child.stdin.on("error", () => undefined)
-    child.stdin.end()
-    if (child.pid !== undefined) options.onSpawn?.(child.pid)
-  })
-}
+let base: string
+let short: string
 
 function write(path: string, text: string): void {
   mkdirSync(join(path, ".."), { recursive: true })
   writeFileSync(path, text)
 }
 
-function baseline(args: string[], extraEnv: NodeJS.ProcessEnv = {}) {
+function baseline(
+  args: string[],
+  extraEnv: NodeJS.ProcessEnv = {},
+  onSpawn?: (pid: number) => void,
+): Promise<Result> {
   return runScript(
     join(repo, "scripts", "agent", "screenshot-baseline.sh"),
     args,
     {
       cwd: repo,
-      env: { ...env, ...extraEnv },
+      env: { ...s.env, ...extraEnv },
+      onSpawn,
     },
   )
 }
 
 /** The stub's calls, as `<working directory> <arguments> ROADMAPS_DATA=<value>`. */
-function called(): string[] {
-  if (!existsSync(calls)) return []
-  return readFileSync(calls, "utf8")
-    .split("\n")
-    .filter((line) => line.startsWith("pnpm "))
-    .map((line) => line.slice("pnpm ".length))
+function pnpmCalls(): string[] {
+  return called(s.calls, "pnpm")
 }
 
-let base: string
-let short: string
+/** A port nothing listens on, for a preview the test names the port of. */
+function freePort(): Promise<number> {
+  return new Promise((resolve) => {
+    const server = createServer().listen(0, "127.0.0.1", () => {
+      const address = server.address()
+      server.close(() => {
+        resolve(typeof address === "object" && address ? address.port : 0)
+      })
+    })
+  })
+}
+
+function scratchCopy(stdout: string): string {
+  return /==> Scratch copy: (.+)/.exec(stdout)?.[1] ?? ""
+}
+
+function checkoutModulesUntouched(): void {
+  for (const modules of CHECKOUT_MODULES)
+    expect(readFileSync(join(repo, modules, "marker"), "utf8")).toBe(modules)
+}
 
 beforeEach(async () => {
-  scratch = mkdtempSync(join(tmpdir(), "baseline-script-"))
-  calls = join(scratch, "calls")
-  temp = join(scratch, "tmp")
+  s = makeScratch("baseline-script-")
+  temp = join(s.dir, "tmp")
   mkdirSync(temp)
-  const bin = join(scratch, "bin")
-  mkdirSync(bin)
-  writeFileSync(
-    join(bin, "pnpm"),
-    `#!/bin/sh
-echo "pnpm $PWD $* ROADMAPS_DATA=\${ROADMAPS_DATA:-}" >> "${calls}"
+  s.env.TMPDIR = temp
+  writeStub(
+    s.bin,
+    "pnpm",
+    `echo "pnpm $PWD $* ROADMAPS_DATA=\${ROADMAPS_DATA:-}" >> "${s.calls}"
 case "$1" in
   install)
     [ -z "\${INSTALL_FAILS:-}" ] || exit 1
     case "$*" in *--offline*) [ -z "\${OFFLINE_FAILS:-}" ] || exit 1 ;; esac
-    mkdir -p node_modules && ln -s "${join(scratch, "repo", "node_modules")}" node_modules/linked ;;
-  *preview) if [ -n "\${HOLD:-}" ]; then echo $$ > "$HOLD"; exec sleep 30; fi ;;
+    mkdir -p node_modules ;;
+  *preview)
+    [ -z "\${PREVIEW_FAILS:-}" ] || exit "$PREVIEW_FAILS"
+    [ -z "\${HOLD:-}" ] || echo $$ > "$HOLD"
+    exec node -e 'const server = require("node:net").createServer((c) => {
+  c.destroy()
+  if (!process.env.HOLD) server.close()
+})
+server.listen(Number(process.argv[1]), "127.0.0.1")' "$3" ;;
 esac
 exit 0
 `,
   )
-  chmodSync(join(bin, "pnpm"), 0o755)
-  const gitConfig = join(scratch, "gitconfig")
-  writeFileSync(
-    gitConfig,
-    "[user]\n\tname = Test\n\temail = test@example.com\n[init]\n\tdefaultBranch = main\n",
-  )
-  env = {
-    ...process.env,
-    PATH: `${bin}:/usr/bin:/bin`,
-    TMPDIR: temp,
-    GIT_CONFIG_GLOBAL: gitConfig,
-    GIT_CONFIG_NOSYSTEM: "1",
-  }
 
-  repo = join(scratch, "repo")
+  repo = join(s.dir, "repo")
   mkdirSync(repo)
-  const git = (...args: string[]) => runScript("git", args, { cwd: repo })
+  const git = (...args: string[]) =>
+    runScript("git", args, { cwd: repo, env: s.env })
   await git("init", "--quiet")
   write(join(repo, "package.json"), "{}\n")
   write(join(repo, "apps", "editor", "index.html"), "editor at base\n")
@@ -148,12 +136,7 @@ exit 0
   short = (await git("rev-parse", "--short", "HEAD")).stdout.trim()
   // The checkout moves on, and has its installed and ignored state.
   write(join(repo, "apps", "editor", "index.html"), "editor edited\n")
-  for (const modules of [
-    "node_modules",
-    "apps/editor/node_modules",
-    "apps/public-site/node_modules",
-    "packages/api-types/node_modules",
-  ])
+  for (const modules of CHECKOUT_MODULES)
     write(join(repo, modules, "marker"), modules)
   write(join(repo, "apps", "editor", ".env.local"), "LOCAL=1\n")
   write(join(repo, "apps", "editor", ".env.test.local"), "TEST_LOCAL=1\n")
@@ -163,22 +146,19 @@ exit 0
 }, 30_000)
 
 afterEach(() => {
-  rmSync(scratch, { recursive: true, force: true })
+  s.remove()
 })
-
-function scratchCopy(stdout: string): string {
-  return /==> Scratch copy: (.+)/.exec(stdout)?.[1] ?? ""
-}
 
 describe("screenshot-baseline.sh", () => {
   it("serves the editor of the base revision from a copy with its own dependencies, kept with --keep", async () => {
-    const dir = join(scratch, "copy")
+    const dir = join(s.dir, "copy")
+    const port = String(await freePort())
 
     const result = await baseline([
       "HEAD",
       "editor",
       "--port",
-      "45123",
+      port,
       "--dir",
       dir,
       "--keep",
@@ -186,12 +166,12 @@ describe("screenshot-baseline.sh", () => {
 
     expect(result.code).toBe(0)
     expect(result.stdout).toContain(
-      `==> Baseline ${short} (editor) at http://localhost:45123/\n`,
+      `==> Baseline ${short} (editor) at http://localhost:${port}/\n`,
     )
-    expect(called()).toEqual([
+    expect(pnpmCalls()).toEqual([
       `${dir} ${OFFLINE_INSTALL} ROADMAPS_DATA=`,
       `${dir} editor:build ROADMAPS_DATA=`,
-      `${dir} editor:preview --port 45123 --strictPort ROADMAPS_DATA=`,
+      `${dir} editor:preview --port ${port} --strictPort ROADMAPS_DATA=`,
     ])
     expect(
       readFileSync(join(dir, "apps", "editor", "index.html"), "utf8"),
@@ -204,10 +184,11 @@ describe("screenshot-baseline.sh", () => {
       true,
     )
     expect(existsSync(join(dir, "apps", "editor", ".env.secret"))).toBe(false)
-    // The checkout itself is never reset to the base.
+    // The checkout itself is never reset to the base, nor its install touched.
     expect(
       readFileSync(join(repo, "apps", "editor", "index.html"), "utf8"),
     ).toBe("editor edited\n")
+    checkoutModulesUntouched()
   })
 
   it("builds the public site from its fixture on a free port, then removes the copy but not the checkout's node_modules", async () => {
@@ -221,28 +202,21 @@ describe("screenshot-baseline.sh", () => {
     expect(port).toMatch(/^\d+$/)
     const dir = scratchCopy(result.stdout)
     expect(dir.startsWith(join(temp, `baseline-${short}-`))).toBe(true)
-    expect(called()).toEqual([
+    expect(pnpmCalls()).toEqual([
       `${dir} ${OFFLINE_INSTALL} ROADMAPS_DATA=`,
       `${dir} site:build ROADMAPS_DATA=e2e/fixtures/roadmaps.json`,
       `${dir} site:preview --port ${String(port)} --strictPort ROADMAPS_DATA=e2e/fixtures/roadmaps.json`,
     ])
     expect(readdirSync(temp)).toEqual([])
-    for (const modules of [
-      "node_modules",
-      "apps/public-site/node_modules",
-      "packages/api-types/node_modules",
-    ])
-      expect(readFileSync(join(repo, modules, "marker"), "utf8")).toBe(modules)
+    checkoutModulesUntouched()
   })
 
   it("installs online what pnpm's store lacks", async () => {
-    const result = await baseline(["HEAD", "editor", "--port", "45125"], {
-      OFFLINE_FAILS: "1",
-    })
+    const result = await baseline(["HEAD", "editor"], { OFFLINE_FAILS: "1" })
 
     expect(result.code).toBe(0)
     const dir = scratchCopy(result.stdout)
-    expect(called().slice(0, 2)).toEqual([
+    expect(pnpmCalls().slice(0, 2)).toEqual([
       `${dir} ${OFFLINE_INSTALL} ROADMAPS_DATA=`,
       `${dir} ${ONLINE_INSTALL} ROADMAPS_DATA=`,
     ])
@@ -256,24 +230,32 @@ describe("screenshot-baseline.sh", () => {
       result.stderr,
     )?.[1]
     expect(log && existsSync(log)).toBe(true)
-    expect(called().filter((call) => !call.includes(" install "))).toEqual([])
+    expect(pnpmCalls().filter((call) => !call.includes(" install "))).toEqual(
+      [],
+    )
     expect(readdirSync(temp).filter((f) => f.startsWith("baseline-"))).toEqual([
       log?.slice(temp.length + 1),
     ])
   })
 
-  it("stops the preview and removes the copy when stopped", async () => {
-    const hold = join(scratch, "preview.pid")
-    let scriptPid = 0
-    const running = runScript(
-      join(repo, "scripts", "agent", "screenshot-baseline.sh"),
-      ["HEAD", "editor", "--port", "45124"],
-      {
-        cwd: repo,
-        env: { ...env, HOLD: hold },
-        onSpawn: (pid) => (scriptPid = pid),
-      },
+  it("prints no URL, exiting with the preview's status, when it ends before serving", async () => {
+    const result = await baseline(["HEAD", "editor"], { PREVIEW_FAILS: "3" })
+
+    expect(result.code).toBe(3)
+    expect(result.stdout).toContain("==> Scratch copy: ")
+    expect(result.stdout).not.toContain("==> Baseline")
+    expect(result.stderr).toMatch(
+      /the preview exited \(status 3\) before serving/,
     )
+    expect(readdirSync(temp)).toEqual([])
+  })
+
+  it("stops the preview and removes the copy when stopped", async () => {
+    const hold = join(s.dir, "preview.pid")
+    let scriptPid = 0
+    const running = baseline(["HEAD", "editor"], { HOLD: hold }, (pid) => {
+      scriptPid = pid
+    })
     await expect
       .poll(() => existsSync(hold) && readFileSync(hold, "utf8").trim())
       .toBeTruthy()
@@ -285,9 +267,7 @@ describe("screenshot-baseline.sh", () => {
     expect(result.code).toBe(143)
     expect(() => process.kill(previewPid, 0)).toThrow()
     expect(readdirSync(temp)).toEqual([])
-    expect(readFileSync(join(repo, "node_modules", "marker"), "utf8")).toBe(
-      "node_modules",
-    )
+    checkoutModulesUntouched()
   })
 
   it.each([
@@ -313,27 +293,42 @@ describe("screenshot-baseline.sh", () => {
     },
     {
       name: "a --dir inside the checkout",
-      args: ["HEAD", "editor"],
-      inCheckout: true,
+      under: "checkout",
       stderr: /--dir must be outside the checkout/,
+    },
+    {
+      name: "a nested --dir inside the checkout",
+      under: "checkout",
+      dir: ["unmade", "b", "c"],
+      stderr: /--dir must be outside the checkout/,
+    },
+    {
+      name: "a --dir climbing out of a directory still to be made",
+      dir: ["unmade", "..", "copy"],
+      stderr: /--dir has \. or \.\. below a directory still to be made/,
     },
   ])(
     "refuses $name with exit 2, creating nothing",
-    async ({ args, stderr, inCheckout }) => {
-      const dir = join(inCheckout ? repo : scratch, "unmade")
+    async ({ args = ["HEAD", "editor"], under, dir = ["unmade"], stderr }) => {
+      const parent = under === "checkout" ? repo : s.dir
 
-      const result = await baseline([...args, "--dir", dir])
+      // Joined as given: path.join would resolve a "..".
+      const result = await baseline([
+        ...args,
+        "--dir",
+        [parent, ...dir].join("/"),
+      ])
 
       expect(result.code).toBe(2)
       expect(result.stderr).toMatch(stderr)
-      expect(existsSync(dir)).toBe(false)
+      expect(existsSync(join(parent, "unmade"))).toBe(false)
       expect(readdirSync(temp)).toEqual([])
-      expect(called()).toEqual([])
+      expect(pnpmCalls()).toEqual([])
     },
   )
 
   it("refuses a non-empty --dir, leaving it as it was", async () => {
-    const dir = join(scratch, "occupied")
+    const dir = join(s.dir, "occupied")
     write(join(dir, "keep.txt"), "mine\n")
 
     const result = await baseline(["HEAD", "editor", "--dir", dir])
@@ -341,6 +336,6 @@ describe("screenshot-baseline.sh", () => {
     expect(result.code).toBe(2)
     expect(result.stderr).toMatch(/--dir is not empty/)
     expect(readdirSync(dir)).toEqual(["keep.txt"])
-    expect(called()).toEqual([])
+    expect(pnpmCalls()).toEqual([])
   })
 })

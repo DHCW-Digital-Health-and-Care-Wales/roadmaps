@@ -29,10 +29,10 @@ successor sessions, and end their report with
 
 Carry into `brief-common.md` the runtime's delegation facts (no inherited
 conversation, reviewers under `.agents/roles/shared-checkout.md`, async
-notifications vs foreground waits, no parent polling) and require a current handoff at
-`<run-folder>/progress/<ITEM>-handoff.md` (with open owner questions, reviewer
-IDs/heads, verification, PR URL/head and remaining work). Fix workers and
-retrospective children follow the same ownership boundary and usage rules
+notifications vs foreground waits, no parent polling) and require a current
+handoff at `<run-folder>/progress/<ITEM>-handoff.md` (with open owner questions,
+reviewer IDs/heads, verification, PR URL/head and remaining work). Fix workers
+and retrospective children follow the same ownership boundary and usage rules
 (`run-summary.md`).
 
 ## Task
@@ -55,11 +55,12 @@ grows far beyond the rest, it is delivered separately and reported.
 ## Reviews
 
 Point to the review rounds in
-`.agents/skills/implement-story/references/delegation.md` and the lanes and
-role briefs in `.agents/lanes.md`. Name the provider, model and settings each
-lane runs on in this run, and any trial the user set. Name any recurring miss from earlier items for the
-reviewers to check, such as a token reaching storage, a URL or a log, copy
-missing its Welsh string, or an untrusted response not parsed with Zod.
+`.agents/skills/implement-story/references/delegation.md` and the lanes and role
+briefs in `.agents/lanes.md`. Name the provider, model and settings each lane
+runs on in this run, and any trial the user set. Name any recurring miss from
+earlier items for the reviewers to check, such as a token reaching storage, a
+URL or a log, copy missing its Welsh string, or an untrusted response not parsed
+with Zod.
 
 ## Environment facts
 

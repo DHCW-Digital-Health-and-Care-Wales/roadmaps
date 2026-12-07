@@ -28,10 +28,10 @@ decision.
 
 State these policies, using the user's instructions where supplied:
 
-- **Merge**: by default each item ends with a raised, reviewed, **unmerged**
-  PR (the PR policy). Each item branches from the current default branch. An item whose prerequisite exists only on an
-  unmerged PR is blocked: report it and stop the queue there. Two policies
-  change that, and only on the user's word:
+- **Merge**: by default each item ends with a raised, reviewed, **unmerged** PR
+  (the PR policy). Each item branches from the current default branch. An item
+  whose prerequisite exists only on an unmerged PR is blocked: report it and
+  stop the queue there. Two policies change that, and only on the user's word:
   - _merging authorized_: the top-level orchestrator babysits each PR to
     green and squash-merges it per `pr-watch.md` before any dependant starts;
   - _stacked PRs requested_: the dependant branches from its prerequisite's
@@ -84,11 +84,12 @@ Check checkout status and branch, preserve unrelated work, and fetch the
 remote default branch with `--prune`. Use the existing isolated checkout;
 request a separate checkout through the delegation tool only when authorized.
 
-Create a unique run folder with `mktemp -d /tmp/orchestrate-<slug>-XXXXXX`.
-Keep `run-handoff.md`, `brief-common.md`, and progress and report folders
-there; screenshots stay in each checkout's `.artifacts/screenshots/<ITEM>/`. Resume in the existing run folder when supplied.
-Write briefs using `references/brief.md`. Read `references/run-summary.md`
-to establish collection ownership and the run-summary destination.
+Create a unique run folder with `mktemp -d /tmp/orchestrate-<slug>-XXXXXX`. Keep
+`run-handoff.md`, `brief-common.md`, and progress and report folders there;
+screenshots stay in each checkout's `.artifacts/screenshots/<ITEM>/`. Resume in
+the existing run folder when supplied. Write briefs using `references/brief.md`.
+Read `references/run-summary.md` to establish collection ownership and the
+run-summary destination.
 
 Before the first delegation, check what the runtime's delegation tools
 support: providers and models, async runs with completion notifications,
@@ -291,18 +292,18 @@ retrospectives already own item-specific improvements; change orchestration
 guidance only for independent, repeatable orchestration costs. A no-op is
 valid.
 
-When justified, create one separate PR from the latest default branch using
-an available authorized checkout/branch. Preserve any open primary PR and
-follow the retro skill's independence rules; defer if safe separation is
-unavailable. Run applicable checks, review it in the lanes
-`delegation.md` sets, link the PR where the runtime can, and leave it for the
-owner: orchestration retrospective PRs are not babysat or merged. At
-intermediate handoffs, keep the run summary as a checkpoint in the shared
-handoff saved before launch; publish no separate partial summary per item. The final orchestrator includes the
-queue's run summary in its retro PR, or publishes a report-only PR when that
-retro is a no-op or skipped, following `references/run-summary.md`. Intermediate retro
-findings/PRs remain in the outgoing session's report for the final
-orchestrator to reconcile.
+When justified, create one separate PR from the latest default branch using an
+available authorized checkout/branch. Preserve any open primary PR and follow
+the retro skill's independence rules; defer if safe separation is unavailable.
+Run applicable checks, review it in the lanes `delegation.md` sets, link the PR
+where the runtime can, and leave it for the owner: orchestration retrospective
+PRs are not babysat or merged. At intermediate handoffs, keep the run summary as
+a checkpoint in the shared handoff saved before launch; publish no separate
+partial summary per item. The final orchestrator includes the queue's run
+summary in its retro PR, or publishes a report-only PR when that retro is a
+no-op or skipped, following `references/run-summary.md`. Intermediate retro
+findings/PRs remain in the outgoing session's report for the final orchestrator
+to reconcile.
 
 Completion: one independent PR left open and linked, a recorded skip, a
 documented no-op, or a justified deferral with preserved work.

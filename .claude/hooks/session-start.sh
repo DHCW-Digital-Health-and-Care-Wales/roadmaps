@@ -16,12 +16,20 @@ fi
 cd "$(git -C "${hook_cwd:-$CLAUDE_PROJECT_DIR}" rev-parse --show-toplevel 2>/dev/null ||
   echo "$CLAUDE_PROJECT_DIR")"
 
-# A checkout on a branch from before the preflight script has none to run.
-if [ ! -x scripts/agent/preflight.sh ]; then
-  echo "==> Note: this checkout has no scripts/agent/preflight.sh; skipped the session preflight."
-  exit 0
-fi
+# The preflight's arguments, expanded as ${args[@]+…} below so that an empty list
+# survives set -u in macOS's bash 3.2.
+args=()
 if [ "${CLAUDE_CODE_REMOTE:-}" = "true" ]; then
-  exec ./scripts/agent/preflight.sh --bootstrap
+  args=(--bootstrap)
 fi
-exec ./scripts/agent/preflight.sh
+
+# A checkout on a branch from before the preflight script (the stale case its behind
+# note is for) is oriented by the launch directory's copy, pointed at it.
+if [ -x scripts/agent/preflight.sh ]; then
+  exec ./scripts/agent/preflight.sh ${args[@]+"${args[@]}"}
+fi
+if [ -x "${CLAUDE_PROJECT_DIR:-}/scripts/agent/preflight.sh" ]; then
+  exec "$CLAUDE_PROJECT_DIR/scripts/agent/preflight.sh" --root "$PWD" ${args[@]+"${args[@]}"}
+fi
+echo "==> Note: neither this checkout nor the launch directory has scripts/agent/preflight.sh; skipped the session preflight."
+exit 0

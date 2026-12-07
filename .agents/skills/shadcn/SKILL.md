@@ -20,7 +20,7 @@ Run the local binary from the repository root, never `npx`, `dlx` or a `@latest`
 - `shadcn info --json --cwd apps/editor`: config, aliases, `iconLibrary`, `tailwindVersion` and installed components.
 - `shadcn docs <component> --cwd apps/editor`: documentation and example URLs; fetch them before building or fixing a component, rather than guessing its API.
 - `shadcn add <name> --cwd apps/editor`: add a component; then read each added file against the rules below and replace any icon import with `lucide-react`.
-- `shadcn add <name> --dry-run --cwd apps/editor`: list the files an add or update touches.
+- `shadcn add <name> --dry-run --cwd apps/editor`: list the files an add or update touches; review a `globals.css` change against `apps/editor/src/styles/AGENTS.md`.
 - `shadcn add <name> --diff <file> --cwd apps/editor`: compare upstream with the local file; keep local changes and apply the upstream ones by hand. Use `--overwrite` only with the user's approval.
 
 ## Principles
@@ -34,5 +34,5 @@ Run the local binary from the repository root, never `npx`, `dlx` or a `@latest`
 - Colours, spacing, `cn()`, stacking: `rules/styling.md`.
 - Triggers and `render`, `nativeButton`, and the parts whose API differs from Radix (Select, ToggleGroup, Slider, Accordion): `rules/base-ui.md`.
 - Dialogs, menus and other overlays, groups, callouts, empty states, loading, Card, Tabs, Avatar: `rules/composition.md`.
-- Form layout, input groups, validation and disabled states: `rules/forms.md`.
+- Form fields (`FormField`), the choice of control and input groups: `rules/forms.md`.
 - Icons in buttons and menus: `rules/icons.md`.

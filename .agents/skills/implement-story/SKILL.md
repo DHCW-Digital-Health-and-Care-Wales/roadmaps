@@ -17,8 +17,7 @@ do not watch, babysit or merge it. When the user asks for babysitting ("babysit
 it"), step 5 follows `references/pr-watch.md` to green and stops with the PR
 ready for review; only an explicit merge request ("merge when green") adds the
 squash-merge. The same policy covers a retrospective PR. Explicit user
-constraints override these defaults. Every other workflow points here for this
-policy.
+constraints override these defaults.
 
 ## 1. Establish the task
 
@@ -229,9 +228,9 @@ with a committed local result and prepared PR body.
 
 ## 5. Hand the PR to the owner (or babysit it when asked)
 
-By default, read the PR's checks once after opening it and report: the PR URL,
-its head, the checks' current state and that it awaits the owner's review. Do
-not watch the PR for events, answer later review comments or merge. A check
+By default (_PR policy_), read the PR's checks once after opening it and
+report: the PR URL, its head, the checks' current state and that it awaits the
+owner's review. A check
 that has already failed on the head is diagnosed and, when it is an in-scope
 defect, fixed, re-verified and pushed under the review rules in
 `delegation.md`; otherwise report it.
@@ -248,17 +247,22 @@ Never call an unfinished or blocked PR done.
 ## 6. Run a retrospective when a trigger fired
 
 After step 5, run a retrospective only when at least one trigger fired during
-the delivery:
+the delivery, as observed in its handoff, progress and PR state at that point:
 
 - CI failed on a pushed head;
 - an escape: a bot, a human or CI raised a finding after the review lanes
   passed;
 - a stall, timeout, recovery, usage-limit fallback or rebase conflict;
 - an unplanned human intervention;
-- the delivery handoff flagged a recurring guide or tooling learning.
+- the handoff names anything for the retrospective: a recurring guide or
+  tooling learning, a guide line the change makes false, an epic note bound
+  for a guide file, or an owner answer that arrived after the PR merged.
 
-With none, record `Retro: skipped (clean first-push delivery, no triggers)` in
-the handoff and the final report, and start no retrospective.
+With none, record
+`Retro: skipped (clean first-push delivery, no triggers observed)` in the
+handoff and the final report, naming any check still pending, and start no
+retrospective. A session that still holds the PR (babysitting it) runs the
+retrospective when a trigger fires later.
 
 When one fired, read `.agents/skills/retro/SKILL.md`. Review the session's
 actual friction and implement its evidence-based improvements on a new branch

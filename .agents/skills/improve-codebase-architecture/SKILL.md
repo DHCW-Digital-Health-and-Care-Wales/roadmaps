@@ -10,7 +10,7 @@ Surface architectural friction and propose **deepening opportunities**: refactor
 
 This command is _informed_ by the project's domain model and built on a shared design vocabulary:
 
-- Read `.agents/skills/codebase-design/SKILL.md` for the architecture vocabulary (**module**, **interface**, **depth**, **seam**, **adapter**, **leverage**, **locality**) and its principles (the deletion test, "the interface is the test surface", "one adapter = hypothetical seam, two = real"). Use that file directly; if the runtime provides a skill invocation tool, you may invoke `codebase-design`. Use these terms exactly in every suggestion, and don't drift into "component," "service," "API," or "boundary."
+- Read `.agents/skills/codebase-design/SKILL.md` for the architecture vocabulary (**module**, **interface**, **depth**, **seam**, **adapter**, **leverage**, **locality**) and its principles (the deletion test, "the interface is the test surface", "one adapter = hypothetical seam, two = real"). Use these terms exactly in every suggestion, and don't drift into "component," "service," "API," or "boundary."
 - The domain language in `docs/GLOSSARY.md` gives names to good seams; ADRs in `docs/adr/` record decisions this command should not re-litigate.
 
 ## Process
@@ -61,7 +61,7 @@ Do NOT propose interfaces yet. After the file is written, ask the user: "Which o
 
 ### 3. Grilling loop
 
-Once the user picks a candidate, read `.agents/skills/grilling/SKILL.md` and follow its decision-tree process: constraints, dependencies, the shape of the deepened module, what sits behind the seam, and what tests survive. If the runtime provides skill invocation, you may invoke `grilling` by name.
+Once the user picks a candidate, read `.agents/skills/grilling/SKILL.md` and follow its decision-tree process: constraints, dependencies, the shape of the deepened module, what sits behind the seam, and what tests survive.
 
 Side effects happen inline as decisions crystallize. Read `.agents/skills/domain-modeling/SKILL.md` and apply its rules when updating the domain model; if the runtime provides skill invocation, you may invoke `domain-modeling` by name:
 

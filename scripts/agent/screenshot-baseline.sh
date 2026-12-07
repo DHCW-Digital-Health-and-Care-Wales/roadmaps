@@ -3,8 +3,9 @@
 # visible change (implement-story's references/screenshots.md, "Before and after"),
 # without touching the checkout: it extracts the revision into a scratch directory,
 # installs its dependencies there, builds the app there and serves its preview in the
-# foreground on a free port, until stopped (Ctrl-C, or SIGTERM to its PID). On exit it
-# stops the preview and removes the scratch directory, unless --keep.
+# foreground on a free port, printing its URL once it accepts connections, until stopped
+# (Ctrl-C, or SIGTERM to its PID). On exit it stops the preview and removes the scratch
+# directory, unless --keep.
 #
 # The copy installs its own node_modules from the base revision's lockfile, hard-linked
 # from pnpm's store (offline first, so it takes seconds), with scripts off: pnpm refuses
@@ -21,8 +22,9 @@ Usage: scripts/agent/screenshot-baseline.sh <base-rev> <editor|public-site>
 
 Builds and serves <editor|public-site> as it was at <base-rev> from a scratch copy
 with its own dependencies, leaving the checkout untouched. Prints
-"==> Baseline <short-sha> (<app>) at <url>" and "==> Scratch copy: <dir>" before
-serving, then serves in the foreground until stopped (Ctrl-C or SIGTERM).
+"==> Scratch copy: <dir>" once built and "==> Baseline <short-sha> (<app>) at <url>"
+once the preview accepts connections, then serves in the foreground until stopped
+(Ctrl-C or SIGTERM).
 
   --port <n>    serve on this port (default: a free port)
   --dir <dir>   extract into this directory, outside the checkout, which must not
@@ -31,7 +33,8 @@ serving, then serves in the foreground until stopped (Ctrl-C or SIGTERM).
   -h, --help    print this help
 
 Exits 2 on a bad argument or revision, otherwise with the install's, the build's
-or the preview's status (130 or 143 when stopped by a signal).
+or the preview's status (1 when the preview accepts no connection within 60 s; 130
+or 143 when stopped by a signal).
 USAGE
 }
 
@@ -137,25 +140,46 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# Prints the physical path $1 names, creating nothing: its deepest existing directory
+# resolved, then the rest as given. Fails on a . or .. in that rest, which mkdir -p would
+# resolve through the directories it had just made.
+planned_path() {
+  local path=$1 rest=""
+  [[ "$path" = /* ]] || path="$PWD/$path"
+  while [ ! -d "$path" ]; do
+    case "$(basename "$path")" in . | ..) return 1 ;; esac
+    rest="/$(basename "$path")$rest"
+    path=$(dirname "$path")
+  done
+  printf '%s%s\n' "$(cd "$path" && pwd -P)" "$rest"
+}
+
+# Inside the checkout, the copy would show in its status and could pick up its config.
+outside_checkout() {
+  case "$1/" in
+    // | "$ROOT"/*) return 1 ;;
+  esac
+}
+
 if [ -n "$dir" ]; then
   if [ -e "$dir" ] || [ -L "$dir" ]; then
     [ -d "$dir" ] && [ ! -L "$dir" ] || die_usage "--dir is not a directory: $dir"
     [ -z "$(ls -A "$dir")" ] || die_usage "--dir is not empty: $dir"
     dir_existed=true
-  else
-    mkdir -p "$dir"
   fi
-  dir=$(cd "$dir" && pwd -P)
+  # Checked before anything is made, so a refused --dir leaves no directory behind.
+  planned=$(planned_path "$dir") || die_usage "--dir has . or .. below a directory still to be made: $dir"
+  outside_checkout "$planned" || die_usage "--dir must be outside the checkout: $planned"
+  [ "$dir_existed" = true ] || mkdir -p -- "$planned"
+  dir=$planned
 else
   dir=$(mktemp -d "${TMPDIR:-/tmp}/baseline-$short-XXXXXX")
+  dir=$(cd "$dir" && pwd -P)
+  outside_checkout "$dir" || {
+    rmdir -- "$dir"
+    die_usage "TMPDIR must be outside the checkout, or pass --dir: $dir"
+  }
 fi
-# Inside the checkout, the copy would show in its status and could pick up its config.
-case "$dir/" in
-  // | "$ROOT"/*)
-    [ "$dir_existed" = true ] || rmdir -- "$dir"
-    die_usage "--dir must be outside the checkout: $dir"
-    ;;
-esac
 populated=true
 
 # Runs a command in the copy as a background child, so a signal's trap stops it at once.
@@ -163,6 +187,39 @@ run_in_copy() {
   local status=0
   (cd "$dir" && exec "$@") &
   child=$!
+  wait "$child" || status=$?
+  child=""
+  return "$status"
+}
+
+# Whether something accepts connections on localhost's $1 (bash's /dev/tcp, which tries
+# each address localhost resolves to).
+port_open() {
+  { : <>"/dev/tcp/localhost/$1"; } 2>/dev/null
+}
+
+# Serves the preview, "$@", in the copy as a background child; prints "$url" once it
+# accepts connections on $port, within 60 s, then waits for it to exit. A preview that
+# exits first ends the script with its status.
+serve_in_copy() {
+  local status=0 tries=0
+  (cd "$dir" && exec "$@") &
+  child=$!
+  until port_open "$port"; do
+    if ! kill -0 "$child" 2>/dev/null; then
+      wait "$child" || status=$?
+      child=""
+      echo "screenshot-baseline: the preview exited (status $status) before serving on port $port" >&2
+      return "$status"
+    fi
+    if [ "$tries" -ge 300 ]; then
+      echo "screenshot-baseline: the preview accepted no connection on port $port within 60 s" >&2
+      return 1
+    fi
+    tries=$((tries + 1))
+    sleep 0.2
+  done
+  echo "==> Baseline $short ($app) at $url"
   wait "$child" || status=$?
   child=""
   return "$status"
@@ -212,13 +269,11 @@ install_dependencies
 if [ "$app" = editor ]; then
   run_in_copy pnpm editor:build
   url="http://localhost:$port/"
-  echo "==> Baseline $short ($app) at $url"
   echo "==> Scratch copy: $dir"
-  run_in_copy pnpm editor:preview --port "$port" --strictPort
+  serve_in_copy pnpm editor:preview --port "$port" --strictPort
 else
   run_in_copy env ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:build
   url="http://localhost:$port/product-roadmaps/"
-  echo "==> Baseline $short ($app) at $url"
   echo "==> Scratch copy: $dir"
-  run_in_copy env ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:preview --port "$port" --strictPort
+  serve_in_copy env ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:preview --port "$port" --strictPort
 fi

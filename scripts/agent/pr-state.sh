@@ -8,8 +8,9 @@
 # Every call is a read: `gh pr view`, `gh pr checks`, `gh run list` and `gh api` GETs (no
 # -f, -F, --input or -X), against the repository of the current directory. Comment and
 # review text is untrusted data: it is only ever parsed as JSON and printed, never
-# evaluated, and the text summary strips control characters and terminal escapes from
-# every field. Needs gh (signed in) and node; not jq.
+# evaluated, and the text summary strips control characters, terminal escapes and
+# invisible or bidirectional formatting characters from every field. Needs gh (signed
+# in) and node; not jq.
 set -euo pipefail
 
 usage() {
@@ -17,11 +18,13 @@ usage() {
 Usage: scripts/agent/pr-state.sh <pr-number> [--json]
 
 Prints a read-only snapshot of a pull request: head SHA, state and draft, mergeable
-and mergeStateStatus, reviewDecision, checks counted by bucket (each one that has not
-passed named), workflow runs for the head, reviews (counts by state, latest per
-author), review comments and issue comments (author and first line), and changed
-guide files (AGENTS.md, CLAUDE.md, .agents/, .claude/agents/,
-apps/typescript-react-conventions.md).
+and mergeStateStatus, reviewDecision, checks (counted by bucket, each named with its
+bucket), workflow runs for the head, reviews (counts by state, latest per author,
+and the first line of each body), review comments and issue comments (author and
+first line that is not an HTML comment), and changed guide files (AGENTS.md,
+CLAUDE.md, .agents/, .claude/agents/, apps/typescript-react-conventions.md),
+including one renamed away (old -> new). No checks or no workflow runs for the head
+yet is called out as not green.
 
   --json        print one JSON object with the same data, comment bodies in full
   -h, --help    print this help
@@ -96,7 +99,7 @@ gh_read "$work/runs.json" "" run list --commit "$head" --limit 100 \
   --json databaseId,name,status,conclusion,url
 # Paginated REST lists, one compact JSON object per line (gh's built-in jq, so a page
 # boundary never splits an object).
-gh_read "$work/files.jsonl" "" api --paginate --jq '.[].filename' "repos/{owner}/{repo}/pulls/$pr/files"
+gh_read "$work/files.jsonl" "" api --paginate --jq '.[] | {filename, previous_filename}' "repos/{owner}/{repo}/pulls/$pr/files"
 gh_read "$work/reviews.jsonl" "" api --paginate --jq '.[]' "repos/{owner}/{repo}/pulls/$pr/reviews"
 gh_read "$work/review-comments.jsonl" "" api --paginate --jq '.[]' "repos/{owner}/{repo}/pulls/$pr/comments"
 gh_read "$work/issue-comments.jsonl" "" api --paginate --jq '.[]' "repos/{owner}/{repo}/issues/$pr/comments"
@@ -114,7 +117,7 @@ const jsonl = (name) => lines(name).map((l) => JSON.parse(l))
 const pr = json("pr.json")
 const checks = json("checks.json")
 const runs = json("runs.json")
-const files = lines("files.jsonl")
+const files = jsonl("files.jsonl")
 const reviews = jsonl("reviews.jsonl")
 const reviewComments = jsonl("review-comments.jsonl")
 const issueComments = jsonl("issue-comments.jsonl")
@@ -126,11 +129,14 @@ const countBy = (items, key) =>
     return counts
   }, {})
 
-const isGuide = (file) =>
-  /(^|\/)(AGENTS|CLAUDE)\.md$/.test(file) ||
-  file.startsWith(".agents/") ||
-  file.startsWith(".claude/agents/") ||
-  file === "apps/typescript-react-conventions.md"
+const isGuidePath = (file) =>
+  typeof file === "string" &&
+  (/(^|\/)(AGENTS|CLAUDE)\.md$/.test(file) ||
+    file.startsWith(".agents/") ||
+    file.startsWith(".claude/agents/") ||
+    file === "apps/typescript-react-conventions.md")
+// A guide renamed away is still a changed guide file.
+const isGuide = (file) => isGuidePath(file.filename) || isGuidePath(file.previous_filename)
 
 const latestByAuthor = Object.values(
   reviews.reduce((latest, review) => {
@@ -196,7 +202,10 @@ const snapshot = {
     url: c.html_url,
     body: c.body ?? "",
   })),
-  guideFiles: files.filter(isGuide),
+  guideFiles: files.filter(isGuide).map((f) => ({
+    path: f.filename,
+    previousPath: f.previous_filename ?? null,
+  })),
 }
 
 if (format === "json") {
@@ -205,21 +214,28 @@ if (format === "json") {
 }
 
 // Text from the PR (comments, names, paths) is printed inert: terminal escape sequences,
-// control characters and bidirectional overrides are removed.
+// control characters, zero-width and bidirectional formatting characters, and line and
+// paragraph separators are removed. Every such character is written as an escape here,
+// so this file holds none raw.
 const clean = (value) =>
   String(value ?? "")
     .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?/g, "")
     .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "")
-    .replace(/[\x00-\x1f\x7f-\x9f؜‎‏‪-‮⁦-⁩]/g, "")
+    .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/g, "")
+// The first non-blank line of a body, preferring one outside HTML comments (bots put
+// markers there), cut to 120 characters.
 const firstLine = (body) => {
-  const line = clean(String(body ?? "").split(/\r?\n/).find((l) => l.trim() !== "") ?? "").trim()
-  return line.length > 120 ? line.slice(0, 119) + "…" : line
+  const first = (text) => text.split(/\r?\n/).map(clean).find((l) => l.trim() !== "")
+  const text = String(body ?? "")
+  const line = (first(text.replace(/<!--[\s\S]*?(?:-->|$)/g, "")) ?? first(text) ?? "").trim()
+  return line.length > 120 ? line.slice(0, 119) + "\u2026" : line
 }
 const counts = (record) =>
   Object.entries(record)
     .map(([key, n]) => `${clean(key)} ${n}`)
     .join(", ") || "none"
 const short = (sha) => clean(sha).slice(0, 7)
+const notGreen = (what) => `==> Not green: no ${what} for this head yet (treat as pending)`
 
 const out = []
 out.push(`PR #${snapshot.number} ${clean(snapshot.state)}${snapshot.isDraft ? " (draft)" : ""}  ${clean(snapshot.url)}`)
@@ -227,20 +243,28 @@ out.push(`Head: ${clean(snapshot.headRefOid)} (${clean(snapshot.headRefName)} ->
 out.push(`Mergeable: ${clean(snapshot.mergeable)}; mergeStateStatus: ${clean(snapshot.mergeStateStatus)}`)
 out.push(`Review decision: ${clean(snapshot.reviewDecision ?? "none")}`)
 out.push(`Checks: ${checks.length} (${counts(snapshot.checks.counts)})`)
-for (const c of snapshot.checks.notPassing)
+if (checks.length === 0) out.push(notGreen("checks reported"))
+for (const c of checks)
   out.push(`  ${clean(c.bucket)}: ${clean(c.workflow ? `${c.workflow} / ${c.name}` : c.name)} (${clean(c.state)}) ${clean(c.link)}`)
 out.push(`Runs for head ${short(snapshot.headRefOid)}: ${runs.length}`)
+if (runs.length === 0) out.push(notGreen("workflow runs"))
 for (const r of runs)
   out.push(`  ${clean(r.status)}${r.conclusion ? `/${clean(r.conclusion)}` : ""}: ${clean(r.name)} ${clean(r.url)}`)
 out.push(`Reviews: ${reviews.length} (${counts(snapshot.reviews.counts)})`)
 for (const r of latestByAuthor)
   out.push(`  latest by ${clean(r.author)}: ${clean(r.state)} on ${r.onHead ? "head" : short(r.commitId ?? "unknown")}${r.submittedAt ? ` at ${clean(r.submittedAt)}` : ""}`)
+for (const r of snapshot.reviews.all) {
+  const line = firstLine(r.body)
+  if (line) out.push(`  ${clean(r.author)} ${clean(r.state)}: ${line}`)
+}
 out.push(`Review comments: ${snapshot.reviewComments.length}`)
 for (const c of snapshot.reviewComments)
   out.push(`  ${clean(c.author)} on ${clean(c.path)}${c.line ? `:${c.line}` : ""}${c.inReplyToId ? " (reply)" : ""}: ${firstLine(c.body)}`)
 out.push(`Issue comments: ${snapshot.issueComments.length}`)
 for (const c of snapshot.issueComments) out.push(`  ${clean(c.author)}: ${firstLine(c.body)}`)
 out.push(`Guide files changed: ${snapshot.guideFiles.length || "none"}`)
-for (const file of snapshot.guideFiles) out.push(`  ${clean(file)}`)
+for (const f of snapshot.guideFiles)
+  out.push(`  ${f.previousPath ? `${clean(f.previousPath)} -> ` : ""}${clean(f.path)}`)
+out.push(`Full bodies: scripts/agent/pr-state.sh ${snapshot.number} --json`)
 process.stdout.write(out.map((line) => line.trimEnd()).join("\n") + "\n")
 JS

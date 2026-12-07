@@ -4,55 +4,77 @@
 #
 #   (always)      note when HEAD lacks commits of the remote default branch, and print
 #                 this worktree's ports when it has its own (.env.worktree)
+#   --root <dir>  work on that checkout instead (default: the one holding this script),
+#                 for a session whose checkout predates this script
 #   --bootstrap   also prepare a fresh remote or cloud session: install the locked
 #                 dependencies (pnpm's, and the API's with uv) and create
 #                 apps/editor/.env.local from its example; a local checkout is set up
 #                 by its owner (pnpm worktree:setup), so leave it off there
 #
-# It works from any directory, on the checkout that holds it. It always exits 0, so a
-# harness that reads a hook's output only on success (Claude Code) still shows it:
-# failures are reported as `==> Warning: …` lines. Unknown arguments exit 2.
+# It works from any directory, on the checkout that holds it unless --root names another.
+# It always exits 0, so a harness that reads a hook's output only on success (Claude
+# Code) still shows it: failures are reported as `==> Warning: …` lines. A bad argument
+# exits 2.
 set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/agent/preflight.sh [--bootstrap]
+Usage: scripts/agent/preflight.sh [--root <dir>] [--bootstrap]
 
 Orients a session in this checkout: notes when HEAD is behind the remote default
 branch and prints this worktree's ports when it has its own.
 
+  --root <dir>  work on the checkout whose top level is <dir> (default: the one
+                holding this script), such as one whose branch predates it
   --bootstrap   also install the locked dependencies (pnpm install --frozen-lockfile,
                 and uv sync --locked in apps/api) and create apps/editor/.env.local
                 from apps/editor/.env.example when missing; for remote or cloud
                 sessions, not a local checkout
   -h, --help    print this help
 
-Always exits 0, reporting failures as "==> Warning: ..." lines; unknown arguments
-exit 2.
+Always exits 0, reporting failures as "==> Warning: ..." lines; a bad argument
+exits 2.
 USAGE
 }
 
+die_usage() {
+  echo "preflight: $1" >&2
+  usage >&2
+  exit 2
+}
+
 bootstrap=false
-for arg in "$@"; do
-  case "$arg" in
+root_arg=""
+while [ $# -gt 0 ]; do
+  case "$1" in
     --bootstrap) bootstrap=true ;;
+    --root)
+      [ $# -ge 2 ] && [ -n "$2" ] || die_usage "--root needs a directory"
+      root_arg=$2
+      shift
+      ;;
     -h | --help)
       usage
       exit 0
       ;;
-    *)
-      echo "preflight: unknown argument: $arg" >&2
-      usage >&2
-      exit 2
-      ;;
+    *) die_usage "unknown argument: $1" ;;
   esac
+  shift
 done
 
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root=$(git -C "$script_dir" rev-parse --show-toplevel 2>/dev/null) || {
-  echo "==> Warning: $script_dir is not inside a git checkout; skipped the preflight."
-  exit 0
-}
+if [ -n "$root_arg" ]; then
+  # Only a checkout's top level: the paths below are relative to it.
+  root=$(cd "$root_arg" 2>/dev/null && pwd -P) &&
+    top=$(git -C "$root" rev-parse --show-toplevel 2>/dev/null) &&
+    [ "$(cd "$top" && pwd -P)" = "$root" ] ||
+    die_usage "--root is not a git checkout's top level: $root_arg"
+else
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  root=$(git -C "$script_dir" rev-parse --show-toplevel 2>/dev/null) || {
+    echo "==> Warning: $script_dir is not inside a git checkout; skipped the preflight."
+    exit 0
+  }
+fi
 cd "$root"
 
 # Note when this checkout lacks commits of the remote default branch. A planning session
@@ -84,12 +106,15 @@ note_if_behind_default_branch() {
 note_if_behind_default_branch
 
 # A parallel worktree serves on its own ports (scripts/worktree/worktree.sh).
-if [ -f .env.worktree ]; then
+if [ -f .env.worktree ] && [ -x scripts/worktree/worktree.sh ]; then
   echo "==> This worktree has its own ports, not 5173 and 4173:"
   ./scripts/worktree/worktree.sh info || true
 fi
 
 [ "$bootstrap" = true ] || exit 0
+
+# scripts/worktree/worktree.sh setup makes the same installs and .env.local for a local
+# worktree: keep the two in step.
 
 # Runs a quiet install, its progress lines kept in a log out of the session's context;
 # a failure is reported, not fatal, so the rest of the preflight still runs.

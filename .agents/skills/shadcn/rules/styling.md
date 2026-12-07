@@ -2,7 +2,7 @@
 
 - Use semantic tokens (`bg-primary`, `text-muted-foreground`, `text-destructive`), never raw colours such as `bg-blue-500` or `text-emerald-600`; use a `Badge` variant for a status.
 - Add a colour the tokens lack as a token in `apps/editor/src/styles/globals.css` (ADR-010), never as a raw class.
-- Use a variant (`variant="outline"`, `size="sm"`) before overriding classes on a component.
+- Use a variant (`variant="secondary"`, `size="sm"`) before overriding classes on a component.
 - Keep `className` on a component to layout; do not set its colour, font weight or size.
 - Use `flex` with `gap-*` (`flex flex-col gap-4`), not `space-x-*` or `space-y-*`.
 - Use `size-10`, not `w-10 h-10`, when both are equal.

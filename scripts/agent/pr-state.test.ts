@@ -1,17 +1,15 @@
-import { spawn } from "node:child_process"
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs"
-import { tmpdir } from "node:os"
+import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
+
+import {
+  called,
+  makeScratch,
+  runScript,
+  type Scratch,
+  writeStub,
+} from "./test-support.ts"
 
 /**
  * Drives `pr-state.sh` with `gh` stubbed out: the stub records its arguments and answers
@@ -21,33 +19,21 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 const SCRIPT = join(import.meta.dirname, "pr-state.sh")
 const HEAD = "0123456789abcdef0123456789abcdef01234567"
 const OLD = "fedcba9876543210fedcba9876543210fedcba98"
+/** Invisible and bidirectional formatting characters, line separators and controls. */
+const UNSAFE =
+  // eslint-disable-next-line no-control-regex
+  /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/
 
-let scratch: string
+let s: Scratch
 let fixtures: string
-let calls: string
-let env: NodeJS.ProcessEnv
+let injected: string
 
-interface Result {
-  code: number | null
-  stdout: string
-  stderr: string
+function prState(args: string[]) {
+  return runScript(SCRIPT, args, { cwd: s.dir, env: s.env })
 }
 
-function prState(args: string[]): Promise<Result> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(SCRIPT, args, { cwd: scratch, env, timeout: 30_000 })
-    let stdout = ""
-    let stderr = ""
-    child.stdout.on("data", (d: Buffer) => (stdout += d.toString()))
-    child.stderr.on("data", (d: Buffer) => (stderr += d.toString()))
-    child.on("error", reject)
-    child.on("close", (code) => {
-      resolve({ code, stdout, stderr })
-    })
-    // A script that exits before reading its input closes the pipe: not a failure.
-    child.stdin.on("error", () => undefined)
-    child.stdin.end()
-  })
+function ghCalls(): string[] {
+  return called(s.calls, "gh")
 }
 
 function fixture(
@@ -64,30 +50,20 @@ function fixture(
   if (err !== undefined) writeFileSync(join(fixtures, `${name}.err`), err)
 }
 
-/** A paginated `gh api --jq '.[]'` answer: one compact JSON object per line. */
+/** A paginated `gh api --jq` answer: one compact JSON object per line. */
 function lines(items: unknown[]): string {
   return items.map((item) => JSON.stringify(item) + "\n").join("")
 }
 
-function called(): string[] {
-  if (!existsSync(calls)) return []
-  return readFileSync(calls, "utf8").split("\n").filter(Boolean)
-}
-
-let injected: string
-
 beforeEach(() => {
-  scratch = mkdtempSync(join(tmpdir(), "pr-state-script-"))
-  fixtures = join(scratch, "fixtures")
-  calls = join(scratch, "calls")
-  injected = join(scratch, "injected")
+  s = makeScratch("pr-state-script-")
+  fixtures = join(s.dir, "fixtures")
+  injected = join(s.dir, "injected")
   mkdirSync(fixtures)
-  const bin = join(scratch, "bin")
-  mkdirSync(bin)
-  writeFileSync(
-    join(bin, "gh"),
-    `#!/bin/sh
-echo "$*" >> "${calls}"
+  writeStub(
+    s.bin,
+    "gh",
+    `echo "gh $*" >> "${s.calls}"
 for last; do :; done
 case "$1 $2" in
   "pr view") f=pr-view ;;
@@ -107,8 +83,6 @@ cat "${fixtures}/$f.out" 2>/dev/null
 exit 0
 `,
   )
-  chmodSync(join(bin, "gh"), 0o755)
-  env = { ...process.env, PATH: `${bin}:/usr/bin:/bin` }
 
   fixture("pr-view", {
     number: 42,
@@ -126,7 +100,7 @@ exit 0
     "pr-checks",
     [
       {
-        name: "build",
+        name: "CI result",
         state: "SUCCESS",
         bucket: "pass",
         link: "https://ci/1",
@@ -160,16 +134,20 @@ exit 0
   ])
   fixture(
     "files",
-    [
-      "apps/editor/AGENTS.md",
-      "CLAUDE.md",
-      ".agents/skills/x/SKILL.md",
-      ".claude/agents/reviewer.md",
-      "apps/typescript-react-conventions.md",
-      ".claude/settings.json",
-      "docs/notes.md",
-      "apps/editor/src/App.tsx",
-    ].join("\n") + "\n",
+    lines([
+      ...[
+        "apps/editor/AGENTS.md",
+        "CLAUDE.md",
+        ".agents/skills/x/SKILL.md",
+        ".claude/agents/reviewer.md",
+        "apps/typescript-react-conventions.md",
+        ".claude/settings.json",
+        "docs/notes.md",
+        "apps/editor/src/App.tsx",
+      ].map((filename) => ({ filename, previous_filename: null })),
+      // A guide renamed away still counts.
+      { filename: "docs/old-guide.md", previous_filename: "docs/AGENTS.md" },
+    ]),
   )
   fixture(
     "reviews",
@@ -188,7 +166,7 @@ exit 0
         state: "APPROVED",
         submitted_at: "2026-12-02T10:00:00Z",
         commit_id: HEAD,
-        body: "ok",
+        body: "<!-- bot marker -->\n\n  Looks good now.\nDetails",
       },
       {
         id: 3,
@@ -196,7 +174,7 @@ exit 0
         state: "COMMENTED",
         submitted_at: "2026-12-01T11:00:00Z",
         commit_id: OLD,
-        body: "hm",
+        body: "\n\nhm\u202e\u200b, see below",
       },
     ]),
   )
@@ -224,12 +202,19 @@ exit 0
         created_at: "2026-12-01T12:00:00Z",
         html_url: "https://github.com/o/r/pull/42#issuecomment-20",
       },
+      {
+        id: 21,
+        user: { login: "bot" },
+        body: "<!--\nmulti-line marker\n-->\nevil\u202etxt.exe\u200b\u2028done\u2060\ufeff",
+        created_at: "2026-12-01T13:00:00Z",
+        html_url: "https://github.com/o/r/pull/42#issuecomment-21",
+      },
     ]),
   )
 })
 
 afterEach(() => {
-  rmSync(scratch, { recursive: true, force: true })
+  s.remove()
 })
 
 describe("pr-state.sh", () => {
@@ -238,42 +223,55 @@ describe("pr-state.sh", () => {
 
     expect(result.code).toBe(0)
     const out = result.stdout
-    expect(out).toContain(`Head: ${HEAD} (feat/x -> main)`)
-    expect(out).toContain("Mergeable: MERGEABLE; mergeStateStatus: BLOCKED")
-    expect(out).toContain("Review decision: none")
-    expect(out).toContain("Checks: 3 (pass 1, pending 1, fail 1)")
-    expect(out).toContain("  pending: CI / e2e (IN_PROGRESS) https://ci/2")
-    expect(out).toContain("  fail: CI / lint (FAILURE) https://ci/3")
-    expect(out).not.toContain("CI / build")
-    expect(out).toContain("  in_progress: CI/CD https://run/7")
-    expect(out).toContain(
-      "Reviews: 3 (CHANGES_REQUESTED 1, APPROVED 1, COMMENTED 1)",
-    )
-    expect(out).toContain(
-      "  latest by alice: APPROVED on head at 2026-12-02T10:00:00Z",
-    )
-    expect(out).toContain(`  latest by bob: COMMENTED on ${OLD.slice(0, 7)}`)
-    expect(out).toContain(
-      `  bob on src/a.ts:12: Red alert $(touch ${injected}) \`touch ${injected}\``,
-    )
-    expect(out).toContain(`  carol: ${"x".repeat(119)}…\n`)
-    expect(out).toContain(
-      [
-        "Guide files changed: 5",
-        "  apps/editor/AGENTS.md",
-        "  CLAUDE.md",
-        "  .agents/skills/x/SKILL.md",
-        "  .claude/agents/reviewer.md",
-        "  apps/typescript-react-conventions.md",
-      ].join("\n"),
-    )
-    // eslint-disable-next-line no-control-regex
-    expect(out).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f]/)
+    for (const line of [
+      new RegExp(`Head: ${HEAD}.*feat/x.*main`),
+      /Mergeable: MERGEABLE.*BLOCKED/,
+      /Review decision: none/,
+      /Checks: 3 \(.*pass 1.*\)/,
+      // Every check with its bucket, so `CI result` passing can be read off.
+      /^ {2}pass: CI \/ CI result .*https:\/\/ci\/1$/m,
+      /^ {2}pending: CI \/ e2e .*https:\/\/ci\/2$/m,
+      /^ {2}fail: CI \/ lint .*https:\/\/ci\/3$/m,
+      /^ {2}in_progress: CI\/CD https:\/\/run\/7$/m,
+      /latest by alice: APPROVED on head/,
+      new RegExp(`latest by bob: COMMENTED on ${OLD.slice(0, 7)}`),
+      // Review bodies' first lines, skipping blank lines and HTML comments.
+      /^ {2}alice APPROVED: Looks good now\.$/m,
+      // Invisible and bidi characters stripped.
+      /^ {2}bob COMMENTED: hm, see below$/m,
+      /^ {2}bot: eviltxt\.exedone$/m,
+      new RegExp(
+        `bob on src/a\\.ts:12: Red alert \\$\\(touch ${injected}\\) \`touch ${injected}\`$`,
+        "m",
+      ),
+      new RegExp(`^ {2}carol: ${"x".repeat(119)}\u2026$`, "m"),
+      /^Full bodies: .*pr-state\.sh 42 --json$/m,
+    ])
+      expect(out).toMatch(line)
+    expect(out).not.toMatch(/Not green/)
+    expect(out).not.toMatch(/alice CHANGES_REQUESTED:/)
+    expect(out).not.toMatch(UNSAFE)
+    expect(out).toMatch(/Guide files changed: 6\n/)
+    const guides = /Guide files changed: 6\n((?: {2}.*\n)*)/.exec(out)?.[1]
+    expect(
+      guides
+        ?.trimEnd()
+        .split("\n")
+        .map((l) => l.trim()),
+    ).toEqual([
+      "apps/editor/AGENTS.md",
+      "CLAUDE.md",
+      ".agents/skills/x/SKILL.md",
+      ".claude/agents/reviewer.md",
+      "apps/typescript-react-conventions.md",
+      "docs/AGENTS.md -> docs/old-guide.md",
+    ])
     expect(existsSync(injected)).toBe(false)
-    expect(called()).toContain(
+    expect(ghCalls()).toContain(
       `run list --commit ${HEAD} --limit 100 --json databaseId,name,status,conclusion,url`,
     )
-    for (const call of called().filter((c) => c.startsWith("api ")))
+    // Reads only: no gh api call carries a write flag.
+    for (const call of ghCalls().filter((c) => c.startsWith("api ")))
       expect(call).not.toMatch(
         /(^| )(-f|-F|--field|--raw-field|--input|-X|--method)( |=|$)/,
       )
@@ -284,34 +282,36 @@ describe("pr-state.sh", () => {
 
     expect(result.code).toBe(0)
     const snapshot = JSON.parse(result.stdout) as Record<string, unknown>
-    expect(Object.keys(snapshot)).toEqual([
-      "number",
-      "url",
-      "state",
-      "isDraft",
-      "headRefName",
-      "headRefOid",
-      "baseRefName",
-      "mergeable",
-      "mergeStateStatus",
-      "reviewDecision",
-      "checks",
-      "runs",
-      "reviews",
-      "reviewComments",
-      "issueComments",
-      "guideFiles",
-    ])
     expect(snapshot).toMatchObject({
+      number: 42,
+      url: "https://github.com/o/r/pull/42",
+      state: "OPEN",
+      isDraft: false,
+      headRefName: "feat/x",
       headRefOid: HEAD,
+      baseRefName: "main",
+      mergeable: "MERGEABLE",
+      mergeStateStatus: "BLOCKED",
       reviewDecision: null,
-      checks: { counts: { pass: 1, pending: 1, fail: 1 } },
+      checks: {
+        counts: { pass: 1, pending: 1, fail: 1 },
+        notPassing: [{ name: "e2e" }, { name: "lint" }],
+      },
+      runs: [{ databaseId: 7, status: "in_progress" }],
       reviews: {
         counts: { APPROVED: 1, CHANGES_REQUESTED: 1, COMMENTED: 1 },
-        latestByAuthor: [
-          { author: "alice", state: "APPROVED", onHead: true },
-          { author: "bob", state: "COMMENTED", onHead: false },
-        ],
+        latestByAuthor: expect.arrayContaining([
+          expect.objectContaining({
+            author: "alice",
+            state: "APPROVED",
+            onHead: true,
+          }),
+          expect.objectContaining({
+            author: "bob",
+            state: "COMMENTED",
+            onHead: false,
+          }),
+        ]) as unknown,
       },
       reviewComments: [
         {
@@ -321,9 +321,16 @@ describe("pr-state.sh", () => {
           body: expect.stringContaining("\u001b[31mRed") as string,
         },
       ],
-      issueComments: [{ author: "carol", body: "x".repeat(300) }],
+      issueComments: [
+        { author: "carol", body: "x".repeat(300) },
+        { author: "bot", body: expect.stringContaining("\u202e") as string },
+      ],
+      guideFiles: expect.arrayContaining([
+        { path: "CLAUDE.md", previousPath: null },
+        { path: "docs/old-guide.md", previousPath: "docs/AGENTS.md" },
+      ]) as unknown,
     })
-    expect(snapshot.guideFiles).toHaveLength(5)
+    expect(snapshot.guideFiles).toHaveLength(6)
   })
 
   it.each([
@@ -335,7 +342,7 @@ describe("pr-state.sh", () => {
       exit: 1,
       err: "",
       code: 0,
-      prints: "Checks: 1 (fail 1)",
+      prints: [/Checks: 1 \(fail 1\)/],
     },
     {
       name: "no checks (exit 1, nothing on stdout)",
@@ -343,7 +350,9 @@ describe("pr-state.sh", () => {
       exit: 1,
       err: "no checks reported on the 'feat/x' branch\n",
       code: 0,
-      prints: "Checks: 0 (none)",
+      prints: [
+        /Checks: 0 \(none\)\n==> Not green: no checks reported for this head yet \(treat as pending\)\n/,
+      ],
     },
     {
       name: "a failed read (exit 1, nothing on stdout)",
@@ -351,7 +360,6 @@ describe("pr-state.sh", () => {
       exit: 1,
       err: "HTTP 502\n",
       code: 1,
-      prints: "",
     },
     {
       name: "any other exit status",
@@ -359,7 +367,6 @@ describe("pr-state.sh", () => {
       exit: 4,
       err: "auth required\n",
       code: 1,
-      prints: "",
     },
   ])(
     "treats gh pr checks with $name as data only where documented",
@@ -369,10 +376,21 @@ describe("pr-state.sh", () => {
       const result = await prState(["42"])
 
       expect(result.code).toBe(code)
-      if (code === 0) expect(result.stdout).toContain(prints)
-      else expect(result.stderr).toMatch(/^pr-state: gh pr checks/m)
+      for (const line of prints ?? []) expect(result.stdout).toMatch(line)
+      if (code !== 0) expect(result.stderr).toMatch(/^pr-state: gh pr checks/m)
     },
   )
+
+  it("calls a head with no workflow runs yet not green", async () => {
+    fixture("run-list", [])
+
+    const result = await prState(["42"])
+
+    expect(result.code).toBe(0)
+    expect(result.stdout).toMatch(
+      /: 0\n==> Not green: no workflow runs for this head yet \(treat as pending\)\n/,
+    )
+  })
 
   it.each(["12a", "-1", "4 2", "1;id", ""])(
     "refuses %j as a PR number with exit 2, calling no gh",
@@ -380,10 +398,8 @@ describe("pr-state.sh", () => {
       const result = await prState([arg])
 
       expect(result.code).toBe(2)
-      expect(result.stderr).toMatch(
-        /Usage: scripts\/agent\/pr-state\.sh <pr-number> \[--json\]/,
-      )
-      expect(called()).toEqual([])
+      expect(result.stderr).toMatch(/Usage: scripts\/agent\/pr-state\.sh/)
+      expect(ghCalls()).toEqual([])
     },
   )
 

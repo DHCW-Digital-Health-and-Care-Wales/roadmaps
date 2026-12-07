@@ -1,19 +1,30 @@
 # Forms
 
-Installed controls: `Input`, `Textarea`, `Label`, `Checkbox`, `NativeSelect`. Add the rest (`Field`, `InputGroup`, `Select`, `Switch`, `RadioGroup`, `ToggleGroup`) before using them.
+Lay out every editor form field with `FormField`
+(`apps/editor/src/features/roadmaps/components/form-field.tsx`): label, hint,
+then the error (`FieldError`, with its screen-reader prefix), then the control,
+which it ties to the hint and error through `aria-describedby` and marks with
+`aria-invalid`. shadcn's `Field` parts are not installed; add them only with an
+owner decision to replace `FormField`.
 
-- Lay a form out as `FieldGroup` of `Field`s (`FieldLabel`, control, `FieldDescription`), not a `div` with `space-y-*` or `grid gap-*`.
-- Use `Field orientation="horizontal"` for a label beside its control, and `FieldLabel className="sr-only"` for a visually hidden label; keep `htmlFor` and `id` paired.
-- Group related checkboxes or radios in `FieldSet` with a `FieldLegend`, not a `div` with a heading.
-- Choose the control by the choice: `Input`, `Textarea`, `Select` (or `NativeSelect` when no custom popup is needed), `Combobox` for search, `Switch` or `Checkbox` for a boolean, `RadioGroup` for one of a few, `ToggleGroup` for 2 to 5 options shown as buttons (never looped `Button`s with manual active state).
-- Put `InputGroupInput` or `InputGroupTextarea` inside an `InputGroup`, never a raw `Input`; put a button beside an input in `InputGroupAddon`, not absolutely positioned.
-- Mark an invalid field with `data-invalid` on `Field` and `aria-invalid` on the control; mark a disabled one with `data-disabled` on `Field` and `disabled` on the control. Both are needed: the field styles its label and description, the control its border.
-- Take every label, description and error through `t()` (ADR-008).
+Installed controls: `Input`, `Textarea`, `Label`, `Checkbox`, `NativeSelect`.
+Add the rest (`Select`, `Combobox`, `Switch`, `RadioGroup`, `ToggleGroup`,
+`InputGroup`) before using them.
+
+- Choose the control by the choice: `Input`, `Textarea`, `NativeSelect` (or
+  `Select` when a custom popup is needed), `Combobox` for search, `Switch` or
+  `Checkbox` for a boolean, `RadioGroup` for one of a few, `ToggleGroup` for 2
+  to 5 options shown as buttons (never looped `Button`s with manual active
+  state).
+- Put `InputGroupInput` or `InputGroupTextarea` inside an `InputGroup`, never a
+  raw `Input`; put a button beside an input in `InputGroupAddon`, not
+  absolutely positioned.
+- Group related checkboxes or radios in a `fieldset` with a `legend`, not a
+  `div` with a heading.
+- Take every label, hint and error through `t()` (ADR-008).
 
 ```tsx
-<Field data-invalid>
-  <FieldLabel htmlFor="title">{t("item.title")}</FieldLabel>
-  <Input id="title" aria-invalid />
-  <FieldDescription>{t("item.title.required")}</FieldDescription>
-</Field>
+<FormField id="title" label={t("item.title")} error={titleError}>
+  {(control) => <Input {...control} />}
+</FormField>
 ```

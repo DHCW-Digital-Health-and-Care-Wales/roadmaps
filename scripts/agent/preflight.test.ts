@@ -1,18 +1,23 @@
-import { spawn } from "node:child_process"
 import {
   chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs"
-import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
+
+import {
+  called,
+  makeScratch,
+  runScript,
+  type Scratch,
+  writeStub,
+} from "./test-support.ts"
 
 /**
  * Drives `preflight.sh`, and Claude Code's hook that wraps it, in a scratch clone of a
@@ -29,104 +34,63 @@ const HOOK = join(
   "session-start.sh",
 )
 const EDITOR_ENV_EXAMPLE = "VITE_GOOGLE_SPREADSHEET_ID=example\n"
-const BANNER = "==> This worktree has its own ports"
+const BANNER = /==> This worktree has its own ports/
+const BEHIND = /==> Note: HEAD is 1 commit\(s\) behind origin\/main\./
 
-let scratch: string
-let calls: string
-let bin: string
+let s: Scratch
 let origin: string
 let clone: string
-let env: NodeJS.ProcessEnv
 
-interface Result {
-  code: number | null
-  stdout: string
-  stderr: string
+function git(cwd: string, ...args: string[]) {
+  return runScript("git", args, { cwd, env: s.env })
 }
 
-/** Runs a script to its exit, with stdin closed after `input`, never rejecting. */
-function runScript(
-  file: string,
-  args: string[],
-  options: { cwd: string; env: NodeJS.ProcessEnv; input?: string },
-): Promise<Result> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(file, args, {
-      cwd: options.cwd,
-      env: options.env,
-      // Kills a hung script, which would otherwise outlive the test.
-      timeout: 30_000,
-    })
-    let stdout = ""
-    let stderr = ""
-    child.stdout.on("data", (d: Buffer) => (stdout += d.toString()))
-    child.stderr.on("data", (d: Buffer) => (stderr += d.toString()))
-    child.on("error", reject)
-    child.on("close", (code) => {
-      resolve({ code, stdout, stderr })
-    })
-    // A script that exits before reading its input closes the pipe: not a failure.
-    child.stdin.on("error", () => undefined)
-    child.stdin.end(options.input ?? "")
-  })
-}
-
-function git(cwd: string, ...args: string[]): Promise<Result> {
-  return runScript("git", args, { cwd, env })
-}
-
+/** A stub that records `<command> <working directory> <arguments>` and exits so. */
 function stub(command: string, exitCode = 0): void {
-  writeFileSync(
-    join(bin, command),
-    `#!/bin/sh\necho "${command} $PWD $*" >> "${calls}"\nexit ${String(exitCode)}\n`,
+  writeStub(
+    s.bin,
+    command,
+    `echo "${command} $PWD $*" >> "${s.calls}"\nexit ${String(exitCode)}\n`,
   )
-  chmodSync(join(bin, command), 0o755)
-}
-
-/** The stubs' calls, as `<working directory> <arguments>`. */
-function called(command: string): string[] {
-  if (!existsSync(calls)) return []
-  return readFileSync(calls, "utf8")
-    .split("\n")
-    .filter((line) => line.startsWith(`${command} `))
-    .map((line) => line.slice(command.length + 1))
 }
 
 /** Adds a commit to origin's main from a second clone, so `clone` falls behind it. */
 async function advanceOrigin(): Promise<void> {
-  const other = join(scratch, "other")
-  await git(scratch, "clone", "--quiet", origin, other)
+  const other = join(s.dir, "other")
+  await git(s.dir, "clone", "--quiet", origin, other)
   writeFileSync(join(other, "later.txt"), "later\n")
   await git(other, "add", "later.txt")
   await git(other, "commit", "--quiet", "-m", "later")
   await git(other, "push", "--quiet", "origin", "main")
 }
 
+/**
+ * A checkout of origin's first commit, with no preflight script, left behind origin
+ * while `clone` (which holds the script) is brought up to date: a note names `old`.
+ */
+async function staleCheckout(): Promise<string> {
+  const old = join(s.dir, "old")
+  await git(s.dir, "clone", "--quiet", origin, old)
+  await advanceOrigin()
+  await git(clone, "pull", "--quiet", "--ff-only")
+  return old
+}
+
+function giveOwnPorts(): void {
+  writeFileSync(join(clone, ".env.worktree"), "WORKTREE_SLOT=1\n")
+}
+
 beforeEach(async () => {
-  scratch = mkdtempSync(join(tmpdir(), "preflight-script-"))
-  calls = join(scratch, "calls")
-  bin = join(scratch, "bin")
-  mkdirSync(bin)
+  s = makeScratch("preflight-script-")
   stub("pnpm")
   stub("uv")
-  // The system's tools, and no uv installed for the user; a git config of the test's own.
-  const gitConfig = join(scratch, "gitconfig")
-  writeFileSync(
-    gitConfig,
-    "[user]\n\tname = Test\n\temail = test@example.com\n[init]\n\tdefaultBranch = main\n",
-  )
-  env = {
-    ...process.env,
-    PATH: `${bin}:/usr/bin:/bin`,
-    GIT_CONFIG_GLOBAL: gitConfig,
-    GIT_CONFIG_NOSYSTEM: "1",
-  }
-  delete env.CLAUDE_CODE_REMOTE
+  delete s.env.CLAUDE_CODE_REMOTE
+  delete s.env.CLAUDE_PROJECT_DIR
 
-  origin = join(scratch, "origin.git")
-  const seed = join(scratch, "seed")
-  await git(scratch, "init", "--quiet", "--bare", origin)
-  await git(scratch, "init", "--quiet", seed)
+  origin = join(s.dir, "origin.git")
+  const seed = join(s.dir, "seed")
+  await git(s.dir, "init", "--quiet", "--bare", origin)
+  await git(s.dir, "init", "--quiet", seed)
   mkdirSync(join(seed, "apps", "editor"), { recursive: true })
   mkdirSync(join(seed, "apps", "api"), { recursive: true })
   writeFileSync(
@@ -138,8 +102,8 @@ beforeEach(async () => {
   await git(seed, "commit", "--quiet", "-m", "initial")
   await git(seed, "push", "--quiet", origin, "main")
 
-  clone = join(scratch, "clone")
-  await git(scratch, "clone", "--quiet", origin, clone)
+  clone = join(s.dir, "clone")
+  await git(s.dir, "clone", "--quiet", origin, clone)
   mkdirSync(join(clone, "scripts", "agent"), { recursive: true })
   copyFileSync(PREFLIGHT, join(clone, "scripts", "agent", "preflight.sh"))
   mkdirSync(join(clone, "scripts", "worktree"), { recursive: true })
@@ -151,7 +115,7 @@ beforeEach(async () => {
 }, 30_000)
 
 afterEach(() => {
-  rmSync(scratch, { recursive: true, force: true })
+  s.remove()
 })
 
 interface Case {
@@ -174,7 +138,7 @@ describe("preflight.sh", () => {
     {
       name: "prints nothing and installs nothing when up to date in a shared-port checkout",
       prints: [],
-      omits: [/Note: HEAD/, new RegExp(BANNER)],
+      omits: [/Note: HEAD/, BANNER],
       pnpm: NONE,
       uv: NONE,
       envLocal: false,
@@ -182,14 +146,12 @@ describe("preflight.sh", () => {
     {
       name: "notes the commits HEAD lacks of the remote default branch, fetching them first",
       arrange: advanceOrigin,
-      prints: [/==> Note: HEAD is 1 commit\(s\) behind origin\/main\./],
+      prints: [BEHIND],
     },
     {
       name: "prints the worktree's ports when it has its own",
-      arrange: () => {
-        writeFileSync(join(clone, ".env.worktree"), "WORKTREE_SLOT=1\n")
-      },
-      prints: [new RegExp(BANNER), /^worktree-stub info$/m],
+      arrange: giveOwnPorts,
+      prints: [BANNER, /^worktree-stub info$/m],
       pnpm: NONE,
     },
     {
@@ -221,20 +183,22 @@ describe("preflight.sh", () => {
       name: "with --bootstrap, warns that API checks need uv when it is not installed",
       args: ["--bootstrap"],
       arrange: () => {
-        rmSync(join(bin, "uv"))
+        rmSync(join(s.bin, "uv"))
       },
       prints: [/==> Warning: uv is not installed.*pnpm api:\*/],
       pnpm: (root) => [`${root} install --frozen-lockfile`],
     },
-    {
-      name: "refuses an unknown argument with its usage",
-      args: ["--bootstrapp"],
+    ...[
+      { args: ["--bootstrapp"], stderr: /unknown argument: --bootstrapp\n/ },
+      { args: ["--root"], stderr: /--root needs a directory\n/ },
+    ].map(({ args, stderr }) => ({
+      name: `refuses ${args.join(" ")} with its usage`,
+      args,
       code: 2,
-      stderr:
-        /unknown argument: --bootstrapp\nUsage: scripts\/agent\/preflight\.sh/,
+      stderr: new RegExp(`${stderr.source}Usage: scripts/agent/preflight\\.sh`),
       pnpm: NONE,
       uv: NONE,
-    },
+    })),
   ])(
     "$name",
     async ({
@@ -254,7 +218,7 @@ describe("preflight.sh", () => {
       const result = await runScript(
         join(clone, "scripts", "agent", "preflight.sh"),
         args,
-        { cwd: scratch, env },
+        { cwd: s.dir, env: s.env },
       )
 
       expect(result.code).toBe(code)
@@ -262,8 +226,8 @@ describe("preflight.sh", () => {
       for (const line of omits ?? []) expect(result.stdout).not.toMatch(line)
       if (prints?.length === 0) expect(result.stdout).toBe("")
       if (stderr) expect(result.stderr).toMatch(stderr)
-      if (pnpm) expect(called("pnpm")).toEqual(pnpm(clone))
-      if (uv) expect(called("uv")).toEqual(uv(clone))
+      if (pnpm) expect(called(s.calls, "pnpm")).toEqual(pnpm(clone))
+      if (uv) expect(called(s.calls, "uv")).toEqual(uv(clone))
       const envLocalPath = join(clone, "apps", "editor", ".env.local")
       if (envLocal !== undefined)
         expect(existsSync(envLocalPath)).toBe(envLocal)
@@ -272,36 +236,106 @@ describe("preflight.sh", () => {
     },
     30_000,
   )
+
+  it("with --root, orients and bootstraps that checkout instead of its own", async () => {
+    const old = await staleCheckout()
+
+    const result = await runScript(
+      join(clone, "scripts", "agent", "preflight.sh"),
+      ["--root", old, "--bootstrap"],
+      { cwd: s.dir, env: s.env },
+    )
+
+    expect(result.code).toBe(0)
+    expect(result.stdout).toMatch(BEHIND)
+    expect(called(s.calls, "pnpm")).toEqual([
+      `${old} install --frozen-lockfile`,
+    ])
+    expect(existsSync(join(old, "apps", "editor", ".env.local"))).toBe(true)
+  }, 30_000)
+
+  it.each([
+    { name: "a subdirectory of a checkout", root: () => join(clone, "apps") },
+    { name: "a directory outside any checkout", root: () => s.dir },
+    { name: "a missing directory", root: () => join(s.dir, "missing") },
+  ])(
+    "refuses --root naming $name with exit 2, doing nothing",
+    async ({ root }) => {
+      const result = await runScript(
+        join(clone, "scripts", "agent", "preflight.sh"),
+        ["--root", root(), "--bootstrap"],
+        { cwd: s.dir, env: s.env },
+      )
+
+      expect(result.code).toBe(2)
+      expect(result.stderr).toMatch(/--root is not a git checkout's top level/)
+      expect(result.stdout).toBe("")
+      expect(called(s.calls, "pnpm")).toEqual([])
+    },
+    30_000,
+  )
 })
 
 describe("Claude Code's session-start hook", () => {
-  function hook(extraEnv: NodeJS.ProcessEnv): Promise<Result> {
-    mkdirSync(join(clone, ".claude", "hooks"), { recursive: true })
-    const copy = join(clone, ".claude", "hooks", "session-start.sh")
+  /**
+   * Runs the hook from `projectDir` (the launch directory) with the hook input's cwd in
+   * `checkout`, the session's checkout.
+   */
+  function hook(
+    checkout: string,
+    projectDir: string,
+    extraEnv: NodeJS.ProcessEnv = {},
+  ) {
+    const copy = join(s.dir, "session-start.sh")
     copyFileSync(HOOK, copy)
-    // The launch directory is elsewhere; the hook input's cwd names the session's checkout.
     return runScript(copy, [], {
-      cwd: scratch,
-      env: { ...env, CLAUDE_PROJECT_DIR: scratch, ...extraEnv },
-      input: JSON.stringify({ cwd: join(clone, "apps") }),
+      cwd: projectDir,
+      env: { ...s.env, CLAUDE_PROJECT_DIR: projectDir, ...extraEnv },
+      input: JSON.stringify({ cwd: join(checkout, "apps") }),
     })
   }
 
   it("bootstraps the session's checkout through the preflight in a remote session", async () => {
-    const result = await hook({ CLAUDE_CODE_REMOTE: "true" })
+    const result = await hook(clone, s.dir, { CLAUDE_CODE_REMOTE: "true" })
 
     expect(result.code).toBe(0)
-    expect(called("pnpm")).toEqual([`${clone} install --frozen-lockfile`])
-    expect(called("uv")).toEqual([
+    expect(called(s.calls, "pnpm")).toEqual([
+      `${clone} install --frozen-lockfile`,
+    ])
+    expect(called(s.calls, "uv")).toEqual([
       `${join(clone, "apps", "api")} sync --locked`,
     ])
   }, 30_000)
 
-  it("installs nothing in a local session", async () => {
-    const result = await hook({})
+  it("runs the session checkout's preflight, installing nothing, in a local session", async () => {
+    giveOwnPorts()
+
+    const result = await hook(clone, s.dir)
 
     expect(result.code).toBe(0)
-    expect(called("pnpm")).toEqual([])
-    expect(called("uv")).toEqual([])
+    expect(result.stdout).toMatch(BANNER)
+    expect(result.stdout).toMatch(/^worktree-stub info$/m)
+    expect(called(s.calls, "pnpm")).toEqual([])
+    expect(called(s.calls, "uv")).toEqual([])
+  }, 30_000)
+
+  it("orients a session checkout that predates the preflight with the launch directory's", async () => {
+    const old = await staleCheckout()
+
+    const result = await hook(old, clone)
+
+    expect(result.code).toBe(0)
+    expect(result.stdout).toMatch(BEHIND)
+    expect(called(s.calls, "pnpm")).toEqual([])
+  }, 30_000)
+
+  it("skips the preflight with a note when neither checkout has it", async () => {
+    const old = await staleCheckout()
+
+    const result = await hook(old, s.dir)
+
+    expect(result.code).toBe(0)
+    expect(result.stdout).toMatch(/==> Note: .*skipped the session preflight\./)
+    expect(result.stdout).not.toMatch(BEHIND)
   }, 30_000)
 })

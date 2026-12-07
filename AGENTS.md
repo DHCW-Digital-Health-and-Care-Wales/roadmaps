@@ -45,9 +45,11 @@ writes_).
 
 - A `CLAUDE.md` beside each guide only imports it (`@AGENTS.md`); add one with each
   new nested guide.
-- Use the existing isolated checkout and preserve unrelated work; create a worktree
-  only when asked. Start a session with `pnpm agent:preflight` (`pnpm agent:preflight --bootstrap` in a
-  cloud session) unless your runtime's session-start hook already ran it.
+- Use the existing isolated checkout and preserve unrelated work; create a
+  worktree only when asked. Start a session with `pnpm agent:preflight`
+  (`pnpm agent:preflight --bootstrap` in a cloud session) unless your runtime's
+  session-start hook already ran it or you are a read-only reviewer or worker in
+  a shared checkout.
 - Ask the user questions in plain chat text (numbered when there are several, with your
   recommended answer marked), never through a structured question tool.
 - Within a task's scope, prefer the cleaner structure (refactor, rename, extract) over

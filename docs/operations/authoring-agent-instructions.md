@@ -8,13 +8,15 @@ write any document an agent reads (pointers, the two loads, the information
 hierarchy, completion criteria, leading words, pruning) is the
 `writing-for-agents` skill; read it first. This file adds what is particular
 to this repository: what earns a line, where it goes, and who may change it.
-`build/agent-guides.test.ts` checks the root guide's size, that no guide file
-but the docs guide, which defines the record ID format, cites a record ID (bar the
+`build/agent-guides.test.ts` checks the root guide's size, that no file under
+`.agents/skills/` or `.claude/agents/`, no `AGENTS.md` but the docs guide (which
+defines the record ID format), no `CLAUDE.md` and not
+`apps/typescript-react-conventions.md` cites a record ID (bar the
 format example it lists), that every `AGENTS.md` has a sibling `@AGENTS.md`
 `CLAUDE.md`, that repo-root paths in `AGENTS.md` files exist, and that each
 `SKILL.md` setting `disable-model-invocation: true` has a sibling
 `agents/openai.yaml` with `allow_implicit_invocation: false`; review judges the
-rest.
+rest, the record-ID ban on `.agents/roles/` and `.agents/lanes.md` included.
 
 Guides are a **rulebook, not a record of work done**, and **editing one is
 rare**: most work, completed stories included, should end with no edit here.

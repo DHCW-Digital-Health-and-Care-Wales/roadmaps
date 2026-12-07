@@ -11,19 +11,21 @@ not done.
 
 **Done** means all of these hold on the latest head:
 
-- every check on it, required or not, has succeeded or was skipped by its
-  own conditions, and none is pending, including the push's own workflow runs
-  (_Read current PR state_);
+- the head's CI workflow run exists and has completed, _CI result_ has
+  passed, and every other check on it, required or not, has succeeded or was
+  skipped by its own conditions (_Read current PR state_); a head with no
+  checks or no workflow run yet is pending, not green;
 - GitHub reports the PR mergeable, with no conflict;
 - the reviewers `delegation.md` sets have passed the latest head, or the last
   reviewed head differs from it only by fixes that _Review rounds_ exempts
   from review and the PR body's Review record lists, with no open P0/P1;
-- each guide file a delivery PR changes (_Read current PR state_) holds only changes the owner named or corrections the PR body's Decisions
-  lists, and no incidental guide change
+- each guide file a delivery PR changes (_Read current PR state_) holds only
+  changes the owner named or corrections the PR body's Decisions lists, and
+  no incidental guide change
   (`docs/operations/authoring-agent-instructions.md`, _Where it goes_);
 - every review, review comment or issue comment that raises a finding or asks
-  a question is resolved, either fixed and pushed or answered on its thread
-  with the reason.
+  a question, judged from its full body (`--json`), is resolved, either fixed
+  and pushed or answered on its thread with the reason.
 
 Then squash-merge the PR, if the user authorized merging. If they asked only
 for babysitting, report it done and ready for their review, and stop.
@@ -62,8 +64,9 @@ watch a PR.
    Without PR notifications, a top-level session the user asked to babysit
    or merge may wait once per head with a bounded CLI wait,
    `timeout <seconds> gh pr checks <n> --watch --fail-fast`, the bound within
-   its command time limit, then reconcile as on a notification. When checks
-   are still pending after that wait, or on any other runtime, tell the user
+   its command time limit, then reconcile as on a notification; a wait that
+   ends with no checks reported leaves the head pending. When checks are
+   still pending after that wait, or on any other runtime, tell the user
    what is pending and stop; resume on their request. Never poll with sleeps,
    loops, repeated waits, `gh run watch` or scheduled wake-ups.
 4. Once the PR reads merged or closed, is blocked, or is handed back to the

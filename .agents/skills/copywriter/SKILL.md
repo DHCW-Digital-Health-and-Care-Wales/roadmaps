@@ -98,13 +98,17 @@ message"; the absence of an instruction is the instruction.
 
 ## Keep the source out of the copy
 
-Google Sheets is a temporary data source (ADR-002). Say "roadmaps" wherever you
-can. Name the spreadsheet only where the reader can act on it (access denied,
-not found, the empty list), and keep those words in the few keys that need them,
-so replacing the source later is a copy change in a handful of places. Never
-show a spreadsheet ID, worksheet name, HTTP status, error code, token or raw
-Google message: the domain and infrastructure layers emit codes (`AppError.kind`,
-`AuthErrorCode`), and the UI maps them to copy.
+The editor runs on two data sources, Sheets mode's spreadsheet and API mode's
+API (`docs/GLOSSARY.md`), so say "roadmaps" wherever you can. Name the
+spreadsheet only where the reader can act on it, and keep those words in the
+few keys that need them. Where who puts a failure right differs by source, API
+mode's words sit in a sibling group (`errorsApi`, `roadmaps.writeFailureApi`)
+naming the reader's role and an admin. Word every read or write failure through
+`useFailureMessages()` (`apps/editor/src/features/roadmaps/failure-messages.ts`),
+which picks the words of the tab's source. Never show a spreadsheet ID,
+worksheet name, HTTP status, error code, token or raw Google message: the
+domain and infrastructure layers emit codes (`AppError.kind`, `AuthErrorCode`),
+and the UI maps them to copy.
 
 ## Shapes to copy
 
@@ -120,8 +124,9 @@ from the shape rather than from a blank line.
 
 1. Write the English first, in the app's `src/i18n/locales/en.ts`. It is the source of
    truth (ADR-008). Keys are camelCase, grouped by feature. Map codes with
-   template keys (in the editor, ``t(`errors.${error.kind}`)``) so
-   `satisfies Record<…>` makes a new kind without copy a type error.
+   template keys (in the editor, ``t(`errors.${kind}`)`` inside
+   `useFailureMessages()`) so `satisfies Record<…>` makes a new kind without
+   copy a type error.
 2. Add the Welsh to the app's `src/i18n/locales/cy.ts` in the same change; `pnpm typecheck`
    fails until you do. The voice rules apply unchanged. Reuse the established
    terms: roadmap = _map trywydd_, spreadsheet = _taenlen_, connect = _cysylltu_

@@ -48,13 +48,16 @@ auth.reconnectDialog.failed       Couldn't reconnect
 **Shape:** what is wrong, in the reader's terms → who fixes it.
 
 ```
-errors.forbidden   You don't have access to this spreadsheet. Ask the spreadsheet owner for access.
-errors.not-found   The spreadsheet couldn't be found. Check that it still exists.
+errors.forbidden                    You don't have access to this spreadsheet. Ask the spreadsheet owner for access.
+errors.not-found                    The spreadsheet couldn't be found. Check that it still exists.
+errorsApi.forbidden                 You don't have access to this organisation's roadmaps. Ask an admin for access.
+roadmaps.writeFailureApi.forbidden  Your role doesn't let you {{action}}. Ask an admin for access.
 ```
 
 A permission error addresses the reader and never names the permission, the
-scope or the status code. Name the spreadsheet only because the reader can act
-on it.
+scope or the status code. Sheets mode names the spreadsheet and its owner,
+because the reader can act on them; API mode names the reader's role or access
+and sends them to an admin, who can change it.
 
 ## Connection and load error
 

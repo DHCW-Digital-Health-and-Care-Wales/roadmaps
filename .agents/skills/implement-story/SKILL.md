@@ -183,9 +183,9 @@ or handed back blocked returns to `Proposed` (or
 message (`feat(scope): …`); preserve unrelated work and generated outputs
 (commit `apps/editor/src/routeTree.gen.ts` when routes change).
 
-Completion: acceptance criteria covered, the head's full gate and each
-kind of change's evidence (`references/validation.md`) green, tracked changes reviewed and a
-reviewable commit. An external blocker can leave a draft PR and explicit
+Completion: acceptance criteria covered, the head's full gate and each kind of
+change's evidence (`references/validation.md`) green, tracked changes reviewed
+and a reviewable commit. An external blocker can leave a draft PR and explicit
 outstanding checks, never a claimed pass or completed story.
 
 ## 4. Review and open the PR

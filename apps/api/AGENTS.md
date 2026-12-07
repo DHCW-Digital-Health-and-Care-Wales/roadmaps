@@ -30,8 +30,8 @@ the root, unversioned (ADR-017's amendments).
   `create_app` refuses to start on a route `verify_app_routes` cannot admit
   (`apps/api/src/roadmaps_api/authz/routing.py`).
 - Add each new route to `CALL_SPECS` (`apps/api/tests/integration/test_authorisation.py`),
-  which the role-by-route, cross-tenant and same-origin sweeps run from, and a new
-  `public()` route to `PUBLIC_ROUTES` too.
+  which the authorisation sweeps run from, and a new `public()` route to `PUBLIC_ROUTES`,
+  the reviewed allow-list in `apps/api/src/roadmaps_api/authz/routing.py`.
 
 ## The database (ADR-015, ADR-017)
 
@@ -51,8 +51,8 @@ the root, unversioned (ADR-017's amendments).
   (`apps/api/src/roadmaps_api/migrations/ddl.py`); `alembic_version` is the one table
   without it.
 - The engine bounds each database wait on its own (a statement, a lock wait, a stalled
-  network path), not a request as a whole (ADR-017). Give a route no thread or timeout of
-  its own, and let a service catch neither `OperationalError` nor the pool's
+  network path), not a request as a whole (ADR-017). A route needs no thread or timeout
+  of its own, and a service catches neither `OperationalError` nor the pool's
   `TimeoutError`, which answer `503 service.unavailable`; a CLI job whose bulk statement
   may run long builds its engine with `JOB_DEADLINES`
   (`apps/api/src/roadmaps_api/database.py`).
@@ -131,7 +131,7 @@ the root, unversioned (ADR-017's amendments).
   service, FastAPI's `TestClient` (`apps/api/tests/support.py`), then the real uvicorn
   server (`apps/api/tests/test_server.py`) only for server-level behaviour such as its
   own logging.
-- Send a state-changing `TestClient` call `SAME_ORIGIN_HEADERS`, or
-  `SAME_ORIGIN_JSON_HEADERS` for a route with a body (`apps/api/tests/support.py`), plus
-  `X-Roadmaps-Person-Id` when signed in (ADR-020). Sign a test in by overriding
+- Send a non-`GET` `TestClient` call `SAME_ORIGIN_HEADERS`, or `SAME_ORIGIN_JSON_HEADERS`
+  for a route with a body (`apps/api/tests/support.py`) (ADR-020), plus
+  `X-Roadmaps-Person-Id` when signed in (ADR-018). Sign a test in by overriding
   `get_current_principal` in `app.dependency_overrides` with `make_principal`.

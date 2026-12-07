@@ -1,7 +1,13 @@
 import {
   zAuthProvidersResponse,
+  zCategoriesResponse,
+  zErrorResponse,
   zExtendSessionResponse,
+  zFamiliesResponse,
   zMeResponse,
+  zOrganisationsResponse,
+  zRoadmapItemsResponse,
+  zRoadmapsResponse,
   zSignInStartRequest,
   zSignInStartResponse,
   zSignOutResponse,
@@ -15,15 +21,6 @@ import {
   type RoadmapResponse,
 } from "@roadmaps/api-types"
 import type { BrowserContext, Request, Route } from "@playwright/test"
-
-import {
-  type FakeTag,
-  FakeRoadmapsApi,
-  item,
-  listed,
-  PERSON_HEADER,
-  refusal,
-} from "../../../fixtures/roadmaps-api/fake-roadmaps-api"
 
 const MINUTE = 60_000
 
@@ -77,35 +74,6 @@ export const GARETH: FakePerson = {
   personId: "0d9b2c11-5f3e-4a7d-8b21-7e6f5a4c3b20",
   displayName: "Gareth Davies",
   email: "gareth.davies@example.test",
-}
-
-/** An Admin of DHCW, whose role may change its lists (ADR-019). */
-export const SIAN: FakePerson = {
-  personId: "3b2a1c00-1111-4222-8333-444455556666",
-  displayName: "Siân Pritchard",
-  email: "sian.pritchard@example.test",
-  memberships: [
-    {
-      ...DHCW_MEMBERSHIP,
-      role: {
-        id: "a1b2c3d4-0000-4000-8000-000000000009",
-        name: "Admin",
-        systemKey: "admin",
-      },
-      // The shipped Admin role's (ADR-019 _The catalogue and the shipped roles_).
-      permissions: [
-        "roadmaps:create",
-        "roadmaps:edit-any",
-        "roadmaps:publish",
-        "tags:edit",
-        "lists:edit",
-        "members:manage",
-        "assignments:manage",
-        "content:redact",
-        "tenant:settings",
-      ],
-    },
-  ],
 }
 
 const SINGLE_RECORD = {
@@ -203,6 +171,47 @@ const DHCW_ORGANISATIONS: OrganisationsResponse["organisations"] = [
 
 /** The NHS Wales App's id, which its items are kept under. */
 const NHS_WALES_APP = "c0ffee00-0000-4000-8000-000000000023"
+
+/** The header a signed-in write asserts its person by (STY-107 D8). */
+const PERSON_HEADER = "x-roadmaps-person-id"
+
+/** A roadmap as the API lists it, with nothing optional unless `roadmap` gives it. */
+function listed(
+  roadmap: Pick<RoadmapResponse, "id" | "slug" | "title"> &
+    Partial<RoadmapResponse>,
+): RoadmapResponse {
+  return {
+    shortName: roadmap.title.en,
+    revision: 1,
+    published: true,
+    family: null,
+    category: null,
+    statusLabel: null,
+    productLead: null,
+    lastUpdated: null,
+    vision: null,
+    serviceDescription: null,
+    canEdit: true,
+    canPublish: true,
+    ...roadmap,
+  }
+}
+
+/** An item as the API lists it, with nothing optional unless `fields` gives it. */
+function item(
+  fields: Pick<RoadmapItemResponse, "id" | "placement" | "position" | "title"> &
+    Partial<RoadmapItemResponse>,
+): RoadmapItemResponse {
+  return {
+    description: null,
+    expectedOutcome: null,
+    phase: null,
+    details: null,
+    tags: [],
+    organisationIds: [],
+    ...fields,
+  }
+}
 
 /**
  * DHCW's roadmaps, like the API's seeded ones (`apps/api/tools/seed/roadmaps.py`): in
@@ -376,38 +385,31 @@ const NHS_WALES_APP_ITEMS: readonly RoadmapItemResponse[] = [
   }),
 ]
 
-/**
- * DHCW's tags, as the API lists them: those its items name, and one retired, which no
- * write may give an item (STY-144).
- */
-const DHCW_TAGS: readonly FakeTag[] = [
-  ACCESSIBILITY,
-  CYBER_SECURITY,
-  DATA_SHARING,
-  PATIENT_SAFETY,
-  {
-    id: "c0ffee00-0000-4000-8000-000000000045",
-    name: { en: "Paper forms", cy: "Ffurflenni papur" },
-    retired: true,
-  },
-]
-
-/** An answer the fake makes and then loses, as a network fails after the API wrote. */
-interface LostAnswer {
-  readonly method: string
-  /** The path after `/api/v1` ends with it, such as `/save`. */
-  readonly pathEnd: string
-}
+/** A tenant's list the editor reads, by the last segment of its path. */
+const LISTS = {
+  families: (api: FakeApi, tenantSlug: string) =>
+    zFamiliesResponse.parse({ families: api.families.get(tenantSlug) ?? [] }),
+  categories: (api: FakeApi, tenantSlug: string) =>
+    zCategoriesResponse.parse({
+      categories: api.categories.get(tenantSlug) ?? [],
+    }),
+  organisations: (api: FakeApi, tenantSlug: string) =>
+    zOrganisationsResponse.parse({
+      organisations: api.organisations.get(tenantSlug) ?? [],
+    }),
+} as const
 
 /**
- * The Roadmaps API and its sign-in provider, faked in the browser for API mode's E2E
- * suite (STY-109 D20). One per browser context, so a tab it opens shares its session, as
- * a real cookie would. Its tenant routes are `FakeRoadmapsApi`'s
- * (`tests/fixtures/roadmaps-api/`), which the `RoadmapRepository` contract runs against
- * too; it answers the session and sign-in itself. Its answers pass the contract's
- * generated schemas (`@roadmaps/api-types`) before they are sent, and anything the real
- * API would refuse (a sign-in body outside the contract, a signed-in call asserting no
- * person or another one, a route it doesn't serve) is a violation, which fails the test.
+ * The Roadmaps API and its sign-in provider, stubbed in the browser for API mode's E2E
+ * suite (STY-109 D20): the session, sign-in and its provider's callback, and a tenant's
+ * reads, for the browser, clock, refusal and read-only states the real API cannot reach
+ * on cue. One per browser context, so a tab it opens shares its session, as a real cookie
+ * would. Its answers pass the contract's generated schemas (`@roadmaps/api-types`)
+ * before they are sent. It serves no write: the API's writes, and the rules they keep,
+ * are tested against the real API (`tests/e2e/full-stack/`). Any route it doesn't serve,
+ * and anything the real API would refuse (a sign-in body outside the contract, a
+ * signed-in call asserting no person, a GET asserting one), is a violation, which fails
+ * the test.
  */
 export class FakeApi {
   /** The person the browser's session belongs to, or `null` with none. */
@@ -423,17 +425,25 @@ export class FakeApi {
   providers: readonly OidcProviderId[] = ["local_mock"]
   /** A session's idle limit, from each answer that sets it. */
   idleMs = 60 * MINUTE
-  readonly violations: string[] = []
+  /** Each tenant's roadmaps, by slug: the API's answer to a person who holds it. */
+  readonly roadmaps = new Map<string, readonly RoadmapResponse[]>([
+    ["dhcw", DHCW_ROADMAPS],
+  ])
+  /** Each tenant's families, categories and organisations, by slug, as the API lists them. */
+  readonly families = new Map([["dhcw", DHCW_FAMILIES]])
+  readonly categories = new Map([["dhcw", DHCW_CATEGORIES]])
+  readonly organisations = new Map([["dhcw", DHCW_ORGANISATIONS]])
   /**
-   * The tenant routes, over DHCW's roadmaps, lists, tags and the NHS Wales App's items:
-   * their state is public, so a test can stand in for a co-lead.
+   * Each roadmap's items, by its UUID, as the API lists them: in page order, each
+   * placement's numbered from 1, as the database holds them. A roadmap with none has
+   * none. Read only through a tenant that lists the roadmap.
    */
-  readonly tenants = new FakeRoadmapsApi(this.violations)
+  readonly items = new Map<string, readonly RoadmapItemResponse[]>([
+    [NHS_WALES_APP, NHS_WALES_APP_ITEMS],
+  ])
   /** The `returnPath` each sign-in started with, in order. */
   readonly returnPaths: string[] = []
-  /** Each tenant write sent, as `METHOD path`, in order. */
-  readonly writes: string[] = []
-  private readonly lostAnswers: LostAnswer[] = []
+  readonly violations: string[] = []
   private signInAt = Date.now() - 5 * MINUTE
   private readonly pending = new Map<string, string>()
   /** Sign-ins started, so each gets its own `state`. */
@@ -444,12 +454,6 @@ export class FakeApi {
   /** `appUrl`: the app's address with its base path, where the provider sends tabs back. */
   constructor(appUrl: string) {
     this.appUrl = appUrl
-    this.tenants.roadmaps.set("dhcw", DHCW_ROADMAPS)
-    this.tenants.families.set("dhcw", DHCW_FAMILIES)
-    this.tenants.categories.set("dhcw", DHCW_CATEGORIES)
-    this.tenants.organisations.set("dhcw", DHCW_ORGANISATIONS)
-    this.tenants.tags.set("dhcw", DHCW_TAGS)
-    this.tenants.items.set(NHS_WALES_APP, NHS_WALES_APP_ITEMS)
   }
 
   /** Signs `person` in before the page loads, as a session already in the browser. */
@@ -466,12 +470,18 @@ export class FakeApi {
   }
 
   /**
-   * Loses the answer to the next `method` whose path ends with `pathEnd`, once the fake
-   * has made the write, as a network that fails after the API wrote: the editor sees no
-   * answer (STY-150 S2).
+   * Lists the roadmap at `slug` as one the person signed in may only read, as the API
+   * answers a Viewer or a Product Lead not assigned to it (ADR-019, STY-139).
    */
-  loseNextAnswer(method: string, pathEnd: string): void {
-    this.lostAnswers.push({ method, pathEnd })
+  readOnly(slug: string, tenantSlug = "dhcw"): void {
+    this.roadmaps.set(
+      tenantSlug,
+      (this.roadmaps.get(tenantSlug) ?? []).map((roadmap) =>
+        roadmap.slug === slug
+          ? { ...roadmap, canEdit: false, canPublish: false }
+          : roadmap,
+      ),
+    )
   }
 
   /** `/me`'s answer for `person`, as the API would give it now. */
@@ -527,33 +537,70 @@ export class FakeApi {
           return zSignOutResponse.parse({ status: "ok" })
         })
     }
-    const headers = await request.allHeaders()
-    const answered = this.tenants.answer(
-      {
-        method: request.method(),
-        path,
-        header: (name) => headers[name.toLowerCase()] ?? null,
-        body: request.postData(),
-      },
-      this.signedIn && {
-        personId: this.signedIn.personId,
-        memberships: this.me(this.signedIn).memberships,
-      },
+    const read = /^GET \/tenants\/([^/]+)\/([a-z]+)(?:\/([^/]+)\/items)?$/.exec(
+      call,
     )
-    if (!answered) {
-      this.violations.push(`${call}: not a route this suite fakes`)
+    const [, slug = "", list = "", roadmapId] = read ?? []
+    const tenantSlug = decodeURIComponent(slug)
+    if (read && roadmapId !== undefined && list === "roadmaps") {
+      return this.read(route, tenantSlug, () =>
+        this.listItems(tenantSlug, decodeURIComponent(roadmapId)),
+      )
+    }
+    if (read && roadmapId === undefined && list === "roadmaps") {
+      return this.read(route, tenantSlug, () =>
+        zRoadmapsResponse.parse({
+          roadmaps: this.roadmaps.get(tenantSlug) ?? [],
+        }),
+      )
+    }
+    if (read && roadmapId === undefined && list in LISTS) {
+      const answer = LISTS[list as keyof typeof LISTS]
+      return this.read(route, tenantSlug, () => answer(this, tenantSlug))
+    }
+    this.violations.push(`${call}: not a route this suite fakes`)
+    return refuse(route, 404, "request.not_found")
+  }
+
+  /**
+   * A tenant's read, to a member, as a signed-in GET, which asserts no person (STY-107
+   * D4): `answer`'s, or `request.not_found` when it finds nothing.
+   */
+  private async read(
+    route: Route,
+    tenantSlug: string,
+    answer: () => unknown,
+  ): Promise<void> {
+    if ((await route.request().headerValue(PERSON_HEADER)) !== null) {
+      this.violations.push("a GET asserted a person")
+    }
+    if (!this.signedIn) return refuse(route, 401, "auth.unauthenticated")
+    const held = this.me(this.signedIn).memberships.some(
+      (membership) => membership.tenantSlug === tenantSlug,
+    )
+    if (!held) {
+      this.violations.push(`a read from a tenant not held: ${tenantSlug}`)
       return refuse(route, 404, "request.not_found")
     }
-    if (request.method() !== "GET") this.writes.push(call)
-    const lost = this.lostAnswers.findIndex(
-      ({ method, pathEnd }) =>
-        method === request.method() && path.endsWith(pathEnd),
+    const json = answer()
+    return json === null
+      ? refuse(route, 404, "request.not_found")
+      : route.fulfill({ json })
+  }
+
+  /**
+   * A roadmap's items (STY-137), at the roadmap's revision. A roadmap the tenant doesn't
+   * list, another tenant's included, is `null`.
+   */
+  private listItems(tenantSlug: string, roadmapId: string): unknown {
+    const roadmap = (this.roadmaps.get(tenantSlug) ?? []).find(
+      ({ id }) => id === roadmapId,
     )
-    if (lost >= 0) {
-      this.lostAnswers.splice(lost, 1)
-      return route.abort("connectionreset")
-    }
-    return route.fulfill({ status: answered.status, json: answered.json })
+    if (!roadmap) return null
+    return zRoadmapItemsResponse.parse({
+      items: this.items.get(roadmapId) ?? [],
+      revision: roadmap.revision,
+    })
   }
 
   /** The enabled providers, as a public GET, which asserts no person (STY-123). */
@@ -629,8 +676,10 @@ export class FakeApi {
 }
 
 function refuse(route: Route, status: number, code: ErrorCode): Promise<void> {
-  const { json } = refusal(status, code)
-  return route.fulfill({ status, json })
+  return route.fulfill({
+    status,
+    json: zErrorResponse.parse({ code, detail: code, params: {} }),
+  })
 }
 
 function redirect(route: Route, location: string): Promise<void> {

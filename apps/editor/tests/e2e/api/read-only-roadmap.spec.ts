@@ -23,7 +23,7 @@ for (const width of [375, 639, 640, 767, 768, 1023, 1024]) {
     api,
   }) => {
     api.signIn()
-    api.tenants.readOnly("nhs-wales-app")
+    api.readOnly("nhs-wales-app")
     await useLanguage(page, "cy")
     await page.setViewportSize({ width, height: 800 })
     await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
@@ -55,7 +55,7 @@ test("offers Refresh and the choice of view in More once stuck from 768px, a vie
   api,
 }) => {
   api.signIn()
-  api.tenants.readOnly("nhs-wales-app")
+  api.readOnly("nhs-wales-app")
   await page.setViewportSize({ width: 1024, height: 800 })
   await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
   const main = page.getByRole("main")
@@ -88,7 +88,7 @@ test("hands focus from Refresh to More as the header sticks from 768px, and back
   api,
 }) => {
   api.signIn()
-  api.tenants.readOnly("nhs-wales-app")
+  api.readOnly("nhs-wales-app")
   await page.setViewportSize({ width: 1024, height: 800 })
   await page.goto("./#/dhcw/roadmaps/nhs-wales-app")
   const main = page.getByRole("main")

@@ -114,9 +114,9 @@ report in the conversation only.
      copied setup that `renderWithProviders`, a fake or `apps/api/tests/support.py`
      already gives, mocks of the unit under test or of what MSW, the fakes or
      `TestClient` cover, assertions on implementation (class names, call counts)
-     rather than role and name, sleeps where fake timers or the clock fit, an
-     adapter without the shared repository contract, or API uvicorn-only
-     behaviour left untested by `apps/api/tests/test_server.py`. A repeated check: a rule's
+     rather than role and name, sleeps where fake timers or the clock fit, a
+     Sheets or in-memory repository without the shared repository contract, or
+     API uvicorn-only behaviour left untested by `apps/api/tests/test_server.py`. A repeated check: a rule's
      cases asserted above the lowest seam that holds them (the repository
      contract's cases are not repeats), an E2E assertion its unit/page test
      already makes, a theme, language or width run that cannot fail alone, or
@@ -126,12 +126,15 @@ report in the conversation only.
      in `docs/operations/authoring-agent-instructions.md` (_Where it goes_),
      would fail on a semantically identical rewrite (a snapshot of markup, a
      reordered workflow `needs` or named CLI flag, a renamed job), uses a fake
-     that models a tool's behaviour (a container lifecycle, a failure matrix) a
-     CI job already runs for real, tests a tool the repository did not write
+     that models a tool's behaviour (a container lifecycle, a failure matrix) or
+     re-implements a service's rules (the API's validation, authorisation,
+     idempotency or merge) that this repository owns and a CI job already runs
+     for real, tests a tool the repository did not write
      outside the wiring of a control an ADR relies on, holds an exception list
      over about 10 entries, or adds a gate with no motivating incident, review
      date or severity that warrants it. Fix: assert the invariant, trim repeated
-     wiring probes or fakes that model a tool's behaviour, pay the list off at
+     wiring probes or fakes that model a tool's or a service's behaviour, test
+     against the real service, pay the list off at
      its source or move exceptions inline, and record the reason and date.
    - **Rulebook growth.** Every line added to a guide file must pass the
      authoring guide's test, recur bar and sharpen, prune or disclose rule and

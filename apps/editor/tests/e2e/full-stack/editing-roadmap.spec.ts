@@ -1,9 +1,10 @@
+import type { Locator } from "@playwright/test"
+
 import {
   backToTop,
   openAddItemDialog,
   openEditItemDialog,
   openEditRoadmapDialog,
-  typeTag,
 } from "../fixtures/form-dialogs"
 import { fieldOf, itemOf } from "../fixtures/item-locators"
 import { openProductDetails } from "../fixtures/product-details"
@@ -16,7 +17,7 @@ import {
   sendChanges,
   shownToday,
   titlesUnder,
-} from "../fixtures/roadmap-journey"
+} from "./fixtures/roadmap-journey"
 import { addRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
 import { CARYS, expect, test } from "./fixtures/test"
 
@@ -27,6 +28,16 @@ import { CARYS, expect, test } from "./fixtures/test"
 // roadmap in Cwm Aur, its items too under names new to each attempt. What the page shows
 // of each step is held by the page tests; here, that each kind of change makes the round
 // trip whole.
+
+/** Types `tag` into the item dialog's open Tags field, and adds it. */
+async function typeTag(dialog: Locator, tag: string): Promise<void> {
+  const field = dialog
+    .getByRole("group", { name: "Tags" })
+    .getByRole("textbox", { name: "Add a tag" })
+  await field.fill(tag)
+  await field.press("Enter")
+  await expect(field).toHaveValue("")
+}
 
 test("a Product Lead edits a roadmap and its items, saves them, then publishes more, each kept after a reload (S4)", async ({
   page,

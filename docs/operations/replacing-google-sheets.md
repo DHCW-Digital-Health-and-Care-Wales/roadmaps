@@ -87,21 +87,14 @@ and invitations in EPC-025, then roadmaps in EPC-026 and EPC-027).
    - the stub `ApiRoadmapRepository`'s methods replaced, one by one, behind its export
      from the `index.ts` barrel. The existing ESLint rules already keep this folder
      away from React, TanStack and features.
-2. **Contract test.** `api-roadmap-repository.test.ts` runs the shared contract
-   (`describeRoadmapRepositoryContract`,
-   `apps/editor/src/domain/roadmap/testing/roadmap-repository-contract.ts`) against
-   `FakeRoadmapsApi` (`apps/editor/tests/fixtures/roadmaps-api/`) through MSW
-   (`infrastructure/roadmaps-api/testing/fake-api-contract.ts`, STY-156). Its setup's
-   `withRoadmaps(roadmaps, items?, options?)` seeds the data source with roadmaps, their
-   items, the `families` and `categories` lists (by default those the roadmaps link to)
-   and a write that fails (`ContractWrite`); `failing()` fails every request;
-   `dataSource` says the id the data source holds each fixture by. What only a
-   spreadsheet's rows hold (rows without an ID, copied IDs, Welsh locks, twins, sync
-   faults, missing lists, answers lost and settled by a re-read, `otherNames`,
-   `noStartingPoint`) is `describeSpreadsheetRepositoryContract`'s
-   (`spreadsheet-repository-contract.ts`), which the Google adapter's test and the
-   in-memory repository's run. `api-error.test.ts` holds `toApiError`'s status and code
-   mappings.
+2. **Tests.** The shared contract (`describeRoadmapRepositoryContract`,
+   `apps/editor/src/domain/roadmap/testing/roadmap-repository-contract.ts`) holds the
+   Sheets adapter and the in-memory repository (ADR-002 _CHO-079 amendments_).
+   `ApiRoadmapRepository` is held at its HTTP boundary by stateless MSW tests
+   (`api-roadmap-repository.test.ts`, `api-roadmap-repository-publish.test.ts`), one
+   answer per handler, and against the real API by the full-stack E2E suite (step 6);
+   `api-error.test.ts` holds `toApiError`'s status and code mappings. No test copies the
+   API's rules into a fake (ADR-006 _CHO-079 amendments_).
 3. **Config.** The API shares the editor's origin in every environment (ADR-020), so the
    adapter calls relative `/api` paths and needs no API address setting. The build picks
    the data source: `VITE_DATA_SOURCE=api` in `apps/editor/src/app/config.ts`, with Sheets
@@ -129,10 +122,13 @@ and invitations in EPC-025, then roadmaps in EPC-026 and EPC-027).
    for "spreadsheet" and "Google", and change `en.ts` and `cy.ts` together.
 6. **E2E.** Add each journey the editor moves onto the API to the full-stack suite
    (`pnpm editor:test:e2e:full-stack`, CHO-061), which runs the API-mode build against the
-   real API in CI. Extend API mode's faked suite (`pnpm editor:test:e2e:api`) and its
-   `FakeApi` in `apps/editor/tests/e2e/api/fixtures/` (STY-109; the hermetic guard fails on
-   any unfaked origin) only for states the real API cannot reach on cue, and retire the
-   Sheets fake when it is no longer used.
+   real API in CI, injecting a fault the API cannot produce on cue (a lost answer) around
+   a real request with `page.route` and `route.fetch()`. API mode's faked suite
+   (`pnpm editor:test:e2e:api`) and its `FakeApi` in `apps/editor/tests/e2e/api/fixtures/`
+   (STY-109; the hermetic guard fails on any unfaked origin) stub only the session,
+   sign-in and read-only `GET`s, for browser, clock, sign-in refusal and read-only states
+   the real API cannot reach on cue (CHO-079). Retire the Sheets fake when it is no
+   longer used.
 7. **Deploy.** The API serves the editor's built files on the same origin as its
    endpoints (one Cloud Run service per environment, ADR-020), so the editor's endpoints send no CORS
    headers and the editor sends no `Authorization` header: the session cookie carries the

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import type { AuthState } from "@/domain/auth/auth-client"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
-import type { SpreadsheetWrite } from "@/domain/roadmap/testing/contract-write"
+import type { ContractWrite } from "@/domain/roadmap/testing/contract-write"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { disconnectFromHeader } from "@/features/auth/testing/account-menu"
@@ -92,7 +92,7 @@ interface RenderOptions {
   /** `productc` is not published and has no items. */
   path?: "/roadmaps/producta" | "/roadmaps/productc"
   items?: InMemoryRoadmapItems
-  write?: SpreadsheetWrite
+  write?: ContractWrite
   language?: Language
   repository?: InMemoryRoadmapRepository
 }

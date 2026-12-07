@@ -126,8 +126,9 @@ interface RoadmapRepository {
 `GoogleSheetsRoadmapRepository` implements it, and in API mode an `ApiRoadmapRepository`
 per tenant (EPC-027). `app/composition.ts` picks one by `VITE_DATA_SOURCE` and hands
 React, through `RoadmapRepositoryProvider`, the repository for each scope
-(`roadmapRepositoryFor`). Every implementation must pass the shared contract test
-(`describeRoadmapRepositoryContract`, which the API's runs against a fake of the API), so
+(`roadmapRepositoryFor`). The Sheets and in-memory implementations pass the shared
+contract test (`describeRoadmapRepositoryContract`); the API's is held by stateless MSW
+tests and against the real API by the full-stack E2E suite (ADR-002), so
 swapping data sources is a change to the composition root and nothing else. Auth works
 the same way: the UI uses the `AuthClient` port, implemented by
 `infrastructure/google-identity/` (the only code that touches the `google` global) or

@@ -17,8 +17,9 @@ reads a roadmap's items and settles its match to the lists by one re-read (`STY-
 shows a Viewer or a Product Lead not assigned to a roadmap its page read-only, from the
 API's `canEdit` and `canPublish` (`STY-139`), publishes and unpublishes a roadmap with no
 pending edits (`STY-142`), and edits, saves and publishes a roadmap's changes through the
-caller's scratch (`STY-149`, `STY-150`), held to the shared `RoadmapRepository` contract
-(`STY-156`).
+caller's scratch (`STY-149`, `STY-150`), held by stateless MSW tests and against the
+real API by the full-stack E2E suite (`CHO-079`, which stripped `STY-156`'s fake-backed
+contract run).
 This epic replaced the adapter's stub methods as
 [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md) delivers endpoints, and
 introduces the new API-era editing experience: private server scratch, shared drafts,
@@ -73,7 +74,8 @@ read-only role/assignment gating:_
    refusal, scoped publish hook and happy-path E2E, `STY-149`), wire
    `setRoadmapPublished` with changes (`POST /save-and-publish`), uniform single-replay
    settlement across `setRoadmapPublished` and conflict E2E (`STY-150`), complete
-   `FakeApi` parity and run the shared repository contract suite (`STY-156`), then close
+   `FakeApi` parity and run the shared repository contract suite (`STY-156`, since
+   stripped by `CHO-079`: write journeys run against the real API), then close
    with one API-mode Google/Sheets copy pass (`DEF-046`, `DEF-044`).
 
 _Reserved for later `EPC-027` stories beyond Sheets-mode parity (to be prototyped and
@@ -122,7 +124,7 @@ depends on `STY-117` and `EPC-026`'s `STY-128` (`GET /families`, `GET /categorie
 publish/unpublish, `STY-155` prepares `RoadmapTag.id`, UUIDv7 item IDs and form length
 bounds (with no `EPC-026` dependency), and `STY-149`–`STY-150` and `STY-156` wire full
 editing, conflict review, save-and-publish, `FakeApi` parity and the shared contract suite
-(followed by `DEF-046` / `DEF-044` copy cleanup). Post-parity `EPC-027` stories continue interleaving with
+(the last two stripped by `CHO-079`; followed by `DEF-046` / `DEF-044` copy cleanup). Post-parity `EPC-027` stories continue interleaving with
 [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md), following
 [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
 [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) unless explicitly sequenced

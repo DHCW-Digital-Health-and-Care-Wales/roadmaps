@@ -38,33 +38,52 @@
 # before migrating when this machine cannot reach a container there.
 #
 # Ports and the Compose project come from the .env.worktree that
-# scripts/worktree/worktree.sh writes, refused before any command runs unless it names
-# its own slot's project and valid ports; outside a worktree the API takes 8000, the
-# local mock OIDC server 8001, its database 15432 and its service name roadmaps-api,
-# and the full-stack suite's editor 4176 (scripts/worktree/dev-ports.ts).
+# scripts/worktree/worktree.sh writes, refused before any command runs unless its slot
+# is the one the slot registry holds for this checkout and it names that slot's project
+# and valid ports; a linked worktree without the file is refused too. Outside a worktree
+# the API takes 8000, the local mock OIDC server 8001, its database 15432 and its
+# service name roadmaps-api, and the full-stack suite's editor 4176
+# (scripts/worktree/dev-ports.ts).
 set -euo pipefail
 
 API_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ENV_FILE="$API_DIR/../../.env.worktree"
+ROOT="$(cd "$API_DIR/../.." && pwd)"
+ENV_FILE="$ROOT/.env.worktree"
+# worktree.sh's slot registry, where each claimed slot's file holds its checkout's path.
+REGISTRY="${RE_WORKTREE_REGISTRY:-${XDG_STATE_HOME:-$HOME/.local/state}/roadmaps/worktree-slots}"
 
-# One KEY=value line of .env.worktree, read without sourcing the file.
+# The value of the last KEY=value line of .env.worktree for $1, as written, read
+# without sourcing the file; every value read is checked below before any use.
 worktree_value() {
-  sed -n "s/^$1=\([A-Za-z0-9-]*\)\$/\1/p" "$ENV_FILE" | tail -n 1
+  sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1
 }
 
 # Fails, naming the .env.worktree variable $1, for a value pnpm worktree:setup never
-# writes: a file copied from another worktree or edited by hand could otherwise aim
-# Compose's up and down, and the image commands' `docker rm`, at another slot's database
-# and containers.
-invalid_worktree_value() {
+# writes: a hand-edited or damaged file could otherwise aim Compose's up and down, the
+# seed's truncation and the image commands' `docker rm` at another slot's database and
+# containers, or at a project no worktree owns.
+refuse_worktree_value() {
   echo "api: .env.worktree has no valid $1 — rerun pnpm worktree:setup" >&2
   exit 1
 }
 
 # Whether $1 is a TCP port, or empty, for a port only the serving commands need
-# (require_port); as scripts/worktree/dev-ports.ts reads one, without leading zeros.
+# (require_port). Stricter than scripts/worktree/dev-ports.ts, which takes leading
+# zeros: `[ -le ]` would read them as octal.
 is_port_or_empty() {
   [ -z "$1" ] || { [[ "$1" =~ ^[1-9][0-9]{0,4}$ ]] && [ "$1" -le 65535 ]; }
+}
+
+# Whether the slot registry holds slot $1 for this checkout, as worktree.sh's own_slot
+# reads it, its paths compared once symlinks are resolved. A file copied whole from
+# another worktree, or left after this checkout's slot was released and claimed by
+# another, is self-consistent; only the registry ties a slot to a checkout.
+holds_slot() {
+  local owner=""
+  if [ -f "$REGISTRY/$1" ]; then
+    owner="$(sed -n 1p "$REGISTRY/$1")"
+  fi
+  [ -n "$owner" ] && [ "$(cd "$owner" 2>/dev/null && pwd -P)" = "$(cd "$ROOT" && pwd -P)" ]
 }
 
 if [ -f "$ENV_FILE" ]; then
@@ -80,14 +99,23 @@ if [ -f "$ENV_FILE" ]; then
     exit 1
   fi
   # A slot and project as scripts/worktree/worktree.sh writes and checks them.
-  [[ "$SLOT" =~ ^[1-9][0-9]?$ ]] || invalid_worktree_value WORKTREE_SLOT
-  [ "$DB_PROJECT" = "roadmaps-slot-$SLOT" ] || invalid_worktree_value API_DB_PROJECT
-  is_port_or_empty "$DEV_PORT" || invalid_worktree_value DEV_PORT
-  is_port_or_empty "$API_PORT" || invalid_worktree_value API_PORT
-  is_port_or_empty "$DB_PORT" || invalid_worktree_value DB_PORT
-  is_port_or_empty "$OIDC_PORT" || invalid_worktree_value OIDC_PORT
-  is_port_or_empty "$FULL_STACK_PORT" || invalid_worktree_value EDITOR_FULL_STACK_PORT
+  [[ "$SLOT" =~ ^[1-9][0-9]?$ ]] || refuse_worktree_value WORKTREE_SLOT
+  [ "$DB_PROJECT" = "roadmaps-slot-$SLOT" ] || refuse_worktree_value API_DB_PROJECT
+  is_port_or_empty "$DEV_PORT" || refuse_worktree_value DEV_PORT
+  is_port_or_empty "$API_PORT" || refuse_worktree_value API_PORT
+  is_port_or_empty "$DB_PORT" || refuse_worktree_value DB_PORT
+  is_port_or_empty "$OIDC_PORT" || refuse_worktree_value OIDC_PORT
+  is_port_or_empty "$FULL_STACK_PORT" || refuse_worktree_value EDITOR_FULL_STACK_PORT
+  if ! holds_slot "$SLOT"; then
+    echo "api: .env.worktree names slot $SLOT, which the worktree slot registry does not hold for this checkout — rerun pnpm worktree:setup" >&2
+    exit 1
+  fi
   SERVICE_NAME="roadmaps-api-$SLOT"
+elif [ -f "$ROOT/.git" ]; then
+  # As scripts/worktree/dev-ports.ts refuses it (CHO-027): the defaults below are the
+  # main checkout's database and ports.
+  echo "api: this linked git worktree has no .env.worktree, so it would use the main checkout's database and ports — run pnpm worktree:setup" >&2
+  exit 1
 else
   # The editor's dev proxy falls back to the same 5173 and 8000 (scripts/worktree/dev-ports.ts).
   DEV_PORT=5173

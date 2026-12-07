@@ -55,28 +55,39 @@ from roadmaps_api.scratch_payload import (
 )
 from roadmaps_api.services.lists import RoadmapTag
 from roadmaps_api.services.roadmap_save import (
-    ChoicesNotListedError,
     RoadmapSaveConflictError,
     RoadmapSaveService,
     SaveConflicts,
     SaveItemConflict,
     SaveRemovalConflict,
     ScratchVersionConflictError,
+)
+from roadmaps_api.services.roadmap_scratches import RoadmapScratchesService
+from roadmaps_api.services.roadmaps import (
+    ChoicesNotListedError,
+    RoadmapItemEntry,
+    RoadmapsService,
+    RoadmapSummary,
     UnlistedChoices,
     UnlistedItemChoices,
 )
-from roadmaps_api.services.roadmap_scratches import RoadmapScratchesService
-from roadmaps_api.services.roadmaps import RoadmapItemEntry, RoadmapsService, RoadmapSummary
 from tests import harness, seeding
+from tests.roadmap_saves import (
+    DETAILS,
+    DETAILS_CY,
+    SaveFixture,
+    co_lead_edits,
+    edit,
+    ids,
+    lead_edits,
+    seed_save_fixture,
+)
 from tests.seeding import SEED_TIME, UNKNOWN_ROADMAP
 from tests.support import before_first
 
 ADMIN: Final = SHIPPED_ROLES[ShippedRoleKey.ADMIN]
 LEAD: Final = SHIPPED_ROLES[ShippedRoleKey.PRODUCT_LEAD]
 VIEWER: Final = SHIPPED_ROLES[ShippedRoleKey.VIEWER]
-LAST_UPDATED: Final = date(2026, 11, 1)
-DETAILS: Final = "Plan\n- Build\n-- Test"
-DETAILS_CY: Final = "Cynllun\n- Adeiladu"
 
 
 @pytest.fixture
@@ -87,145 +98,12 @@ def engine(database_url: str) -> Iterator[Engine]:
     engine.dispose()
 
 
-@dataclass(frozen=True)
-class SaveFixture:
-    alpha: uuid.UUID
-    beta: uuid.UUID
-    people: dict[str, uuid.UUID]
-    roadmap: uuid.UUID
-    retired: uuid.UUID
-    # Items of the roadmap by name; "other" is another roadmap's of alpha, "beta" beta's.
-    items: dict[str, uuid.UUID]
-    # List entries by name: the roadmap's, new ones, retired ones and beta's.
-    entries: dict[str, uuid.UUID]
-
-    def item(self, name: str) -> uuid.UUID:
-        return self.items[name]
-
-    def entry(self, name: str) -> uuid.UUID:
-        return self.entries[name]
-
-
-def _seed_lists(session: Session, alpha: uuid.UUID, beta: uuid.UUID) -> dict[str, uuid.UUID]:
-    with seeding.lists_change_set(session, alpha, "lists"):
-        entries = {
-            "family": seeding.family(session, alpha, "Family").id,
-            "new_family": seeding.family(session, alpha, "New family").id,
-            "retired_family": seeding.family(session, alpha, "Retired family").id,
-            "category": seeding.category(session, alpha, "Category").id,
-            "new_category": seeding.category(session, alpha, "New category").id,
-            "retired_category": seeding.category(session, alpha, "Retired category").id,
-            "tag": seeding.tag(session, alpha, "Alpha tag", name_cy="Tag alffa").id,
-            "new_tag": seeding.tag(session, alpha, "Beta tag").id,
-            "retired_tag": seeding.tag(session, alpha, "Old tag", retired_at=SEED_TIME).id,
-            "organisation": seeding.organisation(session, alpha, "ORG").id,
-            "new_organisation": seeding.organisation(session, alpha, "NEW").id,
-            "retired_organisation": seeding.organisation(
-                session, alpha, "OLD", retired_at=SEED_TIME
-            ).id,
-        }
-        session.get_one(Family, entries["retired_family"]).retired_at = SEED_TIME
-        session.get_one(Category, entries["retired_category"]).retired_at = SEED_TIME
-        session.flush()
-    with seeding.lists_change_set(session, beta, "beta-lists"):
-        entries["beta_tag"] = seeding.tag(session, beta, "Beta's tag").id
-    return entries
-
-
-def _seed_items(
-    session: Session, alpha: uuid.UUID, roadmap: uuid.UUID, entries: dict[str, uuid.UUID]
-) -> dict[str, uuid.UUID]:
-    with seeding.roadmap_change_set(session, alpha, roadmap, "items", kind="save"):
-        row = session.get_one(Roadmap, roadmap)
-        row.status_label_en, row.status_label_cy = "Live", "Byw"
-        row.vision_en, row.vision_cy = "Vision", "Gweledigaeth"
-        row.service_description_en, row.service_description_cy = "Service", "Gwasanaeth"
-        row.product_lead = "Ann"
-        row.last_updated = LAST_UPDATED
-        session.flush()
-        place = seeding.roadmap_item
-        return {
-            "first": place(
-                session,
-                alpha,
-                roadmap,
-                "now",
-                1,
-                title_en="First",
-                tag_ids=[entries["tag"]],
-                organisation_ids=[entries["organisation"]],
-                title_cy="Cyntaf",
-                description_en="Description",
-                description_cy="Disgrifiad",
-                expected_outcome_en="Outcome",
-                expected_outcome_cy="Canlyniad",
-                phase_en="Alpha",
-                phase_cy="Alffa",
-                details_en=DETAILS,
-                details_cy=DETAILS_CY,
-            ).id,
-            "second": place(session, alpha, roadmap, "now", 2, title_en="Second").id,
-            "third": place(session, alpha, roadmap, "now", 3, title_en="Third").id,
-            "next": place(
-                session,
-                alpha,
-                roadmap,
-                "next",
-                1,
-                title_en="Next",
-                description_en="Soon",
-                description_cy="Cyn bo hir",
-            ).id,
-            "later": place(session, alpha, roadmap, "later", 1, title_en="Later").id,
-            "gone": place(session, alpha, roadmap, "later", 2, title_en="Gone").id,
-        }
-
-
 @pytest.fixture
 def save_env(
     database_url: str,  # noqa: ARG001 - requests teardown emptying
     worker_database: str,
 ) -> SaveFixture:
-    with harness.admin_session(worker_database) as session:
-        alpha = seeding.tenant(session, "alpha").id
-        beta = seeding.tenant(session, "beta").id
-        people = {
-            name: seeding.person(session, name)[0].id
-            for name in ("admin", "lead", "co_lead", "unassigned", "ended", "viewer")
-        }
-        entries = _seed_lists(session, alpha, beta)
-        roadmap = seeding.roadmap(
-            session,
-            alpha,
-            "roadmap",
-            title_cy="Map",
-            family_id=entries["family"],
-            category_id=entries["category"],
-        ).id
-        items = _seed_items(session, alpha, roadmap, entries)
-        other = seeding.roadmap(session, alpha, "other").id
-        with seeding.roadmap_change_set(session, alpha, other, "other-items", kind="save"):
-            items["other"] = seeding.roadmap_item(session, alpha, other, "now", 1).id
-        beta_roadmap = seeding.roadmap(session, beta, "beta").id
-        with seeding.roadmap_change_set(session, beta, beta_roadmap, "beta-items", kind="save"):
-            items["beta"] = seeding.roadmap_item(session, beta, beta_roadmap, "now", 1).id
-        retired = seeding.roadmap(session, alpha, "retired").id
-        with seeding.access_change_set(session, alpha, "assign"):
-            for name in ("lead", "co_lead", "ended"):
-                for roadmap_id in (roadmap, retired):
-                    seeding.roadmap_assignment(session, alpha, roadmap_id, people[name])
-        seeding.unassign(session, alpha, people["ended"], "unassign")
-        seeding.retire(session, alpha, retired, "retire")
-        session.commit()
-    return SaveFixture(
-        alpha=alpha,
-        beta=beta,
-        people=people,
-        roadmap=roadmap,
-        retired=retired,
-        items=items,
-        entries=entries,
-    )
+    return seed_save_fixture(worker_database)
 
 
 def _as(
@@ -270,14 +148,6 @@ def _save(
         roadmap_id=roadmap_id,
         scratch_version=version,
     )
-
-
-def _edit(base: Any, value: Any) -> dict[str, Any]:  # noqa: ANN401 - any field's values
-    return {"base": base, "value": value}
-
-
-def _ids(*ids: uuid.UUID) -> list[str]:
-    return [str(entry_id) for entry_id in ids]
 
 
 @dataclass(frozen=True)
@@ -366,29 +236,29 @@ def test_a_save_writes_its_merge_in_one_change_set_and_deletes_the_scratch(
         env.roadmap,
         {
             "roadmap": {
-                "title": _edit("Roadmap roadmap", "Saved roadmap"),
-                "statusLabel": _edit("Live", "Beta"),
-                "productLead": _edit("Ann", "Bea"),
-                "familyId": _edit(str(env.entry("family")), str(env.entry("new_family"))),
-                "categoryId": _edit(str(env.entry("category")), None),
+                "title": edit("Roadmap roadmap", "Saved roadmap"),
+                "statusLabel": edit("Live", "Beta"),
+                "productLead": edit("Ann", "Bea"),
+                "familyId": edit(str(env.entry("family")), str(env.entry("new_family"))),
+                "categoryId": edit(str(env.entry("category")), None),
                 "lastUpdated": {"base": "2026-11-01", "value": "2026-12-01"},
             },
             "items": [
                 {
                     "itemId": str(env.item("first")),
                     "fields": {
-                        "title": _edit("First", "First saved"),
-                        "tagIds": _edit(_ids(env.entry("tag")), _ids(env.entry("new_tag"))),
-                        "organisationIds": _edit(
-                            _ids(env.entry("organisation")),
-                            _ids(env.entry("organisation"), env.entry("new_organisation")),
+                        "title": edit("First", "First saved"),
+                        "tagIds": edit(ids(env.entry("tag")), ids(env.entry("new_tag"))),
+                        "organisationIds": edit(
+                            ids(env.entry("organisation")),
+                            ids(env.entry("organisation"), env.entry("new_organisation")),
                         ),
-                        "details": _edit(DETAILS, "Plan\r\n- Ship"),
+                        "details": edit(DETAILS, "Plan\r\n- Ship"),
                     },
                 },
                 {
                     "itemId": str(env.item("next")),
-                    "fields": {"placement": _edit("next", "now")},
+                    "fields": {"placement": edit("next", "now")},
                 },
             ],
             "newItems": [
@@ -397,15 +267,15 @@ def test_a_save_writes_its_merge_in_one_change_set_and_deletes_the_scratch(
                     "title": " New ",
                     "placement": "later",
                     "phase": "Discovery",
-                    "tagIds": _ids(env.entry("tag")),
-                    "organisationIds": _ids(env.entry("new_organisation")),
+                    "tagIds": ids(env.entry("tag")),
+                    "organisationIds": ids(env.entry("new_organisation")),
                 }
             ],
             "orders": [
                 {
                     "placement": "now",
-                    "base": _ids(env.item("first"), env.item("second"), env.item("third")),
-                    "items": _ids(env.item("third"), env.item("first"), env.item("second")),
+                    "base": ids(env.item("first"), env.item("second"), env.item("third")),
+                    "items": ids(env.item("third"), env.item("first"), env.item("second")),
                 }
             ],
             "removals": [
@@ -489,25 +359,25 @@ def test_clearing_an_optional_english_field_clears_its_welsh_and_editing_it_keep
         env.roadmap,
         {
             "roadmap": {
-                "statusLabel": _edit("Live", None),
-                "vision": _edit("Vision", None),
-                "serviceDescription": _edit("Service", None),
+                "statusLabel": edit("Live", None),
+                "vision": edit("Vision", None),
+                "serviceDescription": edit("Service", None),
             },
             "items": [
                 {
                     "itemId": str(env.item("first")),
                     "fields": {
-                        "description": _edit("Description", None),
-                        "expectedOutcome": _edit("Outcome", None),
-                        "phase": _edit("Alpha", None),
-                        "details": _edit(DETAILS, None),
-                        "title": _edit("First", "First edited"),
-                        "organisationIds": _edit(_ids(env.entry("organisation")), []),
+                        "description": edit("Description", None),
+                        "expectedOutcome": edit("Outcome", None),
+                        "phase": edit("Alpha", None),
+                        "details": edit(DETAILS, None),
+                        "title": edit("First", "First edited"),
+                        "organisationIds": edit(ids(env.entry("organisation")), []),
                     },
                 },
                 {
                     "itemId": str(env.item("next")),
-                    "fields": {"description": _edit("Soon", "Sooner")},
+                    "fields": {"description": edit("Soon", "Sooner")},
                 },
             ],
         },
@@ -544,7 +414,7 @@ def test_a_save_adds_and_takes_away_more_links_than_a_statement_has_parameters(
     lead = _as(sessions, env, "lead")
     with harness.admin_session(worker_database) as session:
         with seeding.lists_change_set(session, env.alpha, "many-tags"):
-            tags = _ids(
+            tags = ids(
                 *(
                     seeding.tag(session, env.alpha, f"Tag {number}").id
                     for number in range(SCRATCH_MAX_LINKS)
@@ -584,7 +454,7 @@ def test_a_save_adds_and_takes_away_more_links_than_a_statement_has_parameters(
             env.roadmap,
             {
                 "items": [
-                    {"itemId": str(item_id), "fields": {"tagIds": _edit(tags, [])}}
+                    {"itemId": str(item_id), "fields": {"tagIds": edit(tags, [])}}
                     for item_id in new_items
                 ]
             },
@@ -601,7 +471,7 @@ def test_a_replay_answers_after_the_scratch_is_gone_until_the_caller_loses_the_r
 ) -> None:
     env = save_env
     lead = _as(sessions, env, "lead")
-    version = _put(lead, env.roadmap, {"roadmap": {"title": _edit("Roadmap roadmap", "Saved")}})
+    version = _put(lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
     key = uuid.uuid4()
     saved = _save(lead, env.roadmap, version, key)
     written = _written(worker_database, env.roadmap)
@@ -689,7 +559,7 @@ def test_a_roadmap_retired_or_unassigned_before_the_lock_is_refused_under_it(  #
     """Checked again once the open holds the roadmap (STY-141 D3), with no `Roadmap` read."""
     env = save_env
     lead = _as(sessions, env, "lead")
-    version = _put(lead, env.roadmap, {"roadmap": {"title": _edit("Roadmap roadmap", "Saved")}})
+    version = _put(lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
 
     def commit_change(_connection: Connection) -> None:
         with harness.admin_session(worker_database) as session:
@@ -720,7 +590,7 @@ def test_a_scratch_missing_or_at_another_version_is_refused_writing_nothing(
     with pytest.raises(ScratchVersionConflictError):
         _save(lead, env.roadmap, uuid.uuid7())
 
-    version = _put(lead, env.roadmap, {"roadmap": {"title": _edit("Roadmap roadmap", "Saved")}})
+    version = _put(lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
     with pytest.raises(ScratchVersionConflictError):
         _save(lead, env.roadmap, uuid.uuid7())
 
@@ -734,10 +604,10 @@ def test_a_stale_tab_s_version_is_refused_after_another_tab_saved_and_wrote_anew
     """Two tabs of one person: a scratch deleted and written again never repeats a version."""
     env = save_env
     lead = _as(sessions, env, "lead")
-    tab_a = _put(lead, env.roadmap, {"roadmap": {"title": _edit("Roadmap roadmap", "A")}})
-    tab_b = _put(lead, env.roadmap, {"roadmap": {"title": _edit("Roadmap roadmap", "B")}})
+    tab_a = _put(lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "A")}})
+    tab_b = _put(lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "B")}})
     _save(lead, env.roadmap, tab_b)
-    fresh = _put(lead, env.roadmap, {"roadmap": {"vision": _edit("Vision", "Later")}})
+    fresh = _put(lead, env.roadmap, {"roadmap": {"vision": edit("Vision", "Later")}})
     saved = _written(worker_database, env.roadmap)
 
     with pytest.raises(ScratchVersionConflictError):
@@ -756,12 +626,12 @@ def test_a_scratch_written_while_saving_stays_and_refuses_the_save(
 ) -> None:
     env = save_env
     lead = _as(sessions, env, "lead")
-    version = _put(lead, env.roadmap, {"roadmap": {"title": _edit("Roadmap roadmap", "Saved")}})
+    version = _put(lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
     before = _written(worker_database, env.roadmap)
     rewritten: list[uuid.UUID] = []
 
     def put_again(_connection: Connection) -> None:
-        edits = {"roadmap": {"title": _edit("Roadmap roadmap", "Newer")}}
+        edits = {"roadmap": {"title": edit("Roadmap roadmap", "Newer")}}
         rewritten.append(_put(lead, env.roadmap, edits))
 
     with (
@@ -781,7 +651,7 @@ def test_a_save_the_draft_holds_already_keeps_no_change_set_and_deletes_the_scra
     """Edited from another base to what the draft holds now: converged (STY-141 D3)."""
     env = save_env
     lead = _as(sessions, env, "lead")
-    edits = {"roadmap": {"title": _edit("Older title", "Roadmap roadmap")}}
+    edits = {"roadmap": {"title": edit("Older title", "Roadmap roadmap")}}
     version = _put(lead, env.roadmap, edits)
     before = _written(worker_database, env.roadmap)
     key = uuid.uuid4()
@@ -808,7 +678,7 @@ def test_a_converged_save_leaves_a_scratch_written_meanwhile(
 ) -> None:
     env = save_env
     lead = _as(sessions, env, "lead")
-    edits = {"roadmap": {"title": _edit("Older title", "Roadmap roadmap")}}
+    edits = {"roadmap": {"title": edit("Older title", "Roadmap roadmap")}}
     version = _put(lead, env.roadmap, edits)
     rewritten: list[uuid.UUID] = []
 
@@ -843,7 +713,7 @@ def test_a_converged_save_leaves_a_scratch_written_meanwhile(
             },
             "payload",
         ),
-        ({"payload": {"roadmap": {"lastUpdated": _edit(None, "2999-01-01")}}}, "payload"),
+        ({"payload": {"roadmap": {"lastUpdated": edit(None, "2999-01-01")}}}, "payload"),
         ({"payload": {"items": "not a list"}}, "payload"),
     ],
     ids=["another schema version", "details too long", "a date past today", "not its shape"],
@@ -858,7 +728,7 @@ def test_a_scratch_the_save_cannot_read_is_refused_as_one_to_write_again(  # noq
 ) -> None:
     env = save_env
     lead = _as(sessions, env, "lead")
-    version = _put(lead, env.roadmap, {"roadmap": {"title": _edit("Roadmap roadmap", "Saved")}})
+    version = _put(lead, env.roadmap, {"roadmap": {"title": edit("Roadmap roadmap", "Saved")}})
     with harness.admin_session(worker_database) as session:
         scratch = session.scalars(
             select(RoadmapScratch).where(RoadmapScratch.roadmap_id == env.roadmap)
@@ -898,21 +768,21 @@ def test_a_newly_chosen_entry_not_listed_refuses_the_whole_save(
         env.roadmap,
         {
             "roadmap": {
-                "title": _edit("Roadmap roadmap", "Saved"),
-                "familyId": _edit(str(env.entry("family")), str(env.entry("retired_family"))),
-                "categoryId": _edit(str(env.entry("category")), str(unknown)),
+                "title": edit("Roadmap roadmap", "Saved"),
+                "familyId": edit(str(env.entry("family")), str(env.entry("retired_family"))),
+                "categoryId": edit(str(env.entry("category")), str(unknown)),
             },
             "items": [
                 {
                     "itemId": str(env.item("first")),
                     "fields": {
-                        "tagIds": _edit(
-                            _ids(env.entry("tag")),
-                            _ids(env.entry("tag"), env.entry("retired_tag")),
+                        "tagIds": edit(
+                            ids(env.entry("tag")),
+                            ids(env.entry("tag"), env.entry("retired_tag")),
                         ),
-                        "organisationIds": _edit(
-                            _ids(env.entry("organisation")),
-                            _ids(env.entry("new_organisation")),
+                        "organisationIds": edit(
+                            ids(env.entry("organisation")),
+                            ids(env.entry("new_organisation")),
                         ),
                     },
                 }
@@ -923,8 +793,8 @@ def test_a_newly_chosen_entry_not_listed_refuses_the_whole_save(
                     "title": "New",
                     "placement": "now",
                     # Another tenant's tag is no more listed than an unknown one (TM-40).
-                    "tagIds": _ids(env.entry("new_tag"), env.entry("beta_tag")),
-                    "organisationIds": _ids(env.entry("retired_organisation")),
+                    "tagIds": ids(env.entry("new_tag"), env.entry("beta_tag")),
+                    "organisationIds": ids(env.entry("retired_organisation")),
                 }
             ],
         },
@@ -971,14 +841,14 @@ def test_entries_retired_since_they_were_chosen_are_kept_by_a_save(
         lead,
         env.roadmap,
         {
-            "roadmap": {"title": _edit("Roadmap roadmap", "Saved")},
+            "roadmap": {"title": edit("Roadmap roadmap", "Saved")},
             "items": [
                 {
                     "itemId": str(env.item("first")),
                     "fields": {
-                        "title": _edit("First", "Kept"),
-                        "tagIds": _edit(
-                            _ids(env.entry("tag")), _ids(env.entry("tag"), env.entry("new_tag"))
+                        "title": edit("First", "Kept"),
+                        "tagIds": edit(
+                            ids(env.entry("tag")), ids(env.entry("tag"), env.entry("new_tag"))
                         ),
                     },
                 }
@@ -1004,8 +874,8 @@ def _new_item_scratch(env: SaveFixture, item_id: uuid.UUID) -> dict[str, Any]:
     """A new item with `item_id`, beside a conflict and an entry not listed it never meets."""
     return {
         "roadmap": {
-            "title": _edit("Not the title", "Saved"),
-            "familyId": _edit(str(env.entry("family")), str(env.entry("retired_family"))),
+            "title": edit("Not the title", "Saved"),
+            "familyId": edit(str(env.entry("family")), str(env.entry("retired_family"))),
         },
         "newItems": [{"id": str(item_id), "title": "New", "placement": "now"}],
     }
@@ -1039,7 +909,7 @@ def test_a_new_item_id_this_roadmap_holds_is_saved_already(
         lead,
         env.roadmap,
         {
-            "roadmap": {"title": _edit("Roadmap roadmap", "Saved")},
+            "roadmap": {"title": edit("Roadmap roadmap", "Saved")},
             "newItems": [{"id": str(env.item("second")), "title": "Again", "placement": "next"}],
         },
     )
@@ -1147,8 +1017,8 @@ def test_the_item_id_check_answers_yes_or_no_only_under_the_roadmap_s_open_save(
     with sessions(info=info) as session:
         open_(session, "save")
         assert [
-            ask(session, env.roadmap, ids)
-            for ids in (
+            ask(session, env.roadmap, item_ids)
+            for item_ids in (
                 [],
                 [env.item("first"), uuid.uuid7()],
                 [env.item("other")],
@@ -1181,89 +1051,14 @@ def test_the_item_id_check_answers_yes_or_no_only_under_the_roadmap_s_open_save(
 # S3 and S4: co-leads saving the same base.
 
 
-def _co_lead_edits(env: SaveFixture) -> dict[str, Any]:
-    return {
-        "roadmap": {"title": _edit("Roadmap roadmap", "Co title")},
-        "items": [
-            {
-                "itemId": str(env.item("first")),
-                "fields": {
-                    "title": _edit("First", "Co first"),
-                    "tagIds": _edit(
-                        _ids(env.entry("tag")), _ids(env.entry("tag"), env.entry("new_tag"))
-                    ),
-                    "organisationIds": _edit(
-                        _ids(env.entry("organisation")), _ids(env.entry("new_organisation"))
-                    ),
-                },
-            },
-            {"itemId": str(env.item("next")), "fields": {"description": _edit("Soon", "Sooner")}},
-        ],
-        "orders": [
-            {
-                "placement": "now",
-                "base": _ids(env.item("first"), env.item("second"), env.item("third")),
-                "items": _ids(env.item("third"), env.item("first"), env.item("second")),
-            }
-        ],
-        "removals": [
-            {
-                "itemId": str(env.item(name)),
-                "baseline": {"placement": "later", "title": {"en": title}},
-            }
-            for name, title in (("later", "Later"), ("gone", "Gone"))
-        ],
-    }
-
-
-def _lead_edits(env: SaveFixture) -> dict[str, Any]:
-    """Each edit in conflict with the co-lead's, from the base both loaded."""
-    return {
-        "roadmap": {"title": _edit("Roadmap roadmap", "Lead title")},
-        "items": [
-            {
-                "itemId": str(env.item("first")),
-                "fields": {
-                    "title": _edit("First", "Lead first"),
-                    "tagIds": _edit(_ids(env.entry("tag")), []),
-                    "organisationIds": _edit(_ids(env.entry("organisation")), []),
-                },
-            },
-            {"itemId": str(env.item("later")), "fields": {"title": _edit("Later", "Lead later")}},
-        ],
-        "orders": [
-            {
-                "placement": "now",
-                "base": _ids(env.item("first"), env.item("second"), env.item("third")),
-                "items": _ids(env.item("second"), env.item("first"), env.item("third")),
-            }
-        ],
-        "removals": [
-            {
-                "itemId": str(env.item("next")),
-                "baseline": {
-                    "placement": "next",
-                    "title": {"en": "Next"},
-                    "description": {"en": "Soon"},
-                },
-            },
-            # Removed by the co-lead already: done, not missing.
-            {
-                "itemId": str(env.item("gone")),
-                "baseline": {"placement": "later", "title": {"en": "Gone"}},
-            },
-        ],
-    }
-
-
 def test_a_save_in_conflict_with_a_co_lead_s_writes_nothing_and_answers_the_draft_s_values(
     sessions: sessionmaker[Session], save_env: SaveFixture, worker_database: str
 ) -> None:
     env = save_env
     lead = _as(sessions, env, "lead")
     co_lead = _as(sessions, env, "co_lead")
-    version = _put(lead, env.roadmap, _lead_edits(env))
-    _save(co_lead, env.roadmap, _put(co_lead, env.roadmap, _co_lead_edits(env)))
+    version = _put(lead, env.roadmap, lead_edits(env))
+    _save(co_lead, env.roadmap, _put(co_lead, env.roadmap, co_lead_edits(env)))
     entries = _entries(sessions, env)
     before = _written(worker_database, env.roadmap)
 
@@ -1311,10 +1106,10 @@ def test_co_leads_saving_at_once_queue_on_the_roadmap_and_merge_or_refuse(
 ) -> None:
     env = save_env
     edits = {
-        "lead": {"roadmap": {"title": _edit("Roadmap roadmap", "Lead title")}},
+        "lead": {"roadmap": {"title": edit("Roadmap roadmap", "Lead title")}},
         "co_lead": {
             "roadmap": {
-                "title" if overlapping else "vision": _edit(
+                "title" if overlapping else "vision": edit(
                     "Roadmap roadmap" if overlapping else "Vision", "Co value"
                 )
             }
@@ -1372,16 +1167,16 @@ def test_a_save_holds_every_entry_it_newly_chooses_against_retirement(
         env.roadmap,
         {
             "roadmap": {
-                "familyId": _edit(str(env.entry("family")), str(env.entry("new_family"))),
-                "categoryId": _edit(str(env.entry("category")), str(env.entry("new_category"))),
+                "familyId": edit(str(env.entry("family")), str(env.entry("new_family"))),
+                "categoryId": edit(str(env.entry("category")), str(env.entry("new_category"))),
             },
             "newItems": [
                 {
                     "id": str(uuid.uuid7()),
                     "title": "New",
                     "placement": "now",
-                    "tagIds": _ids(env.entry("new_tag")),
-                    "organisationIds": _ids(env.entry("new_organisation")),
+                    "tagIds": ids(env.entry("new_tag")),
+                    "organisationIds": ids(env.entry("new_organisation")),
                 }
             ],
         },

@@ -606,7 +606,9 @@ describe("ApiRoadmapRepository.addRoadmap (STY-129 S1)", () => {
   it.each([[["familyId"]], [["categoryId"]], [["familyId", "categoryId"]]])(
     "is choice-not-listed for the fields the API names: %j",
     async (fields) => {
-      answerAdd(() => refusal("roadmap.choice_not_listed", { fields }))
+      answerAdd(() =>
+        refusal("roadmap.choice_not_listed", { fields, items: [] }),
+      )
 
       await expect(repositoryFor().addRoadmap(newRoadmap())).resolves.toEqual({
         status: "choice-not-listed",
@@ -616,10 +618,24 @@ describe("ApiRoadmapRepository.addRoadmap (STY-129 S1)", () => {
   )
 
   it.each([
-    ["no fields", {}],
-    ["no field named", { fields: [] }],
-    ["a field it can't name", { fields: ["familyId", "colour"] }],
-    ["fields that are no list", { fields: "familyId" }],
+    ["no fields", { items: [] }],
+    ["no field named", { fields: [], items: [] }],
+    ["a field it can't name", { fields: ["familyId", "colour"], items: [] }],
+    ["fields that are no list", { fields: "familyId", items: [] }],
+    ["no items", { fields: ["familyId"] }],
+    [
+      "an item, which a new roadmap has none of",
+      {
+        fields: ["familyId"],
+        items: [
+          {
+            itemId: "01950000-0000-7000-8000-0000000000b1",
+            tagIds: ["01950000-0000-7000-8000-0000000000c1"],
+            organisationIds: [],
+          },
+        ],
+      },
+    ],
   ])(
     "rejects a choice-not-listed refusal with %s as outside the contract",
     async (_name, params) => {

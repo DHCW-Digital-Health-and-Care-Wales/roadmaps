@@ -759,7 +759,10 @@ export class FakeApi {
       ...(categoryId && !category ? ["categoryId"] : []),
     ]
     if (fields.length > 0) {
-      return refuse(route, 409, "roadmap.choice_not_listed", { fields })
+      return refuse(route, 409, "roadmap.choice_not_listed", {
+        fields,
+        items: [],
+      })
     }
     const created = zRoadmapResponse.parse(
       listed({

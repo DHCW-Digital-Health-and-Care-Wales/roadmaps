@@ -53,6 +53,36 @@ from roadmaps_api.services.unique_violations import (
 )
 from roadmaps_api.short_name import short_name_slug
 
+type ChoiceField = Literal["familyId", "categoryId"]
+
+
+@dataclass(frozen=True)
+class UnlistedItemChoices:
+    """The tags and organisations newly given an item, new or not, that are not listed."""
+
+    item_id: UUID
+    tag_ids: tuple[UUID, ...]
+    organisation_ids: tuple[UUID, ...]
+
+
+@dataclass(frozen=True)
+class UnlistedChoices:
+    """Each list entry a write newly chose that the tenant does not list, or has retired.
+
+    A new roadmap's family and category; a save's, and its items' tags and organisations.
+    """
+
+    fields: tuple[ChoiceField, ...]
+    items: tuple[UnlistedItemChoices, ...] = ()
+
+
+class ChoicesNotListedError(Exception):
+    """A write newly chose a family, category, tag or organisation not listed."""
+
+    def __init__(self, unlisted: UnlistedChoices) -> None:
+        super().__init__("The write chose entries not listed.")
+        self.unlisted = unlisted
+
 
 @dataclass(frozen=True)
 class RoadmapSummary:
@@ -277,7 +307,8 @@ class RoadmapsService:
         """Creates an unpublished roadmap, or replays the request that did (STY-128 S2, S3).
 
         Its creator is assigned to it when their role holds `roadmaps:edit`; an admin's
-        `roadmaps:edit-any` already covers it (ADR-019).
+        `roadmaps:edit-any` already covers it (ADR-019). A family or category not listed
+        raises `ChoicesNotListedError`, which the route answers as a save's (STY-154).
         """
         with answering_conflicts(ROADMAP_CONFLICTS), tenant.open_session() as session:
             created = self._create(session, tenant, str(idempotency_key), roadmap)
@@ -410,7 +441,7 @@ class RoadmapsService:
     @staticmethod
     def _lock_choices(lists: TenantListsRepository, roadmap: NewRoadmap) -> None:
         """Refuses a family or category not listed, and holds those that are until commit."""
-        unlisted = [
+        unlisted: list[ChoiceField] = [
             field
             for field, entry_id, lock in (
                 ("familyId", roadmap.family_id, lists.lock_active_family),
@@ -419,7 +450,7 @@ class RoadmapsService:
             if entry_id is not None and not lock(entry_id)
         ]
         if unlisted:
-            raise ApiError(ErrorCode.ROADMAP_CHOICE_NOT_LISTED, {"fields": unlisted})
+            raise ChoicesNotListedError(UnlistedChoices(fields=tuple(unlisted)))
 
     @staticmethod
     def _replayed(session: Session, tenant: TenantContext, read: ReadRoadmap) -> RoadmapSummary:

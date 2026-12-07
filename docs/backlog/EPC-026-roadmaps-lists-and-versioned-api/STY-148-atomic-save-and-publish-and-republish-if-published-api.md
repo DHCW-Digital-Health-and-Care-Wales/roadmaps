@@ -1,10 +1,10 @@
 # STY-148: Atomic save-and-publish and republish-if-published API
 
-- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3, with Opus); ready to select once `STY-154` lands (`STY-141` done)
+- **Status**: Proposed — grilled with owner (2026-12-06, R1–R3, with Opus); `STY-141` and `STY-154` done; ready to select
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
-- **Depends on**: [STY-141](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md) (hard, Done), [STY-154](STY-154-post-roadmap-save-route-conflict-contract-and-authz.md) (hard)
+- **Depends on**: [STY-141](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-141-publish-and-unpublish-roadmap-api.md) (hard, Done), [STY-154](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-154-post-roadmap-save-route-conflict-contract-and-authz.md) (hard, Done)
 - **Binding ADRs**: ADR-015 §Editing, §History, §Publication; ADR-017 §Errors, §The contract with the editor; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Opus — two-change-set atomic transaction (`'save'` + `'publish'`), lock-checked republish-if-published mode and deadlock-free concurrency proofs
 - **Delivered**: _(add on delivery)_

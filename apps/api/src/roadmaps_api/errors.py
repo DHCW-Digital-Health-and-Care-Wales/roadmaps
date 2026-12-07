@@ -47,6 +47,8 @@ class ErrorCode(StrEnum):
     IDEMPOTENCY_CONFLICT = "request.idempotency_conflict"
     ROADMAP_SHORT_NAME_TAKEN = "roadmap.short_name_taken"
     ROADMAP_CHOICE_NOT_LISTED = "roadmap.choice_not_listed"
+    ROADMAP_CONFLICT = "roadmap.conflict"
+    SCRATCH_VERSION_CONFLICT = "scratch.version_conflict"
     FAMILY_NAME_TAKEN = "family.name_taken"
     FAMILY_CONFLICT = "family.conflict"
     TAG_RETIRED = "tag.retired"
@@ -101,7 +103,15 @@ _ERRORS: Final[dict[ErrorCode, tuple[HTTPStatus, str]]] = {
     ),
     ErrorCode.ROADMAP_CHOICE_NOT_LISTED: (
         HTTPStatus.CONFLICT,
-        "A chosen family or category is no longer listed.",
+        "A chosen family, category, tag or organisation is no longer listed.",
+    ),
+    ErrorCode.ROADMAP_CONFLICT: (
+        HTTPStatus.CONFLICT,
+        "This roadmap was changed by someone else.",
+    ),
+    ErrorCode.SCRATCH_VERSION_CONFLICT: (
+        HTTPStatus.CONFLICT,
+        "The pending edits are not at the version saved.",
     ),
     ErrorCode.FAMILY_NAME_TAKEN: (
         HTTPStatus.CONFLICT,

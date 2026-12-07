@@ -165,6 +165,8 @@
           "request.idempotency_conflict",
           "roadmap.short_name_taken",
           "roadmap.choice_not_listed",
+          "roadmap.conflict",
+          "scratch.version_conflict",
           "family.name_taken",
           "family.conflict",
           "tag.retired",
@@ -1016,6 +1018,22 @@
           "roadmaps"
         ],
         "title": "RoadmapsResponse",
+        "type": "object"
+      },
+      "SaveRoadmapRequest": {
+        "additionalProperties": false,
+        "description": "The scratch to save, named by the version its last write answered (STY-147 D4).",
+        "properties": {
+          "scratchVersion": {
+            "format": "uuid",
+            "title": "Scratchversion",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scratchVersion"
+        ],
+        "title": "SaveRoadmapRequest",
         "type": "object"
       },
       "ScratchBaselineDescription": {
@@ -2646,6 +2664,75 @@
           }
         },
         "summary": "Publish Roadmap"
+      }
+    },
+    "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/save": {
+      "post": {
+        "description": "Saves the caller's scratch into the roadmap's draft, whole or not at all (STY-154 S1).\n\nAnswers the roadmap saved, the same on an exact retry, whose save deleted the scratch,\nand as it is when the draft held every edit already. A scratch missing or not at\n`scratchVersion` answers `409 scratch.version_conflict`; edits in conflict with the\ndraft `409 roadmap.conflict`, with its values; an entry newly chosen but not listed\n`409 roadmap.choice_not_listed`; and a new item's id held elsewhere, in any tenant,\n`409 request.idempotency_conflict`. A retired or unknown roadmap answers `404`, and one\nthe caller may not edit `403`.",
+        "operationId": "save_roadmap_api_v1_tenants__tenantSlug__roadmaps__roadmapId__save_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roadmapId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Roadmapid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRoadmapRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Roadmap"
       }
     },
     "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch": {

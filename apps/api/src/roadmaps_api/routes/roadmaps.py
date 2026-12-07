@@ -1,9 +1,12 @@
 """The tenant's roadmaps: listing, adding, reading items of, publishing and editing one.
 
 The list (STY-116 S4), adding one (STY-128), their items (STY-137), publishing or
-unpublishing one (STY-141), and keeping the caller's scratch of one (STY-153).
+unpublishing one (STY-141), keeping the caller's scratch of one (STY-153) and saving it
+(STY-154).
 """
 
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
@@ -19,7 +22,14 @@ from roadmaps_api.authz import (
     tenant_member,
     tenant_permission,
 )
+from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.models import ROADMAP_SHORT_NAME_MAX_LENGTH
+from roadmaps_api.roadmap_merge import (
+    ItemField,
+    OrderConflict,
+    RoadmapField,
+    RoadmapFieldConflict,
+)
 from roadmaps_api.routes.lists import (
     RoadmapCategoryResponse,
     RoadmapFamilyResponse,
@@ -29,12 +39,26 @@ from roadmaps_api.routes.lists import (
     tag_response,
 )
 from roadmaps_api.scratch_payload import PutRoadmapScratchRequest
+from roadmaps_api.services.lists import RoadmapTag
+from roadmaps_api.services.roadmap_save import (
+    ConflictValue,
+    RoadmapSaveConflictError,
+    RoadmapSaveSvc,
+    SaveConflicts,
+    SaveItemConflict,
+    SaveRemovalConflict,
+    ScratchVersionConflictError,
+)
 from roadmaps_api.services.roadmap_scratches import RoadmapScratchesSvc
 from roadmaps_api.services.roadmaps import (
+    ChoiceField,
+    ChoicesNotListedError,
     NewRoadmap,
     RoadmapItemEntry,
     RoadmapsSvc,
     RoadmapSummary,
+    UnlistedChoices,
+    UnlistedItemChoices,
 )
 from roadmaps_api.short_name import check_short_name
 from roadmaps_api.wire import (
@@ -110,6 +134,12 @@ class RoadmapScratchResponse(ApiResponseModel):
 
     version: UUID
     updated_at: datetime
+
+
+class SaveRoadmapRequest(ApiRequestModel):
+    """The scratch to save, named by the version its last write answered (STY-147 D4)."""
+
+    scratch_version: UUID
 
 
 def _short_name(typed: str) -> str:
@@ -194,18 +224,21 @@ def create_roadmap(
 
     A replay answers the roadmap as it is now, with `201` again and no `Location`.
     """
-    created = roadmaps.create_roadmap(
-        tenant,
-        idempotency_key=idempotency_key,
-        roadmap=NewRoadmap(
-            id=body.id,
-            short_name=body.short_name,
-            title=localised_text(body.title),
-            family_id=body.family_id,
-            category_id=body.category_id,
-            product_lead=body.product_lead,
-        ),
-    )
+    try:
+        created = roadmaps.create_roadmap(
+            tenant,
+            idempotency_key=idempotency_key,
+            roadmap=NewRoadmap(
+                id=body.id,
+                short_name=body.short_name,
+                title=localised_text(body.title),
+                family_id=body.family_id,
+                category_id=body.category_id,
+                product_lead=body.product_lead,
+            ),
+        )
+    except ChoicesNotListedError as refused:
+        raise _choices_not_listed(refused.unlisted) from None
     return _roadmap(created)
 
 
@@ -282,3 +315,164 @@ def put_roadmap_scratch(
         tenant, roadmap_id, base_revision=body.base_revision, scratch=body
     )
     return RoadmapScratchResponse(version=written.version, updated_at=written.updated_at)
+
+
+# A conflicting field's value now, as the draft holds it: English text or a placement, a
+# family's or category's id, a date, an item's tags or its organisations' ids, or none.
+type ConflictCurrent = str | UUID | date | list[RoadmapTagResponse | UUID] | None
+
+
+class RoadmapFieldConflictParams(ApiResponseModel):
+    field: RoadmapField
+    current: ConflictCurrent
+
+
+class ItemFieldConflictParams(ApiResponseModel):
+    item_id: UUID
+    field: ItemField
+    current: ConflictCurrent
+
+
+class OrderConflictItemParams(ApiResponseModel):
+    item_id: UUID
+    title: LocalisedTextResponse
+
+
+class OrderConflictParams(ApiResponseModel):
+    placement: str
+    current: list[OrderConflictItemParams]
+
+
+class RemovalConflictParams(ApiResponseModel):
+    item_id: UUID
+    current: RoadmapItemResponse
+
+
+class RoadmapConflictParams(ApiResponseModel):
+    """`roadmap.conflict`'s params: the draft's values alone, never the scratch's (STY-147 D4)."""
+
+    roadmap_conflicts: list[RoadmapFieldConflictParams]
+    item_conflicts: list[ItemFieldConflictParams]
+    order_conflicts: list[OrderConflictParams]
+    removal_conflicts: list[RemovalConflictParams]
+    missing_item_ids: list[UUID]
+
+
+# Shared with `create_roadmap`: a new roadmap's refusal takes the same shape, with no items.
+class UnlistedItemChoicesParams(ApiResponseModel):
+    item_id: UUID
+    tag_ids: list[UUID]
+    organisation_ids: list[UUID]
+
+
+class ChoiceNotListedParams(ApiResponseModel):
+    """`roadmap.choice_not_listed`'s params, alike from a new roadmap and a save (STY-147 D4)."""
+
+    fields: list[ChoiceField]
+    items: list[UnlistedItemChoicesParams]
+
+
+def _conflict_current(current: ConflictValue) -> ConflictCurrent:
+    """Tags as entries, organisations as ids; any other value as it is."""
+    if isinstance(current, tuple | frozenset):
+        return [
+            tag_response(entry) if isinstance(entry, RoadmapTag) else entry for entry in current
+        ]
+    return current
+
+
+def _roadmap_conflict(conflict: RoadmapFieldConflict) -> RoadmapFieldConflictParams:
+    return RoadmapFieldConflictParams(
+        field=conflict.field, current=_conflict_current(conflict.current)
+    )
+
+
+def _item_conflict(conflict: SaveItemConflict) -> ItemFieldConflictParams:
+    return ItemFieldConflictParams(
+        item_id=conflict.item_id, field=conflict.field, current=_conflict_current(conflict.current)
+    )
+
+
+def _order_conflict(conflict: OrderConflict) -> OrderConflictParams:
+    return OrderConflictParams(
+        placement=conflict.placement,
+        current=[
+            OrderConflictItemParams(item_id=item.item_id, title=localised(item.title))
+            for item in conflict.current
+        ],
+    )
+
+
+def _removal_conflict(conflict: SaveRemovalConflict) -> RemovalConflictParams:
+    return RemovalConflictParams(item_id=conflict.item_id, current=_item(conflict.current))
+
+
+def _conflict_params(conflicts: SaveConflicts) -> RoadmapConflictParams:
+    return RoadmapConflictParams(
+        roadmap_conflicts=[_roadmap_conflict(c) for c in conflicts.roadmap_conflicts],
+        item_conflicts=[_item_conflict(c) for c in conflicts.item_conflicts],
+        order_conflicts=[_order_conflict(c) for c in conflicts.order_conflicts],
+        removal_conflicts=[_removal_conflict(c) for c in conflicts.removal_conflicts],
+        missing_item_ids=list(conflicts.missing_item_ids),
+    )
+
+
+def _unlisted_item(item: UnlistedItemChoices) -> UnlistedItemChoicesParams:
+    return UnlistedItemChoicesParams(
+        item_id=item.item_id,
+        tag_ids=list(item.tag_ids),
+        organisation_ids=list(item.organisation_ids),
+    )
+
+
+def _choices_not_listed(unlisted: UnlistedChoices) -> ApiError:
+    params = ChoiceNotListedParams(
+        fields=list(unlisted.fields), items=[_unlisted_item(item) for item in unlisted.items]
+    )
+    return ApiError(ErrorCode.ROADMAP_CHOICE_NOT_LISTED, params.model_dump(mode="json"))
+
+
+@contextmanager
+def _answering_save_refusals() -> Generator[None]:
+    """Answers each refusal a save raises as its own `409` (STY-147 D4, STY-154 S1).
+
+    `roadmap.conflict` carries the draft's values alone, never a submitted `base` or
+    `value`; `roadmap.choice_not_listed` names only ids the scratch chose, as parsed UUIDs.
+    """
+    try:
+        yield
+    except ScratchVersionConflictError:
+        raise ApiError(ErrorCode.SCRATCH_VERSION_CONFLICT) from None
+    except RoadmapSaveConflictError as refused:
+        params = _conflict_params(refused.conflicts).model_dump(mode="json")
+        raise ApiError(ErrorCode.ROADMAP_CONFLICT, params) from None
+    except ChoicesNotListedError as refused:
+        raise _choices_not_listed(refused.unlisted) from None
+
+
+@router.post("/roadmaps/{roadmapId}/save", dependencies=[tenant_member()])
+def save_roadmap(
+    tenant: CurrentTenant,
+    saves: RoadmapSaveSvc,
+    roadmap_id: Annotated[UUID, Path(alias="roadmapId")],
+    body: SaveRoadmapRequest,
+    idempotency_key: Annotated[UUID, Header(alias="Idempotency-Key")],
+) -> RoadmapResponse:
+    """Saves the caller's scratch into the roadmap's draft, whole or not at all (STY-154 S1).
+
+    Answers the roadmap saved, the same on an exact retry, whose save deleted the scratch,
+    and as it is when the draft held every edit already. A scratch missing or not at
+    `scratchVersion` answers `409 scratch.version_conflict`; edits in conflict with the
+    draft `409 roadmap.conflict`, with its values; an entry newly chosen but not listed
+    `409 roadmap.choice_not_listed`; and a new item's id held elsewhere, in any tenant,
+    `409 request.idempotency_conflict`. A retired or unknown roadmap answers `404`, and one
+    the caller may not edit `403`.
+    """
+    with _answering_save_refusals():
+        saved = saves.save_roadmap(
+            tenant,
+            idempotency_key=idempotency_key,
+            roadmap_id=roadmap_id,
+            scratch_version=body.scratch_version,
+        )
+    return _roadmap(saved)

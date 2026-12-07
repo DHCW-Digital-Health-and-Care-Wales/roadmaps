@@ -153,11 +153,20 @@ What agents delivering or reviewing this epic's stories need, beside
   `SCRATCH_SCHEMA_VERSION`), and deletes the scratch by the `version` it read, asserting
   one row, since a `PUT /scratch` landing mid-save rotates it and a mismatched delete
   affects no row silently.
-- **A save's refusals are typed until `STY-154` maps them** (`STY-147` _Departures_):
+- **A save's refusals are typed, and the route answers them** (`STY-147`, `STY-154`):
   `services/roadmap_save.py` raises `ScratchVersionConflictError`,
-  `RoadmapSaveConflictError` and `ChoicesNotListedError` beside `ApiError`; a route over
-  it (`STY-154`, `STY-148`) answers each, and enters nothing around the service, which
-  opens its own session inside `answering_conflicts(SAVE_CONFLICTS)`.
+  `RoadmapSaveConflictError` and `ChoicesNotListedError` (`services/roadmaps.py`, which
+  `POST /roadmaps` raises too) beside `ApiError`; a route over it calls the service inside
+  `_answering_save_refusals()` (`routes/roadmaps.py`), as `POST /save` does, and enters
+  nothing else around it, since it opens its own session inside
+  `answering_conflicts(SAVE_CONFLICTS)`. Refusal `params` are built as
+  `ApiResponseModel`s and dumped: `roadmap.conflict` carries the draft's values, never a
+  submitted `base` or `value`, and `roadmap.choice_not_listed` only ids the scratch chose.
+- **The role matrix saves a seeded scratch once per caller** (`STY-154`):
+  `test_authorisation.py` seeds Tenant A's Admin's and Product Lead's empty scratches at
+  `SCRATCH_A_VERSION`, and the matrix's first admitted save deletes each: a second route
+  that saves a scratch (`STY-148`) needs its callers' scratches of another roadmap they
+  may edit, or its matrix answers `409 scratch.version_conflict`, not `200`.
 - **A revision's ID fits 32 characters** (`STY-147`): `alembic_version.version_num` is a
   `varchar(32)`, so a longer `NNNN_<slug>` fails the template build on its version update.
 - **A test that writes while a save holds its lock needs a second connection**

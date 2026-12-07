@@ -83,7 +83,7 @@ export type CreateRoadmapRequest = {
 /**
  * ErrorCode
  */
-export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'family.name_taken' | 'family.conflict' | 'tag.retired' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
+export type ErrorCode = 'auth.unauthenticated' | 'auth.person_mismatch' | 'auth.provider_not_enabled' | 'auth.provider_unavailable' | 'authz.forbidden' | 'request.origin_not_allowed' | 'request.unsupported_media_type' | 'request.not_found' | 'request.method_not_allowed' | 'request.invalid' | 'request.idempotency_conflict' | 'roadmap.short_name_taken' | 'roadmap.choice_not_listed' | 'roadmap.conflict' | 'scratch.version_conflict' | 'family.name_taken' | 'family.conflict' | 'tag.retired' | 'service.not_ready' | 'service.unavailable' | 'server.internal_error';
 
 /**
  * ErrorResponse
@@ -570,6 +570,18 @@ export type RoadmapsResponse = {
      * Roadmaps
      */
     roadmaps: Array<RoadmapResponse>;
+};
+
+/**
+ * SaveRoadmapRequest
+ *
+ * The scratch to save, named by the version its last write answered (STY-147 D4).
+ */
+export type SaveRoadmapRequest = {
+    /**
+     * Scratchversion
+     */
+    scratchVersion: string;
 };
 
 /**
@@ -1396,6 +1408,43 @@ export type PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResp
 };
 
 export type PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponse = PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponses[keyof PublishRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdPublishPostResponses];
+
+export type SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostData = {
+    body: SaveRoadmapRequest;
+    headers: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        tenantSlug: string;
+        /**
+         * Roadmapid
+         */
+        roadmapId: string;
+    };
+    query?: never;
+    url: '/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/save';
+};
+
+export type SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: ErrorResponse;
+};
+
+export type SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostError = SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostErrors[keyof SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostErrors];
+
+export type SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoadmapResponse;
+};
+
+export type SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostResponse = SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostResponses[keyof SaveRoadmapApiV1TenantsTenantSlugRoadmapsRoadmapIdSavePostResponses];
 
 export type PutRoadmapScratchApiV1TenantsTenantSlugRoadmapsRoadmapIdScratchPutData = {
     body: PutRoadmapScratchRequest;

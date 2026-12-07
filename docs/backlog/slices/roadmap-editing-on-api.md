@@ -8,9 +8,9 @@
 - **Status**: Active — grilled with owner (2026-12-06, R1–R3, with Opus) and sizing
   refined with owner (2026-12-06, splitting `STY-143`/`STY-147`/`STY-149`/`STY-150` into
   `STY-153`–`STY-156`); epic-order bypass accepted; `STY-143`, `STY-153`, `STY-144`,
-  `STY-145`, `STY-146` and `STY-147` done; `STY-148`–`STY-150`, `STY-154`–`STY-156`,
-  `DEF-046`, `DEF-044` and `CHO-077` are `Proposed` (`STY-154` and `STY-155` ready to
-  select)
+  `STY-145`, `STY-146`, `STY-147` and `STY-154` done; `STY-148`–`STY-150`,
+  `STY-155`–`STY-156`, `DEF-046`, `DEF-044` and `CHO-077` are `Proposed` (`STY-148` and
+  `STY-155` ready to select)
 - **Spans**: [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Binding ADRs**:
@@ -55,7 +55,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | 4    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)               | [STY-145](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-145-pure-three-way-merge-engine-fields-sets-and-removals.md)                                                                                | Pure three-way merge engine: roadmap/item fields, unordered tag/org sets, bilingual removals, missing items and shared vectors      |
 | 5    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)               | [STY-146](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-146-pure-three-way-merge-engine-placement-orders-moves-and-new-items.md)                                                                    | Pure three-way merge engine: placement orders, moves, new-item positions and shared vectors                                         |
 | 6    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)               | [STY-147](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-147-scratch-backed-save-api-conflict-contract-and-merge-proofs.md)                                                                          | Transactional save service, `TM-40` `SECURITY DEFINER` item-ID guard, `FOR SHARE` list locks, `*_cy` clearing and PostgreSQL proofs |
-| 7    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)               | [STY-154](../EPC-026-roadmaps-lists-and-versioned-api/STY-154-post-roadmap-save-route-conflict-contract-and-authz.md)                                                                                          | `POST /roadmaps/{id}/save` route, `409` conflict & unified `choice_not_listed` wire contracts, OpenAPI, editor error map & authz    |
+| 7    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)               | [STY-154](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-154-post-roadmap-save-route-conflict-contract-and-authz.md)                                                                                 | `POST /roadmaps/{id}/save` route, `409` conflict & unified `choice_not_listed` wire contracts, OpenAPI, editor error map & authz    |
 | 8    | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)               | [STY-148](../EPC-026-roadmaps-lists-and-versioned-api/STY-148-atomic-save-and-publish-and-republish-if-published-api.md)                                                                                       | Dedicated `POST /save-and-publish`, lock-checked `republishIfPublished` mode on `POST /save` and deadlock-free concurrency proofs   |
 | 9    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)              | [STY-155](../EPC-027-editor-roadmap-editing-on-the-api/STY-155-editor-roadmap-tag-ids-uuidv7-items-and-field-length-bounds.md)                                                                                 | Editor `RoadmapTag.id`, UUIDv7 new-item IDs and shared code-point form length bounds (en + cy; can land ahead of `STY-148`)         |
 | 10   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)              | [STY-149](../EPC-027-editor-roadmap-editing-on-the-api/STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md)                                                                                  | Wire `publishRoadmapChanges`, single-replay helper, `not-listed` notice, scoped publish hook and happy-path full-stack E2E          |

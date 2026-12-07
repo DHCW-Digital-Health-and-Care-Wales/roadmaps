@@ -12,9 +12,10 @@ held elsewhere (TM-40).
 import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Final, Literal
+from typing import Annotated, Final, Literal
 from uuid import UUID
 
+from fastapi import Depends
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
@@ -50,8 +51,12 @@ from roadmaps_api.services.edit_rights import open_editable_change
 from roadmaps_api.services.idempotency import request_hash
 from roadmaps_api.services.lists import RoadmapTag
 from roadmaps_api.services.roadmaps import (
+    ChoiceField,
+    ChoicesNotListedError,
     RoadmapItemEntry,
     RoadmapSummary,
+    UnlistedChoices,
+    UnlistedItemChoices,
     item_entries,
     roadmap_now,
     roll_back_unchanged,
@@ -73,7 +78,6 @@ SAVE_CONFLICTS: Final[ConflictCodes] = {
     "uq_roadmap_items_tenant_id_id": ErrorCode.IDEMPOTENCY_CONFLICT,
 }
 
-type ChoiceField = Literal["familyId", "categoryId"]
 type ConflictValue = FieldValue | tuple[UUID, ...] | tuple[RoadmapTag, ...]
 
 
@@ -124,31 +128,6 @@ class RoadmapSaveConflictError(Exception):
     def __init__(self, conflicts: SaveConflicts) -> None:
         super().__init__("The save conflicts with the draft.")
         self.conflicts = conflicts
-
-
-@dataclass(frozen=True)
-class UnlistedItemChoices:
-    """The tags and organisations newly given an item, new or not, that are not listed."""
-
-    item_id: UUID
-    tag_ids: tuple[UUID, ...]
-    organisation_ids: tuple[UUID, ...]
-
-
-@dataclass(frozen=True)
-class UnlistedChoices:
-    """Each list entry the save newly chose that the tenant does not list, or has retired."""
-
-    fields: tuple[ChoiceField, ...]
-    items: tuple[UnlistedItemChoices, ...]
-
-
-class ChoicesNotListedError(Exception):
-    """The save newly chose a family, category, tag or organisation not listed."""
-
-    def __init__(self, unlisted: UnlistedChoices) -> None:
-        super().__init__("The save chose entries not listed.")
-        self.unlisted = unlisted
 
 
 @dataclass(frozen=True)
@@ -491,3 +470,10 @@ class RoadmapSaveService:
         scratches.delete(roadmap_id, version=scratch_version)
         session.commit()
         return current
+
+
+def get_roadmap_save_service() -> RoadmapSaveService:
+    return RoadmapSaveService()
+
+
+RoadmapSaveSvc = Annotated[RoadmapSaveService, Depends(get_roadmap_save_service)]

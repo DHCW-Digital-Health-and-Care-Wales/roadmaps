@@ -181,8 +181,8 @@ to a placement's items is one to its order: a reorder, or an item added, moved i
 moved out or removed (STY-050). Any change a co-lead makes to a field of an item the
 Product Lead has removed is one to the removal; a reorder alone is not (STY-070).
 Publishing stops until, for each conflict, the Product Lead keeps their change or uses
-the co-lead's (ADR-012). In API mode a save merges a scratch with the draft the same way,
-on the server (ADR-015).
+the co-lead's (ADR-012). _(Planned)_ In API mode a save is to merge a scratch with the
+draft the same way, on the server (ADR-015).
 _Avoid_: Clash, merge conflict
 
 **Last updated**:
@@ -409,7 +409,7 @@ _Avoid_: Log out, sign out
 **Session**:
 In Sheets mode, the period during which the app holds a valid access token; it ends by
 disconnecting or by expiring. In API mode, the server-side session the API keeps after a
-person signs in, held by a cookie the browser cannot read; it ends on signing out, after
+person signs in, held by a cookie page scripts cannot read; it ends on signing out, after
 60 minutes without a request or 10 hours after sign-in (ADR-018).
 
 **Expired session**:
@@ -457,8 +457,9 @@ failure on its side.
 **Forbidden**:
 In Sheets mode, the connected account may not read the connected spreadsheet; the remedy
 is to ask its owner for access. In API mode, the signed-in person's role in the tenant
-does not hold the permission the action needs (`authz.forbidden`, ADR-019); a tenant they
-are not a member of answers as not found.
+does not hold the permission the action needs, or an edit is to a roadmap they hold no
+assignment for (`authz.forbidden`, ADR-019); a tenant they are not a member of answers as
+not found.
 _Avoid_: Unauthorised (which means an expired session)
 
 ### Languages

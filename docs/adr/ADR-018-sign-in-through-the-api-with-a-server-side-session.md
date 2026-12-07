@@ -50,8 +50,8 @@ sections below are authoritative where this summary and they differ._
   last) or a platform operator remove one; once linked, Entra only (_Linking identities
   and the move to Entra_).
 - **Sessions**: an opaque PostgreSQL row; 60 minutes idle, 10 hours absolute; a `__Host-`,
-  `Secure`, `HttpOnly`, `SameSite=Strict` cookie, except on local plain-HTTP loopback
-  (_Sessions_, _CHO-067 amendments_).
+  `Secure`, `HttpOnly`, `SameSite=Strict` cookie, which drops only `__Host-` and `Secure`
+  on a local plain-HTTP loopback origin (_Sessions_, _CHO-067 amendments_).
 - **Editor**: no token reaches the browser; "Sign in again" opens a new tab; the Account
   menu has no switcher until EPC-030 (_The editor_, _STY-108 amendments_).
 - **Records**: logs carry IDs, codes and names, messages only locally; invitation

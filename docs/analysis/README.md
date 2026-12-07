@@ -1,7 +1,7 @@
 # Analyses
 
-Investigations written to reach a decision (`docs/AGENTS.md`, _Analyses_). Each ends in an
-_Outcome_ naming the ADR or records its decisions went to; read those for what binds, and
+Investigations written to reach a decision (`docs/AGENTS.md`, _Analyses_). A decided one
+ends in an _Outcome_ naming the ADR or records its decisions went to; read those for what binds, and
 an analysis for why. A folder beside a UX analysis holds its mock-ups or prototype.
 
 ## Security, architecture and design

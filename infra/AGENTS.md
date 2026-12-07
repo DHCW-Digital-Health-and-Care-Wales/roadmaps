@@ -1,31 +1,34 @@
 # AGENTS.md — infrastructure
 
-Rules for work under `infra/` (Terraform and Cloud Build for the hosted environments),
-beside the root `AGENTS.md`. Paths are from the repository root. `infra/README.md` maps
+Rules for work under `infra/` (Terraform and Cloud Build for the hosted environments)
+and on the image they build and prove (`Dockerfile`, `scripts/container/`), beside the
+root `AGENTS.md`. Paths are from the repository root. `infra/README.md` maps
 the stacks; `docs/operations/google-cloud-hosting.md` is the operator's runbook.
 
 ## A public repository
 
-- Commit no real identifier: no project ID or number, service account or other email
-  address, bucket name, `run.app` host, organisation, folder, billing or Workspace ID,
-  and no name of a waived organisation policy or an outcome only a waiver allows. Each
-  goes in the private store the runbook names (_What stays out of this runbook_); a
-  fixture uses a placeholder `build/public-identifiers.test.ts` admits.
+- Publish nothing in the runbook's _Private only_ column (_What stays out of this
+  runbook_) in a file, commit message, pull request body or record: no project ID or
+  number, email address, bucket name, `run.app` host or custom domain, organisation,
+  folder, billing or Workspace ID, OAuth client, rate-limit or WAF threshold, name of a
+  waived organisation policy or outcome only a waiver allows. Each goes in the private
+  store the runbook names; a fixture uses a placeholder `build/public-identifiers.test.ts`
+  admits.
 - That test reads `infra/` and the runbook only: before publishing, run its patterns over
   the commit message and the pull request's body too, as the runbook shows, since GitHub
-  keeps pushed commits and every edit of a PR body.
+  keeps pushed commits and every edit of a PR body. The patterns find no policy name,
+  outcome or threshold, so read for those.
 
 ## Checks
 
-- `infra/ci/verify.sh` runs CI's infrastructure job with no Google credentials:
-  `terraform fmt`, `validate` and mocked `terraform test`, TFLint, Trivy and the
-  `infra/tests/` unit tests. `pnpm repo:test` runs the identifier check and
-  `build/infra-step-images.test.ts`, which fails until an image a Cloud Build step runs
-  and its pin in `infra/cloudbuild/step-images.compose.yaml` change together.
+- Run `infra/ci/verify.sh` for any change here: it is CI's infrastructure job, with no
+  Google credentials (`infra/README.md`, _Checks_). `pnpm repo:test` holds the identifier
+  check and `build/infra-step-images.test.ts`, which fails until an image a Cloud Build
+  step runs and its pin in `infra/cloudbuild/step-images.compose.yaml` change together.
 - A mocked `terraform test` cannot see Google refuse a configuration. Before building on
   a Google behaviour its documentation does not state plainly, ask the owner to have it
-  tried once in `dev` with a throwaway resource; make no IAM grant for it unless the
-  owner asks.
+  tried once in `dev` with a throwaway resource, logged in the runbook's _Changes made by
+  hand_; make no IAM grant for it unless the owner asks.
 - Prove a new property of the production image or the `dev` stack by extending
   `scripts/container/verify-image.sh` or `scripts/container/verify-dev-stack.sh`, which
   both CI and Cloud Build run, never a parallel check.

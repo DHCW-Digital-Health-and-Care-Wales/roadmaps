@@ -1,8 +1,9 @@
 # Archived backlog
 
-Terminal records' index rows: epics, slices, chores and defects in Done, Won't fix,
-Won't do or Superseded, each pointing at its file in this folder. Live work is indexed
-in [the backlog](../README.md).
+The index rows of the records in this folder: epics, slices, chores and defects in a
+terminal status, each pointing at its file here. An index row lives beside its record, so
+work in the live tree, a Won't do epic included, is indexed in
+[the backlog](../README.md).
 
 ## Epics
 

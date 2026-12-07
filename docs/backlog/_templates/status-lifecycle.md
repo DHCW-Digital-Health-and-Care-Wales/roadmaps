@@ -71,7 +71,7 @@ stateDiagram-v2
 - **An umbrella chore** (`chore.md`) is not selectable whatever its token:
   selection takes one of its sub-chores, the records naming it as their Parent.
   The PR that delivers the last of them also sets the umbrella Done, moves it to
-  `_archive/` and marks its row.
+  `_archive/` and moves its index row to `_archive/README.md`.
 - **Reopening** a Won't fix / Won't do: move the file and any index row back to
   the live tree, set Proposed or Needs grilling, and add a Decisions entry citing the
   trigger. The ID is kept.
@@ -85,8 +85,8 @@ stateDiagram-v2
 - **Needs grilling**: an owner decision blocks the epic's design or story split; Owner
   decisions waiting lists them. Its stories, if any, are not selectable. It becomes
   Active once those decisions are taken, in the change that records them.
-- A Won't do epic stays in place with its stories each closed as Won't do or
-  Superseded. A Done epic moves to `_archive/{epic}/`, and its row in
+- A Won't do epic stays in place, its row in `docs/backlog/README.md` with it, with its
+  stories each closed as Won't do or Superseded. A Done epic moves to `_archive/{epic}/`, and its row in
   `docs/backlog/README.md` moves to `_archive/README.md`.
 
 ## Slices

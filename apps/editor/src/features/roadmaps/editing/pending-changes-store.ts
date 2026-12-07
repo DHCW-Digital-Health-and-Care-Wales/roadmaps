@@ -19,13 +19,19 @@ import { createExternalStore } from "@/lib/external-store"
 import { openConflicts } from "./conflicts"
 import { countChanges } from "./pending-changes"
 import { settleOrders } from "./pending-orders"
+import type { UnlistedNames } from "./unlisted-names"
 
 /** "save" for a roadmap that is not published, whose changes go nowhere public. */
 export type PublishAction = "publish" | "save"
 
+/** What publishing changes is called while the roadmap is `published`, or not (S11). */
+export function actionWhile(published: boolean): PublishAction {
+  return published ? "publish" : "save"
+}
+
 /** What publishing `roadmap` is called (S11). */
 export function publishAction(roadmap: Roadmap): PublishAction {
-  return roadmap.published ? "publish" : "save"
+  return actionWhile(roadmap.published)
 }
 
 /** What the last publish of a roadmap came to, as its page says it. */
@@ -42,6 +48,11 @@ export type PublishNotice = { action: PublishAction } & (
       conflicts: readonly Conflict[]
       removed: readonly ItemTarget[]
     }
+  /**
+   * Nothing was written: choices it sent are no longer listed, by name as the lists
+   * named them when it began (STY-149 S3). The changes stay pending, to be changed.
+   */
+  | { kind: "not-listed"; unlisted: readonly UnlistedNames[] }
   | { kind: "failed"; error: AppErrorKind }
 )
 

@@ -1,0 +1,44 @@
+import { isAppError } from "@/lib/errors"
+
+/** What a write sent under one idempotency key came to: its answer, or none confirmed. */
+export type ReplayedWrite<T> =
+  | { answered: true; answer: T }
+  /** Its answer was lost twice, or its replay failed on the server: it may have landed. */
+  | { answered: false }
+
+/** A write whose answer never arrived: it may or may not have been applied. */
+function lost(error: unknown): boolean {
+  return isAppError(error) && error.kind === "network"
+}
+
+/** A failure on the server's side (5xx), which may have come after the write applied. */
+function failedOnServer(error: unknown): boolean {
+  return isAppError(error) && error.status !== undefined && error.status >= 500
+}
+
+/**
+ * Sends a write under an idempotency key new to it and, when its answer is lost
+ * (`AppError("network")`), sends it once more under the same key (STY-149 S2, D5): the
+ * API applies a key once and answers its replay with the roadmap as it now is, rights
+ * checked again (ADR-017, STY-128, STY-148), so the replay settles what the first send
+ * did. Its answer lost too, or a
+ * server failure (5xx) answering it, leaves the write unconfirmed; any other refusal of
+ * either send rejects as it is, for the caller to read by its code as it reads the
+ * first. `send` takes the key and never a signal: once sent, a write waits for its answer.
+ */
+export async function sendReplayingOnce<T>(
+  send: (idempotencyKey: string) => Promise<T>,
+): Promise<ReplayedWrite<T>> {
+  const idempotencyKey = crypto.randomUUID()
+  try {
+    return { answered: true, answer: await send(idempotencyKey) }
+  } catch (error) {
+    if (!lost(error)) throw error
+  }
+  try {
+    return { answered: true, answer: await send(idempotencyKey) }
+  } catch (error) {
+    if (lost(error) || failedOnServer(error)) return { answered: false }
+    throw error
+  }
+}

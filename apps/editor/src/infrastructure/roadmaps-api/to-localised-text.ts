@@ -9,3 +9,10 @@ export function toLocalisedText({
 }: LocalisedTextResponse): LocalisedText {
   return { en, cy: cy ?? "" }
 }
+
+/** The API's optional bilingual text, `null` for none, as the domain's. */
+export function toOptionalText(
+  text: LocalisedTextResponse | null,
+): LocalisedText | null {
+  return text === null ? null : toLocalisedText(text)
+}

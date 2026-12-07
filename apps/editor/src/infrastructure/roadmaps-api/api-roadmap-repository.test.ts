@@ -2027,31 +2027,6 @@ describe("ApiRoadmapRepository.setRoadmapPublished, once its answer is lost (STY
   })
 })
 
-/** Every repository method the API does not serve yet, with arguments of the right shape. */
-const STUBBED: Record<
-  Exclude<
-    keyof RoadmapRepository,
-    | "listRoadmaps"
-    | "listFamilies"
-    | "listCategories"
-    | "listOrganisations"
-    | "addRoadmap"
-    | "addFamily"
-    | "changeFamily"
-    | "listRoadmapItems"
-    | "matchRoadmapToLists"
-    | "setRoadmapPublished"
-    | "newItemId"
-  >,
-  (
-    repository: RoadmapRepository,
-    options: RepositoryReadOptions,
-  ) => Promise<unknown>
-> = {
-  publishRoadmapChanges: (r, o) =>
-    r.publishRoadmapChanges("producta", { items: new Map() } as never, o),
-}
-
 describe("ApiRoadmapRepository.newItemId (STY-155 S1)", () => {
   it("makes a new item's ID as a UUIDv7, the API's item key", () => {
     const repository = repositoryFor()
@@ -2064,29 +2039,4 @@ describe("ApiRoadmapRepository.newItemId (STY-155 S1)", () => {
     }
     expect(ids[0]).not.toBe(ids[1])
   })
-})
-
-describe("ApiRoadmapRepository, the calls the API does not serve yet (STY-107 S4)", () => {
-  it.each(Object.entries(STUBBED))(
-    "rejects %s as not implemented, not to be retried",
-    async (_name, call) => {
-      const error: unknown = await call(repositoryFor(), {}).catch(
-        (reason: unknown) => reason,
-      )
-
-      expect(error).toBeInstanceOf(AppError)
-      expect(error).toMatchObject({ kind: "not-implemented", retryable: false })
-    },
-  )
-
-  it.each(Object.entries(STUBBED))(
-    "rejects %s with the abort reason once cancelled (STY-107 D15)",
-    async (_name, call) => {
-      const reason = new DOMException("Cancelled", "AbortError")
-
-      await expect(
-        call(repositoryFor(), { signal: AbortSignal.abort(reason) }),
-      ).rejects.toBe(reason)
-    },
-  )
 })

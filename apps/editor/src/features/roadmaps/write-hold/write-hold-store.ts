@@ -88,6 +88,11 @@ export interface WriteHoldStore {
   readonly hold: (request: WriteHoldRequest) => Promise<void>
   /** Marks a write beginning in `tenantSlug`'s scope, for its `since`. */
   readonly stamp: (tenantSlug: string | null) => WriteStamp
+  /**
+   * Whether the session, or `tenantSlug`, of a write begun at `since` has been let go
+   * of since: its answer then changes nothing the person held (STY-149 S3).
+   */
+  readonly isLetGo: (since: WriteStamp, tenantSlug: string | null) => boolean
   readonly setRefresh: (refresh: HoldRefresh) => void
   /**
    * Ends the hold, settling every `hold` made, unless more than `writes` are held: a
@@ -122,11 +127,12 @@ export function createWriteHoldStore(): WriteHoldStore {
     sessions,
     tenant: tenantSlug === null ? 0 : (tenants.get(tenantSlug) ?? 0),
   })
-  const stale = ({ since, tenantSlug }: WriteHoldRequest) => {
-    if (!since) return false
+  const isLetGo = (since: WriteStamp, tenantSlug: string | null) => {
     const now = stamp(tenantSlug)
     return since.sessions !== now.sessions || since.tenant !== now.tenant
   }
+  const stale = ({ since, tenantSlug }: WriteHoldRequest) =>
+    since !== undefined && isLetGo(since, tenantSlug)
 
   /** The hold for what is `held`, keeping the count and the Refresh's status. */
   const show = (writes: number, refresh: HoldRefresh) => {
@@ -169,6 +175,7 @@ export function createWriteHoldStore(): WriteHoldStore {
       return true
     },
     stamp,
+    isLetGo,
     discardTenant(tenantSlug) {
       tenants.set(tenantSlug, (tenants.get(tenantSlug) ?? 0) + 1)
       const current = store.getSnapshot()

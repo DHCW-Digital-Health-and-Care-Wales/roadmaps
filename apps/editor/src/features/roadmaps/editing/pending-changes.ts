@@ -18,6 +18,7 @@ import {
   type EditableItemField,
   type EditableRoadmapField,
   type FieldChange,
+  holdsTags,
   isChoiceField,
   type ItemChanges,
   type ItemRemoval,
@@ -26,14 +27,15 @@ import {
   type ItemValues,
   type NewItem,
   organisationIdsOf,
+  pendingTags,
   type RoadmapChanges,
   type RoadmapChoiceField,
   roadmapValue,
   sameTarget,
-  tagsOf,
+  tagsKnownById,
   UNLISTED_FAMILY,
 } from "@/domain/roadmap/roadmap-changes"
-import type { RoadmapItem, RoadmapTag } from "@/domain/roadmap/roadmap-item"
+import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 
 import type { RoadmapLists } from "../hooks/use-roadmap-lists"
@@ -290,8 +292,11 @@ function reconcileEdits(
     const position = indexOf.get(entry)
     const read = position === undefined ? undefined : items[position]
     if (position === undefined || read === undefined) return [entry]
-    const fields = dropHeld(entry.fields, (field) => itemValue(read, field))
-    if (isEmpty(fields)) return []
+    const pending = dropHeld(entry.fields, (field) =>
+      heldValue(read, field, entry.fields[field]?.value),
+    )
+    if (isEmpty(pending)) return []
+    const fields = withTagsBaseOf(read, entry.item, pending)
     const id = entry.item.id ?? read.id
     if (
       fields === entry.fields &&
@@ -301,7 +306,7 @@ function reconcileEdits(
       return [entry]
     }
     const item = changedItemFields(entry)
-      .filter((field) => !(field in fields))
+      .filter((field) => fields[field] !== entry.fields[field])
       .reduce((loaded, field) => withFieldOf(loaded, read, field), {
         ...entry.item,
         id,
@@ -312,6 +317,40 @@ function reconcileEdits(
     reconciled.every((entry, index) => entry === changes.items[index])
     ? changes
     : { ...changes, items: reconciled }
+}
+
+/**
+ * `fields` with a pending tags value based on `read`'s tags, once `read` knows each by
+ * its ID and holds the base, but the entry's item does not know them all: a publish
+ * settled with a later edit pending bases it on the tags it sent, any typed new with no
+ * ID until a read gives one (STY-149), and the scratch's base is the item's tag IDs.
+ */
+function withTagsBaseOf(
+  read: RoadmapItem,
+  item: RoadmapItem,
+  fields: ItemChanges["fields"],
+): ItemChanges["fields"] {
+  const { tags } = fields
+  if (
+    tags === undefined ||
+    tagsKnownById(item) ||
+    !tagsKnownById(read) ||
+    !holdsTags(read, tags.base)
+  ) {
+    return fields
+  }
+  return { ...fields, tags: { ...tags, base: itemValue(read, "tags") } }
+}
+
+/** `read`'s value for `field`, or pending `value` when `read`'s tags hold it. */
+function heldValue(
+  read: RoadmapItem,
+  field: EditableItemField,
+  value: string | undefined,
+): string {
+  return field === "tags" && value !== undefined && holdsTags(read, value)
+    ? value
+    : itemValue(read, field)
 }
 
 /**
@@ -405,6 +444,20 @@ export function settlePublished(
     ),
     removals: changes.removals.filter((entry) => !isRemoved(entry)),
   }
+}
+
+/**
+ * `settlePublished`, then reconciled with `items`, the roadmap's items as read back after
+ * the publish, when they were: that read lands before the publish settles, so an edit
+ * made while it ran is based on the read's tags, each with its ID, only now (STY-149).
+ */
+export function settleReadBack(
+  changes: RoadmapChanges,
+  sent: RoadmapChanges,
+  items: readonly RoadmapItem[] | undefined,
+): RoadmapChanges {
+  const settled = settlePublished(changes, sent)
+  return items ? reconcileItems(settled, items) : settled
 }
 
 /**
@@ -599,16 +652,6 @@ function withValues(item: RoadmapItem, values: ItemValues): RoadmapItem {
     expectedOutcome: withEnglish(item.expectedOutcome, values.expectedOutcome),
     phase: withEnglish(item.phase, values.phase),
   }
-}
-
-/**
- * The tags of `value`, a pending `tagsValue`, in its order: each the item holds by that
- * name as it holds it, its ID and any Welsh kept, and one typed new in English alone,
- * with no ID until it is published (STY-155 S1).
- */
-function pendingTags(item: RoadmapItem, value: string): RoadmapTag[] {
-  const held = new Map(item.tags.map((tag) => [tag.en, tag]))
-  return tagsOf(value).map((en) => held.get(en) ?? { id: null, en, cy: "" })
 }
 
 /** An item with nothing in it and no horizon, which a new item's values go over. */

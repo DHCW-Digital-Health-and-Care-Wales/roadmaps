@@ -1,12 +1,18 @@
-import { CircleAlertIcon, CircleCheckIcon } from "lucide-react"
-import type { RefObject } from "react"
-import { useTranslation } from "react-i18next"
+import {
+  CircleAlertIcon,
+  CircleCheckIcon,
+  TriangleAlertIcon,
+} from "lucide-react"
+import { Fragment, type ReactNode, type RefObject } from "react"
+import { Trans, useTranslation } from "react-i18next"
 
 import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import { useNoticeDwell } from "@/features/auth/use-notice-dwell"
 
+import { ContentText } from "../components/content-text"
 import { writeFailureMessage } from "../write-failure-message"
 import type { PublishNotice } from "./pending-changes-store"
+import type { UnlistedNames } from "./unlisted-names"
 
 export interface PublishOutcomeNoticeProps {
   ref: RefObject<HTMLDivElement | null>
@@ -15,11 +21,23 @@ export interface PublishOutcomeNoticeProps {
   onDismiss: () => void
 }
 
+/** One line of a notice, keyed as it is rendered. */
+interface NoticeLine {
+  key: string
+  content: ReactNode
+}
+
+/** A line of `text` alone, keyed by its catalogue `key`. */
+function textLine(key: string, text: string): NoticeLine {
+  return { key, content: text }
+}
+
 /**
  * A publish's outcome as a page notice: a confirmation clears itself after a dwell; a
- * failure interrupts and stays until dismissed or the next attempt, saying the changes
- * are kept. It shows at the foot, where Publish was pressed (STY-052 D14), and focus
- * comes here when the publish dialog closes.
+ * failure, or a refusal of choices no longer listed, each named as a conflict's refusal
+ * warns (STY-149 S3), interrupts and stays until dismissed or the next attempt, saying
+ * the changes are kept. It shows at the foot, where Publish was pressed (STY-052 D14),
+ * and focus comes here when the publish dialog closes.
  */
 export function PublishOutcomeNotice({
   ref,
@@ -31,6 +49,7 @@ export function PublishOutcomeNotice({
   const dwell = useNoticeDwell(published, onDismiss)
   const { action } = notice
 
+  const kept = textLine("kept", t("roadmaps.publish.notice.kept"))
   const content = (() => {
     switch (notice.kind) {
       case "published":
@@ -39,11 +58,31 @@ export function PublishOutcomeNotice({
           Icon: CircleCheckIcon,
           title: null,
           lines: [
-            t(
-              action === "publish"
-                ? "roadmaps.publish.notice.published"
-                : "roadmaps.publish.notice.saved",
+            textLine(
+              "published",
+              t(
+                action === "publish"
+                  ? "roadmaps.publish.notice.published"
+                  : "roadmaps.publish.notice.saved",
+              ),
             ),
+          ],
+        } as const
+      case "not-listed":
+        return {
+          variant: "warning",
+          Icon: TriangleAlertIcon,
+          title: t("roadmaps.publish.notice.notListed.title"),
+          lines: [
+            ...notice.unlisted.map((unlisted) => ({
+              key: unlisted.list,
+              content: <UnlistedLine {...unlisted} />,
+            })),
+            textLine(
+              "change",
+              t(`roadmaps.publish.notice.notListed.change.${action}`),
+            ),
+            kept,
           ],
         } as const
       case "failed":
@@ -52,8 +91,8 @@ export function PublishOutcomeNotice({
           Icon: CircleAlertIcon,
           title: t(`roadmaps.publish.notice.failed.${action}`),
           lines: [
-            writeFailureMessage(t, "publish", notice.error),
-            t("roadmaps.publish.notice.kept"),
+            textLine("error", writeFailureMessage(t, "publish", notice.error)),
+            kept,
           ],
         } as const
     }
@@ -71,9 +110,35 @@ export function PublishOutcomeNotice({
       className="outline-none focus-visible:focus-ring"
       {...dwell}
     >
-      {content.lines.map((line) => (
-        <p key={line}>{line}</p>
+      {content.lines.map(({ key, content }) => (
+        <p key={key}>{content}</p>
       ))}
     </DismissibleNotice>
+  )
+}
+
+/**
+ * One list's choices no longer listed, by name, as its form labels the list, separated as
+ * the item cards separate tags, in both languages.
+ */
+function UnlistedLine({ list, names }: UnlistedNames) {
+  return (
+    <Trans
+      i18nKey={`roadmaps.publish.notice.notListed.${list}`}
+      count={names.length}
+      components={{
+        names: (
+          <>
+            {names.map((name, index) => (
+              // Two tags may share a name in English, never with the same Welsh too.
+              <Fragment key={`${name.en}\u0000${name.cy}`}>
+                {index > 0 && ", "}
+                <ContentText value={name} />
+              </Fragment>
+            ))}
+          </>
+        ),
+      }}
+    />
   )
 }

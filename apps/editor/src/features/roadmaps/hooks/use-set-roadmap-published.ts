@@ -15,36 +15,18 @@ import { repositoryInScope } from "../repository-in-scope"
 import { useRoadmapRepository } from "../roadmap-repository-context"
 import { RoadmapScopeContext } from "../roadmap-scope"
 import { readBackAfterWrite, roadmapPageReads } from "../write-hold/read-back"
-import type { ScopeWriteHoldRequest } from "../write-hold/write-hold-context"
-import type { WriteStamp } from "../write-hold/write-hold-store"
-import type { RoadmapKeys } from "./roadmap-queries"
 import {
   type CurrentText,
   patchQueryData,
   readBefore,
+  type RoadmapWriteScope,
   showCurrentText,
 } from "./use-publish-roadmap-changes"
-
-/**
- * The scope a publish or unpublish is made in, taken once as it starts (STY-142 S2):
- * the tab may have moved to another tenant by the time it answers.
- */
-export interface PublishedStateWriteScope {
-  /**
-   * The keys its answer patches and reads again (D4): the starting tenant's, which the
-   * tenant-named mutation key also keeps, as it resets the observer on a scope change.
-   */
-  keys: RoadmapKeys
-  /** The hold its answer may make (DEF-015), under the tenant it was made in. */
-  hold: (request: ScopeWriteHoldRequest) => Promise<void>
-  /** When it began, so it holds nothing once that session or tenant is let go of. */
-  since: WriteStamp
-}
 
 /** One publish or unpublish, as the mutation runs it. */
 interface SetPublishedCall {
   change: PublishedStateChange
-  scope: PublishedStateWriteScope
+  scope: RoadmapWriteScope
   /** Whether the reads once it settled all succeeded: this call's, set as it settles. */
   readBack: boolean
 }
@@ -88,7 +70,10 @@ export function useSetRoadmapPublished(
       repositoryInScope(repository).setRoadmapPublished(loaded, change),
     retry: false,
     onMutate: ({ scope }) => readBefore(queryClient, scope.keys, roadmapId),
-    onSuccess: (outcome, { change, scope: { keys } }, before) => {
+    // Nothing of a session or tenant let go of since it began, as its cache may be the
+    // next person's (STY-149 S3).
+    onSuccess: (outcome, { change, scope: { keys, letGo } }, before) => {
+      if (letGo()) return
       const replaceRoadmap = (replace: (roadmap: Roadmap) => Roadmap) => {
         patchQueryData<readonly Roadmap[]>(
           queryClient,
@@ -122,6 +107,7 @@ export function useSetRoadmapPublished(
     },
     // The items too: a change of state can change which row with the id is listed.
     onSettled: async (_outcome, _error, call) => {
+      if (call.scope.letGo()) return
       call.readBack = await readBackAfterWrite(
         queryClient,
         call.scope.keys,
@@ -137,7 +123,7 @@ export function useSetRoadmapPublished(
     /** Resolves once the write has settled and its reads with it. */
     setPublished: async (
       change: PublishedStateChange,
-      scope: PublishedStateWriteScope,
+      scope: RoadmapWriteScope,
     ): Promise<SetPublishedResult> => {
       const call: SetPublishedCall = { change, scope, readBack: false }
       const outcome = await mutateAsync(call)

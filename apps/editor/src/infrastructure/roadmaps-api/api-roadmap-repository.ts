@@ -5,14 +5,16 @@ import {
   zRoadmapFamilyResponse,
   zRoadmapItemsResponse,
   zRoadmapResponse,
+  zRoadmapScratchResponse,
   zRoadmapsResponse,
+  zRoadmapTagResponse,
   type ChangeFamilyRequest,
   type CreateFamilyRequest,
   type CreateRoadmapRequest,
-  type LocalisedTextResponse,
+  type MatchOrAddTagRequest,
   type RoadmapFamilyResponse,
-  type RoadmapItemResponse,
   type RoadmapResponse,
+  type SaveRoadmapRequest,
 } from "@roadmaps/api-types"
 import { z } from "zod/mini"
 
@@ -26,9 +28,7 @@ import {
   type FamilyInput,
   type FamilyOutcome,
 } from "@/domain/roadmap/family-changes"
-import { detailsOf } from "@/domain/roadmap/item-details"
 import { planListMatch, type MatchOutcome } from "@/domain/roadmap/list-match"
-import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import type { Category } from "@/domain/roadmap/category"
 import type { Family } from "@/domain/roadmap/family"
 import type { Organisation } from "@/domain/roadmap/organisation"
@@ -44,11 +44,11 @@ import type {
 } from "@/domain/roadmap/published-state"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type {
+  PublishOutcome,
   RoadmapChanges,
   RoadmapChoiceField,
 } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
-import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import type {
   RepositoryReadOptions,
   RoadmapRepository,
@@ -57,18 +57,20 @@ import { AppError, isAppError } from "@/lib/errors"
 
 import { ApiError } from "./api-error"
 import type { ApiHttpClient } from "./api-http-client"
-import { toLocalisedText } from "./to-localised-text"
+import {
+  scratchWrite,
+  typedTagNames,
+  type ScratchWrite,
+} from "./roadmap-scratch"
+import { refusedSave, zChoiceNotListedParams } from "./save-refusals"
+import { sendReplayingOnce } from "./send-replaying-once"
+import { toLocalisedText, toOptionalText } from "./to-localised-text"
+import { toRoadmapItem } from "./to-roadmap-item"
 import { createUuid7 } from "./uuid7"
 
 /** A family's colour as the domain's, else none: the interface's default. */
 function toColour(colour: string | undefined): string | null {
   return colour !== undefined && isHexColour(colour) ? colour : null
-}
-
-function toOptionalText(
-  text: LocalisedTextResponse | null,
-): LocalisedText | null {
-  return text === null ? null : toLocalisedText(text)
 }
 
 /**
@@ -107,59 +109,6 @@ function toRoadmap(roadmap: RoadmapResponse): Roadmap {
     canPublish: roadmap.canPublish,
   }
 }
-
-/**
- * An item as the API lists it, as the domain's (STY-138 S2): known by its UUID, each
- * language's details its own outline (ADR-015, STY-151), and nothing that only a
- * spreadsheet holds, so no Welsh locks its tags or details (D1). Its tags are in the
- * API's order, by English name, each with its UUID (STY-155 S1). A placement the editor
- * doesn't know is outside the contract.
- */
-function toRoadmapItem(item: RoadmapItemResponse): RoadmapItem {
-  const { placement, details } = item
-  if (!isRoadmapPlacement(placement)) {
-    throw new AppError("invalid-response", {
-      message:
-        "Roadmaps API listed an item in a placement the editor doesn't know",
-    })
-  }
-  return {
-    id: item.id,
-    title: toLocalisedText(item.title),
-    placement,
-    writtenHorizon: null,
-    description: toOptionalText(item.description),
-    expectedOutcome: toOptionalText(item.expectedOutcome),
-    phase: toOptionalText(item.phase),
-    tags: item.tags.map(({ id, name }) => ({ id, ...toLocalisedText(name) })),
-    hasWelshTags: false,
-    organisationIds: [...item.organisationIds],
-    unknownOrganisationCodes: [],
-    details: {
-      en: details ? detailsOf(details.en) : [],
-      cy: details?.cy ? detailsOf(details.cy) : [],
-    },
-    hasWelshDetails: false,
-    writtenWelshDetails: null,
-  }
-}
-
-/**
- * `roadmap.choice_not_listed`'s params, alike from a new roadmap and a save (STY-128,
- * STY-154): the roadmap's fields whose choice is no longer listed, and each item given
- * tags or organisations that are not. Read here, so the API's codes and shapes stay in
- * infrastructure.
- */
-const zChoiceNotListedParams = z.object({
-  fields: z.array(z.enum(["familyId", "categoryId"])).check(z.maxLength(2)),
-  items: z.array(
-    z.object({
-      itemId: z.uuid(),
-      tagIds: z.array(z.uuid()),
-      organisationIds: z.array(z.uuid()),
-    }),
-  ),
-})
 
 /**
  * What a refused create came to, when it was one of the outcomes the domain names: its
@@ -266,6 +215,16 @@ function refusedFamilyChange(
 }
 
 /**
+ * Whether `error` finds the roadmap gone: the API's `request.not_found`, or the tenant's
+ * list holding no roadmap by that id. Unknown or retired alike, to every caller
+ * (STY-141 S3), whichever call found it.
+ */
+function isRoadmapGone(error: unknown): boolean {
+  if (error instanceof ApiError) return error.code === "request.not_found"
+  return isAppError(error) && error.kind === "not-found"
+}
+
+/**
  * Rejects a call the API does not serve yet: with the abort reason once cancelled, as
  * every repository call does, otherwise with `not-implemented`, which is never retried.
  */
@@ -294,10 +253,10 @@ interface ApiRoadmapRepositoryOptions {
  * The roadmap repository in API mode, bound to one tenant (STY-117 D1). It lists the
  * tenant's roadmaps, families and categories, adds a roadmap (STY-129), lists the
  * tenant's organisations (STY-133), adds and changes a family (STY-134), lists a
- * roadmap's items and settles its match to the lists (STY-138), and publishes or
- * unpublishes a roadmap with no pending edits (STY-142); every other call is still a
- * stub (STY-107 D1), rejecting with `not-implemented`, so each screen shows its calm
- * "not available yet" panel until EPC-027 serves it from the API.
+ * roadmap's items and settles its match to the lists (STY-138), publishes or
+ * unpublishes a roadmap with no pending edits (STY-142) and saves a roadmap's pending
+ * edits (STY-149). Publishing a roadmap with its pending edits is still a stub
+ * (STY-107 D1), rejecting with `not-implemented`, until STY-150 serves it.
  */
 export class ApiRoadmapRepository implements RoadmapRepository {
   readonly #http: ApiHttpClient
@@ -441,12 +400,149 @@ export class ApiRoadmapRepository implements RoadmapRepository {
     return createUuid7()
   }
 
-  publishRoadmapChanges(
-    _roadmapId: string,
-    _changes: RoadmapChanges,
-    options?: RepositoryReadOptions,
-  ) {
-    return notImplemented("publishRoadmapChanges", options)
+  /**
+   * Saves the roadmap's pending changes through the caller's scratch (STY-149 S2, D2,
+   * D5): each tag typed new is matched or added by `POST /tags`, the changes are written
+   * as the scratch (`PUT …/scratch`), and `POST …/save` saves it, republishing a
+   * roadmap that is published when it holds its lock. The API merges the changes with
+   * a co-lead's from their bases, so nothing is read first but the roadmap's UUID and
+   * the revision its items were read at. `signal` cancels only those reads: once a write
+   * is sent, the call waits for its answer. A save whose scratch was replaced meanwhile
+   * (`scratch.version_conflict`) is written and saved once more under a new key; a save
+   * whose answer is lost is sent once more under its key (`sendReplayingOnce`), and is
+   * `unconfirmed` once that is lost too. A tag retired, or a choice no longer listed, is
+   * `not-listed`; a co-lead's change or an item gone is `refused`; a roadmap gone is
+   * `roadmap-not-found`. A refusal of the caller's right rejects as `forbidden`.
+   */
+  async publishRoadmapChanges(
+    roadmapId: string,
+    changes: RoadmapChanges,
+    { signal }: RepositoryReadOptions = {},
+  ): Promise<PublishOutcome> {
+    signal?.throwIfAborted()
+    try {
+      const uuid = await this.#roadmapUuid(roadmapId, { signal })
+      const baseRevision =
+        this.#itemsRevisions.get(uuid) ??
+        (await this.#readItemsRevision(roadmapId, uuid, signal))
+      signal?.throwIfAborted()
+
+      const typed = await this.#typedTagIds(typedTagNames(changes))
+      if (typed.retired.length > 0) {
+        return {
+          status: "not-listed",
+          unlisted: {
+            fields: [],
+            tags: typed.retired.map((en) => ({ en, cy: "" })),
+            organisationIds: [],
+          },
+        }
+      }
+      const write = scratchWrite(changes, baseRevision, typed.ids)
+      return await this.#saveScratch(uuid, changes, write)
+    } catch (error) {
+      if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
+      throw error
+    }
+  }
+
+  /** The revision of the roadmap's items, read now when none was read before. */
+  async #readItemsRevision(
+    roadmapId: string,
+    uuid: string,
+    signal: AbortSignal | undefined,
+  ): Promise<number> {
+    await this.listRoadmapItems(roadmapId, { signal })
+    const revision = this.#itemsRevisions.get(uuid)
+    if (revision === undefined) {
+      throw new AppError("unknown", {
+        message: "The items read kept no revision",
+      })
+    }
+    return revision
+  }
+
+  /**
+   * Each tag name typed new, matched to the tenant's tag of that name or added under a
+   * new UUIDv7 (`POST /tags`, STY-144), one at a time and each under its own key; the
+   * names a retired tag holds (`tag.retired`) are left without an ID. A lost answer
+   * rejects as `network`: nothing has been written to the roadmap.
+   */
+  async #typedTagIds(
+    names: readonly string[],
+  ): Promise<{ ids: Map<string, string>; retired: string[] }> {
+    const ids = new Map<string, string>()
+    const retired: string[] = []
+    for (const en of names) {
+      const body: MatchOrAddTagRequest = {
+        id: createUuid7(),
+        name: { en, cy: null },
+      }
+      try {
+        const tag = await this.#http.post(
+          `${this.#tenantPath}/tags`,
+          zRoadmapTagResponse,
+          { body, idempotencyKey: crypto.randomUUID() },
+        )
+        ids.set(en, tag.id)
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.code !== "tag.retired") {
+          throw error
+        }
+        retired.push(en)
+      }
+    }
+    return { ids, retired }
+  }
+
+  /**
+   * Writes `write` as the caller's scratch of the roadmap and saves it, republishing a
+   * roadmap published by then (STY-148), once more from the scratch when the first save
+   * finds it replaced (`scratch.version_conflict`), as a replay finds it after a save
+   * that converged and kept nothing (STY-148 _Contract for dependents_).
+   */
+  async #saveScratch(
+    uuid: string,
+    changes: RoadmapChanges,
+    write: ScratchWrite,
+  ): Promise<PublishOutcome> {
+    const roadmapPath = `${this.#tenantPath}/roadmaps/${encodeURIComponent(uuid)}`
+    for (let attempt = 1; ; attempt += 1) {
+      const { version } = await this.#http.put(
+        `${roadmapPath}/scratch`,
+        zRoadmapScratchResponse,
+        { body: write.request },
+      )
+      const body: SaveRoadmapRequest = {
+        scratchVersion: version,
+        republishIfPublished: true,
+      }
+      try {
+        const saved = await sendReplayingOnce((idempotencyKey) =>
+          this.#http.post(`${roadmapPath}/save`, zRoadmapResponse, {
+            body,
+            idempotencyKey,
+          }),
+        )
+        return saved.answered
+          ? { status: "published", public: saved.answer.published }
+          : { status: "unconfirmed" }
+      } catch (error) {
+        if (
+          error instanceof ApiError &&
+          error.code === "scratch.version_conflict"
+        ) {
+          if (attempt === 1) continue
+          throw new AppError("unknown", {
+            message:
+              "The roadmap's scratch was replaced while it was saved, twice",
+          })
+        }
+        const refused = refusedSave(error, changes, write)
+        if (refused) return refused
+        throw error
+      }
+    }
   }
 
   /**
@@ -702,10 +798,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
       if (isAppError(error) && error.kind === "network") {
         return this.#settleLostPublishedState(loaded, change, error)
       }
-      // Unknown or retired alike, to every caller (STY-141 S3).
-      if (error instanceof ApiError && error.code === "request.not_found") {
-        return { status: "roadmap-not-found" }
-      }
+      if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
       throw error
     }
   }

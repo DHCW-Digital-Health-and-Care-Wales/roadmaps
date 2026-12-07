@@ -26,6 +26,7 @@ import {
   reconcileItems,
   reconcileRoadmap,
   settlePublished,
+  settleReadBack,
   shownNewItem,
   undoItem,
 } from "./pending-changes"
@@ -880,6 +881,56 @@ describe("tags known by their IDs (STY-155 S1)", () => {
 
     expect(reconcileItems(retagged, [theirs]).items[0]?.item.tags).toEqual([
       { id: CARERS, en: "Carers", cy: "" },
+    ])
+  })
+
+  it("bases a later edit, pending once a publish settles, on the tags read back, each with its ID (STY-149)", () => {
+    const sent = editItem(NO_CHANGES, undefined, booking, 0, {
+      tags: "Patients, Carers",
+    })
+    const later = editItem(sent, sent.items[0], booking, 0, {
+      tags: "Patients, Staff",
+    })
+    const theirs = {
+      ...booking,
+      tags: [
+        { id: CARERS, en: "Carers", cy: "" },
+        { id: PATIENTS, en: "Patients", cy: "Cleifion" },
+      ],
+    }
+
+    expect(settleReadBack(later, sent, [theirs]).items).toEqual([
+      {
+        item: theirs,
+        position: 0,
+        fields: {
+          tags: { base: "Carers, Patients", value: "Patients, Staff" },
+        },
+      },
+    ])
+  })
+
+  it("is dropped by a read whose tags hold the pending ones, in the API's order and case (STY-149)", () => {
+    const retagged = editItem(NO_CHANGES, undefined, booking, 0, {
+      tags: "Patients, Carers",
+      title: "Booking online",
+    })
+    const theirs = {
+      ...booking,
+      tags: [
+        { id: CARERS, en: "carers", cy: "" },
+        { id: PATIENTS, en: "Patients", cy: "Cleifion" },
+      ],
+    }
+
+    expect(reconcileItems(retagged, [theirs]).items).toEqual([
+      {
+        item: theirs,
+        position: 0,
+        fields: {
+          title: { base: "Online booking", value: "Booking online" },
+        },
+      },
     ])
   })
 })

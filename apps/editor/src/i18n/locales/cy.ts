@@ -950,6 +950,28 @@ export const cy = {
           save: "Doedd dim modd cadw eich newidiadau",
         },
         kept: "Mae eich newidiadau wedi'u cadw yn y tab hwn.",
+        notListed: {
+          title: "Dydy rhai dewisiadau ddim wedi'u rhestru mwyach",
+          family: "Teulu: <names />",
+          category: "Categori: <names />",
+          tags_zero: "Tagiau: <names />",
+          tags_one: "Tag: <names />",
+          tags_two: "Tagiau: <names />",
+          tags_few: "Tagiau: <names />",
+          tags_many: "Tagiau: <names />",
+          tags_other: "Tagiau: <names />",
+          organisations_zero: "Sefydliadau: <names />",
+          organisations_one: "Sefydliad: <names />",
+          organisations_two: "Sefydliadau: <names />",
+          organisations_few: "Sefydliadau: <names />",
+          organisations_many: "Sefydliadau: <names />",
+          organisations_other: "Sefydliadau: <names />",
+          change: {
+            publish:
+              "Chafodd dim byd ei gyhoeddi. Newidiwch y dewisiadau hyn, yna cyhoeddwch eto.",
+            save: "Chafodd dim byd ei gadw. Newidiwch y dewisiadau hyn, yna cadwch eto.",
+          },
+        },
         refused: {
           title: "Mae rhywun arall wedi newid y map trywydd hwn hefyd",
           partialTitle: "Doedd dim modd cadw rhai newidiadau",

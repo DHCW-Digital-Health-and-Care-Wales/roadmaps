@@ -123,6 +123,7 @@ afterEach(() => {
 interface Run {
   status: number | null
   stdout: string
+  stderr: string
   calls: string[]
 }
 
@@ -149,6 +150,7 @@ function gate(args: string[], env: Record<string, string> = {}): Run {
   return {
     status: result.status,
     stdout: result.stdout,
+    stderr: result.stderr,
     calls: logged.split("\n").filter(Boolean),
   }
 }
@@ -194,7 +196,7 @@ describe("verify-gate.sh", () => {
 
       const run = gate(["--base", "main", "--dry-run", ...args])
 
-      expect(run.status).toBe(0)
+      expect(run.status, run.stderr).toBe(0)
       expect(stages(run.stdout)).toEqual(expected)
       expect(run.calls).toEqual([])
     },
@@ -209,26 +211,24 @@ describe("verify-gate.sh", () => {
 
     const run = gate(["--base", "main", "--dry-run"])
 
+    expect(run.status, run.stderr).toBe(0)
     expect(stages(run.stdout)).toEqual(["root", "repository", "site"])
   })
 
   it("runs the full-stack suite against the images it builds, or from source without them", () => {
     commit("apps/api/src/a.py")
 
-    const withImages = gate(["--base", "main", "--dry-run"]).stdout
-    const fromSource = gate([
-      "--base",
-      "main",
-      "--dry-run",
-      "--skip-container",
-    ]).stdout
+    const withImages = gate(["--base", "main", "--dry-run"])
+    const fromSource = gate(["--base", "main", "--dry-run", "--skip-container"])
 
-    expect(withImages).toMatch(/^ {2}pnpm image:verify$/m)
-    expect(withImages).toMatch(
+    expect(withImages.status, withImages.stderr).toBe(0)
+    expect(fromSource.status, fromSource.stderr).toBe(0)
+    expect(withImages.stdout).toMatch(/^ {2}pnpm image:verify$/m)
+    expect(withImages.stdout).toMatch(
       /^ {2}FULL_STACK_IMAGE=roadmaps:verify-\w{12} pnpm editor:test:e2e:full-stack$/m,
     )
-    expect(fromSource).not.toContain("image:verify")
-    expect(fromSource).toMatch(/^ {2}pnpm editor:test:e2e:full-stack$/m)
+    expect(fromSource.stdout).not.toContain("image:verify")
+    expect(fromSource.stdout).toMatch(/^ {2}pnpm editor:test:e2e:full-stack$/m)
   })
 
   it("runs on a delta only the root's checks and the gates marked since the base and since the passed head", () => {
@@ -242,6 +242,7 @@ describe("verify-gate.sh", () => {
 
     const run = gate(["--base", "main", "--since", passed, "--dry-run"])
 
+    expect(run.status, run.stderr).toBe(0)
     expect(stages(run.stdout)).toEqual(["root", "site"])
   })
 
@@ -252,7 +253,7 @@ describe("verify-gate.sh", () => {
       FAIL: "pnpm editor:lint",
     })
 
-    expect(run.status).toBe(1)
+    expect(run.status, run.stderr).toBe(1)
     expect(run.calls).toContain("pnpm site:lighthouse")
     expect(run.calls).not.toContain("pnpm editor:test")
     expect(run.stdout).toMatch(/^ {2}root: passed \(\d+ s\)$/m)
@@ -265,7 +266,7 @@ describe("verify-gate.sh", () => {
   it("keeps a command from reading the rest of its stage", () => {
     const run = gate(["--base", "main"], { READS_STDIN: "pnpm format:check" })
 
-    expect(run.status).toBe(0)
+    expect(run.status, run.stderr).toBe(0)
     expect(run.calls).toContain("pnpm repo:test")
   })
 
@@ -274,7 +275,7 @@ describe("verify-gate.sh", () => {
 
     const run = gate(["--base", "main"], { FAIL: "pnpm image:verify" })
 
-    expect(run.status).toBe(1)
+    expect(run.status, run.stderr).toBe(1)
     expect(run.calls.some((call) => call.includes("trivy-scan.sh"))).toBe(false)
     expect(run.stdout).toMatch(/^ {2}image-deps: skipped/m)
     expect(run.calls).toContain("pnpm infra:verify")
@@ -291,6 +292,7 @@ describe("verify-gate.sh", () => {
 
       const run = gate(["--base", "main", "--dry-run"])
 
+      expect(run.status, run.stderr).toBe(0)
       expect(run.stdout).toContain(
         `  # stop what listens on ports ${expected}\n`,
       )
@@ -303,7 +305,7 @@ describe("verify-gate.sh", () => {
 
     const run = gate(["--base", "main", "--skip-container"])
 
-    expect(run.status).toBe(1)
+    expect(run.status, run.stderr).toBe(1)
     expect(run.calls.some((call) => call.startsWith("fuser"))).toBe(false)
     expect(run.calls).not.toContain("pnpm editor:test:e2e")
     expect(run.stdout).toMatch(/^ {2}editor: failed: @stop-preview-ports/m)
@@ -315,7 +317,7 @@ describe("verify-gate.sh", () => {
     const run = gate(["--base", "main", "--skip-container"])
 
     const stops = Object.values(PORTS).map((port) => `fuser -k ${port}/tcp`)
-    expect(run.status).toBe(0)
+    expect(run.status, run.stderr).toBe(0)
     const build = run.calls.indexOf("pnpm editor:build")
     const e2e = run.calls.indexOf("pnpm editor:test:e2e")
     expect(run.calls.slice(build + 1, e2e)).toEqual(stops)
@@ -332,14 +334,14 @@ describe("verify-gate.sh", () => {
     try {
       const address = server.address()
       if (address === null || typeof address === "string") throw new Error()
-      writePorts({ ...PORTS, PREVIEW_PORT: String(address.port) })
-      commit("apps/editor/src/a.ts")
+      writePorts({ ...PORTS, SITE_PREVIEW_PORT: String(address.port) })
+      commit("apps/public-site/src/a.ts")
 
-      const run = gate(["--base", "main", "--skip-container"])
+      const run = gate(["--base", "main"])
 
-      expect(run.status).toBe(1)
-      expect(run.calls).not.toContain("pnpm editor:test:e2e")
-      expect(run.stdout).toMatch(/^ {2}editor: failed: @stop-preview-ports/m)
+      expect(run.status, run.stderr).toBe(1)
+      expect(run.calls).not.toContain("pnpm site:test:e2e")
+      expect(run.stdout).toMatch(/^ {2}site: failed: @stop-preview-ports/m)
     } finally {
       server.close()
     }
@@ -361,7 +363,7 @@ describe("verify-gate.sh", () => {
       PATH: `${join(repo, ".bin")}:${tools}`,
     })
 
-    expect(run.status).toBe(1)
+    expect(run.status, run.stderr).toBe(1)
     expect(run.calls).not.toContain("pnpm editor:test:e2e")
     expect(run.stdout).toMatch(/^ {2}editor: failed: @stop-preview-ports/m)
   })
@@ -371,13 +373,14 @@ describe("verify-gate.sh", () => {
     ["--base without its ref", ["--base"]],
     ["--since without its head", ["--since"]],
   ])("refuses %s", (_case, args) => {
-    expect(gate(args).status).toBe(2)
+    const run = gate(args)
+    expect(run.status, run.stderr).toBe(2)
   })
 
   it("fails before any stage when the base is not a commit", () => {
     const run = gate(["--base", "no-such-ref"])
 
-    expect(run.status).not.toBe(0)
+    expect(run.status, run.stderr).not.toBe(0)
     expect(run.calls).toEqual([])
   })
 })

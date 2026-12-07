@@ -153,7 +153,7 @@ Editor API HTTP client (`Idempotency-Key` header option) and `ApiRoadmapReposito
 - **Sheets wording in API mode** (agent): the empty list and the `forbidden` and
   `not-found` failures of the add name the spreadsheet and Google, as the catalogue has
   one string for each and this story changes no copy;
-  [DEF-046](../../defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md).
+  [DEF-046](../defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md).
 
 ### Contract for dependents
 

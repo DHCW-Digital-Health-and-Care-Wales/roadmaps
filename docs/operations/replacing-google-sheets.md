@@ -122,8 +122,11 @@ and invitations in EPC-025, then roadmaps in EPC-026 and EPC-027).
    through `createApiHttpClient`, which keeps the session in its `HttpOnly` cookie, so
    passes no token. ADR-018 also requires a state-changing request to name the person the editor believes is signed in. Whenever a tab holds a confirmed person, returning to focus, visibility or a back/forward-cache restore re-checks "who am I", and a confirmed sign-out, a different person or a removed URL tenant discards held forms unsent and drops that session's cached data (_Sessions_ and _The editor_; `STY-107` D10 & D13, `STY-109` S4 & D8–D10). In API mode the session warning (STY-017) and the reconnect flow (STY-057) already take the API's shape: "Stay signed in", and "Sign in again" in a new tab (STY-109). Owner-recorded DHCW cyber security sign-off of ADR-018's threat model (`STY-102`) gates any hosted deployment except the isolated fake-data `dev` (ADR-018 _EPC-023 amendments_) and the Google Workspace client or real data (Phase 1) and any hosted Entra registration, credential or issuer (Phase 2; ADR-018 _EPC-024 amendments_).
 5. **Copy.** Some strings name the spreadsheet or Google Sheets, because that is what
-   users must act on today. Search `apps/editor/src/i18n/locales/en.ts` for "spreadsheet" and
-   "Google Sheets", and reword them in `en.ts` and `cy.ts`; no component changes.
+   users must act on today. API mode's failure messages already send the reader to an
+   admin: `useFailureMessages()` picks `errorsApi` and `roadmaps.writeFailureApi` there
+   (DEF-046). Retiring Sheets folds those into `errors` and `roadmaps.writeFailure`, and
+   deletes the strings only Sheets mode shows: search `apps/editor/src/i18n/locales/en.ts`
+   for "spreadsheet" and "Google", and change `en.ts` and `cy.ts` together.
 6. **E2E.** Add each journey the editor moves onto the API to the full-stack suite
    (`pnpm editor:test:e2e:full-stack`, CHO-061), which runs the API-mode build against the
    real API in CI. Extend API mode's faked suite (`pnpm editor:test:e2e:api`) and its

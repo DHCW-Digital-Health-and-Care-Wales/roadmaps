@@ -6,37 +6,52 @@ import tseslint from "typescript-eslint"
 import { describe, expect, it } from "vitest"
 
 /**
- * The design rules (`build/design-token-lint.ts`) allow one exception, ADR-010's data
- * colour: a roadmap's own colour, set only by `RoadmapSwatch`. Any other inline
- * directive that could switch them off is reported here, so it fails `pnpm test` even
- * though ESLint itself honours it.
+ * The rules that hold the editor's boundaries allow two exceptions, each listed with why
+ * beside it. Any other inline directive that could switch one off is reported here, so it
+ * fails `pnpm test` even though ESLint itself honours it.
  */
 const SWATCH = "/src/features/roadmaps/components/roadmap-swatch.tsx"
+const DIALOGS = "/tests/e2e/fixtures/dialogs.ts"
 const ALLOWED = [
+  // ADR-010's data colour: a roadmap's own colour, set only by `RoadmapSwatch`.
   { path: SWATCH, directive: "eslint-disable-next-line no-restricted-syntax" },
+  // A timer the page runs to end a held closing animation, not a pause a test waits out.
+  { path: DIALOGS, directive: "eslint-disable-next-line tests/no-fixed-pause" },
 ]
 
-/** Rules a directive must not name, and directives that name none switch off all. */
-const DESIGN_RULES = /\bno-restricted-syntax\b|\bbetter-tailwindcss\//
+/**
+ * Rules a directive must not name, and directives that name none switch off all: the
+ * design rules (`build/design-token-lint.ts`, ADR-010), the layering and its expressions
+ * (`build/layering-lint.ts`, ADR-002), the confined globals, the copy rule (ADR-008) and
+ * the ban on fixed pauses. `no-restricted-syntax` is also the E2E rules' (`build/e2e-lint.ts`).
+ */
+const GUARDED_RULES =
+  /\bno-restricted-(?:syntax|imports|globals)\b|\b(?:better-tailwindcss|layering)\/|\bi18next\/no-literal-string\b|\btests\/no-fixed-pause\b/
 
 const EDITOR = join(import.meta.dirname, "..")
 
+/** Every module of these folders is linted; `build/fixtures` is not, nor generated code. */
+const LINTED = ["src", "tests", "build"]
+const UNLINTED = new Set(["/src/routeTree.gen.ts"])
+const MODULE = /\.(?:[cm]?[jt]s|[jt]sx)$/
+
 /**
- * Every source module, as text; `routeTree.gen.ts` is generated and not linted. Read
- * from disk, not with `import.meta.glob`, which `pnpm knip` counts as importing every
- * module, so that none would ever be reported unused.
+ * Every linted module, as text. Read from disk, not with `import.meta.glob`, which
+ * `pnpm knip` counts as importing every module, so that none would ever be reported
+ * unused.
  */
-const sources = readdirSync(join(EDITOR, "src"), {
-  recursive: true,
-  withFileTypes: true,
-})
-  .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name))
+const sources = LINTED.flatMap((folder) =>
+  readdirSync(join(EDITOR, folder), { recursive: true, withFileTypes: true }),
+)
+  .filter((entry) => entry.isFile() && MODULE.test(entry.name))
   .map((entry) => join(entry.parentPath, entry.name))
   .map((file): [string, string] => [
     `/${relative(EDITOR, file)}`,
     readFileSync(file, "utf8"),
   ])
-  .filter(([path]) => path !== "/src/routeTree.gen.ts")
+  .filter(
+    ([path]) => !UNLINTED.has(path) && !path.startsWith("/build/fixtures/"),
+  )
 
 interface Directive {
   path: string
@@ -51,7 +66,13 @@ const DIRECTIVE =
 /** ESLint with no rules: it parses each module as `pnpm lint` does. */
 const linter = new Linter({ configType: "flat" })
 const PARSE_ONLY: Linter.Config[] = [
-  { files: ["**/*.{ts,tsx}"], languageOptions: { parser: tseslint.parser } },
+  {
+    files: ["**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}"],
+    languageOptions: {
+      parser: tseslint.parser,
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+  },
 ]
 
 /**
@@ -79,32 +100,37 @@ function directives(path: string, text: string): Directive[] {
     })
 }
 
-/** Whether a directive can switch off a design rule. */
-function touchesDesignRules({ directive }: Directive): boolean {
+/** Whether a directive can switch off a guarded rule. */
+function touchesGuardedRules({ directive }: Directive): boolean {
   const [kind = "", ...rules] = directive.split(" ")
   return rules.length === 0
     ? kind !== "eslint-enable"
-    : DESIGN_RULES.test(rules.join(" "))
+    : GUARDED_RULES.test(rules.join(" "))
 }
 
 const all = sources.flatMap(([path, text]) => directives(path, text))
 
-describe("design rule exceptions (ADR-010)", () => {
-  it("reads the source tree's directives", () => {
-    expect(sources.map(([path]) => path)).toContain(SWATCH)
+describe("lint rule exceptions", () => {
+  it("reads every linted folder's directives", () => {
+    expect(sources.map(([path]) => path)).toEqual(
+      expect.arrayContaining([SWATCH, DIALOGS, "/build/e2e-lint.ts"]),
+    )
     expect(all.length).toBeGreaterThan(ALLOWED.length)
   })
 
   it("allows only the listed exceptions", () => {
     const found = all
-      .filter(touchesDesignRules)
+      .filter(touchesGuardedRules)
       .map(({ path, directive }) => ({ path, directive }))
     expect(found).toEqual(ALLOWED)
   })
 
-  it("gives the data colour exception its reason", () => {
-    const swatch = all.find((d) => d.path === SWATCH)
-    expect(swatch?.reason).toMatch(/^ADR-010's data-colour exception/)
+  it("gives each exception its reason", () => {
+    const reasons = Object.fromEntries(
+      all.filter(touchesGuardedRules).map((d) => [d.path, d.reason]),
+    )
+    expect(reasons[SWATCH]).toMatch(/^ADR-010's data-colour exception/)
+    expect(reasons[DIALOGS]).toMatch(/^Not a pause a test waits out/)
   })
 
   it("recognises every way to switch a rule off", () => {
@@ -119,10 +145,16 @@ describe("design rule exceptions (ADR-010)", () => {
         '/* eslint react-hooks/exhaustive-deps: "off",',
         '   "better-tailwindcss/no-unknown-classes": "off" */',
         "// eslint-disable-next-line react-refresh/only-export-components -- why",
+        "// eslint-disable-next-line no-restricted-imports -- why",
+        "// eslint-disable-next-line @typescript-eslint/no-restricted-imports",
+        "// eslint-disable-next-line layering/no-restricted-import-expressions",
+        "// eslint-disable-next-line no-restricted-globals",
+        "// eslint-disable-next-line i18next/no-literal-string",
+        "// eslint-disable-next-line tests/no-fixed-pause",
         'const b = "/* eslint-disable */"',
         "const c = <p>// eslint-disable</p>",
       ].join("\n"),
-    ).filter(touchesDesignRules)
+    ).filter(touchesGuardedRules)
     expect(found.map((d) => d.directive)).toEqual([
       "eslint-disable-next-line no-restricted-syntax",
       "eslint-disable better-tailwindcss/no-unknown-classes",
@@ -130,6 +162,12 @@ describe("design rule exceptions (ADR-010)", () => {
       "eslint-disable-line",
       "eslint no-restricted-syntax: off",
       'eslint react-hooks/exhaustive-deps: "off", "better-tailwindcss/no-unknown-classes": "off"',
+      "eslint-disable-next-line no-restricted-imports",
+      "eslint-disable-next-line @typescript-eslint/no-restricted-imports",
+      "eslint-disable-next-line layering/no-restricted-import-expressions",
+      "eslint-disable-next-line no-restricted-globals",
+      "eslint-disable-next-line i18next/no-literal-string",
+      "eslint-disable-next-line tests/no-fixed-pause",
     ])
   })
 })

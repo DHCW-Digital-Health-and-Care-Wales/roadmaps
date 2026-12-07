@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 
-import { openEditItemDialog } from "./fixtures/dialogs"
+import { openEditItemDialog } from "./fixtures/form-dialogs"
 import { SESSION_WARNING_MS, sessionMs } from "./fixtures/fake-gis"
 import { escapeFrom } from "./fixtures/keyboard"
 import { connect, expect, test } from "./fixtures/test"

@@ -6,19 +6,19 @@ import {
   addRoadmapDialog,
   cornerClose,
   openAddRoadmapDialog,
-  openDialog,
 } from "./fixtures/dialogs"
+import { openDialog } from "./fixtures/form-dialogs"
 import {
   EXAMPLE_INDEX_ROWS,
   EXAMPLE_SPREADSHEET_WITH_LISTS,
   withRoadmapIndex,
 } from "./fixtures/fake-sheets"
+import { goToList } from "./fixtures/roadmap-page"
 import {
   productDetailsField,
-  goToList,
   openProductDetails,
   roadmapFacts,
-} from "./fixtures/roadmap-page"
+} from "./fixtures/product-details"
 import { connect, expect, roadmapCards, test } from "./fixtures/test"
 
 /**

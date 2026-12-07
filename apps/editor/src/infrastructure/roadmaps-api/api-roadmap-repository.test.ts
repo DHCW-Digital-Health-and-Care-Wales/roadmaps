@@ -11,7 +11,7 @@ import type { NewRoadmapInput } from "@/domain/roadmap/new-roadmap"
 import type { Organisation } from "@/domain/roadmap/organisation"
 import type { PublishedStateChange } from "@/domain/roadmap/published-state"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
-import { markedUpdated, NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
+import { NO_CHANGES } from "@/domain/roadmap/roadmap-changes"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type {
   RepositoryReadOptions,
@@ -1846,30 +1846,6 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1)
   )
 
   it.each([
-    [
-      "pending edits",
-      {
-        ...NO_CHANGES,
-        roadmap: { title: { base: "NHS Wales App", value: "NHS App" } },
-      },
-    ],
-    ["Last updated marked today", markedUpdated(NO_CHANGES, "2026-12-06")],
-  ])(
-    "rejects a publish with %s as not implemented yet, sending nothing",
-    async (_name, changes) => {
-      const sent = answerStateWrite(stateAnswer)
-
-      const error: unknown = await repositoryFor()
-        .setRoadmapPublished(LOADED, { published: true, changes })
-        .catch((reason: unknown) => reason)
-
-      expect(error).toBeInstanceOf(AppError)
-      expect(error).toMatchObject({ kind: "not-implemented", retryable: false })
-      expect(sent).toEqual([])
-    },
-  )
-
-  it.each([
     ...STATE_WRITES.map(([name, change]) => [name, change] as const),
     [
       "publishes with pending edits",
@@ -1940,6 +1916,12 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1)
       () => HttpResponse.json({ published: true }),
       { kind: "invalid-response", retryable: false },
     ],
+    [
+      // Its answer came, so it is not lost: not sent again (STY-149 D5).
+      "a failure on the server",
+      () => envelope(503, "service.unavailable"),
+      { status: 503 },
+    ],
   ])("rejects %s, sending it once", async (_name, answer, expected) => {
     const sent = answerStateWrite(answer)
 
@@ -1953,78 +1935,95 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1)
   })
 })
 
-describe("ApiRoadmapRepository.setRoadmapPublished, once its answer is lost (STY-142 S1, D3)", () => {
-  /** Loses the write's answer, then lists `listed` when the roadmaps are read again. */
-  function loseAnswer(listed: () => Response) {
-    const sent = answerStateWrite(() => HttpResponse.error())
-    const reads = answerRoadmaps(listed)
+describe("ApiRoadmapRepository.setRoadmapPublished, its state alone, once its answer is lost (STY-150 S2, D1)", () => {
+  /** Loses the first write's answer, then answers the next with `replay`. */
+  function loseFirstAnswer(replay: (sent: SentState) => Response) {
+    let calls = 0
+    const sent = answerStateWrite((each) => {
+      calls += 1
+      return calls === 1 ? HttpResponse.error() : replay(each)
+    })
+    const reads = answerRoadmaps(() =>
+      HttpResponse.json({ roadmaps: [response] }),
+    )
     return { sent, reads }
   }
 
   it.each(STATE_WRITES)(
-    "%s: set when the roadmaps read again list it in the state asked, read once and never sent again",
-    async (_name, change) => {
-      const { sent, reads } = loseAnswer(() =>
-        HttpResponse.json({
-          roadmaps: [
-            createTestRoadmapResponse({ published: change.published }),
-          ],
-        }),
-      )
+    "%s: sends it once more under the same key, set by the replay's answer, reading nothing",
+    async (_name, change, action) => {
+      const { sent, reads } = loseFirstAnswer(stateAnswer)
 
       await expect(
         repositoryFor().setRoadmapPublished(LOADED, change),
       ).resolves.toEqual({ status: "set" })
-      expect(reads).toHaveLength(1)
-      expect(sent).toHaveLength(1)
+
+      const [first = expect.fail("nothing sent"), replay] = sent
+      expect(sent).toHaveLength(2)
+      expect(replay?.path).toBe(
+        `/api/v1/tenants/dhcw/roadmaps/${ROADMAP_ID}/${action}`,
+      )
+      expect(replay?.body).toBe("")
+      expect(replay?.headers.get("Idempotency-Key")).toBe(
+        first.headers.get("Idempotency-Key"),
+      )
+      expect(reads).toEqual([])
     },
   )
 
-  it("is roadmap-not-found when the roadmaps read again no longer list it", async () => {
-    const { sent } = loseAnswer(() =>
-      HttpResponse.json({
-        roadmaps: [
-          createTestRoadmapResponse({
-            id: "5b0f1c2a-1d2e-4f30-8a41-0000000000ff",
-          }),
-        ],
-      }),
-    )
+  it.each(STATE_WRITES)(
+    "%s: is unconfirmed when the replay answers the roadmap the other way, a co-lead having changed it since",
+    async (_name, change) => {
+      const { sent, reads } = loseFirstAnswer(() =>
+        HttpResponse.json(
+          createTestRoadmapResponse({ published: !change.published }),
+        ),
+      )
+
+      await expect(
+        repositoryFor().setRoadmapPublished(LOADED, change),
+      ).resolves.toEqual({ status: "unconfirmed" })
+      expect(sent).toHaveLength(2)
+      expect(reads).toEqual([])
+    },
+  )
+
+  it("is roadmap-not-found when the replay finds no roadmap it may write", async () => {
+    const { sent } = loseFirstAnswer(() => envelope(404, "request.not_found"))
 
     await expect(
       repositoryFor().setRoadmapPublished(LOADED, { published: true }),
     ).resolves.toEqual({ status: "roadmap-not-found" })
-    expect(sent).toHaveLength(1)
+    expect(sent).toHaveLength(2)
   })
 
-  it.each(STATE_WRITES)(
-    "%s: rejects as the write did when the roadmaps read again list it as it was",
-    async (_name, change) => {
-      const { sent } = loseAnswer(() =>
-        HttpResponse.json({
-          roadmaps: [
-            createTestRoadmapResponse({ published: !change.published }),
-          ],
-        }),
-      )
+  it("rejects the replay's refusal of the caller's right as forbidden", async () => {
+    const { sent } = loseFirstAnswer(() => envelope(403, "authz.forbidden"))
 
-      const error: unknown = await repositoryFor()
-        .setRoadmapPublished(LOADED, change)
-        .catch((reason: unknown) => reason)
+    const error: unknown = await repositoryFor()
+      .setRoadmapPublished(LOADED, { published: false })
+      .catch((reason: unknown) => reason)
 
-      expect(error).toMatchObject({ kind: "network", retryable: true })
-      expect(sent).toHaveLength(1)
+    expect(error).toBeInstanceOf(AppError)
+    expect(error).toMatchObject({ kind: "forbidden", retryable: false })
+    expect(sent).toHaveLength(2)
+  })
+
+  it.each([
+    ["lost too", () => HttpResponse.error()],
+    ["failing on the server", () => envelope(503, "service.unavailable")],
+  ])(
+    "is unconfirmed when the replay is %s, sending it no more",
+    async (_name, replay) => {
+      const { sent, reads } = loseFirstAnswer(replay)
+
+      await expect(
+        repositoryFor().setRoadmapPublished(LOADED, { published: true }),
+      ).resolves.toEqual({ status: "unconfirmed" })
+      expect(sent).toHaveLength(2)
+      expect(reads).toEqual([])
     },
   )
-
-  it("is unconfirmed when the roadmaps can't be read again", async () => {
-    const { sent } = loseAnswer(() => envelope(503, "service.unavailable"))
-
-    await expect(
-      repositoryFor().setRoadmapPublished(LOADED, { published: true }),
-    ).resolves.toEqual({ status: "unconfirmed" })
-    expect(sent).toHaveLength(1)
-  })
 })
 
 describe("ApiRoadmapRepository.newItemId (STY-155 S1)", () => {

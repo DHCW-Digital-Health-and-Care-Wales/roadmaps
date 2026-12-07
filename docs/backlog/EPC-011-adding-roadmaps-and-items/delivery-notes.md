@@ -87,7 +87,7 @@ What agents delivering or reviewing this epic's stories need; see `docs/AGENTS.m
   `edit-dialog.ts` (with `expectDialogClosed` for a dialog closed another way than
   Done); in Playwright `openEditRoadmapDialog`, `editRoadmapButton`,
   `openEditItemDialog`, `editItemButton`, `openAddItemDialog`, `addItemButtons` and
-  `addItem` (`apps/editor/tests/e2e/fixtures/dialogs.ts`). Each takes the language, English or
+  `addItem` (`apps/editor/tests/e2e/fixtures/form-dialogs.ts`). Each takes the language, English or
   Welsh, but `editRoadmapText` and `editItemText`, which are English only. A test
   that needs a new item pending adds one with `addItem` (`item-dialog.ts`), which
   opens the adding form, fills it and waits for the dialog to go.

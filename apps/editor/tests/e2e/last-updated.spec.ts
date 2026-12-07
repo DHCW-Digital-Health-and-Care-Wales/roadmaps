@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 
-import { roadmapFacts } from "./fixtures/roadmap-page"
+import { roadmapFacts } from "./fixtures/product-details"
 import { connect, expect, test } from "./fixtures/test"
 
 /**

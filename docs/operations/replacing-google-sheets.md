@@ -112,15 +112,14 @@ options?)` seeds the fake with roadmaps, their items, and how a publish's write
    STY-117); the repository's `listRoadmaps`, `listFamilies`, `listCategories`,
    `listOrganisations`, `listRoadmapItems` and `matchRoadmapToLists` read the API, and its
    `addRoadmap`, `addFamily` and `changeFamily` write to it (STY-129, STY-133, STY-134,
-   STY-138), as `setRoadmapPublished` does for a roadmap with no pending edits (STY-142;
-   with them it is still a stub, STY-150). Each roadmap's `canEdit` and `canPublish` are
+   STY-138), as `publishRoadmapChanges` (STY-149) and `setRoadmapPublished`, with pending
+   edits or without, do (STY-142, STY-150). Each roadmap's `canEdit` and `canPublish` are
    the API's answer, which the roadmap's page follows; a spreadsheet, with no roles,
    gives both to everyone (STY-139). The auth port holds no token, `signIn(provider)` posts the sign-in start
    and navigates to the address it returns, and the signed-in state comes from a "who am
-   I" call. What remains is to replace `ApiRoadmapRepository`'s other stub methods
-   (EPC-027), each calling the API through
-   `createApiHttpClient`, which keeps the session in its `HttpOnly` cookie, so pass no
-   token. ADR-018 also requires a state-changing request to name the person the editor believes is signed in. Whenever a tab holds a confirmed person, returning to focus, visibility or a back/forward-cache restore re-checks "who am I", and a confirmed sign-out, a different person or a removed URL tenant discards held forms unsent and drops that session's cached data (_Sessions_ and _The editor_; `STY-107` D10 & D13, `STY-109` S4 & D8–D10). In API mode the session warning (STY-017) and the reconnect flow (STY-057) already take the API's shape: "Stay signed in", and "Sign in again" in a new tab (STY-109). Owner-recorded DHCW cyber security sign-off of ADR-018's threat model (`STY-102`) gates any hosted deployment except the isolated fake-data `dev` (ADR-018 _EPC-023 amendments_) and the Google Workspace client or real data (Phase 1) and any hosted Entra registration, credential or issuer (Phase 2; ADR-018 _EPC-024 amendments_).
+   I" call. `ApiRoadmapRepository` has no stub method left (EPC-027): each calls the API
+   through `createApiHttpClient`, which keeps the session in its `HttpOnly` cookie, so
+   passes no token. ADR-018 also requires a state-changing request to name the person the editor believes is signed in. Whenever a tab holds a confirmed person, returning to focus, visibility or a back/forward-cache restore re-checks "who am I", and a confirmed sign-out, a different person or a removed URL tenant discards held forms unsent and drops that session's cached data (_Sessions_ and _The editor_; `STY-107` D10 & D13, `STY-109` S4 & D8–D10). In API mode the session warning (STY-017) and the reconnect flow (STY-057) already take the API's shape: "Stay signed in", and "Sign in again" in a new tab (STY-109). Owner-recorded DHCW cyber security sign-off of ADR-018's threat model (`STY-102`) gates any hosted deployment except the isolated fake-data `dev` (ADR-018 _EPC-023 amendments_) and the Google Workspace client or real data (Phase 1) and any hosted Entra registration, credential or issuer (Phase 2; ADR-018 _EPC-024 amendments_).
 5. **Copy.** Some strings name the spreadsheet or Google Sheets, because that is what
    users must act on today. Search `apps/editor/src/i18n/locales/en.ts` for "spreadsheet" and
    "Google Sheets", and reword them in `en.ts` and `cy.ts`; no component changes.

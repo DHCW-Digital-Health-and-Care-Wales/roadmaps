@@ -14,6 +14,7 @@ import {
   type MatchOrAddTagRequest,
   type RoadmapFamilyResponse,
   type RoadmapResponse,
+  type SaveAndPublishRoadmapRequest,
   type SaveRoadmapRequest,
 } from "@roadmaps/api-types"
 import { z } from "zod/mini"
@@ -225,23 +226,33 @@ function isRoadmapGone(error: unknown): boolean {
 }
 
 /**
- * Rejects a call the API does not serve yet: with the abort reason once cancelled, as
- * every repository call does, otherwise with `not-implemented`, which is never retried.
+ * The route that saves the caller's scratch of a roadmap: `save`, republishing a roadmap
+ * published as it saves (STY-149), or `save-and-publish`, publishing it with the changes
+ * ("Save and publish", STY-150).
  */
-function notImplemented(
-  method: keyof RoadmapRepository,
-  options: RepositoryReadOptions = {},
-): Promise<never> {
-  // A throw in the executor rejects with what it throws: here, the abort reason.
-  return new Promise((_resolve, reject) => {
-    options.signal?.throwIfAborted()
-    reject(
-      new AppError("not-implemented", {
-        message: `${method} is not available on the API yet`,
-      }),
-    )
-  })
+type SaveRoute = "save" | "save-and-publish"
+
+/**
+ * `set` when the roadmap answered is published as asked; otherwise `unconfirmed`, as
+ * only a replay answers it otherwise, the roadmap as it now is (STY-148), and whether
+ * the write was applied before a co-lead's is not known.
+ */
+function asAsked(
+  answered: RoadmapResponse,
+  published: boolean,
+): PublishedStateOutcome {
+  return answered.published === published
+    ? { status: "set" }
+    : { status: "unconfirmed" }
 }
+
+/**
+ * What saving a roadmap's changes came to, by either route: the roadmap as the save
+ * answered it, or the outcome of a save lost or refused, as `PublishOutcome` says it.
+ */
+type SavedChanges =
+  | { status: "saved"; roadmap: RoadmapResponse }
+  | Exclude<PublishOutcome, { status: "published" }>
 
 interface ApiRoadmapRepositoryOptions {
   http: ApiHttpClient
@@ -254,9 +265,8 @@ interface ApiRoadmapRepositoryOptions {
  * tenant's roadmaps, families and categories, adds a roadmap (STY-129), lists the
  * tenant's organisations (STY-133), adds and changes a family (STY-134), lists a
  * roadmap's items and settles its match to the lists (STY-138), publishes or
- * unpublishes a roadmap with no pending edits (STY-142) and saves a roadmap's pending
- * edits (STY-149). Publishing a roadmap with its pending edits is still a stub
- * (STY-107 D1), rejecting with `not-implemented`, until STY-150 serves it.
+ * unpublishes a roadmap (STY-142), saves a roadmap's pending edits (STY-149) and
+ * publishes a roadmap with them (STY-150).
  */
 export class ApiRoadmapRepository implements RoadmapRepository {
   readonly #http: ApiHttpClient
@@ -402,23 +412,37 @@ export class ApiRoadmapRepository implements RoadmapRepository {
 
   /**
    * Saves the roadmap's pending changes through the caller's scratch (STY-149 S2, D2,
-   * D5): each tag typed new is matched or added by `POST /tags`, the changes are written
-   * as the scratch (`PUT …/scratch`), and `POST …/save` saves it, republishing a
-   * roadmap that is published when it holds its lock. The API merges the changes with
-   * a co-lead's from their bases, so nothing is read first but the roadmap's UUID and
-   * the revision its items were read at. `signal` cancels only those reads: once a write
-   * is sent, the call waits for its answer. A save whose scratch was replaced meanwhile
-   * (`scratch.version_conflict`) is written and saved once more under a new key; a save
-   * whose answer is lost is sent once more under its key (`sendReplayingOnce`), and is
-   * `unconfirmed` once that is lost too. A tag retired, or a choice no longer listed, is
-   * `not-listed`; a co-lead's change or an item gone is `refused`; a roadmap gone is
-   * `roadmap-not-found`. A refusal of the caller's right rejects as `forbidden`.
+   * D5), republishing a roadmap that is published when the save holds its lock, as
+   * `#saveChanges` saves them. A refusal of the caller's right rejects as `forbidden`.
    */
   async publishRoadmapChanges(
     roadmapId: string,
     changes: RoadmapChanges,
     { signal }: RepositoryReadOptions = {},
   ): Promise<PublishOutcome> {
+    const saved = await this.#saveChanges(roadmapId, changes, "save", signal)
+    return saved.status === "saved"
+      ? { status: "published", public: saved.roadmap.published }
+      : saved
+  }
+
+  /**
+   * Saves the roadmap's pending changes by `route` (STY-149 S2, STY-150 S1): each tag
+   * typed new is matched or added by `POST /tags`, the changes are written as the
+   * caller's scratch (`PUT …/scratch`), and the route saves it. The API merges the
+   * changes with a co-lead's from their bases, so nothing is read first but the
+   * roadmap's UUID and the revision its items were read at. `signal` cancels only those
+   * reads: once a write is sent, the call waits for its answer. A tag retired, or a
+   * choice no longer listed, is `not-listed`; a co-lead's change or an item gone is
+   * `refused`; a roadmap gone is `roadmap-not-found`; a save whose answer is lost, and
+   * then its replay's, is `unconfirmed` (`#saveScratch`). Any other refusal rejects.
+   */
+  async #saveChanges(
+    roadmapId: string,
+    changes: RoadmapChanges,
+    route: SaveRoute,
+    signal: AbortSignal | undefined,
+  ): Promise<SavedChanges> {
     signal?.throwIfAborted()
     try {
       const uuid = await this.#roadmapUuid(roadmapId, { signal })
@@ -439,7 +463,7 @@ export class ApiRoadmapRepository implements RoadmapRepository {
         }
       }
       const write = scratchWrite(changes, baseRevision, typed.ids)
-      return await this.#saveScratch(uuid, changes, write)
+      return await this.#saveScratch(uuid, changes, write, route)
     } catch (error) {
       if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
       throw error
@@ -496,16 +520,21 @@ export class ApiRoadmapRepository implements RoadmapRepository {
   }
 
   /**
-   * Writes `write` as the caller's scratch of the roadmap and saves it, republishing a
-   * roadmap published by then (STY-148), once more from the scratch when the first save
-   * finds it replaced (`scratch.version_conflict`), as a replay finds it after a save
-   * that converged and kept nothing (STY-148 _Contract for dependents_).
+   * Writes `write` as the caller's scratch of the roadmap and saves it by `route`
+   * (STY-148), sent once more under its key when its answer is lost
+   * (`sendReplayingOnce`) and `unconfirmed` once that is lost too or fails on the server.
+   * A save that finds the scratch replaced (`scratch.version_conflict`) is written and
+   * saved once more under a new key, as a replay finds it after a save that converged
+   * and kept nothing (STY-148 _Contract for dependents_); found replaced again, it
+   * rejects as `unknown`. The PUT takes no key and is never replayed: a lost answer
+   * rejects as `network`, before anything is saved.
    */
   async #saveScratch(
     uuid: string,
     changes: RoadmapChanges,
     write: ScratchWrite,
-  ): Promise<PublishOutcome> {
+    route: SaveRoute,
+  ): Promise<SavedChanges> {
     const roadmapPath = `${this.#tenantPath}/roadmaps/${encodeURIComponent(uuid)}`
     for (let attempt = 1; ; attempt += 1) {
       const { version } = await this.#http.put(
@@ -513,19 +542,19 @@ export class ApiRoadmapRepository implements RoadmapRepository {
         zRoadmapScratchResponse,
         { body: write.request },
       )
-      const body: SaveRoadmapRequest = {
-        scratchVersion: version,
-        republishIfPublished: true,
-      }
+      const body: SaveRoadmapRequest | SaveAndPublishRoadmapRequest =
+        route === "save"
+          ? { scratchVersion: version, republishIfPublished: true }
+          : { scratchVersion: version }
       try {
         const saved = await sendReplayingOnce((idempotencyKey) =>
-          this.#http.post(`${roadmapPath}/save`, zRoadmapResponse, {
+          this.#http.post(`${roadmapPath}/${route}`, zRoadmapResponse, {
             body,
             idempotencyKey,
           }),
         )
         return saved.answered
-          ? { status: "published", public: saved.answer.published }
+          ? { status: "saved", roadmap: saved.answer }
           : { status: "unconfirmed" }
       } catch (error) {
         if (
@@ -768,62 +797,52 @@ export class ApiRoadmapRepository implements RoadmapRepository {
   }
 
   /**
-   * Publishes or unpublishes the roadmap, its state alone (STY-142 S1, D2), by its UUID
-   * and under an idempotency key new to this call, sending no body: the API checks the
-   * roadmap and the caller's right as it writes, so nothing is read first, and a roadmap
-   * already as asked is answered as it is. So this is never `changed` or
-   * `unpublishable`. A publish with pending edits, or with `Last updated` marked today,
-   * is not served yet (D1). `signal` cancels only until the write is sent; a write
-   * whose answer is lost is settled by one read of the roadmaps, never sent again (D3).
+   * Publishes or unpublishes the roadmap (STY-142 S1, D2). With pending edits, or with
+   * `Last updated` marked today, a publish saves them and publishes the roadmap in one
+   * write ("Save and publish", STY-150 S1), as `#saveChanges` saves them by
+   * `POST …/save-and-publish`. A publish without them, or an unpublish, sends the
+   * roadmap's state alone, by its UUID with no body. Either way the API checks the
+   * roadmap and the caller's right as it writes, so nothing is read first but what a
+   * save needs, and a roadmap already as asked is answered as it is: this is never
+   * `changed` or `unpublishable`. `signal` cancels only until the first write is sent.
+   * The save or state write is sent under an idempotency key new to it, and once more
+   * under the same key when its answer is lost (`sendReplayingOnce`, STY-150 S2, D1):
+   * `unconfirmed` once that is lost too or fails on the server, or once the replay
+   * answers the roadmap as it now is, published otherwise than asked (a co-lead's write
+   * between the two). A refusal of the caller's right rejects as `forbidden`.
    */
   async setRoadmapPublished(
     loaded: Roadmap,
     change: PublishedStateChange,
-    options: RepositoryReadOptions = {},
+    { signal }: RepositoryReadOptions = {},
   ): Promise<PublishedStateOutcome> {
     if (change.published && change.changes !== undefined) {
-      return notImplemented("setRoadmapPublished", options)
+      const saved = await this.#saveChanges(
+        loaded.id,
+        change.changes,
+        "save-and-publish",
+        signal,
+      )
+      if (saved.status !== "saved") return saved
+      return asAsked(saved.roadmap, true)
     }
-    options.signal?.throwIfAborted()
+    signal?.throwIfAborted()
 
     const action = change.published ? "publish" : "unpublish"
     try {
-      await this.#http.post(
-        `${this.#tenantPath}/roadmaps/${encodeURIComponent(loaded.itemsLocation)}/${action}`,
-        zRoadmapResponse,
-        { idempotencyKey: crypto.randomUUID() },
+      const sent = await sendReplayingOnce((idempotencyKey) =>
+        this.#http.post(
+          `${this.#tenantPath}/roadmaps/${encodeURIComponent(loaded.itemsLocation)}/${action}`,
+          zRoadmapResponse,
+          { idempotencyKey },
+        ),
       )
-      return { status: "set" }
+      return sent.answered
+        ? asAsked(sent.answer, change.published)
+        : { status: "unconfirmed" }
     } catch (error) {
-      if (isAppError(error) && error.kind === "network") {
-        return this.#settleLostPublishedState(loaded, change, error)
-      }
       if (isRoadmapGone(error)) return { status: "roadmap-not-found" }
       throw error
     }
-  }
-
-  /**
-   * Reads the roadmaps once after a publish or unpublish whose answer was lost: the
-   * roadmap listed as asked is `set`, and not listed is `roadmap-not-found`; listed as it
-   * was, `lost` is rethrown. A failed read is unconfirmed.
-   */
-  async #settleLostPublishedState(
-    loaded: Roadmap,
-    change: PublishedStateChange,
-    lost: AppError,
-  ): Promise<PublishedStateOutcome> {
-    let roadmaps: Roadmap[]
-    try {
-      roadmaps = await this.listRoadmaps()
-    } catch {
-      return { status: "unconfirmed" }
-    }
-    const current = roadmaps.find(
-      ({ itemsLocation }) => itemsLocation === loaded.itemsLocation,
-    )
-    if (!current) return { status: "roadmap-not-found" }
-    if (current.published === change.published) return { status: "set" }
-    throw lost
   }
 }

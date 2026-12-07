@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test"
 
-import { addItem } from "./fixtures/dialogs"
+import { addItem } from "./fixtures/form-dialogs"
 import type { FakeSheets } from "./fixtures/fake-sheets"
 import { boxesOf, scrollsSideways } from "./fixtures/layout"
 import { useLanguage } from "./fixtures/look"

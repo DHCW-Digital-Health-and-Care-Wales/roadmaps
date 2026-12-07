@@ -62,8 +62,10 @@ export interface RoadmapRepository {
    * (STY-045) and an ID for each item without one, unless a co-lead's change conflicts
    * or something edited is gone. A new item is never one of either. Rejects with
    * `AppError('invalid-data')` when the roadmap's items can't be read, as
-   * `listRoadmapItems` does, and never retries. `signal` cancels only the reads: once the
-   * write is sent, the call waits for its answer.
+   * `listRoadmapItems` does. A write is never sent again, but for one whose answer is lost
+   * where the data source applies a key once: sent once more under it, and `unconfirmed`
+   * once that is lost too. `signal` cancels only the reads: once the write is sent, the
+   * call waits for its answer.
    */
   publishRoadmapChanges(
     roadmapId: string,
@@ -89,8 +91,7 @@ export interface RoadmapRepository {
    * passed: a new ID, the English name and the colour, and no Welsh name. Re-reads the
    * list first: `name-taken` when another family now has the name. Rejects with
    * `AppError('invalid-data')` when the data source has no usable family list. A write
-   * whose answer is lost is settled by a re-read, as a publish's is; `signal` cancels
-   * only the reads.
+   * whose answer is lost is settled by a re-read; `signal` cancels only the reads.
    */
   addFamily(
     input: FamilyInput,
@@ -125,7 +126,8 @@ export interface RoadmapRepository {
    * the one the page showed, and refuses a publish the public site's sync would fail on
    * (`planPublishedStateWrite`). Rejects with `AppError('invalid-data')` when pending
    * edits are sent and the roadmap's items can't be read. A write whose answer is lost
-   * is settled by a re-read; `signal` cancels only the reads.
+   * is settled by a re-read, or, where the data source applies a key once, sent once
+   * more under it, as `publishRoadmapChanges`' is; `signal` cancels only the reads.
    */
   setRoadmapPublished(
     loaded: Roadmap,

@@ -8,11 +8,11 @@ import {
 } from "./fixtures/fake-sheets"
 import { boxesOf, boxOf, scrollsSideways } from "./fixtures/layout"
 import { useLanguage } from "./fixtures/look"
+import { goToList } from "./fixtures/roadmap-page"
 import {
   productDetailsField,
-  goToList,
   openProductDetails,
-} from "./fixtures/roadmap-page"
+} from "./fixtures/product-details"
 import { connect, expect, roadmapCards, test } from "./fixtures/test"
 
 /**

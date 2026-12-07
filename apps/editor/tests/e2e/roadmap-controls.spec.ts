@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test"
 
 import { sessionMs } from "./fixtures/fake-gis"
+import { openEditItemDialog } from "./fixtures/form-dialogs"
 import {
   confirmPublish,
-  openEditItemDialog,
   publishOnce,
   reconnectDialog,
 } from "./fixtures/dialogs"

@@ -4,12 +4,14 @@ import { disconnectFromHeader, openAccountMenu } from "./fixtures/account-menu"
 import {
   askToRemove,
   confirmPublish,
-  openAddItemDialog,
   openAddRoadmapDialog,
-  openEditItemDialog,
-  openEditRoadmapDialog,
   publishOnce,
 } from "./fixtures/dialogs"
+import {
+  openAddItemDialog,
+  openEditRoadmapDialog,
+  openEditItemDialog,
+} from "./fixtures/form-dialogs"
 import { SESSION_WARNING_MS, sessionMs } from "./fixtures/fake-gis"
 import {
   EXAMPLE_INDEX_ROWS,
@@ -22,9 +24,9 @@ import {
   goToList,
   moreButton,
   openConflictReview,
-  openProductDetails,
   refusal,
 } from "./fixtures/roadmap-page"
+import { openProductDetails } from "./fixtures/product-details"
 import { connect, expect, roadmapCards, test } from "./fixtures/test"
 
 // The structure of the key screens, held as aria snapshots in

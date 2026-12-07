@@ -1,6 +1,9 @@
 import type { Locator, Page } from "@playwright/test"
 
-import { openEditItemDialog, openEditRoadmapDialog } from "./fixtures/dialogs"
+import {
+  openEditRoadmapDialog,
+  openEditItemDialog,
+} from "./fixtures/form-dialogs"
 import { withTabItems } from "./fixtures/fake-sheets"
 import { boxOf, contentRight, scrollsSideways } from "./fixtures/layout"
 import type { Language } from "./fixtures/look"
@@ -8,12 +11,12 @@ import {
   focusClearOfBars,
   jumpTo,
   LEFT_THE_CONTENT,
-  openProductDetails,
   openLongRoadmap,
   openRoadmapIn,
   placementLinks,
   shownInStuckRow,
 } from "./fixtures/roadmap-page"
+import { openProductDetails } from "./fixtures/product-details"
 import { expect, test } from "./fixtures/test"
 
 /**

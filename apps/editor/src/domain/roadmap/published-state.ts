@@ -55,8 +55,9 @@ export type PublishedStateOutcome =
   /** The roadmap is now published or not, as asked, with every pending edit sent. */
   | { status: "set" }
   /**
-   * The write's answer never arrived and a re-read could not settle whether it was
-   * applied (S10): the roadmap may have changed.
+   * Whether the write was applied is not known (S10): its answer never arrived and a
+   * re-read could not settle it, or its replay's answer, the roadmap as it now is, was
+   * not as asked. The roadmap may have changed.
    */
   | { status: "unconfirmed" }
   /** No roadmap has the id now. */

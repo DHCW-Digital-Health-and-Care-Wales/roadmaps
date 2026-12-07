@@ -94,7 +94,7 @@ Brings `/#/$tenantSlug/roadmaps/$roadmapId` online in API mode by wiring `ApiRoa
 - Refactoring `RoadmapItem.details` to independent per-language outlines (`LocalisedDetails`) and Sheets parser/conflict updates ([STY-151](STY-151-independent-per-language-roadmap-item-details-outlines.md)).
 - Role- and assignment-aware read-only gating on `RoadmapDetailPage` ([STY-139](STY-139-role-and-assignment-aware-read-only-gating-on-roadmap-detail-page.md)).
 - Switching `apps/public-site/` to the same `{ en, cy }` per-language details model ([EPC-028](../../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md)).
-- Editing and publishing items on the API ([STY-142](STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md), [STY-149](STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md), [STY-150](../../EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)).
+- Editing and publishing items on the API ([STY-142](STY-142-editor-api-publish-unpublish-toggle-tenant-hold-and-e2e.md), [STY-149](STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md), [STY-150](STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)).
 
 ## Delivery
 

@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test"
 
+import { openEditItemDialog } from "./fixtures/form-dialogs"
 import {
   confirmPublish,
-  openEditItemDialog,
   reconnectButton,
   reconnectDialog,
 } from "./fixtures/dialogs"

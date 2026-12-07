@@ -94,7 +94,7 @@ Pure domain lost-answer settlement helper (`domain/roadmap/family-changes.ts`), 
 
 ## Out of scope
 
-- Idempotent single-replay lost-answer settlement (planned across the editing path in [STY-150](../../EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)).
+- Idempotent single-replay lost-answer settlement (planned across the editing path in [STY-150](STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)).
 - Editing Welsh family names, retiring/reinstating families, or managing categories/organisations (post-parity `EPC-027`).
 - API-mode wording pass removing Google/Sheets/nightly-update copy ([DEF-046](../../defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md)).
 

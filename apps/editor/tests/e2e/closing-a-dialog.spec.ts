@@ -5,14 +5,16 @@ import {
   changeItem,
   clickOutside,
   cornerClose,
-  editItemButton,
-  editRoadmapButton,
   isInView,
-  openAddItemDialog,
   openAddRoadmapDialog,
-  openEditItemDialog,
-  openEditRoadmapDialog,
 } from "./fixtures/dialogs"
+import {
+  editRoadmapButton,
+  openAddItemDialog,
+  openEditRoadmapDialog,
+  editItemButton,
+  openEditItemDialog,
+} from "./fixtures/form-dialogs"
 import { centre, boxesOf } from "./fixtures/layout"
 import { connect, expect, test } from "./fixtures/test"
 

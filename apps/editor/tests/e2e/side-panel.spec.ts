@@ -5,11 +5,13 @@ import {
   askToRemove,
   cornerClose,
   isInView,
-  openAddItemDialog,
   openAddRoadmapDialog,
-  openEditItemDialog,
-  openEditRoadmapDialog,
 } from "./fixtures/dialogs"
+import {
+  openAddItemDialog,
+  openEditRoadmapDialog,
+  openEditItemDialog,
+} from "./fixtures/form-dialogs"
 import { SESSION_WARNING_MS, sessionMs } from "./fixtures/fake-gis"
 import { escapeFrom } from "./fixtures/keyboard"
 import { boxOf, boxesOf } from "./fixtures/layout"

@@ -1,7 +1,23 @@
-import type { Locator, Page } from "@playwright/test"
+import type { Locator } from "@playwright/test"
 
+import {
+  backToTop,
+  openAddItemDialog,
+  openEditItemDialog,
+  openEditRoadmapDialog,
+} from "../fixtures/form-dialogs"
 import { fieldOf, itemOf } from "../fixtures/item-locators"
+import { openProductDetails } from "../fixtures/product-details"
 import { choosePublishedState } from "../fixtures/published-state"
+import {
+  main,
+  move,
+  quickAdd,
+  roadmapFact,
+  sendChanges,
+  shownToday,
+  titlesUnder,
+} from "./fixtures/roadmap-journey"
 import { addRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
 import { CARYS, expect, test } from "./fixtures/test"
 
@@ -13,60 +29,6 @@ import { CARYS, expect, test } from "./fixtures/test"
 // of each step is held by the page tests; here, that each kind of change makes the round
 // trip whole.
 
-function main(page: Page): Locator {
-  return page.getByRole("main")
-}
-
-/** Opens the dialog `opener` opens, once focus is in its first field `firstField`. */
-async function openDialog(
-  page: Page,
-  opener: Locator,
-  title: string,
-  firstField: string,
-): Promise<Locator> {
-  await opener.click()
-  const dialog = page.getByRole("dialog", { name: title })
-  await expect(dialog.getByRole("textbox", { name: firstField })).toBeFocused()
-  return dialog
-}
-
-/** Scrolls back to the top of the page, where the header is not stuck over its title. */
-async function backToTop(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    window.scrollTo(0, 0)
-  })
-  await expect(page.locator("[data-stuck]")).toHaveCount(0)
-}
-
-/** "Product details", opened, its fields shown. */
-async function openProductDetails(page: Page): Promise<Locator> {
-  const details = main(page).getByRole("region", { name: "Product details" })
-  const disclosure = details.getByRole("button", {
-    name: "Product details",
-    exact: true,
-  })
-  if ((await disclosure.getAttribute("aria-expanded")) !== "true") {
-    await disclosure.click()
-  }
-  await expect(disclosure).toHaveAttribute("aria-expanded", "true")
-  return details
-}
-
-/** What the opened "Product details" shows under `term`. */
-function detailOf(details: Locator, term: string): Locator {
-  return details
-    .getByRole("term")
-    .filter({ hasText: term })
-    .locator("xpath=following-sibling::dd[1]")
-}
-
-/** The titles of the items listed under `placement`, in order. */
-function titlesUnder(page: Page, placement: string): Locator {
-  return main(page)
-    .getByRole("list", { name: placement, exact: true })
-    .getByRole("heading", { level: 3 })
-}
-
 /** Types `tag` into the item dialog's open Tags field, and adds it. */
 async function typeTag(dialog: Locator, tag: string): Promise<void> {
   const field = dialog
@@ -75,39 +37,6 @@ async function typeTag(dialog: Locator, tag: string): Promise<void> {
   await field.fill(tag)
   await field.press("Enter")
   await expect(field).toHaveValue("")
-}
-
-/** Chooses Publish or Save changes, ticking "Mark as updated today" if `markUpdated`. */
-async function sendChanges(
-  page: Page,
-  action: "Publish changes" | "Save changes",
-  notice: string,
-  { markUpdated = false } = {},
-): Promise<void> {
-  await main(page).getByRole("button", { name: action }).click()
-  const dialog = page.getByRole("alertdialog")
-  if (markUpdated) {
-    await dialog
-      .getByRole("checkbox", { name: "Mark as updated today" })
-      .click()
-  }
-  await dialog.getByRole("button", { name: action }).click()
-  await expect(dialog).toBeHidden()
-  await expect(
-    main(page).getByRole("status").filter({ hasText: notice }),
-  ).toBeFocused()
-  await expect(main(page).getByText(/unpublished change|to save/)).toHaveCount(
-    0,
-  )
-}
-
-/** Chooses `choice` from the Move menu of the item titled `title`. */
-async function move(page: Page, title: string, choice: string): Promise<void> {
-  await main(page)
-    .getByRole("button", { name: `Move ${title}`, exact: true })
-    .click()
-  await page.getByRole("menuitem", { name: choice, exact: true }).click()
-  await expect(page.getByRole("menu")).toBeHidden()
 }
 
 test("a Product Lead edits a roadmap and its items, saves them, then publishes more, each kept after a reload (S4)", async ({
@@ -121,22 +50,10 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
   const forms = `Paper forms ${suffix}`
   const alerts = `Bed alerts ${suffix}`
   const wardRounds = `Ward rounds ${suffix}`
-  const today = await page.evaluate(() =>
-    new Date().toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    }),
-  )
+  const today = await shownToday(page)
 
   // The product details, its family chosen from the tenant's list.
-  await openProductDetails(page)
-  const about = await openDialog(
-    page,
-    main(page).getByRole("button", { name: "Edit Product details" }),
-    "Edit product details",
-    "Product name",
-  )
+  const about = await openEditRoadmapDialog(page)
   await about.getByRole("textbox", { name: "Status" }).fill("Beta")
   await about.getByRole("textbox", { name: "Product lead" }).fill("Carys Lewis")
   await about
@@ -150,14 +67,7 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
 
   // An item by the form, with a tag the tenant lists and one new to it, an
   // organisation and nested details.
-  const add = await openDialog(
-    page,
-    main(page)
-      .getByRole("button", { name: "Add an item", exact: true })
-      .first(),
-    "Add an item",
-    "Title",
-  )
+  const add = await openAddItemDialog(page)
   await add.getByRole("textbox", { name: "Title" }).fill(board)
   await add
     .getByRole("combobox", { name: "Horizon or section" })
@@ -185,22 +95,7 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
   await expect(add).toBeHidden()
 
   // Three more by quick add, title only.
-  await main(page)
-    .getByRole("button", { name: "Add an item to Now", exact: true })
-    .click()
-  const quick = main(page).getByRole("textbox", {
-    name: "Title of a new item in Now",
-  })
-  await quick.fill(letters)
-  await quick.press("Enter")
-  await expect(quick).toHaveValue("")
-  await quick.fill(forms)
-  await quick.press("Enter")
-  await expect(quick).toHaveValue("")
-  await quick.fill(alerts)
-  await quick.press("Enter")
-  await expect(quick).toHaveValue("")
-  await quick.press("Escape")
+  await quickAdd(page, "Now", [letters, forms, alerts])
   await expect(titlesUnder(page, "Now")).toHaveText([
     board,
     letters,
@@ -216,12 +111,7 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
   // a reorder and a removal.
   await backToTop(page)
   await choosePublishedState(page, "Publish roadmap", "page")
-  const edit = await openDialog(
-    page,
-    main(page).getByRole("button", { name: `Edit ${letters}`, exact: true }),
-    "Edit this item",
-    "Title",
-  )
+  const edit = await openEditItemDialog(page, letters)
   await edit.getByRole("textbox", { name: "Phase" }).fill("Beta")
   await edit.getByRole("button", { name: "Add tags" }).click()
   await edit
@@ -246,24 +136,18 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
 
   // Each change read back from the API.
   await reloadRoadmap(page, title)
-  const facts = main(page).getByRole("list", {
-    name: "Roadmap details",
-    exact: true,
-  })
   for (const fact of [
     "Status: Beta",
     "Product lead: Carys Lewis",
     `Updated ${today}`,
   ]) {
-    await expect(
-      facts.getByRole("listitem").filter({ hasText: fact }),
-    ).toHaveText(fact)
+    await expect(roadmapFact(page, fact)).toHaveText(fact)
   }
   const details = await openProductDetails(page)
-  await expect(detailOf(details, "Vision")).toHaveText(
+  await expect(fieldOf(details, "Vision")).toHaveText(
     "Every ward sees its patients' next step.",
   )
-  await expect(detailOf(details, "Family")).toHaveText("Community Care")
+  await expect(fieldOf(details, "Family")).toHaveText("Community Care")
 
   await expect(titlesUnder(page, "Now")).toHaveText([alerts, letters])
   await expect(titlesUnder(page, "Next")).toHaveText([board])

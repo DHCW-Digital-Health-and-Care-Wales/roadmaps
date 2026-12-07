@@ -16,8 +16,6 @@ import { connect, expect } from "./test"
 const COPY = {
   en: {
     connect: "Connect Google",
-    productDetails: "Product details",
-    facts: "Roadmap details",
     home: "home",
     jumpTo: "Jump to",
     links: "Horizons and sections",
@@ -28,8 +26,6 @@ const COPY = {
   },
   cy: {
     connect: "Cysylltu â Google",
-    productDetails: "Manylion y cynnyrch",
-    facts: "Manylion y map trywydd",
     home: "hafan",
     jumpTo: "Neidio i",
     links: "Gorwelion ac adrannau",
@@ -266,55 +262,6 @@ export function placementLinks(page: Page, language: Language = "en"): Locator {
   return page
     .getByRole("main")
     .getByRole("navigation", { name: COPY[language].links })
-}
-
-/** "Product details", in the page's content. */
-export function productDetails(page: Page, language: Language = "en"): Locator {
-  return page
-    .getByRole("main")
-    .getByRole("region", { name: COPY[language].productDetails })
-}
-
-/** The disclosure that ends the facts line and opens and closes "Product details" (STY-065 S3). */
-export function productDetailsDisclosure(
-  page: Page,
-  language: Language = "en",
-): Locator {
-  return productDetails(page, language).getByRole("button", {
-    name: COPY[language].productDetails,
-    exact: true,
-  })
-}
-
-/**
- * Opens "Product details" by its disclosure, unless it is open already, and returns
- * it, its fields shown.
- */
-export async function openProductDetails(
-  page: Page,
-  language: Language = "en",
-): Promise<Locator> {
-  const disclosure = productDetailsDisclosure(page, language)
-  if ((await disclosure.getAttribute("aria-expanded")) !== "true") {
-    await disclosure.click()
-  }
-  await expect(disclosure).toHaveAttribute("aria-expanded", "true")
-  return productDetails(page, language)
-}
-
-/** The roadmap's facts under its title, "Roadmap details" (STY-065 S2). */
-export function roadmapFacts(page: Page, language: Language = "en"): Locator {
-  return page
-    .getByRole("main")
-    .getByRole("list", { name: COPY[language].facts, exact: true })
-}
-
-/** What the opened "Product details" shows under `term`. */
-export function productDetailsField(region: Locator, term: string): Locator {
-  return region
-    .getByRole("term")
-    .filter({ hasText: term })
-    .locator("xpath=following-sibling::dd[1]")
 }
 
 /**

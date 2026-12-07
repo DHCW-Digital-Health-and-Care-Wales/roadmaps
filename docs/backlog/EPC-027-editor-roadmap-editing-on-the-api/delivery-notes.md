@@ -15,14 +15,10 @@ What agents delivering or reviewing this epic's stories need, beside
 - **A write to the API** passes `idempotencyKey` to `ApiHttpClient.post` or `patch`, no
   `signal`, and settles only a lost answer (`AppError("network")`) by one re-read, never
   by sending again (`STY-129` and `STY-134`, `ApiRoadmapRepository.addRoadmap`,
-  `addFamily` and `changeFamily`). A roadmap's save is the exception (`STY-149`): its
-  answer can't be read back, so `sendReplayingOnce`
-  (`apps/editor/src/infrastructure/roadmaps-api/send-replaying-once.ts`) sends
-  `POST …/save` once more under the same `Idempotency-Key`, which the API answers with
-  the roadmap as it now is, its rights checked again (`STY-148`), and a replay lost again or failing with a `5xx` is `unconfirmed`,
-  held for a Refresh. `PUT …/scratch` takes no key and is never replayed: a lost answer
-  rejects. A save that sends a roadmap's state with its changes (`STY-150`) replays
-  through the same helper.
+  `addFamily` and `changeFamily`). A roadmap's saves, publish and unpublish are the
+  exception (`STY-149`, `STY-150` D1): `sendReplayingOnce` sends one once more under the
+  same key, and the API answers the roadmap as it now is (`STY-148`), so read that answer,
+  not the request. `PUT …/scratch` and `POST /tags` are never replayed.
 - **A refusal naming choices no longer listed is named from the lists as cached when the
   write began** (`STY-149`): the read after it lists them no more, so `usePublish` and
   `usePublishedState` take `cachedChoiceLists` at the start and the notice names what
@@ -60,8 +56,9 @@ What agents delivering or reviewing this epic's stories need, beside
   write's read gives it one; `publishRoadmapChanges` adds it by `POST /tags` first, and
   sends every tag an item already holds, retired ones too, by its ID.
 - **A full-stack write spec adds its roadmap through `fixtures/roadmaps.ts`**
-  (`apps/editor/tests/e2e/full-stack/`, `STY-149`): `addRoadmapAs` and `reloadRoadmap`,
-  free of the Sheets fakes. The shared `tests/e2e/fixtures/` helpers for dialogs, product
-  details and moves import `./test`, which loads them, so `editing-roadmap.spec.ts`
-  copies `openDialog`, `openProductDetails`, `detailOf` and `move`; a spec that needs
-  them next (`STY-150` S4) moves them into a Sheets-free fixture first.
+  (`apps/editor/tests/e2e/full-stack/`, `STY-149`, `STY-150`): `addRoadmapAs`,
+  `openRoadmapAs` and `reloadRoadmap`, and drives its page through the helpers that load no
+  Sheets fake: `tests/e2e/fixtures/form-dialogs.ts`, `product-details.ts`,
+  `item-locators.ts` and `published-state.ts`, and its own `fixtures/roadmap-journey.ts`.
+  A co-lead signs in beside `page`'s person on `otherPage`, a browser context of its own
+  held to the same guards.

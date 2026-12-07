@@ -4,7 +4,7 @@
 - **Severity**: Low — wrong advice in messages of an editor not yet hosted
 - **Area**: i18n (en + cy) + Features/UI
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
-- **Depends on**: [STY-150](../EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md) (preferred order — single copy pass once parity editing lands, D1)
+- **Depends on**: [STY-150](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md) (Done; preferred order — single copy pass once parity editing lands, D1)
 - **Binding ADRs**: ADR-008
 - **Suggested model**: Sonnet — copy in both catalogues, with the copywriter skill, and
   a choice of string per data source where one sentence can't serve both

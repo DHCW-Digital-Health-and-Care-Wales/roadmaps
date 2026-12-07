@@ -1,20 +1,17 @@
 import type { Locator, Page } from "@playwright/test"
 
-import {
-  editRoadmapButton,
-  editRoadmapDialog,
-  openEditRoadmapDialogFromMore,
-} from "./fixtures/dialogs"
+import { openEditRoadmapDialogFromMore } from "./fixtures/dialogs"
+import { editRoadmapButton, editRoadmapDialog } from "./fixtures/form-dialogs"
 import { boxOf, scrollsSideways } from "./fixtures/layout"
 import { withTabItems } from "./fixtures/fake-sheets"
 import { THEMES, tokenColour, useLanguage, useTheme } from "./fixtures/look"
+import { refreshRoadmap } from "./fixtures/roadmap-page"
 import {
   openProductDetails,
   productDetails,
   productDetailsDisclosure,
-  refreshRoadmap,
   roadmapFacts,
-} from "./fixtures/roadmap-page"
+} from "./fixtures/product-details"
 import { connect, expect, roadmapCards, test } from "./fixtures/test"
 
 const PRODUCT_DETAILS = "Product details"

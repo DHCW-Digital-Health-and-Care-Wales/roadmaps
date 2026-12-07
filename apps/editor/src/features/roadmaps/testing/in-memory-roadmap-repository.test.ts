@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { describeRoadmapRepositoryContract } from "@/domain/roadmap/testing/roadmap-repository-contract"
+import { describeSpreadsheetRepositoryContract } from "@/domain/roadmap/testing/spreadsheet-repository-contract"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { AppError } from "@/lib/errors"
 
 import { createInMemoryRoadmapRepository } from "./in-memory-roadmap-repository"
 
-describeRoadmapRepositoryContract("createInMemoryRoadmapRepository", {
+describeSpreadsheetRepositoryContract("createInMemoryRoadmapRepository", {
   withRoadmaps: (
     roadmaps,
     items = {},

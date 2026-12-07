@@ -8,22 +8,16 @@ import {
   NO_CHANGES,
   type RoadmapChanges,
 } from "../roadmap-changes"
+import {
+  type ContractDataSource,
+  SPREADSHEET_DATA_SOURCE,
+} from "./contract-data-source"
 import type { RoadmapRepositoryContractSetup } from "./roadmap-repository-contract"
+import type { SpreadsheetRepositoryContractSetup } from "./spreadsheet-repository-contract"
 import { createTestRoadmap } from "./test-roadmap"
 import { createTestRoadmapItem } from "./test-roadmap-item"
 
 const change = (base: string, value: string): FieldChange => ({ base, value })
-
-/** Product A as the page loaded it: not published, coloured without a family. */
-const draft = createTestRoadmap("producta", "Product A", {
-  published: false,
-  statusLabel: { en: "Beta", cy: "" },
-  colour: "#aabbcc",
-})
-const live = { ...draft, published: true }
-const other = createTestRoadmap("productb", "Product B")
-const item = createTestRoadmapItem("First work", { id: "k7q2xw" })
-const items = { producta: [item] }
 
 const publish: PublishedStateChange = { published: true }
 const unpublish: PublishedStateChange = { published: false }
@@ -37,19 +31,46 @@ function saveAndPublish(changes: RoadmapChanges): PublishedStateChange {
 const publishToday = (changes: RoadmapChanges = NO_CHANGES) =>
   saveAndPublish(markedUpdated(changes, "2026-11-13"))
 
-const twoEdits: RoadmapChanges = {
-  ...NO_CHANGES,
-  roadmap: { statusLabel: change("Beta", "Live") },
-  items: [{ item, position: 0, fields: { phase: change("", "Alpha") } }],
+/**
+ * Product A as the page loaded it, not published, beside Product B, held by `id`; a
+ * spreadsheet's Product A is coloured without a family, which only a row can be.
+ */
+function fixtures({ id }: ContractDataSource, colour: string | null = null) {
+  const draft = createTestRoadmap("producta", "Product A", {
+    itemsLocation: id("producta"),
+    published: false,
+    statusLabel: { en: "Beta", cy: "" },
+    colour,
+  })
+  const item = createTestRoadmapItem("First work", { id: id("k7q2xw") })
+  const twoEdits: RoadmapChanges = {
+    ...NO_CHANGES,
+    roadmap: { statusLabel: change("Beta", "Live") },
+    items: [{ item, position: 0, fields: { phase: change("", "Alpha") } }],
+  }
+  return {
+    draft,
+    live: { ...draft, published: true },
+    other: createTestRoadmap("productb", "Product B", {
+      itemsLocation: id("productb"),
+    }),
+    item,
+    items: { producta: [item] },
+    twoEdits,
+  }
 }
 
 /**
  * Publishing and unpublishing a roadmap (STY-035), as every `RoadmapRepository` does it:
- * called from `describeRoadmapRepositoryContract`.
+ * called from `describeRoadmapRepositoryContract`, with fixtures held by `setup`'s ids.
  */
 export function describePublishedState(
   setup: RoadmapRepositoryContractSetup,
 ): void {
+  const { draft, live, other, item, items, twoEdits } = fixtures(
+    setup.dataSource,
+  )
+
   describe("publishing or unpublishing a roadmap (STY-035)", () => {
     it("publishes a roadmap, writing its published state alone (S2)", async () => {
       const repository = setup.withRoadmaps([draft, other], items)
@@ -104,6 +125,120 @@ export function describePublishedState(
       ])
     })
 
+    it("unpublishes a published roadmap (S3)", async () => {
+      const repository = setup.withRoadmaps([live, other], items)
+
+      await expect(
+        repository.setRoadmapPublished(live, unpublish),
+      ).resolves.toEqual({ status: "set" })
+      expect(await repository.listRoadmaps()).toStrictEqual([draft, other])
+    })
+
+    it("counts a roadmap a co-lead already published as published, writing nothing (D9)", async () => {
+      const repository = setup.withRoadmaps([live, other], items)
+
+      await expect(
+        repository.setRoadmapPublished(draft, publish),
+      ).resolves.toEqual({ status: "set" })
+      expect(await repository.listRoadmaps()).toStrictEqual([live, other])
+    })
+
+    it("says a roadmap no longer listed is not found", async () => {
+      const repository = setup.withRoadmaps([other])
+
+      await expect(
+        repository.setRoadmapPublished(draft, publish),
+      ).resolves.toEqual({ status: "roadmap-not-found" })
+    })
+
+    describe("with pending edits (Save and publish)", () => {
+      it("writes the edits and the published state together (S5)", async () => {
+        const repository = setup.withRoadmaps([draft, other], items)
+
+        await expect(
+          repository.setRoadmapPublished(draft, saveAndPublish(twoEdits)),
+        ).resolves.toEqual({ status: "set" })
+        expect(await repository.listRoadmaps()).toStrictEqual([
+          { ...live, statusLabel: { en: "Live", cy: "" } },
+          other,
+        ])
+        expect(await repository.listRoadmapItems("producta")).toStrictEqual([
+          { ...item, phase: { en: "Alpha", cy: "" } },
+        ])
+      })
+
+      it("writes nothing on a co-lead's conflicting change (S6)", async () => {
+        const theirs = { ...draft, statusLabel: { en: "Alpha", cy: "" } }
+        const repository = setup.withRoadmaps([theirs, other], items)
+
+        await expect(
+          repository.setRoadmapPublished(draft, saveAndPublish(twoEdits)),
+        ).resolves.toEqual({
+          status: "refused",
+          conflicts: [
+            {
+              subject: "roadmap",
+              field: "statusLabel",
+              base: "Beta",
+              pending: "Live",
+              current: "Alpha",
+            },
+          ],
+          missingItems: [],
+        })
+        expect(await repository.listRoadmaps()).toStrictEqual([theirs, other])
+        expect(await repository.listRoadmapItems("producta")).toStrictEqual([
+          item,
+        ])
+      })
+    })
+
+    it.each(["forbidden", "unauthenticated"] as const)(
+      "rejects with a %s AppError when the write is refused, writing nothing (S8)",
+      async (kind) => {
+        const repository = setup.withRoadmaps([draft, other], items, {
+          write: { fails: kind },
+        })
+
+        await expect(
+          repository.setRoadmapPublished(draft, saveAndPublish(twoEdits)),
+        ).rejects.toMatchObject({ kind, retryable: false })
+        expect(await repository.listRoadmaps()).toStrictEqual([draft, other])
+        expect(await repository.listRoadmapItems("producta")).toStrictEqual([
+          item,
+        ])
+      },
+    )
+
+    it("rejects with the abort reason when the signal is already aborted, writing nothing", async () => {
+      const repository = setup.withRoadmaps([draft, other], items)
+      const reason = new DOMException("Cancelled by test", "AbortError")
+
+      await expect(
+        repository.setRoadmapPublished(draft, publish, {
+          signal: AbortSignal.abort(reason),
+        }),
+      ).rejects.toBe(reason)
+      expect(await repository.listRoadmaps()).toStrictEqual([draft, other])
+    })
+  })
+}
+
+/**
+ * Publishing and unpublishing a roadmap (STY-035) where a spreadsheet's rows decide it:
+ * what would fail the public site's sync, rows sharing an id, a row changed since the page
+ * loaded it, and answers lost to the network. Called from
+ * `describeSpreadsheetRepositoryContract`.
+ */
+export function describeSpreadsheetPublishedState(
+  setup: SpreadsheetRepositoryContractSetup,
+): void {
+  const { draft, live, other, items, twoEdits } = fixtures(
+    SPREADSHEET_DATA_SOURCE,
+    "#aabbcc",
+  )
+
+  describe("publishing or unpublishing a roadmap (STY-035)", () => {
     it("unpublishes the only published roadmap, unchecked, even one the sync would fail on (S3, D2)", async () => {
       const repository = setup.withRoadmaps([live], items, {
         syncFaults: { producta: ["short-colour", "no-horizon-column"] },
@@ -249,55 +384,7 @@ export function describePublishedState(
       expect(await repository.listRoadmaps()).toStrictEqual([live])
     })
 
-    it("says a roadmap no longer listed is not found", async () => {
-      const repository = setup.withRoadmaps([other])
-
-      await expect(
-        repository.setRoadmapPublished(draft, publish),
-      ).resolves.toEqual({ status: "roadmap-not-found" })
-    })
-
     describe("with pending edits (Save and publish)", () => {
-      it("writes the edits and the published state together (S5)", async () => {
-        const repository = setup.withRoadmaps([draft, other], items)
-
-        await expect(
-          repository.setRoadmapPublished(draft, saveAndPublish(twoEdits)),
-        ).resolves.toEqual({ status: "set" })
-        expect(await repository.listRoadmaps()).toStrictEqual([
-          { ...live, statusLabel: { en: "Live", cy: "" } },
-          other,
-        ])
-        expect(await repository.listRoadmapItems("producta")).toStrictEqual([
-          { ...item, phase: { en: "Alpha", cy: "" } },
-        ])
-      })
-
-      it("writes nothing on a co-lead's conflicting change (S6)", async () => {
-        const theirs = { ...draft, statusLabel: { en: "Alpha", cy: "" } }
-        const repository = setup.withRoadmaps([theirs, other], items)
-
-        await expect(
-          repository.setRoadmapPublished(draft, saveAndPublish(twoEdits)),
-        ).resolves.toEqual({
-          status: "refused",
-          conflicts: [
-            {
-              subject: "roadmap",
-              field: "statusLabel",
-              base: "Beta",
-              pending: "Live",
-              current: "Alpha",
-            },
-          ],
-          missingItems: [],
-        })
-        expect(await repository.listRoadmaps()).toStrictEqual([theirs, other])
-        expect(await repository.listRoadmapItems("producta")).toStrictEqual([
-          item,
-        ])
-      })
-
       it("writes nothing when publishing would fail the sync (S4)", async () => {
         const repository = setup.withRoadmaps([draft], items, {
           syncFaults: { producta: ["no-title-column"] },
@@ -347,35 +434,6 @@ export function describePublishedState(
           }),
         ])
       })
-    })
-
-    it.each(["forbidden", "unauthenticated"] as const)(
-      "rejects with a %s AppError when the write is refused, writing nothing (S8)",
-      async (kind) => {
-        const repository = setup.withRoadmaps([draft, other], items, {
-          write: { fails: kind },
-        })
-
-        await expect(
-          repository.setRoadmapPublished(draft, saveAndPublish(twoEdits)),
-        ).rejects.toMatchObject({ kind, retryable: false })
-        expect(await repository.listRoadmaps()).toStrictEqual([draft, other])
-        expect(await repository.listRoadmapItems("producta")).toStrictEqual([
-          item,
-        ])
-      },
-    )
-
-    it("rejects with the abort reason when the signal is already aborted, writing nothing", async () => {
-      const repository = setup.withRoadmaps([draft, other], items)
-      const reason = new DOMException("Cancelled by test", "AbortError")
-
-      await expect(
-        repository.setRoadmapPublished(draft, publish, {
-          signal: AbortSignal.abort(reason),
-        }),
-      ).rejects.toBe(reason)
-      expect(await repository.listRoadmaps()).toStrictEqual([draft, other])
     })
 
     describe("when the write's answer is lost (S10)", () => {

@@ -8,8 +8,8 @@ import {
 } from "@/domain/auth/testing/test-api-session"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
-import type { ContractWrite } from "@/domain/roadmap/testing/contract-write"
-import type { SyncFault } from "@/domain/roadmap/testing/roadmap-repository-contract"
+import type { SpreadsheetWrite } from "@/domain/roadmap/testing/contract-write"
+import type { SyncFault } from "@/domain/roadmap/testing/spreadsheet-repository-contract"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import {
@@ -53,7 +53,7 @@ const NO_ITEMS_LINE = "The public site will show it with no items."
 interface Options {
   roadmaps?: Roadmap[]
   items?: RoadmapItem[]
-  write?: ContractWrite
+  write?: SpreadsheetWrite
   syncFaults?: Record<string, SyncFault[]>
   language?: Language
 }

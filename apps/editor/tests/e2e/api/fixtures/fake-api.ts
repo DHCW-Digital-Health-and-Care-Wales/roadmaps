@@ -1,18 +1,7 @@
 import {
   zAuthProvidersResponse,
-  zCategoriesResponse,
-  zChangeFamilyRequest,
-  zCreateFamilyRequest,
-  zCreateRoadmapRequest,
-  zErrorResponse,
   zExtendSessionResponse,
-  zFamiliesResponse,
   zMeResponse,
-  zOrganisationsResponse,
-  zRoadmapFamilyResponse,
-  zRoadmapItemsResponse,
-  zRoadmapResponse,
-  zRoadmapsResponse,
   zSignInStartRequest,
   zSignInStartResponse,
   zSignOutResponse,
@@ -26,7 +15,15 @@ import {
   type RoadmapResponse,
 } from "@roadmaps/api-types"
 import type { BrowserContext, Request, Route } from "@playwright/test"
-import { isDeepStrictEqual } from "node:util"
+
+import {
+  type FakeTag,
+  FakeRoadmapsApi,
+  item,
+  listed,
+  PERSON_HEADER,
+  refusal,
+} from "../../../fixtures/roadmaps-api/fake-roadmaps-api"
 
 const MINUTE = 60_000
 
@@ -109,8 +106,6 @@ export const SIAN: FakePerson = {
     },
   ],
 }
-
-const PERSON_HEADER = "x-roadmaps-person-id"
 
 const SINGLE_RECORD = {
   id: "c0ffee00-0000-4000-8000-000000000001",
@@ -205,30 +200,8 @@ const DHCW_ORGANISATIONS: OrganisationsResponse["organisations"] = [
   },
 ]
 
-/**
- * A roadmap as the API lists it, with nothing optional unless `roadmap` gives it, and
- * editable and publishable by whoever signs in.
- */
-function listed(
-  roadmap: Pick<RoadmapResponse, "id" | "slug" | "title"> &
-    Partial<RoadmapResponse>,
-): RoadmapResponse {
-  return {
-    shortName: roadmap.title.en,
-    revision: 1,
-    published: true,
-    family: null,
-    category: null,
-    statusLabel: null,
-    productLead: null,
-    lastUpdated: null,
-    vision: null,
-    serviceDescription: null,
-    canEdit: true,
-    canPublish: true,
-    ...roadmap,
-  }
-}
+/** The NHS Wales App's id, which its items are kept under. */
+const NHS_WALES_APP = "c0ffee00-0000-4000-8000-000000000023"
 
 /**
  * DHCW's roadmaps, like the API's seeded ones (`apps/api/tools/seed/roadmaps.py`): in
@@ -252,7 +225,7 @@ const DHCW_ROADMAPS: readonly RoadmapResponse[] = [
     published: false,
   }),
   listed({
-    id: "c0ffee00-0000-4000-8000-000000000023",
+    id: NHS_WALES_APP,
     slug: "nhs-wales-app",
     title: { en: "NHS Wales App", cy: "Ap GIG Cymru" },
     family: PUBLIC_SERVICES,
@@ -301,22 +274,6 @@ const PATIENT_SAFETY = {
   name: { en: "Patient safety", cy: "Diogelwch cleifion" },
 }
 
-/** An item as the API lists it, with nothing optional unless `fields` gives it. */
-function item(
-  fields: Pick<RoadmapItemResponse, "id" | "placement" | "position" | "title"> &
-    Partial<RoadmapItemResponse>,
-): RoadmapItemResponse {
-  return {
-    description: null,
-    expectedOutcome: null,
-    phase: null,
-    details: null,
-    tags: [],
-    organisationIds: [],
-    ...fields,
-  }
-}
-
 /**
  * The NHS Wales App's items, a shortened subset of the API's seeded ones
  * (`apps/api/tools/seed/roadmaps.py`) over this fake's organisations, in page order:
@@ -327,7 +284,7 @@ const NHS_WALES_APP_ITEMS: readonly RoadmapItemResponse[] = [
   item({
     id: "c0ffee00-0000-4000-8000-000000000101",
     placement: "recently-delivered",
-    position: 0,
+    position: 1,
     title: {
       en: "Order repeat prescriptions",
       cy: "Archebu presgripsiynau amlroddadwy",
@@ -339,7 +296,7 @@ const NHS_WALES_APP_ITEMS: readonly RoadmapItemResponse[] = [
   item({
     id: "c0ffee00-0000-4000-8000-000000000102",
     placement: "now",
-    position: 0,
+    position: 1,
     title: {
       en: "Book GP appointments",
       cy: "Trefnu apwyntiadau meddyg teulu",
@@ -358,7 +315,7 @@ const NHS_WALES_APP_ITEMS: readonly RoadmapItemResponse[] = [
   item({
     id: "c0ffee00-0000-4000-8000-000000000103",
     placement: "now",
-    position: 1,
+    position: 2,
     title: {
       en: "Test results in the app",
       cy: "Canlyniadau profion yn yr ap",
@@ -374,7 +331,7 @@ const NHS_WALES_APP_ITEMS: readonly RoadmapItemResponse[] = [
   item({
     id: "c0ffee00-0000-4000-8000-000000000104",
     placement: "next",
-    position: 0,
+    position: 1,
     title: {
       en: "Proxy access for carers",
       cy: "Mynediad dirprwy i ofalwyr",
@@ -389,13 +346,13 @@ const NHS_WALES_APP_ITEMS: readonly RoadmapItemResponse[] = [
   item({
     id: "c0ffee00-0000-4000-8000-000000000105",
     placement: "later",
-    position: 0,
+    position: 1,
     title: { en: "Share data from wearable devices", cy: null },
   }),
   item({
     id: "c0ffee00-0000-4000-8000-000000000106",
     placement: "delivered-this-year",
-    position: 0,
+    position: 1,
     title: {
       en: "Sign in with your fingerprint or face",
       cy: "Mewngofnodi gyda'ch ôl bys neu'ch wyneb",
@@ -410,7 +367,7 @@ const NHS_WALES_APP_ITEMS: readonly RoadmapItemResponse[] = [
   item({
     id: "c0ffee00-0000-4000-8000-000000000107",
     placement: "not-doing",
-    position: 0,
+    position: 1,
     title: {
       en: "Video consultations in the app",
       cy: "Ymgynghoriadau fideo yn yr ap",
@@ -419,12 +376,37 @@ const NHS_WALES_APP_ITEMS: readonly RoadmapItemResponse[] = [
 ]
 
 /**
+ * DHCW's tags, as the API lists them: those its items name, and one retired, which no
+ * write may give an item (STY-144).
+ */
+const DHCW_TAGS: readonly FakeTag[] = [
+  ACCESSIBILITY,
+  CYBER_SECURITY,
+  DATA_SHARING,
+  PATIENT_SAFETY,
+  {
+    id: "c0ffee00-0000-4000-8000-000000000045",
+    name: { en: "Paper forms", cy: "Ffurflenni papur" },
+    retired: true,
+  },
+]
+
+/** An answer the fake makes and then loses, as a network fails after the API wrote. */
+interface LostAnswer {
+  readonly method: string
+  /** The path after `/api/v1` ends with it, such as `/save`. */
+  readonly pathEnd: string
+}
+
+/**
  * The Roadmaps API and its sign-in provider, faked in the browser for API mode's E2E
  * suite (STY-109 D20). One per browser context, so a tab it opens shares its session, as
- * a real cookie would. Its answers pass the contract's generated schemas
- * (`@roadmaps/api-types`) before they are sent, and anything the real API would refuse
- * (a sign-in body outside the contract, a signed-in call asserting no person or another
- * one, a route it doesn't serve) is a violation, which fails the test.
+ * a real cookie would. Its tenant routes are `FakeRoadmapsApi`'s
+ * (`tests/fixtures/roadmaps-api/`), which the `RoadmapRepository` contract runs against
+ * too; it answers the session and sign-in itself. Its answers pass the contract's
+ * generated schemas (`@roadmaps/api-types`) before they are sent, and anything the real
+ * API would refuse (a sign-in body outside the contract, a signed-in call asserting no
+ * person or another one, a route it doesn't serve) is a violation, which fails the test.
  */
 export class FakeApi {
   /** The person the browser's session belongs to, or `null` with none. */
@@ -440,28 +422,17 @@ export class FakeApi {
   providers: readonly OidcProviderId[] = ["local_mock"]
   /** A session's idle limit, from each answer that sets it. */
   idleMs = 60 * MINUTE
-  /** Each tenant's roadmaps, by slug: the API's answer to a person who holds it. */
-  readonly roadmaps = new Map<string, readonly RoadmapResponse[]>([
-    ["dhcw", DHCW_ROADMAPS],
-  ])
-  /** Each tenant's families, categories and organisations, by slug, as the API lists them. */
-  readonly families = new Map([["dhcw", DHCW_FAMILIES]])
-  readonly categories = new Map([["dhcw", DHCW_CATEGORIES]])
-  readonly organisations = new Map([["dhcw", DHCW_ORGANISATIONS]])
+  readonly violations: string[] = []
   /**
-   * Each roadmap's items, by its UUID, as the API lists them; a roadmap with none has
-   * none. Read only through a tenant that lists the roadmap.
+   * The tenant routes, over DHCW's roadmaps, lists, tags and the NHS Wales App's items:
+   * their state is public, so a test can stand in for a co-lead.
    */
-  readonly items = new Map<string, readonly RoadmapItemResponse[]>([
-    ["c0ffee00-0000-4000-8000-000000000023", NHS_WALES_APP_ITEMS],
-  ])
+  readonly tenants = new FakeRoadmapsApi(this.violations)
   /** The `returnPath` each sign-in started with, in order. */
   readonly returnPaths: string[] = []
-  readonly violations: string[] = []
-  /** Each lists write's key, by tenant, with the request it was taken for. */
-  private readonly listsWriteKeys = new Map<string, string>()
-  /** Each publish or unpublish's key, by tenant, with the write it was taken for. */
-  private readonly publishedStateKeys = new Map<string, string>()
+  /** Each tenant write sent, as `METHOD path`, in order. */
+  readonly writes: string[] = []
+  private readonly lostAnswers: LostAnswer[] = []
   private signInAt = Date.now() - 5 * MINUTE
   private readonly pending = new Map<string, string>()
   /** Sign-ins started, so each gets its own `state`. */
@@ -472,6 +443,22 @@ export class FakeApi {
   /** `appUrl`: the app's address with its base path, where the provider sends tabs back. */
   constructor(appUrl: string) {
     this.appUrl = appUrl
+    this.tenants.roadmaps.set("dhcw", DHCW_ROADMAPS)
+    this.tenants.families.set("dhcw", DHCW_FAMILIES)
+    this.tenants.categories.set("dhcw", DHCW_CATEGORIES)
+    this.tenants.organisations.set("dhcw", DHCW_ORGANISATIONS)
+    this.tenants.tags.set("dhcw", DHCW_TAGS)
+    this.tenants.items.set(NHS_WALES_APP, NHS_WALES_APP_ITEMS)
+  }
+
+  /** Each tenant's roadmaps, by slug: the API's answer to a person who holds it. */
+  get roadmaps() {
+    return this.tenants.roadmaps
+  }
+
+  /** Each tenant's families, by slug, as the API lists them. */
+  get families() {
+    return this.tenants.families
   }
 
   /** Signs `person` in before the page loads, as a session already in the browser. */
@@ -492,15 +479,16 @@ export class FakeApi {
    * answers a Viewer or a Product Lead not assigned to it (ADR-019, STY-139).
    */
   readOnly(slug: string, tenantSlug = "dhcw"): void {
-    const roadmaps = this.roadmaps.get(tenantSlug) ?? []
-    this.roadmaps.set(
-      tenantSlug,
-      roadmaps.map((roadmap) =>
-        roadmap.slug === slug
-          ? { ...roadmap, canEdit: false, canPublish: false }
-          : roadmap,
-      ),
-    )
+    this.tenants.readOnly(slug, tenantSlug)
+  }
+
+  /**
+   * Loses the answer to the next `method` whose path ends with `pathEnd`, once the fake
+   * has made the write, as a network that fails after the API wrote: the editor sees no
+   * answer (STY-150 S2).
+   */
+  loseNextAnswer(method: string, pathEnd: string): void {
+    this.lostAnswers.push({ method, pathEnd })
   }
 
   /** `/me`'s answer for `person`, as the API would give it now. */
@@ -555,518 +543,34 @@ export class FakeApi {
           this.signedIn = null
           return zSignOutResponse.parse({ status: "ok" })
         })
-      default: {
-        const familyCall = /^PATCH \/tenants\/([^/]+)\/families\/([^/]+)$/.exec(
-          call,
-        )
-        if (familyCall) {
-          const [, slug = "", familyId = ""] = familyCall
-          return this.changeFamily(
-            route,
-            request,
-            decodeURIComponent(slug),
-            decodeURIComponent(familyId),
-          )
-        }
-        const stateCall =
-          /^POST \/tenants\/([^/]+)\/roadmaps\/([^/]+)\/(publish|unpublish)$/.exec(
-            call,
-          )
-        if (stateCall) {
-          const [, slug = "", roadmapId = "", action = ""] = stateCall
-          return this.setPublished(
-            route,
-            request,
-            decodeURIComponent(slug),
-            decodeURIComponent(roadmapId),
-            action === "publish",
-          )
-        }
-        const itemsCall =
-          /^GET \/tenants\/([^/]+)\/roadmaps\/([^/]+)\/items$/.exec(call)
-        if (itemsCall) {
-          const [, slug = "", roadmapId = ""] = itemsCall
-          return this.listItems(
-            route,
-            decodeURIComponent(slug),
-            decodeURIComponent(roadmapId),
-          )
-        }
-        const tenantCall =
-          /^(GET|POST) \/tenants\/([^/]+)\/(roadmaps|families|categories|organisations)$/.exec(
-            call,
-          )
-        const [, method, slug, list] = tenantCall ?? []
-        const tenantSlug = decodeURIComponent(slug ?? "")
-        if (method === "GET" && list === "roadmaps") {
-          return this.listRoadmaps(route, tenantSlug)
-        }
-        if (method === "GET" && list === "families") {
-          return this.listOf(route, tenantSlug, () =>
-            zFamiliesResponse.parse({
-              families: this.families.get(tenantSlug) ?? [],
-            }),
-          )
-        }
-        if (method === "GET" && list === "categories") {
-          return this.listOf(route, tenantSlug, () =>
-            zCategoriesResponse.parse({
-              categories: this.categories.get(tenantSlug) ?? [],
-            }),
-          )
-        }
-        if (method === "GET" && list === "organisations") {
-          return this.listOf(route, tenantSlug, () =>
-            zOrganisationsResponse.parse({
-              organisations: this.organisations.get(tenantSlug) ?? [],
-            }),
-          )
-        }
-        if (method === "POST" && list === "roadmaps") {
-          return this.createRoadmap(route, request, tenantSlug)
-        }
-        if (method === "POST" && list === "families") {
-          return this.addFamily(route, request, tenantSlug)
-        }
-        this.violations.push(`${call}: not a route this suite fakes`)
-        return refuse(route, 404, "request.not_found")
-      }
     }
-  }
-
-  /**
-   * A tenant's roadmaps (STY-116), to a person who holds it, as a signed-in GET, which
-   * asserts no person (D4).
-   */
-  private async listRoadmaps(route: Route, tenantSlug: string): Promise<void> {
-    if ((await route.request().headerValue(PERSON_HEADER)) !== null) {
-      this.violations.push("a GET asserted a person")
-    }
-    if (!this.signedIn) return refuse(route, 401, "auth.unauthenticated")
-    const held = this.me(this.signedIn).memberships.some(
-      (membership) => membership.tenantSlug === tenantSlug,
-    )
-    const roadmaps = this.roadmaps.get(tenantSlug)
-    if (!held || !roadmaps) {
-      this.violations.push(
-        `roadmaps read from a tenant not held: ${tenantSlug}`,
-      )
-      return refuse(route, 404, "request.not_found")
-    }
-    return route.fulfill({ json: zRoadmapsResponse.parse({ roadmaps }) })
-  }
-
-  /**
-   * A roadmap's items (STY-137), to any member, as a signed-in GET, which asserts no
-   * person: at the roadmap's revision. A roadmap the tenant doesn't list, another
-   * tenant's included, is `request.not_found`.
-   */
-  private async listItems(
-    route: Route,
-    tenantSlug: string,
-    roadmapId: string,
-  ): Promise<void> {
-    if ((await route.request().headerValue(PERSON_HEADER)) !== null) {
-      this.violations.push("a GET asserted a person")
-    }
-    if (!this.signedIn) return refuse(route, 401, "auth.unauthenticated")
-    if (!this.membershipOf(this.signedIn, tenantSlug)) {
-      this.violations.push(`items read from a tenant not held: ${tenantSlug}`)
-      return refuse(route, 404, "request.not_found")
-    }
-    const roadmap = (this.roadmaps.get(tenantSlug) ?? []).find(
-      ({ id }) => id === roadmapId,
-    )
-    if (!roadmap) return refuse(route, 404, "request.not_found")
-    return route.fulfill({
-      json: zRoadmapItemsResponse.parse({
-        items: this.items.get(roadmapId) ?? [],
-        revision: roadmap.revision,
-      }),
-    })
-  }
-
-  /**
-   * One of a tenant's lists (STY-128, STY-131), to any member, as a signed-in GET,
-   * which asserts no person.
-   */
-  private async listOf(
-    route: Route,
-    tenantSlug: string,
-    answer: () => unknown,
-  ): Promise<void> {
-    if ((await route.request().headerValue(PERSON_HEADER)) !== null) {
-      this.violations.push("a GET asserted a person")
-    }
-    if (!this.signedIn) return refuse(route, 401, "auth.unauthenticated")
-    if (!this.membershipOf(this.signedIn, tenantSlug)) {
-      this.violations.push(`lists read from a tenant not held: ${tenantSlug}`)
-      return refuse(route, 404, "request.not_found")
-    }
-    return route.fulfill({ json: answer() })
-  }
-
-  /**
-   * A new roadmap (STY-128), to a member whose role holds `roadmaps:create`: a body and
-   * an `Idempotency-Key` the contract allows, as the signed-in person. Its short name's
-   * address taken is `roadmap.short_name_taken`, a family or category not listed is
-   * `roadmap.choice_not_listed`; otherwise it joins the tenant's roadmaps, not published.
-   */
-  private async createRoadmap(
-    route: Route,
-    request: Request,
-    tenantSlug: string,
-  ): Promise<void> {
-    // In the API's order: the session and person, the tenant, the role, then the body.
-    if (!(await this.assertsSignedInPerson(route, request))) return
-    const membership = this.signedIn
-      ? this.membershipOf(this.signedIn, tenantSlug)
-      : undefined
-    if (!membership) {
-      this.violations.push(
-        `a roadmap added to a tenant not held: ${tenantSlug}`,
-      )
-      return refuse(route, 404, "request.not_found")
-    }
-    if (!membership.permissions.includes("roadmaps:create")) {
-      return refuse(route, 403, "authz.forbidden")
-    }
-    const body = zCreateRoadmapRequest.safeParse(request.postDataJSON())
-    const key = await request.headerValue("idempotency-key")
-    if (!body.success || key === null || !UUID.test(key)) {
-      this.violations.push(`create body ${String(request.postData())}`)
-      return refuse(route, 422, "request.invalid")
-    }
-    if (!UUID7.test(body.data.id)) {
-      this.violations.push(`a roadmap id that is no UUIDv7: ${body.data.id}`)
-      return refuse(route, 422, "request.invalid")
-    }
-    const roadmaps = this.roadmaps.get(tenantSlug) ?? []
-    const { id, shortName, title, familyId, categoryId, productLead } =
-      body.data
-    const slug = slugOf(shortName)
-    if (roadmaps.some((each) => each.slug === slug)) {
-      return refuse(route, 409, "roadmap.short_name_taken")
-    }
-    const family = (this.families.get(tenantSlug) ?? []).find(
-      (each) => each.id === familyId,
-    )
-    const category = (this.categories.get(tenantSlug) ?? []).find(
-      (each) => each.id === categoryId,
-    )
-    const fields = [
-      ...(familyId && !family ? ["familyId"] : []),
-      ...(categoryId && !category ? ["categoryId"] : []),
-    ]
-    if (fields.length > 0) {
-      return refuse(route, 409, "roadmap.choice_not_listed", {
-        fields,
-        items: [],
-      })
-    }
-    const created = zRoadmapResponse.parse(
-      listed({
-        id,
-        slug,
-        shortName,
-        title: { en: title.en, cy: title.cy ?? null },
-        published: false,
-        family: family ?? null,
-        category: category ?? null,
-        productLead: productLead ?? null,
-      }),
-    )
-    this.roadmaps.set(tenantSlug, [...roadmaps, created])
-    return route.fulfill({ status: 201, json: created })
-  }
-
-  /**
-   * A roadmap published or unpublished, its state alone (STY-141), in the API's order:
-   * a bodyless request, as the route's media-type guard allows; the session and person;
-   * the tenant; the role's `roadmaps:publish`; an `Idempotency-Key` and a roadmap id
-   * that are UUIDs; the roadmap, among the tenant's that are not retired; then the
-   * caller's right to edit it, as `canEdit` answers it. A key sent again for the same
-   * write answers the roadmap as it is now, and one taken for another is
-   * `request.idempotency_conflict`. A roadmap already as asked is answered as it is, its
-   * revision kept and no key taken; otherwise its state changes and its revision moves
-   * on.
-   */
-  private async setPublished(
-    route: Route,
-    request: Request,
-    tenantSlug: string,
-    roadmapId: string,
-    published: boolean,
-  ): Promise<void> {
-    const contentType = await request.headerValue("content-type")
-    const body = request.postDataBuffer()
-    const bytes = body?.length ?? 0
-    if (contentType !== null || bytes > 0) {
-      this.violations.push(
-        `a publish or unpublish sent type ${contentType ?? "none"}, body ${String(bytes)} bytes`,
-      )
-      // The guard (`authz/guards.py`): JSON with no body passes, as the route reads none.
-      const media = contentType?.split(";", 1)[0]?.trim().toLowerCase()
-      if (media !== "application/json") {
-        return refuse(route, 415, "request.unsupported_media_type")
-      }
-    }
-    if (!(await this.assertsSignedInPerson(route, request))) return
-    const person = this.signedIn
-    const membership = person && this.membershipOf(person, tenantSlug)
-    if (!person || !membership) {
-      this.violations.push(
-        `a roadmap published in a tenant not held: ${tenantSlug}`,
-      )
-      return refuse(route, 404, "request.not_found")
-    }
-    if (!membership.permissions.includes("roadmaps:publish")) {
-      return refuse(route, 403, "authz.forbidden")
-    }
-    const key = await request.headerValue("idempotency-key")
-    // The route's path and header parameters are UUIDs.
-    if (key === null || !UUID.test(key) || !UUID.test(roadmapId)) {
-      this.violations.push(
-        `a publish or unpublish of ${roadmapId} keyed ${String(key)}`,
-      )
-      return refuse(route, 422, "request.invalid")
-    }
-    const roadmaps = this.roadmaps.get(tenantSlug) ?? []
-    const roadmap = roadmaps.find(({ id }) => id === roadmapId)
-    // Unknown or retired alike: the tenant's list holds neither.
-    if (!roadmap) return refuse(route, 404, "request.not_found")
-    if (!roadmap.canEdit) return refuse(route, 403, "authz.forbidden")
-    const keyed = `${tenantSlug} ${key}`
-    const write = `${published ? "publish" : "unpublish"} ${roadmapId} ${person.personId}`
-    const kept = this.publishedStateKeys.get(keyed)
-    if (kept !== undefined && kept !== write) {
-      this.violations.push("a publish or unpublish key sent again for another")
-      return refuse(route, 409, "request.idempotency_conflict")
-    }
-    if (kept !== undefined || roadmap.published === published) {
-      return route.fulfill({ json: zRoadmapResponse.parse(roadmap) })
-    }
-    const written = zRoadmapResponse.parse({
-      ...roadmap,
-      published,
-      revision: roadmap.revision + 1,
-    })
-    this.roadmaps.set(
-      tenantSlug,
-      roadmaps.map((each) => (each.id === roadmapId ? written : each)),
-    )
-    this.publishedStateKeys.set(keyed, write)
-    return route.fulfill({ json: written })
-  }
-
-  /**
-   * A new family (STY-132), to a member whose role holds `lists:edit`: a body and an
-   * `Idempotency-Key` the contract allows, as the signed-in person, under a new UUIDv7
-   * id. Its name in use, as the API folds names (trimmed, in any case), is
-   * `family.name_taken`; otherwise it joins the tenant's families. A key sent again with
-   * the same request answers the family as it is now.
-   */
-  private async addFamily(
-    route: Route,
-    request: Request,
-    tenantSlug: string,
-  ): Promise<void> {
-    const write = await this.listsWrite(
-      route,
-      request,
-      tenantSlug,
-      zCreateFamilyRequest,
-    )
-    if (!write) return
-    const { id, name, colour } = write.body
-    if (!UUID7.test(id)) {
-      this.violations.push(`a family id that is no UUIDv7: ${id}`)
-      return refuse(route, 422, "request.invalid")
-    }
-    const families = this.families.get(tenantSlug) ?? []
-    if (write.replay) {
-      const found = families.find((family) => family.id === id)
-      return found
-        ? route.fulfill({ status: 201, json: found })
-        : refuse(route, 404, "request.not_found")
-    }
-    if (families.some((family) => family.id === id)) {
-      return refuse(route, 409, "request.idempotency_conflict")
-    }
-    const en = name.en.trim()
-    if (families.some((family) => sameName(family.name.en, en))) {
-      return refuse(route, 409, "family.name_taken")
-    }
-    const added = zRoadmapFamilyResponse.parse({
-      id,
-      name: { en, cy: name.cy?.trim() ?? null },
-      colour,
-    })
-    this.families.set(tenantSlug, byName([...families, added]))
-    write.keep()
-    return route.fulfill({ status: 201, json: added })
-  }
-
-  /**
-   * A family's new English name or colour (STY-132), to a member whose role holds
-   * `lists:edit`, changing at least one field from its base. A family not listed is
-   * `request.not_found`; a field changed since its base to another value is
-   * `family.conflict`, naming its value now; a change already made answers the family,
-   * keeping no key; a name in use by another family is `family.name_taken`. Its
-   * roadmaps follow it. A key sent again with the same request
-   * answers the family as it is now.
-   */
-  private async changeFamily(
-    route: Route,
-    request: Request,
-    tenantSlug: string,
-    familyId: string,
-  ): Promise<void> {
-    const write = await this.listsWrite(
-      route,
-      request,
-      tenantSlug,
-      zChangeFamilyRequest,
-    )
-    if (!write) return
-    // The API's own checks, which the contract can't state: a UUID, and a field at least.
-    if (!UUID.test(familyId) || (!write.body.nameEn && !write.body.colour)) {
-      this.violations.push(
-        `family change ${familyId} ${String(request.postData())}`,
-      )
-      return refuse(route, 422, "request.invalid")
-    }
-    const families = this.families.get(tenantSlug) ?? []
-    const family = families.find(({ id }) => id === familyId)
-    if (!family) return refuse(route, 404, "request.not_found")
-    if (write.replay) return route.fulfill({ json: family })
-    const nameEn = write.body.nameEn && {
-      base: write.body.nameEn.base.trim(),
-      value: write.body.nameEn.value.trim(),
-    }
-    const { colour } = write.body
-    const conflicts = [
-      ...(nameEn && ![nameEn.base, nameEn.value].includes(family.name.en)
-        ? [{ field: "nameEn", current: family.name.en }]
-        : []),
-      ...(colour && ![colour.base, colour.value].includes(family.colour)
-        ? [{ field: "colour", current: family.colour }]
-        : []),
-    ]
-    if (conflicts.length > 0) {
-      return refuse(route, 409, "family.conflict", { conflicts })
-    }
-    // A change already made writes nothing and keeps no key, so a retry is judged afresh.
-    if (
-      (!nameEn || nameEn.value === family.name.en) &&
-      (!colour || colour.value === family.colour)
-    ) {
-      return route.fulfill({ json: family })
-    }
-    if (
-      nameEn &&
-      families.some(
-        ({ id, name }) => id !== familyId && sameName(name.en, nameEn.value),
-      )
-    ) {
-      return refuse(route, 409, "family.name_taken")
-    }
-    const changed = zRoadmapFamilyResponse.parse({
-      ...family,
-      name: { ...family.name, en: nameEn?.value ?? family.name.en },
-      colour: colour?.value ?? family.colour,
-    })
-    this.families.set(
-      tenantSlug,
-      byName(families.map((each) => (each.id === familyId ? changed : each))),
-    )
-    this.roadmaps.set(
-      tenantSlug,
-      (this.roadmaps.get(tenantSlug) ?? []).map((roadmap) =>
-        roadmap.family?.id === familyId
-          ? { ...roadmap, family: changed }
-          : roadmap,
-      ),
-    )
-    write.keep()
-    return route.fulfill({ json: changed })
-  }
-
-  /**
-   * A lists write the API would take, as `mayEditLists` and the API's request model
-   * check it: a body `schema` allows, with no field it doesn't declare, and an
-   * `Idempotency-Key` that is a UUID. `replay` when the tenant's lists took the key for
-   * this same request; the key used for another is `request.idempotency_conflict`.
-   * `keep()` records the key once the write is made, as a refusal keeps none. `null`,
-   * refused, otherwise.
-   */
-  private async listsWrite<T>(
-    route: Route,
-    request: Request,
-    tenantSlug: string,
-    schema: { safeParse: (data: unknown) => { success: boolean; data?: T } },
-  ): Promise<{ body: T; replay: boolean; keep: () => void } | null> {
-    if (!(await this.mayEditLists(route, request, tenantSlug))) return null
-    const sent: unknown = request.postDataJSON()
-    const body = schema.safeParse(sent)
-    const key = await request.headerValue("idempotency-key")
-    // The API's request models forbid a field they don't declare.
-    if (
-      !body.success ||
-      !isDeepStrictEqual(body.data, sent) ||
-      key === null ||
-      !UUID.test(key)
-    ) {
-      this.violations.push(`lists write ${String(request.postData())}`)
-      await refuse(route, 422, "request.invalid")
-      return null
-    }
-    const keyed = `${tenantSlug} ${key}`
-    const fingerprint = `${request.method()} ${request.url()} ${JSON.stringify(sent)}`
-    const kept = this.listsWriteKeys.get(keyed)
-    if (kept !== undefined && kept !== fingerprint) {
-      this.violations.push(`a lists write key sent again for another write`)
-      await refuse(route, 409, "request.idempotency_conflict")
-      return null
-    }
-    return {
-      body: body.data as T,
-      replay: kept !== undefined,
-      keep: () => {
-        this.listsWriteKeys.set(keyed, fingerprint)
+    const headers = await request.allHeaders()
+    const answered = this.tenants.answer(
+      {
+        method: request.method(),
+        path,
+        header: (name) => headers[name.toLowerCase()] ?? null,
+        body: request.postData(),
       },
-    }
-  }
-
-  /**
-   * Whether a lists write may go on, in the API's order: the session and person, the
-   * tenant, then the role's `lists:edit`. Refused, and `false`, otherwise.
-   */
-  private async mayEditLists(
-    route: Route,
-    request: Request,
-    tenantSlug: string,
-  ): Promise<boolean> {
-    if (!(await this.assertsSignedInPerson(route, request))) return false
-    const membership = this.signedIn
-      ? this.membershipOf(this.signedIn, tenantSlug)
-      : undefined
-    if (!membership) {
-      this.violations.push(`lists changed in a tenant not held: ${tenantSlug}`)
-      await refuse(route, 404, "request.not_found")
-      return false
-    }
-    if (!membership.permissions.includes("lists:edit")) {
-      await refuse(route, 403, "authz.forbidden")
-      return false
-    }
-    return true
-  }
-
-  private membershipOf(person: FakePerson, tenantSlug: string) {
-    return this.me(person).memberships.find(
-      (membership) => membership.tenantSlug === tenantSlug,
+      this.signedIn && {
+        personId: this.signedIn.personId,
+        memberships: this.me(this.signedIn).memberships,
+      },
     )
+    if (!answered) {
+      this.violations.push(`${call}: not a route this suite fakes`)
+      return refuse(route, 404, "request.not_found")
+    }
+    if (request.method() !== "GET") this.writes.push(call)
+    const lost = this.lostAnswers.findIndex(
+      ({ method, pathEnd }) =>
+        method === request.method() && path.endsWith(pathEnd),
+    )
+    if (lost >= 0) {
+      this.lostAnswers.splice(lost, 1)
+      return route.abort("connectionreset")
+    }
+    return route.fulfill({ status: answered.status, json: answered.json })
   }
 
   /** The enabled providers, as a public GET, which asserts no person (STY-123). */
@@ -1100,36 +604,24 @@ export class FakeApi {
     })
   }
 
-  /** A signed-in call: refused without a session, or asserting another person (D8). */
+  /**
+   * A signed-in call: refused without a session, or asserting another person (D8);
+   * asserting none is a violation.
+   */
   private async signedInCall(
     route: Route,
     request: Request,
     answer: () => unknown,
   ): Promise<void> {
-    if (!(await this.assertsSignedInPerson(route, request))) return
-    return route.fulfill({ json: answer() })
-  }
-
-  /**
-   * Whether a signed-in call may go on: refused, and `false`, without a session, or
-   * asserting another person (D8).
-   */
-  private async assertsSignedInPerson(
-    route: Route,
-    request: Request,
-  ): Promise<boolean> {
-    if (!this.signedIn) {
-      await refuse(route, 401, "auth.unauthenticated")
-      return false
-    }
+    if (!this.signedIn) return refuse(route, 401, "auth.unauthenticated")
     const asserted = await request.headerValue(PERSON_HEADER)
-    if (asserted === null)
+    if (asserted === null) {
       this.violations.push("a signed-in call asserted no person")
-    if (asserted !== this.signedIn.personId) {
-      await refuse(route, 409, "auth.person_mismatch")
-      return false
     }
-    return true
+    if (asserted !== this.signedIn.personId) {
+      return refuse(route, 409, "auth.person_mismatch")
+    }
+    return route.fulfill({ json: answer() })
   }
 
   /** The provider signs `nextPerson` in, or refuses, and sends the tab back (STY-106 D9). */
@@ -1153,47 +645,9 @@ export class FakeApi {
   }
 }
 
-function refuse(
-  route: Route,
-  status: number,
-  code: ErrorCode,
-  params: Record<string, unknown> = {},
-): Promise<void> {
-  return route.fulfill({
-    status,
-    json: zErrorResponse.parse({ code, detail: code, params }),
-  })
-}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-/** RFC 9562's version 7, as the API's `UUID7` checks a new roadmap's id. */
-const UUID7 =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-
-/**
- * A short name's address, as the API derives a roadmap's slug: accents folded, `a`–`z`
- * and digits kept, anything else one hyphen (the shared vectors in
- * `fixtures/short-names/vectors.json`).
- */
-function slugOf(shortName: string): string {
-  return shortName
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-}
-
-/** Whether two family names are one, as the API folds them: trimmed, in any case. */
-function sameName(a: string, b: string): boolean {
-  return a.trim().toLowerCase() === b.trim().toLowerCase()
-}
-
-/** Families as the API lists them: by English name (STY-128). */
-function byName(
-  families: FamiliesResponse["families"],
-): FamiliesResponse["families"] {
-  return [...families].sort((a, b) => a.name.en.localeCompare(b.name.en))
+function refuse(route: Route, status: number, code: ErrorCode): Promise<void> {
+  const { json } = refusal(status, code)
+  return route.fulfill({ status, json })
 }
 
 function redirect(route: Route, location: string): Promise<void> {

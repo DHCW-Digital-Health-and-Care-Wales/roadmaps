@@ -7,38 +7,50 @@ import {
 } from "../roadmap-changes"
 import type { RoadmapItem } from "../roadmap-item"
 import type { RoadmapPlacement } from "../roadmap-placement"
-import type {
-  RoadmapItemsById,
-  RoadmapRepositoryContractSetup,
+import type { RoadmapRepository } from "../roadmap-repository"
+import {
+  type ContractDataSource,
+  SPREADSHEET_DATA_SOURCE,
+} from "./contract-data-source"
+import {
+  type RoadmapItemsById,
+  type RoadmapRepositoryContractSetup,
+  settled,
 } from "./roadmap-repository-contract"
+import type { SpreadsheetRepositoryContractSetup } from "./spreadsheet-repository-contract"
 import { addingItems, NEW_CLINIC } from "./test-new-item"
 import { createTestRoadmap } from "./test-roadmap"
 import { createTestRoadmapItem } from "./test-roadmap-item"
 
-const live = createTestRoadmap("producta", "Product A")
-
-/** An item with an ID, so a publish gives none a new one: its title, squeezed. */
-function item(title: string, placement: RoadmapPlacement): RoadmapItem {
-  const id = title
-    .toLowerCase()
-    .replaceAll(/[^a-z]/g, "")
-    .padEnd(8, "x")
-  return createTestRoadmapItem(title, { id: id.slice(0, 8), placement })
+/** Product A and its items, held by `id`; Online booking has Welsh and more. */
+function fixtures({ id, tagId }: ContractDataSource) {
+  /** An item with an ID, so a publish gives none a new one: its title, squeezed. */
+  const item = (title: string, placement: RoadmapPlacement): RoadmapItem => {
+    const name = title
+      .toLowerCase()
+      .replaceAll(/[^a-z]/g, "")
+      .padEnd(8, "x")
+    return createTestRoadmapItem(title, { id: id(name.slice(0, 8)), placement })
+  }
+  return {
+    live: createTestRoadmap("producta", "Product A", {
+      itemsLocation: id("producta"),
+    }),
+    item,
+    a: item("A", "now"),
+    b: item("B", "now"),
+    c: item("C", "now"),
+    booking: {
+      ...item("Online booking", "next"),
+      title: { en: "Online booking", cy: "Archebu ar-lein" },
+      phase: { en: "Beta", cy: "Beta" },
+      tags: [{ id: tagId("Patients"), en: "Patients", cy: "" }],
+      organisationIds: [id("national")],
+    } satisfies RoadmapItem,
+    video: item("Video consultations", "next"),
+    letters: item("Letters by email", "later"),
+  }
 }
-
-const a = item("A", "now")
-const b = item("B", "now")
-const c = item("C", "now")
-const booking: RoadmapItem = {
-  ...item("Online booking", "next"),
-  title: { en: "Online booking", cy: "Archebu ar-lein" },
-  phase: { en: "Beta", cy: "Beta" },
-  tags: [{ id: null, en: "Patients", cy: "Cleifion" }],
-  hasWelshTags: true,
-  organisationIds: ["national"],
-}
-const video = item("Video consultations", "next")
-const letters = item("Letters by email", "later")
 
 /** The item's move to `placement`, as the page that loaded `items` holds it. */
 function move(
@@ -64,26 +76,222 @@ const movedTo = (moved: RoadmapItem, placement: RoadmapPlacement) => ({
   placement,
 })
 
+/** Publishes `changes` with `repository`, then reads Product A's items. */
+async function publishAndRead(
+  repository: RoadmapRepository,
+  changes: RoadmapChanges,
+) {
+  const outcome = await repository
+    .publishRoadmapChanges("producta", changes)
+    .then(settled, (error: unknown) => error)
+  return { outcome, read: await repository.listRoadmapItems("producta") }
+}
+
 /**
  * Publishing a moved item (STY-051), as every `RoadmapRepository` does it: called from
- * `describeRoadmapRepositoryContract`.
+ * `describeRoadmapRepositoryContract`, with each roadmap's items in page order.
  */
 export function describeMovedItems(
   setup: RoadmapRepositoryContractSetup,
 ): void {
+  const { live, item, a, b, c, booking, video, letters } = fixtures(
+    setup.dataSource,
+  )
+  /** Publishes `changes` over `items`, given the repository, then reads its items. */
+  const publish = (
+    items: readonly RoadmapItem[],
+    changes:
+      RoadmapChanges | ((repository: RoadmapRepository) => RoadmapChanges),
+  ) => {
+    const repository = setup.withRoadmaps([live], { producta: items })
+    return publishAndRead(
+      repository,
+      typeof changes === "function" ? changes(repository) : changes,
+    )
+  }
+
+  describe("publishing a moved item (STY-051)", () => {
+    it("returns it last in its new placement, every other item as it was and in its order (S3)", async () => {
+      const items = [a, b, booking, video, letters]
+
+      const { outcome, read } = await publish(
+        items,
+        moving(move(items, booking, "later")),
+      )
+
+      expect(outcome).toEqual({ status: "published" })
+      expect(read).toStrictEqual([
+        a,
+        b,
+        video,
+        letters,
+        movedTo(booking, "later"),
+      ])
+    })
+
+    it("puts it just after the placement's last item, not last of the roadmap (S3)", async () => {
+      const items = [a, b, booking, letters]
+
+      const { read } = await publish(items, moving(move(items, a, "next")))
+
+      expect(read).toStrictEqual([b, booking, movedTo(a, "next"), letters])
+    })
+
+    it("counts an item the placement holds that the page never read, and refuses nothing for it (S4)", async () => {
+      const loaded = [a, b, c, booking]
+      const added = item("D", "now")
+
+      const { outcome, read } = await publish(
+        [a, b, c, added, booking],
+        moving(move(loaded, booking, "now")),
+      )
+
+      expect(outcome).toEqual({ status: "published" })
+      expect(read).toStrictEqual([a, b, c, added, movedTo(booking, "now")])
+    })
+
+    it("leaves it where it is when that is already last in its new placement (S5)", async () => {
+      const items = [a, b, booking, letters]
+
+      const { outcome, read } = await publish(
+        items,
+        moving(move(items, booking, "now")),
+      )
+
+      expect(outcome).toEqual({ status: "published" })
+      expect(read).toStrictEqual([a, b, movedTo(booking, "now"), letters])
+    })
+
+    it("leaves the one item moved into a placement with no items where it is (S5)", async () => {
+      const items = [a, booking]
+
+      const { read } = await publish(
+        items,
+        moving(move(items, booking, "later")),
+      )
+
+      expect(read).toStrictEqual([a, movedTo(booking, "later")])
+    })
+
+    it("returns several moved into one placement last in the order they were moved (S6)", async () => {
+      const items = [a, b, video, booking]
+
+      const { read } = await publish(
+        items,
+        moving(move(items, booking, "now"), move(items, video, "now")),
+      )
+
+      expect(read).toStrictEqual([
+        a,
+        b,
+        movedTo(booking, "now"),
+        movedTo(video, "now"),
+      ])
+    })
+
+    it("puts the later moved after the earlier in a placement that had no items (S6)", async () => {
+      const items = [a, video, booking]
+
+      const { read } = await publish(
+        items,
+        moving(move(items, booking, "later"), move(items, video, "later")),
+      )
+
+      expect(read).toStrictEqual([
+        a,
+        movedTo(booking, "later"),
+        movedTo(video, "later"),
+      ])
+    })
+
+    it("returns a new item after every moved one (S6)", async () => {
+      const items = [a, b, booking]
+
+      const { read } = await publish(items, (repository) => ({
+        ...addingItems({
+          id: repository.newItemId(),
+          values: { ...NEW_CLINIC.values, placement: "now" },
+        }),
+        items: [move(items, booking, "now")],
+      }))
+
+      expect(read.map(({ title }) => title.en)).toEqual([
+        "A",
+        "B",
+        "Online booking",
+        "Choose a clinic closer to home",
+      ])
+    })
+
+    it("moves an item with its other changes, and beside another item's (S3)", async () => {
+      const items = [a, b, booking]
+      const moved = move(items, booking, "now")
+
+      const { read } = await publish(
+        items,
+        moving(
+          {
+            ...moved,
+            fields: { ...moved.fields, phase: { base: "Beta", value: "Live" } },
+          },
+          {
+            item: a,
+            position: 0,
+            fields: { title: { base: "A", value: "A1" } },
+          },
+        ),
+      )
+
+      expect(read).toStrictEqual([
+        { ...a, title: { en: "A1", cy: "" } },
+        b,
+        { ...movedTo(booking, "now"), phase: { en: "Live", cy: "Beta" } },
+      ])
+    })
+
+    it("moves nothing when a co-lead's other move refuses the publish (S3)", async () => {
+      const loaded = [a, b, booking]
+      const theirs = [a, b, movedTo(booking, "later")]
+
+      const { outcome, read } = await publish(
+        theirs,
+        moving(move(loaded, booking, "now")),
+      )
+
+      expect(outcome).toMatchObject({ status: "refused" })
+      expect(read).toStrictEqual(theirs)
+    })
+  })
+}
+
+/**
+ * Publishing a moved item (STY-051) where a spreadsheet's rows decide it: rows in no
+ * page order, a row that moves whole with its Welsh, and answers lost to the network.
+ * Called from `describeSpreadsheetRepositoryContract`.
+ */
+export function describeSpreadsheetMovedItems(
+  setup: SpreadsheetRepositoryContractSetup,
+): void {
+  const shared = fixtures(SPREADSHEET_DATA_SOURCE)
+  const { live, a, b, c, item, video, letters } = shared
+  const booking: RoadmapItem = {
+    ...shared.booking,
+    tags: [{ id: null, en: "Patients", cy: "Cleifion" }],
+    hasWelshTags: true,
+  }
+
   describe("publishing a moved item (STY-051)", () => {
     /** Publishes `changes` over `items`, then reads the roadmap's items. */
-    async function publish(
+    const publish = (
       items: readonly RoadmapItem[],
       changes: RoadmapChanges,
       options?: Parameters<typeof setup.withRoadmaps>[2],
-    ) {
+    ) => {
       const source: RoadmapItemsById = { producta: items }
-      const repository = setup.withRoadmaps([live], source, options)
-      const outcome = await repository
-        .publishRoadmapChanges("producta", changes)
-        .catch((error: unknown) => error)
-      return { outcome, read: await repository.listRoadmapItems("producta") }
+      return publishAndRead(
+        setup.withRoadmaps([live], source, options),
+        changes,
+      )
     }
 
     it("returns it last in its new placement, every other item as it was and in its order (S3)", async () => {
@@ -124,18 +332,6 @@ export function describeMovedItems(
 
       expect(outcome).toEqual({ status: "published" })
       expect(read).toStrictEqual([a, b, c, added, movedTo(booking, "now")])
-    })
-
-    it("leaves it where it is when that is already last in its new placement (S5)", async () => {
-      const items = [a, b, booking, letters]
-
-      const { outcome, read } = await publish(
-        items,
-        moving(move(items, booking, "now")),
-      )
-
-      expect(outcome).toEqual({ status: "published" })
-      expect(read).toStrictEqual([a, b, movedTo(booking, "now"), letters])
     })
 
     it("leaves the one item moved into a placement with no items where it is (S5)", async () => {
@@ -223,19 +419,6 @@ export function describeMovedItems(
         b,
         { ...movedTo(booking, "now"), phase: { en: "Live", cy: "Beta" } },
       ])
-    })
-
-    it("moves nothing when a co-lead's other move refuses the publish (S3)", async () => {
-      const loaded = [booking, a, b]
-      const theirs = [movedTo(booking, "later"), a, b]
-
-      const { outcome, read } = await publish(
-        theirs,
-        moving(move(loaded, booking, "now")),
-      )
-
-      expect(outcome).toMatchObject({ status: "refused" })
-      expect(read).toStrictEqual(theirs)
     })
 
     describe("when the write's answer is lost (S8)", () => {

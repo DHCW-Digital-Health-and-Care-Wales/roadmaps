@@ -58,7 +58,25 @@ What agents delivering or reviewing this epic's stories need, beside
 - **A full-stack write spec adds its roadmap through `fixtures/roadmaps.ts`**
   (`apps/editor/tests/e2e/full-stack/`, `STY-149`, `STY-150`): `addRoadmapAs`,
   `openRoadmapAs` and `reloadRoadmap`, and drives its page through the helpers that load no
-  Sheets fake: `tests/e2e/fixtures/form-dialogs.ts`, `product-details.ts`,
-  `item-locators.ts` and `published-state.ts`, and its own `fixtures/roadmap-journey.ts`.
+  Sheets fake, which the faked API suite shares: `tests/e2e/fixtures/form-dialogs.ts`
+  (`typeTag` among them), `product-details.ts`, `item-locators.ts`, `published-state.ts`
+  and `roadmap-journey.ts` (`STY-156`).
   A co-lead signs in beside `page`'s person on `otherPage`, a browser context of its own
   held to the same guards.
+- **The API's tenant routes are faked once, for E2E and the contract alike** (`STY-156`):
+  `apps/editor/tests/fixtures/roadmaps-api/fake-roadmaps-api.ts` (`FakeRoadmapsApi`)
+  answers them without a transport, in the API's order and with its codes, its merge
+  (`scratch-merge.ts`) held to `fixtures/roadmap-merge/vectors.json`. Playwright's
+  `FakeApi` and the MSW contract setup (`infrastructure/roadmaps-api/testing/fake-api-contract.ts`)
+  both call it, so a route the API adds or changes is faked there, once, and its
+  `violations` fail both. Seed it as the database holds data: each placement's
+  positions from 1.
+- **A rule every adapter shares goes in the shared contract tier** (`STY-156`):
+  `describeRoadmapRepositoryContract` runs on Sheets, in-memory and the API, its fixtures
+  built through `setup.dataSource` (`id(name)`, `tagId(en)`: a name on a spreadsheet, a
+  UUID on the API) and listed in the data source's order (roadmaps by slug, items in page
+  order, tags by name). What only a spreadsheet's rows hold (rows without an ID, copied
+  IDs, Welsh locks, twins, sync faults, lost answers settled by a re-read, missing lists)
+  goes in `describeSpreadsheetRepositoryContract`'s tier, which the Sheets and in-memory
+  runs call; an outcome the API gives differently (such as `not-listed` for a choice no
+  longer listed) is held in `api-roadmap-repository*.test.ts`.

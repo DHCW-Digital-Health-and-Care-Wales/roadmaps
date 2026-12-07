@@ -1,13 +1,12 @@
-import type { Locator, Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 
-import { backToTop } from "../../fixtures/form-dialogs"
-import { roadmapFacts } from "../../fixtures/product-details"
-import { expect } from "./test"
+import { backToTop } from "./form-dialogs"
+import { roadmapFacts } from "./product-details"
 
-// What the full-stack specs do on a roadmap's page beside the shared helpers in
-// `tests/e2e/fixtures/` that load no Sheets fake (`form-dialogs.ts`,
-// `product-details.ts`, `item-locators.ts`, `published-state.ts`): its items' quick add
-// and moves, and sending its changes.
+// What the API-mode specs, faked and full-stack, do on a roadmap's page beside the other
+// helpers here that load no Sheets fake (`form-dialogs.ts`, `product-details.ts`,
+// `item-locators.ts`, `published-state.ts`): its items' quick add and moves, and sending
+// its changes.
 
 export function main(page: Page): Locator {
   return page.getByRole("main")

@@ -7,7 +7,7 @@
 - **Depends on**: [STY-147](STY-147-scratch-backed-save-api-conflict-contract-and-merge-proofs.md) (hard, Done)
 - **Binding ADRs**: ADR-012, ADR-015 §Editing, §History, §CHO-005 amendments, §EPC-026 amendments; ADR-017 §Errors, §The contract with the editor, §STY-130 and STY-132 amendments; ADR-019 §What members and assigned leads may do, §Enforcement; ADR-020
 - **Suggested model**: Opus — `POST /save` route, `409` conflict and unified `choice_not_listed` wire contracts, OpenAPI regeneration, editor error mappings and authz matrix
-- **Delivered**: _(add on delivery)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/485
 
 ## Summary
 

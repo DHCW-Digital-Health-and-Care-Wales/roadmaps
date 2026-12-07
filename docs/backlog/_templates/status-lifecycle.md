@@ -86,8 +86,8 @@ stateDiagram-v2
   decisions waiting lists them. Its stories, if any, are not selectable. It becomes
   Active once those decisions are taken, in the change that records them.
 - A Won't do epic stays in place, its row in `docs/backlog/README.md` with it, with its
-  stories each closed as Won't do or Superseded. A Done epic moves to `_archive/{epic}/`, and its row in
-  `docs/backlog/README.md` moves to `_archive/README.md`.
+  stories each closed as Won't do or Superseded. A Done epic moves to `_archive/{epic}/`,
+  and its row in `docs/backlog/README.md` moves to `_archive/README.md`.
 
 ## Slices
 

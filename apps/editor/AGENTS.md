@@ -58,10 +58,11 @@ Rules no lint catches:
   slug is unique only within its tenant. A write binds its tenant scope (keys, read-back,
   hold) when it starts, in `onMutate` or its variables, never from the render that
   settles it, so state, notices and caches never cross a tenant switch.
-- Let nothing a person holds outlive their session: a read's key extends
-  `authScopedQueryKey` (through `useRoadmapKeys()`), held edits, notices and holds are let
-  go in `HeldState.discard`, and a write takes `useWriteStamp()` when it starts, so an
-  answer after a sign-out holds nothing.
+- In API mode, let nothing a person holds reach the next person: a read's key extends
+  `authScopedQueryKey` (through `useRoadmapKeys()`), a sign-out or a person mismatch lets
+  held edits, notices and holds go in `HeldState.discard`, and a write takes
+  `useWriteStamp()` when it starts, so an answer after a sign-out holds nothing. An
+  expired session keeps them for its own person (ADR-018).
 - Prefer deleting code to adding abstraction. Only the repository and auth boundaries
   are sanctioned abstractions "for the future".
 
@@ -75,7 +76,8 @@ Rules no lint catches:
 - `pnpm editor:dev:api` serves API mode and proxies `/api` to `pnpm api:dev`, so run
   both; open it on `localhost`, not `127.0.0.1`.
 - The Sheets, API and full-stack E2E suites each build and serve on their own port
-  (`pnpm worktree:info`), reusing a server already there locally; install the browser once per Playwright version with
+  (`pnpm worktree:info`), reusing a server already there locally; install the browser
+  once per Playwright version with
   `apps/editor/node_modules/.bin/playwright install --with-deps chromium`.
   `pnpm editor:test:e2e` runs Sheets mode against the Google fakes and
   `pnpm editor:test:e2e:api` API mode against `FakeApi`.

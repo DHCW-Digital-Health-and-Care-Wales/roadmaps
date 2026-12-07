@@ -457,9 +457,9 @@ failure on its side.
 **Forbidden**:
 In Sheets mode, the connected account may not read the connected spreadsheet; the remedy
 is to ask its owner for access. In API mode, the signed-in person's role in the tenant
-does not hold the permission the action needs, or an edit is to a roadmap they hold no
-assignment for (`authz.forbidden`, ADR-019); a tenant they are not a member of answers as
-not found.
+does not hold the permission the action needs, or, without `roadmaps:edit-any`, an edit is
+to a roadmap they hold no assignment for (`authz.forbidden`, ADR-019); a tenant they are
+not a member of answers as not found.
 _Avoid_: Unauthorised (which means an expired session)
 
 ### Languages

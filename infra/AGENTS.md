@@ -16,8 +16,9 @@ the stacks; `docs/operations/google-cloud-hosting.md` is the operator's runbook.
   admits.
 - That test reads `infra/` and the runbook only: before publishing, run its patterns over
   the commit message and the pull request's body too, as the runbook shows, since GitHub
-  keeps pushed commits and every edit of a PR body. The patterns find no policy name,
-  outcome or threshold, so read for those.
+  keeps pushed commits and every edit of a PR body. The patterns catch fixed shapes only,
+  no project ID, bucket name, custom domain, policy name, outcome or threshold, so read
+  for those.
 
 ## Checks
 

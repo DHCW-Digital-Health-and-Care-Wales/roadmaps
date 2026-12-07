@@ -58,7 +58,16 @@ What agents delivering or reviewing this epic's stories need, beside
 - **A full-stack write spec adds its roadmap through `fixtures/roadmaps.ts`**
   (`apps/editor/tests/e2e/full-stack/`, `STY-149`, `STY-150`): `addRoadmapAs`,
   `openRoadmapAs` and `reloadRoadmap`, and drives its page through the helpers that load no
-  Sheets fake: `tests/e2e/fixtures/form-dialogs.ts`, `product-details.ts`,
-  `item-locators.ts` and `published-state.ts`, and its own `fixtures/roadmap-journey.ts`.
+  Sheets fake, which the faked API suite shares: `tests/e2e/fixtures/form-dialogs.ts`
+  (`typeTag` among them), `product-details.ts`, `item-locators.ts`, `published-state.ts`
+  and `roadmap-journey.ts` (`STY-156`).
   A co-lead signs in beside `page`'s person on `otherPage`, a browser context of its own
   held to the same guards.
+- **The API's tenant routes are faked once** (`STY-156`): `FakeRoadmapsApi`
+  (`apps/editor/tests/fixtures/roadmaps-api/fake-roadmaps-api.ts`) answers Playwright's
+  `FakeApi` and the contract's MSW setup alike, so fake a route or rule there once, and
+  seed it as the database holds data (each placement's positions from 1).
+- **A rule every adapter shares goes in the shared contract tier** (`STY-156`):
+  `describeRoadmapRepositoryContract` runs on Sheets, in-memory and the API, its fixtures
+  built through `setup.dataSource`; what only a spreadsheet's rows hold goes in
+  `describeSpreadsheetRepositoryContract`.

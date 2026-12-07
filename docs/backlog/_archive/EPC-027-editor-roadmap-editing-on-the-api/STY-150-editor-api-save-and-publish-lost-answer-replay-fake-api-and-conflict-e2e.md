@@ -65,7 +65,7 @@ Infrastructure (`apps/editor/src/infrastructure/roadmaps-api/api-roadmap-reposit
 
 - **D1** (owner, 2026-12-05, parity planning after consulting Opus; refined in `STY-142` grilling R1 Q7a): settle a lost network answer on `POST /save`, `save-and-publish` and state-only `POST /publish`/`/unpublish` (moving both `setRoadmapPublished` paths together so they settle uniformly) by replaying once with the exact same `Idempotency-Key` (`ADR-015` idempotency guarantee), amending `EPC-027`'s re-read-only delivery note.
 - **D2** (owner, 2026-12-06, grilling R1 Q1a, Q8a & Q9a, with Opus): reuse `STY-149`'s single-replay lost-answer helper (falling back to `{ status: "unconfirmed" }` on second drop/`5xx`), `scratch.version_conflict` single-retry helper (new `Idempotency-Key`), and unified `not-listed` refusal across `setRoadmapPublished`.
-- **D3** (owner, 2026-12-06, sizing refinement): move original S3 (`FakeApi` editing/merge parity and running the shared repository contract suite against `ApiRoadmapRepository`) verbatim to [STY-156](../../EPC-027-editor-roadmap-editing-on-the-api/STY-156-editor-fake-api-editing-parity-and-shared-repository-contract-suite.md) so production `setRoadmapPublished` wiring + conflict E2E and `FakeApi` + contract-suite factoring each stay balanced and reviewable.
+- **D3** (owner, 2026-12-06, sizing refinement): move original S3 (`FakeApi` editing/merge parity and running the shared repository contract suite against `ApiRoadmapRepository`) verbatim to [STY-156](STY-156-editor-fake-api-editing-parity-and-shared-repository-contract-suite.md) so production `setRoadmapPublished` wiring + conflict E2E and `FakeApi` + contract-suite factoring each stay balanced and reviewable.
 
 ## Starting point
 
@@ -74,7 +74,7 @@ Infrastructure (`apps/editor/src/infrastructure/roadmaps-api/api-roadmap-reposit
 
 ## Out of scope
 
-- `FakeApi` editing/merge parity and running the shared repository contract suite against `ApiRoadmapRepository` ([STY-156](../../EPC-027-editor-roadmap-editing-on-the-api/STY-156-editor-fake-api-editing-parity-and-shared-repository-contract-suite.md)).
+- `FakeApi` editing/merge parity and running the shared repository contract suite against `ApiRoadmapRepository` ([STY-156](STY-156-editor-fake-api-editing-parity-and-shared-repository-contract-suite.md)).
 - Removing remaining Google/spreadsheet wording in API-mode copy (`DEF-046`, `DEF-044`).
 - Moving `addRoadmap`, `addFamily` or `changeFamily` off their existing re-read lost-answer settlement.
 - Live multi-tab server scratch (`GET`/`DELETE /scratch`) and explicit shared-draft vs publish UI (post-parity `EPC-027`).

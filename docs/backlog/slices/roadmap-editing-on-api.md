@@ -8,9 +8,8 @@
 - **Status**: Active — grilled with owner (2026-12-06, R1–R3, with Opus) and sizing
   refined with owner (2026-12-06, splitting `STY-143`/`STY-147`/`STY-149`/`STY-150` into
   `STY-153`–`STY-156`); epic-order bypass accepted; `STY-143`, `STY-153`, `STY-144`,
-  `STY-145`, `STY-146`, `STY-147`, `STY-154`, `STY-148`, `STY-155`, `STY-149` and
-  `STY-150` done; `STY-156`, `DEF-046`, `DEF-044` and `CHO-077` are `Proposed`
-  (`STY-156` ready to select)
+  `STY-145`, `STY-146`, `STY-147`, `STY-154`, `STY-148`, `STY-155`, `STY-149`,
+  `STY-150` and `STY-156` done; `DEF-046`, `DEF-044` and `CHO-077` are `Proposed`
 - **Spans**: [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
   [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Binding ADRs**:
@@ -60,7 +59,7 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 | 9    | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)              | [STY-155](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-155-editor-roadmap-tag-ids-uuidv7-items-and-field-length-bounds.md)                                                                        | Editor `RoadmapTag.id`, UUIDv7 new-item IDs and shared code-point form length bounds (en + cy)                                      |
 | 10   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)              | [STY-149](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md)                                                                         | Wire `publishRoadmapChanges`, single-replay helper, `not-listed` notice, scoped publish hook and happy-path full-stack E2E          |
 | 11   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)              | [STY-150](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md)                                                           | Wire `setRoadmapPublished` with edits, uniform single-replay settlement and full-stack conflict-review / save-and-publish E2E       |
-| 12   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)              | [STY-156](../EPC-027-editor-roadmap-editing-on-the-api/STY-156-editor-fake-api-editing-parity-and-shared-repository-contract-suite.md)                                                                         | Complete `FakeApi` editing/merge/conflict parity and run the shared `RoadmapRepository` contract suite on `ApiRoadmapRepository`    |
+| 12   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md)              | [STY-156](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-156-editor-fake-api-editing-parity-and-shared-repository-contract-suite.md)                                                                | Complete `FakeApi` editing/merge/conflict parity and run the shared `RoadmapRepository` contract suite on `ApiRoadmapRepository`    |
 | 13   | [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) / standalone | [DEF-046](../defects/DEF-046-the-api-mode-editor-names-google-and-the-spreadsheet-in-its-roadmap-messages.md) + [DEF-044](../defects/DEF-044-the-api-mode-editor-describes-itself-as-a-google-account-tool.md) | Single API-mode copy pass removing remaining Google and spreadsheet wording (`en.ts`, `cy.ts`, `index.html`)                        |
 | 14   | [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md)               | [CHO-077](../chores/CHO-077-collapse-internal-whitespace-on-family-and-list-names.md)                                                                                                                          | Collapse runs of internal whitespace on `families` writes and editor `checkFamilyInput`, aligning all tenant list names with tags   |
 

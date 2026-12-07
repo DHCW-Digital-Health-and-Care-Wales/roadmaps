@@ -87,20 +87,21 @@ and invitations in EPC-025, then roadmaps in EPC-026 and EPC-027).
    - the stub `ApiRoadmapRepository`'s methods replaced, one by one, behind its export
      from the `index.ts` barrel. The existing ESLint rules already keep this folder
      away from React, TanStack and features.
-2. **Contract test.** In `api-roadmap-repository.test.ts`, run the shared contract
-   (`apps/editor/src/domain/roadmap/testing/roadmap-repository-contract.ts`) against an MSW fake of
-   the API. `api-error.test.ts` holds `toApiError`'s status and code mappings, so
-   add one test that a non-2xx answer goes through it, and tests of the client's own
-   `network`, `invalid-response`, abort and any `protected` cases.
-   `withRoadmaps(roadmaps, items?,
-options?)` seeds the fake with roadmaps, their items, and how a publish's write
-   behaves (`ContractWrite`: fails, or its answer is lost), whose items cannot be
-   read (`unreadableItems`), the `families` and `categories` lists (by default those
-   the roadmaps link to; `null` for none), names kept for something other than a
-   roadmap (`otherNames`), and a data source with nothing to start a roadmap from
-   (`noStartingPoint`), which an API that needs no template fakes as whatever makes it
-   answer so; `failing()` fails every
-   request. The Google adapter's test is the worked example.
+2. **Contract test.** `api-roadmap-repository.test.ts` runs the shared contract
+   (`describeRoadmapRepositoryContract`,
+   `apps/editor/src/domain/roadmap/testing/roadmap-repository-contract.ts`) against
+   `FakeRoadmapsApi` (`apps/editor/tests/fixtures/roadmaps-api/`) through MSW
+   (`infrastructure/roadmaps-api/testing/fake-api-contract.ts`, STY-156). Its setup's
+   `withRoadmaps(roadmaps, items?, options?)` seeds the data source with roadmaps, their
+   items, the `families` and `categories` lists (by default those the roadmaps link to)
+   and a write that fails (`ContractWrite`); `failing()` fails every request;
+   `dataSource` says the id the data source holds each fixture by. What only a
+   spreadsheet's rows hold (rows without an ID, copied IDs, Welsh locks, twins, sync
+   faults, missing lists, answers lost and settled by a re-read, `otherNames`,
+   `noStartingPoint`) is `describeSpreadsheetRepositoryContract`'s
+   (`spreadsheet-repository-contract.ts`), which the Google adapter's test and the
+   in-memory repository's run. `api-error.test.ts` holds `toApiError`'s status and code
+   mappings.
 3. **Config.** The API shares the editor's origin in every environment (ADR-020), so the
    adapter calls relative `/api` paths and needs no API address setting. The build picks
    the data source: `VITE_DATA_SOURCE=api` in `apps/editor/src/app/config.ts`, with Sheets

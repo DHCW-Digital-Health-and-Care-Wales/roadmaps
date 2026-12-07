@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
-import type { ContractWrite } from "@/domain/roadmap/testing/contract-write"
+import type { SpreadsheetWrite } from "@/domain/roadmap/testing/contract-write"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import {
@@ -31,7 +31,7 @@ const outOfStep = (overrides: Partial<Roadmap> = {}) =>
     ...overrides,
   })
 
-async function renderPage(roadmap: Roadmap, write?: ContractWrite) {
+async function renderPage(roadmap: Roadmap, write?: SpreadsheetWrite) {
   const user = userEvent.setup()
   const repository = createInMemoryRoadmapRepository(
     [roadmap],

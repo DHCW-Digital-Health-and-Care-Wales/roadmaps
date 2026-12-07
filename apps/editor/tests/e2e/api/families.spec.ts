@@ -33,7 +33,7 @@ test("an Admin adds a family, then renames and recolours it", async ({
   await change.getByRole("button", { name: "Save changes" }).click()
   await expect(main.getByRole("status")).toHaveText(/Mental Health changed/)
 
-  expect(api.families.get("dhcw")).toContainEqual({
+  expect(api.tenants.families.get("dhcw")).toContainEqual({
     id: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown,
     name: { en: "Mental Health", cy: null },
     colour: "#5b2d8e",

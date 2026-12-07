@@ -1,10 +1,11 @@
 # EPC-027: Editor roadmap editing on the API — wiring roadmaps, drafts and role-aware editing
 
 - **Status**: Active — `STY-117`, `STY-129`, `STY-133`, `STY-134`, `STY-151`, `STY-138`,
-  `STY-139`, `STY-142`, `STY-155`, `STY-149` and `STY-150` done; the remaining
-  Sheets-mode parity story (`STY-156`) and copy defects (`DEF-046` and standalone
-  `DEF-044`) are `Proposed`; post-parity API-era UX reserved for later stories
-- **Progress**: 11 of 12 terminal; next selectable: `STY-156`
+  `STY-139`, `STY-142`, `STY-155`, `STY-149`, `STY-150` and `STY-156` done; the copy
+  defects (`DEF-046` and standalone `DEF-044`) are `Proposed`; post-parity API-era UX
+  reserved for later stories
+- **Progress**: 12 of 12 terminal; next selectable: none in this table (`DEF-046` is
+  sequenced next)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -16,9 +17,10 @@ lists the tenant's roadmaps (`STY-117`), families and categories and adds a road
 reads a roadmap's items and settles its match to the lists by one re-read (`STY-138`),
 shows a Viewer or a Product Lead not assigned to a roadmap its page read-only, from the
 API's `canEdit` and `canPublish` (`STY-139`), publishes and unpublishes a roadmap with no
-pending edits (`STY-142`), and rejects every other roadmap and list call with a clear "not
-yet available" error.
-This epic incrementally replaces those stub methods as
+pending edits (`STY-142`), and edits, saves and publishes a roadmap's changes through the
+caller's scratch (`STY-149`, `STY-150`), held to the shared `RoadmapRepository` contract
+(`STY-156`).
+This epic replaced the adapter's stub methods as
 [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md) delivers endpoints, and
 introduces the new API-era editing experience: private server scratch, shared drafts,
 server-side three-way conflict review, co-lead assignments, read-only Views for Viewers
@@ -108,7 +110,7 @@ keeping the Sheets adapter unaffected until
 | [STY-155](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-155-editor-roadmap-tag-ids-uuidv7-items-and-field-length-bounds.md)              | Editor tag IDs, UUIDv7 new-item IDs and shared form field length bounds                                  | Domain + Infrastructure + Features/UI + i18n (en + cy)       | `STY-138`, `STY-139`            | ✅    |
 | [STY-149](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-149-editor-api-roadmap-item-editing-wiring-scoped-hook-and-e2e.md)               | Editor API-mode roadmap and item editing wiring, scoped publish hook and happy-path E2E                  | Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E | `STY-148`, `STY-155`, `STY-142` | ✅    |
 | [STY-150](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-150-editor-api-save-and-publish-lost-answer-replay-fake-api-and-conflict-e2e.md) | Editor API-mode save-and-publish with edits, idempotent lost-answer replay and conflict E2E              | Infrastructure + Features/UI + E2E                           | `STY-149`                       | ✅    |
-| [STY-156](STY-156-editor-fake-api-editing-parity-and-shared-repository-contract-suite.md)                                                            | Editor FakeApi editing parity and shared repository contract suite                                       | Infrastructure + E2E                                         | `STY-150`                       |       |
+| [STY-156](../_archive/EPC-027-editor-roadmap-editing-on-the-api/STY-156-editor-fake-api-editing-parity-and-shared-repository-contract-suite.md)      | Editor FakeApi editing parity and shared repository contract suite                                       | Infrastructure + E2E                                         | `STY-150`                       | ✅    |
 
 ## Sequencing
 

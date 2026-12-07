@@ -45,11 +45,11 @@ import { isRoadmapPlacement } from "@/domain/roadmap/roadmap-placement"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import {
   CO_LEAD_VALUE,
-  type ContractWrite,
+  type SpreadsheetWrite,
 } from "@/domain/roadmap/testing/contract-write"
 import { categoriesOf, familiesOf } from "@/domain/roadmap/testing/linked-lists"
 import { TEST_ORGANISATIONS } from "@/domain/roadmap/testing/test-organisations"
-import type { SyncFault } from "@/domain/roadmap/testing/roadmap-repository-contract"
+import type { SyncFault } from "@/domain/roadmap/testing/spreadsheet-repository-contract"
 import { inStep } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
 import { writtenItems } from "@/domain/roadmap/testing/written-items"
@@ -66,7 +66,7 @@ export type InMemoryRoadmapItems = Readonly<
 
 export interface InMemoryRoadmapRepositoryOptions {
   /** How a publish's write goes; defaults to writes that succeed. */
-  write?: ContractWrite | undefined
+  write?: SpreadsheetWrite | undefined
   /** Defaults to the families the roadmaps are linked to; `null`: no family list. */
   families?: readonly Family[] | null | undefined
   /** Defaults to the categories the roadmaps are linked to; `null`: no category list. */

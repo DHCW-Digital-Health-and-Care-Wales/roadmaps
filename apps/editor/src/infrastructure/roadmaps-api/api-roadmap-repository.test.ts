@@ -1,6 +1,6 @@
 import { delay, HttpResponse } from "msw"
 import { http } from "msw/http"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { RoadmapResponse } from "@roadmaps/api-types"
 
@@ -17,12 +17,14 @@ import type {
   RepositoryReadOptions,
   RoadmapRepository,
 } from "@/domain/roadmap/roadmap-repository"
+import { describeRoadmapRepositoryContract } from "@/domain/roadmap/testing/roadmap-repository-contract"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { AppError } from "@/lib/errors"
 import { server } from "@/test/msw-server"
 
 import { createApiHttpClient } from "./api-http-client"
 import { ApiRoadmapRepository } from "./api-roadmap-repository"
+import { apiContractSetup } from "./testing/fake-api-contract"
 import { createTestRoadmapItemResponse } from "./testing/roadmap-item-response"
 import { createTestRoadmapResponse } from "./testing/roadmap-response"
 
@@ -2038,4 +2040,15 @@ describe("ApiRoadmapRepository.newItemId (STY-155 S1)", () => {
     }
     expect(ids[0]).not.toBe(ids[1])
   })
+})
+
+describe("the shared contract, against the fake API (STY-156 S1)", () => {
+  const { setup, violations } = apiContractSetup()
+
+  afterEach(() => {
+    // A call the real API refuses, and the editor should never make, fails the test.
+    expect(violations.splice(0)).toEqual([])
+  })
+
+  describeRoadmapRepositoryContract("ApiRoadmapRepository", setup)
 })

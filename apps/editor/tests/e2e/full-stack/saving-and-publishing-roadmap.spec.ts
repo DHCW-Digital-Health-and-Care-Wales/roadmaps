@@ -10,7 +10,7 @@ import {
   sendChanges,
   shownToday,
   titlesUnder,
-} from "./fixtures/roadmap-journey"
+} from "../fixtures/roadmap-journey"
 import { addRoadmapAs, openRoadmapAs, reloadRoadmap } from "./fixtures/roadmaps"
 import { CARYS, IWAN, expect, test } from "./fixtures/test"
 

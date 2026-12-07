@@ -12,7 +12,9 @@ test("a Product Lead publishes a roadmap, then unpublishes it, each written once
 }) => {
   api.signIn()
   const choosePharmacy = () =>
-    api.roadmaps.get("dhcw")?.find(({ slug }) => slug === "choose-pharmacy")
+    api.tenants.roadmaps
+      .get("dhcw")
+      ?.find(({ slug }) => slug === "choose-pharmacy")
   await page.goto("./#/dhcw/roadmaps/choose-pharmacy")
   const notPublished = page
     .getByRole("main")

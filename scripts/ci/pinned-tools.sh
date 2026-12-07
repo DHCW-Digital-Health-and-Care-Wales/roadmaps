@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 # The command-line tools CI downloads rather than installs, each pinned by version and
-# SHA-256 and checked before it runs: Trivy (scripts/container/trivy-scan.sh, CHO-070 D3)
-# and Terraform and TFLint with its Google ruleset (infra/ci/verify.sh, STY-119 D23).
+# SHA-256 and checked before it runs: Trivy (scripts/container/trivy-scan.sh, CHO-070 D3),
+# Terraform and TFLint with its Google ruleset (infra/ci/verify.sh, STY-119 D23),
+# actionlint (ci.yml's Repository job) and OSV-Scanner (dependency-audit.yml).
 # Source it, then call install_<tool> <directory>. Dependabot cannot bump these: a bump
 # changes the version and checksum here, and Terraform's also changes infra-apply's step
 # image (build/infra-step-images.test.ts holds the two to one version).
+#
+# Each download is kept in ROADMAPS_TOOL_CACHE (by default
+# ${XDG_CACHE_HOME:-~/.cache}/roadmaps/pinned-tools) under its checksum, so a later run,
+# in this checkout or another, downloads nothing. Only a copy in <directory> is used, and
+# only once it passes its checksum: a cached file that fails it is downloaded afresh, and
+# a cache that cannot be written is skipped.
 
 TRIVY_VERSION=0.76.2
 TRIVY_SHA256=bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
@@ -15,11 +22,36 @@ TFLINT_SHA256=22be11cadc25cd02401e94c0ccc91aa63467debb8485c2a755d98f4c0a9d1e2e
 # infra/.tflint.hcl names the same version.
 TFLINT_GOOGLE_VERSION=0.41.0
 TFLINT_GOOGLE_SHA256=efb3910bbc9f0b90bebd76d475ca6cd2cf04a032f6cddc8fa7a334e5011da6d6
+ACTIONLINT_VERSION=1.7.12
+ACTIONLINT_SHA256=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+OSV_SCANNER_VERSION=2.7.1
+OSV_SCANNER_SHA256=fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
 
-# _fetch <url> <sha256> <file>
+# _matches <sha256> <file>: whether <file> exists and has that checksum, silently.
+_matches() {
+  [ -f "$2" ] && echo "$1  $2" | sha256sum --check --strict --status 2> /dev/null
+}
+
+# _fetch <url> <sha256> <file>: <file> holds <url>'s download once it passes <sha256>,
+# taken from the cache when a copy there passes, else downloaded and then cached.
 _fetch() {
-  curl -sSfL -o "$3" "$1"
-  echo "$2  $3" | sha256sum --check --strict --quiet
+  local cache="${ROADMAPS_TOOL_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/roadmaps/pinned-tools}"
+  local cached="$cache/$2/${1##*/}"
+  if [ -f "$cached" ] && cp "$cached" "$3" && _matches "$2" "$3"; then
+    return 0
+  fi
+  # Each failure returns itself, since `set -e` stops nothing inside a caller's `if`.
+  curl -sSfL -o "$3" "$1" || return
+  echo "$2  $3" | sha256sum --check --strict --quiet || return
+  _cache "$3" "$cached" || echo "pinned-tools: not cached, $cached cannot be written" >&2
+}
+
+# _cache <file> <cached>: an atomic copy, so a concurrent run reads a whole file or none.
+_cache() {
+  local partial
+  mkdir -p "$(dirname "$2")" 2> /dev/null \
+    && partial="$(mktemp "$2.XXXXXX" 2> /dev/null)" \
+    && { cp "$1" "$partial" && mv -f "$partial" "$2" || { rm -f "$partial"; false; }; }
 }
 
 # _unzip <archive> <member> <directory>, with Python's zipfile, which every runner has.
@@ -53,4 +85,17 @@ install_tflint() {
   _fetch "https://github.com/terraform-linters/tflint-ruleset-google/releases/download/v${TFLINT_GOOGLE_VERSION}/tflint-ruleset-google_linux_amd64.zip" \
     "$TFLINT_GOOGLE_SHA256" "$1/tflint-ruleset-google.zip"
   _unzip "$1/tflint-ruleset-google.zip" tflint-ruleset-google "$plugin"
+}
+
+install_actionlint() {
+  local archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+  _fetch "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}" \
+    "$ACTIONLINT_SHA256" "$1/$archive"
+  tar -xzf "$1/$archive" -C "$1" actionlint
+}
+
+install_osv_scanner() {
+  _fetch "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64" \
+    "$OSV_SCANNER_SHA256" "$1/osv-scanner"
+  chmod +x "$1/osv-scanner"
 }

@@ -10,7 +10,8 @@
 # until their date; Trivy's default scanners run, its vulnerabilities and secrets. Its
 # database comes fresh from Aqua's official mirrors, in Trivy's own default order, named
 # here so a later Trivy cannot change them: never from a cache or a skipped update, so a
-# scan is never staler than the database (CHO-070 D3). Every image is scanned, and the
+# scan is never staler than the database (CHO-070 D3). It lands in a cache of the run's
+# own, so scans in parallel checkouts never share one. Every image is scanned, and the
 # scan fails if any failed.
 set -euo pipefail
 
@@ -36,7 +37,7 @@ for image in "$@"; do
   if ! "$work/trivy" image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
     --ignorefile "$root/.trivyignore.yaml" \
     --db-repository "$DB_REPOSITORIES" --java-db-repository "$JAVA_DB_REPOSITORIES" \
-    --no-progress --skip-version-check "$image"; then
+    --cache-dir "$work/trivy-cache" --no-progress --skip-version-check "$image"; then
     failed+=("$image")
   fi
 done

@@ -190,10 +190,10 @@ replaces its editor stub.
 
 ## Defects
 
-| ID                                                                                    | Defect                                               | Status       |
-| ------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------ |
-| [DEF-045](../defects/DEF-045-most-check-constraints-carry-their-prefix-twice.md)      | Most CHECK constraints carry their prefix twice      | Needs triage |
-| [DEF-053](../defects/DEF-053-a-publication-can-start-before-the-one-it-supersedes.md) | A publication can start before the one it supersedes | Needs triage |
+| ID                                                                                        | Defect                                               | Status       |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------ |
+| [DEF-045](../_archive/defects/DEF-045-most-check-constraints-carry-their-prefix-twice.md) | Most CHECK constraints carry their prefix twice      | Done         |
+| [DEF-053](../defects/DEF-053-a-publication-can-start-before-the-one-it-supersedes.md)     | A publication can start before the one it supersedes | Needs triage |
 
 ## Related
 

@@ -60,7 +60,7 @@ Why a standing guard (`STY-130` D5) rather than one-off review: every schema sto
 ## Out of scope
 
 - List tables (`families`, `categories`, `organisations`, `tags`), already bounded in [STY-130](../EPC-026-roadmaps-lists-and-versioned-api/STY-130-organisations-and-tags-schema-lists-snapshot-v2-and-seeder.md).
-- Renaming existing doubled `ck_<table>_ck_<table>_` constraints from earlier migrations ([DEF-045](../../defects/DEF-045-most-check-constraints-carry-their-prefix-twice.md)).
+- Renaming existing doubled `ck_<table>_ck_<table>_` constraints from earlier migrations ([DEF-045](../defects/DEF-045-most-check-constraints-carry-their-prefix-twice.md)).
 
 ## Delivery
 

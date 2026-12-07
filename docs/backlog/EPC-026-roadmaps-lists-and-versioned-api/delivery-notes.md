@@ -20,8 +20,8 @@ What agents delivering or reviewing this epic's stories need, beside
   `AccessChangeSetRepository(…).lock()` (`lock_tenant_scope`) before opening a
   `'roadmap'` change set, then open and sign off each (`STY-127` S3, ADR-015).
 - **Give a new CHECK constraint its bare name in a revision** (`name="slug_format"`):
-  Alembic adds the convention's prefix, and the drift check compares no CHECKs
-  (DEF-045).
+  Alembic adds the convention's prefix, and the drift check compares no CHECKs;
+  `test_check_constraint_names.py` fails a name that differs from its model's (DEF-045).
 - **A list write route bounds and normalises names at its wire model too**: the
   database's non-blank check uses `btrim`, which strips only spaces; its length checks
   (`STY-130`) count code points, as `wire.REQUEST_TEXT` does, against the bounds in

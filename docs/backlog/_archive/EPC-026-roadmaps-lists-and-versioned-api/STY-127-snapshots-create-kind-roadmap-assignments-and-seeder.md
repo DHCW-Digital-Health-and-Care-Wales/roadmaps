@@ -91,7 +91,7 @@ API Alembic migration and paired SQL routines, SQLAlchemy models, change-set and
   snapshot in one place.
 - **CHECK names** (agent): `0006` gives its CHECK constraints bare names, which Alembic
   prefixes by the naming convention; earlier revisions passed full names and carry the
-  prefix twice ([DEF-045](../../defects/DEF-045-most-check-constraints-carry-their-prefix-twice.md)).
+  prefix twice ([DEF-045](../defects/DEF-045-most-check-constraints-carry-their-prefix-twice.md)).
   `ck_change_sets_kind` keeps its existing doubled name.
 - **One repository method for assignments** (agent, S3): `RoadmapAssignmentRepository`
   has `assign` only, the call `STY-128` makes; ending an assignment waits for the story

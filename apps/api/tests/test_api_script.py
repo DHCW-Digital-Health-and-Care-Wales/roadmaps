@@ -4,9 +4,10 @@
 its own database (CHO-061); `e2e-image` serves a built image under `test`, and
 `image-smoke` under production's settings, each from that database on 127.0.0.1 and the
 slot's port (CHO-070); `test` holds the coverage floor only on a run given no pytest
-arguments. CI's `container-verify` runs the image commands against real Docker, so these
-tests hold only the wiring it cannot tell apart, such as which database, port, container
-name and settings each command passes.
+arguments; and every command refuses a `.env.worktree` not written for its own slot. CI's
+`container-verify` runs the image commands against real Docker, so these tests hold only
+the wiring it cannot tell apart, such as which database, port, container name and
+settings each command passes.
 """
 
 import os
@@ -393,6 +394,42 @@ def test_api_script_serving_fails_when_worktree_env_lacks_required_port(
     assert result.returncode == 1
     assert missing_var in result.stderr
     # It fails before starting the database.
+    assert not stub_log.exists()
+
+
+@pytest.mark.parametrize(
+    ("variable", "value"),
+    [
+        ("WORKTREE_SLOT", "0"),
+        ("WORKTREE_SLOT", "07"),
+        ("WORKTREE_SLOT", "100"),
+        ("WORKTREE_SLOT", "x"),
+        ("API_DB_PROJECT", "roadmaps-slot-65"),
+        ("API_DB_PROJECT", "roadmaps-api"),
+        ("API_DB_PROJECT", "roadmaps-slot-640"),
+        ("DEV_PORT", "0"),
+        ("API_PORT", "65536"),
+        ("DB_PORT", "021645"),
+        ("OIDC_PORT", "x"),
+        ("EDITOR_FULL_STACK_PORT", "-1"),
+    ],
+)
+def test_api_script_refuses_a_worktree_env_not_written_for_its_slot(
+    tmp_path: Path, variable: str, value: str
+) -> None:
+    """A copied or edited `.env.worktree` could aim Compose at another slot's database."""
+    tampered = "".join(
+        f"{variable}={value}\n" if line.startswith(f"{variable}=") else line
+        for line in WORKTREE_ENV.splitlines(keepends=True)
+    )
+    script, bin_dir = _prepare_api_script_sandbox(tmp_path, tampered)
+    stub_log = tmp_path / "calls.log"
+
+    result = _run_script(script, bin_dir, "db-down", stub_log=stub_log)
+
+    assert result.returncode == 1
+    assert f"no valid {variable}" in result.stderr
+    # It fails before Docker or uv runs.
     assert not stub_log.exists()
 
 

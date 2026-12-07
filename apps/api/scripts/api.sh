@@ -38,7 +38,8 @@
 # before migrating when this machine cannot reach a container there.
 #
 # Ports and the Compose project come from the .env.worktree that
-# scripts/worktree/worktree.sh writes; outside a worktree the API takes 8000, the
+# scripts/worktree/worktree.sh writes, refused before any command runs unless it names
+# its own slot's project and valid ports; outside a worktree the API takes 8000, the
 # local mock OIDC server 8001, its database 15432 and its service name roadmaps-api,
 # and the full-stack suite's editor 4176 (scripts/worktree/dev-ports.ts).
 set -euo pipefail
@@ -49,6 +50,21 @@ ENV_FILE="$API_DIR/../../.env.worktree"
 # One KEY=value line of .env.worktree, read without sourcing the file.
 worktree_value() {
   sed -n "s/^$1=\([A-Za-z0-9-]*\)\$/\1/p" "$ENV_FILE" | tail -n 1
+}
+
+# Fails, naming the .env.worktree variable $1, for a value pnpm worktree:setup never
+# writes: a file copied from another worktree or edited by hand could otherwise aim
+# Compose's up and down, and the image commands' `docker rm`, at another slot's database
+# and containers.
+invalid_worktree_value() {
+  echo "api: .env.worktree has no valid $1 — rerun pnpm worktree:setup" >&2
+  exit 1
+}
+
+# Whether $1 is a TCP port, or empty, for a port only the serving commands need
+# (require_port); as scripts/worktree/dev-ports.ts reads one, without leading zeros.
+is_port_or_empty() {
+  [ -z "$1" ] || { [[ "$1" =~ ^[1-9][0-9]{0,4}$ ]] && [ "$1" -le 65535 ]; }
 }
 
 if [ -f "$ENV_FILE" ]; then
@@ -63,6 +79,14 @@ if [ -f "$ENV_FILE" ]; then
     echo "api: .env.worktree has no DEV_PORT, API_PORT, DB_PORT, API_DB_PROJECT or WORKTREE_SLOT — rerun pnpm worktree:setup" >&2
     exit 1
   fi
+  # A slot and project as scripts/worktree/worktree.sh writes and checks them.
+  [[ "$SLOT" =~ ^[1-9][0-9]?$ ]] || invalid_worktree_value WORKTREE_SLOT
+  [ "$DB_PROJECT" = "roadmaps-slot-$SLOT" ] || invalid_worktree_value API_DB_PROJECT
+  is_port_or_empty "$DEV_PORT" || invalid_worktree_value DEV_PORT
+  is_port_or_empty "$API_PORT" || invalid_worktree_value API_PORT
+  is_port_or_empty "$DB_PORT" || invalid_worktree_value DB_PORT
+  is_port_or_empty "$OIDC_PORT" || invalid_worktree_value OIDC_PORT
+  is_port_or_empty "$FULL_STACK_PORT" || invalid_worktree_value EDITOR_FULL_STACK_PORT
   SERVICE_NAME="roadmaps-api-$SLOT"
 else
   # The editor's dev proxy falls back to the same 5173 and 8000 (scripts/worktree/dev-ports.ts).

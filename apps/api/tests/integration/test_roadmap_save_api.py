@@ -4,8 +4,8 @@ Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller'
 principal injected, each scratch written by `PUT …/scratch`. What the save decides for
 each case (its lock, its merge, its writes) is `test_roadmap_save.py`'s, and what publishing
 adds `test_save_and_publish.py`'s; here, that each route asks it in its mode and answers each
-outcome on the wire. Which roles reach the route, its
-same-origin and person guards and the cross-tenant sweep are `test_authorisation.py`'s.
+outcome on the wire. Which roles reach each route, its same-origin and person guards and
+the cross-tenant sweep are `test_authorisation.py`'s.
 """
 
 import uuid
@@ -205,9 +205,7 @@ def test_save_and_publish_answers_the_roadmap_published_and_a_replay_answers_it_
     assert _change_sets(worker_database) == change_sets
 
 
-@pytest.mark.parametrize(
-    ("republish", "republished"), [(True, True), (False, False), (None, False)]
-)
+@pytest.mark.parametrize(("republish", "republished"), [(True, True), (None, False)])
 def test_a_save_republishes_a_published_roadmap_only_when_asked(
     api: Api,
     env: SaveFixture,
@@ -420,7 +418,6 @@ def test_a_new_item_id_held_elsewhere_answers_alike_in_either_tenant(
     assert _change_sets(worker_database) == change_sets
 
 
-@pytest.mark.parametrize("route", ["save", "save-and-publish"])
 @pytest.mark.parametrize(
     ("caller", "roadmap", "status", "code"),
     [
@@ -439,12 +436,11 @@ def test_a_caller_who_may_not_save_or_a_roadmap_not_there_is_refused(  # noqa: P
     roadmap: str,
     status: int,
     code: str,
-    route: str,
 ) -> None:
     roadmap_id = {"roadmap": env.roadmap, "retired": env.retired, "unknown": UNKNOWN_ROADMAP}
     change_sets = _change_sets(worker_database)
 
-    response = api.save(caller, uuid.uuid7(), roadmap_id=roadmap_id[roadmap], route=route)
+    response = api.save(caller, uuid.uuid7(), roadmap_id=roadmap_id[roadmap])
 
     assert (response.status_code, response.json()["code"]) == (status, code)
     assert _change_sets(worker_database) == change_sets

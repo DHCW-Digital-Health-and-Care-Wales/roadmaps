@@ -1037,8 +1037,8 @@ def test_a_role_that_edits_but_may_not_publish_saves_nothing_it_must_republish(
 ) -> None:
     """STY-148 S3: a custom role holding edit without publish, which no shipped role is.
 
-    `republishIfPublished` on a published roadmap is refused whole, its scratch kept; the
-    route that always publishes refuses it before the save is asked.
+    `republishIfPublished` on a published roadmap is refused whole, its scratch kept. The
+    route that always publishes is `CALL_SPECS`'s, its permission checked before the save.
     """
     with harness.admin_session(worker_database) as session:
         editor = seeding.person(session, "Editor A")[0].id
@@ -1058,22 +1058,13 @@ def test_a_role_that_edits_but_may_not_publish_saves_nothing_it_must_republish(
 
     _set_principal(authz_app, editor)
     with TestClient(authz_app) as client:
-        answers = [
-            client.post(
-                f"{base}/{route}",
-                headers=_headers_for("POST", editor) | {"Idempotency-Key": str(uuid.uuid4())},
-                json=body,
-            )
-            for route, body in (
-                (
-                    "save",
-                    {"scratchVersion": str(SCRATCH_A_VERSION), "republishIfPublished": True},
-                ),
-                ("save-and-publish", {"scratchVersion": str(SCRATCH_A_VERSION)}),
-            )
-        ]
+        answer = client.post(
+            f"{base}/save",
+            headers=_headers_for("POST", editor) | {"Idempotency-Key": str(uuid.uuid4())},
+            json={"scratchVersion": str(SCRATCH_A_VERSION), "republishIfPublished": True},
+        )
 
-    assert [(a.status_code, a.json()["code"]) for a in answers] == [(403, "authz.forbidden")] * 2
+    assert (answer.status_code, answer.json()["code"]) == (403, "authz.forbidden")
     assert worker_admin.execute(WRITE_COUNTS_SQL).fetchone() == before_count
 
 

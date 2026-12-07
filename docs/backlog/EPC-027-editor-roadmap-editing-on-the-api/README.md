@@ -4,8 +4,7 @@
   `STY-139` and `STY-142` done; remaining Sheets-mode parity stories
   (`STY-155`, `STY-149`–`STY-150`, `STY-156`) and copy defects (`DEF-046` and standalone
   `DEF-044`) are `Proposed`; post-parity API-era UX reserved for later stories
-- **Progress**: 8 of 12 terminal; next selectable: `STY-155` (`STY-149` waits on `STY-155`;
-  `STY-148` done)
+- **Progress**: 8 of 12 terminal; next selectable: `STY-155` (`STY-149` waits on `STY-155`)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-009, ADR-010, ADR-012, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -67,7 +66,7 @@ read-only role/assignment gating:_
    tenant-scope `useSetRoadmapPublished`.
 4. **Editing, conflict review & copy parity (`STY-155`, `STY-149`–`STY-150`, `STY-156`,
    `DEF-046`, `DEF-044`)**: land `RoadmapTag.id`, UUIDv7 new-item IDs and shared form
-   length bounds (`STY-155`, parallelisable ahead of `STY-148`), wire
+   length bounds (`STY-155`), wire
    `publishRoadmapChanges` (`POST /tags` → `PUT /scratch` → `POST /save` with
    `republishIfPublished: true`, single-replay lost-answer helper, unified `not-listed`
    refusal, scoped publish hook and happy-path E2E, `STY-149`), wire

@@ -86,6 +86,7 @@ export interface SpreadsheetRepositoryContractSetup {
   /** Returns a repository whose data source fails on every request. */
   failing(): RoadmapRepository
 }
+
 const fixtures: readonly Roadmap[] = [
   createTestRoadmap("producta", "Product A roadmap", {
     category: {
@@ -180,10 +181,6 @@ function productA(overrides: Partial<Roadmap>): Roadmap[] {
 }
 
 /**
- * Behaviour every `RoadmapRepository` adapter must share (ADR-002). Call it from the
- * adapter's test file with a setup that seeds that adapter's data source.
-
-/**
  * A spreadsheet's adapters' contract: the shared one (`describeRoadmapRepositoryContract`)
  * against its fixtures held by name, beside the rules only a spreadsheet's rows hold
  * (ADR-002, ADR-009, ADR-012): rows without an ID or a placement, copied IDs, Welsh that
@@ -218,6 +215,22 @@ export function describeSpreadsheetRepositoryContract(
       expect(await repository.listRoadmaps()).toStrictEqual([ownCells])
     })
 
+    it("names, for every item, only organisations the list holds (S3)", async () => {
+      const repository = setup.withRoadmaps(fixtures, itemFixtures)
+
+      const listed = new Set(
+        (await repository.listOrganisations()).map(({ id }) => id),
+      )
+      const items = await repository.listRoadmapItems("producta")
+
+      expect(items[0]?.organisationIds).toEqual(
+        expect.arrayContaining(["national", "cavuhb", "sbuhb"]),
+      )
+      for (const { organisationIds } of items) {
+        for (const id of organisationIds) expect(listed).toContain(id)
+      }
+    })
+
     it("holds each organisation by an id of lower-case letters and digits (S2)", async () => {
       const organisations = await setup
         .withRoadmaps(fixtures, itemFixtures)
@@ -225,7 +238,8 @@ export function describeSpreadsheetRepositoryContract(
 
       for (const { id } of organisations) expect(id).toMatch(/^[a-z0-9]+$/)
     })
-    it("lists a roadmap's items as plain data in data-source order", async () => {
+
+    it("lists a roadmap's rows as items, with no ID, no placement or Welsh that locks their English", async () => {
       const repository = setup.withRoadmaps(fixtures, itemFixtures)
 
       expect(await repository.listRoadmapItems("producta")).toStrictEqual(
@@ -460,6 +474,30 @@ function describeSpreadsheetPublishing(
     })
 
     describe("a placement (STY-031)", () => {
+      it("moves an item by its placement alone when it is already last there (S6; STY-051 S5)", async () => {
+        const repository = setup.withRoadmaps(fixtures, itemFixtures)
+
+        const outcome = await repository.publishRoadmapChanges("producta", {
+          ...NO_CHANGES,
+          items: [
+            edit(laterWork, 1, {
+              placement: change("later", "recently-delivered"),
+            }),
+          ],
+        })
+
+        expect(outcome).toEqual({ status: "published" })
+        expect(await repository.listRoadmapItems("producta")).toStrictEqual([
+          everyField,
+          {
+            ...laterWork,
+            id: expect.stringMatching(NEW_ID) as string,
+            placement: "recently-delivered",
+          },
+          { ...unplacedWork, id: expect.stringMatching(NEW_ID) as string },
+        ])
+      })
+
       it("places an unplaced item, so it no longer has a horizon as written (S4)", async () => {
         const repository = setup.withRoadmaps(fixtures, itemFixtures)
 
@@ -524,6 +562,55 @@ function describeSpreadsheetPublishing(
 
         expect(await organisationsOf(repository)).toEqual([
           { ids: ["cavuhb"], unknown: ["CAVHB"] },
+        ])
+      })
+
+      const choice = edit(forCardiff, 0, {
+        organisationIds: change("cavuhb", "cavuhb,sbuhb"),
+      })
+
+      it("refuses a co-lead's other set, writing nothing (S7)", async () => {
+        const repository = setup.withRoadmaps(fixtures, {
+          producta: [{ ...forCardiff, organisationIds: ["pthb"] }],
+        })
+
+        const outcome = await repository.publishRoadmapChanges("producta", {
+          ...NO_CHANGES,
+          items: [choice],
+        })
+
+        expect(outcome).toEqual({
+          status: "refused",
+          conflicts: [
+            {
+              subject: "item",
+              item: choice,
+              field: "organisationIds",
+              base: "cavuhb",
+              pending: "cavuhb,sbuhb",
+              current: "pthb",
+            },
+          ],
+          missingItems: [],
+        })
+        expect(await organisationsOf(repository)).toEqual([
+          { ids: ["pthb"], unknown: ["CAVHB"] },
+        ])
+      })
+
+      it("takes a co-lead's same set, in another order, as published (S7)", async () => {
+        const repository = setup.withRoadmaps(fixtures, {
+          producta: [{ ...forCardiff, organisationIds: ["sbuhb", "cavuhb"] }],
+        })
+
+        const outcome = await repository.publishRoadmapChanges("producta", {
+          ...NO_CHANGES,
+          items: [choice],
+        })
+
+        expect(outcome).toEqual({ status: "published" })
+        expect(await organisationsOf(repository)).toEqual([
+          { ids: ["cavuhb", "sbuhb"], unknown: ["CAVHB"] },
         ])
       })
 
@@ -852,6 +939,124 @@ function describeSpreadsheetPublishing(
         ).rejects.toMatchObject({ kind: "invalid-data" })
         expect(await repository.listRoadmaps()).toStrictEqual(fixtures)
       })
+    })
+
+    it("refuses a field a co-lead changed, writing nothing (S8)", async () => {
+      const coLeadItem = {
+        ...everyField,
+        expectedOutcome: { en: "Theirs", cy: "" },
+      }
+      const roadmaps = productA({ statusLabel: { en: "Live", cy: "" } })
+      const repository = setup.withRoadmaps(roadmaps, {
+        producta: [coLeadItem, laterWork],
+      })
+      const itemEdit = edit(everyField, 0, {
+        title: change("Every field", "Every field, renamed"),
+        expectedOutcome: change("What changes.", "Mine"),
+      })
+
+      const outcome = await repository.publishRoadmapChanges("producta", {
+        ...NO_CHANGES,
+        roadmap: {
+          statusLabel: change("Beta", "Alpha"),
+          vision: change("Where Product A is heading.\nAnd why.", "New vision"),
+        },
+        items: [itemEdit],
+      })
+
+      expect(outcome).toEqual({
+        status: "refused",
+        conflicts: [
+          {
+            subject: "roadmap",
+            field: "statusLabel",
+            base: "Beta",
+            pending: "Alpha",
+            current: "Live",
+          },
+          {
+            subject: "item",
+            item: itemEdit,
+            field: "expectedOutcome",
+            base: "What changes.",
+            pending: "Mine",
+            current: "Theirs",
+          },
+        ],
+        missingItems: [],
+      })
+      expect(await repository.listRoadmaps()).toStrictEqual(roadmaps)
+      expect(await repository.listRoadmapItems("producta")).toStrictEqual([
+        coLeadItem,
+        laterWork,
+      ])
+    })
+
+    it("publishes a field a co-lead set to the same value, and keeps fields not edited (S8)", async () => {
+      const coLeadItem = {
+        ...everyField,
+        title: { en: "Every field, renamed", cy: "Pob maes" },
+        expectedOutcome: { en: "Theirs", cy: "" },
+      }
+      const repository = setup.withRoadmaps(fixtures, {
+        producta: [coLeadItem, laterWork],
+      })
+
+      const outcome = await repository.publishRoadmapChanges("producta", {
+        ...NO_CHANGES,
+        items: [
+          edit(everyField, 0, {
+            title: change("Every field", "Every field, renamed"),
+            phase: change("Beta", "Live"),
+          }),
+        ],
+      })
+
+      expect(outcome).toEqual({ status: "published" })
+      expect(await repository.listRoadmapItems("producta")).toStrictEqual([
+        { ...coLeadItem, phase: { en: "Live", cy: "Beta" } },
+        { ...laterWork, id: expect.stringMatching(NEW_ID) as string },
+      ])
+    })
+
+    it("refuses an edited item that is no longer there (S9)", async () => {
+      const repository = setup.withRoadmaps(fixtures, {
+        producta: [laterWork],
+      })
+      const gone = edit(everyField, 0, { phase: change("Beta", "Live") })
+
+      const outcome = await repository.publishRoadmapChanges("producta", {
+        ...NO_CHANGES,
+        roadmap: { statusLabel: change("Beta", "Live") },
+        items: [gone],
+      })
+
+      expect(outcome).toEqual({
+        status: "refused",
+        conflicts: [],
+        missingItems: [gone],
+      })
+      expect(await repository.listRoadmaps()).toStrictEqual(fixtures)
+      expect(await repository.listRoadmapItems("producta")).toStrictEqual([
+        laterWork,
+      ])
+    })
+
+    it("publishes without writing when nothing differs from what was loaded", async () => {
+      const repository = setup.withRoadmaps(fixtures, itemFixtures)
+
+      const outcome = await repository.publishRoadmapChanges("producta", {
+        ...NO_CHANGES,
+        roadmap: { statusLabel: change("Beta", " Beta ") },
+        items: [
+          edit(laterWork, 1, { title: change("Later work", "Later work") }),
+        ],
+      })
+
+      expect(outcome).toEqual({ status: "published" })
+      expect(await repository.listRoadmapItems("producta")).toStrictEqual(
+        itemFixtures.producta,
+      )
     })
 
     it("rejects with invalid-data when the roadmap's items cannot be read (S9)", async () => {

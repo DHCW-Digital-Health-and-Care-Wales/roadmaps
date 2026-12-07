@@ -13,11 +13,9 @@ import {
   type ContractDataSource,
   SPREADSHEET_DATA_SOURCE,
 } from "./contract-data-source"
+import { settled } from "./contract-outcome"
 import { CO_LEAD_VALUE } from "./contract-write"
-import {
-  type RoadmapRepositoryContractSetup,
-  settled,
-} from "./roadmap-repository-contract"
+import type { RoadmapRepositoryContractSetup } from "./roadmap-repository-contract"
 import type { SpreadsheetRepositoryContractSetup } from "./spreadsheet-repository-contract"
 import { NEW_CLINIC } from "./test-new-item"
 import { createTestRoadmap } from "./test-roadmap"

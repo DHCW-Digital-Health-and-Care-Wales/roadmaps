@@ -12,10 +12,10 @@ import {
   type ContractDataSource,
   SPREADSHEET_DATA_SOURCE,
 } from "./contract-data-source"
-import {
-  type RoadmapItemsById,
-  type RoadmapRepositoryContractSetup,
-  settled,
+import { settled } from "./contract-outcome"
+import type {
+  RoadmapItemsById,
+  RoadmapRepositoryContractSetup,
 } from "./roadmap-repository-contract"
 import type { SpreadsheetRepositoryContractSetup } from "./spreadsheet-repository-contract"
 import { addingItems, NEW_CLINIC } from "./test-new-item"

@@ -11,13 +11,13 @@ import {
   type ItemChanges,
   markedUpdated,
   NO_CHANGES,
-  type PublishOutcome,
   type RoadmapChanges,
 } from "../roadmap-changes"
 import type { RoadmapItem, RoadmapTag } from "../roadmap-item"
 import type { RoadmapRepository } from "../roadmap-repository"
 import type { ContractDataSource } from "./contract-data-source"
 import type { ContractWrite } from "./contract-write"
+import { settled } from "./contract-outcome"
 import { categoriesOf, familiesOf } from "./linked-lists"
 import { describeMovedItems } from "./moved-item-contract"
 import { describeNewItems } from "./new-item-contract"
@@ -79,19 +79,6 @@ function roadmapOnly(roadmap: RoadmapChanges["roadmap"]): RoadmapChanges {
   return { ...NO_CHANGES, roadmap }
 }
 
-/**
- * The outcome without `public`, which only a data source that knows it gives: the API
- * says whether the roadmap is published once it is, as every roadmap these tests publish
- * is (STY-148 D1).
- */
-export function settled(outcome: PublishOutcome): PublishOutcome {
-  if (outcome.status !== "published" || outcome.public === undefined) {
-    return outcome
-  }
-  expect(outcome.public).toBe(true)
-  return { status: outcome.status }
-}
-
 /** An item's tags' English names, as a set: an order is only a data source's. */
 function tagNames({ tags }: RoadmapItem): string[] {
   return tags.map(({ en }) => en).sort()
@@ -140,7 +127,7 @@ function contractFixtures({ id, tagId }: ContractDataSource) {
     vision: { en: "Where Product A is heading.\nAnd why.", cy: "" },
     serviceDescription: { en: "What Product A does.", cy: "" },
   })
-  const productB = roadmap("product-b-2027", "Product B — 2027", {
+  const productB = roadmap("b-2027", "Product B — 2027", {
     title: { en: "Product B — 2027", cy: "Cynnyrch B — 2027" },
     ...inFamily(medicines),
   })
@@ -176,7 +163,10 @@ function contractFixtures({ id, tagId }: ContractDataSource) {
     tag,
     singleRecord,
     medicines,
-    /** In the order the data source lists them: by id. */
+    /**
+     * In the order the data source lists them, by id: slugs that sort alike whatever the
+     * database's collation, which may skip a hyphen.
+     */
     roadmaps: [template, productB, productA] as const,
     productA,
     productB,
@@ -376,7 +366,7 @@ export function describeRoadmapRepositoryContract(
 
     it("lists no items for a roadmap that has none", async () => {
       await expect(
-        setup.withRoadmaps(roadmaps, items).listRoadmapItems("product-b-2027"),
+        setup.withRoadmaps(roadmaps, items).listRoadmapItems("b-2027"),
       ).resolves.toEqual([])
     })
 
@@ -1236,7 +1226,7 @@ function describeFamilyChanges(setup: RoadmapRepositoryContractSetup): void {
   const recolour = (overrides: Partial<FamilyEdit> = {}): FamilyEdit => ({
     family: medicines,
     changes: { colour: "#00796b" },
-    members: ["product-b-2027"],
+    members: ["b-2027"],
     ...overrides,
   })
   /** The families as a set, by English name, whatever order the list gives them in. */
@@ -1434,8 +1424,8 @@ function describeListMatch(setup: RoadmapRepositoryContractSetup): void {
     category: { en: "GP & Community Services", cy: "" },
     categoryId: id("khzpchkh"),
   })
-  const other = createTestRoadmap("product-b-2027", "Product B", {
-    itemsLocation: id("product-b-2027"),
+  const other = createTestRoadmap("b-2027", "Product B", {
+    itemsLocation: id("b-2027"),
     family: { en: "Medicines & Diagnostics", cy: "" },
     familyId: id("vdkxj63m"),
     colour: "#006747",

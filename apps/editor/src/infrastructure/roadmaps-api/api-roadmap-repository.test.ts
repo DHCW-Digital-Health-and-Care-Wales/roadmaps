@@ -2042,7 +2042,7 @@ describe("ApiRoadmapRepository.newItemId (STY-155 S1)", () => {
   })
 })
 
-describe("the shared contract, against the fake API (STY-156 S2)", () => {
+describe("the shared contract, against the fake API (STY-156 S1)", () => {
   const { setup, violations } = apiContractSetup()
 
   afterEach(() => {

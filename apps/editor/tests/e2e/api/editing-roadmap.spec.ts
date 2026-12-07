@@ -16,7 +16,7 @@ import {
 } from "../fixtures/roadmap-journey"
 import { expect, test } from "./fixtures/test"
 
-// A roadmap's changes written through the fake API (STY-156 S3): a tag new to the
+// A roadmap's changes written through the fake API (STY-156 S1): a tag new to the
 // tenant, the caller's scratch and its save; a save that publishes; a co-lead's
 // conflicting change; an answer lost and replayed; a right taken away since the page
 // loaded. Each asserts what the fake keeps and the writes the editor sent, which the page
@@ -38,7 +38,7 @@ async function editPhase(page: Page, title: string, phase: string) {
   await expect(dialog).toBeHidden()
 }
 
-test("a Product Lead adds an item with a tag the tenant lists and one new to it, and saves it, each written once (S3)", async ({
+test("a Product Lead adds an item with a tag the tenant lists and one new to it, and saves it, each written once (S1)", async ({
   page,
   api,
 }) => {
@@ -80,12 +80,12 @@ test("a Product Lead adds an item with a tag the tenant lists and one new to it,
   expect(api.tenants.tags.get("dhcw")?.map(({ name }) => name.en)).toContain(
     "Pharmacy apps",
   )
-  expect(api.roadmaps.get("dhcw")).toContainEqual(
+  expect(api.tenants.roadmaps.get("dhcw")).toContainEqual(
     expect.objectContaining({ slug: "choose-pharmacy", published: false }),
   )
 })
 
-test("a Product Lead saves and publishes a roadmap's changes in one write (S3)", async ({
+test("a Product Lead saves and publishes a roadmap's changes in one write (S1)", async ({
   page,
   api,
 }) => {
@@ -118,7 +118,7 @@ test("a Product Lead saves and publishes a roadmap's changes in one write (S3)",
   ])
 })
 
-test("a co-lead's change to the same field is reviewed, mine kept, and published again (S3)", async ({
+test("a co-lead's change to the same field is reviewed, mine kept, and published again (S1)", async ({
   page,
   api,
 }) => {
@@ -169,7 +169,7 @@ test("a co-lead's change to the same field is reviewed, mine kept, and published
   ).toEqual({ en: "Beta", cy: null })
 })
 
-test("a publish whose answer is lost is sent once more under its key and published once (S3)", async ({
+test("a publish whose answer is lost is sent once more under its key and published once (S1)", async ({
   page,
   api,
 }) => {
@@ -196,7 +196,7 @@ test("a publish whose answer is lost is sent once more under its key and publish
   ).toEqual({ en: "Beta", cy: "Alffa" })
 })
 
-test("a roadmap the Product Lead may no longer edit refuses their changes, keeping none (S3)", async ({
+test("a roadmap the Product Lead may no longer edit refuses their changes, keeping none (S1)", async ({
   page,
   api,
 }) => {
@@ -205,7 +205,7 @@ test("a roadmap the Product Lead may no longer edit refuses their changes, keepi
   await editPhase(page, TEST_RESULTS, "Beta")
   // Their assignment to it is taken away after the page has read it.
   api.readOnly("nhs-wales-app")
-  const before = api.tenants.items.get(NHS_WALES_APP)
+  const before = structuredClone(api.tenants.items.get(NHS_WALES_APP))
 
   await main(page).getByRole("button", { name: "Publish changes" }).click()
   await page
@@ -217,6 +217,6 @@ test("a roadmap the Product Lead may no longer edit refuses their changes, keepi
   expect(api.writes).toEqual([
     `PUT /tenants/dhcw/roadmaps/${NHS_WALES_APP}/scratch`,
   ])
-  expect(api.tenants.items.get(NHS_WALES_APP)).toBe(before)
+  expect(api.tenants.items.get(NHS_WALES_APP)).toEqual(before)
   await expect(titlesUnder(page, "Now")).toContainText([TEST_RESULTS])
 })

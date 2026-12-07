@@ -451,7 +451,7 @@ export class FakeApi {
     this.tenants.items.set(NHS_WALES_APP, NHS_WALES_APP_ITEMS)
   }
 
-  /** Each tenant's roadmaps, by slug: the API's answer to a person who holds it. */
+  /** Each tenant's roadmaps, by slug, as `FakeRoadmapsApi.roadmaps` keeps them. */
   get roadmaps() {
     return this.tenants.roadmaps
   }
@@ -475,8 +475,9 @@ export class FakeApi {
   }
 
   /**
-   * Lists the roadmap at `slug` as one the person signed in may only read, as the API
-   * answers a Viewer or a Product Lead not assigned to it (ADR-019, STY-139).
+   * Takes the roadmap at `slug` from the person signed in, as an Admin unassigns a
+   * Product Lead: a role without `roadmaps:edit-any` may then only read it (ADR-019,
+   * STY-139).
    */
   readOnly(slug: string, tenantSlug = "dhcw"): void {
     this.tenants.readOnly(slug, tenantSlug)

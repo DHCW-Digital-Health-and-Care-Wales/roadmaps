@@ -140,12 +140,12 @@ function itemValue(content: ItemContent, field: ItemField): FieldValue {
   }
 }
 
-/** Whether two values are one: sets of ids compared as sets. */
 /** Whether a field's value is a set of ids (`Array.isArray` would narrow it to `any[]`). */
 export function isIdSet(value: FieldValue): value is readonly string[] {
   return Array.isArray(value)
 }
 
+/** Whether two values are one: sets of ids compared as sets. */
 function sameValue(a: FieldValue, b: FieldValue): boolean {
   if (isIdSet(a) && isIdSet(b)) {
     const set = new Set(a)

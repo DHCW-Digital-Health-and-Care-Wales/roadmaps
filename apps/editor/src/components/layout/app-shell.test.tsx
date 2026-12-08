@@ -47,13 +47,13 @@ const copy = {
 
 const appInfo = { version: "1.2.3+abc1234" }
 
-/** What the shell says in each language; its structure, which no language changes, is held once below. */
-describe.each(["en", "cy"] as const)("the shell in %s", (language) => {
-  const c = copy[language]
+/** The shell, held once in English; Welsh is held by one render of every string below. */
+describe("the shell", () => {
+  const c = copy.en
 
   describe("header", () => {
     it("shows the DHCW logo, named for the organisation", async () => {
-      await renderWithProviders({ language, appInfo })
+      await renderWithProviders({ appInfo })
 
       const logo = within(screen.getByRole("banner")).getByRole("img", {
         name: c.logo,
@@ -66,7 +66,7 @@ describe.each(["en", "cy"] as const)("the shell in %s", (language) => {
     })
 
     it('has one home link named by the names it shows, then "home" (DEF-002)', async () => {
-      await renderWithProviders({ language, appInfo })
+      await renderWithProviders({ appInfo })
 
       // jsdom applies no stylesheet, so both visible names are in the name here; the
       // per-width names are held by tests/e2e/shell.spec.ts.
@@ -80,7 +80,7 @@ describe.each(["en", "cy"] as const)("the shell in %s", (language) => {
     })
 
     it("names its menu and account buttons", async () => {
-      await renderWithProviders({ language, appInfo, authState: connected })
+      await renderWithProviders({ appInfo, authState: connected })
 
       const [menu, , account] = within(screen.getByRole("banner")).getAllByRole(
         "button",
@@ -92,7 +92,7 @@ describe.each(["en", "cy"] as const)("the shell in %s", (language) => {
 
   describe("phase banner", () => {
     it("names the phase and invites feedback, with no link when no address is set", async () => {
-      await renderWithProviders({ language, appInfo })
+      await renderWithProviders({ appInfo })
 
       expect(screen.getByText("Beta")).toBeInTheDocument()
       expect(screen.getByText(c.phaseText)).toBeInTheDocument()
@@ -106,7 +106,6 @@ describe.each(["en", "cy"] as const)("the shell in %s", (language) => {
 
     it("links to the feedback address, in a new tab, when one is set", async () => {
       await renderWithProviders({
-        language,
         appInfo: { ...appInfo, feedbackUrl: "https://example.org/feedback" },
       })
 
@@ -119,7 +118,7 @@ describe.each(["en", "cy"] as const)("the shell in %s", (language) => {
 
   describe("footer", () => {
     it("names DHCW and shows the app's version", async () => {
-      await renderWithProviders({ language, appInfo })
+      await renderWithProviders({ appInfo })
 
       const footer = within(screen.getByRole("contentinfo"))
       expect(footer.getByText(c.copyright)).toBeInTheDocument()
@@ -128,7 +127,6 @@ describe.each(["en", "cy"] as const)("the shell in %s", (language) => {
 
     it("links to the repository, in a new tab, when an address is set", async () => {
       await renderWithProviders({
-        language,
         appInfo: { ...appInfo, repositoryUrl: "https://example.org/repo" },
       })
 
@@ -141,17 +139,51 @@ describe.each(["en", "cy"] as const)("the shell in %s", (language) => {
     })
 
     it("shows dev for a local build", async () => {
-      await renderWithProviders({ language, appInfo: { version: "dev" } })
+      await renderWithProviders({ appInfo: { version: "dev" } })
 
       const footer = within(screen.getByRole("contentinfo"))
-      expect(
-        footer.getByText(language === "en" ? "Version dev" : "Fersiwn dev"),
-      ).toBeInTheDocument()
+      expect(footer.getByText("Version dev")).toBeInTheDocument()
     })
   })
 })
 
-/** What nothing in a language changes: held once, in English. */
+describe("the shell in Welsh", () => {
+  it("speaks Welsh in its header, phase banner and footer", async () => {
+    const c = copy.cy
+    await renderWithProviders({
+      language: "cy",
+      authState: connected,
+      appInfo: {
+        ...appInfo,
+        feedbackUrl: "https://example.org/feedback",
+        repositoryUrl: "https://example.org/repo",
+      },
+    })
+
+    const header = within(screen.getByRole("banner"))
+    expect(header.getByRole("img", { name: c.logo })).toBeInTheDocument()
+    const home = header.getByRole("link", {
+      name: new RegExp(`${c.name} ${c.homeWord}$`),
+    })
+    expect(home).toHaveTextContent(c.shortName)
+    const [menu, , account] = header.getAllByRole("button")
+    expect(menu).toHaveAccessibleName(c.menu)
+    expect(account).toHaveAccessibleName(c.account)
+    expect(screen.getByText(c.phaseText)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: c.dismiss })).toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: new RegExp(c.feedback) }),
+    ).toBeInTheDocument()
+    const footer = within(screen.getByRole("contentinfo"))
+    expect(footer.getByText(c.copyright)).toBeInTheDocument()
+    expect(footer.getByText(c.version)).toBeInTheDocument()
+    expect(
+      footer.getByRole("link", { name: `${c.repository} ${c.opensInNewTab}` }),
+    ).toBeInTheDocument()
+  })
+})
+
+/** Where the shell's parts sit, the phase banner's dismissal, and an absent address. */
 describe("the shell's structure", () => {
   const c = copy.en
 

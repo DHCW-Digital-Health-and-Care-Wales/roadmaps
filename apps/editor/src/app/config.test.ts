@@ -111,8 +111,16 @@ describe.each([
     }
   })
 
+  it("rejects an address that is not https, naming its variable", () => {
+    expect(() =>
+      parseConfig({ ...validEnv, [variable]: "http://example.org/feedback" }),
+    ).toThrow(new RegExp(`Invalid app configuration[\\s\\S]*${variable}`))
+  })
+})
+
+/** Both addresses take the one rule: its cases are held once, on the feedback address. */
+describe("parseConfig, an address to link to", () => {
   it.each([
-    "http://example.org/feedback",
     "mailto:team@example.org",
     "javascript:alert(1)",
     "//example.org/feedback",
@@ -120,8 +128,8 @@ describe.each([
     "https://user:secret@example.org/feedback",
     "not a url",
   ])("rejects %s, which is not an https address", (value) => {
-    expect(() => parseConfig({ ...validEnv, [variable]: value })).toThrow(
-      new RegExp(`Invalid app configuration[\\s\\S]*${variable}`),
-    )
+    expect(() =>
+      parseConfig({ ...validEnv, VITE_FEEDBACK_URL: value }),
+    ).toThrow(/Invalid app configuration[\s\S]*VITE_FEEDBACK_URL/)
   })
 })

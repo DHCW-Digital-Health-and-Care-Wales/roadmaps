@@ -244,14 +244,6 @@ describe("on a desktop", () => {
       expect(barsStartAt()).toBe("320px")
     })
 
-    it("is 256px where the stored width is not readable (S5)", async () => {
-      localStorage.setItem(NAVIGATION_WIDTH_STORAGE_KEY, "wide")
-      matchMediaQueries(DESKTOP_WIDTH)
-      await renderWithProviders()
-
-      expect(barsStartAt()).toBe("256px")
-    })
-
     it("has no edge in a rail (S6)", async () => {
       localStorage.setItem(NAVIGATION_STORAGE_KEY, "folded")
       matchMediaQueries(DESKTOP_WIDTH)

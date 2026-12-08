@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  ITEM_MAX_LENGTH,
   itemValueTooLong,
   ROADMAP_MAX_LENGTH,
-  TAG_MAX_LENGTH,
   tagsTooLong,
   tooLong,
 } from "./field-length"
@@ -12,8 +10,9 @@ import {
 /** `count` code points of `character`. */
 const times = (character: string, count: number) => character.repeat(count)
 
+// An item's and a tag's bounds are held by `itemValueTooLong`'s cases below.
 describe("the field length bounds (STY-155 S2)", () => {
-  it("are the API's, as PostgreSQL's char_length bounds its columns", () => {
+  it("are the API's for a roadmap, as PostgreSQL's char_length bounds its columns", () => {
     expect(ROADMAP_MAX_LENGTH).toEqual({
       title: 300,
       statusLabel: 100,
@@ -21,14 +20,6 @@ describe("the field length bounds (STY-155 S2)", () => {
       vision: 2000,
       serviceDescription: 4000,
     })
-    expect(ITEM_MAX_LENGTH).toEqual({
-      title: 300,
-      description: 4000,
-      expectedOutcome: 2000,
-      phase: 100,
-      details: 8000,
-    })
-    expect(TAG_MAX_LENGTH).toBe(100)
   })
 })
 

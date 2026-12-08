@@ -112,53 +112,6 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     ])
   })
 
-  it("asserts the confirmed person, and signs the tab out, dropping its data, when the API finds another", async () => {
-    const { authClient, queryClient } = await composeSignedIn()
-    queryClient.setQueryData([...authScopedQueryKey, "roadmaps"], "cached")
-    let asserted: string | null = null
-    server.use(
-      http.post("/api/v1/auth/extend", ({ request }) => {
-        asserted = request.headers.get("X-Roadmaps-Person-Id")
-        return HttpResponse.json(
-          { detail: "d", code: "auth.person_mismatch", params: {} },
-          { status: 409 },
-        )
-      }),
-    )
-
-    authClient.connect()
-
-    await vi.waitFor(() => {
-      expect(authClient.getSnapshot()).toEqual({
-        status: "ready",
-        lastError: "person-mismatch",
-      })
-    })
-    expect(asserted).toBe(me.personId)
-    expect(
-      queryClient.getQueryData([...authScopedQueryKey, "roadmaps"]),
-    ).toBeUndefined()
-  })
-
-  it("drops the session's data on a confirmed sign-out", async () => {
-    const { authClient, queryClient } = await composeSignedIn()
-    queryClient.setQueryData([...authScopedQueryKey, "roadmaps"], "cached")
-    server.use(
-      http.post("/api/v1/auth/sign-out", () =>
-        HttpResponse.json({ status: "ok" }),
-      ),
-    )
-
-    authClient.disconnect()
-
-    await vi.waitFor(() => {
-      expect(authClient.getSnapshot()).toEqual({ status: "ready" })
-    })
-    expect(
-      queryClient.getQueryData([...authScopedQueryKey, "roadmaps"]),
-    ).toBeUndefined()
-  })
-
   /** Something the tab holds for its session: a pending change and a write hold. */
   function holdWork({ heldState }: AppServices) {
     heldState.pendingChanges.storeFor("dhcw").update("producta", () =>
@@ -179,23 +132,36 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     expect(heldState.writeHold.getSnapshot()).toBeNull()
   }
 
-  it("lets go of the tab's work, unsent, when a call finds another person (STY-109 D10, TM-24)", async () => {
+  it("asserts the confirmed person, and when a call finds another signs the tab out, letting go of its data and work, unsent (STY-109 D10, TM-24)", async () => {
     const composed = await composeSignedIn()
+    composed.queryClient.setQueryData(
+      [...authScopedQueryKey, "roadmaps"],
+      "cached",
+    )
     holdWork(composed)
+    let asserted: string | null = null
     server.use(
-      http.post("/api/v1/auth/extend", () =>
-        HttpResponse.json(
+      http.post("/api/v1/auth/extend", ({ request }) => {
+        asserted = request.headers.get("X-Roadmaps-Person-Id")
+        return HttpResponse.json(
           { detail: "d", code: "auth.person_mismatch", params: {} },
           { status: 409 },
-        ),
-      ),
+        )
+      }),
     )
 
     composed.authClient.connect()
 
     await vi.waitFor(() => {
-      expect(composed.authClient.getSnapshot().status).toBe("ready")
+      expect(composed.authClient.getSnapshot()).toEqual({
+        status: "ready",
+        lastError: "person-mismatch",
+      })
     })
+    expect(asserted).toBe(me.personId)
+    expect(
+      composed.queryClient.getQueryData([...authScopedQueryKey, "roadmaps"]),
+    ).toBeUndefined()
     expectLetGo(composed)
     expect(composed.heldState.getSnapshot().notice).toEqual({
       reason: "person-mismatch",
@@ -233,8 +199,12 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     })
   })
 
-  it("lets go of the tab's work once a sign-out is confirmed, saying nothing more (STY-109 D10)", async () => {
+  it("lets go of the session's data and the tab's work once a sign-out is confirmed, saying nothing more (STY-109 D10)", async () => {
     const composed = await composeSignedIn()
+    composed.queryClient.setQueryData(
+      [...authScopedQueryKey, "roadmaps"],
+      "cached",
+    )
     holdWork(composed)
     server.use(
       http.post("/api/v1/auth/sign-out", () =>
@@ -247,6 +217,9 @@ describe("composeApp, API mode (S1, D8, D13)", () => {
     await vi.waitFor(() => {
       expect(composed.authClient.getSnapshot()).toEqual({ status: "ready" })
     })
+    expect(
+      composed.queryClient.getQueryData([...authScopedQueryKey, "roadmaps"]),
+    ).toBeUndefined()
     expectLetGo(composed)
     expect(composed.heldState.getSnapshot().notice).toBeNull()
   })

@@ -388,6 +388,8 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
     )
   })
 
+  // Which addresses are safe is `safeAuthorizationUrl`'s, held in `authorization-url.test.ts`;
+  // this holds its wiring: the provider chosen is checked, and a refusal leaves for nowhere.
   it("checks the address against the provider chosen: loopback http is the local mock's alone (D14)", async () => {
     scripted.on("GET", "/me", refusal(401))
     scripted.on("POST", "/auth/sign-in", () => ({
@@ -467,20 +469,6 @@ describe("createApiAuthClient: signing in (S2, D14)", () => {
       expect(state()).toEqual(expired())
     },
   )
-
-  it("refuses to leave for an address that isn't safe (D14)", async () => {
-    scripted.on("GET", "/me", refusal(401))
-    scripted.on("POST", "/auth/sign-in", () => ({
-      authorizationUrl: "javascript:alert(1)",
-    }))
-    start()
-    await settle()
-
-    await client?.signIn("local_mock")
-
-    expect(navigate).not.toHaveBeenCalled()
-    expect(state()).toEqual({ status: "error", error: "sign-in-failed" })
-  })
 
   it("moves to error when the sign-in can't start", async () => {
     scripted.on("GET", "/me", refusal(401))
@@ -948,17 +936,39 @@ describe("createApiAuthClient: checking again as the tab comes back (STY-109 D9)
     ],
   ]
 
-  it.each(comebacks)(
-    "asks who is signed in when the tab %s, while it knows a person",
-    async (_name, comeBack) => {
-      await startConnected()
-      await vi.advanceTimersByTimeAsync(COOLDOWN_MS)
-      const checks = meChecks()
+  // An expired tab still knows its person: its check is what finds another tab's sign-in.
+  const knowingAPerson: [string, () => Promise<void>][] = [
+    [
+      "connected",
+      async () => {
+        await startConnected()
+      },
+    ],
+    [
+      "expired",
+      async () => {
+        await startConnected()
+        client?.reportUnauthenticated()
+      },
+    ],
+  ]
 
-      comeBack()
-      await settle()
+  describe.each(knowingAPerson)(
+    "while it knows a person, %s",
+    (_session, startFrom) => {
+      it.each(comebacks)(
+        "asks who is signed in when the tab %s",
+        async (_name, comeBack) => {
+          await startFrom()
+          await vi.advanceTimersByTimeAsync(COOLDOWN_MS)
+          const checks = meChecks()
 
-      expect(meChecks()).toBe(checks + 1)
+          comeBack()
+          await settle()
+
+          expect(meChecks()).toBe(checks + 1)
+        },
+      )
     },
   )
 
@@ -995,32 +1005,6 @@ describe("createApiAuthClient: checking again as the tab comes back (STY-109 D9)
     window.dispatchEvent(new FocusEvent("focus"))
     await settle()
     expect(meChecks()).toBe(3)
-  })
-
-  it("carries on with the same person after another tab signed them in again", async () => {
-    await startConnected()
-    client?.reportUnauthenticated()
-    await vi.advanceTimersByTimeAsync(COOLDOWN_MS)
-    scripted.on("GET", "/me", () => me())
-
-    window.dispatchEvent(new FocusEvent("focus"))
-    await settle()
-
-    expect(state().status).toBe("connected")
-    expect(onSignOut).not.toHaveBeenCalled()
-  })
-
-  it("signs the tab out when another person signed in meanwhile (ADR-018 Option 15)", async () => {
-    await startConnected()
-    client?.reportUnauthenticated()
-    await vi.advanceTimersByTimeAsync(COOLDOWN_MS)
-    scripted.on("GET", "/me", () => me({ personId: OTHER_PERSON_ID }))
-
-    window.dispatchEvent(new FocusEvent("focus"))
-    await settle()
-
-    expect(state()).toEqual({ status: "ready", lastError: "person-mismatch" })
-    expect(onSignOut).toHaveBeenCalledOnce()
   })
 
   it("stops listening once disposed", async () => {
@@ -1075,16 +1059,19 @@ describe("createApiAuthClient: another person (D8, D13)", () => {
     expect(states.some((each) => each.status === "connected")).toBe(false)
     expect(state()).toEqual({ status: "ready", lastError: "person-mismatch" })
     expect(client?.personId()).toBe(PERSON_ID)
+    expect(onSignOut).toHaveBeenCalledOnce()
   })
 
-  it("carries on when a check finds the same person again", async () => {
+  it("carries on when a check finds the same person again, signed in again in another tab", async () => {
     await startConnected()
     client?.reportUnauthenticated()
     scripted.on("GET", "/me", () => me())
 
     await client?.refreshSession()
 
+    expect(state().status).toBe("connected")
     expect(apiSessionOf(state())?.personId).toBe(PERSON_ID)
+    expect(onSignOut).not.toHaveBeenCalled()
   })
 
   it("keeps the session with session-check-failed when a check of a connected session fails", async () => {

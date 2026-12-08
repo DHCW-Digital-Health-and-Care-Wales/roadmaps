@@ -80,7 +80,8 @@ describe("narrowGroups", () => {
     expect(narrowGroups(GROUPS, "", "en")).toBe(GROUPS)
   })
 
-  it("keeps only the roadmaps found, in their groups' order, leaving out a group with none (S1, S2)", () => {
+  it("keeps only the roadmaps found, without case or accents, in their groups' order, leaving out a group with none (S1, S2)", () => {
+    expect(found("ffon")).toEqual([["citizenservices", ["ffon"]]])
     expect(found("CARE")).toEqual([
       ["singlerecord", ["viewer", "plans"]],
       ["", ["carers"]],

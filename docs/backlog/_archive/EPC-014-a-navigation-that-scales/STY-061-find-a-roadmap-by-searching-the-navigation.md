@@ -140,6 +140,11 @@ themes
 - **D7** (agent, 2026-11-18, code review, analysis decision 18 (a)): the drawer opens with focus on Close menu,
   over the search, its first control, which would open a phone's keyboard on every
   visit.
+- **D8** (agent, 2026-12-08, CHO-093, CHO-014 S5): `navigation-search.test.tsx`'s
+  "finds titles without case or accents" and "… by the family's name" are cut; S2's
+  "ffon" and "CARE" and S3's "single" are `narrow-roadmaps.test.ts`'s `narrowGroups`
+  cases, and the page's S1 test, typed in capitals, wires `searchKey` through the
+  navigation.
 
 ## Starting point
 

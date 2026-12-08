@@ -61,6 +61,9 @@ loaded, nothing is written and the roadmap is shown as it now is
   outcome in place of the network error, and it, or a match whose read after it fails,
   holds the whole app in a dialog until a Refresh reads the roadmaps. DEF-015
   delivered it.
+- **D7** (agent, 2026-12-08, CHO-093, CHO-014 S5): the in-memory repository's own
+  "clears the flag (S1)" is cut, as the root guide holds a test double through its
+  callers; S1 stays held by the adapter, page and E2E tests its evidence names.
 
 ## Out of scope
 

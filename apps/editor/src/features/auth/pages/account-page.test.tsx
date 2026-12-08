@@ -164,7 +164,7 @@ describe("the Account page's sign-in methods (STY-109 D19)", () => {
 })
 
 describe("signing out everywhere (STY-109 D10)", () => {
-  it("asks first, and signs out everywhere only when confirmed", async () => {
+  it("asks first, saying nothing of changes when none are pending in this tab, and signs out everywhere only when confirmed", async () => {
     const { user, signOutAll } = await renderAccount()
 
     await user.click(
@@ -177,6 +177,7 @@ describe("signing out everywhere (STY-109 D10)", () => {
     expect(dialog).toHaveAccessibleDescription(
       "This ends your Roadmap Editor sessions on every browser and device, including this tab.",
     )
+    expect(dialog).not.toHaveTextContent("unpublished changes")
     expect(signOutAll).not.toHaveBeenCalled()
 
     await user.click(
@@ -202,18 +203,6 @@ describe("signing out everywhere (STY-109 D10)", () => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
     })
     expect(signOutAll).not.toHaveBeenCalled()
-  })
-
-  it("says nothing of changes when none are pending in this tab", async () => {
-    const { user } = await renderAccount()
-
-    await user.click(
-      main().getByRole("button", { name: "Sign out everywhere" }),
-    )
-
-    expect(await screen.findByRole("alertdialog")).not.toHaveTextContent(
-      "unpublished changes",
-    )
   })
 
   it.each([

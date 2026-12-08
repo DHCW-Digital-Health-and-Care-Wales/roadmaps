@@ -25,7 +25,6 @@ import { useRoadmapItems } from "../hooks/use-roadmap-items"
 import { holdCall } from "../testing/held-call"
 import { LET_GO } from "../testing/let-go"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
-import type { HeldState } from "./held-state"
 import { editItem } from "./pending-changes"
 import { usePendingChangesStore } from "./pending-changes-context"
 import { usePublish } from "./use-publish"
@@ -147,39 +146,10 @@ describe("usePublish, bound to the tenant it was made in (STY-149 S3, as STY-142
     expect(dhcwStore.getSnapshot().changes.get(roadmap.id)).toBe(CHANGES)
   })
 
-  it.each([
-    [
-      "its tenant is let go of",
-      (heldState: HeldState) => {
-        heldState.writeHold.discardTenant("dhcw")
-      },
-    ],
-    [
-      "the session ends",
-      (heldState: HeldState) => {
-        heldState.writeHold.discardAll()
-      },
-    ],
-  ])(
-    "holds nothing for a lost answer once %s while it is under way",
-    async (_name, letGo) => {
-      const { heldState, publish, answer } = renderHeldPublish({
-        status: "unconfirmed",
-      })
-
-      await publish()
-      act(() => {
-        letGo(heldState)
-      })
-      await answer()
-
-      expect(heldState.writeHold.getSnapshot()).toBeNull()
-    },
-  )
-
   describe.each(LET_GO)("once %s while it is under way", (_letGo, discard) => {
     it.each<[string, PublishOutcome | AppError]>([
       ["published", { status: "published" }],
+      ["lost", { status: "unconfirmed" }],
       [
         "not listed",
         {

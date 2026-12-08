@@ -75,11 +75,13 @@ function linkNames() {
 }
 
 describe("the navigation's search", () => {
-  it("narrows the list as the Product Lead types, the part found underlined (S1)", async () => {
+  // What a search finds, without case or accents and by a family's name, is
+  // `narrow-roadmaps.test.ts`'s; this wires it, typed in capitals, through the navigation.
+  it("narrows the list as the Product Lead types, whatever the case, the part found underlined (S1, S2)", async () => {
     const user = userEvent.setup()
     await renderSearch()
 
-    await user.type(searchBox(), "prescri")
+    await user.type(searchBox(), "PRESCRI")
 
     expect(linkNames()).toEqual([
       "All roadmaps",
@@ -104,42 +106,6 @@ describe("the navigation's search", () => {
           ),
         ),
     ).toEqual(["Prescri", "prescri"])
-  })
-
-  it("finds titles without case or accents (S2)", async () => {
-    const user = userEvent.setup()
-    await renderSearch()
-
-    await user.type(searchBox(), "ffon")
-    expect(linkNames()).toEqual([
-      "All roadmaps",
-      "Ffôn Iechyd helpline",
-      "Families, categories and organisations",
-    ])
-
-    await user.clear(searchBox())
-    await user.type(searchBox(), "CARE")
-    expect(linkNames()).toEqual([
-      "All roadmaps",
-      "Care record viewer",
-      "Shared care plans",
-      "Carers' register",
-      "Families, categories and organisations",
-    ])
-  })
-
-  it("finds every roadmap of a family by the family's name (S3)", async () => {
-    const user = userEvent.setup()
-    await renderSearch()
-
-    await user.type(searchBox(), "single")
-
-    expect(linkNames()).toEqual([
-      "All roadmaps",
-      "Care record viewer",
-      "Shared care plans",
-      "Families, categories and organisations",
-    ])
   })
 
   it("says when no roadmap matches, and shows no family (S4)", async () => {

@@ -358,36 +358,33 @@ describe("a sign-in that did not finish (STY-109 D13)", () => {
     },
   )
 
-  it("clears ?error= as it signs in again, with the validated return path", async () => {
-    const { user, signIn, location } = await renderSignIn(
+  it.each([
+    [
+      "the validated return path",
       "?error=sign_in_failed&returnTo=%2Faccount",
-    )
-
-    await user.click(
-      main().getByRole("button", { name: "Sign in with Google" }),
-    )
-
-    expect(signIn).toHaveBeenCalledExactlyOnceWith("google", "/account")
-    await waitFor(() => {
-      expect(location().search.error).toBeUndefined()
-    })
-    expect(location().search.returnTo).toBe("/account")
-  })
-
-  it("signs in again with nothing to return to when the page had none", async () => {
-    const { user, signIn, location } = await renderSignIn(
+      "/account",
+    ],
+    [
+      "nothing to return to when the page had none",
       "?error=sign_in_failed",
-    )
+      undefined,
+    ],
+  ])(
+    "clears ?error= as it signs in again, with %s",
+    async (_returning, search, returnTo) => {
+      const { user, signIn, location } = await renderSignIn(search)
 
-    await user.click(
-      main().getByRole("button", { name: "Sign in with Google" }),
-    )
+      await user.click(
+        main().getByRole("button", { name: "Sign in with Google" }),
+      )
 
-    expect(signIn).toHaveBeenCalledExactlyOnceWith("google", undefined)
-    await waitFor(() => {
-      expect(location().search.error).toBeUndefined()
-    })
-  })
+      expect(signIn).toHaveBeenCalledExactlyOnceWith("google", returnTo)
+      await waitFor(() => {
+        expect(location().search.error).toBeUndefined()
+      })
+      expect(location().search.returnTo).toBe(returnTo)
+    },
+  )
 })
 
 describe("the sign-in page in Welsh (STY-109 D13)", () => {

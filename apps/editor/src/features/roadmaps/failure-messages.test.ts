@@ -100,6 +100,26 @@ describe("failure messages", () => {
     )
   })
 
+  it.each<[AppErrorKind, string]>([
+    [
+      "invalid-data",
+      "The template for new roadmaps is missing or isn't in the expected format in the spreadsheet. Ask the spreadsheet owner to check it.",
+    ],
+    [
+      "network",
+      "Couldn't connect. Check your internet connection and try again.",
+    ],
+    [
+      "rate-limited",
+      "Too many requests right now. Wait a moment and try again.",
+    ],
+  ])(
+    "say why a roadmap couldn't be added in Google Sheets mode, %s (STY-041 S7)",
+    (kind, message) => {
+      expect(writeFailureMessage(t, "sheets", "add", kind)).toBe(message)
+    },
+  )
+
   it("send Google Sheets mode to the spreadsheet's owner, as before (DEF-046 S1)", () => {
     expect(writeFailureMessage(t, "sheets", "add", "forbidden")).toBe(
       "This Google account isn't allowed to add roadmaps. Ask the spreadsheet owner for edit access.",

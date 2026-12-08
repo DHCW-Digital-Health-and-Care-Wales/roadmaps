@@ -20,7 +20,6 @@ import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { AppError } from "@/lib/errors"
 import { renderHookWithProviders } from "@/test/render-with-providers"
 
-import type { HeldState } from "./held-state"
 import { roadmapKeysFor } from "../hooks/roadmap-queries"
 import { useRoadmaps } from "../hooks/use-roadmaps"
 import { holdCall } from "../testing/held-call"
@@ -167,42 +166,10 @@ describe("usePublishedState's publish, bound to the tenant it was made in (STY-1
     })
   })
 
-  it.each([
-    [
-      "its tenant is let go of",
-      (heldState: HeldState) => {
-        heldState.writeHold.discardTenant("dhcw")
-      },
-    ],
-    [
-      "the session ends",
-      (heldState: HeldState) => {
-        heldState.writeHold.discardAll()
-      },
-    ],
-  ])(
-    "holds nothing for a lost answer once %s while it is under way",
-    async (_name, letGo) => {
-      const { result, heldState, publish, answer } = renderHeldPublish(() =>
-        Promise.resolve({ status: "unconfirmed" }),
-      )
-
-      await publish()
-      act(() => {
-        letGo(heldState)
-      })
-      await answer()
-
-      await waitFor(() => {
-        expect(result.current.pending).toBe(false)
-      })
-      expect(heldState.writeHold.getSnapshot()).toBeNull()
-    },
-  )
-
   describe.each(LET_GO)("once %s while it is under way", (_letGo, discard) => {
     it.each<[string, () => Promise<PublishedStateOutcome>]>([
       ["set", () => Promise.resolve({ status: "set" })],
+      ["lost", () => Promise.resolve({ status: "unconfirmed" })],
       [
         "not listed",
         () =>

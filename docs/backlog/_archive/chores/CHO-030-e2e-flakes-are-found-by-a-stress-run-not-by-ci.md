@@ -107,6 +107,10 @@ and passes. Its search: `rg -n 'expectFieldBack\(' apps/editor/src`.
 - **D3** (owner, 2026-11-22): this chore also delivers DEF-024, the fix to `publishOnce`,
   over a delivery of its own; its S1 is held here
   ([DEF-024](../defects/DEF-024-a-moved-item-test-moves-focus-before-the-publish-notice-takes-it.md)).
+- **D4** (agent, 2026-12-08, CHO-093, CHO-014 S5): `opening-focus.test.ts`, S3's evidence,
+  is cut, as the root guide holds a test helper through its callers; S3 stays held by
+  `roadmap-detail-page-quick-add.test.tsx`, whose `expectFieldBack` awaits
+  `expectOpeningFocus` for the field that comes back once the add-item dialog has gone.
 
 ## Out of scope
 

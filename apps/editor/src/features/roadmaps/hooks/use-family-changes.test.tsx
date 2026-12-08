@@ -11,6 +11,7 @@ import { renderHookWithProviders } from "@/test/render-with-providers"
 
 import { holdCall } from "../testing/held-call"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
+import { LET_GO } from "../testing/let-go"
 import { useAddFamily, useChangeFamily } from "./use-family-changes"
 
 const [dhcw] = createTestApiSession().memberships
@@ -19,71 +20,113 @@ const both = createTestApiSession({
   memberships: [dhcw, { ...dhcw, tenantSlug: "cwm-aur" }],
 })
 
+/** Each family write, its repository call, and a hook that starts it. */
+const WRITES = [
+  [
+    "an addition",
+    "addFamily",
+    () => {
+      const { mutate } = useAddFamily()
+      return () => {
+        mutate({ name: "Dental", colour: "#00796b" })
+      }
+    },
+  ],
+  [
+    "a change",
+    "changeFamily",
+    () => {
+      const { mutate } = useChangeFamily()
+      return () => {
+        mutate({
+          family: MEDICINES_AND_DIAGNOSTICS,
+          changes: { colour: "#00796b" },
+          members: [],
+        })
+      }
+    },
+  ],
+] as const
+
+/**
+ * `useWrite` in the tab's scope, which a test moves with `moveTo`, its `call` held open
+ * until `answer()`, then answered as lost.
+ */
+function renderHeldWrite(
+  call: (typeof WRITES)[number][1],
+  useWrite: (typeof WRITES)[number][2],
+) {
+  const { held, release, released } = holdCall(() =>
+    Promise.resolve({ status: "unconfirmed" as const }),
+  )
+  const repository: RoadmapRepository = {
+    ...createInMemoryRoadmapRepository(),
+    [call]: held,
+  }
+  const scope = { current: "dhcw" }
+  const rendered = renderHookWithProviders(useWrite, {
+    authMode: "api",
+    authState: apiConnected(both),
+    repository,
+    scope: () => scope.current,
+  })
+  /** Starts the write, and waits for it to be sent. */
+  const write = async () => {
+    act(() => {
+      rendered.result.current()
+    })
+    await waitFor(() => {
+      expect(held).toHaveBeenCalledOnce()
+    })
+  }
+  const moveTo = (tenantSlug: string) => {
+    scope.current = tenantSlug
+    rendered.rerender()
+  }
+  /** Answers the write, and waits for it to settle. */
+  const answer = async () => {
+    await act(async () => {
+      release()
+      await released
+    })
+    await waitFor(() => {
+      expect(rendered.queryClient.isMutating()).toBe(0)
+    })
+  }
+  return { ...rendered, write, moveTo, answer }
+}
+
 describe("useAddFamily and useChangeFamily (STY-134 S3)", () => {
-  it.each([
-    [
-      "an addition",
-      "addFamily",
-      () => {
-        const { mutate } = useAddFamily()
-        return () => {
-          mutate({ name: "Dental", colour: "#00796b" })
-        }
-      },
-    ],
-    [
-      "a change",
-      "changeFamily",
-      () => {
-        const { mutate } = useChangeFamily()
-        return () => {
-          mutate({
-            family: MEDICINES_AND_DIAGNOSTICS,
-            changes: { colour: "#00796b" },
-            members: [],
-          })
-        }
-      },
-    ],
-  ] as const)(
+  it.each(WRITES)(
     "holds %s's lost answer for the tenant it was made in, though the hook has moved to another since",
     async (_name, call, useWrite) => {
-      const { held, release, released } = holdCall(() =>
-        Promise.resolve({ status: "unconfirmed" as const }),
-      )
-      const repository: RoadmapRepository = {
-        ...createInMemoryRoadmapRepository(),
-        [call]: held,
-      }
-      let scope = "dhcw"
-      const { result, rerender, heldState } = renderHookWithProviders(
+      const { heldState, write, moveTo, answer } = renderHeldWrite(
+        call,
         useWrite,
-        {
-          authMode: "api",
-          authState: apiConnected(both),
-          repository,
-          scope: () => scope,
-        },
       )
 
-      act(() => {
-        result.current()
-      })
-      await waitFor(() => {
-        expect(held).toHaveBeenCalledOnce()
-      })
-      scope = "cwm-aur"
-      rerender()
-      await act(async () => {
-        release()
-        await released
-      })
+      await write()
+      moveTo("cwm-aur")
+      await answer()
 
-      await waitFor(() => {
-        expect(heldState.writeHold.getSnapshot()?.request.tenantSlug).toBe(
-          "dhcw",
-        )
-      })
+      expect(heldState.writeHold.getSnapshot()?.request.tenantSlug).toBe("dhcw")
     },
   )
+
+  describe.each(LET_GO)("once %s while it is under way", (_letGo, discard) => {
+    it.each(WRITES)(
+      "holds nothing for %s's lost answer",
+      async (_name, call, useWrite) => {
+        const { heldState, write, answer } = renderHeldWrite(call, useWrite)
+
+        await write()
+        act(() => {
+          discard(heldState)
+        })
+        await answer()
+
+        expect(heldState.writeHold.getSnapshot()).toBeNull()
+      },
+    )
+  })
 })

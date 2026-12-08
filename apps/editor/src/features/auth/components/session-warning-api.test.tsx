@@ -117,8 +117,8 @@ describe("the session warning at the 10-hour limit (STY-109 D6, D18)", () => {
   // Both limits meet: the idle expiry has been pushed up to the absolute one.
   const atLimit = 2 * MINUTE_MS
 
-  it("says the limit is near and offers Sign in again, in a new tab, in place of Stay signed in", async () => {
-    await renderSession(atLimit, atLimit)
+  it("says the limit is near and offers Sign in again, in a new tab, in place of Stay signed in, extending nothing", async () => {
+    const { authClient } = await renderSession(atLimit, atLimit)
 
     const open = screen.getByRole("alertdialog", {
       name: "Your session is about to end",
@@ -137,11 +137,7 @@ describe("the session warning at the 10-hour limit (STY-109 D6, D18)", () => {
     expect(
       within(open).getByRole("button", { name: "Sign out" }),
     ).toBeInTheDocument()
-  })
-
-  it("does not extend anything: the link is the way on", async () => {
-    const { authClient } = await renderSession(atLimit, atLimit)
-
+    // The link is the way on.
     expect(authClient.connect).not.toHaveBeenCalled()
   })
 

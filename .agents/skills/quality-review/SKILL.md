@@ -113,28 +113,39 @@ report in the conversation only.
    - **Tests.** Names that state the function rather than the behaviour,
      copied setup that `renderWithProviders`, a fake or `apps/api/tests/support.py`
      already gives, mocks of the unit under test or of what MSW, the fakes or
-     `TestClient` cover, assertions on implementation (class names, call counts)
-     rather than role and name, sleeps where fake timers or the clock fit, a
+     `TestClient` cover, assertions on implementation (Tailwind class names on
+     UI primitives, call counts) rather than role and name, sleeps where fake
+     timers or the clock fit, isolated self-tests of test fakes or helpers, a
      Sheets or in-memory repository without the shared repository contract, or
-     API uvicorn-only behaviour left untested by `apps/api/tests/test_server.py`. A repeated check: a rule's
-     cases asserted above the lowest seam that holds them (the repository
-     contract's cases are not repeats), an E2E assertion its unit/page test
-     already makes, a theme, language or width run that cannot fail alone, or
-     cases differing only in data left as separate tests (the root `AGENTS.md`
-     and the app's guide).
+     API uvicorn-only behaviour left untested by `apps/api/tests/test_server.py`.
+     A repeated or misplaced check: a rule's cases asserted above the lowest seam
+     that holds them (shared HTTP client checks repeated per repository method,
+     full-page renders exercising pure helpers/hooks, DB-seeded HTTP runs testing
+     Pydantic or pure authz matrices; the repository contract's cases are not
+     repeats), an E2E assertion its unit/page test already makes, jsdom `axe-core`
+     duplicating Chromium axe, cosmetic pixel geometry, a multi-axis E2E
+     cross-product or repeat that cannot fail alone (English beside Welsh for
+     overflow, dark theme with no `dark:` override, 4× axe loops), or cases
+     differing only in data left as separate tests (the root `AGENTS.md` and
+     the app's guide).
    - **Meta code.** A test or check that fails the bar for checks and tooling
-     in `docs/operations/authoring-agent-instructions.md` (_Where it goes_),
-     would fail on a semantically identical rewrite (a snapshot of markup, a
-     reordered workflow `needs` or named CLI flag, a renamed job), uses a fake
-     that models a tool's behaviour (a container lifecycle, a failure matrix) or
-     re-implements a service's rules (the API's validation, authorisation,
-     idempotency or merge) that this repository owns and a CI job already runs
-     for real, tests a tool the repository did not write
-     outside the wiring of a control an ADR relies on, holds an exception list
-     over about 10 entries, or adds a gate with no motivating incident, review
-     date or severity that warrants it. Fix: assert the invariant, trim repeated
-     wiring probes or fakes that model a tool's or a service's behaviour, test
-     against the real service, pay the list off at
+     in root `AGENTS.md` and `docs/operations/authoring-agent-instructions.md`
+     (_Where it goes_), would fail on a semantically identical rewrite (a
+     snapshot of markup or duplicate fixture JSON, a reordered workflow `needs`
+     or named CLI flag, a renamed job), tests built-in database, framework or
+     Terraform mechanics (raw-SQL `CHECK` `INSERT` matrices, static column-list
+     copies, per-table runtime `InsufficientPrivilege` loops, literal `.tftest.hcl`
+     resource copies), uses stdlib mock-patch suites or a fake that models a
+     tool's or cloud API's behaviour (a container lifecycle, a multi-endpoint
+     URL table, a failure-banner matrix) or re-implements a service's rules
+     (the API's validation, authorisation, idempotency or merge) that this
+     repository owns and a CI job already runs for real, tests a non-product
+     local/skill script or a tool the repository did not write outside the
+     wiring of a control an ADR relies on, holds an exception list over about
+     10 entries, or adds a gate with no motivating incident, review date or
+     severity that warrants it. Fix: assert the invariant once, trim repeated
+     wiring probes, built-in mechanics tests or fakes that model a tool's or a
+     service's behaviour, test against the real service, pay the list off at
      its source or move exceptions inline, and record the reason and date.
    - **Rulebook growth.** Every line added to a guide file must pass the
      authoring guide's test, recur bar and sharpen, prune or disclose rule and

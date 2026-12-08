@@ -51,11 +51,14 @@ apps share.
   JavaScript off, navigation and the base path, the fonts rendered, focus and its ring,
   what is in view and what stays in place as the page scrolls or filters, controls that
   show only at some widths, reflow at 320 px and 400% zoom, errors in the console, the
-  axe scans and the ARIA snapshots. Lighthouse holds performance.
+  axe scans (Playwright only, never jsdom `axe-core`) and the ARIA snapshots. Lighthouse
+  holds performance.
 - A Playwright test runs on desktop alone unless it is tagged: `{ tag: "@both" }` for
   what a phone changes (the menu button, the header's filter strip), `{ tag: "@mobile-only" }`
   for what only a phone has or holds best (the menu, 320 px reflow), as
   `apps/public-site/playwright.config.ts` filters by tag (`apps/public-site/e2e/tags.ts`).
+  Keep full-page ARIA snapshots desktop-only (snapshot only phone-only controls under
+  `@mobile-only`), and commit no snapshot that duplicates fixture JSON.
 
 ## Commands and checks
 

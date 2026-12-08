@@ -174,8 +174,10 @@ Findings
   Actor and path: <who, where they enter, each step, what they gain>
   Control: <the control that is missing, wrong or unverified; the record or ADR it breaks>
   Evidence: <code trace, primary source with link, or check run; confidence>
-  Fix: <smallest control that closes it and the test or scenario that proves it, or the
-       residual risk the owner would accept; give both when both would close it>
+  Fix: <smallest control that closes it and the lowest-seam proof that holds it
+       (a static check, catalog query or pure unit test over a per-table or
+       per-route runtime matrix), or the residual risk the owner would accept;
+       give both when both would close it>
 
 Verification: <sources and checks actually used; what could not be verified>
 Not findings: <attacks considered and dropped, and why; or None>

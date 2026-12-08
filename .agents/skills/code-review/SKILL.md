@@ -55,7 +55,9 @@ not post, change code, merge or message other people as part of reviewing.
    records agree with the code and each other, is a status or acceptance claim
    true, and does each test a record, PR body or commit cites as evidence
    exist under that name and assert what is claimed? Open it: a neighbour that
-   renders or calls the same code without asserting the claim is a gap. Invent
+   renders or calls the same code without asserting the claim is a gap, while a
+   scenario held by a shared lower-seam test plus one wiring test at the changed
+   surface is covered (do not demand a duplicate per-route or E2E test). Invent
    no other risk.
 5. **Verify plausible findings** with a concrete trigger and an observed or
    code-derived failure path. Run a focused test, minimal reproduction or
@@ -236,9 +238,10 @@ Requirements findings
   Requirement: <quote/source>
   Trigger → failure: <concrete path and impact>
   Evidence: <code trace or actual check>
-  Fix/test: <smallest useful correction and regression case; in a hand-written
-  parser or scanner, first whether a structured tool (a Zod schema, a type, an
-  existing linter, a parsed config) covering the same cases replaces it>
+  Fix/test: <smallest useful correction and one regression case at the lowest seam
+  that holds it (root AGENTS.md); in a hand-written parser or scanner, first whether
+  a structured tool (a Zod schema, a type, an existing linter, a parsed config)
+  covering the same cases replaces it>
 
 Regression findings
 - <same evidence format, or None>

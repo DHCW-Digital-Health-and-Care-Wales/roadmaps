@@ -9,7 +9,6 @@ import { useLanguage } from "./fixtures/look"
 import { connect, expect, roadmapCards, test } from "./fixtures/test"
 
 // DHCW's mobile type scale at every width (ADR-010).
-const WIDTHS = [1280, 375] as const
 
 /** The computed type of an element, as `size/line-height weight letter-spacing`. */
 function typeOf(locator: Locator) {
@@ -37,19 +36,20 @@ async function renderedFonts(page: Page, selector: string) {
   }))
 }
 
-for (const width of WIDTHS) {
-  test(`text uses DHCW's compact scale at ${String(width)}px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto("./")
-    await connect(page)
-    await expect(roadmapCards(page)).toHaveCount(3)
-    const main = page.getByRole("main")
+test("text uses DHCW's compact scale at 1280px and at 375px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto("./")
+  await connect(page)
+  await expect(roadmapCards(page)).toHaveCount(3)
+  const main = page.getByRole("main")
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText(
+    "Your roadmaps",
+  )
 
-    await expect(main.getByRole("heading", { level: 1 })).toHaveText(
-      "Your roadmaps",
-    )
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 900 })
     expect(await typeOf(main.getByRole("heading", { level: 1 }))).toBe(
       "32px/38px 700 normal",
     )
@@ -61,8 +61,8 @@ for (const width of WIDTHS) {
         await heading.evaluate((h) => getComputedStyle(h).letterSpacing),
       ).toBe("normal")
     }
-  })
-}
+  }
+})
 
 test("Welsh ŵ and ŷ render in Roboto, served by the app", async ({
   page,

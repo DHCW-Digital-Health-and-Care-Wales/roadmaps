@@ -5,12 +5,7 @@ import { openEditItemDialog } from "./fixtures/form-dialogs"
 import { withTabItems } from "./fixtures/fake-sheets"
 import { itemOf } from "./fixtures/item-locators"
 import { boxesOf, boxOf, levelWithOrUnder } from "./fixtures/layout"
-import {
-  type Language,
-  tokenColour,
-  useLanguage,
-  useTheme,
-} from "./fixtures/look"
+import { tokenColour, useLanguage, useTheme } from "./fixtures/look"
 import {
   chooseCompact,
   chooseFromMenu,
@@ -33,10 +28,12 @@ const PHONE = { width: 375, height: 812 }
 const NARROWEST_DESKTOP = { width: 1024, height: 768 }
 const DESKTOP = { width: 1280, height: 812 }
 
-const COPY = {
-  en: { upOne: "Up one", movedUp: "Moved up", short: "Moved" },
-  cy: { upOne: "I fyny un", movedUp: "Symudwyd i fyny", short: "Symudwyd" },
-} as const satisfies Record<Language, Record<string, string>>
+/** The Welsh a compact row's label is checked in. */
+const CY = {
+  upOne: "I fyny un",
+  movedUp: "Symudwyd i fyny",
+  short: "Symudwyd",
+} as const
 
 /** A computed `box-shadow` layer in `colour` whose lengths match `lengths`. */
 function shadowOf(colour: string, lengths: RegExp): RegExp {
@@ -44,10 +41,10 @@ function shadowOf(colour: string, lengths: RegExp): RegExp {
   return new RegExp(`${escaped} ${lengths.source}`)
 }
 
-/** The part of a label a sighted reader sees when it is cut: its "Moved". */
-const shortPart = (item: Locator, language: Language = "en") =>
+/** The part of a Welsh label a sighted reader sees when it is cut: its "Symudwyd". */
+const shortPart = (item: Locator) =>
   item.locator('[aria-hidden="true"]', {
-    hasText: new RegExp(`^${COPY[language].short}$`),
+    hasText: new RegExp(`^${CY.short}$`),
   })
 
 test.describe("the page scrolls to the moved item (S4)", () => {
@@ -186,66 +183,45 @@ test.describe("the mark's look", () => {
     })
   }
 
+  // In Welsh, whose label is the longer: whether it is cut is judged by the list's width
+  // alone, which no language changes. That "Placed" is never cut is held by the page's
+  // unit tests (D19).
   const widths = [
     ["a phone", PHONE, true],
     ["a 1024px screen beside the open navigation", NARROWEST_DESKTOP, true],
     ["a 1280px screen beside the open navigation", DESKTOP, false],
   ] as const
-  for (const language of ["en", "cy"] as const) {
-    for (const [where, size, short] of widths) {
-      test(`a compact row's label is ${short ? "cut to its arrow and its first word" : "whole"} on ${where}, in ${language}, read whole (S3, S9)`, async ({
-        page,
-      }) => {
-        await useLanguage(page, language)
-        await openProductA(page, size, language)
-        await chooseCompact(page, language)
-        const copy = COPY[language]
-        const row = itemOf(page, "Minimal card")
+  for (const [where, size, short] of widths) {
+    test(`a compact row's label is ${short ? "cut to its arrow and its first word" : "whole"} on ${where}, in cy, read whole (S3, S9)`, async ({
+      page,
+    }) => {
+      await useLanguage(page, "cy")
+      await openProductA(page, size, "cy")
+      await chooseCompact(page, "cy")
+      const row = itemOf(page, "Minimal card")
 
-        await chooseFromMenu(page, "Minimal card", copy.upOne, language)
+      await chooseFromMenu(page, "Minimal card", CY.upOne, "cy")
 
-        const whole = row.getByText(copy.movedUp, { exact: true })
-        await expect(whole).toBeAttached()
-        if (short) {
-          await expect(shortPart(row, language)).toBeVisible()
-          // The whole label is read, not seen: one pixel, as `sr-only` draws it.
-          expect((await boxOf(whole)).width).toBeLessThanOrEqual(1)
-        } else {
-          await expect(whole).toBeVisible()
-          await expect(shortPart(row, language)).toBeHidden()
-        }
-        expect(
-          await row.evaluate((element) => getComputedStyle(element).boxShadow),
-        ).toMatch(
-          shadowOf(
-            await tokenColour(page, "--status-success-border"),
-            /[1-9]\d*px 0px 0px 0px inset/,
-          ),
-        )
-        // The row's line is still one line on a desktop: Move and Edit in view.
-        await expect(
-          moveButton(page, "Minimal card", language),
-        ).toBeInViewport()
-      })
-    }
+      const whole = row.getByText(CY.movedUp, { exact: true })
+      await expect(whole).toBeAttached()
+      if (short) {
+        await expect(shortPart(row)).toBeVisible()
+        // The whole label is read, not seen: one pixel, as `sr-only` draws it.
+        expect((await boxOf(whole)).width).toBeLessThanOrEqual(1)
+      } else {
+        await expect(whole).toBeVisible()
+        await expect(shortPart(row)).toBeHidden()
+      }
+      expect(
+        await row.evaluate((element) => getComputedStyle(element).boxShadow),
+      ).toMatch(
+        shadowOf(
+          await tokenColour(page, "--status-success-border"),
+          /[1-9]\d*px 0px 0px 0px inset/,
+        ),
+      )
+      // The row's line is still one line on a desktop: Move and Edit in view.
+      await expect(moveButton(page, "Minimal card", "cy")).toBeInViewport()
+    })
   }
-
-  test("a compact row's “Placed” shows whole in a list too narrow for “Moved up” (D19)", async ({
-    page,
-    sheets,
-  }) => {
-    sheets.spreadsheet = withTabItems(
-      "ProductA",
-      ["Someday", "Soon"],
-      ["Minimal card", "Now"],
-    )
-    await openProductA(page, PHONE)
-    await chooseCompact(page)
-    const row = itemOf(page, "Someday")
-
-    await chooseFromMenu(page, "Someday", "Now")
-
-    await expect(row.getByText("Placed", { exact: true })).toBeVisible()
-    await expect(shortPart(row)).toHaveCount(0)
-  })
 })

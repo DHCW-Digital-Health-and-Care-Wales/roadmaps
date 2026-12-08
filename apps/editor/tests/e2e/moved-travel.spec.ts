@@ -439,17 +439,9 @@ test.describe("“Undo order” makes the items travel back (STY-073 S1)", () =>
   })
 })
 
-test.describe("“Undo order” with no travel where none is wanted (STY-073 S2)", () => {
-  test("where the system asks for reduced motion, the items show at once where it puts them", async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" })
-    await recordTravels(page)
-    await open(page)
-    await chooseFromMenu(page, "Card awaiting release", "To the top")
-
-    await undoOrder(page).click()
-
+// Each run puts back an order with "Undo order", then moves an item: neither travels.
+test.describe("no travel where none is wanted (S4, STY-073 S2)", () => {
+  const nowShownAsRead = async (page: Page) => {
     await expect(
       main(page).getByRole("heading", { level: 2, name: "Now" }),
     ).toBeFocused()
@@ -458,40 +450,18 @@ test.describe("“Undo order” with no travel where none is wanted (STY-073 S2)
       "A minimal card",
       "Card awaiting release",
     ])
-    expect(await travels(page)).toEqual([])
-  })
+  }
 
-  test.describe(() => {
-    test.use({ reducedMotion: "no-preference" })
-
-    test("in a browser without view transitions, the items show at once where it puts them", async ({
-      page,
-    }) => {
-      await recordTravels(page, { withoutApi: true })
-      await open(page)
-      await chooseFromMenu(page, "Card awaiting release", "To the top")
-
-      await undoOrder(page).click()
-
-      await expect(
-        main(page).getByRole("heading", { level: 2, name: "Now" }),
-      ).toBeFocused()
-      expect(await nowTitles(page)).toEqual([
-        "Example card with every column",
-        "A minimal card",
-        "Card awaiting release",
-      ])
-    })
-  })
-})
-
-test.describe("no travel where none is wanted (S4)", () => {
-  test("where the system asks for reduced motion, the move shows at once, marked, focus on its Move", async ({
+  test("where the system asks for reduced motion, “Undo order” shows the items at once where it puts them, then a move shows at once, marked, focus on its Move", async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
     await recordTravels(page)
     await open(page)
+    await chooseFromMenu(page, "Card awaiting release", "To the top")
+
+    await undoOrder(page).click()
+    await nowShownAsRead(page)
 
     await chooseFromMenu(page, "A minimal card", "Later")
 
@@ -505,11 +475,15 @@ test.describe("no travel where none is wanted (S4)", () => {
   test.describe(() => {
     test.use({ reducedMotion: "no-preference" })
 
-    test("in a browser without view transitions, the move shows at once, marked", async ({
+    test("in a browser without view transitions, “Undo order” shows the items at once where it puts them, then a move shows at once, marked", async ({
       page,
     }) => {
       await recordTravels(page, { withoutApi: true })
       await open(page)
+      await chooseFromMenu(page, "Card awaiting release", "To the top")
+
+      await undoOrder(page).click()
+      await nowShownAsRead(page)
 
       await chooseFromMenu(page, "Card awaiting release", "Up one")
 

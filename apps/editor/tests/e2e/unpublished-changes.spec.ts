@@ -36,64 +36,44 @@ async function twoChangedThenFamilies(page: Page) {
   ).toBeVisible()
 }
 
-test.describe("on a desktop", () => {
-  test.beforeEach(async ({ page }) => {
-    await page.setViewportSize(DESKTOP)
+test("marks a roadmap with unpublished changes with a dot in DHCW's yellow on the navy navigation, dark on the yellow fill while its entry is focused, and carries one on a phone's menu button (S1, D1, D4)", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP)
+  await twoChangedThenFamilies(page)
+  const entry = navigation(page).getByRole("link", {
+    name: "Product A roadmap, unpublished changes",
   })
+  const dot = entry.locator("[data-slot=unpublished-dot]")
+  await expect(dot).toHaveCSS(
+    "background-color",
+    await tokenColour(page, "--focus"),
+  )
 
-  test("marks a roadmap with unpublished changes with a dot in DHCW's yellow on the navy navigation (S1, D1)", async ({
-    page,
-  }) => {
-    await twoChangedThenFamilies(page)
+  // Reached by the keyboard, as `:focus-visible` needs: a script's focus() alone is not.
+  await entry.focus()
+  await page.keyboard.press("Shift+Tab")
+  await page.keyboard.press("Tab")
+  await expect(entry).toBeFocused()
+  await expect(dot).toHaveCSS(
+    "background-color",
+    await tokenColour(page, "--focus-foreground"),
+  )
 
-    const withDot = navigation(page).getByRole("link", {
-      name: "Product A roadmap, unpublished changes",
-    })
-    await expect(withDot.locator("[data-slot=unpublished-dot]")).toHaveCSS(
-      "background-color",
-      await tokenColour(page, "--focus"),
-    )
+  await page.setViewportSize(PHONE)
+  const menu = page.getByRole("banner").getByRole("button", {
+    name: "Menu, 2 roadmaps have unpublished changes",
   })
-
-  test("keeps the dot in view while its entry is focused, dark on the yellow focus fill (D1)", async ({
-    page,
-  }) => {
-    await twoChangedThenFamilies(page)
-    const entry = navigation(page).getByRole("link", {
-      name: "Product A roadmap, unpublished changes",
-    })
-
-    // Reached by the keyboard, as `:focus-visible` needs: a script's focus() alone is not.
-    await entry.focus()
-    await page.keyboard.press("Shift+Tab")
-    await page.keyboard.press("Tab")
-
-    await expect(entry).toBeFocused()
-    await expect(entry.locator("[data-slot=unpublished-dot]")).toHaveCSS(
-      "background-color",
-      await tokenColour(page, "--focus-foreground"),
-    )
-  })
+  await expect(menu).toBeVisible()
+  await expect(menu.locator("[data-slot=unpublished-dot]")).toHaveCSS(
+    "background-color",
+    await tokenColour(page, "--focus"),
+  )
 })
 
 test.describe("on a phone", () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize(PHONE)
-  })
-
-  test("carries a dot on the menu button, in DHCW's yellow (D4)", async ({
-    page,
-  }) => {
-    await twoChangedThenFamilies(page)
-
-    const menu = page.getByRole("banner").getByRole("button", {
-      name: "Menu, 2 roadmaps have unpublished changes",
-    })
-    await expect(menu).toBeVisible()
-    await expect(menu.locator("[data-slot=unpublished-dot]")).toHaveCSS(
-      "background-color",
-      await tokenColour(page, "--focus"),
-    )
   })
 
   test("carries the dot on the button in a roadmap's sticky strip too (D4)", async ({

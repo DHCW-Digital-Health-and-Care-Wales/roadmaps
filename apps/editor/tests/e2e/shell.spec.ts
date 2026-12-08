@@ -22,20 +22,17 @@ const copy = {
   },
 } as const
 
-const en = copy.en
+const { en, cy } = copy
 
 test.describe("header and footer", () => {
-  test("a navy header shows the DHCW logo, then the language and the account menu (STY-056 S1, S2)", async ({
+  // Its navy, in each theme, is held by `styles.spec.ts`.
+  test("the header shows the DHCW logo, then the language and the account menu (STY-056 S1, S2)", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto("./")
     const banner = page.getByRole("banner")
 
-    await expect(banner).toHaveCSS(
-      "background-color",
-      await tokenColour(page, "--header"),
-    )
     const logo = banner.getByRole("img", { name: en.logo })
     await expect(logo).toBeVisible()
     // The full logo is wide; the icon is square.
@@ -81,52 +78,50 @@ test.describe("header and footer", () => {
   // name and logo replace the short name and icon), 768px (`md`: the language shows its
   // name, and the page its wider gutter) and 1024px (`lg`: the menu button gives way to
   // the navigation beside the page). The home link is named by the name it shows, so
-  // finding it by that name at each width also holds DEF-002.
-  for (const language of ["en", "cy"] as const) {
-    const c = copy[language]
-    for (const width of [375, 640, 768, 1024]) {
-      test(`the service name shows untruncated and neither page scrolls sideways at ${String(width)}px in ${language} (S1, D6; STY-018 S4)`, async ({
-        page,
-      }) => {
-        await useLanguage(page, language)
-        await page.setViewportSize({ width, height: 800 })
-        await page.goto("./")
-        await expect(
-          page.getByRole("main").getByRole("button", { name: c.connect }),
-        ).toBeVisible()
-        expect(await scrollsSideways(page)).toBe(false)
-        await page
-          .getByRole("main")
-          .getByRole("button", { name: c.connect })
-          .click()
-        await expect(roadmapCards(page)).toHaveCount(3)
+  // finding it by that name at each width also holds DEF-002. In Welsh alone: its every
+  // name is longer than the English, and which one shows is the width's.
+  for (const width of [375, 640, 768, 1024]) {
+    test(`the service name shows untruncated and neither page scrolls sideways at ${String(width)}px in cy (S1, D6; STY-018 S4)`, async ({
+      page,
+    }) => {
+      await useLanguage(page, "cy")
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto("./")
+      await expect(
+        page.getByRole("main").getByRole("button", { name: cy.connect }),
+      ).toBeVisible()
+      expect(await scrollsSideways(page)).toBe(false)
+      await page
+        .getByRole("main")
+        .getByRole("button", { name: cy.connect })
+        .click()
+      await expect(roadmapCards(page)).toHaveCount(3)
 
-        const name = page
-          .getByRole("banner")
-          .getByRole("link", {
-            name: width < 640 ? c.shortHome : c.home,
-            exact: true,
-          })
-          .locator("span")
-          .first()
-        const [scrollWidth, clientWidth, lines] = await name.evaluate(
-          (element) => [
-            element.scrollWidth,
-            element.clientWidth,
-            // A flex item is one box: count its lines by its line height.
-            Math.round(
-              element.getBoundingClientRect().height /
-                parseFloat(getComputedStyle(element).lineHeight),
-            ),
-          ],
-        )
-        expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
-        // Beside the menu button and the two header buttons, in Cymraeg too (S4), it
-        // stays on one line: the account menu gave the room back (STY-056).
-        expect(lines).toBeLessThanOrEqual(1)
-        expect(await scrollsSideways(page)).toBe(false)
-      })
-    }
+      const name = page
+        .getByRole("banner")
+        .getByRole("link", {
+          name: width < 640 ? cy.shortHome : cy.home,
+          exact: true,
+        })
+        .locator("span")
+        .first()
+      const [scrollWidth, clientWidth, lines] = await name.evaluate(
+        (element) => [
+          element.scrollWidth,
+          element.clientWidth,
+          // A flex item is one box: count its lines by its line height.
+          Math.round(
+            element.getBoundingClientRect().height /
+              parseFloat(getComputedStyle(element).lineHeight),
+          ),
+        ],
+      )
+      expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
+      // Beside the menu button and the two header buttons it stays on one line: the
+      // account menu gave the room back (STY-056).
+      expect(lines).toBeLessThanOrEqual(1)
+      expect(await scrollsSideways(page)).toBe(false)
+    })
   }
 
   test("the footer names DHCW and the version (S4)", async ({ page }) => {

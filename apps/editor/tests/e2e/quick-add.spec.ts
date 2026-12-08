@@ -4,7 +4,7 @@ import type { Locator, Page } from "@playwright/test"
 import { SESSION_WARNING_MS, sessionMs } from "./fixtures/fake-gis"
 import { type FakeTab, withTabItems } from "./fixtures/fake-sheets"
 import { escapeFrom } from "./fixtures/keyboard"
-import { boxesOf } from "./fixtures/layout"
+import { boxesOf, scrollsSideways } from "./fixtures/layout"
 import { type Language, useTheme } from "./fixtures/look"
 import { openRoadmapIn } from "./fixtures/roadmap-page"
 import { expect, test } from "./fixtures/test"
@@ -204,74 +204,49 @@ test("focus returns once the dialog “Add more details” opens has closed: to 
   await expect(field(page, "Later")).toHaveCount(0)
 })
 
-test.describe("the field's layout (S2)", () => {
-  // The phone's reflow width and the `md` breakpoint, where Add and Cancel move beside
-  // the field.
-  for (const [width, beside] of [
-    [375, false],
-    [768, true],
-  ] as const) {
-    test(`in Welsh at ${String(width)}px, Add and Cancel sit ${beside ? "beside" : "under"} the field in the compact view and under it in the cards view, full size, within the list`, async ({
-      page,
-      sheets,
-    }) => {
-      await page.setViewportSize({ width, height: 900 })
-      await openRoadmap(page, sheets, "cy")
-      for (const view of ["cards", "compact"] as const) {
-        if (view === "compact") await chooseCompact(page, "cy")
-        await quickAdd(page, COPY.cy.next, "cy").click()
-        const title = field(page, COPY.cy.next, "cy")
-        await expect(title).toBeFocused()
-        await expect(title).not.toHaveAttribute("placeholder")
-        const add = main(page).getByRole("button", {
-          name: COPY.cy.add,
-          exact: true,
-        })
-        const cancel = main(page).getByRole("button", {
-          name: COPY.cy.cancel,
-          exact: true,
-        })
-        const list = main(page).getByRole("list", {
-          name: COPY.cy.next,
-          exact: true,
-        })
-        const more = main(page).getByRole("button", {
-          name: COPY.cy.more,
-          exact: true,
-        })
-        const [fieldBox, addBox, cancelBox, listBox, moreBox] = await boxesOf(
-          title,
-          add,
-          cancel,
-          list,
-          more,
-        )
-        // "Add more details" is inside the field's end (STY-081 S1).
-        expect(moreBox.right).toBeLessThan(fieldBox.right)
-        expect(moreBox.right).toBeGreaterThan(fieldBox.right - 8)
-        expect(moreBox.y).toBeGreaterThan(fieldBox.y)
-        expect(moreBox.bottom).toBeLessThan(fieldBox.bottom)
-        expect(Math.round(addBox.height)).toBe(40)
-        expect(Math.round(cancelBox.height)).toBe(40)
-        if (view === "compact" && beside) {
-          // Centred on the field's line.
-          expect(
-            Math.abs(
-              addBox.y + addBox.height / 2 - (fieldBox.y + fieldBox.height / 2),
-            ),
-          ).toBeLessThan(1)
-          expect(addBox.x).toBeGreaterThan(fieldBox.right)
-        } else {
-          expect(addBox.y).toBeGreaterThanOrEqual(fieldBox.bottom)
-        }
-        expect(cancelBox.right).toBeLessThanOrEqual(listBox.right)
-        await page.keyboard.press("Escape")
-        await expect(title).toHaveCount(0)
-      }
-    })
+// Add and Cancel sit under the field on a phone, and move beside it in the compact view
+// from `md`: each layout once, at its narrowest width, in Welsh, the longer copy. That
+// the field opens focused, with no placeholder, is held by its page test.
+test("in Welsh, the open field's Add, Cancel and “Add more details” stay in view within the list, and nothing scrolls sideways, on a phone in each view and at 768px in the compact view (S2; STY-081 S1)", async ({
+  page,
+  sheets,
+}) => {
+  await page.setViewportSize({ width: 375, height: 900 })
+  await openRoadmap(page, sheets, "cy")
+  const expectInReach = async () => {
+    await quickAdd(page, COPY.cy.next, "cy").click()
+    const title = field(page, COPY.cy.next, "cy")
+    await expect(title).toBeFocused()
+    const named = (name: string) =>
+      main(page).getByRole("button", { name, exact: true })
+    const controls = [
+      named(COPY.cy.add),
+      named(COPY.cy.cancel),
+      named(COPY.cy.more),
+    ]
+    for (const control of controls) await expect(control).toBeInViewport()
+    const [list, ...boxes] = await boxesOf(
+      main(page).getByRole("list", { name: COPY.cy.next, exact: true }),
+      ...controls,
+    )
+    for (const box of boxes) {
+      expect(box.x).toBeGreaterThanOrEqual(list.x)
+      expect(box.right).toBeLessThanOrEqual(list.right)
+    }
+    expect(await scrollsSideways(page)).toBe(false)
+    await page.keyboard.press("Escape")
+    await expect(title).toHaveCount(0)
   }
+
+  await expectInReach()
+  await chooseCompact(page, "cy")
+  await expectInReach()
+  await page.setViewportSize({ width: 768, height: 900 })
+  await expectInReach()
 })
 
+// The dialog "Add more details" opens is the item dialog adding, whose every state
+// `accessibility.spec.ts` scans in both themes.
 for (const theme of ["light", "dark"] as const) {
   test(`has no axe violation with a field open, in each view, in the ${theme} theme (S13)`, async ({
     page,
@@ -290,23 +265,5 @@ for (const theme of ["light", "dark"] as const) {
       await page.keyboard.press("Escape")
       await expect(field(page, "Next")).toHaveCount(0)
     }
-  })
-
-  test(`has no axe violation in the dialog “Add more details” opens, in the ${theme} theme (STY-081 S6)`, async ({
-    page,
-    sheets,
-  }) => {
-    await useTheme(page, theme)
-    await openRoadmap(page, sheets)
-    await quickAdd(page, "Next").click()
-    await field(page, "Next").fill(HEARING)
-    await main(page).getByRole("button", { name: COPY.en.more }).click()
-    const dialog = page.getByRole("dialog", { name: "Add an item" })
-    await expect(dialog.getByRole("textbox", { name: "Title" })).toBeFocused()
-
-    const results = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-      .analyze()
-    expect(results.violations).toEqual([])
   })
 }

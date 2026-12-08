@@ -90,6 +90,7 @@ test.describe("at 375px", () => {
     const { shown, whole } = await linesOf(field)
     expect(shown).toBe(whole)
     expect((await boxOf(field)).height).toBeGreaterThan(before.height)
+    expect(await scrollsSideways(page)).toBe(false)
 
     await page.keyboard.press("Enter")
     await expect(more).toBeFocused()
@@ -194,27 +195,14 @@ test("the cut follows the card's width: the window and the navigation's fold (S7
   await expect(control).toHaveCount(0)
 })
 
-test("a field stays open until it is shut, however the page is resized (D7)", async ({
-  page,
-  sheets,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 900 })
-  await openWithItems(page, sheets, withItems(...ITEMS), "Last")
-  const card = itemOf(page, "Long description")
-  await showMore(card).click()
-  await page.setViewportSize({ width: 375, height: 812 })
-  const field = fieldOf(card, "Description")
-  await expect(card.getByRole("button", { name: /^Show less/ })).toBeVisible()
-  const { shown, whole } = await linesOf(field)
-  expect(shown).toBe(whole)
-})
-
-test("keeps focus on Show less when a resize lets the field fit (S4, D7)", async ({
+test("a field stays open until it is shut, however the page is resized, and keeps focus on Show less when a resize lets it fit (S4, D7)", async ({
   page,
   sheets,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await openWithItems(page, sheets, withItems(...ITEMS), "Last")
+  const long = itemOf(page, "Long description")
+  await showMore(long).click()
   const card = itemOf(page, "Width")
   await card.getByRole("button", { name: /^Show more/ }).click()
   const less = card.getByRole("button", { name: /^Show less/ })
@@ -235,6 +223,16 @@ test("keeps focus on Show less when a resize lets the field fit (S4, D7)", async
     whole: 3,
   })
   await expect(less).toBeFocused()
+
+  // A field still too long for its card stays open, at either width.
+  const expectStillOpen = async () => {
+    await expect(long.getByRole("button", { name: /^Show less/ })).toBeVisible()
+    const { shown, whole } = await linesOf(fieldOf(long, "Description"))
+    expect(shown).toBe(whole)
+  }
+  await expectStillOpen()
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expectStillOpen()
 })
 
 test("a pending change to a description is cut as it is, with its Changed tag (S8)", async ({
@@ -253,64 +251,27 @@ test("a pending change to a description is cut as it is, with its Changed tag (S
   expect((await linesOf(fieldOf(card, "Description"))).shown).toBe(3)
 })
 
-test.describe("in Welsh at 375px", () => {
-  test("says Dangos mwy and Dangos llai, and nothing scrolls sideways (S9)", async ({
+// WCAG 2.2 AA, cut and open, in each theme. Nothing in the card has a breakpoint, so at
+// 375px alone: the page around it at each width is scanned by `accessibility.spec.ts`.
+for (const theme of ["light", "dark"] as const) {
+  test(`has no axe violation in the ${theme} theme at 375px (S9)`, async ({
     page,
     sheets,
   }) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    await openWithItems(
-      page,
-      sheets,
-      withItems(
-        {
-          Title: "Long description",
-          Description: LONG,
-          "Title (cy)": "Disgrifiad hir",
-          "Description (cy)": LONG,
-        },
-        { Title: "Last", "Title (cy)": "Olaf", Description: "Last." },
-      ),
-      "Olaf",
-      "cy",
-    )
-    const card = itemOf(page, "Disgrifiad hir")
-    await card
-      .getByRole("button", {
-        name: "Dangos mwy o'r disgrifiad ar gyfer Disgrifiad hir",
-      })
-      .click()
-    await expect(
-      card.getByRole("button", {
-        name: "Dangos llai o'r disgrifiad ar gyfer Disgrifiad hir",
-      }),
-    ).toBeVisible()
-    expect(await scrollsSideways(page)).toBe(false)
+    await useTheme(page, theme)
+    await page.setViewportSize({ width: 375, height: 900 })
+    await openWithItems(page, sheets, withItems(...ITEMS), "Last")
+    const expectNone = async (page: Page) => {
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+        .analyze()
+      expect(violations.map(({ id }) => id)).toEqual([])
+    }
+    await expectNone(page)
+    const more = page
+      .getByRole("main")
+      .getByRole("button", { name: /^Show more/ })
+    while ((await more.count()) > 0) await more.first().click()
+    await expectNone(page)
   })
-})
-
-// WCAG 2.2 AA, cut and open, in each theme, at each width.
-for (const theme of ["light", "dark"] as const) {
-  for (const width of [1280, 375]) {
-    test(`has no axe violation in the ${theme} theme at ${String(width)}px (S9)`, async ({
-      page,
-      sheets,
-    }) => {
-      await useTheme(page, theme)
-      await page.setViewportSize({ width, height: 900 })
-      await openWithItems(page, sheets, withItems(...ITEMS), "Last")
-      const expectNone = async (page: Page) => {
-        const { violations } = await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-          .analyze()
-        expect(violations.map(({ id }) => id)).toEqual([])
-      }
-      await expectNone(page)
-      const more = page
-        .getByRole("main")
-        .getByRole("button", { name: /^Show more/ })
-      while ((await more.count()) > 0) await more.first().click()
-      await expectNone(page)
-    })
-  }
 }

@@ -3,9 +3,3 @@
 # effectiveUntil, after which the audit fails on it again. Remove an entry once its fix
 # lands. Keep the file when it holds none: the audit reads it with --config, which fails
 # when the file is missing.
-
-[[IgnoredVulns]]
-id = "GHSA-3924-r96c-gp9w"
-effectiveUntil = 2026-12-08
-reason = "Low-severity cache-key weighting bypass in minimatch 11.0.8 under transitive dev tooling (eslint, typescript-eslint, shadcn, @lhci/cli). Waiting for minimatch 11.0.10 to clear pnpm's 7-day minimumReleaseAge cooldown (2026-12-07T19:39Z); then refresh pnpm-lock.yaml to 11.0.10 and remove this entry."
-

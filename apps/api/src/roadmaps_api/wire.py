@@ -34,8 +34,8 @@ class ApiRequestModel(BaseModel):
     `missing` beside it for a required field. Validating an object packed with unknown
     keys costs no more than validating the first few (`_bound_unknown_keys`); so that the
     keys it declares are known, a subclass that forbids unknown keys reads each field by
-    its one string alias, as the camelCase generator gives it, or is refused as it is
-    defined (CHO-081).
+    its one string alias, as the camelCase generator gives it, or is refused once it is
+    complete (CHO-081).
 
     Which keys a model is given is FastAPI's choice (as 0.163 makes it):
 
@@ -61,13 +61,15 @@ class ApiRequestModel(BaseModel):
     )
 
     @classmethod
-    def __pydantic_init_subclass__(cls, **kwargs: Any) -> None:  # noqa: ANN401 - Pydantic's
+    def __pydantic_on_complete__(cls) -> None:
         """Refuses a model forbidding unknown keys that reads a field other than by alias.
 
         `_bound_unknown_keys` keeps the keys a model declares by their string aliases: a
         key read by field name, or by an `AliasChoices` or `AliasPath`, could be dropped.
+        Run once the model is complete, as a field typed by a model defined after it has
+        no alias before then.
         """
-        super().__pydantic_init_subclass__(**kwargs)
+        super().__pydantic_on_complete__()
         if cls.model_config.get("extra") == "forbid" and (
             cls.model_config.get("validate_by_name")
             or not all(

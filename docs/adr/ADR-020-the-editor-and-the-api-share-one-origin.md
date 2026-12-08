@@ -179,7 +179,7 @@ _Decision_ stands.
 
 From the owner's instruction (2026-12-08, CHO-081 D1) to fix the unknown-key
 amplification STY-153's security review found; the mechanism is the delivering agent's
-(CHO-081 D2). This narrows _DEF-043 amendments_'s "no custom pre-validation framework
+(CHO-081 D2 and D3), awaiting the owner's acceptance in its PR. This narrows _DEF-043 amendments_'s "no custom pre-validation framework
 layer" for unknown keys alone; the rest of _The API's own responses_, _CHO-053
 amendments_, _DEF-040 amendments_ and _DEF-043 amendments_ stands.
 
@@ -191,8 +191,9 @@ amendments_, _DEF-040 amendments_ and _DEF-043 amendments_ stands.
   only `model_config` and `model_fields`: no schema walk, no private framework internals
   (_CHO-053 amendments_), no JSON parser of its own.
 - **A request model forbidding unknown keys reads each field by one string alias**: a
-  subclass reading a field by name or by an `AliasChoices` or `AliasPath` is refused as it
-  is defined, so no key it declares is mistaken for an unknown one and dropped.
+  subclass reading a field by name or by an `AliasChoices` or `AliasPath` is refused once
+  it is complete (as it is defined, or once a model it refers to is), so no key it declares
+  is mistaken for an unknown one and dropped.
 
 ## Consequences
 

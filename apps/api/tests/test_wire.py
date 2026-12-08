@@ -309,6 +309,20 @@ def test_a_request_model_not_forbidding_unknown_keys_may_read_fields_otherwise()
     assert Header.model_validate({"count": 1}).item_count == 1
 
 
+def test_a_request_model_may_refer_to_one_defined_after_it() -> None:
+    class Outer(ApiRequestModel):
+        child_node: Later | None = None
+
+    class Later(ApiRequestModel):
+        item_count: int
+
+    sent = {**undeclared(30), "childNode": {"itemCount": 1}}
+    with pytest.raises(ValidationError) as refusal:
+        Outer.model_validate(sent)
+
+    assert [(error["loc"], error["type"]) for error in refusal.value.errors()] == extra_errors(26)
+
+
 def test_signing_in_validates_a_bounded_number_of_unknown_keys() -> None:
     app = create_app(make_settings())
     raised: list[int] = []

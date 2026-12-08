@@ -10,11 +10,9 @@ from uuid import UUID, uuid7
 
 import psycopg
 import pytest
-from alembic import command
-from sqlalchemy import create_engine, select
-from sqlalchemy.pool import NullPool
+from sqlalchemy import select
 
-from roadmaps_api.migrations import alembic_config
+from roadmaps_api.migrate import upgrade
 from roadmaps_api.models import Category
 from tests import harness
 
@@ -22,22 +20,12 @@ BEFORE: str = "0014_check_constraint_names"
 TARGET: str = "0015_site_reader_categories"
 
 
-def upgrade_to(database: str, revision: str) -> None:
-    engine = create_engine(harness.migration_url(database), poolclass=NullPool)
-    try:
-        with engine.connect() as connection:
-            command.upgrade(alembic_config(connection), revision)
-            connection.commit()
-    finally:
-        engine.dispose()
-
-
 @pytest.fixture
 def before_keys() -> Iterator[str]:
     """A database at the revision before category keys."""
     name = harness.unique_name("keys")
     harness.create_database(name)
-    upgrade_to(name, BEFORE)
+    upgrade(harness.migration_url(name), BEFORE)
     yield name
     harness.drop_database(name)
 
@@ -77,7 +65,8 @@ def test_the_migration_keys_and_orders_each_tenant_s_categories(before_keys: str
         beta = add_tenant(connection, "beta")
         rows = [(alpha, i, name) for i, (name, _key) in zip(alpha_ids, ALPHA, strict=True)]
         rows.append((beta, beta_id, "GP & Community Services"))
-        for tenant, category_id, name in rows:
+        # Written last first, so only an order by `id` keys and numbers them as listed.
+        for tenant, category_id, name in reversed(rows):
             # A retired category takes its key and position as an active one does.
             retired_at = created_at if category_id == alpha_ids[1] else None
             connection.execute(
@@ -87,7 +76,7 @@ def test_the_migration_keys_and_orders_each_tenant_s_categories(before_keys: str
                 (category_id, tenant, name, retired_at, created_at, created_at),
             )
 
-    upgrade_to(before_keys, TARGET)
+    upgrade(harness.migration_url(before_keys), TARGET)
 
     with harness.admin_session(before_keys) as session:
         found = {row.id: (row.key, row.position) for row in session.scalars(select(Category))}

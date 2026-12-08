@@ -238,10 +238,11 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
         `serviceAccountUser` covers the API runtime and migration SAs only, never the
         platform or purge SAs, and the `api:migrate` Cloud Run job runs before traffic
         shifts.
-   - **Service accounts and database logins**: the API runtime, migration, platform and
-     purge SAs are user-managed SAs whose IAM database logins are each granted exactly one
-     of `bootstrap.sql`'s no-login caller roles (`roadmaps_app`, `roadmaps_migrator`,
-     `roadmaps_platform`, `roadmaps_purge`); the SAs are not the roles.
+   - **Service accounts and database logins**: the API runtime, public-mode runtime,
+     migration, platform and purge SAs are user-managed SAs whose IAM database logins are
+     each granted exactly one of `bootstrap.sql`'s no-login caller roles (`roadmaps_app`,
+     `roadmaps_site_reader`, `roadmaps_migrator`, `roadmaps_platform`, `roadmaps_purge`;
+     `STY-157`); the SAs are not the roles.
    - **Trust-preserving promotion with independent GCP approval gates**: `pre-prod` and
      `prod` never trust a Cloud Deploy pipeline hosted in lower-trust `dev` (they use
      per-project triggers or a dedicated higher-trust release project, which can also host
@@ -391,14 +392,16 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 
 - **Cloud SQL for PostgreSQL 18 on a private IP only** (`europe-west2`, F3), SSL required,
   IAM database authentication so no database password exists, with separate user-managed
-  service accounts for migration, API runtime, platform jobs and retention purges, whose
-  IAM database logins are each granted one no-login caller role (`roadmaps_migrator`,
-  `roadmaps_app`, `roadmaps_platform`, `roadmaps_purge`), never `cloudsqlsuperuser` (which
-  `/ready` refuses).
+  service accounts for migration, API runtime, public-mode runtime, platform jobs and
+  retention purges, whose IAM database logins are each granted one no-login caller role
+  (`roadmaps_migrator`, `roadmaps_app`, `roadmaps_site_reader`, `roadmaps_platform`,
+  `roadmaps_purge`; `STY-157`), never `cloudsqlsuperuser` (which `/ready` refuses).
 - **Bootstrap and migrations** (`STY-091` D3, D11, D24, D26, D30; `STY-103` D6, D7): run
   `bootstrap.sql` once per database under the non-superuser Cloud SQL administrator (whose
   holder and audit trail are documented in the runbook) to create the roles, definer owner
-  roles, memberships and database ownership. Each deploy runs `api:migrate` via a Cloud Run
+  roles, memberships and database ownership, and again before the first migration that
+  grants to a role it adds (revision `0015` grants to `roadmaps_site_reader`, `STY-157`).
+  Each deploy runs `api:migrate` via a Cloud Run
   Job as the migration IAM login before the new revision takes traffic, while the old
   revision keeps serving; `/ready` is the service's startup and readiness probe.
 - **Backups and restore drill** (`STY-121`): point-in-time recovery in every environment

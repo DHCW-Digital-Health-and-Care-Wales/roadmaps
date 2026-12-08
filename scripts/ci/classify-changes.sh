@@ -7,10 +7,11 @@
 # With --all, every job runs (a push to main, a manual run). Otherwise it reads a pull
 # request's changed paths on stdin, one per line, and fails closed: a path it cannot place
 # in documentation, the agents' configuration, the root package's tests, the dependency
-# audit's accepted findings, a shared fixture whose readers it names, one app's directory
-# or the API's generated package runs every app's jobs, the root's configuration, the
-# lockfile, the workflows and a directory under apps/ that is no app included (STY-087 S5,
-# STY-088 S4, STY-090 S10, STY-092 S8, CHO-062, CHO-072). `image-deps` fails closed too:
+# audit's accepted findings, a shared fixture whose readers it names, the public site's
+# category IDs (which the API's tests read too), one app's directory or the API's
+# generated package runs every app's jobs, the root's configuration, the lockfile, the
+# workflows and a directory under apps/ that is no app included (STY-087 S5, STY-088 S4,
+# STY-090 S10, STY-092 S8, STY-157 S7, CHO-062, CHO-072). `image-deps` fails closed too:
 # it is false for the documentation, agents' configuration, root tests, accepted findings
 # and shared fixtures above, and for paths in an app's directory or packages/api-types/
 # other than an image's Dockerfile, ignore file, manifest, lockfile or Python version, so
@@ -83,6 +84,12 @@ while IFS= read -r path || [ -n "$path" ]; do
       image_deps=true
       ;;
     apps/editor/*) editor=true ;;
+    # The public site's category IDs, which the API's seed test holds its keys to
+    # (STY-157 S7).
+    apps/public-site/src/lib/types.ts)
+      site=true
+      api=true
+      ;;
     apps/public-site/*) site=true ;;
     apps/api/*) api=true ;;
     # The API's generated types and schemas, which the editor imports and the public

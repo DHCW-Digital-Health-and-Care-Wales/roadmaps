@@ -5,6 +5,7 @@ ADR-019 and STY-103 D1-D16.
 """
 
 import uuid
+from collections.abc import Mapping
 from typing import Final
 
 import psycopg
@@ -510,6 +511,22 @@ def _table_privileges(connection: psycopg.Connection, role: str) -> dict[str, fr
     return {table: frozenset(privs) for table, privs in result.items()}
 
 
+def _column_privileges(
+    connection: psycopg.Connection, role: str, table_grants: Mapping[str, frozenset[str]]
+) -> dict[tuple[str, str], frozenset[str]]:
+    """The role's column privileges, on tables it holds no table-wide privilege on."""
+    rows = connection.execute(
+        "SELECT table_name, privilege_type, column_name"
+        " FROM information_schema.column_privileges"
+        " WHERE table_schema = 'public' AND grantee = %s AND NOT (table_name = ANY(%s))",
+        (role, list(table_grants)),
+    ).fetchall()
+    result: dict[tuple[str, str], set[str]] = {}
+    for table_name, privilege, column_name in rows:
+        result.setdefault((table_name, privilege), set()).add(column_name)
+    return {key: frozenset(columns) for key, columns in result.items()}
+
+
 def test_expected_tables_keys_timestamps_composite_fks_and_no_native_enums(
     worker_admin: psycopg.Connection,
 ) -> None:
@@ -771,18 +788,10 @@ def test_exact_privileges_and_definer_bounds_after_migration(
     # roadmaps_history_definer is strictly append-only on history (D6, D16).
     hist_privs = _table_privileges(worker_admin, HISTORY_DEFINER_ROLE)
     assert hist_privs == EXPECTED_HISTORY_DEFINER_PRIVILEGES
-    hist_col_rows = worker_admin.execute(
-        "SELECT table_name, privilege_type, column_name"
-        " FROM information_schema.column_privileges"
-        " WHERE table_schema = 'public' AND grantee = %s AND NOT (table_name = ANY(%s))",
-        (HISTORY_DEFINER_ROLE, list(EXPECTED_HISTORY_DEFINER_PRIVILEGES)),
-    ).fetchall()
-    actual_hist_cols: dict[tuple[str, str], set[str]] = {}
-    for table_name, priv_type, col_name in hist_col_rows:
-        actual_hist_cols.setdefault((table_name, priv_type), set()).add(col_name)
-    assert {
-        key: frozenset(cols) for key, cols in actual_hist_cols.items()
-    } == EXPECTED_HISTORY_DEFINER_COLUMN_PRIVILEGES
+    assert (
+        _column_privileges(worker_admin, HISTORY_DEFINER_ROLE, hist_privs)
+        == EXPECTED_HISTORY_DEFINER_COLUMN_PRIVILEGES
+    )
 
     # roadmaps_auth_definer holds only minimal table/column grants for auth & purge (STY-106).
     auth_privs = _table_privileges(worker_admin, AUTH_DEFINER_ROLE)
@@ -803,19 +812,12 @@ def test_exact_privileges_and_definer_bounds_after_migration(
     } == EXPECTED_AUTH_DEFINER_COLUMN_WRITE_PRIVILEGES
 
     # roadmaps_site_reader only reads, and of `tenants` four columns (STY-157 S5).
-    assert _table_privileges(worker_admin, SITE_READER_ROLE) == EXPECTED_SITE_READER_PRIVILEGES
-    site_reader_col_rows = worker_admin.execute(
-        "SELECT table_name, privilege_type, column_name"
-        " FROM information_schema.column_privileges"
-        " WHERE table_schema = 'public' AND grantee = %s AND NOT (table_name = ANY(%s))",
-        (SITE_READER_ROLE, list(EXPECTED_SITE_READER_PRIVILEGES)),
-    ).fetchall()
-    actual_site_reader_cols: dict[tuple[str, str], set[str]] = {}
-    for table_name, priv_type, col_name in site_reader_col_rows:
-        actual_site_reader_cols.setdefault((table_name, priv_type), set()).add(col_name)
-    assert {
-        key: frozenset(cols) for key, cols in actual_site_reader_cols.items()
-    } == EXPECTED_SITE_READER_COLUMN_PRIVILEGES
+    site_reader_privs = _table_privileges(worker_admin, SITE_READER_ROLE)
+    assert site_reader_privs == EXPECTED_SITE_READER_PRIVILEGES
+    assert (
+        _column_privileges(worker_admin, SITE_READER_ROLE, site_reader_privs)
+        == EXPECTED_SITE_READER_COLUMN_PRIVILEGES
+    )
 
     # Platform definer and platform/purge caller roles hold zero table grants.
     for role in (PLATFORM_DEFINER_ROLE, PLATFORM_ROLE, PURGE_ROLE):

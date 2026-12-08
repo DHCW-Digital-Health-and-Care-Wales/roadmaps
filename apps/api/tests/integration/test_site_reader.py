@@ -110,7 +110,7 @@ def test_the_site_reader_sees_only_the_active_publication_and_the_snapshot_it_pi
         assert len(connection.execute(b"SELECT * FROM public.snapshots").fetchall()) == 1
 
 
-def test_the_site_reader_sees_no_tenant_s_publications_without_one_set(
+def test_the_site_reader_sees_nothing_of_a_tenant_not_set(
     worker_database: str, published: Published
 ) -> None:
     with reading(harness.site_reader_url(worker_database)) as connection:

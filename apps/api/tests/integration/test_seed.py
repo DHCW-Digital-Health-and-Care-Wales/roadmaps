@@ -5,8 +5,9 @@ and another `--seed` varying only generated data; invitation tokens stored only 
 hashes, printed only for pending invitations and never logged; and refusal, before any
 row changes, of a login that is not a superuser or an environment the seeder may not run
 in, with `PGHOSTADDR` unable to move it off its URL's host. What the seed writes for each
-entity is dev fixture content, and `tools/seed/factories.py` is held by the integration
-tests that set up their rows through it (`tests/integration/AGENTS.md`).
+entity is dev fixture content, but for DHCW's categories, whose keys and order are the
+public site's `CATEGORY_IDS` (STY-157 S7); `tools/seed/factories.py` is held by the
+integration tests that set up their rows through it (`tests/integration/AGENTS.md`).
 """
 
 import json

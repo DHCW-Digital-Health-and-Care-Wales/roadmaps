@@ -2,10 +2,12 @@
 
 `roadmaps_site_reader`, the fifth caller role `bootstrap.sql` makes, is what the API's
 public mode connects as (STY-157 S5, D3, D4, D9; ADR-015 _STY-157 amendments_). It
-reads, and only reads, what a published roadmap shows: `SELECT` on `publications`,
-`snapshots`, the four lists and `alembic_version` (for `/ready`), and on `tenants`'s
-`id`, `slug` and English and Welsh names alone. It holds nothing on any other table, and
-`EXECUTE` on no routine, since every routine's `EXECUTE` is granted by name.
+only reads: `SELECT` on `publications`, `snapshots`, the four lists and
+`alembic_version` (for `/ready`), and on `tenants`'s `id`, `slug` and English and Welsh
+names alone. It holds nothing on any other table, and `EXECUTE` on no routine, since
+every routine's `EXECUTE` is granted by name. The lists it reads whole within the
+transaction's tenant, retired entries and ones no published roadmap names included, so
+the public read filters them.
 
 The tenant policies already bound each of those tables to the transaction's tenant; two
 `AS RESTRICTIVE` policies narrow them further for this role alone, inside PostgreSQL, so

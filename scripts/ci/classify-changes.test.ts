@@ -124,6 +124,12 @@ describe("classify-changes.sh", () => {
     },
   )
 
+  it("runs the public site's and the API's jobs and the full-stack E2E for the public site's category IDs", () => {
+    expect(classify("apps/public-site/src/lib/types.ts")).toBe(
+      outputs(false, true, true, true),
+    )
+  })
+
   it.each([
     ["the lockfile", ["pnpm-lock.yaml"]],
     ["any other package", ["packages/other/src/index.ts"]],

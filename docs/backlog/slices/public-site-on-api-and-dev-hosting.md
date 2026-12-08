@@ -8,7 +8,7 @@
 - **Status**: Active — grilled in rounds 1–2 with Opus (owner accepted epic-order bypass and
   settled `STY-157`, `STY-160`, `STY-158`, `STY-159` and `DEF-058`, 2026-12-07) and sized
   into `STY-157` + `STY-161` and `STY-162` + `STY-163` + `STY-159` (owner, 2026-12-08);
-  `STY-157`, `STY-160` and `STY-162` are selectable now
+  `STY-157` is done; `STY-161`, `STY-160` and `STY-162` are selectable now
 - **Spans**:
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md),
   [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)
@@ -38,11 +38,11 @@
 
 ## Path
 
-`STY-157` (public-read DB role, restrictive RLS and `categories` key/position), `STY-160`
-(canonical public-site data model, independent bilingual details outlines and OGL v3.0
-attribution) and `STY-162` (bootstrap GCS-pinned `policy-check`, multi-level IAP guard and 7th
-alert) can start now in parallel. Once `STY-157` lands, `STY-161` delivers the bulk public read
-HTTP endpoint, public headers, split OpenAPI contract and `pnpm api:public`. Once `STY-161`
+`STY-157` (public-read DB role, restrictive RLS and `categories` key/position) is done.
+`STY-161` (the bulk public read HTTP endpoint, public headers, split OpenAPI contract and
+`pnpm api:public`), `STY-160` (canonical public-site data model, independent bilingual details
+outlines and OGL v3.0 attribution) and `STY-162` (bootstrap GCS-pinned `policy-check`,
+multi-level IAP guard and 7th alert) can start now in parallel. Once `STY-161`
 lands, `STY-158` (with `STY-160`) adds the opt-in build-time API sync and CI full-stack proof,
 while `STY-163` delivers the `dev-seed` sidecar, cookie-stripping public `dev_ingress` and
 Docker public stack proof. Finally, once `STY-161`, `STY-162` and `STY-163` have landed,

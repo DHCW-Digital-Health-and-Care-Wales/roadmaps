@@ -82,9 +82,14 @@
         - link "Preifatrwydd":
           - /url: /product-roadmaps/cy/privacy/
       - listitem:
-        - link "Trwydded":
+        - link "Trwydded y cod":
           - /url: https://github.com/DHCW-Digital-Health-and-Care-Wales/product-roadmaps/blob/main/LICENSE
       - listitem:
         - link "Y gwaith ar GitHub":
           - /url: https://github.com/DHCW-Digital-Health-and-Care-Wales/product-roadmaps
+  - paragraph:
+    - text: Mae’r holl gynnwys ar gael o dan y
+    - link "Drwydded Llywodraeth Agored v3.0":
+      - /url: https://www.nationalarchives.gov.uk/doc/open-government-licence-cymraeg/version/3/
+    - text: ", oni nodir yn wahanol"
   - paragraph: Digital Health and Care Wales / Iechyd a Gofal Digidol Cymru

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { NO_ORG_FILTER } from "./types"
+import { findOrganisation } from "./roadmaps"
+import { NO_ORG_FILTER, type Organisation } from "./types"
 import {
   dataPathFor,
   orgFilterFromSearch,
@@ -54,15 +55,25 @@ describe("pathFor", () => {
   })
 })
 
+// An organisation the example data names.
+const organisation = (id: string): Organisation => {
+  const found = findOrganisation(id)
+  if (!found) throw new Error(`The example data has no organisation ${id}`)
+  return found
+}
+const cardiff = organisation("cavuhb")
+const national = organisation("national")
+
 describe("orgFilterFromSearch", () => {
   it.each([
     ["", NO_ORG_FILTER],
-    ["?org=cavuhb", { org: "cavuhb", includeNational: true }],
-    ["?view=list&org=cavuhb&all=no", { org: "cavuhb", includeNational: false }],
-    ["?org=cavuhb&all=yes", { org: "cavuhb", includeNational: true }],
-    ["?org=national&all=no", { org: "national", includeNational: true }],
+    ["?org=cavuhb", { org: cardiff, includeNational: true }],
+    ["?view=list&org=cavuhb&all=no", { org: cardiff, includeNational: false }],
+    ["?org=cavuhb&all=yes", { org: cardiff, includeNational: true }],
+    ["?org=national&all=no", { org: national, includeNational: true }],
     ["?org=CAVUHB", NO_ORG_FILTER],
     ["?org=nowhere&all=no", NO_ORG_FILTER],
+    ["?org=wast", NO_ORG_FILTER],
     ["?all=no", NO_ORG_FILTER],
   ])("%s gives %o", (search, filter) => {
     expect(orgFilterFromSearch(search)).toEqual(filter)
@@ -75,19 +86,19 @@ describe("withOrgFilter", () => {
   it("adds the filter, keeping other params and the hash", () => {
     expect(
       withOrgFilter(`${page}?view=list#roadmap`, {
-        org: "cavuhb",
+        org: cardiff,
         includeNational: false,
       }),
     ).toBe(`${page}?view=list&org=cavuhb&all=no#roadmap`)
-    expect(
-      withOrgFilter(page, { org: "national", includeNational: false }),
-    ).toBe(`${page}?org=national`)
+    expect(withOrgFilter(page, { org: national, includeNational: false })).toBe(
+      `${page}?org=national`,
+    )
   })
 
   it("replaces or removes a filter already there", () => {
     expect(
       withOrgFilter(`${page}?org=cavuhb&all=no`, {
-        org: "sbuhb",
+        org: organisation("sbuhb"),
         includeNational: true,
       }),
     ).toBe(`${page}?org=sbuhb`)
@@ -95,7 +106,7 @@ describe("withOrgFilter", () => {
   })
 
   it("round-trips through orgFilterFromSearch", () => {
-    const filter = { org: "wast", includeNational: false } as const
+    const filter = { org: organisation("sbuhb"), includeNational: false }
     const href = withOrgFilter(page, filter)
     expect(orgFilterFromSearch(href.slice(href.indexOf("?")))).toEqual(filter)
   })

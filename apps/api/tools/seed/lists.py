@@ -1,10 +1,9 @@
 """Each seeded tenant's bilingual lists (`STY-115` S4, `STY-130` S4).
 
-DHCW's categories are the public site's six (`apps/public-site/src/lib/types.ts`, with
-their Welsh labels from its catalogue), each under its `CATEGORY_IDS` key and in its
-display order (`STY-157` S7); Cwm Aur, a tenant of its own lists, holds the
-same six, since list names are unique within a tenant only (`STY-115` D3). Both hold the
-editor's 14 built-in NHS Wales organisations
+DHCW's categories are the public site's six (`apps/public-site/scripts/sheet-lists.ts`),
+each under its key, with its Welsh name and in its display order (`STY-157` S7); Cwm Aur,
+a tenant of its own lists, holds the same six, since list names are unique within a
+tenant only (`STY-115` D3). Both hold the editor's 14 built-in NHS Wales organisations
 (`apps/editor/src/infrastructure/google-sheets/built-in-organisations.ts`, in its order)
 and the same five tags, all active (`STY-130` D4).
 """

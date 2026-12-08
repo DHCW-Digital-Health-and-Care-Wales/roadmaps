@@ -1,12 +1,12 @@
 import { useId, useRef, useState } from "react"
 import { ChevronDown, ListFilter } from "lucide-react"
-import { useStrings } from "../i18n"
-import { ORGANISATION_GROUP_IDS, ORGANISATIONS } from "../lib/content"
+import { localise, resolve, useLanguage, useStrings } from "../i18n"
 import { ORG_FILTER_ID, ORG_SELECT_ID } from "../lib/focus"
+import { findOrganisation, ORGANISATIONS } from "../lib/roadmaps"
 import { setOrgFilter, useHasJs } from "../lib/router"
 import {
-  isOrganisationId,
-  type OrganisationId,
+  ORGANISATION_GROUP_IDS,
+  type Organisation,
   NO_ORG_FILTER,
   type OrgFilter,
 } from "../lib/types"
@@ -28,7 +28,7 @@ export function OrgFilterDisclosure({
 }: {
   filter: OrgFilter
   /** The organisations to offer, usually those with any work. */
-  organisations: readonly OrganisationId[]
+  organisations: readonly Organisation[]
   defaultOpen?: boolean
   /**
    * `end` puts the link and the panel against the right-hand edge, so the link
@@ -41,6 +41,7 @@ export function OrgFilterDisclosure({
   className?: string
 }) {
   const strings = useStrings()
+  const { lang } = useLanguage()
   const hasJs = useHasJs()
   const id = useId()
   const [open, setOpen] = useState(defaultOpen)
@@ -48,7 +49,7 @@ export function OrgFilterDisclosure({
 
   const { org, includeNational } = filter
   const options = ORGANISATIONS.filter(
-    (o) => organisations.includes(o.id) || o.id === org,
+    (o) => organisations.some((w) => w.id === o.id) || o.id === org?.id,
   )
   if (!hasJs || options.length === 0) return null
   const end = align === "end"
@@ -71,7 +72,7 @@ export function OrgFilterDisclosure({
         <span className={linkText}>
           {org
             ? strings.filter.filteredByOrganisation({
-                organisation: strings.organisations[org].short,
+                organisation: localise(org.shortName, lang),
               })
             : strings.filter.byOrganisation}
         </span>
@@ -97,11 +98,11 @@ export function OrgFilterDisclosure({
           id={ORG_SELECT_ID}
           ref={selectRef}
           aria-describedby={`${id}-org-hint`}
-          value={org ?? ""}
+          value={org?.id ?? ""}
           onChange={(event) => {
             const { value } = event.target
             setOrgFilter({
-              org: isOrganisationId(value) ? value : null,
+              org: findOrganisation(value) ?? null,
               includeNational,
             })
           }}
@@ -113,10 +114,14 @@ export function OrgFilterDisclosure({
             return inGroup.length > 0 ? (
               <optgroup key={group} label={strings.organisationGroups[group]}>
                 {inGroup.map((o) => {
-                  const name = strings.organisations[o.id].name
+                  const { text: name, lang: shown } = resolve(o.name, lang)
                   return (
-                    <option key={o.id} value={o.id}>
-                      {o.code ? `${name} (${o.code})` : name}
+                    <option
+                      key={o.id}
+                      value={o.id}
+                      lang={shown === lang ? undefined : shown}
+                    >
+                      {o.national ? name : `${name} (${o.code})`}
                     </option>
                   )
                 })}
@@ -125,7 +130,7 @@ export function OrgFilterDisclosure({
           })}
         </select>
 
-        {org && org !== "national" ? (
+        {org && !org.national ? (
           <div className="mt-4 flex items-start gap-3">
             <input
               id={`${id}-all`}

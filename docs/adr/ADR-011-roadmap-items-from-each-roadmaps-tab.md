@@ -145,7 +145,8 @@ English) leaves the Welsh outline empty and is kept as written in `writtenWelshD
 `null` otherwise, which is compared as the rest of an item is, so a co-lead's change to
 it is still a conflict (ADR-012, _STY-070 amendments_). `hasWelshDetails` is still the
 adapter's lock on editing the details, never worked out from the Welsh outline. The
-public site pairs details line by line until EPC-028.
+public site's Sheets adapter reads `Details (cy)` the same way into the same two outlines
+(STY-160).
 
 ### Reading the items
 

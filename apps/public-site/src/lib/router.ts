@@ -5,7 +5,8 @@ import {
   type MouseEvent,
 } from "react"
 import { isLanguage, type Language } from "../i18n"
-import { isOrganisationId, NO_ORG_FILTER, type OrgFilter } from "./types"
+import { findOrganisation } from "./roadmaps"
+import { NO_ORG_FILTER, type OrgFilter } from "./types"
 
 /**
  * Path routing: every page sits under its language, `<base><lang>/` for the
@@ -92,16 +93,16 @@ export function useView(): View {
 
 /**
  * The filter in a query string: `org=<id>`, plus `all=no` to leave out
- * all-Wales work. An unknown `org` is ignored, and `all=no` means nothing when
- * the organisation is all of Wales itself.
+ * all-Wales work. An `org` that no roadmap names is ignored, and `all=no` means
+ * nothing when the organisation is all of Wales itself.
  */
 export function orgFilterFromSearch(search: string): OrgFilter {
   const params = new URLSearchParams(search)
-  const org = params.get("org")
-  if (!isOrganisationId(org)) return NO_ORG_FILTER
+  const org = findOrganisation(params.get("org"))
+  if (!org) return NO_ORG_FILTER
   return {
     org,
-    includeNational: org === "national" || params.get("all") !== "no",
+    includeNational: org.national || params.get("all") !== "no",
   }
 }
 
@@ -113,8 +114,8 @@ export function withOrgFilter(href: string, filter: OrgFilter): string {
   params.delete("org")
   params.delete("all")
   if (filter.org) {
-    params.set("org", filter.org)
-    if (filter.org !== "national" && !filter.includeNational) {
+    params.set("org", filter.org.id)
+    if (!filter.org.national && !filter.includeNational) {
       params.set("all", "no")
     }
   }
@@ -128,7 +129,7 @@ function splitAt(value: string, separator: string): [string, string] {
 }
 
 const sameOrgFilter = (a: OrgFilter, b: OrgFilter) =>
-  a.org === b.org && a.includeNational === b.includeNational
+  a.org?.id === b.org?.id && a.includeNational === b.includeNational
 
 const subscribePopState = (onChange: () => void) => {
   window.addEventListener("popstate", onChange)

@@ -1,13 +1,13 @@
 # STY-158: Optional build-time API data source for the public site alongside Google Sheets
 
 - **Status**: Proposed — grilled in rounds 1–2 with Opus (2026-12-07); model refactor split to
-  `STY-160`; ready once `STY-161` and `STY-160` land
+  `STY-160`; ready once `STY-161` lands
 - **Type**: Feature + CI/CD + Docs
 - **Area**: Infrastructure + CI/CD + E2E + Docs
 - **Epic**: EPC-028-public-read-api-sheets-migration-entra-and-switch-over
 - **Depends on**:
   [STY-161](STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md) (hard),
-  [STY-160](STY-160-canonical-public-site-data-model-outlines-and-ogl-attribution.md) (hard)
+  [STY-160](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-160-canonical-public-site-data-model-outlines-and-ogl-attribution.md) (hard)
 - **Binding ADRs**: ADR-007 §Supply chain, ADR-008, ADR-015 §Publication & §STY-157 amendments,
   ADR-016 §The public site, ADR-017 §The public read & §STY-157 amendments
 - **Suggested model**: Opus — fail-closed untrusted API fetch/validation, workspace change
@@ -133,6 +133,19 @@ switching the live deploy's `ROADMAPS_SOURCE` is an owner-reviewed cut-over chan
   model & OGL footer refactor to `STY-160`; restrict HTTP loopback to `127.0.0.1` and `[::1]` IP
   literals (no `localhost`), enforce streamed 10 MiB cap, `AbortSignal.timeout(15_000)` and 2–63
   char slug check, and fail the build closed on empty `roadmaps: []`.
+- **D5** (agent, 2026-12-08, from `STY-160`'s delivery; its _Contract for dependents_ holds the
+  shape): S3's snapshot is `STY-160`'s as built. It carries no `licence`: the site adds its pinned
+  OGL v3.0 object to each `roadmap.json` it writes, so the adapter drops any licence the API
+  returns. An organisation's `shortName` is `{ en, cy }`, so the adapter maps the API's one string
+  to `{ en: shortName, cy: "" }` and Welsh pages show the English short name until the API
+  carries a Welsh one (an open question for the owner). That English is marked `lang="en"`
+  wherever it is rendered, as ADR-008 requires: names shown on their own already are, but the
+  filter's sentences (its status, the header's chip and strip, the empty states) take the name
+  as a string today, so this story places it as an element through `sentence()`, unless the
+  owner has the API carry Welsh short names first. A roadmap's `meta.colour` is its
+  family's colour, or `DEFAULT_COLOUR` with no family; each roadmap lists the organisations its
+  items name once, in `organisations`, and an item names them by code; details are settled with
+  `settleLevels()`.
 
 ## Out of scope
 

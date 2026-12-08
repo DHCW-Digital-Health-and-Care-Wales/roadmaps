@@ -75,11 +75,11 @@ describe("RoadmapCard", () => {
     expect(screen.getByText("This will:").tagName).toBe("P")
   })
 
-  it('reads the labels as "Tags:" then a comma-separated list', () => {
+  it('reads the tags as "Tags:" then a comma-separated list', () => {
     renderCard({
-      title: loc("Labels"),
+      title: loc("Tags"),
       description: loc(""),
-      labels: [loc("Web"), loc("App"), loc("Data")],
+      tags: [loc("Web"), loc("App"), loc("Data")],
     })
     const line = screen.getByText("Tags:").closest("p")
     const spoken = line?.cloneNode(true) as HTMLElement
@@ -99,7 +99,7 @@ describe("RoadmapCard", () => {
     const { container } = renderCard({
       title: loc("Search tool"),
       description: loc(""),
-      details: [{ text: loc("One"), level: 0 }],
+      details: { en: [{ text: "One", level: 0 }], cy: [] },
     })
     expect(container.querySelector("summary")?.textContent).toBe(
       "What this covers: Search tool",
@@ -114,7 +114,7 @@ describe("RoadmapCard", () => {
     const { container } = renderCard({
       title: loc("Search tool"),
       description: loc(""),
-      details: [{ text: loc("One"), level: 0 }],
+      details: { en: [{ text: "One", level: 0 }], cy: [] },
     })
     const summary = container.querySelector("summary")
     expect(summary?.textContent).toBe("Beth mae hyn yn ei gwmpasu: Search tool")
@@ -126,14 +126,14 @@ describe("RoadmapCard", () => {
     ).toEqual([["en", "Search tool"]])
   })
 
-  it("puts the details, then labels, then organisations in the footer", () => {
+  it("puts the details, then tags, then organisations in the footer", () => {
     const { container } = renderCard({
       title: loc("Footer"),
       description: loc("Text"),
       outcome: loc("Result"),
-      details: [{ text: loc("One"), level: 0 }],
-      labels: [loc("Web")],
-      organisations: ["national"],
+      details: { en: [{ text: "One", level: 0 }], cy: [] },
+      tags: [loc("Web")],
+      organisations: ["National"],
     })
     const footer = container.querySelector("details")?.parentElement
     const children = Array.from(footer?.children ?? [])
@@ -150,7 +150,7 @@ describe("RoadmapCard", () => {
       description: loc("English only"),
       outcome: { en: "Result", cy: "Canlyniad da" },
       phase: { en: "Discovery", cy: "Darganfod" },
-      labels: [{ en: "Web", cy: "Gwe" }, loc("App")],
+      tags: [{ en: "Web", cy: "Gwe" }, loc("App")],
     })
     expect(screen.getByText("Darganfod")).toBeTruthy()
     expect(screen.getByText("Gwe").getAttribute("lang")).toBeNull()
@@ -162,27 +162,12 @@ describe("RoadmapCard", () => {
     expect(screen.getByText("Canlyniad da").closest('[lang="en"]')).toBeNull()
   })
 
-  it("nests detail lines under the line above", () => {
-    const { container } = renderCard({
-      title: loc("Details"),
-      description: loc(""),
-      details: [
-        { text: loc("Parent"), level: 0 },
-        { text: loc("Child"), level: 1 },
-        { text: loc("Sibling"), level: 0 },
-      ],
-    })
-    const top = container.querySelector("details > ul")
-    expect(top?.children).toHaveLength(2)
-    expect(top?.querySelector("li > ul > li")?.textContent).toBe("Child")
-  })
-
   it("shows the organisations as toggle buttons, marking the filtered one", () => {
     window.history.replaceState(null, "", "/product-roadmaps/en/x/?org=cavuhb")
     renderCard({
       title: loc("Card"),
       description: loc(""),
-      organisations: ["national", "cavuhb", "sbuhb"],
+      organisations: ["National", "CAVUHB", "SBUHB"],
     })
     const card = within(screen.getByRole("article"))
     const pressed = (name: string) =>

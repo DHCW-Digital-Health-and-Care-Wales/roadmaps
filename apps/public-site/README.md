@@ -30,8 +30,12 @@ tabs at build time and bundles them into the site; the data is never committed
 - The data behind each roadmap is published at `/product-roadmaps/<slug>/roadmap.json`,
   for example `/product-roadmaps/choose-pharmacy/roadmap.json`, and each page links to
   it with `<link rel="alternate" type="application/json">`. Its shape is defined by
-  [scripts/roadmap-schema.ts](scripts/roadmap-schema.ts) and is not yet versioned. Text
-  fields are `{ "en": "…", "cy": "…" }`, with `cy` blank when there is no Welsh.
+  [scripts/roadmap-schema.ts](scripts/roadmap-schema.ts), shaped like the public read
+  API's roadmaps, and is not yet versioned. Text fields are `{ "en": "…", "cy": "…" }`,
+  with `cy` blank when there is no Welsh; an item's `details` are an outline per
+  language. Its `licence` names and links the Open Government Licence v3.0, which the
+  roadmaps' content is under, in both languages; the site's code is under the MIT
+  licence.
 
 ## Run locally
 
@@ -83,12 +87,15 @@ canonical, `hreflang` and Open Graph URLs.
 ## Text shared by every roadmap
 
 Interface text (headings, links and accessible names) and the text shared by every
-roadmap (intro, Now/Next/Later definitions, section headings, and the categories' and
-organisations' names and descriptions) are in the English and Welsh catalogues in
+roadmap (intro, Now/Next/Later definitions, section headings, the built-in categories'
+descriptions and the organisation groups) are in the English and Welsh catalogues in
 [src/i18n/locales/](src/i18n/locales/en.ts), typed so that missing Welsh fails type
 checking, and read without an i18n library to keep the script small (ADR-008).
-The categories' icons and colours are in [src/lib/content.ts](src/lib/content.ts); the
-sheet only picks a category or an organisation. [`fixtures/sheets/`](../../fixtures/sheets/README.md)
+Categories' and organisations' names come with the roadmaps in the snapshot; the sheet
+only picks a category or an organisation, so the sync names them from
+[scripts/sheet-lists.ts](scripts/sheet-lists.ts). The built-in categories' icons and
+colours are in [src/lib/content.ts](src/lib/content.ts), by key, and any other category
+has a neutral icon and colour and no description. [`fixtures/sheets/`](../../fixtures/sheets/README.md)
 has example CSVs for bootstrapping a spreadsheet.
 
 ## Analytics

@@ -16,6 +16,7 @@ import {
 } from "./i18n"
 import { INFO_PAGES } from "./lib/info-pages"
 import { roadmapSummary, titleWithFamily } from "./lib/roadmap-helpers"
+import { roadmapJson } from "./lib/roadmap-data"
 import { roadmaps } from "./lib/roadmaps"
 import { dataPathFor, INFO_PAGE_IDS, pathFor, type Route } from "./lib/router"
 
@@ -214,6 +215,6 @@ export interface DataFile {
 export function renderDataFiles(): DataFile[] {
   return roadmaps.map((roadmap) => ({
     file: `${roadmap.slug}/${JSON_FILE}`,
-    content: `${JSON.stringify(roadmap, null, 2)}\n`,
+    content: roadmapJson(roadmap),
   }))
 }

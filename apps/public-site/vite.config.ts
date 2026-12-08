@@ -4,6 +4,9 @@ import { join, resolve } from "node:path"
 import { defineConfig, type Plugin, type UserConfig } from "vite"
 import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
+import { validateSnapshot } from "./scripts/roadmap-schema.ts"
+import { roadmapJson } from "./src/lib/roadmap-data.ts"
+import type { Roadmap } from "./src/lib/types.ts"
 import {
   type DevPorts,
   PUBLIC_SITE_PORTS,
@@ -26,6 +29,15 @@ function roadmapsData(file: string): Plugin {
           `${file} not found. Run \`pnpm site:sync\`, or set ROADMAPS_DATA=e2e/fixtures/roadmaps.json to use the example data.`,
         )
       }
+      // Checked here too, so a snapshot made before a format change fails with the
+      // schema's message rather than somewhere in the site's code.
+      try {
+        validateSnapshot(JSON.parse(readFileSync(file, "utf8")))
+      } catch (error) {
+        throw new Error(`${file}: run \`pnpm site:sync\` to remake it.`, {
+          cause: error,
+        })
+      }
       return resolve(file)
     },
     // The build writes these files (scripts/prerender.ts); serve them in dev too.
@@ -38,9 +50,7 @@ function roadmapsData(file: string): Plugin {
           next()
           return
         }
-        const roadmaps = JSON.parse(readFileSync(file, "utf8")) as {
-          slug: string
-        }[]
+        const roadmaps = JSON.parse(readFileSync(file, "utf8")) as Roadmap[]
         const roadmap = roadmaps.find(
           (r) => r.slug === decodeURIComponent(slug),
         )
@@ -49,7 +59,7 @@ function roadmapsData(file: string): Plugin {
           return
         }
         res.setHeader("Content-Type", "application/json")
-        res.end(`${JSON.stringify(roadmap, null, 2)}\n`)
+        res.end(roadmapJson(roadmap))
       })
     },
   }

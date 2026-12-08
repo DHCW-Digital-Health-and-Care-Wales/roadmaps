@@ -673,9 +673,9 @@ rows_ and Option 10 above, they hold; the rest stands.
   Option 10): `details_en` and `details_cy` are independent outlines (never zipped
   line-by-line across languages), with whole-outline fallback to English in Welsh UI,
   matching every other bilingual field (`description`, `expectedOutcome`, `vision`,
-  `serviceDescription`). When `apps/public-site/` switches to the public read API
-  (`EPC-028`), its `DetailLine` contract and `DetailList` switch to the same per-language
-  outline model.
+  `serviceDescription`). `apps/public-site/`'s snapshot and `DetailList` hold the same
+  per-language outlines (`STY-160`), ahead of its switch to the public read API
+  (`EPC-028`).
 
 ### STY-140 amendments
 

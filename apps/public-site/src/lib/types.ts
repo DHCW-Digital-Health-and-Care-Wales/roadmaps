@@ -1,9 +1,10 @@
 /**
- * Roadmap content model. Content comes from a Google Sheet snapshot made at
- * build time in .data/roadmaps.json (see scripts/sync-roadmaps.ts); text shared by
- * every roadmap is in the catalogues (src/i18n/locales/). Display text is
- * language-keyed; Welsh comes from optional "(cy)" sheet columns and empty
- * Welsh falls back to English (src/i18n/localised.ts).
+ * Roadmap content model: the snapshot in .data/roadmaps.json that
+ * scripts/sync-roadmaps.ts writes at build time, shaped like the public read API's
+ * roadmaps (ADR-017, _STY-157 amendments_) whatever its source; today that is the
+ * Google Sheet (scripts/parse-roadmap.ts). Text shared by every roadmap is in the
+ * catalogues (src/i18n/locales/). Display text is language-keyed, and empty Welsh
+ * falls back to English (src/i18n/localised.ts).
  */
 
 // The single source of truth for where a card can appear. The sheet parser,
@@ -27,11 +28,13 @@ export type SectionId = (typeof SECTION_IDS)[number]
 export type Placement = (typeof PLACEMENT_IDS)[number]
 
 /**
- * Landing page categories, in display order. Each id is the kebab-case of the
- * English name the sheet's "Category" dropdown uses (CATEGORY_SHEET_VALUES).
- * Display names and descriptions are in the catalogues (src/i18n/locales/).
+ * DHCW's built-in category keys, in their display order, which DHCW's tenant is
+ * seeded with (apps/api/tools/seed/lists.py). A snapshot's categories carry their
+ * own key, name and position, so a category with another key is shown too; these
+ * keys only pick the built-in icons, colours and descriptions (src/lib/content.ts,
+ * `categories` in src/i18n/locales/).
  */
-export const CATEGORY_IDS = [
+export const BUILT_IN_CATEGORY_KEYS = [
   "public-health-apps",
   "gp-community-services",
   "tests-scans-results",
@@ -40,89 +43,77 @@ export const CATEGORY_IDS = [
   "national-systems-data",
 ] as const
 
-export type CategoryId = (typeof CATEGORY_IDS)[number]
+export type BuiltInCategoryKey = (typeof BUILT_IN_CATEGORY_KEYS)[number]
 
-/** The allowed values of the sheet's "Category" column. */
-export const CATEGORY_SHEET_VALUES: Record<CategoryId, string> = {
-  "public-health-apps": "Public Health & Apps",
-  "gp-community-services": "GP & Community Services",
-  "tests-scans-results": "Tests, Scans & Results",
-  "urgent-emergency-care": "Urgent & Emergency Care",
-  "hospital-specialist-care": "Hospital & Specialist Care",
-  "national-systems-data": "National Systems & Data",
-}
-
-/**
- * Organisations a card's work is for, in display order. Each id is the
- * lower-case code the sheet's "Organisations" column uses
- * (ORGANISATION_SHEET_VALUES) without punctuation, so 'pi' for "P&I", and is
- * the `org` value in filter URLs.
- * 'national' is work for every organisation in Wales. Names are in the
- * catalogues (src/i18n/locales/).
- */
-export const ORGANISATION_IDS = [
-  "national",
-  "abuhb",
-  "bcuhb",
-  "cavuhb",
-  "ctmuhb",
-  "hduhb",
-  "pthb",
-  "sbuhb",
-  "vunhst",
-  "wast",
-  "phw",
-  "heiw",
-  "dhcw",
-  "pi",
+/** Groups of organisations in the filter's dropdown, in display order. */
+export const ORGANISATION_GROUP_IDS = [
+  "all-wales",
+  "health-boards",
+  "nhs-trusts",
+  "special-health-authorities",
+  "other-nhs-wales-bodies",
 ] as const
 
-export type OrganisationId = (typeof ORGANISATION_IDS)[number]
-
-export const isOrganisationId = (
-  value: string | null,
-): value is OrganisationId =>
-  (ORGANISATION_IDS as readonly (string | null)[]).includes(value)
-
-/**
- * The organisation filter: work for `org`, and, unless `includeNational` is
- * false, work for all of Wales. `org` null shows everything.
- */
-export interface OrgFilter {
-  org: OrganisationId | null
-  includeNational: boolean
-}
-
-export const NO_ORG_FILTER: OrgFilter = { org: null, includeNational: true }
-
-/** The allowed values of the sheet's "Organisations" column. */
-export const ORGANISATION_SHEET_VALUES: Record<OrganisationId, string> = {
-  national: "National",
-  abuhb: "ABUHB",
-  bcuhb: "BCUHB",
-  cavuhb: "CAVUHB",
-  ctmuhb: "CTMUHB",
-  hduhb: "HDUHB",
-  pthb: "PTHB",
-  sbuhb: "SBUHB",
-  vunhst: "VUNHST",
-  wast: "WAST",
-  phw: "PHW",
-  heiw: "HEIW",
-  dhcw: "DHCW",
-  pi: "P&I",
-}
+export type OrganisationGroupId = (typeof ORGANISATION_GROUP_IDS)[number]
 
 export interface Localised {
   cy: string
   en: string
 }
 
-/** `level` > 0 nests the line under the previous shallower line. */
-export interface DetailLine {
-  text: Localised
+/** One line of an outline: `level` > 0 nests it under the previous shallower line. */
+export interface OutlineLine {
+  text: string
   level: number
 }
+
+/**
+ * An item's details: an outline per language, independent of each other (ADR-015,
+ * _STY-135 to STY-138 amendments_). Empty Welsh shows the English outline whole.
+ */
+export interface Outlines {
+  en: OutlineLine[]
+  cy: OutlineLine[]
+}
+
+/** A landing page category, as the snapshot names it. */
+export interface CategoryRef {
+  /** Stable and URL-safe; one key names one category across the snapshot. */
+  key: string
+  name: Localised
+  /** Display order, lowest first. */
+  position: number
+}
+
+/** An organisation that a roadmap's items can be for. */
+export interface OrganisationRef {
+  /** Its code, such as "CAVUHB" or "P&I"; `organisationId()` makes its filter id. */
+  code: string
+  shortName: Localised
+  name: Localised
+  /** Work for every organisation in Wales. */
+  national: boolean
+}
+
+/**
+ * An organisation in the filter: an `OrganisationRef` with its `org` id in filter URLs
+ * and its group in the dropdown (src/lib/organisations.ts).
+ */
+export interface Organisation extends OrganisationRef {
+  id: string
+  group: OrganisationGroupId
+}
+
+/**
+ * The organisation filter: work for `org`, and, unless `includeNational` is
+ * false, work for all of Wales. `org` null shows everything.
+ */
+export interface OrgFilter {
+  org: Organisation | null
+  includeNational: boolean
+}
+
+export const NO_ORG_FILTER: OrgFilter = { org: null, includeNational: true }
 
 /** An optional field is absent from the snapshot, or undefined as the parser makes it. */
 export interface RoadmapItem {
@@ -130,16 +121,16 @@ export interface RoadmapItem {
   description: Localised
   outcome?: Localised | undefined
   phase?: Localised | undefined
-  labels?: Localised[] | undefined
-  details?: DetailLine[] | undefined
-  /** Who the work is for, in ORGANISATION_IDS order. */
-  organisations?: OrganisationId[] | undefined
+  tags?: Localised[] | undefined
+  details?: Outlines | undefined
+  /** Codes of who the work is for, each one of its roadmap's `organisations`. */
+  organisations?: string[] | undefined
 }
 
 export interface RoadmapMeta {
   title: Localised
-  /** Landing page group; '' puts the roadmap under "Other roadmaps". */
-  category: CategoryId | ""
+  /** Landing page group; null puts the roadmap under "Other roadmaps". */
+  category: CategoryRef | null
   /**
    * Optional programme or family name, shown above the landing page card title
    * and as "Family: Title" in the roadmap page's heading and title.
@@ -147,7 +138,10 @@ export interface RoadmapMeta {
   family: Localised
   statusLabel: Localised
   lastUpdated: string
-  /** Hex highlight colour for this roadmap. */
+  /**
+   * Hex highlight colour for this roadmap: its family's, or `DEFAULT_COLOUR` when
+   * it has none.
+   */
   colour: string
   vision: Localised
   serviceDescription: Localised
@@ -162,5 +156,10 @@ export interface Roadmap {
   slug: string
   sheetName: string
   meta: RoadmapMeta
+  /** The organisations its items are for, in any order (the directory sorts them). */
+  organisations: OrganisationRef[]
   items: Record<Placement, RoadmapItem[]>
 }
+
+/** A roadmap's highlight colour when it has none of its own. */
+export const DEFAULT_COLOUR = "#325083"

@@ -48,7 +48,15 @@ export const cy = {
   footer: {
     nav: "Dolenni troedyn",
     roadmapData: "Data’r trywydd (JSON)",
-    licence: "Trwydded",
+    contentLicence: ({ licence }) =>
+      sentence(
+        "Mae’r holl gynnwys ar gael o dan y ",
+        licence,
+        ", oni nodir yn wahanol",
+      ),
+    // Mutated after "y", as the sentence above reads.
+    contentLicenceName: "Drwydded Llywodraeth Agored v3.0",
+    codeLicence: "Trwydded y cod",
     onGitHub: "Y gwaith ar GitHub",
     listView: "Golwg rhestr",
     cardView: "Golwg cardiau",
@@ -217,37 +225,20 @@ export const cy = {
     },
   },
   categories: {
-    "public-health-apps": {
-      label: "Iechyd y Cyhoedd ac Apiau",
-      description: "Brechu, sgrinio a gwasanaethau digidol i’r cyhoedd",
-    },
-    "gp-community-services": {
-      label: "Meddygon Teulu a Gwasanaethau Cymunedol",
-      description:
-        "Meddygfeydd, fferyllfeydd cymunedol a gofal yn nes at adref",
-    },
-    "tests-scans-results": {
-      label: "Profion, Sganiau a Chanlyniadau",
-      description:
-        "Gwneud cais am brofion, systemau labordy ac adrodd ar ganlyniadau",
-    },
-    "urgent-emergency-care": {
-      label: "Gofal Brys ac Argyfwng",
-      description: "Adrannau achosion brys a gofal heb ei drefnu",
-    },
-    "hospital-specialist-care": {
-      label: "Gofal Ysbyty ac Arbenigol",
-      description:
-        "Cofnodion ysbyty, nyrsio, fferylliaeth a gwasanaethau arbenigol",
-    },
-    "national-systems-data": {
-      label: "Systemau a Data Cenedlaethol",
-      description: "Cofnodion a rennir, data cenedlaethol a systemau cysylltu",
-    },
-    other: {
-      label: "Trywyddion eraill",
-      description: "Trywyddion nad ydynt mewn categori eto",
-    },
+    "public-health-apps": "Brechu, sgrinio a gwasanaethau digidol i’r cyhoedd",
+    "gp-community-services":
+      "Meddygfeydd, fferyllfeydd cymunedol a gofal yn nes at adref",
+    "tests-scans-results":
+      "Gwneud cais am brofion, systemau labordy ac adrodd ar ganlyniadau",
+    "urgent-emergency-care": "Adrannau achosion brys a gofal heb ei drefnu",
+    "hospital-specialist-care":
+      "Cofnodion ysbyty, nyrsio, fferylliaeth a gwasanaethau arbenigol",
+    "national-systems-data":
+      "Cofnodion a rennir, data cenedlaethol a systemau cysylltu",
+  },
+  otherCategory: {
+    label: "Trywyddion eraill",
+    description: "Trywyddion nad ydynt mewn categori eto",
   },
   organisationGroups: {
     "all-wales": "Cymru gyfan",
@@ -255,63 +246,5 @@ export const cy = {
     "nhs-trusts": "Ymddiriedolaethau GIG",
     "special-health-authorities": "Awdurdodau iechyd arbennig",
     "other-nhs-wales-bodies": "Cyrff eraill GIG Cymru",
-  },
-  organisations: {
-    national: {
-      name: "Cymru gyfan (cenedlaethol)",
-      short: "Cymru gyfan",
-    },
-    abuhb: {
-      name: "Bwrdd Iechyd Prifysgol Aneurin Bevan",
-      short: "Aneurin Bevan",
-    },
-    bcuhb: {
-      name: "Bwrdd Iechyd Prifysgol Betsi Cadwaladr",
-      short: "Betsi Cadwaladr",
-    },
-    cavuhb: {
-      name: "Bwrdd Iechyd Prifysgol Caerdydd a’r Fro",
-      short: "Caerdydd a’r Fro",
-    },
-    ctmuhb: {
-      name: "Bwrdd Iechyd Prifysgol Cwm Taf Morgannwg",
-      short: "Cwm Taf Morgannwg",
-    },
-    hduhb: {
-      name: "Bwrdd Iechyd Prifysgol Hywel Dda",
-      short: "Hywel Dda",
-    },
-    pthb: {
-      name: "Bwrdd Iechyd Addysgu Powys",
-      short: "Powys",
-    },
-    sbuhb: {
-      name: "Bwrdd Iechyd Prifysgol Bae Abertawe",
-      short: "Bae Abertawe",
-    },
-    vunhst: {
-      name: "Ymddiriedolaeth GIG Prifysgol Felindre",
-      short: "Felindre",
-    },
-    wast: {
-      name: "Ymddiriedolaeth GIG Prifysgol Gwasanaethau Ambiwlans Cymru",
-      short: "Gwasanaethau Ambiwlans Cymru",
-    },
-    phw: {
-      name: "Iechyd Cyhoeddus Cymru",
-      short: "Iechyd Cyhoeddus Cymru",
-    },
-    heiw: {
-      name: "Addysg a Gwella Iechyd Cymru",
-      short: "AaGIC",
-    },
-    dhcw: {
-      name: "Iechyd a Gofal Digidol Cymru",
-      short: "Iechyd a Gofal Digidol Cymru",
-    },
-    pi: {
-      name: "Perfformiad a Gwella GIG Cymru",
-      short: "Perfformiad a Gwella",
-    },
   },
 } satisfies Catalogue<typeof en, "cy">

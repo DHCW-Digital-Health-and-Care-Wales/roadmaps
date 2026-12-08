@@ -1,5 +1,5 @@
 import { ArrowRight, Building2 } from "lucide-react"
-import { useLanguage, useStrings } from "../i18n"
+import { localise, useLanguage, useStrings } from "../i18n"
 import { HORIZON_IDS, type Roadmap, type OrgFilter } from "../lib/types"
 import {
   countItems,
@@ -104,7 +104,7 @@ export function ProductCard({
                   {strings.landing.countOf(countItems(roadmap, filter))}
                 </strong>{" "}
                 {strings.landing.itemsFor({
-                  organisation: strings.organisations[filter.org].short,
+                  organisation: localise(filter.org.shortName, lang),
                 })}
               </span>
             </p>

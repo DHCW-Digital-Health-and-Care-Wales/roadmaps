@@ -7,7 +7,14 @@
         "en": "Product A roadmap",
         "cy": ""
       },
-      "category": "gp-community-services",
+      "category": {
+        "key": "gp-community-services",
+        "name": {
+          "en": "GP & Community Services",
+          "cy": "Meddygon Teulu a Gwasanaethau Cymunedol"
+        },
+        "position": 2
+      },
       "family": {
         "en": "Single Record",
         "cy": ""
@@ -28,6 +35,68 @@
       },
       "productLead": "Alex Jones"
     },
+    "organisations": [
+      {
+        "code": "National",
+        "shortName": {
+          "en": "All Wales",
+          "cy": "Cymru gyfan"
+        },
+        "name": {
+          "en": "All Wales (national)",
+          "cy": "Cymru gyfan (cenedlaethol)"
+        },
+        "national": true
+      },
+      {
+        "code": "BCUHB",
+        "shortName": {
+          "en": "Betsi Cadwaladr",
+          "cy": "Betsi Cadwaladr"
+        },
+        "name": {
+          "en": "Betsi Cadwaladr University Health Board",
+          "cy": "Bwrdd Iechyd Prifysgol Betsi Cadwaladr"
+        },
+        "national": false
+      },
+      {
+        "code": "CAVUHB",
+        "shortName": {
+          "en": "Cardiff and Vale",
+          "cy": "Caerdydd a’r Fro"
+        },
+        "name": {
+          "en": "Cardiff and Vale University Health Board",
+          "cy": "Bwrdd Iechyd Prifysgol Caerdydd a’r Fro"
+        },
+        "national": false
+      },
+      {
+        "code": "HDUHB",
+        "shortName": {
+          "en": "Hywel Dda",
+          "cy": "Hywel Dda"
+        },
+        "name": {
+          "en": "Hywel Dda University Health Board",
+          "cy": "Bwrdd Iechyd Prifysgol Hywel Dda"
+        },
+        "national": false
+      },
+      {
+        "code": "SBUHB",
+        "shortName": {
+          "en": "Swansea Bay",
+          "cy": "Bae Abertawe"
+        },
+        "name": {
+          "en": "Swansea Bay University Health Board",
+          "cy": "Bwrdd Iechyd Prifysgol Bae Abertawe"
+        },
+        "national": false
+      }
+    ],
     "items": {
       "now": [
         {
@@ -47,7 +116,7 @@
             "en": "Beta",
             "cy": "Beta"
           },
-          "labels": [
+          "tags": [
             {
               "en": "Service X",
               "cy": "Gwasanaeth X"
@@ -57,37 +126,45 @@
               "cy": "Gwasanaeth Y"
             }
           ],
-          "details": [
-            {
-              "level": 0,
-              "text": {
-                "en": "First bullet point",
-                "cy": "Pwynt bwled cyntaf"
+          "details": {
+            "en": [
+              {
+                "level": 0,
+                "text": "First bullet point"
+              },
+              {
+                "level": 1,
+                "text": "Start a line with \"-\" to nest it under the line above"
+              },
+              {
+                "level": 2,
+                "text": "Use two dashes to nest it again"
+              },
+              {
+                "level": 0,
+                "text": "Another top-level bullet point"
               }
-            },
-            {
-              "level": 1,
-              "text": {
-                "en": "Start a line with \"-\" to nest it under the line above",
-                "cy": "Dechreuwch linell gyda \"-\" i’w nythu o dan y llinell uchod"
+            ],
+            "cy": [
+              {
+                "level": 0,
+                "text": "Pwynt bwled cyntaf"
+              },
+              {
+                "level": 1,
+                "text": "Dechreuwch linell gyda \"-\" i’w nythu o dan y llinell uchod"
+              },
+              {
+                "level": 2,
+                "text": "Defnyddiwch ddau gysylltnod i’w nythu eto"
+              },
+              {
+                "level": 0,
+                "text": "Pwynt bwled lefel uchaf arall"
               }
-            },
-            {
-              "level": 2,
-              "text": {
-                "en": "Use two dashes to nest it again",
-                "cy": "Defnyddiwch ddau gysylltnod i’w nythu eto"
-              }
-            },
-            {
-              "level": 0,
-              "text": {
-                "en": "Another top-level bullet point",
-                "cy": "Pwynt bwled lefel uchaf arall"
-              }
-            }
-          ],
-          "organisations": ["cavuhb", "sbuhb"]
+            ]
+          },
+          "organisations": ["CAVUHB", "SBUHB"]
         },
         {
           "title": {
@@ -112,13 +189,13 @@
             "en": "Users get the change as soon as it is deployed.",
             "cy": ""
           },
-          "labels": [
+          "tags": [
             {
               "en": "Service X",
               "cy": ""
             }
           ],
-          "organisations": ["national"]
+          "organisations": ["National"]
         }
       ],
       "next": [
@@ -139,7 +216,7 @@
             "en": "Alpha",
             "cy": ""
           },
-          "organisations": ["bcuhb", "hduhb"]
+          "organisations": ["BCUHB", "HDUHB"]
         }
       ],
       "later": [
@@ -160,7 +237,7 @@
             "en": "Discovery",
             "cy": "Darganfod"
           },
-          "organisations": ["cavuhb"]
+          "organisations": ["CAVUHB"]
         },
         {
           "title": {
@@ -171,7 +248,7 @@
             "en": "Direction we expect to take as we learn more.",
             "cy": ""
           },
-          "labels": [
+          "tags": [
             {
               "en": "Service Y",
               "cy": ""
@@ -181,7 +258,7 @@
               "cy": ""
             }
           ],
-          "organisations": ["national"]
+          "organisations": ["National"]
         }
       ],
       "recently-delivered": [
@@ -198,7 +275,7 @@
             "en": "What users can do now.",
             "cy": ""
           },
-          "organisations": ["sbuhb"]
+          "organisations": ["SBUHB"]
         }
       ],
       "delivered-this-year": [
@@ -215,23 +292,20 @@
             "en": "Live",
             "cy": ""
           },
-          "details": [
-            {
-              "level": 0,
-              "text": {
-                "en": "What it included",
-                "cy": ""
+          "details": {
+            "en": [
+              {
+                "level": 0,
+                "text": "What it included"
+              },
+              {
+                "level": 0,
+                "text": "Another thing it included"
               }
-            },
-            {
-              "level": 0,
-              "text": {
-                "en": "Another thing it included",
-                "cy": ""
-              }
-            }
-          ],
-          "organisations": ["national"]
+            ],
+            "cy": []
+          },
+          "organisations": ["National"]
         }
       ],
       "not-doing": [
@@ -256,7 +330,7 @@
         "en": "Product B roadmap",
         "cy": "Trywydd Cynnyrch B"
       },
-      "category": "",
+      "category": null,
       "family": {
         "en": "Medicines & Diagnostics",
         "cy": "Meddyginiaethau a Diagnosteg"
@@ -277,6 +351,44 @@
       },
       "productLead": ""
     },
+    "organisations": [
+      {
+        "code": "National",
+        "shortName": {
+          "en": "All Wales",
+          "cy": "Cymru gyfan"
+        },
+        "name": {
+          "en": "All Wales (national)",
+          "cy": "Cymru gyfan (cenedlaethol)"
+        },
+        "national": true
+      },
+      {
+        "code": "BCUHB",
+        "shortName": {
+          "en": "Betsi Cadwaladr",
+          "cy": "Betsi Cadwaladr"
+        },
+        "name": {
+          "en": "Betsi Cadwaladr University Health Board",
+          "cy": "Bwrdd Iechyd Prifysgol Betsi Cadwaladr"
+        },
+        "national": false
+      },
+      {
+        "code": "PHW",
+        "shortName": {
+          "en": "Public Health Wales",
+          "cy": "Iechyd Cyhoeddus Cymru"
+        },
+        "name": {
+          "en": "Public Health Wales",
+          "cy": "Iechyd Cyhoeddus Cymru"
+        },
+        "national": false
+      }
+    ],
     "items": {
       "now": [
         {
@@ -296,13 +408,13 @@
             "en": "Alpha",
             "cy": ""
           },
-          "labels": [
+          "tags": [
             {
               "en": "Service Z",
               "cy": ""
             }
           ],
-          "organisations": ["bcuhb"]
+          "organisations": ["BCUHB"]
         },
         {
           "title": {
@@ -333,7 +445,7 @@
             "en": "Beta",
             "cy": ""
           },
-          "organisations": ["bcuhb", "phw"]
+          "organisations": ["BCUHB", "PHW"]
         }
       ],
       "later": [
@@ -354,43 +466,34 @@
             "en": "Discovery",
             "cy": ""
           },
-          "labels": [
+          "tags": [
             {
               "en": "Service X",
               "cy": ""
             }
           ],
-          "details": [
-            {
-              "level": 0,
-              "text": {
-                "en": "Agree the data to share",
-                "cy": ""
+          "details": {
+            "en": [
+              {
+                "level": 0,
+                "text": "Agree the data to share"
+              },
+              {
+                "level": 0,
+                "text": "Build and test the connection"
+              },
+              {
+                "level": 1,
+                "text": "Test environment first"
+              },
+              {
+                "level": 1,
+                "text": "Then live"
               }
-            },
-            {
-              "level": 0,
-              "text": {
-                "en": "Build and test the connection",
-                "cy": ""
-              }
-            },
-            {
-              "level": 1,
-              "text": {
-                "en": "Test environment first",
-                "cy": ""
-              }
-            },
-            {
-              "level": 1,
-              "text": {
-                "en": "Then live",
-                "cy": ""
-              }
-            }
-          ],
-          "organisations": ["national"]
+            ],
+            "cy": []
+          },
+          "organisations": ["National"]
         }
       ],
       "recently-delivered": [],

@@ -131,22 +131,22 @@ up as a dropdown with **Data → Data validation**): `Public Health & Apps`,
 of the landing page; roadmaps with a blank category are listed last under "Other
 roadmaps", which has no jump link. Any other value is reported as a sheet warning and
 treated as blank. Within a category, roadmaps are sorted by title. The categories'
-Welsh names and descriptions (`apps/public-site/src/i18n/locales/`) and their icons and
-colours (`apps/public-site/src/lib/content.ts`) are the public site's; the sheet only
-picks one.
+Welsh names (`apps/public-site/scripts/sheet-lists.ts`), their descriptions
+(`apps/public-site/src/i18n/locales/`) and their icons and colours
+(`apps/public-site/src/lib/content.ts`) are the public site's; the sheet only picks one.
 
 **Roadmap tabs**: one row per item, in any column order.
 
-| Column          | Use                                                                                                  |
-| --------------- | ---------------------------------------------------------------------------------------------------- |
-| `Title`         | Card heading. Required.                                                                              |
-| `Description`   | What the work is. Each line shows as its own paragraph; start lines with `- ` to make a bullet list. |
-| `Outcome`       | What changes when it is done. Optional. Lines and `- ` bullets work as in `Description`.             |
-| `Horizon`       | `Now`, `Next`, `Later`, `Recently delivered`, `Delivered this year` or `Not doing`. Required.        |
-| `Phase`         | Free-text tag shown above the card title, for example `Discovery`.                                   |
-| `Labels`        | Comma separated; each becomes a tag.                                                                 |
-| `Organisations` | Who the work is for: organisation codes from the list below, comma separated. Optional.              |
-| `Details`       | Expandable "What this covers" list. One bullet per line; start a line with `-` to nest it.           |
+| Column          | Use                                                                                                               |
+| --------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `Title`         | Card heading. Required.                                                                                           |
+| `Description`   | What the work is. Each line shows as its own paragraph; start lines with `- ` to make a bullet list.              |
+| `Outcome`       | What changes when it is done. Optional. Lines and `- ` bullets work as in `Description`.                          |
+| `Horizon`       | `Now`, `Next`, `Later`, `Recently delivered`, `Delivered this year` or `Not doing`. Required.                     |
+| `Phase`         | Free-text tag shown above the card title, for example `Discovery`.                                                |
+| `Labels`        | Comma separated; each becomes a tag.                                                                              |
+| `Organisations` | Who the work is for: organisation codes from the list below, comma separated. Optional.                           |
+| `Details`       | Expandable "What this covers" list. One bullet per line; start a line with `-` to nest it, `--` to nest it again. |
 
 `Organisations` takes one or more of these codes, comma separated, matched ignoring
 case, spaces and punctuation:
@@ -182,8 +182,9 @@ appear in sheet order within their horizon or section.
 `Title (cy)`; `(Welsh)` and `(Cymraeg)` also work. Welsh is shown when the reader picks
 Cymraeg; if the column is missing or the cell is blank, the English is shown instead.
 `Labels (cy)` and `Details (cy)` are matched to the English by position, so they need
-the same number of labels or lines. Leave an entry blank, or put just `-`, to show the
-English for that entry (for example `Gwasanaeth X, -`). Nesting comes from the English,
+the same number of labels or lines. Leave a label blank, or put just `-`, to show the
+English for that label (for example `Gwasanaeth X, -`); details show in Welsh only when
+every line has Welsh, and otherwise in English, whole. Nesting comes from the English,
 so Welsh lines may repeat or omit the `-` prefixes. If the counts differ, all the Welsh
 in that cell is ignored. Labels can't contain commas in either language.
 
@@ -193,11 +194,11 @@ horizons, rows with no title, missing optional columns, unknown categories or
 organisation codes, an `Enabled` value that is neither `Yes` nor `No` (for example
 `yes`), and likely translation mistakes (Welsh with no English, Welsh the same as the
 English for text of 3 or more words, placeholders such as `TODO` or `TBC`, Welsh and
-English that differ a lot in length, and Welsh headers for a column that can't have
-Welsh, such as `Colour (cy)`). A roadmap that is not enabled is not synced (its tab is
-not even fetched), and without an `Enabled` column no roadmaps are published. A `Sheet`
-value with no matching tab, or a tab missing a required column, fails the sync, so the
-deploy fails and the previous site stays live.
+English that differ a lot in length, details with Welsh on only some lines, and Welsh
+headers for a column that can't have Welsh, such as `Colour (cy)`). A roadmap that is
+not enabled is not synced (its tab is not even fetched), and without an `Enabled` column
+no roadmaps are published. A `Sheet` value with no matching tab, or a tab missing a
+required column, fails the sync, so the deploy fails and the previous site stays live.
 
 **What the editor adds.** The editor reads the first tab as the roadmap index whatever
 it is called, even when hidden, and finds a roadmap tab's columns by their row-1 header,

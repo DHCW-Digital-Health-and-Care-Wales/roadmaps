@@ -1,11 +1,11 @@
 # EPC-028: Public read API, Sheets migration, Entra and switch-over — retiring Google Sheets
 
-- **Status**: Active — `STY-157`, `STY-160` and `STY-161` Done; `STY-158` grilled, sized and
-  `Proposed` (owner, 2026-12-07 & 2026-12-08); remaining Sheets import, Entra and cut-over scope
-  waits on decisions below
-- **Progress**: 3 of 4 terminal (`STY-157`, `STY-160`, `STY-161` Done; `STY-158` Proposed); next
-  selectable: `STY-158`; blocked on: EPC-023 (except `STY-162`–`STY-163` and `STY-159`,
-  where `STY-163` and `STY-159` follow `STY-161`), EPC-026 and EPC-027 for later cut-over stories
+- **Status**: Active — `STY-157`, `STY-160`, `STY-161` and `STY-158` Done; remaining Sheets
+  import, Entra and cut-over scope waits on decisions below
+- **Progress**: 4 of 4 terminal (`STY-157`, `STY-160`, `STY-161`, `STY-158` Done); next
+  selectable: none until the remaining scope is grilled into stories; blocked on: EPC-023
+  (except `STY-162`–`STY-163` and `STY-159`, where `STY-163` and `STY-159` follow
+  `STY-161`), EPC-026 and EPC-027 for later cut-over stories
 - **Binding ADRs**: ADR-002, ADR-007, ADR-015, ADR-016, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -81,7 +81,7 @@ _Candidate scope, to be grilled and split into stories when this epic is planned
    ADR-012, ADR-013, ADR-014; remove Sheets copy (including the data-source branches in
    `failure-messages` (`DEF-046`) and all of `publish-timing-key` (`DEF-058`)), editor `google-sheets/`,
    `google-identity/` and `VITE_DATA_SOURCE` switch, and public-site Sheets sync/CSV/parser
-   code (`sync-roadmaps.ts` Sheets path, `csv.ts`, `parse-roadmap.ts`, `STY-158`'s source
+   code (`sheet-roadmaps.ts`, `csv.ts`, `parse-roadmap.ts`, `STY-158`'s source
    selector and `product-roadmaps`' `check-sheet.yml`).
 
 ## Shared assumptions and contracts
@@ -122,7 +122,7 @@ independent penetration test (ADR-018).
 | STY-157 | [Public-read database role, restrictive RLS and `categories` key/position](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md)                                 | API + Docs                                          | `STY-118`, `STY-140`, `STY-148` | ✅    |
 | STY-161 | [Bulk public read endpoint, public headers, split OpenAPI and local public startup](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md)                  | API + Docs                                          | `STY-157`                       | ✅    |
 | STY-160 | [Canonical public-site data model, independent bilingual details outlines and OGL v3.0 attribution](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-160-canonical-public-site-data-model-outlines-and-ogl-attribution.md) | Infrastructure + Features/UI + i18n (en + cy) + E2E | none                            | ✅    |
-| STY-158 | [Optional build-time API data source for the public site alongside Google Sheets](STY-158-optional-api-data-source-for-the-public-site.md)                                                                                                               | Infrastructure + CI/CD + E2E + Docs                 | `STY-161`, `STY-160`            |       |
+| STY-158 | [Optional build-time API data source for the public site alongside Google Sheets](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-158-optional-api-data-source-for-the-public-site.md)                                    | Infrastructure + CI/CD + E2E + Docs                 | `STY-161`, `STY-160`            | ✅    |
 
 Remaining epic scope (Sheets quarantine import, Microsoft Entra ID & identity linking,
 Google sign-in retirement, penetration test, production cut-over and Sheets removal) is
@@ -136,9 +136,8 @@ Follows [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
 `STY-159`, which follow `STY-161`). Within this epic, `STY-157` (public-read DB role,
 restrictive RLS and `categories` key/position) and `STY-160` (canonical public-site data model
 and OGL v3.0 attribution) and `STY-161` (bulk public read endpoint, headers,
-split OpenAPI and `pnpm api:public`) are done; and `STY-158` (optional build-time API
-sync and CI full-stack proof) follows `STY-161` and `STY-160`, ahead of Sheets import, Entra and
-full switch-over. The Entra spike can run earlier once the NHS Wales Entra app registration lead
+split OpenAPI and `pnpm api:public`) and `STY-158` (optional build-time API sync and CI
+full-stack proof) are done, ahead of Sheets import, Entra and full switch-over. The Entra spike can run earlier once the NHS Wales Entra app registration lead
 time starts (EPC-023).
 
 ## Out of scope

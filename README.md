@@ -437,7 +437,8 @@ with it the whole request, so nothing is written; the editor says a protected pa
 the spreadsheet stopped it and keeps the pending changes (STY-051). Nothing checks for
 protection beforehand.
 
-On the API (ADR-015), which the public site does not read yet, adding a roadmap
+On the API (ADR-015), which the public site reads only when built with
+`ROADMAPS_SOURCE=api` (STY-158), adding a roadmap
 (`POST /api/v1/tenants/{tenantSlug}/roadmaps`, STY-128) writes in one PostgreSQL
 transaction, all or nothing, only: a `roadmaps` row, unpublished at revision 1, with the
 id the editor made, the short name trimmed and joined (NFC), its slug derived on the

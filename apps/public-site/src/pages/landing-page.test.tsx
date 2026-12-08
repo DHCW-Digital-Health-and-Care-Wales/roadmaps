@@ -411,5 +411,38 @@ describe("LandingPage", () => {
         ),
       ).toBeTruthy()
     })
+
+    it("marks an English short name in each of its sentences on a Welsh page", () => {
+      const cardiff = findOrganisation("cavuhb")
+      if (!cardiff) throw new Error("The example data has no Cardiff and Vale")
+      // As the public read API gives it: no Welsh short name (STY-158 D5).
+      const englishOnly: OrgFilter = {
+        org: { ...cardiff, shortName: loc("Cardiff and Vale") },
+        includeNational: false,
+      }
+      const marked = (container: Element | null) => {
+        if (!container) throw new Error("No sentence to look in")
+        return within(container as HTMLElement)
+          .getByText("Cardiff and Vale")
+          .getAttribute("lang")
+      }
+
+      renderLanding([vaccines], "cy", englishOnly)
+      expect(marked(screen.getByRole("status"))).toBe("en")
+      expect(marked(document.querySelector("summary"))).toBe("en")
+      expect(
+        marked(
+          screen
+            .getByRole("link", { name: vaccines.meta.title.en })
+            .closest("li"),
+        ),
+      ).toBe("en")
+
+      cleanup()
+      renderLanding([withoutCardiff], "cy", englishOnly)
+      expect(marked(screen.getByText(/Does dim trywyddion/).closest("p"))).toBe(
+        "en",
+      )
+    })
   })
 })

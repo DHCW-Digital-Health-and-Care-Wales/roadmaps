@@ -15,7 +15,9 @@ Content is edited in a
 shared as **Anyone with the link can view**, in the format the root README describes
 ([Spreadsheet format](../../README.md#spreadsheet-format)). The deploy downloads the
 tabs at build time and bundles them into the site; the data is never committed
-(`.data/roadmaps.json` is ignored). Visitors' browsers never contact Google.
+(`.data/roadmaps.json` is ignored). Visitors' browsers never contact Google. The sync can
+read a tenant's published roadmaps from the public read API instead
+([Build from the API](#build-from-the-api)); the deploy still reads the sheet.
 
 - The first tab lists the roadmaps, one per row. The landing page shows them all. Other
   tabs are only read if a row on the first tab names them.
@@ -52,9 +54,58 @@ To preview roadmaps whose `Enabled` is not `Yes`, run
 
 Open <http://localhost:5174/product-roadmaps/en/>; a parallel worktree has its own ports
 (`pnpm worktree:info`). The spreadsheet ID is set in
-[scripts/sync-roadmaps.ts](scripts/sync-roadmaps.ts); override it with the `SHEET_ID`
+[scripts/sync-source.ts](scripts/sync-source.ts); override it with the `SHEET_ID`
 environment variable to test another sheet. To work offline, skip the sync and run
 `ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:dev`.
+
+### Build from the API
+
+`ROADMAPS_SOURCE=api` makes `pnpm site:sync` read a tenant's published roadmaps from the
+public read API (`GET /api/v1/public/<tenant>/roadmaps`) into the same
+`.data/roadmaps.json`, in place of the sheet; unset, or `sheets`, it reads the sheet as
+above. The source is chosen at build time alone: the built site is the same static site,
+and nothing in the browser calls the API. To try it against a local API, from the
+repository root:
+
+```sh
+pnpm api:seed    # the slot's database, migrated and seeded with DHCW's example roadmaps
+pnpm api:public  # the API in public mode on the slot's API_PORT; leave it running
+ROADMAPS_SOURCE=api ROADMAPS_API_ORIGIN=http://127.0.0.1:<API_PORT> \
+  ROADMAPS_TENANT_SLUG=dhcw pnpm site:sync
+pnpm site:build
+pnpm site:test:e2e:api      # without JavaScript, axe, a screenshot of each page
+pnpm site:lighthouse:built  # Lighthouse's budgets on this build
+```
+
+`pnpm worktree:info` names the slot's `API_PORT`. The API's answer is treated as
+untrusted, and the sync fails, writing nothing and leaving any earlier snapshot as it
+was, when:
+
+- `ROADMAPS_SOURCE` is anything but `sheets` or `api`, `ROADMAPS_API_ORIGIN` or
+  `ROADMAPS_TENANT_SLUG` is missing, or `--include-disabled` is given (the API serves
+  publications only);
+- `ROADMAPS_API_ORIGIN` is not a bare origin, exactly as a browser writes it (no path,
+  trailing slash, query, fragment, credentials or default port), or is plain HTTP to
+  anything but `127.0.0.1` or `[::1]` (not `localhost`);
+- `ROADMAPS_TENANT_SLUG` is not 2 to 63 lower-case letters, digits and single hyphens;
+- the API redirects, answers anything but `2xx` (a `404` for an unknown tenant
+  included), no body or anything but `application/json`, takes over 15 seconds for the whole
+  answer, or sends over 10 MiB;
+- the answer is not well-formed JSON, does not match the API's schema
+  (`@roadmaps/api-types/public`), is another tenant's or holds no roadmap, or fails the
+  snapshot's own checks.
+
+The API has no Welsh short name for an organisation, so Welsh pages built from it show
+the English one, marked as English for screen readers. Its licence is not used: every
+`roadmap.json` names the site's own pinned Open Government Licence v3.0.
+
+Only the API's sync loads `@roadmaps/api-types`, so the sheet's sync and the build still
+run under `pnpm install --filter @roadmaps/public-site`, as `product-roadmaps`' deploy
+installs it: `pnpm site:build` type-checks the app alone (`tsconfig.app.json`), and
+`pnpm site:typecheck` the scripts and tests too. A deploy that reads the API installs
+with `--filter @roadmaps/public-site...`, which adds the API types' own dependencies.
+CI's `site-api` job checks the deploy's sync and build under its install
+(`scripts/ci/deploy-install-check.sh`).
 
 The dev server renders everything in the browser, so it shows a blank page without
 JavaScript. To check the prerendered pages, run `pnpm site:build && pnpm site:preview`
@@ -78,6 +129,12 @@ them:
   [lighthouserc.json](lighthouserc.json). Locally it uses Playwright's Chromium
   (installed as above) when `CHROME_PATH` is unset; set `CHROME_PATH` to use another
   Chrome or Chromium binary.
+
+CI also builds the site from the API, as [Build from the API](#build-from-the-api) does
+against a seeded local database and API in public mode, and runs
+`pnpm site:test:e2e:api` (from [e2e/api/](e2e/api/built-site.spec.ts), whose checks hold
+for any data) and `pnpm site:lighthouse:built` on that build, reaching no hosted
+environment.
 
 `pnpm site:build` runs `vite build`, then [scripts/prerender.ts](scripts/prerender.ts)
 writes `index.html` for the site root and for each language's landing page and
@@ -121,6 +178,10 @@ describes this, so keep the two in step. Nothing else is loaded from a third par
   [deploying](../../docs/operations/github-pages-deployment.md#the-public-site)).
 - A pull request here never deploys: a change merged to `main` goes public at the next
   run. CI builds with the example data, so pull requests don't depend on the sheet.
+- The deploy reads the sheet until production cut-over: switching it to
+  `ROADMAPS_SOURCE=api` is an owner-reviewed change to `product-roadmaps`, and the
+  take-down runbook for that day is in
+  [deploying](../../docs/operations/github-pages-deployment.md#taking-a-roadmap-down).
 
 GitHub pauses scheduled workflows after 60 days without repository activity, and
 `product-roadmaps` sees little; re-enable the deploy from its Actions tab if that

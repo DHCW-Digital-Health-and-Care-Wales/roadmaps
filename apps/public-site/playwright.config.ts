@@ -13,6 +13,8 @@ const BASE_URL = `http://localhost:${String(resolveDevPorts(PUBLIC_SITE_PORTS).p
  */
 export default defineConfig({
   testDir: "e2e",
+  // The API-built site's suite, which playwright.api.config.ts runs.
+  testIgnore: "api/**",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,

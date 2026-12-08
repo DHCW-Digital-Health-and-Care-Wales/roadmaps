@@ -8,8 +8,10 @@ const SCRIPT = join(import.meta.dirname, "classify-changes.sh")
 
 /**
  * The classifier's outputs: one per app, then the full-stack E2E's, which runs the editor
- * against the API (CHO-061 D5), then whether the images' Trivy scan runs (CHO-070 S4),
- * then whether the Infrastructure job runs (STY-125 S2), each false unless given.
+ * against the API (CHO-061 D5), then the API-built public site's check, whenever the
+ * public site or the API runs (STY-158 S4), then whether the images' Trivy scan runs
+ * (CHO-070 S4), then whether the Infrastructure job runs (STY-125 S2), each false unless
+ * given.
  */
 function outputs(
   editor: boolean,
@@ -21,8 +23,8 @@ function outputs(
 ): string {
   return (
     `editor=${String(editor)}\nsite=${String(site)}\napi=${String(api)}\n` +
-    `full-stack=${String(fullStack)}\nimage-deps=${String(imageDeps)}\n` +
-    `infra=${String(infra)}\n`
+    `full-stack=${String(fullStack)}\nsite-api=${String(site || api)}\n` +
+    `image-deps=${String(imageDeps)}\ninfra=${String(infra)}\n`
   )
 }
 
@@ -109,10 +111,6 @@ describe("classify-changes.sh", () => {
 
   it.each([
     [
-      "the API's generated schemas",
-      ["packages/api-types/src/generated/zod.gen.ts"],
-    ],
-    [
       "the roadmap merge's shared cases",
       ["fixtures/roadmap-merge/vectors.json"],
     ],
@@ -121,6 +119,22 @@ describe("classify-changes.sh", () => {
     "runs the editor's and the API's jobs and the full-stack E2E for %s",
     (_case, paths) => {
       expect(classify(...paths)).toBe(outputs(true, false, true, true))
+    },
+  )
+
+  it.each([
+    [
+      "the API's generated schemas",
+      ["packages/api-types/src/generated/zod.gen.ts"],
+    ],
+    [
+      "the public read's generated schemas",
+      ["packages/api-types/src/public/generated/zod.gen.ts"],
+    ],
+  ])(
+    "runs every app's jobs and the full-stack E2E, but not the images' scan, for %s",
+    (_case, paths) => {
+      expect(classify(...paths)).toBe(outputs(true, true, true, true))
     },
   )
 
@@ -213,18 +227,18 @@ describe("classify-changes.sh", () => {
       false,
       true,
     ],
-    [
-      "the generated package's manifest",
-      ["packages/api-types/package.json"],
-      true,
-      true,
-    ],
   ])(
     "runs the images' scan, with its app's jobs, for %s",
     (_case, paths, editor, api) => {
       expect(classify(...paths)).toBe(outputs(editor, false, api, true, true))
     },
   )
+
+  it("runs every app's jobs and the images' scan for the generated package's manifest", () => {
+    expect(classify("packages/api-types/package.json")).toBe(
+      outputs(true, true, true, true, true),
+    )
+  })
 
   it("reads a last path with no newline after it", () => {
     const result = spawnSync(SCRIPT, {

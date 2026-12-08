@@ -1,4 +1,4 @@
-import { useResolved } from "../i18n"
+import { localiseMarked, useLanguage } from "../i18n"
 import type { Localised } from "../lib/types"
 
 /**
@@ -9,6 +9,5 @@ import type { Localised } from "../lib/types"
  * unmarked.
  */
 export function ContentText({ value }: { value: Localised }) {
-  const { text, lang } = useResolved(value)
-  return lang ? <span lang={lang}>{text}</span> : text
+  return localiseMarked(value, useLanguage().lang)
 }

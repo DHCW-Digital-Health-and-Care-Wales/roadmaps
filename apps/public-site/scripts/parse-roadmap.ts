@@ -1,11 +1,11 @@
 /**
- * Turns Google Sheet tabs into roadmaps. Used by sync-roadmaps.ts at build
+ * Turns Google Sheet tabs into roadmaps. Used by sheet-roadmaps.ts at build
  * time. The first tab lists the roadmaps, one per row, and its "Sheet" column
  * names the tab holding that roadmap's cards. See README.md for the columns.
  * It is the sheet's adapter to the snapshot (src/lib/types.ts), which any other
  * source fills the same way.
  */
-import { settleLevels } from "../src/lib/outline.ts"
+import { levelOf, settleLevels } from "../src/lib/outline.ts"
 import {
   DEFAULT_COLOUR,
   PLACEMENT_IDS,
@@ -328,8 +328,6 @@ function splitEntries(text: string, separator: RegExp): string[] {
 
 // A Welsh entry of just "-" means "use the English here".
 const orBlank = (text: string) => (/^-*$/.test(text) ? "" : text)
-
-const levelOf = (line: string) => /^-*/.exec(line)?.[0].length ?? 0
 
 /**
  * Strips nesting dashes from a Welsh line: any dashes followed by a space, or

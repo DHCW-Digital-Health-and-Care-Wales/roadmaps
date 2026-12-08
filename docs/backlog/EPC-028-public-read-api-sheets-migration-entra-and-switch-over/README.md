@@ -30,6 +30,8 @@ with ADR-020 document headers moved to [EPC-023](../EPC-023-hosting-and-infrastr
   Option 2 static-site take-down latency amendment), and announcing Google sign-in retirement
   after Entra linking completes
 - Data protection assessment sign-off confirming retention periods (ADR-018 Option 17)
+- Welsh organisation short names on the API-built public site: the public read API carries a
+  Welsh short name, or Welsh pages show the English one, marked (`STY-158` D5)
 
 ## Findings
 

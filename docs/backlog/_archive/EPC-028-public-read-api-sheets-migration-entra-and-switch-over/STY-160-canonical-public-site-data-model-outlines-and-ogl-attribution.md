@@ -129,8 +129,11 @@ no Google Sheets branching enters the client bundle.
   and Welsh pages fall back to the English short name until the API carries a Welsh one
   (agent; the open question is in the PR, and `STY-158`'s D5 holds the mapping). A short or
   full name shown on its own (the item's organisation buttons, the header's filter chip, the
-  dropdown's options) is marked `lang="en"` when it falls back; one placed in a sentence or an
-  attribute (the filter's status, a button's title) is not, as a roadmap's title in one is not.
+  dropdown's options) is marked `lang="en"` when it falls back, and one in an attribute (a
+  button's title) is not, as ADR-008 allows. One in a rendered sentence (the filter's status,
+  the header's chip and strip) is not marked yet, which ADR-008 does not allow; no source here
+  gives an organisation an empty Welsh name, so `STY-158`, whose API mapping first does, marks
+  them (its D5; deferred after the review cap, correctness round 2).
 - **S2, family colour**: the snapshot keeps the roadmap's resolved `meta.colour` beside
   `meta.family`, not a `{ name, colour }` family. The live sheet colours a roadmap with no
   family, which a family-only colour would lose; the API adapter fills `meta.colour` with its

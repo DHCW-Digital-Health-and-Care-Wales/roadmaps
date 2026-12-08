@@ -69,15 +69,16 @@ locally; `pnpm verify:gate` stops them before each suite.
 Run each of a gate's commands in the foreground with a timeout longer than its
 run; under host load Vitest alone can outlast a runtime's default timeout (2
 minutes in Claude Code, which `.claude/settings.json` raises to 4 minutes). A
-`pnpm verify:gate` that runs the editor's gate outlasts the longest call a
-runtime lets run in the foreground (10 minutes in Claude Code), so start it in
-the background, or run its gates' commands one call at a time. Background a
-suite only to outlast that limit or to do independent work within the same
-turn—leave the checkout's files untouched until it ends (edits made meanwhile
-corrupt or invalidate the run), read its exit status before relying on it, and
-keep the turn open until it finishes (ending a turn can settle a delegated task
-and kill its background commands). Detach only a run that must outlast the
-session, with output and exit status in a log
+multi-stage `pnpm verify:gate` (such as one running the editor or full-stack
+gate) can outlast the runtime's foreground call limit, so start it in the
+background or run its gates' commands one call at a time. Background a suite
+only to outlast that limit or to do independent work within the same turn—leave
+the checkout's files untouched until it ends (edits made meanwhile corrupt or
+invalidate the run), read its exit status before relying on it, and keep the
+turn open until it finishes (including before yielding for asynchronous
+subagents, unless the runtime holds background commands across turns: ending a
+turn can settle a delegated task and kill its background commands). Detach only
+a run that must outlast the session, with output and exit status in a log
 (`setsid nohup sh -c '<cmd>; echo "exit=$?"' > /tmp/<name>.log 2>&1 &`), and
 read that log before relying on it.
 

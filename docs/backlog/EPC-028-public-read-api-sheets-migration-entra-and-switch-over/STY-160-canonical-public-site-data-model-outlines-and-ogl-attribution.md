@@ -70,9 +70,10 @@ existing fixtures and GitHub Pages.
 `/product-roadmaps/<slug>/roadmap.json` file
 **When** a public reader views the page in English or Welsh, or downloads a roadmap's JSON file
 **Then** the site footer displays a bilingual OGL v3.0 content-licence statement linking to
-`https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/` in English and
+pinned constant URLs
+(`https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/` in English and
 `https://www.nationalarchives.gov.uk/doc/open-government-licence-cymraeg/version/3/` in Welsh,
-clearly distinct from the MIT code licence link
+never sourced from untrusted API text), clearly distinct from the MIT code licence link
 **And** every exported `/product-roadmaps/<slug>/roadmap.json` carries the same bilingual
 `licence` object (`name: { en, cy }`, `url: { en, cy }`).
 
@@ -114,5 +115,6 @@ no Google Sheets branching enters the client bundle.
 
 - Fetching from the public read API (`ROADMAPS_SOURCE=api`) and CI full-stack API proof
   (`STY-158`).
-- Multi-tenant URL paths (waits for moving off GitHub Pages / custom domain, `EPC-030`).
+- Multi-tenant URL paths (waits until moving off GitHub Pages and/or onto a custom domain,
+  `STY-120` / later public-site work).
 - Deleting Google Sheets sync/parser code (production cut-over in `EPC-028` item 4).

@@ -758,10 +758,13 @@ _STY-130 and STY-132 amendments_ above, they hold; the rest stands.
   and `ended_at IS NULL`) on `snapshots`.
 - **Exact-slug GUC `tenants` policy scoped to `roadmaps_site_reader`** (_Tenancy_; `STY-157`
   D4): `tenants` gains a `FOR SELECT TO roadmaps_site_reader` policy matching
-  `slug = NULLIF(current_setting('app.public_tenant_slug', true), '')`, allowing the public
-  API to resolve `{tenantSlug}` to `tenant_id` in a short lookup transaction before opening
-  the tenant-scoped read transaction without adding a `SECURITY DEFINER` routine or widening
-  `roadmaps_app`'s `tenants` policy.
+  `slug = NULLIF(current_setting('app.public_tenant_slug', true), '')`, and the existing
+  `tenant_or_active_member_select` policy on `tenants` (which sub-selects `memberships`) is
+  rescoped via `ALTER POLICY … TO roadmaps_app, roadmaps_owner` so `roadmaps_site_reader`
+  never evaluates the `memberships` subquery and never holds any privilege on `memberships`,
+  while `roadmaps_app` and `roadmaps_owner` keep identical behaviour. This lets the public
+  API resolve `{tenantSlug}` to `tenant_id` in a short lookup transaction before opening the
+  tenant-scoped read transaction without adding a `SECURITY DEFINER` routine.
 - **`categories` gains immutable `key` and display `position`; `'lists'` snapshots bump to
   `schema_version = 3`** (_Model the domain, not the spreadsheet_, _STY-130 and STY-132
   amendments_; `STY-157` D8): `categories` carries a tenant-unique slug `key`

@@ -552,20 +552,25 @@ editor_ and _STY-091_ / _STY-103 amendments_ above, they hold; the rest stands.
   records by `tenant.slug`, `roadmap.slug`, `category.key` and `organisation.code`), carry
   bilingual OGL v3.0 attribution (`licence.name` and `licence.url` as `LocalisedTextResponse`
   linking both English and Welsh National Archives URLs, plus `Link: <…>; rel="license"`),
-  sort tags and organisations deterministically under `COLLATE "C"`, answer `404
-request.not_found` for both unknown and malformed slugs (rejecting malformed slugs before
-  touching PostgreSQL), and answer `200` with `roadmaps: []` for a known tenant with zero
-  publications.
+  sort tags and organisations deterministically under `COLLATE "C"`, answer
+  `404 request.not_found` for both unknown and malformed slugs (rejecting malformed slugs
+  before touching PostgreSQL), and answer `200` with `roadmaps: []` for a known tenant with
+  zero publications.
 - **Split public OpenAPI document and `@roadmaps/api-types/public` subpath** (_The contract
   with the editor_, _STY-092 amendments_; `STY-157` D5): `export_openapi.py` exports
   `apps/api/openapi.json` from `create_app(EditorSettings)` and `apps/api/openapi-public.json`
   (carrying OGL v3.0 `info.license`) from `create_app(PublicSettings)`, and `packages/api-types`
   exposes generated public types and `zod/mini` schemas under `@roadmaps/api-types/public` so
   editor and public schemas stay isolated.
-- **Mode-aware `/ready` role check and public caching** (_STY-091_, _STY-103 amendments_;
-  `STY-157` D3, D6): `/ready` checks `roadmaps_site_reader` in `ROADMAPS_SERVE_MODE=public`
-  and `roadmaps_app` in `editor` mode. Public `200` responses send `Cache-Control: public,
-max-age=300` without `ETag`/`304` (deferred to `STY-120`'s CDN).
+- **Nine no-login roles, five caller roles, mode-aware `/ready` and public caching**
+  (_STY-091_, _STY-103 amendments_; `STY-157` D3, D6): refining _STY-103 amendments_'s eight
+  no-login roles, four caller roles and four local logins, `bootstrap.sql` adds
+  `roadmaps_site_reader` as a fifth mutually exclusive caller role (and
+  `tools/bootstrap_database.py` creates its local password login
+  `roadmaps_site_reader_login`). `/ready` checks `roadmaps_site_reader` in
+  `ROADMAPS_SERVE_MODE=public` and `roadmaps_app` in `editor` mode. Public `200` responses
+  send `Cache-Control: public, max-age=300` (accepting a 5-minute public cache window)
+  without `ETag`/`304` (deferred to `STY-120`'s CDN).
 
 ## Consequences
 

@@ -40,12 +40,14 @@ public-read API alone (no static public-site bundle in `dev`; CI proves the API-
   empty `CookieAllowList` and zero `/__dev-oidc` routes, and local Docker stack proof covering both
   editor and public stacks.
 - Bootstrap guardrails (`infra/bootstrap/policy-check.tf`, `policy-check/cloudbuild.yaml`,
-  `policy-check/policy_check.py`, `service-accounts.tf`, `alerts.tf`, `tests/bootstrap.tftest.hcl`):
-  bootstrap-owned GCS object + inline `filesha256` verification for `policy_check.py`, multi-service
-  inventory & per-service IAM/IAP expectations (`roadmaps` and `roadmaps-public`), `dev-runtime`
-  zero-extra-grants assertion, multi-level IAP `allow_http_options` check (project, `iap_web`,
-  `iap_web/cloud_run-<region>` and each service) with `getSettings` permissions on
-  `roadmapsIapPolicyReader`, and 7th guard alert on `UpdateIapSettings`.
+  `policy-check/policy_check.py`, `storage.tf`, `service-accounts.tf`, `audit.tf`, `alerts.tf`,
+  `tests/bootstrap.tftest.hcl`): bootstrap-owned GCS object + separate `dev-policy-checker`-only
+  `roles/storage.objectViewer` condition + inline `filesha256` verification for `policy_check.py`,
+  multi-service inventory & per-service IAM/IAP expectations (`roadmaps` and `roadmaps-public`),
+  `dev-runtime` zero-extra-grants assertion, multi-level IAP `allow_http_options` check (project,
+  `iap_web`, `iap_web/cloud_run-<region>` and each service) with `getSettings` permissions on
+  `roadmapsIapPolicyReader`, `iap.googleapis.com` `DATA_WRITE`-only audit logging in `audit.tf`,
+  and 7th guard alert on `UpdateIapSettings`.
 - `dev` environment & pipeline (`infra/cloudbuild/pipeline.json`, `infra/envs/dev/service.tf`,
   `access.tf`, `containers.json`, `locals.tf`, `outputs.tf`, `infra/cloudbuild/scripts/deploy_dev.py`,
   `docs/operations/google-cloud-hosting.md`): second `0..1` IAP-gated service `roadmaps-public`
@@ -86,19 +88,23 @@ to `var.iap_members` + `dev-app-deployer`).
 
 ### S3: Bootstrap-owned GCS `policy_check.py` verified by inline `filesha256`
 
-**Given** `infra/bootstrap/policy-check.tf` and `infra/bootstrap/policy-check/cloudbuild.yaml`
+**Given** `infra/bootstrap/storage.tf`, `policy-check.tf` and `policy-check/cloudbuild.yaml`
 **When** an operator applies `infra/bootstrap/` and `policy-check` runs
-**Then** Terraform uploads `policy_check.py` to the bootstrap-owned config bucket (which
-`dev-policy-checker` already reads and `dev-infra-apply` cannot write), pins
+**Then** Terraform uploads `policy_check.py` to the bootstrap-owned config bucket, adds a
+separate `roles/storage.objectViewer` binding for `dev-policy-checker` alone conditioned strictly
+on the exact `policy_check.py` object (leaving the existing `dev-variables-only` condition on
+`dev.tfvars.json` unchanged so `dev-infra-apply` can read no other config object), pins
 `filesha256("${path.module}/policy-check/policy_check.py")` inline in the trigger's short bash
 step, and verifies `sha256sum -c` before executing Python — failing closed on any hash mismatch
-and retiring the 10,000-character inline argument ceiling while preserving `ADR-021`'s trust
-boundary (`bootstrap.tftest.hcl` verifies the inline step, pinned hash and bucket permissions).
+(the inline hash, not bucket ACLs alone, is the integrity control) and retiring the
+10,000-character inline argument ceiling for the evaluator (`bootstrap.tftest.hcl` verifies the
+inline step, pinned hash, `expected.json` inline arg size `<= 10,000`, `dev-policy-checker`'s
+exact-object condition and that `dev-infra-apply` remains pinned to `dev.tfvars.json` alone).
 
-### S4: Multi-service `policy-check`, multi-level IAP `allow_http_options` guard and 7th alert
+### S4: Multi-service `policy-check`, multi-level IAP `allow_http_options` guard, IAP `DATA_WRITE` audit config and 7th alert
 
-**Given** `policy_check.py`, `infra/bootstrap/policy-check.tf`, `service-accounts.tf` and
-`alerts.tf`
+**Given** `policy_check.py`, `infra/bootstrap/policy-check.tf`, `service-accounts.tf`, `audit.tf`
+and `alerts.tf`
 **When** `policy-check` evaluates `dev`
 **Then** it verifies:
 
@@ -107,12 +113,19 @@ boundary (`bootstrap.tftest.hcl` verifies the inline step, pinned hash and bucke
 - per-service `invokerIamDisabled == false`, `iapEnabled == true`, loopback-only `DATABASE_URL`,
   zero `ROADMAPS_(GOOGLE|ENTRA)_*` env vars, and per-service IAM/IAP bindings;
 - `dev-runtime` SA holds zero unexpected project-level grants;
-- IAP `access_settings.cors_settings.allow_http_options` is unset or `false` across every
-  project-owned inheritance level (`project`, `iap_web`, `iap_web/cloud_run-<region>` and each
-  declared service), backed by minimal `getSettings` permissions on `roadmapsIapPolicyReader`;
-  **And** `infra/bootstrap/alerts.tf` adds a 7th log-match guard alert on IAP `UpdateIapSettings`
+- IAP `access_settings.cors_settings.allow_http_options` across every project-owned inheritance
+  level (`project`, `iap_web`, `iap_web/cloud_run-<region>` and each declared service), backed by
+  minimal `getSettings` permissions on `roadmapsIapPolicyReader`: where Terraform's
+  `google_iap_settings` supports Cloud Run service targets, `infra/envs/dev/` explicitly sets
+  `allow_http_options = false` on each service (overriding any ancestor) and `policy-check`
+  asserts explicit `false`; otherwise project-owned levels must be unset or `false` and
+  org/folder-level IAP settings are recorded alongside out-of-band ancestor IAM verification
+  (`STY-119` D32);
+  **And** `infra/bootstrap/audit.tf` enables `iap.googleapis.com` `DATA_WRITE` audit logs only
+  (explicitly excluding `DATA_READ` so developer IAP accesses with emails are not logged),
+  feeding a 7th log-match guard alert in `infra/bootstrap/alerts.tf` on IAP `UpdateIapSettings`
   (confirming exact `methodName` against `google.cloud.iap.v1.IdentityAwareProxyAdminService.UpdateIapSettings`),
-  keeping `bootstrap.tftest.hcl` updated and green.
+  with `bootstrap.tftest.hcl` asserting the audit config, `getSettings` permissions and 7 alerts.
 
 ### S5: Multi-service SLSA-verified `deploy-dev` and IAP smoke checks
 
@@ -160,13 +173,17 @@ run), and preserves all public-repo hygiene rules (`build/public-identifiers.tes
   public site in CI (`STY-158`), dropping `STY-159`'s conditional dependency on `STY-158`.
 - **D3** (owner, 2026-12-07, grilling R2 #15d, after discussing Cloud Build inline limits): move
   `policy_check.py` from inline `base64gzip` trigger args into a Terraform-managed object in the
-  bootstrap-owned config bucket verified against an inline-pinned `filesha256` before execution,
-  preserving `ADR-021`'s trust boundary with zero size ceiling.
+  bootstrap-owned config bucket read via a separate `dev-policy-checker`-only
+  `roles/storage.objectViewer` condition on that exact object (leaving `dev-infra-apply`'s
+  `dev-variables-only` condition untouched) and verified against an inline-pinned `filesha256`
+  before execution, preserving `ADR-021`'s trust boundary with zero size ceiling for the evaluator.
 - **D4** (owner, 2026-12-07, grilling R2 #15a, after consulting Opus): assert IAP
-  `allow_http_options` is unset or `false` across all project-owned inheritance levels (`project`,
-  `iap_web`, `iap_web/cloud_run-<region>`, each service), add a 7th guard alert on
-  `UpdateIapSettings`, and run `dev-seed` as a minimal stdlib `/health` sidecar (never importing
-  `mock_oidc`) with cookie-stripping public `dev_ingress`.
+  `allow_http_options` is off across all project-owned inheritance levels (`project`, `iap_web`,
+  `iap_web/cloud_run-<region>`, each service — explicitly setting `allow_http_options = false` per
+  service where `google_iap_settings` supports Cloud Run targets), enable `iap.googleapis.com`
+  `DATA_WRITE`-only audit logs in `audit.tf` to feed a 7th guard alert on `UpdateIapSettings`, and
+  run `dev-seed` as a minimal stdlib `/health` sidecar (never importing `mock_oidc`) with
+  cookie-stripping public `dev_ingress`.
 - **D5** (owner, 2026-12-07, grilling R2 #16a, after consulting Opus): name the second service
   `roadmaps-public` sharing `dev-runtime` SA (asserting zero extra project grants in
   `policy-check`), use per-service `containers.json`, deploy & IAP-smoke-check both services from
@@ -174,7 +191,7 @@ run), and preserves all public-repo hygiene rules (`build/public-identifiers.tes
 
 ## Starting point
 
-Audited at branch `docs/grill-public-site-api-hosting`:
+Audited at commit `1fe7ba89`:
 
 - `infra/bootstrap/policy-check/policy_check.py` is 9,756 / 10,000 `base64gzip` chars (244 chars
   headroom), resolved by D3's bootstrap GCS object + inline `filesha256` verification.

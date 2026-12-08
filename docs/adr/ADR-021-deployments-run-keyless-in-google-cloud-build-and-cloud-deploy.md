@@ -167,17 +167,29 @@ From the owner's grilling of `STY-159` (2026-12-07, rounds 1–2, after consulti
   `apps/public-site` bundle (CI proves the API-built site in `STY-158`).
 - **Bootstrap-owned GCS `policy_check.py` verified by inline `filesha256`**: refining
   _STY-119 amendments_'s inline `policy-check` delivery, `infra/bootstrap/` uploads
-  `policy_check.py` to the bootstrap-owned config bucket (readable by `dev-policy-checker`,
-  unwritable by `dev-infra-apply`) and pins `filesha256` inline in the trigger step, verifying
-  `sha256sum -c` before running Python — preserving the trust boundary that no commit on
-  `main` can alter `policy-check` while retiring Cloud Build's 10,000-character per-arg limit.
-- **Multi-service `policy-check`, multi-level IAP `allow_http_options` check and a seventh
-  guard alert**: `policy-check` verifies the declared list of `dev` services (`roadmaps`,
-  `roadmaps-public`), checks `access_settings.cors_settings.allow_http_options` is unset or
-  `false` at every project-owned IAP inheritance level (`project`, `iap_web`,
-  `iap_web/cloud_run-<region>` and each service) via `getSettings` permissions on
-  `roadmapsIapPolicyReader`, and `infra/bootstrap/alerts.tf` adds a seventh guard alert on
-  IAP `UpdateIapSettings`.
+  `policy_check.py` to the bootstrap-owned config bucket, adds a separate
+  `roles/storage.objectViewer` grant for `dev-policy-checker` alone conditioned strictly on
+  that exact object (keeping the existing `dev-variables-only` condition on `dev.tfvars.json`
+  unchanged so `dev-infra-apply` can read no other config object), and pins `filesha256`
+  inline in the trigger step, verifying `sha256sum -c` before running Python. The inline
+  hash — not bucket ACLs alone — is the integrity control (a replaced object fails
+  `policy-check` closed), preserving the trust boundary that no commit on `main` can alter
+  `policy-check` while retiring Cloud Build's 10,000-character per-arg limit for the
+  evaluator.
+- **Multi-service `policy-check`, multi-level IAP `allow_http_options` check, IAP
+  `DATA_WRITE` audit logging and a seventh guard alert**: `policy-check` verifies the
+  declared list of `dev` services (`roadmaps`, `roadmaps-public`) and checks
+  `access_settings.cors_settings.allow_http_options` across project-owned IAP levels
+  (`project`, `iap_web`, `iap_web/cloud_run-<region>` and each service) via `getSettings`
+  permissions on `roadmapsIapPolicyReader`; where Terraform's `google_iap_settings` supports
+  Cloud Run service targets, `infra/envs/dev/` sets `allow_http_options = false` explicitly
+  per service (overriding any ancestor) and `policy-check` asserts explicit `false`, else
+  project-owned levels must be unset or `false` with ancestor org/folder IAP settings
+  checked out of band alongside ancestor IAM (`STY-119` D32). Because Google records
+  `UpdateIapSettings` as a Data Access (`DATA_WRITE`) audit log rather than Admin Activity,
+  `infra/bootstrap/audit.tf` enables `iap.googleapis.com` `DATA_WRITE` only (never
+  `DATA_READ`, so developer IAP accesses with emails are not logged) to feed the seventh
+  guard alert in `infra/bootstrap/alerts.tf`.
 
 ## Consequences
 

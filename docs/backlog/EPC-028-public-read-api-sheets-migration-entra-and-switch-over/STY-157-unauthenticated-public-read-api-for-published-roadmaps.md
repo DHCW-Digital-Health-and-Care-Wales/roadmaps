@@ -1,7 +1,6 @@
 # STY-157: Unauthenticated public read API for published roadmaps
 
-- **Status**: Proposed — grilled in rounds 1–2 with Opus (2026-12-07); ready once dependencies
-  are met
+- **Status**: Proposed — grilled in rounds 1–2 with Opus (2026-12-07); ready to start
 - **Type**: Feature + Docs
 - **Area**: API + Docs
 - **Epic**: EPC-028-public-read-api-sheets-migration-entra-and-switch-over
@@ -39,7 +38,9 @@ local/CI public-mode startup (`pnpm api:public`). Leaves public-site consumption
   `tenants (id, slug, name_en, name_cy)`, `publications`, `snapshots`, `families`, `categories`,
   `organisations`, `tags` and `alembic_version`; `AS RESTRICTIVE` `SELECT` policies on
   `publications` (`ended_at IS NULL`) and `snapshots` (active roadmap publication only);
-  exact-slug GUC `SELECT` policy on `tenants` scoped to `roadmaps_site_reader` alone; `categories`
+  exact-slug GUC `SELECT` policy on `tenants` scoped to `roadmaps_site_reader` alone, with the
+  existing `tenant_or_active_member_select` policy rescoped to `roadmaps_app, roadmaps_owner` so
+  `roadmaps_site_reader` never evaluates its `memberships` subquery; `categories`
   `key` and `position` columns (backfilled with collision handling, unique `(tenant_id, key)`) and
   `'lists'` snapshot `schema_version = 3`.
 - API layers (`routes/`, `services/`, `repositories/`, `authz/`, `middleware.py`, `app.py`,
@@ -49,6 +50,10 @@ local/CI public-mode startup (`pnpm api:public`). Leaves public-site consumption
   `RequestContext`, `apps/api/openapi-public.json` and `@roadmaps/api-types/public`.
 - Local/CI script (`apps/api/scripts/api.sh`, root `package.json`): `pnpm api:public` starting
   public mode as `roadmaps_site_reader_login` with local Jaeger tracing support.
+- Security records & area guide (`docs/analysis/identity-threat-model.md` — updating `TM-54` role
+  counts and `TB3→TB5` for `roadmaps_site_reader`, leaving owner-only §7 untouched — and
+  `apps/api/AGENTS.md` narrowing `"Send no CORS header"` to editor mode per `ADR-020` _STY-157
+  amendments_).
 
 ## Acceptance criteria
 
@@ -75,9 +80,10 @@ transaction, returning `200 OK` with camelCase JSON containing:
   `COLLATE "C"`)
   **And** every bilingual field uses `LocalisedTextResponse` (`{ en, cy }` with `cy` nullable and no
   server-side English fallback), zero internal UUIDv7s or `retiredAt` fields appear anywhere in the
-  response, live renames of families, categories, organisations or tags appear immediately without
-  republishing, referenced retired list entries resolve transparently, and unpublished roadmaps,
-  draft edits, scratches, retired roadmaps, history and people are completely absent.
+  response, live renames of families, categories, organisations or tags appear without
+  republishing (subject to the 300 s cache TTL), referenced retired list entries resolve
+  transparently, and unpublished roadmaps, draft edits, scratches, retired roadmaps, history and
+  people are completely absent.
 
 ### S2: Unknown or malformed tenant slug answers `404`; tenant with no publications answers `200 []`
 
@@ -131,9 +137,12 @@ alone, mutually exclusive with all other caller roles)
 **And** `AS RESTRICTIVE` `SELECT` policies for `roadmaps_site_reader` hide ended publications
 (`ended_at IS NOT NULL`), unpublished draft snapshots and `'lists'` snapshots even on a raw
 `SELECT *` inside a tenant transaction
-**And** querying `tenants` with no `app.public_tenant_slug` returns zero rows, querying with one
-exact slug returns only that tenant row, and `roadmaps_app` does not inherit the public slug
-policy
+**And** `tenant_or_active_member_select` on `tenants` is rescoped to
+`roadmaps_app, roadmaps_owner` (never granting `memberships` to `roadmaps_site_reader`), so
+querying `tenants` as `roadmaps_site_reader_login` returns zero rows with no
+`app.public_tenant_slug`, returns only the matching tenant row for an exact slug, and succeeds
+with zero privileges on `memberships`, while `roadmaps_app` keeps identical membership lookup
+behaviour and does not inherit the public slug policy
 **And** `/ready` verifies the connection holds `roadmaps_site_reader` (and nothing more) in public
 mode, while continuing to verify `roadmaps_app` in editor mode.
 
@@ -178,9 +187,12 @@ OpenTelemetry request spans and SQLAlchemy child spans (exporting to Jaeger when
 
 - Real PostgreSQL 18 integration tests (`apps/api/tests/integration/`): privilege inventory proving
   exact `roadmaps_site_reader` grants, restrictive RLS proofs (draft snapshots, ended publications,
-  `'lists'` snapshots, unset `app.public_tenant_slug`, cross-tenant isolation), live list renames,
-  retired list preservation, deterministic `COLLATE "C"` ordering, `schema_version != 2` refusal,
-  `categories` backfill and `'lists'` snapshot v3 compatibility.
+  `'lists'` snapshots, `tenants` lookup with/without `app.public_tenant_slug` under zero
+  `memberships` privileges, preserved `roadmaps_app` membership lookup, cross-tenant isolation),
+  live list renames, retired list preservation, proof that a family/category/organisation/tag
+  referenced only by an unpublished roadmap or draft item never appears in the public response,
+  deterministic `COLLATE "C"` ordering, `schema_version != 2` refusal, `categories` backfill and
+  `'lists'` snapshot v3 compatibility.
 - FastAPI `TestClient` tests: `200`/`404`/`405`/`5xx` headers and CORS, `verify_app_routes`
   failing closed when mounting public-read routes in editor mode, `CALL_SPECS` coverage, OpenTelemetry
   span attributes and `export_openapi.py --check` on both OpenAPI documents.
@@ -201,13 +213,16 @@ OpenTelemetry request spans and SQLAlchemy child spans (exporting to Jaeger when
   checks `roadmaps_site_reader` in public mode.
 - **D4** (owner, 2026-12-07, grilling R1 #4a, after consulting Opus): exact-slug GUC `SELECT` RLS
   policy on `tenants` scoped to `roadmaps_site_reader` alone (`SELECT (id, slug, name_en, name_cy)`),
-  using two short transactions reusing `_apply_tenant_and_person` (no new `SECURITY DEFINER`
-  routine or definer role).
+  rescoping the existing `tenant_or_active_member_select` policy to `roadmaps_app, roadmaps_owner`
+  so `roadmaps_site_reader` never evaluates its `memberships` subquery or holds any `memberships`
+  privilege, using two short transactions reusing `_apply_tenant_and_person` (no new
+  `SECURITY DEFINER` routine or definer role).
 - **D5** (owner, 2026-12-07, grilling R1 #5a, after consulting Opus): separate committed
   `apps/api/openapi-public.json` (exported from `create_app(PublicSettings)` with OGL v3.0
   `info.license`) and `@roadmaps/api-types/public` subpath export.
 - **D6** (owner, 2026-12-07, grilling R1 #6a & R2 #11a, after consulting Opus):
-  `Cache-Control: public, max-age=300`, `Access-Control-Allow-Origin: *`,
+  `Cache-Control: public, max-age=300` (accepting a 5-minute public API cache window after
+  publish, unpublish, redaction or list rename), `Access-Control-Allow-Origin: *`,
   `Cross-Origin-Resource-Policy: cross-origin` and `Link: <…>; rel="license"` on `200`, skipping
   `ETag`/`304` until `STY-120`'s CDN; `Access-Control-Allow-Origin: *` + `Cache-Control: no-store`
   on public-mode `404`/`5xx`; `OPTIONS` stays `405`.
@@ -216,7 +231,9 @@ OpenTelemetry request spans and SQLAlchemy child spans (exporting to Jaeger when
   `organisation.code`); include bilingual `licence` (`name` and `url` as `LocalisedTextResponse`,
   linking both English and `https://www.nationalarchives.gov.uk/doc/open-government-licence-cymraeg/version/3/`);
   malformed and unknown `tenantSlug` both return `404 request.not_found`; empty tenant returns
-  `200` with `roadmaps: []`.
+  `200` with `roadmaps: []` (accepting as residual that `200 []` vs `404` distinguishes a known
+  tenant with zero publications from an unknown slug, since tenant slugs are public addresses per
+  `ADR-015` Option 5).
 - **D8** (owner, 2026-12-07, grilling R1 #8a & R2 #12a, after consulting Opus): add immutable `key`
   and `position` to `categories` inside `STY-157`'s migration (plus seeder and `'lists'` snapshot
   v3); future `EPC-026` category creation will derive `key` once from `name_en` and append
@@ -224,7 +241,7 @@ OpenTelemetry request spans and SQLAlchemy child spans (exporting to Jaeger when
 
 ## Starting point
 
-Audited at branch `docs/grill-public-site-api-hosting`:
+Audited at commit `1fe7ba89`:
 
 - `apps/api/src/roadmaps_api/bootstrap.sql` validates closed role/ownership lists (`caller_roles`,
   `inert_roles`, pairwise exclusivity and `CREATE` checks); adding `roadmaps_site_reader` updates

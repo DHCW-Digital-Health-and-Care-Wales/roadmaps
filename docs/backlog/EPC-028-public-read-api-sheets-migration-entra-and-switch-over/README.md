@@ -3,8 +3,8 @@
 - **Status**: Active — `STY-157`, `STY-160` and `STY-158` grilled and `Proposed` (owner,
   2026-12-07); remaining Sheets import, Entra and cut-over scope waits on decisions below
 - **Progress**: 0 of 3 terminal (`STY-157`, `STY-160`, `STY-158` Proposed); next selectable:
-  `STY-157`, `STY-160` (under the owner-accepted bypass); blocked on: EPC-023 (except
-  `STY-159`, which follows `STY-157`), EPC-026 and EPC-027 for later cut-over stories
+  `STY-157`, `STY-160`; blocked on: EPC-023 (except `STY-159`, which follows `STY-157`),
+  EPC-026 and EPC-027 for later cut-over stories
 - **Binding ADRs**: ADR-002, ADR-007, ADR-015, ADR-016, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary

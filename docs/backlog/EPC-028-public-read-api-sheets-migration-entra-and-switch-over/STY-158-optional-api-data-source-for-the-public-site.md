@@ -98,8 +98,11 @@ for visual inspection) without ever accessing hosted `dev` or holding GCP creden
 **When** this story delivers
 **Then** no workflow in `product-roadmaps` switches off Sheets yet, and
 `docs/operations/github-pages-deployment.md` records manual `workflow_dispatch` as the immediate
-take-down/redaction rebuild procedure once API mode goes live (noting that switching the live
-deploy's `ROADMAPS_SOURCE` is an owner-reviewed cut-over change).
+take-down/redaction rebuild procedure once API mode goes live (including the break-glass
+procedure when a take-down leaves zero published roadmaps or sync fails — unpublishing/taking
+down the Pages site or running an explicit allow-empty override so fail-closed sync does not keep
+serving withdrawn content — and noting that switching the live deploy's `ROADMAPS_SOURCE` is an
+owner-reviewed cut-over change).
 
 ## Tests
 
@@ -124,7 +127,7 @@ deploy's `ROADMAPS_SOURCE` is an owner-reviewed cut-over change).
   amendment to the cut-over story.
 - **D3** (owner, 2026-12-07, grilling R1 #9a): keep single-tenant `/product-roadmaps/<lang>/<slug>/`
   URLs for MVP (`ROADMAPS_TENANT_SLUG`); multi-tenant URL addressing waits until moving off GitHub
-  Pages and/or onto a custom domain (`EPC-030`).
+  Pages and/or onto a custom domain (`STY-120` / later public-site work).
 - **D4** (owner, 2026-12-07, grilling R2 #13a & #14a, after consulting Opus): split the canonical
   model & OGL footer refactor to `STY-160`; restrict HTTP loopback to `127.0.0.1` and `[::1]` IP
   literals (no `localhost`), enforce streamed 10 MiB cap, `AbortSignal.timeout(15_000)` and 2–63

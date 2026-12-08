@@ -205,7 +205,8 @@ headers.
 
 - **Public-read response headers by endpoint identity**: in `ROADMAPS_SERVE_MODE=public`,
   `RequestContext` selects the public tier on `200` by matched endpoint object identity,
-  sending `Cache-Control: public, max-age=300`, `Access-Control-Allow-Origin: *`,
+  sending `Cache-Control: public, max-age=300` (accepting a 5-minute public cache window
+  after a publish, unpublish, redaction or list rename), `Access-Control-Allow-Origin: *`,
   `Cross-Origin-Resource-Policy: cross-origin` and
   `Link: <https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/>; rel="license"`
   (no `Set-Cookie`, no `Access-Control-Allow-Credentials`, no `Vary: Origin`, and no `ETag`

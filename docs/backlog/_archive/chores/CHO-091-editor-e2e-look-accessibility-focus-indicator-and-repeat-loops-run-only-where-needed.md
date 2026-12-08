@@ -70,11 +70,11 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
 ### Departures
 
 - **Counts** (agent, re-read case by case at `8ce40df7`, CHO-014 D12): the nine specs go
-  from 3,676 lines to 3,493 (183 fewer) and from 174 runs to 124 (50 fewer), against
+  from 3,676 lines to 3,492 (184 fewer) and from 174 runs to 124 (50 fewer), against
   the estimate's ~750–900 lines and ~60 runs. By spec (lines, runs):
   `accessibility` 1,204, 83 → 1,169, 63; `focus-indicator` 610, 22 → 619, 12;
   `quick-add` 312, 10 → 269, 7; `roadmap-items-cut` 316, 11 → 277, 7; `moved-mark`
-  251, 12 → 227, 8; `moved-travel` 567, 15 → 541, 13; `shell` 189, 14 → 184, 10;
+  251, 12 → 227, 8; `moved-travel` 567, 15 → 542, 13; `shell` 189, 14 → 182, 10;
   `unpublished-changes` 123, 4 → 103, 2; `typography` 104, 3 → 104, 2. Fewer lines than
   estimated: the estimate counted whole repeated tests, but most repeats here are
   separate boots of states that are distinct, so their merges keep each step and scan
@@ -166,8 +166,10 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
   `styles.spec.ts`' "the start page uses the header, button, page and font tokens", and
   the test is renamed to what it asserts. The service name runs in Welsh alone at its
   four widths: each Welsh name is longer than its English ("Golygydd Mapiau Trywydd
-  hafan", "Mapiau Trywydd hafan"), and which name shows is the width's. The English
-  names are `app-shell.test.tsx`'s DEF-002 test.
+  hafan", "Mapiau Trywydd hafan"), and which name shows comes from the same
+  `sm:hidden` and `max-sm:hidden` spans in either language (`app-header.tsx`), which the
+  Welsh runs hold at each width. The English strings are `app-shell.test.tsx`'s DEF-002
+  test's.
 - **`unpublished-changes.spec.ts`** (agent): the three boots of `twoChangedThenFamilies`
   become one, which checks the dot on the navigation, then on the focused entry, then on
   the phone's menu button after a resize.

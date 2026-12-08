@@ -9,8 +9,6 @@ import { expect, roadmapCards, test } from "./fixtures/test"
 const copy = {
   en: {
     logo: "Digital Health and Care Wales",
-    home: "Roadmap Editor home",
-    shortHome: "Roadmaps home",
     connect: "Connect Google",
     account: "Account",
     copyright: "© Digital Health and Care Wales",

@@ -222,7 +222,7 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
 
       // A row opened, its every field and a long field's "Show more" shown.
-      const opened = main.getByRole("button", {
+      const rowShowMore = main.getByRole("button", {
         name: "Show more of the details of Example card with every column",
       })
       await main
@@ -230,7 +230,7 @@ for (const theme of THEMES) {
           name: "Show the rest of Example card with every column",
         })
         .click()
-      await expect(opened).toBeVisible()
+      await expect(rowShowMore).toBeVisible()
       await expectNoAxeViolations(page, theme)
 
       // On a phone the view switch is one pressed button, the mark's label is cut to
@@ -240,7 +240,7 @@ for (const theme of THEMES) {
         main.getByRole("button", { name: "Compact view" }),
       ).toHaveAttribute("aria-pressed", "true")
       await expect(main.getByText("Moved", { exact: true })).toBeVisible()
-      await expect(opened).toBeVisible()
+      await expect(rowShowMore).toBeVisible()
       await expectNoAxeViolations(page, theme)
     })
 
@@ -858,19 +858,19 @@ for (const theme of THEMES) {
       await expectNoAxeViolations(page, theme)
       await minimal.getByRole("button", { name: "Cancel" }).click()
 
-      const unplaced = await openEditItemDialog(
+      const notDoing = await openEditItemDialog(
         page,
         "Something we are not doing",
       )
-      await expect(unplaced.getByText("No organisations")).toBeVisible()
+      await expect(notDoing.getByText("No organisations")).toBeVisible()
       await expectNoAxeViolations(page, theme)
 
-      await unplaced.getByRole("button", { name: "Add organisations" }).click()
+      await notDoing.getByRole("button", { name: "Add organisations" }).click()
       await expect(
-        unplaced.getByRole("checkbox", { name: "All Wales (National)" }),
+        notDoing.getByRole("checkbox", { name: "All Wales (National)" }),
       ).toBeFocused()
       await expectNoAxeViolations(page, theme)
-      await unplaced.getByRole("button", { name: "Cancel" }).click()
+      await notDoing.getByRole("button", { name: "Cancel" }).click()
 
       const locked = await openEditItemDialog(
         page,
@@ -1065,32 +1065,32 @@ for (const theme of THEMES) {
         "My vision.",
         "Their vision.",
       ])
-      // The narrow header's home link fails 2.5.3 in English only (DEF-002), but the
-      // review is the page's own content.
+      // The review alone: the page behind it is scanned above.
       await expectNoAxeViolations(page, theme, { only: "[role=dialog]" })
 
       // Reflow and the keyboard's way through the review differ by no theme, so one run
       // holds them.
-      if (theme === "dark") return
-      expect(await scrollsSideways(page)).toBe(false)
-      // Focus is on the first conflict's first button; Enter keeps it, and the dialog
-      // offers to publish.
-      await expect(
-        review.getByRole("button", {
-          name: `Cadw fy un i ${productDetails}: Gweledigaeth (Saesneg)`,
-        }),
-      ).toBeFocused()
-      await page.keyboard.press("Enter")
-      await expect(
-        review.getByRole("button", { name: "Cyhoeddi'r newidiadau" }),
-      ).toBeFocused()
-      await page.keyboard.press("Tab")
-      await expect(reviewFooterClose(review)).toBeFocused()
-      await page.keyboard.press("Enter")
-      await expect(review).toHaveCount(0)
-      await expect(
-        main.getByRole("button", { name: "Cyhoeddi'r newidiadau" }),
-      ).toBeFocused()
+      if (theme === "light") {
+        expect(await scrollsSideways(page)).toBe(false)
+        // Focus is on the first conflict's first button; Enter keeps it, and the dialog
+        // offers to publish.
+        await expect(
+          review.getByRole("button", {
+            name: `Cadw fy un i ${productDetails}: Gweledigaeth (Saesneg)`,
+          }),
+        ).toBeFocused()
+        await page.keyboard.press("Enter")
+        await expect(
+          review.getByRole("button", { name: "Cyhoeddi'r newidiadau" }),
+        ).toBeFocused()
+        await page.keyboard.press("Tab")
+        await expect(reviewFooterClose(review)).toBeFocused()
+        await page.keyboard.press("Enter")
+        await expect(review).toHaveCount(0)
+        await expect(
+          main.getByRole("button", { name: "Cyhoeddi'r newidiadau" }),
+        ).toBeFocused()
+      }
     })
 
     test("session warning, then a failed renewal", async ({ page, gis }) => {

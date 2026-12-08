@@ -439,9 +439,10 @@ test.describe("“Undo order” makes the items travel back (STY-073 S1)", () =>
   })
 })
 
-// Each run puts back an order with "Undo order", then moves an item: neither travels.
+// The reduced-motion and no-view-transitions runs each put back an order with "Undo
+// order", then move an item: neither travels.
 test.describe("no travel where none is wanted (S4, STY-073 S2)", () => {
-  const nowShownAsRead = async (page: Page) => {
+  const expectNowAsReadAndFocused = async (page: Page) => {
     await expect(
       main(page).getByRole("heading", { level: 2, name: "Now" }),
     ).toBeFocused()
@@ -461,7 +462,7 @@ test.describe("no travel where none is wanted (S4, STY-073 S2)", () => {
     await chooseFromMenu(page, "Card awaiting release", "To the top")
 
     await undoOrder(page).click()
-    await nowShownAsRead(page)
+    await expectNowAsReadAndFocused(page)
 
     await chooseFromMenu(page, "A minimal card", "Later")
 
@@ -483,7 +484,7 @@ test.describe("no travel where none is wanted (S4, STY-073 S2)", () => {
       await chooseFromMenu(page, "Card awaiting release", "To the top")
 
       await undoOrder(page).click()
-      await nowShownAsRead(page)
+      await expectNowAsReadAndFocused(page)
 
       await chooseFromMenu(page, "Card awaiting release", "Up one")
 

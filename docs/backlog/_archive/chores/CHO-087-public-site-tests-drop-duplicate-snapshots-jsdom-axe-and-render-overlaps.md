@@ -1,6 +1,8 @@
 # CHO-087: Public-site tests drop duplicate snapshots, jsdom axe subsets and minor render overlaps
 
-- **Status**: Proposed — owner selected from the 2026-12-08 workspace test audit
+- **Status**: Done — 2026-12-08; the golden `.snap` and `axe-core` go, the mobile product
+  ARIA snapshots hold the banner alone, Chromium axe scans list view with colour contrast
+  and best-practice rules, and the Vitest and E2E overlaps are merged
 - **Type**: Refactor + Chore
 - **Area**: Features/UI + E2E (public-site tests only)
 - **Epic**: standalone
@@ -61,3 +63,70 @@ At commit `89fa8d21`:
 
 - Retiring the remaining Sheets-only `scripts/parse-roadmap.test.ts` (669L) and `scripts/csv.test.ts` (40L): `EPC-028` deletes them when Sheets is retired from `apps/public-site/`.
 - Changing desktop ARIA snapshots, `e2e/typography.spec.ts`, `scripts/roadmap-schema.test.ts`, or production code.
+
+## Delivery
+
+### Departures
+
+- **Counts** (agent): 1,025 lines go and 117 come in across 12 files (against
+  ~970–1,030): the `.snap` 480, the two mobile ARIA snapshots 162 → 9 each,
+  `app.test.tsx` 542 → 483, `landing-page.test.tsx` 395 → 373, `entry-server.test.tsx`
+  194 → 178, `site.spec.ts` 515 → 505 (the list-view scans and the wider tag list come
+  in), `roadmap-helpers.test.ts` 548 → 540, `parse-roadmap.test.ts` 675 → 669,
+  `roadmap-intro.test.tsx` 147 → 148 (Prettier splits the merged props). The cases that go
+  are the 14 jsdom axe runs, the 2 snapshot runs, the 4 phase-banner runs and 10 merged or
+  redundant cases.
+- **Chromium axe adds `best-practice`** (agent): the jsdom scans ran axe's default rules,
+  which include the `best-practice` rules (landmarks, heading order and the like), while
+  the Chromium scans ran only the WCAG tags, so the jsdom scans were not strict subsets.
+  The Chromium scan now adds the `best-practice` tag, so no rule the jsdom scans checked
+  goes. All 18 page/language views passed Chromium's full default rule set before the tag
+  was added. A planted `<h5>` after the `h1` turns the landing scans red with
+  `heading-order`, a rule only that tag runs.
+- **Landing-page merges keep every assertion** (agent): the three category-layout tests
+  become one, rendering the uncategorised roadmap too; the two search tests become one,
+  keeping the trimmed query, the summary search (`about MISC`), the tile counts and links,
+  and both announcements; the Welsh labels test absorbs the Welsh sort and search. The
+  _never has an Other tile_ test drops only `tiles()` equalling `[]`, which its own
+  missing-navigation check implies. Of Measurement's ~85 lines, 22 go: the assertions
+  stay, only the repeated renders go.
+- **`app.test.tsx`** (agent): the landing-page test carries the phase banner (rendered
+  unconditionally in `App`'s `<main>`) and the absence of the accessibility statement and
+  privacy note; the 404 page's bilingual banner stays `entry-server.test.tsx`'s. The list
+  view's _follows the URL on back and forward_ goes: `useView`'s `popstate` listener is
+  exercised by the footer-link test, both by the click (`navigate` dispatches `popstate`)
+  and by `history.back()`, whose `waitFor` needs the real event. _Shows cards unless the
+  URL asks_ and _shows the list with `?view=list`_ merge. The card-view counts test folds
+  into the banner test at the same URL, its heading names (`Now (1 of 3)`,
+  `Recently delivered (0 of 1)`) replacing the looser `textContent` check they contain.
+- **`entry-server.test.tsx`** (agent): the hydration half of _lists every roadmap, with the
+  search shown before and after hydrating_ goes, keeping a `role="search"` check on the
+  prerendered HTML. The search is not gated on JavaScript (`SearchBar` reads no
+  `useHasJs`), the hydration test finds no mismatch on `en/`, and the landing page's
+  client renders show the search box.
+- **`site.spec.ts`** (agent): every assertion of the deleted _open from the footer and go
+  back_ test besides the marker is held elsewhere: the landing page without the statement
+  and note, the privacy page's client navigation, focus and _View all roadmaps_ link
+  (`app.test.tsx`); the statement's WCAG text, the note's Simple Analytics text and the
+  footer's _Accessibility statement_ link (the desktop ARIA snapshots); a focused `h1`
+  after client navigation (`navigation` here). The marker now spans the landing page, a
+  roadmap, Back and Forward.
+
+### Contract for dependents
+
+- Accessibility scans live in `apps/public-site/e2e/site.spec.ts` alone, on WCAG 2.2 AA
+  plus axe's `best-practice` tag, with colour contrast; the public site has no `axe-core`
+  devDependency (`@axe-core/playwright` brings its own).
+- A product page's phone ARIA snapshot holds only `banner`; a change to `main` or
+  `contentinfo` updates the desktop snapshot alone.
+
+### Scenario evidence
+
+Each moved or merged check was shown red by a temporary break restored from a saved copy.
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `parse-roadmap.test.ts` _matches the end-to-end test data in e2e/fixtures, without warnings_ red when `parseRoadmap` warns once for `ProductB`; `structure.spec.ts` on mobile regenerated `product{,-cy}-mobile.aria.yml` as the banner alone (the menu button in place of the section navigation), the desktop files unchanged |
+| S2       | `site.spec.ts` _product list_ and _filtered product list_ red in both languages with `color-contrast` when list view's glance counts are faded to 30% opacity, every other page green; the landing scans red with `heading-order` (`best-practice`) on a planted `<h5>`                                                         |
+| S3       | `site.spec.ts` _moves between pages without reloading_ carries the `window.marker` check; every merged case keeps its assertions (Departures)                                                                                                                                                                                   |
+| S4       | `pnpm site:lint`, `site:typecheck`, `site:test`, `site:test:e2e`, `knip`, `test:docs`, `format:check` and `pnpm install --frozen-lockfile` pass on the head (PR body)                                                                                                                                                           |

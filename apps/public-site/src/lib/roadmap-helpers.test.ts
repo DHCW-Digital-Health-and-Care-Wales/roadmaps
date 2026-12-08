@@ -345,14 +345,6 @@ describe("groupByCategory", () => {
     ])
   })
 
-  it("has no Other group when every roadmap has a category", () => {
-    const groups = groupByCategory(
-      [roadmap("a", "tests-scans-results", { en: "A" })],
-      "en",
-    )
-    expect(groups.some((g) => g.category.id === "other")).toBe(false)
-  })
-
   it("puts roadmaps with no category in a last Other group", () => {
     expect(
       ids([

@@ -105,7 +105,9 @@ describe("prerender", () => {
     )
   })
 
-  it("lists every roadmap, with the search shown before and after hydrating", async () => {
+  // It keeps the search once hydrated: hydrating finds no mismatch (below), and
+  // a client render shows it (src/pages/landing-page.test.tsx).
+  it("lists every roadmap, with the search, before hydrating", () => {
     const page = pages.find((p) => p.file === "en/index.html")
     for (const roadmap of snapshot) {
       expect(page?.html).toContain(roadmap.meta.title.en)
@@ -113,25 +115,7 @@ describe("prerender", () => {
         `href="/product-roadmaps/en/${roadmap.slug}/"`,
       )
     }
-    window.history.replaceState(null, "", "/product-roadmaps/en/")
-    document.body.innerHTML = `<div id="root">${page?.html ?? ""}</div>`
-    const search = () => document.querySelector('[role="search"]')
-    expect(search()).not.toBeNull()
-
-    const container = document.getElementById("root")
-    if (!container) throw new Error("The page has no root element")
-    const root = await act(() =>
-      hydrateRoot(
-        container,
-        <LanguageProvider>
-          <App />
-        </LanguageProvider>,
-      ),
-    )
-    expect(search()).not.toBeNull()
-    act(() => {
-      root.unmount()
-    })
+    expect(page?.html).toContain('role="search"')
   })
 
   it("leaves the organisation filter out without JavaScript", () => {

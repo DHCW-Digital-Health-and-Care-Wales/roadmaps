@@ -8,7 +8,6 @@ import {
   waitFor,
   within,
 } from "@testing-library/react"
-import axe from "axe-core"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { App } from "./app"
 import { LanguageProvider } from "./components/language-provider"
@@ -27,14 +26,6 @@ const renderAt = (url: string) => {
       <App />
     </LanguageProvider>,
   )
-}
-
-// jsdom can't compute colours, so contrast is left to manual and browser checks.
-async function axeViolations() {
-  const results = await axe.run(document, {
-    rules: { "color-contrast": { enabled: false } },
-  })
-  return results.violations.map((v) => `${v.id}: ${v.help}`)
 }
 
 beforeEach(() => {
@@ -58,12 +49,16 @@ describe("App routing", () => {
     ).toBe("/product-roadmaps/cy/")
   })
 
-  it("shows the landing page without a product", () => {
+  it("shows the landing page without a product, under the phase banner", () => {
     renderAt("/product-roadmaps/en/")
     expect(
       screen.getByRole("heading", { level: 1, name: "Product roadmaps" }),
     ).toBeTruthy()
     expect(document.title).toBe("DHCW roadmaps")
+    expect(screen.getByText(en.site.phaseBanner)).toBeTruthy()
+    // The accessibility statement and privacy note have pages of their own.
+    expect(screen.queryByText(/Simple Analytics/)).toBeNull()
+    expect(screen.queryByText(/WCAG/)).toBeNull()
   })
 
   it("links to a roadmap’s JSON only on its own page", () => {
@@ -86,22 +81,6 @@ describe("App routing", () => {
     ).toBeTruthy()
     expect(screen.getByText(/called “nope”/)).toBeTruthy()
     expect(document.title).toBe("Roadmap not found – DHCW roadmaps")
-  })
-
-  it("keeps the accessibility statement and privacy note off other pages", () => {
-    renderAt("/product-roadmaps/en/")
-    expect(screen.queryByText(/Simple Analytics/)).toBeNull()
-    expect(screen.queryByText(/WCAG/)).toBeNull()
-  })
-
-  it.each([
-    "/product-roadmaps/en/",
-    `/product-roadmaps/en/${first.slug}/`,
-    "/product-roadmaps/en/accessibility/",
-    "/product-roadmaps/en/nope/",
-  ])("shows the phase banner on %s", (path) => {
-    renderAt(path)
-    expect(screen.getByText(en.site.phaseBanner)).toBeTruthy()
   })
 
   it("shows the about section on the landing page only", () => {
@@ -252,23 +231,12 @@ describe("list view", () => {
       cleanup()
     }
   })
-  it("follows the URL on back and forward", () => {
-    renderAt(`/product-roadmaps/en/${first.slug}/`)
-    act(() => {
-      window.history.pushState({}, "", "?view=list")
-      window.dispatchEvent(new PopStateEvent("popstate"))
-    })
-    expect(screen.getByRole("navigation", { name: "At a glance" })).toBeTruthy()
-    expect(screen.getByRole("link", { name: "Card view" })).toBeTruthy()
-  })
-
   it("shows cards unless the URL asks for the list", () => {
     renderAt(`/product-roadmaps/en/${first.slug}/`)
     expect(screen.getByRole("heading", { name: "The roadmap" })).toBeTruthy()
     expect(screen.queryByRole("navigation", { name: "At a glance" })).toBeNull()
-  })
+    cleanup()
 
-  it("shows the list with ?view=list", () => {
     renderAt(`/product-roadmaps/en/${first.slug}/?view=list`)
     expect(screen.queryByRole("heading", { name: "The roadmap" })).toBeNull()
     expect(screen.getByRole("navigation", { name: "At a glance" })).toBeTruthy()
@@ -394,9 +362,16 @@ describe("organisation filter", () => {
         "Showing 2 of 9 items for Cardiff and Vale University Health Board",
       ),
     ).toBeTruthy()
+    // Card-view headings count the matching items too.
     expect(
-      screen.getByRole("heading", { level: 3, name: /^Now/ }).textContent,
-    ).toContain("1 of 3")
+      screen.getByRole("heading", { level: 3, name: /^Now \(1 of 3\)$/ }),
+    ).toBeTruthy()
+    expect(
+      screen.getByRole("heading", {
+        level: 2,
+        name: /^Recently delivered \(0 of 1\)$/,
+      }),
+    ).toBeTruthy()
 
     fireEvent.click(screen.getByRole("button", { name: "Show all items" }))
     expect(window.location.search).toBe("")
@@ -505,38 +480,4 @@ describe("organisation filter", () => {
       screen.getByRole("link", { name: "Card view" }).getAttribute("href"),
     ).toBe(`${productPage}?org=cavuhb&all=no`)
   })
-
-  it("includes filtered counts in card-view headings", () => {
-    renderAt(`${productPage}?org=cavuhb&all=no`)
-    expect(
-      screen.getByRole("heading", { level: 3, name: /^Now \(1 of 3\)$/ }),
-    ).toBeTruthy()
-    expect(
-      screen.getByRole("heading", {
-        level: 2,
-        name: /^Recently delivered \(0 of 1\)$/,
-      }),
-    ).toBeTruthy()
-  })
-})
-
-describe("accessibility (axe)", () => {
-  const pages = {
-    landing: "",
-    "filtered landing": "?org=cavuhb",
-    product: `${first.slug}/`,
-    "filtered product": `${first.slug}/?org=cavuhb&all=no`,
-    "product list": `${first.slug}/?view=list`,
-    "filtered product list": `${first.slug}/?view=list&org=sbuhb`,
-    "not found": "nope/",
-  }
-
-  for (const lang of ["en", "cy"]) {
-    for (const [name, path] of Object.entries(pages)) {
-      it(`has no violations on the ${name} page in ${lang}`, async () => {
-        renderAt(`/product-roadmaps/${lang}/${path}`)
-        expect(await axeViolations()).toEqual([])
-      })
-    }
-  }
 })

@@ -1,27 +1,25 @@
 # DEF-058: API mode says the public site shows a publish after its next nightly update
 
-- **Status**: Needs triage — found by the DEF-046 and DEF-044 delivery's review
-- **Severity**: Low — a possibly wrong promise in notices of an editor not yet hosted
+- **Status**: Proposed — triaged and grilled in rounds 1–2 with Opus (owner, 2026-12-07, D1);
+  standalone PR ready to select
+- **Severity**: Low — wrong timing promise in API-mode notices of an editor not yet hosted
 - **Area**: i18n (en + cy) + Features/UI
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](../EPC-027-editor-roadmap-editing-on-the-api/README.md)
 - **Depends on**: none
 - **Binding ADRs**: ADR-008
-- **Suggested model**: Sonnet — copy in both catalogues once the owner says when the
-  public site shows an API-mode publish
-- **Delivered**: _(add on delivery)_
+- **Suggested model**: Sonnet — copy in both catalogues (`en.ts`, `cy.ts`), `mode === "api"`
+  branching and E2E notice update
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-In API mode, publishing a roadmap's changes, publishing or unpublishing the roadmap,
-changing a family its published roadmaps show, and making a roadmap match its family and
-category each say the public site shows it "after its next nightly update". That is the Google Sheets
-public site's sync. API mode's publishes land in the API's publications: the owner chose
-build-time sync for the public site's optional API mode
-([STY-158](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-158-optional-api-data-source-for-the-public-site.md)
-D1), leaving exact rebuild cadence and publish/unpublish timing open for `STY-158`
-grilling (Q5). Two delivered stories (STY-134, STY-142) left this wording to DEF-046, whose
-scope, as the owner grilled it, is Google and the spreadsheet only. Nobody sees it yet: no
-API-mode editor is hosted.
+In API mode, publishing a roadmap's changes, publishing or unpublishing the roadmap, changing a
+family its published roadmaps show, and making a roadmap match its family and category each say
+the public site shows it "after its next nightly update". That promise belongs to the Google
+Sheets deploy schedule, whereas API mode's rebuild cadence is owned by the public site's deploy
+and should not be hard-coded in the editor. Branching the eleven API-mode confirmations and
+notices in English and Welsh to neutral wording (_"after the public site's next update"_) keeps
+Sheets mode unchanged while making API mode accurate regardless of rebuild schedule.
 
 ## Reproduce
 
@@ -31,7 +29,8 @@ At commit `39908f0a` on the default branch:
    (FakeApi).
 2. Change an item and choose "Publish changes", then confirm.
 
-**Expected**: a confirmation true of when the public site shows an API-mode publish.
+**Expected**: a confirmation stating neutrally that the public site shows the change after its
+next update (not promising a fixed nightly schedule).
 **Actual**: "Changes published. The public site shows them after its next nightly
 update." (`apps/editor/tests/e2e/api/editing-roadmap.spec.ts`, `PUBLISHED_NOTICE`).
 
@@ -40,20 +39,40 @@ update." (`apps/editor/tests/e2e/api/editing-roadmap.spec.ts`, `PUBLISHED_NOTICE
 _Verified._ One string per notice, written for Google Sheets mode; API mode's publish
 notices choose no other.
 
-- `rg -n 'nightly update' apps/editor/src/i18n/locales/en.ts` — 11 sites: the publish,
-  save and publish, unpublish and published-state notices and confirmations, the family
-  change's confirmation and notice (`roadmaps.families`), and "Make it match"'s
-  (`roadmaps.lists.match`); line 1032 is a comment.
+- `rg -n 'nightly update' apps/editor/src/i18n/locales/en.ts` — 11 string keys (plus 1 comment
+  at line 1032): `roadmaps.lists.match.confirm.description`,
+  `roadmaps.lists.match.notice.matchedPublic`, `roadmaps.state.confirm.note.publish`,
+  `roadmaps.state.confirm.note.unpublish`, `roadmaps.state.notice.published`,
+  `roadmaps.state.notice.savedAndPublished`, `roadmaps.state.notice.unpublished`,
+  `roadmaps.publish.dialog.note.publish`, `roadmaps.publish.notice.published`,
+  `roadmaps.families.confirm.public`, `roadmaps.families.notice.changedPublic`.
 
 ## Acceptance criteria
 
-_Needs the owner's answer to the open question before scenarios are written._
+### S1: API-mode publish, unpublish, family and match confirmations and notices use neutral timing copy
 
-## Open questions
+**Given** the editor running in API mode (`useAuth().mode === "api"`) in English or Welsh
+**When** a user opens the confirmation dialog or completes any of: publishing pending edits,
+publishing a roadmap, saving and publishing a roadmap, unpublishing a roadmap, changing a family
+that published roadmaps use, or making a published roadmap match its family and category
+**Then** each of the eleven confirmations and notices uses neutral timing copy (_"after the public
+site's next update"_ in English and natural Welsh written via the `copywriter` skill in `cy.ts`),
+never promising a _"nightly update"_
+**And** the API-mode full-stack E2E specs
+(`apps/editor/tests/e2e/full-stack/editing-roadmap.spec.ts` and
+`apps/editor/tests/e2e/full-stack/saving-and-publishing-roadmap.spec.ts`) assert the updated
+wording.
 
-- **Q1**: In API mode, when does the public site show a publish (given
-  [STY-158](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-158-optional-api-data-source-for-the-public-site.md)
-  D1 chose build-time sync, with rebuild cadence still open in `STY-158` Q5), and should
-  the editor say so (a time, "soon", or nothing)?
+### S2: Google Sheets mode copy stays unchanged
+
+**Given** the editor running in Google Sheets mode (`useAuth().mode !== "api"`) in English or
+Welsh
+**When** a user views any of those eleven confirmations or notices
+**Then** the existing _"after its next nightly update"_ English and Welsh strings remain unchanged.
 
 ## Decisions
+
+- **D1** (owner, 2026-12-07, grilling R1 #6a & R2 #16a, after consulting Opus): fix as a
+  standalone PR outside `STY-157`–`STY-160`, branching all eleven API-mode confirmations and
+  notices in `en.ts` and `cy.ts` to neutral timing wording (_"after the public site's next
+  update"_) while leaving Google Sheets mode's _"after its next nightly update"_ copy intact.

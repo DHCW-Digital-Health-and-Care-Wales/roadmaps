@@ -1,114 +1,143 @@
-# STY-159: Scale-to-zero `dev` public-read service and public-site hosting
+# STY-159: Scale-to-zero `dev` public-read service (`roadmaps-public`)
 
-- **Status**: Placeholder — awaits grilling of `dev` static public-site hosting trade-offs,
-  seed-only startup and multi-service guardrails
+- **Status**: Proposed — grilled in rounds 1–2 with Opus (2026-12-07); bootstrap guardrails split
+  to `STY-162` and `dev` tools/Docker proof split to `STY-163` (2026-12-08); ready once `STY-161`,
+  `STY-162` and `STY-163` land
 - **Type**: Feature + Docs
-- **Area**: Infrastructure + CI/CD + API + Docs
+- **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
   [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md)
   (hard),
   [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
   (hard),
-  [STY-157](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md)
+  [STY-161](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md)
   (hard),
-  [STY-158](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-158-optional-api-data-source-for-the-public-site.md)
-  (hard if `dev` serves the built public site; confirmed at grilling)
-- **Binding ADRs**: ADR-021, ADR-020 §Decision & §STY-118 amendments, ADR-019 §STY-118
-  amendments, ADR-018 §EPC-023 amendments, ADR-017 §The public read, ADR-016 §The public
-  site
+  [STY-162](STY-162-bootstrap-gcs-policy-check-multi-level-iap-guard-and-audit-alert.md) (hard),
+  [STY-163](STY-163-public-mode-dev-tools-seed-sidecar-and-docker-stack-proof.md) (hard)
+- **Binding ADRs**: ADR-021 §STY-159 amendments, ADR-020 §STY-118 & §STY-157 amendments, ADR-019
+  §STY-157 amendments, ADR-018 §EPC-023 amendments, ADR-017 §The public read & §STY-157
+  amendments, ADR-015 §STY-157 amendments
 - **Suggested model**: Opus — multi-service `dev` Terraform, IAP-gated Cloud Run security
-  boundaries, `policy-check` and Cloud Build SLSA deploy updates
+  boundaries, per-service `containers.json`, live two-service `policy-check` declaration and
+  multi-service SLSA `deploy-dev`
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Adds a second IAP-gated, scale-to-zero (`0..1`) ephemeral Cloud Run service to `dev` that
-runs the production image in public serving mode with its own deterministically seeded
-in-memory PostgreSQL sidecar (no mock sign-in, no OAuth or session routes), matching the
-`dev` editor service's security posture and proving two-service separation ahead of
-`pre-prod`. Also resolves at grilling whether and how `dev` serves the built static public
-site behind IAP so staff can browse the API-built site directly in `dev`. Holds fake seeded
-data only and does not wait on Phase 1 cyber sign-off. May split at grilling.
+Adds a second IAP-gated, scale-to-zero (`0..1`) ephemeral Cloud Run service (`roadmaps-public`) to
+`dev` running the production image in `ROADMAPS_SERVE_MODE=public` with its own deterministically
+seeded in-memory PostgreSQL sidecar (`STY-163`'s `dev-seed` and cookie-stripping public
+`dev_ingress`), connecting as `roadmaps_site_reader_login`. Switches `STY-162`'s multi-service
+`policy-check` declaration to `["roadmaps", "roadmaps-public"]`, extends `deploy-dev` across both
+`dev` services from one verified image digest with IAP smoke checks, calibrates `roadmaps-public`
+memory/probes and updates the hosting runbook. Keeps `dev` to the public-read API alone (no static
+public-site bundle in `dev`; CI proves the API-built site in `STY-158`).
 
-## Why this is a placeholder
+## Scope
 
-Five design and infrastructure questions need grilling before scenarios are written:
+- `dev` environment & pipeline (`infra/cloudbuild/pipeline.json`, `infra/envs/dev/service.tf`,
+  `access.tf`, per-service `containers.json`, `locals.tf`, `outputs.tf`,
+  `infra/cloudbuild/scripts/deploy_dev.py`, `scripts/container/dev-containers.sh`,
+  `scripts/container/verify-dev-stack.sh` updated to read per-service `containers.json`): second
+  `0..1` IAP-gated service `roadmaps-public` sharing `dev-runtime` SA, per-service
+  `containers.json` keeping the 4-container index layout, multi-service SLSA-verified deploy and
+  IAP smoke checks.
+- Live two-service `policy-check` declaration (`infra/bootstrap/policy-check.tf`,
+  `infra/bootstrap/tests/bootstrap.tftest.hcl`): switches the declared `dev` service list from
+  `["roadmaps"]` (`STY-162`) to `["roadmaps", "roadmaps-public"]`.
+- Hosting runbook (`docs/operations/google-cloud-hosting.md`): `roadmaps-public` memory/probe
+  calibration (including `dev-seed`'s memory floor), partial-deploy note and live `dev` operator
+  verification.
 
-1. **Public-site static hosting in `dev` (pros and cons to weigh at grilling)**:
-   - _Option A — Serve the built `apps/public-site` static files alongside the `dev`
-     public-mode Cloud Run service (behind IAP):_ lets DHCW staff open and inspect the
-     API-built public site at a scale-to-zero `dev` URL. Trade-offs: data-bearing static
-     output built from seeded fake data must never enter the promoted production image or
-     `build-prod`'s trust chain (`ADR-021` immutable promotion; `ADR-018` _EPC-023
-     amendments_ keeping the seeder in the never-promoted `dev` tools image), so this
-     requires a `dev`-only image or sidecar (and a production static site built from live
-     data cannot be image-baked either); it requires a Cloud Build step running a local
-     seeded public-mode API to sync and build the static site (never granting CI IAP access
-     to hosted `dev`); if served through the API process it also requires amending
-     `ADR-019` (_STY-118 amendments_, where `verify_app_routes` admits static routes only
-     in `editor` mode) and `ADR-020` (_STY-118 amendments_, where the static header tiers
-     cover only the editor's endpoints, and `STY-118` S2 returns `404` on `/` and
-     `/assets/*` in public mode), adding public-site CSP/header tiers (including Simple
-     Analytics handling), and weighing alignment with `ADR-016` (_The public site_).
-   - _Option B — Host the built public site in a separate static container/service in
-     `dev`, or keep `dev` Cloud Run to the public-read API alone and prove the built site
-     in CI:_ keeps the production API image free of public-site assets, avoids amending
-     `ADR-019`/`ADR-020`'s public-mode static-serving ban, and leaves production free to
-     stay on GitHub Pages (`ADR-016`). Trade-offs: either extra `dev` serving plumbing
-     (another container/service to build, attest and guard) or no live browsable `dev`
-     public-site URL for staff review.
-2. **Seed-only startup for the `dev` public service**: today `apps/api/tools/dev_start.py`
-   migrates and seeds the in-memory PostgreSQL sidecar and then starts the mock OIDC
-   provider (`dev-oidc`). Public mode has no sign-in (`ADR-020` §STY-118 D3), so the `dev`
-   tools image needs a seed-only start command (verifying how Cloud Run's container
-   `depends_on` startup ordering behaves if the seeding container exits vs stays alive on a
-   minimal `/health` probe).
-3. **Multi-service `dev` guardrails, pipeline and bootstrap changes**:
-   `infra/bootstrap/policy-check/policy_check.py` currently asserts exactly one Cloud Run
-   service (`dev`) and checks one IAP target; supporting a second service requires updating
-   `policy-check` to verify a declared list of services, extending `infra/envs/dev/`
-   (`service.tf`, `access.tf`, `containers.json`, `variables.tf`), `deploy-dev` (SLSA
-   verification, container updates and IAP smoke checks for both services),
-   `infra/bootstrap/alerts.tf`, `dev.tfvars.json` and
-   `docs/operations/google-cloud-hosting.md` (with an operator bootstrap apply).
-4. **Public-mode ingress, `Host` allow-list and IAP boundaries**: confirming
-   `tools/dev_ingress` strips IAP identity headers and cookies for the public service
-   without exposing `/__dev-oidc`, and verifying `ROADMAPS_ALLOWED_HOSTS` works cleanly
-   under `ROADMAPS_SERVE_MODE=public`. Anonymous cross-origin browser reads are not
-   provable in IAP-gated `dev` (`STY-120` D1 puts that proof in `pre-prod`): IAP's
-   `allow_http_options` must stay off (so `dev` keeps no anonymously reachable path under
-   `ADR-018` _EPC-023 amendments_), and `policy-check` should assert it stays off.
-5. **ADR amendments**:
-   [ADR-021](../../adr/ADR-021-deployments-run-keyless-in-google-cloud-build-and-cloud-deploy.md)
-   currently describes `dev` as one Cloud Run service scaling to zero; grilling this story
-   records the `ADR-021` amendment (and updates `EPC-023`'s Design bullet 1) for a second
-   scale-to-zero `dev` public service, plus any `ADR-019`/`ADR-020` amendments if Option A
-   serves static files through the API.
+## Acceptance criteria
 
-## Rough shape of the work
+### S2: Second IAP-gated scale-to-zero `dev` Cloud Run service (`roadmaps-public`)
 
-_Not acceptance criteria — candidate scope to grill once the questions above settle:_
+**Given** `infra/envs/dev/`
+**When** Terraform plans and applies `infra/envs/dev/`
+**Then** `roadmaps-public` is provisioned alongside `roadmaps` in `europe-west2` with
+`iap_enabled = true`, `invoker_iam_disabled = false`, `scaling { min_instance_count = 0, max_instance_count = 1 }`,
+`EXECUTION_ENVIRONMENT_GEN2`, shared `dev-runtime` SA, in-memory `pgdata` sidecar, 4 containers in
+the same index order (`postgres`, `dev-seed`, `app`, `ingress` via per-service `containers.json`
+so `ignore_changes` indices hold), `ROADMAPS_SERVE_MODE=public`, `ROADMAPS_ALLOWED_HOSTS` pinned
+to `roadmaps-public`'s exact `run.app` host, and identical authoritative IAM bindings (`roles/run.invoker`
+to IAP service agent alone, `roles/run.developer` to `dev-app-deployer`, `roles/iap.httpsResourceAccessor`
+to `var.iap_members` + `dev-app-deployer`).
 
-- Seed-only startup mode in `apps/api/tools/` (excluded from the production image, shipped
-  only in the `dev` tools image) that bootstraps, migrates and deterministically seeds the
-  loopback PostgreSQL sidecar with no mock OIDC server.
-- Second IAP-gated, `0..1` scale-to-zero Cloud Run service in `infra/envs/dev/` running the
-  production image with `ROADMAPS_SERVE_MODE=public`, its own in-memory PostgreSQL sidecar
-  and an IAP-stripping `ingress` container, plus the grilled static public-site serving
-  approach (if hosted in `dev`, built from a locally seeded API in Cloud Build into a
-  `dev`-only artifact, never into the promoted production image and never via CI IAP
-  access).
-- Updated `infra/bootstrap/policy-check/` (declared service list and IAP
-  `allow_http_options` check), `infra/bootstrap/alerts.tf`,
-  `infra/cloudbuild/deploy-dev.yaml`, `infra/envs/dev/containers.json`,
-  `scripts/container/verify-dev-stack.sh`, Terraform tests and
-  `docs/operations/google-cloud-hosting.md`.
+### S4: Live `dev` `policy-check` enforces exact two-service declaration `["roadmaps", "roadmaps-public"]`
+
+**Given** `STY-162`'s multi-service `policy-check` and `infra/bootstrap/policy-check.tf`
+**When** `roadmaps-public` is declared in `infra/envs/dev/` and `policy-check` evaluates `dev`
+**Then** the declared service list in `dev`'s region is exact `["roadmaps", "roadmaps-public"]`
+(failing closed on any extra or missing service in any region), enforcing per-service
+`invokerIamDisabled == false`, `iapEnabled == true`, loopback-only `DATABASE_URL`, zero
+`ROADMAPS_(GOOGLE|ENTRA)_*` env vars, per-service IAM/IAP bindings, `dev-runtime` zero unexpected
+project-level grants and multi-level IAP `allow_http_options` checks across both services.
+
+### S5: Multi-service SLSA-verified `deploy-dev` and IAP smoke checks
+
+**Given** a `^main$` commit passing `infra-apply`, `policy-check`, `build-prod` and
+`build-dev-tools`
+**When** `deploy-dev` (`deploy_dev.py`) runs
+**Then** it verifies the SLSA v1.0 provenance of both images once, updates both `roadmaps` and
+`roadmaps-public` from the same verified image digests (using per-service `containers.json`), and
+runs IAP smoke checks against both services:
+
+- for `roadmaps`: existing editor smoke checks;
+- for `roadmaps-public`: unauthenticated `GET /api/v1/public/dhcw/roadmaps` refused (`302`/`401`/`403`),
+  IAP-authenticated `GET /ready` (`200`), `GET /api/v1/public/dhcw/roadmaps` (`200` with
+  `Access-Control-Allow-Origin: *`, `Cache-Control: public, max-age=300` and OGL `Link` header),
+  and `404` on `/`, `/api/v1/auth/providers`, `/__dev-oidc/authorize` and `/_test/*`.
+
+### S6: Runbook, `roadmaps-public` calibration and live `dev` verification
+
+**Given** `docs/operations/google-cloud-hosting.md`
+**When** this story delivers
+**Then** the runbook documents `roadmaps-public` memory/probe calibration (including `dev-seed`'s
+memory floor), the partial-deploy note (a mid-run failure in `dev` can temporarily leave
+`roadmaps` and `roadmaps-public` on different digests until the next run), and the operator
+`infra/bootstrap/` two-service `policy-check` update and live `dev` push deploy verification,
+preserving all public-repo hygiene rules (`build/public-identifiers.test.ts`).
+
+## Tests
+
+- `infra/ci/verify.sh` (Terraform `fmt`/`validate`/mocked `bootstrap.tftest.hcl` & `dev` tests +
+  `policy_check.py` & `deploy_dev.py` Python tests) and `pnpm repo:test` (public identifiers +
+  step-image pins).
+- `scripts/container/verify-dev-stack.sh`: confirm updated per-service `containers.json` layout
+  still passes both editor and public Docker stacks.
+- Live `dev` operator verification (post-merge bootstrap two-service declaration apply + push
+  deploy proving both `roadmaps` and `roadmaps-public` IAP smoke checks) recorded in Delivery.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-07, skeleton planning Q1 & Q2 → 2a): `dev` public hosting uses a
-  separate IAP-gated scale-to-zero Cloud Run service with its own seeded in-memory
-  PostgreSQL sidecar, over sharing `dev`'s editor service or adding Cloud SQL to `dev`,
-  preserving `ADR-020` (`STY-118` D3) service separation and `ADR-021`'s ephemeral
-  scale-to-zero `dev` model; whether and how `dev` serves the built `apps/public-site`
-  static files stays open for grilling.
+- **D1** (owner, 2026-12-07, skeleton planning Q1 & Q2 → 2a): `dev` public hosting uses a separate
+  IAP-gated `0..1` scale-to-zero Cloud Run service with its own seeded in-memory PostgreSQL
+  sidecar, over sharing `dev`'s editor service or adding Cloud SQL to `dev`.
+- **D2** (owner, 2026-12-07, grilling R1 #10a, after consulting Opus): keep `dev` Cloud Run to the
+  public-read API service only (no static `apps/public-site` hosted in `dev`); prove the API-built
+  public site in CI (`STY-158`), dropping `STY-159`'s conditional dependency on `STY-158`.
+- **D5** (owner, 2026-12-07, grilling R2 #16a, after consulting Opus): name the second service
+  `roadmaps-public` sharing `dev-runtime` SA (asserting zero extra project grants in
+  `policy-check`), use per-service `containers.json`, deploy & IAP-smoke-check both services from
+  one verified image digest in `deploy-dev`, and amend `ADR-021`.
+- **D7** (owner, 2026-12-08, refine-sizing `1a`): split `STY-159` into three focused stories —
+  bootstrap GCS-pinned `policy_check.py`, multi-level IAP `allow_http_options` guard, IAP
+  `DATA_WRITE` audit config and 7th alert (`S3` and bootstrap `S4`/`S6`, carrying original `D3`,
+  `D4`, `D6`) moved verbatim to `STY-162`; `dev-seed` sidecar, cookie-stripping public
+  `dev_ingress` and Docker stack proof (`S1`) moved verbatim to `STY-163`; this story delivers
+  `roadmaps-public` Terraform, per-service `containers.json`, the live two-service `policy-check`
+  declaration, multi-service `deploy-dev` and live `dev` calibration (keeping surviving scenario
+  IDs `S2`, `S4`, `S5` and `S6` unrenumbered).
+
+## Out of scope
+
+- Bootstrap GCS `policy_check.py`, multi-level IAP `allow_http_options` checks, IAP `DATA_WRITE`
+  audit config and 7th alert (`STY-162`).
+- Public-mode `dev-seed` sidecar, cookie-stripping `dev_ingress` and Docker stack proof
+  (`STY-163`).
+- Hosting a built static `apps/public-site` bundle in `dev` (D2; proven in CI in `STY-158`).
+- Custom domain, External HTTPS Load Balancer, Cloud Armor rate limits, Cloud CDN and anonymous
+  internet-facing CORS proof (`STY-120` in `pre-prod`).
+- Hosted OpenTelemetry export destination and sampling (`STY-122`).

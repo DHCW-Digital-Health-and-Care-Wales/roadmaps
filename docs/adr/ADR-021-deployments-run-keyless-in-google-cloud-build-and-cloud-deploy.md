@@ -12,7 +12,10 @@
   guards, and project-scoped inline `policy-check`; amended in `STY-126`, 2026-12-04: an
   organisation policy the owner waives for `dev` alone, and service account keys checked
   and alerted on; amended in `DEF-047`, 2026-12-04: a relay of Cloud Build's topic wakes
-  `policy-check` and `deploy-dev`, and a seventh service account)
+  `policy-check` and `deploy-dev`, and a seventh service account; amended in `STY-159`,
+  2026-12-07: second IAP-gated `0..1` `dev` Cloud Run service (`roadmaps-public`) for public
+  mode, bootstrap-owned GCS `policy_check.py` verified by inline `filesha256`, multi-level
+  IAP `allow_http_options` checks and a seventh guard alert on `UpdateIapSettings`)
 
 ## Context
 
@@ -149,6 +152,46 @@ and the amendments above stands.
   failed relay run is not retried. The relay tries each wake topic even when another
   fails, so `deploy-dev`'s route cannot stop `policy-check`'s. `deploy-dev` then stays
   closed, and that `infra-apply` goes unchecked until the next scheduled `policy-check`.
+
+### STY-159 amendments
+
+From the owner's grilling of `STY-159` (2026-12-07, rounds 1–2, after consulting Opus;
+`STY-159` D1–D5; delivered across `STY-162`, `STY-163` and `STY-159` after `refine-sizing`,
+2026-12-08); the rest of _Decision_ and the amendments above stands.
+
+- **Two ephemeral scale-to-zero Cloud Run services in `dev`**: refining _Decision_'s "one
+  Cloud Run service scaling to zero", `dev` runs two IAP-gated `0..1` services in
+  `europe-west2` — `roadmaps` (`ROADMAPS_SERVE_MODE=editor`, with `dev-oidc`) and
+  `roadmaps-public` (`ROADMAPS_SERVE_MODE=public`, with `dev-seed` minimal `/health` and zero
+  `mock_oidc` or cookies, connecting as `roadmaps_site_reader_login`), sharing `dev-runtime`
+  SA (asserted to hold zero extra project grants in `policy-check`). `dev` hosts no static
+  `apps/public-site` bundle (CI proves the API-built site in `STY-158`).
+- **Bootstrap-owned GCS `policy_check.py` verified by inline `filesha256`**: refining
+  _STY-119 amendments_'s inline `policy-check` delivery, `infra/bootstrap/` uploads
+  `policy_check.py` to the bootstrap-owned config bucket, adds a separate
+  `roles/storage.objectViewer` grant for `dev-policy-checker` alone conditioned strictly on
+  that exact object (keeping the existing `dev-variables-only` condition on `dev.tfvars.json`
+  unchanged so `dev-infra-apply` can read no other config object), and pins `filesha256`
+  inline in the trigger step, verifying `sha256sum -c` before running Python. The inline
+  hash — not bucket ACLs alone — is the integrity control (a replaced object fails
+  `policy-check` closed), preserving the trust boundary that no commit on `main` can alter
+  `policy-check` while retiring Cloud Build's 10,000-character per-arg limit for the
+  evaluator.
+- **Multi-service `policy-check`, multi-level IAP `allow_http_options` check, IAP
+  `DATA_WRITE` audit logging and a seventh guard alert**: `infra/bootstrap/` sets
+  `access_settings.cors_settings.allow_http_options = false` explicitly at
+  `projects/{project_id}` via `google_iap_settings` (operator-applied, overriding any org or
+  folder ancestor without granting `dev-infra-apply` any IAP settings write right).
+  `policy-check` verifies the declared list of `dev` services (`roadmaps`, `roadmaps-public`)
+  and asserts project-level `allow_http_options` is explicitly `false` and lower levels
+  (`iap_web`, `iap_web/cloud_run-<region>` and each service) are unset or `false` via
+  `getSettings` permissions (`iap.projects.getSettings`, `iap.web.getSettings`,
+  `iap.webTypes.getSettings`, `iap.webServices.getSettings`) on `roadmapsIapPolicyReader`.
+  Because Google records `UpdateIapSettings` as a Data Access (`DATA_WRITE`) audit log rather
+  than Admin Activity, `infra/bootstrap/audit.tf` enables `iap.googleapis.com` with log-type
+  set `["DATA_WRITE"]` only (excluding `ADMIN_READ` and `DATA_READ`) to feed the seventh
+  guard alert in `infra/bootstrap/alerts.tf` (matching `serviceName` and `methodName` with no
+  `logName` clause).
 
 ## Consequences
 

@@ -324,9 +324,11 @@ the same apply, so a check that runs between the two fails its hash check and al
      --format='table(name,customRolesSupportLevel)'
    ```
 
-   It lists all four. For these four `getSettings` permissions alone, `TESTING` is
-   accepted (`STY-162` D6, observed on `dev` 2026-12-08; Google may emit a warning when a
-   `TESTING` permission enters a custom role, which is expected). Any other permission
+   It lists all four. For these four `getSettings` permissions in `dev` alone, `TESTING`
+   is accepted (`STY-162` D6, observed on `dev` 2026-12-08; Google may emit a warning when
+   a `TESTING` permission enters a custom role, which is expected). Because Google
+   documents `TESTING` permissions as not recommended for production use, any `pre-prod`
+   or `prod` bootstrap returns to the owner before applying. Any other permission
    reporting `TESTING`, or any permission missing or reporting `NOT_SUPPORTED` (including
    if any of these four moves to `NOT_SUPPORTED`), returns to the owner before the apply.
 
@@ -343,7 +345,7 @@ the same apply, so a check that runs between the two fails its hash check and al
    # roadmapsIapPolicyReader retained all eight permissions (confirming Google dropped
    # none of the TESTING getSettings permissions on update; proven on dev in STY-162).
    gcloud iam roles describe roadmapsIapPolicyReader --project=$PROJECT_ID \
-     --format='yaml(includedPermissions,stage)'
+     --format='yaml(includedPermissions)'
    # IAP answers no preflight unauthenticated: allowHttpOptions is false.
    gcloud iap settings get --project=$PROJECT_ID
    # IAP's Data Access logs hold its writes alone: under iap.googleapis.com, DATA_WRITE
@@ -423,10 +425,14 @@ secret read. The response:
   answering, in any of the regions it lists; `policy-check` already makes four attempts
   (three retries, 7 seconds of backoff) before failing, so run the check again (below)
   before treating the `FAIL` as a change. If the `FAIL` is `cannot read IAP's settings at
-…` with a `403` (or a bootstrap apply fails updating `roadmapsIapPolicyReader`), re-run
-  step 2's `list-testable-permissions` query first: if Google changed the custom-role
-  support level of any `getSettings` permission (`STY-162` D6), return to the owner for a
-  decision rather than granting a broader predefined role as a quick fix. Remove or revert the grant or setting (a grant Terraform made is reverted by fixing the code and
+…` with a `403` on the stderr line before it (or a bootstrap apply fails updating
+  `roadmapsIapPolicyReader`), check both _Re-apply the bootstrap_ step 2's
+  `list-testable-permissions` query and step 3's `gcloud iam roles describe` first: if
+  Google changed the custom-role support level of any `getSettings` permission (`STY-162`
+  D6), return to the owner for a decision rather than substituting a predefined role as a
+  quick fix; if the support level is unchanged, check the role or its binding for drift.
+  Remove or revert the grant or setting (a grant Terraform made is reverted by fixing the
+  code and
   merging; one made by hand is removed by hand and recorded in DHCW's private governance
   record), then run `gcloud builds triggers run policy-check-schedule --region=$REGION
 --project=$PROJECT_ID` to see it pass. If it cannot be removed at once, stop `dev`

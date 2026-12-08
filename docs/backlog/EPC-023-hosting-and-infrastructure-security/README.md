@@ -2,7 +2,7 @@
 
 - **Status**: Active — Cloud Build + Cloud Deploy + Terraform chosen over GitHub Actions
   WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-123`,
-  `STY-118`, `STY-124`, `STY-125`, `STY-126` and `STY-162` are Done (the middle three
+  `STY-118`, `STY-124`, `STY-125`, `STY-126` and `STY-162` are Done (`STY-124`–`STY-126`
   superseding `STY-119`), `STY-163`, `STY-159` and `CHO-069` are `Proposed`; story-level
   decisions for placeholder stories `STY-120`–`STY-122` stay open below
 - **Progress**: 7 of 13 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,

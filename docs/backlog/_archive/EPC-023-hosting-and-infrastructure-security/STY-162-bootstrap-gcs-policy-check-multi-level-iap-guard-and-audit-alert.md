@@ -143,17 +143,22 @@ public-repo hygiene rules (`build/public-identifiers.test.ts`).
   exist. `dev-infra-apply` still holds no IAP settings write; `policy-check`'s explicit-`false`
   rule is the enforcing check, and Terraform does not read the setting back, so an operator
   re-runs it by replacing the resource.
-- **D6** (owner, 2026-12-08, after consulting Opus): accept Google's `TESTING` custom-role
-  support level for the four IAP `getSettings` permissions (`iap.projects.getSettings`,
-  `iap.web.getSettings`, `iap.webTypes.getSettings`, `iap.webServices.getSettings`) in
-  `roadmapsIapPolicyReader` alone, as observed against `dev` on 2026-12-08. Predefined
-  alternatives are worse (`roles/iam.securityReviewer` omits `getSettings`,
-  `roles/iap.settingsAdmin` and `roles/iap.admin` grant `updateSettings`, and `roles/viewer`
-  grants broad project-wide read). Because `policy-check` fails closed on a 403 (`cannot read
-IAP's settings at <level>`), alerts and blocks `deploy-dev`, withdrawal by Google is an
-  availability risk rather than a security one. Any other `TESTING` permission, or any missing
-  or `NOT_SUPPORTED` permission (including if any of these four moves to `NOT_SUPPORTED`),
-  still stops and returns to the owner.
+- **D6** (owner, 2026-12-08, after consulting Opus and reviewing `roles/iap.viewer`): accept
+  Google's `TESTING` custom-role support level for the four IAP `getSettings` permissions
+  (`iap.projects.getSettings`, `iap.web.getSettings`, `iap.webTypes.getSettings`,
+  `iap.webServices.getSettings`) in `roadmapsIapPolicyReader` **for `dev` alone**, as observed
+  against `dev` on 2026-12-08. Google documents `TESTING` permissions as _"might see unexpected
+  behavior"_ and _"Not recommended for production use"_, so any `pre-prod` or `prod` bootstrap
+  (`STY-121`) returns to the owner before applying. Predefined alternatives were rejected for
+  `dev`: `roles/iap.viewer` carries `getSettings` without `updateSettings`/`setIamPolicy` but
+  omits `getIamPolicy` (so the custom role is still needed) and adds `iap.resources.egressViaIAP`
+  (an access permission, not read-only) plus tunnel-group and project reads;
+  `roles/iam.securityReviewer` omits `getSettings`; `roles/iap.settingsAdmin` and `roles/iap.admin`
+  grant `updateSettings`; and `roles/viewer` grants broad project-wide read. Because `policy-check`
+  fails closed on a 403 (`cannot read IAP's settings at <level>`), alerts and blocks `deploy-dev`,
+  withdrawal by Google is an availability risk rather than a security one. Any other `TESTING`
+  permission, or any missing or `NOT_SUPPORTED` permission (including if any of these four moves
+  to `NOT_SUPPORTED`), still stops and returns to the owner.
 
 ## Starting point
 
@@ -196,8 +201,9 @@ Audited at commit `1fe7ba89`:
   the other infra script tests and their shared `support.py`, not
   `infra/bootstrap/policy-check/test_policy_check.py`.
 - **Four IAP `getSettings` permissions report `TESTING` custom-role support** (owner, D6):
-  all four were accepted into `roadmapsIapPolicyReader` on `dev`, retained on the role (`stage:
-GA`) and proven live by `policy-check`.
+  all four were accepted into `roadmapsIapPolicyReader` for `dev` alone, retained in the
+  role's `includedPermissions` and proven live by `policy-check`; `pre-prod`/`prod` returns to
+  the owner before applying.
 
 ### Contract for dependents
 

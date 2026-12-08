@@ -108,8 +108,10 @@ the title; that check changes with S1.
 - **D7** (agent, 2026-12-08, CHO-093 closing CHO-014, CHO-014 S2 and S5): CHO-085 D3 cut
   the positions `item-tags.spec.ts` held, on the owner's approval of its audit (CHO-085
   D1): S1–S4's tags side by side at a card's foot, wrapped under each other on a narrow
-  card and still as a compact row opens, and S1's order, the moved label before the
-  pending tag. No test holds those positions now; which tags show stays held by
+  card and still as a compact row opens, S3's "Moved" and "Changed" on one line under
+  the title in a phone's compact row, and S1's order, the moved label before the
+  pending tag. No test holds those now; the label's place at the card's foot (S1) stays
+  held by `moved-mark.spec.ts`, and which tags show by
   `roadmap-detail-page-moved-mark.test.tsx`.
 
 ## Starting point

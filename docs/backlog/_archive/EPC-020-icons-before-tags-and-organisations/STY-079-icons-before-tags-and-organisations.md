@@ -158,8 +158,9 @@ phone's width and in Welsh, and the evidence goes in Delivery.
 - **D7** (agent, 2026-12-08, CHO-093 closing CHO-014, CHO-014 S2 and S5): CHO-085 D3 cut
   the positions `field-icons.spec.ts` held, on the owner's approval of its audit (CHO-085
   D1): S1 and S10's icons level with their labels, as tall as the text and in its
-  colour. No test holds those measurements now; which icons show, each before its
-  label, stays held by `roadmap-detail-page-field-icons.test.tsx`.
+  colour. No test holds those measurements now; which screens show each icon stays held
+  by `roadmap-detail-page-field-icons.test.tsx`, and that it goes before its name by
+  `components/field-name.test.tsx`.
 
 ## Starting point
 

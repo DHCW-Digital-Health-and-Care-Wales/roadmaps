@@ -58,8 +58,8 @@ At commit `89fa8d21`:
 
 ### Departures
 
-- **Measurement's line targets** (agent): S1's four files go from 1,154 to 1,073 lines
-  (−81, against ~250–300) and S2's from 740 to 597 (−143). Each row or probe left is a
+- **Measurement's line targets** (agent): S1's four files go from 1,154 to 1,074 lines
+  (−80, against ~250–300) and S2's from 740 to 597 (−143). Each row or probe left is a
   distinct branch of the helper or rule it tests, a spelling of a pattern the repository
   wrote itself, or a live scan S1 keeps. The `agent-guides.test.ts` helper self-tests
   keep one case per branch (missing, modified and orphan shim; each invocation-policy
@@ -75,7 +75,9 @@ At commit `89fa8d21`:
   step before the scan, so any further term (`success()`, an event or actor) fails as
   well as a dropped one. It also holds that each output of the changes job forwards the
   classifier's answer of the same name, in place of the old copy of the `image-deps`
-  line. The file grows by 23 lines; the ruleset check moves under the gate it names.
+  line, and that each build before the scan runs unconditionally, so its success term
+  never skips the scan by the build skipping. The scan step's own command is still held
+  only by naming the script, as at the base: `DEF-061` records that gap. The file grows by 24 lines; the ruleset check moves under the gate it names.
 - **`selectGuides` table** (agent): its 17 rows are replaced by the live assertion over
   the repository's guides, which names one guide of each inclusion branch (`AGENTS.md`
   and `CLAUDE.md` names, a standalone file, each guide directory) and holds that

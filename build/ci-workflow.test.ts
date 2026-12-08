@@ -16,11 +16,6 @@ const GATE = "ci-result"
 const AFTER_THE_GATE = new Set([GATE, "deploy"])
 /** GitHub Actions' app, so a status posted by anything else cannot pass the check. */
 const GITHUB_ACTIONS_INTEGRATION_ID = 15368
-/**
- * What would run a step or job past a failure it waits on: an `||` alternative, or
- * always() or failure() in place of !cancelled().
- */
-const RUNS_PAST_A_FAILURE = /\|\||always\(|failure\(/
 
 interface Step {
   id?: string
@@ -113,7 +108,9 @@ describe("ci.yml's deploy", () => {
   })
 
   it("runs only once every job it needs has passed", () => {
-    expect(deploy?.if).not.toMatch(RUNS_PAST_A_FAILURE)
+    // An `||` could run deploy whatever the jobs it needs did; always() or failure()
+    // in place of !cancelled() would run it in a run cancelled after the gate passed.
+    expect(deploy?.if).not.toMatch(/\|\||always\(|failure\(/)
     for (const job of needs) {
       const term = `needs.${job}.result == 'success'`
       expect(
@@ -148,7 +145,7 @@ describe("ci.yml's app jobs", () => {
     }
   })
 
-  it("read the classifier's answer of the same name, so none reads another's", () => {
+  it("get each of the classifier's answers forwarded under its own name", () => {
     const outputs = Object.entries(workflow.jobs.changes?.outputs ?? {})
 
     expect(outputs).not.toEqual([])
@@ -202,13 +199,17 @@ describe("the images' Trivy scan", () => {
     expect(job).toBe(workflow.jobs["container-verify"])
     // Once each image it scans is built, whatever the browser checks did: the
     // condition holds these terms and no other, since a further term (success(), an
-    // event or actor) would skip the scan, and an `||` would widen it.
+    // event or actor) would skip the scan, and an `||` would widen it. Each build runs
+    // unconditionally, so its success term never skips the scan by the build skipping.
     const steps = job.steps ?? []
     const builds = steps
       .slice(0, steps.indexOf(step))
       .filter((each) => each.run?.startsWith("docker build"))
     expect(builds).not.toEqual([])
-    expect(step.if).not.toMatch(RUNS_PAST_A_FAILURE)
+    for (const build of builds) {
+      expect(build.if, build.name).toBeUndefined()
+      expect(build["continue-on-error"], build.name).toBeUndefined()
+    }
     expect(termsOf(step.if).sort()).toEqual(
       [
         "!cancelled()",

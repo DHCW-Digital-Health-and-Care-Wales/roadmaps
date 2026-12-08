@@ -1,7 +1,7 @@
 # DEF-056: The editing forms say a length bound only once it is passed
 
-- **Status**: Needs triage — found by the `STY-155` delivery's review (correctness
-  reviewer A, round 1)
+- **Status**: Needs grilling — owner, 2026-12-08 (D1); product choice on which bounded
+  fields show limits and how
 - **Severity**: Low — a Product Lead learns a field's limit only when Done or Add
   refuses it; nothing is lost, and the error names the limit
 - **Area**: Features/UI + i18n (en + cy)
@@ -53,8 +53,29 @@ refused
 
 ## Open questions
 
-- The right outcome is a product choice, not a fault against a written scenario: which
-  bounded fields show their limit (the long ones only, or all), and as what (a hint
-  under the label, or a count that shows near the limit).
+- **Q1**: Which bounded fields should show their character limit before submission? A
+  Product Lead editing a roadmap or item currently sees no limit on any field until Done
+  or Add refuses an over-long value (short fields: 100–300 chars; long fields:
+  2,000–8,000 chars).
+  - (a) All bounded text fields, including short ones (recommended if paired with a
+    near-limit counter) — keeps behaviour uniform across roadmap, item, tag and quick-add
+    fields while staying invisible during ordinary edits.
+  - (b) Long multiline fields only (`vision`, `serviceDescription`, `description`,
+    `expectedOutcome`, `details`) — avoids adding visual noise to short single-line
+    fields; leaves short fields to refusal-time errors.
+- **Q2**: How should a bounded field show its limit before refusal? Today the forms show
+  no hint or counter for `maxLength`, though `.agents/skills/copywriter/SKILL.md` asks
+  for enforced limits to be shown.
+  - (a) A live count that appears once the value nears the limit, e.g. at 80% of
+    `maxLength` (recommended) — keeps forms uncluttered per the copywriter voice while
+    warning before refusal; adds reactive count state and en/cy copy.
+  - (b) A static hint under the field's label naming the maximum — simplest to build and
+    always discoverable, at the cost of extra hint text on every covered field.
+  - (c) Relax the copywriter rule and close as Won't fix — keeps the current refusal-only
+    behaviour and removes the unmet rule from `.agents/skills/copywriter/SKILL.md`.
 
 ## Decisions
+
+- **D1** (owner, 2026-12-08, defect triage): moved to `Needs grilling` — settle Q1
+  (which bounded fields show their limit) and Q2 (hint vs near-limit counter) before
+  implementation.

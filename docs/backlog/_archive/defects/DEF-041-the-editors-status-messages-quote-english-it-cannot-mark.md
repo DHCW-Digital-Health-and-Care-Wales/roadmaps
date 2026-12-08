@@ -1,6 +1,6 @@
 # DEF-041: The editor's status messages quote English it cannot mark
 
-- **Status**: Needs triage — found by DEF-033 delivery
+- **Status**: Won't fix — owner, 2026-12-08 (D1); archived
 - **Severity**: Low — in Welsh, a screen reader reads an English title, tag or detail
   quoted in a message with Welsh pronunciation
 - **Area**: Features/UI
@@ -71,3 +71,10 @@ question.
    - (b) Mark it English, as the spreadsheet's other unpaired text is treated.
 
 ## Decisions
+
+- **D1** (owner, 2026-12-08, defect triage): Won't fix. Transient screen-reader status
+  messages and the shut Tags hint stay plain text rather than converting message
+  builders to JSX elements for patchy live-region `lang` support. Reopen if a
+  Welsh-speaking screen-reader user reports it or an accessibility audit flags
+  live-region `lang` under WCAG 2.2 SC 3.1.2. Recorded in ADR-008 (DEF-041 and DEF-042
+  amendments).

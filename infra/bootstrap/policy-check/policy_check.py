@@ -60,8 +60,8 @@ WATCHED = frozenset(
 )
 PUBLIC = frozenset({"allUsers", "allAuthenticatedUsers"})
 SIGN_IN_SETTING = re.compile(r"^ROADMAPS_(GOOGLE|ENTRA)_")
-# No query: libpq's `host` or `hostaddr` parameter would name another server.
-LOOPBACK_DATABASE = re.compile(r"^[a-z0-9+]+://[^@/]+@127\.0\.0\.1(:[0-9]+)?/[^?]*$")
+# No query (libpq's `host`/`hostaddr` parameter would name another server), fragment or whitespace.
+LOOPBACK_DATABASE = re.compile(r"^[a-z0-9+]+://[^@/?\s#]+@127\.0\.0\.1(:[0-9]+)?/[^?\s#]*$")
 # Who IAP may admit: individual NHS Wales accounts alone (STY-119 D8, D12).
 # In lowercase, as IAM stores a `user:` member's address, so each matches its
 # grant exactly; matched whole, so no trailing newline slips through (DEF-049).
@@ -195,7 +195,7 @@ def check_service(name: str, service: Policy | None) -> list[str]:
             setting = env.get("name", "")
             if SIGN_IN_SETTING.match(setting):
                 violations.append(f"{name}/{container.get('name')} sets the sign-in setting {setting}")
-            if setting.endswith("DATABASE_URL") and not LOOPBACK_DATABASE.match(env.get("value", "")):
+            if setting.endswith("DATABASE_URL") and not LOOPBACK_DATABASE.fullmatch(env.get("value", "")):
                 violations.append(f"{name}/{container.get('name')}'s {setting} is not the loopback sidecar")
     return violations
 
@@ -306,7 +306,7 @@ def check_infra_apply(fetch: Fetch, expected: Mapping[str, Any], build_id: str, 
 
     The Pub/Sub message is only a wake-up: its build is read again from Cloud Build.
     """
-    if not BUILD_ID.match(build_id) or not COMMIT.match(commit):
+    if not BUILD_ID.fullmatch(build_id) or not COMMIT.fullmatch(commit):
         return ["the wake-up message names a malformed build ID or commit"]
     base = f"https://cloudbuild.googleapis.com/v1/projects/{expected['project']}/locations/{expected['region']}"
     trigger = fetch("GET", f"{base}/triggers/{expected['infra_apply']['trigger']}", None)

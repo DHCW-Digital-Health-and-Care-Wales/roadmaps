@@ -83,6 +83,11 @@ mode screens that reach them choose no other.
   the end of Sheets-mode parity (`STY-150`), rather than message by message as each story
   makes them reachable.
 - **D2** (owner, 2026-12-06, grilling R1 Q11a, with Opus; answers Q1): use one source-neutral string where neither data source needs naming (`roadmaps.empty.description`), and add `*Api` variants selected in one data-source-aware place where recovery advice differs ("Ask an Admin…" vs "Ask the spreadsheet owner…"), keeping Sheets mode accurate until `EPC-028`.
+- **D3** (agent, 2026-12-08, CHO-093): `families-page.test.tsx`'s "keeps %s's open form
+  once a session check finds the role lost lists:edit…", S1's evidence, is now "keeps
+  %s's open form, with what was typed, once a session check finds the role lost
+  lists:edit, shows the families read-only, and says so once the write is refused", and
+  holds the same assertions.
 
 ## Delivery
 

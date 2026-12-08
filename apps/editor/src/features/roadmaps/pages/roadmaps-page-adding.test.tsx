@@ -354,7 +354,7 @@ describe("adding a roadmap from the list (STY-041)", () => {
     })
 
     // Every short name's problem is `short-name.test.ts`'s; this wires the one whose
-    // message takes the most a short name can hold.
+    // message takes `{{max}}`.
     it("refuses a short name too long to hold, saying how long it may be", async () => {
       const { user } = await renderList()
       const form = await openDialog(user)
@@ -839,9 +839,9 @@ describe("adding a roadmap from the list (STY-041)", () => {
   })
 
   describe("a write that failed (S7)", () => {
-    // Each kind's message is `failure-messages.test.ts`'s, and an unsent write's `network`
-    // and a missing template's `invalid-data` the repository contract's; this wires a
-    // failure through the form.
+    // Which message each kind of failed addition says is `failure-messages.test.ts`'s,
+    // and an unsent write's `network` and a missing template's `invalid-data` the
+    // repository contract's; this wires one failure through the form.
     it("says why, keeping what was typed, and never tries the write again by itself", async () => {
       const addRoadmap = vi
         .fn<RoadmapRepository["addRoadmap"]>()

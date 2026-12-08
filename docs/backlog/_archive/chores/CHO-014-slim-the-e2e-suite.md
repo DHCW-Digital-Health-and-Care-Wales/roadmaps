@@ -275,6 +275,10 @@ column, a token) rests on the Sheets or GIS adapter's own tests, which go with i
     auth, hook and test-helper suites), from the `89fa8d21` audit (D16).
 - **S6** was delivered ahead of the sub-chores, in the PR that recorded D8 to D14
   (D11).
+- **Records citing a cut test** (agent): CHO-038 and CHO-085 left archived records that
+  cite a cut or renamed test as they were; CHO-093 gave a Decisions entry to each record
+  whose evidence named a test it cut or renamed, and, closing this record, to STY-075
+  and STY-079 for the positions CHO-085 D3 left with no test (S2, S5).
 
 ### Contract for dependents
 
@@ -284,14 +288,14 @@ column, a token) rests on the Sheets or GIS adapter's own tests, which go with i
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                             |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | The sub-chores whose criteria name it: CHO-037 and CHO-039 (CHO-014 S1 holds for each), CHO-038 S1 ("A run repeats only where it can fail alone") and CHO-091 S3 ("Remaining repeat loops run only where a repeat can fail alone"). |
-| S2       | CHO-038 and CHO-039 (CHO-014 S2 holds for each), and CHO-085 S2, which merged or deleted the dialog, side-panel and sub-pixel geometry specs.                                                                                       |
-| S3       | CHO-042 S1 ("Reflow is checked by one helper").                                                                                                                                                                                     |
-| S4       | Every sub-chore's last criterion holds it for its cuts (CHO-091's as D16 amends it), each with its Scenario evidence.                                                                                                               |
-| S5       | Every sub-chore's last criterion holds it: each PR and Delivery list its cuts with where each scenario is still held, and a cut that left a scenario clause untested gained that record's Decisions entry (CHO-086, on STY-015 D6). |
-| S6       | `apps/editor/tests/e2e/AGENTS.md` (_What earns an E2E test_) and `.agents/skills/implement-story/references/validation.md`, delivered with D8 to D14 (D11).                                                                         |
-| S7       | CHO-037, CHO-038, CHO-039 and CHO-040 (CHO-014 S7 holds for each), and CHO-085 and CHO-090, whose specs hold only browser-only behaviour.                                                                                           |
-| S8       | CHO-041, CHO-086, CHO-092 and CHO-093 (CHO-014 S8 holds for each).                                                                                                                                                                  |
-| S9       | Every sub-chore's last criterion holds it (D10, D13).                                                                                                                                                                               |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                               |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | The sub-chores whose criteria name it: CHO-037 and CHO-039 (CHO-014 S1 holds for each), CHO-038 S1 ("A run repeats only where it can fail alone") and CHO-091 S3 ("Remaining repeat loops run only where a repeat can fail alone").                                                                                                                   |
+| S2       | CHO-038 and CHO-039 (CHO-014 S2 holds for each), and CHO-085 S2, which merged or deleted the dialog, side-panel and sub-pixel geometry specs; the positions CHO-085 D3 left with no test are named in STY-075 D7 and STY-079 D7, added at this closure.                                                                                               |
+| S3       | CHO-042 S1 ("Reflow is checked by one helper").                                                                                                                                                                                                                                                                                                       |
+| S4       | Every sub-chore that cuts holds it in its last criterion (CHO-091's as D16 amends it), each with its Scenario evidence; CHO-042 cut nothing, its one criterion the reflow helper.                                                                                                                                                                     |
+| S5       | Every sub-chore that cuts holds it in its last criterion: its PR and Delivery list each cut with where its scenario is still held, or that it no longer is. The clauses left with no test, on the owner's approval of each audit: CHO-086's on STY-015 (its D6), and CHO-085 D3's positions on STY-075 and STY-079 (their D7, added at this closure). |
+| S6       | `apps/editor/tests/e2e/AGENTS.md` (_What earns an E2E test_) and `.agents/skills/implement-story/references/validation.md`, delivered with D8 to D14 (D11).                                                                                                                                                                                           |
+| S7       | CHO-037, CHO-038, CHO-039 and CHO-040 (CHO-014 S7 holds for each), and CHO-085 and CHO-090, whose specs hold only browser-only behaviour.                                                                                                                                                                                                             |
+| S8       | CHO-041, CHO-086, CHO-092 and CHO-093 (CHO-014 S8 holds for each).                                                                                                                                                                                                                                                                                    |
+| S9       | Every sub-chore that cuts holds it in its last criterion (D10, D13).                                                                                                                                                                                                                                                                                  |

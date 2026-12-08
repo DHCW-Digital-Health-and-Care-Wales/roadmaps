@@ -109,6 +109,10 @@ describe("failure messages", () => {
       "network",
       "Couldn't connect. Check your internet connection and try again.",
     ],
+    [
+      "rate-limited",
+      "Too many requests right now. Wait a moment and try again.",
+    ],
   ])(
     "say why a roadmap couldn't be added in Google Sheets mode, %s (STY-041 S7)",
     (kind, message) => {

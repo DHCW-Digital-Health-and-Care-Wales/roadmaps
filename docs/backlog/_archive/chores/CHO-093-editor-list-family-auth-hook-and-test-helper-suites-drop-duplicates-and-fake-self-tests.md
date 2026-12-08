@@ -63,7 +63,7 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
 ### Departures
 
 - **Counts** (agent, re-read case by case at `23becf21`, `CHO-014` D12): the sixteen
-  suites touched go from 5,952 lines to 5,595 (357 fewer) and lose 26 full-page renders
+  suites touched go from 5,952 lines to 5,599 (353 fewer) and lose 26 full-page renders
   (`families-page` 7, `roadmaps-page` 10, `roadmaps-page-adding` 5, `navigation-search`
   2, `account-page` and `session-warning-api` 1 each). By suite (lines, tests run):
   `families-page` 1,176, 47 → 1,089, 40; `roadmaps-page-adding` 1,458, 55 → 1,429, 50;
@@ -73,12 +73,13 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
   `sign-in-page` 431, 33 → 428, 33; `in-memory-roadmap-repository` 116, 220 → 39, 216;
   `opening-focus` 52, 3 and `fake-auth-client` 29, 3 deleted. What moved down grows
   four: `use-family-changes` 89, 2 → 132, 6; `create-i18n` 87, 20 → 109, 29;
-  `failure-messages` 175 → 191 lines, 2 tests more; `narrow-roadmaps` 126 → 127 lines,
-  its tests as they were. Fewer lines go than the estimate's ~546, since the let-go cases, the plural forms and the add-a-roadmap messages move
-  down rather than go.
+  `failure-messages` 175 → 195 lines, 3 tests more; `narrow-roadmaps` 126 → 127 lines,
+  its tests as they were. Fewer lines go than the estimate's ~546, since the let-go
+  cases, the plural forms and the add-a-roadmap messages move down rather than go.
 - **Name drift** (agent): the record's `roadmaps.notPublishedCount` is
   `roadmaps.countWithUnpublished`, which nests `roadmaps.count` and
-  `roadmaps.unpublishedCount` (STY-012 S10); `create-i18n.test.ts` held neither, so its
+  `roadmaps.unpublishedCount` (STY-012 S10); `create-i18n.test.ts` held
+  neither `countWithUnpublished` nor `unpublishedCount` (it held `roadmaps.count`), so its
   plural rows are new, red when an English or a Welsh form is changed.
 - **S1, `families-page.test.tsx`** (agent): "keeps an open %s form, with what was
   typed, when a session check finds the role lost lists:edit" (STY-133 S2) joins
@@ -107,8 +108,8 @@ Record<ShortNameProblem | "taken", string>`) the kept row and "says what is wron
   a rate-limited write can be tried again" become one test of a rate-limited write that
   keeps what was typed and is sent once, since "never retried" is the add hook's
   `retry: false` and no other test holds it (red with `retry: 1`). The add-specific
-  `invalid-data` (a missing template) and the `network` message move to
-  `failure-messages.test.ts`; a refused write's is its "send Google Sheets mode to the
+  `invalid-data` (a missing template), the `network` and the `rate-limited` messages
+  move to `failure-messages.test.ts`; a refused write's is its "send Google Sheets mode to the
   spreadsheet's owner" test, and `new-roadmap-contract.ts` holds the template's
   `invalid-data` and an unsent write's `network`.
 - **S1, `roadmaps-page.test.tsx`** (agent): the nine English and Welsh plural renders
@@ -124,10 +125,13 @@ Record<ShortNameProblem | "taken", string>`) the kept row and "says what is wron
   unfolded). STY-061 gains D8 saying so.
 - **S1, `use-publish.test.tsx` and `use-published-state.test.tsx`** (agent): "holds
   nothing for a lost answer once %s while it is under way" becomes a "lost" row of the
-  `LET_GO` table below it, which starts the same render with changes pending and lets
-  go through `HeldState.discard` (which calls the `writeHold.discardTenant` and
-  `discardAll` the old tests called, and more), and asserts what the old tests did and
-  more; the test count stays, the lines go.
+  `LET_GO` table below it, which lets go through `HeldState.discard` (which calls the
+  `writeHold.discardTenant` and `discardAll` the old tests called, and more) and asserts
+  what the old tests did and more; the test count stays, the lines go. `use-publish`'s
+  old tests started with changes pending, as its table does; `use-published-state`'s
+  started with none, and its table sends `CHANGES`, so a let-go of a publish with no
+  edits sent runs in no test now. The branch the rows hold, `scope.letGo()` returning
+  before anything is held, is taken whatever was sent.
 - **S1, `features/auth/`** (agent): no assertion goes. `account-page`'s "says nothing of
   changes when none are pending in this tab" joins "asks first … and signs out
   everywhere only when confirmed", whose dialog has none pending; `session-warning-api`'s

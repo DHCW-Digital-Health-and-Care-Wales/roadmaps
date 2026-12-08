@@ -49,8 +49,8 @@ const WRITES = [
 ] as const
 
 /**
- * `useWrite` in the tab's scope, which a test moves by setting `scope.current` and
- * rerendering, its `call` held open until `answer()`, then answered as lost.
+ * `useWrite` in the tab's scope, which a test moves with `moveTo`, its `call` held open
+ * until `answer()`, then answered as lost.
  */
 function renderHeldWrite(
   call: (typeof WRITES)[number][1],

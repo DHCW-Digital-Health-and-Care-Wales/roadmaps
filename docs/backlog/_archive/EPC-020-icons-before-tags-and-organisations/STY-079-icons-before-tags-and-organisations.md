@@ -155,6 +155,11 @@ phone's width and in Welsh, and the evidence goes in Delivery.
   waiting for STY-075 or STY-076, because neither changes the field labels this story
   touches. They overlap only in files the owner's other deliveries may be editing:
   rebase, not sequence.
+- **D7** (agent, 2026-12-08, CHO-093 closing CHO-014, CHO-014 S2 and S5): CHO-085 D3 cut
+  the positions `field-icons.spec.ts` held, on the owner's approval of its audit (CHO-085
+  D1): S1 and S10's icons level with their labels, as tall as the text and in its
+  colour. No test holds those measurements now; which icons show, each before its
+  label, stays held by `roadmap-detail-page-field-icons.test.tsx`.
 
 ## Starting point
 

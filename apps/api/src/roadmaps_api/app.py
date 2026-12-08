@@ -133,6 +133,9 @@ def create_app(
         # and the path as sent, and it would export by OpenTelemetry's variables; the
         # API's spans are its own (`tracing`).
         telemetry={"tracing": False, "metrics": False, "logs": False, "auto_configure": False},
+        # Public mode redirects no trailing slash: the redirect would carry no CORS header,
+        # where its 404 is readable from any origin.
+        redirect_slashes=editor is not None,
     )
     app.router.route_class = PolicyAPIRoute
     app.state.tracer = tracer

@@ -214,7 +214,7 @@ def item(placement: str, position: int, **fields: Any) -> dict[str, Any]:  # noq
     }
 
 
-def unpublished_fields() -> dict[str, None]:
+def empty_fields() -> dict[str, None]:
     return dict.fromkeys(
         ("statusLabel", "productLead", "lastUpdated", "vision", "serviceDescription")
     )
@@ -229,7 +229,7 @@ ALPHA = {
             "title": text("Aardvark roadmap"),
             "family": None,
             "category": None,
-            **unpublished_fields(),
+            **empty_fields(),
             "publishedAt": PUBLISHED_AT,
             "items": [],
         },
@@ -327,21 +327,17 @@ def test_a_tenant_with_nothing_published_answers_no_roadmap(
 
 
 @pytest.mark.usefixtures("catalogue")
-@pytest.mark.parametrize("slug", ["no-such-tenant", "Alpha", "alp"])
-def test_a_slug_no_tenant_holds_is_not_found(public: TestClient, slug: str) -> None:
-    response = public.get(f"/api/v1/public/{slug}/roadmaps")
+def test_a_slug_no_tenant_holds_is_not_found(public: TestClient) -> None:
+    response = public.get("/api/v1/public/no-such-tenant/roadmaps")
 
     assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
 
 
 @pytest.mark.usefixtures("catalogue")
-@pytest.mark.parametrize(
-    "slug", ["INVALID_SLUG!", "a", "a" * 64, "-alpha", "alpha-", "al--pha", "alpha%00"]
-)
-def test_a_malformed_slug_is_not_found_before_any_statement(public: TestClient, slug: str) -> None:
+def test_a_malformed_slug_is_not_found_before_any_statement(public: TestClient) -> None:
     app: FastAPI = public.app  # ty: ignore[invalid-assignment] - the TestClient's own app
     with statements_run(app.state.engine) as statements:
-        response = public.get(f"/api/v1/public/{slug}/roadmaps")
+        response = public.get("/api/v1/public/INVALID_SLUG!/roadmaps")
 
     assert (response.status_code, response.json()["code"]) == (404, "request.not_found")
     assert statements == []

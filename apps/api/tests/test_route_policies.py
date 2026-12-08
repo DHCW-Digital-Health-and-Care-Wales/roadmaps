@@ -32,6 +32,7 @@ from roadmaps_api.authz import (
     RoutePolicy,
     RoutePolicyError,
     get_current_principal,
+    is_tenant_slug,
     public,
     signed_in,
     tenant_member,
@@ -202,6 +203,32 @@ def test_policy_api_route_defaults_omitted_methods_to_get() -> None:
     [route] = router.routes
     assert isinstance(route, PolicyAPIRoute)
     assert route.methods == {"GET"}
+
+
+@pytest.mark.parametrize("value", ["ab", "a1-b2-c3", "a" * 63])
+def test_is_tenant_slug_admits_a_slug_in_form(value: str) -> None:
+    assert is_tenant_slug(value)
+
+
+MALFORMED_SLUGS = [
+    "a",
+    "a" * 64,
+    "Alpha",
+    "INVALID_SLUG!",
+    "-alpha",
+    "alpha-",
+    "al--pha",
+    "alpha\n",
+    "alpha\x00",
+    "",
+    None,
+    b"alpha",
+]
+
+
+@pytest.mark.parametrize("value", MALFORMED_SLUGS, ids=repr)
+def test_is_tenant_slug_refuses_a_malformed_slug(value: object) -> None:
+    assert not is_tenant_slug(value)
 
 
 def test_tenant_route_with_include_time_tenant_slug_prefix_passes_verify() -> None:

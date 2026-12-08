@@ -21,10 +21,10 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy.orm import Session
 
 from roadmaps_api.authz import is_tenant_slug
-from roadmaps_api.database import Sessions, session_info
+from roadmaps_api.database import Sessions, begin_one_snapshot, session_info
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.item_placements import ROADMAP_ITEM_PLACEMENTS, RoadmapItemPlacement
-from roadmaps_api.localised_text import LocalisedText
+from roadmaps_api.localised_text import LocalisedText, optional_text
 from roadmaps_api.models import Category, Family, Organisation, Tag
 from roadmaps_api.repositories.public_read import (
     PinnedSnapshot,
@@ -36,9 +36,9 @@ logger = logging.getLogger(__name__)
 
 # The roadmap snapshot's shape this read maps (`sign_off_roadmap_change_set_internal`).
 ROADMAP_SNAPSHOT_VERSION: Final = 2
-# Each transaction reads, never writes; the read sees one snapshot of the database.
+# The tenant's lookup reads, never writes; the read itself is one snapshot
+# (`begin_one_snapshot`).
 LOOKUP: Final = {"postgresql_readonly": True}
-CONSISTENT_READ: Final = {"isolation_level": "REPEATABLE READ", "postgresql_readonly": True}
 
 
 class _SnapshotModel(BaseModel):
@@ -166,11 +166,6 @@ class UnreadableSnapshotError(Exception):
         self.snapshot_id = snapshot_id
 
 
-def _optional_text(en: str | None, cy: str | None) -> LocalisedText | None:
-    # Welsh without English is never stored (each table's `_cy` checks); none is sent.
-    return None if en is None else LocalisedText(en=en, cy=cy)
-
-
 @dataclass(frozen=True)
 class _Lists:
     """The list entries the published snapshots name, by id; tags and organisations ranked."""
@@ -262,10 +257,10 @@ def _published_item(item: _SnapshotItem, lists: _Lists) -> PublishedItem:
     return PublishedItem(
         placement=item.placement,
         title=LocalisedText(en=item.title_en, cy=item.title_cy),
-        description=_optional_text(item.description_en, item.description_cy),
-        expected_outcome=_optional_text(item.expected_outcome_en, item.expected_outcome_cy),
-        phase=_optional_text(item.phase_en, item.phase_cy),
-        details=_optional_text(item.details_en, item.details_cy),
+        description=optional_text(item.description_en, item.description_cy),
+        expected_outcome=optional_text(item.expected_outcome_en, item.expected_outcome_cy),
+        phase=optional_text(item.phase_en, item.phase_cy),
+        details=optional_text(item.details_en, item.details_cy),
         tags=lists.item_tags(item.tag_ids),
         organisations=lists.item_organisations(item.organisation_ids),
     )
@@ -280,11 +275,11 @@ def _published_roadmap(
             title=LocalisedText(en=snapshot.title_en, cy=snapshot.title_cy),
             family=lists.family(snapshot.family_id),
             category=lists.category(snapshot.category_id),
-            status_label=_optional_text(snapshot.status_label_en, snapshot.status_label_cy),
+            status_label=optional_text(snapshot.status_label_en, snapshot.status_label_cy),
             product_lead=snapshot.product_lead,
             last_updated=snapshot.last_updated,
-            vision=_optional_text(snapshot.vision_en, snapshot.vision_cy),
-            service_description=_optional_text(
+            vision=optional_text(snapshot.vision_en, snapshot.vision_cy),
+            service_description=optional_text(
                 snapshot.service_description_en, snapshot.service_description_cy
             ),
             published_at=pinned.published_at,
@@ -334,7 +329,7 @@ class PublicReadService:
         )
 
     def _read_roadmaps(self, session: Session, tenant_id: UUID) -> tuple[PublishedRoadmap, ...]:
-        session.connection(execution_options=CONSISTENT_READ)
+        begin_one_snapshot(session)
         repository = PublicReadRepository(session, tenant_id)
         try:
             snapshots = [(pinned, _parsed(pinned)) for pinned in repository.pinned_snapshots()]

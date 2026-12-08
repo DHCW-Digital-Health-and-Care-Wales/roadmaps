@@ -19,8 +19,9 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from roadmaps_api.authz import Permission, TenantContext
+from roadmaps_api.database import begin_one_snapshot
 from roadmaps_api.errors import ApiError, ErrorCode
-from roadmaps_api.localised_text import LocalisedText
+from roadmaps_api.localised_text import LocalisedText, optional_text
 from roadmaps_api.models import RoadmapItem
 from roadmaps_api.repositories.change_set import (
     AccessChangeSetRepository,
@@ -155,11 +156,6 @@ def _optional_id(value: UUID | None) -> str | None:
     return None if value is None else str(value)
 
 
-def _optional_text(en: str | None, cy: str | None) -> LocalisedText | None:
-    # The database holds no Welsh without its English (STY-116 S1).
-    return None if en is None else LocalisedText(en=en, cy=cy)
-
-
 def _summary(read: ReadRoadmap, tenant: TenantContext, *, editable: bool) -> RoadmapSummary:
     """The roadmap, with what the caller may do to it given their right to edit it.
 
@@ -176,11 +172,11 @@ def _summary(read: ReadRoadmap, tenant: TenantContext, *, editable: bool) -> Roa
         published=read.published,
         family=None if roadmap.family is None else family_entry(roadmap.family),
         category=None if roadmap.category is None else category_entry(roadmap.category),
-        status_label=_optional_text(roadmap.status_label_en, roadmap.status_label_cy),
+        status_label=optional_text(roadmap.status_label_en, roadmap.status_label_cy),
         product_lead=roadmap.product_lead,
         last_updated=roadmap.last_updated,
-        vision=_optional_text(roadmap.vision_en, roadmap.vision_cy),
-        service_description=_optional_text(
+        vision=optional_text(roadmap.vision_en, roadmap.vision_cy),
+        service_description=optional_text(
             roadmap.service_description_en, roadmap.service_description_cy
         ),
         revision=roadmap.revision,
@@ -197,10 +193,10 @@ def _item_entry(
         placement=item.placement,
         position=item.position,
         title=LocalisedText(en=item.title_en, cy=item.title_cy),
-        description=_optional_text(item.description_en, item.description_cy),
-        expected_outcome=_optional_text(item.expected_outcome_en, item.expected_outcome_cy),
-        phase=_optional_text(item.phase_en, item.phase_cy),
-        details=_optional_text(item.details_en, item.details_cy),
+        description=optional_text(item.description_en, item.description_cy),
+        expected_outcome=optional_text(item.expected_outcome_en, item.expected_outcome_cy),
+        phase=optional_text(item.phase_en, item.phase_cy),
+        details=optional_text(item.details_en, item.details_cy),
         tags=tuple(tags),
         organisation_ids=tuple(organisation_ids),
     )
@@ -220,18 +216,6 @@ def item_entries(
     return tuple(
         _item_entry(item, tags[item.id], organisation_ids[item.id])
         for item in items.in_page_order(roadmap_id)
-    )
-
-
-def _begin_one_snapshot(session: Session) -> None:
-    """Begins the session's transaction as one read-only snapshot (STY-137 S2).
-
-    A save committed between two of its reads is then seen whole or not at all, so a
-    revision is never paired with another revision's items. Call it before the session's
-    first statement: SQLAlchemy drops options given to a transaction already begun.
-    """
-    session.connection(
-        execution_options={"isolation_level": "REPEATABLE READ", "postgresql_readonly": True}
     )
 
 
@@ -305,7 +289,7 @@ class RoadmapsService:
         that does not exist (ADR-015 Option 33, STY-137 D4).
         """
         with tenant.open_session() as session:
-            _begin_one_snapshot(session)
+            begin_one_snapshot(session)
             read = RoadmapsRepository(session, tenant.tenant_id).get_or_none(roadmap_id)
             if read is None or (
                 read.roadmap.retired_at is not None

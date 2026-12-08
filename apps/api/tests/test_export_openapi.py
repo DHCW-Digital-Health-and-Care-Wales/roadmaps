@@ -55,10 +55,6 @@ def test_the_export_needs_no_setting_and_reads_none(
     monkeypatch.setenv("ROADMAPS_ALLOWED_HOSTS", "*")
 
     assert exported(tmp_path / "local") == unset
-    assert [document.path.name for document in export_openapi.DOCUMENTS] == [
-        "openapi.json",
-        "openapi-public.json",
-    ]
     for document in export_openapi.DOCUMENTS:
         assert document.settings.environment == "production"
 

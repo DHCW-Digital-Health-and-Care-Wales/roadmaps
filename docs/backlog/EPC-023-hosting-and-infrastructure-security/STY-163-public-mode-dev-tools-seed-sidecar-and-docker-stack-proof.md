@@ -1,7 +1,7 @@
 # STY-163: Public-mode `dev-seed` sidecar, cookie-stripping `dev_ingress` and Docker stack proof
 
 - **Status**: Proposed — split verbatim from `STY-159` after refine-sizing (owner, 2026-12-08);
-  ready once `STY-161` lands
+  ready (`STY-161` done)
 - **Type**: Feature
 - **Area**: API + CI/CD
 - **Epic**: EPC-023-hosting-and-infrastructure-security

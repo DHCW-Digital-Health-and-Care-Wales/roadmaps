@@ -8,7 +8,7 @@ _STY-157 amendments_); its `OPTIONS` is no preflight. The public read's `200` he
 need a database (`tests/integration/test_public_read.py`).
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 import pytest
@@ -29,8 +29,8 @@ PUBLIC_READ = "/api/v1/public/{tenantSlug}/roadmaps"
 REFUSAL_HEADERS = {**RESPONSE_HEADERS, "access-control-allow-origin": "*"}
 
 
-def assert_no_other_cors_header(headers: object) -> None:
-    names = {name.lower() for name in headers}  # ty: ignore[not-iterable]
+def assert_no_other_cors_header(headers: Iterable[str]) -> None:
+    names = {name.lower() for name in headers}
     assert {name for name in names if name.startswith("access-control-")} <= {
         "access-control-allow-origin"
     }
@@ -90,6 +90,8 @@ def test_the_probes_answer(public: TestClient) -> None:
 REFUSALS = {
     "a malformed slug": ("/api/v1/public/INVALID_SLUG!/roadmaps", 404, "request.not_found"),
     "a path under the public read": ("/api/v1/public/alpha/roadmaps/x", 404, "request.not_found"),
+    # Not redirected: a redirect would be unreadable cross-origin.
+    "a trailing slash": ("/api/v1/public/alpha/roadmaps/", 404, "request.not_found"),
     # No database answers.
     "the public read unavailable": ("/api/v1/public/alpha/roadmaps", 503, "service.unavailable"),
     "an unexpected error": ("/test/boom", 500, "server.internal_error"),

@@ -41,8 +41,8 @@ SHARED_HEADERS: Final[Headers] = {
 # Beside them wherever `Settings.sends_hsts`: no `includeSubDomains` or `preload` until
 # the custom domain's DNS boundary is confirmed (STY-120).
 HSTS_HEADERS: Final[Headers] = {"Strict-Transport-Security": "max-age=31536000"}
-# The API's own answers, and every answer that is not a static file's 200 or 304: nothing
-# the API answers is cached.
+# The API's own answers, and every answer that is not an endpoint tier's 200 or 304 (a
+# static file's or the public read's): never cached.
 API_HEADERS: Final[Headers] = {
     "Cache-Control": "no-store",
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
@@ -82,11 +82,12 @@ PUBLIC_READ_HEADERS: Final[Headers] = {
 # Public mode's 404s and 5xxs, whatever answered: the API's own, and readable from any
 # origin, so a cross-origin caller reads the envelope; never cached.
 PUBLIC_REFUSAL_HEADERS: Final[Headers] = {**API_HEADERS, "Access-Control-Allow-Origin": "*"}
-# Only these answers of a static endpoint get its tier: a 206 range, a 404 or a 405
-# falls back to the API's.
-STATIC_STATUSES: Final = frozenset({HTTPStatus.OK, HTTPStatus.NOT_MODIFIED})
+# Only these answers of an endpoint with its own tier get it: a 206 range, a 404 or a 405
+# falls back to the API's or the mode's refusal headers.
+ENDPOINT_TIER_STATUSES: Final = frozenset({HTTPStatus.OK, HTTPStatus.NOT_MODIFIED})
 
-# A static endpoint (a route's endpoint callable or the mounted app) and its tier.
+# An endpoint with its own tier (a route's endpoint callable or the mounted static app)
+# and that tier.
 type EndpointHeaders = Sequence[tuple[object, Headers]]
 
 # Platform probes: a success writes no access line and exports no span (a failure does).
@@ -119,7 +120,7 @@ class RequestContext:
         404 or a 5xx takes the mode's refusal headers, public mode's readable from any
         origin (ADR-020 _STY-157 amendments_).
         """
-        if status in STATIC_STATUSES:
+        if status in ENDPOINT_TIER_STATUSES:
             endpoint = scope.get("endpoint")
             for candidate, headers in self.endpoint_headers:
                 if endpoint is candidate:

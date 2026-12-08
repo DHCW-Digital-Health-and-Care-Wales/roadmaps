@@ -29,9 +29,9 @@ At commit `89fa8d21`:
 
 ### S1: Non-product skill-script tests no longer run in CI
 
-**Given** `.agents/skills/retro/scripts/session-timeline.test.mjs`, `.agents/skills/ux-prototypes/scripts/{assemble,check-page,component-page}.test.mjs`, `.github/workflows/ci.yml`, `package.json`, and `scripts/ci/verify-gate.sh`
+**Given** `.agents/skills/retro/scripts/session-timeline.test.mjs`, `.agents/skills/ux-prototypes/scripts/{assemble,check-page,component-page}.test.mjs`, `.github/workflows/ci.yml`, `package.json`, `scripts/ci/verify-gate.sh`, and `README.md`
 **When** the chore is delivered
-**Then** all four skill-script test files are deleted and `pnpm skills:test` is removed from `package.json`, `.github/workflows/ci.yml`, `scripts/ci/verify-gate.sh`, and any workflow/doc test referencing it
+**Then** all four skill-script test files are deleted and `pnpm skills:test` is removed from `package.json`, `.github/workflows/ci.yml`, `scripts/ci/verify-gate.sh`, `README.md:87`, and any workflow/doc test referencing it
 **And** `pnpm repo:test` and `actionlint` pass without launching Chromium for skill scripts.
 
 ### S2: Local developer and agent script tests guard only security and silent-corruption boundaries

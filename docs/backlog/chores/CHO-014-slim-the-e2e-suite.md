@@ -20,7 +20,7 @@ test does not, or repeat a run that cannot fail alone; Vitest asserts some rules
 several seams.
 The owner widened the chore to the whole suite (D8) and split it into sub-chores (D9),
 and a cut must leave its scenario held after the switch from Google Sheets to the API
-(D10). Done looks like: CHO-036 to CHO-042 are Done.
+(D10). Done looks like: CHO-036 to CHO-042 (Done) and follow-ups CHO-085, CHO-086 and CHO-090 to CHO-093 are Done.
 
 ## Measurement
 
@@ -236,8 +236,8 @@ column, a token) rests on the Sheets or GIS adapter's own tests, which go with i
   cleanup) and `CHO-086`, `CHO-092` and `CHO-093` (Editor Vitest), alongside standalone
   workspace test chores `CHO-081`–`CHO-084` and `CHO-087`–`CHO-089`. Also revisited **D7**
   (amending S4's focus-tour clause): drop the dark-theme repeat on the 10 exhaustive Tab
-  tours in `focus-indicator.spec.ts` while keeping both light and dark themes on `"each
-kind of control"`, since zero `dark:` utility overrides exist in
+  tours in `focus-indicator.spec.ts` while keeping both light and dark themes on
+  `"each kind of control"`, since zero `dark:` utility overrides exist in
   `apps/editor/src/{components,features}/`.
 
 ## Out of scope

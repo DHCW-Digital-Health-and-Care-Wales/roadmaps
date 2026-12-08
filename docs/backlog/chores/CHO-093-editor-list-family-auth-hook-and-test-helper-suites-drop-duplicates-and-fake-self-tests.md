@@ -4,6 +4,7 @@
 - **Type**: Refactor
 - **Area**: Features/UI (tests only)
 - **Epic**: standalone
+- **Parent**: CHO-014
 - **Depends on**: none
 - **Binding ADRs**: ADR-002, ADR-006, ADR-008
 - **Suggested model**: Sonnet — slims `families-page`, `roadmaps-page*`, `navigation-search`, `use-publish`/`use-published-state` and `auth/` suites and removes fake/helper self-tests

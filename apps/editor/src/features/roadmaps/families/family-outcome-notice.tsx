@@ -6,6 +6,7 @@ import { DismissibleNotice } from "@/components/layout/dismissible-notice"
 import { useNoticeDwell } from "@/features/auth/use-notice-dwell"
 
 import { WrittenText } from "../components/content-text"
+import { usePublishTimingKey } from "../publish-timing-key"
 
 /** What a family write did, naming the family in English, or that it had gone. */
 export type FamilyNotice =
@@ -29,6 +30,7 @@ export function FamilyOutcomeNotice({
   onDismiss,
 }: FamilyOutcomeNoticeProps) {
   const { t } = useTranslation()
+  const timingKey = usePublishTimingKey()
   const done = notice.kind !== "gone"
   const dwell = useNoticeDwell(done, onDismiss)
   return (
@@ -47,7 +49,11 @@ export function FamilyOutcomeNotice({
           t("roadmaps.families.notice.gone")
         ) : (
           <Trans
-            i18nKey={`roadmaps.families.notice.${notice.kind}`}
+            i18nKey={
+              notice.kind === "changedPublic"
+                ? timingKey("roadmaps.families.notice.changedPublic")
+                : `roadmaps.families.notice.${notice.kind}`
+            }
             components={{
               name: <WrittenText written="en" text={notice.name} />,
             }}

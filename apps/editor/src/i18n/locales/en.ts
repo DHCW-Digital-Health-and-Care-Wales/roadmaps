@@ -432,12 +432,16 @@ export const en = {
           title: "Make <title /> match its family and category?",
           description:
             "This roadmap is published. The public site shows the change after its next nightly update.",
+          descriptionApi:
+            "This roadmap is published. The public site shows the change after its next update.",
           action: "Make it match",
         },
         notice: {
           matched: "<title /> now matches its family and category",
           matchedPublic:
             "<title /> now matches its family and category. The public site shows it after its next nightly update.",
+          matchedPublicApi:
+            "<title /> now matches its family and category. The public site shows it after its next update.",
           changed:
             "This roadmap changed while you were looking. Nothing was changed.",
           failed: "Couldn't make the roadmap match",
@@ -1002,7 +1006,9 @@ export const en = {
         },
         note: {
           publish: "It shows on the public site after its next nightly update.",
+          publishApi: "It shows on the public site after its next update.",
           unpublish: "It leaves the public site after its next nightly update.",
+          unpublishApi: "It leaves the public site after its next update.",
         },
         /** Publishing a roadmap with no item in a horizon or section (STY-042 S3). */
         noItems: "The public site will show it with no items.",
@@ -1019,10 +1025,16 @@ export const en = {
       notice: {
         published:
           "<title /> is published. The public site shows it after its next nightly update.",
+        publishedApi:
+          "<title /> is published. The public site shows it after its next update.",
         savedAndPublished:
           "Changes saved and <title /> published. The public site shows it after its next nightly update.",
+        savedAndPublishedApi:
+          "Changes saved and <title /> published. The public site shows it after its next update.",
         unpublished:
           "<title /> is unpublished. It leaves the public site after its next nightly update.",
+        unpublishedApi:
+          "<title /> is unpublished. It leaves the public site after its next update.",
         changed:
           "This roadmap changed while you were looking. Nothing was changed.",
         failed: {
@@ -1088,6 +1100,7 @@ export const en = {
         },
         note: {
           publish: "The public site shows them after its next nightly update.",
+          publishApi: "The public site shows them after its next update.",
           save: "This roadmap isn't published, so nothing will be public.",
         },
         /** Lists what changes, by roadmap section or item title, new items last. */
@@ -1107,6 +1120,8 @@ export const en = {
       notice: {
         published:
           "Changes published. The public site shows them after its next nightly update.",
+        publishedApi:
+          "Changes published. The public site shows them after its next update.",
         saved: "Changes saved",
         failed: {
           publish: "Couldn't publish your changes",
@@ -1316,6 +1331,8 @@ export const en = {
         roadmaps_other: "This changes all {{count, number}} roadmaps:",
         public:
           "Published roadmaps show the change on the public site after its next nightly update.",
+        publicApi:
+          "Published roadmaps show the change on the public site after its next update.",
         notPublic: "None of them is published, so nothing will be public.",
         /** When a re-read found different roadmaps in the family (S8). */
         membersChanged:
@@ -1337,6 +1354,8 @@ export const en = {
         changed: "<name /> changed",
         changedPublic:
           "<name /> changed. The public site shows it after its next nightly update.",
+        changedPublicApi:
+          "<name /> changed. The public site shows it after its next update.",
         gone: "This family is no longer listed, so your change wasn't saved.",
         failed: {
           add: "Couldn't add the family",

@@ -402,12 +402,16 @@ export const cy = {
           title: "Gwneud i <title /> gyfateb i'w deulu a'i gategori?",
           description:
             "Mae'r map trywydd hwn wedi'i gyhoeddi. Bydd y wefan gyhoeddus yn dangos y newid ar ôl ei diweddariad nesaf dros nos.",
+          descriptionApi:
+            "Mae'r map trywydd hwn wedi'i gyhoeddi. Bydd y wefan gyhoeddus yn dangos y newid ar ôl ei diweddariad nesaf.",
           action: "Gwneud iddo gyfateb",
         },
         notice: {
           matched: "Mae <title /> bellach yn cyfateb i'w deulu a'i gategori",
           matchedPublic:
             "Mae <title /> bellach yn cyfateb i'w deulu a'i gategori. Bydd y wefan gyhoeddus yn ei ddangos ar ôl ei diweddariad nesaf dros nos.",
+          matchedPublicApi:
+            "Mae <title /> bellach yn cyfateb i'w deulu a'i gategori. Bydd y wefan gyhoeddus yn ei ddangos ar ôl ei diweddariad nesaf.",
           changed:
             "Newidiodd y map trywydd hwn tra oeddech chi'n edrych. Chafodd dim byd ei newid.",
           failed: "Doedd dim modd gwneud i'r map trywydd gyfateb",
@@ -829,8 +833,12 @@ export const cy = {
         note: {
           publish:
             "Bydd yn ymddangos ar y wefan gyhoeddus ar ôl ei diweddariad nesaf dros nos.",
+          publishApi:
+            "Bydd yn ymddangos ar y wefan gyhoeddus ar ôl ei diweddariad nesaf.",
           unpublish:
             "Bydd yn diflannu o'r wefan gyhoeddus ar ôl ei diweddariad nesaf dros nos.",
+          unpublishApi:
+            "Bydd yn diflannu o'r wefan gyhoeddus ar ôl ei diweddariad nesaf.",
         },
         noItems: "Bydd y wefan gyhoeddus yn ei ddangos heb eitemau.",
         withChanges_zero:
@@ -862,10 +870,16 @@ export const cy = {
       notice: {
         published:
           "Mae <title /> wedi'i gyhoeddi. Bydd y wefan gyhoeddus yn ei ddangos ar ôl ei diweddariad nesaf dros nos.",
+        publishedApi:
+          "Mae <title /> wedi'i gyhoeddi. Bydd y wefan gyhoeddus yn ei ddangos ar ôl ei diweddariad nesaf.",
         savedAndPublished:
           "Newidiadau wedi'u cadw a <title /> wedi'i gyhoeddi. Bydd y wefan gyhoeddus yn ei ddangos ar ôl ei diweddariad nesaf dros nos.",
+        savedAndPublishedApi:
+          "Newidiadau wedi'u cadw a <title /> wedi'i gyhoeddi. Bydd y wefan gyhoeddus yn ei ddangos ar ôl ei diweddariad nesaf.",
         unpublished:
           "Mae <title /> wedi'i ddad-gyhoeddi. Bydd yn diflannu o'r wefan gyhoeddus ar ôl ei diweddariad nesaf dros nos.",
+        unpublishedApi:
+          "Mae <title /> wedi'i ddad-gyhoeddi. Bydd yn diflannu o'r wefan gyhoeddus ar ôl ei diweddariad nesaf.",
         changed:
           "Newidiodd y map trywydd hwn tra oeddech chi'n edrych. Chafodd dim byd ei newid.",
         failed: {
@@ -932,6 +946,8 @@ export const cy = {
         note: {
           publish:
             "Bydd y wefan gyhoeddus yn eu dangos ar ôl ei diweddariad nesaf dros nos.",
+          publishApi:
+            "Bydd y wefan gyhoeddus yn eu dangos ar ôl ei diweddariad nesaf.",
           save: "Dydy'r map trywydd hwn ddim wedi'i gyhoeddi, felly fydd dim byd yn gyhoeddus.",
         },
         changes: "Beth sy'n newid",
@@ -943,6 +959,8 @@ export const cy = {
       notice: {
         published:
           "Newidiadau wedi'u cyhoeddi. Bydd y wefan gyhoeddus yn eu dangos ar ôl ei diweddariad nesaf dros nos.",
+        publishedApi:
+          "Newidiadau wedi'u cyhoeddi. Bydd y wefan gyhoeddus yn eu dangos ar ôl ei diweddariad nesaf.",
         saved: "Newidiadau wedi'u cadw",
         failed: {
           publish: "Doedd dim modd cyhoeddi eich newidiadau",
@@ -1117,6 +1135,8 @@ export const cy = {
           "Mae hyn yn newid pob un o'r {{count, number}} map trywydd:",
         public:
           "Bydd y mapiau trywydd sydd wedi'u cyhoeddi yn dangos y newid ar y wefan gyhoeddus ar ôl ei diweddariad nesaf dros nos.",
+        publicApi:
+          "Bydd y mapiau trywydd sydd wedi'u cyhoeddi yn dangos y newid ar y wefan gyhoeddus ar ôl ei diweddariad nesaf.",
         notPublic:
           "Does dim un ohonyn nhw wedi'i gyhoeddi, felly fydd dim byd yn gyhoeddus.",
         membersChanged:
@@ -1137,6 +1157,8 @@ export const cy = {
         changed: "<name /> wedi'i newid",
         changedPublic:
           "<name /> wedi'i newid. Bydd y wefan gyhoeddus yn ei ddangos ar ôl ei diweddariad nesaf dros nos.",
+        changedPublicApi:
+          "<name /> wedi'i newid. Bydd y wefan gyhoeddus yn ei ddangos ar ôl ei diweddariad nesaf.",
         gone: "Dydy'r teulu hwn ddim wedi'i restru mwyach, felly chafodd eich newid mo'i gadw.",
         failed: {
           add: "Doedd dim modd ychwanegu'r teulu",

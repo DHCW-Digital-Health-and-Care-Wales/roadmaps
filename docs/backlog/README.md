@@ -80,7 +80,6 @@ Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status toke
 | [DEF-042](defects/DEF-042-the-editors-fields-hold-english-with-no-lang.md)                                             | The editor's fields hold English with no lang                                             | Needs triage |
 | [DEF-053](defects/DEF-053-a-publication-can-start-before-the-one-it-supersedes.md)                                     | A publication can start before the one it supersedes (EPC-026)                            | Needs triage |
 | [DEF-056](defects/DEF-056-the-editing-forms-say-a-length-bound-only-once-it-is-passed.md)                              | The editing forms say a length bound only once it is passed (EPC-027)                     | Needs triage |
-| [DEF-058](defects/DEF-058-api-mode-says-the-public-site-shows-a-publish-after-its-next-nightly-update.md)              | API mode says the public site shows a publish after its next nightly update (EPC-027)     | Proposed     |
 | [DEF-061](defects/DEF-061-the-trivy-scan-s-test-passes-a-scan-step-that-swallows-its-exit-status.md)                   | The Trivy scan's test passes a scan step that swallows its exit status                    | Needs triage |
 | [DEF-062](defects/DEF-062-the-infra-tests-stay-green-without-deploy-devs-provenance-refusal-and-three-other-guards.md) | The infra tests stay green without deploy-dev's provenance refusal and three other guards | Needs triage |
 

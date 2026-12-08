@@ -2,6 +2,7 @@ import { act, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
+import { apiConnected } from "@/domain/auth/testing/test-api-session"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RepositoryReadOptions } from "@/domain/roadmap/roadmap-repository"
 import type { ContractWrite } from "@/domain/roadmap/testing/contract-write"
@@ -286,5 +287,39 @@ describe("making a roadmap match its lists (STY-030)", () => {
     ).toBeVisible()
     expect(main.getByText(/isn't allowed to change roadmaps/)).toBeVisible()
     expect(main.getByRole("button", { name: /Make it match/ })).toBeEnabled()
+  })
+
+  it("uses neutral timing copy for a published roadmap in API mode (DEF-058 S1)", async () => {
+    const user = userEvent.setup()
+    const repository = createInMemoryRoadmapRepository([outOfStep()], {
+      producta: [createTestRoadmapItem("First item")],
+    })
+    await renderWithProviders({
+      path: "/dhcw/roadmaps/producta",
+      authMode: "api",
+      authState: apiConnected(),
+      repository,
+    })
+    const main = within(screen.getByRole("main"))
+    await main.findByRole("heading", { level: 3, name: "First item" })
+
+    await user.click(main.getByRole("button", { name: /Make it match/ }))
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Make Product A roadmap match its family and category?",
+    })
+    expect(
+      within(dialog).getByText(
+        "This roadmap is published. The public site shows the change after its next update.",
+      ),
+    ).toBeVisible()
+
+    await user.click(
+      within(dialog).getByRole("button", { name: "Make it match" }),
+    )
+    expect(
+      await main.findByText(
+        "Product A roadmap now matches its family and category. The public site shows it after its next update.",
+      ),
+    ).toBeVisible()
   })
 })

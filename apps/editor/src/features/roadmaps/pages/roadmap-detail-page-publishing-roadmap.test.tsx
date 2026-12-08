@@ -624,4 +624,80 @@ describe("publishing a roadmap, then moving to another tenant's with the same id
       main().getByRole("button", { name: "Publish roadmap" }),
     ).toBeEnabled()
   })
+
+  it("uses neutral timing copy for publish, unpublish and save-and-publish in API mode (DEF-058 S1)", async () => {
+    const user = userEvent.setup()
+    const repository = createInMemoryRoadmapRepository([draft, other], {
+      producta: [item],
+    })
+    await renderWithProviders({
+      authMode: "api",
+      authState: apiConnected(),
+      path: "/dhcw/roadmaps/producta",
+      repository,
+    })
+    await main().findByRole("heading", { level: 1, name: "Product A roadmap" })
+
+    // Publish roadmap
+    await user.click(main().getByRole("button", { name: "Publish roadmap" }))
+    const publishDialog = await screen.findByRole("alertdialog", {
+      name: "Publish Product A roadmap?",
+    })
+    expect(
+      within(publishDialog).getByText(
+        "It shows on the public site after its next update.",
+      ),
+    ).toBeVisible()
+    await user.click(
+      within(publishDialog).getByRole("button", { name: "Publish roadmap" }),
+    )
+    expect(
+      await main().findByText(
+        "Product A roadmap is published. The public site shows it after its next update.",
+      ),
+    ).toBeVisible()
+
+    // Unpublish roadmap
+    await chooseFromMore(user, "Unpublish roadmap")
+    const unpublishDialog = await screen.findByRole("alertdialog", {
+      name: "Unpublish Product A roadmap?",
+    })
+    expect(
+      within(unpublishDialog).getByText(
+        "It leaves the public site after its next update.",
+      ),
+    ).toBeVisible()
+    await user.click(
+      within(unpublishDialog).getByRole("button", {
+        name: "Unpublish roadmap",
+      }),
+    )
+    expect(
+      await main().findByText(
+        "Product A roadmap is unpublished. It leaves the public site after its next update.",
+      ),
+    ).toBeVisible()
+
+    // Save and publish with pending changes
+    await editRoadmapText(user, "Status", "Live")
+    await user.click(main().getByRole("button", { name: "Publish roadmap" }))
+    const saveAndPublishDialog = await screen.findByRole("alertdialog", {
+      name: "Publish Product A roadmap?",
+    })
+    expect(
+      within(saveAndPublishDialog).getByText(
+        "It shows on the public site after its next update. Your unsaved change goes public with it.",
+      ),
+    ).toBeVisible()
+    await user.click(
+      within(saveAndPublishDialog).getByRole("button", {
+        name: "Save and publish",
+      }),
+    )
+    expect(
+      await main().findByText(
+        "Changes saved and Product A roadmap published. The public site shows it after its next update.",
+      ),
+    ).toBeVisible()
+  })
 })

@@ -46,7 +46,9 @@ test("a Product Lead saves and publishes a roadmap's changes, marked as updated 
   await expect(
     main(page)
       .getByRole("status")
-      .filter({ hasText: `Changes saved and ${title} published.` }),
+      .filter({
+        hasText: `Changes saved and ${title} published. The public site shows it after its next update.`,
+      }),
   ).toBeVisible()
   await expect(main(page).getByText(/unpublished change|to save/)).toHaveCount(
     0,
@@ -129,7 +131,7 @@ test("a co-lead's changes published first: the Product Lead's conflicting ones a
   await sendChanges(
     page,
     "Publish changes",
-    "Changes published. The public site shows them after its next nightly update.",
+    "Changes published. The public site shows them after its next update.",
   )
 
   // Theirs for the Status, mine for the order, published, as the API keeps them.

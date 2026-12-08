@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import type { RoadmapChanges } from "@/domain/roadmap/roadmap-changes"
 import { useSessionAction } from "@/features/auth/session-action"
 
+import { usePublishTimingKey } from "../publish-timing-key"
 import { MarkUpdatedCheckbox } from "./mark-updated-checkbox"
 import type { PublishAction } from "./pending-changes-store"
 import { useFocusNoticeOnClose } from "./use-focus-notice-on-close"
@@ -55,6 +56,7 @@ export function PublishDialog({
   onCancel,
 }: PublishDialogProps) {
   const { t } = useTranslation()
+  const timingKey = usePublishTimingKey()
   const outcome = useFocusNoticeOnClose(open, notice)
   const confirm = useSessionAction(() => {
     outcome.confirmed()
@@ -75,7 +77,11 @@ export function PublishDialog({
             {t(`roadmaps.publish.dialog.title.${action}`)}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {t(`roadmaps.publish.dialog.note.${action}`)}
+            {t(
+              action === "publish"
+                ? timingKey("roadmaps.publish.dialog.note.publish")
+                : "roadmaps.publish.dialog.note.save",
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <WhatChanges changes={changes} />

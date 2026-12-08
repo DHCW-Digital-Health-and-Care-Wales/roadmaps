@@ -51,8 +51,8 @@ Docker public stack proof. Finally, once `STY-161`, `STY-162` and `STY-163` have
 [EPC-023's delivery notes](../EPC-023-hosting-and-infrastructure-security/delivery-notes.md)
 and [Google Cloud hosting](../../operations/google-cloud-hosting.md)). Standalone editor copy
 defect
-[DEF-058](../defects/DEF-058-api-mode-says-the-public-site-shows-a-publish-after-its-next-nightly-update.md)
-is also `Proposed` as its own small PR outside this slice's stories.
+[DEF-058](../_archive/defects/DEF-058-api-mode-says-the-public-site-shows-a-publish-after-its-next-nightly-update.md)
+is done as its own small PR outside this slice's stories.
 
 | Step | Epic                                                                                   | Story                                                                                                                                                   | Scope to cover                                                                                                                                                                              |
 | ---- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -11,6 +11,7 @@ import { useNoticeDwell } from "@/features/auth/use-notice-dwell"
 
 import { ContentText } from "../components/content-text"
 import { useFailureMessages } from "../failure-messages"
+import { usePublishTimingKey } from "../publish-timing-key"
 import type { PublishNotice } from "./pending-changes-store"
 import type { UnlistedNames } from "./unlisted-names"
 
@@ -46,6 +47,7 @@ export function PublishOutcomeNotice({
 }: PublishOutcomeNoticeProps) {
   const { t } = useTranslation()
   const failures = useFailureMessages()
+  const timingKey = usePublishTimingKey()
   const published = notice.kind === "published"
   const dwell = useNoticeDwell(published, onDismiss)
   const { action } = notice
@@ -63,7 +65,7 @@ export function PublishOutcomeNotice({
               "published",
               t(
                 action === "publish"
-                  ? "roadmaps.publish.notice.published"
+                  ? timingKey("roadmaps.publish.notice.published")
                   : "roadmaps.publish.notice.saved",
               ),
             ),

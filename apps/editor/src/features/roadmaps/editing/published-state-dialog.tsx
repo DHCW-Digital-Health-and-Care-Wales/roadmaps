@@ -14,6 +14,7 @@ import type { LocalisedText } from "@/domain/roadmap/localised-text"
 import { useSessionAction } from "@/features/auth/session-action"
 
 import { ContentText } from "../components/content-text"
+import { usePublishTimingKey } from "../publish-timing-key"
 import { MarkUpdatedCheckbox } from "./mark-updated-checkbox"
 import { countChanges } from "./pending-changes"
 import { publishedStateAction } from "./published-state-action"
@@ -82,6 +83,7 @@ export function PublishedStateDialog({
   notice,
 }: PublishedStateDialogProps) {
   const { t } = useTranslation()
+  const timingKey = usePublishTimingKey()
   const { available, pending } = state
   const outcome = useFocusNoticeOnClose(state.open, notice)
   const confirm = useSessionAction(() => {
@@ -93,7 +95,7 @@ export function PublishedStateDialog({
   const sendsChanges = publishing && count > 0
   const askedVerb = publishing ? "publish" : "unpublish"
   const description: string[] = [
-    t(`roadmaps.publishRoadmap.confirm.note.${askedVerb}`),
+    t(timingKey(`roadmaps.publishRoadmap.confirm.note.${askedVerb}`)),
   ]
   if (noItems) description.push(t("roadmaps.publishRoadmap.confirm.noItems"))
   if (count > 0) {

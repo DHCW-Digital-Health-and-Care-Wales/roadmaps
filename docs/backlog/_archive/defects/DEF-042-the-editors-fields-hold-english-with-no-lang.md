@@ -1,6 +1,6 @@
 # DEF-042: The editor's fields hold English with no lang
 
-- **Status**: Needs triage — found by DEF-033 delivery
+- **Status**: Won't fix — owner, 2026-12-08 (D1); archived
 - **Severity**: Low — in Welsh, a screen reader may read the English in a field with
   Welsh pronunciation
 - **Area**: Features/UI
@@ -61,3 +61,9 @@ interface's language, as for the details, rename and quick add fields.
      `aria-label`.
 
 ## Decisions
+
+- **D1** (owner, 2026-12-08, defect triage): Won't fix. Accepted option (a): form
+  controls hold no `lang="en"` because setting `lang` on an input also overrides its
+  Welsh `aria-label` and would require rewriting label structures for inconsistent
+  screen-reader support. Reopen if a Welsh-speaking Product Lead using a screen reader
+  reports it or once bilingual editing introduces explicit per-language inputs.

@@ -1,7 +1,7 @@
 # DEF-056: The editing forms say a length bound only once it is passed
 
-- **Status**: Needs triage — found by the `STY-155` delivery's review (correctness
-  reviewer A, round 1)
+- **Status**: Needs grilling — owner, 2026-12-08 (D1); product choice on which bounded
+  fields show limits and how
 - **Severity**: Low — a Product Lead learns a field's limit only when Done or Add
   refuses it; nothing is lost, and the error names the limit
 - **Area**: Features/UI + i18n (en + cy)
@@ -58,3 +58,7 @@ refused
   under the label, or a count that shows near the limit).
 
 ## Decisions
+
+- **D1** (owner, 2026-12-08, defect triage): moved to `Needs grilling` — settle which
+  bounded fields show their length limit and whether as a hint or near-limit counter
+  before implementation.

@@ -66,7 +66,7 @@ At commit `89fa8d21`:
 
 ### Departures
 
-- **Counts** (agent): the touched suites go from 7,117 to 6,939 lines (−178, against
+- **Counts** (agent): the touched suites go from 7,117 to 6,929 lines (−188, against
   ~1,100–1,300), and the run from 1,587 tests to 1,546: 75 database runs go (73 of them
   HTTP requests) and 34 DB-free unit runs come in (`test_family_request.py` 16, the new
   `test_create_roadmap_request.py` 18). The shortfall is what the audit below kept: both
@@ -75,7 +75,7 @@ At commit `89fa8d21`:
   file: `test_family_writes.py` 1,027 → 985 (31 validation runs → 7),
   `test_create_roadmap.py` 727 → 706 (20 → 4), `test_roadmap_save_api.py` 514 → 458,
   `test_publish_roadmap.py` 593 → 582 (the 12-case matrix → 2),
-  `test_roadmap_scratches_api.py` 409 → 345, `test_authorisation.py` 1,302 → 1,146,
+  `test_roadmap_scratches_api.py` 409 → 345, `test_authorisation.py` 1,302 → 1,136,
   `test_publications.py` 621 → 604, `test_logs.py` 504 → 360 plus
   `integration/test_logs.py` 156, `test_probes.py` 134 → 24 with
   `integration/test_readiness.py` 272 → 391, `test_database_waits.py` 352 → 357 under
@@ -115,7 +115,7 @@ At commit `89fa8d21`:
   `POST`, an empty change and the never-changed Welsh name on `PATCH`, and one missing and
   one malformed `Idempotency-Key` across the two routes; create keeps the slug (D3) and one
   short-name problem; save keeps an unassigned lead (403), a retired roadmap (404), a
-  malformed key and a `"true"` string for `republishIfPublished` (its `StrictBool`) (the converged save, TM-40's
+  malformed key and a `"true"` string for `republishIfPublished`, which its `StrictBool` refuses (the converged save, TM-40's
   either-tenant item id and the other refusal rows are `test_roadmap_save.py`'s); publish
   keeps a retired roadmap to a lead not assigned and another tenant's to an admin (404),
   one lead not assigned (403), unpublish's pair, and one key of each kind; the scratch

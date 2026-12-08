@@ -1084,8 +1084,9 @@ def test_a_real_session_s_get_writes_only_its_same_origin_bookkeeping(
         )
         admin_sess.commit()
 
+    # Same-origin last: once it slides the session, the throttle would hide a touch.
     with _WriteTracker(engine) as tracker, TestClient(authz_app) as client:
-        for site_header in ("same-site", "cross-site"):
+        for site_header, touches in (("same-site", 0), ("cross-site", 0), ("same-origin", 1)):
             tracker.clear()
             res = client.get(
                 "/api/v1/me",
@@ -1095,18 +1096,7 @@ def test_a_real_session_s_get_writes_only_its_same_origin_bookkeeping(
                 },
             )
             assert res.status_code == 200
-            assert (tracker.domain_writes, tracker.bookkeeping) == ([], [])
-
-        tracker.clear()
-        res = client.get(
-            "/api/v1/me",
-            headers={
-                "Cookie": "__Host-session=tracker-session-token",
-                "Sec-Fetch-Site": "same-origin",
-            },
-        )
-        assert res.status_code == 200
-        assert (tracker.domain_writes, len(tracker.bookkeeping)) == ([], 1)
+            assert (tracker.domain_writes, len(tracker.bookkeeping)) == ([], touches), site_header
 
 
 def _write_definer_select(tenant: CurrentTenant) -> None:

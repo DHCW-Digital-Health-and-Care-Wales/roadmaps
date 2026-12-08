@@ -1,15 +1,14 @@
 # DEF-053: A publication can start before the one it supersedes
 
-- **Status**: Needs triage — found by STY-141 delivery; the fix moves when a publication
-  starts, a database contract choice
+- **Status**: Done
 - **Severity**: Low — no reader of past publications exists yet; the active publication,
   which every read uses, is right
 - **Area**: Infrastructure
-- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
+- **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../../EPC-026-roadmaps-lists-and-versioned-api/README.md)
 - **Depends on**: none
 - **Binding ADRs**: ADR-015 §Publication, §History
 - **Suggested model**: Sonnet — one revision changing a column default, and a test
-- **Delivered**: _(add on delivery)_
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
@@ -64,3 +63,29 @@ committed
 **Then** its publication's `published_at` is no earlier than the ended one's `ended_at`
 
 ## Decisions
+
+- **D1** (owner, 2026-12-08, defect triage): fix — promoted to Proposed and delivered in this PR.
+
+## Delivery
+
+### Departures
+
+- None.
+
+### Contract for dependents
+
+- Revision `0016_publication_published_at` changes `publications.published_at`'s server
+  default from `now()` to `clock_timestamp()` (`ALTER COLUMN … SET DEFAULT`, metadata-only
+  and rolling-deploy compatible). `roadmaps_app` insert column privileges are unchanged:
+  `published_at` remains database-defaulted and never caller-supplied.
+- A superseding publication inserted after taking the roadmap's lock and ending the
+  previous active publication at `GREATEST(clock_timestamp(), published_at)` now starts no
+  earlier than the publication it ended
+  (`newer.published_at >= ended.ended_at >= ended.published_at`), keeping publication
+  history ordered by `published_at`.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/integration/test_publications.py` (`test_a_superseding_publication_starts_no_earlier_than_the_one_it_ends`) and `apps/api/tests/integration/test_publish_roadmap.py` (`test_a_publication_committed_after_the_request_began_is_ended_and_superseded_in_order[publish]`); both observed red on `now()` (`ended.ended_at is None`), green after `0016_publication_published_at` |

@@ -1039,7 +1039,7 @@ class Publication(SoftEndMixin, Base):
     ended once, by a `'publish'`, `'unpublish'` or `'retire'` one, which it names too: its
     actors are those change sets' (STY-140 S1, S2). A roadmap has at most one active
     publication, pinning a snapshot of that roadmap alone. `roadmaps_app` inserts only
-    its keys, so `published_at` is the database's `now()`, and has no `DELETE`.
+    its keys, so `published_at` is the database's `clock_timestamp()`, and has no `DELETE`.
     """
 
     __tablename__ = "publications"
@@ -1099,7 +1099,7 @@ class Publication(SoftEndMixin, Base):
     snapshot_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
     published_by_change_set_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)
     published_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
+        DateTime(timezone=True), nullable=False, server_default=func.clock_timestamp()
     )
     ended_by_change_set_id: Mapped[UUID | None] = mapped_column(Uuid, nullable=True)
 

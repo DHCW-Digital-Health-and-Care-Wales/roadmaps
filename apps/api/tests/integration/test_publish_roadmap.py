@@ -16,12 +16,13 @@ import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, func, insert, select, update
+from sqlalchemy import Connection, select
 from sqlalchemy.orm import Session
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
 from roadmaps_api.models import ChangeSet, ChangeSetSignoff, Publication, Roadmap
+from roadmaps_api.repositories.publications import PublicationsRepository
 from tests import harness, seeding
 from tests.support import (
     RESPONSE_HEADERS,
@@ -61,7 +62,7 @@ class PublishFixture:
 
 
 def _publish_now(session: Session, tenant_id: uuid.UUID, roadmap_id: uuid.UUID, key: str) -> None:
-    """The roadmap's latest snapshot published at the database's `now()`, as the app does.
+    """The roadmap's latest snapshot published at `clock_timestamp()`, as the app does.
 
     Not `seeding.publish`, which publishes at `SEED_TIME`: a publication committed while a
     request waits must start after that request's transaction did.
@@ -69,19 +70,10 @@ def _publish_now(session: Session, tenant_id: uuid.UUID, roadmap_id: uuid.UUID, 
     with seeding.roadmap_change_set(
         session, tenant_id, roadmap_id, key, kind="publish"
     ) as change_set_id:
-        session.execute(
-            update(Publication)
-            .where(Publication.roadmap_id == roadmap_id, Publication.ended_at.is_(None))
-            .values(ended_at=func.now(), ended_by_change_set_id=change_set_id)
-        )
-        session.execute(
-            insert(Publication).values(
-                tenant_id=tenant_id,
-                roadmap_id=roadmap_id,
-                snapshot_id=latest_roadmap_snapshot_id(session, tenant_id, roadmap_id),
-                published_by_change_set_id=change_set_id,
-            )
-        )
+        publications = PublicationsRepository(session, tenant_id, roadmap_id)
+        if (active := publications.active()) is not None:
+            publications.end(active.id, change_set_id=change_set_id)
+        publications.publish(publications.latest_snapshot_id(), change_set_id=change_set_id)
 
 
 @pytest.fixture
@@ -299,13 +291,15 @@ def test_an_assigned_lead_unpublishes_a_roadmap_ending_its_publication(
 
 
 # Ending a publication committed after the request's transaction began, while the request
-# waited for the roadmap: `now()` would be before that publication's `published_at`.
+# waited for the roadmap: `now()` would be before that publication's `published_at`, so
+# both the ended time and the superseding publication's start time use `clock_timestamp()`
+# (STY-141 S1, S2; DEF-053 S1).
 
 OPEN: Final = "open_roadmap_change_set"
 
 
 @pytest.mark.parametrize("action", ACTIONS)
-def test_a_publication_committed_after_the_request_began_is_ended_after_it_started(
+def test_a_publication_committed_after_the_request_began_is_ended_and_superseded_in_order(
     app: FastAPI, post: Post, env: PublishFixture, worker_database: str, action: Action
 ) -> None:
     def publish_first(_connection: Connection) -> None:
@@ -323,10 +317,18 @@ def test_a_publication_committed_after_the_request_began_is_ended_after_it_start
     assert len(ran) == 1
     _assert_answers(response, env.draft, published=action == "publish")
     [change_set] = _change_sets(worker_database)
-    [ended] = [p for p in _publications(worker_database, env.draft) if p.ended_at is not None]
+    publications = _publications(worker_database, env.draft)
+    if action == "publish":
+        ended, active = publications
+        assert ended.ended_at is not None
+        assert active.ended_at is None
+        assert active.published_by_change_set_id == change_set.id
+        assert active.published_at >= ended.ended_at >= ended.published_at
+    else:
+        [ended] = publications
+        assert ended.ended_at is not None
+        assert ended.ended_at >= ended.published_at
     assert ended.ended_by_change_set_id == change_set.id
-    assert ended.ended_at is not None
-    assert ended.ended_at >= ended.published_at
 
 
 # S1, S2: a call already made keeps no change set.

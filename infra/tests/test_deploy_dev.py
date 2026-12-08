@@ -1,6 +1,7 @@
 """deploy-dev's choices (STY-119 D18, D21, D27, D28): which commit it deploys, when it
-refuses, the update it runs, the post-deploy check through IAP, and how a failure names
-what `dev` runs (DEF-051) without logging a secret."""
+refuses, an image whose provenance does not verify among them, the update it runs, the
+post-deploy check through IAP, how a failure names what `dev` runs (DEF-051) without
+logging a secret, and the seams its entry point hands deploy() (DEF-062)."""
 
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 from unittest import mock
 
-import support  # noqa: F401 - puts the scripts on the path
+import support  # puts the scripts on the path
 from support import make_http_error
 
 import deploy_dev
@@ -42,13 +43,16 @@ from deploy_dev import (
     git_is_ancestor,
     http_request,
     load_containers,
+    load_pinned_key,
     load_pipeline,
     sign_jwt,
     smoke,
     update_service,
     updated_service,
+    verify_images,
     wanted_images,
 )
+from provenance import Expectation, ProvenanceError
 
 CONTAINERS = load_containers()
 PIPELINE = load_pipeline()
@@ -721,6 +725,74 @@ class DeployTest(unittest.TestCase):
                 self.assertEqual(caught.exception.format(), expected)
 
 
+class VerifyImagesTest(unittest.TestCase):
+    def test_an_image_with_no_provenance_that_verifies_is_refused(self) -> None:
+        unsigned = {"payloadType": "application/vnd.in-toto+json", "payload": "e30"}
+        prod = TARGET.ref(CONTEXT, "prod")
+        cases = {
+            "no provenance summary": ({}, "none found"),
+            "no provenance": ({"provenance_summary": {"provenance": []}}, "none found"),
+            "only provenances that fail": (
+                {
+                    "provenance_summary": {
+                        "provenance": [{"envelope": unsigned}, {"envelope": {"payloadType": "x"}}]
+                    }
+                },
+                "no signature verifies against the pinned key",
+            ),
+        }
+        for case, (described, reason) in cases.items():
+            with self.subTest(case=case):
+                with (
+                    mock.patch.object(deploy_dev, "_run", return_value=json.dumps(described)),
+                    self.assertRaises(Refused) as caught,
+                ):
+                    verify_images(TARGET, CONTEXT, load_pinned_key())
+                message = str(caught.exception)
+                self.assertTrue(
+                    message.startswith(f"{prod}'s provenance does not verify: "), message
+                )
+                self.assertIn(reason, message)
+
+    def test_each_image_is_verified_against_its_own_build(self) -> None:
+        # prod's provenance verifies and the dev-tools image's does not: the second is refused.
+        def verify(envelope: Any, key: Any, expected: Expectation) -> Mapping[str, Any]:
+            if expected.digest != TARGET.digests["prod"]:
+                raise ProvenanceError("the verified provenance names another image")
+            return {}
+
+        described = {"provenance_summary": {"provenance": [{"envelope": {"payload": "p"}}]}}
+        key = load_pinned_key()
+        with (
+            mock.patch.object(deploy_dev, "_run", return_value=json.dumps(described)),
+            mock.patch.object(deploy_dev, "verify", side_effect=verify) as verified,
+            contextlib.redirect_stdout(io.StringIO()),
+            self.assertRaises(Refused) as caught,
+        ):
+            verify_images(TARGET, CONTEXT, key)
+        tools = TARGET.ref(CONTEXT, "tools")
+        message = str(caught.exception)
+        self.assertTrue(message.startswith(f"{tools}'s provenance does not verify: "), message)
+        repository = "git+https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps"
+        self.assertEqual(
+            verified.call_args_list,
+            [
+                mock.call(
+                    {"payload": "p"},
+                    key,
+                    Expectation(
+                        digest=TARGET.digests[kind],
+                        repository=repository,
+                        config_path=f"infra/cloudbuild/{build}.yaml",
+                        trigger_uri=f"projects/123/locations/europe-west2/triggers/t-{build}",
+                        commit=NEW,
+                    ),
+                )
+                for kind, build in (("prod", "build-prod"), ("tools", "build-dev-tools"))
+            ],
+        )
+
+
 class FakeRunApi:
     """Cloud Run v2's PATCH and GET of the service: `patch` raises an HTTP status or
     exception on PATCH; each GET pops the next service or exception from `reads`."""
@@ -1010,6 +1082,73 @@ class FailureReasonTest(unittest.TestCase):
         )
 
 
+IS_ANCESTOR = ancestry()
+
+
+class MainTest(unittest.TestCase):
+    """main() refuses a trigger that is not its own before deploying, and hands deploy()
+    the real seams; deploy() and each seam are tested on their own above."""
+
+    def main(self, triggers: Mapping[str, Any], deploy: Callable[..., int]) -> tuple[int, str]:
+        class TriggersApi:
+            def __init__(self, token: str) -> None:
+                self.token = token
+
+            def call(self, method: str, url: str, body: Any = None) -> Any:
+                return triggers[url.rsplit("/", 1)[1]]
+
+        stderr = io.StringIO()
+        with (
+            mock.patch.object(deploy_dev, "_run", return_value="token\n"),
+            mock.patch.object(deploy_dev, "Google", TriggersApi),
+            mock.patch.object(deploy_dev, "git_is_ancestor", return_value=IS_ANCESTOR),
+            mock.patch.object(deploy_dev, "deploy", deploy),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(stderr),
+        ):
+            code = deploy_dev.main(["--project=p", "--project-number=123", "--region=europe-west2"])
+        return code, stderr.getvalue()
+
+    def test_a_trigger_that_is_not_its_own_is_refused_before_deploying(self) -> None:
+        triggers = {**TRIGGERS, "build-prod": {**TRIGGERS["build-prod"], "filename": "x.yaml"}}
+        deploy = mock.Mock(return_value=0)
+        self.assertEqual(
+            self.main(triggers, deploy),
+            (1, "deploy-dev: REFUSED: build-prod does not run infra/cloudbuild/build-prod.yaml\n"),
+        )
+        deploy.assert_not_called()
+
+    def test_deploy_is_handed_the_real_seams(self) -> None:
+        real = {
+            name: mock.Mock(name=name)
+            for name in ("read_builds", "read_service", "verify_images", "update_service")
+        }
+        real["sign_jwt"] = mock.Mock(return_value="jwt")
+        real["smoke"] = mock.Mock(return_value=[])
+
+        def deploy(context: Context, containers: Mapping[str, Any], **seams: Any) -> int:
+            self.assertEqual((context, containers), (CONTEXT, CONTAINERS))
+            self.assertIs(seams.pop("is_ancestor"), IS_ANCESTOR)
+            seams.pop("read_builds")()
+            seams.pop("read_service")()
+            seams.pop("verify_images")(TARGET)
+            seams.pop("update")({"etag": "e"})
+            self.assertEqual(seams.pop("check")(), [])
+            self.assertEqual(seams, {}, "a seam this test does not follow")
+            return 0
+
+        with mock.patch.multiple(deploy_dev, **real):
+            self.assertEqual(self.main(TRIGGERS, deploy), (0, ""))
+        google = real["read_builds"].call_args.args[0]
+        self.assertEqual(google.token, "token")
+        real["read_builds"].assert_called_once_with(google, CONTEXT)
+        real["read_service"].assert_called_once_with(google, CONTEXT)
+        real["verify_images"].assert_called_once_with(TARGET, CONTEXT, load_pinned_key())
+        real["update_service"].assert_called_once_with(google, CONTEXT, {"etag": "e"})
+        real["sign_jwt"].assert_called_once_with(google, CONTEXT, ORIGIN)
+        real["smoke"].assert_called_once_with(ORIGIN, "jwt", http_request)
+
+
 class StubGoogle:
     """Google's APIs answering every call with `answer`, or raising it."""
 
@@ -1025,11 +1164,9 @@ class StubGoogle:
 class GitAncestryTest(unittest.TestCase):
     def test_a_commit_absent_from_fetched_main_is_not_an_ancestor(self) -> None:
         # git exits 128 for a commit it does not hold, so gate() refuses it as off main.
-        # A git hook's GIT_DIR or GIT_INDEX_FILE would point git at the outer repository.
-        outside_git = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         with (
             tempfile.TemporaryDirectory() as work,
-            mock.patch.dict(os.environ, outside_git, clear=True),
+            mock.patch.dict(os.environ, support.outside_git(), clear=True),
         ):
             git = ["git", "-C", work, "-c", "user.name=tests", "-c", "user.email=tests@example.com"]
             subprocess.run(["git", "init", "-q", "-b", "main", work], check=True)

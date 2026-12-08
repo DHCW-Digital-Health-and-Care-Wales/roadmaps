@@ -1,11 +1,12 @@
-"""Shared paths and urllib test fakes for the infra unit tests: the scripts they test live
-beside the configs that run them, under infra/cloudbuild/scripts/ and
+"""Shared paths, environment and urllib test fakes for the infra unit tests: the scripts
+they test live beside the configs that run them, under infra/cloudbuild/scripts/ and
 infra/bootstrap/policy-check/."""
 
 from __future__ import annotations
 
 import email.message
 import io
+import os
 import sys
 import urllib.error
 from pathlib import Path
@@ -14,6 +15,12 @@ from typing import Any
 INFRA = Path(__file__).resolve().parents[1]
 for directory in (INFRA / "cloudbuild" / "scripts", INFRA / "bootstrap" / "policy-check"):
     sys.path.insert(0, str(directory))
+
+
+def outside_git() -> dict[str, str]:
+    """The environment without Git's own variables: a caller's GIT_DIR, GIT_WORK_TREE or
+    GIT_INDEX_FILE (a git hook's, say) would point a test's git at the caller's repository."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
 class FakeResponse:

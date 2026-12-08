@@ -5,9 +5,10 @@
  * `no-restricted-imports` reads a static import, a re-export and `import x = require()`,
  * never an `import()`, an `import("…")` type, a `require()` call or Vite's
  * `import.meta.glob`. `layering/no-restricted-import-expressions` reads those against the
- * same options, so every block that forbids a module sets both from one list
- * (`forbidImports`); a block that forbids only a named import sets the static rule
- * alone. A specifier built at run time from a variable alone is beyond either.
+ * same options, so a block sets both from one list (`forbidImports`). A block that adds a
+ * named-import ban sets the static rule alone, listing its module bans again, and an
+ * earlier block's expression rule still holds those. A specifier built at run time from
+ * a variable alone is beyond either.
  */
 import type { Linter, Rule } from "eslint"
 import tseslint from "typescript-eslint"

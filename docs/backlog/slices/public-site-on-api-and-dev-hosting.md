@@ -8,7 +8,7 @@
 - **Status**: Active — grilled in rounds 1–2 with Opus (owner accepted epic-order bypass and
   settled `STY-157`, `STY-160`, `STY-158`, `STY-159` and `DEF-058`, 2026-12-07) and sized
   into `STY-157` + `STY-161` and `STY-162` + `STY-163` + `STY-159` (owner, 2026-12-08);
-  `STY-157` and `STY-160` are done; `STY-161` and `STY-162` are selectable now
+  `STY-157` and `STY-160` are done; `STY-161` is selectable now and `STY-162` is in progress
 - **Spans**:
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md),
   [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)
@@ -106,7 +106,7 @@ Recorded in each story's Decisions and the amended ADRs (owner, 2026-12-07, gril
   standalone PR with neutral API-mode copy (_"after the public site's next update"_).
 - **`dev` public hosting (`STY-162`, `STY-163`, `STY-159`, `ADR-021`)**: bootstrap-owned GCS
   `policy_check.py` verified against an inline-pinned `filesha256` with a `dev-policy-checker`-only
-  exact-object condition, project-level `google_iap_settings` (`allow_http_options = false`),
+  exact-object condition, project-level IAP settings (`allow_http_options = false`),
   multi-level IAP `allow_http_options` check, `iap.googleapis.com` `["DATA_WRITE"]` audit config
   and 7th guard alert on `UpdateIapSettings` (`STY-162`); `dev-seed` minimal `/health` sidecar
   (no `mock_oidc`), cookie-stripping public `dev_ingress` and Docker public stack proof

@@ -194,9 +194,9 @@ def check_service(name: str, service: Policy | None) -> list[str]:
         for env in container.get("env", []):
             setting = env.get("name", "")
             if SIGN_IN_SETTING.match(setting):
-                violations.append(f"{name}'s {container.get('name')} sets the sign-in setting {setting}")
+                violations.append(f"{name}/{container.get('name')} sets the sign-in setting {setting}")
             if setting.endswith("DATABASE_URL") and not LOOPBACK_DATABASE.match(env.get("value", "")):
-                violations.append(f"{name}'s {container.get('name')}'s {setting} is not the loopback sidecar")
+                violations.append(f"{name}/{container.get('name')}'s {setting} is not the loopback sidecar")
     return violations
 
 
@@ -264,6 +264,8 @@ def check_keys(keys: Mapping[str, list[Policy] | None] | None) -> list[str]:
 def evaluate(observed: Mapping[str, Any], expected: Mapping[str, Any]) -> list[str]:
     """Every violation in what was read, against what bootstrap declares."""
     allowed = dict(expected["allowed"])
+    # Every resource bootstrap declares grants on is judged: one never read fails closed.
+    policies = {**dict.fromkeys(allowed), **observed["policies"]}
     iap_members = observed.get("iap_members")
     if iap_members is None:
         return ["cannot read the IAP accessors from the dev variables file"]
@@ -276,10 +278,9 @@ def evaluate(observed: Mapping[str, Any], expected: Mapping[str, Any]) -> list[s
             *allowed[f"iap_service:{name}"],
             *({"role": "roles/iap.httpsResourceAccessor", "member": m} for m in iap_members),
         ]
-    runtime = f"serviceAccount:{expected['runtime_service_account']}"
     return [
         *check_org_policies(observed["org_policies"], expected["org_policies"]),
-        *check_policies(observed["policies"], observed["role_permissions"], allowed, expected["project_number"], runtime),
+        *check_policies(policies, observed["role_permissions"], allowed, expected["project_number"], expected["runtime_member"]),
         *(v for name in expected["services"] for v in check_service(name, observed["service_configs"].get(name))),
         *check_iap_settings(observed["iap_settings"], iap_levels(expected)),
         *check_inventory(observed["triggers"], observed["services"], expected),
@@ -287,10 +288,17 @@ def evaluate(observed: Mapping[str, Any], expected: Mapping[str, Any]) -> list[s
     ]
 
 
-def iap_levels(expected: Mapping[str, Any]) -> list[str]:
-    """Each level of IAP's settings `dev` owns: the project, then `iap_web`,
-    `iap_web/cloud_run-<region>` and each declared service."""
-    return ["project", "iap_web", "iap_web_region", *(f"iap_service:{name}" for name in expected["services"])]
+def iap_levels(expected: Mapping[str, Any]) -> dict[str, str]:
+    """Each IAP level `dev` owns, by IAP's own resource name: the project, then
+    `iap_web`, `iap_web/cloud_run-<region>` and each declared service."""
+    project = f"projects/{expected['project_number']}"
+    region = f"{project}/iap_web/cloud_run-{expected['region']}"
+    return {
+        "project": project,
+        "iap_web": f"{project}/iap_web",
+        "iap_web_region": region,
+        **{f"iap_service:{name}": f"{region}/services/{name}" for name in expected["services"]},
+    }
 
 
 def check_infra_apply(fetch: Fetch, expected: Mapping[str, Any], build_id: str, commit: str) -> list[str]:
@@ -319,7 +327,7 @@ def check_infra_apply(fetch: Fetch, expected: Mapping[str, Any], build_id: str, 
 
 def gather(fetch: Fetch, expected: Mapping[str, Any]) -> dict[str, Any]:
     """Reads everything evaluate() judges, from inside the project alone."""
-    project, number, region = expected["project"], expected["project_number"], expected["region"]
+    project, region = expected["project"], expected["region"]
     org = expected["org_policies"]
     constraints = [*org["enforced"], *([org["locations"]["constraint"]] if org["locations"] else [])]
     org_policies = {
@@ -327,22 +335,11 @@ def gather(fetch: Fetch, expected: Mapping[str, Any]) -> dict[str, Any]:
         for c in constraints
     }
     v3 = {"options": {"requestedPolicyVersion": 3}}
-    iap = f"https://iap.googleapis.com/v1/projects/{number}"
+    iap = {level: f"https://iap.googleapis.com/v1/{name}" for level, name in iap_levels(expected).items()}
     run = f"https://run.googleapis.com/v2/projects/{project}/locations/{region}/services"
-    # Each IAP level by its own resource name, as IAP names them.
-    iap_names = {
-        "project": iap,
-        "iap_web": f"{iap}/iap_web",
-        "iap_web_region": f"{iap}/iap_web/cloud_run-{region}",
-        **{f"iap_service:{s}": f"{iap}/iap_web/cloud_run-{region}/services/{s}" for s in expected["services"]},
-    }
     policies: dict[str, Policy | None] = {
         "project": fetch("POST", f"https://cloudresourcemanager.googleapis.com/v1/projects/{project}:getIamPolicy", v3),
-        **{
-            level: fetch("POST", f"{name}:getIamPolicy", v3)
-            for level, name in iap_names.items()
-            if level != "project"
-        },
+        **{level: fetch("POST", f"{url}:getIamPolicy", v3) for level, url in iap.items() if level != "project"},
     }
     for service in expected["services"]:
         policies[f"run_service:{service}"] = fetch("GET", f"{run}/{service}:getIamPolicy?options.requestedPolicyVersion=3", None)
@@ -377,7 +374,7 @@ def gather(fetch: Fetch, expected: Mapping[str, Any]) -> dict[str, Any]:
         "policies": policies,
         "role_permissions": role_permissions,
         "service_configs": {s: fetch("GET", f"{run}/{s}", None) for s in expected["services"]},
-        "iap_settings": {level: fetch("GET", f"{name}:iapSettings", None) for level, name in iap_names.items()},
+        "iap_settings": {level: fetch("GET", f"{url}:iapSettings", None) for level, url in iap.items()},
         "iap_members": members if isinstance(members, list) else None,
         "waived_org_policies": sorted(waived) if isinstance(waived, list) and all(isinstance(c, str) for c in waived) else None,
         "service_account_keys": None if accounts is None else {

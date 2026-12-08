@@ -41,10 +41,10 @@ locals {
     region         = var.region
     services       = local.policy_check_services
     # Every service runs as dev-runtime, which holds no grant this stack does not declare.
-    runtime_service_account = local.sa_email["dev-runtime"]
-    config_bucket           = local.buckets.config
-    config_object           = local.dev_variables_object
-    org_policies            = local.required_org_policies
+    runtime_member = local.sa_member["dev-runtime"]
+    config_bucket  = local.buckets.config
+    config_object  = local.dev_variables_object
+    org_policies   = local.required_org_policies
     # The `dev` variables file must waive the same, in this order (STY-126 D3).
     waived_org_policies = sort(var.waived_org_policies)
     infra_apply = {

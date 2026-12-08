@@ -150,7 +150,8 @@ Terraform cannot make these; each project needs them first:
    ```
 
 5. **Apply `infra/bootstrap/`** from an authenticated `gcloud` session in a clean checkout
-   of `main` (`gcloud auth application-default login`). Write its variables in a private
+   of `main` (`gcloud auth login` and `gcloud auth application-default login`: the apply
+   sets IAP's project settings with `gcloud` itself). Write its variables in a private
    temporary directory, never the checkout, with `project_id`, `project_number`,
    `config_writers`, `operator_bindings` (the project's own grants of a watched role, such
    as its owners', which `policy-check` would otherwise refuse; each member's primary
@@ -288,21 +289,14 @@ Terraform cannot make these; each project needs them first:
 
 ## Re-apply the bootstrap
 
-A change merged under `infra/bootstrap/` reaches `dev` only when an operator applies it,
-as step 5 does: from a clean checkout of `main`, copying `bootstrap.tfvars.json` back
-from the config bucket into a private temporary directory, and ending with both
-revocations. Read the plan before applying. A change to `policy-check`'s evaluator
-uploads it and moves the hash its triggers pin in the same apply, so a check that runs
-between the two fails its hash check and alerts; once the apply ends, run the check
-(`gcloud builds triggers run policy-check-schedule --region=$REGION
---project=$PROJECT_ID`) and see it pass.
+Run step 5's commands again from a clean checkout of `main`, reading the plan before
+applying. A change to `policy-check`'s evaluator uploads it and moves the hash its
+triggers pin in the same apply, so a check that runs between the two fails its hash check
+and alerts.
 
-The first apply that moves the evaluator into the config bucket and guards IAP's
-settings (`STY-162`) needs these checks too:
-
-1. **Before applying**, check that custom roles take IAP's four `getSettings`
-   permissions, which `roadmapsIapPolicyReader` gains; the apply fails on one Google
-   does not support in a custom role:
+1. **Before applying a change to `roadmapsIapPolicyReader`**, check that custom roles
+   take each permission it holds; the apply fails on one Google does not support in a
+   custom role. For IAP's four `getSettings` permissions (`STY-162`):
 
    ```sh
    gcloud iam list-testable-permissions "//cloudresourcemanager.googleapis.com/projects/$PROJECT_ID" \
@@ -313,7 +307,7 @@ settings (`STY-162`) needs these checks too:
    It lists all four, each with no support level or `SUPPORTED`. Any missing, `TESTING`
    or `NOT_SUPPORTED` returns to the owner before the apply.
 
-2. **After applying**, check what it made:
+2. **After applying**, check what the bootstrap holds:
 
    ```sh
    # The evaluator in the bucket is the one in the checkout: the two hashes match.
@@ -330,22 +324,32 @@ settings (`STY-162`) needs these checks too:
    gcloud projects get-iam-policy $PROJECT_ID --format='json(auditConfigs)'
    ```
 
-3. **Check the seventh guard alert can see a change to IAP's settings.** The apply's own
-   write of the project's setting is one, logged once the audit configuration it waits
-   for is on:
+3. **When the apply set IAP's settings**, as the first one with `STY-162` does, check
+   that the guard alert saw it. The apply sets them only after IAP's audit configuration
+   and the alerts exist:
 
    ```sh
    gcloud logging read 'protoPayload.serviceName="iap.googleapis.com" AND protoPayload.methodName:"UpdateIapSettings"' \
      --project=$PROJECT_ID --freshness=1h --format='value(protoPayload.methodName)'
    ```
 
-   It prints a method name ending in `UpdateIapSettings`, which the alert matches, and
-   the alert _IAP's settings changed_ fires once for it, which is expected and recorded
+   It prints a method name ending in `UpdateIapSettings`, which the alert matches, and the
+   alert _IAP's settings changed_ fires once for it, which is expected and recorded
    privately. If it prints nothing, or another name, the alert cannot fire: return it to
    the owner.
 
-4. **Run `policy-check`** as above and see it pass: its log shows the evaluator's hash
-   check (`/workspace/policy_check.py: OK`) before the evaluator's own lines.
+4. **Check IAP logs no one's access.** Once someone has reached `dev` through IAP since
+   the apply, this prints nothing but `UpdateIapSettings` lines; any other line may carry
+   a developer's address, so return it to the owner:
+
+   ```sh
+   gcloud logging read 'protoPayload.serviceName="iap.googleapis.com"' \
+     --project=$PROJECT_ID --freshness=1h --format='value(protoPayload.methodName)'
+   ```
+
+5. **Run `policy-check`** (`gcloud builds triggers run policy-check-schedule
+--region=$REGION --project=$PROJECT_ID`) and see it pass: its log shows the evaluator's
+   hash check (`/workspace/policy_check.py: OK`) before the evaluator's own lines.
 
 ## Guard alerts and `policy-check`
 
@@ -400,12 +404,23 @@ FAILED`): the object in the config bucket is not the evaluator the bootstrap upl
   Data Access logs; if that was not an operator's recorded step, treat that credential as
   exposed and tell the owner. Re-apply `infra/bootstrap/`, which uploads it again, then
   run the check as above.
-- **IAP's settings changed**: find the principal in the audit log entry. If it was not
-  an operator's bootstrap apply, re-apply `infra/bootstrap/`, which restores the
-  project's setting, and remove any setting made below it by hand (`gcloud iap settings
-set` with the level's flags), then run the check as above, which fails while any level
-  lets a preflight through; if the change was not an operator's recorded step, treat that
-  credential as exposed and tell the owner.
+- **IAP's settings changed**: find the principal and the level in the audit log entry.
+  If it was not an operator's bootstrap apply, put the project's setting back by
+  re-applying `infra/bootstrap/` with `-replace=terraform_data.iap_project_settings`
+  (Terraform cannot see the change otherwise). Clear a setting made at a lower level by
+  setting that level's settings to none, from a file holding `{}`:
+
+  ```sh
+  printf '{}' > "$d/none.json"   # in a private temporary directory
+  gcloud iap settings set "$d/none.json" --project=$PROJECT_ID --resource-type=iap_web
+  gcloud iap settings set "$d/none.json" --project=$PROJECT_ID --resource-type=cloud-run --region=$REGION
+  gcloud iap settings set "$d/none.json" --project=$PROJECT_ID --resource-type=cloud-run --region=$REGION --service=$SERVICE
+  ```
+
+  Then run the check as above, which fails while any level lets a preflight through. If
+  the change was not an operator's recorded step, treat that credential as exposed and
+  tell the owner.
+
 - **`policy-check`'s triggers or relay changed or deleted**: find the principal in the
   audit log entry; if it was not an operator's recorded step, treat that credential as
   exposed and tell the owner. Re-apply `infra/bootstrap/` (step 5), which puts back what

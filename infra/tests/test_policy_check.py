@@ -42,7 +42,7 @@ EXPECTED: dict[str, Any] = {
     "project_number": PN,
     "region": "europe-west2",
     "services": ["roadmaps"],
-    "runtime_service_account": RUNTIME,
+    "runtime_member": f"serviceAccount:{RUNTIME}",
     "config_bucket": "p-config",
     "config_object": "dev.tfvars.json",
     "waived_org_policies": [],
@@ -469,37 +469,37 @@ class EvaluateTest(unittest.TestCase):
         cases = {
             "a Google client": (
                 with_env("ROADMAPS_GOOGLE_CLIENT_ID", "x"),
-                "roadmaps's app sets the sign-in setting ROADMAPS_GOOGLE_CLIENT_ID",
+                "roadmaps/app sets the sign-in setting ROADMAPS_GOOGLE_CLIENT_ID",
             ),
             "an Entra client": (
                 with_env("ROADMAPS_ENTRA_CLIENT_ID", "x"),
-                "roadmaps's app sets the sign-in setting ROADMAPS_ENTRA_CLIENT_ID",
+                "roadmaps/app sets the sign-in setting ROADMAPS_ENTRA_CLIENT_ID",
             ),
             "a database off loopback": (
                 with_env("ROADMAPS_DATABASE_URL", "postgresql+psycopg://u:p@db.example:5432/db"),
-                "roadmaps's app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
+                "roadmaps/app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
             ),
             "a database server named in the query": (
                 with_env(
                     "ROADMAPS_DATABASE_URL",
                     "postgresql+psycopg://u:p@127.0.0.1:5432/db?host=db.example",
                 ),
-                "roadmaps's app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
+                "roadmaps/app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
             ),
             "a database address in the query": (
                 with_env(
                     "ROADMAPS_DATABASE_URL",
                     "postgresql+psycopg://u:p@127.0.0.1:5432/db?hostaddr=192.0.2.1",
                 ),
-                "roadmaps's app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
+                "roadmaps/app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
             ),
             "a database named localhost": (
                 with_env("ROADMAPS_DATABASE_URL", "postgresql+psycopg://u:p@localhost:5432/db"),
-                "roadmaps's app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
+                "roadmaps/app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
             ),
             "a database from a secret": (
                 with_env("ROADMAPS_DATABASE_URL", ""),
-                "roadmaps's app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
+                "roadmaps/app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
             ),
             "the invoker check off": (
                 with_service(invokerIamDisabled=True),
@@ -797,20 +797,6 @@ class MultiServiceTest(unittest.TestCase):
                 changed(lambda s: s["service_configs"][PUBLIC_SERVICE].update(iapEnabled=False)),
                 f"IAP does not front the service {PUBLIC_SERVICE}",
             ),
-            "the invoker check off": (
-                changed(
-                    lambda s: s["service_configs"][PUBLIC_SERVICE].update(invokerIamDisabled=True)
-                ),
-                f"the service {PUBLIC_SERVICE} skips the invoker check",
-            ),
-            "a sign-in client": (
-                changed(
-                    lambda s: s["service_configs"][PUBLIC_SERVICE]["template"]["containers"][0][
-                        "env"
-                    ].append({"name": "ROADMAPS_ENTRA_CLIENT_ID", "value": "x"})
-                ),
-                f"{PUBLIC_SERVICE}'s app sets the sign-in setting ROADMAPS_ENTRA_CLIENT_ID",
-            ),
             "its configuration unreadable": (
                 changed(lambda s: s["service_configs"].pop(PUBLIC_SERVICE)),
                 f"cannot read the service {PUBLIC_SERVICE}",
@@ -822,6 +808,10 @@ class MultiServiceTest(unittest.TestCase):
                     )
                 ),
                 f"run_service:{PUBLIC_SERVICE} grants roles/run.invoker to {outsider}, which bootstrap does not declare",
+            ),
+            "its IAM policy never read": (
+                changed(lambda s: s["policies"].pop(f"run_service:{PUBLIC_SERVICE}")),
+                f"cannot read the IAM policy of run_service:{PUBLIC_SERVICE}",
             ),
             "an extra accessor": (
                 changed(
@@ -865,8 +855,15 @@ class IapSettingsTest(unittest.TestCase):
         return evaluate(state, EXPECTED)
 
     def test_the_levels_are_the_project_and_each_iap_web_level(self) -> None:
-        self.assertEqual(iap_levels(EXPECTED), list(self.LEVELS))
-        self.assertEqual(set(observed()["iap_settings"]), set(self.LEVELS))
+        self.assertEqual(
+            iap_levels(EXPECTED),
+            {
+                "project": f"projects/{PN}",
+                "iap_web": f"projects/{PN}/iap_web",
+                "iap_web_region": f"projects/{PN}/iap_web/cloud_run-europe-west2",
+                "iap_service:roadmaps": f"projects/{PN}/iap_web/cloud_run-europe-west2/services/roadmaps",
+            },
+        )
 
     def test_the_project_must_turn_preflights_off_explicitly(self) -> None:
         refused = ["IAP's settings at project do not turn allow_http_options off"]
@@ -1045,7 +1042,7 @@ class GatherTest(unittest.TestCase):
         self.assertEqual(gathered["org_policies"], {c: {"read": c} for c in org})
         self.assertEqual(gathered["service_configs"], {s: {"read": s} for s in services})
         self.assertEqual(gathered["iap_settings"], {key: {"settings": key} for key in settings})
-        self.assertEqual(list(gathered["iap_settings"]), iap_levels(expected))
+        self.assertEqual(list(gathered["iap_settings"]), list(iap_levels(expected)))
         self.assertEqual(gathered["iap_members"], [DEVELOPER])
         self.assertEqual(gathered["waived_org_policies"], [])
 

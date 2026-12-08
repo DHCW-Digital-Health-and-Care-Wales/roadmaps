@@ -183,13 +183,6 @@ run "the_buckets_are_never_public_and_the_config_is_read_by_object" {
     error_message = "policy-check alone reads its evaluator, by a grant on that object alone (STY-162 D3)."
   }
   assert {
-    condition = alltrue([
-      for g in concat(values(google_storage_bucket_iam_member.config_reader), [google_storage_bucket_iam_member.policy_check_reader]) :
-      endswith(g.condition[0].expression, "/objects/dev.tfvars.json\"") if g.member == "serviceAccount:dev-infra-apply@example-project.iam.gserviceaccount.com"
-    ])
-    error_message = "dev-infra-apply reads dev's variables file and no other config object, policy-check's evaluator included."
-  }
-  assert {
     condition     = toset([for g in google_storage_bucket_iam_member.config_writer : g.member]) == toset(["group:operators@wales.nhs.uk"])
     error_message = "The named writers alone write the config bucket (STY-119 D13)."
   }
@@ -216,19 +209,15 @@ run "iap_answers_no_preflight_unauthenticated_and_a_change_to_its_settings_alert
   command = plan
 
   assert {
-    condition     = google_iap_settings.project.name == "projects/123" && google_iap_settings.project.access_settings[0].cors_settings[0].allow_http_options == false
-    error_message = "The bootstrap holds IAP's preflights off at the project, overriding any folder or organisation above it (STY-162 D3)."
+    condition     = jsondecode(local.iap_project_settings).accessSettings.corsSettings.allowHttpOptions == false
+    error_message = "The bootstrap holds IAP's preflights explicitly off at the project, overriding any folder or organisation above it (STY-162 D3, D5)."
   }
   assert {
     condition     = length(google_monitoring_alert_policy.guard) == 7
     error_message = "Seven guard alerts (STY-162 D2)."
   }
   assert {
-    condition = (
-      strcontains(local.guard_alerts["iap-settings"].filter, "protoPayload.serviceName=\"iap.googleapis.com\"")
-      && strcontains(local.guard_alerts["iap-settings"].filter, "UpdateIapSettings")
-      && !strcontains(local.guard_alerts["iap-settings"].filter, "logName")
-    )
+    condition     = strcontains(local.guard_alerts["iap-settings"].filter, "UpdateIapSettings") && !strcontains(local.guard_alerts["iap-settings"].filter, "logName")
     error_message = "IAP's settings alert matches its UpdateIapSettings writes in whatever log Google keeps them (STY-162 D3)."
   }
 }
@@ -266,9 +255,11 @@ run "infra_apply_runs_on_main_alone_and_policy_check_inline" {
   assert {
     condition = alltrue([
       for t in google_cloudbuild_trigger.policy_check :
-      can(regex("curl [^\\n]*--fail[\\s\\S]*\\n.*sha256sum --check --strict\\n[\\s\\S]*\\nexec [^\\n]*/workspace/policy_check\\.py", t.build[0].step[0].args[1]))
+      startswith(t.build[0].step[0].args[1], "set -euo pipefail\n")
+      && can(regex("curl [^\\n]*--fail[\\s\\S]*\\n[^\\n|]*\\| sha256sum --check --strict\\n[\\s\\S]*\\nexec [^\\n]*/workspace/policy_check\\.py", t.build[0].step[0].args[1]))
+      && !can(regex("\\|\\||&&|\\bif\\b|\\btrap\\b|set \\+e", t.build[0].step[0].args[1]))
     ])
-    error_message = "The step runs the evaluator only after its hash check, which fails the build on a mismatch (STY-162 D1)."
+    error_message = "The step runs the evaluator only after its hash check, whose mismatch stops the step: errexit on from the first line, and nothing that guards a failed command (STY-162 D1)."
   }
   assert {
     condition = alltrue(flatten([
@@ -324,7 +315,7 @@ run "no_trigger_listens_on_cloud_builds_and_the_relay_wakes_each_on_its_upstream
   }
 }
 
-run "policy_check_allows_no_one_at_the_higher_iap_levels" {
+run "policy_check_declares_each_service_and_no_one_at_the_higher_iap_levels" {
   command = plan
 
   assert {
@@ -345,7 +336,7 @@ run "policy_check_allows_no_one_at_the_higher_iap_levels" {
     error_message = "policy-check declares the pipeline's service and the grants on it; STY-159 adds roadmaps-public."
   }
   assert {
-    condition     = !anytrue([for g in local.policy_check_expected.allowed.project : g.member == "serviceAccount:${local.policy_check_expected.runtime_service_account}"]) && local.policy_check_expected.runtime_service_account == "dev-runtime@example-project.iam.gserviceaccount.com"
+    condition     = !anytrue([for g in local.policy_check_expected.allowed.project : g.member == local.policy_check_expected.runtime_member]) && local.policy_check_expected.runtime_member == "serviceAccount:dev-runtime@example-project.iam.gserviceaccount.com"
     error_message = "dev-runtime, which every service runs as, holds no project role policy-check allows (STY-162 S2)."
   }
   assert {

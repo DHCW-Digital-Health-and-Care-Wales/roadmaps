@@ -7,9 +7,11 @@ is `{ en, cy }` both ways: `LocalisedTextRequest` in (`ListNameRequest` for a li
 name), `LocalisedTextResponse` out.
 """
 
-from typing import Annotated, Final
+from collections.abc import Mapping
+from itertools import islice
+from typing import Annotated, Any, Final
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
 from pydantic_core import PydanticCustomError
 
@@ -17,12 +19,23 @@ from roadmaps_api.localised_text import LocalisedText
 from roadmaps_api.models import LIST_NAME_MAX_LENGTH, ROADMAP_PRODUCT_LEAD_MAX_LENGTH
 from roadmaps_api.text import collapse_white_space, is_storable, trim
 
+# A 422 lists at most this many errors (`validation_error` in `errors.py`, ADR-020
+# _DEF-040 amendments_).
+MAX_VALIDATION_ERRORS: Final = 25
+# The unknown keys an object's validation meets, one past what a 422 lists, so that it
+# still says `truncated` (CHO-094).
+_UNKNOWN_KEYS_VALIDATED: Final = MAX_VALIDATION_ERRORS + 1
+
 
 class ApiRequestModel(BaseModel):
     """Binds camelCase names alone, and refuses any key it does not declare.
 
     A field's snake_case name is such a key: sending it answers `extra_forbidden`, and
-    `missing` beside it for a required field.
+    `missing` beside it for a required field. Validating an object packed with unknown
+    keys costs no more than validating the first few (`_bound_unknown_keys`); so that the
+    keys it declares are known, a subclass that forbids unknown keys reads each field by
+    its one string alias, as the camelCase generator gives it, or is refused once it is
+    complete (CHO-094).
 
     Which keys a model is given is FastAPI's choice (as 0.163 makes it):
 
@@ -46,6 +59,54 @@ class ApiRequestModel(BaseModel):
         validate_by_name=False,
         extra="forbid",
     )
+
+    @classmethod
+    def __pydantic_on_complete__(cls) -> None:
+        """Refuses a model forbidding unknown keys that reads a field other than by alias.
+
+        `_bound_unknown_keys` keeps the keys a model declares by their string aliases: a
+        key read by field name, or by an `AliasChoices` or `AliasPath`, could be dropped.
+        Run once the model is complete, as a field typed by a model defined after it has
+        no alias before then.
+        """
+        super().__pydantic_on_complete__()
+        if cls.model_config.get("extra") == "forbid" and (
+            cls.model_config.get("validate_by_name")
+            or not all(
+                isinstance(field.validation_alias, str) for field in cls.model_fields.values()
+            )
+        ):
+            message = f"{cls.__name__} must read each field by one string alias alone."
+            raise TypeError(message)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _bound_unknown_keys(cls, data: Any) -> Any:  # noqa: ANN401 - any input, as sent
+        """Drops each unknown key past the bound before Pydantic meets it.
+
+        Pydantic raises an `extra_forbidden` error per unknown key before `errors.py` caps
+        what a 422 lists, so a body could make tens of thousands. An object with more keys
+        than the bound is rebuilt from the keys its model declares, then the first
+        `_UNKNOWN_KEYS_VALIDATED` others in the order sent, reading no further. It is still
+        refused, with the same 422: Pydantic lists a model's field errors before its
+        unknown keys, in the order sent, and the keys dropped come after more errors than a
+        422 lists.
+        """
+        if (
+            cls.model_config.get("extra") != "forbid"
+            or not isinstance(data, Mapping)
+            or len(data) <= _UNKNOWN_KEYS_VALIDATED
+        ):
+            return data
+        declared = {
+            alias
+            for field in cls.model_fields.values()
+            if isinstance(alias := field.validation_alias, str)
+        }
+        unknown = islice((key for key in data if key not in declared), _UNKNOWN_KEYS_VALIDATED)
+        return {key: data[key] for key in declared if key in data} | {
+            key: data[key] for key in unknown
+        }
 
 
 class ApiResponseModel(BaseModel):

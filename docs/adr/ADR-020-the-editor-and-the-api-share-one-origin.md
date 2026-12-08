@@ -4,12 +4,14 @@
   identity and authorisation grilling (2026-11-21); the options chosen are marked ✅.
   Amended by the owner's STY-101 grilling (_STY-101 amendments_), CHO-053 decision
   (_CHO-053 amendments_), DEF-040 triage and grilling (_DEF-040 amendments_), DEF-043
-  triage (_DEF-043 amendments_) and STY-118 grilling (_STY-118 amendments_).
+  triage (_DEF-043 amendments_), STY-118 grilling (_STY-118 amendments_) and CHO-094
+  instruction (_CHO-094 amendments_).
 - Date: 2026-11-21 (amended in STY-101: Starlette's body limit and `Host` allow-list;
   CHO-053: 422 `loc` trimming; DEF-040: 422 error cap, `loc` segment truncation and
   recursive-union rule; DEF-043: native Pydantic collection bounds; STY-118: public
   editor asset caching, endpoint-identity header tiers, HSTS without `includeSubDomains`
-  until custom domain, and separate Cloud Run services per serving mode)
+  until custom domain, and separate Cloud Run services per serving mode; CHO-094: bounded
+  unknown-key validation)
 
 ## Context
 
@@ -173,6 +175,26 @@ _Decision_ stands.
   load balancer too, keeping OAuth secrets and session routes completely absent from the
   public service; in-process dual-host routing is deferred unless needed.
 
+### CHO-094 amendments
+
+From the owner's instruction (2026-12-08, CHO-094 D1) to fix the unknown-key
+amplification STY-153's security review found; the mechanism is the delivering agent's
+(CHO-094 D2 and D3), awaiting the owner's acceptance in its PR. This narrows _DEF-043 amendments_'s "no custom pre-validation framework
+layer" for unknown keys alone; the rest of _The API's own responses_, _CHO-053
+amendments_, _DEF-040 amendments_ and _DEF-043 amendments_ stands.
+
+- **Unknown keys are bounded per object, in Pydantic's public API**: `ApiRequestModel`
+  (`apps/api/src/roadmaps_api/wire.py`, held by `apps/api/tests/test_wire.py`) has one
+  before-validator that rebuilds an object holding more keys than the bound from the keys
+  its model declares and the first 26 others, one past the 25 errors a 422 lists, so
+  Pydantic still raises each `extra_forbidden` error and the 422 is unchanged. It reads
+  only `model_config` and `model_fields`: no schema walk, no private framework internals
+  (_CHO-053 amendments_), no JSON parser of its own.
+- **A request model forbidding unknown keys reads each field by one string alias**: a
+  subclass reading a field by name or by an `AliasChoices` or `AliasPath` is refused once
+  it is complete (as it is defined, or once a model it refers to is), so no key it declares
+  is mistaken for an unknown one and dropped.
+
 ## Consequences
 
 - **One deploy carries both apps** in each environment, until and after the load
@@ -196,8 +218,12 @@ _Decision_ stands.
   `Field(max_length=…)` on `dict`, `set`, `frozenset` and variadic `tuple`, and
   `Annotated[str, StringConstraints(max_length=…)]` on `dict` keys in `ApiRequestModel`,
   bounding collection and dictionary-key amplification natively without a custom framework
-  layer (unknown-key validation at any depth and nested `list` items within their bounds
-  remain bounded by Starlette's 1 MiB body limit).
+  layer (nested `list` items within their bounds remain bounded by Starlette's 1 MiB body
+  limit).
+- **Unknown-key validation is bounded per object ([CHO-094](../backlog/_archive/chores/CHO-094-request-models-validate-a-bounded-number-of-unknown-keys.md), `Done`)**:
+  validating a body packed with unknown keys, as on `POST /api/v1/auth/sign-in` before
+  sign-in, raises no more errors than 26 unknown keys per object do, and answers the same
+  422 (_CHO-094 amendments_); parsing it stays bounded by Starlette's 1 MiB body limit.
 
 ## Options (owner's choice marked ✅, 2026-11-21)
 

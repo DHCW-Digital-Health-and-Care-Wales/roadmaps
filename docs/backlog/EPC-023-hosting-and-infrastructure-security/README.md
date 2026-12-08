@@ -235,8 +235,8 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
         verified payload (`STY-119` D18, D21, D27), updates `dev` via
         `gcloud run services update --container=… --image=…` (`STY-119` D22), and runs an
         IAP smoke check (`STY-119` D28). In `pre-prod` and `prod`, the deployer's
-        `serviceAccountUser` covers the API runtime and migration SAs only, never the
-        platform or purge SAs, and the `api:migrate` Cloud Run job runs before traffic
+        `serviceAccountUser` covers the API runtime, public-mode runtime and migration SAs
+        only, never the platform or purge SAs, and the `api:migrate` Cloud Run job runs before traffic
         shifts.
    - **Service accounts and database logins**: the API runtime, public-mode runtime,
      migration, platform and purge SAs are user-managed SAs whose IAM database logins are

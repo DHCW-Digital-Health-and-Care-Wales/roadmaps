@@ -65,7 +65,8 @@ def test_the_migration_keys_and_orders_each_tenant_s_categories(before_keys: str
         beta = add_tenant(connection, "beta")
         rows = [(alpha, i, name) for i, (name, _key) in zip(alpha_ids, ALPHA, strict=True)]
         rows.append((beta, beta_id, "GP & Community Services"))
-        # Written last first, so only an order by `id` keys and numbers them as listed.
+        # Written last first, so only the key loop's order by `id` keys them as listed; the
+        # numbering follows the order its updates leave the rows in.
         for tenant, category_id, name in reversed(rows):
             # A retired category takes its key and position as an active one does.
             retired_at = created_at if category_id == alpha_ids[1] else None

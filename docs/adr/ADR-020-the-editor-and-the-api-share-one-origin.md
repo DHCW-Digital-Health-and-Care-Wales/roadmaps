@@ -196,8 +196,14 @@ _Decision_ stands.
   `Field(max_length=…)` on `dict`, `set`, `frozenset` and variadic `tuple`, and
   `Annotated[str, StringConstraints(max_length=…)]` on `dict` keys in `ApiRequestModel`,
   bounding collection and dictionary-key amplification natively without a custom framework
-  layer (unknown-key validation at any depth and nested `list` items within their bounds
-  remain bounded by Starlette's 1 MiB body limit).
+  layer (nested `list` items within their bounds remain bounded by Starlette's 1 MiB body
+  limit).
+- **Unknown-key validation is bounded per object ([CHO-081](../backlog/_archive/chores/CHO-081-request-models-validate-a-bounded-number-of-unknown-keys.md), `Done`)**:
+  `ApiRequestModel` validates every key an object's model declares and at most 26 it does
+  not, one past the 25 errors a 422 lists, through a public Pydantic before-validator
+  (`apps/api/src/roadmaps_api/wire.py`), so a body packed with unknown keys, as on
+  `POST /api/v1/auth/sign-in` before sign-in, costs no more than 26 do and answers the
+  same 422.
 
 ## Options (owner's choice marked ✅, 2026-11-21)
 

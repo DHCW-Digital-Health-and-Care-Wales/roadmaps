@@ -28,7 +28,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 # unreadable body, so its handler is registered here. Routes raise `ApiError`.
 from starlette.exceptions import HTTPException  # noqa: TID251
 
-from roadmaps_api.wire import ApiResponseModel
+from roadmaps_api.wire import MAX_VALIDATION_ERRORS, ApiResponseModel
 
 logger = logging.getLogger(__name__)
 
@@ -181,8 +181,8 @@ def error_response(
     )
 
 
-# Bounds on a 422's `params` (ADR-020 _DEF-040 amendments_).
-_MAX_VALIDATION_ERRORS: Final[int] = 25
+# The bound on a 422's `loc` segments, beside `MAX_VALIDATION_ERRORS` on its errors
+# (ADR-020 _DEF-040 amendments_).
 _MAX_LOC_SEGMENT_LENGTH: Final[int] = 128
 
 
@@ -226,10 +226,10 @@ def register_error_handlers(app: FastAPI) -> None:
         raw_errors = exc.errors()
         errors = [
             {"loc": _error_location(error["loc"], error["type"]), "type": error["type"]}
-            for error in raw_errors[:_MAX_VALIDATION_ERRORS]
+            for error in raw_errors[:MAX_VALIDATION_ERRORS]
         ]
         params: dict[str, Any] = {"errors": errors}
-        if len(raw_errors) > _MAX_VALIDATION_ERRORS:
+        if len(raw_errors) > MAX_VALIDATION_ERRORS:
             params["truncated"] = True
         return error_response(ErrorCode.INVALID, params)
 

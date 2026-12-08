@@ -45,16 +45,21 @@ resource "google_project_iam_custom_role" "self_sign_jwt" {
   permissions = ["iam.serviceAccounts.signJwt"]
 }
 
-# Reading IAP's policy at each level, and nothing of IAP's admin (STY-119 D27).
+# Reading IAP's policy and settings at each level, and nothing of IAP's admin
+# (STY-119 D27; the settings STY-162 D2).
 resource "google_project_iam_custom_role" "iap_policy_reader" {
   role_id     = "roadmapsIapPolicyReader"
-  title       = "Read IAP policies"
-  description = "For policy-check, which reads every IAP level's policy in dev."
+  title       = "Read IAP policies and settings"
+  description = "For policy-check, which reads every IAP level's policy and settings in dev."
   permissions = [
     "iap.web.getIamPolicy",
     "iap.webTypes.getIamPolicy",
     "iap.webServices.getIamPolicy",
     "iap.webServiceVersions.getIamPolicy",
+    "iap.projects.getSettings",
+    "iap.web.getSettings",
+    "iap.webTypes.getSettings",
+    "iap.webServices.getSettings",
   ]
 }
 

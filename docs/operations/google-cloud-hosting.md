@@ -33,8 +33,9 @@ The private values live in two places (owner, 2026-12-02, CHO-068 D1):
   and number, who writes the config bucket, the operators' own grants, where alerts go,
   the GitHub App's installation) and `dev.tfvars.json` (the project's ID and number, and
   the people IAP admits). Operators write it; `dev-infra-apply` and `dev-policy-checker`
-  hold read-only `objectViewer` alone, the state buckets are separate, and GCS Data
-  Access audit logs are on. It is never a committed file and never posted in a
+  hold read-only `objectViewer` on `dev.tfvars.json` alone, and `dev-policy-checker` on
+  `policy-check`'s evaluator too, which the bootstrap uploads beside them; the state
+  buckets are separate, and GCS Data Access audit logs are on. It is never a committed file and never posted in a
   pull-request `terraform plan` comment (`STY-119` D23).
 - **Values only people use** (who approves, who holds the robot account, break-glass):
   DHCW's private governance record, where the cyber security sign-off evidence lives.
@@ -173,9 +174,12 @@ Terraform cannot make these; each project needs them first:
    project-level role and service-account grant, none of them a key; the relay that copies
    each finished build from Cloud Build's `cloud-builds` topic, which no trigger may
    listen on, to the wake topics of `policy-check` and `deploy-dev` (`DEF-047`); Data
-   Access audit logs for Secret Manager, Cloud Build, Cloud Storage and Eventarc; the
-   token's empty secret, readable by Cloud Build's service agent alone; `policy-check`,
-   its schedule, and the six guard alerts.
+   Access audit logs for Secret Manager, Cloud Build, Cloud Storage and Eventarc, and for
+   IAP's writes alone; IAP's project-level setting that answers no browser's preflight
+   unauthenticated; the token's empty secret, readable by Cloud Build's service agent
+   alone; `policy-check`, whose evaluator it uploads to the config bucket, readable by
+   `dev-policy-checker` alone, and whose triggers pin that evaluator's hash; its
+   schedule; and the seven guard alerts.
    `dev-infra-apply` holds no role over IAM, service accounts, connections or deny
    policies (`STY-119` D26). `policy-check`'s schedule stays paused until step 8. Every
    later bootstrap apply ends with the same two revocations, and starts by copying the variables
@@ -282,20 +286,87 @@ Terraform cannot make these; each project needs them first:
    `ROADMAPS_ALLOWED_HOSTS`. Malformed requests sent to `dev` were refused or normalised
    by Google's front end before IAP; none reached `app` (`STY-126`).
 
+## Re-apply the bootstrap
+
+A change merged under `infra/bootstrap/` reaches `dev` only when an operator applies it,
+as step 5 does: from a clean checkout of `main`, copying `bootstrap.tfvars.json` back
+from the config bucket into a private temporary directory, and ending with both
+revocations. Read the plan before applying. A change to `policy-check`'s evaluator
+uploads it and moves the hash its triggers pin in the same apply, so a check that runs
+between the two fails its hash check and alerts; once the apply ends, run the check
+(`gcloud builds triggers run policy-check-schedule --region=$REGION
+--project=$PROJECT_ID`) and see it pass.
+
+The first apply that moves the evaluator into the config bucket and guards IAP's
+settings (`STY-162`) needs these checks too:
+
+1. **Before applying**, check that custom roles take IAP's four `getSettings`
+   permissions, which `roadmapsIapPolicyReader` gains; the apply fails on one Google
+   does not support in a custom role:
+
+   ```sh
+   gcloud iam list-testable-permissions "//cloudresourcemanager.googleapis.com/projects/$PROJECT_ID" \
+     --filter='name:(iap.projects.getSettings iap.web.getSettings iap.webTypes.getSettings iap.webServices.getSettings)' \
+     --format='table(name,customRolesSupportLevel)'
+   ```
+
+   It lists all four, each with no support level or `SUPPORTED`. Any missing, `TESTING`
+   or `NOT_SUPPORTED` returns to the owner before the apply.
+
+2. **After applying**, check what it made:
+
+   ```sh
+   # The evaluator in the bucket is the one in the checkout: the two hashes match.
+   gcloud storage cat "gs://$PROJECT_ID-config/policy_check.py" | sha256sum
+   sha256sum infra/bootstrap/policy-check/policy_check.py
+   # dev-policy-checker reads dev.tfvars.json and policy_check.py, each by its own
+   # condition; dev-infra-apply reads dev.tfvars.json alone.
+   gcloud storage buckets get-iam-policy "gs://$PROJECT_ID-config" \
+     --format='table(bindings.role,bindings.members,bindings.condition.title,bindings.condition.expression)'
+   # IAP answers no preflight unauthenticated: allowHttpOptions is false.
+   gcloud iap settings get --project=$PROJECT_ID
+   # IAP's Data Access logs hold its writes alone: under iap.googleapis.com, DATA_WRITE
+   # with no DATA_READ or ADMIN_READ.
+   gcloud projects get-iam-policy $PROJECT_ID --format='json(auditConfigs)'
+   ```
+
+3. **Check the seventh guard alert can see a change to IAP's settings.** The apply's own
+   write of the project's setting is one, logged once the audit configuration it waits
+   for is on:
+
+   ```sh
+   gcloud logging read 'protoPayload.serviceName="iap.googleapis.com" AND protoPayload.methodName:"UpdateIapSettings"' \
+     --project=$PROJECT_ID --freshness=1h --format='value(protoPayload.methodName)'
+   ```
+
+   It prints a method name ending in `UpdateIapSettings`, which the alert matches, and
+   the alert _IAP's settings changed_ fires once for it, which is expected and recorded
+   privately. If it prints nothing, or another name, the alert cannot fire: return it to
+   the owner.
+
+4. **Run `policy-check`** as above and see it pass: its log shows the evaluator's hash
+   check (`/workspace/policy_check.py: OK`) before the evaluator's own lines.
+
 ## Guard alerts and `policy-check`
 
 `policy-check` runs as `dev-policy-checker` after every `infra-apply`, whatever its
-status, and every six hours. It fails on any grant of a permission that admits someone
-to `dev`, lets them act or sign as its service accounts, or create keys for them, that
-the bootstrap did not declare, at the project, on each service account, on the service and at each IAP level;
-on any grant to `allUsers` or `allAuthenticatedUsers`; on a Google or Entra sign-in
-setting or a database off loopback in `dev`; on an organisation policy not enforced,
-unless waived (step 3), or a `dev` variables file that waives other policies than the
-bootstrap's; on a user-managed key on any service account in the project; in every
-region, on a Cloud Build trigger the pipeline does not name in `dev`'s region or one on
-a pull request, and any Cloud Run service but `dev`; and on any list or policy it cannot
-read, including a list that names a region Google could not reach or lacks `dev`'s
-region, its service or the bootstrap's service accounts. `deploy-dev` deploys nothing while the latest
+status, and every six hours. Its build fetches the evaluator from the config bucket and
+fails before running it unless it matches the hash the bootstrap pinned in the trigger.
+It fails on any grant of a permission that admits someone to `dev`, lets them act or sign
+as its service accounts, or create keys for them, that the bootstrap did not declare, at
+the project, on each service account, on each service and at each IAP level; on any grant
+of any role to `dev-runtime`, which every service runs as, that the bootstrap did not
+declare (none); on any grant to `allUsers` or `allAuthenticatedUsers`; on IAP answering a
+browser's preflight unauthenticated: its `allow_http_options` setting not explicitly off
+at the project, or on at `iap_web`, `iap_web/cloud_run-$REGION` or any service; on a
+Google or Entra sign-in setting or a database off loopback in any service; on an
+organisation policy not enforced, unless waived (step 3), or a `dev` variables file that
+waives other policies than the bootstrap's; on a user-managed key on any service account
+in the project; in every region, on a Cloud Build trigger the pipeline does not name in
+`dev`'s region or one on a pull request, and any Cloud Run service but those the
+bootstrap declares, each once in `dev`'s region; and on any list, policy or setting it
+cannot read, including a list that names a region Google could not reach or lacks
+`dev`'s region, a declared service or the bootstrap's service accounts. `deploy-dev` deploys nothing while the latest
 `policy-check` has not passed.
 
 | Alert                                                  | Fires on                                                                                                                                                                                                                                                                                       |
@@ -305,6 +376,7 @@ region, its service or the bootstrap's service accounts. `deploy-dev` deploys no
 | An IAM deny policy changed                             | A deny policy created, changed or deleted                                                                                                                                                                                                                                                      |
 | An organisation policy changed                         | A project-level organisation policy created, changed or deleted                                                                                                                                                                                                                                |
 | A service account key created                          | A key created for or uploaded to any service account in `dev`                                                                                                                                                                                                                                  |
+| IAP's settings changed                                 | A change to IAP's settings at any level, the project's included (`UpdateIapSettings`)                                                                                                                                                                                                          |
 | `policy-check` did not pass, or what starts it changed | A `policy-check` build that logs its failure (`ERROR`, `INTERNAL_ERROR`, `TIMEOUT`, `CANCELLED`, `EXPIRED`), a change to or deletion of either trigger or of the relay's workflow or Eventarc trigger, or any build cancelled in `dev`; not a run that never starts or expires queued unlogged |
 
 Each email names the alert; the build or audit log entry it links to says which
@@ -322,6 +394,18 @@ secret read. The response:
 --project=$PROJECT_ID` to see it pass. If it cannot be removed at once, stop `dev`
   serving until it is: `gcloud run services update $SERVICE --region=$REGION
 --project=$PROJECT_ID --scaling=0`. `STY-126` ran every step here but this last one.
+- **`policy-check`'s evaluator failed its hash check** (`/workspace/policy_check.py:
+FAILED`): the object in the config bucket is not the evaluator the bootstrap uploaded.
+  If an operator's bootstrap apply was not under way, find who wrote it in the bucket's
+  Data Access logs; if that was not an operator's recorded step, treat that credential as
+  exposed and tell the owner. Re-apply `infra/bootstrap/`, which uploads it again, then
+  run the check as above.
+- **IAP's settings changed**: find the principal in the audit log entry. If it was not
+  an operator's bootstrap apply, re-apply `infra/bootstrap/`, which restores the
+  project's setting, and remove any setting made below it by hand (`gcloud iap settings
+set` with the level's flags), then run the check as above, which fails while any level
+  lets a preflight through; if the change was not an operator's recorded step, treat that
+  credential as exposed and tell the owner.
 - **`policy-check`'s triggers or relay changed or deleted**: find the principal in the
   audit log entry; if it was not an operator's recorded step, treat that credential as
   exposed and tell the owner. Re-apply `infra/bootstrap/` (step 5), which puts back what
@@ -342,7 +426,7 @@ secret read. The response:
 [`infra/cloudbuild/step-images.compose.yaml`](../../infra/cloudbuild/step-images.compose.yaml).
 `policy-check`'s build is loaded by the bootstrap, so a bump to its image reaches it only
 when an operator next applies `infra/bootstrap/` (`STY-119` D31); so does any change to
-`infra/bootstrap/policy-check/`.
+`infra/bootstrap/policy-check/` (_Re-apply the bootstrap_).
 
 ## Reach `dev` through IAP
 

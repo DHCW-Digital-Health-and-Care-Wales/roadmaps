@@ -28,6 +28,11 @@ locals {
   # applies and policy-check reads IAP's accessors from.
   dev_variables_object = "dev.tfvars.json"
 
+  # policy-check's evaluator: the file in this repository, and the config bucket's object
+  # its trigger fetches and checks against the file's hash (STY-162 D1).
+  policy_check_source = "${path.module}/policy-check/policy_check.py"
+  policy_check_object = "policy_check.py"
+
   # The seven user-managed service accounts (STY-119 D26; dev-build-relay, DEF-047), and
   # every project-level role each holds. dev-infra-apply holds no role that administers
   # IAM, service accounts, connections or deny policies (projectIamAdmin,

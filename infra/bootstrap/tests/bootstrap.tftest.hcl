@@ -15,14 +15,14 @@ run "dev_infra_apply_administers_no_iam_service_account_connection_or_deny_polic
 
   assert {
     condition = length(setintersection(toset(local.project_roles["dev-infra-apply"]), toset([
-      "roles/owner", "roles/editor", "roles/iap.admin",
+      "roles/owner", "roles/editor", "roles/iap.admin", "roles/iap.settingsAdmin",
       "roles/cloudbuild.builds.editor", "roles/cloudbuild.builds.builder", "roles/cloudbuild.connectionViewer",
       "roles/resourcemanager.projectIamAdmin", "roles/iam.securityAdmin",
       "roles/iam.serviceAccountAdmin", "roles/iam.serviceAccountTokenCreator",
       "roles/cloudbuild.connectionAdmin", "roles/iam.denyAdmin",
       "roles/secretmanager.admin", "roles/secretmanager.secretAccessor",
     ]))) == 0
-    error_message = "dev-infra-apply holds no role over IAM, service accounts, connections, deny policies or the token (STY-119 D26)."
+    error_message = "dev-infra-apply holds no role over IAM, service accounts, connections, deny policies, IAP's settings or the token (STY-119 D26, STY-162 D3)."
   }
   assert {
     condition     = toset([for k, g in google_project_iam_member.service_account : g.role if g.member == "serviceAccount:dev-infra-apply@example-project.iam.gserviceaccount.com"]) == toset(local.project_roles["dev-infra-apply"])
@@ -93,8 +93,14 @@ run "dev_policy_checker_reads_and_never_administers" {
     error_message = "policy-check reads, never administers (STY-119 D27, D32)."
   }
   assert {
-    condition     = alltrue([for p in google_project_iam_custom_role.iap_policy_reader.permissions : endswith(p, ".getIamPolicy")])
-    error_message = "Its IAP role reads policies alone."
+    condition     = alltrue([for p in google_project_iam_custom_role.iap_policy_reader.permissions : endswith(p, ".getIamPolicy") || endswith(p, ".getSettings")])
+    error_message = "Its IAP role reads policies and settings alone."
+  }
+  assert {
+    condition = length(setsubtract(toset([
+      "iap.projects.getSettings", "iap.web.getSettings", "iap.webTypes.getSettings", "iap.webServices.getSettings",
+    ]), google_project_iam_custom_role.iap_policy_reader.permissions)) == 0
+    error_message = "It reads IAP's settings at each level policy-check judges: the project, iap_web, iap_web/cloud_run-<region> and each service (STY-162 S2)."
   }
 }
 
@@ -169,6 +175,21 @@ run "the_buckets_are_never_public_and_the_config_is_read_by_object" {
     error_message = "They read dev's variables file alone, never the bootstrap's."
   }
   assert {
+    condition = (
+      google_storage_bucket_iam_member.policy_check_reader.member == "serviceAccount:dev-policy-checker@example-project.iam.gserviceaccount.com"
+      && google_storage_bucket_iam_member.policy_check_reader.role == "roles/storage.objectViewer"
+      && google_storage_bucket_iam_member.policy_check_reader.condition[0].expression == "resource.name == \"projects/_/buckets/example-project-config/objects/${google_storage_bucket_object.policy_check.name}\""
+    )
+    error_message = "policy-check alone reads its evaluator, by a grant on that object alone (STY-162 D3)."
+  }
+  assert {
+    condition = alltrue([
+      for g in concat(values(google_storage_bucket_iam_member.config_reader), [google_storage_bucket_iam_member.policy_check_reader]) :
+      endswith(g.condition[0].expression, "/objects/dev.tfvars.json\"") if g.member == "serviceAccount:dev-infra-apply@example-project.iam.gserviceaccount.com"
+    ])
+    error_message = "dev-infra-apply reads dev's variables file and no other config object, policy-check's evaluator included."
+  }
+  assert {
     condition     = toset([for g in google_storage_bucket_iam_member.config_writer : g.member]) == toset(["group:operators@wales.nhs.uk"])
     error_message = "The named writers alone write the config bucket (STY-119 D13)."
   }
@@ -178,11 +199,37 @@ run "audit_logs_cover_what_the_guard_alerts_read" {
   command = plan
 
   assert {
-    condition = alltrue([
-      for c in google_project_iam_audit_config.this :
-      contains([for l in c.audit_log_config : l.log_type], "DATA_READ") && contains([for l in c.audit_log_config : l.log_type], "DATA_WRITE")
-    ]) && toset(keys(google_project_iam_audit_config.this)) == toset(["secretmanager.googleapis.com", "cloudbuild.googleapis.com", "storage.googleapis.com", "eventarc.googleapis.com"])
-    error_message = "Data Access audit logs for Secret Manager, Cloud Build and Cloud Storage (STY-119 D13, D17), and Eventarc, whose writes hold a trigger's change or deletion that the policy-check guard alert reads (DEF-047)."
+    condition = {
+      for c in concat(values(google_project_iam_audit_config.this), [google_project_iam_audit_config.iap]) : c.service => toset([for l in c.audit_log_config : l.log_type])
+      } == {
+      "secretmanager.googleapis.com" = toset(["ADMIN_READ", "DATA_READ", "DATA_WRITE"])
+      "cloudbuild.googleapis.com"    = toset(["ADMIN_READ", "DATA_READ", "DATA_WRITE"])
+      "storage.googleapis.com"       = toset(["ADMIN_READ", "DATA_READ", "DATA_WRITE"])
+      "eventarc.googleapis.com"      = toset(["ADMIN_READ", "DATA_READ", "DATA_WRITE"])
+      "iap.googleapis.com"           = toset(["DATA_WRITE"])
+    }
+    error_message = "Data Access audit logs for Secret Manager, Cloud Build and Cloud Storage (STY-119 D13, D17), Eventarc, whose writes hold a trigger's change or deletion (DEF-047), and IAP's writes alone, which hold a change to its settings, never its reads, which would log each developer's access (STY-162 D3)."
+  }
+}
+
+run "iap_answers_no_preflight_unauthenticated_and_a_change_to_its_settings_alerts" {
+  command = plan
+
+  assert {
+    condition     = google_iap_settings.project.name == "projects/123" && google_iap_settings.project.access_settings[0].cors_settings[0].allow_http_options == false
+    error_message = "The bootstrap holds IAP's preflights off at the project, overriding any folder or organisation above it (STY-162 D3)."
+  }
+  assert {
+    condition     = length(google_monitoring_alert_policy.guard) == 7
+    error_message = "Seven guard alerts (STY-162 D2)."
+  }
+  assert {
+    condition = (
+      strcontains(local.guard_alerts["iap-settings"].filter, "protoPayload.serviceName=\"iap.googleapis.com\"")
+      && strcontains(local.guard_alerts["iap-settings"].filter, "UpdateIapSettings")
+      && !strcontains(local.guard_alerts["iap-settings"].filter, "logName")
+    )
+    error_message = "IAP's settings alert matches its UpdateIapSettings writes in whatever log Google keeps them (STY-162 D3)."
   }
 }
 
@@ -204,7 +251,24 @@ run "infra_apply_runs_on_main_alone_and_policy_check_inline" {
     condition = alltrue(flatten([
       for t in google_cloudbuild_trigger.policy_check : [for a in t.build[0].step[0].args : length(a) <= 10000]
     ]))
-    error_message = "Every argument, the inlined evaluator's and what bootstrap declares included, fits Cloud Build's 10,000 characters."
+    error_message = "Every argument, what bootstrap declares included, fits Cloud Build's 10,000 characters."
+  }
+  assert {
+    condition = alltrue([
+      for t in google_cloudbuild_trigger.policy_check :
+      length(t.build[0].step) == 1
+      && t.build[0].step[0].args[3] == "https://storage.googleapis.com/storage/v1/b/example-project-config/o/${google_storage_bucket_object.policy_check.name}?alt=media"
+      && t.build[0].step[0].args[4] == filesha256("policy-check/policy_check.py")
+      && t.build[0].step[0].args[4] == sha256(google_storage_bucket_object.policy_check.content)
+    ])
+    error_message = "Each trigger fetches the evaluator bootstrap uploads, pinned to the hash of the evaluator in this repository (STY-162 D1)."
+  }
+  assert {
+    condition = alltrue([
+      for t in google_cloudbuild_trigger.policy_check :
+      can(regex("curl [^\\n]*--fail[\\s\\S]*\\n.*sha256sum --check --strict\\n[\\s\\S]*\\nexec [^\\n]*/workspace/policy_check\\.py", t.build[0].step[0].args[1]))
+    ])
+    error_message = "The step runs the evaluator only after its hash check, which fails the build on a mismatch (STY-162 D1)."
   }
   assert {
     condition = alltrue(flatten([
@@ -268,8 +332,21 @@ run "policy_check_allows_no_one_at_the_higher_iap_levels" {
     error_message = "No grant at iap_web or iap_web/cloud_run-<region> is declared."
   }
   assert {
-    condition     = local.policy_check_expected.allowed.iap_service == [{ role = "roles/iap.httpsResourceAccessor", member = "serviceAccount:dev-app-deployer@example-project.iam.gserviceaccount.com" }]
+    condition     = local.policy_check_expected.allowed["iap_service:roadmaps"] == [{ role = "roles/iap.httpsResourceAccessor", member = "serviceAccount:dev-app-deployer@example-project.iam.gserviceaccount.com" }]
     error_message = "dev-app-deployer is the one declared accessor beside the variables file's people (STY-119 D28)."
+  }
+  assert {
+    condition = alltrue(flatten([
+      for s in local.policy_check_expected.services : [
+        contains(keys(local.policy_check_expected.allowed), "run_service:${s}"),
+        contains(keys(local.policy_check_expected.allowed), "iap_service:${s}"),
+      ]
+    ])) && local.policy_check_expected.services == [local.pipeline.service]
+    error_message = "policy-check declares the pipeline's service and the grants on it; STY-159 adds roadmaps-public."
+  }
+  assert {
+    condition     = !anytrue([for g in local.policy_check_expected.allowed.project : g.member == "serviceAccount:${local.policy_check_expected.runtime_service_account}"]) && local.policy_check_expected.runtime_service_account == "dev-runtime@example-project.iam.gserviceaccount.com"
+    error_message = "dev-runtime, which every service runs as, holds no project role policy-check allows (STY-162 S2)."
   }
   assert {
     condition     = contains(local.policy_check_expected.allowed.project, { role = "roles/owner", member = "group:operators@wales.nhs.uk" })

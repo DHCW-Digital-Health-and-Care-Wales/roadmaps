@@ -1,7 +1,7 @@
 # STY-162: Bootstrap GCS-pinned `policy-check`, multi-level IAP guard and audit alert
 
-- **Status**: Proposed — split verbatim from `STY-159` after refine-sizing (owner, 2026-12-08);
-  ready to start
+- **Status**: In progress — `feat/sty-162-bootstrap-gcs-policy-check-iap-guard`; code, tests
+  and runbook in its PR, the operator's live `dev` bootstrap apply and its checks outstanding
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -156,3 +156,52 @@ Audited at commit `1fe7ba89`:
   multi-service `deploy-dev` (`STY-159`).
 - Custom domain, External HTTPS Load Balancer, Cloud Armor rate limits, Cloud CDN and anonymous
   internet-facing CORS proof (`STY-120` in `pre-prod`).
+
+## Delivery
+
+### Departures
+
+- **IAP's project-level settings are named by the project's number** (agent, routine): D3 and
+  ADR-021 write `projects/{project_id}`; `google_iap_settings` and `policy-check` use
+  `projects/<number>`, as IAP names every level below it and as `policy-check` already reads
+  them. The runbook's _Re-apply the bootstrap_ checks the setting with
+  `gcloud iap settings get --project` after the apply.
+- **The evaluator is fetched through the GCS JSON API with `curl`**, not `gcloud storage cp`
+  (agent): `gcloud storage cp` probes the bucket, which a single-object grant refuses
+  (`DEF-054`). The pinned step image holds `curl` and `sha256sum`.
+- **`dev-runtime`'s grants are judged on every policy `policy-check` reads**, not the project's
+  alone (agent): any role granted to it that the bootstrap does not declare fails, watched or
+  not, at the project, on each service account, on each service and at each IAP level; it
+  holds none of its own by design.
+- **The Python tests live in `infra/tests/test_policy_check.py`** (agent, path drift), beside
+  the other infra script tests and their shared `support.py`, not
+  `infra/bootstrap/policy-check/test_policy_check.py`.
+- **Status stays `In progress` after merge** (agent, pending the owner's answer): S3's live
+  operator apply and its checks (custom-role support for the four `getSettings` permissions,
+  the observed `UpdateIapSettings` method name, a passing `policy-check`) run only when an
+  operator applies `infra/bootstrap/`; agents hold no Google credential. The record closes when
+  that apply is recorded here, or on the owner's word moves it to `STY-159`.
+
+### Contract for dependents
+
+- `STY-159` declares `roadmaps-public` by adding it to `local.policy_check_services` in
+  `infra/bootstrap/policy-check.tf`. Each declared service gets its own `run_service:<name>`
+  and `iap_service:<name>` entries in `policy-check`'s expectations, with the same declared
+  grants (IAP's service agent as invoker, `dev-app-deployer` as developer and accessor), and
+  the `dev` variables file's IAP accessors are admitted on each; `infra/envs/dev/` must grant
+  exactly those on the new service. Every declared service must be listed once in `dev`'s
+  region, run with IAP on and the invoker check on, and leave IAP's `allow_http_options` unset
+  or off at its level. Each `FAIL` line names its service.
+- `dev-runtime` stays without a grant of its own anywhere `policy-check` reads: a service that
+  needs one needs its own service account and a bootstrap decision.
+- A change to `policy_check.py` reaches `dev` only through an operator's bootstrap apply, which
+  uploads it and moves the pinned hash together (runbook, _Re-apply the bootstrap_).
+  `expected.json` stays an inline argument under 10,000 characters.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1       | `infra/bootstrap/tests/bootstrap.tftest.hcl` (`infra_apply_runs_on_main_alone_and_policy_check_inline`: the trigger fetches the uploaded object, pinned to `filesha256` of the file and to the uploaded content's hash, and runs it only after `sha256sum --check`; every argument `<= 10,000`; `the_buckets_are_never_public_and_the_config_is_read_by_object`: `dev-policy-checker` alone reads the evaluator by its exact-object condition, `dev-infra-apply` reads `dev.tfvars.json` alone); observed run: the rendered step script run in the pinned step image against a local copy ran the evaluator when the hash matched and stopped at `sha256sum: WARNING: 1 computed checksum did NOT match`, exit 1, before Python, when it did not                                                                                                                                                                                                                                                                                                                                                                                     |
+| S2       | `infra/tests/test_policy_check.py` (`MultiServiceTest`: `["roadmaps", "roadmaps-public"]` passes, a missing, misplaced or undeclared service fails, and each service's configuration, IAM and IAP setting is judged on its own; `IapSettingsTest`: project explicitly off, each lower level unset or off, unreadable or unread levels fail closed; `EvaluateTest.test_each_extra_grant_fails`: any role to `dev-runtime`; `GatherTest.test_each_policy_and_setting_is_read_from_its_own_resource`: each service's and level's own resource); `bootstrap.tftest.hcl` (`audit_logs_cover_what_the_guard_alerts_read`: IAP's `["DATA_WRITE"]` alone; `iap_answers_no_preflight_unauthenticated_and_a_change_to_its_settings_alerts`: the project-level setting, seven alerts, the IAP filter without `logName`; `dev_policy_checker_reads_and_never_administers`: the four `getSettings` permissions, reads alone; `dev_infra_apply_administers_no_iam_service_account_connection_or_deny_policy`: no `iap.settingsAdmin`). Each new condition in `policy_check.py` and each new tftest invariant was broken once and its test went red |
+| S3       | `docs/operations/google-cloud-hosting.md` (_Re-apply the bootstrap_, _Guard alerts and `policy-check`_); the live operator apply is outstanding (Status)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |

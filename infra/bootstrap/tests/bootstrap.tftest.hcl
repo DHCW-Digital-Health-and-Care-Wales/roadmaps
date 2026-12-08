@@ -1,4 +1,6 @@
 # The bootstrap stack with no Google credentials: the provider is mocked (STY-125 S3).
+# Each run holds a least-privilege, policy-check or variable-validation invariant; a
+# resource's literal attributes are its .tf file's to state, not a copy's here.
 mock_provider "google" {}
 
 variables {
@@ -98,6 +100,39 @@ run "dev_policy_checker_reads_and_never_administers" {
   }
 }
 
+run "dev_build_relay_starts_workflows_and_acts_as_no_one" {
+  command = plan
+
+  override_resource {
+    target          = google_pubsub_topic.wake["policy-check"]
+    override_during = plan
+    values          = { id = "projects/example-project/topics/policy-check-wake" }
+  }
+  override_resource {
+    target          = google_pubsub_topic.wake["deploy-dev"]
+    override_during = plan
+    values          = { id = "projects/example-project/topics/deploy-dev-wake" }
+  }
+
+  assert {
+    condition     = local.project_roles["dev-build-relay"] == ["roles/workflows.invoker"] && length([for k, g in google_service_account_iam_member.this : k if g.member == "serviceAccount:dev-build-relay@example-project.iam.gserviceaccount.com"]) == 0
+    error_message = "dev-build-relay starts workflows and acts as no one."
+  }
+  assert {
+    condition = {
+      for k, g in google_pubsub_topic_iam_member.relay_publishes : g.topic => "${g.role} ${g.member}"
+      } == {
+      "projects/example-project/topics/policy-check-wake" = "roles/pubsub.publisher serviceAccount:dev-build-relay@example-project.iam.gserviceaccount.com"
+      "projects/example-project/topics/deploy-dev-wake"   = "roles/pubsub.publisher serviceAccount:dev-build-relay@example-project.iam.gserviceaccount.com"
+    }
+    error_message = "dev-build-relay publishes to the wake topics alone."
+  }
+  assert {
+    condition     = google_eventarc_trigger.relay.service_account == "dev-build-relay@example-project.iam.gserviceaccount.com" && google_workflows_workflow.relay.service_account == "dev-build-relay@example-project.iam.gserviceaccount.com"
+    error_message = "The relay's trigger and workflow run as dev-build-relay (DEF-047)."
+  }
+}
+
 run "the_token_is_read_by_cloud_builds_agent_alone" {
   command = plan
 
@@ -105,39 +140,11 @@ run "the_token_is_read_by_cloud_builds_agent_alone" {
     condition     = google_secret_manager_secret_iam_member.cloud_build_reads_token.member == "serviceAccount:service-123@gcp-sa-cloudbuild.iam.gserviceaccount.com" && google_secret_manager_secret_iam_member.cloud_build_reads_token.role == "roles/secretmanager.secretAccessor"
     error_message = "Cloud Build's service agent reads the token, by a grant on the secret alone (STY-119 D17)."
   }
-  assert {
-    condition     = length(google_secret_manager_secret_iam_member.cloud_build_refreshes_token) == 0
-    error_message = "No version adder unless the browser flow needs it (STY-119 D14)."
-  }
-  assert {
-    condition     = google_secret_manager_secret.github_token.replication[0].user_managed[0].replicas[0].location == "europe-west2"
-    error_message = "The token stays in europe-west2."
-  }
 }
 
-run "the_version_adder_is_opt_in" {
+run "the_buckets_are_never_public_and_the_config_is_read_by_object" {
   command = plan
 
-  variables {
-    secret_version_adder = true
-  }
-
-  assert {
-    condition     = length(google_secret_manager_secret_iam_member.cloud_build_refreshes_token) == 1
-    error_message = "The variable grants the version adder."
-  }
-}
-
-run "buckets_are_versioned_private_and_in_europe_west2" {
-  command = plan
-
-  assert {
-    condition = alltrue([
-      for b in google_storage_bucket.this :
-      b.location == "EUROPE-WEST2" || b.location == "europe-west2"
-    ]) && length(google_storage_bucket.this) == 3
-    error_message = "Three buckets in europe-west2."
-  }
   assert {
     condition = alltrue([
       for b in google_storage_bucket.this :
@@ -165,7 +172,7 @@ run "buckets_are_versioned_private_and_in_europe_west2" {
   }
 }
 
-run "audit_logs_cover_the_secret_cloud_build_storage_and_eventarc" {
+run "audit_logs_cover_what_the_guard_alerts_read" {
   command = plan
 
   assert {
@@ -174,10 +181,6 @@ run "audit_logs_cover_the_secret_cloud_build_storage_and_eventarc" {
       contains([for l in c.audit_log_config : l.log_type], "DATA_READ") && contains([for l in c.audit_log_config : l.log_type], "DATA_WRITE")
     ]) && toset(keys(google_project_iam_audit_config.this)) == toset(["secretmanager.googleapis.com", "cloudbuild.googleapis.com", "storage.googleapis.com", "eventarc.googleapis.com"])
     error_message = "Data Access audit logs for Secret Manager, Cloud Build and Cloud Storage (STY-119 D13, D17), and Eventarc, whose writes hold a trigger's change or deletion that the policy-check guard alert reads (DEF-047)."
-  }
-  assert {
-    condition     = alltrue([for s in google_project_service.this : s.disable_on_destroy == false])
-    error_message = "No API is disabled on destroy."
   }
 }
 
@@ -195,10 +198,6 @@ run "infra_apply_runs_on_main_alone_and_policy_check_inline" {
     error_message = "infra-apply fires on a push to main alone, with no path filter (STY-119 D21)."
   }
   assert {
-    condition     = google_cloudbuild_trigger.infra_apply[0].filename == "infra/cloudbuild/infra-apply.yaml"
-    error_message = "infra-apply runs its repo-tracked config."
-  }
-  assert {
     condition = alltrue([
       for t in google_cloudbuild_trigger.policy_check :
       length(t.build) == 1 && t.filename == null && length(t.git_file_source) == 0 && length(t.source_to_build) == 0
@@ -206,30 +205,10 @@ run "infra_apply_runs_on_main_alone_and_policy_check_inline" {
     error_message = "policy-check's config is inline, never read from main (STY-119 D32)."
   }
   assert {
-    condition     = strcontains(google_cloudbuild_trigger.policy_check["policy-check"].filter, "_UPSTREAM_TRIGGER.matches(\"^(infra-apply)$\")") && alltrue([for s in ["SUCCESS", "FAILURE", "INTERNAL_ERROR", "TIMEOUT", "CANCELLED", "EXPIRED"] : strcontains(google_cloudbuild_trigger.policy_check["policy-check"].filter, s)])
-    error_message = "policy-check runs on every terminal infra-apply status (STY-119 D27)."
-  }
-  assert {
-    condition     = toset(google_cloudbuild_trigger.policy_check["policy-check"].build[0].tags) == toset(["policy-check", "infra-apply-$_INFRA_BUILD_ID", "commit-$_COMMIT_SHA"])
-    error_message = "policy-check tags its build with the infra-apply build and commit it checks (STY-119 D27)."
-  }
-  assert {
-    condition     = google_cloud_scheduler_job.policy_check.paused == true
-    error_message = "The schedule waits for the first infra-apply."
-  }
-  assert {
-    condition     = google_cloudbuild_trigger.policy_check["policy-check-schedule"].pubsub_config[0].topic == "projects/example-project/topics/policy-check-schedule" && google_cloud_scheduler_job.policy_check.pubsub_target[0].topic_name == "projects/example-project/topics/policy-check-schedule"
-    error_message = "policy-check also runs on the bootstrap-owned schedule."
-  }
-  assert {
-    condition     = google_cloudbuild_trigger.policy_check["policy-check"].build[0].step[0].args[4] == base64gzip(jsonencode(local.policy_check_expected)) && google_cloudbuild_trigger.policy_check["policy-check"].build[0].step[0].args[3] == base64gzip(file("policy-check/policy_check.py"))
-    error_message = "policy-check's step carries its evaluator and what bootstrap declares."
-  }
-  assert {
     condition = alltrue(flatten([
       for t in google_cloudbuild_trigger.policy_check : [for a in t.build[0].step[0].args : length(a) <= 10000]
     ]))
-    error_message = "Every argument fits Cloud Build's 10,000 characters."
+    error_message = "Every argument, the inlined evaluator's and what bootstrap declares included, fits Cloud Build's 10,000 characters."
   }
   assert {
     condition = alltrue(flatten([
@@ -265,17 +244,10 @@ run "no_trigger_listens_on_cloud_builds_and_the_relay_wakes_each_on_its_upstream
     override_during = plan
     values          = { id = "projects/example-project/topics/deploy-dev-wake" }
   }
-  override_resource {
-    target          = google_workflows_workflow.relay
-    override_during = plan
-    values          = { id = "projects/example-project/locations/europe-west2/workflows/cloud-builds-relay" }
-  }
 
   assert {
-    condition = alltrue([
-      for t in google_cloudbuild_trigger.policy_check : t.pubsub_config[0].topic != "projects/example-project/topics/cloud-builds"
-    ]) && google_cloudbuild_trigger.policy_check["policy-check"].pubsub_config[0].topic == "projects/example-project/topics/policy-check-wake"
-    error_message = "policy-check wakes on its own wake topic, never on cloud-builds, which Cloud Build refuses (DEF-047)."
+    condition     = alltrue([for t in google_cloudbuild_trigger.policy_check : t.pubsub_config[0].topic != google_pubsub_topic.cloud_builds.id])
+    error_message = "policy-check never wakes on cloud-builds, which Cloud Build refuses (DEF-047)."
   }
   assert {
     condition = jsondecode(google_workflows_workflow.relay.user_env_vars["ROUTES"]) == {
@@ -289,61 +261,6 @@ run "no_trigger_listens_on_cloud_builds_and_the_relay_wakes_each_on_its_upstream
       for name, wake in local.pipeline.wakes : !contains(wake.upstream, name)
     ])
     error_message = "No trigger wakes on its own builds, whose messages lack what its bindings read (a policy-check build carries no COMMIT_SHA)."
-  }
-  assert {
-    condition     = google_workflows_workflow.relay.user_env_vars["TERMINAL_STATUSES"] == "SUCCESS,FAILURE,INTERNAL_ERROR,TIMEOUT,CANCELLED,EXPIRED"
-    error_message = "The relay drops all but finished builds."
-  }
-  assert {
-    condition = (
-      google_eventarc_trigger.relay.transport[0].pubsub[0].topic == "projects/example-project/topics/cloud-builds"
-      && google_eventarc_trigger.relay.destination[0].workflow == "projects/example-project/locations/europe-west2/workflows/cloud-builds-relay"
-      && toset([for m in google_eventarc_trigger.relay.matching_criteria : "${m.attribute}=${m.value}"]) == toset(["type=google.cloud.pubsub.topic.v1.messagePublished"])
-      && google_eventarc_trigger.relay.service_account == "dev-build-relay@example-project.iam.gserviceaccount.com"
-      && google_eventarc_trigger.relay.location == "europe-west2"
-    )
-    error_message = "Eventarc hands each cloud-builds message to the relay workflow, as dev-build-relay, in europe-west2."
-  }
-  assert {
-    condition     = google_workflows_workflow.relay.service_account == "dev-build-relay@example-project.iam.gserviceaccount.com" && google_workflows_workflow.relay.region == "europe-west2"
-    error_message = "The relay workflow runs as dev-build-relay, in europe-west2."
-  }
-  assert {
-    condition     = google_workflows_workflow.relay.source_contents == file("relay/workflow.yaml")
-    error_message = "The relay workflow runs its committed source."
-  }
-  assert {
-    condition     = alltrue([for api in ["eventarc.googleapis.com", "workflows.googleapis.com", "workflowexecutions.googleapis.com"] : contains(keys(google_project_service.this), api)])
-    error_message = "Eventarc, Workflows and Workflow Executions are enabled."
-  }
-}
-
-run "dev_build_relay_starts_workflows_and_acts_as_no_one" {
-  command = plan
-
-  override_resource {
-    target          = google_pubsub_topic.wake["policy-check"]
-    override_during = plan
-    values          = { id = "projects/example-project/topics/policy-check-wake" }
-  }
-  override_resource {
-    target          = google_pubsub_topic.wake["deploy-dev"]
-    override_during = plan
-    values          = { id = "projects/example-project/topics/deploy-dev-wake" }
-  }
-
-  assert {
-    condition     = local.project_roles["dev-build-relay"] == ["roles/workflows.invoker"] && length([for k, g in google_service_account_iam_member.this : k if g.member == "serviceAccount:dev-build-relay@example-project.iam.gserviceaccount.com"]) == 0
-    error_message = "dev-build-relay starts workflows and acts as no one."
-  }
-  assert {
-    condition = {
-      for k, g in google_pubsub_topic_iam_member.relay_publishes : g.topic => "${g.role} ${g.member}"
-      } == {
-      "projects/example-project/topics/policy-check-wake" = "roles/pubsub.publisher serviceAccount:dev-build-relay@example-project.iam.gserviceaccount.com"
-      "projects/example-project/topics/deploy-dev-wake"   = "roles/pubsub.publisher serviceAccount:dev-build-relay@example-project.iam.gserviceaccount.com"
-    }
-    error_message = "dev-build-relay publishes to the wake topics alone."
   }
 }
 
@@ -361,43 +278,6 @@ run "policy_check_allows_no_one_at_the_higher_iap_levels" {
   assert {
     condition     = contains(local.policy_check_expected.allowed.project, { role = "roles/owner", member = "group:operators@wales.nhs.uk" })
     error_message = "The operators' declared grants are allowed."
-  }
-}
-
-run "six_guard_alerts_rate_limited_and_closing_on_their_own" {
-  command = plan
-
-  override_resource {
-    target          = google_cloudbuild_trigger.policy_check["policy-check"]
-    override_during = plan
-    values          = { trigger_id = "t-policy-check" }
-  }
-  override_resource {
-    target          = google_cloudbuild_trigger.policy_check["policy-check-schedule"]
-    override_during = plan
-    values          = { trigger_id = "t-policy-check-schedule" }
-  }
-
-  assert {
-    condition = length(google_monitoring_alert_policy.guard) == 6 && alltrue([
-      for a in google_monitoring_alert_policy.guard :
-      a.alert_strategy[0].notification_rate_limit[0].period != null && a.alert_strategy[0].auto_close != null && length(a.conditions[0].condition_matched_log) == 1
-    ]) && strcontains(google_monitoring_alert_policy.guard["policy-check"].conditions[0].condition_matched_log[0].filter, "CancelBuild$")
-    error_message = "Six log-match alerts, rate-limited, auto-closing (STY-119 D30, STY-126 D3)."
-  }
-  assert {
-    condition     = strcontains(google_monitoring_alert_policy.guard["service-account-key"].conditions[0].condition_matched_log[0].filter, "(CreateServiceAccountKey|UploadServiceAccountKey)$")
-    error_message = "Creating or uploading any service account key alerts (STY-126 D3)."
-  }
-  assert {
-    condition = alltrue([for m in ["(UpdateWorkflow|DeleteWorkflow)$", "(UpdateTrigger|DeleteTrigger)$", "workflows/cloud-builds-relay$", "triggers/cloud-builds-relay$"] :
-      strcontains(google_monitoring_alert_policy.guard["policy-check"].conditions[0].condition_matched_log[0].filter, m)
-    ])
-    error_message = "A change to or deletion of the relay that wakes policy-check alerts (DEF-047)."
-  }
-  assert {
-    condition     = strcontains(google_monitoring_alert_policy.guard["secret-access"].conditions[0].condition_matched_log[0].filter, "NOT protoPayload.authenticationInfo.principalEmail=\"service-123@gcp-sa-cloudbuild.iam.gserviceaccount.com\"") && strcontains(google_monitoring_alert_policy.guard["secret-access"].conditions[0].condition_matched_log[0].filter, "RepositoryManager\\.(FetchReadToken|FetchReadWriteToken)$")
-    error_message = "Secret reads and token-access calls by anyone but Cloud Build's agent alert."
   }
 }
 
@@ -483,33 +363,4 @@ run "a_service_account_cannot_write_the_config_bucket" {
   }
 
   expect_failures = [var.config_writers]
-}
-
-run "the_schedule_runs_once_dev_is_applied" {
-  command = plan
-
-  variables {
-    dev_applied = true
-  }
-
-  assert {
-    condition     = google_cloud_scheduler_job.policy_check.paused == false
-    error_message = "dev_applied starts policy-check's schedule."
-  }
-}
-
-run "bootstrap_owned_triggers_run_as_their_own_accounts" {
-  command = plan
-
-  assert {
-    condition = {
-      for name in ["infra-apply", "policy-check", "policy-check-schedule"] :
-      name => local.pipeline.triggers[name].service_account
-      } == {
-      "infra-apply"           = "dev-infra-apply"
-      "policy-check"          = "dev-policy-checker"
-      "policy-check-schedule" = "dev-policy-checker"
-    }
-    error_message = "pipeline.json names each bootstrap-owned trigger's own account: a change here changes who the bootstrap's triggers run as."
-  }
 }

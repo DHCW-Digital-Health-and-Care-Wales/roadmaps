@@ -1,6 +1,4 @@
 # The bootstrap stack with no Google credentials: the provider is mocked (STY-125 S3).
-# Each run holds a least-privilege, policy-check or variable-validation invariant; a
-# resource's literal attributes are its .tf file's to state, not a copy's here.
 mock_provider "google" {}
 
 variables {
@@ -140,6 +138,10 @@ run "the_token_is_read_by_cloud_builds_agent_alone" {
     condition     = google_secret_manager_secret_iam_member.cloud_build_reads_token.member == "serviceAccount:service-123@gcp-sa-cloudbuild.iam.gserviceaccount.com" && google_secret_manager_secret_iam_member.cloud_build_reads_token.role == "roles/secretmanager.secretAccessor"
     error_message = "Cloud Build's service agent reads the token, by a grant on the secret alone (STY-119 D17)."
   }
+  assert {
+    condition     = length(google_secret_manager_secret_iam_member.cloud_build_refreshes_token) == 0
+    error_message = "No version adder unless the browser flow needs it (STY-119 D14)."
+  }
 }
 
 run "the_buckets_are_never_public_and_the_config_is_read_by_object" {
@@ -186,12 +188,6 @@ run "audit_logs_cover_what_the_guard_alerts_read" {
 
 run "infra_apply_runs_on_main_alone_and_policy_check_inline" {
   command = plan
-
-  override_resource {
-    target          = google_pubsub_topic.policy_check_schedule
-    override_during = plan
-    values          = { id = "projects/example-project/topics/policy-check-schedule" }
-  }
 
   assert {
     condition     = google_cloudbuild_trigger.infra_apply[0].repository_event_config[0].push[0].branch == "^main$" && length(google_cloudbuild_trigger.infra_apply[0].repository_event_config[0].pull_request) == 0 && google_cloudbuild_trigger.infra_apply[0].included_files == null

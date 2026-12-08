@@ -1,8 +1,6 @@
 # The `dev` stack with no Google credentials: the providers are mocked, and the effective
 # organisation policies, the commit last applied and its order are overridden per run
-# (STY-125 S3). Each run holds an IAP, least-privilege, credential, database, policy or
-# variable-validation invariant; a resource's literal attributes are its .tf file's to
-# state, not a copy's here.
+# (STY-125 S3).
 mock_provider "google" {}
 mock_provider "external" {}
 
@@ -112,6 +110,10 @@ run "dev_holds_no_sign_in_client_and_no_database_outside_it" {
 run "the_first_revision_runs_the_pinned_placeholder_where_each_probe_looks" {
   command = plan
 
+  assert {
+    condition     = toset([for c in slice(google_cloud_run_v2_service.dev.template[0].containers, 1, 4) : c.name]) == toset(keys(jsondecode(file("containers.json")).deployed))
+    error_message = "The containers after PostgreSQL are those containers.json has deploy-dev replace, by name."
+  }
   assert {
     condition = alltrue([
       for c in slice(google_cloud_run_v2_service.dev.template[0].containers, 1, 4) :

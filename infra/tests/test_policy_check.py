@@ -700,7 +700,8 @@ def knative(name: str, location: str) -> dict[str, Any]:
     return {"metadata": {"name": name, "labels": {"cloud.googleapis.com/location": location}}}
 
 
-# Each list `dev` is judged on, over two pages; any other read answers an empty object.
+# Each list `dev` is judged on: the accounts, locations and services over two pages, and
+# triggers in each location; any other read answers an empty object.
 LISTS: dict[str, Any] = {
     f"{ACCOUNTS}?pageSize=100": {"accounts": [{"email": RUNTIME}], "nextPageToken": "a2"},
     f"{ACCOUNTS}?pageSize=100&pageToken=a2": {
@@ -709,6 +710,7 @@ LISTS: dict[str, Any] = {
     f"{ACCOUNTS}/{BUILDER}/keys?keyTypes=USER_MANAGED": {"keys": [{"name": "k"}]},
     LOCATIONS: {"locations": [{"locationId": "europe-west2"}], "nextPageToken": "l2"},
     f"{LOCATIONS}&pageToken=l2": {"locations": [{"locationId": "us-central1"}]},
+    triggers_in("europe-west2"): {"triggers": [{"name": "policy-check"}]},
     triggers_in("us-central1"): {"triggers": [{"name": "deploy-dev"}]},
     triggers_in("global"): {"triggers": [{"name": "build-prod"}]},
     SERVICES: {"items": [knative("roadmaps", "europe-west2")], "metadata": {"continue": "s2"}},
@@ -728,6 +730,7 @@ class GatherTest(unittest.TestCase):
         self.assertEqual(
             gathered["triggers"],
             [
+                {"name": "policy-check", "location": "europe-west2"},
                 {"name": "deploy-dev", "location": "us-central1"},
                 {"name": "build-prod", "location": "global"},
             ],
@@ -759,6 +762,35 @@ class GatherTest(unittest.TestCase):
             )
         ]
         self.assertEqual(outside, [])
+
+    def test_each_policy_and_setting_is_read_from_its_own_resource(self) -> None:
+        # Each read answers a marker naming it, so a read of the wrong resource shows.
+        iap = f"https://iap.googleapis.com/v1/projects/{PN}/iap_web"
+        run = "https://run.googleapis.com/v2/projects/p/locations/europe-west2/services/roadmaps"
+        policies = {
+            "project": "https://cloudresourcemanager.googleapis.com/v1/projects/p:getIamPolicy",
+            "run_service": f"{run}:getIamPolicy?options.requestedPolicyVersion=3",
+            "iap_web": f"{iap}:getIamPolicy",
+            "iap_web_region": f"{iap}/cloud_run-europe-west2:getIamPolicy",
+            "iap_service": f"{iap}/cloud_run-europe-west2/services/roadmaps:getIamPolicy",
+            **{
+                f"service_account:{email}": f"{ACCOUNTS}/{email}:getIamPolicy"
+                for email in EXPECTED["service_accounts"]
+            },
+        }
+        org = {
+            c: f"https://orgpolicy.googleapis.com/v2/projects/p/policies/{c}:getEffectivePolicy"
+            for c in ALL_CONSTRAINTS
+        }
+        answers = {url: {"read": key} for key, url in {**policies, **org}.items()}
+        answers[run] = {"read": "service"}
+        answers[VARIABLES] = {"iap_members": [DEVELOPER], "waived_org_policies": []}
+        gathered, _ = self.gather(answers)
+        self.assertEqual(gathered["policies"], {key: {"read": key} for key in policies})
+        self.assertEqual(gathered["org_policies"], {c: {"read": c} for c in org})
+        self.assertEqual(gathered["service"], {"read": "service"})
+        self.assertEqual(gathered["iap_members"], [DEVELOPER])
+        self.assertEqual(gathered["waived_org_policies"], [])
 
     def test_a_list_read_in_part_fails_closed(self) -> None:
         cases = {

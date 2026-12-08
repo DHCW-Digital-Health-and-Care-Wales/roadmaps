@@ -8,6 +8,7 @@ import contextlib
 import email.message
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -42,6 +43,7 @@ from deploy_dev import (
     http_request,
     load_containers,
     load_pipeline,
+    sign_jwt,
     smoke,
     update_service,
     updated_service,
@@ -296,7 +298,13 @@ class GateTest(unittest.TestCase):
                 ancestry(),
             ),
             "no recorded commit and a placeholder by another digest": (
-                on_dev(None, {name: PLACEHOLDER.replace("08a4", "0000") for name in WANTED}),
+                on_dev(
+                    None,
+                    {
+                        name: PLACEHOLDER[:-1] + ("1" if PLACEHOLDER.endswith("0") else "0")
+                        for name in WANTED
+                    },
+                ),
                 ancestry(),
             ),
         }
@@ -603,6 +611,16 @@ class DeployTest(unittest.TestCase):
         with self.assertRaisesRegex(Refused, "after its update"):
             cloud.deploy()
 
+    def test_an_image_whose_provenance_does_not_verify_is_never_deployed(self) -> None:
+        cloud = FakeCloud(
+            [builds_for(NEW)],
+            PLACEHOLDER_SERVICE,
+            events={("verify_images", 1): Refused("its provenance does not verify")},
+        )
+        with self.assertRaisesRegex(Refused, "provenance"):
+            cloud.deploy()
+        self.assertEqual(cloud.updates, [])
+
     def test_a_service_that_keeps_changing_is_refused_after_three_rounds(self) -> None:
         cloud = FakeCloud(
             [builds_for(NEW)],
@@ -634,6 +652,12 @@ class DeployTest(unittest.TestCase):
                 1,
                 {("update", 1): RolloutFailed("waiting for rollout", "timed out")},
                 f"{unchecked}: waiting for rollout: timed out",
+            ),
+            "the read after an update": (
+                PLACEHOLDER_SERVICE,
+                1,
+                {("read_service", 2): Failed("reading service roadmaps", "reset")},
+                f"{unchecked}: reading service roadmaps: reset",
             ),
             "the check after an update": (
                 PLACEHOLDER_SERVICE,
@@ -972,14 +996,41 @@ class FailureReasonTest(unittest.TestCase):
         }
         for case, (body, detail) in cases.items():
             with self.subTest(case=case):
-                error = make_http_error(url, 404, "Not Found", body)
-                self.assertEqual(deploy_dev._http_error_detail(error), detail)
+                google = StubGoogle(make_http_error(url, 404, "Not Found", body))
+                with self.assertRaises(Failed) as caught:
+                    deploy_dev._google_call(google, "reading trigger", "GET", url)  # type: ignore[arg-type]
+                self.assertEqual(caught.exception.format(), f"FAILED: reading trigger: {detail}")
+
+    def test_a_signing_answer_without_a_jwt_is_never_logged(self) -> None:
+        google = StubGoogle({"error": "ya29.NEVER-PRINT-THIS"})
+        with self.assertRaises(Failed) as caught:
+            sign_jwt(google, CONTEXT, ORIGIN)  # type: ignore[arg-type]
+        self.assertEqual(
+            caught.exception.format(), "FAILED: signing IAP JWT: response lacked signedJwt"
+        )
+
+
+class StubGoogle:
+    """Google's APIs answering every call with `answer`, or raising it."""
+
+    def __init__(self, answer: Any) -> None:
+        self.answer = answer
+
+    def call(self, method: str, url: str, body: Any = None) -> Any:
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
 
 
 class GitAncestryTest(unittest.TestCase):
     def test_a_commit_absent_from_fetched_main_is_not_an_ancestor(self) -> None:
         # git exits 128 for a commit it does not hold, so gate() refuses it as off main.
-        with tempfile.TemporaryDirectory() as work:
+        # A git hook's GIT_DIR or GIT_INDEX_FILE would point git at the outer repository.
+        outside_git = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        with (
+            tempfile.TemporaryDirectory() as work,
+            mock.patch.dict(os.environ, outside_git, clear=True),
+        ):
             git = ["git", "-C", work, "-c", "user.name=tests", "-c", "user.email=tests@example.com"]
             subprocess.run(["git", "init", "-q", "-b", "main", work], check=True)
             subprocess.run(

@@ -161,7 +161,7 @@ class FetchConfigTest(unittest.TestCase):
                     self.assertEqual(list(Path(td).iterdir()), [])
                 if "wget_stderr" in kwargs:
                     self.assertIn(refused, result.stderr)
-                self.assertNotIn("bad token", result.stderr)
+                self.assertNotIn(kwargs.get("token") or "token-from-gcloud", result.stderr)
 
 
 if __name__ == "__main__":

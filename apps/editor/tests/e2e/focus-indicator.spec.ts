@@ -259,228 +259,237 @@ async function tabPast(page: Page, stop: Locator) {
   throw new Error("Tab did not leave the stop")
 }
 
+// The page and dialog tours run in the light theme alone: no control overrides its focus
+// style with `dark:`, so a tour in the dark theme would walk the same classes over again
+// (CHO-014 D16). The dark theme's indicator is held by each kind of control, below.
+test.describe("light theme", () => {
+  test.beforeEach(async ({ page }) => {
+    await useTheme(page, "light")
+  })
+
+  test("every control on the start page shows DHCW's focus indicator", async ({
+    page,
+  }) => {
+    await page.goto("./")
+    await expect(
+      page.getByRole("main").getByRole("button", { name: "Connect Google" }),
+    ).toBeEnabled()
+
+    await expectEveryStopShowsAnIndicator(page)
+  })
+
+  test("every control on the main page shows DHCW's focus indicator", async ({
+    page,
+  }) => {
+    await page.goto("./")
+    await connect(page)
+    await expect(roadmapCards(page)).toHaveCount(3)
+
+    await expectEveryStopShowsAnIndicator(page)
+  })
+
+  test("every control on a roadmap's page with a change pending shows DHCW's focus indicator (STY-025)", async ({
+    page,
+  }) => {
+    const item = "Example card with every column"
+    await page.goto("./#/roadmaps/producta")
+    await connect(page)
+    const main = page.getByRole("main")
+    await expect(
+      main.getByRole("heading", { level: 3, name: item }),
+    ).toBeVisible()
+    // One change pending: "Undo changes" and the publish bar.
+    const form = await openEditItemDialog(page, item)
+    await form.getByRole("textbox", { name: "Title" }).fill("A clearer card")
+    await form.getByRole("button", { name: "Done" }).click()
+    // Gone, so the tour's stops are the page's alone.
+    await expect(form).toHaveCount(0)
+    await expect(main.getByText("1 unpublished change")).toBeVisible()
+    // And one new item: its card's Remove (STY-046).
+    await addItem(page, "Choose a clinic closer to home", "Next")
+    await expect(main.getByText("2 unpublished changes")).toBeVisible()
+    // From the page's top, as the tour's stops are named: no placement link is
+    // current yet (STY-053 S3), the links the jump control from 768px (STY-065 S6).
+    await page.evaluate(() => {
+      window.scrollTo(0, 0)
+    })
+    await expect(
+      main
+        .getByRole("navigation", { name: "Horizons and sections" })
+        .locator("[aria-current]"),
+    ).toHaveCount(0)
+
+    await expectEveryStopShowsAnIndicator(page)
+  })
+
+  test("the controls only a roadmap not published has, its product details open, show DHCW's focus indicator, the banner's dismiss button and Publish roadmap among them (STY-065)", async ({
+    page,
+    sheets,
+  }) => {
+    await openLongRoadmap(page, sheets, { tab: "ProductC" })
+    const main = page.getByRole("main")
+    const colours = await focusColours(page)
+
+    // The banner's dismiss button, a button, takes the fill; the disclosure, a text
+    // control, takes the link's.
+    const dismiss = page.getByRole("button", { name: "Dismiss message" })
+    // Connecting leaves focus on the content, the banner before it.
+    await tabTo(page, dismiss, "Shift+Tab", 40)
+    await expectIndicator(dismiss, colours, "fill")
+    const disclosure = productDetailsDisclosure(page)
+    await tabTo(page, disclosure, "Tab", 60)
+    await expectIndicator(disclosure, colours, "link")
+    await page.keyboard.press("Enter")
+    await expect(disclosure).toHaveAttribute("aria-expanded", "true")
+    const edit = editRoadmapButton(page)
+    await tabTo(page, edit)
+    await expectIndicator(edit, colours, "fill")
+    const publish = main.getByRole("button", { name: "Publish roadmap" })
+    await tabTo(page, publish)
+    await expectIndicator(publish, colours, "fill")
+
+    // The page's own stops: its header, banner, title, product details and placement
+    // links, then its empty section's button and its first card's. The page's other
+    // cards, its navigation and its footer are of the kinds the tours above walk.
+    await expectStopsShowAnIndicator(
+      page,
+      page.getByRole("banner").getByRole("link"),
+      placementLinks(page).getByRole("link").last(),
+    )
+    await expectStopsShowAnIndicator(
+      page,
+      main.getByRole("button", {
+        name: "Add the first item to Recently delivered",
+      }),
+      main.getByRole("button", { name: "Edit Unpublished work" }),
+    )
+  })
+
+  test("every control in the item dialog, its fields shut and then open, shows DHCW's focus indicator (STY-044)", async ({
+    page,
+  }) => {
+    await page.goto("./#/roadmaps/producta")
+    await connect(page)
+    const dialog = await openEditItemDialog(page, "Longer-term idea")
+
+    await expectDialogTour(page, dialog)
+
+    // Its Organisations field opened, so the tour stops on each checkbox (STY-038).
+    await dialog.getByRole("button", { name: "Change organisations" }).click()
+    await expect(dialog.getByRole("checkbox")).toHaveCount(14)
+    // Its Details field opened, so the tour stops on the outline's one stop and the
+    // buttons under it (STY-039).
+    await dialog.getByRole("button", { name: "Add details" }).click()
+    await expect(dialog.getByRole("textbox").last()).toBeFocused()
+    // Its Tags field opened, a name being changed, so the tour stops on its rows, its
+    // fields and the tags it offers (STY-037).
+    await dialog.getByRole("button", { name: "Change tags" }).click()
+    await dialog.getByRole("button", { name: "Rename Service Y" }).click()
+    await expect(
+      dialog.getByRole("textbox", { name: "Rename Service Y" }),
+    ).toBeFocused()
+
+    await expectEveryStopShowsAnIndicator(page, dialog)
+  })
+
+  test("every control in the item dialog, adding, shows DHCW's focus indicator (STY-046)", async ({
+    page,
+  }) => {
+    await page.goto("./#/roadmaps/producta")
+    await connect(page)
+    await expect(
+      page.getByRole("heading", { level: 3, name: "Minimal card" }),
+    ).toBeVisible()
+    const dialog = await openAddItemDialog(page)
+
+    await expectDialogTour(page, dialog)
+  })
+
+  test("every control in the Add a roadmap dialog shows DHCW's focus indicator (STY-041)", async ({
+    page,
+    sheets,
+  }) => {
+    sheets.spreadsheet = EXAMPLE_SPREADSHEET_WITH_LISTS
+    const dialog = await openAddRoadmapDialog(page, { offersLists: true })
+
+    await expectDialogTour(page, dialog)
+  })
+
+  test("every control in the roadmap dialog, editing product details, shows DHCW's focus indicator (STY-043)", async ({
+    page,
+    sheets,
+  }) => {
+    sheets.spreadsheet = EXAMPLE_SPREADSHEET_WITH_LISTS
+    await page.goto("./#/roadmaps/producta")
+    await connect(page)
+    const dialog = await openEditRoadmapDialog(page, { offersLists: true })
+
+    await expectDialogTour(page, dialog)
+  })
+
+  test("the notice of a publish a co-lead's change refused, and the product details it leaves changed, show DHCW's focus indicator (STY-026)", async ({
+    page,
+    sheets,
+  }) => {
+    await page.goto("./#/roadmaps/producta")
+    await connect(page)
+    const main = page.getByRole("main")
+    await expect(
+      main.getByRole("heading", { level: 3, name: "Minimal card" }),
+    ).toBeVisible()
+    const editing = await openEditRoadmapDialog(page)
+    await editing.getByRole("textbox", { name: "Vision" }).fill("My vision.")
+    await editing.getByRole("button", { name: "Done" }).click()
+    sheets.coLead("Roadmaps", "ProductA", "Vision", "Their vision.")
+    await main.getByRole("button", { name: "Publish changes" }).click()
+    await confirmPublish(page, main.getByRole("alert"))
+
+    // What this page has that the page of a change pending, whose tour walks the rest,
+    // does not: the notice, and the product details the edit left open, with its
+    // Undo changes and Edit buttons.
+    await expectStopsShowAnIndicator(
+      page,
+      refusal(page).getByRole("button", { name: "Review the changes" }),
+    )
+    await expectStopsShowAnIndicator(
+      page,
+      main.getByRole("button", { name: "Undo changes Product details" }),
+      editRoadmapButton(page),
+    )
+  })
+
+  test("the navigation's count takes the fill and keeps it once pressed (STY-063 S8)", async ({
+    page,
+  }) => {
+    await page.goto("./#/roadmaps/producta")
+    await connect(page)
+    await changeItem(page, "producta", "Example card with every column")
+    await changeItem(page, "productb", "Building the core service")
+    await page.goto("./#/families")
+    const colours = await focusColours(page)
+    const count = page
+      .getByRole("navigation", { name: "Roadmaps" })
+      .getByRole("button", { name: "2 roadmaps have unpublished changes" })
+
+    // The count sits before the page's controls, and focus is still in the page
+    // after the hash change, so Shift+Tab reaches it.
+    await tabTo(page, count, "Shift+Tab")
+    await expectIndicator(count, colours, "fill")
+    await page.keyboard.press("Enter")
+
+    await expect(count).toHaveAttribute("aria-pressed", "true")
+    // The pressed entry's blue gives way to the fill, as the current page's does.
+    await expectIndicator(count, colours, "fill")
+    await page.keyboard.press("Space")
+    await expect(count).toHaveAttribute("aria-pressed", "false")
+    await expectIndicator(count, colours, "fill")
+  })
+})
+
 for (const theme of THEMES) {
   test.describe(`${theme} theme`, () => {
     test.beforeEach(async ({ page }) => {
       await useTheme(page, theme)
-    })
-
-    test("every control on the start page shows DHCW's focus indicator", async ({
-      page,
-    }) => {
-      await page.goto("./")
-      await expect(
-        page.getByRole("main").getByRole("button", { name: "Connect Google" }),
-      ).toBeEnabled()
-
-      await expectEveryStopShowsAnIndicator(page)
-    })
-
-    test("every control on the main page shows DHCW's focus indicator", async ({
-      page,
-    }) => {
-      await page.goto("./")
-      await connect(page)
-      await expect(roadmapCards(page)).toHaveCount(3)
-
-      await expectEveryStopShowsAnIndicator(page)
-    })
-
-    test("every control on a roadmap's page with a change pending shows DHCW's focus indicator (STY-025)", async ({
-      page,
-    }) => {
-      const item = "Example card with every column"
-      await page.goto("./#/roadmaps/producta")
-      await connect(page)
-      const main = page.getByRole("main")
-      await expect(
-        main.getByRole("heading", { level: 3, name: item }),
-      ).toBeVisible()
-      // One change pending: "Undo changes" and the publish bar.
-      const form = await openEditItemDialog(page, item)
-      await form.getByRole("textbox", { name: "Title" }).fill("A clearer card")
-      await form.getByRole("button", { name: "Done" }).click()
-      // Gone, so the tour's stops are the page's alone.
-      await expect(form).toHaveCount(0)
-      await expect(main.getByText("1 unpublished change")).toBeVisible()
-      // And one new item: its card's Remove (STY-046).
-      await addItem(page, "Choose a clinic closer to home", "Next")
-      await expect(main.getByText("2 unpublished changes")).toBeVisible()
-      // From the page's top, as the tour's stops are named: no placement link is
-      // current yet (STY-053 S3), the links the jump control from 768px (STY-065 S6).
-      await page.evaluate(() => {
-        window.scrollTo(0, 0)
-      })
-      await expect(
-        main
-          .getByRole("navigation", { name: "Horizons and sections" })
-          .locator("[aria-current]"),
-      ).toHaveCount(0)
-
-      await expectEveryStopShowsAnIndicator(page)
-    })
-
-    test("the controls only a roadmap not published has, its product details open, show DHCW's focus indicator, the banner's dismiss button and Publish roadmap among them (STY-065)", async ({
-      page,
-      sheets,
-    }) => {
-      await openLongRoadmap(page, sheets, { tab: "ProductC" })
-      const main = page.getByRole("main")
-      const colours = await focusColours(page)
-
-      // The banner's dismiss button, a button, takes the fill; the disclosure, a text
-      // control, takes the link's.
-      const dismiss = page.getByRole("button", { name: "Dismiss message" })
-      // Connecting leaves focus on the content, the banner before it.
-      await tabTo(page, dismiss, "Shift+Tab", 40)
-      await expectIndicator(dismiss, colours, "fill")
-      const disclosure = productDetailsDisclosure(page)
-      await tabTo(page, disclosure, "Tab", 60)
-      await expectIndicator(disclosure, colours, "link")
-      await page.keyboard.press("Enter")
-      await expect(disclosure).toHaveAttribute("aria-expanded", "true")
-      const edit = editRoadmapButton(page)
-      await tabTo(page, edit)
-      await expectIndicator(edit, colours, "fill")
-      const publish = main.getByRole("button", { name: "Publish roadmap" })
-      await tabTo(page, publish)
-      await expectIndicator(publish, colours, "fill")
-
-      // The page's own stops: its header, banner, title, product details and placement
-      // links, then its empty section's button and its first card's. The page's other
-      // cards, its navigation and its footer are of the kinds the tours above walk.
-      await expectStopsShowAnIndicator(
-        page,
-        page.getByRole("banner").getByRole("link"),
-        placementLinks(page).getByRole("link").last(),
-      )
-      await expectStopsShowAnIndicator(
-        page,
-        main.getByRole("button", {
-          name: "Add the first item to Recently delivered",
-        }),
-        main.getByRole("button", { name: "Edit Unpublished work" }),
-      )
-    })
-
-    test("every control in the item dialog, its fields shut and then open, shows DHCW's focus indicator (STY-044)", async ({
-      page,
-    }) => {
-      await page.goto("./#/roadmaps/producta")
-      await connect(page)
-      const dialog = await openEditItemDialog(page, "Longer-term idea")
-
-      await expectDialogTour(page, dialog)
-
-      // Its Organisations field opened, so the tour stops on each checkbox (STY-038).
-      await dialog.getByRole("button", { name: "Change organisations" }).click()
-      await expect(dialog.getByRole("checkbox")).toHaveCount(14)
-      // Its Details field opened, so the tour stops on the outline's one stop and the
-      // buttons under it (STY-039).
-      await dialog.getByRole("button", { name: "Add details" }).click()
-      await expect(dialog.getByRole("textbox").last()).toBeFocused()
-      // Its Tags field opened, a name being changed, so the tour stops on its rows, its
-      // fields and the tags it offers (STY-037).
-      await dialog.getByRole("button", { name: "Change tags" }).click()
-      await dialog.getByRole("button", { name: "Rename Service Y" }).click()
-      await expect(
-        dialog.getByRole("textbox", { name: "Rename Service Y" }),
-      ).toBeFocused()
-
-      await expectEveryStopShowsAnIndicator(page, dialog)
-    })
-
-    test("every control in the item dialog, adding, shows DHCW's focus indicator (STY-046)", async ({
-      page,
-    }) => {
-      await page.goto("./#/roadmaps/producta")
-      await connect(page)
-      await expect(
-        page.getByRole("heading", { level: 3, name: "Minimal card" }),
-      ).toBeVisible()
-      const dialog = await openAddItemDialog(page)
-
-      await expectDialogTour(page, dialog)
-    })
-
-    test("every control in the Add a roadmap dialog shows DHCW's focus indicator (STY-041)", async ({
-      page,
-      sheets,
-    }) => {
-      sheets.spreadsheet = EXAMPLE_SPREADSHEET_WITH_LISTS
-      const dialog = await openAddRoadmapDialog(page, { offersLists: true })
-
-      await expectDialogTour(page, dialog)
-    })
-
-    test("every control in the roadmap dialog, editing product details, shows DHCW's focus indicator (STY-043)", async ({
-      page,
-      sheets,
-    }) => {
-      sheets.spreadsheet = EXAMPLE_SPREADSHEET_WITH_LISTS
-      await page.goto("./#/roadmaps/producta")
-      await connect(page)
-      const dialog = await openEditRoadmapDialog(page, { offersLists: true })
-
-      await expectDialogTour(page, dialog)
-    })
-
-    test("the notice of a publish a co-lead's change refused, and the product details it leaves changed, show DHCW's focus indicator (STY-026)", async ({
-      page,
-      sheets,
-    }) => {
-      await page.goto("./#/roadmaps/producta")
-      await connect(page)
-      const main = page.getByRole("main")
-      await expect(
-        main.getByRole("heading", { level: 3, name: "Minimal card" }),
-      ).toBeVisible()
-      const editing = await openEditRoadmapDialog(page)
-      await editing.getByRole("textbox", { name: "Vision" }).fill("My vision.")
-      await editing.getByRole("button", { name: "Done" }).click()
-      sheets.coLead("Roadmaps", "ProductA", "Vision", "Their vision.")
-      await main.getByRole("button", { name: "Publish changes" }).click()
-      await confirmPublish(page, main.getByRole("alert"))
-
-      // What this page has that the page of a change pending, whose tour walks the rest,
-      // does not: the notice, and the product details the edit left open, with its
-      // Undo changes and Edit buttons.
-      await expectStopsShowAnIndicator(
-        page,
-        refusal(page).getByRole("button", { name: "Review the changes" }),
-      )
-      await expectStopsShowAnIndicator(
-        page,
-        main.getByRole("button", { name: "Undo changes Product details" }),
-        editRoadmapButton(page),
-      )
-    })
-
-    test("the navigation's count takes the fill and keeps it once pressed (STY-063 S8)", async ({
-      page,
-    }) => {
-      await page.goto("./#/roadmaps/producta")
-      await connect(page)
-      await changeItem(page, "producta", "Example card with every column")
-      await changeItem(page, "productb", "Building the core service")
-      await page.goto("./#/families")
-      const colours = await focusColours(page)
-      const count = page
-        .getByRole("navigation", { name: "Roadmaps" })
-        .getByRole("button", { name: "2 roadmaps have unpublished changes" })
-
-      // The count sits before the page's controls, and focus is still in the page
-      // after the hash change, so Shift+Tab reaches it.
-      await tabTo(page, count, "Shift+Tab")
-      await expectIndicator(count, colours, "fill")
-      await page.keyboard.press("Enter")
-
-      await expect(count).toHaveAttribute("aria-pressed", "true")
-      // The pressed entry's blue gives way to the fill, as the current page's does.
-      await expectIndicator(count, colours, "fill")
-      await page.keyboard.press("Space")
-      await expect(count).toHaveAttribute("aria-pressed", "false")
-      await expectIndicator(count, colours, "fill")
     })
 
     test("each kind of control shows the indicator it is meant to", async ({

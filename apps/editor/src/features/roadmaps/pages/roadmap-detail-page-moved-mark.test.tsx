@@ -212,6 +212,24 @@ describe("A move to another placement (S2, S5)", () => {
     },
   )
 
+  it("cuts a compact row's label to its “Moved” for a list too narrow for it, but never a “Placed” (S3, D19)", async () => {
+    const { user } = await renderPage()
+    await user.click(main().getByRole("button", { name: "Compact view" }))
+    await main().findByRole("button", { name: "Show the rest of Delta" })
+
+    await chooseFromMenu(user, "Delta", "Up one")
+    expect(marked()).toEqual([["Delta", "Moved up"]])
+    // The cut form, shown only where the list is narrow, is in the row beside the whole.
+    expect(main().getByText("Moved", { exact: true })).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    )
+
+    await chooseFromMenu(user, "Someday", "Now")
+    expect(marked()).toEqual([["Someday", "Placed"]])
+    expect(main().queryByText("Moved", { exact: true })).toBeNull()
+  })
+
   it("marks an item moved to Not doing from Remove's question, as any move (D2)", async () => {
     const { user } = await renderPage()
 

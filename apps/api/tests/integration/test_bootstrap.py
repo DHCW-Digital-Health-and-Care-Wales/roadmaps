@@ -41,7 +41,6 @@ from tools.bootstrap_database import (
     MIGRATION_LOGIN,
     PLATFORM_LOGIN,
     PURGE_LOGIN,
-    admin_url,
     libpq_url,
 )
 
@@ -607,21 +606,14 @@ LOCAL_URL = f"postgresql+psycopg://roadmaps:{SECRET}@127.0.0.1:5432/roadmaps"
 
 
 @pytest.mark.usefixtures("json_logging")
-def test_the_runner_wires_local_admin_url_guards_without_leaking_secrets(
+def test_the_runner_wires_the_local_admin_url_guard_without_leaking_secrets(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    bad_environ = {"ROADMAPS_ENV": "production", ADMIN_DATABASE_URL: LOCAL_URL}
-    with pytest.raises(SettingsError) as raised:
-        admin_url(bad_environ)
-    code = bootstrap_database.main(bad_environ)
+    # `validated_admin_url`'s own cases are `test_local_db.py`'s; this is the runner's wiring.
+    code = bootstrap_database.main({"ROADMAPS_ENV": "production", ADMIN_DATABASE_URL: LOCAL_URL})
 
     captured = capsys.readouterr()
-    assert (raised.value.invalid, code) == (["ROADMAPS_ENV"], 1)
-    assert SECRET not in str(raised.value) + captured.out + captured.err
-    assert admin_url({"ROADMAPS_ENV": "local", ADMIN_DATABASE_URL: LOCAL_URL}) == LOCAL_URL
-    # The one rule the mock and the seeder share: hosted `dev`, never Cloud Run outside it.
-    hosted_dev = {"ROADMAPS_ENV": "dev", "K_SERVICE": "dev", ADMIN_DATABASE_URL: LOCAL_URL}
-    assert admin_url(hosted_dev) == LOCAL_URL
-    with pytest.raises(SettingsError) as on_cloud_run:
-        admin_url({"ROADMAPS_ENV": "local", "K_SERVICE": "dev", ADMIN_DATABASE_URL: LOCAL_URL})
-    assert on_cloud_run.value.invalid == ["K_SERVICE"]
+    assert code == 1
+    [line] = [json.loads(text) for text in captured.out.splitlines()]
+    assert line["invalid_settings"] == ["ROADMAPS_ENV"]
+    assert SECRET not in captured.out + captured.err

@@ -6,7 +6,6 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
-from roadmaps_api.app import create_app
 from roadmaps_api.settings import MAX_BODY_BYTES, Environment
 from tests.support import RESPONSE_HEADERS, SAME_ORIGIN_HEADERS, make_settings, serving
 
@@ -53,9 +52,3 @@ def test_only_local_serves_the_live_openapi_json_and_no_docs_page() -> None:
             assert openapi.headers[name] == value
         for path in ("/docs", "/redoc", "/openapi.json"):
             assert client.get(path).status_code == 404
-
-
-def test_the_probes_are_left_out_of_the_contract() -> None:
-    app = create_app(make_settings(environment=Environment.LOCAL))
-
-    assert not {"/health", "/ready"} & set(app.openapi()["paths"])

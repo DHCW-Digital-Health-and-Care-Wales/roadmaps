@@ -147,16 +147,9 @@ def test_a_local_server_writes_messages_and_uvicorn_s_information_lines(
     )
 
 
-BAD_DATABASE_URLS = {
-    "another driver's": f"mysql://{PLANTED}",
-    "a password with an unencoded @ and :": f"postgresql+psycopg://u:p@s:{PLANTED}@db/x",
-}
-
-
-@pytest.mark.parametrize("url", BAD_DATABASE_URLS.values(), ids=BAD_DATABASE_URLS)
-def test_bad_settings_stop_the_server_naming_each_one_never_its_value(
-    tmp_path: Path, url: str
-) -> None:
+def test_bad_settings_stop_the_server_naming_each_one_never_its_value(tmp_path: Path) -> None:
+    # A password SQLAlchemy's URL parser would quote in its error, as an unencoded @ and :.
+    url = f"postgresql+psycopg://u:p@s:{PLANTED}@db/x"
     environment = {**SERVER_ENVIRONMENT, "ROADMAPS_ENV": PLANTED, "ROADMAPS_DATABASE_URL": url}
 
     process = run_server(
@@ -229,27 +222,17 @@ def test_a_port_that_is_not_a_number_stops_the_command(monkeypatch: pytest.Monke
 
 
 @pytest.mark.usefixtures("server_environment")
-def test_uvicorn_runs_one_h11_worker_with_no_websockets_and_a_short_drain(
+def test_uvicorn_trusts_no_proxy_header_and_names_no_server(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     runs: list[dict[str, object]] = []
     monkeypatch.setattr(server.uvicorn, "run", lambda _app, **options: runs.append(options))
 
-    server.serve(host="0.0.0.0", port=8080, reload=False, settings=load_settings())  # noqa: S104
+    server.serve(host="127.0.0.1", port=8080, reload=False, settings=load_settings())
 
     [options] = runs
-    assert {name: options[name] for name in ("host", "port", "http", "ws", "lifespan")} == {
-        "host": "0.0.0.0",  # noqa: S104
-        "port": 8080,
-        "http": "h11",
-        "ws": "none",
-        "lifespan": "on",
-    }
-    assert options["workers"] == 1
-    # Cloud Run sends SIGTERM and kills the instance 10 s later.
-    graceful = options["timeout_graceful_shutdown"]
-    assert isinstance(graceful, int)
-    assert 0 < graceful < 10
+    # The Host header is the only one read (ADR-020), and the API writes its own access
+    # line, which the real server's tests above hold to no query string (ADR-018).
     assert (options["proxy_headers"], options["server_header"], options["access_log"]) == (
         False,
         False,

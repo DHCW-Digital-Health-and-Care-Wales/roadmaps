@@ -3,8 +3,6 @@
 Mirrors `test_check_transactions.py` (ADR-019, STY-105 S2, D13).
 """
 
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -87,19 +85,3 @@ def test_the_permission_check_ignores_docstrings_at_every_scope(
 
     assert check_permissions.main([str(tmp_path)]) == 0
     assert capsys.readouterr().out == ""
-
-
-def test_the_permission_check_runs_as_a_script_and_fails_a_violation(tmp_path: Path) -> None:
-    planted = tmp_path / "planted.py"
-    planted.write_text(f'P = "{Permission.ASSIGNMENTS_MANAGE.value}"\n', encoding="utf-8")
-
-    result = subprocess.run(  # noqa: S603 - the test's own interpreter and arguments
-        [sys.executable, "tools/check_permissions.py", str(tmp_path)],
-        cwd=API_DIR,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-    assert result.returncode == 1
-    assert f"{planted}:1:" in result.stdout

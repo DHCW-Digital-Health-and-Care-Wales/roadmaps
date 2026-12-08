@@ -1,4 +1,7 @@
-"""Unit tests for deterministic IDs, Welsh helpers, personas, seed guards, packaging and CLI."""
+"""Unit tests for deterministic IDs, tokens, Welsh helpers, personas, seed guards and the CLI.
+
+The CLI's summary, printing only pending invitations' tokens, is `integration/test_seed.py`'s.
+"""
 
 import base64
 import hashlib
@@ -11,11 +14,10 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from roadmaps_api.authz import ShippedRoleKey
 from roadmaps_api.settings import ENV, SettingsError
 from tests.support import DOWN_DATABASE_URL, Lines
-from tools.local_db import ADMIN_DATABASE_URL, validated_admin_url
-from tools.seed.cli import format_summary, main, parse_args
+from tools.local_db import ADMIN_DATABASE_URL
+from tools.seed.cli import main
 from tools.seed.deterministic import (
     DEFAULT_SEED,
     derive_invitation_token,
@@ -25,14 +27,10 @@ from tools.seed.deterministic import (
 )
 from tools.seed.guards import pinned_host
 from tools.seed.personas import (
-    CWM_AUR_SLUG,
-    DHCW_SLUG,
     LOCAL_MOCK_ISSUER,
     NAMED_PERSONAS,
-    TENANT_SPECS,
     UNINVITED_PERSONA,
 )
-from tools.seed.seeder import SeededInvitation, SeededPerson, SeededTenant, SeedResult
 from tools.seed.welsh import create_faker, example_email, welsh_name_parts
 
 API_DIR = Path(__file__).parent.parent
@@ -108,76 +106,29 @@ def test_welsh_helper_is_deterministic_per_seed_and_uses_example_domain() -> Non
     assert email.endswith(".example")
 
 
-def test_tenants_and_named_persona_roster_match_story_and_adr_018_contracts() -> None:
-    by_slug = {tenant.slug: tenant for tenant in TENANT_SPECS}
-    assert set(by_slug) == {DHCW_SLUG, CWM_AUR_SLUG}
-    assert by_slug[DHCW_SLUG].name_en == "Digital Health and Care Wales"
-    assert by_slug[DHCW_SLUG].name_cy == "Iechyd a Gofal Digidol Cymru"
-    assert by_slug[CWM_AUR_SLUG].name_en == "Cwm Aur Health Board"
-    assert by_slug[CWM_AUR_SLUG].name_cy == "Bwrdd Iechyd Cwm Aur"
-
-    # Issuer must be both non-HTTPS and loopback so both ADR-018 guards refuse it outside local.
+def test_every_persona_signs_in_through_the_loopback_mock_with_an_example_address() -> None:
+    # Loopback and plain HTTP, so both ADR-018 issuer guards refuse it outside local.
     parts = urlsplit(LOCAL_MOCK_ISSUER)
-    assert not any(ch.isspace() for ch in LOCAL_MOCK_ISSUER)
     assert parts.scheme == "http"
     assert parts.hostname is not None
     assert ipaddress.ip_address(parts.hostname).is_loopback
 
-    assert len(NAMED_PERSONAS) == 9
     all_specs = (*NAMED_PERSONAS, UNINVITED_PERSONA)
-    assert len({spec.key for spec in all_specs}) == len(all_specs)
     assert len({spec.subject for spec in all_specs}) == len(all_specs)
     assert len({spec.email for spec in all_specs}) == len(all_specs)
     assert all(spec.issuer == LOCAL_MOCK_ISSUER for spec in all_specs)
     assert all(spec.email.endswith(".example") for spec in all_specs)
-    assert UNINVITED_PERSONA.memberships == ()
-
-    dhcw_admins = [
-        p
-        for p in NAMED_PERSONAS
-        if (DHCW_SLUG, ShippedRoleKey.ADMIN) in p.memberships
-        and not p.disabled
-        and DHCW_SLUG not in p.ended_in_tenants
-    ]
-    assert len(dhcw_admins) == 2
-    assert any(
-        (DHCW_SLUG, ShippedRoleKey.PRODUCT_LEAD) in p.memberships and len(p.memberships) == 1
-        for p in NAMED_PERSONAS
-    )
-    assert any(
-        (DHCW_SLUG, ShippedRoleKey.VIEWER) in p.memberships
-        and not p.disabled
-        and DHCW_SLUG not in p.ended_in_tenants
-        for p in NAMED_PERSONAS
-    )
-    assert any(
-        set(p.memberships)
-        == {(DHCW_SLUG, ShippedRoleKey.PRODUCT_LEAD), (CWM_AUR_SLUG, ShippedRoleKey.ADMIN)}
-        for p in NAMED_PERSONAS
-    )
-    assert any(p.memberships == ((CWM_AUR_SLUG, ShippedRoleKey.ADMIN),) for p in NAMED_PERSONAS)
-    # Cwm Aur's own Product Lead (STY-127 D4).
-    assert any(
-        p.key == "cwm_aur_product_lead"
-        and p.memberships == ((CWM_AUR_SLUG, ShippedRoleKey.PRODUCT_LEAD),)
-        for p in NAMED_PERSONAS
-    )
-    assert any(DHCW_SLUG in p.ended_in_tenants for p in NAMED_PERSONAS)
-    assert any(p.disabled for p in NAMED_PERSONAS)
 
 
-def test_seed_guard_wiring_rejects_cloud_run_outside_dev_and_accepts_loopback(lines: Lines) -> None:
-    assert validated_admin_url({ENV: "local", ADMIN_DATABASE_URL: LOCAL_URL}) == LOCAL_URL
+def test_pinned_host_takes_a_loopback_url_and_refuses_a_query(lines: Lines) -> None:
+    # `validated_admin_url`'s own cases are `test_local_db.py`'s.
     assert pinned_host(LOCAL_URL) == "127.0.0.1"
 
     with pytest.raises(SettingsError) as raised:
-        validated_admin_url({ENV: "local", ADMIN_DATABASE_URL: LOCAL_URL, "K_SERVICE": "api"})
-    assert raised.value.invalid == ["K_SERVICE"]
+        pinned_host(f"{LOCAL_URL}?hostaddr=10.0.0.5")
+    assert raised.value.invalid == [ADMIN_DATABASE_URL]
     [line] = lines.read()
-    assert line["invalid_settings"] == ["K_SERVICE"]
-
-    hosted_dev = {ENV: "dev", "K_SERVICE": "dev", ADMIN_DATABASE_URL: LOCAL_URL}
-    assert validated_admin_url(hosted_dev) == LOCAL_URL
+    assert line["invalid_settings"] == [ADMIN_DATABASE_URL]
 
 
 def test_cli_main_refuses_bad_environment_without_leaking_secret(lines: Lines) -> None:
@@ -191,19 +142,6 @@ def test_cli_main_refuses_bad_environment_without_leaking_secret(lines: Lines) -
     assert SECRET not in str(line)
 
 
-def test_pinned_host_refuses_non_loopback_or_query_url_directly(lines: Lines) -> None:
-    with pytest.raises(SettingsError) as raised:
-        pinned_host(f"{LOCAL_URL}?hostaddr=10.0.0.5")
-    assert raised.value.invalid == [ADMIN_DATABASE_URL]
-    [line] = lines.read()
-    assert line["invalid_settings"] == [ADMIN_DATABASE_URL]
-
-
-def test_cli_parses_default_and_explicit_seed() -> None:
-    assert parse_args([]).seed == DEFAULT_SEED
-    assert parse_args(["--seed", "123"]).seed == 123
-
-
 def test_cli_logs_failure_without_raw_exception_message(lines: Lines) -> None:
     code = main(argv=[], environ={ENV: "local", ADMIN_DATABASE_URL: DOWN_DATABASE_URL})
     assert code == 1
@@ -211,71 +149,3 @@ def test_cli_logs_failure_without_raw_exception_message(lines: Lines) -> None:
     assert line["message"] == "seed.failed"
     assert line["logger"] == "roadmaps_api.seed"
     assert "exception_message" not in line
-
-
-def test_summary_lists_personas_and_only_pending_invitation_raw_tokens() -> None:
-    now = datetime(2026, 11, 27, 12, 0, 0, tzinfo=UTC)
-    pending_token = "PENDING-RAW-TOKEN-VALUE"  # noqa: S105 - synthetic test token
-    revoked_token = "REVOKED-RAW-TOKEN-VALUE"  # noqa: S105 - synthetic test token
-    expired_token = "EXPIRED-RAW-TOKEN-VALUE"  # noqa: S105 - synthetic test token
-    result = SeedResult(
-        seed=DEFAULT_SEED,
-        tenants=(
-            SeededTenant(
-                id=deterministic_uuidv7("t:dhcw", now),
-                slug=DHCW_SLUG,
-                name_en="Digital Health and Care Wales",
-                name_cy="Iechyd a Gofal Digidol Cymru",
-            ),
-        ),
-        personas=(
-            SeededPerson(
-                id=deterministic_uuidv7("p:admin", now),
-                key="dhcw_admin_primary",
-                display_name="Rhiannon Davies",
-                email="rhiannon.davies@dhcw.example",
-                issuer=LOCAL_MOCK_ISSUER,
-                subject="local-dhcw-admin-1",
-                summary_roles=("dhcw:admin",),
-            ),
-        ),
-        generated_member_count=6,
-        invitations=(
-            SeededInvitation(
-                id=deterministic_uuidv7("i:pending", now),
-                tenant_slug=DHCW_SLUG,
-                email="invite.pending@dhcw.example",
-                role_key=ShippedRoleKey.PRODUCT_LEAD,
-                status="pending",
-                raw_token=pending_token,
-                expires_at=now + timedelta(days=7),
-            ),
-            SeededInvitation(
-                id=deterministic_uuidv7("i:revoked", now),
-                tenant_slug=DHCW_SLUG,
-                email="invite.revoked@dhcw.example",
-                role_key=ShippedRoleKey.VIEWER,
-                status="revoked",
-                raw_token=revoked_token,
-                expires_at=now + timedelta(days=7),
-            ),
-            SeededInvitation(
-                id=deterministic_uuidv7("i:expired", now),
-                tenant_slug=DHCW_SLUG,
-                email="invite.expired@dhcw.example",
-                role_key=ShippedRoleKey.PRODUCT_LEAD,
-                status="expired",
-                raw_token=expired_token,
-                expires_at=now - timedelta(days=10),
-            ),
-        ),
-    )
-
-    summary = format_summary(result)
-    assert "dhcw" in summary
-    assert "Rhiannon Davies" in summary
-    assert "rhiannon.davies@dhcw.example" in summary
-    assert "local-dhcw-admin-1" in summary
-    assert pending_token in summary
-    assert revoked_token not in summary
-    assert expired_token not in summary

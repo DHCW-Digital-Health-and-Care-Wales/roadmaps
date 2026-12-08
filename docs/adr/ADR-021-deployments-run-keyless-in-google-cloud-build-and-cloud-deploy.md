@@ -156,7 +156,8 @@ and the amendments above stands.
 ### STY-159 amendments
 
 From the owner's grilling of `STY-159` (2026-12-07, rounds 1–2, after consulting Opus;
-`STY-159` D1–D5); the rest of _Decision_ and the amendments above stands.
+`STY-159` D1–D5; delivered across `STY-162`, `STY-163` and `STY-159` after `refine-sizing`,
+2026-12-08); the rest of _Decision_ and the amendments above stands.
 
 - **Two ephemeral scale-to-zero Cloud Run services in `dev`**: refining _Decision_'s "one
   Cloud Run service scaling to zero", `dev` runs two IAP-gated `0..1` services in

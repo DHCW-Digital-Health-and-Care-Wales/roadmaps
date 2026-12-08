@@ -1,12 +1,12 @@
 # STY-158: Optional build-time API data source for the public site alongside Google Sheets
 
 - **Status**: Proposed — grilled in rounds 1–2 with Opus (2026-12-07); model refactor split to
-  `STY-160`; ready once `STY-157` and `STY-160` land
+  `STY-160`; ready once `STY-161` and `STY-160` land
 - **Type**: Feature + CI/CD + Docs
 - **Area**: Infrastructure + CI/CD + E2E + Docs
 - **Epic**: EPC-028-public-read-api-sheets-migration-entra-and-switch-over
 - **Depends on**:
-  [STY-157](STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (hard),
+  [STY-161](STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md) (hard),
   [STY-160](STY-160-canonical-public-site-data-model-outlines-and-ogl-attribution.md) (hard)
 - **Binding ADRs**: ADR-007 §Supply chain, ADR-008, ADR-015 §Publication & §STY-157 amendments,
   ADR-016 §The public site, ADR-017 §The public read & §STY-157 amendments
@@ -17,7 +17,7 @@
 ## Summary
 
 Adds an opt-in build-time API sync (`ROADMAPS_SOURCE=api`) beside the default Google Sheets sync
-in `apps/public-site`, reading `STY-157`'s bulk public endpoint into `STY-160`'s canonical
+in `apps/public-site`, reading `STY-161`'s bulk public endpoint into `STY-160`'s canonical
 `.data/roadmaps.json` snapshot while keeping GitHub Pages (`product-roadmaps`) on Google Sheets
 until production cut-over. Enforces strict origin, slug, timeout, size, redirect and schema safety
 bounds on the untrusted API response, routes `packages/api-types` changes to CI's `site` jobs, and
@@ -31,7 +31,7 @@ API. Leaves Google Sheets removal and production cut-over to later `EPC-028` sto
   `fetch`, `@roadmaps/api-types/public` `zod/mini` parsing and `validateSnapshot` mapping into
   `.data/roadmaps.json`.
 - Workspace & CI (`scripts/ci/classify-changes.sh`, `.github/workflows/ci.yml`, `knip` cleanup of
-  any temporary `/public` allow-list from `STY-157`): route `packages/api-types/*` to `site=true`
+  any temporary `/public` allow-list from `STY-161`): route `packages/api-types/*` to `site=true`
   and run a full-stack API-synced public-site build + Playwright E2E + axe + Lighthouse check
   against a locally started seeded public-mode API (`pnpm api:public`).
 - Documentation (`apps/public-site/README.md`, `docs/operations/github-pages-deployment.md`):

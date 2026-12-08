@@ -199,7 +199,8 @@ amendments_, _DEF-040 amendments_ and _DEF-043 amendments_ stands.
 ### STY-157 amendments
 
 From the owner's grilling of `STY-157` (2026-12-07, rounds 1–2, after consulting Opus;
-`STY-157` D6). Where this refines _Decision_ and _STY-118 amendments_'s endpoint-identity
+`STY-157` D6; delivered in `STY-161` after `refine-sizing`, 2026-12-08). Where this refines
+_Decision_ and _STY-118 amendments_'s endpoint-identity
 header tiers for public serving mode, it holds; editor mode remains unchanged with zero CORS
 headers.
 

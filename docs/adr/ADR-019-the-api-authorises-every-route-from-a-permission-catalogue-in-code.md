@@ -250,7 +250,8 @@ static serving (ADR-020), it holds; every other check stands.
 ### STY-157 amendments
 
 From the owner's grilling of `STY-157` (2026-12-07, round 1 #2a, after consulting Opus;
-`STY-157` D2). Where this refines _STY-105_ and _STY-118 amendments_'s default-deny start-up
+`STY-157` D2; delivered in `STY-161` after `refine-sizing`, 2026-12-08). Where this refines
+_STY-105_ and _STY-118 amendments_'s default-deny start-up
 route verification, it holds; every other check stands.
 
 - **Public-mode-only `PUBLIC_READ_ROUTES` allow-list**: unauthenticated public-read endpoints

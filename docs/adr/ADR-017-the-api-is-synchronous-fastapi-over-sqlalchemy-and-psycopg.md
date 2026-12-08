@@ -540,7 +540,8 @@ _STY-130 and STY-132 amendments_ above, they hold; the rest stands.
 ### STY-157 amendments
 
 From the owner's grilling of `STY-157`–`STY-159` (2026-12-07, rounds 1–2, after consulting
-Opus; `STY-157` D2–D7). Where these bullets refine _The public read_, _The contract with the
+Opus; `STY-157` D2–D7; delivered across `STY-157` and `STY-161` after `refine-sizing`,
+2026-12-08). Where these bullets refine _The public read_, _The contract with the
 editor_ and _STY-091_ / _STY-103 amendments_ above, they hold; the rest stands.
 
 - **Bulk public read endpoint in `REPEATABLE READ READ ONLY` with natural keys only**

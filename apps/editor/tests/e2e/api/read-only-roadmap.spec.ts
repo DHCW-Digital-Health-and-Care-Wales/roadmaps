@@ -8,15 +8,15 @@ import { expect, test } from "./fixtures/test"
 // narrower, beside the title below 768px and at the row's end from it, where 1024px
 // gives the room beside the navigation. The note under the facts and Refresh stay whole
 // on screen, at the top and once stuck, with no sideways scroll; from 768px, once stuck,
-// More stands there instead, holding Refresh and the choice of view. What shows is held
-// by the page tests.
+// More stands there instead, holding Refresh and the choice of view. Each layout runs
+// once, at its narrowest width. What shows is held by the page tests.
 
 const NOTE =
   "Dim ond gweinyddwyr ac arweinwyr cynnyrch penodedig sy'n gallu newid y map trywydd hwn."
 
 test.use({ reducedMotion: "reduce" })
 
-for (const width of [375, 639, 640, 767, 768, 1023, 1024]) {
+for (const width of [375, 640, 768, 1024]) {
   const tablet = width >= 768
   test(`keeps Refresh and the note whole at ${String(width)}px in Cymraeg, at the top, and ${tablet ? "More" : "Refresh"} once stuck`, async ({
     page,

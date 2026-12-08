@@ -20,6 +20,7 @@ import {
   openEditItemDialog,
 } from "./fixtures/form-dialogs"
 import { SESSION_WARNING_MS, sessionMs } from "./fixtures/fake-gis"
+import { fieldOf } from "./fixtures/item-locators"
 import { scrollsSideways } from "./fixtures/layout"
 import { openWithItems, withItems, words } from "./fixtures/long-fields"
 import { openMenu } from "./fixtures/menus"
@@ -48,10 +49,7 @@ import {
   openConflictReview,
   refusal,
 } from "./fixtures/roadmap-page"
-import {
-  productDetailsField,
-  openProductDetails,
-} from "./fixtures/product-details"
+import { openProductDetails } from "./fixtures/product-details"
 import { connect, expect, roadmapCards, test } from "./fixtures/test"
 
 const [header = []] = EXAMPLE_INDEX_ROWS
@@ -936,7 +934,7 @@ for (const theme of THEMES) {
 
       await editing.getByRole("button", { name: "Done" }).click()
       const details = await openProductDetails(page)
-      await expect(productDetailsField(details, "Family")).toContainText(
+      await expect(fieldOf(details, "Family")).toContainText(
         "Medicines & Diagnostics",
       )
       await expectNoAxeViolations(page, theme)

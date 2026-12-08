@@ -1,23 +1,20 @@
 import type { Locator, Page } from "@playwright/test"
 
 import { confirmPublish } from "./fixtures/dialogs"
-import {
-  addItemButtons,
-  openAddItemDialog,
-  editItemButton,
-} from "./fixtures/form-dialogs"
-import { goToList, refreshRoadmap } from "./fixtures/roadmap-page"
+import { openAddItemDialog, editItemButton } from "./fixtures/form-dialogs"
 import { connect, expect, test } from "./fixtures/test"
 
 /**
  * A Product Lead adds an item on a roadmap's page (STY-046), against the fake Sheets
  * API: "Add an item" opens the item dialog, empty; "Add item" keeps the item pending,
  * on a card tagged "New", and nothing is written until the roadmap is published or
- * saved. What the dialog shows and keeps, and the publish dialog's list of new items,
- * are held in `roadmap-detail-page-adding.test.tsx`; this spec holds the round trip of
- * an appended row and what only a browser shows. The journey runs once, at the default
- * size and theme (EPC-011's delivery notes): the accessibility spec and the focus tour
- * open the dialog in both themes.
+ * saved. What the dialog shows and keeps (its empty fields, a blank title or no horizon
+ * refused, focus on the new card's Edit, Refresh and the list's mark), and the publish
+ * dialog's list of new items, are held in `roadmap-detail-page-adding.test.tsx`; this
+ * spec holds the round trip of an appended row and what only a browser shows, a double
+ * click racing the dialog's close. The journey runs once, at the default size and theme
+ * (EPC-011's delivery notes): the accessibility spec and the focus tour open the dialog
+ * in both themes.
  */
 
 const CLINIC = "Choose a clinic closer to home"
@@ -81,81 +78,29 @@ function appendedRows(write: unknown): string[][] {
   )
 }
 
-test("a Product Lead adds an item in the item dialog, pending until published (S1, S2, S3, S5, S7)", async ({
+test("a Product Lead adds an item in the item dialog, pending until published, then appended in the one write (S3, S5, S7)", async ({
   page,
   sheets,
 }) => {
   await openRoadmap(page, "producta")
   const main = page.getByRole("main")
-  await expect(addItemButtons(page)).toHaveCount(1)
 
   const dialog = await openAddItemDialog(page)
-  // Modal: nothing behind it can be reached.
-  await expect(page.getByRole("main")).toHaveCount(0)
-
-  // Empty, with no horizon chosen and Tags, Organisations and Details shut.
-  for (const name of ["Title", "Description", "Expected outcome", "Phase"]) {
-    await expect(dialog.getByRole("textbox", { name })).toHaveValue("")
-  }
-  const placement = dialog.getByRole("combobox", { name: "Horizon or section" })
-  await expect(placement.locator("option:checked")).toHaveText(
-    "Choose a horizon or section",
-  )
-  for (const name of ["Add tags", "Add organisations", "Add details"]) {
-    await expect(dialog.getByRole("button", { name })).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    )
-  }
-  await expect(
-    dialog.getByText(
-      "It stays unpublished until you choose “Publish changes”.",
-    ),
-  ).toBeVisible()
-
-  // A blank title and no horizon add nothing, each said at its field.
-  const title = dialog.getByRole("textbox", { name: "Title" })
-  await dialog.getByRole("button", { name: "Add item", exact: true }).click()
-  await expect(title).toHaveAccessibleDescription("Error: Enter a title")
-  await expect(placement).toHaveAccessibleDescription(
-    "Error: Choose a horizon or section",
-  )
-  await expect(title).toBeFocused()
-
-  await title.fill(CLINIC)
+  await dialog.getByRole("textbox", { name: "Title" }).fill(CLINIC)
   await dialog
     .getByRole("textbox", { name: "Expected outcome" })
     .fill("Shorter journeys for patients.")
-  await placement.selectOption({ label: "Next" })
+  await dialog
+    .getByRole("combobox", { name: "Horizon or section" })
+    .selectOption({ label: "Next" })
   await dialog.getByRole("button", { name: "Add item", exact: true }).click()
 
-  // Pending: last in its horizon, tagged, with Edit, Move and Remove, not written.
+  // Pending: last in its horizon, tagged, not written.
   await expect(dialog).toBeHidden()
-  await expect(titlesUnder(page, "Next")).toHaveText([
-    "Card being explored",
-    CLINIC,
-  ])
   const card = itemCard(page, CLINIC)
   await expect(newTag(card, CLINIC)).toBeVisible()
-  await expect(card.getByText("Shorter journeys for patients.")).toBeVisible()
-  for (const name of ["Move", "Remove"]) {
-    await expect(
-      card.getByRole("button", { name: `${name} ${CLINIC}`, exact: true }),
-    ).toBeVisible()
-  }
-  await expect(editItemButton(page, CLINIC)).toBeFocused()
   await expect(main.getByText("1 unpublished change")).toBeVisible()
   expect(sheets.writes).toEqual([])
-
-  // Refresh keeps it; the roadmap list marks the roadmap.
-  await refreshRoadmap(page)
-  await expect(newTag(card, CLINIC)).toBeVisible()
-  await goToList(page)
-  await expect(
-    main.getByRole("link", { name: "Product A roadmap" }),
-  ).toHaveAccessibleDescription(/Unpublished changes/)
-  await main.getByRole("link", { name: "Product A roadmap" }).click()
-  await expect(newTag(card, CLINIC)).toBeVisible()
 
   // Publishing writes it in the one write, as a row after the roadmap's last.
   await main.getByRole("button", { name: "Publish changes" }).click()

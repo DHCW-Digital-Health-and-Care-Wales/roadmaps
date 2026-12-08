@@ -12,9 +12,9 @@ export function itemOf(page: Page, title: string): Locator {
     .filter({ has: page.getByRole("heading", { level: 3, name: title }) })
 }
 
-/** What an item's card, or opened row, shows under the label `term`. */
-export function fieldOf(item: Locator, term: string): Locator {
-  return item
+/** What an item's card, an opened row or the opened "Product details" shows under the label `term`. */
+export function fieldOf(region: Locator, term: string): Locator {
+  return region
     .getByRole("term")
     .filter({ hasText: term })
     .locator("xpath=following-sibling::dd[1]")

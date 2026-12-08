@@ -1,12 +1,13 @@
 import type { Page } from "@playwright/test"
 
-import { CARYS, HUW, expect, signInAs, test } from "./fixtures/test"
+import { CARYS, expect, signInAs, test } from "./fixtures/test"
 
 // Adding a roadmap through the real API (STY-129 S4): the dialog's live family and
 // category, the write, and the new roadmap on its page, in the navigation and in its
 // group. In Cwm Aur, under a short name new to each attempt, so parallel specs and CI's
 // retries never meet it. The dialog's rules are held by
-// `roadmaps-page-adding.test.tsx`.
+// `roadmaps-page-adding.test.tsx`, and a Viewer offered no Add a roadmap by
+// `roadmap-rights.spec.ts`.
 
 /** The toolbar's "Add a roadmap", once the list has loaded. */
 function addRoadmap(page: Page) {
@@ -93,16 +94,4 @@ test("a short name whose address a retired roadmap keeps is refused in the dialo
     /This short name is already in use\. Choose another\./,
   )
   await expect(shortName).toBeFocused()
-})
-
-test("a Viewer is not offered Add a roadmap", async ({ page }) => {
-  await page.goto("./#/dhcw/")
-  await signInAs(page, HUW)
-
-  const main = page.getByRole("main")
-  await expect(main.getByRole("link", { name: "NHS Wales App" })).toBeVisible()
-  await expect(main.getByRole("button", { name: "Refresh" })).toBeVisible()
-  await expect(main.getByRole("button", { name: "Add a roadmap" })).toHaveCount(
-    0,
-  )
 })

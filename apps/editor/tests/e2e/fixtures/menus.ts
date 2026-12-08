@@ -1,7 +1,6 @@
-import type { Locator } from "@playwright/test"
+import { expect, type Locator } from "@playwright/test"
 
 import { animationsDone } from "./layout"
-import { expect } from "./test"
 
 /**
  * Opens the menu `trigger` opens and returns it once it has opened: focus inside and its

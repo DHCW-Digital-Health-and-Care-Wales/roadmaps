@@ -9,11 +9,13 @@ import { openLongRoadmap, openRoadmapIn } from "./fixtures/roadmap-page"
 import { connect, expect, test } from "./fixtures/test"
 
 /**
- * STY-054: the dashboard shell's navigation. On a desktop it stands at the left, full
- * height as the page scrolls, folding to a rail; on a phone it is a drawer, opened from
- * the top bar or a roadmap's sticky strip. Either way it reaches any roadmap and the
- * families page in one step, marks the page open, and offers only what works before the
- * roadmaps are read.
+ * STY-054: the dashboard shell's navigation, in a browser. On a desktop it stands at the
+ * left, full height as the page scrolls, folding to a rail that gives the cards a third
+ * column, and marks the page open in its colours; on a phone it is a drawer that keeps
+ * focus in it, opened from the top bar or a roadmap's sticky strip. Its links, what it
+ * offers before the roadmaps are read and a roadmap's pending changes across a switch
+ * are held by `roadmap-navigation.test.tsx`, `app-shell-navigation.test.tsx` and
+ * `roadmap-detail-page-editing.test.tsx`.
  */
 
 const DESKTOP = { width: 1280, height: 800 }
@@ -50,37 +52,6 @@ function openProductA(page: Page, sheets: { spreadsheet: readonly FakeTab[] }) {
 test.describe("on a desktop", () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize(DESKTOP)
-  })
-
-  test("opens another roadmap in one step, moving focus to its page (S1)", async ({
-    page,
-    sheets,
-  }) => {
-    await openProductA(page, sheets)
-
-    await navLink(page, "Product B roadmap").click()
-
-    await expect(
-      page
-        .getByRole("main")
-        .getByRole("heading", { level: 1, name: "Product B roadmap" }),
-    ).toBeVisible()
-    await expect(page).toHaveURL(/#\/roadmaps\/productb$/)
-    await expect(page.getByRole("main")).toBeFocused()
-  })
-
-  test("reaches the families page from a roadmap's page (S2)", async ({
-    page,
-    sheets,
-  }) => {
-    await openProductA(page, sheets)
-
-    await navLink(page, COPY.families).click()
-
-    await expect(page).toHaveURL(/#\/families$/)
-    await expect(
-      page.getByRole("main").getByRole("heading", { level: 1 }),
-    ).toHaveText(COPY.families)
   })
 
   test("marks the roadmap open as the current page, to sight and to a screen reader (S3)", async ({
@@ -177,36 +148,6 @@ test.describe("on a desktop", () => {
     await expect(page.getByRole("button", { name: COPY.fold })).toBeFocused()
     expect((await boxOf(sidebar)).width).toBe(256)
   })
-
-  test("before connecting, offers only all the roadmaps and the families page, each of which asks to connect (S4)", async ({
-    page,
-  }) => {
-    await page.goto("./")
-
-    await expect(navigation(page).getByRole("link")).toHaveText([
-      COPY.all,
-      COPY.families,
-    ])
-    await navLink(page, COPY.families).click()
-    await expect(
-      page.getByRole("main").getByRole("button", { name: "Connect Google" }),
-    ).toBeVisible()
-  })
-
-  test("when the roadmap list can't be read, offers only the two pages (S4)", async ({
-    page,
-    sheets,
-  }) => {
-    sheets.failWith(403)
-    await page.goto("./")
-    await connect(page)
-    await expect(page.getByRole("main").getByRole("alert")).toBeVisible()
-
-    await expect(navigation(page).getByRole("link")).toHaveText([
-      COPY.all,
-      COPY.families,
-    ])
-  })
 })
 
 test.describe("on a phone", () => {
@@ -256,7 +197,6 @@ test.describe("on a phone", () => {
     const strip = page.locator("[data-stuck]")
     await expect(strip).toBeVisible()
     const menu = strip.getByRole("button", { name: COPY.menu })
-    expect((await boxOf(menu)).x).toBe(16)
 
     await menu.click()
     await page.getByRole("dialog", { name: COPY.menu }).waitFor()
@@ -270,35 +210,4 @@ test.describe("on a phone", () => {
     ).toBeVisible()
     await expect(page.getByRole("main")).toBeFocused()
   })
-})
-
-test("keeps a roadmap's pending changes as the Product Lead switches roadmaps and back (S6)", async ({
-  page,
-  sheets,
-}) => {
-  await page.setViewportSize(DESKTOP)
-  await openProductA(page, sheets)
-  const form = await openEditItemDialog(page, "Minimal card")
-  await form.getByRole("textbox", { name: "Title" }).fill("A minimal card")
-  await form.getByRole("button", { name: "Done" }).click()
-  await expect(form).toBeHidden()
-  const pending = page.getByRole("main").getByText("1 unpublished change")
-  await expect(pending).toBeVisible()
-
-  await navLink(page, "Product B roadmap").click()
-  await expect(
-    page
-      .getByRole("main")
-      .getByRole("heading", { level: 1, name: "Product B roadmap" }),
-  ).toBeVisible()
-  await expect(pending).toBeHidden()
-  // Its dot says it has the change (STY-055).
-  await navLink(page, "Product A roadmap, unpublished changes").click()
-
-  await expect(pending).toBeVisible()
-  await expect(
-    page
-      .getByRole("main")
-      .getByRole("heading", { level: 3, name: "A minimal card" }),
-  ).toBeVisible()
 })

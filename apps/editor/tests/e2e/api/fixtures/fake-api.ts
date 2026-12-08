@@ -2,7 +2,6 @@ import {
   zAuthProvidersResponse,
   zCategoriesResponse,
   zErrorResponse,
-  zExtendSessionResponse,
   zFamiliesResponse,
   zMeResponse,
   zOrganisationsResponse,
@@ -10,13 +9,9 @@ import {
   zRoadmapsResponse,
   zSignInStartRequest,
   zSignInStartResponse,
-  zSignOutResponse,
-  type CategoriesResponse,
   type ErrorCode,
-  type FamiliesResponse,
   type MeResponse,
   type OidcProviderId,
-  type OrganisationsResponse,
   type RoadmapItemResponse,
   type RoadmapResponse,
 } from "@roadmaps/api-types"
@@ -76,16 +71,6 @@ export const GARETH: FakePerson = {
   email: "gareth.davies@example.test",
 }
 
-const SINGLE_RECORD = {
-  id: "c0ffee00-0000-4000-8000-000000000001",
-  name: { en: "Single Record", cy: "Cofnod Sengl" },
-  colour: "#12a3c9",
-}
-const MEDICINES = {
-  id: "c0ffee00-0000-4000-8000-000000000002",
-  name: { en: "Medicines & Diagnostics", cy: "Meddyginiaethau a Diagnosteg" },
-  colour: "#006747",
-}
 const PUBLIC_SERVICES = {
   id: "c0ffee00-0000-4000-8000-000000000003",
   name: {
@@ -98,40 +83,26 @@ const PUBLIC_HEALTH = {
   id: "c0ffee00-0000-4000-8000-000000000011",
   name: { en: "Public Health & Apps", cy: "Iechyd y Cyhoedd ac Apiau" },
 }
-const COMMUNITY = {
-  id: "c0ffee00-0000-4000-8000-000000000012",
-  name: {
-    en: "GP & Community Services",
-    cy: "Meddygon Teulu a Gwasanaethau Cymunedol",
-  },
-}
 
-/** DHCW's families, as the API lists them: by English name (STY-128). */
-const DHCW_FAMILIES: FamiliesResponse["families"] = [
-  PUBLIC_SERVICES,
-  MEDICINES,
-  SINGLE_RECORD,
-]
-/** DHCW's categories, as the API lists them: by English name (STY-128). */
-const DHCW_CATEGORIES: CategoriesResponse["categories"] = [
-  COMMUNITY,
-  PUBLIC_HEALTH,
-]
+const ALL_WALES = "c0ffee00-0000-4000-8000-000000000031"
+const BETSI_CADWALADR = "c0ffee00-0000-4000-8000-000000000032"
+const CARDIFF_AND_VALE = "c0ffee00-0000-4000-8000-000000000033"
+const DIGITAL_HEALTH = "c0ffee00-0000-4000-8000-000000000034"
 
 /**
- * Some of DHCW's organisations, as the API lists them: All Wales first, then by English
- * name (STY-131), as the seed's NHS Wales bodies (`apps/api/tools/seed/lists.py`).
+ * The organisations the items name, as the API lists them: All Wales first, then by
+ * English name (STY-131), as the seed's NHS Wales bodies (`apps/api/tools/seed/lists.py`).
  */
-const DHCW_ORGANISATIONS: OrganisationsResponse["organisations"] = [
+const DHCW_ORGANISATIONS = [
   {
-    id: "c0ffee00-0000-4000-8000-000000000031",
+    id: ALL_WALES,
     code: "National",
     shortName: "All Wales",
     name: { en: "All Wales", cy: "Cymru gyfan" },
     national: true,
   },
   {
-    id: "c0ffee00-0000-4000-8000-000000000032",
+    id: BETSI_CADWALADR,
     code: "BCUHB",
     shortName: "Betsi Cadwaladr",
     name: {
@@ -141,7 +112,7 @@ const DHCW_ORGANISATIONS: OrganisationsResponse["organisations"] = [
     national: false,
   },
   {
-    id: "c0ffee00-0000-4000-8000-000000000033",
+    id: CARDIFF_AND_VALE,
     code: "CAVUHB",
     shortName: "Cardiff and Vale",
     name: {
@@ -151,20 +122,13 @@ const DHCW_ORGANISATIONS: OrganisationsResponse["organisations"] = [
     national: false,
   },
   {
-    id: "c0ffee00-0000-4000-8000-000000000034",
+    id: DIGITAL_HEALTH,
     code: "DHCW",
     shortName: "Digital Health and Care Wales",
     name: {
       en: "Digital Health and Care Wales",
       cy: "Iechyd a Gofal Digidol Cymru",
     },
-    national: false,
-  },
-  {
-    id: "c0ffee00-0000-4000-8000-000000000035",
-    code: "PHW",
-    shortName: "Public Health Wales",
-    name: { en: "Public Health Wales", cy: "Iechyd Cyhoeddus Cymru" },
     national: false,
   },
 ]
@@ -219,16 +183,6 @@ function item(
  */
 const DHCW_ROADMAPS: readonly RoadmapResponse[] = [
   listed({
-    id: "c0ffee00-0000-4000-8000-000000000021",
-    slug: "choose-pharmacy",
-    title: { en: "Choose Pharmacy", cy: "Dewis Fferyllfa" },
-    published: false,
-    family: MEDICINES,
-    category: COMMUNITY,
-    statusLabel: { en: "In discovery", cy: "Yn y cyfnod darganfod" },
-    lastUpdated: "2025-01-14",
-  }),
-  listed({
     id: "c0ffee00-0000-4000-8000-000000000022",
     slug: "national-data-resource",
     title: { en: "National Data Resource", cy: null },
@@ -252,20 +206,7 @@ const DHCW_ROADMAPS: readonly RoadmapResponse[] = [
       cy: "Yr ap cenedlaethol ar gyfer apwyntiadau, presgripsiynau a chofnodion.",
     },
   }),
-  listed({
-    id: "c0ffee00-0000-4000-8000-000000000024",
-    slug: "welsh-clinical-portal",
-    title: { en: "Welsh Clinical Portal", cy: null },
-    family: SINGLE_RECORD,
-    category: COMMUNITY,
-  }),
 ]
-
-const ALL_WALES = "c0ffee00-0000-4000-8000-000000000031"
-const BETSI_CADWALADR = "c0ffee00-0000-4000-8000-000000000032"
-const CARDIFF_AND_VALE = "c0ffee00-0000-4000-8000-000000000033"
-const DIGITAL_HEALTH = "c0ffee00-0000-4000-8000-000000000034"
-const PUBLIC_HEALTH_WALES = "c0ffee00-0000-4000-8000-000000000035"
 
 const ACCESSIBILITY = {
   id: "c0ffee00-0000-4000-8000-000000000041",
@@ -287,8 +228,9 @@ const PATIENT_SAFETY = {
 /**
  * The NHS Wales App's items, a shortened subset of the API's seeded ones
  * (`apps/api/tools/seed/roadmaps.py`) over this fake's organisations, in page order:
- * every placement, details whose Welsh outline matches the English, has fewer lines or
- * is missing, and tags by English name. The full-stack suite reads the seed's own.
+ * one in each placement, every field a card shows among them, details in Welsh beside
+ * English and in English alone, and tags by English name. The full-stack suite reads the
+ * seed's own.
  */
 const NHS_WALES_APP_ITEMS: readonly RoadmapItemResponse[] = [
   item({
@@ -321,22 +263,6 @@ const NHS_WALES_APP_ITEMS: readonly RoadmapItemResponse[] = [
     },
     tags: [ACCESSIBILITY, DATA_SHARING],
     organisationIds: [CARDIFF_AND_VALE, BETSI_CADWALADR],
-  }),
-  item({
-    id: "c0ffee00-0000-4000-8000-000000000103",
-    placement: "now",
-    position: 2,
-    title: {
-      en: "Test results in the app",
-      cy: "Canlyniadau profion yn yr ap",
-    },
-    phase: { en: "Alpha", cy: "Alffa" },
-    details: {
-      en: "Results arrive as soon as they are ready\n- Blood tests first\n-- Then scans and X-rays\n- A clinician's note with each result",
-      cy: "Canlyniadau'n cyrraedd cyn gynted ag y byddant yn barod\n- Profion gwaed, sganiau a phelydrau-X\n- Nodyn gan glinigydd gyda phob canlyniad",
-    },
-    tags: [DATA_SHARING, PATIENT_SAFETY],
-    organisationIds: [PUBLIC_HEALTH_WALES, ALL_WALES],
   }),
   item({
     id: "c0ffee00-0000-4000-8000-000000000104",
@@ -385,19 +311,22 @@ const NHS_WALES_APP_ITEMS: readonly RoadmapItemResponse[] = [
   }),
 ]
 
-/** A tenant's list the editor reads, by the last segment of its path. */
+/**
+ * DHCW's lists the editor reads, by the last segment of their path: its families and
+ * categories by English name (STY-128), those the NHS Wales App is in.
+ */
 const LISTS = {
-  families: (api: FakeApi, tenantSlug: string) =>
-    zFamiliesResponse.parse({ families: api.families.get(tenantSlug) ?? [] }),
-  categories: (api: FakeApi, tenantSlug: string) =>
-    zCategoriesResponse.parse({
-      categories: api.categories.get(tenantSlug) ?? [],
-    }),
-  organisations: (api: FakeApi, tenantSlug: string) =>
-    zOrganisationsResponse.parse({
-      organisations: api.organisations.get(tenantSlug) ?? [],
-    }),
+  families: () => zFamiliesResponse.parse({ families: [PUBLIC_SERVICES] }),
+  categories: () => zCategoriesResponse.parse({ categories: [PUBLIC_HEALTH] }),
+  organisations: () =>
+    zOrganisationsResponse.parse({ organisations: DHCW_ORGANISATIONS }),
 } as const
+
+/** The sign-in providers the API enables (STY-123): the local mock provider, as the API's own E2E setup enables. */
+const PROVIDERS: readonly OidcProviderId[] = ["local_mock"]
+
+/** A session's idle limit, from each answer that sets it. */
+const IDLE_MS = 60 * MINUTE
 
 /**
  * The Roadmaps API and its sign-in provider, stubbed in the browser for API mode's E2E
@@ -407,9 +336,8 @@ const LISTS = {
  * would. Its answers pass the contract's generated schemas (`@roadmaps/api-types`)
  * before they are sent. It serves no write: the API's writes, and the rules they keep,
  * are tested against the real API (`tests/e2e/full-stack/`). Any route it doesn't serve,
- * and anything the real API would refuse (a sign-in body outside the contract, a
- * signed-in call asserting no person, a GET asserting one), is a violation, which fails
- * the test.
+ * and anything the real API would refuse (a sign-in body outside the contract, a GET or
+ * a sign-in asserting a person), is a violation, which fails the test.
  */
 export class FakeApi {
   /** The person the browser's session belongs to, or `null` with none. */
@@ -418,29 +346,8 @@ export class FakeApi {
   nextPerson: FakePerson = CARYS
   /** A refusal the provider's callback answers with, in place of signing in. */
   nextRefusal: Refusal | null = null
-  /**
-   * The sign-in providers the API enables (STY-123): the local mock provider, as the
-   * API's own E2E setup enables. A sign-in with any other is a violation.
-   */
-  providers: readonly OidcProviderId[] = ["local_mock"]
-  /** A session's idle limit, from each answer that sets it. */
-  idleMs = 60 * MINUTE
-  /** Each tenant's roadmaps, by slug: the API's answer to a person who holds it. */
-  readonly roadmaps = new Map<string, readonly RoadmapResponse[]>([
-    ["dhcw", DHCW_ROADMAPS],
-  ])
-  /** Each tenant's families, categories and organisations, by slug, as the API lists them. */
-  readonly families = new Map([["dhcw", DHCW_FAMILIES]])
-  readonly categories = new Map([["dhcw", DHCW_CATEGORIES]])
-  readonly organisations = new Map([["dhcw", DHCW_ORGANISATIONS]])
-  /**
-   * Each roadmap's items, by its UUID, as the API lists them: in page order, each
-   * placement's numbered from 1, as the database holds them. A roadmap with none has
-   * none. Read only through a tenant that lists the roadmap.
-   */
-  readonly items = new Map<string, readonly RoadmapItemResponse[]>([
-    [NHS_WALES_APP, NHS_WALES_APP_ITEMS],
-  ])
+  /** DHCW's roadmaps: the API's answer to a person who holds it. */
+  private roadmaps = DHCW_ROADMAPS
   /** The `returnPath` each sign-in started with, in order. */
   readonly returnPaths: string[] = []
   readonly violations: string[] = []
@@ -473,14 +380,11 @@ export class FakeApi {
    * Lists the roadmap at `slug` as one the person signed in may only read, as the API
    * answers a Viewer or a Product Lead not assigned to it (ADR-019, STY-139).
    */
-  readOnly(slug: string, tenantSlug = "dhcw"): void {
-    this.roadmaps.set(
-      tenantSlug,
-      (this.roadmaps.get(tenantSlug) ?? []).map((roadmap) =>
-        roadmap.slug === slug
-          ? { ...roadmap, canEdit: false, canPublish: false }
-          : roadmap,
-      ),
+  readOnly(slug: string): void {
+    this.roadmaps = this.roadmaps.map((roadmap) =>
+      roadmap.slug === slug
+        ? { ...roadmap, canEdit: false, canPublish: false }
+        : roadmap,
     )
   }
 
@@ -506,7 +410,7 @@ export class FakeApi {
 
   private sessionTimes(now: number) {
     return {
-      idleExpiresAt: new Date(now + this.idleMs).toISOString(),
+      idleExpiresAt: new Date(now + IDLE_MS).toISOString(),
       absoluteExpiresAt: new Date(this.signInAt + 600 * MINUTE).toISOString(),
       signedInAt: new Date(this.signInAt).toISOString(),
       provider: "local_mock" as const,
@@ -526,16 +430,6 @@ export class FakeApi {
         return this.listProviders(route)
       case "POST /auth/sign-in":
         return this.startSignIn(route, request)
-      case "POST /auth/extend":
-        return this.signedInCall(route, request, () =>
-          zExtendSessionResponse.parse(this.sessionTimes(Date.now())),
-        )
-      case "POST /auth/sign-out":
-      case "POST /auth/sign-out-all":
-        return this.signedInCall(route, request, () => {
-          this.signedIn = null
-          return zSignOutResponse.parse({ status: "ok" })
-        })
     }
     const read = /^GET \/tenants\/([^/]+)\/([a-z]+)(?:\/([^/]+)\/items)?$/.exec(
       call,
@@ -544,19 +438,16 @@ export class FakeApi {
     const tenantSlug = decodeURIComponent(slug)
     if (read && roadmapId !== undefined && list === "roadmaps") {
       return this.read(route, tenantSlug, () =>
-        this.listItems(tenantSlug, decodeURIComponent(roadmapId)),
+        this.listItems(decodeURIComponent(roadmapId)),
       )
     }
     if (read && roadmapId === undefined && list === "roadmaps") {
       return this.read(route, tenantSlug, () =>
-        zRoadmapsResponse.parse({
-          roadmaps: this.roadmaps.get(tenantSlug) ?? [],
-        }),
+        zRoadmapsResponse.parse({ roadmaps: this.roadmaps }),
       )
     }
     if (read && roadmapId === undefined && list in LISTS) {
-      const answer = LISTS[list as keyof typeof LISTS]
-      return this.read(route, tenantSlug, () => answer(this, tenantSlug))
+      return this.read(route, tenantSlug, LISTS[list as keyof typeof LISTS])
     }
     this.violations.push(`${call}: not a route this suite fakes`)
     return refuse(route, 404, "request.not_found")
@@ -589,16 +480,15 @@ export class FakeApi {
   }
 
   /**
-   * A roadmap's items (STY-137), at the roadmap's revision. A roadmap the tenant doesn't
-   * list, another tenant's included, is `null`.
+   * A roadmap's items (STY-137), at the roadmap's revision, as the API lists them: in
+   * page order, each placement's numbered from 1, as the database holds them. A roadmap
+   * DHCW doesn't list is `null`.
    */
-  private listItems(tenantSlug: string, roadmapId: string): unknown {
-    const roadmap = (this.roadmaps.get(tenantSlug) ?? []).find(
-      ({ id }) => id === roadmapId,
-    )
+  private listItems(roadmapId: string): unknown {
+    const roadmap = this.roadmaps.find(({ id }) => id === roadmapId)
     if (!roadmap) return null
     return zRoadmapItemsResponse.parse({
-      items: this.items.get(roadmapId) ?? [],
+      items: roadmapId === NHS_WALES_APP ? NHS_WALES_APP_ITEMS : [],
       revision: roadmap.revision,
     })
   }
@@ -609,13 +499,13 @@ export class FakeApi {
       this.violations.push("a GET asserted a person")
     }
     return route.fulfill({
-      json: zAuthProvidersResponse.parse({ providers: this.providers }),
+      json: zAuthProvidersResponse.parse({ providers: PROVIDERS }),
     })
   }
 
   private async startSignIn(route: Route, request: Request): Promise<void> {
     const body = zSignInStartRequest.safeParse(request.postDataJSON())
-    if (!body.success || !this.providers.includes(body.data.provider)) {
+    if (!body.success || !PROVIDERS.includes(body.data.provider)) {
       this.violations.push(`sign-in body ${String(request.postData())}`)
       return refuse(route, 422, "request.invalid")
     }
@@ -632,26 +522,6 @@ export class FakeApi {
         authorizationUrl: `${PROVIDER_ORIGIN}/authorize?state=${state}`,
       }),
     })
-  }
-
-  /**
-   * A signed-in call: refused without a session, or asserting another person (D8);
-   * asserting none is a violation.
-   */
-  private async signedInCall(
-    route: Route,
-    request: Request,
-    answer: () => unknown,
-  ): Promise<void> {
-    if (!this.signedIn) return refuse(route, 401, "auth.unauthenticated")
-    const asserted = await request.headerValue(PERSON_HEADER)
-    if (asserted === null) {
-      this.violations.push("a signed-in call asserted no person")
-    }
-    if (asserted !== this.signedIn.personId) {
-      return refuse(route, 409, "auth.person_mismatch")
-    }
-    return route.fulfill({ json: answer() })
   }
 
   /** The provider signs `nextPerson` in, or refuses, and sends the tab back (STY-106 D9). */

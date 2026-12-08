@@ -7,10 +7,11 @@ import { NAVIGATION_WORLD } from "./fixtures/navigation-world"
 import { connect, expect, test } from "./fixtures/test"
 
 /**
- * STY-061: the search at the top of the shell's navigation, in a browser: it narrows the
- * roadmaps as the Product Lead types, its top row stays in view as the list scrolls, the
- * rail scrolls with no scrollbar, and on a phone it shares the drawer's top row with
- * Close menu. What it finds, word by word, is held in the unit tests.
+ * STY-061: the search at the top of the shell's navigation, in a browser: its top row
+ * stays in view as the list scrolls, the rail scrolls with no scrollbar, its spyglass
+ * still in reach, and on a phone it shares the drawer's top row with Close menu. What it
+ * finds as the Product Lead types, word by word, what it tells a screen reader and what
+ * is remembered are held in `navigation-search.test.tsx`.
  */
 
 const DESKTOP = { width: 1280, height: 800 }
@@ -49,25 +50,6 @@ async function openWorld(page: Page, sheets: FakeSheets) {
 test.describe("on a desktop", () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize(DESKTOP)
-  })
-
-  test("narrows the list as the Product Lead types, and says how many match once they pause (S1, S6)", async ({
-    page,
-    sheets,
-  }) => {
-    await openWorld(page, sheets)
-
-    await searchBox(page).pressSequentially("prescri")
-
-    await expect(navigation(page).getByRole("link")).toHaveText([
-      "All roadmaps",
-      "Prescriptions online",
-      "Electronic prescribing",
-      "Families, categories and organisations",
-    ])
-    await expect(
-      page.locator("[aria-live=polite]", { hasText: "2 roadmaps match" }),
-    ).toBeAttached()
   })
 
   test("keeps the search and the fold button in view as the list scrolls (S8)", async ({
@@ -124,10 +106,6 @@ test.describe("on a desktop", () => {
       .click()
 
     await expect(searchBox(page)).toBeFocused()
-    await page.reload()
-    await expect(
-      navigation(page).getByRole("button", { name: "Fold the navigation" }),
-    ).toBeVisible()
   })
 })
 

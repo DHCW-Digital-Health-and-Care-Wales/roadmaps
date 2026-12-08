@@ -10,19 +10,17 @@ import {
   openEditRoadmapDialog,
   openEditItemDialog,
 } from "./fixtures/form-dialogs"
+import { SESSION_WARNING_MS, sessionMs } from "./fixtures/fake-gis"
 import {
-  EXAMPLE_LISTS,
-  EXAMPLE_SPREADSHEET,
   EXAMPLE_SPREADSHEET_WITH_LISTS,
   type FakeTab,
   withTabRows,
 } from "./fixtures/fake-sheets"
+import { fieldOf } from "./fixtures/item-locators"
+import { escapeFrom } from "./fixtures/keyboard"
 import { boxesOf, scrollsSideways } from "./fixtures/layout"
 import { goToList, openConflictReview, refusal } from "./fixtures/roadmap-page"
-import {
-  productDetailsField,
-  openProductDetails,
-} from "./fixtures/product-details"
+import { openProductDetails } from "./fixtures/product-details"
 import { connect, expect, roadmapCards, test } from "./fixtures/test"
 
 /**
@@ -34,8 +32,11 @@ import { connect, expect, roadmapCards, test } from "./fixtures/test"
  * column (STY-037), a moved row (STY-031, STY-050, STY-051), a family and category
  * chosen from their lists (STY-028), and a co-lead's change shown beside yours, never
  * overwritten (STY-026). Its other tests hold what only a browser shows: the leave
- * warning, a phone's width, a keyboard move's focus, and the Organisations, tags and
- * details fields opening on request (STY-034, STY-037, STY-038, STY-039).
+ * warning, the session's clock running out under the item dialog (STY-044 S5), a phone's
+ * width, a keyboard move's focus, the Organisations, tags and details fields on a phone,
+ * and the tags' buttons in words where they fit (STY-034, STY-037, STY-038, STY-039).
+ * Each field's rules, the Organisations field's opening and shutting included, are held
+ * by the page tests.
  */
 
 const ITEM = "Example card with every column"
@@ -208,6 +209,29 @@ test("warns before the tab closes only while changes are pending (S8)", async ({
     page.getByRole("main").getByRole("button", { name: "Connect Google" }),
   ).toBeVisible()
   expect(dialogs).toEqual(["beforeunload"])
+})
+
+test("keeps the item dialog through the session warning and the session's end, what was typed in it kept (STY-044 S5)", async ({
+  page,
+}) => {
+  await page.clock.install()
+  await openRoadmap(page, "producta", ITEM)
+  const dialog = await openEditItemDialog(page, "Card being explored")
+  const outcome = dialog.getByRole("textbox", { name: "Expected outcome" })
+  await outcome.fill("Clinicians see one record.")
+
+  // The warning opens over the dialog; leaving it leaves the dialog as it was.
+  await page.clock.fastForward(sessionMs() - SESSION_WARNING_MS)
+  const warning = page.getByRole("alertdialog", {
+    name: "Your session is about to end",
+  })
+  await escapeFrom(warning)
+  await expect(outcome).toHaveValue("Clinicians see one record.")
+
+  await page.clock.fastForward(SESSION_WARNING_MS)
+  // Said by the page behind, which only its text can reach.
+  await expect(page.getByText("Your session has expired")).toBeVisible()
+  await expect(outcome).toHaveValue("Clinicians see one record.")
 })
 
 test("edits an unplaced item on a phone, every form and dialog fitting the width (S17)", async ({
@@ -393,13 +417,13 @@ test.describe("a family and category (STY-028)", () => {
 
     const main = page.getByRole("main")
     const details = await openProductDetails(page)
-    const family = productDetailsField(details, "Family")
+    const family = fieldOf(details, "Family")
     await expect(family).toContainText("Medicines & Diagnostics")
     await expect(family.locator("span[style]").first()).toHaveCSS(
       "background-color",
       "rgb(0, 103, 71)",
     )
-    await expect(productDetailsField(details, "Category")).toHaveText(
+    await expect(fieldOf(details, "Category")).toHaveText(
       "Tests, Scans & Results",
     )
     await expect(main.getByText("2 unpublished changes")).toBeVisible()
@@ -469,29 +493,6 @@ test.describe("a family and category (STY-028)", () => {
     expect(indexRow(sheets.spreadsheet, "ProductB")).toMatchObject({
       "Family ID": "",
     })
-  })
-
-  test("is shown read-only, saying why, when its list is missing (S6)", async ({
-    page,
-    sheets,
-  }) => {
-    sheets.spreadsheet = [
-      ...EXAMPLE_SPREADSHEET,
-      ...EXAMPLE_LISTS.filter(({ title }) => title !== "Families"),
-    ]
-    await openRoadmap(page, "producta", ITEM)
-    const dialog = await openEditRoadmapDialog(page)
-
-    await expect(
-      dialog.getByRole("combobox", { name: "Category" }),
-    ).toBeVisible()
-    await expect(dialog.getByRole("combobox", { name: "Family" })).toHaveCount(
-      0,
-    )
-    await expect(dialog.getByText("Single Record")).toBeVisible()
-    await expect(
-      dialog.getByText("The family can't be changed right now."),
-    ).toBeVisible()
   })
 })
 
@@ -856,114 +857,6 @@ test.describe("the Organisations field opens on request (STY-038)", () => {
     return form
   }
 
-  test("starts shut naming what is chosen, opens in place, and shuts keeping the ticks (S1, S2, S3)", async ({
-    page,
-    sheets,
-  }) => {
-    await openRoadmap(page, "producta", ITEM)
-    const form = await openForm(page, ITEM)
-
-    await expect(form.getByText("Cardiff and Vale, Swansea Bay")).toBeVisible()
-    await expect(form.getByRole("checkbox")).toHaveCount(0)
-    const change = form.getByRole("button", { name: "Change organisations" })
-    await expect(change).toHaveAttribute("aria-expanded", "false")
-
-    await change.click()
-    const group = form.getByRole("group", { name: "Organisations" })
-    await expect(group.getByRole("checkbox")).toHaveCount(14)
-    await expect(
-      group.getByRole("checkbox", { name: "All Wales (National)" }),
-    ).toBeFocused()
-    await expect(group.getByRole("checkbox", { checked: true })).toHaveCount(2)
-    const close = form.getByRole("button", { name: "Close organisations" })
-    await expect(close).toHaveAttribute("aria-expanded", "true")
-    await expect(form.getByText("Cardiff and Vale, Swansea Bay")).toHaveCount(0)
-
-    await group.getByRole("checkbox", { name: "Powys (PTHB)" }).click()
-    await close.click()
-    await expect(
-      form.getByText("Cardiff and Vale, Powys, Swansea Bay"),
-    ).toBeVisible()
-    await expect(form.getByRole("checkbox")).toHaveCount(0)
-    await expect(change).toBeFocused()
-    // Nothing is pending until the form is confirmed.
-    await expect(
-      page.getByRole("main").getByRole("button", { name: "Publish changes" }),
-    ).toHaveCount(0)
-    expect(sheets.writes).toEqual([])
-  })
-
-  test("Done keeps a choice made in a field shut again (S4)", async ({
-    page,
-  }) => {
-    await openRoadmap(page, "producta", ITEM)
-    const form = await openForm(page, ITEM)
-    await form.getByRole("button", { name: "Change organisations" }).click()
-    await form.getByRole("checkbox", { name: "Powys (PTHB)" }).click()
-    await form.getByRole("button", { name: "Close organisations" }).click()
-
-    await form.getByRole("button", { name: "Done" }).click()
-
-    await expect(
-      itemCard(page, ITEM).getByText("Cardiff and Vale, Powys, Swansea Bay"),
-    ).toBeVisible()
-    await expect(itemCard(page, ITEM).getByText("Changed")).toBeVisible()
-  })
-
-  test("an item with none reads No organisations beside Add, and an unknown code is named while shut (S1, S5)", async ({
-    page,
-    sheets,
-  }) => {
-    sheets.coLead("ProductA", "Minimal card", "Organisations", "CAVUHB, CAVHB")
-    await openRoadmap(page, "producta", ITEM)
-
-    const empty = await openForm(page, "Something we are not doing")
-    await expect(empty.getByText("No organisations")).toBeVisible()
-    await expect(
-      empty.getByRole("button", { name: "Add organisations" }),
-    ).toHaveAttribute("aria-expanded", "false")
-    await empty.getByRole("button", { name: "Cancel" }).click()
-
-    const typo = await openForm(page, "Minimal card")
-    const notice = typo.getByText(
-      "CAVHB isn't recognised. Changing the organisations will remove it.",
-    )
-    await expect(notice).toBeVisible()
-    await expect(
-      typo.getByText("Cardiff and Vale", { exact: true }),
-    ).toBeVisible()
-    await expect(typo.getByRole("checkbox")).toHaveCount(0)
-    await typo.getByRole("button", { name: "Change organisations" }).click()
-    await expect(notice).toBeVisible()
-    await expect(
-      typo.getByRole("group", { name: "Organisations" }),
-    ).toHaveAccessibleDescription(
-      "CAVHB isn't recognised. Changing the organisations will remove it.",
-    )
-  })
-
-  test("Cancel leaves the choice, and the form opens shut again (S6)", async ({
-    page,
-  }) => {
-    await openRoadmap(page, "producta", ITEM)
-    const form = await openForm(page, ITEM)
-    await form.getByRole("button", { name: "Change organisations" }).click()
-    await form.getByRole("checkbox", { name: "Powys (PTHB)" }).click()
-    await form.getByRole("button", { name: "Cancel" }).click()
-    await expect(
-      itemCard(page, ITEM).getByText("Cardiff and Vale, Swansea Bay"),
-    ).toBeVisible()
-
-    const again = await openForm(page, ITEM)
-
-    await expect(again.getByText("Cardiff and Vale, Swansea Bay")).toBeVisible()
-    await expect(again.getByRole("checkbox")).toHaveCount(0)
-    await again.getByRole("button", { name: "Change organisations" }).click()
-    await expect(
-      again.getByRole("checkbox", { name: "Powys (PTHB)" }),
-    ).not.toBeChecked()
-  })
-
   test("opens, ticks and shuts by keyboard on a phone, nothing scrolling sideways (S7)", async ({
     page,
   }) => {
@@ -1152,40 +1045,6 @@ test.describe("editing an item's details (STY-039)", () => {
    * waits out, though it can still be chosen (S23).
    */
   const chooseRefused = (button: Locator) => button.click({ force: true })
-
-  test("details written another way show as the public site shows them, and are written only once they change (S20)", async ({
-    page,
-    sheets,
-  }) => {
-    sheets.coLead(
-      "ProductA",
-      DETAILED,
-      "Details",
-      "- One\n--- Two\n- -5 degrees\n- Three",
-    )
-    await openRoadmap(page, "producta", ITEM)
-    const before = sheets.spreadsheet
-    const { form, field } = await openDetails(page, DETAILED)
-
-    await expect(
-      field.getByRole("textbox", { name: "Detail 2 of 4, nested under “One”" }),
-    ).toHaveValue("Two")
-    expect(await texts(field)).toEqual(["One", "Two", "5 degrees", "Three"])
-    await form.getByRole("button", { name: "Done" }).click()
-    await expect(itemCard(page, DETAILED).getByText("Changed")).toHaveCount(0)
-
-    const again = await openDetails(page, DETAILED)
-    await (await detail(again.field, "Three")).click()
-    await again.field.getByRole("button", { name: "Remove Three" }).click()
-    await again.form.getByRole("button", { name: "Done" }).click()
-    await chooseAndConfirm(page, "Publish")
-    await expect(
-      page.getByRole("main").getByText(/^Changes published\./),
-    ).toBeVisible()
-    expect(changedCells(before, sheets.spreadsheet, "ProductA")).toEqual([
-      `${DETAILED}: Details = One\n- Two\n5 degrees`,
-    ])
-  })
 
   test("on a phone, a long detail at the third level wraps, every control can be reached and nothing scrolls sideways (S16)", async ({
     page,

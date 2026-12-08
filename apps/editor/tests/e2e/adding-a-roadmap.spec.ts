@@ -13,12 +13,9 @@ import {
   EXAMPLE_SPREADSHEET_WITH_LISTS,
   withRoadmapIndex,
 } from "./fixtures/fake-sheets"
+import { fieldOf } from "./fixtures/item-locators"
 import { goToList } from "./fixtures/roadmap-page"
-import {
-  productDetailsField,
-  openProductDetails,
-  roadmapFacts,
-} from "./fixtures/product-details"
+import { openProductDetails, roadmapFacts } from "./fixtures/product-details"
 import { connect, expect, roadmapCards, test } from "./fixtures/test"
 
 /**
@@ -96,10 +93,10 @@ test("a Product Lead adds a roadmap and lands on its page (S1–S3, S5)", async 
     main.getByRole("button", { name: "Publish roadmap" }),
   ).toBeEnabled()
   const details = await openProductDetails(page)
-  await expect(productDetailsField(details, "Family")).toContainText(
+  await expect(fieldOf(details, "Family")).toContainText(
     "Medicines & Diagnostics",
   )
-  await expect(productDetailsField(details, "Category")).toHaveText(
+  await expect(fieldOf(details, "Category")).toHaveText(
     "GP & Community Services",
   )
   await expect(roadmapFacts(page)).toContainText("Product lead: Sam Evans")

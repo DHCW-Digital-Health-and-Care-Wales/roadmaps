@@ -37,6 +37,7 @@
     "site:test:e2e": "pnpm --filter @roadmaps/public-site test:e2e",
     "site:lighthouse": "pnpm --filter @roadmaps/public-site lighthouse",
     "api:dev": "pnpm --filter @roadmaps/api dev",
+    "api:public": "pnpm --filter @roadmaps/api public",
     "api:db:up": "pnpm --filter @roadmaps/api db:up",
     "api:db:down": "pnpm --filter @roadmaps/api db:down",
     "api:migrate": "pnpm --filter @roadmaps/api migrate",

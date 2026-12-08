@@ -22,6 +22,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from roadmaps_api.access_log import UNMATCHED, method_name, route_template
 from roadmaps_api.errors import ErrorCode, error_response
+from roadmaps_api.licence import LICENCE_LINK
 from roadmaps_api.tracing import end_server_span, record_exception, start_server_span
 
 logger = logging.getLogger(__name__)
@@ -31,7 +32,7 @@ REQUEST_ID_HEADER: Final = "X-Request-ID"
 type Headers = Mapping[str, str]
 
 # ADR-020 and its _STY-118 amendments_: every response carries these; no CORS header is
-# ever sent.
+# sent but public mode's own (below).
 SHARED_HEADERS: Final[Headers] = {
     "X-Content-Type-Options": "nosniff",
     "Cross-Origin-Resource-Policy": "same-origin",
@@ -40,8 +41,8 @@ SHARED_HEADERS: Final[Headers] = {
 # Beside them wherever `Settings.sends_hsts`: no `includeSubDomains` or `preload` until
 # the custom domain's DNS boundary is confirmed (STY-120).
 HSTS_HEADERS: Final[Headers] = {"Strict-Transport-Security": "max-age=31536000"}
-# The API's own answers, and every answer that is not a static file's 200 or 304: nothing
-# the API answers is cached.
+# The API's own answers, and every answer that is not an endpoint tier's 200 or 304 (a
+# static file's or the public read's): never cached.
 API_HEADERS: Final[Headers] = {
     "Cache-Control": "no-store",
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
@@ -69,11 +70,24 @@ ROOT_FILE_HEADERS: Final[Headers] = {
     "Cache-Control": "public, no-cache",
     "Content-Security-Policy": "default-src 'none'",
 }
-# Only these answers of a static endpoint get its tier: a 206 range, a 404 or a 405
-# falls back to the API's.
-STATIC_STATUSES: Final = frozenset({HTTPStatus.OK, HTTPStatus.NOT_MODIFIED})
+# The public read's 200 (ADR-020 _STY-157 amendments_): cached publicly for five minutes,
+# readable and embeddable from any origin, without credentials, and licensed.
+PUBLIC_READ_HEADERS: Final[Headers] = {
+    "Cache-Control": "public, max-age=300",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Access-Control-Allow-Origin": "*",
+    "Cross-Origin-Resource-Policy": "cross-origin",
+    "Link": LICENCE_LINK,
+}
+# Public mode's 404s and 5xxs, whatever answered: the API's own, and readable from any
+# origin, so a cross-origin caller reads the envelope; never cached.
+PUBLIC_REFUSAL_HEADERS: Final[Headers] = {**API_HEADERS, "Access-Control-Allow-Origin": "*"}
+# Only these answers of an endpoint with its own tier get it: a 206 range, a 404 or a 405
+# falls back to the API's or the mode's refusal headers.
+ENDPOINT_TIER_STATUSES: Final = frozenset({HTTPStatus.OK, HTTPStatus.NOT_MODIFIED})
 
-# A static endpoint (a route's endpoint callable or the mounted app) and its tier.
+# An endpoint with its own tier (a route's endpoint callable or the mounted static app)
+# and that tier.
 type EndpointHeaders = Sequence[tuple[object, Headers]]
 
 # Platform probes: a success writes no access line and exports no span (a failure does).
@@ -89,24 +103,30 @@ class RequestContext:
         *,
         sends_hsts: bool,
         endpoint_headers: EndpointHeaders = (),
+        refusal_headers: Headers = API_HEADERS,
     ) -> None:
         self.app = app
         self.tracer = tracer
         self.shared_headers: Headers = {**SHARED_HEADERS, **(HSTS_HEADERS if sends_hsts else {})}
         self.endpoint_headers = endpoint_headers
+        self.refusal_headers = refusal_headers
 
     def tier(self, scope: Scope, status: int) -> Headers:
         """The headers of the endpoint that answered, by identity, else the API's.
 
         Read from `scope["endpoint"]`, which Starlette's routing sets for a `Route` and a
         `Mount` alike (FastAPI sets `scope["route"]` only for its own routes); never from
-        the path, so no prefix can earn a static file's headers.
+        the path, so no prefix can earn a static file's or the public read's headers. A
+        404 or a 5xx takes the mode's refusal headers, public mode's readable from any
+        origin (ADR-020 _STY-157 amendments_).
         """
-        if status in STATIC_STATUSES:
+        if status in ENDPOINT_TIER_STATUSES:
             endpoint = scope.get("endpoint")
             for candidate, headers in self.endpoint_headers:
                 if endpoint is candidate:
                     return headers
+        if status == HTTPStatus.NOT_FOUND or status >= HTTPStatus.INTERNAL_SERVER_ERROR:
+            return self.refusal_headers
         return API_HEADERS
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:

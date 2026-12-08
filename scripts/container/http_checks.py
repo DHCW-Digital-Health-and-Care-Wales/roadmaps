@@ -9,7 +9,9 @@ Checks:
   editor   the default command in editor mode on 0.0.0.0:8080: each editor file, its
            MIME type and header tier, `/index.html` 404, the probes, the `Host`
            allow-list, the editor's root files, and a request uvicorn cannot parse
-  public   public mode on 0.0.0.0:8080: every editor and session path 404, the probes
+  public   public mode on 0.0.0.0:8080: every editor and session path 404, the probes,
+           and the public read mounted, failing closed with no database (503), its
+           malformed slug 404 and its OPTIONS 405 (STY-161)
   sidecar  hosted `dev`'s app command (containers.json) on 0.0.0.0:8000 alone, where
            Cloud Run's startup probe connects (DEF-048)
 """
@@ -38,6 +40,7 @@ def lower(headers: object) -> dict[str, str]:
 # the API's tests pin: here the image is held to serving it.
 SHARED_HEADERS = lower({**middleware.SHARED_HEADERS, **middleware.HSTS_HEADERS})
 API_HEADERS = lower(middleware.API_HEADERS)
+PUBLIC_REFUSAL_HEADERS = lower(middleware.PUBLIC_REFUSAL_HEADERS)
 DOCUMENT_HEADERS = lower(middleware.DOCUMENT_HEADERS)
 ROOT_FILE_HEADERS = lower(middleware.ROOT_FILE_HEADERS)
 ASSET_HEADERS = lower(middleware.ASSET_HEADERS)
@@ -104,7 +107,7 @@ def expect(
     for name, value in {**SHARED_HEADERS, **headers}.items():
         check(got.get(name) == value, f"{method} {path}: {name} {got.get(name)!r}")
     check(
-        not [name for name in got if name.startswith("access-control-")],
+        not [name for name in got if name.startswith("access-control-") and name not in headers],
         f"{method} {path}: a CORS header",
     )
     if media_type is not None:
@@ -202,10 +205,22 @@ def check_public() -> None:
         f"/assets/{asset}",
         "/api/v1/auth/providers",
         "/api/v1/me",
+        "/api/v1/public/INVALID_SLUG!/roadmaps",
     ):
-        got = expect(port, path, host, status=404, headers=API_HEADERS)
+        got = expect(port, path, host, status=404, headers=PUBLIC_REFUSAL_HEADERS)
         check("set-cookie" not in got, f"{path}: a cookie")
     expect(port, "/health", host, status=200, headers=API_HEADERS)
+    # No database answers: the public read is mounted, and fails closed.
+    expect(port, "/ready", host, status=503, headers=PUBLIC_REFUSAL_HEADERS)
+    expect(port, "/api/v1/public/dhcw/roadmaps", host, status=503, headers=PUBLIC_REFUSAL_HEADERS)
+    expect(
+        port,
+        "/api/v1/public/dhcw/roadmaps",
+        host,
+        status=405,
+        headers=API_HEADERS,
+        method="OPTIONS",
+    )
 
 
 def check_sidecar() -> None:

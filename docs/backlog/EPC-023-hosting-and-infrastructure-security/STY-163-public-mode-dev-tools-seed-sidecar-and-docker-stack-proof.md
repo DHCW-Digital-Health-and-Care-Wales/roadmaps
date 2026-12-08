@@ -1,14 +1,14 @@
 # STY-163: Public-mode `dev-seed` sidecar, cookie-stripping `dev_ingress` and Docker stack proof
 
 - **Status**: Proposed — split verbatim from `STY-159` after refine-sizing (owner, 2026-12-08);
-  ready once `STY-161` lands
+  ready (`STY-161` done)
 - **Type**: Feature
 - **Area**: API + CI/CD
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
   [STY-124](../_archive/EPC-023-hosting-and-infrastructure-security/STY-124-dev-api-mode-hosted-mock-oidc-ingress-proxy-and-tools-image.md)
   (hard),
-  [STY-161](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md)
+  [STY-161](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md)
   (hard)
 - **Binding ADRs**: ADR-021 §STY-159 amendments, ADR-020 §STY-118 & §STY-157 amendments, ADR-019
   §STY-157 amendments, ADR-018 §EPC-023 amendments, ADR-017 §The public read & §STY-157

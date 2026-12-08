@@ -6,6 +6,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "scripts/api.sh dev",
+    "public": "scripts/api.sh public",
     "db:up": "scripts/api.sh db-up",
     "db:down": "scripts/api.sh db-down",
     "migrate": "scripts/api.sh migrate",

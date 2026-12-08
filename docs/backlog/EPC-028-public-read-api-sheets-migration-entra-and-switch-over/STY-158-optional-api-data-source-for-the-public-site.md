@@ -1,12 +1,12 @@
 # STY-158: Optional build-time API data source for the public site alongside Google Sheets
 
 - **Status**: Proposed — grilled in rounds 1–2 with Opus (2026-12-07); model refactor split to
-  `STY-160`; ready once `STY-161` lands
+  `STY-160`; ready (`STY-161` done)
 - **Type**: Feature + CI/CD + Docs
 - **Area**: Infrastructure + CI/CD + E2E + Docs
 - **Epic**: EPC-028-public-read-api-sheets-migration-entra-and-switch-over
 - **Depends on**:
-  [STY-161](STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md) (hard),
+  [STY-161](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md) (hard),
   [STY-160](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-160-canonical-public-site-data-model-outlines-and-ogl-attribution.md) (hard)
 - **Binding ADRs**: ADR-007 §Supply chain, ADR-008, ADR-015 §Publication & §STY-157 amendments,
   ADR-016 §The public site, ADR-017 §The public read & §STY-157 amendments
@@ -146,6 +146,9 @@ switching the live deploy's `ROADMAPS_SOURCE` is an owner-reviewed cut-over chan
   family's colour, or `DEFAULT_COLOUR` with no family; each roadmap lists the organisations its
   items name once, in `organisations`, and an item names them by code; details are settled with
   `settleLevels()`.
+- **D6** (agent, 2026-12-08, from `STY-161`'s delivery): `STY-161` ignores
+  `packages/api-types/src/public/generated/` in `knip.jsonc` permanently, beside the editor's
+  generated directory, so Scope's knip cleanup has no temporary `/public` allow-list to remove.
 
 ## Out of scope
 

@@ -1,0 +1,467 @@
+{
+  "components": {
+    "schemas": {
+      "ErrorCode": {
+        "enum": [
+          "auth.unauthenticated",
+          "auth.person_mismatch",
+          "auth.provider_not_enabled",
+          "auth.provider_unavailable",
+          "authz.forbidden",
+          "request.origin_not_allowed",
+          "request.unsupported_media_type",
+          "request.not_found",
+          "request.method_not_allowed",
+          "request.invalid",
+          "request.idempotency_conflict",
+          "roadmap.short_name_taken",
+          "roadmap.choice_not_listed",
+          "roadmap.conflict",
+          "scratch.version_conflict",
+          "family.name_taken",
+          "family.conflict",
+          "tag.retired",
+          "service.not_ready",
+          "service.unavailable",
+          "server.internal_error"
+        ],
+        "title": "ErrorCode",
+        "type": "string"
+      },
+      "ErrorResponse": {
+        "description": "The envelope of every refusal, as the OpenAPI document describes it.",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "detail",
+          "code",
+          "params"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
+      "LocalisedTextResponse": {
+        "description": "Bilingual text: English always, Welsh beside it or null (ADR-017 _STY-116 amendments_).\n\nAn optional bilingual field is `LocalisedTextResponse | None` as a whole, so Welsh\nwithout English cannot be sent.",
+        "properties": {
+          "cy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cy"
+          },
+          "en": {
+            "title": "En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en",
+          "cy"
+        ],
+        "title": "LocalisedTextResponse",
+        "type": "object"
+      },
+      "PublicCategoryResponse": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "position"
+        ],
+        "title": "PublicCategoryResponse",
+        "type": "object"
+      },
+      "PublicFamilyResponse": {
+        "properties": {
+          "colour": {
+            "title": "Colour",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          }
+        },
+        "required": [
+          "name",
+          "colour"
+        ],
+        "title": "PublicFamilyResponse",
+        "type": "object"
+      },
+      "PublicLicenceResponse": {
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          },
+          "url": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "PublicLicenceResponse",
+        "type": "object"
+      },
+      "PublicOrganisationResponse": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          },
+          "national": {
+            "title": "National",
+            "type": "boolean"
+          },
+          "shortName": {
+            "title": "Shortname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "shortName",
+          "name",
+          "national"
+        ],
+        "title": "PublicOrganisationResponse",
+        "type": "object"
+      },
+      "PublicRoadmapItemResponse": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedOutcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organisations": {
+            "items": {
+              "$ref": "#/components/schemas/PublicOrganisationResponse"
+            },
+            "title": "Organisations",
+            "type": "array"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "placement": {
+            "$ref": "#/components/schemas/RoadmapItemPlacement"
+          },
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/PublicTagResponse"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          }
+        },
+        "required": [
+          "placement",
+          "title",
+          "description",
+          "expectedOutcome",
+          "phase",
+          "details",
+          "tags",
+          "organisations"
+        ],
+        "title": "PublicRoadmapItemResponse",
+        "type": "object"
+      },
+      "PublicRoadmapResponse": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicCategoryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "family": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicFamilyResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PublicRoadmapItemResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "lastUpdated": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastupdated"
+          },
+          "productLead": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Productlead"
+          },
+          "publishedAt": {
+            "format": "date-time",
+            "title": "Publishedat",
+            "type": "string"
+          },
+          "serviceDescription": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "statusLabel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          },
+          "vision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalisedTextResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "family",
+          "category",
+          "statusLabel",
+          "productLead",
+          "lastUpdated",
+          "vision",
+          "serviceDescription",
+          "publishedAt",
+          "items"
+        ],
+        "title": "PublicRoadmapResponse",
+        "type": "object"
+      },
+      "PublicRoadmapsResponse": {
+        "properties": {
+          "licence": {
+            "$ref": "#/components/schemas/PublicLicenceResponse"
+          },
+          "roadmaps": {
+            "items": {
+              "$ref": "#/components/schemas/PublicRoadmapResponse"
+            },
+            "title": "Roadmaps",
+            "type": "array"
+          },
+          "tenant": {
+            "$ref": "#/components/schemas/PublicTenantResponse"
+          }
+        },
+        "required": [
+          "tenant",
+          "licence",
+          "roadmaps"
+        ],
+        "title": "PublicRoadmapsResponse",
+        "type": "object"
+      },
+      "PublicTagResponse": {
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "PublicTagResponse",
+        "type": "object"
+      },
+      "PublicTenantResponse": {
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/LocalisedTextResponse"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "PublicTenantResponse",
+        "type": "object"
+      },
+      "RoadmapItemPlacement": {
+        "enum": [
+          "recently-delivered",
+          "now",
+          "next",
+          "later",
+          "delivered-this-year",
+          "not-doing"
+        ],
+        "type": "string"
+      }
+    }
+  },
+  "info": {
+    "license": {
+      "name": "Open Government Licence v3.0",
+      "url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
+    },
+    "title": "DHCW Roadmaps public API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/public/{tenantSlug}/roadmaps": {
+      "get": {
+        "description": "Returns the tenant's current publications, by slug, under the licence (STY-161).\n\nAnswers `404` for a slug no tenant holds, and `200` with no roadmap for a tenant that\nhas published none.",
+        "operationId": "read_published_roadmaps_api_v1_public__tenantSlug__roadmaps_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantSlug",
+            "required": true,
+            "schema": {
+              "title": "Tenantslug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicRoadmapsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Published Roadmaps"
+      }
+    }
+  }
+}

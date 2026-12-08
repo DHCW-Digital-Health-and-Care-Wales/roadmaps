@@ -161,6 +161,18 @@ def _filter_soft_ended(execute_state: ORMExecuteState) -> None:
         )
 
 
+def begin_one_snapshot(session: Session) -> None:
+    """Begins the session's transaction as one read-only snapshot (STY-137 S2, STY-161 S1).
+
+    A write committed between two of its reads is then seen whole or not at all. Call it
+    before the session's first statement: SQLAlchemy drops options given to a transaction
+    already begun.
+    """
+    session.connection(
+        execution_options={"isolation_level": "REPEATABLE READ", "postgresql_readonly": True}
+    )
+
+
 def session_info(
     *, tenant_id: UUID | None = None, person_id: UUID | None = None
 ) -> dict[str, UUID | None]:

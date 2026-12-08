@@ -13,6 +13,8 @@ RESPONSES = {
     "a probe": lambda c: c.get("/health"),
     "a 503 probe": lambda c: c.get("/ready"),
     "a 404": lambda c: c.get("/nowhere"),
+    # Editor mode mounts no public read (STY-161 S4).
+    "the public read's path": lambda c: c.get("/api/v1/public/alpha/roadmaps"),
     "a 422": lambda c: c.post("/test/echo", json={}, headers=SAME_ORIGIN_HEADERS),
     "a 413": lambda c: c.post("/test/echo", content=b"x" * (MAX_BODY_BYTES + 1)),
     "a refused Host": lambda c: c.get("/health", headers={"Host": "elsewhere.example"}),

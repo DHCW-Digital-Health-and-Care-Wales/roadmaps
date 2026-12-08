@@ -2,11 +2,12 @@
   "name": "@roadmaps/api-types",
   "private": true,
   "version": "0.0.0",
-  "description": "The DHCW Roadmaps API's TypeScript types and zod/mini schemas, generated from apps/api/openapi.json (ADR-017). It ships its source: nothing builds it.",
+  "description": "The DHCW Roadmaps API's TypeScript types and zod/mini schemas, generated from apps/api/openapi.json and, for the public read under ./public, apps/api/openapi-public.json (ADR-017). It ships its source: nothing builds it.",
   "license": "MIT",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./public": "./src/public/index.ts"
   },
   "scripts": {
     "generate": "node scripts/generate.ts",

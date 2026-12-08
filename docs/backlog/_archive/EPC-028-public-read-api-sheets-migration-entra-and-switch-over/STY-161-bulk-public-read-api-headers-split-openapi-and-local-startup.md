@@ -1,12 +1,11 @@
 # STY-161: Bulk public read endpoint, public headers, split OpenAPI and local public startup
 
-- **Status**: Proposed — split verbatim from `STY-157` after refine-sizing (owner, 2026-12-08);
-  ready once `STY-157` lands
+- **Status**: Done — delivered on `feat/sty-161-bulk-public-read-api-headers-openapi`
 - **Type**: Feature + Docs
 - **Area**: API + Docs
 - **Epic**: EPC-028-public-read-api-sheets-migration-entra-and-switch-over
 - **Depends on**:
-  [STY-157](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (hard)
+  [STY-157](STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (hard)
 - **Binding ADRs**: ADR-008, ADR-015 §Publication & §STY-157 amendments, ADR-017 §The public read &
   §STY-157 amendments, ADR-019 §STY-157 amendments, ADR-020 §STY-118 & §STY-157 amendments
 - **Suggested model**: Opus — public-mode route allow-list, `REPEATABLE READ` bulk query and
@@ -195,3 +194,76 @@ Audited at commit `1fe7ba89`:
 - `ETag` / `If-None-Match` (`304`) and edge Cloud Armor / Cloud CDN caching (`STY-120`).
 - Public-site model refactor (`STY-160`), build-time API sync (`STY-158`) and `dev` Cloud Run
   public tools/hosting (`STY-162`, `STY-163`, `STY-159`).
+
+## Delivery
+
+### Departures
+
+- **`Public` schema names** (agent, routine name drift): every response model of the
+  public read is named `Public…` (`PublicRoadmapsResponse`, `PublicOrganisationResponse`, …),
+  so `@roadmaps/api-types/public` names no schema the editor's contract defines otherwise. The
+  four schemas both documents hold (`ErrorCode`, `ErrorResponse`, `LocalisedTextResponse`,
+  `RoadmapItemPlacement`) are the same in each, which `packages/api-types/scripts/contract.test.ts`
+  holds. `openapi-public.json`'s title is `DHCW Roadmaps public API`.
+- **The lookup transaction is read only too** (agent): S1 names `REPEATABLE READ READ ONLY`
+  for the read; the short lookup that sets `app.public_tenant_slug` and finds the tenant also
+  runs `READ ONLY`, since it writes nothing.
+- **Unreadable snapshots beyond the schema version** (agent, S5): besides
+  `schema_version != 2`, a pinned snapshot whose content fails validation, or that names a
+  family, category, tag or organisation its tenant does not hold, also answers
+  `500 server.internal_error` and logs `public_read.snapshot_unreadable` with `tenant_id`,
+  `snapshot_id`, `reason` (`schema_version`, `content` or `list_entry`) and `code`.
+  `snapshot_id` joins `ALLOWED_EXTRA_FIELDS` (`apps/api/src/roadmaps_api/logs.py`).
+- **knip** (agent, _Starting point_): `packages/api-types/src/public/generated/` is ignored
+  for `exports`, `types` and `duplicates` beside the editor's generated directory, for the same
+  reason (it holds the whole contract, per-operation aliases included), rather than a
+  short-lived note for `STY-158` to remove.
+- **`pnpm api:public`** (agent, S7): it serves on the slot's `API_PORT`, so it runs instead of
+  `pnpm api:dev`, not beside it; it migrates first and, like `pnpm api:dev`, never seeds
+  (`pnpm api:seed` gives it DHCW's roadmaps). It exports to the shared Jaeger when one answers
+  (`pnpm api:jaeger`).
+- **No trailing-slash redirect in public mode** (agent, round 1 review): FastAPI's
+  `redirect_slashes` is off in public mode, so `GET /api/v1/public/{tenantSlug}/roadmaps/`
+  answers S3's readable `404` rather than a `307` that carries no CORS header; editor mode
+  still redirects.
+- **The image smoke** (agent, _Tests_): `verify-image.sh` runs public mode with no database,
+  so it proves the public read mounted and failing closed (`503` with the refusal headers), a
+  malformed slug `404` and `OPTIONS` `405`, not a `200`; the `200` is held by the integration
+  tests and the observed S7 run.
+
+### Contract for dependents
+
+- `STY-158`: import the types and `zod/mini` schemas from `@roadmaps/api-types/public`
+  (`zPublicRoadmapsResponse` parses the whole answer). `GET /api/v1/public/{tenantSlug}/roadmaps`
+  answers `200` with `{ tenant, licence, roadmaps }` ordered as S1 sets, `404 request.not_found`
+  for an unknown or malformed slug, `503 service.unavailable` with the database down and
+  `500 server.internal_error` for a snapshot it cannot map; refusals carry the `ErrorResponse`
+  envelope, `Access-Control-Allow-Origin: *` and `Cache-Control: no-store`. `lastUpdated` is an
+  ISO date or `null`, `publishedAt` an ISO date-time, `details` the canonical hyphen-per-level
+  outline per language, and an organisation's `shortName` a plain string.
+- `STY-163`, `STY-159`: a public-mode process needs `ROADMAPS_SERVE_MODE=public`, a site-reader
+  login (`roadmaps_site_reader_login` locally) and its `ROADMAPS_ALLOWED_HOSTS`;
+  `apps/api/scripts/api.sh`'s `serve_public` is the worked local example. The `200` is cacheable
+  for 300 s (`public, max-age=300`) with no `ETag` until `STY-120`'s CDN, and `OPTIONS` answers
+  `405` with no CORS header, so the public site's simple `GET` needs no preflight.
+- A new public-read route joins `PUBLIC_READ_ROUTES` (`apps/api/src/roadmaps_api/authz/routing.py`),
+  which `verify_app_routes` admits only when `app.state.serves_public_read` is set (public
+  mode), and takes its `200` headers from `_serve_public_read` in `apps/api/src/roadmaps_api/app.py`.
+- `STY-158`: knip's ignore of `packages/api-types/src/public/generated/` is permanent (see
+  Departures), so there is no temporary `/public` allow-list to remove.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/integration/test_public_read.py` (`test_the_read_answers_the_tenant_s_publications_whole_by_natural_keys`: the whole answer over the site reader's login, live renames and retired entries resolved, unpublished, draft, scratch and retired roadmaps and draft-only list entries absent, no UUID), written first: red with the route unmounted                              |
+| S1       | red by dropping each `COLLATE "C"` (organisation code; tag order, with `Éclair` against `Ehealth` and `e-health`), `national` first, the roadmaps' slug order and the items' placement order                                                                                                                                                                                                 |
+| S1       | `test_the_read_sees_one_snapshot_read_only`: a rename committed mid-read is unseen until the next read, the transaction `repeatable read` and read only; red by dropping `REPEATABLE READ` and by dropping `postgresql_readonly`                                                                                                                                                             |
+| S2       | `test_a_tenant_with_nothing_published_answers_no_roadmap`, `test_a_slug_no_tenant_holds_is_not_found`, `test_a_malformed_slug_is_not_found_before_any_statement` (no statement run), red with the slug check skipped; the slug's form in `apps/api/tests/test_route_policies.py` (`test_is_tenant_slug_admits_a_slug_in_form`, `test_is_tenant_slug_refuses_a_malformed_slug`)               |
+| S3       | `test_the_read_s_answer_is_public_cacheable_and_licensed`; `apps/api/tests/test_public_mode.py` (`test_a_refusal_is_readable_cross_origin_and_never_cached`: malformed slug, sub-path, trailing slash (red with slash redirects on), database down and an unexpected error; `test_options_on_the_public_read_is_no_preflight`)                                                               |
+| S4       | `apps/api/tests/test_route_policies.py` (`test_every_route_on_create_app_is_classified_and_public_routes_match_allow_list` in both modes, `test_verify_app_routes_refuses_every_illicit_route` with a public read added in editor mode, `test_public_mode_admits_no_public_route_but_its_own`), red with `serves_public_read` always set; `test_headers.py` (editor 404 with no CORS header) |
+| S4       | `test_public_mode.py` (`test_public_mode_holds_no_route_but_the_probes_and_the_public_read`, `test_every_editor_and_session_path_is_not_found`); `apps/api/tests/integration/test_authorisation.py` (`CALL_SPECS` and the sweeps over both modes' apps)                                                                                                                                      |
+| S5       | `test_each_tenant_reads_its_own_publications_alone`; `test_a_snapshot_the_read_cannot_map_fails_loudly` (schema version 3, content with no items, a family the tenant does not hold: `500` and the log line)                                                                                                                                                                                 |
+| S6       | `apps/api/tests/test_export_openapi.py` (both documents, editor's unchanged, either one's drift failing the check); `packages/api-types/scripts/contract.test.ts` (each contract generated from its document, the public one's drift exiting 1, shared schema names equal)                                                                                                                   |
+| S7       | `test_the_read_is_traced_by_its_route_template_its_queries_its_children`; observed run: `pnpm api:public` on the seeded dev database answered `/ready` `200` and `GET /api/v1/public/dhcw/roadmaps` `200` with S3's headers, and Jaeger received `GET /api/v1/public/{tenantSlug}/roadmaps` with `http.route` and eight SQL child spans                                                      |
+| S3, S4   | `scripts/container/verify-image.sh` on a locally built image: public mode's 404s, `/ready` and the public read `503` with the refusal headers, `OPTIONS` `405`; `scripts/container/verify-dev-stack.sh` passed                                                                                                                                                                               |

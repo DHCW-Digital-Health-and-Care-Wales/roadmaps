@@ -15,6 +15,7 @@ repository's root:
 
 ```sh
 pnpm api:dev        # the database, migrations, local mock OIDC, then the API with reload (never auto-seeds)
+pnpm api:public     # the database, migrations, then the API in public mode, as the site reader, instead of api:dev
 pnpm api:db:up      # the database alone, its roles and local logins bootstrapped
 pnpm api:migrate    # the database, then the migrations
 pnpm api:seed       # migrate, truncate and deterministically seed local data (pass --seed <int> to vary)
@@ -23,9 +24,9 @@ pnpm api:format     # ruff format, and ruff's fixes
 pnpm api:lint       # ruff, import-linter, transaction check and permission-literal check
 pnpm api:typecheck  # ty
 pnpm api:test       # pytest at pyproject.toml's branch coverage floor (with no arguments), up to four workers, each on its own database
-pnpm api:openapi    # write openapi.json, the contract; needs no database
-pnpm api:openapi:check  # fail if openapi.json differs from the code
-pnpm api:contract   # api:openapi, then the editor's types and schemas (packages/api-types)
+pnpm api:openapi    # write openapi.json and openapi-public.json, the contracts; needs no database
+pnpm api:openapi:check  # fail if either differs from the code
+pnpm api:contract   # api:openapi, then the types and schemas of both (packages/api-types)
 pnpm api:jaeger     # the Jaeger every worktree shares, to read the API's traces in
 pnpm api:jaeger:stop  # stop it, forgetting its traces
 ```
@@ -41,12 +42,13 @@ its own ports (`pnpm worktree:info`), and `pnpm worktree:teardown` removes its d
 and the data in it. The editor's dev server (`pnpm editor:dev`) proxies `/api` to the API,
 so the browser sees both on one origin.
 
-| Path                   | Answers                                                             |
-| ---------------------- | ------------------------------------------------------------------- |
-| `/health`              | 200 while the process runs                                          |
-| `/ready`               | 200 once the database is served, else 503 `service.not_ready`       |
-| `/api/v1/…`            | the contract's routes, each named in [`openapi.json`](openapi.json) |
-| `/api/v1/openapi.json` | the live OpenAPI document, locally only                             |
+| Path                                   | Answers                                                                                           |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `/health`                              | 200 while the process runs                                                                        |
+| `/ready`                               | 200 once the database is served, else 503 `service.not_ready`                                     |
+| `/api/v1/…`                            | the contract's routes, each named in [`openapi.json`](openapi.json)                               |
+| `/api/v1/openapi.json`                 | the live OpenAPI document, locally only                                                           |
+| `/api/v1/public/{tenantSlug}/roadmaps` | public mode alone: the tenant's published roadmaps ([`openapi-public.json`](openapi-public.json)) |
 
 `/ready` serves the database when it answers within about two seconds, at the code's
 latest revision or one numbered above it, through a login that holds the application's
@@ -84,14 +86,16 @@ machine. The tests export only to an in-memory exporter.
 
 ## The contract
 
-[`openapi.json`](openapi.json) is the API's OpenAPI document, committed. It names every
+[`openapi.json`](openapi.json) is the editor's contract, the API's OpenAPI document in
+editor mode, and [`openapi-public.json`](openapi-public.json) the public read's, in public
+mode, under the Open Government Licence v3.0; both are committed. Each names every
 error code (`ErrorCode`) and the one shape of a refusal (`ErrorResponse`,
 `{detail, code, params}`), in place of FastAPI's own for a 422; two refusals are plain
 text, a 400 for a `Host` not served and a 413 for an oversize body. `pnpm api:openapi`
-builds it from fixed production settings, whatever the environment holds.
-[`packages/api-types`](../../packages/api-types/) is generated from it, and CI fails when
-either drifts. JSON on the wire is camelCase: request models inherit `ApiRequestModel`,
-which never binds a field's snake_case name and refuses any key it does not declare,
+builds both from fixed production settings, whatever the environment holds.
+[`packages/api-types`](../../packages/api-types/) is generated from them, the public
+read's under `@roadmaps/api-types/public`, and CI fails when any drifts. JSON on the wire
+is camelCase: request models inherit `ApiRequestModel`, which never binds a field's snake_case name and refuses any key it does not declare,
 nested models included, and response models `ApiResponseModel`, which Python builds in
 snake_case ([`src/roadmaps_api/wire.py`](src/roadmaps_api/wire.py)). After changing a
 route, a model or an error code, run `pnpm api:contract` and commit what it writes.
@@ -151,8 +155,8 @@ stdout; only a local API's lines carry an exception's or another library's messa
 
 `ROADMAPS_SERVE_MODE` picks what a process serves (STY-118): `editor`, the default, serves
 the sign-in, session and tenant routes, and the editor's built files where it has them;
-`public`, the public read's host, serves only `/health` and `/ready` (and later EPC-028's
-public read), and refuses to start with any `ROADMAPS_` variable set but
+`public`, the public read's host, serves only `/health`, `/ready` and the public read,
+and refuses to start with any `ROADMAPS_` variable set but
 `ROADMAPS_ENV`, `ROADMAPS_SERVE_MODE`, `ROADMAPS_DATABASE_URL`, `ROADMAPS_ALLOWED_HOSTS`
 and `ROADMAPS_SERVICE_NAME` (`PUBLIC_SETTINGS`), so no editor or sign-in setting reaches
 it, and `ROADMAPS_EDITOR_ORIGIN` is required in editor mode alone. Each mode is its own

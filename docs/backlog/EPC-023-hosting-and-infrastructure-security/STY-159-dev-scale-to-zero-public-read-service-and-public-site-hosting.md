@@ -2,7 +2,7 @@
 
 - **Status**: Proposed — grilled in rounds 1–2 with Opus (2026-12-07); bootstrap guardrails split
   to `STY-162` (Done) and `dev` tools/Docker proof split to `STY-163` (2026-12-08); ready once
-  `STY-161` and `STY-163` land
+  `STY-163` lands
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -11,7 +11,7 @@
   (hard),
   [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
   (hard),
-  [STY-161](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md)
+  [STY-161](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md)
   (hard),
   [STY-162](../_archive/EPC-023-hosting-and-infrastructure-security/STY-162-bootstrap-gcs-policy-check-multi-level-iap-guard-and-audit-alert.md) (hard),
   [STY-163](STY-163-public-mode-dev-tools-seed-sidecar-and-docker-stack-proof.md) (hard)

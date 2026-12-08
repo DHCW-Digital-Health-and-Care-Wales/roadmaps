@@ -16,7 +16,8 @@
 # - The default command serves editor mode on 0.0.0.0:$PORT with the editor's files and
 #   their header tiers; hosted `dev`'s app command (infra/envs/dev/containers.json)
 #   serves on 0.0.0.0:8000 alone (DEF-048); public mode answers 404 on every editor and
-#   session path (S1, S2; http_checks.py).
+#   session path, and mounts the public read, which fails closed with no database
+#   (S1, S2; STY-161; http_checks.py).
 # - S5: a request uvicorn cannot parse leaves only JSON lines, with no message and no
 #   value from the request.
 set -euo pipefail

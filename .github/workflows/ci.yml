@@ -105,8 +105,8 @@ jobs:
       # Unused files, exports and dependencies across the pnpm workspace (knip.jsonc).
       - run: pnpm knip
       # The API's generated package: its types, its lint, its tests and, against
-      # apps/api/openapi.json, any drift in what it commits; API: verify holds that
-      # document to the code.
+      # apps/api/openapi.json and openapi-public.json, any drift in what it commits;
+      # API: verify holds those documents to the code.
       - run: pnpm api-types:typecheck
       - run: pnpm api-types:lint
       - run: pnpm api-types:test

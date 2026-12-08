@@ -12,3 +12,11 @@ from dataclasses import dataclass
 class LocalisedText:
     en: str
     cy: str | None
+
+
+def optional_text(en: str | None, cy: str | None) -> LocalisedText | None:
+    """The text of two optional columns, or `None` with no English.
+
+    Welsh without its English is never stored (each table's `_cy` check), so none is lost.
+    """
+    return None if en is None else LocalisedText(en=en, cy=cy)

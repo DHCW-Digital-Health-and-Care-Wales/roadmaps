@@ -5,9 +5,14 @@
   // The API is a uv project, which knip cannot read.
   "ignoreWorkspaces": ["apps/api"],
   // Generated to hold the whole contract (including per-operation schema aliases),
-  // so API stories land ahead of the editor's use.
+  // so API stories land ahead of the editor's and the public site's use.
   "ignoreIssues": {
     "packages/api-types/src/generated/**": ["exports", "types", "duplicates"],
+    "packages/api-types/src/public/generated/**": [
+      "exports",
+      "types",
+      "duplicates",
+    ],
   },
   "workspaces": {
     ".": {

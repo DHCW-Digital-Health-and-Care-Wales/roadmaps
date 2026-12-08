@@ -1,5 +1,6 @@
-// Generating the package's source from the API's committed OpenAPI document, and
-// comparing a generated directory with the committed one.
+// Generating the package's source from the API's committed OpenAPI documents, the
+// editor's and the public read's, and comparing a generated directory with the committed
+// one.
 import {
   existsSync,
   mkdtempSync,
@@ -19,6 +20,23 @@ const PACKAGE_DIR = join(import.meta.dirname, "..")
 /** The committed document the package is generated from, and where it is committed. */
 export const DOCUMENT = resolve(PACKAGE_DIR, "../../apps/api/openapi.json")
 export const GENERATED = join(PACKAGE_DIR, "src/generated")
+
+/**
+ * The public read's own document and its own directory, exported as
+ * `@roadmaps/api-types/public`, so its names never meet the editor's (ADR-017
+ * _STY-157 amendments_).
+ */
+export const PUBLIC_DOCUMENT = resolve(
+  PACKAGE_DIR,
+  "../../apps/api/openapi-public.json",
+)
+export const PUBLIC_GENERATED = join(PACKAGE_DIR, "src/public/generated")
+
+/** Each committed document and the directory generated from it. */
+export const CONTRACTS = [
+  { document: DOCUMENT, generated: GENERATED },
+  { document: PUBLIC_DOCUMENT, generated: PUBLIC_GENERATED },
+] as const
 
 /** Writes the types and schemas of `input` into `output`, emptying it first. */
 export async function generate(

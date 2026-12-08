@@ -77,15 +77,15 @@ At commit `89fa8d21`:
 
 ### Departures
 
-- **Counts** (agent): the sixteen touched test files go from 7,208 to 4,338 lines
-  (−2,870, against ~3,300–3,800) and the API suite from 1,860 tests to 1,599:
+- **Counts** (agent): the sixteen touched test files go from 7,208 to 4,400 lines
+  (−2,808, against ~3,300–3,800) and the API suite from 1,860 tests to 1,603:
   `integration/test_seed.py` 1,718 → 415, `test_seed.py` 281 → 151, `test_api_script.py`
-  547 → 274, `test_wire_contract.py` 431 → 27, `test_text_bounds.py` 102 → deleted,
+  547 → 335, `test_wire_contract.py` 431 → 27, `test_text_bounds.py` 102 → deleted,
   `test_settings.py` 908 → 640, `test_identity.py` 1,249 → 1,233, `test_mock_oidc.py`
   449 → 233, `test_confinement.py` 81 → 59, `test_permissions.py` 92 → 47,
   `test_server.py` 370 → 349, and `test_headers.py`, `test_export_openapi.py`,
   `test_check_permissions.py`, `test_check_transactions.py` and
-  `integration/test_bootstrap.py` −7 to −20 each. `test_identity.py` keeps most of its
+  `integration/test_bootstrap.py` −7 to −19 each. `test_identity.py` keeps most of its
   lines: its tables are distinct refusal rules (each `azp`, nonce, `sub`, `email_verified`
   and algorithm case reaches a different layer), so its gain is time, 5.43 s to 0.56 s.
 - **`integration/test_seed.py`** (agent): keeps one full seed (manual rows truncated,
@@ -106,15 +106,17 @@ At commit `89fa8d21`:
 - **`test_api_script.py`** (agent): keeps the guards that stop `api.sh` reaching another
   slot's database (one invalid value per `.env.worktree` check, the `[1-9]` locale case
   included; the registry's three refusals and its symlink admission; a linked worktree
-  without `.env.worktree`; a missing port, one per check), the two slot rules CI, one
-  slot on an empty database, cannot see break (`e2e` drops, migrates, seeds and serves
-  `roadmaps_e2e`, never the developer's `roadmaps`; the image containers carry the
-  slot's project name) and `test`'s coverage-floor switch, a CI gate. The `dev`,
-  `e2e-image` and `image-smoke` wiring and the usage refusal go with the `docker`/`curl`
-  lifecycle stubs and `docker run` parser: CI's `container-verify` and full-stack jobs
-  run those commands, though only for one slot, so the image's `--host 127.0.0.1`,
-  `image-smoke`'s production settings and `require_image` are no longer held here. The
-  stubs now only log and return a fixed status.
+  without `.env.worktree`; a missing port, one per check), the slot rules CI, one slot
+  on the default ports and an empty database, cannot see break (`dev` and `e2e` take the
+  slot's database, mock and editor ports; `e2e` drops, migrates, seeds and serves
+  `roadmaps_e2e`, never the developer's `roadmaps`; both image containers carry the
+  slot's project name), the image commands' `require_image` and `test`'s coverage-floor
+  switch, a CI gate. The wiring past the mock's and the host network's readiness polls
+  goes with the `docker`/`curl` lifecycle stubs and `docker run` parser: the API's own
+  `--port`, the image's `--host 127.0.0.1` and `image-smoke`'s production settings are
+  no longer held here. CI's `container-verify` job runs `image-smoke`,
+  `image-smoke-stop` and `e2e-image` against real Docker, for one slot; no CI job runs
+  `dev` or `e2e`. The stubs now only log and return a fixed status, `curl`'s set per run.
 - **`test_mock_oidc.py`** (agent): one code flow (a wrong verifier refused, the code
   single-use) and the local runner's loopback bind and production refusal stay; the
   hosted controls stay whole. The picker's escaping, which hosted `dev` serves, moves
@@ -158,18 +160,18 @@ At commit `89fa8d21`:
   planted break for import-linter for this reason; one per helper would close it, if
   the owner wants it.
 - **`CHO-071`** (agent): its Measurement counts `test_api_script.py` at 427 lines. Its
-  stubs now only log, as its S2 asks, but its S2's `require_image` and `--host 127.0.0.1`
-  checks go with the image-command tests here, which only a stateful `curl` stub could
-  reach today; its D3 records it.
+  stubs now only log, as its S2 asks, but its S2's `--host 127.0.0.1` check goes with
+  the image-serving tests here, which only a stateful `curl` stub could reach today; its
+  D3 records it.
 
 ### Scenario evidence
 
 Each kept probe was shown red by a temporary break of the code it guards, restored from a
 saved copy after.
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| S1       | `integration/test_seed.py` red when the seed skips the truncation, `assert_superuser`, or its environment guard, or stores a raw token; `test_api_script.py` red when `api.sh` drops the `OIDC_PORT` or `API_DB_PROJECT` check, the registry's absolute-path test, the linked-worktree refusal, `e2e`'s `require_port` or `test`'s argument switch, or when `e2e` drops, migrates, seeds or serves `roadmaps` or the smoke container loses its slot's name; `test_mock_oidc.py` red when a hosted mock serves `/_test/*`, the picker leaves a hidden field or its quotes unescaped, the local mock binds every interface or the runner skips its environment check |
-| S2       | `test_confinement.py` red when `authlib`'s ignore widens to `roadmaps_api.*` or a route may import the sessions repository; `integration/test_bootstrap.py` red when the runner returns 0 on a refused setting; `test_server.py` red when uvicorn trusts proxy headers or sends its `Server` header; `test_permissions.py` red when Product Lead gains `lists:edit` or Viewer `content:redact`                                                                                                                                                                                                                                                                     |
-| S3       | `test_settings.py` red when hosts admit a wildcard, hosted `dev` takes a non-loopback database or `PGHOSTADDR`, port 0 passes, the purge login is admitted, an Entra setting reaches hosted `dev`, public mode takes the editor's origin, a local machine on Cloud Run drops `Secure`, or hosted `dev` admits a blank mock URL; `test_identity.py` red when an empty expected nonce passes, `azp` is logged as `invalid_claims`, a truthy `email_verified` passes or the token endpoint's redirect is followed                                                                                                                                                     |
-| S4       | `pnpm api:lint`, `pnpm api:typecheck`, `pnpm api:openapi:check` and `pnpm api:test` (1,599 passed, `src/roadmaps_api` coverage 100.0% against its 98% floor) pass on the head (PR body); the nine protected suites are unchanged                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1       | `integration/test_seed.py` red when the seed skips the truncation, `assert_superuser`, or its environment guard, or stores a raw token; `test_api_script.py` red when `api.sh` drops the `OIDC_PORT` or `API_DB_PROJECT` check, the registry's absolute-path test, the linked-worktree refusal, `e2e`'s `require_port` or `test`'s argument switch, or when `e2e` drops, migrates, seeds or serves `roadmaps`, `dev` or `e2e` takes another port, either image container loses its slot's name or an image command runs without an image; `test_mock_oidc.py` red when a hosted mock serves `/_test/*`, the picker leaves a hidden field or its quotes unescaped, the local mock binds every interface or the runner skips its environment check |
+| S2       | `test_confinement.py` red when `authlib`'s ignore widens to `roadmaps_api.*` or a route may import the sessions repository; `integration/test_bootstrap.py` red when the runner returns 0 on a refused setting; `test_server.py` red when uvicorn trusts proxy headers or sends its `Server` header; `test_permissions.py` red when Product Lead gains `lists:edit` or Viewer `content:redact`                                                                                                                                                                                                                                                                                                                                                   |
+| S3       | `test_settings.py` red when hosts admit a wildcard, hosted `dev` takes a non-loopback database or `PGHOSTADDR`, port 0 passes, the purge login is admitted, an Entra setting reaches hosted `dev`, public mode takes the editor's origin, a local machine on Cloud Run drops `Secure`, or hosted `dev` admits a blank mock URL; `test_identity.py` red when an empty expected nonce passes, `azp` is logged as `invalid_claims`, a truthy `email_verified` passes or the token endpoint's redirect is followed                                                                                                                                                                                                                                   |
+| S4       | `pnpm api:lint`, `pnpm api:typecheck`, `pnpm api:openapi:check` and `pnpm api:test` (1,603 passed, `src/roadmaps_api` coverage 100.0% against its 98% floor) pass on the head (PR body); the nine protected suites are unchanged                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |

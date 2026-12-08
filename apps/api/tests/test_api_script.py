@@ -3,12 +3,14 @@
 Every command refuses a `.env.worktree` whose slot the registry does not hold for this
 checkout, or whose slot, project or ports are invalid, and a linked worktree without one,
 since each could aim Compose, the seed's truncation or `docker rm` at another slot's
-database and containers. Within its own slot, `e2e` seeds the suite's database, never the
-developer's, and the image commands' containers carry the slot's name: CI runs one slot
-on an empty database, so it would see neither go wrong. `test` holds the coverage floor
-only on a run given no pytest arguments, as CI's is. CI's `container-verify` and
-full-stack jobs run the serving and image commands against real Docker, so the stubs
-here only log, and return a fixed status.
+database and containers. Within its own slot, `dev` and `e2e` take the slot's ports, `e2e`
+seeds the suite's database, never the developer's, and the image commands' containers
+carry the slot's name: CI runs one slot, on the default ports and an empty database, so
+it would see none go wrong. The image commands need an image, and `test` holds the
+coverage floor only on a run given no pytest arguments, as CI's is. CI's
+`container-verify` job runs `image-smoke`, `image-smoke-stop` and `e2e-image` against
+real Docker; no CI job runs `dev` or `e2e`. The stubs here only log, and return a fixed
+status.
 """
 
 import os
@@ -39,9 +41,9 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
 
     With `STUB_LOG` set, each stub appends its call to that file, then a tab and the
     database URL its environment holds, if any. The `uv` stub's `coverage report` fails,
-    as a total under the floor would, unless given `--fail-under=0`; `curl` always fails,
-    so a mock OIDC server never answers. The slot registry holds `WORKTREE_ENV`'s slot 64
-    for the staged checkout.
+    as a total under the floor would, unless given `--fail-under=0`; `curl` fails, as
+    when nothing answers, unless `STUB_CURL_STATUS` says otherwise. The slot registry
+    holds `WORKTREE_ENV`'s slot 64 for the staged checkout.
     """
     script_dir = tmp_path / "apps" / "api" / "scripts"
     script_dir.mkdir(parents=True)
@@ -67,7 +69,7 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
             "  exit 7\n"
             "fi\n",
         ),
-        ("curl", log_call + "exit 1\n"),
+        ("curl", log_call + 'exit "${STUB_CURL_STATUS:-1}"\n'),
     ):
         exe = bin_dir / name
         exe.write_text(f"#!/usr/bin/env bash\n{body}exit 0\n", encoding="utf-8")
@@ -80,6 +82,7 @@ def _run_script(
     bin_dir: Path,
     *args: str,
     stub_log: Path | None = None,
+    curl_answers: bool = False,
 ) -> subprocess.CompletedProcess[str]:
     """Runs the staged script with the stubs first on `PATH`."""
     env = {
@@ -91,6 +94,8 @@ def _run_script(
     env["RE_WORKTREE_REGISTRY"] = str(_registry(script.parents[3]))
     if stub_log is not None:
         env["STUB_LOG"] = str(stub_log)
+    if curl_answers:
+        env["STUB_CURL_STATUS"] = "0"
     return subprocess.run(  # noqa: S603 - staged repo script with controlled PATH
         [BASH, str(script), *args],
         capture_output=True,
@@ -240,6 +245,45 @@ def test_api_script_test_holds_the_coverage_floor_only_without_arguments(
     assert result.returncode == expected_returncode, result.stderr
 
 
+@pytest.mark.parametrize("command", ["e2e-image", "image-smoke"])
+def test_api_script_image_commands_need_an_image(tmp_path: Path, command: str) -> None:
+    script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
+    stub_log = tmp_path / "calls.log"
+
+    result = _run_script(script, bin_dir, command, stub_log=stub_log)
+
+    assert result.returncode == 2
+    assert f"{command} <image>" in result.stderr
+    assert not stub_log.exists()
+
+
+def _logged_calls(stub_log: Path) -> list[tuple[str, str]]:
+    """Each logged call, with the database URL its environment held, if any."""
+    return [
+        (call, url)
+        for call, _, url in (line.partition("\t") for line in stub_log.read_text().splitlines())
+    ]
+
+
+@pytest.mark.parametrize(("command", "editor_port"), [("dev", 21640), ("e2e", 21648)])
+def test_api_script_serves_on_the_slot_s_ports(
+    tmp_path: Path, command: str, editor_port: int
+) -> None:
+    """The main checkout's ports would reach its database, mock and editor instead."""
+    script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
+    stub_log = tmp_path / "calls.log"
+
+    # It stops at the mock OIDC server, which never answers, so the API never starts.
+    result = _run_script(script, bin_dir, command, stub_log=stub_log)
+
+    calls = _logged_calls(stub_log)
+    urls = [url for _, url in calls if url]
+    assert urls
+    assert all("@127.0.0.1:21645/" in url for url in urls)
+    assert any(call.endswith("-m tools.mock_oidc --port 21646") for call, _ in calls)
+    assert f"for the editor at http://localhost:{editor_port}" in result.stderr
+
+
 def test_api_script_e2e_drops_migrates_seeds_and_serves_only_the_suite_s_database(
     tmp_path: Path,
 ) -> None:
@@ -247,16 +291,17 @@ def test_api_script_e2e_drops_migrates_seeds_and_serves_only_the_suite_s_databas
     script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
     stub_log = tmp_path / "calls.log"
 
-    # It stops at the mock OIDC server, which never answers; by then each step has run.
+    # The API never starts (above); the mock's call carries the database URL `serve`
+    # exports for it.
     _run_script(script, bin_dir, "e2e", stub_log=stub_log)
 
-    calls = [line.partition("\t") for line in stub_log.read_text().splitlines()]
-    [drop] = [call for call, _, _ in calls if "DROP DATABASE" in call]
+    calls = _logged_calls(stub_log)
+    [drop] = [call for call, _ in calls if "DROP DATABASE" in call]
     assert "DROP DATABASE IF EXISTS roadmaps_e2e WITH (FORCE)" in drop
     steps = ("roadmaps_api.migrate", "tools.seed", "tools.mock_oidc")
     databases = {
         (step, url.rsplit("/", 1)[-1])
-        for call, _, url in calls
+        for call, url in calls
         for step in steps
         if f"-m {step}" in call
     }
@@ -268,7 +313,23 @@ def test_api_script_names_the_image_containers_for_its_slot(tmp_path: Path) -> N
     script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
     stub_log = tmp_path / "calls.log"
 
-    result = _run_script(script, bin_dir, "image-smoke-stop", stub_log=stub_log)
+    # With the port answering, `image-smoke` stops once it has removed what an
+    # interrupted run left behind.
+    result = _run_script(
+        script, bin_dir, "image-smoke", "example/image:1", stub_log=stub_log, curl_answers=True
+    )
 
-    assert result.returncode == 0, result.stderr
-    assert stub_log.read_text().splitlines() == ["docker rm --force roadmaps-slot-64-image-smoke\t"]
+    assert result.returncode == 1
+    assert "already taken" in result.stderr
+    removed = [
+        call.split()[3:]
+        for call, _ in _logged_calls(stub_log)
+        if call.startswith("docker rm --force")
+    ]
+    assert removed == [
+        [
+            "roadmaps-slot-64-host-network-probe",
+            "roadmaps-slot-64-image-smoke",
+            "roadmaps-slot-64-image-e2e",
+        ]
+    ]

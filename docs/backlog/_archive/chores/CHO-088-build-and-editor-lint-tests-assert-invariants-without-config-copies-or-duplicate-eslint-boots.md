@@ -1,6 +1,9 @@
 # CHO-088: Build and editor lint tests assert invariants without config copies or duplicate ESLint boots
 
-- **Status**: Proposed — split from `CHO-081` by `$refine-sizing` (2026-12-08)
+- **Status**: Done — 2026-12-08; `build/` tests assert invariants in place of
+  `lefthook.yml` job names and verbatim `ci.yml` strings, `api-types-lint.test.ts` merged
+  into `layering-lint.test.ts`, and the lint fixtures and tables trimmed to distinct rules
+  and branches
 - **Type**: Chore + Refactor
 - **Area**: CI/CD + Infrastructure (tests only)
 - **Epic**: standalone
@@ -50,3 +53,40 @@ At commit `89fa8d21`:
 
 - Skill-script and local-script tests (`CHO-081`) or `apps/api/tests/test_api_script.py` (`CHO-083`).
 - Changing ESLint rules, `lefthook.yml`, `.github/workflows/ci.yml`, or `packages/api-types/scripts/contract.test.ts`.
+
+## Delivery
+
+### Departures
+
+- **Measurement's line targets** (agent): S1's four files go from 1,154 to 1,053 lines
+  (−101, against ~250–300) and S2's from 740 to 576 (−164). Each row or probe left is a
+  distinct branch of the helper or rule it tests, or a live scan S1 keeps: the
+  `agent-guides.test.ts` helper self-tests keep one case per branch (missing, modified
+  and orphan shim; each invocation-policy mismatch), since without them a guard that
+  silently returns nothing would pass its live scan. `ci-workflow.test.ts` grows by 5
+  lines: the Trivy `if:` is read as terms through a helper the deploy test now shares.
+- **`selectGuides` table** (agent): its 17 rows are replaced by the live assertion over
+  the repository's guides, which now names one guide of each inclusion branch
+  (`AGENTS.md` and `CLAUDE.md` names, a standalone file, each guide directory) and the
+  two exclusions the repository holds (`docs/AGENTS.md`, a skill's PNG asset).
+- **`api-types-lint.test.ts` merge** (agent): `layering-lint.test.ts` keeps its every-folder
+  coverage guard and a static import and `import()` per folder outside infrastructure,
+  the pattern's own spellings (a subpath, a path into the folder, a `?` query, a `#`
+  fragment, a template built onto the name), and one infrastructure file allowed. Static
+  spellings of the same specifier (`import type`, `export *`, `export { }`) were the
+  built-in rule's mechanics and are dropped. `apps/editor/build/api-types-lint.ts` stays:
+  `eslint.config.ts` reads the pattern from it.
+- **`aria-snapshot-literals.test.ts`** (agent): the property row now reads `/url: /help/`,
+  a value that would read as a pattern without the property branch, where `/url: /#main`
+  passed either way.
+
+### Scenario evidence
+
+Each changed assertion was shown red by breaking what it holds, restored from a saved copy
+after.
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1       | `build/ci-workflow.test.ts`: red when the Trivy step's `if:` drops `!cancelled()`, the push exclusion or the `image-deps` term, or gains an `\|\|`; `build/agent-guides.test.ts`: red when `selectGuides` stops excluding `docs/AGENTS.md` or binary files, or stops reading the standalone guide files; `build/git-hooks.test.ts` keeps the postinstall install and CI cases unchanged          |
+| S2       | `apps/editor/build/layering-lint.test.ts`: red when the features block forbids imports without `apiTypesImport`, and when the pattern stops reading a `?` query or `#` fragment; `aria-snapshot-literals.test.ts`: red without the property branch; `fixtures/design-token-lint/feature.tsx` is self-checking (each marked line must report its message, every other line lint clean) and passes |
+| S3       | `pnpm repo:test` (496 passed), `pnpm editor:test` (4,119 passed), `pnpm knip`, `pnpm test:docs` (339 passed), `pnpm lint`, `pnpm typecheck` and `pnpm format:check` pass; the files S3 lists are unchanged                                                                                                                                                                                       |

@@ -227,7 +227,6 @@ describe("agent guides", () => {
 
   it.each([
     ["STY-101", true],
-    ["(ADR-020, _STY-101 amendments_)", true],
     ["_CHO-048_", true],
     ["XSTY-101", false],
     ["STY-1010", false],
@@ -235,40 +234,21 @@ describe("agent guides", () => {
     expect(text.match(RECORD_ID) !== null).toBe(isRecordId)
   })
 
-  it.each([
-    ["AGENTS.md", true],
-    ["apps/editor/AGENTS.md", true],
-    ["apps/editor/CLAUDE.md", true],
-    [".github/AGENTS.md", true],
-    ["docs/adr/AGENTS.md", true],
-    ["apps/typescript-react-conventions.md", true],
-    [".agents/skills/threat-review/SKILL.md", true],
-    [".agents/skills/implement-story/references/pull-requests.md", true],
-    [".agents/roles/code-reviewer.md", true],
-    [".agents/lanes.md", true],
-    [".claude/agents/code-reviewer.md", true],
-    ["docs/AGENTS.md", false],
-    ["docs/CLAUDE.md", true],
-    ["docs/backlog/README.md", false],
-    [".claude/skills", false],
-    [".agents/skills/shadcn/assets/shadcn.png", false],
-    ["apps/editor/src/main.tsx", false],
-  ])("reads %s as a guide file: %s", (path, isGuide) => {
-    expect(selectGuides([path]).length === 1).toBe(isGuide)
-  })
-
   it("reads the repository's guides, skills, roles, lanes and agent definitions", () => {
     expect(guides).toEqual(
       expect.arrayContaining([
         "AGENTS.md",
         "apps/editor/AGENTS.md",
+        "docs/CLAUDE.md",
         "apps/typescript-react-conventions.md",
+        ".agents/lanes.md",
         ".agents/skills/threat-review/SKILL.md",
         ".agents/roles/code-reviewer.md",
-        ".agents/lanes.md",
         ".claude/agents/code-reviewer.md",
       ]),
     )
+    expect(guides).not.toContain(RECORDS_GUIDE)
+    expect(guides).not.toContain(".agents/skills/shadcn/assets/shadcn.png")
   })
 
   it.each(guides)("%s cites no backlog record IDs", (path) => {
@@ -320,7 +300,7 @@ describe("agent guides", () => {
     const sample = [
       "Read `apps/editor/AGENTS.md` and `docs/GLOSSARY.md`.",
       "Double backticks `` `apps/ignored/wrapped.ts` `` do not break `docs/AGENTS.md`.",
-      "Ignore `apps/editor/src/features/<name>/`, `apps/editor/src/**/*.ts`, `apps/editor/.env.local`, `apps/public-site/.data/`, `apps/editor/node_modules/pkg`, `.artifacts/out` and `pnpm editor:test src/styles`.",
+      "Ignore `apps/editor/src/features/<name>/`, `apps/editor/.env.local` and `pnpm editor:test src/styles`.",
       "<!-- `apps/commented/out.ts` -->",
       "```sh",
       "cat `apps/nonexistent/file.ts`",
@@ -347,15 +327,7 @@ describe("agent guides", () => {
         ".",
       ].filter(inSample),
     ).toHaveLength(5)
-    expect(
-      [
-        "apps/editor/node_modules",
-        "apps/edit",
-        "apps/editor/AGENTS",
-        "../docs/adr/ADR-001.md",
-        "docs/adr/ADR-001.md/x",
-      ].filter(inSample),
-    ).toEqual([])
+    expect(["apps/edit", "../docs/adr/ADR-001.md"].filter(inSample)).toEqual([])
   })
 
   it.each(pathCheckedGuides)(
@@ -384,9 +356,6 @@ describe("agent guides", () => {
       ".agents/skills/commented/agents/openai.yml":
         "# allow_implicit_invocation: false\n",
       ".agents/skills/missing/SKILL.md": disabled,
-      ".agents/skills/model-invoked/SKILL.md": "---\nname: y\n---\n",
-      ".agents/skills/model-invoked/agents/openai.yaml":
-        "policy:\n  allow_implicit_invocation: true\n",
       ".agents/skills/codex-only/SKILL.md": "---\nname: z\n---\n",
       ".agents/skills/codex-only/agents/openai.yaml":
         "policy:\n  allow_implicit_invocation: false\n",

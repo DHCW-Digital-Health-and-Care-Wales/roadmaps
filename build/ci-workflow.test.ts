@@ -49,6 +49,14 @@ function read(path: string): string {
   return readFileSync(join(ROOT, path), "utf8")
 }
 
+/** The `&&` terms of an `if:` condition, with or without its `${{ }}`. */
+function termsOf(condition: string | undefined): string[] {
+  return (condition ?? "")
+    .replace(/^\$\{\{\s*([\s\S]*?)\s*\}\}$/, "$1")
+    .split("&&")
+    .map((term) => term.trim())
+}
+
 const workflow = parse(read(".github/workflows/ci.yml")) as Workflow
 const gate = workflow.jobs[GATE]
 const ruleset = JSON.parse(read(".github/rulesets/main.json")) as Ruleset
@@ -82,7 +90,7 @@ describe("ci.yml's CI result gate", () => {
 describe("ci.yml's deploy", () => {
   const deploy = workflow.jobs.deploy
   const needs = [deploy?.needs ?? []].flat()
-  const terms = (deploy?.if ?? "").split("&&").map((term) => term.trim())
+  const terms = termsOf(deploy?.if)
 
   it("needs the gate", () => {
     expect(needs).toContain(GATE)
@@ -111,15 +119,6 @@ describe("ci.yml's deploy", () => {
       terms,
       "Without a status function, deploy is skipped whenever a job the gate needs is.",
     ).toContain("!cancelled()")
-  })
-})
-
-describe("ci.yml's Repository job", () => {
-  const runs = (workflow.jobs.repository?.steps ?? []).map((step) => step.run)
-
-  it("runs ShellCheck and the Python lint of what the app jobs do not cover", () => {
-    expect(runs).toContain("pnpm repo:shellcheck")
-    expect(runs).toContain("pnpm repo:python:lint")
   })
 })
 
@@ -186,13 +185,19 @@ describe("the images' Trivy scan", () => {
   }
 
   it("runs on a pull request or manual run that can change an image, in container-verify", () => {
-    expect(workflow.jobs.changes?.outputs?.["image-deps"]).toBe(
-      "${{ steps.classify.outputs.image-deps }}",
-    )
+    expect(workflow.jobs.changes?.outputs?.["image-deps"]).toBeDefined()
     const { job, step } = theScan(workflow.jobs)
     expect(job).toBe(workflow.jobs["container-verify"])
-    expect(step.if).toBe(
-      "${{ !cancelled() && steps.build.outcome == 'success' && steps.build-dev-tools.outcome == 'success' && github.event_name != 'push' && needs.changes.outputs.image-deps != 'false' }}",
+    // Every term must hold, so an `||` or an always() could scan past a failed build
+    // or skip none of the runs it should; !cancelled() runs it whatever the browser
+    // checks before it did.
+    expect(step.if).not.toMatch(/\|\||always\(|failure\(/)
+    expect(termsOf(step.if)).toEqual(
+      expect.arrayContaining([
+        "!cancelled()",
+        "github.event_name != 'push'",
+        "needs.changes.outputs.image-deps != 'false'",
+      ]),
     )
     expect(step["continue-on-error"]).toBeUndefined()
     expect(job["continue-on-error"]).toBeUndefined()

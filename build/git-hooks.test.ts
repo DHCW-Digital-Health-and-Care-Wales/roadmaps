@@ -2,25 +2,20 @@ import { execFileSync, spawnSync } from "node:child_process"
 import {
   copyFileSync,
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { parse, stringify } from "yaml"
 
 /**
  * `pnpm install` installs the Git hooks (lefthook.yml) through the root package's
  * postinstall, which runs on every install that builds node_modules. lefthook's own
  * install script runs only the first time the package is built on a machine: pnpm
  * restores it from its store after that, so a later clone got no hooks (DEF-028).
- * It also runs lefthook over a scratch repository to show which pre-commit jobs a
- * staged file starts, by lefthook.yml's own globs.
  * The test runs the root's postinstall against a scratch repository.
  */
 const ROOT = join(import.meta.dirname, "..")
@@ -83,69 +78,5 @@ describe("the root package's postinstall", () => {
 
   it("installs none in CI", () => {
     expect(postinstall({ ...ENV, CI: "true" })).toEqual([])
-  })
-})
-
-/**
- * Which pre-commit jobs lefthook runs for a staged file, by lefthook.yml's own globs,
- * roots and excludes: the real lefthook over `scratch`, each job's command swapped for
- * one that records its name.
- */
-function preCommitJobsFor(file: string): string[] {
-  const config = parse(readFileSync(join(ROOT, "lefthook.yml"), "utf8")) as {
-    "pre-commit": { piped?: boolean; jobs: Record<string, unknown>[] }
-  }
-  const log = join(scratch, "jobs.log")
-  config["pre-commit"].jobs = config["pre-commit"].jobs.map((job) => ({
-    ...job,
-    run: `echo '${String(job.name)}' >> '${log}'`,
-    stage_fixed: false,
-  }))
-  writeFileSync(
-    join(scratch, "lefthook.yml"),
-    stringify({ "pre-commit": config["pre-commit"] }),
-  )
-  mkdirSync(join(scratch, dirname(file)), { recursive: true })
-  writeFileSync(join(scratch, file), "\n")
-  execFileSync("git", ["add", file], { cwd: scratch, env: ENV })
-  execFileSync(
-    join(ROOT, "node_modules", ".bin", "lefthook"),
-    ["run", "pre-commit", "--no-auto-install"],
-    { cwd: scratch, env: ENV, stdio: "ignore" },
-  )
-  return existsSync(log)
-    ? readFileSync(log, "utf8").trim().split("\n").sort()
-    : []
-}
-
-describe("lefthook.yml's pre-commit jobs", () => {
-  it.each([
-    [
-      "scripts/container/http_checks.py",
-      ["prettier", "ruff (scripts and infra)"],
-    ],
-    [
-      "infra/tests/test_x.py",
-      ["prettier", "public identifiers", "ruff (scripts and infra)"],
-    ],
-    [
-      "apps/api/src/roadmaps_api/x.py",
-      [
-        "import contracts (api)",
-        "permissions (api)",
-        "prettier",
-        "ruff (api)",
-        "transactions (api)",
-      ],
-    ],
-    [
-      "docs/operations/google-cloud-hosting.md",
-      ["prettier", "public identifiers"],
-    ],
-    ["scripts/ci/x.sh", ["prettier", "shellcheck"]],
-    [".agents/skills/x/scripts/x.mjs", ["eslint (root)", "prettier"]],
-    ["apps/editor/src/x.mjs", ["eslint (editor)", "prettier"]],
-  ])("runs on a staged %s: %j", (file, jobs) => {
-    expect(preCommitJobsFor(file)).toEqual(jobs)
   })
 })

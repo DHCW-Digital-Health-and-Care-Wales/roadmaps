@@ -237,14 +237,9 @@ describe("markdown links", () => {
 
   // Each slug as GitHub's own rendering (`gh api /markdown`) gave it in December 2026.
   it.each([
-    ["Summary", "summary"],
     ["Acceptance criteria", "acceptance-criteria"],
-    ["S1: A link fails the check", "s1-a-link-fails-the-check"],
-    ["What the editor writes", "what-the-editor-writes"],
     ["Steps 3–6 (delivery)", "steps-36-delivery"],
     ["`build/agent-guides.test.ts` paths", "buildagent-guidestestts-paths"],
-    ["The `snake_case` name", "the-snake_case-name"],
-    ["_Where it goes_", "where-it-goes"],
     ["__Bold__ and *em* and ~~gone~~", "bold-and-em-and-gone"],
     ["snake_case outside code", "snake_case-outside-code"],
     ["A [linked](../x.md#y) word", "a-linked-word"],
@@ -253,7 +248,6 @@ describe("markdown links", () => {
     ["Fish &amp; chips", "fish--chips"],
     ["A \\_literal\\_ underscore", "a-_literal_-underscore"],
     ["Café déjà vu", "café-déjà-vu"],
-    ["Two  spaces", "two--spaces"],
     ["ADR-016: One workspace", "adr-016-one-workspace"],
     ["`` a`b ``", "ab"],
   ])("slugs the heading %j as GitHub does: %s", (heading, slug) => {

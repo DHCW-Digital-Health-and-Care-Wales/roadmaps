@@ -22,9 +22,12 @@ Draw each design as one fragment, using the classes in `assets/mock.css`.
 drawn by hand, so they fall behind when the app's header, navigation or a
 control changes. Draw the screen as it is today first, assemble it alone, and
 compare its screenshot with your captures. Where they differ, correct
-`mock.css` in this PR, and the same control in `assets/component-page.html`.
-Every later prototype then starts from the app as it is; a design's own styles
-hold only what the design adds.
+`mock.css` in this PR, and the same control in `assets/component-page.html`;
+then start a scratch page from that starter (`component-page.mjs`, as
+`references/working-component.md` sets) and run `SKILL.md` step 7's check on it
+too, since this shape's own check never reads the starter. Every later
+prototype then starts from the app as it is; a design's own styles hold only
+what the design adds.
 
 - **Layout.** An `.ab` artboard holds two `.col` columns. Each column holds a
   `.lbl` label strip and then a frame: `.dev` for the desktop in the first,

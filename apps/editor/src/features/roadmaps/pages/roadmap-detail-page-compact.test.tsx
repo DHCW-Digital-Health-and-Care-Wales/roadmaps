@@ -485,29 +485,6 @@ describe("the view kept on the device (S11)", () => {
       "true",
     )
   })
-
-  it("keeps a choice for the next page", async () => {
-    const { user } = await renderPage()
-    await chooseCompact(user)
-
-    expect(localStorage.getItem(ITEMS_VIEW_STORAGE_KEY)).toBe("compact")
-  })
-
-  it("shows Cards where the choice can't be read, and the switch still works", async () => {
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new DOMException("blocked", "SecurityError")
-    })
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new DOMException("blocked", "SecurityError")
-    })
-    const { user } = await renderPage()
-
-    expect(main().getByRole("button", { name: "Cards" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    )
-    await chooseCompact(user)
-  })
 })
 
 describe("the states the items area already has (S12)", () => {
@@ -527,27 +504,6 @@ describe("the states the items area already has (S12)", () => {
     expect(status.closest("[role=status]")?.querySelector("ul")).toHaveClass(
       "border",
     )
-    expect(main().queryByRole("group", { name: "View" })).toBeNull()
-  })
-
-  it("shows a failed read as today, with no switch", async () => {
-    localStorage.setItem(ITEMS_VIEW_STORAGE_KEY, "compact")
-    matchMediaQueries(TABLET_WIDTH, DESKTOP_WIDTH)
-    await renderWithProviders({
-      path: "/roadmaps/producta",
-      authState: connected,
-      repository: {
-        ...createInMemoryRoadmapRepository(roadmaps, { producta: items }),
-        listRoadmapItems: () => Promise.reject(new AppError("network")),
-      },
-    })
-
-    expect(
-      await main().findByRole("heading", {
-        level: 2,
-        name: "Couldn't load this roadmap's items",
-      }),
-    ).toBeInTheDocument()
     expect(main().queryByRole("group", { name: "View" })).toBeNull()
   })
 

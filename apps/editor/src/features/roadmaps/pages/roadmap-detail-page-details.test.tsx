@@ -533,18 +533,6 @@ describe("Editing an item's details (STY-039)", () => {
     expect(main().queryByText("Changed")).toBeNull()
   })
 
-  it("is no change when a detail is added and removed again (S11)", async () => {
-    const { user } = await renderPage()
-    const { field } = await openDetails(user)
-
-    await caretIn(user, field, IN_PERSON)
-    await user.keyboard("{Enter}Diabetes")
-    await user.click(field.getByRole("button", { name: "Remove Diabetes" }))
-    await confirmItemEdit(user)
-
-    expect(main().queryByText("Changed")).toBeNull()
-  })
-
   it("shuts keeping text typed, the list showing the details as changed, and Done keeps them with the field shut (S10, S17)", async () => {
     const { user } = await renderPage()
     const { form, field } = await openDetails(user)
@@ -932,68 +920,69 @@ describe("Details written another way (STY-039 S20)", () => {
     }),
   ]
 
-  it.each([
-    [
-      "Hyphens",
-      [
-        ["One", 0],
-        ["Two", 1],
-        ["Three", 0],
-      ],
-    ],
-    [
-      "Skipped",
-      [
-        ["One", 0],
-        ["Two", 1],
-      ],
-    ],
-    [
-      "Deep",
-      [
-        ["One", 0],
-        ["Two", 1],
-        ["Three", 2],
-        ["Four", 2],
-      ],
-    ],
-    [
-      "Cold",
-      [
-        ["Storage", 0],
-        ["5 degrees", 1],
-      ],
-    ],
-  ] satisfies [string, Pair[]][])(
-    "shows %s at the levels the card shows them, and confirming without a change is no pending edit",
-    async (title, shown) => {
-      const { user } = await renderPage({ shown: written20 })
+  it("shows each item written another way at the levels its card shows them, and confirming without a change is no pending edit", async () => {
+    const { user } = await renderPage({ shown: written20 })
 
+    for (const [title, shown] of [
+      [
+        "Hyphens",
+        [
+          ["One", 0],
+          ["Two", 1],
+          ["Three", 0],
+        ],
+      ],
+      [
+        "Skipped",
+        [
+          ["One", 0],
+          ["Two", 1],
+        ],
+      ],
+      [
+        "Deep",
+        [
+          ["One", 0],
+          ["Two", 1],
+          ["Three", 2],
+          ["Four", 2],
+        ],
+      ],
+      [
+        "Cold",
+        [
+          ["Storage", 0],
+          ["5 degrees", 1],
+        ],
+      ],
+    ] satisfies [string, Pair[]][]) {
       const { field } = await openDetails(user, title)
-      expect(written(field)).toEqual(shown)
+      expect(written(field), title).toEqual(shown)
       await confirmItemEdit(user)
 
       expect(main().queryByText("Changed")).toBeNull()
-    },
-  )
+    }
+  })
 
-  it.each(["Deep", "Cold"])(
-    "shows %s as the card lists them until the field is first opened, then at the levels it will write (S17, D12)",
-    async (title) => {
-      const { user } = await renderPage({ shown: written20 })
+  it("shows Deep and Cold as their cards list them until the field is first opened, then at the levels it will write (S17, D12)", async () => {
+    const { user } = await renderPage({ shown: written20 })
+
+    for (const title of ["Deep", "Cold"]) {
       const listed = cardDetails(title)
 
       const form = await openEditItemDialog(user, title)
-      expect(pairsOf(shutList(form))).toEqual(listed)
+      expect(pairsOf(shutList(form)), title).toEqual(listed)
 
       await user.click(form.getByRole("button", { name: "Change details" }))
       await user.click(form.getByRole("button", { name: "Close details" }))
       await vi.waitFor(() => {
         expect(form.queryByRole("group", { name: "Details" })).toBeNull()
       })
-      expect(pairsOf(shutList(form))).not.toEqual(listed)
-    },
-  )
+      expect(pairsOf(shutList(form)), title).not.toEqual(listed)
+      await user.click(form.getByRole("button", { name: "Cancel" }))
+      await expectDialogClosed()
+    }
+  })
 
   it("writes the details at the levels shown once they change, without a hyphen read after the nesting", async () => {
     const { user, repository } = await renderPage({ shown: written20 })

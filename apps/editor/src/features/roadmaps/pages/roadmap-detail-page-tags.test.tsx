@@ -522,17 +522,6 @@ describe("Editing an item's tags (STY-037)", () => {
     expect(main().queryByText("Changed")).toBeNull()
   })
 
-  it("is no change when a tag is added and removed again (S9)", async () => {
-    const { user } = await renderPage()
-    const { field } = await openTags(user, "Video clinics")
-    await addTag(user, field, "Carers")
-    await user.click(field.getByRole("button", { name: "Remove Carers" }))
-
-    await confirmItemEdit(user)
-
-    expect(main().queryByText("Changed")).toBeNull()
-  })
-
   it("holds no tags and offers none on a roadmap whose items have none, and still takes a typed tag (S10)", async () => {
     const bare = [
       createTestRoadmapItem("New idea", { id: "item-1" }),

@@ -14,6 +14,7 @@ import { renderWithProviders } from "@/test/render-with-providers"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { marked } from "../testing/marked"
 import { confirmRemoval } from "../testing/removal-dialog"
+import { card, main } from "../testing/roadmap-page"
 
 // English shown in place of empty Welsh, marked `lang="en"` where the page shows it
 // (STY-098). Which content is marked, and how a sentence carries the mark, are held by
@@ -32,10 +33,6 @@ const items: RoadmapItem[] = [
     title: { en: "Online booking", cy: "Archebu ar-lein" },
   },
 ]
-
-function main() {
-  return within(screen.getByRole("main"))
-}
 
 async function renderPage(language: Language) {
   matchMediaQueries(TABLET_WIDTH, DESKTOP_WIDTH)
@@ -77,10 +74,7 @@ describe("in Welsh, English shown in place of Welsh (S1)", () => {
 
     await user.click(main().getByRole("button", { name: "Cryno" }))
 
-    const row = main()
-      .getByRole("heading", { level: 3, name: "First now" })
-      .closest("li")
-    if (!row) throw new Error("No row for First now")
+    const row = card("First now")
     expect(marked(row)).toEqual(["en: First now", "en: What the first is."])
   })
 

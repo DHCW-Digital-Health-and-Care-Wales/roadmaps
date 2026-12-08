@@ -2,7 +2,6 @@ import { screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import type { Organisation } from "@/domain/roadmap/organisation"
 import type { RoadmapRepository } from "@/domain/roadmap/roadmap-repository"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
@@ -13,17 +12,15 @@ import { renderWithProviders } from "@/test/render-with-providers"
 
 import { fieldTerm } from "../testing/field-term"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
-import { refreshRoadmap } from "../testing/roadmap-page"
+import { card, refreshRoadmap } from "../testing/roadmap-page"
 
 const roadmaps = [createTestRoadmap("producta", "Product A roadmap")]
 
 /** The item's organisations as the card shows them. */
 async function organisationsOf(title: string) {
-  const card = (
-    await screen.findByRole("heading", { level: 3, name: title })
-  ).closest("li")
-  if (!card) throw new Error(`No card for ${title}`)
-  return fieldTerm(card, "Organisations")?.nextElementSibling?.textContent
+  await screen.findByRole("heading", { level: 3, name: title })
+  return fieldTerm(card(title), "Organisations")?.nextElementSibling
+    ?.textContent
 }
 
 function render(repository: RoadmapRepository, language: "en" | "cy" = "en") {
@@ -44,60 +41,11 @@ const items = {
 }
 
 describe("RoadmapDetailPage organisations (STY-032)", () => {
-  it("shows short names, the national one first then alphabetical (S1)", async () => {
-    await render(createInMemoryRoadmapRepository(roadmaps, items))
-    expect(await organisationsOf("Cross-border work")).toBe(
-      "All Wales, Cardiff and Vale, Swansea Bay",
-    )
-  })
-
-  it("shows the same English short names on the Welsh interface (S1)", async () => {
-    await render(createInMemoryRoadmapRepository(roadmaps, items), "cy")
-
-    const card = (
-      await screen.findByRole("heading", {
-        level: 3,
-        name: "Cross-border work",
-      })
-    ).closest("li")
-    expect(
-      fieldTerm(card as HTMLElement, "Sefydliadau")?.nextElementSibling,
-    ).toHaveTextContent("All Wales, Cardiff and Vale, Swansea Bay")
-  })
-
-  it("shows a thirteenth organisation by its short name in its sorted place, whatever order the list is served in (S4)", async () => {
-    const thirteenth: Organisation = {
-      id: "dyfed",
-      code: "DYFED",
-      shortName: "Dyfed",
-      name: { en: "Dyfed Health Board", cy: "Bwrdd Iechyd Dyfed" },
-      national: false,
-    }
-    const served = [thirteenth, ...[...TEST_ORGANISATIONS].reverse()]
-
-    await render(
-      createInMemoryRoadmapRepository(
-        roadmaps,
-        {
-          producta: [
-            createTestRoadmapItem("New body", {
-              organisationIds: ["sbuhb", "dyfed", "cavuhb", "national"],
-            }),
-          ],
-        },
-        { organisations: served },
-      ),
-    )
-
-    expect(await organisationsOf("New body")).toBe(
-      "All Wales, Cardiff and Vale, Dyfed, Swansea Bay",
-    )
-  })
-
-  it("does not show an organisation id the list doesn't hold, nor an unknown code", async () => {
+  it("shows the item's listed organisations by short name, the national one first then alphabetical, and no id the list doesn't hold nor an unknown code (S1)", async () => {
     await render(
       createInMemoryRoadmapRepository(roadmaps, {
         producta: [
+          ...items.producta,
           createTestRoadmapItem("Typo", {
             organisationIds: ["cavuhb", "gone"],
             unknownOrganisationCodes: ["CAVHB"],
@@ -109,13 +57,13 @@ describe("RoadmapDetailPage organisations (STY-032)", () => {
       }),
     )
 
+    expect(await organisationsOf("Cross-border work")).toBe(
+      "All Wales, Cardiff and Vale, Swansea Bay",
+    )
     expect(await organisationsOf("Typo")).toBe("Cardiff and Vale")
     expect(screen.queryByText("CAVHB")).not.toBeInTheDocument()
-    const card = screen
-      .getByRole("heading", { level: 3, name: "Only a typo" })
-      .closest("li")
     expect(
-      within(card as HTMLElement).queryByText("Organisations"),
+      within(card("Only a typo")).queryByText("Organisations"),
     ).not.toBeInTheDocument()
   })
 

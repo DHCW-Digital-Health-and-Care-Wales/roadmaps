@@ -34,7 +34,13 @@ import {
   removalDialog,
   confirmRemoval,
 } from "../testing/removal-dialog"
-import { openConflictReview, reviewFooterClose } from "../testing/roadmap-page"
+import {
+  card,
+  main,
+  openConflictReview,
+  reviewFooterClose,
+  titlesUnder,
+} from "../testing/roadmap-page"
 
 /**
  * A Product Lead removes an item the public site shows (STY-049): Remove asks first,
@@ -70,25 +76,6 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function main() {
-  return within(screen.getByRole("main"))
-}
-
-/** The card or row of the item headed `title`. */
-function card(title: string) {
-  const heading = main().getByRole("heading", { level: 3, name: title })
-  const found = heading.closest("li")
-  if (!found) throw new Error(`No card for ${title}`)
-  return within(found)
-}
-
-/** The titles listed under a horizon or section heading. */
-function titlesUnder(heading: string) {
-  return within(main().getByRole("list", { name: heading }))
-    .getAllByRole("heading", { level: 3 })
-    .map(({ textContent }) => textContent)
-}
-
 async function renderPage({
   published = true,
   language,
@@ -113,7 +100,7 @@ async function renderPage({
 }
 
 /** Confirms the publish dialog, returning what it listed. */
-async function publish(user: User) {
+async function publishListing(user: User) {
   await user.click(main().getByRole("button", { name: "Publish changes" }))
   const dialog = within(screen.getByRole("alertdialog"))
   const listed = dialog
@@ -171,7 +158,7 @@ describe("Remove asks first, with Not doing first (S1)", () => {
     await expectDialogClosed()
 
     expect(main().queryByText(/unpublished change/)).toBeNull()
-    expect(card(FAX).queryByText("Removed")).toBeNull()
+    expect(within(card(FAX)).queryByText("Removed")).toBeNull()
     await waitFor(() => {
       expect(
         main().getByRole("button", { name: `Remove ${FAX}` }),
@@ -196,7 +183,7 @@ describe("Remove asks first, with Not doing first (S1)", () => {
     await confirmRemoval(user, FAX, { choice: "notDoing" })
 
     expect(titlesUnder("Not doing")).toEqual(["Paper forms", FAX])
-    expect(card(FAX).getByText("Changed")).toBeVisible()
+    expect(within(card(FAX)).getByText("Changed")).toBeVisible()
     expect(main().getByText("1 unpublished change")).toBeVisible()
     await waitFor(() => {
       expect(main().getByRole("button", { name: `Move ${FAX}` })).toHaveFocus()
@@ -211,7 +198,7 @@ describe("Remove asks first, with Not doing first (S1)", () => {
 
     await confirmRemoval(user, FAX)
 
-    expect(card(FAX).getByText("Removed")).toBeVisible()
+    expect(within(card(FAX)).getByText("Removed")).toBeVisible()
     expect(screen.queryByRole("alertdialog")).toBeNull()
   })
 
@@ -225,7 +212,7 @@ describe("Remove asks first, with Not doing first (S1)", () => {
 
     await confirmRemoval(user, FAX)
 
-    expect(card(FAX).getByText("Removed")).toBeVisible()
+    expect(within(card(FAX)).getByText("Removed")).toBeVisible()
     await waitFor(() => {
       expect(
         main().getByRole("button", { name: `Undo removal ${FAX}` }),
@@ -241,7 +228,7 @@ describe("A confirmed removal (S2)", () => {
     await confirmRemoval(user, FAX)
 
     expect(titlesUnder("Now")).toEqual(["Online form", FAX, "Status updates"])
-    const removed = card(FAX)
+    const removed = within(card(FAX))
     expect(removed.getByText("Removed")).toBeVisible()
     await waitFor(() => {
       expect(
@@ -298,7 +285,7 @@ describe("Undo removal (S3)", () => {
     await changePhase(user, FAX, "Beta")
     await confirmRemoval(user, FAX)
     expect(main().getByText("1 unpublished change")).toBeVisible()
-    expect(card(FAX).queryByText("Changed")).toBeNull()
+    expect(within(card(FAX)).queryByText("Changed")).toBeNull()
 
     await user.click(main().getByRole("button", { name: "Publish changes" }))
     expect(
@@ -316,9 +303,9 @@ describe("Undo removal (S3)", () => {
       main().getByRole("button", { name: `Undo removal ${FAX}` }),
     )
 
-    expect(card(FAX).getByText("Changed")).toBeVisible()
-    expect(card(FAX).getByText("Beta")).toBeVisible()
-    expect(card(FAX).queryByText("Removed")).toBeNull()
+    expect(within(card(FAX)).getByText("Changed")).toBeVisible()
+    expect(within(card(FAX)).getByText("Beta")).toBeVisible()
+    expect(within(card(FAX)).queryByText("Removed")).toBeNull()
     expect(main().getByText("1 unpublished change")).toBeVisible()
     await waitFor(() => {
       expect(
@@ -341,8 +328,8 @@ describe("Undo removal (S3)", () => {
       }),
     )
 
-    expect(card(FAX).queryByText("Removed")).toBeNull()
-    expect(card(FAX).queryByText("Changed")).toBeNull()
+    expect(within(card(FAX)).queryByText("Removed")).toBeNull()
+    expect(within(card(FAX)).queryByText("Changed")).toBeNull()
     expect(main().queryByText(/unpublished change/)).toBeNull()
   })
 
@@ -364,7 +351,7 @@ describe("Undo removal (S3)", () => {
     )
 
     await main().findByRole("heading", { level: 3, name: FAX })
-    expect(card(FAX).getByText("Removed")).toBeVisible()
+    expect(within(card(FAX)).getByText("Removed")).toBeVisible()
     expect(main().getByText("1 unpublished change")).toBeVisible()
   })
 })
@@ -410,7 +397,10 @@ describe("Publishing a removal (S5, S7)", () => {
     await changePhase(user, "Online form", "Live")
     await confirmRemoval(user, FAX)
 
-    expect(await publish(user)).toEqual(["Online formPhase", `${FAX}Removed`])
+    expect(await publishListing(user)).toEqual([
+      "Online formPhase",
+      `${FAX}Removed`,
+    ])
 
     expect(await main().findByText(/^Changes published\./)).toBeVisible()
     expect(main().queryByRole("heading", { level: 3, name: FAX })).toBeNull()
@@ -430,12 +420,12 @@ describe("Publishing a removal (S5, S7)", () => {
       )
     })
 
-    await publish(user)
+    await publishListing(user)
 
     expect(await main().findByText(/^Changes published\./)).toBeVisible()
     expect(main().queryByText(/couldn't be kept/)).toBeNull()
     expect(main().queryByText(/unpublished change/)).toBeNull()
-    expect(card("Online form").getByText("Live")).toBeVisible()
+    expect(within(card("Online form")).getByText("Live")).toBeVisible()
   })
 })
 
@@ -457,7 +447,7 @@ describe("A co-lead's change to a removed item (S6)", () => {
         new AppError("network"),
       )
     }
-    await publish(user)
+    await publishListing(user)
     const review = await openConflictReview(user)
     return { ...rendered, review }
   }
@@ -509,11 +499,11 @@ describe("A co-lead's change to a removed item (S6)", () => {
     await expectDialogClosed()
 
     await waitFor(() => {
-      expect(card(FAX).getByText("Their reason")).toBeVisible()
+      expect(within(card(FAX)).getByText("Their reason")).toBeVisible()
     })
-    expect(card(FAX).queryByText("Removed")).toBeNull()
-    expect(card(FAX).getByText("Changed")).toBeVisible()
-    expect(card(FAX).getByText("Beta")).toBeVisible()
+    expect(within(card(FAX)).queryByText("Removed")).toBeNull()
+    expect(within(card(FAX)).getByText("Changed")).toBeVisible()
+    expect(within(card(FAX)).getByText("Beta")).toBeVisible()
   })
 
   it("Remove anyway keeps the removal for the next publish, which deletes the item", async () => {
@@ -602,7 +592,7 @@ describe("A new item's Remove (S10)", () => {
       "Paper forms",
       "Patient app pilot",
     ])
-    expect(card("Patient app pilot").getByText("New")).toBeVisible()
+    expect(within(card("Patient app pilot")).getByText("New")).toBeVisible()
   })
 })
 
@@ -641,7 +631,7 @@ describe("A read that lands while the dialog is open", () => {
     await user.click(removalDialog(FAX).getByRole("button", { name: "Remove" }))
     await expectDialogClosed()
     expect(titlesUnder("Later")).toEqual([FAX])
-    expect(card(FAX).getByText("Removed")).toBeVisible()
+    expect(within(card(FAX)).getByText("Removed")).toBeVisible()
   })
 
   it.each([
@@ -706,9 +696,9 @@ describe("Welsh (S12)", () => {
     await user.click(dialog.getByRole("button", { name: cy.confirm }))
     await expectDialogClosed()
 
-    expect(card(FAX).getByText(cy.tag)).toBeVisible()
+    expect(within(card(FAX)).getByText(cy.tag)).toBeVisible()
     await user.click(main().getByRole("button", { name: `${cy.undo} ${FAX}` }))
-    expect(card(FAX).queryByText(cy.tag)).toBeNull()
+    expect(within(card(FAX)).queryByText(cy.tag)).toBeNull()
   })
 
   it("reviews a co-lead's change to it in Welsh", async () => {

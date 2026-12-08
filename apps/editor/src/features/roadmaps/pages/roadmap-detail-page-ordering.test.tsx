@@ -25,11 +25,15 @@ import {
 } from "../testing/item-dialog"
 import { expectOpeningFocus } from "../testing/opening-focus"
 import {
+  card,
   closeConflictReview,
   findRefusal,
+  main,
   moreButton,
   openConflictReview,
+  publish,
   refreshRoadmap,
+  titlesUnder,
 } from "../testing/roadmap-page"
 import {
   withoutViewTransitions,
@@ -65,25 +69,6 @@ const items: RoadmapItem[] = [
 ]
 
 type User = ReturnType<typeof userEvent.setup>
-
-function main() {
-  return within(screen.getByRole("main"))
-}
-
-/** The card of the item headed `title`. */
-function card(title: string) {
-  const heading = main().getByRole("heading", { level: 3, name: title })
-  const found = heading.closest("li")
-  if (!found) throw new Error(`No card for ${title}`)
-  return found
-}
-
-/** The titles of the cards listed under a horizon or section heading. */
-function titlesUnder(heading: string) {
-  return within(main().getByRole("list", { name: heading }))
-    .getAllByRole("heading", { level: 3 })
-    .map(({ textContent }) => textContent)
-}
 
 async function renderPage({
   repository = createInMemoryRoadmapRepository(roadmaps, { producta: items }),
@@ -124,16 +109,6 @@ const MOVE_TO_NOW_ITEM = [
   "Delivered this year",
   "Not doing",
 ]
-
-/** Confirms the publish dialog. */
-async function publish(user: User) {
-  await user.click(main().getByRole("button", { name: "Publish changes" }))
-  await user.click(
-    within(screen.getByRole("alertdialog")).getByRole("button", {
-      name: "Publish changes",
-    }),
-  )
-}
 
 /** The review's conflict whose target reads `target`, with its two values. */
 function conflictOf(review: HTMLElement, target: string) {

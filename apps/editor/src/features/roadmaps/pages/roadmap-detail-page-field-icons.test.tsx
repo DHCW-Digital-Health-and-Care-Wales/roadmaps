@@ -15,18 +15,21 @@ import { renderWithProviders } from "@/test/render-with-providers"
 import { ITEMS_VIEW_STORAGE_KEY } from "../hooks/use-items-view"
 import { fieldTerm } from "../testing/field-term"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
-import {
-  confirmItemEdit,
-  openAddItemDialog,
-  openEditItemDialog,
-} from "../testing/item-dialog"
+import { confirmItemEdit, openEditItemDialog } from "../testing/item-dialog"
 import { confirmRemoval } from "../testing/removal-dialog"
-import { openConflictReview } from "../testing/roadmap-page"
+import {
+  card,
+  main,
+  openConflictReview,
+  publish,
+} from "../testing/roadmap-page"
 
 // STY-079: the tag icon before "Tags" and the building-complex icon before
 // "Organisations", wherever the editor names them, and nowhere else. The icons are
 // read by the class lucide gives each, and each must be hidden from assistive
-// technology (S9): every name below is read as it was.
+// technology (S9). Which names carry an icon, where it goes and that the name reads as
+// it did is `FieldName`'s (`components/field-name.test.tsx`); this suite holds each
+// screen that draws a name through it.
 
 const roadmaps = [createTestRoadmap("producta", "Product A roadmap")]
 
@@ -63,18 +66,6 @@ function iconsIn(element: Element | null | undefined) {
   })
 }
 
-function main() {
-  return within(screen.getByRole("main"))
-}
-
-function item(title: string) {
-  const li = main()
-    .getByRole("heading", { level: 3, name: title })
-    .closest("li")
-  if (!li) throw new Error(`No item for ${title}`)
-  return li
-}
-
 async function renderPage({
   language,
   compact = false,
@@ -97,59 +88,32 @@ async function renderPage({
   return { user, repository }
 }
 
-async function publish(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(main().getByRole("button", { name: "Publish changes" }))
-  await user.click(
-    within(screen.getByRole("alertdialog")).getByRole("button", {
-      name: "Publish changes",
-    }),
-  )
-}
-
 afterEach(() => {
   localStorage.clear()
   vi.restoreAllMocks()
 })
 
 describe("a card (S1)", () => {
-  it("shows the tag icon before Tags and the building icon before Organisations, and no other label an icon", async () => {
+  it("shows the tag icon before Tags and the building icon before Organisations, no other label an icon, and none for what an item lacks", async () => {
     await renderPage()
-    const card = item("Video clinics")
+    const clinics = card("Video clinics")
 
-    const tags = fieldTerm(card, "Tags")
-    const organisations = fieldTerm(card, "Organisations")
-    expect(tags && iconsIn(tags)).toEqual(["tag"])
-    expect(organisations && iconsIn(organisations)).toEqual(["building"])
-    // The icon comes before the word.
-    const drawn = tags?.innerHTML ?? ""
-    expect(drawn.indexOf("<svg")).toBeGreaterThanOrEqual(0)
-    expect(drawn.indexOf("<svg")).toBeLessThan(drawn.indexOf(">Tags<"))
-    expect(iconsIn(fieldTerm(card, "Description"))).toEqual([])
-  })
+    expect(iconsIn(fieldTerm(clinics, "Tags"))).toEqual(["tag"])
+    expect(iconsIn(fieldTerm(clinics, "Organisations"))).toEqual(["building"])
+    expect(iconsIn(fieldTerm(clinics, "Description"))).toEqual([])
 
-  it("shows no label, and so no icon, for what the item lacks", async () => {
-    await renderPage()
-    const card = item("Plain item")
-
-    expect(fieldTerm(card, "Tags")).toBeNull()
-    expect(fieldTerm(card, "Organisations")).toBeNull()
-    expect(card.querySelector("svg.lucide-tag")).toBeNull()
-    expect(card.querySelector("svg.lucide-building-complex")).toBeNull()
-  })
-
-  it("leaves the words as they were for assistive technology (S9)", async () => {
-    await renderPage()
-    const card = item("Video clinics")
-
-    expect(fieldTerm(card, "Tags")?.textContent).toBe("Tags")
-    expect(fieldTerm(card, "Organisations")?.textContent).toBe("Organisations")
+    const plain = card("Plain item")
+    expect(fieldTerm(plain, "Tags")).toBeNull()
+    expect(fieldTerm(plain, "Organisations")).toBeNull()
+    expect(plain.querySelector("svg.lucide-tag")).toBeNull()
+    expect(plain.querySelector("svg.lucide-building-complex")).toBeNull()
   })
 })
 
 describe("an opened compact row (S2)", () => {
   it("shows them as a card does, and the closed row no labels", async () => {
     const { user } = await renderPage({ compact: true })
-    const row = item("Video clinics")
+    const row = card("Video clinics")
     expect(row.querySelector("dl")).toBeNull()
 
     await user.click(
@@ -178,16 +142,6 @@ describe("the item form (S3, S4)", () => {
     // No other label has one.
     expect(iconsIn(form.getByText("Title"))).toEqual([])
     expect(iconsIn(form.getByText("Details").parentElement)).toEqual([])
-  })
-
-  it("shows the Add form's the same", async () => {
-    const { user } = await renderPage()
-    const form = await openAddItemDialog(user)
-
-    expect(iconsIn(form.getByText("Tags").parentElement)).toEqual(["tag"])
-    expect(iconsIn(form.getByText("Organisations").parentElement)).toEqual([
-      "building",
-    ])
   })
 
   it("shows the locked Tags of an item with Welsh tags its icon, the note as it was", async () => {
@@ -306,10 +260,10 @@ describe("What changes (S7)", () => {
 describe("the Welsh interface (S11)", () => {
   it("shows the same icons before each Welsh label, the refusal's line reading in Welsh", async () => {
     const { user, repository } = await renderPage({ language: "cy" })
-    const card = item("Video clinics")
-    expect(fieldTerm(card, "Tagiau")).not.toBeNull()
-    expect(iconsIn(fieldTerm(card, "Tagiau"))).toEqual(["tag"])
-    expect(iconsIn(fieldTerm(card, "Sefydliadau"))).toEqual(["building"])
+    const clinics = card("Video clinics")
+    expect(fieldTerm(clinics, "Tagiau")).not.toBeNull()
+    expect(iconsIn(fieldTerm(clinics, "Tagiau"))).toEqual(["tag"])
+    expect(iconsIn(fieldTerm(clinics, "Sefydliadau"))).toEqual(["building"])
 
     const form = await openEditItemDialog(user, "Video clinics", "cy")
     expect(iconsIn(form.getByText("Tagiau (Saesneg)").parentElement)).toEqual([

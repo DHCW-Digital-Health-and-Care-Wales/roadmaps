@@ -30,10 +30,11 @@ import {
   openEditRoadmapDialog,
 } from "../testing/roadmap-dialog"
 import {
-  productDetailsField,
   closeConflictReview,
-  openProductDetails,
+  main,
   openConflictReview,
+  openProductDetails,
+  productDetailsField,
   refreshRoadmap,
 } from "../testing/roadmap-page"
 
@@ -58,10 +59,6 @@ function repositoryWith(lists: Lists = {}, listed: Roadmap[] = roadmaps) {
     { producta: [createTestRoadmapItem("First item")] },
     { families: TEST_FAMILIES, categories: TEST_CATEGORIES, ...lists },
   )
-}
-
-function main() {
-  return within(screen.getByRole("main"))
 }
 
 async function renderPage(repository: InMemoryRoadmapRepository) {

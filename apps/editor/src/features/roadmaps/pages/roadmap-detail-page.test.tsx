@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react"
+import { act, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -10,15 +10,12 @@ import { connected } from "@/test/connected-state"
 import { renderWithProviders } from "@/test/render-with-providers"
 
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
+import { main } from "../testing/roadmap-page"
 
 const roadmaps: Roadmap[] = [
   createTestRoadmap("producta", "Product A roadmap"),
   createTestRoadmap("productb", "Product B roadmap"),
 ]
-
-function main() {
-  return within(screen.getByRole("main"))
-}
 
 describe("RoadmapDetailPage", () => {
   it("names the roadmap, with no link back: the navigation leads to the list (STY-059 D3, STY-065 S1)", async () => {

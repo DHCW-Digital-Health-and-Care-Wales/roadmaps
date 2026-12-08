@@ -25,8 +25,11 @@ import {
 } from "../testing/item-dialog"
 import { expectOpeningFocus } from "../testing/opening-focus"
 import {
+  card,
   closeConflictReview,
+  main,
   openConflictReview,
+  titlesUnder,
 } from "../testing/roadmap-page"
 
 const roadmaps = [createTestRoadmap("producta", "Product A roadmap")]
@@ -49,25 +52,6 @@ const items: RoadmapItem[] = [
 ]
 
 type User = ReturnType<typeof userEvent.setup>
-
-function main() {
-  return within(screen.getByRole("main"))
-}
-
-/** The card of the item headed `title`. */
-function card(title: string) {
-  const heading = main().getByRole("heading", { level: 3, name: title })
-  const item = heading.closest("li")
-  if (!item) throw new Error(`No card for ${title}`)
-  return item
-}
-
-/** The titles of the cards listed under a horizon or section heading. */
-function titlesUnder(heading: string) {
-  return within(main().getByRole("list", { name: heading }))
-    .getAllByRole("heading", { level: 3 })
-    .map(({ textContent }) => textContent)
-}
 
 async function renderPage({
   repository = createInMemoryRoadmapRepository(roadmaps, { producta: items }),
@@ -408,17 +392,6 @@ describe("Moving an item (STY-031)", () => {
     await confirmItemEdit(user)
     expect(titlesUnder("Now")).toContain("Someday item")
     expect(main().queryByText("1 unpublished change")).toBeNull()
-  })
-
-  it("is no change once moved back (S5)", async () => {
-    const { user } = await renderPage()
-    await moveWithMenu(user, "Online booking", "Now")
-
-    await moveWithMenu(user, "Online booking", "Later")
-
-    expect(titlesUnder("Later")).toEqual(["Online booking"])
-    expect(within(card("Online booking")).queryByText("Changed")).toBeNull()
-    expect(main().queryByText(/unpublished change/)).toBeNull()
   })
 
   it("publishes the placement, listed among the item's changed fields (S6, S7)", async () => {

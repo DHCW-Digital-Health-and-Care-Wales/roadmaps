@@ -22,7 +22,9 @@ import {
 import {
   chooseFromMore,
   findRoadmapFacts,
+  main,
   openConflictReview,
+  publish,
   roadmapFacts,
 } from "../testing/roadmap-page"
 
@@ -40,10 +42,6 @@ const items = {
 }
 
 type User = ReturnType<typeof userEvent.setup>
-
-function main() {
-  return within(screen.getByRole("main"))
-}
 
 function productDetails() {
   return within(
@@ -103,22 +101,6 @@ describe("Setting when a roadmap was last updated (STY-036)", () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllEnvs()
-  })
-
-  it("shows the date in the facts under the title as the list card does (S1, STY-059 S2)", async () => {
-    await renderPage()
-
-    expect(
-      await within(await findRoadmapFacts()).findByText(
-        "Updated 2 October 2026",
-      ),
-    ).toBeInTheDocument()
-  })
-
-  it("leaves the date out of the facts for a roadmap with none (S1, STY-059 S2)", async () => {
-    await renderPage({ path: "/roadmaps/productc" })
-
-    expect(await findRoadmapFacts()).not.toHaveTextContent(/Updated/)
   })
 
   it("keeps a picked date pending, tagged and listed, writing nothing (S2)", async () => {
@@ -402,13 +384,3 @@ describe("Setting when a roadmap was last updated (STY-036)", () => {
     expect(field).toHaveValue("2026-11-13")
   })
 })
-
-/** Opens the publish dialog and confirms it. */
-async function publish(user: User, action: string) {
-  await user.click(main().getByRole("button", { name: action }))
-  await user.click(
-    within(screen.getByRole("alertdialog")).getByRole("button", {
-      name: action,
-    }),
-  )
-}

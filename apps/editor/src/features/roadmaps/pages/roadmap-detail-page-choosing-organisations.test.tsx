@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react"
+import { screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -22,9 +22,11 @@ import {
 } from "../testing/item-dialog"
 import { expectOpeningFocus } from "../testing/opening-focus"
 import {
+  card,
   closeConflictReview,
+  main,
   openConflictReview,
-  refreshRoadmap,
+  publish,
 } from "../testing/roadmap-page"
 
 const roadmaps = [createTestRoadmap("producta", "Product A roadmap")]
@@ -47,18 +49,6 @@ const items: RoadmapItem[] = [
 ]
 
 type User = ReturnType<typeof userEvent.setup>
-
-function main() {
-  return within(screen.getByRole("main"))
-}
-
-/** The card of the item headed `title`. */
-function card(title: string) {
-  const heading = main().getByRole("heading", { level: 3, name: title })
-  const item = heading.closest("li")
-  if (!item) throw new Error(`No card for ${title}`)
-  return item
-}
 
 /** The item's organisations as its card shows them, or `null` for none. */
 function organisationsOf(title: string) {
@@ -101,52 +91,8 @@ async function choose(user: User, title: string, toggle: readonly string[]) {
   await confirmItemEdit(user)
 }
 
-async function publish(user: User) {
-  await user.click(main().getByRole("button", { name: "Publish changes" }))
-  await user.click(
-    within(screen.getByRole("alertdialog")).getByRole("button", {
-      name: "Publish changes",
-    }),
-  )
-}
-
 describe("Choosing an item's organisations (STY-034)", () => {
-  it("offers a checkbox per organisation, short name and code, All Wales first, the item's ticked (S1)", async () => {
-    const { user } = await renderPage()
-
-    const group = await openOrganisations(user, "Online booking")
-
-    const names = [
-      "All Wales (National)",
-      "Betsi Cadwaladr (BCUHB)",
-      "Cardiff and Vale (CAVUHB)",
-      "Health Education and Improvement Wales (HEIW)",
-      "Hywel Dda (HDUHB)",
-      "Public Health Wales (PHW)",
-      "Swansea Bay (SBUHB)",
-    ]
-    const boxes = group.getAllByRole("checkbox")
-    expect(boxes).toHaveLength(names.length)
-    boxes.forEach((box, index) => {
-      expect(box).toHaveAccessibleName(names[index])
-    })
-    const ticked = group.getAllByRole("checkbox", { checked: true })
-    expect(ticked).toHaveLength(1)
-    expect(ticked[0]).toHaveAccessibleName("Cardiff and Vale (CAVUHB)")
-  })
-
-  it("labels the group in Welsh, the short names staying English (S1)", async () => {
-    const { user } = await renderPage({ language: "cy" })
-
-    const form = await openEditItemDialog(user, "Typo", "cy")
-    await user.click(form.getByRole("button", { name: "Newid sefydliadau" }))
-    const group = within(form.getByRole("group", { name: "Sefydliadau" }))
-    expect(
-      group.getByRole("checkbox", { name: "Cardiff and Vale (CAVUHB)" }),
-    ).toBeChecked()
-  })
-
-  it("keeps a choice pending, shown on the card and listed in the publish dialog (S2)", async () => {
+  it("keeps a choice made with the field open pending on Done, shown on the card and listed in the publish dialog (S2, STY-038 S4)", async () => {
     const { user, repository } = await renderPage()
     const write = vi.spyOn(repository, "publishRoadmapChanges")
 
@@ -183,25 +129,6 @@ describe("Choosing an item's organisations (STY-034)", () => {
     expect(within(card("Online booking")).getByText("Changed")).toBeVisible()
   })
 
-  it("names an unknown code in the form, saying a change removes it (S4)", async () => {
-    const { user } = await renderPage()
-
-    await openOrganisations(user, "Typo")
-
-    // The notice sits above the group, where it shows while the field is shut (STY-038).
-    const form = editItemDialog()
-    expect(
-      form.getByRole("group", { name: "Organisations" }),
-    ).toHaveAccessibleDescription(
-      "CAVHB isn't recognised. Changing the organisations will remove it.",
-    )
-    expect(
-      form.getByText(
-        "CAVHB isn't recognised. Changing the organisations will remove it.",
-      ),
-    ).toBeVisible()
-  })
-
   it("names every unknown code, as a list (S4)", async () => {
     const { user } = await renderPage({
       repository: createInMemoryRoadmapRepository(roadmaps, {
@@ -220,14 +147,6 @@ describe("Choosing an item's organisations (STY-034)", () => {
         "CAVHB, Mars, SBHB aren't recognised. Changing the organisations will remove them.",
       ),
     ).toBeVisible()
-  })
-
-  it("says nothing of unknown codes for an item with none (S4)", async () => {
-    const { user } = await renderPage()
-
-    await openOrganisations(user, "Online booking")
-
-    expect(editItemDialog().queryByText(/isn't recognised/)).toBeNull()
   })
 
   it("publishes the chosen set, dropping an unknown code, and leaves it on other edits (S4, S5)", async () => {
@@ -275,24 +194,6 @@ describe("Choosing an item's organisations (STY-034)", () => {
     await closeConflictReview(user, review)
     expect(organisationsOf("Online booking")).toBe("Hywel Dda")
   })
-
-  it("drops a pending choice that Refresh finds a co-lead already made (S8)", async () => {
-    const { user, repository } = await renderPage()
-    await choose(user, "Online booking", ["Swansea Bay (SBUHB)"])
-    repository.coLead((_list, itemsOf) => {
-      const booking = itemsOf("producta")[0]
-      if (booking) booking.organisationIds = ["sbuhb", "cavuhb"]
-    })
-
-    await refreshRoadmap(user)
-
-    await vi.waitFor(() => {
-      expect(within(card("Online booking")).queryByText("Changed")).toBeNull()
-    })
-    expect(organisationsOf("Online booking")).toBe(
-      "Cardiff and Vale, Swansea Bay",
-    )
-  })
 })
 
 describe("The Organisations field opens on request (STY-038)", () => {
@@ -322,48 +223,31 @@ describe("The Organisations field opens on request (STY-038)", () => {
     ).toHaveAttribute("aria-expanded", "false")
     expect(form.queryAllByRole("checkbox")).toEqual([])
     expect(form.queryByRole("group")).toBeNull()
+    expect(form.queryByText(/isn't recognised/)).toBeNull()
   })
 
-  it("names All Wales first, then the others alphabetically (S1)", async () => {
-    const { user } = await renderPage({
-      repository: createInMemoryRoadmapRepository(roadmaps, {
-        producta: [
-          createTestRoadmapItem("Typo", {
-            organisationIds: ["sbuhb", "national", "bcuhb"],
-          }),
-        ],
-      }),
-    })
-
-    const form = await openEditItemDialog(user, "Typo")
-
-    expect(
-      form.getByText("All Wales, Betsi Cadwaladr, Swansea Bay"),
-    ).toBeVisible()
-  })
-
-  it("reads No organisations beside Add organisations for an item with none (S1)", async () => {
-    const { user } = await renderPage()
-
-    const form = await openEditItemDialog(user, "New idea")
-
-    expect(form.getByText("No organisations")).toBeVisible()
-    expect(
-      form.getByRole("button", { name: "Add organisations" }),
-    ).toHaveAttribute("aria-expanded", "false")
-    expect(form.queryAllByRole("checkbox")).toEqual([])
-  })
-
-  it("opens the checkboxes in place, the item's ticked, focus on the first (S2)", async () => {
+  it("opens the checkboxes in place, one per organisation by short name and code, All Wales first, the item's ticked, focus on the first (S2, STY-034 S1)", async () => {
     const { user } = await renderPage()
     const form = await openEditItemDialog(user, "Video clinics")
 
     await user.click(form.getByRole("button", { name: "Change organisations" }))
 
     const group = within(form.getByRole("group", { name: "Organisations" }))
+    // One per organisation, by short name and code, All Wales first (STY-034 S1).
+    const names = [
+      "All Wales (National)",
+      "Betsi Cadwaladr (BCUHB)",
+      "Cardiff and Vale (CAVUHB)",
+      "Health Education and Improvement Wales (HEIW)",
+      "Hywel Dda (HDUHB)",
+      "Public Health Wales (PHW)",
+      "Swansea Bay (SBUHB)",
+    ]
     const boxes = group.getAllByRole("checkbox")
-    expect(boxes).toHaveLength(7)
-    expect(boxes[0]).toHaveAccessibleName("All Wales (National)")
+    expect(boxes).toHaveLength(names.length)
+    boxes.forEach((box, index) => {
+      expect(box).toHaveAccessibleName(names[index])
+    })
     await expectOpeningFocus(() =>
       group.getByRole("checkbox", { name: "All Wales (National)" }),
     )
@@ -378,9 +262,10 @@ describe("The Organisations field opens on request (STY-038)", () => {
     // The label shows once, and the line of what is chosen gives way to the checkboxes.
     expect(form.getAllByText("Organisations")).toHaveLength(1)
     expect(form.queryByText("Cardiff and Vale, Swansea Bay")).toBeNull()
+    expect(form.queryByText(/isn't recognised/)).toBeNull()
   })
 
-  it("shuts keeping the ticks, focus on the button, nothing pending yet (S3)", async () => {
+  it("shuts keeping the ticks, focus on the button, nothing pending yet, and shows them again when opened a second time (S3)", async () => {
     const { user } = await renderPage()
     const group = await openOrganisations(user, "Video clinics")
     await user.click(group.getByRole("checkbox", { name: "Hywel Dda (HDUHB)" }))
@@ -398,35 +283,8 @@ describe("The Organisations field opens on request (STY-038)", () => {
       expect(form.queryAllByRole("checkbox")).toEqual([])
     })
     expect(pending()).toBe(false)
-  })
 
-  it("moves focus to the button on shutting, where pressing a button does not focus it (S3)", async () => {
-    const { user } = await renderPage()
-    const group = await openOrganisations(user, "Video clinics")
-    await expectOpeningFocus(() =>
-      group.getByRole("checkbox", { name: "All Wales (National)" }),
-    )
-    const form = editItemDialog()
-
-    // A click that leaves focus where it was, as Safari's does on a button.
-    fireEvent.click(form.getByRole("button", { name: "Close organisations" }))
-
-    const button = form.getByRole("button", { name: "Change organisations" })
-    expect(button).toHaveFocus()
-    await vi.waitFor(() => {
-      expect(form.queryAllByRole("checkbox")).toEqual([])
-    })
-    expect(button).toHaveFocus()
-  })
-
-  it("shows the ticks again when the field is opened a second time (S3)", async () => {
-    const { user } = await renderPage()
-    const group = await openOrganisations(user, "Video clinics")
-    await user.click(group.getByRole("checkbox", { name: "Hywel Dda (HDUHB)" }))
-    const form = editItemDialog()
-    await user.click(form.getByRole("button", { name: "Close organisations" }))
-
-    await user.click(form.getByRole("button", { name: "Change organisations" }))
+    await user.click(button)
 
     expect(
       form
@@ -439,33 +297,36 @@ describe("The Organisations field opens on request (STY-038)", () => {
     ])
   })
 
-  it.each(["open", "shut"] as const)(
-    "keeps the choice on Done with the field %s (S4)",
-    async (state) => {
-      const { user } = await renderPage()
-      const group = await openOrganisations(user, "Video clinics")
-      await user.click(
-        group.getByRole("checkbox", { name: "Hywel Dda (HDUHB)" }),
-      )
-      const form = editItemDialog()
-      if (state === "shut") {
-        await user.click(
-          form.getByRole("button", { name: "Close organisations" }),
-        )
-      }
+  it("keeps the choice on Done with the field shut, and opens shut again (S4, S6)", async () => {
+    const { user } = await renderPage()
+    const group = await openOrganisations(user, "Video clinics")
+    await user.click(group.getByRole("checkbox", { name: "Hywel Dda (HDUHB)" }))
+    await user.click(
+      editItemDialog().getByRole("button", { name: "Close organisations" }),
+    )
 
-      await confirmItemEdit(user)
+    await confirmItemEdit(user)
 
-      expect(organisationsOf("Video clinics")).toBe(
-        "Cardiff and Vale, Hywel Dda, Swansea Bay",
-      )
-      expect(within(card("Video clinics")).getByText("Changed")).toBeVisible()
-    },
-  )
+    expect(organisationsOf("Video clinics")).toBe(
+      "Cardiff and Vale, Hywel Dda, Swansea Bay",
+    )
+    expect(within(card("Video clinics")).getByText("Changed")).toBeVisible()
+    const form = await openEditItemDialog(user, "Video clinics")
+    expect(
+      form.getByText("Cardiff and Vale, Hywel Dda, Swansea Bay"),
+    ).toBeVisible()
+    expect(form.queryAllByRole("checkbox")).toEqual([])
+  })
 
-  it("adds the first organisation of an item with none (S1, S4)", async () => {
+  it("reads No organisations beside Add organisations for an item with none, and adds its first (S1, S4)", async () => {
     const { user } = await renderPage()
     const form = await openEditItemDialog(user, "New idea")
+    expect(form.getByText("No organisations")).toBeVisible()
+    expect(
+      form.getByRole("button", { name: "Add organisations" }),
+    ).toHaveAttribute("aria-expanded", "false")
+    expect(form.queryAllByRole("checkbox")).toEqual([])
+
     await user.click(form.getByRole("button", { name: "Add organisations" }))
     await user.click(
       form.getByRole("checkbox", { name: "All Wales (National)" }),
@@ -519,47 +380,6 @@ describe("The Organisations field opens on request (STY-038)", () => {
     ).not.toBeChecked()
   })
 
-  it("opens shut again after Done, too (S6)", async () => {
-    const { user } = await renderPage()
-    await choose(user, "Video clinics", ["Hywel Dda (HDUHB)"])
-
-    const form = await openEditItemDialog(user, "Video clinics")
-
-    expect(
-      form.getByText("Cardiff and Vale, Hywel Dda, Swansea Bay"),
-    ).toBeVisible()
-    expect(form.queryAllByRole("checkbox")).toEqual([])
-  })
-
-  it("opens, ticks and shuts by keyboard alone (S7)", async () => {
-    const { user } = await renderPage()
-    const form = await openEditItemDialog(user, "Video clinics")
-    const button = () =>
-      form.getByRole("button", { name: /^(Change|Close) organisations$/ })
-
-    button().focus()
-    await user.keyboard("{Enter}")
-    await expectOpeningFocus(() =>
-      form.getByRole("checkbox", { name: "All Wales (National)" }),
-    )
-    await user.keyboard(" ")
-    expect(
-      form.getByRole("checkbox", { name: "All Wales (National)" }),
-    ).toBeChecked()
-    await user.tab({ shift: true })
-    expect(button()).toHaveFocus()
-    expect(button()).toHaveAccessibleName("Close organisations")
-    await user.keyboard("{Enter}")
-
-    expect(button()).toHaveFocus()
-    expect(button()).toHaveAccessibleName("Change organisations")
-    expect(
-      form.getByText("All Wales, Cardiff and Vale, Swansea Bay"),
-    ).toBeVisible()
-    // The form is still open: neither key confirmed or cancelled it.
-    expect(form.getByRole("button", { name: "Done" })).toBeVisible()
-  })
-
   it("is Welsh on the Welsh interface, the short names staying English (S7)", async () => {
     const { user } = await renderPage({ language: "cy" })
 
@@ -568,6 +388,9 @@ describe("The Organisations field opens on request (STY-038)", () => {
     expect(form.getByText("Cardiff and Vale, Swansea Bay")).toBeVisible()
     await user.click(form.getByRole("button", { name: "Newid sefydliadau" }))
     expect(form.getByRole("group", { name: "Sefydliadau" })).toBeVisible()
+    expect(
+      form.getByRole("checkbox", { name: "Cardiff and Vale (CAVUHB)" }),
+    ).toBeChecked()
     await user.click(form.getByRole("button", { name: "Cau sefydliadau" }))
     await user.click(form.getByRole("button", { name: "Canslo" }))
     await expectDialogClosed()

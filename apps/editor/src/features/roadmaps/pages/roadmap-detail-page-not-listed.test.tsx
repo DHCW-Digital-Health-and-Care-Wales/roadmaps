@@ -20,6 +20,7 @@ import {
   confirmRoadmapEdit,
   openEditRoadmapDialog,
 } from "../testing/roadmap-dialog"
+import { main } from "../testing/roadmap-page"
 
 // A publish refused for choices no longer listed names them, keeping every change
 // (STY-149 S3).
@@ -41,10 +42,6 @@ const NOT_LISTED: PublishOutcome = {
     ],
     organisationIds: ["sbuhb", "retired-organisation"],
   },
-}
-
-function main() {
-  return within(screen.getByRole("main"))
 }
 
 /** Chooses another family on the roadmap's page and publishes it, refused as not listed. */

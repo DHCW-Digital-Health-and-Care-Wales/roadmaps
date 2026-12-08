@@ -14,6 +14,8 @@ import { ITEMS_VIEW_STORAGE_KEY } from "../hooks/use-items-view"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { editItemText } from "../testing/item-dialog"
 import {
+  card,
+  main,
   openMore,
   openProductDetails,
   refreshRoadmap,
@@ -34,10 +36,6 @@ const items: RoadmapItem[] = [
   }),
   createTestRoadmapItem("Online booking", { id: "item-2", placement: "later" }),
 ]
-
-function main() {
-  return within(screen.getByRole("main"))
-}
 
 afterEach(() => {
   localStorage.clear()
@@ -200,12 +198,8 @@ describe("A roadmap's page to a member who may not change it (STY-139)", () => {
   it("opens and closes a compact row, which has no Move, Edit, Undo changes or Remove (S2)", async () => {
     localStorage.setItem(ITEMS_VIEW_STORAGE_KEY, "compact")
     const { user } = await renderPage(VIEWER)
-    const title = await main().findByRole("heading", {
-      level: 3,
-      name: "First now",
-    })
-    const row = title.closest("li")
-    if (!row) throw new Error("No row")
+    await main().findByRole("heading", { level: 3, name: "First now" })
+    const row = card("First now")
 
     expect(within(row).getAllByRole("button")).toHaveLength(1)
     await user.click(
@@ -276,11 +270,9 @@ describe("A roadmap's page to a member who may not change it (STY-139)", () => {
     await refreshRoadmap(user)
 
     expect(await main().findByText(READ_ONLY_NOTE)).toBeInTheDocument()
-    const card = main()
-      .getByRole("heading", { level: 3, name: "First now two" })
-      .closest("li")
-    if (!card) throw new Error("No card")
-    expect(within(card).getByText("Changed")).toBeInTheDocument()
+    expect(
+      within(card("First now two")).getByText("Changed"),
+    ).toBeInTheDocument()
     expect(main().getByText("Order changed")).toBeInTheDocument()
     expect(
       main().queryByRole("button", { name: /^(Undo|Edit|Move|Remove)\b/ }),

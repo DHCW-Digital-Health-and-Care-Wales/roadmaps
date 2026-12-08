@@ -13,6 +13,39 @@ type User = ReturnType<typeof userEvent.setup>
 // pressed, ending the list of the roadmap's facts. No back link: the header's name
 // leads to the list.
 
+/** The page's main region, to query within. */
+export function main() {
+  return within(screen.getByRole("main"))
+}
+
+/** The card, or compact row, of the item titled `title`. */
+export function card(title: string): HTMLElement {
+  const heading = main().getByRole("heading", { level: 3, name: title })
+  const item = heading.closest("li")
+  if (!item) throw new Error(`No card for ${title}`)
+  return item
+}
+
+/**
+ * The titles of the items listed under a horizon or section heading, in order. Throws
+ * when the heading has no list of items.
+ */
+export function titlesUnder(heading: string): string[] {
+  return within(main().getByRole("list", { name: heading }))
+    .getAllByRole("heading", { level: 3 })
+    .map(({ textContent }) => textContent)
+}
+
+/** Publishes the roadmap's changes by `action` at its foot, confirming it in its question. */
+export async function publish(user: User, action = "Publish changes") {
+  await user.click(main().getByRole("button", { name: action }))
+  await user.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: action,
+    }),
+  )
+}
+
 /** Goes back to the roadmap list by the header's name, its home link (STY-059 D3). */
 export async function goToList(user: User) {
   await user.click(
@@ -24,7 +57,7 @@ export async function goToList(user: User) {
 
 /** The header's More, which opens the menu. */
 export function moreButton(): HTMLElement {
-  return within(screen.getByRole("main")).getByRole("button", { name: "More" })
+  return main().getByRole("button", { name: "More" })
 }
 
 /** Opens More and returns its menu, once it is open. */
@@ -53,7 +86,7 @@ const REFUSAL_TITLE =
 /** The notice at the foot saying a publish was refused, once it shows. */
 export function findRefusal(): Promise<HTMLElement> {
   return waitFor(() => {
-    const refusal = within(screen.getByRole("main"))
+    const refusal = main()
       .getAllByRole("alert")
       .find((alert) => REFUSAL_TITLE.test(alert.textContent))
     if (!refusal) throw new Error("No refusal notice")
@@ -124,12 +157,12 @@ const FACTS = { name: /^(Roadmap details|Manylion y map trywydd)$/ }
 
 /** The roadmap's facts under its title, in the list "Roadmap details" (STY-065 S2). */
 export function roadmapFacts(): HTMLElement {
-  return within(screen.getByRole("main")).getByRole("list", FACTS)
+  return main().getByRole("list", FACTS)
 }
 
 /** The roadmap's facts, once the roadmap has been read. */
 export function findRoadmapFacts(): Promise<HTMLElement> {
-  return within(screen.getByRole("main")).findByRole("list", FACTS)
+  return main().findByRole("list", FACTS)
 }
 
 /** What the opened product details show under `term`, or null when it has no such field. */

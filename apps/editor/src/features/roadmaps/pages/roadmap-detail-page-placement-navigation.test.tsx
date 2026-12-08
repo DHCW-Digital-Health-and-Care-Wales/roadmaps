@@ -13,6 +13,7 @@ import { renderWithProviders } from "@/test/render-with-providers"
 
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { editItemText } from "../testing/item-dialog"
+import { main } from "../testing/roadmap-page"
 
 const roadmaps = [createTestRoadmap("producta", "Product A roadmap")]
 
@@ -26,10 +27,6 @@ const items: RoadmapItem[] = [
     writtenHorizon: "Soon",
   }),
 ]
-
-function main() {
-  return within(screen.getByRole("main"))
-}
 
 /**
  * Renders the page on a phone, where "Jump to" is the jump control, or from a `tablet`'s width,

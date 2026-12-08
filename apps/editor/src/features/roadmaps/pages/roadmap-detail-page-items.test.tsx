@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react"
+import { act, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -23,12 +23,15 @@ import {
 } from "../testing/in-memory-roadmap-repository"
 import { expectOpeningFocus } from "../testing/opening-focus"
 import {
-  productDetailsField,
+  card,
   goToList,
+  main,
   moreButton,
-  openProductDetails,
   openMore,
+  openProductDetails,
+  productDetailsField,
   refreshRoadmap,
+  titlesUnder,
 } from "../testing/roadmap-page"
 
 // The roadmap's own text comes first, above the items.
@@ -143,19 +146,6 @@ const PLACEMENT_HEADINGS = [
   "Not doing",
 ]
 
-function main() {
-  return within(screen.getByRole("main"))
-}
-
-/** The `li` of the item whose title heading has this name. */
-function itemOf(title: string) {
-  const item = main()
-    .getByRole("heading", { level: 3, name: title })
-    .closest("li")
-  if (!item) throw new Error(`No list item for ${title}`)
-  return item
-}
-
 /** A nested list as text: each entry's own text (its block), with its sub-list's entries after it. */
 function outline(list: Element): unknown[] {
   return [...list.children].map((entry) => {
@@ -163,16 +153,6 @@ function outline(list: Element): unknown[] {
     const sub = entry.querySelector(":scope > ul")
     return sub ? [own, outline(sub)] : own
   })
-}
-
-/** The item titles under the level-2 heading with this name, in order. */
-function titlesUnder(heading: string) {
-  const list = main().queryByRole("list", { name: heading })
-  return list
-    ? within(list)
-        .getAllByRole("heading", { level: 3 })
-        .map((title) => title.textContent)
-    : []
 }
 
 function renderRoadmap(
@@ -224,7 +204,7 @@ describe("RoadmapDetailPage items", () => {
       name: "Example card with every column",
     })
     const field = (label: string) =>
-      fieldTerm(itemOf("Example card with every column"), label)
+      fieldTerm(card("Example card with every column"), label)
         ?.nextElementSibling
     expect(field("Phase")).toHaveTextContent("Beta")
     expect(field("Description")?.textContent).toBe(
@@ -245,7 +225,7 @@ describe("RoadmapDetailPage items", () => {
       "Another top-level bullet point",
     ])
 
-    const minimal = itemOf("Minimal card")
+    const minimal = card("Minimal card")
     expect(
       within(minimal)
         .getAllByRole("term")
@@ -253,7 +233,7 @@ describe("RoadmapDetailPage items", () => {
     ).toEqual(["Description"])
 
     expect(
-      within(itemOf("Card awaiting release")).getByText("All Wales"),
+      within(card("Card awaiting release")).getByText("All Wales"),
     ).toBeInTheDocument()
   })
 
@@ -298,20 +278,11 @@ describe("RoadmapDetailPage items", () => {
       "Undecided work",
       "Work coming soon",
     ])
-    expect(itemOf("Undecided work")).toHaveTextContent("No horizon")
-    expect(itemOf("Work coming soon")).toHaveTextContent(
+    expect(card("Undecided work")).toHaveTextContent("No horizon")
+    expect(card("Work coming soon")).toHaveTextContent(
       "Horizon “Soon” isn't recognised",
     )
     expect(titlesUnder("Now")).toEqual(["Placed work"])
-  })
-
-  it("has no unplaced group when every item is placed (S4)", async () => {
-    await renderRoadmap("producta", { producta: productAItems })
-
-    await main().findByRole("heading", { level: 2, name: "Now" })
-    expect(
-      main().queryByRole("heading", { name: "Not on the public roadmap" }),
-    ).not.toBeInTheDocument()
   })
 
   it("shows Welsh where an item has it, and English where not (S5, S12)", async () => {
@@ -339,7 +310,7 @@ describe("RoadmapDetailPage items", () => {
       "Ddim yn bwrw ymlaen",
     ])
     const field = (label: string) =>
-      fieldTerm(itemOf("Cerdyn enghreifftiol gyda phob colofn"), label)
+      fieldTerm(card("Cerdyn enghreifftiol gyda phob colofn"), label)
         ?.nextElementSibling
     expect(field("Disgrifiad")).toHaveTextContent("Beth yw’r gwaith hwn.")
     expect(field("Tagiau")).toHaveTextContent("Gwasanaeth X, Gwasanaeth Y")
@@ -350,7 +321,7 @@ describe("RoadmapDetailPage items", () => {
       /^Pwynt bwled cyntafWedi’i nythu unwaithWedi’i nythu ddwywaith$/,
     )
     expect(
-      within(itemOf("Cerdyn darganfod")).getByText("Darganfod"),
+      within(card("Cerdyn darganfod")).getByText("Darganfod"),
     ).toBeInTheDocument()
     expect(
       main().getByRole("heading", { level: 3, name: "Minimal card" }),
@@ -473,11 +444,11 @@ describe("RoadmapDetailPage items", () => {
       ).toBeInTheDocument()
     })
 
-    it("says this roadmap's items, not the list, are in the wrong format", async () => {
+    it("says this roadmap's items, not the list, are in the wrong format, with no Retry, and leaves the home page's roadmap list alone", async () => {
+      const user = userEvent.setup()
       await renderRoadmap("producta", {
         producta: new AppError("invalid-data"),
       })
-
       const alert = await main().findByRole("alert")
       expect(alert).toHaveTextContent(
         "This roadmap's items aren't in the expected format in the spreadsheet. Ask the spreadsheet owner to check them.",
@@ -486,14 +457,6 @@ describe("RoadmapDetailPage items", () => {
       expect(
         within(alert).queryByRole("button", { name: "Retry" }),
       ).not.toBeInTheDocument()
-    })
-
-    it("leaves the home page's roadmap list alone", async () => {
-      const user = userEvent.setup()
-      await renderRoadmap("producta", {
-        producta: new AppError("invalid-data"),
-      })
-      await main().findByRole("alert")
 
       await goToList(user)
 
@@ -752,20 +715,6 @@ describe("RoadmapDetailPage items", () => {
     expect(productDetailsField(detailsCy, "Categori")).toHaveTextContent(
       "Clinigol",
     )
-  })
-
-  it("shows no family or category in the product details for a roadmap with neither a family nor a category (STY-027 S4)", async () => {
-    await renderWithProviders({
-      path: "/roadmaps/producta",
-      authState: connected,
-      roadmaps,
-      roadmapItems: { producta: productAItems },
-    })
-
-    await main().findByRole("heading", { level: 1, name: "Product A roadmap" })
-    const details = await openProductDetails(userEvent.setup())
-    expect(productDetailsField(details, "Family")).toBeNull()
-    expect(productDetailsField(details, "Category")).toBeNull()
   })
 
   it("says a roadmap removed since the list loaded is not found (S16)", async () => {

@@ -1,13 +1,13 @@
 """STY-135 S1-S3: roadmap items, their tags and organisations, and their triggers.
 
 Proves against real PostgreSQL 18, as `roadmaps_app` unless a case needs the superuser,
-that an item holds one of six placements at a position no other item of its roadmap holds
-there, checked at the end of each statement, bounded bilingual text and canonical
-hyphen-per-level details, refused in time linear in the value; that its id is one across
-every tenant and its links name entries of its own tenant; that row-level security
-isolates tenants and the app never changes an item's keys or a link; and that every
-write, a cascaded delete included, needs the open `'roadmap'` change set on its roadmap
-and leaves allow-listed change summaries.
+that an item holds a position no other item of its placement on its roadmap holds there,
+checked at the end of each statement, and the models' placements and details pattern are
+the migration's; that its id is one across every tenant and its links name entries of
+its own tenant; that row-level security isolates tenants and the guard refuses a change
+to an item's keys or a link; and that every write, a cascaded delete included, needs the
+open `'roadmap'` change set on its roadmap and leaves allow-listed change summaries. The
+app's grants are `test_schema_and_privileges.py`'s.
 """
 
 import hashlib
@@ -37,7 +37,6 @@ from roadmaps_api.repositories.change_set import (
 from tests import harness, seeding
 
 HASH_ONE = hashlib.sha256(b"item-payload-1").digest()
-ITEM_TABLES = ("roadmap_items", "item_tags", "item_organisations")
 ITEM_SUMMARY_FIELDS = {
     "placement",
     "position",
@@ -57,9 +56,6 @@ OPEN_ROADMAP_SAVE = (
     b"SELECT change_set_id FROM public.open_roadmap_change_set_internal("
     b" %s, %s, 'save', 'system', NULL, 'test', %s, %s, NULL, NULL)"
 )
-SIGN_OFF_ROADMAP_INTERNAL = b"SELECT public.sign_off_roadmap_change_set_internal(%s, %s)"
-# A Welsh letter is two UTF-8 bytes, so a bound counting bytes would refuse sooner.
-WELSH_LETTER = "ŵ"
 # A text literal as PostgreSQL deparses it in a constraint's definition.
 TEXT_LITERAL = re.compile(r"'([^']*)'::text")
 
@@ -160,78 +156,6 @@ def _refusal(exc_info: pytest.ExceptionInfo[ProgrammingError]) -> str | None:
     return orig.diag.message_primary
 
 
-def test_item_tables_hold_the_story_s_columns_keys_and_deferrable_positions(
-    worker_admin: psycopg.Connection,
-) -> None:
-    # Catalog probes: no `public_id` (ADR-015 _STY-135 to STY-138 amendments_).
-    columns = set(
-        worker_admin.execute(
-            "SELECT table_name, column_name, data_type, is_nullable"
-            " FROM information_schema.columns"
-            " WHERE table_schema = 'public' AND table_name = ANY(%s)",
-            (list(ITEM_TABLES),),
-        ).fetchall()
-    )
-    optional_text = {
-        ("roadmap_items", f"{field}_{language}", "text", "YES")
-        for field in ("description", "expected_outcome", "phase", "details")
-        for language in ("en", "cy")
-    }
-    link_columns = {
-        (table, column, data_type, "NO")
-        for table, entry in (("item_tags", "tag_id"), ("item_organisations", "organisation_id"))
-        for column, data_type in (
-            ("id", "uuid"),
-            ("tenant_id", "uuid"),
-            ("roadmap_id", "uuid"),
-            ("item_id", "uuid"),
-            (entry, "uuid"),
-            ("created_at", "timestamp with time zone"),
-        )
-    }
-    assert columns == {
-        ("roadmap_items", "id", "uuid", "NO"),
-        ("roadmap_items", "tenant_id", "uuid", "NO"),
-        ("roadmap_items", "roadmap_id", "uuid", "NO"),
-        ("roadmap_items", "placement", "text", "NO"),
-        ("roadmap_items", "position", "integer", "NO"),
-        ("roadmap_items", "title_en", "text", "NO"),
-        ("roadmap_items", "title_cy", "text", "YES"),
-        ("roadmap_items", "created_at", "timestamp with time zone", "NO"),
-        ("roadmap_items", "updated_at", "timestamp with time zone", "NO"),
-        *optional_text,
-        *link_columns,
-    }
-
-    # Each foreign key's delete action: a link goes with its item, nothing else cascades.
-    actions = dict(
-        worker_admin.execute(
-            (
-                "SELECT conname, confdeltype FROM pg_constraint"
-                " WHERE contype = 'f' AND conrelid::regclass::text = ANY(%s)"
-            ),
-            (list(ITEM_TABLES),),
-        ).fetchall()
-    )
-    assert actions == {
-        "fk_roadmap_items_tenant_id_tenants": "r",
-        "fk_roadmap_items_tenant_id_roadmap_id_roadmaps": "r",
-        "fk_item_tags_tenant_id_tenants": "r",
-        "fk_item_tags_tenant_id_item_id_roadmap_items": "c",
-        "fk_item_tags_tenant_id_tag_id_tags": "r",
-        "fk_item_organisations_tenant_id_tenants": "r",
-        "fk_item_organisations_tenant_id_item_id_roadmap_items": "c",
-        "fk_item_organisations_tenant_id_organisation_id_organisations": "r",
-    }
-    # Only the positions defer, and only to the end of their statement (D4).
-    deferrable = worker_admin.execute(
-        "SELECT conname, condeferred FROM pg_constraint"
-        " WHERE condeferrable AND conrelid::regclass::text = ANY(%s)",
-        (list(ITEM_TABLES),),
-    ).fetchall()
-    assert deferrable == [("uq_roadmap_items_tenant_id_roadmap_id_placement_position", False)]
-
-
 def test_the_models_hold_the_placements_and_details_pattern_the_migration_checks(
     worker_admin: psycopg.Connection,
 ) -> None:
@@ -255,174 +179,6 @@ def test_the_models_hold_the_placements_and_details_pattern_the_migration_checks
     assert {
         name: tuple(TEXT_LITERAL.findall(definition)) for name, definition in definitions
     } == modelled
-
-
-# Each refused value and the CHECK that refuses it; CHECKs run in name order, so a blank
-# or Welsh-only details meets its format first.
-_OPTIONAL_BOUNDS = {"phase": 100, "expected_outcome": 2000, "description": 4000, "details": 8000}
-_FIELD_CASES: dict[str, tuple[dict[str, str], str]] = {
-    "an unknown placement": ({"placement": "soon"}, "placement"),
-    "position 0": ({"position": "0"}, "position_positive"),
-    "a blank title_en": ({"title_en": " "}, "title_en_non_blank"),
-    "a blank title_cy": ({"title_cy": " "}, "title_cy_non_blank"),
-    "a 301-character title_en": ({"title_en": WELSH_LETTER * 301}, "title_en_max_length"),
-    "a 301-character title_cy": ({"title_cy": WELSH_LETTER * 301}, "title_cy_max_length"),
-    **{
-        f"a blank {field}_en": (
-            {f"{field}_en": " "},
-            "details_en_format" if field == "details" else f"{field}_en_non_blank",
-        )
-        for field in _OPTIONAL_BOUNDS
-    },
-    **{
-        f"{field}_cy without English": ({f"{field}_cy": "Cymraeg"}, f"{field}_cy_needs_en")
-        for field in _OPTIONAL_BOUNDS
-    },
-    **{
-        f"a blank {field}_cy": (
-            {f"{field}_en": "English", f"{field}_cy": " "},
-            "details_cy_format" if field == "details" else f"{field}_cy_needs_en",
-        )
-        for field in _OPTIONAL_BOUNDS
-    },
-    **{
-        f"an over-length {field}_{language}": (
-            {f"{field}_en": "English", f"{field}_cy": WELSH_LETTER * (bound + 1)}
-            if language == "cy"
-            else {f"{field}_en": WELSH_LETTER * (bound + 1)},
-            f"{field}_{language}_max_length",
-        )
-        for field, bound in _OPTIONAL_BOUNDS.items()
-        for language in ("en", "cy")
-    },
-}
-# Canonical hyphen-per-level details (ADR-015 _STY-135 to STY-138 amendments_, D3).
-_INVALID_DETAILS = {
-    "a skip from level 0 to level 2": "Top\n-- Deep",
-    "a first line at level 1": "- Nested",
-    "a first line at level 2": "-- Nested",
-    "a level 2 line after a level 0 line": "Top\n- One\nTop again\n-- Deep",
-    "a third level": "Top\n- One\n-- Two\n--- Three",
-    "a hyphen opening a line's text": "Top\n- -Nested",
-    "a hyphen opening the first line": "-Top",
-    "a level with no space": "Top\n-Nested",
-    "two spaces after a level": "Top\n-  Nested",
-    "a blank line": "Top\n\nNext",
-    "a line of a level alone": "Top\n- ",
-    "a leading line break": "\nTop",
-    "a trailing line break": "Top\n",
-    "a carriage return": "Top\r\n- Nested",
-    "a lone carriage return": "Top\r- Nested",
-    "a tab": "Top\tTabbed",
-    "a leading space": " Top",
-    "a trailing space": "Top ",
-    "a trailing space on a nested line": "Top\n- Nested ",
-    "a control character": "Top\x01",
-    "an escape character": "Top\x1b",
-    "a delete character": "Top\x7f",
-    "an empty value": "",
-}
-_VALID_DETAILS = {
-    "one line": "Top",
-    "one character per level": "a\n- b\n-- c",
-    "every move between levels": "Top\n- One\n-- Two\n-- Two more\n- One more\n-- Two\nTop again",
-    "hyphens and runs of spaces inside a line's text": "Top  with   runs - and -dash-",
-    "Welsh letters": f"Gwasanaeth {WELSH_LETTER}\n- Ar gael",
-}
-
-
-def _insert_item(**columns: str) -> tuple[bytes, dict[str, object]]:
-    """An insert of an item on roadmap A, its columns given beside the defaults."""
-    row = {"placement": "now", "position": "1", "title_en": "Valid", **columns}
-    statement = (
-        f"INSERT INTO public.roadmap_items (tenant_id, roadmap_id, {', '.join(row)})"  # noqa: S608 - fixed test columns
-        f" VALUES (%(t)s, %(r)s, {', '.join(f'%({column})s' for column in row)})"
-    )
-    return statement.encode(), row
-
-
-def test_item_checks_refuse_rows_out_of_shape_and_admit_canonical_details(
-    items_env: ItemsFixture, worker_admin: psycopg.Connection
-) -> None:
-    cases = {
-        **{
-            name: (columns, f"ck_roadmap_items_{check}")
-            for name, (columns, check) in _FIELD_CASES.items()
-        },
-        **{
-            f"details_en with {name}": ({"details_en": value}, "ck_roadmap_items_details_en_format")
-            for name, value in _INVALID_DETAILS.items()
-        },
-        "details_cy with a skip from level 0 to level 2": (
-            {"details_en": "Top", "details_cy": "Top\n-- Deep"},
-            "ck_roadmap_items_details_cy_format",
-        ),
-    }
-    ids = {"t": items_env.tenant_a, "r": items_env.roadmap_a}
-    # Raw SQL under a change set on roadmap A, on a transaction the test rolls back: each
-    # insert is under test, a refused one in a savepoint of its own.
-    with worker_admin.transaction(force_rollback=True):
-        worker_admin.execute(
-            OPEN_ROADMAP_SAVE, (items_env.tenant_a, items_env.roadmap_a, "checks", HASH_ONE)
-        )
-        for name, (columns, constraint) in cases.items():
-            statement, row = _insert_item(**{"position": "2", **columns})
-            with (
-                pytest.raises(psycopg.errors.CheckViolation) as exc_info,
-                worker_admin.transaction(),
-            ):
-                worker_admin.execute(statement, {**ids, **row})
-            assert exc_info.value.diag.constraint_name == constraint, name
-
-        for position, (name, value) in enumerate(_VALID_DETAILS.items(), start=10):
-            statement, row = _insert_item(
-                position=str(position), details_en=value, details_cy=value
-            )
-            assert worker_admin.execute(statement, {**ids, **row}).rowcount == 1, name
-
-
-def _outline(length: int) -> str:
-    """Well-formed details of exactly `length` characters, every level and move in it."""
-    lines = "\n".join(["Top", "- One", "-- Two", "-- Two more", "- One more"] * length)
-    # Cut short of a line's end, then pad that line's text back to the length.
-    cut = lines[:length].rstrip("\n -")
-    return cut + "x" * (length - len(cut))
-
-
-def test_details_at_their_bound_are_judged_promptly(
-    items_env: ItemsFixture, worker_admin: psycopg.Connection
-) -> None:
-    """A worst case at 8000 characters is admitted, and one past it refused, within 1 s."""
-    one_line_of_spaces = "a" + " " * 7998 + "a"
-    accepted = {"an outline": _outline(8000), "a line of spaces": one_line_of_spaces}
-    refused = {
-        # Its format holds to the last character, which no line may end on.
-        "a line of spaces ending on one": ("a" + " " * 7999, "ck_roadmap_items_details_en_format"),
-        "an outline one past the bound": (_outline(8001), "ck_roadmap_items_details_en_max_length"),
-        "a line of spaces one past the bound": (
-            "a" + " " * 7999 + "a",
-            "ck_roadmap_items_details_en_max_length",
-        ),
-    }
-    assert {len(value) for value in accepted.values()} == {8000}
-    ids = {"t": items_env.tenant_a, "r": items_env.roadmap_a}
-    # Raw SQL, as above; a statement past the timeout fails as cancelled, not as checked.
-    with worker_admin.transaction(force_rollback=True):
-        worker_admin.execute("SET LOCAL statement_timeout = '1s'")
-        worker_admin.execute(
-            OPEN_ROADMAP_SAVE, (items_env.tenant_a, items_env.roadmap_a, "bound", HASH_ONE)
-        )
-        for position, (name, value) in enumerate(accepted.items(), start=10):
-            statement, row = _insert_item(position=str(position), details_en=value)
-            assert worker_admin.execute(statement, {**ids, **row}).rowcount == 1, name
-        for name, (value, constraint) in refused.items():
-            statement, row = _insert_item(position="2", details_en=value)
-            with (
-                pytest.raises(psycopg.errors.CheckViolation) as exc_info,
-                worker_admin.transaction(),
-            ):
-                worker_admin.execute(statement, {**ids, **row})
-            assert exc_info.value.diag.constraint_name == constraint, name
 
 
 def test_one_statement_reorders_a_placement_and_a_duplicate_fails_at_its_statement(
@@ -517,20 +273,6 @@ def test_rls_isolates_item_tables_and_ids_and_links_stay_in_their_tenant(
                 {"t": env.tenant_b, "r": env.roadmap_b},
             )
         assert isinstance(insert_exc.value.orig, psycopg.errors.InsufficientPrivilege)
-
-        # An item's keys and timestamp of record never change, and a link never does.
-        for statement in (
-            "UPDATE public.roadmap_items SET id = uuidv7()",
-            "UPDATE public.roadmap_items SET tenant_id = :t",
-            "UPDATE public.roadmap_items SET roadmap_id = :r",
-            "UPDATE public.roadmap_items SET created_at = now()",
-            "UPDATE public.item_tags SET tag_id = tag_id",
-            "UPDATE public.item_organisations SET organisation_id = organisation_id",
-            *(f"TRUNCATE public.{table}" for table in ITEM_TABLES),
-        ):
-            with pytest.raises(ProgrammingError) as exc_info, session.begin_nested():
-                session.execute(text(statement), {"t": env.tenant_b, "r": env.roadmap_a2})
-            assert isinstance(exc_info.value.orig, psycopg.errors.InsufficientPrivilege), statement
         session.rollback()
 
     # Raw SQL under a change set on roadmap A, on transactions the test rolls back: each

@@ -617,7 +617,7 @@ they hold; the rest stands.
   alone. Snapshots stored at `schema_version = 1` (`families` and `categories` only) stay
   valid and as stored, so a reader of past snapshots handles both
   (`apps/api/tests/integration/test_snapshots.py`,
-  `test_version_1_lists_snapshots_stay_as_stored_beside_version_2`).
+  `test_the_app_reads_its_tenant_s_snapshots_and_nobody_rewrites_one`).
 - **A convergent no-op `PATCH`, `POST /publish` or `POST /unpublish` keeps no change
   set** (_History_'s "returns the first result"; `STY-132` D3, Q5B-a; broadened by
   `STY-141` D3, grilling R1 Q6a): when a `PATCH` (today `PATCH /families/{familyId}`)

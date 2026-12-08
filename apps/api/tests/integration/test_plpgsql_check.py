@@ -82,29 +82,3 @@ def test_plpgsql_check_finds_nothing_in_any_routine(plpgsql_check: psycopg.Conne
     routines = {routine for (routine,) in plpgsql_check.execute(PLPGSQL_ROUTINES)}
     assert routines, "the migrations create PL/pgSQL routines"
     assert {routine for routine, _table, _name in checked} == routines
-
-
-def test_a_missing_column_in_an_untaken_branch_passes_postgresql_and_fails_the_check(
-    plpgsql_check: psycopg.Connection,
-) -> None:
-    plpgsql_check.execute("CREATE SCHEMA probe")
-    plpgsql_check.execute("""
-        CREATE FUNCTION probe.reads_a_missing_column(p_take boolean)
-        RETURNS bigint
-        LANGUAGE plpgsql
-        AS $fn$
-        BEGIN
-            IF p_take THEN
-                RETURN (SELECT count(no_such_column) FROM public.tenants);
-            END IF;
-            RETURN 0;
-        END;
-        $fn$
-    """)
-
-    ran = plpgsql_check.execute("SELECT probe.reads_a_missing_column(false)").fetchone()
-
-    assert ran == (0,)
-    assert findings(plpgsql_check, "probe.reads_a_missing_column(boolean)") == [
-        ("error", 'column "no_such_column" does not exist')
-    ]

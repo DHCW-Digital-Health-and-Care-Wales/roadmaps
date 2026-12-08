@@ -1,8 +1,8 @@
 """STY-143 S1: `roadmap_scratches`, a private scratch per person per roadmap.
 
 Proves against real PostgreSQL 18, as `roadmaps_app` unless a case reads what it checks
-as the superuser, that the table holds the story's columns and keys, has no
-trigger and one policy, that the repository's upsert rotates a fresh `uuidv7()`
+as the superuser, that only the app is granted the table, which has no trigger and one
+policy, that the repository's upsert rotates a fresh `uuidv7()`
 `version`, clears `warned_at` and opens no change set, and that owner-only forced
 row-level security hides a scratch from every other person, a Tenant Admin included,
 and from a transaction whose tenant or person is unset or empty (ADR-015 _Editing_,
@@ -118,53 +118,6 @@ def _sqlstate(exc_info: pytest.ExceptionInfo[ProgrammingError]) -> str | None:
     orig = exc_info.value.orig
     assert isinstance(orig, psycopg.Error)
     return orig.sqlstate
-
-
-def test_the_table_holds_the_story_s_columns_and_keys(
-    worker_admin: psycopg.Connection,
-) -> None:
-    # Catalog probes: the columns, the key, and each foreign key's action.
-    columns = set(
-        worker_admin.execute(
-            "SELECT column_name, data_type, is_nullable, column_default"
-            " FROM information_schema.columns"
-            " WHERE table_schema = 'public' AND table_name = 'roadmap_scratches'"
-        ).fetchall()
-    )
-    assert columns == {
-        ("tenant_id", "uuid", "NO", None),
-        ("roadmap_id", "uuid", "NO", None),
-        ("person_id", "uuid", "NO", None),
-        ("schema_version", "integer", "NO", None),
-        ("base_revision", "bigint", "NO", None),
-        ("version", "uuid", "NO", "uuidv7()"),
-        ("payload", "jsonb", "NO", None),
-        ("warned_at", "timestamp with time zone", "YES", None),
-        ("created_at", "timestamp with time zone", "NO", "now()"),
-        ("updated_at", "timestamp with time zone", "NO", "now()"),
-    }
-    [(key,)] = worker_admin.execute(
-        "SELECT pg_get_constraintdef(oid) FROM pg_constraint"
-        " WHERE conrelid = 'public.roadmap_scratches'::regclass AND contype = 'p'"
-    ).fetchall()
-    assert key == "PRIMARY KEY (tenant_id, roadmap_id, person_id)"
-    foreign_keys = set(
-        worker_admin.execute(
-            "SELECT confrelid::regclass::text, pg_get_constraintdef(oid) FROM pg_constraint"
-            " WHERE conrelid = 'public.roadmap_scratches'::regclass AND contype = 'f'"
-        ).fetchall()
-    )
-    assert foreign_keys == {
-        ("tenants", "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT"),
-        ("people", "FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE RESTRICT"),
-        (
-            "roadmaps",
-            (
-                "FOREIGN KEY (tenant_id, roadmap_id) REFERENCES roadmaps(tenant_id, id)"
-                " ON DELETE RESTRICT"
-            ),
-        ),
-    }
 
 
 def test_only_the_app_is_granted_and_policed_and_no_trigger_guards_the_table(

@@ -15,7 +15,7 @@ import { FamilyOutcomeNotice } from "./family-outcome-notice"
 function renderNotice(
   kind: "added" | "changed" | "changedPublic",
   language: Language,
-  mode: AuthMode = "sheets",
+  mode: AuthMode,
 ) {
   renderWithI18n(
     <AuthProvider client={createFakeAuthClient(connected, { mode })}>
@@ -30,7 +30,7 @@ function renderNotice(
   return screen.getByRole("status")
 }
 
-describe("FamilyOutcomeNotice (DEF-033 S1, DEF-058 S1–S2)", () => {
+describe("FamilyOutcomeNotice (DEF-033 S1, DEF-058 S1)", () => {
   it.each<
     ["added" | "changed" | "changedPublic", Language, AuthMode, string[]]
   >([

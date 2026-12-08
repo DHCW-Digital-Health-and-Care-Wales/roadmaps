@@ -54,8 +54,8 @@ describe("publish timing keys (DEF-058)", () => {
       const catalogue = language === "en" ? en : cy
       const nightlyKeys = catalogueEntries(catalogue)
         .filter(
-          (entry): entry is [string, string] =>
-            typeof entry[1] === "string" && PROMISES_NIGHTLY.test(entry[1]),
+          ([, value]) =>
+            typeof value === "string" && PROMISES_NIGHTLY.test(value),
         )
         .map(([key]) => key)
         .sort()

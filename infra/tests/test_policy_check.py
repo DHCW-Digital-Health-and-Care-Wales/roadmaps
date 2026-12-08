@@ -331,7 +331,7 @@ class EvaluateTest(unittest.TestCase):
 
     def test_each_watched_permission_fails_through_any_role(self) -> None:
         # Spelled out, not read from WATCHED, so a permission dropped from it fails here.
-        for permission in (
+        watched = (
             "iap.webServiceVersions.accessViaIAP",
             "run.routes.invoke",
             "iam.serviceAccounts.signJwt",
@@ -341,7 +341,9 @@ class EvaluateTest(unittest.TestCase):
             "iam.serviceAccounts.actAs",
             "iam.serviceAccounts.implicitDelegation",
             "iam.serviceAccountKeys.create",
-        ):
+        )
+        self.assertEqual(WATCHED - set(watched), set(), "list each new watched permission here too")
+        for permission in watched:
             with self.subTest(permission=permission):
                 state = observed()
                 state["role_permissions"]["projects/p/roles/custom"] = [

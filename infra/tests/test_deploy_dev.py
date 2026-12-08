@@ -52,6 +52,7 @@ from deploy_dev import (
     verify_images,
     wanted_images,
 )
+from provenance import Expectation, ProvenanceError
 
 CONTAINERS = load_containers()
 PIPELINE = load_pipeline()
@@ -624,34 +625,6 @@ class DeployTest(unittest.TestCase):
             cloud.deploy()
         self.assertEqual(cloud.updates, [])
 
-    def test_an_image_with_no_provenance_that_verifies_is_refused(self) -> None:
-        unsigned = {"payloadType": "application/vnd.in-toto+json", "payload": "e30"}
-        prod = TARGET.ref(CONTEXT, "prod")
-        cases = {
-            "no provenance summary": ({}, "none found"),
-            "no provenance": ({"provenance_summary": {"provenance": []}}, "none found"),
-            "only provenances that fail": (
-                {
-                    "provenance_summary": {
-                        "provenance": [{"envelope": unsigned}, {"envelope": {"payloadType": "x"}}]
-                    }
-                },
-                "no signature verifies against the pinned key",
-            ),
-        }
-        for case, (described, reason) in cases.items():
-            with self.subTest(case=case):
-                with (
-                    mock.patch.object(deploy_dev, "_run", return_value=json.dumps(described)),
-                    self.assertRaises(Refused) as caught,
-                ):
-                    verify_images(TARGET, CONTEXT, load_pinned_key())
-                message = str(caught.exception)
-                self.assertTrue(
-                    message.startswith(f"{prod}'s provenance does not verify: "), message
-                )
-                self.assertIn(reason, message)
-
     def test_a_service_that_keeps_changing_is_refused_after_three_rounds(self) -> None:
         cloud = FakeCloud(
             [builds_for(NEW)],
@@ -750,6 +723,74 @@ class DeployTest(unittest.TestCase):
                 with self.assertRaises(Failed) as caught:
                     cloud.deploy()
                 self.assertEqual(caught.exception.format(), expected)
+
+
+class VerifyImagesTest(unittest.TestCase):
+    def test_an_image_with_no_provenance_that_verifies_is_refused(self) -> None:
+        unsigned = {"payloadType": "application/vnd.in-toto+json", "payload": "e30"}
+        prod = TARGET.ref(CONTEXT, "prod")
+        cases = {
+            "no provenance summary": ({}, "none found"),
+            "no provenance": ({"provenance_summary": {"provenance": []}}, "none found"),
+            "only provenances that fail": (
+                {
+                    "provenance_summary": {
+                        "provenance": [{"envelope": unsigned}, {"envelope": {"payloadType": "x"}}]
+                    }
+                },
+                "no signature verifies against the pinned key",
+            ),
+        }
+        for case, (described, reason) in cases.items():
+            with self.subTest(case=case):
+                with (
+                    mock.patch.object(deploy_dev, "_run", return_value=json.dumps(described)),
+                    self.assertRaises(Refused) as caught,
+                ):
+                    verify_images(TARGET, CONTEXT, load_pinned_key())
+                message = str(caught.exception)
+                self.assertTrue(
+                    message.startswith(f"{prod}'s provenance does not verify: "), message
+                )
+                self.assertIn(reason, message)
+
+    def test_each_image_is_verified_against_its_own_build(self) -> None:
+        # prod's provenance verifies and the dev-tools image's does not: the second is refused.
+        def verify(envelope: Any, key: Any, expected: Expectation) -> Mapping[str, Any]:
+            if expected.digest != TARGET.digests["prod"]:
+                raise ProvenanceError("the verified provenance names another image")
+            return {}
+
+        described = {"provenance_summary": {"provenance": [{"envelope": {"payload": "p"}}]}}
+        key = load_pinned_key()
+        with (
+            mock.patch.object(deploy_dev, "_run", return_value=json.dumps(described)),
+            mock.patch.object(deploy_dev, "verify", side_effect=verify) as verified,
+            contextlib.redirect_stdout(io.StringIO()),
+            self.assertRaises(Refused) as caught,
+        ):
+            verify_images(TARGET, CONTEXT, key)
+        tools = TARGET.ref(CONTEXT, "tools")
+        message = str(caught.exception)
+        self.assertTrue(message.startswith(f"{tools}'s provenance does not verify: "), message)
+        repository = "git+https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps"
+        self.assertEqual(
+            verified.call_args_list,
+            [
+                mock.call(
+                    {"payload": "p"},
+                    key,
+                    Expectation(
+                        digest=TARGET.digests[kind],
+                        repository=repository,
+                        config_path=f"infra/cloudbuild/{build}.yaml",
+                        trigger_uri=f"projects/123/locations/europe-west2/triggers/t-{build}",
+                        commit=NEW,
+                    ),
+                )
+                for kind, build in (("prod", "build-prod"), ("tools", "build-dev-tools"))
+            ],
+        )
 
 
 class FakeRunApi:
@@ -1045,8 +1086,8 @@ IS_ANCESTOR = ancestry()
 
 
 class MainTest(unittest.TestCase):
-    """main() checks the triggers it reads before anything else, then hands deploy() the
-    real seams; deploy() and each seam are tested on their own above."""
+    """main() refuses a trigger that is not its own before deploying, and hands deploy()
+    the real seams; deploy() and each seam are tested on their own above."""
 
     def main(self, triggers: Mapping[str, Any], deploy: Callable[..., int]) -> tuple[int, str]:
         class TriggersApi:

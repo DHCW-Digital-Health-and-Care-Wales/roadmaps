@@ -90,7 +90,7 @@ export async function boxOf(locator: Locator): Promise<Box> {
 }
 
 /** The middle of `box`, down the viewport. */
-export const centre = (box: Box): number => box.y + box.height / 2
+const centre = (box: Box): number => box.y + box.height / 2
 
 /**
  * Whether `box` is level with `other` (centres within 4px), or `other` is wholly under

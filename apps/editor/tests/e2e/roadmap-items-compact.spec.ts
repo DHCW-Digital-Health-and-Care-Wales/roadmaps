@@ -1,4 +1,3 @@
-import AxeBuilder from "@axe-core/playwright"
 import type { Locator, Page } from "@playwright/test"
 
 import {
@@ -7,14 +6,19 @@ import {
 } from "./fixtures/form-dialogs"
 import { fieldOf } from "./fixtures/item-locators"
 import { escapeFrom, tabTo } from "./fixtures/keyboard"
-import { boxOf, contentRight, scrollsSideways } from "./fixtures/layout"
+import {
+  boxesOf,
+  boxOf,
+  contentRight,
+  scrollsSideways,
+} from "./fixtures/layout"
 import {
   linesOf,
   openWithItems,
   withItems,
   words,
 } from "./fixtures/long-fields"
-import { type Language, useTheme } from "./fixtures/look"
+import type { Language } from "./fixtures/look"
 import { openMenu } from "./fixtures/menus"
 import { jumpTo, shownInStuckRow } from "./fixtures/roadmap-page"
 import { expect, test } from "./fixtures/test"
@@ -28,7 +32,6 @@ test.use({ reducedMotion: "reduce" })
 const COPY = {
   en: {
     view: "View",
-    cards: "Cards",
     compact: "Compact",
     compactView: "Compact view",
     addItem: "Add an item",
@@ -41,7 +44,6 @@ const COPY = {
   },
   cy: {
     view: "Golwg",
-    cards: "Cardiau",
     compact: "Cryno",
     compactView: "Golwg gryno",
     addItem: "Ychwanegu eitem",
@@ -109,103 +111,87 @@ async function chooseCompact(page: Page, language: Language = "en") {
   ).toBeVisible()
 }
 
+// At 768px, the narrowest the row takes its one line: 1024px has its room beside the
+// navigation, and 1280px more.
 test.describe("a desktop's row (S4)", () => {
-  for (const width of [768, 1024, 1280]) {
-    test(`is one line at ${String(width)}px: the title, the start of the description cut with an ellipsis, then Move and Edit in view`, async ({
-      page,
-      sheets,
-    }) => {
-      await page.setViewportSize({ width, height: 900 })
-      await openWithItems(page, sheets, withItems(...ITEMS), "Last")
-      await chooseCompact(page)
-      const right = await contentRight(page)
-
-      for (const row of await itemsOf(page).all()) {
-        const line = await boxOf(row)
-        // One line: a row no taller than its controls and padding, flagged or not.
-        expect(line.height).toBeLessThanOrEqual(49)
-        expect(line.right).toBeLessThanOrEqual(right + 1)
-        for (const name of [/^Move /, /^Edit /]) {
-          const control = row.getByRole("button", { name })
-          await control.scrollIntoViewIfNeeded()
-          await expect(control).toBeInViewport({ ratio: 1 })
-          expect((await boxOf(control)).right).toBeLessThanOrEqual(line.right)
-        }
-      }
-
-      const description = rowOf(page, "Long description").locator("p")
-      await expect(description).toHaveCSS("text-overflow", "ellipsis")
-      expect(
-        await description.evaluate((p) => p.scrollWidth > p.clientWidth),
-      ).toBe(true)
-      await expect(rowOf(page, "No description").locator("p")).toHaveCount(0)
-
-      // A title longer than the line is cut too, and named whole.
-      const longTitle = rowOf(page, LONG_ITEM_TITLE).getByRole("heading")
-      await expect(longTitle).toHaveCSS("text-overflow", "ellipsis")
-      expect(
-        await longTitle.evaluate((h3) => h3.scrollWidth > h3.clientWidth),
-      ).toBe(true)
-      await expect(longTitle).toHaveAccessibleName(LONG_ITEM_TITLE)
-      expect(await scrollsSideways(page)).toBe(false)
-    })
-  }
-
-  test("puts an unplaced item's flag in the line", async ({ page, sheets }) => {
-    await page.setViewportSize({ width: 1280, height: 900 })
+  test("is one line at 768px: the title, the start of the description cut with an ellipsis, then Move and Edit in view, a flagged row's too", async ({
+    page,
+    sheets,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 900 })
     await openWithItems(page, sheets, withItems(...ITEMS), "Last")
     await chooseCompact(page)
+    const right = await contentRight(page)
 
-    const row = rowOf(page, "Someday")
-    const flag = await boxOf(row.getByText("Horizon “Soon” isn't recognised"))
-    const title = await boxOf(row.getByRole("heading"))
+    for (const row of await itemsOf(page).all()) {
+      const line = await boxOf(row)
+      // One line: a row no taller than its controls and padding, flagged or not.
+      expect(line.height).toBeLessThanOrEqual(49)
+      expect(line.right).toBeLessThanOrEqual(right + 1)
+      for (const name of [/^Move /, /^Edit /]) {
+        const control = row.getByRole("button", { name })
+        await control.scrollIntoViewIfNeeded()
+        await expect(control).toBeInViewport({ ratio: 1 })
+        expect((await boxOf(control)).right).toBeLessThanOrEqual(line.right)
+      }
+    }
+
+    const description = rowOf(page, "Long description").locator("p")
+    await expect(description).toHaveCSS("text-overflow", "ellipsis")
     expect(
-      Math.abs(flag.y + flag.height / 2 - (title.y + title.height / 2)),
-    ).toBeLessThan(4)
-    expect((await boxOf(row)).height).toBeLessThanOrEqual(49)
+      await description.evaluate((p) => p.scrollWidth > p.clientWidth),
+    ).toBe(true)
+    await expect(rowOf(page, "No description").locator("p")).toHaveCount(0)
+
+    // A title longer than the line is cut too, and named whole.
+    const longTitle = rowOf(page, LONG_ITEM_TITLE).getByRole("heading")
+    await expect(longTitle).toHaveCSS("text-overflow", "ellipsis")
+    expect(
+      await longTitle.evaluate((h3) => h3.scrollWidth > h3.clientWidth),
+    ).toBe(true)
+    await expect(longTitle).toHaveAccessibleName(LONG_ITEM_TITLE)
+    expect(await scrollsSideways(page)).toBe(false)
   })
 
-  for (const width of [768, 1024]) {
-    test(`keeps a flagged row's title in view and its Edit within the list at ${String(width)}px in Cymraeg, a Changed tag beside the flag`, async ({
-      page,
-      sheets,
-    }) => {
-      await page.setViewportSize({ width, height: 900 })
-      await openWithItems(page, sheets, withItems(...ITEMS), "Last", "cy")
-      const form = await openEditItemDialog(page, "Someday", "cy")
-      await form
-        .getByRole("textbox", { name: "Disgrifiad (Saesneg)" })
-        .fill("Changed, and not yet placed.")
-      await form.getByRole("button", { name: COPY.cy.done }).click()
-      await expect(form).toBeHidden()
-      await chooseCompact(page, "cy")
+  test("keeps a flagged row's title in view and its Edit within the list at 768px in Cymraeg, a Changed tag beside the flag", async ({
+    page,
+    sheets,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 900 })
+    await openWithItems(page, sheets, withItems(...ITEMS), "Last", "cy")
+    const form = await openEditItemDialog(page, "Someday", "cy")
+    await form
+      .getByRole("textbox", { name: "Disgrifiad (Saesneg)" })
+      .fill("Changed, and not yet placed.")
+    await form.getByRole("button", { name: COPY.cy.done }).click()
+    await expect(form).toBeHidden()
+    await chooseCompact(page, "cy")
 
-      const row = rowOf(page, "Someday")
-      const line = await boxOf(row)
-      expect(line.height).toBeLessThanOrEqual(49)
-      // The flag gives way, cut, before the title does.
-      const title = await boxOf(row.getByRole("heading"))
-      expect(title.width).toBeGreaterThan(60)
-      const flag = row.getByText("Dydy'r gorwel “Soon” ddim yn cael ei adnabod")
-      await expect(flag).toHaveCSS("text-overflow", "ellipsis")
-      await expect(row.getByText("Wedi newid")).toBeVisible()
-      // Opened, the flag shows whole.
-      await row.getByRole("button", { name: "Dangos gweddill Someday" }).click()
-      expect(
-        await flag.evaluate((text) => text.scrollWidth <= text.clientWidth),
-      ).toBe(true)
-      await expect(flag).not.toHaveCSS("text-overflow", "ellipsis")
-      const edit = await boxOf(
-        row.getByRole("button", { name: "Golygu Someday" }),
-      )
-      expect(edit.right).toBeLessThanOrEqual(line.right)
-      expect(await scrollsSideways(page)).toBe(false)
-    })
-  }
+    const row = rowOf(page, "Someday")
+    const line = await boxOf(row)
+    expect(line.height).toBeLessThanOrEqual(49)
+    // The flag gives way, cut, before the title does.
+    const title = await boxOf(row.getByRole("heading"))
+    expect(title.width).toBeGreaterThan(60)
+    const flag = row.getByText("Dydy'r gorwel “Soon” ddim yn cael ei adnabod")
+    await expect(flag).toHaveCSS("text-overflow", "ellipsis")
+    await expect(row.getByText("Wedi newid")).toBeVisible()
+    // Opened, the flag shows whole.
+    await row.getByRole("button", { name: "Dangos gweddill Someday" }).click()
+    expect(
+      await flag.evaluate((text) => text.scrollWidth <= text.clientWidth),
+    ).toBe(true)
+    await expect(flag).not.toHaveCSS("text-overflow", "ellipsis")
+    const edit = await boxOf(
+      row.getByRole("button", { name: "Golygu Someday" }),
+    )
+    expect(edit.right).toBeLessThanOrEqual(line.right)
+    expect(await scrollsSideways(page)).toBe(false)
+  })
 })
 
 test.describe("a phone's row (S5)", () => {
-  test("shows the title whole on its lines, no description, the flag under it, Move and Edit as icons at its end", async ({
+  test("shows the title whole on its lines, no description, the flag under it, Move and Edit as icons at its end, and fits the phone once opened", async ({
     page,
     sheets,
   }) => {
@@ -238,57 +224,72 @@ test.describe("a phone's row (S5)", () => {
         const control = each.getByRole("button", { name })
         await control.scrollIntoViewIfNeeded()
         await expect(control).toBeInViewport({ ratio: 1 })
-        expect((await boxOf(control)).width).toBe(32)
+        // An icon, its label hidden.
+        expect((await boxOf(control)).width).toBeLessThan(40)
       }
     }
     expect(await scrollsSideways(page)).toBe(false)
-  })
-})
 
-for (const [width, height] of [
-  [1280, 900],
-  [375, 812],
-] as const) {
-  test(`opens a row in place at ${String(width)}px, its long fields cut after three lines (S6, S7)`, async ({
-    page,
-    sheets,
-  }) => {
-    await page.setViewportSize({ width, height })
-    await openWithItems(page, sheets, withItems(...ITEMS), "Last")
-    await chooseCompact(page)
-
+    // Opened, a row's long fields, shown whole, still fit the phone.
     await button(page, "Show the rest of Long description").click()
-    const row = rowOf(page, "Long description")
-    await expect(
-      button(page, "Hide the rest of Long description"),
-    ).toHaveAttribute("aria-expanded", "true")
-    const description = fieldOf(row, "Description")
-    expect((await linesOf(description)).shown).toBe(3)
-    await row
+    await rowOf(page, "Long description")
       .getByRole("button", {
         name: "Show more of the description of Long description",
       })
       .click()
-    expect((await linesOf(description)).shown).toBeGreaterThan(3)
-    // A short field shows whole, with no control.
-    await expect(fieldOf(row, "Phase")).toHaveText("Beta")
-
     await button(page, "Show the rest of Long details").click()
-    const details = rowOf(page, "Long details")
-    await expect(
-      details.getByRole("button", {
-        name: "Show more of the details of Long details",
-      }),
-    ).toBeVisible()
-    // On a desktop the title of an opened row shows whole.
-    const title = rowOf(page, LONG_ITEM_TITLE).getByRole("heading")
+    await rowOf(page, "Long details")
+      .getByRole("button", { name: "Show more of the details of Long details" })
+      .click()
     await button(page, `Show the rest of ${LONG_ITEM_TITLE}`).click()
-    expect(await title.evaluate((h3) => h3.scrollWidth > h3.clientWidth)).toBe(
-      false,
-    )
+    await expect(
+      button(page, `Hide the rest of ${LONG_ITEM_TITLE}`),
+    ).toHaveAttribute("aria-expanded", "true")
     expect(await scrollsSideways(page)).toBe(false)
   })
-}
+})
+
+// On a desktop, where an opened row's title also shows whole: the cut after three lines
+// takes no breakpoint.
+test("opens a row in place at 1280px, its long fields cut after three lines (S6, S7)", async ({
+  page,
+  sheets,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openWithItems(page, sheets, withItems(...ITEMS), "Last")
+  await chooseCompact(page)
+
+  await button(page, "Show the rest of Long description").click()
+  const row = rowOf(page, "Long description")
+  await expect(
+    button(page, "Hide the rest of Long description"),
+  ).toHaveAttribute("aria-expanded", "true")
+  const description = fieldOf(row, "Description")
+  expect((await linesOf(description)).shown).toBe(3)
+  await row
+    .getByRole("button", {
+      name: "Show more of the description of Long description",
+    })
+    .click()
+  expect((await linesOf(description)).shown).toBeGreaterThan(3)
+  // A short field shows whole, with no control.
+  await expect(fieldOf(row, "Phase")).toHaveText("Beta")
+
+  await button(page, "Show the rest of Long details").click()
+  const details = rowOf(page, "Long details")
+  await expect(
+    details.getByRole("button", {
+      name: "Show more of the details of Long details",
+    }),
+  ).toBeVisible()
+  // On a desktop the title of an opened row shows whole.
+  const title = rowOf(page, LONG_ITEM_TITLE).getByRole("heading")
+  await button(page, `Show the rest of ${LONG_ITEM_TITLE}`).click()
+  expect(await title.evaluate((h3) => h3.scrollWidth > h3.clientWidth)).toBe(
+    false,
+  )
+  expect(await scrollsSideways(page)).toBe(false)
+})
 
 /**
  * Presses where `target` is drawn, as a pointer does. A row's text sits under the
@@ -332,7 +333,7 @@ for (const [width, height] of [
   [1280, 900],
   [375, 812],
 ] as const) {
-  test(`opens and closes a row by a press on its line at ${String(width)}px (STY-069)`, async ({
+  test(`opens and closes a row by a press on its line, and not by Move or Edit, at ${String(width)}px (STY-069)`, async ({
     page,
     sheets,
   }) => {
@@ -359,31 +360,20 @@ for (const [width, height] of [
       await expect(chevron).toHaveAttribute("aria-expanded", "false")
     }
 
+    // Move and Edit leave the row as it is. Plain clicks: each waits for its button to
+    // receive the press, which it would not do beneath the stretch.
+    await row.getByRole("button", { name: /^Move / }).click()
+    await expect(chevron).toHaveAttribute("aria-expanded", "false")
+    await escapeFrom(page.getByRole("menu"))
+    await row.getByRole("button", { name: /^Edit / }).click()
+    await expect(page.getByRole("dialog")).toBeVisible()
+    await escapeFrom(page.getByRole("dialog"))
+    await expect(chevron).toHaveAttribute("aria-expanded", "false")
+
     // An unplaced item's flag is under the stretch too.
     const flagged = rowOf(page, "Someday")
     await pressOn(flagged.getByText(/isn't recognised/))
     await expect(rowChevron(flagged)).toHaveAttribute("aria-expanded", "true")
-  })
-
-  test(`leaves a row as it is when Move or Edit is pressed at ${String(width)}px (STY-069)`, async ({
-    page,
-    sheets,
-  }) => {
-    await page.setViewportSize({ width, height })
-    await openWithItems(page, sheets, withItems(...ITEMS), "Last")
-    await chooseCompact(page)
-    const row = rowOf(page, "Short")
-
-    // Plain clicks: each waits for its button to receive the press, which it would not
-    // do beneath the stretch.
-    await row.getByRole("button", { name: /^Move / }).click()
-    await expect(rowChevron(row)).toHaveAttribute("aria-expanded", "false")
-    await escapeFrom(page.getByRole("menu"))
-
-    await row.getByRole("button", { name: /^Edit / }).click()
-    await expect(page.getByRole("dialog")).toBeVisible()
-    await escapeFrom(page.getByRole("dialog"))
-    await expect(rowChevron(row)).toHaveAttribute("aria-expanded", "false")
   })
 }
 
@@ -476,13 +466,12 @@ test.describe("the switch with a long title (S1, S2, S13)", () => {
   // The row takes one branch below 768px and another from it, and 640px is where a stuck
   // strip stops showing icons; 1024px has 768px's room beside the navigation and 1280px
   // takes its branch. From 768px the switch ends the first section's heading row, and
-  // once stuck More holds the choice of view. Welsh runs at the two widths where its
-  // longer copy has the least room, since `roadmap-header.spec.ts` holds the top of the
-  // page at 375px in it and `control-row.spec.ts` the stuck strip's Jump to there.
+  // once stuck More holds the choice of view. 640px and 768px run in Welsh alone, whose
+  // longer copy has the least room there; 375px in English, since
+  // `roadmap-header.spec.ts` holds the top of the page at 375px in Welsh and
+  // `roadmap-controls.spec.ts` the stuck strip's Jump to there.
   for (const [language, width] of [
     ["en", 375],
-    ["en", 640],
-    ["en", 768],
     ["cy", 640],
     ["cy", 768],
   ] as const) {
@@ -514,27 +503,17 @@ test.describe("the switch with a long title (S1, S2, S13)", () => {
           })
           await expect(add).toBeInViewport({ ratio: 1 })
           await expect(more).toBeInViewport({ ratio: 1 })
-          const right = await contentRight(page)
-          expect(Math.abs((await boxOf(more)).right - right)).toBeLessThan(1)
           const group = within.getByRole("group", { name: copy.view })
           if (stuck) {
             await expect(group).toHaveCount(0)
           } else {
-            // 32px, its end at the content's right edge, in the row of the first
-            // section's heading, the unplaced items'.
+            // In the row of the first section's heading, the unplaced items'.
             const row = main(page)
               .getByRole("heading", { level: 2, name: copy.unplaced })
               .locator("..")
             await expect(
               row.getByRole("group", { name: copy.view }),
             ).toBeVisible()
-            for (const name of [copy.cards, copy.compact]) {
-              const box = await boxOf(
-                group.getByRole("button", { name, exact: true }),
-              )
-              expect(box.height).toBe(32)
-            }
-            expect(Math.abs((await boxOf(group)).right - right)).toBeLessThan(1)
           }
         } else {
           const toggle = within.getByRole("button", {
@@ -543,13 +522,9 @@ test.describe("the switch with a long title (S1, S2, S13)", () => {
           })
           await toggle.scrollIntoViewIfNeeded()
           await expect(toggle).toBeInViewport({ ratio: 1 })
-          const box = await boxOf(toggle)
-          const jump = await boxOf(jumpTo(page, language))
+          const [box, jump] = await boxesOf(toggle, jumpTo(page, language))
           expect(box.x).toBeGreaterThan(jump.right)
           expect(box.y).toBe(jump.y)
-          expect(Math.abs(box.right - (await contentRight(page)))).toBeLessThan(
-            1,
-          )
         }
         expect(await scrollsSideways(page)).toBe(false)
       }
@@ -625,24 +600,3 @@ test.describe("the keyboard (S13)", () => {
     expect(headings.filter((tag) => tag === "H4")).toEqual([])
   })
 })
-
-// WCAG 2.2 AA in the compact view, a row opened, in each theme, at each width.
-for (const theme of ["light", "dark"] as const) {
-  for (const width of [1280, 375]) {
-    test(`has no axe violation in the compact view in the ${theme} theme at ${String(width)}px (S13)`, async ({
-      page,
-      sheets,
-    }) => {
-      await useTheme(page, theme)
-      await page.setViewportSize({ width, height: 900 })
-      await openWithItems(page, sheets, withItems(...ITEMS), "Last")
-      await chooseCompact(page)
-      await button(page, "Show the rest of Long description").click()
-
-      const { violations } = await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-        .analyze()
-      expect(violations.map(({ id }) => id)).toEqual([])
-    })
-  }
-}

@@ -9,8 +9,8 @@ import { connect, expect, test } from "./fixtures/test"
  * the fake Sheets API: the dialog that adds a roadmap, on every product details field and
  * no short name. What it holds, in English, is held by `roadmap-detail-page-editing.test.tsx`
  * (the fields, pending edits, Cancel, Escape, a session that ends) and
- * `roadmap-detail-page-header.test.tsx` (More's Edit product details); a click outside it
- * by `closing-a-dialog.spec.ts`; and an edit published, with its cells, by
+ * `roadmap-detail-page-header.test.tsx` (More's Edit product details); a click outside a
+ * form, which all share `FormDialog`, by `form-surface.spec.ts`; and an edit published, with its cells, by
  * `editing.spec.ts`. This is the one run of the dialog in Welsh through the built bundle.
  */
 

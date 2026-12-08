@@ -23,6 +23,7 @@ import { isAppError, type AppErrorKind } from "@/lib/errors"
 
 import { type FailureMessages, useFailureMessages } from "../failure-messages"
 import { useMatchRoadmap } from "../hooks/use-match-roadmap"
+import { usePublishTimingKey } from "../publish-timing-key"
 import { ContentText } from "./content-text"
 
 export interface MatchListsActionProps {
@@ -45,6 +46,7 @@ function noticeText(
   title: LocalisedText,
   t: TFunction,
   failures: FailureMessages,
+  timingKey: ReturnType<typeof usePublishTimingKey>,
 ): ReactNode {
   switch (notice.kind) {
     case "failed":
@@ -56,7 +58,7 @@ function noticeText(
         <Trans
           i18nKey={
             notice.published
-              ? "roadmaps.lists.match.notice.matchedPublic"
+              ? timingKey("roadmaps.lists.match.notice.matchedPublic")
               : "roadmaps.lists.match.notice.matched"
           }
           components={{ title: <ContentText value={title} /> }}
@@ -67,14 +69,15 @@ function noticeText(
 
 /**
  * "Make it match" for a roadmap out of step with its family or category, and what it
- * came to (STY-030). A published roadmap is told the fix goes public at the next nightly
- * update before anything is written (S2); an unpublished one is written at once. Not
+ * came to (STY-030). A published roadmap is told when the public site shows the fix
+ * before anything is written (S2); an unpublished one is written at once. Not
  * offered for a family the list doesn't have (S3). Its pending edits are untouched (S4).
  * Pressed after the session has expired, it asks to reconnect first (STY-057).
  */
 export function MatchListsAction({ roadmap }: MatchListsActionProps) {
   const { t } = useTranslation()
   const failures = useFailureMessages()
+  const timingKey = usePublishTimingKey()
   const language = useLanguage()
   const match = useMatchRoadmap()
   const [asking, setAsking] = useState(false)
@@ -150,7 +153,7 @@ export function MatchListsAction({ roadmap }: MatchListsActionProps) {
           }}
           className="max-w-2xl"
         >
-          <p>{noticeText(notice, roadmap.title, t, failures)}</p>
+          <p>{noticeText(notice, roadmap.title, t, failures, timingKey)}</p>
         </DismissibleNotice>
       )}
       <AlertDialog
@@ -168,7 +171,7 @@ export function MatchListsAction({ roadmap }: MatchListsActionProps) {
               />
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t("roadmaps.lists.match.confirm.description")}
+              {t(timingKey("roadmaps.lists.match.confirm.description"))}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

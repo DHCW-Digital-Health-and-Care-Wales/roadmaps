@@ -10,6 +10,7 @@ import { useNoticeDwell } from "@/features/auth/use-notice-dwell"
 
 import { ContentText } from "../components/content-text"
 import { useFailureMessages } from "../failure-messages"
+import { usePublishTimingKey } from "../publish-timing-key"
 import type { PublishedStateOutcomeNotice } from "./use-published-state"
 
 export interface PublishedStateNoticeProps {
@@ -34,6 +35,7 @@ export function PublishedStateNotice({
 }: PublishedStateNoticeProps) {
   const { t } = useTranslation()
   const failures = useFailureMessages()
+  const timingKey = usePublishTimingKey()
   const confirmed = notice.kind === "set"
   const dwell = useNoticeDwell(confirmed, onDismiss)
   const verb = (published: boolean) => (published ? "publish" : "unpublish")
@@ -54,11 +56,13 @@ export function PublishedStateNotice({
           Icon: CircleCheckIcon,
           title: null,
           line: naming(
-            notice.published
-              ? notice.withChanges
-                ? "roadmaps.publishRoadmap.notice.savedAndPublished"
-                : "roadmaps.publishRoadmap.notice.published"
-              : "roadmaps.publishRoadmap.notice.unpublished",
+            timingKey(
+              notice.published
+                ? notice.withChanges
+                  ? "roadmaps.publishRoadmap.notice.savedAndPublished"
+                  : "roadmaps.publishRoadmap.notice.published"
+                : "roadmaps.publishRoadmap.notice.unpublished",
+            ),
           ),
         } as const
       case "changed":
@@ -148,7 +152,5 @@ function sixDigits(colour: string): string {
 
 /** The notice's sentences that name the roadmap by its title. */
 type NamingKey =
-  | "roadmaps.publishRoadmap.notice.savedAndPublished"
-  | "roadmaps.publishRoadmap.notice.published"
-  | "roadmaps.publishRoadmap.notice.unpublished"
+  | `roadmaps.publishRoadmap.notice.${"savedAndPublished" | "published" | "unpublished"}${"" | "Api"}`
   | `roadmaps.publishRoadmap.notice.failed.${"publish" | "unpublish"}`

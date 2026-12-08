@@ -76,7 +76,8 @@ _Candidate scope, to be grilled and split into stories when this epic is planned
    independent penetration test; switch the deployed editor off GitHub Pages/Sheets and
    switch `apps/public-site` to make the public read API its default and only data source;
    record superseding ADR amending ADR-002 and superseding ADR-007, ADR-009, ADR-011,
-   ADR-012, ADR-013, ADR-014; remove Sheets copy, editor `google-sheets/`,
+   ADR-012, ADR-013, ADR-014; remove Sheets copy (including the data-source branches in
+   `failure-messages` (`DEF-046`) and all of `publish-timing-key` (`DEF-058`)), editor `google-sheets/`,
    `google-identity/` and `VITE_DATA_SOURCE` switch, and public-site Sheets sync/CSV/parser
    code (`sync-roadmaps.ts` Sheets path, `csv.ts`, `parse-roadmap.ts`, `STY-158`'s source
    selector and `product-roadmaps`' `check-sheet.yml`).

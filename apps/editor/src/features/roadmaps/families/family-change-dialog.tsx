@@ -16,6 +16,7 @@ import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { useSessionAction } from "@/features/auth/session-action"
 
 import { ContentText } from "../components/content-text"
+import { usePublishTimingKey } from "../publish-timing-key"
 
 export interface FamilyChangeDialogProps {
   open: boolean
@@ -55,6 +56,7 @@ export function FamilyChangeDialog({
   onCancel,
 }: FamilyChangeDialogProps) {
   const { t } = useTranslation()
+  const timingKey = usePublishTimingKey()
   const published = members.some((roadmap) => roadmap.published)
   const confirm = useSessionAction(onConfirm)
 
@@ -107,7 +109,7 @@ export function FamilyChangeDialog({
             <p>
               {t(
                 published
-                  ? "roadmaps.families.confirm.public"
+                  ? timingKey("roadmaps.families.confirm.public")
                   : "roadmaps.families.confirm.notPublic",
               )}
             </p>

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 
+import { catalogueEntries } from "@/test/catalogue-entries"
+
 import { supportedLanguages, type Language } from "./languages"
 import { cy } from "./locales/cy"
 import { en } from "./locales/en"
@@ -7,21 +9,11 @@ import { en } from "./locales/en"
 const catalogues: Record<Language, object> = { en, cy }
 const pluralKey = /^(.+)_(zero|one|two|few|many|other)$/
 
-/** Flattens to `[dotted key, value]` pairs. */
-function entries(node: object, prefix = ""): [string, unknown][] {
-  return Object.entries(node as Record<string, unknown>).flatMap(
-    ([key, value]): [string, unknown][] =>
-      typeof value === "object" && value !== null
-        ? entries(value, `${prefix}${key}.`)
-        : [[`${prefix}${key}`, value]],
-  )
-}
-
 /** Keys with plural suffixes folded to their base, plus each base's categories. */
 function shape(catalogue: object) {
   const keys = new Set<string>()
   const plurals = new Map<string, Set<string>>()
-  for (const [key] of entries(catalogue)) {
+  for (const [key] of catalogueEntries(catalogue)) {
     const match = pluralKey.exec(key)
     const base = match?.[1] ?? key
     keys.add(base)
@@ -35,7 +27,7 @@ describe("catalogues", () => {
   const english = shape(en)
 
   it.each(supportedLanguages)("%s has no empty values", (language) => {
-    for (const [key, value] of entries(catalogues[language])) {
+    for (const [key, value] of catalogueEntries(catalogues[language])) {
       expect(typeof value === "string" && value.trim() !== "", key).toBe(true)
     }
   })

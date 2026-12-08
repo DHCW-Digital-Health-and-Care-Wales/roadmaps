@@ -1078,6 +1078,40 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
   )
 })
 
+describe("family change timing copy in API mode (DEF-058 S1)", () => {
+  it("uses neutral timing copy when changing a family with published roadmaps in API mode", async () => {
+    const admin = createTestApiSession({
+      memberships: [{ ...membership, permissions: ["lists:edit"] }],
+    })
+    const user = userEvent.setup()
+    await renderWithProviders({
+      authMode: "api",
+      authState: apiConnected(admin),
+      path: "/dhcw/families",
+      repository: repositoryWith(),
+    })
+
+    const form = await openChange(user)
+    await user.clear(form.getByLabelText("Name"))
+    await user.type(form.getByLabelText("Name"), "Shared Care Record")
+    await user.click(form.getByRole("button", { name: "Save changes" }))
+
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Change Single Record on its roadmaps?",
+    })
+    expect(dialog).toHaveTextContent(
+      "Published roadmaps show the change on the public site after its next update.",
+    )
+
+    await user.click(
+      within(dialog).getByRole("button", { name: "Change family" }),
+    )
+    expect(await main().findByRole("status")).toHaveTextContent(
+      "Shared Care Record changed. The public site shows it after its next update.",
+    )
+  })
+})
+
 describe("FamilyForm's name (STY-134 S3, D2)", () => {
   it("is bounded as the API bounds a family's name", async () => {
     const { user } = await renderPage()

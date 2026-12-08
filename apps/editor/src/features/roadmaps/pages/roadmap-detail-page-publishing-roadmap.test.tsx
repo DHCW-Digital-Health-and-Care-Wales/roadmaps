@@ -625,3 +625,37 @@ describe("publishing a roadmap, then moving to another tenant's with the same id
     ).toBeEnabled()
   })
 })
+
+describe("publish timing copy in API mode (DEF-058 S1)", () => {
+  it("uses neutral timing copy for publishing a roadmap in API mode", async () => {
+    const user = userEvent.setup()
+    const repository = createInMemoryRoadmapRepository([draft, other], {
+      producta: [item],
+    })
+    await renderWithProviders({
+      authMode: "api",
+      authState: apiConnected(),
+      path: "/dhcw/roadmaps/producta",
+      repository,
+    })
+    await main().findByRole("heading", { level: 1, name: "Product A roadmap" })
+
+    await user.click(main().getByRole("button", { name: "Publish roadmap" }))
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Publish Product A roadmap?",
+    })
+    expect(
+      within(dialog).getByText(
+        "It shows on the public site after the site's next update.",
+      ),
+    ).toBeVisible()
+    await user.click(
+      within(dialog).getByRole("button", { name: "Publish roadmap" }),
+    )
+    expect(
+      await main().findByText(
+        "Product A roadmap is published. The public site shows it after its next update.",
+      ),
+    ).toBeVisible()
+  })
+})

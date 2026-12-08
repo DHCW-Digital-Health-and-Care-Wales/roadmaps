@@ -117,7 +117,7 @@ mode screens that reach them choose no other.
   wording, in API mode's publish, family-change and "Make it match" notices, to DEF-046. This record's scope (S1, D2) is
   Google and the spreadsheet only, and when the public site shows an API-mode publish is
   the owner's to say, so it moves to
-  [DEF-058](../../defects/DEF-058-api-mode-says-the-public-site-shows-a-publish-after-its-next-nightly-update.md)
+  [DEF-058](DEF-058-api-mode-says-the-public-site-shows-a-publish-after-its-next-nightly-update.md)
   (Needs triage).
 - **A pattern the copy made false** (agent): the copywriter skill's
   `references/patterns.md` quoted the old empty-list sentence; it quotes the new one, as

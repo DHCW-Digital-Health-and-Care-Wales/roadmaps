@@ -2,7 +2,8 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import type { AuthState } from "@/domain/auth/auth-client"
+import type { AuthMode, AuthState } from "@/domain/auth/auth-client"
+import { apiConnected } from "@/domain/auth/testing/test-api-session"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import type { RoadmapItem } from "@/domain/roadmap/roadmap-item"
 import type {
@@ -108,6 +109,7 @@ function listCard(title: string) {
 
 interface RenderOptions {
   path?: string
+  authMode?: AuthMode
   authState?: AuthState
   repository?: RoadmapRepository
   write?: ContractWrite
@@ -117,6 +119,7 @@ interface RenderOptions {
 
 async function renderPage({
   path = "/roadmaps/producta",
+  authMode,
   authState = connected,
   repository,
   write,
@@ -126,6 +129,7 @@ async function renderPage({
   const user = userEvent.setup()
   const rendered = await renderWithProviders({
     path,
+    ...(authMode ? { authMode } : {}),
     authState,
     repository:
       repository ??
@@ -858,6 +862,32 @@ describe("Publishing a roadmap's changes (STY-025)", () => {
     })
     expect(main().queryByText(/unpublished change/)).toBeNull()
     expect(within(card("First, edited")).queryByText("Changed")).toBeNull()
+  })
+
+  it("uses neutral timing copy in API mode's publish dialog and confirmation notice (DEF-058 S1)", async () => {
+    const { user } = await renderPage({
+      path: "/dhcw/roadmaps/producta",
+      authMode: "api",
+      authState: apiConnected(),
+    })
+    await editTitle(user, "First item", "First, edited")
+
+    await user.click(main().getByRole("button", { name: "Publish changes" }))
+    const dialog = screen.getByRole("alertdialog", {
+      name: "Publish these changes?",
+    })
+    expect(dialog).toHaveAccessibleDescription(
+      "The public site shows them after its next update.",
+    )
+
+    await user.click(
+      within(dialog).getByRole("button", { name: "Publish changes" }),
+    )
+    expect(
+      await main().findByText(
+        "Changes published. The public site shows them after its next update.",
+      ),
+    ).toBeInTheDocument()
   })
 
   it("keeps Publish unavailable while a publish is under way, once the session has expired too (STY-057 S5)", async () => {

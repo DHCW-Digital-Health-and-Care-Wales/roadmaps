@@ -131,7 +131,7 @@ test("a Product Lead edits a roadmap and its items, saves them, then publishes m
   await sendChanges(
     page,
     "Publish changes",
-    "Changes published. The public site shows them after its next nightly update.",
+    "Changes published. The public site shows them after its next update.",
   )
 
   // Each change read back from the API.

@@ -2,15 +2,12 @@ import type { Locator, Page } from "@playwright/test"
 
 import { boxOf } from "./layout"
 import {
-  EDIT_ROADMAP,
   expectOffersLists,
   openDialog,
   openEditItemDialog,
   type DialogNames,
 } from "./form-dialogs"
 import type { Language } from "./look"
-import { openMenu } from "./menus"
-import { moreButton } from "./roadmap-page"
 import { connect, expect, roadmapCards } from "./test"
 
 // The form dialogs (EPC-011, _The dialogs_): how a spec opens one and clicks outside
@@ -85,22 +82,6 @@ export async function openAddRoadmapDialog(
   const dialog = await openDialog(page, addRoadmapButtons(page), ADD_ROADMAP)
   if (offersLists) await expectOffersLists(dialog)
   return dialog
-}
-
-/**
- * Opens the roadmap dialog from "Edit product details" in More, the details as they are
- * (STY-065 S5), and returns it once focus is in its first field.
- */
-export async function openEditRoadmapDialogFromMore(
-  page: Page,
-  language: Language = "en",
-): Promise<Locator> {
-  const menu = await openMenu(moreButton(page, language))
-  return openDialog(
-    page,
-    menu.getByRole("menuitem", { name: EDIT_ROADMAP[language].moreItem }),
-    EDIT_ROADMAP[language],
-  )
 }
 
 /** The question an item's Remove asks first (STY-049), in each language. */

@@ -557,6 +557,21 @@ describe("Editing a roadmap's product details in the roadmap dialog (STY-043)", 
     })
   })
 
+  it("refuses a blank product name in Welsh, linking the error to the field, focus on it, nothing pending (ADR-008)", async () => {
+    const { user } = await renderPage({ language: "cy" })
+    const form = await openEditRoadmapDialog(user, "cy")
+    const name = form.getByRole("textbox", { name: "Enw'r cynnyrch (Saesneg)" })
+
+    await user.clear(name)
+    await user.click(form.getByRole("button", { name: "Gorffen" }))
+
+    expect(name).toHaveAccessibleDescription("Gwall: Rhowch enw'r cynnyrch")
+    expect(name).toHaveFocus()
+    // Still open: nothing was kept.
+    expect(form.getByRole("button", { name: "Gorffen" })).toBeVisible()
+    expect(screen.queryByText(/newid heb e[iu] gyhoeddi/)).toBeNull()
+  })
+
   it("keeps the dialog and what was typed when the session expires, and Done still keeps the edits (S4)", async () => {
     const { user, authClient } = await renderPage()
     const form = await openEditRoadmapDialog(user)

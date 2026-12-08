@@ -15,7 +15,7 @@ const PRODUCT_DETAILS = {
 } as const satisfies Record<Language, Record<string, string>>
 
 /** "Product details", in the page's content. */
-export function productDetails(page: Page, language: Language = "en"): Locator {
+function productDetails(page: Page, language: Language = "en"): Locator {
   return page
     .getByRole("main")
     .getByRole("region", { name: PRODUCT_DETAILS[language].productDetails })

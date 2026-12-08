@@ -65,9 +65,9 @@ Refines the HTTP integration seam and API coverage floor (owner decisions, 2026-
   unexecuted branch added under `tools/` is caught by review and standing tests rather
   than coverage.
 - **Lowest seam and built-in mechanics**: test our own logic at the lowest seam (root
-  `AGENTS.md`), preserving the runtime app-role and route-matrix proofs ADR-015 and
-  ADR-019 require while relying on built-in framework, PostgreSQL and Tailwind mechanics
-  for declarative constraints and primitive styles.
+  `AGENTS.md`), preserving the runtime proofs ADR-015 and ADR-019 require while
+  relying on built-in framework, PostgreSQL and Tailwind mechanics for declarative
+  constraints and primitive styles.
 
 ## Consequences
 

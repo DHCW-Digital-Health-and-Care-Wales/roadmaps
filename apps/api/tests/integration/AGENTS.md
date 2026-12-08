@@ -29,10 +29,11 @@ harness's fixtures.
   sits inside a psycopg transaction the test rolls back. Catalog, role and privilege
   probes are the SQL under test and need no comment.
 - Test custom SQL logic (RLS policies, triggers, `SECURITY DEFINER` routines, and
-  multi-branch predicates where SQL `NULL` semantics can slip) and the runtime app-role
-  privilege proofs ADR-015 requires; rely on Alembic drift checks and PostgreSQL's own
-  declarative `CHECK`, `NOT NULL` and foreign-key enforcement rather than static
-  column-list copies or raw-SQL `INSERT` matrices.
+  multi-branch predicates where SQL `NULL` semantics can slip) and the runtime proofs
+  ADR-015 and ADR-019 require (such as app-role refusal and a retired name staying
+  reserved); rely on Alembic drift checks and PostgreSQL's own declarative `CHECK`,
+  `NOT NULL` and foreign-key enforcement rather than copies of a table's column list
+  or raw-SQL `INSERT` matrices.
 - PostgreSQL roles are shared by every worker on the cluster: a test that changes a
   role, a role membership or a role's grants does it on throwaway roles of its own
   (`harness.unique_name`) and drops them, as `test_bootstrap.py` and `test_readiness.py`

@@ -136,8 +136,9 @@ predicates) and custom Pydantic validators. Show that test red by breaking each
 condition the custom behaviour adds, since a condition whose break leaves the
 test green is untested or dead; declarative PostgreSQL `CHECK`, `NOT NULL`,
 `UNIQUE` and foreign-key constraints, built-in Pydantic field bounds and
-dev-only seed factories need no standing negative tests (production-refusal
-guards still do). Record the red in Delivery's Scenario evidence; this order is
+dev-only seed factories need no standing negative tests outside the runtime
+proofs ADR-015 and ADR-019 require (such as a retired name staying reserved)
+and production-refusal guards. Record the red in Delivery's Scenario evidence;
 no departure. Red shown by breaking finished
 code proves a test discriminates, not that it came first: on a test-first
 change, report it as a departure, never as TDD evidence. Undo a break from a
@@ -151,10 +152,9 @@ a CI job graph) is evidenced by an observed run showing its effect, recorded in
 Delivery's Scenario evidence, not by a test that restates it. A condition only a
 real external tool can exercise (a container's lifecycle, a host-network probe,
 a local dev or skill script) is evidenced by the CI job or observed run cited in
-Scenario evidence; add a standing test only when a check, detector or boundary
-script could fail silently or cross a security or deploy boundary (root
-`AGENTS.md` and `docs/operations/authoring-agent-instructions.md`, _Where it
-goes_), keeping one passing case and one negative probe. A security-relevant
+Scenario evidence; add a standing test only where the bar in root `AGENTS.md`
+and `docs/operations/authoring-agent-instructions.md` (_Where it goes_) is met.
+A security-relevant
 value (an OAuth scope, a token never reaching storage) gets a test of the
 property. Work that completes a migration, a rename or a one-off verification
 deletes its one-off scripts and rename guards in the same PR.

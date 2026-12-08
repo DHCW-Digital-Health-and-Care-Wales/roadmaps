@@ -71,10 +71,8 @@ which layers it touches (`domain/`, `infrastructure/`, `features/`, `routes/`,
 
 _One scenario per observable behaviour, numbered S1, S2… and never renumbered.
 Cover refusal, loading, empty, error, expired-session and Welsh behaviour where
-this story introduces or alters it; a guarantee held at a lower seam is cited
-in Scenario evidence with one wiring test rather than tested again higher up.
-A scenario added by an owner decision carries its source in the heading. A
-scenario that a linter or another tool the repository only configures rejects a
+this story introduces or alters it. A scenario added by an owner decision
+carries its source in the heading. A scenario that a linter or another tool the repository only configures rejects a
 violation is held by one observed run of a planted violation, in Scenario
 evidence; a check the repository wrote, and the repository's wiring of a
 control an ADR relies on, keep a standing test

@@ -6,9 +6,10 @@ from sqlalchemy.orm import Session
 
 from roadmaps_api.database import TIMEOUT_SECONDS
 
-# Whether the session's login holds the application's role and nothing more (STY-091 S8):
-# a member, directly or through another role and under any option, of no role but the
-# application's, held without ADMIN, and those also admitted; and neither the login nor
+# Whether the session's login holds the serving mode's caller role, the application's or
+# the site reader's, and nothing more (STY-091 S8, STY-157 S5): a member, directly or
+# through another role and under any option, of no role but that caller role, held
+# without ADMIN, and those also admitted; and neither the login nor
 # any role it is a member of has a role attribute that passes row-level security or
 # administers roles or databases, owns an object, or may create on the database or on
 # any schema, or create a temporary table. Roles are found by their exact names, never
@@ -32,12 +33,12 @@ roles AS (
 SELECT
     EXISTS (
         SELECT FROM held JOIN pg_roles ON pg_roles.oid = held.roleid
-        WHERE rolname = :app_role
+        WHERE rolname = :caller_role
     )
     AND NOT EXISTS (
         SELECT FROM held JOIN pg_roles ON pg_roles.oid = held.roleid
         WHERE rolname <> ALL (CAST(:admitted AS text[]))
-            OR (rolname = :app_role AND held.admin_option)
+            OR (rolname = :caller_role AND held.admin_option)
     )
     AND NOT EXISTS (
         SELECT FROM pg_roles JOIN roles USING (oid)
@@ -70,10 +71,11 @@ class ReadinessRepository:
             {"timeout": f"{TIMEOUT_SECONDS}s"},
         )
 
-    def login_is_safe(self, app_role: str, also_admitted: Sequence[str]) -> bool:
-        """Whether the login holds the application's role and nothing more."""
+    def login_is_safe(self, caller_role: str, also_admitted: Sequence[str]) -> bool:
+        """Whether the login holds the caller role and nothing more."""
         safe = self._session.execute(
-            LOGIN_IS_SAFE, {"app_role": app_role, "admitted": [app_role, *also_admitted]}
+            LOGIN_IS_SAFE,
+            {"caller_role": caller_role, "admitted": [caller_role, *also_admitted]},
         ).scalar_one()
         return bool(safe)
 

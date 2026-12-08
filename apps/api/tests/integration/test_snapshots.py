@@ -2,12 +2,12 @@
 
 Proves against real PostgreSQL 18 that each `'lists'` and `'roadmap'` change set signed
 off, by a person or internally, stores one snapshot built from its own tenant's working
-rows alone: `schema_version = 2` of all four lists, and `2` of a roadmap, naming its
-family and category by key, never by name or colour, without the interim `published`,
-and with its own items alone in their page's order, each naming its tags and
-organisations by key, beside the tenant's lists revision; that `roadmaps_app` reads only
-its tenant's snapshots; and that nobody updates, deletes or truncates one, so a version 1
-snapshot stays as stored.
+rows alone: `schema_version = 3` of all four lists, each category with its key and
+position (STY-157 S7), and `2` of a roadmap, naming its family and category by key,
+never by name or colour, without the interim `published`, and with its own items alone
+in their page's order, each naming its tags and organisations by key, beside the
+tenant's lists revision; that `roadmaps_app` reads only its tenant's snapshots; and that
+nobody updates, deletes or truncates one, so a version 1 or 2 snapshot stays as stored.
 """
 
 import hashlib
@@ -75,7 +75,9 @@ def snapshots_env(
         person_a = seeding.person(session, "Alice")[0].id
         with seeding.lists_change_set(session, tenant_a, "lists-a"):
             family_a = seeding.family(session, tenant_a, "Single Record", name_cy="Cofnod").id
-            category_a = seeding.category(session, tenant_a, "GP & Community Services").id
+            category_a = seeding.category(
+                session, tenant_a, "GP & Community Services", position=2
+            ).id
             organisation_a = seeding.organisation(
                 session, tenant_a, "National", name_cy="Cymru gyfan", national=True
             ).id
@@ -177,7 +179,7 @@ def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
         snapshot.scope_id,
         snapshot.schema_version,
         snapshot.lists_revision,
-    ) == (env.tenant_a, "lists", None, 2, None)
+    ) == (env.tenant_a, "lists", None, 3, None)
     families = {
         env.family_a: {
             "id": str(env.family_a),
@@ -234,6 +236,8 @@ def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
         "categories": [
             {
                 "id": str(env.category_a),
+                "key": "gp-community-services",
+                "position": 2,
                 "name_en": "GP & Community Services",
                 "name_cy": None,
                 "retired_at": RETIRED_AT_JSON,
@@ -247,7 +251,7 @@ def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
     internal = _snapshot(worker_database, env.lists_b_change_set)
     assert internal.tenant_id == env.tenant_b
     assert [entry["id"] for entry in internal.content["families"]] == [str(env.family_b)]
-    assert internal.schema_version == 2
+    assert internal.schema_version == 3
     assert {key: len(entries) for key, entries in internal.content.items()} == {
         "families": 1,
         "categories": 1,

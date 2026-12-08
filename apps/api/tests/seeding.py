@@ -41,6 +41,7 @@ from roadmaps_api.models import (
     Tag,
     Tenant,
 )
+from roadmaps_api.short_name import short_name_slug
 from tools.seed.factories import (
     CategoryInput,
     ChangeSetRequest,
@@ -264,10 +265,17 @@ def family(
     )
 
 
-def category(session: Session, tenant_id: UUID, name_en: str) -> Category:
-    """An active category with no Welsh name; call inside `lists_change_set`."""
+def category(session: Session, tenant_id: UUID, name_en: str, position: int = 1) -> Category:
+    """An active category keyed by its name's slug; call inside `lists_change_set`."""
     return create_category(
-        session, CategoryInput(tenant_id=tenant_id, name_en=name_en, created_at=SEED_TIME)
+        session,
+        CategoryInput(
+            tenant_id=tenant_id,
+            key=short_name_slug(name_en),
+            position=position,
+            name_en=name_en,
+            created_at=SEED_TIME,
+        ),
     )
 
 

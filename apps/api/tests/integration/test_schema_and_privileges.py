@@ -5,6 +5,7 @@ ADR-019 and STY-103 D1-D16.
 """
 
 import uuid
+from collections.abc import Mapping
 from typing import Final
 
 import psycopg
@@ -21,6 +22,7 @@ from roadmaps_api.roles import (
     PLATFORM_DEFINER_ROLE,
     PLATFORM_ROLE,
     PURGE_ROLE,
+    SITE_READER_ROLE,
 )
 from tests import harness, seeding
 from tests.text_bounds import bounds_column
@@ -256,8 +258,19 @@ EXPECTED_APP_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
             "updated_at",
         }
     ),
+    # A category's key and position are inserted, never updated (STY-157 D8).
     ("categories", "INSERT"): frozenset(
-        {"id", "tenant_id", "name_en", "name_cy", "retired_at", "created_at", "updated_at"}
+        {
+            "id",
+            "tenant_id",
+            "key",
+            "position",
+            "name_en",
+            "name_cy",
+            "retired_at",
+            "created_at",
+            "updated_at",
+        }
     ),
     ("families", "UPDATE"): frozenset({"name_en", "name_cy", "colour", "retired_at", "updated_at"}),
     ("categories", "UPDATE"): frozenset({"name_en", "name_cy", "retired_at", "updated_at"}),
@@ -309,7 +322,9 @@ EXPECTED_HISTORY_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]
     ("families", "SELECT"): frozenset(
         {"id", "tenant_id", "name_en", "name_cy", "colour", "retired_at"}
     ),
-    ("categories", "SELECT"): frozenset({"id", "tenant_id", "name_en", "name_cy", "retired_at"}),
+    ("categories", "SELECT"): frozenset(
+        {"id", "tenant_id", "key", "position", "name_en", "name_cy", "retired_at"}
+    ),
     ("organisations", "SELECT"): ORGANISATION_COLUMNS - {"created_at", "updated_at"},
     ("tags", "SELECT"): TAG_COLUMNS - {"created_at", "updated_at"},
     # What a roadmap snapshot holds of its items (STY-135 S2, S4).
@@ -318,6 +333,24 @@ EXPECTED_HISTORY_DEFINER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]
     ("item_organisations", "SELECT"): ITEM_ORGANISATION_COLUMNS - {"id", "created_at"},
     # What sign-off reads to hold the publication invariants (STY-140 S1, S2).
     ("publications", "SELECT"): PUBLICATION_COLUMNS - {"published_at"},
+}
+
+# What a published roadmap shows, and the revision `/ready` reads, all the public read
+# may see (STY-157 S5): every other table, `memberships` among them, grants it nothing.
+EXPECTED_SITE_READER_PRIVILEGES: dict[str, frozenset[str]] = {
+    table: frozenset({"SELECT"})
+    for table in (
+        "publications",
+        "snapshots",
+        "families",
+        "categories",
+        "organisations",
+        "tags",
+        "alembic_version",
+    )
+}
+EXPECTED_SITE_READER_COLUMN_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
+    ("tenants", "SELECT"): frozenset({"id", "slug", "name_en", "name_cy"}),
 }
 
 EXPECTED_AUTH_DEFINER_PRIVILEGES: dict[str, frozenset[str]] = {
@@ -476,6 +509,22 @@ def _table_privileges(connection: psycopg.Connection, role: str) -> dict[str, fr
     for table_name, privilege in rows:
         result.setdefault(table_name, set()).add(privilege)
     return {table: frozenset(privs) for table, privs in result.items()}
+
+
+def _column_privileges(
+    connection: psycopg.Connection, role: str, table_grants: Mapping[str, frozenset[str]]
+) -> dict[tuple[str, str], frozenset[str]]:
+    """The role's column privileges, on tables it holds no table-wide privilege on."""
+    rows = connection.execute(
+        "SELECT table_name, privilege_type, column_name"
+        " FROM information_schema.column_privileges"
+        " WHERE table_schema = 'public' AND grantee = %s AND NOT (table_name = ANY(%s))",
+        (role, list(table_grants)),
+    ).fetchall()
+    result: dict[tuple[str, str], set[str]] = {}
+    for table_name, privilege, column_name in rows:
+        result.setdefault((table_name, privilege), set()).add(column_name)
+    return {key: frozenset(columns) for key, columns in result.items()}
 
 
 def test_expected_tables_keys_timestamps_composite_fks_and_no_native_enums(
@@ -708,6 +757,7 @@ def test_exact_privileges_and_definer_bounds_after_migration(
         APP_ROLE,
         HISTORY_DEFINER_ROLE,
         AUTH_DEFINER_ROLE,
+        SITE_READER_ROLE,
     }
 
     app_privs = _table_privileges(worker_admin, APP_ROLE)
@@ -738,18 +788,10 @@ def test_exact_privileges_and_definer_bounds_after_migration(
     # roadmaps_history_definer is strictly append-only on history (D6, D16).
     hist_privs = _table_privileges(worker_admin, HISTORY_DEFINER_ROLE)
     assert hist_privs == EXPECTED_HISTORY_DEFINER_PRIVILEGES
-    hist_col_rows = worker_admin.execute(
-        "SELECT table_name, privilege_type, column_name"
-        " FROM information_schema.column_privileges"
-        " WHERE table_schema = 'public' AND grantee = %s AND NOT (table_name = ANY(%s))",
-        (HISTORY_DEFINER_ROLE, list(EXPECTED_HISTORY_DEFINER_PRIVILEGES)),
-    ).fetchall()
-    actual_hist_cols: dict[tuple[str, str], set[str]] = {}
-    for table_name, priv_type, col_name in hist_col_rows:
-        actual_hist_cols.setdefault((table_name, priv_type), set()).add(col_name)
-    assert {
-        key: frozenset(cols) for key, cols in actual_hist_cols.items()
-    } == EXPECTED_HISTORY_DEFINER_COLUMN_PRIVILEGES
+    assert (
+        _column_privileges(worker_admin, HISTORY_DEFINER_ROLE, hist_privs)
+        == EXPECTED_HISTORY_DEFINER_COLUMN_PRIVILEGES
+    )
 
     # roadmaps_auth_definer holds only minimal table/column grants for auth & purge (STY-106).
     auth_privs = _table_privileges(worker_admin, AUTH_DEFINER_ROLE)
@@ -768,6 +810,14 @@ def test_exact_privileges_and_definer_bounds_after_migration(
     assert {
         key: frozenset(cols) for key, cols in actual_auth_col_writes.items()
     } == EXPECTED_AUTH_DEFINER_COLUMN_WRITE_PRIVILEGES
+
+    # roadmaps_site_reader only reads, and of `tenants` four columns (STY-157 S5).
+    site_reader_privs = _table_privileges(worker_admin, SITE_READER_ROLE)
+    assert site_reader_privs == EXPECTED_SITE_READER_PRIVILEGES
+    assert (
+        _column_privileges(worker_admin, SITE_READER_ROLE, site_reader_privs)
+        == EXPECTED_SITE_READER_COLUMN_PRIVILEGES
+    )
 
     # Platform definer and platform/purge caller roles hold zero table grants.
     for role in (PLATFORM_DEFINER_ROLE, PLATFORM_ROLE, PURGE_ROLE):

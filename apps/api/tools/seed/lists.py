@@ -1,7 +1,8 @@
 """Each seeded tenant's bilingual lists (`STY-115` S4, `STY-130` S4).
 
 DHCW's categories are the public site's six (`apps/public-site/src/lib/types.ts`, with
-their Welsh labels from its catalogue); Cwm Aur, a tenant of its own lists, holds the
+their Welsh labels from its catalogue), each under its `CATEGORY_IDS` key and in its
+display order (`STY-157` S7); Cwm Aur, a tenant of its own lists, holds the
 same six, since list names are unique within a tenant only (`STY-115` D3). Both hold the
 editor's 14 built-in NHS Wales organisations
 (`apps/editor/src/infrastructure/google-sheets/built-in-organisations.ts`, in its order)
@@ -23,6 +24,7 @@ class FamilySpec:
 
 @dataclass(frozen=True)
 class CategorySpec:
+    key: str
     name_en: str
     name_cy: str
 
@@ -51,12 +53,22 @@ class TenantListsSpec:
 
 
 PUBLIC_SITE_CATEGORIES: Final[tuple[CategorySpec, ...]] = (
-    CategorySpec("Public Health & Apps", "Iechyd y Cyhoedd ac Apiau"),
-    CategorySpec("GP & Community Services", "Meddygon Teulu a Gwasanaethau Cymunedol"),
-    CategorySpec("Tests, Scans & Results", "Profion, Sganiau a Chanlyniadau"),
-    CategorySpec("Urgent & Emergency Care", "Gofal Brys ac Argyfwng"),
-    CategorySpec("Hospital & Specialist Care", "Gofal Ysbyty ac Arbenigol"),
-    CategorySpec("National Systems & Data", "Systemau a Data Cenedlaethol"),
+    CategorySpec("public-health-apps", "Public Health & Apps", "Iechyd y Cyhoedd ac Apiau"),
+    CategorySpec(
+        "gp-community-services",
+        "GP & Community Services",
+        "Meddygon Teulu a Gwasanaethau Cymunedol",
+    ),
+    CategorySpec(
+        "tests-scans-results", "Tests, Scans & Results", "Profion, Sganiau a Chanlyniadau"
+    ),
+    CategorySpec("urgent-emergency-care", "Urgent & Emergency Care", "Gofal Brys ac Argyfwng"),
+    CategorySpec(
+        "hospital-specialist-care", "Hospital & Specialist Care", "Gofal Ysbyty ac Arbenigol"
+    ),
+    CategorySpec(
+        "national-systems-data", "National Systems & Data", "Systemau a Data Cenedlaethol"
+    ),
 )
 
 NHS_WALES_ORGANISATIONS: Final[tuple[OrganisationSpec, ...]] = (

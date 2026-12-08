@@ -28,6 +28,7 @@ from roadmaps_api.roles import (
     PLATFORM_DEFINER_ROLE,
     PLATFORM_ROLE,
     PURGE_ROLE,
+    SITE_READER_ROLE,
     bootstrap_sql,
 )
 from roadmaps_api.settings import SettingsError
@@ -41,6 +42,7 @@ from tools.bootstrap_database import (
     MIGRATION_LOGIN,
     PLATFORM_LOGIN,
     PURGE_LOGIN,
+    SITE_READER_LOGIN,
     libpq_url,
 )
 
@@ -77,6 +79,10 @@ class Throwaway:
         return f"{self.prefix}_purge"
 
     @property
+    def site_reader(self) -> str:
+        return f"{self.prefix}_site_reader"
+
+    @property
     def auth_definer(self) -> str:
         return f"{self.prefix}_auth_definer"
 
@@ -100,6 +106,7 @@ class Throwaway:
             self.app,
             self.platform,
             self.purge,
+            self.site_reader,
             *self.definers,
         )
 
@@ -118,6 +125,7 @@ class Throwaway:
             (PLATFORM_ROLE, self.platform),
             (OWNER_ROLE, self.owner),
             (PURGE_ROLE, self.purge),
+            (SITE_READER_ROLE, self.site_reader),
             (APP_ROLE, self.app),
         )
         script = bootstrap_sql()
@@ -243,7 +251,7 @@ def test_the_file_makes_the_roles_and_a_second_run_changes_nothing(*, superuser:
             {boot.owner} if superuser else {boot.owner, boot.runner}
         )
         assert all(not inherit for _member, _admin, inherit, _set in definer_grants)
-    for inert in (boot.app, boot.platform, boot.purge, *boot.definers):
+    for inert in (boot.app, boot.platform, boot.purge, boot.site_reader, *boot.definers):
         assert not [row for row in first["memberships"] if row[1] == inert]
     owner, acl = first["database"]
     assert owner == boot.owner
@@ -387,6 +395,24 @@ REFUSALS = {
         after="CREATE ROLE {p}_login LOGIN; GRANT {p}_platform, {p}_purge TO {p}_login",
         message="{p}_login is a member of both {p}_platform and {p}_purge",
     ),
+    "a role in both the application and site reader caller roles": Refusal(
+        superuser=True,
+        before=None,
+        after="CREATE ROLE {p}_login LOGIN; GRANT {p}_app, {p}_site_reader TO {p}_login",
+        message="{p}_login is a member of both {p}_app and {p}_site_reader",
+    ),
+    "the site reader caller role a member of another role": Refusal(
+        superuser=True,
+        before=None,
+        after="GRANT {p}_app TO {p}_site_reader",
+        message="{p}_site_reader is a member of {p}_app",
+    ),
+    "the site reader caller role holding CREATE on schema public": Refusal(
+        superuser=True,
+        before=None,
+        after="GRANT CREATE ON SCHEMA public TO {p}_site_reader",
+        message="{p}_site_reader holds CREATE on schema public",
+    ),
     "a role reaching two caller roles through an intermediate group": Refusal(
         superuser=True,
         before=None,
@@ -509,7 +535,7 @@ def run_runner(environment: dict[str, str]) -> subprocess.CompletedProcess[str]:
 
 
 @pytest.mark.usefixtures("shared_roles")
-def test_the_runner_makes_four_logins_each_in_one_role_and_a_second_run_changes_nothing(
+def test_the_runner_makes_five_logins_each_in_one_role_and_a_second_run_changes_nothing(
     bootstrapped_database: str,
 ) -> None:
     environment = {
@@ -528,6 +554,7 @@ def test_the_runner_makes_four_logins_each_in_one_role_and_a_second_run_changes_
         (MIGRATION_LOGIN, True, False, False, False, False, False, [MIGRATION_ROLE]),
         (PLATFORM_LOGIN, True, False, False, False, False, False, [PLATFORM_ROLE]),
         (PURGE_LOGIN, True, False, False, False, False, False, [PURGE_ROLE]),
+        (SITE_READER_LOGIN, True, False, False, False, False, False, [SITE_READER_ROLE]),
     ]
     with harness.admin(bootstrapped_database) as connection:
         owner = connection.execute(

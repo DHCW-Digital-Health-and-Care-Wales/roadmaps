@@ -28,8 +28,21 @@ from roadmaps_api.repositories.readiness import ReadinessRepository
 from roadmaps_api.services import readiness
 from tests import harness
 from tests.harness import holding, without_the_version_table
-from tests.support import DOWN_DATABASE_URL, Lines, freezing_proxy, make_settings, serving
-from tools.bootstrap_database import MIGRATION_LOGIN, PLATFORM_LOGIN, PURGE_LOGIN
+from tests.support import (
+    DOWN_DATABASE_URL,
+    Lines,
+    freezing_proxy,
+    make_public_settings,
+    make_settings,
+    serving,
+)
+from tools.bootstrap_database import (
+    APP_LOGIN,
+    MIGRATION_LOGIN,
+    PLATFORM_LOGIN,
+    PURGE_LOGIN,
+    SITE_READER_LOGIN,
+)
 
 LATEST = latest_revision()
 # Revisions around the code's latest, whatever its number.
@@ -334,7 +347,7 @@ def test_ready_refuses_a_login_that_holds_more_than_the_application_s_role(
 
 @pytest.mark.parametrize(
     "login",
-    [MIGRATION_LOGIN, PLATFORM_LOGIN, PURGE_LOGIN],
+    [MIGRATION_LOGIN, PLATFORM_LOGIN, PURGE_LOGIN, SITE_READER_LOGIN],
 )
 def test_ready_refuses_non_app_caller_logins(
     worker_database: str, lines: Lines, login: str
@@ -389,3 +402,24 @@ def test_ready_judges_the_login_it_connects_as_by_its_exact_name(
 
     causes = [line["cause"] for line in warnings_of(lines)]
     assert causes == ([] if case.status == 200 else ["readiness.login_unsafe"])
+
+
+# STY-157 S5: public mode serves a login of the site reader's role and nothing more.
+
+PUBLIC_MODE_LOGINS = {
+    "the site reader's login": (SITE_READER_LOGIN, 200),
+    "the application's login": (APP_LOGIN, 503),
+    "the migration login": (MIGRATION_LOGIN, 503),
+}
+
+
+@pytest.mark.parametrize(("login", "status"), PUBLIC_MODE_LOGINS.values(), ids=PUBLIC_MODE_LOGINS)
+def test_ready_in_public_mode_serves_the_site_reader_s_login_alone(
+    worker_database: str, lines: Lines, login: str, status: int
+) -> None:
+    url = harness.login_url(login, worker_database)
+    with serving(make_public_settings(url)) as client:
+        assert client.get("/ready").status_code == status
+
+    causes = [line["cause"] for line in warnings_of(lines)]
+    assert causes == ([] if status == 200 else ["readiness.login_unsafe"])

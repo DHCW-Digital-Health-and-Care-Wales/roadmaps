@@ -28,12 +28,12 @@ logger = logging.getLogger("roadmaps_api.migrate")
 LATEST: Final = "head"
 
 
-def upgrade(url: str) -> None:
-    """Runs every revision the database lacks, in one transaction."""
+def upgrade(url: str, revision: str = LATEST) -> None:
+    """Runs every revision the database lacks up to `revision`, in one transaction."""
     engine = create_engine(url, poolclass=NullPool, hide_parameters=True)
     try:
         with engine.connect() as connection:
-            command.upgrade(alembic_config(connection), LATEST)
+            command.upgrade(alembic_config(connection), revision)
             connection.commit()
     finally:
         engine.dispose()

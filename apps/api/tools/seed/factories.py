@@ -203,6 +203,8 @@ class FamilyInput:
 @dataclass(frozen=True, kw_only=True)
 class CategoryInput:
     tenant_id: UUID
+    key: str
+    position: int
     name_en: str
     created_at: datetime
     name_cy: str | None = None
@@ -715,6 +717,8 @@ def create_category(session: Session, data: CategoryInput) -> Category:
     """Creates and flushes a `Category`, retired when `retired_at` is set, in a lists change set."""
     category = Category(
         tenant_id=data.tenant_id,
+        key=data.key,
+        position=data.position,
         name_en=data.name_en,
         name_cy=data.name_cy,
         retired_at=data.retired_at,

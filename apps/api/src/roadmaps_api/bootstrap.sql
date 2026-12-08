@@ -5,8 +5,8 @@
 -- EPC-023 does (`psql --single-transaction --set ON_ERROR_STOP=1 --file …`). Its runner
 -- is a superuser or a non-superuser with CREATEROLE and CREATEDB that owns the database,
 -- as Cloud SQL's administrator is. It holds no credential and makes no login: each login
--- is made before it and granted exactly one of the four caller roles (roadmaps_migrator,
--- roadmaps_app, roadmaps_platform, roadmaps_purge) after it.
+-- is made before it and granted exactly one of the five caller roles (roadmaps_migrator,
+-- roadmaps_app, roadmaps_platform, roadmaps_purge, roadmaps_site_reader) after it.
 --
 -- It grants a non-superuser runner roadmaps_owner with SET and without INHERIT, which
 -- `ALTER DATABASE … OWNER TO` needs, so that runner's credential is the owner's. It
@@ -27,7 +27,8 @@ DECLARE
         'roadmaps_migrator',
         'roadmaps_app',
         'roadmaps_platform',
-        'roadmaps_purge'
+        'roadmaps_purge',
+        'roadmaps_site_reader'
     ];
     caller_role_oids regrole[];
     definer_roles CONSTANT text[] := ARRAY[
@@ -148,7 +149,7 @@ BEGIN
         END IF;
     END LOOP;
 
-    -- Pairwise mutual exclusivity across all four caller roles (direct or transitive).
+    -- Pairwise mutual exclusivity across all five caller roles (direct or transitive).
     SELECT array_agg(name::regrole) INTO caller_role_oids FROM unnest(caller_roles) AS name;
     WITH RECURSIVE held (member, roleid) AS (
         SELECT member, roleid FROM pg_auth_members
@@ -253,6 +254,7 @@ BEGIN
         'roadmaps_app',
         'roadmaps_platform',
         'roadmaps_purge',
+        'roadmaps_site_reader',
         'roadmaps_auth_definer',
         'roadmaps_history_definer',
         'roadmaps_platform_definer'

@@ -408,11 +408,11 @@ def make_settings(
 
 
 def make_public_settings(
-    environment: Environment = Environment.TEST, hosts: tuple[str, ...] = (TEST_HOST,)
+    url: str = DOWN_DATABASE_URL,
+    environment: Environment = Environment.TEST,
+    hosts: tuple[str, ...] = (TEST_HOST,),
 ) -> PublicSettings:
-    return PublicSettings(
-        environment=environment, database_url=DOWN_DATABASE_URL, allowed_hosts=hosts
-    )
+    return PublicSettings(environment=environment, database_url=url, allowed_hosts=hosts)
 
 
 def load_editor_settings(environ: dict[str, str] | None = None) -> EditorSettings:

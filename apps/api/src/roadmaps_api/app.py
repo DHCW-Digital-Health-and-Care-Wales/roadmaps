@@ -26,6 +26,7 @@ from roadmaps_api.middleware import (
 from roadmaps_api.migrations import latest_revision
 from roadmaps_api.openapi import shape_openapi_document
 from roadmaps_api.routes import api_v1, probes
+from roadmaps_api.services.readiness import serving_role
 from roadmaps_api.services.sessions import SessionService
 from roadmaps_api.settings import (
     EditorSettings,
@@ -130,6 +131,8 @@ def create_app(
     app.state.sessions = create_sessions(engine)
     # Read once, from the package's own migrations, for `/ready` to compare.
     app.state.latest_revision = latest_revision()
+    # The one caller role `/ready` admits for the mode (STY-157).
+    app.state.serving_role = serving_role(settings)
     register_error_handlers(app)
     app.include_router(probes.router)
     endpoint_headers = () if editor is None else _serve_editor(app, editor, static_dir)

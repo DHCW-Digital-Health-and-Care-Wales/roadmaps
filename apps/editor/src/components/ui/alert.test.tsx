@@ -9,15 +9,12 @@ import {
   AlertTitle,
 } from "./alert"
 
+// How each variant looks is the design tokens' (`build/design-token-lint.ts`,
+// `src/styles/contrast.test.ts`), not a class name asserted here.
 describe("Alert", () => {
-  it.each([
-    ["info", "border-status-info-border"],
-    ["success", "border-status-success-border"],
-    ["warning", "border-focus"],
-    ["destructive", "border-destructive"],
-  ] as const)("the %s notice has a 4px %s border", (variant, border) => {
+  it("announces itself by default, as an info notice holding its title and description", () => {
     render(
-      <Alert variant={variant}>
+      <Alert>
         <AlertContent>
           <AlertTitle>Title</AlertTitle>
           <AlertDescription>Description</AlertDescription>
@@ -25,14 +22,9 @@ describe("Alert", () => {
       </Alert>,
     )
 
-    expect(screen.getByRole("alert")).toHaveClass("border-4", border)
-    expect(screen.getByRole("alert")).toHaveTextContent("TitleDescription")
-  })
-
-  it("is an info notice by default and announces itself", () => {
-    render(<Alert>Note</Alert>)
-
-    expect(screen.getByRole("alert")).toHaveClass("border-status-info-border")
+    const alert = screen.getByRole("alert")
+    expect(alert).toHaveAttribute("data-variant", "info")
+    expect(alert).toHaveTextContent("TitleDescription")
   })
 
   it("can be a note that does not interrupt", () => {
@@ -58,16 +50,5 @@ describe("Alert", () => {
       screen.getByRole("heading", { level: 2, name: "Couldn't load" }),
     ).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "Couldn't load" })).toHaveClass(
-      "text-heading-m",
-    )
-  })
-
-  it("sets each variant's icon colour instead of forcing the text colour", () => {
-    render(<Alert variant="warning" />)
-
-    const classes = screen.getByRole("alert").className
-    expect(classes).toContain("[&>svg]:text-status-warning-fg")
-    expect(classes).not.toContain("text-current")
   })
 })

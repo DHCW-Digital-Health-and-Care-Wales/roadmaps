@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react"
+import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -17,6 +17,8 @@ import {
   DialogTitle,
 } from "./dialog"
 
+// That the close button is the last stop, so Tab from the last control wraps to it (S6),
+// is held by the dialog tours of `tests/e2e/focus-indicator.spec.ts`.
 describe("DialogContent's corner close button (STY-068)", () => {
   it("is a button named by the caller's label, its icon hidden from assistive technology (S4)", () => {
     render(
@@ -44,24 +46,6 @@ describe("DialogContent's corner close button (STY-068)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Close" }))
 
     expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything())
-  })
-
-  it("follows the dialog's controls, so Tab from the last one wraps to it (S6)", () => {
-    render(
-      <Dialog open>
-        <DialogContent closeLabel="Close">
-          <DialogTitle>Title</DialogTitle>
-          <DialogFooter>
-            <button type="button">Done</button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>,
-    )
-
-    const names = within(screen.getByRole("dialog"))
-      .getAllByRole("button")
-      .map((button) => button.textContent)
-    expect(names).toEqual(["Done", "Close"])
   })
 
   it("is disabled while `closeDisabled` holds the dialog (S5)", () => {

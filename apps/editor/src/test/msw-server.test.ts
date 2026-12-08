@@ -1,22 +1,27 @@
-import { http, HttpResponse } from "msw/http"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, onTestFinished, vi } from "vitest"
 
-import { server } from "@/test/msw-server"
-
+// That a registered handler answers is MSW's own: every MSW-backed test relies on it.
 describe("test harness network", () => {
-  it("serves requests from registered handlers", async () => {
-    server.use(
-      http.get("https://api.example.test/ping", () =>
-        HttpResponse.json({ pong: true }),
-      ),
-    )
+  it("fails a request that has no handler by MSW's own refusal, not the network's, keeping tests hermetic", async () => {
+    // MSW logs the request it refused; the assertion below reads its refusal instead.
+    const logged = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined)
+    onTestFinished(() => {
+      logged.mockRestore()
+    })
 
-    const response = await fetch("https://api.example.test/ping")
+    const error: unknown = await fetch("https://api.example.test/unhandled")
+      .then(() => expect.fail("expected the request to fail"))
+      .catch((reason: unknown) => reason)
 
-    expect(await response.json()).toEqual({ pong: true })
-  })
-
-  it("fails requests that have no handler, keeping tests hermetic", async () => {
-    await expect(fetch("https://api.example.test/unhandled")).rejects.toThrow()
+    // A request that reached the network would fail on its address (`ENOTFOUND`), with
+    // no word from MSW: `setup.ts`'s `onUnhandledFrame: "error"` refuses it first.
+    expect(error).toBeInstanceOf(TypeError)
+    expect((error as TypeError).cause).toMatchObject({
+      message: expect.stringContaining(
+        '[MSW] Cannot bypass a request when using the "error" strategy',
+      ) as unknown,
+    })
   })
 })

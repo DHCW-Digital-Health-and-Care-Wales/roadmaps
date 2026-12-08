@@ -63,6 +63,14 @@ function envelope(status: number, code: string): Response {
   return HttpResponse.json({ detail: "d", code, params: {} }, { status })
 }
 
+// Each method's own mapping, outcomes and retries are held here. What the shared seams do
+// is held once on them: a refusal's, a lost request's and a cancelled call's error and the
+// path guard on `createApiHttpClient` (`api-http-client.test.ts`), each code's kind on
+// `toApiError` (`api-error.test.ts`), the replay on `sendReplayingOnce`
+// (`send-replaying-once.test.ts`), and the settling of a lost write and the input checks
+// in `new-roadmap.test.ts` and `family-changes.test.ts`. A method keeps one test of each
+// it is wired to: an answer outside its own contract, its cancellation, and a write's
+// failure, sent once.
 describe("ApiRoadmapRepository.listRoadmaps (S2)", () => {
   it("lists the tenant's roadmaps, mapped to the domain's", async () => {
     answerRoadmaps(() =>
@@ -198,41 +206,15 @@ describe("ApiRoadmapRepository.listRoadmaps (S2)", () => {
     expect(paths).toEqual(["/api/v1/tenants/a%20b%252F/roadmaps"])
   })
 
-  it("refuses a tenant slug that would leave its path, sending nothing", async () => {
-    const paths = answerRoadmaps(
-      () => HttpResponse.json({ roadmaps: [] }),
-      "/api/v1/*",
-    )
-
-    await expect(repositoryFor("..").listRoadmaps()).rejects.toThrow(TypeError)
-    expect(paths).toEqual([])
-  })
-
-  it.each([
-    [
-      "a refusal, through the API's error envelope",
-      () => envelope(403, "authz.forbidden"),
-      { kind: "forbidden", status: 403, retryable: false },
-    ],
-    [
-      "an answer outside the contract",
-      () => HttpResponse.json({ roadmaps: [{ slug: "x" }] }),
-      { kind: "invalid-response", retryable: false },
-    ],
-    [
-      "a request that did not complete",
-      () => HttpResponse.error(),
-      { kind: "network", retryable: true },
-    ],
-  ])("rejects %s", async (_name, answer, expected) => {
-    answerRoadmaps(answer)
+  it("rejects an answer outside its contract", async () => {
+    answerRoadmaps(() => HttpResponse.json({ roadmaps: [{ slug: "x" }] }))
 
     const error: unknown = await repositoryFor()
       .listRoadmaps()
       .catch((reason: unknown) => reason)
 
     expect(error).toBeInstanceOf(AppError)
-    expect(error).toMatchObject(expected)
+    expect(error).toMatchObject({ kind: "invalid-response", retryable: false })
   })
 
   it("rejects with the abort reason once cancelled", async () => {
@@ -415,39 +397,24 @@ describe("ApiRoadmapRepository.listFamilies, listCategories (STY-129 S1) and lis
     ],
   ] as const
 
-  it.each(
-    LISTS.flatMap(([list, call]) =>
-      [
-        [
-          "a refusal",
-          () => envelope(403, "authz.forbidden"),
-          { kind: "forbidden", status: 403, retryable: false },
-        ],
-        [
-          "an answer outside the contract",
-          () => HttpResponse.json({ [list]: [{ id: "x" }] }),
-          { kind: "invalid-response", retryable: false },
-        ],
-        [
-          "a request that did not complete",
-          () => HttpResponse.error(),
-          { kind: "network", retryable: true },
-        ],
-      ].map(
-        ([name, answer, expected]) =>
-          [list, name, call, answer, expected] as const,
-      ),
-    ),
-  )("rejects the %s on %s", async (list, _name, call, answer, expected) => {
-    answerGet(`/api/v1/tenants/dhcw/${list}`, answer as () => Response)
+  it.each(LISTS)(
+    "rejects the %s on an answer outside its contract",
+    async (list, call) => {
+      answerGet(`/api/v1/tenants/dhcw/${list}`, () =>
+        HttpResponse.json({ [list]: [{ id: "x" }] }),
+      )
 
-    const error: unknown = await call(repositoryFor()).catch(
-      (reason: unknown) => reason,
-    )
+      const error: unknown = await call(repositoryFor()).catch(
+        (reason: unknown) => reason,
+      )
 
-    expect(error).toBeInstanceOf(AppError)
-    expect(error).toMatchObject(expected as object)
-  })
+      expect(error).toBeInstanceOf(AppError)
+      expect(error).toMatchObject({
+        kind: "invalid-response",
+        retryable: false,
+      })
+    },
+  )
 
   it.each(LISTS)(
     "rejects the %s with the abort reason once cancelled",
@@ -655,19 +622,9 @@ describe("ApiRoadmapRepository.addRoadmap (STY-129 S1)", () => {
 
   it.each([
     [
-      "a refusal",
-      () => envelope(403, "authz.forbidden"),
-      { kind: "forbidden", status: 403, retryable: false },
-    ],
-    [
       "a server failure",
       () => envelope(500, "server.internal_error"),
       { kind: "unknown", status: 500 },
-    ],
-    [
-      "a key already used for another write",
-      () => refusal("request.idempotency_conflict"),
-      { kind: "unknown", status: 409, retryable: false },
     ],
     [
       "an answer outside the contract",
@@ -895,16 +852,6 @@ describe("ApiRoadmapRepository.addFamily (STY-134 S1)", () => {
 
   it.each([
     [
-      "a refusal",
-      () => envelope(403, "authz.forbidden"),
-      { kind: "forbidden", status: 403, retryable: false },
-    ],
-    [
-      "a key already used for another write",
-      () => refusal("request.idempotency_conflict"),
-      { kind: "unknown", status: 409, retryable: false },
-    ],
-    [
       "a server failure",
       () => envelope(500, "server.internal_error"),
       { kind: "unknown", status: 500 },
@@ -935,14 +882,11 @@ describe("ApiRoadmapRepository.addFamily (STY-134 S1)", () => {
     expect(sent).toHaveLength(1)
   })
 
-  it.each([
-    ["a blank name", { name: " ", colour: "#00796b" }],
-    ["a colour that is not #rrggbb", { name: "Shared Care", colour: "teal" }],
-  ])("throws for %s, sending nothing", async (_name, input) => {
+  it("throws for input checkFamilyInput refuses, sending nothing", async () => {
     const sent = answerFamilyWrite("post", () => HttpResponse.json({}))
 
     const error: unknown = await repositoryFor()
-      .addFamily(input)
+      .addFamily({ name: " ", colour: "#00796b" })
       .catch((reason: unknown) => reason)
 
     expect(error).toMatchObject({ kind: "unknown" })
@@ -1119,16 +1063,6 @@ describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
 
   it.each([
     [
-      "a refusal",
-      () => envelope(403, "authz.forbidden"),
-      { kind: "forbidden", status: 403, retryable: false },
-    ],
-    [
-      "a key already used for another write",
-      () => refusal("request.idempotency_conflict"),
-      { kind: "unknown", status: 409, retryable: false },
-    ],
-    [
       "a server failure",
       () => envelope(500, "server.internal_error"),
       { kind: "unknown", status: 500 },
@@ -1152,8 +1086,7 @@ describe("ApiRoadmapRepository.changeFamily (STY-134 S1)", () => {
 
   it.each([
     ["nothing changed", {}],
-    ["a blank name", { name: " " }],
-    ["a colour that is not #rrggbb", { colour: "teal" }],
+    ["a change checkFamilyInput refuses", { colour: "teal" }],
   ])("throws for %s, sending nothing", async (_name, changes) => {
     const sent = answerFamilyWrite("patch", () => HttpResponse.json({}))
 
@@ -1270,32 +1203,14 @@ describe("ApiRoadmapRepository's family writes, once their answer is lost (STY-1
     expect(sent).toHaveLength(1)
   })
 
-  it.each([
-    [
-      "adds: name-taken when another family has its name",
-      "post",
-      (repository: RoadmapRepository) =>
-        repository.addFamily({ name: "single record", colour: "#00796b" }),
-      { status: "name-taken" },
-    ],
-    [
-      "changes: family-not-found once the family is not listed",
-      "patch",
-      (repository: RoadmapRepository) =>
-        repository.changeFamily(
-          changeOf({ colour: "#00796b" }, { ...SINGLE_RECORD, id: "gone" }),
-        ),
-      { status: "family-not-found" },
-    ],
-  ] as const)("%s", async (_name, method, write, outcome) => {
-    const path =
-      method === "patch" ? "/api/v1/tenants/dhcw/families/gone" : undefined
-    const sent = answerFamilyWrite(method, () => HttpResponse.error(), path)
-    answerGet("/api/v1/tenants/dhcw/families", () =>
+  it("adds: name-taken when another family has its name", async () => {
+    const { sent } = loseAnswer("post", () =>
       HttpResponse.json({ families: FAMILIES }),
     )
 
-    await expect(write(repositoryFor())).resolves.toEqual(outcome)
+    await expect(
+      repositoryFor().addFamily({ name: "single record", colour: "#00796b" }),
+    ).resolves.toEqual({ status: "name-taken" })
     expect(sent).toHaveLength(1)
   })
 
@@ -1601,38 +1516,13 @@ describe("ApiRoadmapRepository.listRoadmapItems (STY-138 S2)", () => {
     expect(repository.itemsRevision("choose-pharmacy")).toBeUndefined()
   })
 
-  it.each([
-    [
-      "a roadmap gone since it was listed",
-      () => envelope(404, "request.not_found"),
-      { kind: "not-found", status: 404, retryable: false },
-    ],
-    [
-      "a refusal",
-      () => envelope(403, "authz.forbidden"),
-      { kind: "forbidden", status: 403, retryable: false },
-    ],
-    [
-      "an answer outside the contract",
-      () => HttpResponse.json({ items: [{ id: "x" }], revision: 1 }),
-      { kind: "invalid-response", retryable: false },
-    ],
-    [
-      "an item in a placement the editor doesn't know",
-      () =>
-        HttpResponse.json({
-          items: [createTestRoadmapItemResponse({ placement: "someday" })],
-          revision: 1,
-        }),
-      { kind: "invalid-response", retryable: false },
-    ],
-    [
-      "a request that did not complete",
-      () => HttpResponse.error(),
-      { kind: "network", retryable: true },
-    ],
-  ])("rejects %s", async (_name, answer, expected) => {
-    serveItems(answer)
+  it("rejects an item in a placement the editor doesn't know, outside its contract, keeping no revision", async () => {
+    serveItems(() =>
+      HttpResponse.json({
+        items: [createTestRoadmapItemResponse({ placement: "someday" })],
+        revision: 1,
+      }),
+    )
     const repository = repositoryFor()
 
     const error: unknown = await repository
@@ -1640,7 +1530,7 @@ describe("ApiRoadmapRepository.listRoadmapItems (STY-138 S2)", () => {
       .catch((reason: unknown) => reason)
 
     expect(error).toBeInstanceOf(AppError)
-    expect(error).toMatchObject(expected)
+    expect(error).toMatchObject({ kind: "invalid-response", retryable: false })
     expect(repository.itemsRevision("nhs-wales-app")).toBeUndefined()
   })
 
@@ -1902,25 +1792,9 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone (STY-142 S1)
       { kind: "forbidden", status: 403, retryable: false },
     ],
     [
-      "an ended session",
-      () => envelope(401, "auth.unauthenticated"),
-      { kind: "unauthenticated", status: 401 },
-    ],
-    [
-      "a key already used for another write",
-      () => refusal("request.idempotency_conflict"),
-      { kind: "unknown", status: 409, retryable: false },
-    ],
-    [
       "an answer outside the contract",
       () => HttpResponse.json({ published: true }),
       { kind: "invalid-response", retryable: false },
-    ],
-    [
-      // Its answer came, so it is not lost: not sent again (STY-149 D5).
-      "a failure on the server",
-      () => envelope(503, "service.unavailable"),
-      { status: 503 },
     ],
   ])("rejects %s, sending it once", async (_name, answer, expected) => {
     const sent = answerStateWrite(answer)
@@ -1988,42 +1862,15 @@ describe("ApiRoadmapRepository.setRoadmapPublished, its state alone, once its an
     },
   )
 
-  it("is roadmap-not-found when the replay finds no roadmap it may write", async () => {
-    const { sent } = loseFirstAnswer(() => envelope(404, "request.not_found"))
+  it("is unconfirmed when the replay is lost too, sending it no more", async () => {
+    const { sent, reads } = loseFirstAnswer(() => HttpResponse.error())
 
     await expect(
       repositoryFor().setRoadmapPublished(LOADED, { published: true }),
-    ).resolves.toEqual({ status: "roadmap-not-found" })
+    ).resolves.toEqual({ status: "unconfirmed" })
     expect(sent).toHaveLength(2)
+    expect(reads).toEqual([])
   })
-
-  it("rejects the replay's refusal of the caller's right as forbidden", async () => {
-    const { sent } = loseFirstAnswer(() => envelope(403, "authz.forbidden"))
-
-    const error: unknown = await repositoryFor()
-      .setRoadmapPublished(LOADED, { published: false })
-      .catch((reason: unknown) => reason)
-
-    expect(error).toBeInstanceOf(AppError)
-    expect(error).toMatchObject({ kind: "forbidden", retryable: false })
-    expect(sent).toHaveLength(2)
-  })
-
-  it.each([
-    ["lost too", () => HttpResponse.error()],
-    ["failing on the server", () => envelope(503, "service.unavailable")],
-  ])(
-    "is unconfirmed when the replay is %s, sending it no more",
-    async (_name, replay) => {
-      const { sent, reads } = loseFirstAnswer(replay)
-
-      await expect(
-        repositoryFor().setRoadmapPublished(LOADED, { published: true }),
-      ).resolves.toEqual({ status: "unconfirmed" })
-      expect(sent).toHaveLength(2)
-      expect(reads).toEqual([])
-    },
-  )
 })
 
 describe("ApiRoadmapRepository.newItemId (STY-155 S1)", () => {

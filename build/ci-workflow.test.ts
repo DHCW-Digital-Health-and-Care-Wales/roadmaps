@@ -251,8 +251,8 @@ describe("the images' Trivy scan", () => {
       `${label}: workflow working-directory`,
     ).toBeUndefined()
     expect(job.container, `${label}: job container`).toBeUndefined()
-    expect(step.env, `${label}: step env`).toBeUndefined()
     for (const [scope, env] of [
+      ["step", step.env],
       ["job", job.env],
       ["workflow", wf.env],
     ] as const) {

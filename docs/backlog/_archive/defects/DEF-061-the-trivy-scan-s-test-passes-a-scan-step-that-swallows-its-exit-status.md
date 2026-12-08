@@ -51,7 +51,7 @@ selects the step with `step.run?.includes(SCRIPT)` and asserts nothing else abou
 ## Decisions
 
 - **D1** (owner, 2026-12-08, defect triage): fix — promoted to Proposed and delivered in this PR.
-- **D2** (agent, 2026-12-08): allowlist a single direct invocation of `scripts/container/trivy-scan.sh` with quoted `${VAR}` or simple image arguments and hold default `bash` shell, no `working-directory`, no `job.container`, no step `env`, and no `BASH_ENV`/`ENV`/`PATH`/`TRIVY_*` in job/workflow `env`, over blocklisting `||`/`;`, because shell and Actions config offer many other ways to swallow or override the script's exit status.
+- **D2** (agent, 2026-12-08): allowlist a single direct invocation of `scripts/container/trivy-scan.sh` with quoted `${VAR}` or simple image arguments and hold default `bash` shell, no `working-directory`, no `job.container`, and no `BASH_ENV`/`ENV`/`PATH`/`TRIVY_*` in step, job or workflow `env`, over blocklisting `||`/`;`, because shell and Actions config offer many other ways to swallow or override the script's exit status.
 
 ## Delivery
 

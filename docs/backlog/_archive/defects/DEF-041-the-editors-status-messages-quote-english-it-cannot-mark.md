@@ -76,4 +76,5 @@ question.
   messages and the shut Tags hint stay plain text rather than converting message
   builders to JSX elements for patchy live-region `lang` support. Reopen if a
   Welsh-speaking screen-reader user reports it or an accessibility audit flags
-  live-region `lang` under WCAG 2.2 SC 3.1.2.
+  live-region `lang` under WCAG 2.2 SC 3.1.2. Recorded in ADR-008 (DEF-041 and DEF-042
+  amendments).

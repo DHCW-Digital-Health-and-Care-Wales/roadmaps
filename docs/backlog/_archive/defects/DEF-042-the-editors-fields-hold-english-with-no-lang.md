@@ -66,4 +66,5 @@ interface's language, as for the details, rename and quick add fields.
   controls hold no `lang="en"` because setting `lang` on an input also overrides its
   Welsh `aria-label` and would require rewriting label structures for inconsistent
   screen-reader support. Reopen if a Welsh-speaking Product Lead using a screen reader
-  reports it or once bilingual editing introduces explicit per-language inputs.
+  reports it or once bilingual editing introduces explicit per-language inputs. Recorded
+  in ADR-008 (DEF-041 and DEF-042 amendments).

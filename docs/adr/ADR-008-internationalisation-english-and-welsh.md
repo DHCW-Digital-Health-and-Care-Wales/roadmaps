@@ -3,7 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-10 (amended in STY-004: switcher location, document sync, catalogue type, lint;
   STY-095: the public site's catalogues, and English shown in place of Welsh marked;
-  STY-096: the public site's catalogues without a runtime library)
+  STY-096: the public site's catalogues without a runtime library;
+  DEF-041 and DEF-042: editor status messages and form-control values stay unmarked)
 
 ## Context
 
@@ -98,6 +99,21 @@ library and the rest of the decision stand.
   a type error; a test holds each language's forms to `Intl.PluralRules`.
 - The site's tests read the catalogues directly, and `eslint-plugin-i18next`'s
   `no-literal-string` covers `apps/public-site/src/**/*.tsx` as it does the editor.
+
+### DEF-041 and DEF-042 amendments
+
+From the owner's defect triage (2026-12-08, `DEF-041` D1 and `DEF-042` D1); the rest of the
+decision and the `STY-095` marking rule stand, with two accepted exceptions in the editor:
+
+- **Transient status messages and the shut Tags hint** (`editing/quick-add.tsx`,
+  `editing/tags-field.tsx`, `editing/details-messages.ts`): stay plain text with quoted
+  English unmarked, like attributes, rather than converting live-region message builders to
+  `<Trans>` elements for patchy assistive-technology support.
+- **Form controls holding English roadmap content** (`editing/edit-form.tsx`,
+  `editing/details-field.tsx`, `editing/tags-field.tsx`, `editing/quick-add.tsx`,
+  `dialogs/add-roadmap-form.tsx`, `families/family-form.tsx`): carry no control-level
+  `lang="en"`, avoiding overriding Welsh `aria-label` names and inconsistent screen-reader
+  behaviour on editable inputs.
 
 ## Consequences
 

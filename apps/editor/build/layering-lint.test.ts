@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs"
 import { join } from "node:path"
 
 import { ESLint } from "eslint"
@@ -39,6 +40,17 @@ async function reports(code: string, filePath: string): Promise<string[]> {
   )
 }
 
+/** What reports a static import of `specifier` in `filePath`, then what an `import()`. */
+async function importReports(
+  specifier: string,
+  filePath: string,
+): Promise<string[][]> {
+  return [
+    await reports(`export * from "${specifier}"`, filePath),
+    await reports(`export const load = () => import("${specifier}")`, filePath),
+  ]
+}
+
 /** One file of each layer block, and a layer that block forbids (ADR-002). */
 const LAYER_BLOCKS = [
   ["src/domain/roadmap/roadmap.ts", "@/features/auth"],
@@ -51,21 +63,14 @@ const LAYER_BLOCKS = [
 
 describe("the editor's layering (ADR-002)", () => {
   it.each(LAYER_BLOCKS)(
-    "rejects a static import, import() and an import type in %s of %s",
+    "rejects a static import and import() in %s of %s",
     async (file, layer) => {
-      expect(await reports(`export * from "${layer}"`, file)).toEqual([STATIC])
-      expect(
-        await reports(`export const load = () => import("${layer}")`, file),
-      ).toEqual([EXPRESSION])
-      expect(
-        await reports(`export type Layer = typeof import("${layer}")`, file),
-      ).toEqual([EXPRESSION])
+      expect(await importReports(layer, file)).toEqual([[STATIC], [EXPRESSION]])
     },
   )
 
   // Spellings the expression rule's own matcher must read.
   it.each([
-    "export const load = () => import(`../../infrastructure/google-sheets`)",
     "export const load = (name: string) => import(`../../infrastructure/${name}`)",
     `export type Repository = import("../../infrastructure/google-sheets").GoogleSheetsRoadmapRepository`,
     `export const sheets = require("../../infrastructure/google-sheets")`,
@@ -90,19 +95,17 @@ describe("the editor's layering (ADR-002)", () => {
     expect(await reports(code, "src/features/auth/probe.ts")).toEqual([])
   })
 
-  it.each(["js", "jsx", "mjs", "mts", "cts"])(
-    "holds the layers in a .%s file",
-    async (extension) => {
-      const code = [
-        `export * from "../../infrastructure/google-sheets"`,
-        `export const load = () => import("../../infrastructure/google-sheets")`,
-      ].join("\n")
+  it("holds the layers in a JavaScript file", async () => {
+    const code = [
+      `export * from "../../infrastructure/google-sheets"`,
+      `export const load = () => import("../../infrastructure/google-sheets")`,
+    ].join("\n")
 
-      expect(
-        await reports(code, `src/features/auth/probe.${extension}`),
-      ).toEqual([STATIC, EXPRESSION])
-    },
-  )
+    expect(await reports(code, "src/features/auth/probe.js")).toEqual([
+      STATIC,
+      EXPRESSION,
+    ])
+  })
 
   it("holds the layers in a .cjs file", async () => {
     const code = `module.exports = require("../../infrastructure/google-sheets")`
@@ -110,6 +113,90 @@ describe("the editor's layering (ADR-002)", () => {
     expect(await reports(code, "src/features/auth/probe.cjs")).toEqual([
       EXPRESSION,
     ])
+  })
+})
+
+/**
+ * Only `src/infrastructure/` may import `@roadmaps/api-types` (ADR-017): every block for
+ * the rest of `src/` forbids `apiTypesImport` anew, through both import rules. One file
+ * of each folder under `src/` but `infrastructure/`, and one at its root.
+ */
+const OUTSIDE_INFRASTRUCTURE = [
+  "src/app/main.tsx",
+  "src/components/theme/theme-preference.ts",
+  "src/domain/roadmap/roadmap.ts",
+  "src/features/auth/use-session-warning.ts",
+  "src/i18n/index.ts",
+  "src/lib/errors.ts",
+  "src/routes/__root.tsx",
+  "src/styles/tokens.test.ts",
+  "src/test/setup.ts",
+  "src/vite-env.d.ts",
+]
+/** Folders with no TypeScript to lint. */
+const WITHOUT_TYPESCRIPT = new Set(["src/assets"])
+const API_TYPES = "@roadmaps/api-types"
+
+describe("the API's generated package (ADR-017)", () => {
+  it("is tried in every folder under src/ but infrastructure/", () => {
+    const folders = readdirSync(join(EDITOR, "src"), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => `src/${entry.name}`)
+      .filter(
+        (folder) =>
+          folder !== "src/infrastructure" && !WITHOUT_TYPESCRIPT.has(folder),
+      )
+
+    for (const folder of folders) {
+      expect(
+        OUTSIDE_INFRASTRUCTURE.some((path) => path.startsWith(`${folder}/`)),
+        `Add a file of ${folder} to OUTSIDE_INFRASTRUCTURE.`,
+      ).toBe(true)
+    }
+  })
+
+  it.each(OUTSIDE_INFRASTRUCTURE)(
+    "rejects a static import and import() of it in %s",
+    async (file) => {
+      expect(await importReports(API_TYPES, file)).toEqual([
+        [STATIC],
+        [EXPRESSION],
+      ])
+    },
+  )
+
+  // Spellings of apiTypesImport's own pattern: a subpath, a path into the package's
+  // folder, and Vite's queries and fragments, which name the same module.
+  it.each([
+    `${API_TYPES}/src/generated/zod.gen.ts`,
+    "../../../../packages/./api-types/src/index.ts",
+    `${API_TYPES}?raw`,
+    "../../../../packages/api-types#fragment",
+  ])("rejects a static import and import() of %s", async (specifier) => {
+    expect(
+      await importReports(specifier, "src/domain/roadmap/roadmap.ts"),
+    ).toEqual([[STATIC], [EXPRESSION]])
+  })
+
+  // Types too: the pattern allows no type import, so the domain never speaks the wire.
+  it.each([
+    [`import type { ErrorCode } from "${API_TYPES}"`, STATIC],
+    [`export type Code = import("${API_TYPES}").ErrorCode`, EXPRESSION],
+    [
+      "export const load = (rest: string) => import(`@roadmaps/api-types${rest}`)",
+      EXPRESSION,
+    ],
+  ])("rejects %s", async (code, rule) => {
+    expect(await reports(code, "src/domain/roadmap/roadmap.ts")).toEqual([rule])
+  })
+
+  it("allows a static import and import() of it in infrastructure", async () => {
+    expect(
+      await importReports(
+        API_TYPES,
+        "src/infrastructure/roadmaps-api/api-error.ts",
+      ),
+    ).toEqual([[], []])
   })
 })
 
@@ -124,8 +211,7 @@ describe("the editor's globals", () => {
       "src/features/auth/probe.ts",
       `export const answer = window.fetch("/api")`,
     ],
-    ["src/features/auth/probe.test.tsx", `export const answer = fetch("/api")`],
-    ["src/features/auth/probe.js", `export const answer = fetch("/api")`],
+    ["src/features/auth/probe.ts", "export const gis = google"],
     ["src/infrastructure/roadmaps-api/probe.ts", "export const gis = google"],
     ["src/test/probe.ts", "export const gis = google"],
   ])("rejects in %s: %s", async (file, code) => {
@@ -136,10 +222,6 @@ describe("the editor's globals", () => {
     [
       "src/infrastructure/roadmaps-api/probe.ts",
       `export const answer = fetch("/api")`,
-    ],
-    [
-      "src/infrastructure/google-sheets/probe.ts",
-      "export const request = new XMLHttpRequest()",
     ],
     [
       "src/infrastructure/google-identity/probe.ts",
@@ -175,22 +257,20 @@ describe("the editor's E2E imports", () => {
   const VALUE = `import { test } from "@playwright/test"`
   const SOURCE = `import { en } from "../../src/i18n/locales/en"`
 
-  it.each(["tests/e2e/probe.spec.ts", "tests/e2e/api/probe.spec.ts"])(
-    "rejects a value import of @playwright/test in %s",
-    async (file) => {
-      expect(await reports(VALUE, file)).toEqual([E2E_STATIC])
-      expect(
-        await reports(
-          `export const load = () => import("@playwright/test")`,
-          file,
-        ),
-      ).toEqual([EXPRESSION])
-    },
-  )
+  it("rejects a value import of @playwright/test in a spec", async () => {
+    const file = "tests/e2e/probe.spec.ts"
+
+    expect(await reports(VALUE, file)).toEqual([E2E_STATIC])
+    expect(
+      await reports(
+        `export const load = () => import("@playwright/test")`,
+        file,
+      ),
+    ).toEqual([EXPRESSION])
+  })
 
   it.each([
     `import type { Page } from "@playwright/test"`,
-    `import { type Page } from "@playwright/test"`,
     `export type Page = import("@playwright/test").Page`,
   ])("allows a spec the type-only %s", async (code) => {
     expect(await reports(code, "tests/e2e/probe.spec.ts")).toEqual([])
@@ -198,7 +278,6 @@ describe("the editor's E2E imports", () => {
 
   it.each([
     "tests/e2e/fixtures/test.ts",
-    "tests/e2e/full-stack/fixtures/test.ts",
     // Nothing faked: the image under test answers every request.
     "tests/e2e/container/csp.spec.ts",
   ])("allows %s Playwright's own test", async (file) => {

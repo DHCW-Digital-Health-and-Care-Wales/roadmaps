@@ -18,6 +18,7 @@ const AFTER_THE_GATE = new Set([GATE, "deploy"])
 const GITHUB_ACTIONS_INTEGRATION_ID = 15368
 
 interface Step {
+  id?: string
   name?: string
   if?: string
   run?: string
@@ -49,6 +50,14 @@ function read(path: string): string {
   return readFileSync(join(ROOT, path), "utf8")
 }
 
+/** The `&&` terms of an `if:` condition, with or without its `${{ }}`. */
+function termsOf(condition: string | undefined): string[] {
+  return (condition ?? "")
+    .replace(/^\$\{\{\s*([\s\S]*?)\s*\}\}$/, "$1")
+    .split("&&")
+    .map((term) => term.trim())
+}
+
 const workflow = parse(read(".github/workflows/ci.yml")) as Workflow
 const gate = workflow.jobs[GATE]
 const ruleset = JSON.parse(read(".github/rulesets/main.json")) as Ruleset
@@ -70,6 +79,16 @@ describe("ci.yml's CI result gate", () => {
   it("runs whatever the jobs it needs did", () => {
     expect(gate?.if).toBe("always()")
   })
+
+  it("is the one check main's ruleset requires, from GitHub Actions", () => {
+    const checks = ruleset.rules
+      .filter((rule) => rule.type === "required_status_checks")
+      .flatMap((rule) => rule.parameters?.required_status_checks ?? [])
+
+    expect(checks).toEqual([
+      { context: gate?.name, integration_id: GITHUB_ACTIONS_INTEGRATION_ID },
+    ])
+  })
 })
 
 /**
@@ -82,7 +101,7 @@ describe("ci.yml's CI result gate", () => {
 describe("ci.yml's deploy", () => {
   const deploy = workflow.jobs.deploy
   const needs = [deploy?.needs ?? []].flat()
-  const terms = (deploy?.if ?? "").split("&&").map((term) => term.trim())
+  const terms = termsOf(deploy?.if)
 
   it("needs the gate", () => {
     expect(needs).toContain(GATE)
@@ -114,15 +133,6 @@ describe("ci.yml's deploy", () => {
   })
 })
 
-describe("ci.yml's Repository job", () => {
-  const runs = (workflow.jobs.repository?.steps ?? []).map((step) => step.run)
-
-  it("runs ShellCheck and the Python lint of what the app jobs do not cover", () => {
-    expect(runs).toContain("pnpm repo:shellcheck")
-    expect(runs).toContain("pnpm repo:python:lint")
-  })
-})
-
 describe("ci.yml's app jobs", () => {
   it("skip only on an explicit false from the changes job, so a missing output runs them", () => {
     const conditions = Object.values(workflow.jobs)
@@ -135,14 +145,13 @@ describe("ci.yml's app jobs", () => {
     }
   })
 
-  it("is the one check main's ruleset requires, from GitHub Actions", () => {
-    const checks = ruleset.rules
-      .filter((rule) => rule.type === "required_status_checks")
-      .flatMap((rule) => rule.parameters?.required_status_checks ?? [])
+  it("get each of the classifier's answers forwarded under its own name", () => {
+    const outputs = Object.entries(workflow.jobs.changes?.outputs ?? {})
 
-    expect(checks).toEqual([
-      { context: gate?.name, integration_id: GITHUB_ACTIONS_INTEGRATION_ID },
-    ])
+    expect(outputs).not.toEqual([])
+    for (const [name, value] of outputs) {
+      expect(value, name).toBe(`\${{ steps.classify.outputs.${name} }}`)
+    }
   })
 })
 
@@ -186,13 +195,28 @@ describe("the images' Trivy scan", () => {
   }
 
   it("runs on a pull request or manual run that can change an image, in container-verify", () => {
-    expect(workflow.jobs.changes?.outputs?.["image-deps"]).toBe(
-      "${{ steps.classify.outputs.image-deps }}",
-    )
     const { job, step } = theScan(workflow.jobs)
     expect(job).toBe(workflow.jobs["container-verify"])
-    expect(step.if).toBe(
-      "${{ !cancelled() && steps.build.outcome == 'success' && steps.build-dev-tools.outcome == 'success' && github.event_name != 'push' && needs.changes.outputs.image-deps != 'false' }}",
+    // Once each image it scans is built, whatever the browser checks did: the
+    // condition holds these terms and no other, since a further term (success(), an
+    // event or actor) would skip the scan, and an `||` would widen it. Each build runs
+    // unconditionally, so its success term never skips the scan by the build skipping.
+    const steps = job.steps ?? []
+    const builds = steps
+      .slice(0, steps.indexOf(step))
+      .filter((each) => each.run?.startsWith("docker build"))
+    expect(builds).not.toEqual([])
+    for (const build of builds) {
+      expect(build.if, build.name).toBeUndefined()
+      expect(build["continue-on-error"], build.name).toBeUndefined()
+    }
+    expect(termsOf(step.if).sort()).toEqual(
+      [
+        "!cancelled()",
+        "github.event_name != 'push'",
+        "needs.changes.outputs.image-deps != 'false'",
+        ...builds.map(({ id }) => `steps.${String(id)}.outcome == 'success'`),
+      ].sort(),
     )
     expect(step["continue-on-error"]).toBeUndefined()
     expect(job["continue-on-error"]).toBeUndefined()

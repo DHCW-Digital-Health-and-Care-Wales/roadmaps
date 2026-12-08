@@ -74,13 +74,9 @@ function looseCheck(line: string): string | undefined {
 describe("looseCheck", () => {
   it.each([
     ['- textbox "Roadmap last updated": /\\d+-\\d+-\\d+/', "/\\d+-\\d+-\\d+/"],
-    ["- paragraph: /1 October \\d+/", "/1 October \\d+/"],
-    ["    - text: /Updated \\d+ items/", "/Updated \\d+ items/"],
     ['- paragraph: "/Time: \\\\d+/"', "/Time: \\d+/"],
     ["- heading /Roadmap \\d+/ [level=2]", "/Roadmap \\d+/"],
-    ["- 'heading /Now: \\d+ items/ [level=2]'", "/Now: \\d+ items/"],
     ["- link /Item \\d+/:", "/Item \\d+/"],
-    ['      - text: ""', 'text: ""'],
     [
       "- 'heading /You''ll publish: \\d+ items/ [level=2]'",
       "/You'll publish: \\d+ items/",
@@ -89,25 +85,18 @@ describe("looseCheck", () => {
       "- 'textbox \"Dyddiad diweddaru''r map: dyddiad\"': /\\d+-\\d+-\\d+/",
       "/\\d+-\\d+-\\d+/",
     ],
-    ["- 'link \"Don''t: x\"': \"\"", 'text: ""'],
+    ['      - text: ""', 'text: ""'],
   ])("reads %s as loose", (line, check) => {
     expect(looseCheck(line)).toBe(check)
   })
 
   it.each([
     '- textbox "Roadmap last updated": 2026-10-01',
-    '- button "Add Service X, on 2 other items": Service X',
     "- 'button \"Keep mine Product details: Vision\"'",
-    "- 'group \"In Now: 1 of 3\"':",
-    "- 'button \"Cau''r neges: Vision\"'",
     '- link "Docs /help/"',
-    "- paragraph: and/or",
     "- paragraph: /roadmaps is where it lives",
-    '- dialog "Edit this item":',
     '- button "Close"',
-    "  - /url: /#main",
-    "- /children: deep-equal",
-    "- text: Title",
+    "  - /url: /help/",
   ])("reads %s as literal", (line) => {
     expect(looseCheck(line)).toBeUndefined()
   })

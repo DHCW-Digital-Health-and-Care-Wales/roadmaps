@@ -17,7 +17,7 @@ import support
 
 GUARD = support.INFRA / "envs" / "dev" / "scripts" / "commit-guard.sh"
 GIT_ENV = {
-    **os.environ,
+    **support.outside_git(),
     "GIT_AUTHOR_NAME": "t",
     "GIT_AUTHOR_EMAIL": "t@example.com",
     "GIT_COMMITTER_NAME": "t",
@@ -121,7 +121,7 @@ class CommitGuardTest(unittest.TestCase):
                     "commit": commit,
                 }
             )
-            env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "TMPDIR": stubs}
+            env = {**GIT_ENV, "PATH": f"{bin_dir}:{os.environ['PATH']}", "TMPDIR": stubs}
             return subprocess.run(
                 ["sh", str(GUARD)],
                 input=query,

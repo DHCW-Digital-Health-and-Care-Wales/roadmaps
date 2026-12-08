@@ -330,7 +330,18 @@ class EvaluateTest(unittest.TestCase):
                 )
 
     def test_each_watched_permission_fails_through_any_role(self) -> None:
-        for permission in sorted(WATCHED):
+        # Spelled out, not read from WATCHED, so a permission dropped from it fails here.
+        for permission in (
+            "iap.webServiceVersions.accessViaIAP",
+            "run.routes.invoke",
+            "iam.serviceAccounts.signJwt",
+            "iam.serviceAccounts.signBlob",
+            "iam.serviceAccounts.getAccessToken",
+            "iam.serviceAccounts.getOpenIdToken",
+            "iam.serviceAccounts.actAs",
+            "iam.serviceAccounts.implicitDelegation",
+            "iam.serviceAccountKeys.create",
+        ):
             with self.subTest(permission=permission):
                 state = observed()
                 state["role_permissions"]["projects/p/roles/custom"] = [
@@ -929,13 +940,15 @@ class InfraApplyTest(unittest.TestCase):
 
 
 class HttpFetchTest(unittest.TestCase):
-    URL = "https://example.com/v1/resource?secret=1"
+    CLEAN_URL = "https://example.com/v1/resource"
+    URL = f"{CLEAN_URL}?secret=1"
 
     def fetch(
         self, outcomes: list[Any], method: str = "GET", body: Any = None
     ) -> tuple[Any, list[tuple[Any, ...]], list[float], list[str]]:
         """The answer to one fetch whose attempts meet `outcomes` in turn, with each
-        request sent, each wait and each line logged."""
+        request sent, each wait and each line logged; no line, a retry's or the last,
+        keeps the URL's query or the token."""
         queue = list(outcomes)
         requests: list[tuple[Any, ...]] = []
         sleeps: list[float] = []
@@ -965,11 +978,14 @@ class HttpFetchTest(unittest.TestCase):
         for outcome in outcomes:
             if isinstance(outcome, urllib.error.HTTPError) and outcome.fp is not None:
                 self.assertTrue(outcome.fp.closed)
-        return answer, requests, sleeps, stderr.getvalue().splitlines()
+        lines = stderr.getvalue().splitlines()
+        for line in lines:
+            self.assertTrue(line.startswith(f"policy-check: {method} {self.CLEAN_URL}: "), line)
+            self.assertNotIn("secret=1", line)
+            self.assertNotIn("tok-123", line)
+        return answer, requests, sleeps, lines
 
-    def test_a_transient_failure_is_retried_and_logged_on_one_line_without_the_query(
-        self,
-    ) -> None:
+    def test_a_transient_failure_is_retried_and_logged_on_one_line(self) -> None:
         for case, failure in (
             ("a transient status", make_http_error(self.URL, 503, "Unavailable\nERROR injected")),
             ("a transport error", TimeoutError("timed out")),
@@ -985,11 +1001,6 @@ class HttpFetchTest(unittest.TestCase):
                 )
                 self.assertEqual(sleeps, [FETCH_RETRY_DELAYS[0]])
                 self.assertEqual(len(lines), 1, lines)
-                self.assertTrue(
-                    lines[0].startswith("policy-check: POST https://example.com/v1/resource: ")
-                )
-                self.assertNotIn("secret=1", lines[0])
-                self.assertNotIn("tok-123", lines[0])
 
     def test_exhausted_retries_fail_closed_without_a_last_wait(self) -> None:
         errors = [

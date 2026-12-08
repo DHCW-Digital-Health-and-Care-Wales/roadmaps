@@ -23,7 +23,7 @@ from roadmaps_api.text import collapse_white_space, is_storable, trim
 # _DEF-040 amendments_).
 MAX_VALIDATION_ERRORS: Final = 25
 # The unknown keys an object's validation meets, one past what a 422 lists, so that it
-# still says `truncated` (CHO-081).
+# still says `truncated` (CHO-094).
 _UNKNOWN_KEYS_VALIDATED: Final = MAX_VALIDATION_ERRORS + 1
 
 
@@ -35,7 +35,7 @@ class ApiRequestModel(BaseModel):
     keys costs no more than validating the first few (`_bound_unknown_keys`); so that the
     keys it declares are known, a subclass that forbids unknown keys reads each field by
     its one string alias, as the camelCase generator gives it, or is refused once it is
-    complete (CHO-081).
+    complete (CHO-094).
 
     Which keys a model is given is FastAPI's choice (as 0.163 makes it):
 

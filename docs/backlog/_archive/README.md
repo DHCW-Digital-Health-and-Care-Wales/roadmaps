@@ -108,7 +108,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-076](chores/CHO-076-bound-remaining-text-columns-in-postgresql.md)                                 | Bound all 35 pre-existing non-list `text` columns in PostgreSQL and clear `STY-130`'s legacy allow-list (EPC-026)                   | Done     |
 | [CHO-077](chores/CHO-077-collapse-internal-whitespace-on-family-and-list-names.md)                      | Collapse runs of internal whitespace on `families` and tenant list names to align with `STY-144` tags (EPC-026)                     | Done     |
 | [CHO-079](chores/CHO-079-strip-faithful-fake-api-and-align-testing-rules.md)                            | Strip the faithful API fake and align repository and E2E testing rules with the real API                                            | Done     |
-| [CHO-081](chores/CHO-081-request-models-validate-a-bounded-number-of-unknown-keys.md)                   | Request models validate at most 26 unknown keys per object, closing an amplification open on sign-in without a session              | Done     |
+| [CHO-094](chores/CHO-094-request-models-validate-a-bounded-number-of-unknown-keys.md)                   | Request models validate at most 26 unknown keys per object, closing an amplification open on sign-in without a session              | Done     |
 
 ## Defects
 

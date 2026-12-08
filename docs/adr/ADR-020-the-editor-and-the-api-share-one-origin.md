@@ -4,13 +4,13 @@
   identity and authorisation grilling (2026-11-21); the options chosen are marked ✅.
   Amended by the owner's STY-101 grilling (_STY-101 amendments_), CHO-053 decision
   (_CHO-053 amendments_), DEF-040 triage and grilling (_DEF-040 amendments_), DEF-043
-  triage (_DEF-043 amendments_), STY-118 grilling (_STY-118 amendments_) and CHO-081
-  instruction (_CHO-081 amendments_).
+  triage (_DEF-043 amendments_), STY-118 grilling (_STY-118 amendments_) and CHO-094
+  instruction (_CHO-094 amendments_).
 - Date: 2026-11-21 (amended in STY-101: Starlette's body limit and `Host` allow-list;
   CHO-053: 422 `loc` trimming; DEF-040: 422 error cap, `loc` segment truncation and
   recursive-union rule; DEF-043: native Pydantic collection bounds; STY-118: public
   editor asset caching, endpoint-identity header tiers, HSTS without `includeSubDomains`
-  until custom domain, and separate Cloud Run services per serving mode; CHO-081: bounded
+  until custom domain, and separate Cloud Run services per serving mode; CHO-094: bounded
   unknown-key validation)
 
 ## Context
@@ -175,11 +175,11 @@ _Decision_ stands.
   load balancer too, keeping OAuth secrets and session routes completely absent from the
   public service; in-process dual-host routing is deferred unless needed.
 
-### CHO-081 amendments
+### CHO-094 amendments
 
-From the owner's instruction (2026-12-08, CHO-081 D1) to fix the unknown-key
+From the owner's instruction (2026-12-08, CHO-094 D1) to fix the unknown-key
 amplification STY-153's security review found; the mechanism is the delivering agent's
-(CHO-081 D2 and D3), awaiting the owner's acceptance in its PR. This narrows _DEF-043 amendments_'s "no custom pre-validation framework
+(CHO-094 D2 and D3), awaiting the owner's acceptance in its PR. This narrows _DEF-043 amendments_'s "no custom pre-validation framework
 layer" for unknown keys alone; the rest of _The API's own responses_, _CHO-053
 amendments_, _DEF-040 amendments_ and _DEF-043 amendments_ stands.
 
@@ -220,10 +220,10 @@ amendments_, _DEF-040 amendments_ and _DEF-043 amendments_ stands.
   bounding collection and dictionary-key amplification natively without a custom framework
   layer (nested `list` items within their bounds remain bounded by Starlette's 1 MiB body
   limit).
-- **Unknown-key validation is bounded per object ([CHO-081](../backlog/_archive/chores/CHO-081-request-models-validate-a-bounded-number-of-unknown-keys.md), `Done`)**:
+- **Unknown-key validation is bounded per object ([CHO-094](../backlog/_archive/chores/CHO-094-request-models-validate-a-bounded-number-of-unknown-keys.md), `Done`)**:
   validating a body packed with unknown keys, as on `POST /api/v1/auth/sign-in` before
   sign-in, raises no more errors than 26 unknown keys per object do, and answers the same
-  422 (_CHO-081 amendments_); parsing it stays bounded by Starlette's 1 MiB body limit.
+  422 (_CHO-094 amendments_); parsing it stays bounded by Starlette's 1 MiB body limit.
 
 ## Options (owner's choice marked ✅, 2026-11-21)
 

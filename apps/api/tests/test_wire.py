@@ -173,7 +173,7 @@ def test_a_request_model_refuses_what_it_does_not_declare(
 
 # Unknown keys: a request model validates all it declares and at most 26 it does not, one
 # past the 25 errors a 422 lists, so a body packed with them costs no more than 26 do
-# (CHO-081).
+# (CHO-094).
 
 
 class Counted(ApiRequestModel):
@@ -260,7 +260,7 @@ def test_a_request_model_refuses_what_is_not_an_object_with_model_type() -> None
 
 
 # A request model forbidding unknown keys reads each field by its one string alias, so
-# the keys it declares are known before any are dropped (CHO-081): each of these is
+# the keys it declares are known before any are dropped (CHO-094): each of these is
 # refused as it is defined.
 def by_name() -> type[ApiRequestModel]:
     class ByName(ApiRequestModel):

@@ -1,6 +1,6 @@
 # CHO-014: Each check in the test suite is held once, at the lowest layer that can see it
 
-- **Status**: Proposed — an umbrella: its work is CHO-036 to CHO-042, each selected alone (D9); S6 is delivered (D11)
+- **Status**: Proposed — an umbrella: its work was CHO-036 to CHO-042 (Done) and now its D15 follow-up CHO-085, CHO-086 and CHO-090 to CHO-093, each selected alone (D9, D16); S6 is delivered (D11)
 - **Type**: Refactor
 - **Area**: E2E + Features/UI + Domain (tests only)
 - **Epic**: standalone
@@ -230,6 +230,15 @@ column, a token) rests on the Sheets or GIS adapter's own tests, which go with i
   (a Playwright test whose assertions a Vitest page test makes, a run that cannot fail
   alone, a rule asserted at several seams)? Close it, or open a new sub-chore, from
   what that review finds.
+- **D16** (owner, 2026-12-08, workspace test audit at `89fa8d21` & `$refine-sizing`):
+  revisited D15 and found re-accumulated redundancy across both Editor E2E and Vitest →
+  opened follow-up sub-chores `CHO-085`, `CHO-090` and `CHO-091` (Editor E2E + `FakeApi`/fixture
+  cleanup) and `CHO-086`, `CHO-092` and `CHO-093` (Editor Vitest), alongside standalone
+  workspace test chores `CHO-081`–`CHO-084` and `CHO-087`–`CHO-089`. Also revisited **D7**
+  (amending S4's focus-tour clause): drop the dark-theme repeat on the 10 exhaustive Tab
+  tours in `focus-indicator.spec.ts` while keeping both light and dark themes on `"each
+kind of control"`, since zero `dark:` utility overrides exist in
+  `apps/editor/src/{components,features}/`.
 
 ## Out of scope
 

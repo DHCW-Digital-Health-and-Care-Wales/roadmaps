@@ -276,7 +276,7 @@ _PERMISSION_DEPENDENCIES: Final[dict[Permission, Callable[[CurrentTenant], Tenan
 
 
 def public() -> DependsParam:
-    """Marks a route as publicly reachable; one of `routing.py`'s allow-lists must name it."""
+    """Marks a route public: `PUBLIC_ROUTES` or `PUBLIC_READ_ROUTES` (`routing.py`) names it."""
     return Depends(_public_policy)
 
 

@@ -165,7 +165,7 @@ async function publish(user: User, action = "Publish changes") {
 }
 
 describe("Editing a roadmap's items (STY-025)", () => {
-  it("opens the item dialog prefilled with the item's English, pending edits included, its card as it was behind it (S1)", async () => {
+  it("opens the item dialog prefilled with the item's English, pending edits included, its card as it was behind it, out of reach (S1)", async () => {
     const { user } = await renderPage()
     await editTitle(user, "First item", "First, edited")
 
@@ -186,6 +186,9 @@ describe("Editing a roadmap's items (STY-025)", () => {
     // Its tags show on one line in the form, the Tags field shut (STY-037 S19).
     expect(form.getByText("Records")).toBeInTheDocument()
     // The card stays as it was behind the dialog, out of reach of role queries.
+    expect(
+      screen.queryByRole("heading", { level: 3, name: "First, edited" }),
+    ).toBeNull()
     const heading = screen.getByRole("heading", {
       level: 3,
       name: "First, edited",
@@ -569,7 +572,10 @@ describe("Editing a roadmap's product details in the roadmap dialog (STY-043)", 
     expect(name).toHaveFocus()
     // Still open: nothing was kept.
     expect(form.getByRole("button", { name: "Gorffen" })).toBeVisible()
-    expect(screen.queryByText(/newid heb e[iu] gyhoeddi/)).toBeNull()
+    // No pending count, in any of its Welsh plural forms.
+    expect(
+      screen.queryByText(/\d (o )?newid(iadau)? heb e[iu] [cg]yhoeddi/),
+    ).toBeNull()
   })
 
   it("keeps the dialog and what was typed when the session expires, and Done still keeps the edits (S4)", async () => {

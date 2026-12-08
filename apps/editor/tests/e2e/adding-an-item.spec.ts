@@ -95,7 +95,7 @@ test("a Product Lead adds an item in the item dialog, pending until published, t
     .selectOption({ label: "Next" })
   await dialog.getByRole("button", { name: "Add item", exact: true }).click()
 
-  // Pending: last in its horizon, tagged, not written.
+  // Pending: tagged, counted, not written.
   await expect(dialog).toBeHidden()
   const card = itemCard(page, CLINIC)
   await expect(newTag(card, CLINIC)).toBeVisible()

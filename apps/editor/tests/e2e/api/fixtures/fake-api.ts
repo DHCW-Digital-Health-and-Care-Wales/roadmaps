@@ -178,8 +178,8 @@ function item(
 }
 
 /**
- * DHCW's roadmaps, like the API's seeded ones (`apps/api/tools/seed/roadmaps.py`): in
- * families and in none, published and not, Welsh beside English and English alone.
+ * DHCW's roadmaps, like the API's seeded ones (`apps/api/tools/seed/roadmaps.py`): one
+ * in a family and one in none, published and not, Welsh beside English and English alone.
  */
 const DHCW_ROADMAPS: readonly RoadmapResponse[] = [
   listed({
@@ -336,8 +336,8 @@ const IDLE_MS = 60 * MINUTE
  * would. Its answers pass the contract's generated schemas (`@roadmaps/api-types`)
  * before they are sent. It serves no write: the API's writes, and the rules they keep,
  * are tested against the real API (`tests/e2e/full-stack/`). Any route it doesn't serve,
- * and anything the real API would refuse (a sign-in body outside the contract, a GET or
- * a sign-in asserting a person), is a violation, which fails the test.
+ * a sign-in body outside the contract, and a GET or a sign-in asserting a person, which
+ * the editor never sends (STY-107 D4), is a violation, which fails the test.
  */
 export class FakeApi {
   /** The person the browser's session belongs to, or `null` with none. */
@@ -455,7 +455,8 @@ export class FakeApi {
 
   /**
    * A tenant's read, to a member, as a signed-in GET, which asserts no person (STY-107
-   * D4): `answer`'s, or `request.not_found` when it finds nothing.
+   * D4): `answer`'s, or `request.not_found` when it finds nothing. Only DHCW is seeded,
+   * so a read from another tenant a person holds is a violation, not DHCW's answer.
    */
   private async read(
     route: Route,
@@ -471,6 +472,12 @@ export class FakeApi {
     )
     if (!held) {
       this.violations.push(`a read from a tenant not held: ${tenantSlug}`)
+      return refuse(route, 404, "request.not_found")
+    }
+    if (tenantSlug !== DHCW_MEMBERSHIP.tenantSlug) {
+      this.violations.push(
+        `a read from a tenant this suite doesn't seed: ${tenantSlug}`,
+      )
       return refuse(route, 404, "request.not_found")
     }
     const json = answer()

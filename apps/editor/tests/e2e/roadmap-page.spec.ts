@@ -20,7 +20,7 @@ import { connect, expect, roadmapCards, test } from "./fixtures/test"
 
 const PRODUCT_DETAILS = "Product details"
 
-/** Opens Product A from the home page, so the list is read once before its items. */
+/** Opens Product A from the home page, as a Product Lead reaches it. */
 async function openProductA(page: Page) {
   await page.goto("./")
   await connect(page)

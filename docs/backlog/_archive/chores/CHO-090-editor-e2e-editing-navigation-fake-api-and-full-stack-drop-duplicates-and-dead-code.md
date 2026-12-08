@@ -62,7 +62,7 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
 ### Departures
 
 - **Counts** (agent, re-read case by case at `ebf49ad3`, CHO-014 D12): the 22 files go
-  from 5,079 lines to 4,030 (1,049 fewer), and the suites from 450 runs to 419 (31
+  from 5,079 lines to 4,035 (1,044 fewer), and the suites from 450 runs to 419 (31
   fewer), against the estimate's ~1,300–1,500 lines. By file (lines, runs):
   `sheets-writes` 119, 2, `editing-an-item` 80, 2 and `editing-a-roadmap` 52, 1 →
   deleted; `editing` 1,283, 29 → 1,142, 24; `roadmap-page` 276, 7 → 110, 5;
@@ -71,12 +71,12 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
   `navigation-width` 291, 10 → 256, 7; `roadmaps` 404, 11 → 359, 10;
   `api/read-only-roadmap` 112, 9 → 112, 6; `full-stack/publishing-roadmap` 61, 2 →
   54, 1; `full-stack/roadmap-items` 204, 3 → 143, 1; `full-stack/roadmap-rights` 174, 4
-  → 177, 3; `full-stack/adding-a-roadmap` 108, 3 → 97, 2; `fake-api.ts` 687 → 557; the
+  → 177, 3; `full-stack/adding-a-roadmap` 108, 3 → 97, 2; `fake-api.ts` 687 → 562; the
   five fixtures 389 → 374. Fewer lines than estimated: `editing.spec.ts`' Sheets write
   round trips stay for `EPC-028`, and `FakeApi`'s seed keeps the NHS Wales App's items
   (below). Outside the 22, `accessibility.spec.ts` and `adding-a-roadmap.spec.ts` take
   `fieldOf` in place of `productDetailsField` (an import and a call each, no test
-  changed), and `roadmap-detail-page-editing.test.tsx` gains one test (below).
+  changed), and `roadmap-detail-page-editing.test.tsx` gains one test and one assertion (below).
 - **S1, `FakeApi`** (agent): `POST /auth/extend`, `/auth/sign-out` and
   `/auth/sign-out-all` go with `signedInCall`; no `api/` spec reaches them, and a route
   it does not serve still fails the test (33 of 33 runs passed with none reached). The
@@ -88,7 +88,9 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
   "Test results in the app" item go. Kept: an item in each placement, every field a card
   shows among them, which the API suite's axe scans read and which make the NHS Wales
   App tall enough for its header to stick at 1024×800 (`read-only-roadmap.spec.ts`).
-  Every answer still passes its `@roadmaps/api-types` schema.
+  Every answer still passes its `@roadmaps/api-types` schema, and a read from a tenant
+  other than DHCW, which a person could hold but the fake no longer seeds, is a violation
+  where the per-tenant maps answered it empty.
 - **S1, fixtures** (agent): `layout.ts`, `look.ts`, `menus.ts` and `keyboard.ts` import
   `expect` from `@playwright/test`. `tsc --listFilesOnly` over the `api/` and
   `full-stack/` specs now lists no `fake-sheets.ts`, `apply-batch-update.ts`,
@@ -103,7 +105,10 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
     `roadmap-detail-page-moving.test.tsx` "keeps the open dialog … focus on the card
     where it now is after Done (STY-044 S7)", the same `FormDialog` `opener` branch; the
     move by the dialog itself is that file's "shows an item moved by its dialog". The page
-    behind out of reach: `roadmap-detail-page-editing.test.tsx` S1 (`hidden: true`).
+    behind out of reach: `roadmap-detail-page-editing.test.tsx` S1, which now asserts the
+    card behind is out of reach of role queries (its `hidden: true` reads passed either
+    way; red-checked with `FormDialog` made non-modal), and, in the browser, the same
+    `FormDialog` in `adding-a-roadmap.spec.ts` S1 (`main` out of reach).
   - The session warning over the open dialog and the session's end under it (STY-044
     S5) is held by no Vitest test (a stacked Base UI alert dialog on the clock), so it
     moves to `editing.spec.ts` as one run, the same steps.
@@ -117,11 +122,13 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
 - **`editing.spec.ts`** (agent): cut, each held by `roadmap-detail-page-choosing-organisations.test.tsx`:
   the Organisations field's first four tests, shut naming the choice, opening on the
   first box, shutting with focus on its button and nothing pending (S1–S3), Done
-  keeping a choice (S4, "opens shut again after Done"), No organisations and an unknown
+  keeping a choice (S4, "keeps the choice on Done with the field %s"), No organisations and an unknown
   code shut and open (S1, S5) and Cancel (S6). Its phone keyboard run (S7) stays. The
   family shown read-only when its list is missing: `roadmap-detail-page-choices.test.tsx`
-  S6. Details written another way (STY-039 S20): `item-details.test.ts` S20 (the levels
-  shown) and the Sheets repository's S20 (written once they change, a cell).
+  S6. Details written another way (STY-039 S20), Done with no change tagging nothing:
+  `pending-changes.test.ts` "is no change for details written another way … (S20)" and
+  `roadmap-detail-page-details.test.tsx` "Details written another way (STY-039 S20)";
+  the levels shown, `item-details.test.ts` S20.
 - **`roadmap-page.spec.ts`** (agent): the six placements in order and each field
   (`roadmap-detail-page-items.test.tsx` S1, S2; the list-then-items reads, a Sheets
   read, stay in `roadmaps.spec.ts` S2, the same sequence); Product details' Changed,
@@ -138,7 +145,7 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
   list can't be read (its S4 pair, the families page asking to connect in
   `families-page.test.tsx`); pending changes across a switch
   (`roadmap-detail-page-editing.test.tsx` S7, the navigation's mark in
-  `changed-roadmaps-only.test.tsx`); and the sticky strip's Menu at `x` 16, cosmetic.
+  `navigation/unpublished-changes.test.tsx`); and the sticky strip's Menu at `x` 16, cosmetic.
 - **`removing-an-item.spec.ts`** (agent): a new item's Remove asking, then dropping it
   with focus on Add an item: `roadmap-detail-page-removing.test.tsx` S10 and
   `roadmap-detail-page-adding.test.tsx` "is dropped by Remove once asked".

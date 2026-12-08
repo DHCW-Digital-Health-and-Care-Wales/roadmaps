@@ -94,9 +94,11 @@ English and Welsh that the tenant can hold no more tags, as Q4 sets
   - (b) Count active only — retiring frees room, but retired entries stay in every
     snapshot and keep their names (ADR-015), so adding and retiring grows it without end.
 - **Q3**: What are the caps? At the cap, nobody in the tenant can add another entry.
-  - (a) 1,000 tags and 200 of each other list (recommended) — about 29 kB for a stored
-    tags snapshot, and 15 MB to fill the list one tag at a time.
-  - (b) 500 tags and 100 of each other list — about 15 kB and 4 MB; reached sooner.
+  - (a) 1,000 tags and 200 of each other list (recommended) — the tags alone take about
+    29 kB of each stored snapshot, and 15 MB to add one at a time (Measurement); the
+    other three lists add to both.
+  - (b) 500 tags and 100 of each other list — about 15 kB and 4 MB for the tags alone;
+    reached sooner.
 - **Q4**: What does a refusal answer? A Product Lead saving an item with a new tag, in a
   tenant at its cap, is told why the save failed.
   - (a) `409` with a new domain `ErrorCode`, as `tag.retired` is, and its own editor

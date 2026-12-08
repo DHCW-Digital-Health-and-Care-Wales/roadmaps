@@ -5,8 +5,11 @@ import { LOWRI, expect, signInAs, test } from "./fixtures/test"
 
 // A roadmap's items, read from the real API (STY-138 S4): the seed's NHS Wales App
 // (`apps/api/tools/seed/roadmaps.py`), through the proxy, the tenant's scope and the
-// slug's UUID, in both views and both languages, and an empty roadmap. How each field
-// shows is held by the page tests; here, that the API's items arrive whole.
+// slug's UUID, in both views. How each field shows, Welsh details beside English ones
+// included, is held by the page tests and `localise-details.test.ts`, and their mapping
+// by `api-roadmap-repository.test.ts`; here, that the API's items arrive whole. An empty
+// roadmap read from the API is `roadmap-rights.spec.ts`' Viewer's National Data
+// Resource, and a new one's `adding-a-roadmap.spec.ts`'.
 
 const NHS_WALES_APP = "./#/dhcw/roadmaps/nhs-wales-app"
 
@@ -137,68 +140,4 @@ test("a Product Lead reads a roadmap's items in Cards and Compact, its links jum
     "Accessibility, Data sharing, Welsh language",
   )
   expect(await shownDetails(booking)).toHaveLength(5)
-})
-
-test("in Welsh, each item's Welsh details are its own outline, and English details stand whole in their place (S4)", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto(NHS_WALES_APP)
-  await signInAs(page, LOWRI)
-  await expect(
-    main(page).getByRole("heading", { level: 3, name: "Book GP appointments" }),
-  ).toBeVisible()
-
-  await page.getByRole("button", { name: "Language English" }).click()
-  await page.getByRole("menuitemradio", { name: "Cymraeg" }).click()
-
-  const booking = itemOf(page, "Trefnu apwyntiadau meddyg teulu")
-  await expect(fieldOf(booking, "Tagiau")).toHaveText(
-    "Hygyrchedd, Rhannu data, Y Gymraeg",
-  )
-  expect(await shownDetails(booking)).toEqual([
-    { text: "Dewiswch amser sy'n addas i chi", level: 0, lang: null },
-    { text: "Gweld apwyntiadau rhydd yn eich practis", level: 1, lang: null },
-    { text: "Slotiau bore a min nos", level: 2, lang: null },
-    { text: "Canslo neu newid apwyntiad", level: 1, lang: null },
-    { text: "Nodiadau atgoffa cyn eich apwyntiad", level: 0, lang: null },
-  ])
-  // Three Welsh lines for four English ones: shown as written, never paired.
-  expect(
-    await shownDetails(itemOf(page, "Canlyniadau profion yn yr ap")),
-  ).toEqual([
-    {
-      text: "Canlyniadau'n cyrraedd cyn gynted ag y byddant yn barod",
-      level: 0,
-      lang: null,
-    },
-    { text: "Profion gwaed, sganiau a phelydrau-X", level: 1, lang: null },
-    {
-      text: "Nodyn gan glinigydd gyda phob canlyniad",
-      level: 1,
-      lang: null,
-    },
-  ])
-  // No Welsh details: the English outline whole, marked as English.
-  expect(
-    await shownDetails(itemOf(page, "Mynediad dirprwy i ofalwyr")),
-  ).toEqual([
-    { text: "Consent recorded by the practice", level: 0, lang: "en" },
-    { text: "Reviewed every year", level: 1, lang: "en" },
-    { text: "Access ends when consent does", level: 0, lang: "en" },
-  ])
-})
-
-test("an empty roadmap says it has no items yet (S4)", async ({ page }) => {
-  await page.goto("./#/dhcw/roadmaps/national-data-resource")
-  await signInAs(page, LOWRI)
-
-  await expect(
-    main(page).getByRole("heading", {
-      level: 1,
-      name: "National Data Resource",
-    }),
-  ).toBeVisible()
-  await expect(main(page).getByText("No items yet")).toBeVisible()
-  await expect(main(page).getByRole("alert")).toHaveCount(0)
 })

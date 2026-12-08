@@ -18,27 +18,24 @@ export interface DialogNames {
 
 /**
  * The roadmap dialog editing a roadmap's product details, in each language: `opener` is
- * the Edit at the foot of the open "Product details", `moreItem` the item of More that
- * opens it too (STY-065 S5).
+ * the Edit at the foot of the open "Product details".
  */
-export const EDIT_ROADMAP = {
+const EDIT_ROADMAP = {
   en: {
     opener: "Edit Product details",
-    moreItem: "Edit product details",
     title: "Edit product details",
     firstField: "Product name",
     lastField: "Roadmap last updated",
   },
   cy: {
     opener: "Golygu Manylion y cynnyrch",
-    moreItem: "Golygu manylion y cynnyrch",
     title: "Golygu manylion y cynnyrch",
     firstField: "Enw'r cynnyrch (Saesneg)",
     lastField: "Diweddarwyd y map trywydd ddiwethaf",
   },
 } as const satisfies Record<
   Language,
-  DialogNames & { opener: string; moreItem: string; lastField: string }
+  DialogNames & { opener: string; lastField: string }
 >
 
 /**
@@ -109,14 +106,6 @@ export function editRoadmapButton(
   return page
     .getByRole("main")
     .getByRole("button", { name: EDIT_ROADMAP[language].opener })
-}
-
-/** The roadmap dialog, open or not, in `language`. */
-export function editRoadmapDialog(
-  page: Page,
-  language: Language = "en",
-): Locator {
-  return page.getByRole("dialog", { name: EDIT_ROADMAP[language].title })
 }
 
 /**

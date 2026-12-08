@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test"
 
 import type { FakeSheets } from "./fixtures/fake-sheets"
 import { boxOf, scrollsSideways } from "./fixtures/layout"
-import { type Language, useLanguage } from "./fixtures/look"
+import { type Language, tokenColour, useLanguage } from "./fixtures/look"
 import { NAVIGATION_WORLD } from "./fixtures/navigation-world"
 import { openLongRoadmap } from "./fixtures/roadmap-page"
 import { connect, expect, test } from "./fixtures/test"
@@ -10,12 +10,11 @@ import { connect, expect, test } from "./fixtures/test"
 /**
  * STY-064: the open navigation's right edge drags its width, from 208px to 400px, by
  * pointer, finger or keyboard, remembered on this device, in a browser. The edge's roles
- * and keys word by word are held in the unit tests.
+ * and keys word by word, and the phone's drawer having none, are held in the unit tests.
  */
 
 const DESKTOP = { width: 1280, height: 800 }
 const NARROWEST_DESKTOP = { width: 1024, height: 768 }
-const PHONE = { width: 375, height: 812 }
 
 const COPY = {
   en: {
@@ -24,18 +23,9 @@ const COPY = {
     resize: "Resize the navigation",
     fold: "Fold the navigation",
     unfold: "Open the navigation",
-    menu: "Menu",
     last: "Staff directory",
   },
-  cy: {
-    navigation: "Mapiau trywydd",
-    connect: "Cysylltu â Google",
-    resize: "Newid lled y llywio",
-    fold: "Plygu'r llywio",
-    unfold: "Agor y llywio",
-    menu: "Dewislen",
-    last: "Cyfeiriadur staff",
-  },
+  cy: { resize: "Newid lled y llywio" },
 } as const satisfies Record<Language, Record<string, string>>
 
 const edge = (page: Page, language: Language = "en"): Locator =>
@@ -73,18 +63,14 @@ async function drag(page: Page, by: number, language: Language = "en") {
   await page.mouse.up()
 }
 
-async function openWorld(
-  page: Page,
-  sheets: FakeSheets,
-  language: Language = "en",
-) {
+async function openWorld(page: Page, sheets: FakeSheets) {
   sheets.spreadsheet = NAVIGATION_WORLD
   await page.goto("./")
-  await connect(page, COPY[language].connect)
+  await connect(page, COPY.en.connect)
   await expect(
     page
       .getByRole("main")
-      .getByRole("link", { name: COPY[language].last, exact: true }),
+      .getByRole("link", { name: COPY.en.last, exact: true }),
   ).toBeVisible()
 }
 
@@ -154,7 +140,10 @@ test.describe("on a desktop", () => {
     await expect(edge(page)).toBeFocused()
     await expect(edge(page)).toHaveAttribute("aria-valuenow", "208")
     // The navigation's focus style: the yellow fill, not the browser's own ring.
-    await expect(edge(page)).toHaveCSS("background-color", "rgb(255, 235, 59)")
+    await expect(edge(page)).toHaveCSS(
+      "background-color",
+      await tokenColour(page, "--focus"),
+    )
   })
 
   test("is remembered across a reload and a fold, and sets nothing in the data source (S5)", async ({
@@ -196,64 +185,40 @@ test.describe("on a desktop", () => {
     expect(await navigationWidth(page)).toBe(320)
     await expect(page.getByRole("alert")).toHaveCount(0)
   })
-
-  test("has no edge in the rail, and the rail is 64px (S6)", async ({
-    page,
-    sheets,
-  }) => {
-    await openWorld(page, sheets)
-    await page.getByRole("button", { name: COPY.en.fold }).click()
-
-    await expect(edge(page)).toHaveCount(0)
-    expect(await navigationWidth(page)).toBe(64)
-  })
 })
 
-test("has no edge in the phone's drawer (S6)", async ({ page, sheets }) => {
-  await page.setViewportSize(PHONE)
-  await openWorld(page, sheets)
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: COPY.en.menu })
-    .click()
+// In Welsh alone, whose copy is the longer (`AGENTS.md`, _What earns an E2E test_).
+test("keeps a roadmap's page in the 624px left at 1024px, in Cymraeg (S7)", async ({
+  page,
+  sheets,
+}) => {
+  await useLanguage(page, "cy")
+  await page.setViewportSize(NARROWEST_DESKTOP)
+  await openLongRoadmap(page, sheets, { language: "cy" })
 
-  await expect(page.getByRole("dialog")).toBeVisible()
-  await expect(edge(page)).toHaveCount(0)
-})
+  await drag(page, 144, "cy")
 
-for (const language of ["en", "cy"] as const) {
-  test(`keeps a roadmap's page in the 624px left at 1024px, in ${language} (S7)`, async ({
-    page,
-    sheets,
-  }) => {
-    if (language === "cy") await useLanguage(page, "cy")
-    await page.setViewportSize(NARROWEST_DESKTOP)
-    await openLongRoadmap(page, sheets, { language })
-
-    await drag(page, 144, language)
-
-    expect(await navigationWidth(page)).toBe(400)
-    expect(await scrollsSideways(page)).toBe(false)
-    const inside = await page
-      .getByRole("main")
-      .locator("button, a")
-      .evaluateAll((controls) =>
-        controls
-          .map((control) => control.getBoundingClientRect())
-          .filter((box) => box.width > 0)
-          .every(
-            (box) =>
-              box.left >= 400 - 0.5 && box.right <= window.innerWidth + 0.5,
-          ),
-      )
-    expect(inside).toBe(true)
-    // The pinned title strip starts where the navigation ends.
-    await page.evaluate(() => {
-      window.scrollTo(0, 900)
-    })
-    await expect.poll(async () => (await widths(page)).bar).toBe(400)
+  expect(await navigationWidth(page)).toBe(400)
+  expect(await scrollsSideways(page)).toBe(false)
+  const inside = await page
+    .getByRole("main")
+    .locator("button, a")
+    .evaluateAll((controls) =>
+      controls
+        .map((control) => control.getBoundingClientRect())
+        .filter((box) => box.width > 0)
+        .every(
+          (box) =>
+            box.left >= 400 - 0.5 && box.right <= window.innerWidth + 0.5,
+        ),
+    )
+  expect(inside).toBe(true)
+  // The pinned title strip starts where the navigation ends.
+  await page.evaluate(() => {
+    window.scrollTo(0, 900)
   })
-}
+  await expect.poll(async () => (await widths(page)).bar).toBe(400)
+})
 
 test.describe("under a finger", () => {
   test.use({ hasTouch: true, isMobile: true })

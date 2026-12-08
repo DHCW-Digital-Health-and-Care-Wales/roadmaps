@@ -8,7 +8,6 @@ import {
   publishOnce,
   confirmRemoval,
 } from "./fixtures/dialogs"
-import { addItem, addItemButtons } from "./fixtures/form-dialogs"
 import { openConflictReview, refusal } from "./fixtures/roadmap-page"
 import { connect, expect, test } from "./fixtures/test"
 
@@ -17,7 +16,9 @@ import { connect, expect, test } from "./fixtures/test"
  * Sheets API, on a desktop: Remove asks first, with "Move to Not doing"
  * first; a confirmed removal stays in place, struck through, with "Undo removal"
  * focused, until the roadmap is published, which deletes its row. A co-lead's change
- * to it stops the publish for review. A new item's Remove asks the same question.
+ * to it stops the publish for review. A new item's Remove, which asks the same question
+ * and drops it at once, is held by `roadmap-detail-page-removing.test.tsx` and
+ * `roadmap-detail-page-adding.test.tsx`.
  */
 
 const EXPLORED = "Card being explored"
@@ -150,27 +151,4 @@ test("a co-lead's change to a removed item is reviewed; Remove anyway then delet
   await expect(review).toBeHidden()
   await confirmPublish(page)
   expect(storedTitles(sheets)).not.toContain(EXPLORED)
-})
-
-test("a new item's Remove asks the same question, then drops it at once, focus on “Add an item” (S10)", async ({
-  page,
-  sheets,
-}) => {
-  await page.setViewportSize(DESKTOP)
-  await openProductA(page)
-  await addItem(page, "Patient app pilot", "Next")
-
-  const dialog = await askToRemove(page, "Patient app pilot")
-  await expect(
-    dialog.getByRole("button", { name: "Move to Not doing" }),
-  ).toBeFocused()
-  await dialog.getByRole("button", { name: "Remove", exact: true }).click()
-  await expect(dialog).toBeHidden()
-
-  await expect(titlesUnder(page, "Next")).toHaveText([EXPLORED])
-  await expect(addItemButtons(page).first()).toBeFocused()
-  await expect(
-    page.getByRole("main").getByText(/unpublished change/),
-  ).toHaveCount(0)
-  expect(sheets.writes).toEqual([])
 })

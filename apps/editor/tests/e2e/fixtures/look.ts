@@ -1,6 +1,4 @@
-import type { Locator, Page } from "@playwright/test"
-
-import { expect } from "./test"
+import { expect, type Locator, type Page } from "@playwright/test"
 
 export type Theme = "light" | "dark"
 export const THEMES = ["light", "dark"] as const satisfies readonly Theme[]

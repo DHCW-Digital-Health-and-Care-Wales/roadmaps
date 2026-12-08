@@ -15,7 +15,7 @@ const PRODUCT_DETAILS = {
 } as const satisfies Record<Language, Record<string, string>>
 
 /** "Product details", in the page's content. */
-export function productDetails(page: Page, language: Language = "en"): Locator {
+function productDetails(page: Page, language: Language = "en"): Locator {
   return page
     .getByRole("main")
     .getByRole("region", { name: PRODUCT_DETAILS[language].productDetails })
@@ -53,12 +53,4 @@ export function roadmapFacts(page: Page, language: Language = "en"): Locator {
   return page
     .getByRole("main")
     .getByRole("list", { name: PRODUCT_DETAILS[language].facts, exact: true })
-}
-
-/** What the opened "Product details" shows under `term`. */
-export function productDetailsField(region: Locator, term: string): Locator {
-  return region
-    .getByRole("term")
-    .filter({ hasText: term })
-    .locator("xpath=following-sibling::dd[1]")
 }

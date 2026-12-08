@@ -1,6 +1,4 @@
-import type { Locator, Page } from "@playwright/test"
-
-import { expect } from "./test"
+import { expect, type Locator, type Page } from "@playwright/test"
 
 /**
  * Presses Tab (or Shift+Tab, backwards) until `target` has focus, as a keyboard user

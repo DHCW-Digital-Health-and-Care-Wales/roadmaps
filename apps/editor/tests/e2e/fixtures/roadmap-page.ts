@@ -21,7 +21,6 @@ const COPY = {
     jumpTo: "Jump to",
     links: "Horizons and sections",
     more: "More",
-    refresh: "Refresh",
     review: "Review the changes",
     refused: "Someone else has changed this roadmap too",
   },
@@ -31,7 +30,6 @@ const COPY = {
     jumpTo: "Neidio i",
     links: "Gorwelion ac adrannau",
     more: "Mwy",
-    refresh: "Adnewyddu",
     review: "Adolygu'r newidiadau",
     refused: "Mae rhywun arall wedi newid y map trywydd hwn hefyd",
   },
@@ -53,28 +51,6 @@ export function moreButton(page: Page, language: Language = "en"): Locator {
   return page
     .getByRole("main")
     .getByRole("button", { name: COPY[language].more, exact: true })
-}
-
-/**
- * Opens More and chooses `item`, returning once the menu has gone: the choice is acted
- * on as it finishes closing.
- */
-async function chooseFromMore(
-  page: Page,
-  item: string,
-  language: Language = "en",
-): Promise<void> {
-  const menu = await openMenu(moreButton(page, language))
-  await menu.getByRole("menuitem", { name: item }).click()
-  await expect(menu).toBeHidden()
-}
-
-/** Reads the roadmap's page again, from More. */
-export function refreshRoadmap(
-  page: Page,
-  language: Language = "en",
-): Promise<void> {
-  return chooseFromMore(page, COPY[language].refresh, language)
 }
 
 /** The notice at the foot saying a publish was refused, while a field is undecided. */

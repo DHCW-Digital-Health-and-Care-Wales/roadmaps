@@ -11,7 +11,7 @@
   (hard),
   [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
   (hard),
-  [STY-161](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md)
+  [STY-161](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md)
   (hard),
   [STY-162](../_archive/EPC-023-hosting-and-infrastructure-security/STY-162-bootstrap-gcs-policy-check-multi-level-iap-guard-and-audit-alert.md) (hard),
   [STY-163](STY-163-public-mode-dev-tools-seed-sidecar-and-docker-stack-proof.md) (hard)

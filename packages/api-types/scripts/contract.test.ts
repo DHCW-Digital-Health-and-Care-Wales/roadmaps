@@ -16,10 +16,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import {
   check,
+  CONTRACTS,
   differences,
   DOCUMENT,
   generate,
   GENERATED,
+  PUBLIC_DOCUMENT,
+  PUBLIC_GENERATED,
 } from "./contract.ts"
 
 let scratch: string
@@ -75,9 +78,12 @@ describe("differences", () => {
 })
 
 describe("the generated package's drift check", () => {
-  it("passes the committed directory", async () => {
-    expect(await check()).toEqual([])
-  })
+  it.each(CONTRACTS)(
+    "passes the committed $generated",
+    async ({ generated, document }) => {
+      expect(await check(generated, document)).toEqual([])
+    },
+  )
 
   it("fails a document the committed directory was not generated from", async () => {
     const document = join(scratch, "openapi.json")
@@ -122,5 +128,44 @@ describe("the generated package's drift check", () => {
     expect(result.status).toBe(1)
     expect(result.stderr).toContain("missing: zod.gen.ts")
     expect(result.stderr).toContain("pnpm api:contract")
+  })
+
+  it("exits 1 on the public contract's drift, naming its document", () => {
+    const publicCommitted = join(scratch, "public")
+    cpSync(PUBLIC_GENERATED, publicCommitted, { recursive: true })
+    appendFileSync(join(publicCommitted, "types.gen.ts"), "// by hand\n")
+
+    const result = run(publicCommitted, PUBLIC_DOCUMENT)
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain("changed: types.gen.ts")
+    expect(result.stderr).toContain("openapi-public.json")
+  })
+})
+
+describe("the public contract beside the editor's", () => {
+  /** Each document's schemas, by name. */
+  function schemas(path: string): Record<string, unknown> {
+    const document = JSON.parse(readFileSync(path, "utf8")) as {
+      components: { schemas: Record<string, unknown> }
+    }
+    return document.components.schemas
+  }
+
+  it("names no schema the editor's defines otherwise", () => {
+    const editor = schemas(DOCUMENT)
+    const shared = Object.entries(schemas(PUBLIC_DOCUMENT)).filter(
+      ([name]) => name in editor,
+    )
+
+    expect(shared.map(([name]) => name).sort()).toEqual([
+      "ErrorCode",
+      "ErrorResponse",
+      "LocalisedTextResponse",
+      "RoadmapItemPlacement",
+    ])
+    for (const [name, schema] of shared) {
+      expect(schema, name).toEqual(editor[name])
+    }
   })
 })

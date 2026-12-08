@@ -8,7 +8,7 @@ import { noFixedPausesInTests } from "../../eslint.base.ts"
 
 // The package's hand-written files; the generator's are as it writes them.
 export default defineConfig(
-  globalIgnores(["src/generated"]),
+  globalIgnores(["src/generated", "src/public/generated"]),
   {
     files: ["**/*.ts"],
     extends: [

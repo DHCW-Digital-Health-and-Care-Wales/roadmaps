@@ -16,16 +16,20 @@ from roadmaps_api.database import create_database_engine, create_sessions
 from roadmaps_api.editor_files import editor_files
 from roadmaps_api.errors import register_error_handlers
 from roadmaps_api.identity import OidcClient, build_provider_configs
+from roadmaps_api.licence import LICENCE_NAME, LICENCE_URL
 from roadmaps_api.middleware import (
+    API_HEADERS,
     ASSET_HEADERS,
     DOCUMENT_HEADERS,
+    PUBLIC_READ_HEADERS,
+    PUBLIC_REFUSAL_HEADERS,
     ROOT_FILE_HEADERS,
     EndpointHeaders,
     RequestContext,
 )
 from roadmaps_api.migrations import latest_revision
 from roadmaps_api.openapi import shape_openapi_document
-from roadmaps_api.routes import api_v1, probes
+from roadmaps_api.routes import api_v1, probes, public_read
 from roadmaps_api.services.readiness import serving_role
 from roadmaps_api.services.sessions import SessionService
 from roadmaps_api.settings import (
@@ -86,7 +90,8 @@ def create_app(
 
     Its spans go to `span_exporter`, a test's, else to the settings' OTLP endpoint, if any.
     In editor mode it serves the sign-in, session and tenant routes, and the editor's
-    built files from `static_dir` when given; in public mode only the probes (STY-118).
+    built files from `static_dir` when given; in public mode only the probes and the
+    public read (STY-118, STY-161).
     """
     validate_shipped_roles()
     # Built before anything holds a resource, so a refused provider stops the start here.
@@ -111,7 +116,11 @@ def create_app(
         tracer_provider.shutdown()
 
     app = FastAPI(
-        title="DHCW Roadmaps API",
+        # Public mode's document is the public read's contract, under its licence.
+        title="DHCW Roadmaps API" if editor is not None else "DHCW Roadmaps public API",
+        license_info=None
+        if editor is not None
+        else {"name": LICENCE_NAME.en, "url": LICENCE_URL.en},
         lifespan=lifespan,
         # No docs page anywhere, so the CSP holds unchanged; the live OpenAPI JSON
         # only locally, where the editor's dev server reaches it through its proxy.
@@ -135,9 +144,9 @@ def create_app(
     app.state.serving_role = serving_role(settings)
     register_error_handlers(app)
     app.include_router(probes.router)
-    endpoint_headers = () if editor is None else _serve_editor(app, editor, static_dir)
-    # In public mode nothing joins the probes yet: EPC-028's public read will, here, and
-    # never a session or editor route.
+    endpoint_headers = (
+        _serve_public_read(app) if editor is None else _serve_editor(app, editor, static_dir)
+    )
     verify_app_routes(app)
     shape_openapi_document(app)
     # Added innermost first: a request meets RequestContext, then the Host allow-list,
@@ -156,6 +165,7 @@ def create_app(
         tracer=tracer,
         sends_hsts=settings.sends_hsts,
         endpoint_headers=endpoint_headers,
+        refusal_headers=API_HEADERS if editor is not None else PUBLIC_REFUSAL_HEADERS,
     )
     return app
 
@@ -165,6 +175,14 @@ class _Editor(NamedTuple):
 
     settings: EditorSettings
     oidc_client: OidcClient
+
+
+def _serve_public_read(app: FastAPI) -> EndpointHeaders:
+    """Adds the public read, never a session or editor route; its header tier (STY-161)."""
+    # Read by `verify_app_routes`, which admits `PUBLIC_READ_ROUTES` only with it.
+    app.state.serves_public_read = True
+    app.include_router(public_read.router)
+    return ((public_read.read_published_roadmaps, PUBLIC_READ_HEADERS),)
 
 
 def _serve_editor(app: FastAPI, editor: _Editor, static_dir: Path | None) -> EndpointHeaders:

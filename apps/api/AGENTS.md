@@ -97,7 +97,8 @@ the root, unversioned (ADR-017's amendments).
   amendments on a 422's `loc` trimming, string segment truncation and error cap set that
   pass-through and its bounds (`validation_error` in
   `apps/api/src/roadmaps_api/errors.py`).
-- Send no CORS header (`apps/api/src/roadmaps_api/middleware.py`, ADR-020).
+- Send no CORS header in editor mode; public mode's are `RequestContext`'s alone
+  (`apps/api/src/roadmaps_api/middleware.py`, ADR-020's amendments).
 
 ## Logs (ADR-018 _Records and retention_)
 

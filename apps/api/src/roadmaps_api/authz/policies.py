@@ -170,7 +170,8 @@ def parse_role_permissions(
     return frozenset(permissions)
 
 
-def _is_valid_tenant_slug(value: object) -> TypeGuard[str]:
+def is_tenant_slug(value: object) -> TypeGuard[str]:
+    """Whether `value` is a tenant slug in form: a malformed one names no tenant (404)."""
     return (
         isinstance(value, str)
         and TENANT_SLUG_MIN_LENGTH <= len(value) <= TENANT_SLUG_MAX_LENGTH
@@ -201,7 +202,7 @@ def resolve_tenant_context(
 ) -> TenantContext:
     """Resolves `{tenantSlug}` against active membership and validates role permissions (S2-S3)."""
     tenant_slug = request.path_params.get("tenantSlug")
-    if not _is_valid_tenant_slug(tenant_slug):
+    if not is_tenant_slug(tenant_slug):
         raise ApiError(ErrorCode.NOT_FOUND)
 
     # Transaction 1 (person-scoped RLS): resolve active membership for the named tenant slug.

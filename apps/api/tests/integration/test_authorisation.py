@@ -11,7 +11,7 @@ import dataclasses
 import hashlib
 import re
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Self
@@ -49,6 +49,7 @@ from tests.support import (
     SAME_ORIGIN_HEADERS,
     Lines,
     make_principal,
+    make_public_settings,
     make_settings,
 )
 from tools.seed.factories import (
@@ -263,6 +264,37 @@ def authz_app(
     return app
 
 
+@pytest.fixture
+def public_authz_app(
+    database_url: str,  # noqa: ARG001 - requests teardown emptying
+    worker_database: str,
+) -> Iterator[FastAPI]:
+    """The public-mode app, as the site reader's login (STY-161)."""
+    app = create_app(make_public_settings(harness.site_reader_url(worker_database)))
+    yield app
+    app.state.engine.dispose()
+
+
+type Served = dict[tuple[str, str], tuple[FastAPI, RoutePolicy]]
+
+
+@pytest.fixture
+def served(authz_app: FastAPI, public_authz_app: FastAPI) -> Served:
+    """Every route either serving mode mounts, with the app serving it and its policy.
+
+    The probes, which both mount, are the editor's.
+    """
+    return {
+        key: (app, policy)
+        for app in (public_authz_app, authz_app)
+        for key, policy in _discover_policy_routes(app).items()
+    }
+
+
+def _policies(served: Served) -> dict[tuple[str, str], RoutePolicy]:
+    return {key: policy for key, (_app, policy) in served.items()}
+
+
 def _set_principal(
     app: FastAPI,
     person_id: uuid.UUID | None,
@@ -475,6 +507,10 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         lambda slug: f"/api/v1/tenants/{slug}/roadmaps/{ROADMAP_A_PUBLISHING_ID}/save-and-publish",
         new_request=_save_and_publish_scratch,
         edits_roadmap=True,
+    ),
+    # Public mode's alone (STY-161): the public-mode app serves it (`served`).
+    ("GET", "/api/v1/public/{tenantSlug}/roadmaps"): CallSpec(
+        RoutePolicy(PolicyKind.PUBLIC), lambda slug: f"/api/v1/public/{slug}/roadmaps"
     ),
     ("PUT", "/api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/scratch"): CallSpec(
         RoutePolicy(PolicyKind.TENANT_MEMBER),
@@ -774,8 +810,10 @@ def test_unknown_permission_in_role_fails_closed_without_logging_raw_value(
 # ---------------------------------------------------------------------------
 
 
-def test_call_specs_registry_is_fail_closed_for_unregistered_routes(authz_app: FastAPI) -> None:
-    discovered = _discover_policy_routes(authz_app)
+def test_call_specs_registry_is_fail_closed_for_unregistered_routes(
+    authz_app: FastAPI, served: Served
+) -> None:
+    discovered = _policies(served)
     _assert_call_specs_cover_all_routes(discovered, CALL_SPECS)
 
     # Weakening a route's policy without updating CALL_SPECS fails the check immediately.
@@ -790,14 +828,19 @@ def test_call_specs_registry_is_fail_closed_for_unregistered_routes(authz_app: F
         return {"status": "ok"}
 
     with pytest.raises(AssertionError, match="uncatalogued"):
-        _assert_call_specs_cover_all_routes(_discover_policy_routes(authz_app), CALL_SPECS)
+        _assert_call_specs_cover_all_routes(
+            discovered | _discover_policy_routes(authz_app), CALL_SPECS
+        )
 
 
 def test_generated_role_by_route_matrix_exercises_every_route_and_principal(
-    authz_app: FastAPI, authz_data: AuthzFixture, worker_database: str
+    authz_app: FastAPI,
+    public_authz_app: FastAPI,
+    served: Served,
+    authz_data: AuthzFixture,
+    worker_database: str,
 ) -> None:
-    discovered = _discover_policy_routes(authz_app)
-    _assert_call_specs_cover_all_routes(discovered, CALL_SPECS)
+    _assert_call_specs_cover_all_routes(_policies(served), CALL_SPECS)
 
     principals: list[tuple[str, uuid.UUID | None, ShippedRoleKey | None]] = [
         ("admin", authz_data.admin_a, ShippedRoleKey.ADMIN),
@@ -809,8 +852,9 @@ def test_generated_role_by_route_matrix_exercises_every_route_and_principal(
         ("anonymous", None, None),
     ]
 
-    with TestClient(authz_app) as client:
-        for (method, template), _policy in sorted(discovered.items()):
+    with TestClient(authz_app) as editor, TestClient(public_authz_app) as public:
+        for (method, template), (app, _policy) in sorted(served.items()):
+            client = editor if app is authz_app else public
             spec = CALL_SPECS[(method, template)]
             path = spec.path_for(authz_data.tenant_a_slug)
             for label, person_id, role_key in principals:
@@ -846,10 +890,11 @@ def test_generated_role_by_route_matrix_exercises_every_route_and_principal(
 
 
 def test_every_non_get_route_refuses_missing_same_origin_proof(
-    authz_app: FastAPI, authz_data: AuthzFixture
+    authz_app: FastAPI, served: Served, authz_data: AuthzFixture
 ) -> None:
+    _assert_call_specs_cover_all_routes(_policies(served), CALL_SPECS)
+    # Every write is the editor's: public mode serves none.
     discovered = _discover_policy_routes(authz_app)
-    _assert_call_specs_cover_all_routes(discovered, CALL_SPECS)
     write_routes = [(m, t) for (m, t) in sorted(discovered) if m != "GET"]
     assert write_routes
 
@@ -871,10 +916,11 @@ def test_every_non_get_route_refuses_missing_same_origin_proof(
 
 
 def test_every_signed_in_non_get_route_refuses_a_missing_or_other_person(
-    authz_app: FastAPI, authz_data: AuthzFixture
+    authz_app: FastAPI, served: Served, authz_data: AuthzFixture
 ) -> None:
+    _assert_call_specs_cover_all_routes(_policies(served), CALL_SPECS)
+    # Every write is the editor's: public mode serves none.
     discovered = _discover_policy_routes(authz_app)
-    _assert_call_specs_cover_all_routes(discovered, CALL_SPECS)
     write_routes = [
         (method, template)
         for (method, template), policy in sorted(discovered.items())
@@ -902,10 +948,14 @@ def test_every_signed_in_non_get_route_refuses_a_missing_or_other_person(
 
 
 def test_cross_tenant_sweep_returns_404_and_changes_nothing(
-    authz_app: FastAPI, authz_data: AuthzFixture, worker_admin: psycopg.Connection
+    authz_app: FastAPI,
+    served: Served,
+    authz_data: AuthzFixture,
+    worker_admin: psycopg.Connection,
 ) -> None:
+    _assert_call_specs_cover_all_routes(_policies(served), CALL_SPECS)
+    # Every tenant route is the editor's: the public read names its tenant for anyone.
     discovered = _discover_policy_routes(authz_app)
-    _assert_call_specs_cover_all_routes(discovered, CALL_SPECS)
     tenant_routes = [
         (method, template)
         for (method, template), policy in sorted(discovered.items())
@@ -1025,37 +1075,38 @@ class _WriteTracker:
 
 
 def test_every_non_exempt_get_route_makes_no_domain_write_and_cross_site_writes_nothing(
-    authz_app: FastAPI, authz_data: AuthzFixture
+    authz_app: FastAPI, public_authz_app: FastAPI, served: Served, authz_data: AuthzFixture
 ) -> None:
-    discovered = _discover_policy_routes(authz_app)
     get_routes = [
-        (method, template)
-        for (method, template) in sorted(discovered)
+        (template, app, policy)
+        for (method, template), (app, policy) in sorted(served.items())
         if method == "GET" and template not in READ_ONLY_GET_EXEMPTIONS
     ]
     assert get_routes
-    missing = set(get_routes) - set(CALL_SPECS)
+    missing = {("GET", template) for template, _, _ in get_routes} - set(CALL_SPECS)
     assert not missing, f"GET routes missing from CALL_SPECS: {sorted(missing)}"
 
-    with _WriteTracker(authz_app.state.engine) as tracker, TestClient(authz_app) as client:
-        for method, template in get_routes:
-            policy = discovered[(method, template)]
-            _set_principal(authz_app, _authorised_person_for(policy, authz_data))
-            path = CALL_SPECS[(method, template)].path_for(authz_data.tenant_a_slug)
+    for serving in (authz_app, public_authz_app):
+        with _WriteTracker(serving.state.engine) as tracker, TestClient(serving) as client:
+            for template, app, policy in get_routes:
+                if app is not serving:
+                    continue
+                _set_principal(authz_app, _authorised_person_for(policy, authz_data))
+                path = CALL_SPECS[("GET", template)].path_for(authz_data.tenant_a_slug)
 
-            for site_header in ("same-origin", None, "same-site", "cross-site"):
-                tracker.clear()
-                headers = {"Sec-Fetch-Site": site_header} if site_header is not None else {}
-                response = client.get(path, headers=headers)
-                assert response.status_code == 200, f"{template} ({site_header})"
-                assert tracker.domain_writes == [], (
-                    f"GET {template} executed writes: {tracker.domain_writes}"
-                )
-                if site_header in {"same-site", "cross-site"}:
-                    assert tracker.bookkeeping == [], (
-                        f"{site_header} GET {template} wrote session bookkeeping: "
-                        f"{tracker.bookkeeping}"
+                for site_header in ("same-origin", None, "same-site", "cross-site"):
+                    tracker.clear()
+                    headers = {"Sec-Fetch-Site": site_header} if site_header is not None else {}
+                    response = client.get(path, headers=headers)
+                    assert response.status_code == 200, f"{template} ({site_header})"
+                    assert tracker.domain_writes == [], (
+                        f"GET {template} executed writes: {tracker.domain_writes}"
                     )
+                    if site_header in {"same-site", "cross-site"}:
+                        assert tracker.bookkeeping == [], (
+                            f"{site_header} GET {template} wrote session bookkeeping: "
+                            f"{tracker.bookkeeping}"
+                        )
 
 
 def test_a_real_session_s_get_writes_only_its_same_origin_bookkeeping(

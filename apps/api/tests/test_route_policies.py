@@ -23,6 +23,7 @@ from roadmaps_api.app import create_app
 from roadmaps_api.authz import (
     LOCAL_OPENAPI_ROUTES,
     PERSON_ASSERTION_HEADER,
+    PUBLIC_READ_ROUTES,
     PUBLIC_ROUTES,
     AuthenticatedPrincipal,
     CurrentPrincipal,
@@ -42,14 +43,15 @@ from roadmaps_api.authz.guards import enforce_json_media_type, enforce_same_orig
 from roadmaps_api.authz.permissions import Permission, ShippedRoleKey
 from roadmaps_api.authz.policies import POLICY_ATTR
 from roadmaps_api.errors import ApiError, ErrorCode
-from roadmaps_api.routes import api_v1
-from roadmaps_api.settings import MAX_BODY_BYTES, Environment
+from roadmaps_api.routes import api_v1, public_read
+from roadmaps_api.settings import MAX_BODY_BYTES, Environment, Settings
 from roadmaps_api.wire import ApiRequestModel
 from tests.support import (
     PLANTED,
     SAME_ORIGIN_HEADERS,
     TEST_EDITOR_ORIGIN,
     make_principal,
+    make_public_settings,
     make_settings,
     write_editor_files,
 )
@@ -93,18 +95,24 @@ def test_create_app_runs_startup_policy_and_shipped_role_checks(
         create_app(make_settings())
 
 
+PROBES = frozenset({("GET", "/health"), ("GET", "/ready")})
+
+
 @pytest.mark.parametrize(
-    ("environment", "expected_public"),
+    ("settings", "expected_public"),
     [
-        (Environment.PRODUCTION, PUBLIC_ROUTES),
-        (Environment.TEST, PUBLIC_ROUTES),
-        (Environment.LOCAL, PUBLIC_ROUTES | LOCAL_OPENAPI_ROUTES),
+        (make_settings(environment=Environment.PRODUCTION), PUBLIC_ROUTES),
+        (make_settings(environment=Environment.TEST), PUBLIC_ROUTES),
+        (make_settings(environment=Environment.LOCAL), PUBLIC_ROUTES | LOCAL_OPENAPI_ROUTES),
+        # Public mode: the probes and the public read alone (STY-161 S4).
+        (make_public_settings(environment=Environment.PRODUCTION), PROBES | PUBLIC_READ_ROUTES),
     ],
+    ids=["editor production", "editor test", "editor local", "public"],
 )
 def test_every_route_on_create_app_is_classified_and_public_routes_match_allow_list(
-    environment: Environment, expected_public: frozenset[tuple[str, str]]
+    settings: Settings, expected_public: frozenset[tuple[str, str]]
 ) -> None:
-    app = create_app(make_settings(environment=environment))
+    app = create_app(settings)
     try:
         verify_app_routes(app)
         assert list(app.router._iter_low_priority_routes()) == []  # noqa: SLF001 - D10
@@ -220,6 +228,11 @@ def _add_unapproved_public(app: FastAPI) -> None:
     @app.get("/api/v1/rogue-public", dependencies=[public()])
     def rogue_public() -> dict[str, str]:
         return {"ok": "no"}
+
+
+def _add_public_read(app: FastAPI) -> None:
+    """The public read's routes, which only public mode admits (ADR-019 _STY-157_)."""
+    app.include_router(public_read.router)
 
 
 def _add_tenant_without_slug(app: FastAPI) -> None:
@@ -377,6 +390,7 @@ ILLICIT_ROUTES: dict[str, Callable[[FastAPI], None]] = {
     "a PolicyAPIRoute mutated to methods=[]": _add_mutated_empty_methods,
     "a plain FastAPI APIRoute": _add_plain_api_route,
     "a plain FastAPI APIRoute carrying a valid policy": _add_plain_api_route_with_policy,
+    "a public read route in editor mode": _add_public_read,
     "a PolicyAPIRoute subclass": _add_policy_subclass,
     "a public PolicyAPIRoute at local openapi.json": _add_public_policy_route_on_local_openapi,
     "a mounted ASGI app": _add_mount,
@@ -398,6 +412,21 @@ def test_verify_app_routes_refuses_every_illicit_route(
     tamper: Callable[[FastAPI], None],
 ) -> None:
     app = create_app(make_settings())
+    try:
+        tamper(app)
+        with pytest.raises(RoutePolicyError):
+            verify_app_routes(app)
+    finally:
+        app.state.engine.dispose()
+
+
+@pytest.mark.parametrize(
+    "tamper",
+    [_add_unapproved_public, _add_plain_route_unlisted_method_or_path],
+    ids=["an unlisted public route", "a plain Starlette Route for openapi.json"],
+)
+def test_public_mode_admits_no_public_route_but_its_own(tamper: Callable[[FastAPI], None]) -> None:
+    app = create_app(make_public_settings())
     try:
         tamper(app)
         with pytest.raises(RoutePolicyError):

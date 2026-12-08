@@ -33,6 +33,13 @@ LOCAL_OPENAPI_ROUTES: Final[frozenset[tuple[str, str]]] = frozenset(
     }
 )
 
+# Reviewed allow-list of the unauthenticated public read, active only when `create_app`
+# runs in public mode (ADR-019 _STY-157 amendments_), as the static routes are only in
+# editor mode: mounted on the editor's host, it fails the start.
+PUBLIC_READ_ROUTES: Final[frozenset[tuple[str, str]]] = frozenset(
+    {("GET", "/api/v1/public/{tenantSlug}/roadmaps")}
+)
+
 # Reviewed allow-list of the editor's static routes, active only when `create_app` serves
 # a static editor directory in editor mode (ADR-019 _STY-118 amendments_). Kept apart
 # from `PUBLIC_ROUTES`, which hold in every mode.
@@ -102,7 +109,12 @@ class PolicyAPIRoute(APIRoute):
         return guarded_handler
 
 
-def _verify_policy_route(ctx: RouteContext, methods: set[str] | None, path_format: str) -> None:
+def _verify_policy_route(
+    ctx: RouteContext,
+    methods: set[str] | None,
+    path_format: str,
+    allowed_public: frozenset[tuple[str, str]],
+) -> None:
     if not methods or not methods.issubset(ALLOWED_METHODS):
         msg = f"Route {path_format!r} has empty or disallowed HTTP methods"
         raise RoutePolicyError(msg)
@@ -111,8 +123,8 @@ def _verify_policy_route(ctx: RouteContext, methods: set[str] | None, path_forma
         msg = f"Route {path_format!r} must place its policy dependency first"
         raise RoutePolicyError(msg)
     if policy.kind is PolicyKind.PUBLIC:
-        if any((method, path_format) not in PUBLIC_ROUTES for method in methods):
-            msg = f"Public route {path_format!r} is not in PUBLIC_ROUTES"
+        if any((method, path_format) not in allowed_public for method in methods):
+            msg = f"Public route {path_format!r} is not in PUBLIC_ROUTES or the mode's own"
             raise RoutePolicyError(msg)
     elif policy.kind in {PolicyKind.TENANT_MEMBER, PolicyKind.TENANT_PERMISSION} and (
         "{tenantSlug}" not in path_format or "tenantSlug" not in ctx.param_convertors
@@ -145,7 +157,8 @@ def verify_app_routes(app: FastAPI) -> None:
     1. A `PolicyAPIRoute` with non-empty methods within `ALLOWED_METHODS`, one valid
        effective policy placed first in the dependency list (no router-level or
        include-time dependency running ahead of it), `{tenantSlug}` on tenant policies,
-       and `PUBLIC_ROUTES` membership for `public()` routes.
+       and, for `public()` routes, `PUBLIC_ROUTES` membership, or `PUBLIC_READ_ROUTES`
+       membership only in public mode (`app.state.serves_public_read`).
     2. A plain Starlette `Route` with a non-`None`, non-empty method set whose every
        `(method, path)` is in the active allow-list: `PUBLIC_ROUTES`, local
        `/api/v1/openapi.json` only when `serves_live_openapi` is enabled, and
@@ -162,6 +175,9 @@ def verify_app_routes(app: FastAPI) -> None:
     allowed_public = PUBLIC_ROUTES | LOCAL_OPENAPI_ROUTES if serves_live_openapi else PUBLIC_ROUTES
     if static_dir is not None:
         allowed_public |= STATIC_ROUTES
+    policy_public = PUBLIC_ROUTES
+    if getattr(app.state, "serves_public_read", False) is True:
+        policy_public |= PUBLIC_READ_ROUTES
     mounts = 0
 
     if any(True for _ in app.router._iter_low_priority_routes()):  # noqa: SLF001 - D10
@@ -174,7 +190,7 @@ def verify_app_routes(app: FastAPI) -> None:
         path_format = ctx.path_format or ""
 
         if type(original) is PolicyAPIRoute:
-            _verify_policy_route(ctx, methods, path_format)
+            _verify_policy_route(ctx, methods, path_format, policy_public)
         elif type(original) is Route:
             if not methods or any(
                 (method, path_format) not in allowed_public for method in methods

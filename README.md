@@ -28,8 +28,9 @@ This repository is one pnpm workspace
   ([ADR-017](docs/adr/ADR-017-the-api-is-synchronous-fastapi-over-sqlalchemy-and-psycopg.md)),
   run locally and in CI only for now.
 - `packages/api-types/` (`@roadmaps/api-types`): the API's TypeScript types and
-  `zod/mini` schemas, generated from its committed OpenAPI document
-  (`apps/api/openapi.json`) and committed, with no build step; of the editor, only
+  `zod/mini` schemas, generated from its committed OpenAPI documents
+  (`apps/api/openapi.json`, and `apps/api/openapi-public.json` for the public read under
+  `@roadmaps/api-types/public`) and committed, with no build step; of the editor, only
   `apps/editor/src/infrastructure/` imports it.
 
 Licensed under the [MIT License](LICENSE).
@@ -77,9 +78,9 @@ pnpm typecheck      # TypeScript, every package, and ty for the API
 pnpm lint           # ESLint, zero warnings allowed, and the API's checks
 pnpm format:check   # Prettier over the whole repository (pnpm format to fix)
 pnpm knip           # unused files, exports and dependencies across the pnpm workspace
-pnpm api:contract   # regenerate apps/api/openapi.json, then packages/api-types from it
-pnpm api:openapi:check  # fail if openapi.json differs from the API's code
-pnpm api-types:check    # fail if packages/api-types differs from openapi.json
+pnpm api:contract   # regenerate apps/api/openapi.json and openapi-public.json, then packages/api-types from them
+pnpm api:openapi:check  # fail if either document differs from the API's code
+pnpm api-types:check    # fail if packages/api-types differs from what they generate
 pnpm api:contract:check # both drift checks above
 pnpm test           # Vitest, every package, and the API's pytest (starts its database)
 pnpm test:docs      # the documentation tests alone (links, agent guides, backlog status, public identifiers)

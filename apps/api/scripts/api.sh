@@ -11,6 +11,11 @@
 #            with reload on the slot's API_PORT, as the application's login, its
 #            traces sent to the shared Jaeger if it answers as the API starts,
 #            under the service roadmaps-api-<slot> (never auto-seeds)
+#   public   migrate, then the API in public mode (ROADMAPS_SERVE_MODE=public) with
+#            reload on the slot's API_PORT, as the site reader's login, its traces
+#            sent to the shared Jaeger as dev's are; no mock OIDC, no editor, and it
+#            takes API_PORT, so it runs instead of dev, not beside it (never
+#            auto-seeds: pnpm api:seed gives it DHCW's roadmaps)
 #   e2e      the editor's full-stack E2E suite's API (CHO-061): db-up, then a fresh
 #            roadmaps_e2e database beside the dev one, migrated and seeded, then the
 #            mock OIDC server and the API on dev's ports, without reload or traces,
@@ -147,6 +152,7 @@ E2E_DATABASE=roadmaps_e2e
 admin_url() { echo "postgresql+psycopg://roadmaps:roadmaps@127.0.0.1:$DB_PORT/$1"; }
 migration_url() { echo "postgresql+psycopg://roadmaps_migrator_login:roadmaps@127.0.0.1:$DB_PORT/$1"; }
 app_url() { echo "postgresql+psycopg://roadmaps_app_login:roadmaps@127.0.0.1:$DB_PORT/$1"; }
+site_reader_url() { echo "postgresql+psycopg://roadmaps_site_reader_login:roadmaps@127.0.0.1:$DB_PORT/$1"; }
 
 compose() {
   DB_PORT="$DB_PORT" docker compose --project-name "$DB_PROJECT" \
@@ -269,6 +275,27 @@ serve() {
   uv run --locked python -m roadmaps_api.server --port "$API_PORT" "$@" &
   API_PID=$!
   wait "$API_PID"
+}
+
+# Runs the API in public mode on API_PORT, as the site reader's login of database $1,
+# until it exits; any further arguments go to the API's server.
+serve_public() {
+  local database="$1"
+  shift
+  echo "==> public API on http://127.0.0.1:$API_PORT, database $database on 127.0.0.1:$DB_PORT, as the site reader" >&2
+  # Public mode refuses to start with any other ROADMAPS_ setting, so none a developer
+  # exported reaches it (STY-118 D3).
+  local name
+  while IFS= read -r name; do
+    unset "$name"
+  done < <(compgen -e | grep '^ROADMAPS_' || true)
+  export ROADMAPS_ENV=local
+  export ROADMAPS_SERVE_MODE=public
+  ROADMAPS_DATABASE_URL="$(site_reader_url "$database")"
+  export ROADMAPS_DATABASE_URL
+  export ROADMAPS_ALLOWED_HOSTS="127.0.0.1,localhost"
+  export ROADMAPS_SERVICE_NAME="$SERVICE_NAME"
+  exec uv run --locked python -m roadmaps_api.server --port "$API_PORT" "$@"
 }
 
 # The image commands' container names, one per slot's Compose project, so worktrees never
@@ -416,6 +443,10 @@ case "${1:-}" in
     # --local-traces: the shared Jaeger, if it answers now and no endpoint is set.
     serve "$DEV_DATABASE" "http://localhost:$DEV_PORT" --reload --local-traces
     ;;
+  public)
+    migrate
+    serve_public "$DEV_DATABASE" --reload --local-traces
+    ;;
   e2e)
     require_port OIDC_PORT "$OIDC_PORT"
     require_port EDITOR_FULL_STACK_PORT "$FULL_STACK_PORT"
@@ -478,7 +509,7 @@ case "${1:-}" in
     fi
     ;;
   *)
-    echo "usage: $0 {db-up|db-down|migrate|seed [--seed <int>]|dev|e2e|e2e-image <image>|image-smoke <image>|image-smoke-stop [--log]|test [pytest args]|jaeger|jaeger-stop}" >&2
+    echo "usage: $0 {db-up|db-down|migrate|seed [--seed <int>]|dev|public|e2e|e2e-image <image>|image-smoke <image>|image-smoke-stop [--log]|test [pytest args]|jaeger|jaeger-stop}" >&2
     exit 2
     ;;
 esac

@@ -228,9 +228,9 @@ switching the live deploy's `ROADMAPS_SOURCE` is an owner-reviewed cut-over chan
   apart but the site's filter folds together fail every API sync) and DEF-066 (a roadmap
   slugged `privacy` or `accessibility` collides with an info page, from either source).
 - **Left as they are** (review round 2): an answer marked `Content-Encoding: gzip` whose
-  body is not gzip left the read unsettled on Node 22, which exits 13 ("unsettled
-  top-level await") rather than with the sync's own message; it still fails closed,
-  writing nothing. The sheet's sync prints sheet tab names in its errors as it did before;
+  body is not gzip fails closed, writing nothing, but not always with the sync's own
+  message: one review's run on Node 22 exited 13 ("unsettled top-level await"), another
+  exited 1 with "Could not reach the API". The sheet's sync prints sheet tab names in its errors as it did before;
   the cut-over deletes it.
 - **D6**: `knip.jsonc` needed no change, as D6 records.
 

@@ -210,7 +210,9 @@ whole site down, in this order, as an administrator of `product-roadmaps`:
    holds the content, enable the workflow and run it: that run publishes the site again.
    With no roadmap published, leave it disabled until one is.
 
-The deploy reaches only the live site. Each earlier run's `github-pages` artefact stays
+Taking the site down withdraws nothing from the public read itself: it serves the
+content at `<origin>/api/v1/public/<tenant>/roadmaps` until the roadmap is unpublished or
+redacted. The deploy reaches only the live site. Each earlier run's `github-pages` artefact stays
 in `product-roadmaps`' Actions, where anyone signed in to GitHub can download it from a
 public repository, until it expires: delete the artefacts of the runs that published the
 content. Copies outside the repository stay too (search engines' caches and web

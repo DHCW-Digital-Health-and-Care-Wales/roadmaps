@@ -91,12 +91,12 @@ export function RoadmapListItem({
               <ContentText value={item.phase} />
             </span>
           ) : null}
-          {item.tags?.map((label) => (
+          {item.tags?.map((tag) => (
             <span
-              key={label.en}
+              key={tag.en}
               className="rounded-sm bg-surface-muted px-2 py-0.5 font-medium text-ink-700"
             >
-              <ContentText value={label} />
+              <ContentText value={tag} />
             </span>
           ))}
         </p>

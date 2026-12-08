@@ -102,12 +102,12 @@ export function RoadmapCard({
               />
               <span>
                 <span className="sr-only">{strings.roadmap.tags} </span>
-                {tags.map((label, i) => (
+                {tags.map((tag, i) => (
                   // Each dot ends the topic before it, so a wrapped line never
                   // starts with one; screen readers hear a comma instead.
-                  <span key={label.en}>
+                  <span key={tag.en}>
                     <span className="inline-block max-w-full">
-                      <ContentText value={label} />
+                      <ContentText value={tag} />
                       {i < tags.length - 1 ? (
                         <>
                           <span className="sr-only">,</span>

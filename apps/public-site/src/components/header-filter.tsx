@@ -9,6 +9,7 @@ import {
 } from "../lib/focus"
 import { setOrgFilter } from "../lib/router"
 import { type Organisation, NO_ORG_FILTER } from "../lib/types"
+import { ContentText } from "./content-text"
 
 /** Opens the filter panel, scrolling to it. */
 const openFilter = () => {
@@ -49,7 +50,9 @@ export function FilterChip({ org }: { org: Organisation }) {
           <span className="sr-only">
             {strings.filter.filteredByOrganisation({ organisation: short })}
           </span>
-          <span aria-hidden="true">{short}</span>
+          <span aria-hidden="true">
+            <ContentText value={org.shortName} />
+          </span>
         </button>
         <button
           type="button"

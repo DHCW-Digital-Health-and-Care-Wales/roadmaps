@@ -1,3 +1,4 @@
+import { useId } from "react"
 import { useStrings } from "../i18n"
 import {
   categoryDescription,
@@ -19,18 +20,20 @@ export function CategorySection({
 }) {
   const strings = useStrings()
   const id = categorySectionId(category)
+  // Not derived from the key, which could then name another category's section.
+  const headingId = useId()
   const description = categoryDescription(category, strings)
   return (
     <section
       id={id}
-      aria-labelledby={`${id}-heading`}
+      aria-labelledby={headingId}
       // The margin keeps the gap above the heading when a tile jumps here.
       className="scroll-mt-(--block-gap)"
     >
       <div className="flex items-center gap-3.5">
         <CategoryIcon category={category} size="large" />
         <div>
-          <h2 id={`${id}-heading`} className="text-2xl font-bold text-heading">
+          <h2 id={headingId} className="text-2xl font-bold text-heading">
             <CategoryName category={category} />
           </h2>
           {description ? (

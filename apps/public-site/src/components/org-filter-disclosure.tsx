@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from "react"
 import { ChevronDown, ListFilter } from "lucide-react"
-import { localise, useLanguage, useStrings } from "../i18n"
+import { localise, resolve, useLanguage, useStrings } from "../i18n"
 import { ORG_FILTER_ID, ORG_SELECT_ID } from "../lib/focus"
 import { findOrganisation, ORGANISATIONS } from "../lib/roadmaps"
 import { setOrgFilter, useHasJs } from "../lib/router"
@@ -114,9 +114,13 @@ export function OrgFilterDisclosure({
             return inGroup.length > 0 ? (
               <optgroup key={group} label={strings.organisationGroups[group]}>
                 {inGroup.map((o) => {
-                  const name = localise(o.name, lang)
+                  const { text: name, lang: shown } = resolve(o.name, lang)
                   return (
-                    <option key={o.id} value={o.id}>
+                    <option
+                      key={o.id}
+                      value={o.id}
+                      lang={shown === lang ? undefined : shown}
+                    >
                       {o.national ? name : `${name} (${o.code})`}
                     </option>
                   )

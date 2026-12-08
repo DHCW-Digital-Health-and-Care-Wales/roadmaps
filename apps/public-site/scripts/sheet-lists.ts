@@ -2,12 +2,16 @@
  * The sheet's dropdown lists, which the sheet adapter (parse-roadmap.ts) turns into
  * the snapshot's categories and organisations. A sheet names a category by its
  * English name and an organisation by its code alone, so their other names are here.
- * They are the lists DHCW's tenant is seeded with too
- * (apps/api/tools/seed/lists.py).
+ * The categories are the ones DHCW's tenant is seeded with too
+ * (apps/api/tools/seed/lists.py); some organisations' names there differ.
  */
-import type { CategoryRef, OrganisationRef } from "../src/lib/types.ts"
+import type {
+  BuiltInCategoryKey,
+  CategoryRef,
+  OrganisationRef,
+} from "../src/lib/types.ts"
 
-const categories: [CategoryRef["key"], string, string][] = [
+const categories: [BuiltInCategoryKey, string, string][] = [
   ["public-health-apps", "Public Health & Apps", "Iechyd y Cyhoedd ac Apiau"],
   [
     "gp-community-services",

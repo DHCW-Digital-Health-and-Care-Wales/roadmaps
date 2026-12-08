@@ -9,7 +9,7 @@ import {
   toCategory,
   type Category,
 } from "./content"
-import { organisationDirectory, organisationId } from "./organisations"
+import { organisationId } from "./organisations"
 import { ORGANISATIONS } from "./roadmaps"
 import { compareText, fold } from "./text"
 import {
@@ -183,7 +183,7 @@ export const emptyText = (
       })
     : strings.roadmap.nothingYet
 
-/** Organisations that any item is for, in display order. */
+/** The directory's organisations that any of `roadmaps`' items is for, in its order. */
 export function organisationsWithWork(roadmaps: Roadmap[]): Organisation[] {
   const used = new Set(
     roadmaps.flatMap((roadmap) =>
@@ -194,7 +194,7 @@ export function organisationsWithWork(roadmaps: Roadmap[]): Organisation[] {
       ),
     ),
   )
-  return organisationDirectory(roadmaps).filter((o) => used.has(o.id))
+  return ORGANISATIONS.filter((o) => used.has(o.id))
 }
 
 /**

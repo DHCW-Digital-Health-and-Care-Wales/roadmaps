@@ -105,7 +105,7 @@ const tiles = () => {
 const sectionHeadings = () =>
   screen
     .queryAllByRole("heading", { level: 2 })
-    .filter((h) => h.id.startsWith("category-"))
+    .filter((h) => h.closest("section")?.id.startsWith("category-"))
     .map((h) => h.textContent)
 
 const cardTitles = (section: string) =>

@@ -4,9 +4,11 @@ import { sentence } from "../sentence"
 
 /**
  * The public site's English text (ADR-008): its interface, and the fixed text it owns
- * about horizons, sections, built-in categories and organisation groups. Roadmap
- * content, with its categories' and organisations' names, stays in the snapshot. The source of truth: `cy.ts` is typed against it. A function fills in values,
- * such as a count or a name, and `sentence()` places an element, such as roadmap content.
+ * about horizons, sections, built-in categories and organisation groups; roadmap
+ * content, with its categories' and organisations' names, stays in the snapshot.
+ * This catalogue is the source of truth: `cy.ts` is typed against it. A function fills
+ * in values, such as a count or a name, and `sentence()` places an element, such as
+ * roadmap content.
  */
 export const en = {
   site: {

@@ -137,8 +137,8 @@ export function SiteFooter({
             licence: (
               <a
                 href={CONTENT_LICENCE.url[lang]}
+                {...opensInNewTab}
                 rel="license noreferrer"
-                target="_blank"
                 className="underline underline-offset-4 hover:no-underline"
               >
                 {strings.footer.contentLicenceName}

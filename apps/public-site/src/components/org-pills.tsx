@@ -5,6 +5,7 @@ import { keepInPlace } from "../lib/focus"
 import { includesAllWales } from "../lib/roadmap-helpers"
 import { setOrgFilter, useHasJs, useOrgFilter } from "../lib/router"
 import { type Organisation, NO_ORG_FILTER } from "../lib/types"
+import { ContentText } from "./content-text"
 
 const pill =
   "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium"
@@ -54,7 +55,7 @@ export function OrgPills({
       <span className="sr-only">{strings.filter.organisations} </span>
       {organisations.map((organisation) => {
         const { id, national } = organisation
-        const short = localise(organisation.shortName, lang)
+        const short = <ContentText value={organisation.shortName} />
         const Icon = national ? MapIcon : Building2
         if (!hasJs) {
           return (

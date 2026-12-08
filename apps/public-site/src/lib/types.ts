@@ -78,7 +78,7 @@ export interface Outlines {
 
 /** A landing page category, as the snapshot names it. */
 export interface CategoryRef {
-  /** Stable, URL-safe and unique within the snapshot. */
+  /** Stable and URL-safe; one key names one category across the snapshot. */
   key: string
   name: Localised
   /** Display order, lowest first. */
@@ -156,7 +156,7 @@ export interface Roadmap {
   slug: string
   sheetName: string
   meta: RoadmapMeta
-  /** The organisations its items are for, in display order. */
+  /** The organisations its items are for, in any order (the directory sorts them). */
   organisations: OrganisationRef[]
   items: Record<Placement, RoadmapItem[]>
 }

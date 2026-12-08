@@ -133,6 +133,15 @@ switching the live deploy's `ROADMAPS_SOURCE` is an owner-reviewed cut-over chan
   model & OGL footer refactor to `STY-160`; restrict HTTP loopback to `127.0.0.1` and `[::1]` IP
   literals (no `localhost`), enforce streamed 10 MiB cap, `AbortSignal.timeout(15_000)` and 2–63
   char slug check, and fail the build closed on empty `roadmaps: []`.
+- **D5** (agent, 2026-12-08, from `STY-160`'s delivery; its _Contract for dependents_ holds the
+  shape): S3's snapshot is `STY-160`'s as built. It carries no `licence`: the site adds its pinned
+  OGL v3.0 object to each `roadmap.json` it writes, so the adapter drops any licence the API
+  returns. An organisation's `shortName` is `{ en, cy }`, so the adapter maps the API's one string
+  to `{ en: shortName, cy: "" }` and Welsh pages show the English short name, marked, until the
+  API carries a Welsh one (an open question for the owner). A roadmap's `meta.colour` is its
+  family's colour, or `DEFAULT_COLOUR` with no family; each roadmap lists the organisations its
+  items name once, in `organisations`, and an item names them by code; details are settled with
+  `settleLevels()`.
 
 ## Out of scope
 

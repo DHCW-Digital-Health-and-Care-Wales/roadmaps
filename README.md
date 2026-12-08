@@ -131,9 +131,9 @@ up as a dropdown with **Data → Data validation**): `Public Health & Apps`,
 of the landing page; roadmaps with a blank category are listed last under "Other
 roadmaps", which has no jump link. Any other value is reported as a sheet warning and
 treated as blank. Within a category, roadmaps are sorted by title. The categories'
-Welsh names and descriptions (`apps/public-site/src/i18n/locales/`) and their icons and
-colours (`apps/public-site/src/lib/content.ts`) are the public site's; the sheet only
-picks one.
+Welsh names (`apps/public-site/scripts/sheet-lists.ts`), their descriptions
+(`apps/public-site/src/i18n/locales/`) and their icons and colours
+(`apps/public-site/src/lib/content.ts`) are the public site's; the sheet only picks one.
 
 **Roadmap tabs**: one row per item, in any column order.
 
@@ -194,11 +194,11 @@ horizons, rows with no title, missing optional columns, unknown categories or
 organisation codes, an `Enabled` value that is neither `Yes` nor `No` (for example
 `yes`), and likely translation mistakes (Welsh with no English, Welsh the same as the
 English for text of 3 or more words, placeholders such as `TODO` or `TBC`, Welsh and
-English that differ a lot in length, and Welsh headers for a column that can't have
-Welsh, such as `Colour (cy)`). A roadmap that is not enabled is not synced (its tab is
-not even fetched), and without an `Enabled` column no roadmaps are published. A `Sheet`
-value with no matching tab, or a tab missing a required column, fails the sync, so the
-deploy fails and the previous site stays live.
+English that differ a lot in length, details with Welsh on only some lines, and Welsh
+headers for a column that can't have Welsh, such as `Colour (cy)`). A roadmap that is
+not enabled is not synced (its tab is not even fetched), and without an `Enabled` column
+no roadmaps are published. A `Sheet` value with no matching tab, or a tab missing a
+required column, fails the sync, so the deploy fails and the previous site stays live.
 
 **What the editor adds.** The editor reads the first tab as the roadmap index whatever
 it is called, even when hidden, and finds a roadmap tab's columns by their row-1 header,

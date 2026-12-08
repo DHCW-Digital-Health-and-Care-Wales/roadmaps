@@ -4,16 +4,14 @@ import { expect, test, type Locator, type Page } from "@playwright/test"
 import { BOTH, MOBILE_ONLY } from "./tags.ts"
 import type { Roadmap } from "../src/lib/types.ts"
 
-type SnapshotRoadmap = Roadmap
-
 const roadmaps = JSON.parse(
   readFileSync(new URL("fixtures/roadmaps.json", import.meta.url), "utf8"),
-) as SnapshotRoadmap[]
+) as Roadmap[]
 const [first] = roadmaps
 if (!first) throw new Error("The example data has no roadmap")
 const title = first.meta.title.en
 // Roadmap pages put the family in front of the title.
-const fullTitle = (roadmap: SnapshotRoadmap) =>
+const fullTitle = (roadmap: Roadmap) =>
   roadmap.meta.family.en
     ? `${roadmap.meta.family.en}: ${roadmap.meta.title.en}`
     : roadmap.meta.title.en

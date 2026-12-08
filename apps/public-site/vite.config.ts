@@ -4,6 +4,7 @@ import { join, resolve } from "node:path"
 import { defineConfig, type Plugin, type UserConfig } from "vite"
 import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
+import { validateSnapshot } from "./scripts/roadmap-schema.ts"
 import { roadmapJson } from "./src/lib/roadmap-data.ts"
 import type { Roadmap } from "./src/lib/types.ts"
 import {
@@ -27,6 +28,15 @@ function roadmapsData(file: string): Plugin {
         throw new Error(
           `${file} not found. Run \`pnpm site:sync\`, or set ROADMAPS_DATA=e2e/fixtures/roadmaps.json to use the example data.`,
         )
+      }
+      // Checked here too, so a snapshot made before a format change fails with the
+      // schema's message rather than somewhere in the site's code.
+      try {
+        validateSnapshot(JSON.parse(readFileSync(file, "utf8")))
+      } catch (error) {
+        throw new Error(`${file}: run \`pnpm site:sync\` to remake it.`, {
+          cause: error,
+        })
       }
       return resolve(file)
     },

@@ -6,9 +6,10 @@ fail within their limit, shortened here so the run stays quick, and a route's en
 holds the limits a retention purge's does not (D3). S2 at `TestClient`'s: each way a
 route's database wait fails answers `503 service.unavailable`, logged by its codes and
 names alone, while a database error that is a bug stays `500 server.internal_error`. A
-real route meeting a held lock wires the two together at the route's own limit. A
-database process that freezes while its kernel still acknowledges is bounded only by
-`/ready`'s own thread, which is `test_probes.py`'s (ADR-017 _CHO-049 amendments_).
+real route meeting a held lock wires the two together, its lock wait shortened too; the
+route's own limits are the engine's settings, read above. A database process that freezes
+while its kernel still acknowledges is bounded only by `/ready`'s own thread, which is
+`test_readiness.py`'s (ADR-017 _CHO-049 amendments_).
 """
 
 import socket
@@ -26,6 +27,7 @@ from sqlalchemy import Connection, Engine, event, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError
 
+from roadmaps_api import app as app_module
 from roadmaps_api.database import (
     MAX_OVERFLOW,
     POOL_SIZE,
@@ -331,10 +333,13 @@ def test_a_database_error_that_is_a_bug_stays_a_500(database_url: str, lines: Li
 
 
 def test_a_route_meeting_a_held_lock_answers_503_within_lock_timeout(
-    database_url: str, worker_database: str, lines: Lines
+    database_url: str, worker_database: str, lines: Lines, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    lock_timeout = ROUTE_DEADLINES.lock_timeout_ms
-    assert lock_timeout is not None
+    # The app's engine with a short lock wait; that a route's is 5 s is read above.
+    shortened = replace(ROUTE_DEADLINES, lock_timeout_ms=SHORT_MS)
+    monkeypatch.setattr(
+        app_module, "create_database_engine", lambda url: create_database_engine(url, shortened)
+    )
     with (
         serving(make_settings(database_url)) as client,
         harness.admin(worker_database) as admin,
@@ -347,6 +352,6 @@ def test_a_route_meeting_a_held_lock_answers_503_within_lock_timeout(
         elapsed = time.monotonic() - started
 
     assert (response.status_code, response.json()) == (503, UNAVAILABLE)
-    assert lock_timeout / 1000 <= elapsed < lock_timeout / 1000 + MARGIN_SECONDS
+    assert SHORT_MS / 1000 <= elapsed < SHORT_MS / 1000 + MARGIN_SECONDS
     [line] = [line for line in lines.read() if line.get("message") == "database.unavailable"]
     assert line["sqlstate"] == "55P03"

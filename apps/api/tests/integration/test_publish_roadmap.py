@@ -3,8 +3,8 @@
 Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
 principal injected. Which roles reach the routes (a Viewer answered 403), their
 same-origin and person guards and the cross-tenant sweep are `test_authorisation.py`'s;
-which callers may change one roadmap rests on the roadmap and its assignments, so it is
-here; what the database holds a publication to is `test_publications.py`'s.
+which callers may change one roadmap is `test_edit_rights.py`'s, each route wired to it
+once here; what the database holds a publication to is `test_publications.py`'s.
 """
 
 import uuid
@@ -23,7 +23,6 @@ from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
 from roadmaps_api.models import ChangeSet, ChangeSetSignoff, Publication, Roadmap
 from tests import harness, seeding
-from tests.seeding import UNKNOWN_ROADMAP
 from tests.support import (
     RESPONSE_HEADERS,
     SAME_ORIGIN_HEADERS,
@@ -50,7 +49,6 @@ class PublishFixture:
     admin: uuid.UUID
     lead: uuid.UUID
     other_lead: uuid.UUID
-    ended_lead: uuid.UUID
     # Unpublished, saved once after its import: two snapshots, the latest its save's.
     draft: uuid.UUID
     # Published at its latest snapshot.
@@ -58,11 +56,8 @@ class PublishFixture:
     retired: uuid.UUID
     other_tenant_roadmap: uuid.UUID
 
-    def person(self, name: str) -> uuid.UUID:
+    def named(self, name: str) -> uuid.UUID:
         return getattr(self, name)
-
-    def roadmap(self, name: str) -> uuid.UUID:
-        return UNKNOWN_ROADMAP if name == "unknown" else getattr(self, name)
 
 
 def _publish_now(session: Session, tenant_id: uuid.UUID, roadmap_id: uuid.UUID, key: str) -> None:
@@ -97,9 +92,8 @@ def env(
     with harness.admin_session(worker_database) as session:
         alpha = seeding.tenant(session, "alpha").id
         beta = seeding.tenant(session, "beta").id
-        admin, lead, other_lead, ended_lead = (
-            seeding.person(session, name)[0].id
-            for name in ("Admin", "Lead", "Other Lead", "Ended Lead")
+        admin, lead, other_lead = (
+            seeding.person(session, name)[0].id for name in ("Admin", "Lead", "Other Lead")
         )
         draft = seeding.roadmap(session, alpha, "draft").id
         seeding.save(session, alpha, draft, "draft-save")
@@ -113,20 +107,16 @@ def env(
                 (admin, ShippedRoleKey.ADMIN),
                 (lead, ShippedRoleKey.PRODUCT_LEAD),
                 (other_lead, ShippedRoleKey.PRODUCT_LEAD),
-                (ended_lead, ShippedRoleKey.PRODUCT_LEAD),
             ):
                 seeding.membership(session, alpha, person_id, roles[role_key].id)
             for roadmap_id in (draft, published, retired):
                 seeding.roadmap_assignment(session, alpha, roadmap_id, lead)
-                seeding.roadmap_assignment(session, alpha, roadmap_id, ended_lead)
-        seeding.unassign(session, alpha, ended_lead, "unassign")
         session.commit()
         return PublishFixture(
             alpha=alpha,
             admin=admin,
             lead=lead,
             other_lead=other_lead,
-            ended_lead=ended_lead,
             draft=draft,
             published=published,
             retired=retired,
@@ -346,7 +336,7 @@ def test_a_publication_committed_after_the_request_began_is_ended_after_it_start
 def test_a_call_already_made_keeps_no_change_set_and_its_key_is_judged_afresh(
     post: Post, env: PublishFixture, worker_database: str, action: Action, roadmap: str
 ) -> None:
-    roadmap_id = env.roadmap(roadmap)
+    roadmap_id = env.named(roadmap)
     published = action == "publish"
     before = (_revision(worker_database, roadmap_id), _publications(worker_database, roadmap_id))
     key = uuid.uuid4()
@@ -379,7 +369,7 @@ def test_an_exact_replay_writes_nothing_and_answers_the_roadmap_as_it_is_now(
     post: Post, env: PublishFixture, worker_database: str, action: Action, roadmap: str
 ) -> None:
     """Replayed after a change the call would act on, so only a replay leaves it be."""
-    roadmap_id = env.roadmap(roadmap)
+    roadmap_id = env.named(roadmap)
     key = uuid.uuid4()
     first = post(action, roadmap_id, person_id=env.lead, key=key)
     assert first.status_code == 200, first.text
@@ -449,8 +439,8 @@ def test_a_key_reused_for_another_call_is_refused_and_nothing_is_kept(  # noqa: 
 
     response = post(
         second_action,
-        env.roadmap(second_roadmap),
-        person_id=env.person(second_person),
+        env.named(second_roadmap),
+        person_id=env.named(second_person),
         key=key,
     )
 
@@ -459,27 +449,30 @@ def test_a_key_reused_for_another_call_is_refused_and_nothing_is_kept(  # noqa: 
 
 
 # S3: refusal order: a roadmap not found before a caller who may not change it, both
-# before the open. The two routes share the check; each is wired to it once below.
+# before the open. Every caller against every missing, retired and other tenant's roadmap
+# is `test_edit_rights.py`'s; the two routes share the check, each wired to it once below.
 
 
-@pytest.mark.parametrize("roadmap", ["retired", "unknown", "other_tenant_roadmap"])
-@pytest.mark.parametrize("person", ["admin", "lead", "other_lead", "ended_lead"])
-def test_a_retired_or_missing_roadmap_answers_not_found_to_every_caller(
+@pytest.mark.parametrize(
+    ("roadmap", "person"),
+    [("retired", "other_lead"), ("other_tenant_roadmap", "admin")],
+    ids=["retired, to a lead not assigned", "another tenant's, to an admin"],
+)
+def test_a_retired_or_other_tenant_s_roadmap_answers_not_found(
     post: Post, env: PublishFixture, worker_database: str, roadmap: str, person: str
 ) -> None:
-    response = post("publish", env.roadmap(roadmap), person_id=env.person(person))
+    response = post("publish", env.named(roadmap), person_id=env.named(person))
 
     assert (response.status_code, response.json()) == (404, NOT_FOUND)
     assert _change_sets(worker_database) == []
 
 
-@pytest.mark.parametrize("person", ["other_lead", "ended_lead"])
 def test_a_lead_not_assigned_to_an_active_roadmap_is_forbidden_and_nothing_is_kept(
-    post: Post, env: PublishFixture, worker_database: str, person: str
+    post: Post, env: PublishFixture, worker_database: str
 ) -> None:
     before = _revision(worker_database, env.draft)
 
-    response = post("publish", env.draft, person_id=env.person(person))
+    response = post("publish", env.draft, person_id=env.other_lead)
 
     assert (response.status_code, response.json()["code"]) == (403, "authz.forbidden")
     assert _change_sets(worker_database) == []
@@ -498,7 +491,7 @@ def test_unpublishing_refuses_as_publishing_does(  # noqa: PLR0913, PLR0917
     person: str,
     status: int,
 ) -> None:
-    response = post("unpublish", env.roadmap(roadmap), person_id=env.person(person))
+    response = post("unpublish", env.named(roadmap), person_id=env.named(person))
 
     assert response.status_code == status
     assert _change_sets(worker_database) == []
@@ -554,11 +547,7 @@ def test_a_retirement_or_unassignment_committed_before_the_lock_is_seen_under_it
 
 @pytest.mark.parametrize(
     ("action", "key", "error_type"),
-    [
-        ("publish", None, "missing"),
-        ("publish", SUBMITTED, "uuid_parsing"),
-        ("unpublish", None, "missing"),
-    ],
+    [("publish", SUBMITTED, "uuid_parsing"), ("unpublish", None, "missing")],
 )
 def test_a_missing_or_malformed_idempotency_key_is_refused(  # noqa: PLR0913, PLR0917
     app: FastAPI,

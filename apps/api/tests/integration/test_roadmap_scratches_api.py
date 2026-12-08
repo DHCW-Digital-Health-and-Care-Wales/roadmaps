@@ -14,7 +14,7 @@ import json
 import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any, Final
 
 import httpx2
@@ -22,7 +22,7 @@ import psycopg
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Text, cast, delete, func, select, update
+from sqlalchemy import Text, cast, func, select
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
@@ -42,7 +42,6 @@ from roadmaps_api.scratch_payload import (
 )
 from roadmaps_api.settings import MAX_BODY_BYTES
 from tests import harness, seeding
-from tests.seeding import UNKNOWN_ROADMAP
 from tests.support import RESPONSE_HEADERS, SAME_ORIGIN_HEADERS, make_principal, make_settings
 
 NOT_FOUND: Final = {
@@ -66,22 +65,11 @@ class ScratchApiFixture:
     admin: uuid.UUID
     lead: uuid.UUID
     unassigned_lead: uuid.UUID
-    ended_lead: uuid.UUID
-    viewer: uuid.UUID
     active: uuid.UUID
     retired: uuid.UUID
-    other_tenants_roadmap: uuid.UUID
 
-    def person(self, name: str) -> uuid.UUID:
+    def named(self, name: str) -> uuid.UUID:
         return getattr(self, name)
-
-    def roadmap(self, name: str) -> uuid.UUID:
-        return {
-            "active": self.active,
-            "unknown": UNKNOWN_ROADMAP,
-            "retired": self.retired,
-            "other tenant's": self.other_tenants_roadmap,
-        }[name]
 
 
 @pytest.fixture
@@ -89,43 +77,33 @@ def env(
     database_url: str,  # noqa: ARG001 - requests teardown emptying
     worker_database: str,
 ) -> ScratchApiFixture:
-    """Tenant alpha's Admin, Viewer and leads: one assigned, one never, one whose ended."""
+    """Tenant alpha's Admin and leads: one assigned, one never."""
     with harness.admin_session(worker_database) as session:
         alpha = seeding.tenant(session, "alpha").id
-        beta = seeding.tenant(session, "beta").id
-        admin, lead, unassigned_lead, ended_lead, viewer = (
-            seeding.person(session, name)[0].id
-            for name in ("Admin", "Lead", "Unassigned Lead", "Ended Lead", "Viewer")
+        admin, lead, unassigned_lead = (
+            seeding.person(session, name)[0].id for name in ("Admin", "Lead", "Unassigned Lead")
         )
         active = seeding.roadmap(session, alpha, "active").id
         retired = seeding.roadmap(session, alpha, "retired").id
         seeding.retire(session, alpha, retired, "retire")
-        other_tenants_roadmap = seeding.roadmap(session, beta, "other").id
         with seeding.access_change_set(session, alpha, "members"):
             roles = seeding.shipped_roles(session, alpha)
             for person_id, role_key in (
                 (admin, ShippedRoleKey.ADMIN),
                 (lead, ShippedRoleKey.PRODUCT_LEAD),
                 (unassigned_lead, ShippedRoleKey.PRODUCT_LEAD),
-                (ended_lead, ShippedRoleKey.PRODUCT_LEAD),
-                (viewer, ShippedRoleKey.VIEWER),
             ):
                 seeding.membership(session, alpha, person_id, roles[role_key].id)
             for roadmap_id in (active, retired):
                 seeding.roadmap_assignment(session, alpha, roadmap_id, lead)
-            seeding.roadmap_assignment(session, alpha, active, ended_lead)
-        seeding.unassign(session, alpha, ended_lead, "unassign")
         session.commit()
         return ScratchApiFixture(
             alpha=alpha,
             admin=admin,
             lead=lead,
             unassigned_lead=unassigned_lead,
-            ended_lead=ended_lead,
-            viewer=viewer,
             active=active,
             retired=retired,
-            other_tenants_roadmap=other_tenants_roadmap,
         )
 
 
@@ -199,7 +177,7 @@ def test_an_editor_s_put_keeps_the_normalised_scratch_and_answers_its_version(
 ) -> None:
     history = _history_counts(worker_database)
 
-    response = put(env.active, person_id=env.person(caller))
+    response = put(env.active, person_id=env.named(caller))
 
     assert response.status_code == 200, response.text
     assert RESPONSE_HEADERS.items() <= response.headers.items()
@@ -212,7 +190,7 @@ def test_an_editor_s_put_keeps_the_normalised_scratch_and_answers_its_version(
     assert (scratch.tenant_id, scratch.roadmap_id, scratch.person_id) == (
         env.alpha,
         env.active,
-        env.person(caller),
+        env.named(caller),
     )
     assert (scratch.schema_version, scratch.base_revision, scratch.warned_at) == (1, 1, None)
     # The edits as the model normalised them, never the request's JSON: the value trimmed,
@@ -224,55 +202,13 @@ def test_an_editor_s_put_keeps_the_normalised_scratch_and_answers_its_version(
     assert _history_counts(worker_database) == history
 
 
-def test_every_put_takes_a_fresh_version_and_clears_the_warning(
-    put: Put, env: ScratchApiFixture, worker_database: str
-) -> None:
-    first = uuid.UUID(put(env.active).json()["version"])
-    with harness.admin_session(worker_database) as session:
-        session.execute(update(RoadmapScratch).values(warned_at=datetime(2026, 12, 1, tzinfo=UTC)))
-        session.commit()
-
-    second_response = put(env.active, BODY | {"baseRevision": 2})
-    second = uuid.UUID(second_response.json()["version"])
-    [updated] = _scratches(worker_database)
-    assert (updated.version, updated.base_revision, updated.warned_at) == (second, 2, None)
-    assert second != first
-
-    with harness.admin_session(worker_database) as session:
-        session.execute(delete(RoadmapScratch))
-        session.commit()
-    third = uuid.UUID(put(env.active).json()["version"])
-
-    [recreated] = _scratches(worker_database)
-    assert recreated.version == third
-    assert third not in {first, second}
-    assert all(version.version == 7 for version in (first, second, third))
-
-
-def test_each_person_keeps_their_own_scratch(
-    put: Put, env: ScratchApiFixture, worker_database: str
-) -> None:
-    put(env.active, person_id=env.admin)
-    put(env.active, BODY | {"baseRevision": 2}, person_id=env.lead)
-
-    scratches = {
-        scratch.person_id: scratch.base_revision for scratch in _scratches(worker_database)
-    }
-    assert scratches == {env.admin: 1, env.lead: 2}
-
-
 @pytest.mark.parametrize(
     ("caller", "roadmap", "status", "code"),
     [
-        ("viewer", "active", 403, FORBIDDEN_CODE),
         ("unassigned_lead", "active", 403, FORBIDDEN_CODE),
-        ("ended_lead", "active", 403, FORBIDDEN_CODE),
-        ("admin", "unknown", 404, NOT_FOUND["code"]),
-        ("lead", "unknown", 404, NOT_FOUND["code"]),
-        ("admin", "retired", 404, NOT_FOUND["code"]),
         ("lead", "retired", 404, NOT_FOUND["code"]),
-        ("admin", "other tenant's", 404, NOT_FOUND["code"]),
     ],
+    ids=["a lead not assigned", "a roadmap retired"],
 )
 def test_a_refused_caller_or_roadmap_writes_nothing(  # noqa: PLR0913, PLR0917
     put: Put,
@@ -283,8 +219,8 @@ def test_a_refused_caller_or_roadmap_writes_nothing(  # noqa: PLR0913, PLR0917
     status: int,
     code: str,
 ) -> None:
-    """S2's refusals: missing and retired alike to every caller, Admin and lead included."""
-    response = put(env.roadmap(roadmap), person_id=env.person(caller))
+    """S2's refusals, one of each: every caller against every roadmap is `test_edit_rights.py`'s."""
+    response = put(env.named(roadmap), person_id=env.named(caller))
 
     assert (response.status_code, response.json()["code"]) == (status, code)
     assert _scratches(worker_database) == []

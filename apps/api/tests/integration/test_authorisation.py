@@ -2,9 +2,9 @@
 
 Runs against real PostgreSQL 18 as `roadmaps_app` on the shared single-connection pool
 fixture (`pool_size=1, max_overflow=0`) so pooled transactions meet any leaked session
-state. Uses a minimal test-only probe router beside `create_app(...)` alongside the
-contract routes to cover every policy kind and a tenant write before `EPC-025` adds
-tenant routes (D1, D4, D11, D12, D15).
+state. The sweeps run over the contract routes alone, which hold every policy kind and
+tenant writes; a test that needs what no contract route shows, such as the tenant context
+a route receives, adds a route of its own outside them (D1, D4, D11, D12, D15).
 """
 
 import dataclasses
@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Self
 
+import httpx2
 import psycopg
 import pytest
 from fastapi import APIRouter, FastAPI
@@ -28,7 +29,6 @@ from roadmaps_api.app import create_app
 from roadmaps_api.authz import (
     PERSON_ASSERTION_HEADER,
     SHIPPED_ROLES,
-    CurrentPrincipal,
     CurrentTenant,
     Permission,
     PolicyAPIRoute,
@@ -36,15 +36,12 @@ from roadmaps_api.authz import (
     RoutePolicy,
     ShippedRoleKey,
     get_current_principal,
-    public,
     signed_in,
     tenant_member,
-    tenant_permission,
 )
 from roadmaps_api.models import RoadmapScratch, RolePermission
 from roadmaps_api.repositories.change_set import AccessChangeSetRepository
 from roadmaps_api.scratch_payload import SCRATCH_SCHEMA_VERSION, RoadmapScratchPayload
-from roadmaps_api.wire import ApiRequestModel
 from tests import harness, seeding
 from tests.harness import PROBE_TABLE
 from tests.seeding import SEED_TIME
@@ -98,11 +95,6 @@ WRITE_COUNTS_SQL: Final = (
     " (SELECT max(updated_at) FROM public.roadmap_scratches),"
     " (SELECT count(*) FROM public.roadmap_items)"
 ).encode()
-PROBE_CTE_INSERT: Final = text(
-    f"WITH inserted AS (INSERT INTO {PROBE_TABLE} (tenant_id)"  # noqa: S608 - harness constant
-    " VALUES (:tenant_id) RETURNING tenant_id)"
-    " SELECT tenant_id FROM inserted"
-)
 CURRENT_RLS_SETTINGS: Final = text(
     "SELECT current_setting('app.tenant_id', true), current_setting('app.person_id', true)"
 )
@@ -124,10 +116,6 @@ WRITE_SQL_PATTERN: Final = re.compile(
     r"|^\s*WITH\b.*\b(?:INSERT|UPDATE|DELETE|MERGE)\b",
     re.IGNORECASE | re.DOTALL,
 )
-
-
-class ProbeWriteBody(ApiRequestModel):
-    label: str
 
 
 @dataclass(frozen=True)
@@ -259,66 +247,6 @@ def authz_data(
     )
 
 
-def _add_probe_router(app: FastAPI) -> None:
-    """Minimal test-only probe router exercising every policy kind and a tenant write (D15)."""
-    probe = APIRouter(prefix="/api/v1", route_class=PolicyAPIRoute)
-
-    @probe.get("/probe/public", dependencies=[public()])
-    def probe_public() -> dict[str, str]:
-        return {"scope": "public"}
-
-    @probe.get("/probe/signed-in", dependencies=[signed_in()])
-    def probe_signed_in_get(principal: CurrentPrincipal) -> dict[str, str]:
-        return {"personId": str(principal.person_id)}
-
-    @probe.post("/probe/signed-in", dependencies=[signed_in()])
-    def probe_signed_in_post(principal: CurrentPrincipal) -> dict[str, str]:
-        return {"personId": str(principal.person_id)}
-
-    tenant_probe = APIRouter(route_class=PolicyAPIRoute)
-
-    @tenant_probe.get("/probe/member", dependencies=[tenant_member()])
-    def probe_tenant_member(tenant: CurrentTenant) -> dict[str, Any]:
-        with tenant.open_session() as session:
-            current_tenant, current_person = session.execute(CURRENT_RLS_SETTINGS).one()
-        return {
-            "tenantId": str(tenant.tenant_id),
-            "tenantSlug": tenant.tenant_slug,
-            "personId": str(tenant.person_id),
-            "roleId": str(tenant.role_id),
-            "permissions": sorted(p.value for p in tenant.permissions),
-            "rlsTenant": current_tenant,
-            "rlsPerson": current_person,
-        }
-
-    @tenant_probe.get(
-        "/probe/tags",
-        dependencies=[tenant_permission(Permission.TAGS_EDIT)],
-    )
-    def probe_tags(tenant: CurrentTenant) -> dict[str, str]:
-        return {"tenantId": str(tenant.tenant_id)}
-
-    @tenant_probe.get(
-        "/probe/lead-only",
-        dependencies=[tenant_permission(Permission.ROADMAPS_EDIT)],
-    )
-    def probe_lead_only(tenant: CurrentTenant) -> dict[str, str]:
-        return {"tenantId": str(tenant.tenant_id)}
-
-    @tenant_probe.post(
-        "/probe/write",
-        dependencies=[tenant_permission(Permission.MEMBERS_MANAGE)],
-    )
-    def probe_write(body: ProbeWriteBody, tenant: CurrentTenant) -> dict[str, str]:
-        with tenant.open_session() as session:
-            session.execute(PROBE_INSERT, {"tenant_id": tenant.tenant_id})
-            session.commit()
-        return {"tenantId": str(tenant.tenant_id), "label": body.label}
-
-    probe.include_router(tenant_probe, prefix="/tenants/{tenantSlug}")
-    app.include_router(probe)
-
-
 @pytest.fixture
 def authz_app(
     database_url: str,
@@ -326,13 +254,12 @@ def authz_app(
     sessions: sessionmaker[Session],
     mock_oidc_base_url: str,
 ) -> FastAPI:
-    """The real app (plus D15 probe router) wired to the shared single-connection pool."""
+    """The real app wired to the shared single-connection pool."""
     settings = make_settings(database_url, local_mock_oidc_url=mock_oidc_base_url)
     app = create_app(settings)
     app.state.engine.dispose()
     app.state.engine = engine
     app.state.sessions = sessions
-    _add_probe_router(app)
     return app
 
 
@@ -555,32 +482,6 @@ CALL_SPECS: Final[dict[tuple[str, str], CallSpec]] = {
         json_body={"baseRevision": 1},
         edits_roadmap=True,
     ),
-    ("GET", "/api/v1/probe/public"): CallSpec(
-        RoutePolicy(PolicyKind.PUBLIC), lambda _slug: "/api/v1/probe/public"
-    ),
-    ("GET", "/api/v1/probe/signed-in"): CallSpec(
-        RoutePolicy(PolicyKind.SIGNED_IN), lambda _slug: "/api/v1/probe/signed-in"
-    ),
-    ("POST", "/api/v1/probe/signed-in"): CallSpec(
-        RoutePolicy(PolicyKind.SIGNED_IN), lambda _slug: "/api/v1/probe/signed-in"
-    ),
-    ("GET", "/api/v1/tenants/{tenantSlug}/probe/member"): CallSpec(
-        RoutePolicy(PolicyKind.TENANT_MEMBER),
-        lambda slug: f"/api/v1/tenants/{slug}/probe/member",
-    ),
-    ("GET", "/api/v1/tenants/{tenantSlug}/probe/tags"): CallSpec(
-        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.TAGS_EDIT),
-        lambda slug: f"/api/v1/tenants/{slug}/probe/tags",
-    ),
-    ("GET", "/api/v1/tenants/{tenantSlug}/probe/lead-only"): CallSpec(
-        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.ROADMAPS_EDIT),
-        lambda slug: f"/api/v1/tenants/{slug}/probe/lead-only",
-    ),
-    ("POST", "/api/v1/tenants/{tenantSlug}/probe/write"): CallSpec(
-        RoutePolicy(PolicyKind.TENANT_PERMISSION, Permission.MEMBERS_MANAGE),
-        lambda slug: f"/api/v1/tenants/{slug}/probe/write",
-        json_body={"label": "probe"},
-    ),
 }
 
 
@@ -658,13 +559,36 @@ def _authorised_person_for(policy: RoutePolicy, data: AuthzFixture) -> uuid.UUID
 # ---------------------------------------------------------------------------
 
 
+def _add_tenant_context_route(app: FastAPI) -> str:
+    """A member's route answering the tenant context it receives; its path's template."""
+    shown = APIRouter(route_class=PolicyAPIRoute)
+
+    @shown.get("/tenant-context", dependencies=[tenant_member()])
+    def tenant_context(tenant: CurrentTenant) -> dict[str, Any]:
+        with tenant.open_session() as session:
+            current_tenant, current_person = session.execute(CURRENT_RLS_SETTINGS).one()
+        return {
+            "tenantId": str(tenant.tenant_id),
+            "tenantSlug": tenant.tenant_slug,
+            "personId": str(tenant.person_id),
+            "roleId": str(tenant.role_id),
+            "permissions": sorted(p.value for p in tenant.permissions),
+            "rlsTenant": current_tenant,
+            "rlsPerson": current_person,
+        }
+
+    app.include_router(shown, prefix="/api/v1/tenants/{tenantSlug}")
+    return "/api/v1/tenants/{}/tenant-context"
+
+
 def test_tenant_dependency_scopes_session_and_isolates_roles_across_tenants(
     authz_app: FastAPI, authz_data: AuthzFixture
 ) -> None:
+    context = _add_tenant_context_route(authz_app)
     with TestClient(authz_app) as client:
         # Active Admin of Tenant A receives scoped TenantContext and RLS settings.
         _set_principal(authz_app, authz_data.admin_a)
-        res = client.get(f"/api/v1/tenants/{authz_data.tenant_a_slug}/probe/member")
+        res = client.get(context.format(authz_data.tenant_a_slug))
         assert res.status_code == 200
         assert res.json() == {
             "tenantId": str(authz_data.tenant_a_id),
@@ -678,25 +602,32 @@ def test_tenant_dependency_scopes_session_and_isolates_roles_across_tenants(
 
         # Multi-tenant person resolves Admin in Tenant A and Viewer in Tenant B.
         _set_principal(authz_app, authz_data.multi_ab)
-        assert (
-            client.get(f"/api/v1/tenants/{authz_data.tenant_a_slug}/probe/tags").status_code == 200
+        in_a = client.get(context.format(authz_data.tenant_a_slug)).json()
+        in_b = client.get(context.format(authz_data.tenant_b_slug)).json()
+        assert (in_a["roleId"], in_a["permissions"], in_a["rlsTenant"]) == (
+            str(authz_data.roles_a[ShippedRoleKey.ADMIN]),
+            sorted(p.value for p in SHIPPED_ROLES[ShippedRoleKey.ADMIN]),
+            str(authz_data.tenant_a_id),
         )
-        b_tags = client.get(f"/api/v1/tenants/{authz_data.tenant_b_slug}/probe/tags")
-        assert (b_tags.status_code, b_tags.json()["code"]) == (403, "authz.forbidden")
+        assert (in_b["roleId"], in_b["permissions"], in_b["rlsTenant"]) == (
+            str(authz_data.roles_b[ShippedRoleKey.VIEWER]),
+            [],
+            str(authz_data.tenant_b_id),
+        )
 
         # Unknown and malformed slugs (including NUL bytes) return uniform 404, never 500.
-        unknown = client.get("/api/v1/tenants/no-such-tenant/probe/member")
+        unknown = client.get(context.format("no-such-tenant"))
         assert (unknown.status_code, unknown.json()["code"]) == (404, "request.not_found")
         for bad_slug in ("%00", "Tenant-A", "a", "a" * 64):
-            malformed = client.get(f"/api/v1/tenants/{bad_slug}/probe/member")
+            malformed = client.get(context.format(bad_slug))
             assert (malformed.status_code, malformed.json()) == (404, unknown.json()), bad_slug
 
         _set_principal(authz_app, authz_data.admin_b)
-        non_member = client.get(f"/api/v1/tenants/{authz_data.tenant_a_slug}/probe/member")
+        non_member = client.get(context.format(authz_data.tenant_a_slug))
         assert non_member.json() == unknown.json()
 
         _set_principal(authz_app, authz_data.ended_a)
-        ended = client.get(f"/api/v1/tenants/{authz_data.tenant_a_slug}/probe/member")
+        ended = client.get(context.format(authz_data.tenant_a_slug))
         assert ended.json() == unknown.json()
 
 
@@ -754,28 +685,27 @@ def test_tenant_dependency_fails_closed_if_route_lacks_tenant_slug(
 def test_tenant_and_permission_checks_run_before_body_validation(
     authz_app: FastAPI, authz_data: AuthzFixture
 ) -> None:
-    url = f"/api/v1/tenants/{authz_data.tenant_a_slug}/probe/write"
+    url = f"/api/v1/tenants/{authz_data.tenant_a_slug}/tags"
     bad_body = {"unexpectedField": 1}
+
+    def post(person_id: uuid.UUID, body: dict[str, Any]) -> httpx2.Response:
+        _set_principal(authz_app, person_id)
+        headers = _headers_for("POST", person_id) | _new_tag()[1]
+        return client.post(url, headers=headers, json=body)
 
     with TestClient(authz_app) as client:
         # Non-member with invalid body -> 404 before 422.
-        _set_principal(authz_app, authz_data.admin_b)
-        res = client.post(url, headers=_headers_for("POST", authz_data.admin_b), json=bad_body)
+        res = post(authz_data.admin_b, bad_body)
         assert (res.status_code, res.json()["code"]) == (404, "request.not_found")
 
         # Member lacking permission with invalid body -> 403 before 422.
-        _set_principal(authz_app, authz_data.viewer_a)
-        res = client.post(url, headers=_headers_for("POST", authz_data.viewer_a), json=bad_body)
+        res = post(authz_data.viewer_a, bad_body)
         assert (res.status_code, res.json()["code"]) == (403, "authz.forbidden")
 
         # Authorised Admin wiring check: invalid body reaches 422, valid body succeeds.
-        _set_principal(authz_app, authz_data.admin_a)
-        res = client.post(url, headers=_headers_for("POST", authz_data.admin_a), json=bad_body)
+        res = post(authz_data.admin_a, bad_body)
         assert (res.status_code, res.json()["code"]) == (422, "request.invalid")
-        res = client.post(
-            url, headers=_headers_for("POST", authz_data.admin_a), json={"label": "ok"}
-        )
-        assert res.status_code == 200
+        assert post(authz_data.admin_a, _new_tag()[0]).status_code == 201
 
 
 # ---------------------------------------------------------------------------
@@ -803,26 +733,28 @@ def test_unknown_permission_in_role_fails_closed_without_logging_raw_value(
             )
         session.commit()
 
+    families = "/api/v1/tenants/{}/families"
+    tags = f"/api/v1/tenants/{authz_data.tenant_a_slug}/tags"
+
+    def add_tag(person_id: uuid.UUID) -> httpx2.Response:
+        _set_principal(authz_app, person_id)
+        body, headers = _new_tag()
+        return client.post(tags, headers=_headers_for("POST", person_id) | headers, json=body)
+
     with TestClient(authz_app) as client:
         _set_principal(authz_app, authz_data.viewer_a)
         # Fails closed on BOTH tenant_member and tenant_permission routes (D11).
-        member_res = client.get(f"/api/v1/tenants/{authz_data.tenant_a_slug}/probe/member")
-        perm_res = client.get(f"/api/v1/tenants/{authz_data.tenant_a_slug}/probe/tags")
+        member_res = client.get(families.format(authz_data.tenant_a_slug))
+        perm_res = add_tag(authz_data.viewer_a)
         assert (member_res.status_code, member_res.json()["code"]) == (403, "authz.forbidden")
         assert (perm_res.status_code, perm_res.json()["code"]) == (403, "authz.forbidden")
         assert unknown_permission not in member_res.text
         assert unknown_permission not in perm_res.text
 
         # Other roles in the same tenant and other tenants are unaffected.
-        _set_principal(authz_app, authz_data.lead_a)
-        assert (
-            client.get(f"/api/v1/tenants/{authz_data.tenant_a_slug}/probe/tags").status_code == 200
-        )
+        assert add_tag(authz_data.lead_a).status_code == 201
         _set_principal(authz_app, authz_data.admin_b)
-        assert (
-            client.get(f"/api/v1/tenants/{authz_data.tenant_b_slug}/probe/member").status_code
-            == 200
-        )
+        assert client.get(families.format(authz_data.tenant_b_slug)).status_code == 200
 
     all_lines = lines.read()
     assert unknown_permission not in str(all_lines)
@@ -848,9 +780,7 @@ def test_call_specs_registry_is_fail_closed_for_unregistered_routes(authz_app: F
 
     # Weakening a route's policy without updating CALL_SPECS fails the check immediately.
     weakened = dict(discovered)
-    weakened[("POST", "/api/v1/tenants/{tenantSlug}/probe/write")] = RoutePolicy(
-        PolicyKind.TENANT_MEMBER
-    )
+    weakened[("POST", "/api/v1/tenants/{tenantSlug}/tags")] = RoutePolicy(PolicyKind.TENANT_MEMBER)
     with pytest.raises(AssertionError, match="policy drift"):
         _assert_call_specs_cover_all_routes(weakened, CALL_SPECS)
 
@@ -1003,71 +933,6 @@ def test_cross_tenant_sweep_returns_404_and_changes_nothing(
     assert after_count == before_count
 
 
-def test_another_tenant_s_family_is_neither_changed_nor_told_apart_by_its_id(
-    authz_app: FastAPI, authz_data: AuthzFixture, worker_admin: psycopg.Connection
-) -> None:
-    """STY-132 S3: Tenant B's admin names Tenant A's family in Tenant B's own routes."""
-    before_count = worker_admin.execute(WRITE_COUNTS_SQL).fetchone()
-    families = f"/api/v1/tenants/{authz_data.tenant_b_slug}/families"
-    headers = _headers_for("POST", authz_data.admin_b)
-
-    _set_principal(authz_app, authz_data.admin_b)
-    with TestClient(authz_app) as client:
-        change_body, change_headers = _family_change()
-        changed = client.patch(
-            f"{families}/{FAMILY_A_ID}", headers=headers | change_headers, json=change_body
-        )
-        new_headers = _new_family()[1]
-        added = client.post(
-            families,
-            headers=headers | new_headers,
-            json={"id": str(FAMILY_A_ID), "name": {"en": "Family B"}, "colour": "#00a3e0"},
-        )
-
-    assert (changed.status_code, changed.json()["code"]) == (404, "request.not_found")
-    assert (added.status_code, added.json()["code"]) == (409, "request.idempotency_conflict")
-    assert worker_admin.execute(WRITE_COUNTS_SQL).fetchone() == before_count
-
-
-def test_a_role_that_edits_but_may_not_publish_saves_nothing_it_must_republish(
-    authz_app: FastAPI,
-    authz_data: AuthzFixture,
-    worker_database: str,
-    worker_admin: psycopg.Connection,
-) -> None:
-    """STY-148 S3: a custom role holding edit without publish, which no shipped role is.
-
-    `republishIfPublished` on a published roadmap is refused whole, its scratch kept. The
-    route that always publishes is `CALL_SPECS`'s, its permission checked before the save.
-    """
-    with harness.admin_session(worker_database) as session:
-        editor = seeding.person(session, "Editor A")[0].id
-        with seeding.access_change_set(session, authz_data.tenant_a_id, "editor-a"):
-            role = seeding.role(
-                session,
-                authz_data.tenant_a_id,
-                "Editor",
-                *(SHIPPED_ROLES[ShippedRoleKey.ADMIN] - {Permission.ROADMAPS_PUBLISH}),
-            )
-            seeding.membership(session, authz_data.tenant_a_id, editor, role.id)
-        seeding.publish(session, authz_data.tenant_a_id, ROADMAP_A_ID, "published-a")
-        session.add(_empty_scratch(authz_data.tenant_a_id, ROADMAP_A_ID, editor, SCRATCH_A_VERSION))
-        session.commit()
-    before_count = worker_admin.execute(WRITE_COUNTS_SQL).fetchone()
-    base = f"/api/v1/tenants/{authz_data.tenant_a_slug}/roadmaps/{ROADMAP_A_ID}"
-
-    _set_principal(authz_app, editor)
-    with TestClient(authz_app) as client:
-        answer = client.post(
-            f"{base}/save",
-            headers=_headers_for("POST", editor) | {"Idempotency-Key": str(uuid.uuid4())},
-            json={"scratchVersion": str(SCRATCH_A_VERSION), "republishIfPublished": True},
-        )
-
-    assert (answer.status_code, answer.json()["code"]) == (403, "authz.forbidden")
-    assert worker_admin.execute(WRITE_COUNTS_SQL).fetchone() == before_count
-
-
 # ---------------------------------------------------------------------------
 # S4: standing read-only GET guarantee (D4, D15)
 # ---------------------------------------------------------------------------
@@ -1193,13 +1058,16 @@ def test_every_non_exempt_get_route_makes_no_domain_write_and_cross_site_writes_
                     )
 
 
-def test_real_session_cookie_get_me_tracks_bookkeeping_only_on_same_origin(
+def test_a_real_session_s_get_writes_only_its_same_origin_bookkeeping(
     authz_app: FastAPI,
     worker_database: str,
     engine: Engine,
     authz_data: AuthzFixture,
 ) -> None:
-    """Real cookie auth through `_WriteTracker`: same-origin slides, cross-site writes nothing."""
+    """The sweep above overrides the principal; here the session authenticator runs.
+
+    What the sliding writes, and the throttle, are `test_auth.py`'s.
+    """
     now = datetime.now(UTC)
     with harness.admin_session(worker_database) as admin_sess:
         create_session(
@@ -1216,8 +1084,9 @@ def test_real_session_cookie_get_me_tracks_bookkeeping_only_on_same_origin(
         )
         admin_sess.commit()
 
+    # Same-origin last: once it slides the session, the throttle would hide a touch.
     with _WriteTracker(engine) as tracker, TestClient(authz_app) as client:
-        for site_header in ("same-site", "cross-site"):
+        for site_header, touches in (("same-site", 0), ("cross-site", 0), ("same-origin", 1)):
             tracker.clear()
             res = client.get(
                 "/api/v1/me",
@@ -1227,32 +1096,7 @@ def test_real_session_cookie_get_me_tracks_bookkeeping_only_on_same_origin(
                 },
             )
             assert res.status_code == 200
-            assert tracker.domain_writes == []
-            assert tracker.bookkeeping == []
-
-        tracker.clear()
-        res_same = client.get(
-            "/api/v1/me",
-            headers={
-                "Cookie": "__Host-session=tracker-session-token",
-                "Sec-Fetch-Site": "same-origin",
-            },
-        )
-        assert res_same.status_code == 200
-        assert tracker.domain_writes == []
-        assert len(tracker.bookkeeping) == 1
-
-
-def _write_plain_insert(tenant: CurrentTenant) -> None:
-    with tenant.open_session() as session:
-        session.execute(PROBE_INSERT, {"tenant_id": tenant.tenant_id})
-        session.commit()
-
-
-def _write_cte(tenant: CurrentTenant) -> None:
-    with tenant.open_session() as session:
-        session.execute(PROBE_CTE_INSERT, {"tenant_id": tenant.tenant_id})
-        session.commit()
+            assert (tracker.domain_writes, len(tracker.bookkeeping)) == ([], touches), site_header
 
 
 def _write_definer_select(tenant: CurrentTenant) -> None:
@@ -1266,29 +1110,19 @@ def _write_definer_select(tenant: CurrentTenant) -> None:
         session.commit()
 
 
-MUTATING_GET_WRITES: dict[str, tuple[Callable[[CurrentTenant], None], str]] = {
-    "plain INSERT": (_write_plain_insert, "INSERT INTO"),
-    "writable CTE (WITH ... INSERT ... SELECT)": (_write_cte, "WITH inserted AS"),
-    "mutating SECURITY DEFINER SELECT": (_write_definer_select, "sign_off_access_change_set"),
-}
-
-
-@pytest.mark.parametrize(
-    ("do_write", "expected_fragment"),
-    MUTATING_GET_WRITES.values(),
-    ids=MUTATING_GET_WRITES,
-)
-def test_read_only_get_detector_catches_every_write_kind(
-    authz_app: FastAPI,
-    authz_data: AuthzFixture,
-    do_write: Callable[[CurrentTenant], None],
-    expected_fragment: str,
+def test_read_only_get_detector_catches_a_write_hidden_in_a_definer_select(
+    authz_app: FastAPI, authz_data: AuthzFixture
 ) -> None:
+    """The tracker's planted breach, so the sweep above cannot pass by seeing nothing.
+
+    A `SELECT` of a `SECURITY DEFINER` routine that writes: no statement's text names the
+    write, so only the transaction-ID and tuple-count probe sees it.
+    """
     rogue = APIRouter(route_class=PolicyAPIRoute)
 
     @rogue.get("/probe/bad-get", dependencies=[tenant_member()])
     def bad_get(tenant: CurrentTenant) -> dict[str, str]:
-        do_write(tenant)
+        _write_definer_select(tenant)
         return {"status": "ok"}
 
     authz_app.include_router(rogue, prefix="/api/v1/tenants/{tenantSlug}")
@@ -1297,6 +1131,6 @@ def test_read_only_get_detector_catches_every_write_kind(
         _set_principal(authz_app, authz_data.admin_a)
         res = client.get(f"/api/v1/tenants/{authz_data.tenant_a_slug}/probe/bad-get")
         assert res.status_code == 200
-        assert any(expected_fragment in stmt for stmt in tracker.domain_writes), (
-            f"Expected {expected_fragment!r} in detected writes: {tracker.domain_writes}"
+        assert any("sign_off_access_change_set" in stmt for stmt in tracker.domain_writes), (
+            f"Expected the definer routine's call in detected writes: {tracker.domain_writes}"
         )

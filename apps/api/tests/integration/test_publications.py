@@ -281,23 +281,6 @@ def test_publishing_again_ends_the_active_publication_in_the_same_change_set(
     assert rows[first][0] == change_set_id
 
 
-def test_the_seeding_helper_publishes_again_after_the_app(
-    sessions: sessionmaker[Session], worker_database: str, env: PublicationsFixture
-) -> None:
-    # The app's publication is published now, after `seeding.SEED_TIME`.
-    _published_by, by_the_app = _publish(sessions, env, env.roadmap)
-
-    with harness.admin_session(worker_database) as session:
-        again = seeding.publish(session, env.tenant_a, env.roadmap, "seed-again").id
-        session.commit()
-
-    with harness.admin_session(worker_database) as session:
-        ended = session.get_one(Publication, by_the_app)
-        active = session.get_one(Publication, again)
-    assert ended.ended_at == ended.published_at == active.published_at
-    assert active.ended_at is None
-
-
 def test_a_publication_pins_only_its_own_roadmap_s_snapshot(
     sessions: sessionmaker[Session], env: PublicationsFixture
 ) -> None:

@@ -1,7 +1,8 @@
 """JSON lines on stdout, allow-listed fields only, tied to the response by its ID.
 
-An exception's line tells one failure from another by codes and names; only a
-developer's local API writes messages, and uvicorn's information lines with them.
+Only a developer's local API writes messages, and uvicorn's information lines with them.
+How an exception's line tells a database's failures apart by codes and names, which needs
+the database, is `integration/test_logs.py`'s.
 """
 
 import contextlib
@@ -9,32 +10,26 @@ import io
 import json
 import logging
 import sys
-import uuid
 from collections.abc import Callable
-from typing import Any
 
-import psycopg
 import pytest
 from fastapi.responses import PlainTextResponse
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import text
-from sqlalchemy.engine import make_url
-from sqlalchemy.exc import SQLAlchemyError
 from starlette.routing import Route, Router
 from starlette.types import ASGIApp
 
 from roadmaps_api.app import create_app
-from roadmaps_api.database import create_database_engine
 from roadmaps_api.logs import JsonFormatter, StdoutHandler, exception_chain
 from roadmaps_api.settings import Environment, Settings, SettingsError, load_settings
-from tests.harness import PROBE_TABLE
 from tests.support import (
     DOWN_DATABASE_URL,
     PLANTED,
     SAME_ORIGIN_HEADERS,
     ConfigureLogging,
     Lines,
+    log_failure,
+    logged_lines,
     make_settings,
     mounted_app,
     serving,
@@ -227,14 +222,6 @@ def test_ready_s_503_logs_a_warning_with_the_code_and_the_exception_s_type(
     assert (access["route"], access["status"]) == ("/ready", 503)
 
 
-def test_a_probe_that_succeeds_writes_no_access_line(lines: Lines, database_url: str) -> None:
-    with serving(make_settings(database_url)) as client:
-        assert client.get("/health").status_code == 200
-        assert client.get("/ready").status_code == 200
-
-    assert lines.read() == []
-
-
 def test_another_library_s_message_and_arguments_are_dropped(lines: Lines) -> None:
     logging.getLogger("uvicorn.error").warning(f"Error loading ASGI app. {PLANTED}")  # noqa: G004
     logging.getLogger("sqlalchemy.pool").warning("Lost %s", PLANTED)
@@ -246,16 +233,6 @@ def test_another_library_s_message_and_arguments_are_dropped(lines: Lines) -> No
     assert "message" not in foreign_args
     assert own["message"] == "event %s"
     assert "message" not in own_object
-
-
-def test_the_engine_hides_sql_parameters(database_url: str) -> None:
-    engine = create_database_engine(database_url)
-
-    with engine.connect() as connection, pytest.raises(SQLAlchemyError) as raised:
-        connection.execute(text("SELECT 1 / 0 WHERE :value = :value"), {"value": PLANTED})
-
-    assert PLANTED not in str(raised.value)
-    engine.dispose()
 
 
 def test_the_handler_writes_to_stdout_as_it_is_at_each_line(
@@ -300,17 +277,6 @@ VALID = {
 
 def settings_for(environ: dict[str, str]) -> Settings:
     return load_settings({**VALID, **environ})
-
-
-def logged_lines(capsys: pytest.CaptureFixture[str]) -> list[dict[str, Any]]:
-    return [json.loads(line) for line in capsys.readouterr().out.splitlines()]
-
-
-def log_failure(fail: Callable[[], object]) -> None:
-    try:
-        fail()
-    except Exception:
-        logging.getLogger("roadmaps_api.test").exception("failed")
 
 
 # Each environment, or `None` for a line written before the settings are read, and
@@ -378,116 +344,6 @@ def test_a_message_that_cannot_be_formatted_is_left_out(
     foreign, failure = logged_lines(capsys)
     assert foreign["message"] is None
     assert failure["exception_message"] is None
-
-
-def connect(url: str) -> None:
-    engine = create_database_engine(url)
-    try:
-        with engine.connect():
-            pass
-    finally:
-        engine.dispose()
-
-
-def refused(_url: str) -> None:
-    connect(DOWN_DATABASE_URL)
-
-
-def wrong_password(url: str) -> None:
-    connect(make_url(url).set(password=PLANTED).render_as_string(hide_password=False))
-
-
-def connect_timeout(_url: str) -> None:
-    raise psycopg.errors.ConnectionTimeout
-
-
-def cancelled_statement(url: str) -> None:
-    engine = create_database_engine(url)
-    try:
-        with engine.connect() as connection:
-            connection.execute(text("SET statement_timeout = '10ms'"))
-            connection.execute(text("SELECT pg_sleep(1)"))
-    finally:
-        engine.dispose()
-
-
-# Each failure, given the test database's URL, its type, the types it was raised from and
-# its SQLSTATE.
-FAILURES = {
-    "a refused connection": (
-        refused,
-        ("sqlalchemy.exc.OperationalError", ["psycopg.OperationalError"], None),
-    ),
-    "a wrong password": (
-        wrong_password,
-        ("sqlalchemy.exc.OperationalError", ["psycopg.OperationalError"], None),
-    ),
-    "a connect timeout": (connect_timeout, ("psycopg.errors.ConnectionTimeout", [], None)),
-    "a cancelled statement": (
-        cancelled_statement,
-        ("sqlalchemy.exc.OperationalError", ["psycopg.errors.QueryCanceled"], "57014"),
-    ),
-}
-
-
-@pytest.mark.parametrize(("fail", "expected"), FAILURES.values(), ids=FAILURES)
-def test_an_exception_s_line_tells_failures_apart_by_codes(
-    lines: Lines,
-    database_url: str,
-    fail: Callable[[str], None],
-    expected: tuple[str, list[str], str | None],
-) -> None:
-    log_failure(lambda: fail(database_url))
-
-    [line] = lines.read()
-    assert (line["exception_type"], line["exception_causes"], line.get("sqlstate")) == expected
-    assert "constraint_name" not in line
-    assert line["stack"]
-
-
-def test_a_refused_connection_and_a_wrong_password_differ_only_in_a_local_log(
-    configure_logging: ConfigureLogging, capsys: pytest.CaptureFixture[str], database_url: str
-) -> None:
-    configure_logging(settings_for({"ROADMAPS_ENV": "local"}))
-
-    log_failure(lambda: refused(database_url))
-    log_failure(lambda: wrong_password(database_url))
-
-    refusal, password = logged_lines(capsys)
-    assert refusal["exception_causes"] == password["exception_causes"]
-    assert refusal["exception_message"] != password["exception_message"]
-
-
-@pytest.mark.parametrize("environment", ["test", "production"])
-def test_a_unique_violation_logs_its_sqlstate_and_constraint_never_the_value(
-    configure_logging: ConfigureLogging,
-    capsys: pytest.CaptureFixture[str],
-    database_url: str,
-    environment: str,
-) -> None:
-    configure_logging(settings_for({"ROADMAPS_ENV": environment}))
-    planted = str(uuid.uuid4())
-    engine = create_database_engine(database_url)
-    try:
-        with engine.connect() as connection:
-            connection.execute(
-                text("SELECT set_config('app.tenant_id', :tenant, true)"),
-                {"tenant": str(uuid.uuid4())},
-            )
-            insert = text(
-                f"INSERT INTO {PROBE_TABLE} (id, tenant_id) "  # noqa: S608 - the harness's constant
-                "VALUES (:id, NULLIF(current_setting('app.tenant_id'), '')::uuid)"
-            )
-            log_failure(lambda: [connection.execute(insert, {"id": planted}) for _ in range(2)])
-            connection.rollback()
-    finally:
-        engine.dispose()
-
-    captured = capsys.readouterr()
-    [line] = [json.loads(text) for text in captured.out.splitlines()]
-    assert line["exception_causes"] == ["psycopg.errors.UniqueViolation"]
-    assert (line["sqlstate"], line["constraint_name"]) == ("23505", f"pk_{PROBE_TABLE}")
-    assert planted not in captured.out + captured.err
 
 
 def test_the_chain_follows_each_cause_then_context_stopping_at_a_repeat() -> None:

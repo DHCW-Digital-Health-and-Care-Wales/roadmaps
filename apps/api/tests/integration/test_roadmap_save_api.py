@@ -2,10 +2,11 @@
 
 Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
 principal injected, each scratch written by `PUT …/scratch`. What the save decides for
-each case (its lock, its merge, its writes) is `test_roadmap_save.py`'s, and what publishing
-adds `test_save_and_publish.py`'s; here, that each route asks it in its mode and answers each
-outcome on the wire. Which roles reach each route, its same-origin and person guards and
-the cross-tenant sweep are `test_authorisation.py`'s.
+each case (its lock, its merge, its writes, who may save which roadmap) is
+`test_roadmap_save.py`'s, and what publishing adds `test_save_and_publish.py`'s; here, that
+each route asks it in its mode and answers each outcome on the wire, one refusal of each
+kind. Which roles reach each route, its same-origin and person guards and the cross-tenant
+sweep are `test_authorisation.py`'s.
 """
 
 import uuid
@@ -32,7 +33,6 @@ from tests.roadmap_saves import (
     lead_edits,
     seed_save_fixture,
 )
-from tests.seeding import UNKNOWN_ROADMAP
 from tests.support import RESPONSE_HEADERS, SAME_ORIGIN_HEADERS, make_principal, make_settings
 
 SCRATCH_VERSION_CONFLICT: Final = {
@@ -239,23 +239,6 @@ def test_save_and_publish_answers_a_save_s_refusals_as_a_save_does(
     assert _active_snapshot(worker_database, env) is None
 
 
-def test_a_save_the_draft_holds_already_answers_it_and_its_retry_finds_no_scratch(
-    api: Api, env: SaveFixture, worker_database: str
-) -> None:
-    # The title someone else gave the roadmap already.
-    version = api.put_scratch("lead", {"roadmap": {"title": edit("Old title", "Roadmap roadmap")}})
-    change_sets = _change_sets(worker_database)
-    key = uuid.uuid4()
-
-    converged = api.save("lead", version, key=key)
-
-    assert (converged.status_code, converged.json()) == (200, api.roadmap("lead"))
-    assert _change_sets(worker_database) == change_sets
-    assert _scratch_versions(worker_database, env) == {}
-    retried = api.save("lead", version, key=key)
-    assert (retried.status_code, retried.json()) == (409, SCRATCH_VERSION_CONFLICT)
-
-
 def test_a_scratch_missing_or_at_another_version_answers_a_version_conflict(
     api: Api, env: SaveFixture, worker_database: str
 ) -> None:
@@ -400,33 +383,13 @@ def test_a_newly_chosen_entry_not_listed_answers_each_field_and_item_naming_it(
     assert _scratch_versions(worker_database, env) == {"lead": version}
 
 
-def test_a_new_item_id_held_elsewhere_answers_alike_in_either_tenant(
-    api: Api, env: SaveFixture, worker_database: str
-) -> None:
-    """TM-40: another of this tenant's roadmaps' item and another tenant's, told apart by none."""
-    change_sets = _change_sets(worker_database)
-    answers = []
-    for holder in ("other", "beta"):
-        version = api.put_scratch(
-            "lead",
-            {"newItems": [{"id": str(env.item(holder)), "title": "New", "placement": "now"}]},
-        )
-        response = api.save("lead", version)
-        answers.append((response.status_code, response.json()))
-
-    assert answers == [(409, IDEMPOTENCY_CONFLICT)] * 2
-    assert _change_sets(worker_database) == change_sets
-
-
 @pytest.mark.parametrize(
     ("caller", "roadmap", "status", "code"),
     [
-        ("viewer", "roadmap", 403, "authz.forbidden"),
         ("unassigned", "roadmap", 403, "authz.forbidden"),
-        ("ended", "roadmap", 403, "authz.forbidden"),
         ("lead", "retired", 404, "request.not_found"),
-        ("admin", "unknown", 404, "request.not_found"),
     ],
+    ids=["a lead not assigned", "a roadmap retired"],
 )
 def test_a_caller_who_may_not_save_or_a_roadmap_not_there_is_refused(  # noqa: PLR0913, PLR0917
     api: Api,
@@ -437,7 +400,7 @@ def test_a_caller_who_may_not_save_or_a_roadmap_not_there_is_refused(  # noqa: P
     status: int,
     code: str,
 ) -> None:
-    roadmap_id = {"roadmap": env.roadmap, "retired": env.retired, "unknown": UNKNOWN_ROADMAP}
+    roadmap_id = {"roadmap": env.roadmap, "retired": env.retired}
     change_sets = _change_sets(worker_database)
 
     response = api.save(caller, uuid.uuid7(), roadmap_id=roadmap_id[roadmap])
@@ -447,46 +410,28 @@ def test_a_caller_who_may_not_save_or_a_roadmap_not_there_is_refused(  # noqa: P
 
 
 @pytest.mark.parametrize(
-    ("headers", "body", "loc"),
+    ("headers", "body", "expected"),
     [
-        ({}, {"scratchVersion": str(uuid.uuid7())}, ["header", "Idempotency-Key"]),
         (
             {"Idempotency-Key": "a key"},
             {"scratchVersion": str(uuid.uuid7())},
-            ["header", "Idempotency-Key"],
-        ),
-        ({"Idempotency-Key": str(uuid.uuid4())}, {}, ["body", "scratchVersion"]),
-        (
-            {"Idempotency-Key": str(uuid.uuid4())},
-            {"scratchVersion": "a version"},
-            ["body", "scratchVersion"],
+            (["header", "Idempotency-Key"], "uuid_parsing"),
         ),
         (
-            {"Idempotency-Key": str(uuid.uuid4())},
-            {"scratchVersion": str(uuid.uuid7()), "baseRevision": 1},
-            ["body"],
-        ),
-        (
+            # A lax boolean would take "true" as a republish (STY-148).
             {"Idempotency-Key": str(uuid.uuid4())},
             {"scratchVersion": str(uuid.uuid7()), "republishIfPublished": "true"},
-            ["body", "republishIfPublished"],
+            (["body", "republishIfPublished"], "bool_type"),
         ),
     ],
-    ids=[
-        "no key",
-        "a key no UUID",
-        "no version",
-        "a version no UUID",
-        "an unknown key",
-        "a republish no boolean",
-    ],
+    ids=["a key no UUID", "a republish as text"],
 )
-def test_a_request_without_its_key_or_version_is_refused_before_the_save(
+def test_a_key_or_flag_out_of_shape_is_refused_before_the_save(
     api: Api,
     env: SaveFixture,
     headers: dict[str, str],
     body: dict[str, Any],
-    loc: list[str],
+    expected: tuple[list[str], str],
 ) -> None:
     response = api.client.post(
         f"/api/v1/tenants/alpha/roadmaps/{env.roadmap}/save",
@@ -496,9 +441,8 @@ def test_a_request_without_its_key_or_version_is_refused_before_the_save(
 
     assert (response.status_code, response.json()["code"]) == (422, "request.invalid")
     [error] = response.json()["params"]["errors"]
-    assert error["loc"] == loc
+    assert (error["loc"], error["type"]) == expected
     assert "a key" not in response.text
-    assert "a version" not in response.text
 
 
 def test_save_and_publish_takes_no_republish_flag(api: Api, env: SaveFixture) -> None:

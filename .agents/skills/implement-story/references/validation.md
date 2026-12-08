@@ -66,16 +66,20 @@ see `pnpm worktree:info`, `apps/editor/AGENTS.md` and `apps/public-site/AGENTS.m
 before running Playwright E2E, since Playwright reuses a server already listening there
 locally; `pnpm verify:gate` stops them before each suite.
 
-Run each gate command in the foreground with a timeout longer than its run;
-under host load Vitest alone can outlast a runtime's default timeout (2 minutes
-in Claude Code, which `.claude/settings.json` raises to 4 minutes), and
-splitting a multi-command gate keeps every call within the foreground limit.
-Background a suite only to do independent work within the same turn—leave the
-checkout's files untouched until it ends (edits made meanwhile corrupt or
-invalidate the run), read its exit status before relying on it, and keep the
-turn open until it finishes (ending a turn can settle a delegated task and kill
-its background commands). Detach only a run that must outlast the session, with
-output and exit status in a log
+Run each of a gate's commands in the foreground with a timeout longer than its
+run; under host load Vitest alone can outlast a runtime's default timeout (2
+minutes in Claude Code, which `.claude/settings.json` raises to 4 minutes). A
+`pnpm verify:gate` that runs a long gate (such as the editor or full-stack
+gate) can outlast the runtime's foreground call limit, so start it in the
+background or run the commands its `--dry-run` lists one call at a time.
+Background a suite only to outlast that limit or to do independent work within
+the same turn—leave the checkout's files untouched until it ends (edits made
+meanwhile corrupt or invalidate the run), read its exit status before relying
+on it, and keep the turn open until it finishes, even when waiting on
+asynchronous subagents unless the runtime holds background commands across
+turns (ending a turn can settle a delegated task and kill its background
+commands). Detach only a run that must outlast the session, with output and
+exit status in a log
 (`setsid nohup sh -c '<cmd>; echo "exit=$?"' > /tmp/<name>.log 2>&1 &`), and
 read that log before relying on it.
 

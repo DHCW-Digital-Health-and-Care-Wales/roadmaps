@@ -226,6 +226,20 @@ for (const theme of THEMES) {
           main.getByRole("button", { name: "Show the rest of Minimal card" }),
         ).toBeVisible()
         await expectNoAxeViolations(page, theme)
+
+        // A row opened, its every field and a long field's "Show more" shown (STY-067
+        // S13).
+        await main
+          .getByRole("button", {
+            name: "Show the rest of Example card with every column",
+          })
+          .click()
+        await expect(
+          main.getByRole("button", {
+            name: "Show more of the details of Example card with every column",
+          }),
+        ).toBeVisible()
+        await expectNoAxeViolations(page, theme)
       })
 
       test(`the top of a roadmap not published at ${String(width)}px: its notice, Product details open, More open, then the banner dismissed (STY-065 S2, S3, S4, S5, S8)`, async ({

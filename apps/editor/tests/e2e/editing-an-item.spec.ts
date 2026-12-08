@@ -10,7 +10,7 @@ import { connect, expect, test } from "./fixtures/test"
  * API: Edit on its card opens the dialog over the page, and Done sends focus to the
  * card's Edit. What the dialog shows and keeps (its fields, Cancel and Escape, Welsh
  * copy) is held in `roadmap-detail-page-editing.test.tsx`, and a click outside it in
- * `closing-a-dialog.spec.ts`; this spec holds what only a browser shows: the page
+ * `form-surface.spec.ts`; this spec holds what only a browser shows: the page
  * behind it out of reach, focus after Done, and the clock running out under it. It runs
  * once, at the default size and theme (EPC-011's delivery notes): the accessibility
  * spec and the focus tour open the dialog in both themes.

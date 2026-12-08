@@ -5,8 +5,9 @@
  * `no-restricted-imports` reads a static import, a re-export and `import x = require()`,
  * never an `import()`, an `import("…")` type, a `require()` call or Vite's
  * `import.meta.glob`. `layering/no-restricted-import-expressions` reads those against the
- * same options, so every block sets both from one list (`forbidImports`). A specifier
- * built at run time from a variable alone is beyond either.
+ * same options, so every block that forbids a module sets both from one list
+ * (`forbidImports`); a block that forbids only a named import sets the static rule
+ * alone. A specifier built at run time from a variable alone is beyond either.
  */
 import type { Linter, Rule } from "eslint"
 import tseslint from "typescript-eslint"
@@ -184,12 +185,12 @@ const playwrightTest: PathRestriction = {
  * from Playwright. Four shared fixtures took it from `./test` until CHO-090; review by
  * 2027-03-08 whether it has caught any since.
  */
-const sheetsExpect: PathRestriction & { importNames: readonly string[] } = {
-  name: "./test",
+const sheetsExpect = ["./test", "./test.ts"].map((name) => ({
+  name,
   importNames: ["expect"],
   message:
-    "Import expect from @playwright/test: ./test loads the Sheets fakes into the API-mode and full-stack suites that share this fixture.",
-}
+    "Import expect from @playwright/test: ./test loads the Sheets fakes into any API-mode or full-stack suite that shares this fixture.",
+}))
 
 /** `@typescript-eslint`'s rule, which alone allows type imports. */
 const E2E_STATIC_RULE = "@typescript-eslint/no-restricted-imports"
@@ -229,7 +230,7 @@ export const layeringRules: Linter.Config[] = [
     rules: {
       [E2E_STATIC_RULE]: [
         "error",
-        { paths: [sheetsExpect], patterns: [editorSource] },
+        { paths: sheetsExpect, patterns: [editorSource] },
       ],
     },
   },

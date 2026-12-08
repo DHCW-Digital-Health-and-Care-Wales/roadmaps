@@ -224,8 +224,27 @@ test.describe("a phone's row (S5)", () => {
         const control = each.getByRole("button", { name })
         await control.scrollIntoViewIfNeeded()
         await expect(control).toBeInViewport({ ratio: 1 })
+        // An icon, its label hidden.
+        expect((await boxOf(control)).width).toBeLessThan(40)
       }
     }
+    expect(await scrollsSideways(page)).toBe(false)
+
+    // Opened, a row's long fields, shown whole, still fit the phone.
+    await button(page, "Show the rest of Long description").click()
+    await rowOf(page, "Long description")
+      .getByRole("button", {
+        name: "Show more of the description of Long description",
+      })
+      .click()
+    await button(page, "Show the rest of Long details").click()
+    await rowOf(page, "Long details")
+      .getByRole("button", { name: "Show more of the details of Long details" })
+      .click()
+    await button(page, `Show the rest of ${LONG_ITEM_TITLE}`).click()
+    await expect(
+      button(page, `Hide the rest of ${LONG_ITEM_TITLE}`),
+    ).toHaveAttribute("aria-expanded", "true")
     expect(await scrollsSideways(page)).toBe(false)
   })
 })

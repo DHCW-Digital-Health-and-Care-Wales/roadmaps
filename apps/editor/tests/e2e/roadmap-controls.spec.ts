@@ -78,8 +78,8 @@ function editTitle(page: Page, from: string, language: Language = "en") {
   return editTitles(page, [from], language)
 }
 
-/** Scrolls the placement heading `name` to the top of the page's content. */
-async function scrollTo(page: Page, name: string) {
+/** Scrolls the placement heading `name` to the middle of the screen, the strip stuck. */
+async function scrollToMiddle(page: Page, name: string) {
   await page
     .getByRole("heading", { level: 2, name, exact: true })
     .evaluate((heading) => {
@@ -92,7 +92,7 @@ async function scrollTo(page: Page, name: string) {
  * Scrolls the page into the placement `name`, its heading just under the stuck strip,
  * so the jump control names it.
  */
-async function scrollInto(page: Page, name: string) {
+async function scrollUnderStrip(page: Page, name: string) {
   const heading = page
     .getByRole("main")
     .getByRole("heading", { level: 2, name, exact: true })
@@ -118,7 +118,7 @@ test("keeps the title, Add an item, the pending count, Publish and Discard in vi
   await expect(main.getByText(/unpublished change/)).toHaveCount(0)
   await editTitle(page, "Planned work 3")
 
-  await scrollTo(page, "Later")
+  await scrollToMiddle(page, "Later")
 
   await expect(
     main.getByRole("heading", { level: 1, name: "Product A roadmap" }),
@@ -141,7 +141,7 @@ test("counts a change made far down the page at once, focus following the card c
 }) => {
   await page.setViewportSize(DESKTOP)
   await openLongRoadmap(page, sheets)
-  await scrollTo(page, "Later")
+  await scrollToMiddle(page, "Later")
   const main = page.getByRole("main")
 
   await main
@@ -163,7 +163,7 @@ test("shows a publish's outcome at the foot, where it was published from, focus 
   await page.setViewportSize(DESKTOP)
   await openLongRoadmap(page, sheets)
   await editTitle(page, "Planned work 3")
-  await scrollTo(page, "Later")
+  await scrollToMiddle(page, "Later")
   const later = page.getByRole("heading", { level: 2, name: "Later" })
   const before = await boxOf(later)
   const main = page.getByRole("main")
@@ -232,7 +232,7 @@ test("stacks a failed publish's notice above the bar, which stays (S4, D14)", as
   await page.setViewportSize(DESKTOP)
   await openLongRoadmap(page, sheets)
   await editTitle(page, "Planned work 3")
-  await scrollTo(page, "Later")
+  await scrollToMiddle(page, "Later")
   const main = page.getByRole("main")
   sheets.failWith(403)
 
@@ -256,7 +256,7 @@ test("keeps every control focused by Tab, forwards and backwards, clear of the b
   await page.setViewportSize(DESKTOP)
   await openLongRoadmap(page, sheets)
   await editTitle(page, "Planned work 3")
-  await scrollTo(page, "Next")
+  await scrollToMiddle(page, "Next")
   await page
     .getByRole("main")
     .getByRole("button", { name: "Move Planned work 2", exact: true })
@@ -326,7 +326,7 @@ for (const [edge, key] of [
     await page.setViewportSize(DESKTOP)
     await openLongRoadmap(page, sheets)
     await editTitle(page, "Planned work 3")
-    await scrollTo(page, "Later")
+    await scrollToMiddle(page, "Later")
     await behindTheBar(page, "Move Planned work 7", edge, key)
 
     await page.keyboard.press(key)
@@ -357,11 +357,13 @@ test("moves Publish roadmap into More once the row sticks, at every width, where
   await expect(menuItems).toHaveText(["Edit product details", "Refresh"])
   await escapeFrom(page.getByRole("menu"))
 
-  await scrollTo(page, "Later")
+  await scrollToMiddle(page, "Later")
 
   expect(await namesShownInStuckRow(page)).not.toContain("Publish roadmap")
   await expect(addItem).toBeInViewport()
-  // An ellipsis and a chevron, its label hidden (STY-060 D2, D5).
+  // Add an item a plus, and More an ellipsis and a chevron, their labels hidden
+  // (STY-060 D2, D5).
+  expect((await boxOf(addItem)).width).toBeLessThan(70)
   expect((await boxOf(more)).width).toBeLessThan(70)
   await more.click()
   await expect(menuItems).toHaveText([
@@ -456,7 +458,7 @@ test("fits the pinned controls in Cymraeg on a 375px phone, cutting no label, th
   await openLongRoadmap(page, sheets, { language: "cy" })
   await editTitles(page, ["Planned work 2", "Planned work 3"], "cy")
 
-  await scrollInto(page, "Nesaf")
+  await scrollUnderStrip(page, "Nesaf")
 
   const main = page.getByRole("main")
   const publish = main.getByRole("button", { name: "Cyhoeddi'r newidiadau" })
@@ -504,7 +506,7 @@ test("keeps the count and Publish in view once the session has expired, Publish 
   const main = page.getByRole("main")
   await expect(main.getByText("Your session has expired")).toBeVisible()
 
-  await scrollTo(page, "Later")
+  await scrollToMiddle(page, "Later")
 
   await expect(main.getByText("1 unpublished change")).toBeInViewport()
   const publish = main.getByRole("button", { name: "Publish changes" })
@@ -577,7 +579,7 @@ test("shapes a phone's stuck strip as two rows: the menu button and the title cu
     page.getByRole("main").getByText("2 unpublished changes"),
   ).toBeVisible()
 
-  await scrollInto(page, "Next")
+  await scrollUnderStrip(page, "Next")
 
   const strip = page.locator("[data-stuck]")
   const titleHeading = strip.getByRole("heading", { level: 1 })
@@ -607,7 +609,8 @@ test("shapes a phone's stuck strip as two rows: the menu button and the title cu
     Math.max(title.bottom, menuButton.bottom),
   )
   for (const box of [more, jump, toggle]) expect(box.y).toBe(add.y)
-  // Icons alone: no visible label, an ellipsis and a chevron.
+  // Icons alone: no visible label, a plus, then an ellipsis and a chevron.
+  expect(add.width).toBeLessThan(70)
   await expect(moreButton.locator("svg")).toHaveCount(2)
   expect(more.x).toBeGreaterThan(add.right)
   expect(jump.x).toBeGreaterThan(more.right)
@@ -624,7 +627,7 @@ test("shapes the stuck strip from 768px as the title with Add an item and More o
   await page.setViewportSize({ width: 820, height: 800 })
   await openLongRoadmap(page, sheets)
 
-  await scrollInto(page, "Next")
+  await scrollUnderStrip(page, "Next")
 
   const strip = page.locator("[data-stuck]")
   const addButton = strip.getByRole("button", { name: "Add an item" })
@@ -718,7 +721,7 @@ test("puts the count, Publish with its icon and Discard on one row at 640px (STY
   await page.setViewportSize({ width: 640, height: 800 })
   await openLongRoadmap(page, sheets)
   await editTitles(page, ["Planned work 1", "Planned work 2"])
-  await scrollInto(page, "Next")
+  await scrollUnderStrip(page, "Next")
 
   const foot = page.locator("[data-pinned]")
   const countText = foot.getByText("2 unpublished changes", { exact: true })
@@ -739,7 +742,7 @@ test("keeps Save, for a roadmap not published, on the phone's one row, its name 
   await page.setViewportSize(PHONE)
   await openLongRoadmap(page, sheets, { tab: "ProductC" })
   await editTitles(page, ["Planned work 1", "Planned work 2"])
-  await scrollInto(page, "Next")
+  await scrollUnderStrip(page, "Next")
 
   const foot = page.locator("[data-pinned]")
   const save = foot.getByRole("button", { name: "Save changes" })

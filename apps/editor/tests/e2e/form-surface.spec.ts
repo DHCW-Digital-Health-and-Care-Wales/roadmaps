@@ -216,14 +216,24 @@ test.describe("where a form opens, with reduced motion (STY-077, STY-083)", () =
         (e) => getComputedStyle(e).overflowY,
       ),
     ).toBe("visible")
+    // As it opens, the title and the close button are in view, the title's text
+    // clear of the button (STY-068 S1).
+    const close = cornerClose(dialog)
     expect(await isInView(page, title)).toBe(true)
+    expect(await isInView(page, close)).toBe(true)
+    const room = await title.evaluate(
+      (heading) =>
+        heading.getBoundingClientRect().right -
+        Number.parseFloat(getComputedStyle(heading).paddingRight),
+    )
+    expect(room).toBeLessThanOrEqual((await boxOf(close)).x)
     expect(await isInView(page, cancel)).toBe(false)
 
     await cancel.scrollIntoViewIfNeeded()
 
     expect(await isInView(page, cancel)).toBe(true)
     expect(await isInView(page, title)).toBe(false)
-    expect(await isInView(page, cornerClose(dialog))).toBe(false)
+    expect(await isInView(page, close)).toBe(false)
   })
 
   test("on a short, wide screen, the panel is at the right and scrolls as one piece (S8, STY-076 S4)", async ({
@@ -241,10 +251,16 @@ test.describe("where a form opens, with reduced motion (STY-077, STY-083)", () =
         (e) => getComputedStyle(e).overflowY,
       ),
     ).toBe("visible")
+    const title = dialog.getByRole("heading", { name: "Edit this item" })
     const cancel = dialog.getByRole("button", { name: "Cancel" })
+    expect(await isInView(page, title)).toBe(true)
     expect(await isInView(page, cancel)).toBe(false)
+
     await cancel.scrollIntoViewIfNeeded()
+
     expect(await isInView(page, cancel)).toBe(true)
+    expect(await isInView(page, title)).toBe(false)
+    expect(await isInView(page, cornerClose(dialog))).toBe(false)
   })
 
   test("the session warning shows centred above the panel, and focus returns into the panel when it closes (S9)", async ({
@@ -365,8 +381,7 @@ test("on a laptop, the add-item form pins too: its buttons stay in view while it
   page,
 }) => {
   await page.setViewportSize(LAPTOP)
-  await page.goto("./#/roadmaps/producta")
-  await connect(page)
+  await openProductA(page)
   const dialog = await openAddItemDialog(page)
   const body = slot(dialog, "dialog-body")
   const parts = [
@@ -403,8 +418,7 @@ async function askAboutALongTitle(
   title = LONGEST_TITLE,
 ): Promise<{ dialog: Locator; header: Locator; title: string }> {
   await page.setViewportSize({ width: 640, height: 500 })
-  await page.goto("./#/roadmaps/producta")
-  await connect(page)
+  await openProductA(page)
   const form = await openEditItemDialog(page, ITEM)
   await form.getByRole("textbox", { name: "Title" }).fill(title)
   await form.getByRole("button", { name: "Done" }).click()
@@ -507,8 +521,7 @@ test("on the smallest pinned screen, the add-item form keeps its buttons in view
   page,
 }) => {
   await page.setViewportSize({ width: 640, height: 500 })
-  await page.goto("./#/roadmaps/producta")
-  await connect(page)
+  await openProductA(page)
   const dialog = await openAddItemDialog(page)
   await dialog.getByRole("textbox", { name: "Title" }).fill(LONGEST_TITLE)
   await dialog
@@ -539,8 +552,7 @@ for (const surface of ["side panel", "dialog"] as const) {
     // the pinned popup is none, or its title would leave the screen (DEF-026).
     if (surface === "dialog") await useDialog(page)
     await page.setViewportSize({ width: 640, height: 500 })
-    await page.goto("./#/roadmaps/producta")
-    await connect(page)
+    await openProductA(page)
     const dialog = await openAddItemDialog(page)
     const cancel = dialog.getByRole("button", { name: "Cancel" })
     const parts = [

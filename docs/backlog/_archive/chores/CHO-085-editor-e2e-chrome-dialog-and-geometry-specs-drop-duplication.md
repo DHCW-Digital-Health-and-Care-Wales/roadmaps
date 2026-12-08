@@ -56,8 +56,9 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
   `field-icons.spec.ts` held go unheld, under S2 and D1: STY-075 S1–S4's tags side by
   side at a card's foot, wrapped under each other in a narrow card and still as a compact
   row opens, and STY-079 S1 and S10's icons level with their labels, as tall as the text
-  and in its colour. Which tags and icons show, in what order, stays held by
-  `roadmap-detail-page-moved-mark.test.tsx` and `roadmap-detail-page-field-icons.test.tsx`.
+  and in its colour; and STY-075 S1's order, the moved label before the pending tag.
+  Which tags and icons show stays held by `roadmap-detail-page-moved-mark.test.tsx` and
+  `roadmap-detail-page-field-icons.test.tsx`, which holds each icon before its word.
   The archived STY-075 and STY-079 stay as they were (CHO-038's precedent).
 
 ## Out of scope
@@ -71,17 +72,17 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
 ### Departures
 
 - **Counts** (agent, re-read case by case at `289df4b4`, CHO-014 D12): the ten specs go
-  from 3,852 lines and 144 runs to two fewer specs, 2,739 lines and 82 runs (1,113 lines
+  from 3,852 lines and 144 runs to five specs, 2,786 lines and 82 runs (1,066 lines
   and 62 runs fewer), against the estimate's ~2,000–2,200 lines and ~73–79 runs.
   `accessibility.spec.ts` gains 14 lines and no run. By file (lines, runs):
-  `roadmap-header` 541, 24 → 513, 22; `control-row` 482, 19 → merged; `roadmap-controls`
-  465, 14 → 781, 21; `placement-navigation` 352, 13 → 302, 9; `roadmap-items-compact`
-  648, 25 → 583, 12; `closing-a-dialog` 204, 10, `pinned-dialog` 439, 15 and `side-panel`
-  298, 10 → `form-surface` 560, 18; `item-tags` 370, 13 and `field-icons` 53, 1 → deleted.
-  The five chrome specs give 309 lines and 31 runs, not ~1,200 lines and ~43 runs: once
+  `roadmap-header` 541, 24 → 521, 22; `control-row` 482, 19 → merged; `roadmap-controls`
+  465, 14 → 784, 21; `placement-navigation` 352, 13 → 307, 9; `roadmap-items-compact`
+  648, 25 → 602, 12; `closing-a-dialog` 204, 10, `pinned-dialog` 439, 15 and `side-panel`
+  298, 10 → `form-surface` 572, 18; `item-tags` 370, 13 and `field-icons` 53, 1 → deleted.
+  The five chrome specs give 274 lines and 31 runs, not ~1,200 lines and ~43 runs: once
   each reflow, stuck-strip, focus, 400%-zoom, scroll-spy, `DEF-021` and `DEF-038` test was
   traced, most of their lines hold one of those guards, and they stay.
-- **`control-row.spec.ts` into `roadmap-controls.spec.ts`** (agent): nine runs move
+- **`control-row.spec.ts` into `roadmap-controls.spec.ts`** (agent): eight runs move
   across: the long-address and 360px Welsh phone tops, the phone's two-row stuck strip,
   the tablet strip at 820px, the Welsh stuck Jump to cut on one line, the foot bar at
   640px, Save on a phone, and the phone's tour clear of both bars. The foot bar's Welsh
@@ -92,7 +93,7 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
     `roadmap-header.spec.ts` (375 and 820px in English, 375 and 768px in Welsh). The
     stuck row's controls in view are held by `placement-navigation.spec.ts`'s stuck-row
     runs (640 and 768px in Welsh) and `roadmap-items-compact.spec.ts`'s long-title runs.
-    The 768px Welsh run now checks each stuck link in view too. The current placement
+    The 768px Welsh run now checks the six stuck links, each in view. The current placement
     is held by `placement-navigation.spec.ts` "marks the placement the page is in".
   - The tablet strip's 1280px run: the strip at 820px holds the same branch with less
     room.
@@ -105,19 +106,21 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
     alone (`apps/editor/src/components/layout/pinning.ts`), held by the 400% zoom run at
     320×200.
 - **Cosmetic geometry cut** (agent, `apps/editor/tests/e2e/AGENTS.md`, _What earns an E2E
-  test_): 40px and 32px heights, the 40px Add an item, each right edge within 1px of the
+  test_): 40px and 32px heights and widths, each right edge within 1px of the
   content's, `x` equal to the title's, the facts 16px under the title, the title on one
   line beside its buttons, Add an item under two thirds of the row, the notice's button
   within 13px of its edge, the strip's links at the menu button's edge, the title's
   middle within 1px of Add an item's, and the Jump to menu's names, counts and dots lined
-  up to a tenth of a pixel. Kept: the order and row of every control, and whether More
-  is its icon (two `svg`s, or a width under 70px when stuck). Clear of the shadow becomes
+  up to a tenth of a pixel. Kept: the order and row of every control, and whether a
+  control is its icon: More (two `svg`s, or under 70px wide), Add an item stuck on a
+  phone (under 70px) and a phone row's Move and Edit (under 40px). Clear of the shadow becomes
   clear of More's box, and level with Add an item becomes Add an item above the title's
   foot. The menu's marks, one per row, are held by
   `roadmap-detail-page-placement-navigation.test.tsx` "lines up its marks (STY-084)".
 - **One axis at a time** (agent):
   - `roadmap-header.spec.ts` "opens on the title" runs in English alone (4 → 2); Welsh
-    at those layouts is held by its "fits N px in Cymraeg" runs.
+    at those layouts is held by its "fits N px in Cymraeg" runs, whose 375px runs now
+    check Add an item, Jump to and Compact view on one row.
   - `roadmap-controls.spec.ts` "keeps … in view" keeps its phone run. The desktop run's
     count and Publish are held by its desktop publish, failure and expired-session runs,
     and its stuck title by the 820px strip and `roadmap-header.spec.ts`'s stuck-row
@@ -131,17 +134,23 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
     (`DEFAULT_NAVIGATION_WIDTH`). "Puts an unplaced item's flag in the line" goes: its
     one-line height is the row loop's, which includes the flagged row. "Opens a row in
     place" runs at 1280px alone, since the three-line cut takes no breakpoint and a
-    phone's title is never cut ("a phone's row"). "Leaves a row as it is" merges into
+    phone's title is never cut ("a phone's row"); its 375px run's reflow moves into "a
+    phone's row", which now opens the long description, details and title, each shown
+    whole, and checks no sideways scroll. "Leaves a row as it is" merges into
     "opens and closes a row by a press" at each width (4 → 2 runs). The long-title
     switch runs at 375px in English and at 640 and 768px in Welsh (5 → 3).
 - **Axe** (agent): the four compact-view scans in `roadmap-items-compact.spec.ts` go.
   The closed compact view was already scanned by `accessibility.spec.ts`'s STY-071 test
   at 1280 and 375px in both themes; an opened row was not, so that test now opens "Example
   card with every column", its long details' Show more shown, and scans again: every
-  scan still runs in both themes (CHO-014 S4).
+  scan still runs in both themes (CHO-014 S4). The cut scans also took in an unplaced
+  item's flag in a compact row; that flag (`HorizonFlag`, shared with the card) is
+  scanned in both themes in the card view by `accessibility.spec.ts`'s STY-031 test.
 - **`closing-a-dialog.spec.ts`** (agent), deleted; each check is still held:
-  - The close button's place beside the title: cosmetic. Its scrolling away on a phone,
-    and staying pinned on a laptop, are `form-surface.spec.ts`'s phone and laptop tests.
+  - The close button in view as a form opens, the title's text clear of it (S1, S9):
+    `form-surface.spec.ts`'s phone test, where the room is least; its place at the right
+    edge, level with the title, goes as cosmetic. Its scrolling away on a phone, and
+    staying pinned on a laptop, are that file's phone and laptop tests.
   - The close button closes as Cancel: `form-dialog.test.tsx` (S2, through the caller)
     and `roadmap-detail-page-editing.test.tsx` (Cancel).
   - A click outside each of four forms: one run, of the item's form, in
@@ -158,7 +167,9 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
   - The laptop's pinned item form (both files) is one test, keeping the hairlines, the
     unsqueezed header and footer, and the dimmed page.
   - The phone's form rising from the foot and scrolling as one piece is one test.
-  - The short, wide screen's "scrolls as one piece" is one test (it ran in both files).
+  - The short, wide screen's "scrolls as one piece" is one test (it ran in both files),
+    keeping `pinned-dialog`'s title in view as it opens and title and close button
+    gone once Cancel is scrolled to.
   - The question's centred box and its content's height are one test; its header's
     0px border goes as cosmetic, and its header being no stop while it fits is
     `dialog.test.tsx` "is no stop and no region while its content fits".
@@ -190,8 +201,8 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | The four chrome specs left, `form-surface.spec.ts` and `accessibility.spec.ts` pass locally: 166 of 167 on the first run; the one failure was a check this delivery added to the long-title switch (the view's buttons in the viewport, below the fold at 768×900), removed. On the head they pass 165 of 165. The opened-row scan goes red (`image-alt`) in all four runs at `accessibility.spec.ts:242`, its closed scans green, when an `<img>` without `alt` is planted in `compact-item-row.tsx`'s opened content, restored from a saved copy. Every reflow (`scrollsSideways`), stuck-strip, 400%-zoom, `DEF-021`, `DEF-038` and scroll-spy test is listed in Departures as kept or held. |
-| S2       | `form-surface.spec.ts` passes (18 runs); the five specs are deleted, and Departures names where each of their checks is held.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| S3       | `pnpm editor:lint`, `editor:typecheck`, `knip`, `test:docs` and `format:check` pass; the full Playwright suite runs on the PR's CI under the owner's targeted-local-tests override.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | The four chrome specs left, `form-surface.spec.ts` and `accessibility.spec.ts` pass locally: 166 of 167 on the first run; the one failure was a check this delivery added to the long-title switch (the view's buttons in the viewport, below the fold at 768×900), removed. On the head they pass 165 of 165. The opened-row scan goes red (`image-alt`) in all four runs at `accessibility.spec.ts:242`, its closed scans green, when an `<img>` without `alt` is planted in `compact-item-row.tsx`'s opened content, restored from a saved copy. A 500px `minWidth` planted on that opened content turns "a phone's row" red at its opened-row `scrollsSideways` (line 248), its closed-row check green. After round 1's fixes the five changed specs pass 82 of 82. Every reflow (`scrollsSideways`), stuck-strip, 400%-zoom, `DEF-021`, `DEF-038` and scroll-spy test is listed in Departures as kept or held. |
+| S2       | `form-surface.spec.ts` passes (18 runs); the five specs are deleted, and Departures names where each of their checks is held.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| S3       | `pnpm editor:lint`, `editor:typecheck`, `knip`, `test:docs` and `format:check` pass; the full Playwright suite runs on the PR's CI under the owner's targeted-local-tests override.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |

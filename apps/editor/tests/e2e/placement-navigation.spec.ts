@@ -293,9 +293,14 @@ for (const { width, language, placement, publish } of [
         ratio: 1,
       })
     }
-    // Each link too, wrapping onto another line where the six do not fit.
-    for (const link of await row.getByRole("link").all()) {
-      await expect(link).toBeInViewport({ ratio: 1 })
+    // From 768px each of the six links too, wrapping onto another line where they do
+    // not fit.
+    if (width >= 768) {
+      const links = row.getByRole("link")
+      await expect(links).toHaveCount(6)
+      for (const link of await links.all()) {
+        await expect(link).toBeInViewport({ ratio: 1 })
+      }
     }
     expect(await scrollsSideways(page)).toBe(false)
   })

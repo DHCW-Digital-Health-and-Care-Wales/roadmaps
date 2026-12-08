@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test"
 
-import { boxOf, scrollsSideways } from "./fixtures/layout"
+import { boxesOf, boxOf, scrollsSideways } from "./fixtures/layout"
 import type { Language } from "./fixtures/look"
 import {
   jumpTo,
@@ -314,7 +314,15 @@ for (const [tab, width] of WELSH_RUNS) {
     if (width >= 768) {
       await expect(placementLinks(page, "cy")).toBeVisible()
     } else {
-      await expect(jumpTo(page, "cy")).toBeVisible()
+      // Add an item, Jump to and Compact view keep to one row, however long their
+      // Welsh (STY-067 S2).
+      const [add, jump, toggle] = await boxesOf(
+        main.getByRole("button", { name: copy.addItem, exact: true }),
+        jumpTo(page, "cy"),
+        main.getByRole("button", { name: copy.compactView, exact: true }),
+      )
+      expect(jump.y).toBe(add.y)
+      expect(toggle.y).toBe(add.y)
     }
 
     // Open, the details and the notice still fit.

@@ -57,8 +57,9 @@ apps share.
   what a phone changes (the menu button, the header's filter strip), `{ tag: "@mobile-only" }`
   for what only a phone has or holds best (the menu, 320 px reflow), as
   `apps/public-site/playwright.config.ts` filters by tag (`apps/public-site/e2e/tags.ts`).
-  Keep full-page ARIA snapshots desktop-only (snapshot only phone-only controls under
-  `@mobile-only`), and commit no snapshot that duplicates fixture JSON.
+  Keep full-page ARIA snapshots desktop-only; where a phone changes a page, its `@both`
+  test snapshots only the changed region on a phone (the product pages' banner). Commit
+  no snapshot that duplicates fixture JSON.
 
 ## Commands and checks
 

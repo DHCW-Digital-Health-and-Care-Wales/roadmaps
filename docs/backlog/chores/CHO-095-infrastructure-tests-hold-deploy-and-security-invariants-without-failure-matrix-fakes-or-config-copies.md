@@ -1,4 +1,4 @@
-# CHO-082: Infrastructure tests hold deploy and security invariants without failure-matrix fakes or config copies
+# CHO-095: Infrastructure tests hold deploy and security invariants without failure-matrix fakes or config copies
 
 - **Status**: Proposed — owner selected from the 2026-12-08 workspace test audit
 - **Type**: Chore + Refactor

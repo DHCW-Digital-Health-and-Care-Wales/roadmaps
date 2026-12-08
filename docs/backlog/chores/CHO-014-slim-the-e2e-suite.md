@@ -234,7 +234,7 @@ column, a token) rests on the Sheets or GIS adapter's own tests, which go with i
   revisited D15 and found re-accumulated redundancy across both Editor E2E and Vitest →
   opened follow-up sub-chores `CHO-085`, `CHO-090` and `CHO-091` (Editor E2E + `FakeApi`/fixture
   cleanup) and `CHO-086`, `CHO-092` and `CHO-093` (Editor Vitest), alongside standalone
-  workspace test chores `CHO-081`–`CHO-084` and `CHO-087`–`CHO-089`. Also revisited **D7**
+  workspace test chores `CHO-081`, `CHO-083`, `CHO-084`, `CHO-087`–`CHO-089` and `CHO-095`. Also revisited **D7**
   (amending S4's focus-tour clause): drop the dark-theme repeat on the 10 exhaustive Tab
   tours in `focus-indicator.spec.ts` while keeping both light and dark themes on
   `"each kind of control"`, since zero `dark:` utility overrides exist in

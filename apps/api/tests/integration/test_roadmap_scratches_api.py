@@ -68,10 +68,7 @@ class ScratchApiFixture:
     active: uuid.UUID
     retired: uuid.UUID
 
-    def person(self, name: str) -> uuid.UUID:
-        return getattr(self, name)
-
-    def roadmap(self, name: str) -> uuid.UUID:
+    def named(self, name: str) -> uuid.UUID:
         return getattr(self, name)
 
 
@@ -180,7 +177,7 @@ def test_an_editor_s_put_keeps_the_normalised_scratch_and_answers_its_version(
 ) -> None:
     history = _history_counts(worker_database)
 
-    response = put(env.active, person_id=env.person(caller))
+    response = put(env.active, person_id=env.named(caller))
 
     assert response.status_code == 200, response.text
     assert RESPONSE_HEADERS.items() <= response.headers.items()
@@ -193,7 +190,7 @@ def test_an_editor_s_put_keeps_the_normalised_scratch_and_answers_its_version(
     assert (scratch.tenant_id, scratch.roadmap_id, scratch.person_id) == (
         env.alpha,
         env.active,
-        env.person(caller),
+        env.named(caller),
     )
     assert (scratch.schema_version, scratch.base_revision, scratch.warned_at) == (1, 1, None)
     # The edits as the model normalised them, never the request's JSON: the value trimmed,
@@ -223,7 +220,7 @@ def test_a_refused_caller_or_roadmap_writes_nothing(  # noqa: PLR0913, PLR0917
     code: str,
 ) -> None:
     """S2's refusals, one of each: every caller against every roadmap is `test_edit_rights.py`'s."""
-    response = put(env.roadmap(roadmap), person_id=env.person(caller))
+    response = put(env.named(roadmap), person_id=env.named(caller))
 
     assert (response.status_code, response.json()["code"]) == (status, code)
     assert _scratches(worker_database) == []

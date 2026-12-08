@@ -66,16 +66,16 @@ At commit `89fa8d21`:
 
 ### Departures
 
-- **Counts** (agent): the touched suites go from 7,117 to 6,934 lines (−183, against
+- **Counts** (agent): the touched suites go from 7,117 to 6,939 lines (−178, against
   ~1,100–1,300), and the run from 1,587 tests to 1,546: 75 database runs go (73 of them
   HTTP requests) and 34 DB-free unit runs come in (`test_family_request.py` 16, the new
   `test_create_roadmap_request.py` 18). The shortfall is what the audit below kept: both
-  `test_auth.py` blocks (93 lines), the real-cookie cross-site GET and one planted
+  `test_auth.py` blocks (93 lines), the real-cookie GET and one planted
   `_WriteTracker` breach, and the three moves, which carry their lines with them. Per
   file: `test_family_writes.py` 1,027 → 985 (31 validation runs → 7),
   `test_create_roadmap.py` 727 → 706 (20 → 4), `test_roadmap_save_api.py` 514 → 458,
-  `test_publish_roadmap.py` 593 → 585 (the 12-case matrix → 2),
-  `test_roadmap_scratches_api.py` 409 → 348, `test_authorisation.py` 1,302 → 1,135,
+  `test_publish_roadmap.py` 593 → 582 (the 12-case matrix → 2),
+  `test_roadmap_scratches_api.py` 409 → 345, `test_authorisation.py` 1,302 → 1,146,
   `test_publications.py` 621 → 604, `test_logs.py` 504 → 360 plus
   `integration/test_logs.py` 156, `test_probes.py` 134 → 24 with
   `integration/test_readiness.py` 272 → 391, `test_database_waits.py` 352 → 357 under
@@ -103,10 +103,10 @@ At commit `89fa8d21`:
   under both routes, reading every tenant's families and change sets) and the role that
   edits but may not publish (`test_save_and_publish.py`
   `test_republishing_if_published_without_the_right_to_publish_writes_nothing`, with
-  `test_roadmap_save_api.py` mapping the flag). The real-cookie `GET /me` test keeps its
-  cross-site half as `test_a_real_session_s_cross_site_get_writes_nothing`, since the
+  `test_roadmap_save_api.py` mapping the flag). The real-cookie `GET /me` test stays, as
+  `test_a_real_session_s_get_writes_only_its_same_origin_bookkeeping`, since the
   read-only sweep overrides `get_current_principal` and so never runs the session
-  authenticator; its same-origin sliding is `test_auth.py`'s. The `_WriteTracker`
+  authenticator; what the sliding writes is `test_auth.py`'s. The `_WriteTracker`
   self-test keeps one planted breach, a definer routine's write behind a `SELECT` that only
   the transaction-ID and tuple-count probe sees, so the read-only sweep cannot pass by
   seeing nothing (`CHO-083` D2/D4's rule for a helper backing a security gate); the plain
@@ -115,7 +115,7 @@ At commit `89fa8d21`:
   `POST`, an empty change and the never-changed Welsh name on `PATCH`, and one missing and
   one malformed `Idempotency-Key` across the two routes; create keeps the slug (D3) and one
   short-name problem; save keeps an unassigned lead (403), a retired roadmap (404), a
-  malformed key and a non-boolean `republishIfPublished` (the converged save, TM-40's
+  malformed key and a `"true"` string for `republishIfPublished` (its `StrictBool`) (the converged save, TM-40's
   either-tenant item id and the other refusal rows are `test_roadmap_save.py`'s); publish
   keeps a retired roadmap to a lead not assigned and another tenant's to an admin (404),
   one lead not assigned (403), unpublish's pair, and one key of each kind; the scratch
@@ -141,9 +141,9 @@ At commit `89fa8d21`:
 Each red below broke one condition in the file (production code included), ran the
 named tests with `-n0`, and restored the file from a saved copy.
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `test_family_request.py` (`test_a_new_family_out_of_shape_is_refused_at_its_location`, `test_a_change_out_of_shape_is_refused_at_its_location`): red with the colour pattern case-insensitive (2 cases) and with `change_empty` dropped (2 cases, and the `PATCH` wiring case in `test_family_writes.py`); `test_create_roadmap_request.py`: red with short-name problems answered as one type (4 cases, and the route's wiring case in `test_create_roadmap.py`)                                                                                                            |
-| S2       | `test_call_specs_registry_is_fail_closed_for_unregistered_routes` red without the policy-drift check; `test_read_only_get_detector_catches_a_write_hidden_in_a_definer_select` red with the tracker reading statements alone; `test_a_real_session_s_cross_site_get_writes_nothing` red when a cross-site `GET` may touch the session; `test_unknown_permission_in_role_fails_closed_without_logging_raw_value` red when an unknown permission is skipped; the role-by-route matrix, the same-origin, person and cross-tenant sweeps and every `test_auth.py` flow unchanged |
-| S3       | `integration/test_database_waits.py` (`test_a_route_meeting_a_held_lock_answers_503_within_lock_timeout`) red with the 5 s lock wait restored (6.1 s, past `SHORT_MS` and its margin); `pnpm api:test` collects the moved files from `integration/`                                                                                                                                                                                                                                                                                                                          |
-| S4       | `pnpm api:lint`, `pnpm api:typecheck`, `pnpm api:openapi:check` and `pnpm api:test` (1,546 passed, `src/roadmaps_api` 99.9%, the same lines missed as on the base) pass on the head                                                                                                                                                                                                                                                                                                                                                                                          |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1       | `test_family_request.py` (`test_a_new_family_out_of_shape_is_refused_at_its_location`, `test_a_change_out_of_shape_is_refused_at_its_location`): red with the colour pattern case-insensitive (2 cases) and with `change_empty` dropped (2 cases, and the `PATCH` wiring case in `test_family_writes.py`); `test_create_roadmap_request.py`: red with short-name problems answered as one type (4 cases, and the route's wiring case in `test_create_roadmap.py`)                                                                                                                          |
+| S2       | `test_call_specs_registry_is_fail_closed_for_unregistered_routes` red without the policy-drift check; `test_read_only_get_detector_catches_a_write_hidden_in_a_definer_select` red with the tracker reading statements alone; `test_a_real_session_s_get_writes_only_its_same_origin_bookkeeping` red when a cross-site `GET` may touch the session; `test_unknown_permission_in_role_fails_closed_without_logging_raw_value` red when an unknown permission is skipped; the role-by-route matrix, the same-origin, person and cross-tenant sweeps and every `test_auth.py` flow unchanged |
+| S3       | `integration/test_database_waits.py` (`test_a_route_meeting_a_held_lock_answers_503_within_lock_timeout`) red with the 5 s lock wait restored (6.1 s, past `SHORT_MS` and its margin); `pnpm api:test` collects the moved files from `integration/`                                                                                                                                                                                                                                                                                                                                        |
+| S4       | `pnpm api:lint`, `pnpm api:typecheck`, `pnpm api:openapi:check` and `pnpm api:test` (1,546 passed, `src/roadmaps_api` 99.9%, the same lines missed as on the base) pass on the head                                                                                                                                                                                                                                                                                                                                                                                                        |

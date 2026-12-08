@@ -410,27 +410,28 @@ def test_a_caller_who_may_not_save_or_a_roadmap_not_there_is_refused(  # noqa: P
 
 
 @pytest.mark.parametrize(
-    ("headers", "body", "loc"),
+    ("headers", "body", "expected"),
     [
         (
             {"Idempotency-Key": "a key"},
             {"scratchVersion": str(uuid.uuid7())},
-            ["header", "Idempotency-Key"],
+            (["header", "Idempotency-Key"], "uuid_parsing"),
         ),
         (
+            # A lax boolean would take "true" as a republish (STY-148).
             {"Idempotency-Key": str(uuid.uuid4())},
-            {"scratchVersion": str(uuid.uuid7()), "republishIfPublished": "a version"},
-            ["body", "republishIfPublished"],
+            {"scratchVersion": str(uuid.uuid7()), "republishIfPublished": "true"},
+            (["body", "republishIfPublished"], "bool_type"),
         ),
     ],
-    ids=["a key no UUID", "a republish no boolean"],
+    ids=["a key no UUID", "a republish as text"],
 )
 def test_a_key_or_flag_out_of_shape_is_refused_before_the_save(
     api: Api,
     env: SaveFixture,
     headers: dict[str, str],
     body: dict[str, Any],
-    loc: list[str],
+    expected: tuple[list[str], str],
 ) -> None:
     response = api.client.post(
         f"/api/v1/tenants/alpha/roadmaps/{env.roadmap}/save",
@@ -440,9 +441,8 @@ def test_a_key_or_flag_out_of_shape_is_refused_before_the_save(
 
     assert (response.status_code, response.json()["code"]) == (422, "request.invalid")
     [error] = response.json()["params"]["errors"]
-    assert error["loc"] == loc
+    assert (error["loc"], error["type"]) == expected
     assert "a key" not in response.text
-    assert "a version" not in response.text
 
 
 def test_save_and_publish_takes_no_republish_flag(api: Api, env: SaveFixture) -> None:

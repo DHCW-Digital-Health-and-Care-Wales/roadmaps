@@ -3,8 +3,8 @@
 Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
 principal injected. Which roles reach the routes (a Viewer answered 403), their
 same-origin and person guards and the cross-tenant sweep are `test_authorisation.py`'s;
-which callers may change one roadmap rests on the roadmap and its assignments, so it is
-here; what the database holds a publication to is `test_publications.py`'s.
+which callers may change one roadmap is `test_edit_rights.py`'s, each route wired to it
+once here; what the database holds a publication to is `test_publications.py`'s.
 """
 
 import uuid
@@ -56,10 +56,7 @@ class PublishFixture:
     retired: uuid.UUID
     other_tenant_roadmap: uuid.UUID
 
-    def person(self, name: str) -> uuid.UUID:
-        return getattr(self, name)
-
-    def roadmap(self, name: str) -> uuid.UUID:
+    def named(self, name: str) -> uuid.UUID:
         return getattr(self, name)
 
 
@@ -339,7 +336,7 @@ def test_a_publication_committed_after_the_request_began_is_ended_after_it_start
 def test_a_call_already_made_keeps_no_change_set_and_its_key_is_judged_afresh(
     post: Post, env: PublishFixture, worker_database: str, action: Action, roadmap: str
 ) -> None:
-    roadmap_id = env.roadmap(roadmap)
+    roadmap_id = env.named(roadmap)
     published = action == "publish"
     before = (_revision(worker_database, roadmap_id), _publications(worker_database, roadmap_id))
     key = uuid.uuid4()
@@ -372,7 +369,7 @@ def test_an_exact_replay_writes_nothing_and_answers_the_roadmap_as_it_is_now(
     post: Post, env: PublishFixture, worker_database: str, action: Action, roadmap: str
 ) -> None:
     """Replayed after a change the call would act on, so only a replay leaves it be."""
-    roadmap_id = env.roadmap(roadmap)
+    roadmap_id = env.named(roadmap)
     key = uuid.uuid4()
     first = post(action, roadmap_id, person_id=env.lead, key=key)
     assert first.status_code == 200, first.text
@@ -442,8 +439,8 @@ def test_a_key_reused_for_another_call_is_refused_and_nothing_is_kept(  # noqa: 
 
     response = post(
         second_action,
-        env.roadmap(second_roadmap),
-        person_id=env.person(second_person),
+        env.named(second_roadmap),
+        person_id=env.named(second_person),
         key=key,
     )
 
@@ -461,10 +458,10 @@ def test_a_key_reused_for_another_call_is_refused_and_nothing_is_kept(  # noqa: 
     [("retired", "other_lead"), ("other_tenant_roadmap", "admin")],
     ids=["retired, to a lead not assigned", "another tenant's, to an admin"],
 )
-def test_a_retired_or_missing_roadmap_answers_not_found_to_every_caller(
+def test_a_retired_or_other_tenant_s_roadmap_answers_not_found(
     post: Post, env: PublishFixture, worker_database: str, roadmap: str, person: str
 ) -> None:
-    response = post("publish", env.roadmap(roadmap), person_id=env.person(person))
+    response = post("publish", env.named(roadmap), person_id=env.named(person))
 
     assert (response.status_code, response.json()) == (404, NOT_FOUND)
     assert _change_sets(worker_database) == []
@@ -494,7 +491,7 @@ def test_unpublishing_refuses_as_publishing_does(  # noqa: PLR0913, PLR0917
     person: str,
     status: int,
 ) -> None:
-    response = post("unpublish", env.roadmap(roadmap), person_id=env.person(person))
+    response = post("unpublish", env.named(roadmap), person_id=env.named(person))
 
     assert response.status_code == status
     assert _change_sets(worker_database) == []

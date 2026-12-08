@@ -1058,7 +1058,7 @@ def test_every_non_exempt_get_route_makes_no_domain_write_and_cross_site_writes_
                     )
 
 
-def test_a_real_session_s_cross_site_get_writes_nothing(
+def test_a_real_session_s_get_writes_only_its_same_origin_bookkeeping(
     authz_app: FastAPI,
     worker_database: str,
     engine: Engine,
@@ -1066,7 +1066,7 @@ def test_a_real_session_s_cross_site_get_writes_nothing(
 ) -> None:
     """The sweep above overrides the principal; here the session authenticator runs.
 
-    Its same-origin sliding, and the throttle, are `test_auth.py`'s.
+    What the sliding writes, and the throttle, are `test_auth.py`'s.
     """
     now = datetime.now(UTC)
     with harness.admin_session(worker_database) as admin_sess:
@@ -1096,6 +1096,17 @@ def test_a_real_session_s_cross_site_get_writes_nothing(
             )
             assert res.status_code == 200
             assert (tracker.domain_writes, tracker.bookkeeping) == ([], [])
+
+        tracker.clear()
+        res = client.get(
+            "/api/v1/me",
+            headers={
+                "Cookie": "__Host-session=tracker-session-token",
+                "Sec-Fetch-Site": "same-origin",
+            },
+        )
+        assert res.status_code == 200
+        assert (tracker.domain_writes, len(tracker.bookkeeping)) == ([], 1)
 
 
 def _write_definer_select(tenant: CurrentTenant) -> None:

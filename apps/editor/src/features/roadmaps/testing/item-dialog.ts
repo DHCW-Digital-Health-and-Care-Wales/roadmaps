@@ -98,8 +98,9 @@ export async function openAddItemDialog(
 }
 
 /**
- * Types `title` into the open adding form, chooses the horizon or section named
- * `placement`, and chooses "Add item", or "Add and start another".
+ * Pastes `title` into the open adding form (replacing any current value, without
+ * per-keystroke re-renders), chooses the horizon or section named `placement`, and
+ * chooses "Add item", or "Add and start another".
  */
 export async function fillAndAddItem(
   user: UserEvent,
@@ -112,7 +113,10 @@ export async function fillAndAddItem(
 ) {
   const names = ADD_NAMES[language]
   const form = addItemDialog(language)
-  await user.type(form.getByRole("textbox", { name: names.title }), title)
+  const field = form.getByRole("textbox", { name: names.title })
+  await user.clear(field)
+  await user.click(field)
+  await user.paste(title)
   await user.selectOptions(
     form.getByRole("combobox", { name: names.placement }),
     placement,

@@ -98,9 +98,12 @@ apps share, and these, the editor's own:
 - The seams of the root guide's test rule, lowest first: a domain, editing-state or
   pure helper/hook module, a component, a page, the app. Extract and unit-test pure
   logic or stateful hooks directly rather than booting a full page per case; test
-  shared HTTP client headers, retries and error mapping once on `createApiHttpClient`
-  (and `sheets-client`) rather than per repository method; and leave styling to
-  `apps/editor/build/design-token-lint.ts`, `tokens.test.ts` and `contrast.test.ts`
+  shared HTTP client headers, path guards, Zod boundary parsing and error/retryable
+  mapping once on `createApiHttpClient` (and `sheets-client`), lost-answer replay once
+  on `sendReplayingOnce`, and query retry policy once on `apps/editor/src/lib/query-client.ts`
+  rather than per repository method.
+- Leave primitive styling checks to `apps/editor/build/design-token-lint.ts`,
+  `apps/editor/src/styles/tokens.test.ts` and `apps/editor/src/styles/contrast.test.ts`
   rather than asserting Tailwind class names on UI primitives. A rule the Sheets
   adapter and the in-memory repository must both honour keeps all its cases in the
   repository contract (ADR-002), whatever a domain test also holds;

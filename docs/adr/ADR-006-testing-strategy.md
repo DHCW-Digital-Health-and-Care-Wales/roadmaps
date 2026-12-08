@@ -1,7 +1,7 @@
 # ADR-006: Testing strategy
 
 - Status: Accepted
-- Date: 2026-11-10 (amended in CHO-079 and 2026-12-08: API fakes, full-stack suite, shared HTTP-client seam and API coverage floor; see below)
+- Date: 2026-11-10 (amended in CHO-079; amended 2026-12-08: shared HTTP-client seam and API coverage floor; see below)
 
 ## Decision
 
@@ -44,22 +44,30 @@ choice in `CHO-079` D1):
 
 ### 2026-12-08 amendments
 
-Following the workspace test audit (owner decisions, 2026-12-08):
+Refines the HTTP integration seam and API coverage floor (owner decisions, 2026-12-08):
 
-- **Shared HTTP client seam**: headers, retries, replays, path-traversal guards and
-  `toApiError` status/code mapping are tested once on the shared HTTP client
-  (`createApiHttpClient` / `sheets-client`) and error mapper. Each repository method's
-  MSW tests hold only its own request/response mapping and one wiring check per shared
-  error path.
+- **Shared HTTP client seam**: headers, path-traversal guards, Zod boundary parsing and
+  `toApiError` / retryable mapping are tested once on the shared HTTP client
+  (`createApiHttpClient` / `sheets-client`) and error mapper, lost-answer replay once on
+  `sendReplayingOnce`, and query retry policy once on `apps/editor/src/lib/query-client.ts`.
+  `ApiRoadmapRepository`'s MSW tests hold each method's own request/response mapping,
+  with one wiring check at the repository seam rather than repeating shared client error
+  paths per method.
 - **API branch coverage (`apps/api/pyproject.toml`)**: branch coverage measures
-  `src/roadmaps_api` at a 98% floor (`tools/` is excluded so local dev seeders and mock
-  helpers do not force test bloat), using `# pragma: no cover` with a short reason for
-  genuinely unreachable defensive branches rather than manufacturing mock-patch tests.
-- **No isolated fake self-tests or built-in mechanics tests**: test our own logic at
-  the lowest seam (root `AGENTS.md`); hold test doubles through a shared contract or
-  their callers rather than standalone fake self-tests, and rely on built-in framework,
-  PostgreSQL and Tailwind mechanics instead of raw-SQL `CHECK` matrices, static column
-  copies or UI primitive class-name tests.
+  `src/roadmaps_api` at the floor `apps/api/pyproject.toml` sets (with `# pragma: no cover`
+  and a short reason for genuinely unreachable defensive branches). `apps/api/tools/` —
+  which holds seeders, mock OIDC, CI checks (`check_permissions.py`,
+  `check_transactions.py`), `bootstrap_database.py`, and hosted `dev` ingress/start
+  (`dev_ingress`, `dev_start.py`) — stays outside the floor; its security guards, CI
+  checks and hosted `dev` ingress are held by their standing tests and
+  `scripts/container/verify-dev-stack.sh` rather than the floor. Accepted residual risks:
+  the floor's slack below 100% is undirected across `src/roadmaps_api`, and an
+  unexecuted branch added under `tools/` is caught by review and standing tests rather
+  than coverage.
+- **Lowest seam and built-in mechanics**: test our own logic at the lowest seam (root
+  `AGENTS.md`), preserving the runtime app-role and route-matrix proofs ADR-015 and
+  ADR-019 require while relying on built-in framework, PostgreSQL and Tailwind mechanics
+  for declarative constraints and primitive styles.
 
 ## Consequences
 

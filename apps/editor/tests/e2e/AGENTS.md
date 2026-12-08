@@ -38,6 +38,9 @@ End-to-end tests of the production build, with Google faked (ADR-006).
 - At 1280 px the navigation rail shares link names with cards: scope page queries to
   `main`, and pass `exact: true` for `"More"` since Playwright matches role names by
   substring.
+- Measure border boxes and read compared boxes in one `boxesOf` call
+  (`apps/editor/tests/e2e/fixtures/layout.ts`); add a `reducedMotion: "reduce"` run
+  only where an animation moves or hides the measured control.
 - Wait for popup focus/close transitions to settle before acting next: opening helpers
   (`openDialog`, `openAccountMenu`) return once focus is inside; closing/confirming
   helpers (`refreshRoadmap`, `confirmPublish`, `escapeFrom`) return once the popup is
@@ -75,17 +78,14 @@ End-to-end tests of the production build, with Google faked (ADR-006).
   gesture, and the axe scans and aria snapshots of _Look checks_) and for one round
   trip per kind of write (through the Google fakes in Sheets mode, against the real API
   in `full-stack/`), asserting no more than its page test cannot.
-- Run a journey once and vary one axis at a time, never a theme × language × width
-  cross-product: test Welsh alone (not English beside it) for overflow and wrapping;
-  repeat in dark theme only for `dark:` styles or colour contrast (never focus tours
-  with no `dark:` override); test each changed layout tier once at its narrowest width
-  rather than a pair either side of every breakpoint; assert in a repeat only what can
-  differ; and extend the owning spec instead of adding a parallel chrome or dialog spec.
+- Run a journey once and vary one axis at a time, avoiding multi-axis cross-products:
+  test Welsh alone for overflow and wrapping; repeat in dark theme only where `dark:`
+  styles or colour contrast can differ; test each changed layout once at its narrowest
+  width rather than a pair either side of every breakpoint; assert in a repeat only
+  what can differ; and extend the owning spec instead of adding a parallel chrome or
+  dialog spec.
 - Check a position or a size only for an accessibility rule (such as reflow at 375 px)
-  or visibility and reachability, never cosmetic pixel equality or sub-pixel alignment;
-  read compared border boxes in one `boxesOf` call
-  (`apps/editor/tests/e2e/fixtures/layout.ts`), and add a `reducedMotion: "reduce"` run
-  only where an animation moves or hides the measured control.
+  or visibility and reachability, never cosmetic pixel equality or sub-pixel alignment.
 
 ## Look checks
 

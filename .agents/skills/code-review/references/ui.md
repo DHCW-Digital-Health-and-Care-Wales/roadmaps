@@ -42,10 +42,11 @@ working order, and grade and report findings as it sets.
   `*:[svg]:text-current`; Base UI's `focusableWhenDisabled` sets
   `data-disabled`, not `:disabled`, so `disabled:` variants do not apply; a
   Base UI `render={<Link/>}` button adds `role="button"`). A visual no-op, or a
-  rule that carries behaviour (hiding, showing, raising), needs visual evidence
-  (delivery screenshots) or a single reachability/computed-style check in the
-  owning spec — not a cosmetic pixel-geometry spec: a selector that never
-  matches passes every test that does not look. Hold UI to WCAG 2.2 AA: accessible names that contain their visible
+  rule that carries behaviour (hiding, showing, raising), needs computed-style
+  or visual evidence (delivery screenshots for routine visual layout, or a
+  single reachability/computed-style check in the owning spec): a selector that
+  never matches passes every test that does not look. Hold UI to WCAG 2.2 AA:
+  accessible names that contain their visible
   text (the language switcher's "Language English" keeps a space node), native
   structure and landmarks, live regions (above), `aria-busy`, focus order and
   visible focus, focus management in `AppShell` (focus moves to `<main>` after
@@ -56,7 +57,7 @@ working order, and grade and report findings as it sets.
   upstream shadcn (Base UI flavour, no Radix); hand-rolled competing primitives
   are a finding.
 - **Responsive layout.** Check a changed screen at 375 px and 200% zoom, and a
-  changed row of controls in Welsh at each changed layout tier's narrowest width
+  changed row of controls in Welsh at each changed layout's narrowest width
   (`apps/editor/tests/e2e/AGENTS.md`, _What earns an E2E test_; screenshots carry
   routine visual layout checks). A stuck or pinned bar is
   `position: fixed`, so a page `scrollWidth` check misses its overflow: its

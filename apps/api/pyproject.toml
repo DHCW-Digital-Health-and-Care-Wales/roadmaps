@@ -179,8 +179,9 @@ faulthandler_exit_on_timeout = true
 
 [tool.coverage.run]
 branch = true
-# Measure the API package only; local dev/seed/mock helpers under `tools/` stay out of
-# the floor so tests target real behaviour and security guards rather than dev tooling.
+# Measure `src/roadmaps_api` only; `tools/` (seeders, mock OIDC, CI checks, bootstrap,
+# and hosted `dev` ingress/start) stays outside the floor and holds its guards, CI checks
+# and `dev` ingress through their standing tests and `verify-dev-stack`.
 source = ["src/roadmaps_api"]
 # The server test runs the API in a subprocess, as pnpm api:dev does.
 patch = ["subprocess"]
@@ -189,7 +190,8 @@ sigterm = true
 
 [tool.coverage.report]
 # Mark genuinely unreachable defensive branches with `# pragma: no cover` and a short
-# reason rather than manufacturing mock tests to hit 100%.
+# reason rather than manufacturing mock tests.
 fail_under = 98
+precision = 1
 show_missing = true
 skip_covered = true

@@ -131,13 +131,14 @@ red before the code that passes it.
 
 Any other behaviour may take its test after the code, a review fix to it
 included: layout, copy and wording, custom SQL in an Alembic migration (RLS
-policies, triggers, `SECURITY DEFINER` routines, backfills) and custom Pydantic
-validators. Show that test red by breaking the behaviour's observable rule, not
-every declarative field or SQL constraint: standard PostgreSQL `CHECK`, `NOT NULL`,
-`UNIQUE` or foreign-key declarations, built-in Pydantic field bounds and dev-only
-seed factories need no standing negative tests (only custom SQL, custom
-validators and production-refusal guards do). Record the red in Delivery's
-Scenario evidence; this order is no departure. Red shown by breaking finished
+policies, triggers, `SECURITY DEFINER` routines, backfills, multi-branch
+predicates) and custom Pydantic validators. Show that test red by breaking each
+condition the custom behaviour adds, since a condition whose break leaves the
+test green is untested or dead; declarative PostgreSQL `CHECK`, `NOT NULL`,
+`UNIQUE` and foreign-key constraints, built-in Pydantic field bounds and
+dev-only seed factories need no standing negative tests (production-refusal
+guards still do). Record the red in Delivery's Scenario evidence; this order is
+no departure. Red shown by breaking finished
 code proves a test discriminates, not that it came first: on a test-first
 change, report it as a departure, never as TDD evidence. Undo a break from a
 copy of the file saved before it: `git checkout -- <file>` puts back the last
@@ -150,10 +151,10 @@ a CI job graph) is evidenced by an observed run showing its effect, recorded in
 Delivery's Scenario evidence, not by a test that restates it. A condition only a
 real external tool can exercise (a container's lifecycle, a host-network probe,
 a local dev or skill script) is evidenced by the CI job or observed run cited in
-Scenario evidence; add a standing test only when our own logic can fail silently
-across a security, data-loss or deploy boundary (root `AGENTS.md`), never fake
-TCP servers, fake Docker or cloud APIs, or multi-binary `PATH` harnesses
-wrapping shell scripts. A security-relevant
+Scenario evidence; add a standing test only when a check, detector or boundary
+script could fail silently or cross a security or deploy boundary (root
+`AGENTS.md` and `docs/operations/authoring-agent-instructions.md`, _Where it
+goes_), keeping one passing case and one negative probe. A security-relevant
 value (an OAuth scope, a token never reaching storage) gets a test of the
 property. Work that completes a migration, a rename or a one-off verification
 deletes its one-off scripts and rename guards in the same PR.

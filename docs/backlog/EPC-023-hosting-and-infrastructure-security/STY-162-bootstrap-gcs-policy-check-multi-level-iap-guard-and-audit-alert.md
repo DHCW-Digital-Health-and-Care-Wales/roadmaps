@@ -1,7 +1,7 @@
 # STY-162: Bootstrap GCS-pinned `policy-check`, multi-level IAP guard and audit alert
 
-- **Status**: Proposed — split verbatim from `STY-159` after refine-sizing (owner, 2026-12-08);
-  ready to start
+- **Status**: In progress — `feat/sty-162-bootstrap-gcs-policy-check-iap-guard`; code, tests
+  and runbook delivered, the operator's live `dev` bootstrap apply and its checks outstanding
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -134,6 +134,14 @@ public-repo hygiene rules (`build/public-identifiers.test.ts`).
   parameterised starting with `["roadmaps"]` so live `dev` stays green before `roadmaps-public`
   exists, and the bootstrap runbook portion of `S6`) so bootstrap guardrails can ship and be
   operator-applied independently ahead of `STY-159`, with no dependency on `STY-157`/`STY-161`.
+- **D5** (agent, 2026-12-08, review round 1, changing how D3's project-level setting is made):
+  the pinned provider's `google_iap_settings` (8.12.0) drops `allow_http_options = false` from
+  its request as an empty value, so it would never set it. `infra/bootstrap/iap.tf` instead runs
+  `gcloud iap settings set` from the operator's apply, with a file holding the project's whole
+  IAP settings (`allowHttpOptions: false`), after IAP's audit configuration and the guard alerts
+  exist. `dev-infra-apply` still holds no IAP settings write; `policy-check`'s explicit-`false`
+  rule is the enforcing check, and Terraform does not read the setting back, so an operator
+  re-runs it by replacing the resource.
 
 ## Starting point
 
@@ -156,3 +164,53 @@ Audited at commit `1fe7ba89`:
   multi-service `deploy-dev` (`STY-159`).
 - Custom domain, External HTTPS Load Balancer, Cloud Armor rate limits, Cloud CDN and anonymous
   internet-facing CORS proof (`STY-120` in `pre-prod`).
+
+## Delivery
+
+### Departures
+
+- **IAP's project-level setting is made with `gcloud`, not `google_iap_settings`** (agent, D5):
+  S2 and S3 name the resource, which the pinned provider cannot make write `false`. No mocked
+  test can see what the command sends: `bootstrap.tftest.hcl` asserts the settings it is given,
+  and the runbook's check after the apply and `policy-check` hold the live value.
+- **The evaluator is fetched through the GCS JSON API with `curl`**, not `gcloud storage cp`
+  (agent): `gcloud storage cp` probes the bucket, which a single-object grant refuses
+  (`DEF-054`). The pinned step image holds `curl` and `sha256sum`.
+- **`dev-runtime`'s grants are judged on every policy `policy-check` reads**, not the project's
+  alone (agent): any role granted to it that the bootstrap does not declare fails, watched or
+  not, at the project, on each service account, on each service and at each IAP level; it
+  holds none of its own by design.
+- **The Python tests live in `infra/tests/test_policy_check.py`** (agent, path drift), beside
+  the other infra script tests and their shared `support.py`, not
+  `infra/bootstrap/policy-check/test_policy_check.py`.
+- **Status stays `In progress`** (agent, pending the owner's answer): S3's live operator apply
+  and its checks (custom-role support for the four `getSettings` permissions, the observed
+  `UpdateIapSettings` method name, a passing `policy-check`) run only when an operator applies
+  `infra/bootstrap/`; agents hold no Google credential. The record closes once that apply is
+  recorded here, unless the owner moves its tracking to `STY-159`.
+
+### Contract for dependents
+
+- `STY-159` declares `roadmaps-public` by adding it to `local.policy_check_services` in
+  `infra/bootstrap/policy-check.tf`. Each declared service gets its own `run_service:<name>`
+  and `iap_service:<name>` entries in `policy-check`'s expectations, with the same declared
+  grants (IAP's service agent as invoker, `dev-app-deployer` as developer and accessor), and
+  the `dev` variables file's IAP accessors are admitted on each; `infra/envs/dev/` must grant
+  exactly those on the new service. Every declared service must be listed once in `dev`'s
+  region, run with IAP on and the invoker check on, and leave IAP's `allow_http_options` unset
+  or off at its level. Each `FAIL` line names its service.
+- Between the merge that creates `roadmaps-public` and the bootstrap apply that declares it,
+  `policy-check` fails closed and alerts, in either order; `STY-159` sequences the two.
+- `dev-runtime` holds no grant the bootstrap does not declare, anywhere `policy-check` reads: a
+  grant a service needs is declared in the bootstrap first.
+- A change to `policy_check.py` reaches `dev` only through an operator's bootstrap apply, which
+  uploads it and moves the pinned hash together (runbook, _Re-apply the bootstrap_).
+  `expected.json` stays an inline argument under 10,000 characters.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                            |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `bootstrap.tftest.hcl` (`infra_apply_runs_on_main_alone_and_policy_check_inline`, `the_buckets_are_never_public_and_the_config_is_read_by_object`); observed run of the step script in the pinned step image: a matching hash ran the evaluator, a mismatch exited 1 before Python                                                                                                                 |
+| S2       | `infra/tests/test_policy_check.py` (`MultiServiceTest`, `IapSettingsTest`, `EvaluateTest`, `GatherTest`); `bootstrap.tftest.hcl` (`audit_logs_cover_what_the_guard_alerts_read`, `iap_answers_no_preflight_unauthenticated_and_a_change_to_its_settings_alerts`, `dev_policy_checker_reads_and_never_administers`, `dev_infra_apply_administers_no_iam_service_account_connection_or_deny_policy`) |
+| S3       | `docs/operations/google-cloud-hosting.md` (_Re-apply the bootstrap_, _Guard alerts and `policy-check`_); the live operator apply is outstanding (Status)                                                                                                                                                                                                                                           |

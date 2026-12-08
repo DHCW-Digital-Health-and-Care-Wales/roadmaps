@@ -15,7 +15,9 @@
   `policy-check` and `deploy-dev`, and a seventh service account; amended in `STY-159`,
   2026-12-07: second IAP-gated `0..1` `dev` Cloud Run service (`roadmaps-public`) for public
   mode, bootstrap-owned GCS `policy_check.py` verified by inline `filesha256`, multi-level
-  IAP `allow_http_options` checks and a seventh guard alert on `UpdateIapSettings`)
+  IAP `allow_http_options` checks and a seventh guard alert on `UpdateIapSettings`; amended
+  in `STY-162`, 2026-12-08: IAP's project setting made with `gcloud iap settings set`, not
+  `google_iap_settings`, which the pinned provider cannot make send `false`)
 
 ## Context
 
@@ -180,8 +182,10 @@ From the owner's grilling of `STY-159` (2026-12-07, rounds 1–2, after consulti
 - **Multi-service `policy-check`, multi-level IAP `allow_http_options` check, IAP
   `DATA_WRITE` audit logging and a seventh guard alert**: `infra/bootstrap/` sets
   `access_settings.cors_settings.allow_http_options = false` explicitly at
-  `projects/{project_id}` via `google_iap_settings` (operator-applied, overriding any org or
-  folder ancestor without granting `dev-infra-apply` any IAP settings write right).
+  `projects/{project_id}` with `gcloud iap settings set` from the operator's bootstrap apply
+  (the pinned provider's `google_iap_settings` drops an explicit `false`, `STY-162` D5),
+  overriding any org or folder ancestor without granting `dev-infra-apply` any IAP settings
+  write right.
   `policy-check` verifies the declared list of `dev` services (`roadmaps`, `roadmaps-public`)
   and asserts project-level `allow_http_options` is explicitly `false` and lower levels
   (`iap_web`, `iap_web/cloud_run-<region>` and each service) are unset or `false` via

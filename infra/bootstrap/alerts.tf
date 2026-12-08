@@ -1,6 +1,6 @@
-# The six guard alerts (STY-119 D30; the sixth STY-126 D3), each a log match on `dev`'s audit or build logs,
-# rate-limited and closing on their own, to a private email address. STY-122 extends or
-# replaces them with DHCW's security alerting.
+# The seven guard alerts (STY-119 D30; the sixth STY-126 D3, the seventh STY-162 D2), each
+# a log match on `dev`'s audit or build logs, rate-limited and closing on their own, to a
+# private email address. STY-122 extends or replaces them with DHCW's security alerting.
 
 resource "google_monitoring_notification_channel" "guard" {
   display_name = "dev guard alerts"
@@ -67,6 +67,16 @@ locals {
       filter = <<-EOT
         protoPayload.serviceName="iam.googleapis.com"
         protoPayload.methodName=~"google\.iam\.admin\.v1\.(CreateServiceAccountKey|UploadServiceAccountKey)$"
+      EOT
+    }
+    # A change to IAP's settings at any level, which could let a browser's preflight
+    # through IAP unauthenticated (iap.tf). Google logs it as a Data Access write, so the
+    # match names no log, in case Google moves it to another.
+    iap-settings = {
+      name   = "dev: IAP's settings changed"
+      filter = <<-EOT
+        protoPayload.serviceName="iap.googleapis.com"
+        protoPayload.methodName=~"UpdateIapSettings$"
       EOT
     }
     # Any policy-check build that logs its failure, any change to or deletion of its

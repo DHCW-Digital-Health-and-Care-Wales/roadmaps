@@ -3,12 +3,13 @@
 - **Status**: Active — Cloud Build + Cloud Deploy + Terraform chosen over GitHub Actions
   WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-123`,
   `STY-118`, `STY-124`, `STY-125` and `STY-126` are Done (the last three superseding
-  `STY-119`), `STY-162`, `STY-163`, `STY-159` and `CHO-069` are `Proposed` (`STY-162` is
-  selectable now); story-level decisions for placeholder stories `STY-120`–`STY-122` stay open
+  `STY-119`), `STY-162` is `In progress` (its code, tests and runbook delivered, the
+  operator's live bootstrap apply outstanding), `STY-163`, `STY-159` and `CHO-069` are
+  `Proposed`; story-level decisions for placeholder stories `STY-120`–`STY-122` stay open
   below
 - **Progress**: 6 of 13 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`
-  Done; `STY-119` Superseded by `STY-124`–`STY-126`; `STY-162`, `STY-163`, `STY-159` and
-  `CHO-069` Proposed; `STY-120`–`STY-122` Placeholder). Owner-recorded DHCW cyber
+  Done; `STY-119` Superseded by `STY-124`–`STY-126`; `STY-162` In progress; `STY-163`,
+  `STY-159` and `CHO-069` Proposed; `STY-120`–`STY-122` Placeholder). Owner-recorded DHCW cyber
   security Phase 1 sign-off in [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
   §7 gates any hosted API deployment or Google Workspace client, except isolated
   fake-data `dev` (ADR-018 _EPC-023 amendments_), and Phase 2 sign-off gates any hosted
@@ -540,7 +541,7 @@ flowchart LR
     D2), and proves the IAP-gated ephemeral `dev` environment end to end; `dev` may deploy
     before Phase 1 sign-off (`STY-119` D3).
 - **`STY-162`, `STY-163` and `STY-159` for the `dev` public-read service**:
-  - **`STY-162`** (selectable immediately after `STY-126`, with no dependency on `EPC-028`)
+  - **`STY-162`** (after `STY-126`, with no dependency on `EPC-028`)
     moves `policy_check.py` to a bootstrap-owned GCS object verified by inline `filesha256`,
     makes `policy-check` multi-service-ready (starting with `["roadmaps"]`), sets project-level
     IAP `allow_http_options = false` with 4-level `getSettings` verification, enables

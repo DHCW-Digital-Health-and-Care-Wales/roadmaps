@@ -1,8 +1,9 @@
 """policy-check's evaluator and HTTP client (STY-125 S3; STY-119 D27, D32; STY-126 D3;
-CHO-075): every IAP level, the service's invoker, project and service-account signing and
-impersonation, the service's configuration, the organisation policies and their waiver,
-the inventory in every region, service account keys, every unreadable policy and bounded
-retries on transient Google API failures."""
+CHO-075; STY-162 S2): every IAP level's policy and settings, each declared service's
+invoker and configuration, project and service-account signing and impersonation,
+dev-runtime's grants, the organisation policies and their waiver, the inventory in every
+region, service account keys, every unreadable policy and bounded retries on transient
+Google API failures."""
 
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ from policy_check import (
     evaluate,
     gather,
     http_fetch,
+    iap_levels,
 )
 
 PN = "123"
@@ -39,7 +41,8 @@ EXPECTED: dict[str, Any] = {
     "project": "p",
     "project_number": PN,
     "region": "europe-west2",
-    "service": "roadmaps",
+    "services": ["roadmaps"],
+    "runtime_member": f"serviceAccount:{RUNTIME}",
     "config_bucket": "p-config",
     "config_object": "dev.tfvars.json",
     "waived_org_policies": [],
@@ -76,13 +79,13 @@ EXPECTED: dict[str, Any] = {
             {"role": "roles/run.admin", "member": INFRA},
             {"role": "roles/owner", "member": OPERATOR},
         ],
-        "run_service": [
+        "run_service:roadmaps": [
             {"role": "roles/run.invoker", "member": IAP_AGENT},
             {"role": "roles/run.developer", "member": DEPLOYER},
         ],
         "iap_web": [],
         "iap_web_region": [],
-        "iap_service": [{"role": "roles/iap.httpsResourceAccessor", "member": DEPLOYER}],
+        "iap_service:roadmaps": [{"role": "roles/iap.httpsResourceAccessor", "member": DEPLOYER}],
         f"service_account:{RUNTIME}": [
             {"role": "roles/iam.serviceAccountUser", "member": INFRA},
             {"role": "roles/iam.serviceAccountUser", "member": DEPLOYER},
@@ -140,6 +143,38 @@ def enforced() -> dict[str, Any]:
     return {"spec": {"rules": [{"enforce": True}]}}
 
 
+def service_config() -> dict[str, Any]:
+    """A service's configuration as `dev` runs it: IAP and the invoker check on, every
+    database on loopback, no sign-in client."""
+    return {
+        "iapEnabled": True,
+        "invokerIamDisabled": False,
+        "template": {
+            "containers": [
+                {
+                    "name": "app",
+                    "env": [
+                        {"name": "ROADMAPS_ENV", "value": "dev"},
+                        {
+                            "name": "ROADMAPS_DATABASE_URL",
+                            "value": "postgresql+psycopg://roadmaps_app_login:roadmaps@127.0.0.1:5432/roadmaps",
+                        },
+                    ],
+                },
+                {
+                    "name": "dev-oidc",
+                    "env": [
+                        {
+                            "name": "ROADMAPS_ADMIN_DATABASE_URL",
+                            "value": "postgresql+psycopg://postgres:x@127.0.0.1:5432/roadmaps",
+                        },
+                    ],
+                },
+            ]
+        },
+    }
+
+
 def observed() -> dict[str, Any]:
     """What a `dev` holding only what bootstrap declares looks like."""
     return {
@@ -177,7 +212,7 @@ def observed() -> dict[str, Any]:
                     binding("roles/logging.viewer", "user:anyone@wales.nhs.uk"),
                 ]
             },
-            "run_service": {
+            "run_service:roadmaps": {
                 "bindings": [
                     binding("roles/run.invoker", IAP_AGENT),
                     binding("roles/run.developer", DEPLOYER),
@@ -185,7 +220,7 @@ def observed() -> dict[str, Any]:
             },
             "iap_web": {},
             "iap_web_region": {"bindings": []},
-            "iap_service": {
+            "iap_service:roadmaps": {
                 "bindings": [binding("roles/iap.httpsResourceAccessor", DEVELOPER, DEPLOYER)]
             },
             f"service_account:{RUNTIME}": {
@@ -196,31 +231,15 @@ def observed() -> dict[str, Any]:
             },
         },
         "role_permissions": dict(ROLE_PERMISSIONS),
-        "service": {
-            "iapEnabled": True,
-            "invokerIamDisabled": False,
-            "template": {
-                "containers": [
-                    {
-                        "name": "app",
-                        "env": [
-                            {"name": "ROADMAPS_ENV", "value": "dev"},
-                            {
-                                "name": "ROADMAPS_DATABASE_URL",
-                                "value": "postgresql+psycopg://roadmaps_app_login:roadmaps@127.0.0.1:5432/roadmaps",
-                            },
-                        ],
-                    },
-                    {
-                        "name": "dev-oidc",
-                        "env": [
-                            {
-                                "name": "ROADMAPS_ADMIN_DATABASE_URL",
-                                "value": "postgresql+psycopg://postgres:x@127.0.0.1:5432/roadmaps",
-                            },
-                        ],
-                    },
-                ]
+        "service_configs": {"roadmaps": service_config()},
+        # The project holds preflights off explicitly; each level below leaves it unset
+        # or holds it off.
+        "iap_settings": {
+            "project": {"accessSettings": {"corsSettings": {"allowHttpOptions": False}}},
+            "iap_web": {},
+            "iap_web_region": {"accessSettings": {}},
+            "iap_service:roadmaps": {
+                "accessSettings": {"corsSettings": {"allowHttpOptions": False}}
             },
         },
         "iap_members": [DEVELOPER],
@@ -260,14 +279,14 @@ class EvaluateTest(unittest.TestCase):
                 binding("roles/iap.httpsResourceAccessor", outsider),
             ),
             "service-level accessor": (
-                "iap_service",
+                "iap_service:roadmaps",
                 binding("roles/iap.httpsResourceAccessor", outsider),
             ),
             "deployer's accessor at a higher IAP level": (
                 "iap_web_region",
                 binding("roles/iap.httpsResourceAccessor", DEPLOYER),
             ),
-            "service invoker": ("run_service", binding("roles/run.invoker", outsider)),
+            "service invoker": ("run_service:roadmaps", binding("roles/run.invoker", outsider)),
             "project invoker": ("project", binding("roles/run.invoker", outsider)),
             "token creator on a service account": (
                 f"service_account:{RUNTIME}",
@@ -291,7 +310,7 @@ class EvaluateTest(unittest.TestCase):
                 ),
             ),
             "a service agent at an IAP level": (
-                "iap_service",
+                "iap_service:roadmaps",
                 binding(
                     "roles/iap.httpsResourceAccessor",
                     f"serviceAccount:service-{PN}@serverless-robot-prod.iam.gserviceaccount.com",
@@ -317,6 +336,24 @@ class EvaluateTest(unittest.TestCase):
                     "roles/run.serviceAgent",
                     f"serviceAccount:service-{PN}@example-project.iam.gserviceaccount.com",
                 ),
+            ),
+            # dev-runtime, which every service runs as, holds nothing bootstrap does not
+            # declare, watched or not (STY-162 S2).
+            "an unwatched project role to dev-runtime": (
+                "project",
+                binding("roles/logging.viewer", f"serviceAccount:{RUNTIME}"),
+            ),
+            "a watched project role to dev-runtime": (
+                "project",
+                binding("roles/run.invoker", f"serviceAccount:{RUNTIME}"),
+            ),
+            "a role to dev-runtime on a service account": (
+                f"service_account:{RUNTIME}",
+                binding("roles/logging.viewer", f"serviceAccount:{RUNTIME}"),
+            ),
+            "a role to dev-runtime whose permissions are unreadable": (
+                "project",
+                binding("projects/p/roles/unreadable", f"serviceAccount:{RUNTIME}"),
             ),
         }
         for case, (resource, extra) in cases.items():
@@ -357,7 +394,7 @@ class EvaluateTest(unittest.TestCase):
 
     def test_all_users_and_all_authenticated_users_fail_through_any_role(self) -> None:
         for member in ("allUsers", "allAuthenticatedUsers"):
-            for resource in ("run_service", "iap_web", "project"):
+            for resource in ("run_service:roadmaps", "iap_web", "project"):
                 with self.subTest(member=member, resource=resource):
                     state = observed()
                     state["policies"][resource].setdefault("bindings", []).append(
@@ -383,7 +420,7 @@ class EvaluateTest(unittest.TestCase):
         self.assertEqual(
             evaluate(state, EXPECTED),
             [
-                f"cannot read the permissions of roles/run.invoker, granted on run_service to {IAP_AGENT}"
+                f"cannot read the permissions of roles/run.invoker, granted on run_service:roadmaps to {IAP_AGENT}"
             ],
         )
 
@@ -417,59 +454,59 @@ class EvaluateTest(unittest.TestCase):
     def test_each_service_setting_fails(self) -> None:
         def with_env(name: str, value: str) -> dict[str, Any]:
             state = observed()
-            state["service"]["template"]["containers"][0]["env"].append(
+            state["service_configs"]["roadmaps"]["template"]["containers"][0]["env"].append(
                 {"name": name, "value": value}
             )
             return state
 
         def with_service(**change: object) -> dict[str, Any]:
             state = observed()
-            state["service"].update(change)
+            state["service_configs"]["roadmaps"].update(change)
             return state
 
         unreadable = observed()
-        unreadable["service"] = None
+        unreadable["service_configs"]["roadmaps"] = None
         cases = {
             "a Google client": (
                 with_env("ROADMAPS_GOOGLE_CLIENT_ID", "x"),
-                "app sets the sign-in setting ROADMAPS_GOOGLE_CLIENT_ID",
+                "roadmaps/app sets the sign-in setting ROADMAPS_GOOGLE_CLIENT_ID",
             ),
             "an Entra client": (
                 with_env("ROADMAPS_ENTRA_CLIENT_ID", "x"),
-                "app sets the sign-in setting ROADMAPS_ENTRA_CLIENT_ID",
+                "roadmaps/app sets the sign-in setting ROADMAPS_ENTRA_CLIENT_ID",
             ),
             "a database off loopback": (
                 with_env("ROADMAPS_DATABASE_URL", "postgresql+psycopg://u:p@db.example:5432/db"),
-                "app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
+                "roadmaps/app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
             ),
             "a database server named in the query": (
                 with_env(
                     "ROADMAPS_DATABASE_URL",
                     "postgresql+psycopg://u:p@127.0.0.1:5432/db?host=db.example",
                 ),
-                "app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
+                "roadmaps/app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
             ),
             "a database address in the query": (
                 with_env(
                     "ROADMAPS_DATABASE_URL",
                     "postgresql+psycopg://u:p@127.0.0.1:5432/db?hostaddr=192.0.2.1",
                 ),
-                "app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
+                "roadmaps/app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
             ),
             "a database named localhost": (
                 with_env("ROADMAPS_DATABASE_URL", "postgresql+psycopg://u:p@localhost:5432/db"),
-                "app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
+                "roadmaps/app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
             ),
             "a database from a secret": (
                 with_env("ROADMAPS_DATABASE_URL", ""),
-                "app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
+                "roadmaps/app's ROADMAPS_DATABASE_URL is not the loopback sidecar",
             ),
             "the invoker check off": (
                 with_service(invokerIamDisabled=True),
-                "the dev service skips the invoker check",
+                "the service roadmaps skips the invoker check",
             ),
-            "IAP off": (with_service(iapEnabled=False), "IAP does not front the dev service"),
-            "unreadable": (unreadable, "cannot read the dev service"),
+            "IAP off": (with_service(iapEnabled=False), "IAP does not front the service roadmaps"),
+            "unreadable": (unreadable, "cannot read the service roadmaps"),
         }
         for case, (state, violation) in cases.items():
             with self.subTest(case=case):
@@ -526,7 +563,7 @@ class EvaluateTest(unittest.TestCase):
             ),
             "dev listed twice": (
                 with_("services", {"name": "roadmaps", "location": "europe-west2"}),
-                "the Cloud Run services list dev 2 times, not once",
+                "the Cloud Run services list roadmaps 2 times, not once",
             ),
         }
         for case, (state, violation) in cases.items():
@@ -536,7 +573,8 @@ class EvaluateTest(unittest.TestCase):
             state = observed()
             state["services"] = []
             self.assertEqual(
-                evaluate(state, EXPECTED), ["the Cloud Run services list dev 0 times, not once"]
+                evaluate(state, EXPECTED),
+                ["the Cloud Run services list roadmaps 0 times, not once"],
             )
         for key in ("triggers", "services"):
             with self.subTest(unreadable=key):
@@ -685,6 +723,188 @@ class EvaluateTest(unittest.TestCase):
                 self.assertEqual(evaluate(state, EXPECTED), violations)
 
 
+PUBLIC_SERVICE = "roadmaps-public"
+
+
+def two_services() -> tuple[dict[str, Any], dict[str, Any]]:
+    """What bootstrap declares, and what a `dev` holding only that looks like, once a
+    second service runs beside `roadmaps` (STY-159): each with the same grants and
+    configuration, and IAP's settings unset at its level."""
+    expected = copy.deepcopy(EXPECTED)
+    expected["services"] = ["roadmaps", PUBLIC_SERVICE]
+    for kind in ("run_service", "iap_service"):
+        expected["allowed"][f"{kind}:{PUBLIC_SERVICE}"] = expected["allowed"][f"{kind}:roadmaps"]
+    state = observed()
+    for kind in ("run_service", "iap_service"):
+        state["policies"][f"{kind}:{PUBLIC_SERVICE}"] = copy.deepcopy(
+            state["policies"][f"{kind}:roadmaps"]
+        )
+    state["service_configs"][PUBLIC_SERVICE] = service_config()
+    state["iap_settings"][f"iap_service:{PUBLIC_SERVICE}"] = {}
+    state["services"].append({"name": PUBLIC_SERVICE, "location": "europe-west2"})
+    return expected, state
+
+
+class MultiServiceTest(unittest.TestCase):
+    def test_each_declared_service_passes_as_dev_runs_it(self) -> None:
+        expected, state = two_services()
+        self.assertEqual(evaluate(state, expected), [])
+
+    def test_the_inventory_holds_exactly_the_declared_services_in_devs_region(self) -> None:
+        def listing(*services: tuple[str, str]) -> dict[str, Any]:
+            _, state = two_services()
+            state["services"] = [{"name": n, "location": loc} for n, loc in services]
+            return state
+
+        cases = {
+            "a declared service missing": (
+                listing(("roadmaps", "europe-west2")),
+                [f"the Cloud Run services list {PUBLIC_SERVICE} 0 times, not once"],
+            ),
+            "a declared service in another region alone": (
+                listing(("roadmaps", "europe-west2"), (PUBLIC_SERVICE, "us-central1")),
+                [
+                    f"the Cloud Run service {PUBLIC_SERVICE} in us-central1 is not dev's",
+                    f"the Cloud Run services list {PUBLIC_SERVICE} 0 times, not once",
+                ],
+            ),
+            "an undeclared service beside them": (
+                listing(
+                    ("roadmaps", "europe-west2"),
+                    (PUBLIC_SERVICE, "europe-west2"),
+                    ("roadmaps-preview", "europe-west2"),
+                ),
+                ["the Cloud Run service roadmaps-preview in europe-west2 is not dev's"],
+            ),
+        }
+        expected, _ = two_services()
+        for case, (state, violations) in cases.items():
+            with self.subTest(case=case):
+                self.assertEqual(evaluate(state, expected), violations)
+
+    def test_each_service_is_judged_on_its_own(self) -> None:
+        # A fault on the second service is named for it, never hidden by the first.
+        expected, _ = two_services()
+        outsider = "user:outsider@wales.nhs.uk"
+
+        def changed(change: Any) -> dict[str, Any]:
+            _, state = two_services()
+            change(state)
+            return state
+
+        cases = {
+            "IAP off": (
+                changed(lambda s: s["service_configs"][PUBLIC_SERVICE].update(iapEnabled=False)),
+                f"IAP does not front the service {PUBLIC_SERVICE}",
+            ),
+            "its configuration unreadable": (
+                changed(lambda s: s["service_configs"].pop(PUBLIC_SERVICE)),
+                f"cannot read the service {PUBLIC_SERVICE}",
+            ),
+            "an extra invoker": (
+                changed(
+                    lambda s: s["policies"][f"run_service:{PUBLIC_SERVICE}"]["bindings"].append(
+                        binding("roles/run.invoker", outsider)
+                    )
+                ),
+                f"run_service:{PUBLIC_SERVICE} grants roles/run.invoker to {outsider}, which bootstrap does not declare",
+            ),
+            "its IAM policy never read": (
+                changed(lambda s: s["policies"].pop(f"run_service:{PUBLIC_SERVICE}")),
+                f"cannot read the IAM policy of run_service:{PUBLIC_SERVICE}",
+            ),
+            "an extra accessor": (
+                changed(
+                    lambda s: s["policies"][f"iap_service:{PUBLIC_SERVICE}"]["bindings"].append(
+                        binding("roles/iap.httpsResourceAccessor", outsider)
+                    )
+                ),
+                f"iap_service:{PUBLIC_SERVICE} grants roles/iap.httpsResourceAccessor to {outsider}, which bootstrap does not declare",
+            ),
+            "preflights on at its IAP level": (
+                changed(
+                    lambda s: s["iap_settings"].update(
+                        {
+                            f"iap_service:{PUBLIC_SERVICE}": {
+                                "accessSettings": {"corsSettings": {"allowHttpOptions": True}}
+                            }
+                        }
+                    )
+                ),
+                f"IAP's settings at iap_service:{PUBLIC_SERVICE} turn allow_http_options on",
+            ),
+        }
+        for case, (state, violation) in cases.items():
+            with self.subTest(case=case):
+                self.assertEqual(evaluate(state, expected), [violation])
+
+
+class IapSettingsTest(unittest.TestCase):
+    """IAP answers no browser's preflight unauthenticated at any level `dev` owns
+    (STY-162 S2)."""
+
+    LEVELS = ("project", "iap_web", "iap_web_region", "iap_service:roadmaps")
+
+    @staticmethod
+    def allowing(value: object) -> dict[str, Any]:
+        return {"accessSettings": {"corsSettings": {"allowHttpOptions": value}}}
+
+    def judge(self, level: str, answer: Any) -> list[str]:
+        state = observed()
+        state["iap_settings"][level] = answer
+        return evaluate(state, EXPECTED)
+
+    def test_the_levels_are_the_project_and_each_iap_web_level(self) -> None:
+        self.assertEqual(
+            iap_levels(EXPECTED),
+            {
+                "project": f"projects/{PN}",
+                "iap_web": f"projects/{PN}/iap_web",
+                "iap_web_region": f"projects/{PN}/iap_web/cloud_run-europe-west2",
+                "iap_service:roadmaps": f"projects/{PN}/iap_web/cloud_run-europe-west2/services/roadmaps",
+            },
+        )
+
+    def test_the_project_must_turn_preflights_off_explicitly(self) -> None:
+        refused = ["IAP's settings at project do not turn allow_http_options off"]
+        for case, answer in {
+            "unset": {},
+            "no CORS settings": {"accessSettings": {}},
+            "on": self.allowing(True),
+            "a value that is not false": self.allowing(0),
+        }.items():
+            with self.subTest(case=case):
+                self.assertEqual(self.judge("project", answer), refused)
+
+    def test_each_lower_level_leaves_preflights_unset_or_off(self) -> None:
+        for level in self.LEVELS[1:]:
+            for case, answer in {
+                "unset": {},
+                "no CORS settings": {"accessSettings": {}},
+                "off": self.allowing(False),
+            }.items():
+                with self.subTest(level=level, case=case):
+                    self.assertEqual(self.judge(level, answer), [])
+            with self.subTest(level=level, case="on"):
+                self.assertEqual(
+                    self.judge(level, self.allowing(True)),
+                    [f"IAP's settings at {level} turn allow_http_options on"],
+                )
+
+    def test_unreadable_settings_fail_closed_at_every_level(self) -> None:
+        for level in self.LEVELS:
+            with self.subTest(level=level):
+                self.assertEqual(
+                    self.judge(level, None), [f"cannot read IAP's settings at {level}"]
+                )
+            with self.subTest(level=level, case="never read"):
+                state = observed()
+                del state["iap_settings"][level]
+                self.assertEqual(
+                    evaluate(state, EXPECTED), [f"cannot read IAP's settings at {level}"]
+                )
+
+
 class FakeGoogle:
     """Answers each URL from a table, recording the calls; any other URL answers `default`
     (None: unreadable)."""
@@ -770,6 +990,7 @@ class GatherTest(unittest.TestCase):
                 for inside in (
                     "/projects/p/",
                     "/projects/p:",
+                    f"/projects/{PN}:",
                     f"/projects/{PN}/",
                     "/namespaces/p/",
                     "/roles/",
@@ -780,31 +1001,48 @@ class GatherTest(unittest.TestCase):
         self.assertEqual(outside, [])
 
     def test_each_policy_and_setting_is_read_from_its_own_resource(self) -> None:
-        # Each read answers a marker naming it, so a read of the wrong resource shows.
-        iap = f"https://iap.googleapis.com/v1/projects/{PN}/iap_web"
-        run = "https://run.googleapis.com/v2/projects/p/locations/europe-west2/services/roadmaps"
+        # Each read answers a marker naming it, so a read of the wrong resource shows;
+        # with two services declared, each is read on its own.
+        services = ["roadmaps", "roadmaps-public"]
+        expected = {**EXPECTED, "services": services}
+        iap = f"https://iap.googleapis.com/v1/projects/{PN}"
+        region = f"{iap}/iap_web/cloud_run-europe-west2"
+        run = "https://run.googleapis.com/v2/projects/p/locations/europe-west2/services"
+        settings = {
+            "project": f"{iap}:iapSettings",
+            "iap_web": f"{iap}/iap_web:iapSettings",
+            "iap_web_region": f"{region}:iapSettings",
+            **{f"iap_service:{s}": f"{region}/services/{s}:iapSettings" for s in services},
+        }
         policies = {
             "project": "https://cloudresourcemanager.googleapis.com/v1/projects/p:getIamPolicy",
-            "run_service": f"{run}:getIamPolicy?options.requestedPolicyVersion=3",
-            "iap_web": f"{iap}:getIamPolicy",
-            "iap_web_region": f"{iap}/cloud_run-europe-west2:getIamPolicy",
-            "iap_service": f"{iap}/cloud_run-europe-west2/services/roadmaps:getIamPolicy",
+            "iap_web": f"{iap}/iap_web:getIamPolicy",
+            "iap_web_region": f"{region}:getIamPolicy",
+            **{f"iap_service:{s}": f"{region}/services/{s}:getIamPolicy" for s in services},
+            **{
+                f"run_service:{s}": f"{run}/{s}:getIamPolicy?options.requestedPolicyVersion=3"
+                for s in services
+            },
             **{
                 f"service_account:{email}": f"{ACCOUNTS}/{email}:getIamPolicy"
                 for email in EXPECTED["service_accounts"]
             },
         }
+        configs = {s: f"{run}/{s}" for s in services}
         org = {
             c: f"https://orgpolicy.googleapis.com/v2/projects/p/policies/{c}:getEffectivePolicy"
             for c in ALL_CONSTRAINTS
         }
-        answers = {url: {"read": key} for key, url in {**policies, **org}.items()}
-        answers[run] = {"read": "service"}
+        answers = {
+            url: {"read": key} for reads in (policies, org, configs) for key, url in reads.items()
+        } | {url: {"settings": key} for key, url in settings.items()}
         answers[VARIABLES] = {"iap_members": [DEVELOPER], "waived_org_policies": []}
-        gathered, _ = self.gather(answers)
+        gathered, _ = self.gather(answers, expected)
         self.assertEqual(gathered["policies"], {key: {"read": key} for key in policies})
         self.assertEqual(gathered["org_policies"], {c: {"read": c} for c in org})
-        self.assertEqual(gathered["service"], {"read": "service"})
+        self.assertEqual(gathered["service_configs"], {s: {"read": s} for s in services})
+        self.assertEqual(gathered["iap_settings"], {key: {"settings": key} for key in settings})
+        self.assertEqual(list(gathered["iap_settings"]), list(iap_levels(expected)))
         self.assertEqual(gathered["iap_members"], [DEVELOPER])
         self.assertEqual(gathered["waived_org_policies"], [])
 

@@ -1,9 +1,9 @@
 # policy-check (STY-119 D27, D32): after every infra-apply, whatever its status, and on a
 # schedule between merges, dev-policy-checker reads `dev`'s effective organisation
-# policies (less any the owner waived, STY-126 D3), every IAP level's policy, the
-# service's own policy and configuration, project and service account IAM, the triggers
-# and services in every region and every service account's keys, and fails on anything
-# this stack did not declare.
+# policies (less any the owner waived, STY-126 D3), every IAP level's policy and
+# settings, each declared service's own policy and configuration, project and service
+# account IAM, the triggers and services in every region and every service account's
+# keys, and fails on anything this stack did not declare (STY-162 S2).
 # deploy-dev deploys only after it passes for the same infra-apply; a failure alerts.
 # After an infra-apply, it wakes on its topic from relay.tf (DEF-047).
 
@@ -27,6 +27,10 @@ resource "google_cloud_scheduler_job" "policy_check" {
 }
 
 locals {
+  # The Cloud Run services `dev` runs, each checked alike; any other in any region fails.
+  # STY-159 adds roadmaps-public.
+  policy_check_services = [local.pipeline.service]
+
   # What policy-check allows: exactly the grants this stack and infra/envs/dev/ make,
   # the operators' own, and Google's service agents. IAP's accessors beyond
   # dev-app-deployer are read at check time from the `dev` variables file infra-apply
@@ -35,7 +39,9 @@ locals {
     project        = var.project_id
     project_number = var.project_number
     region         = var.region
-    service        = local.pipeline.service
+    services       = local.policy_check_services
+    # Every service runs as dev-runtime, which holds no grant this stack does not declare.
+    runtime_member = local.sa_member["dev-runtime"]
     config_bucket  = local.buckets.config
     config_object  = local.dev_variables_object
     org_policies   = local.required_org_policies
@@ -54,13 +60,17 @@ locals {
           [for g in google_project_iam_member.service_account : { role = g.role, member = g.member }],
           var.operator_bindings,
         )
-        run_service = [
+        iap_web        = []
+        iap_web_region = []
+      },
+      {
+        for s in local.policy_check_services : "run_service:${s}" => [
           { role = "roles/run.invoker", member = "serviceAccount:service-${var.project_number}@gcp-sa-iap.iam.gserviceaccount.com" },
           { role = "roles/run.developer", member = local.sa_member["dev-app-deployer"] },
         ]
-        iap_web        = []
-        iap_web_region = []
-        iap_service = [
+      },
+      {
+        for s in local.policy_check_services : "iap_service:${s}" => [
           { role = "roles/iap.httpsResourceAccessor", member = local.sa_member["dev-app-deployer"] },
         ]
       },
@@ -73,8 +83,9 @@ locals {
   }
 
   policy_check_build = yamldecode(templatefile("${path.module}/policy-check/cloudbuild.yaml", {
-    evaluator = base64gzip(file("${path.module}/policy-check/policy_check.py"))
-    expected  = base64gzip(jsonencode(local.policy_check_expected))
+    evaluator_url    = "https://storage.googleapis.com/storage/v1/b/${local.buckets.config}/o/${urlencode(local.policy_check_object)}?alt=media"
+    evaluator_sha256 = filesha256(local.policy_check_source)
+    expected         = base64gzip(jsonencode(local.policy_check_expected))
   }))
 
   # One trigger per wake-up: infra-apply's terminal statuses, and the schedule.
@@ -137,8 +148,11 @@ resource "google_cloudbuild_trigger" "policy_check" {
     }
   }
 
+  # The evaluator's object first, so a new trigger never fetches a missing one.
   depends_on = [
     google_project_iam_member.service_account,
     google_storage_bucket_iam_member.config_reader,
+    google_storage_bucket_iam_member.policy_check_reader,
+    google_storage_bucket_object.policy_check,
   ]
 }

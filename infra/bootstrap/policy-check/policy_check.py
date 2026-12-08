@@ -1,14 +1,17 @@
 """policy-check: what `dev`'s identities and IAP admit, checked after every apply.
 
 Runs as dev-policy-checker in the policy-check build that infra/bootstrap/ loads inline
-(STY-119 D27, D32), strictly inside the `dev` project: it reads the effective
-organisation policies `dev` relies on, IAP's policy at all three levels (`iap_web`,
-`iap_web/cloud_run-<region>` and the service), the service's own IAM policy and
-configuration, project and service-account IAM, the triggers and services in every
-region and every service account's keys, and fails on any grant of a watched permission
-that bootstrap did not declare, any grant to allUsers or allAuthenticatedUsers, any
+(STY-119 D27, D32), which fetches this file from the config bucket and runs it only once
+it matches the hash pinned in the build (STY-162 D1), strictly inside the `dev` project:
+it reads the effective organisation policies `dev` relies on, IAP's policy at all three
+levels (`iap_web`, `iap_web/cloud_run-<region>` and each service), IAP's settings at
+those and the project, each declared service's own IAM policy and configuration, project
+and service-account IAM, the triggers and services in every region and every service
+account's keys, and fails on any grant of a watched permission that bootstrap did not
+declare, any grant to dev-runtime it did not declare, any grant to allUsers or
+allAuthenticatedUsers, IAP answering a preflight unauthenticated at any level, any
 trigger or service but the pipeline's, any user-managed service account key, and any
-policy it cannot read. An organisation policy the owner waived for `dev` (STY-126 D3) is
+policy or setting it cannot read. An organisation policy the owner waived for `dev` (STY-126 D3) is
 left out of what bootstrap declares, and so is neither read nor judged; the `dev`
 variables file must waive the same. Ancestor folder and organisation
 grants are DHCW's organisation administrators' to check, out of band (STY-119 D32).
@@ -151,8 +154,10 @@ def check_policies(
     role_permissions: Mapping[str, Iterable[str] | None],
     allowed: Mapping[str, Iterable[Mapping[str, str]]],
     project_number: str,
+    runtime: str,
 ) -> list[str]:
-    """Every grant of a watched permission is one declared for its resource."""
+    """Every grant of a watched permission, and every grant of any role to dev-runtime,
+    which every service runs as, is one declared for its resource."""
     violations = []
     for resource, policy in policies.items():
         if policy is None:
@@ -166,6 +171,8 @@ def check_policies(
             for member in binding.get("members", []):
                 if member in PUBLIC:
                     violations.append(f"{resource} grants {role} to {member}")
+                elif member == runtime and (role, member) not in declared:
+                    violations.append(f"{resource} grants {role} to {member}, which bootstrap does not declare")
                 elif permissions is None:
                     violations.append(f"cannot read the permissions of {role}, granted on {resource} to {member}")
                 elif WATCHED & set(permissions) and (role, member) not in declared:
@@ -174,29 +181,48 @@ def check_policies(
     return violations
 
 
-def check_service(service: Policy | None) -> list[str]:
+def check_service(name: str, service: Policy | None) -> list[str]:
     """IAP on, the invoker check on, no sign-in client, every database on loopback."""
     if service is None:
-        return ["cannot read the dev service"]
+        return [f"cannot read the service {name}"]
     violations = []
     if service.get("invokerIamDisabled") is True:
-        violations.append("the dev service skips the invoker check")
+        violations.append(f"the service {name} skips the invoker check")
     if service.get("iapEnabled") is not True:
-        violations.append("IAP does not front the dev service")
+        violations.append(f"IAP does not front the service {name}")
     for container in service.get("template", {}).get("containers", []):
         for env in container.get("env", []):
-            name = env.get("name", "")
-            if SIGN_IN_SETTING.match(name):
-                violations.append(f"{container.get('name')} sets the sign-in setting {name}")
-            if name.endswith("DATABASE_URL") and not LOOPBACK_DATABASE.match(env.get("value", "")):
-                violations.append(f"{container.get('name')}'s {name} is not the loopback sidecar")
+            setting = env.get("name", "")
+            if SIGN_IN_SETTING.match(setting):
+                violations.append(f"{name}/{container.get('name')} sets the sign-in setting {setting}")
+            if setting.endswith("DATABASE_URL") and not LOOPBACK_DATABASE.match(env.get("value", "")):
+                violations.append(f"{name}/{container.get('name')}'s {setting} is not the loopback sidecar")
+    return violations
+
+
+def check_iap_settings(settings: Mapping[str, Policy | None], levels: Iterable[str]) -> list[str]:
+    """IAP answers no browser's preflight unauthenticated: `allow_http_options` explicitly
+    off at the project, which overrides any folder or organisation above it, and off or
+    unset at each level below, where an explicit true would override the project's."""
+    violations = []
+    for level in levels:
+        answer = settings.get(level)
+        if answer is None:
+            violations.append(f"cannot read IAP's settings at {level}")
+            continue
+        allow = answer.get("accessSettings", {}).get("corsSettings", {}).get("allowHttpOptions")
+        if level == "project" and allow is not False:
+            violations.append("IAP's settings at project do not turn allow_http_options off")
+        elif level != "project" and allow is not None and allow is not False:
+            violations.append(f"IAP's settings at {level} turn allow_http_options on")
     return violations
 
 
 def check_inventory(triggers: list[Policy] | None, services: list[Policy] | None, expected: Mapping[str, Any]) -> list[str]:
     """In every region, no trigger but the pipeline's in `dev`'s region, none on a pull
-    request, and no Cloud Run service but `dev` itself: a merged commit runs as
-    dev-infra-apply, which could add either, in any region the organisation allows."""
+    request, and no Cloud Run service but those bootstrap declares, each in `dev`'s
+    region: a merged commit runs as dev-infra-apply, which could add either, in any region
+    the organisation allows."""
     if triggers is None or services is None:
         return ["cannot list dev's Cloud Build triggers or Cloud Run services"]
     violations = []
@@ -206,16 +232,18 @@ def check_inventory(triggers: list[Policy] | None, services: list[Policy] | None
             violations.append(f"the trigger {name} in {location} is not the pipeline's")
         if "pullRequest" in trigger.get("repositoryEventConfig", {}) or "pullRequest" in trigger.get("github", {}):
             violations.append(f"the trigger {name} runs on a pull request")
-    dev = 0
+    listed = dict.fromkeys(expected["services"], 0)
     for service in services:
         name, location = service.get("name", ""), service.get("location", "")
-        if name == expected["service"] and location == expected["region"]:
-            dev += 1
+        if name in listed and location == expected["region"]:
+            listed[name] += 1
         else:
             violations.append(f"the Cloud Run service {name} in {location} is not dev's")
-    # The list must show `dev` itself, once: an answer without it is not the whole list.
-    if dev != 1:
-        violations.append(f"the Cloud Run services list dev {dev} times, not once")
+    # The list must show each declared service, once: an answer without one is not the
+    # whole list.
+    for name, count in listed.items():
+        if count != 1:
+            violations.append(f"the Cloud Run services list {name} {count} times, not once")
     return violations
 
 
@@ -236,6 +264,8 @@ def check_keys(keys: Mapping[str, list[Policy] | None] | None) -> list[str]:
 def evaluate(observed: Mapping[str, Any], expected: Mapping[str, Any]) -> list[str]:
     """Every violation in what was read, against what bootstrap declares."""
     allowed = dict(expected["allowed"])
+    # Every resource bootstrap declares grants on is judged: one never read fails closed.
+    policies = {**dict.fromkeys(allowed), **observed["policies"]}
     iap_members = observed.get("iap_members")
     if iap_members is None:
         return ["cannot read the IAP accessors from the dev variables file"]
@@ -243,17 +273,32 @@ def evaluate(observed: Mapping[str, Any], expected: Mapping[str, Any]) -> list[s
         return ["the dev variables file lists an IAP accessor who is not an individual wales.nhs.uk account in lowercase"]
     if observed.get("waived_org_policies") != expected["waived_org_policies"]:
         return ["the dev variables file waives other organisation policies than bootstrap does"]
-    allowed["iap_service"] = [
-        *allowed["iap_service"],
-        *({"role": "roles/iap.httpsResourceAccessor", "member": m} for m in iap_members),
-    ]
+    for name in expected["services"]:
+        allowed[f"iap_service:{name}"] = [
+            *allowed[f"iap_service:{name}"],
+            *({"role": "roles/iap.httpsResourceAccessor", "member": m} for m in iap_members),
+        ]
     return [
         *check_org_policies(observed["org_policies"], expected["org_policies"]),
-        *check_policies(observed["policies"], observed["role_permissions"], allowed, expected["project_number"]),
-        *check_service(observed["service"]),
+        *check_policies(policies, observed["role_permissions"], allowed, expected["project_number"], expected["runtime_member"]),
+        *(v for name in expected["services"] for v in check_service(name, observed["service_configs"].get(name))),
+        *check_iap_settings(observed["iap_settings"], iap_levels(expected)),
         *check_inventory(observed["triggers"], observed["services"], expected),
         *check_keys(observed["service_account_keys"]),
     ]
+
+
+def iap_levels(expected: Mapping[str, Any]) -> dict[str, str]:
+    """Each IAP level `dev` owns, by IAP's own resource name: the project, then
+    `iap_web`, `iap_web/cloud_run-<region>` and each declared service."""
+    project = f"projects/{expected['project_number']}"
+    region = f"{project}/iap_web/cloud_run-{expected['region']}"
+    return {
+        "project": project,
+        "iap_web": f"{project}/iap_web",
+        "iap_web_region": region,
+        **{f"iap_service:{name}": f"{region}/services/{name}" for name in expected["services"]},
+    }
 
 
 def check_infra_apply(fetch: Fetch, expected: Mapping[str, Any], build_id: str, commit: str) -> list[str]:
@@ -282,12 +327,7 @@ def check_infra_apply(fetch: Fetch, expected: Mapping[str, Any], build_id: str, 
 
 def gather(fetch: Fetch, expected: Mapping[str, Any]) -> dict[str, Any]:
     """Reads everything evaluate() judges, from inside the project alone."""
-    project, number, region, service = (
-        expected["project"],
-        expected["project_number"],
-        expected["region"],
-        expected["service"],
-    )
+    project, region = expected["project"], expected["region"]
     org = expected["org_policies"]
     constraints = [*org["enforced"], *([org["locations"]["constraint"]] if org["locations"] else [])]
     org_policies = {
@@ -295,15 +335,14 @@ def gather(fetch: Fetch, expected: Mapping[str, Any]) -> dict[str, Any]:
         for c in constraints
     }
     v3 = {"options": {"requestedPolicyVersion": 3}}
-    iap = f"https://iap.googleapis.com/v1/projects/{number}/iap_web"
-    run = f"https://run.googleapis.com/v2/projects/{project}/locations/{region}/services/{service}"
+    iap = {level: f"https://iap.googleapis.com/v1/{name}" for level, name in iap_levels(expected).items()}
+    run = f"https://run.googleapis.com/v2/projects/{project}/locations/{region}/services"
     policies: dict[str, Policy | None] = {
         "project": fetch("POST", f"https://cloudresourcemanager.googleapis.com/v1/projects/{project}:getIamPolicy", v3),
-        "run_service": fetch("GET", f"{run}:getIamPolicy?options.requestedPolicyVersion=3", None),
-        "iap_web": fetch("POST", f"{iap}:getIamPolicy", v3),
-        "iap_web_region": fetch("POST", f"{iap}/cloud_run-{region}:getIamPolicy", v3),
-        "iap_service": fetch("POST", f"{iap}/cloud_run-{region}/services/{service}:getIamPolicy", v3),
+        **{level: fetch("POST", f"{url}:getIamPolicy", v3) for level, url in iap.items() if level != "project"},
     }
+    for service in expected["services"]:
+        policies[f"run_service:{service}"] = fetch("GET", f"{run}/{service}:getIamPolicy?options.requestedPolicyVersion=3", None)
     for email in expected["service_accounts"]:
         policies[f"service_account:{email}"] = fetch(
             "POST", f"https://iam.googleapis.com/v1/projects/{project}/serviceAccounts/{email}:getIamPolicy", v3
@@ -334,7 +373,8 @@ def gather(fetch: Fetch, expected: Mapping[str, Any]) -> dict[str, Any]:
         "org_policies": org_policies,
         "policies": policies,
         "role_permissions": role_permissions,
-        "service": fetch("GET", run, None),
+        "service_configs": {s: fetch("GET", f"{run}/{s}", None) for s in expected["services"]},
+        "iap_settings": {level: fetch("GET", f"{url}:iapSettings", None) for level, url in iap.items()},
         "iap_members": members if isinstance(members, list) else None,
         "waived_org_policies": sorted(waived) if isinstance(waived, list) and all(isinstance(c, str) for c in waived) else None,
         "service_account_keys": None if accounts is None else {

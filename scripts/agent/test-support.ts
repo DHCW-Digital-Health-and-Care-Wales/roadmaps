@@ -11,11 +11,7 @@ import {
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
-/**
- * The harness the agent scripts' tests share: a scratch directory with a `bin` of stub
- * commands first on PATH, a git identity of the test's own, and a runner that resolves
- * with a script's exit status and output.
- */
+/** The harness `preflight.test.ts` and `pr-state.test.ts` share. */
 
 export interface Result {
   code: number | null
@@ -24,21 +20,18 @@ export interface Result {
 }
 
 export interface Scratch {
-  /** The scratch directory, removed by `remove()`. */
   dir: string
-  /** The stubs' directory, first on the environment's PATH. */
+  /** The stubs' directory, first on `env`'s PATH. */
   bin: string
   /** The file each stub appends its call to (see `called`). */
   calls: string
-  /** The process environment with the stubs, node and the system's tools on PATH. */
   env: NodeJS.ProcessEnv
   remove: () => void
 }
 
 /**
- * Makes a scratch directory whose environment finds the stubs first, then node (where
- * this test's node lives: under /opt/hostedtoolcache in CI, not /usr/bin), then the
- * system's tools only, with a git config of its own and no system one.
+ * A scratch directory whose PATH finds the stubs, then node (under /opt/hostedtoolcache
+ * in CI), then the system's tools, with a git identity of its own and no system config.
  */
 export function makeScratch(prefix: string): Scratch {
   const dir = mkdtempSync(join(tmpdir(), prefix))
@@ -65,15 +58,13 @@ export function makeScratch(prefix: string): Scratch {
   }
 }
 
-/** Writes an executable `/bin/sh` stub named `command` into `bin`. */
-export function writeStub(bin: string, command: string, body: string): void {
-  writeFileSync(join(bin, command), `#!/bin/sh\n${body}`)
-  chmodSync(join(bin, command), 0o755)
+/** Writes an executable `/bin/sh` stub named `command` into `dir`. */
+export function writeStub(dir: string, command: string, body: string): void {
+  writeFileSync(join(dir, command), `#!/bin/sh\n${body}`)
+  chmodSync(join(dir, command), 0o755)
 }
 
-/**
- * The calls a stub recorded in `calls` as lines `<command> <rest>`, each as `<rest>`.
- */
+/** The `<rest>` of each `<command> <rest>` line a stub recorded in `calls`. */
 export function called(calls: string, command: string): string[] {
   if (!existsSync(calls)) return []
   return readFileSync(calls, "utf8")
@@ -83,19 +74,13 @@ export function called(calls: string, command: string): string[] {
 }
 
 /**
- * Runs a script to its exit, with stdin closed after `input`, resolving (never
- * rejecting) on any exit status; it is killed after 30 s so a hung one cannot outlive
- * the test.
+ * Runs a script to its exit with stdin closed after `input`, resolving on any status;
+ * killed after 30 s so a hung one cannot outlive the test.
  */
 export function runScript(
   file: string,
   args: string[],
-  options: {
-    cwd: string
-    env: NodeJS.ProcessEnv
-    input?: string
-    onSpawn?: ((pid: number) => void) | undefined
-  },
+  options: { cwd: string; env: NodeJS.ProcessEnv; input?: string },
 ): Promise<Result> {
   return new Promise((resolve, reject) => {
     const child = spawn(file, args, {
@@ -114,6 +99,5 @@ export function runScript(
     // A script that exits before reading its input closes the pipe: not a failure.
     child.stdin.on("error", () => undefined)
     child.stdin.end(options.input ?? "")
-    if (child.pid !== undefined) options.onSpawn?.(child.pid)
   })
 }

@@ -84,7 +84,6 @@ pnpm api:contract:check # both drift checks above
 pnpm test           # Vitest, every package, and the API's pytest (starts its database)
 pnpm test:docs      # the documentation tests alone (links, agent guides, backlog status, public identifiers)
 pnpm build          # every app's production build
-pnpm skills:test    # the skills' script tests
 pnpm infra:verify   # infra/'s checks that need no Google credentials
 pnpm verify:gate    # what CI runs for this checkout's changes (--dry-run lists it)
 ```

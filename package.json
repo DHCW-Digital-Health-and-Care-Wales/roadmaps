@@ -68,7 +68,6 @@
     "format:check": "prettier --check .",
     "test": "pnpm repo:test && pnpm -r test",
     "test:docs": "vitest run build/markdown-links.test.ts build/agent-guides.test.ts build/backlog-status.test.ts build/public-identifiers.test.ts",
-    "skills:test": "node --test '.agents/skills/*/scripts/*.test.mjs'",
     "verify:gate": "./scripts/ci/verify-gate.sh",
     "build": "pnpm -r build",
     "postinstall": "node node_modules/lefthook/postinstall.js",

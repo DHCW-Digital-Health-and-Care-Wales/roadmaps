@@ -9,6 +9,7 @@ import {
   editDialog,
   expectDialogClosed,
   openEditDialog,
+  pasteOver,
   retype,
 } from "./edit-dialog"
 
@@ -98,8 +99,9 @@ export async function openAddItemDialog(
 }
 
 /**
- * Types `title` into the open adding form, chooses the horizon or section named
- * `placement`, and chooses "Add item", or "Add and start another".
+ * Pastes `title` into the open adding form (replacing any current value, without
+ * per-keystroke re-renders), chooses the horizon or section named `placement`, and
+ * chooses "Add item", or "Add and start another".
  */
 export async function fillAndAddItem(
   user: UserEvent,
@@ -112,7 +114,7 @@ export async function fillAndAddItem(
 ) {
   const names = ADD_NAMES[language]
   const form = addItemDialog(language)
-  await user.type(form.getByRole("textbox", { name: names.title }), title)
+  await pasteOver(user, form.getByRole("textbox", { name: names.title }), title)
   await user.selectOptions(
     form.getByRole("combobox", { name: names.placement }),
     placement,

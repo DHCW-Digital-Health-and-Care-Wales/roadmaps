@@ -10,7 +10,7 @@ import type { Language } from "@/i18n"
 import { connected } from "@/test/connected-state"
 import { renderWithProviders } from "@/test/render-with-providers"
 
-import { expectDialogClosed } from "../testing/edit-dialog"
+import { expectDialogClosed, pasteOver } from "../testing/edit-dialog"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import {
   addItemDialog,
@@ -54,8 +54,6 @@ const held: RoadmapItem = createTestRoadmapItem("Held item", {
   details: { en: [{ text: longDetail, level: 0 }], cy: [] },
 })
 
-type User = ReturnType<typeof userEvent.setup>
-
 async function renderPage(language?: Language) {
   const user = userEvent.setup()
   const repository = createInMemoryRoadmapRepository(
@@ -71,13 +69,6 @@ async function renderPage(language?: Language) {
   })
   await main().findAllByRole("heading", { level: 3 })
   return { user, ...rendered }
-}
-
-/** Gives the field `control` the text `to`, pasted, as typing thousands is slow. */
-async function replace(user: User, control: HTMLElement, to: string) {
-  await user.clear(control)
-  await user.click(control)
-  await user.paste(to)
 }
 
 /** The roadmap's new items, as pending. */
@@ -97,7 +88,7 @@ describe("The item dialog's length bounds (S2)", () => {
     const title = form.getByRole("textbox", { name: "Title" })
 
     // 300 emoji are 600 code units, yet within the bound.
-    await replace(user, title, emoji(301))
+    await pasteOver(user, title, emoji(301))
     await user.click(form.getByRole("button", { name: "Done" }))
 
     expect(title).toHaveAttribute("aria-invalid", "true")
@@ -107,7 +98,7 @@ describe("The item dialog's length bounds (S2)", () => {
     expect(title).toHaveFocus()
     expect(screen.queryByText(/unpublished change/)).toBeNull()
 
-    await replace(user, title, emoji(300))
+    await pasteOver(user, title, emoji(300))
     await confirmItemEdit(user)
     expect(main().getByText("1 unpublished change")).toBeInTheDocument()
   })
@@ -146,7 +137,11 @@ describe("The item dialog's length bounds (S2)", () => {
     const form = await openEditItemDialog(user, "First item")
 
     expect(form.getByRole("textbox", { name: "Phase" })).toHaveValue(longPhase)
-    await replace(user, form.getByRole("textbox", { name: "Title" }), "Renamed")
+    await pasteOver(
+      user,
+      form.getByRole("textbox", { name: "Title" }),
+      "Renamed",
+    )
     await confirmItemEdit(user)
 
     expect(main().getByText("1 unpublished change")).toBeInTheDocument()
@@ -159,7 +154,11 @@ describe("The item dialog's length bounds (S2)", () => {
     await user.click(form.getByRole("button", { name: "Change tags" }))
     await user.type(form.getByRole("textbox", { name: "Add a tag" }), "Carers")
     await user.click(form.getByRole("button", { name: "Add tag" }))
-    await replace(user, form.getByRole("textbox", { name: "Title" }), "Renamed")
+    await pasteOver(
+      user,
+      form.getByRole("textbox", { name: "Title" }),
+      "Renamed",
+    )
     await confirmItemEdit(user)
     expect(main().getByText("2 unpublished changes")).toBeInTheDocument()
 
@@ -183,7 +182,7 @@ describe("The item dialog's length bounds (S2)", () => {
     const form = await openEditItemDialog(user, "First item", "cy")
     const title = form.getByRole("textbox", { name: "Teitl (Saesneg)" })
 
-    await replace(user, title, emoji(301))
+    await pasteOver(user, title, emoji(301))
     await user.click(form.getByRole("button", { name: "Gorffen" }))
 
     expect(title).toHaveAccessibleDescription(
@@ -208,7 +207,7 @@ describe("The item dialog's length bounds (S2)", () => {
     expect(title).toHaveFocus()
     expect(newItems(rendered)).toEqual([])
 
-    await replace(user, title, "Book a hearing test online")
+    await pasteOver(user, title, "Book a hearing test online")
     await user.click(addItemDialog().getByRole("button", { name: "Add item" }))
     await expectDialogClosed()
 
@@ -251,7 +250,7 @@ describe("The roadmap dialog's length bounds (S2)", () => {
     const form = await openEditRoadmapDialog(user)
     const vision = form.getByRole("textbox", { name: "Vision" })
 
-    await replace(user, vision, "a".repeat(2001))
+    await pasteOver(user, vision, "a".repeat(2001))
     await user.click(form.getByRole("button", { name: "Done" }))
 
     expect(vision).toHaveAccessibleDescription(
@@ -285,7 +284,7 @@ describe("Quick add's length bound (S1, S2)", () => {
     )
     expect(newItems(rendered)).toEqual([])
 
-    await replace(user, field, "Check in from your phone")
+    await pasteOver(user, field, "Check in from your phone")
     await user.keyboard("{Enter}")
 
     expect(newItems(rendered).map(({ id }) => id)).toEqual([NEW_ID])

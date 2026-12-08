@@ -81,6 +81,7 @@ Terminal slices are listed in [`_archive/README.md`](_archive/README.md#slices).
 | [CHO-092](chores/CHO-092-editor-roadmap-detail-page-suites-move-unit-logic-down-and-share-helpers.md)                               | Editor roadmap-detail page suites move hook/component logic down, remove cross-seam duplicates and share setup helpers (CHO-014)                                                 | Proposed       |
 | [CHO-093](chores/CHO-093-editor-list-family-auth-hook-and-test-helper-suites-drop-duplicates-and-fake-self-tests.md)                | Editor list, family, auth, hook and test-helper suites drop cross-seam duplicates and fake self-tests (CHO-014)                                                                  | Proposed       |
 | [CHO-095](chores/CHO-095-infrastructure-tests-hold-deploy-and-security-invariants-without-failure-matrix-fakes-or-config-copies.md) | Infrastructure tests hold deploy and security invariants without failure-matrix fakes or config copies                                                                           | Proposed       |
+| [CHO-096](chores/CHO-096-skill-scripts-drop-interfaces-only-their-deleted-tests-used.md)                                            | Skill scripts drop the interfaces only their deleted tests used                                                                                                                  | Proposed       |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

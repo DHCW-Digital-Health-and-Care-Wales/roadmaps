@@ -74,8 +74,8 @@ At commit `89fa8d21`:
   remaining agent suites share it.
 - **Guards kept beyond S2's list** (agent, from review): each holds a control that would
   otherwise fail silently or cross a trust boundary (`docs/operations/authoring-agent-instructions.md`,
-  _Where it goes_, rung 1), and each is a row or assertion in a kept test, not a test of
-  its own. `verify-gate.test.ts`: a command that reads its stage's stdin, and a change
+  _Where it goes_, rung 1), and each but the stdin case is a row or assertion in a kept
+  test, not a test of its own. `verify-gate.test.ts`: a command that reads its stage's stdin, and a change
   staged but not committed and a file not yet added, each of which would let the gate
   pass while skipping commands or gates. `pr-state.test.ts`: the changed guide files (a
   guide renamed away included), the notice when GitHub lists fewer files than the PR

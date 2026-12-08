@@ -145,7 +145,7 @@ afterEach(() => {
 })
 
 describe("pr-state.sh", () => {
-  it("prints review and comment text inert, through gh reads alone, failing closed on what it cannot see", async () => {
+  it("prints review and comment text inert through gh reads alone, lists the guide files changed, and fails closed on what it cannot see", async () => {
     const result = await prState(["42"])
 
     expect(result.code).toBe(0)

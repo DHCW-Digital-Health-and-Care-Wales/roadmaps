@@ -84,8 +84,9 @@ At commit `89fa8d21`:
   `CHECK`s the raw-SQL matrix exercised (actor, inviter, revoker, redemption, change-set
   and snapshot scope, and sign-in purpose) name each nullable column with
   `IS [NOT] NULL` and wrap their branches in `IS TRUE`, so none can pass on `NULL`. The
-  two-branch ones it also exercised are `x IS NULL OR …` whose second branch reads only
-  that column and non-null ones (`*_cy_needs_en`, `*_non_blank`, and publications'
+  two-branch ones it also exercised are `x IS NULL OR …` whose second branch compares only
+  that column and non-null ones, testing any other nullable column only with
+  `IS NOT NULL` (`*_cy_needs_en`, `*_non_blank`, and publications'
   `ended_after_published` against the non-null `published_at` and
   `ended_by_another_change_set` against the non-null `published_by_change_set_id`), so
   they cannot yield `NULL` either. All are declarative constraints the owner's D1 leaves
@@ -138,8 +139,9 @@ At commit `89fa8d21`:
   `test_version_1_lists_snapshots_stay_as_stored_beside_version_2` for version 1
   snapshots staying as stored; S2 deletes it, so the citation now names
   `test_the_app_reads_its_tenant_s_snapshots_and_nobody_rewrites_one`, whose
-  immutability trigger is what keeps any stored snapshot as it is. No test, then or now,
-  reads both versions. A stale path fixed in
+  immutability trigger is what keeps any stored snapshot as it is. The deleted test showed a
+  version 1 snapshot unchanged across the upgrade, beside a new version 2 one; no test,
+  then or now, exercises a reader that handles both. A stale path fixed in
   place (`ADR-FORMAT.md`); the decision is unchanged.
 - **Alembic's command line** (agent): S2 deletes
   `test_alembic_s_command_line_drafts_from_the_pyproject_configuration`, the one test that

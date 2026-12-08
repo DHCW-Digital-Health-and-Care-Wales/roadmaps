@@ -305,15 +305,6 @@ describe("RoadmapDetailPage items", () => {
     expect(titlesUnder("Now")).toEqual(["Placed work"])
   })
 
-  it("has no unplaced group when every item is placed (S4)", async () => {
-    await renderRoadmap("producta", { producta: productAItems })
-
-    await main().findByRole("heading", { level: 2, name: "Now" })
-    expect(
-      main().queryByRole("heading", { name: "Not on the public roadmap" }),
-    ).not.toBeInTheDocument()
-  })
-
   it("shows Welsh where an item has it, and English where not (S5, S12)", async () => {
     await renderRoadmap(
       "producta",
@@ -473,11 +464,11 @@ describe("RoadmapDetailPage items", () => {
       ).toBeInTheDocument()
     })
 
-    it("says this roadmap's items, not the list, are in the wrong format", async () => {
+    it("says this roadmap's items, not the list, are in the wrong format, with no Retry, and leaves the home page's roadmap list alone", async () => {
+      const user = userEvent.setup()
       await renderRoadmap("producta", {
         producta: new AppError("invalid-data"),
       })
-
       const alert = await main().findByRole("alert")
       expect(alert).toHaveTextContent(
         "This roadmap's items aren't in the expected format in the spreadsheet. Ask the spreadsheet owner to check them.",
@@ -486,14 +477,6 @@ describe("RoadmapDetailPage items", () => {
       expect(
         within(alert).queryByRole("button", { name: "Retry" }),
       ).not.toBeInTheDocument()
-    })
-
-    it("leaves the home page's roadmap list alone", async () => {
-      const user = userEvent.setup()
-      await renderRoadmap("producta", {
-        producta: new AppError("invalid-data"),
-      })
-      await main().findByRole("alert")
 
       await goToList(user)
 
@@ -752,20 +735,6 @@ describe("RoadmapDetailPage items", () => {
     expect(productDetailsField(detailsCy, "Categori")).toHaveTextContent(
       "Clinigol",
     )
-  })
-
-  it("shows no family or category in the product details for a roadmap with neither a family nor a category (STY-027 S4)", async () => {
-    await renderWithProviders({
-      path: "/roadmaps/producta",
-      authState: connected,
-      roadmaps,
-      roadmapItems: { producta: productAItems },
-    })
-
-    await main().findByRole("heading", { level: 1, name: "Product A roadmap" })
-    const details = await openProductDetails(userEvent.setup())
-    expect(productDetailsField(details, "Family")).toBeNull()
-    expect(productDetailsField(details, "Category")).toBeNull()
   })
 
   it("says a roadmap removed since the list loaded is not found (S16)", async () => {

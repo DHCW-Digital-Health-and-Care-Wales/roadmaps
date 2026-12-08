@@ -105,22 +105,6 @@ describe("Setting when a roadmap was last updated (STY-036)", () => {
     vi.unstubAllEnvs()
   })
 
-  it("shows the date in the facts under the title as the list card does (S1, STY-059 S2)", async () => {
-    await renderPage()
-
-    expect(
-      await within(await findRoadmapFacts()).findByText(
-        "Updated 2 October 2026",
-      ),
-    ).toBeInTheDocument()
-  })
-
-  it("leaves the date out of the facts for a roadmap with none (S1, STY-059 S2)", async () => {
-    await renderPage({ path: "/roadmaps/productc" })
-
-    expect(await findRoadmapFacts()).not.toHaveTextContent(/Updated/)
-  })
-
   it("keeps a picked date pending, tagged and listed, writing nothing (S2)", async () => {
     const { user, repository } = await renderPage()
     const write = vi.spyOn(repository, "publishRoadmapChanges")

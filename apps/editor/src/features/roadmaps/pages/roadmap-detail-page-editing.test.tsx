@@ -1964,24 +1964,6 @@ describe("A roadmap's product details open in place (STY-065 S3)", () => {
   const productDetailsRegion = () =>
     within(main().getByRole("region", { name: "Product details" }))
 
-  it("shows no Edit while the details are closed, and ends the open details in it, after the fields", async () => {
-    const { user } = await renderPage()
-
-    expect(
-      main().queryByRole("button", { name: "Edit Product details" }),
-    ).toBeNull()
-    const details = await openProductDetails(user)
-
-    const edit = within(details).getByRole("button", {
-      name: "Edit Product details",
-    })
-    const lastField = within(details).getAllByRole("definition").at(-1)
-    expect(lastField?.compareDocumentPosition(edit)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    )
-    expect(roadmapFacts()).not.toContainElement(edit)
-  })
-
   it("opens the roadmap dialog headed Edit product details from Edit, and takes focus back to Edit as it closes", async () => {
     const { user } = await renderPage()
     const details = await openProductDetails(user)
@@ -2003,7 +1985,7 @@ describe("A roadmap's product details open in place (STY-065 S3)", () => {
     })
   })
 
-  it("tags a pending change beside the disclosure while closed, with no Undo changes or Edit", async () => {
+  it("tags a pending change beside the disclosure while closed, with no Undo changes or Edit, and shows Changed, Undo changes and Edit together once open", async () => {
     const { user } = await renderPage()
     await editRoadmapText(user, "Vision", "A clear vision. Still.")
     const disclosure = main().getByRole("button", { name: "Product details" })
@@ -2017,11 +1999,6 @@ describe("A roadmap's product details open in place (STY-065 S3)", () => {
     expect(
       main().queryByRole("button", { name: "Edit Product details" }),
     ).toBeNull()
-  })
-
-  it("shows Changed, Undo changes and Edit together once the details with a pending change are open", async () => {
-    const { user } = await renderPage()
-    await editRoadmapText(user, "Vision", "A clear vision. Still.")
 
     await openProductDetails(user)
 

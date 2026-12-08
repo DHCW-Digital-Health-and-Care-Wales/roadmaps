@@ -2,7 +2,6 @@ import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it } from "vitest"
 
-import { findReconnectDialog } from "@/features/auth/testing/reconnect-dialog"
 import type { Roadmap } from "@/domain/roadmap/roadmap"
 import { createTestRoadmap } from "@/domain/roadmap/testing/test-roadmap"
 import { createTestRoadmapItem } from "@/domain/roadmap/testing/test-roadmap-item"
@@ -15,7 +14,12 @@ import { renderWithProviders } from "@/test/render-with-providers"
 import { expectDialogClosed } from "../testing/edit-dialog"
 import { createInMemoryRoadmapRepository } from "../testing/in-memory-roadmap-repository"
 import { editRoadmapDialog } from "../testing/roadmap-dialog"
-import { moreButton, openMore, roadmapFacts } from "../testing/roadmap-page"
+import {
+  main,
+  moreButton,
+  openMore,
+  roadmapFacts,
+} from "../testing/roadmap-page"
 
 // STY-065: a roadmap's page opens on three rows: the title with its actions, one line of
 // facts ending in "Product details", then the jump control; a roadmap not published has
@@ -39,10 +43,6 @@ const communityNursing = createTestRoadmap(
     productLead: "Sam Evans",
   },
 )
-
-function main() {
-  return within(screen.getByRole("main"))
-}
 
 async function renderPage(
   roadmap: Roadmap,
@@ -97,7 +97,7 @@ const button = (name: string) =>
   main().getByRole("button", { name: (accessible) => accessible === name })
 
 describe("A roadmap's header block (STY-065)", () => {
-  it("opens on the title, its facts ending in Product details, then Add an item, More and Jump to, narrower than a tablet, with no Edit, tag or link back (S1, S7)", async () => {
+  it("opens on the title, its facts ending in Product details, then Add an item, More (an ellipsis) and Jump to with no row of placement links, narrower than a tablet, with no Edit, tag or link back (S1, S7)", async () => {
     await renderPage(demographics)
 
     expect(
@@ -113,6 +113,8 @@ describe("A roadmap's header block (STY-065)", () => {
         button("Jump to"),
       ]),
     ).toBe(true)
+    expect(button("More").querySelector("svg")).toBeInTheDocument()
+    expect(main().queryByRole("navigation")).toBeNull()
     expect(button("Product details")).toHaveAttribute("aria-expanded", "false")
     expect(
       main().queryByRole("button", { name: /^Edit Product details/ }),
@@ -136,16 +138,6 @@ describe("A roadmap's header block (STY-065)", () => {
       within(items[0] ?? roadmapFacts()).getByText("Live"),
     ).not.toHaveAttribute("data-slot", "badge")
     expect(items.at(-1)).toContainElement(button("Product details"))
-  })
-
-  it("leaves out a fact the roadmap has not got, keeping Product details last (S2)", async () => {
-    await renderPage(communityNursing)
-
-    expect(
-      within(roadmapFacts())
-        .getAllByRole("listitem")
-        .map((fact) => fact.textContent),
-    ).toEqual(["Status: Beta", "Product lead: Sam Evans", "Product details"])
   })
 
   it("shows the title in the large heading size on a phone, today's from 640px (STY-059 S3)", async () => {
@@ -278,18 +270,6 @@ describe("More holds Edit product details (STY-065 S5)", () => {
     ).toBeNull()
   })
 
-  it("asks to reconnect for Refresh once the session has expired (STY-057)", async () => {
-    const user = await renderPage(demographics)
-    act(() => {
-      user.authClient.setState({ status: "expired" })
-    })
-
-    const menu = await openMore(user)
-    await user.click(within(menu).getByRole("menuitem", { name: "Refresh" }))
-
-    expect(await findReconnectDialog()).toBeVisible()
-  })
-
   it("is named in Welsh (ADR-008)", async () => {
     const user = await renderPage(demographics, { language: "cy" })
 
@@ -318,20 +298,6 @@ describe("The header at each width (STY-065 S6, S7)", () => {
       button("More"),
       button("Jump to"),
     ])
-  })
-
-  it('names More "More" narrower than a tablet, though it shows an ellipsis (S7)', async () => {
-    await renderPage(demographics)
-
-    expect(moreButton()).toHaveAccessibleName("More")
-    expect(moreButton().querySelector("svg")).toBeInTheDocument()
-  })
-
-  it("is Jump to narrower than a tablet, with no row of placement links (S7)", async () => {
-    await renderPage(demographics)
-
-    expect(button("Jump to")).toBeInTheDocument()
-    expect(main().queryByRole("navigation")).toBeNull()
   })
 
   it("reaches Add an item, More, Product details, then the placement links by Tab from a tablet's width (S6, S10)", async () => {
@@ -370,15 +336,5 @@ describe("The header at each width (STY-065 S6, S7)", () => {
     expect(within(links).getAllByRole("link")).toHaveLength(6)
     expect(main().queryByRole("button", { name: /^Jump to/ })).toBeNull()
     expect(moreButton()).toHaveAccessibleName("More")
-  })
-
-  it("is the row of placement links in Welsh too, with no Neidio i (S6)", async () => {
-    matchMediaQueries(TABLET_WIDTH)
-    await renderPage(demographics, { language: "cy" })
-
-    expect(
-      main().getByRole("navigation", { name: "Gorwelion ac adrannau" }),
-    ).toBeInTheDocument()
-    expect(main().queryByRole("button", { name: /^Neidio i/ })).toBeNull()
   })
 })

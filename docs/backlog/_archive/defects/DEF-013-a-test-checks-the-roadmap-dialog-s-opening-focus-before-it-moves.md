@@ -67,6 +67,10 @@ and a sibling site that reads an opening focus without waiting is checked the sa
   through one shared test helper (all eight sites in Cause, and any the delivery finds),
   and a rule that a dialog's opening focus is read through it goes in the narrowest
   guide by the ladder in `docs/operations/authoring-agent-instructions.md`.
+- **D3** (agent, 2026-12-08, CHO-093, CHO-014 S5): `testing/opening-focus.test.ts`, the
+  helper's own test, is cut, as the root guide holds a test helper through its callers;
+  S1 stays held by the dialog tests that await `expectOpeningFocus` before they read
+  where focus went.
 
 ## Delivery
 

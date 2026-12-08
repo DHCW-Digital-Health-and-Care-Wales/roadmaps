@@ -95,6 +95,16 @@ async function openChange(user: ReturnType<typeof userEvent.setup>) {
   return within(main().getByRole("form", { name: "Change Single Record" }))
 }
 
+const [membership] = createTestApiSession().memberships
+if (!membership) throw new Error("No DHCW membership")
+
+const READ_ONLY = "Only admins can add or change families."
+
+/** The families' write buttons the page offers. */
+function writeButtons() {
+  return main().queryAllByRole("button", { name: /^(Add a family|Change)/ })
+}
+
 describe("A family's names, each in one language (DEF-033 S1)", () => {
   it.each<["en" | "cy", string, string[]]>([
     ["cy", "Cymraeg: Cofnod Sengl", ["en: Single Record"]],
@@ -782,9 +792,6 @@ describe("FamiliesPage organisations (STY-033)", () => {
 })
 
 describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
-  const [membership] = createTestApiSession().memberships
-  if (!membership) throw new Error("No DHCW membership")
-
   /** A session whose DHCW role holds `permissions`. */
   const sessionWith = (permissions: TenantMembership["permissions"]) =>
     createTestApiSession({ memberships: [{ ...membership, permissions }] })
@@ -798,8 +805,6 @@ describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
     "tags:edit",
   ])
   const viewer = sessionWith([])
-
-  const READ_ONLY = "Only admins can add or change families."
 
   async function renderTenantPage(
     session: ApiSession,
@@ -815,11 +820,6 @@ describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
     })
     await main().findByRole("heading", { level: 3, name: "Single Record" })
     return { user, ...rendered }
-  }
-
-  /** The families' write buttons the page offers. */
-  function writeButtons() {
-    return main().queryAllByRole("button", { name: /^(Add a family|Change)/ })
   }
 
   it("offers an Admin Add and each family's Change, with no read-only note", async () => {
@@ -873,33 +873,6 @@ describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
       ),
     ).toBeInTheDocument()
   })
-
-  it.each([
-    ["Change", (user: ReturnType<typeof userEvent.setup>) => openChange(user)],
-    [
-      "Add",
-      async (user: ReturnType<typeof userEvent.setup>) => {
-        await user.click(main().getByRole("button", { name: "Add a family" }))
-        return within(main().getByRole("form", { name: "Add a family" }))
-      },
-    ],
-  ])(
-    "keeps an open %s form, with what was typed, when a session check finds the role lost lists:edit",
-    async (_name, openForm) => {
-      const { user, authClient } = await renderTenantPage(admin)
-      const form = await openForm(user)
-      await user.clear(form.getByLabelText("Colour"))
-      await user.type(form.getByLabelText("Colour"), "#00796b")
-
-      act(() => {
-        authClient.setState(apiConnected(productLead))
-      })
-
-      expect(form.getByLabelText("Colour")).toHaveValue("#00796b")
-      expect(main().getByText(READ_ONLY)).toBeInTheDocument()
-      expect(writeButtons()).toEqual([])
-    },
-  )
 
   it("closes an open form when the tab moves to another tenant's families, where the role may not edit them", async () => {
     // Admin in DHCW, Viewer in Cwm Aur, whose lists are read first so its page shows
@@ -962,8 +935,6 @@ describe("FamiliesPage in API mode, by the member's role (STY-133 S2)", () => {
 })
 
 describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () => {
-  const [membership] = createTestApiSession().memberships
-  if (!membership) throw new Error("No DHCW membership")
   const dhcwAdmin = { ...membership, permissions: ["lists:edit" as const] }
   const cwmAurAdmin = {
     ...dhcwAdmin,
@@ -976,162 +947,101 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
 
   type User = ReturnType<typeof userEvent.setup>
 
-  /** Each family write, as an Admin starts it from the page, and the repository call. */
-  const WRITES = [
-    [
-      "an addition",
-      "addFamily",
-      async (user: User) => {
-        await user.click(
-          await main().findByRole("button", { name: "Add a family" }),
-        )
-        const form = within(main().getByRole("form", { name: "Add a family" }))
-        await user.type(form.getByLabelText("Name"), "Dental")
-        await user.type(form.getByLabelText("Colour"), "#00796b")
-        return {
-          form,
-          submit: () =>
-            user.click(form.getByRole("button", { name: "Add family" })),
-        }
-      },
-    ],
-    [
-      "a change",
-      "changeFamily",
-      async (user: User) => {
-        await user.click(
-          await main().findByRole("button", {
-            name: "Change Medicines & Diagnostics",
-          }),
-        )
-        const form = within(
-          main().getByRole("form", { name: "Change Medicines & Diagnostics" }),
-        )
-        await user.clear(form.getByLabelText("Colour"))
-        await user.type(form.getByLabelText("Colour"), "#00796b")
-        return {
-          form,
-          submit: () =>
-            user.click(form.getByRole("button", { name: "Save changes" })),
-        }
-      },
-    ],
-  ] as const
+  /** An Admin's addition, started from the page. */
+  async function startAddition(user: User) {
+    await user.click(
+      await main().findByRole("button", { name: "Add a family" }),
+    )
+    const form = within(main().getByRole("form", { name: "Add a family" }))
+    await user.type(form.getByLabelText("Name"), "Dental")
+    await user.type(form.getByLabelText("Colour"), "#00796b")
+    return {
+      form,
+      submit: () =>
+        user.click(form.getByRole("button", { name: "Add family" })),
+    }
+  }
 
-  it.each(WRITES)(
-    "holds %s's lost answer for the tenant it was made in, once the tab has moved to another, whose page it never locks",
-    async (_name, call, start) => {
-      const { held, release, released } = holdCall(() =>
-        Promise.resolve({ status: "unconfirmed" as const }),
-      )
-      const dhcw = { ...repositoryWith(), [call]: held }
-      const cwmAur = repositoryWith()
-      const user = userEvent.setup()
-      const { router } = await renderWithProviders({
-        authMode: "api",
-        authState: apiConnected(both),
-        path: "/cwm-aur/families",
-        repositoryFor: (tenantSlug) =>
-          tenantSlug === "cwm-aur" ? cwmAur : dhcw,
-      })
-      await main().findByRole("heading", { level: 3, name: "Single Record" })
-      await act(() =>
-        router.navigate({
-          to: "/$tenantSlug/families",
-          params: { tenantSlug: "dhcw" },
-        }),
-      )
-      const { submit } = await start(user)
-      await submit()
-      await waitFor(() => {
-        expect(held).toHaveBeenCalledOnce()
-      })
+  /** An Admin's change, started from the page. */
+  async function startChange(user: User) {
+    await user.click(
+      await main().findByRole("button", {
+        name: "Change Medicines & Diagnostics",
+      }),
+    )
+    const form = within(
+      main().getByRole("form", { name: "Change Medicines & Diagnostics" }),
+    )
+    await user.clear(form.getByLabelText("Colour"))
+    await user.type(form.getByLabelText("Colour"), "#00796b")
+    return {
+      form,
+      submit: () =>
+        user.click(form.getByRole("button", { name: "Save changes" })),
+    }
+  }
 
-      await act(() =>
-        router.navigate({
-          to: "/$tenantSlug/families",
-          params: { tenantSlug: "cwm-aur" },
-        }),
-      )
-      // Cwm Aur's families are not locked by DHCW's write.
-      expect(
-        await main().findByRole("button", { name: "Add a family" }),
-      ).toBeEnabled()
-      const reads = {
-        dhcw: vi.spyOn(dhcw, "listFamilies"),
-        cwmAur: vi.spyOn(cwmAur, "listFamilies"),
-      }
-      await act(async () => {
-        release()
-        await released
-      })
+  // Both writes share their hold's options, whose cases, a change's included, are
+  // `use-family-changes.test.tsx`'s; this wires an addition through the page and its
+  // tenants' repositories.
+  it("holds an addition's lost answer for the tenant it was made in, once the tab has moved to another, whose page it never locks", async () => {
+    const { held, release, released } = holdCall(() =>
+      Promise.resolve({ status: "unconfirmed" as const }),
+    )
+    const dhcw = { ...repositoryWith(), addFamily: held }
+    const cwmAur = repositoryWith()
+    const user = userEvent.setup()
+    const { router } = await renderWithProviders({
+      authMode: "api",
+      authState: apiConnected(both),
+      path: "/cwm-aur/families",
+      repositoryFor: (tenantSlug) => (tenantSlug === "cwm-aur" ? cwmAur : dhcw),
+    })
+    await main().findByRole("heading", { level: 3, name: "Single Record" })
+    await act(() =>
+      router.navigate({
+        to: "/$tenantSlug/families",
+        params: { tenantSlug: "dhcw" },
+      }),
+    )
+    const { submit } = await startAddition(user)
+    await submit()
+    await waitFor(() => {
+      expect(held).toHaveBeenCalledOnce()
+    })
 
-      const hold = await expectWriteHold("The family may have been saved")
-      reads.dhcw.mockClear()
-      reads.cwmAur.mockClear()
-      await refreshHold(user, hold)
-      expect(reads.dhcw).toHaveBeenCalled()
-      expect(reads.cwmAur).not.toHaveBeenCalled()
-    },
-  )
+    await act(() =>
+      router.navigate({
+        to: "/$tenantSlug/families",
+        params: { tenantSlug: "cwm-aur" },
+      }),
+    )
+    // Cwm Aur's families are not locked by DHCW's write.
+    expect(
+      await main().findByRole("button", { name: "Add a family" }),
+    ).toBeEnabled()
+    const reads = {
+      dhcw: vi.spyOn(dhcw, "listFamilies"),
+      cwmAur: vi.spyOn(cwmAur, "listFamilies"),
+    }
+    await act(async () => {
+      release()
+      await released
+    })
 
-  it.each(
-    WRITES.flatMap(([name, call, start]) =>
-      (
-        [
-          [
-            "the session ended",
-            (authClient: { disconnect: () => void }) => {
-              authClient.disconnect()
-            },
-          ],
-          [
-            "its tenant was removed",
-            (authClient: { setState: (state: AuthState) => void }) => {
-              authClient.setState(
-                apiConnected(createTestApiSession({ memberships: [] })),
-              )
-            },
-          ],
-        ] as const
-      ).map(([when, letGo]) => [name, when, call, start, letGo] as const),
-    ),
-  )(
-    "holds nothing for %s's lost answer that comes once %s",
-    async (_name, _when, call, start, letGo) => {
-      const { held, release, released } = holdCall(() =>
-        Promise.resolve({ status: "unconfirmed" as const }),
-      )
-      const user = userEvent.setup()
-      const { authClient, heldState, queryClient } = await renderWithProviders({
-        authMode: "api",
-        authState: apiConnected(admin),
-        path: "/dhcw/families",
-        repository: { ...repositoryWith(), [call]: held },
-      })
-      const { submit } = await start(user)
-      await submit()
-      await waitFor(() => {
-        expect(held).toHaveBeenCalledOnce()
-      })
+    const hold = await expectWriteHold("The family may have been saved")
+    reads.dhcw.mockClear()
+    reads.cwmAur.mockClear()
+    await refreshHold(user, hold)
+    expect(reads.dhcw).toHaveBeenCalled()
+    expect(reads.cwmAur).not.toHaveBeenCalled()
+  })
 
-      act(() => {
-        letGo(authClient)
-      })
-      await act(async () => {
-        release()
-        await released
-      })
-
-      await waitFor(() => {
-        expect(queryClient.isMutating()).toBe(0)
-      })
-      expect(heldState.writeHold.getSnapshot()).toBeNull()
-    },
-  )
-
-  it.each(WRITES)(
-    "keeps %s's open form once a session check finds the role lost lists:edit, and says so once the write is refused (S3)",
+  it.each([
+    ["an addition", "addFamily", startAddition],
+    ["a change", "changeFamily", startChange],
+  ] as const)(
+    "keeps %s's open form, with what was typed, once a session check finds the role lost lists:edit, shows the families read-only, and says so once the write is refused (STY-133 S2, S3)",
     async (_name, call, start) => {
       const write = vi.fn().mockRejectedValue(new AppError("forbidden"))
       const user = userEvent.setup()
@@ -1152,6 +1062,9 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
           ),
         )
       })
+      expect(form.getByLabelText("Colour")).toHaveValue("#00796b")
+      expect(main().getByText(READ_ONLY)).toBeInTheDocument()
+      expect(writeButtons()).toEqual([])
       await submit()
 
       expect(

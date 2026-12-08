@@ -48,6 +48,28 @@ describe("createI18n", () => {
     },
   )
 
+  it.each<["en" | "cy", number, number, string]>([
+    ["en", 1, 1, "1 roadmap, 1 not published"],
+    ["en", 2, 2, "2 roadmaps, 2 not published"],
+    ["cy", 1, 1, "1 map trywydd, 1 heb ei gyhoeddi"],
+    ["cy", 2, 1, "2 fap trywydd, 1 heb ei gyhoeddi"],
+    ["cy", 3, 2, "3 map trywydd, 2 heb eu cyhoeddi"],
+    ["cy", 4, 3, "4 o fapiau trywydd, 3 heb eu cyhoeddi"],
+    ["cy", 7, 6, "7 o fapiau trywydd, 6 heb eu cyhoeddi"],
+    ["cy", 6, 6, "6 map trywydd, 6 heb eu cyhoeddi"],
+    ["cy", 12, 12, "12 o fapiau trywydd, 12 heb eu cyhoeddi"],
+  ])(
+    "renders the %s plural forms of %i roadmaps, %i not published (STY-012 S10)",
+    (language, total, unpublished, expected) => {
+      expect(
+        createI18n({ language }).t("roadmaps.countWithUnpublished", {
+          total,
+          unpublished,
+        }),
+      ).toBe(expected)
+    },
+  )
+
   it.each([
     [0, "No roadmaps"],
     [1, "1 roadmap"],

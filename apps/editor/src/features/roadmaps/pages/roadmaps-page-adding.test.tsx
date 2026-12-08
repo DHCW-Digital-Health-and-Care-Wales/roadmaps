@@ -353,11 +353,9 @@ describe("adding a roadmap from the list (STY-041)", () => {
       expect(addRoadmap).not.toHaveBeenCalled()
     })
 
-    it.each([
-      ["   ", "Enter a short name"],
-      ["ß", "Include a letter from a to z, or a number"],
-      ["Nursing ".repeat(13), "Use 100 characters or fewer"],
-    ])("refuses the short name %j", async (typed, message) => {
+    // Every short name's problem is `short-name.test.ts`'s; this wires the one whose
+    // message takes the most a short name can hold.
+    it("refuses a short name too long to hold, saying how long it may be", async () => {
       const { user } = await renderList()
       const form = await openDialog(user)
       await user.type(
@@ -366,13 +364,13 @@ describe("adding a roadmap from the list (STY-041)", () => {
       )
       const shortName = form.getByRole("textbox", { name: "Short name" })
       await user.clear(shortName)
-      await user.type(shortName, typed)
+      await user.type(shortName, "Nursing ".repeat(13))
 
       await submit(user)
 
       expect(shortName).toHaveFocus()
       expect(shortName).toHaveAccessibleDescription(
-        new RegExp(`Error: ${message}$`),
+        /Error: Use 100 characters or fewer$/,
       )
     })
 
@@ -841,43 +839,35 @@ describe("adding a roadmap from the list (STY-041)", () => {
   })
 
   describe("a write that failed (S7)", () => {
-    it.each([
-      [
-        "no usable template",
-        { noStartingPoint: true },
-        "The template for new roadmaps is missing or isn't in the expected format in the spreadsheet. Ask the spreadsheet owner to check it.",
-      ],
-      [
-        "a refused write",
-        { write: { fails: "forbidden" } },
-        "This Google account isn't allowed to add roadmaps. Ask the spreadsheet owner for edit access.",
-      ],
-      [
-        "an unsent write",
-        { write: { lost: "not-applied" } },
-        "Couldn't connect. Check your internet connection and try again.",
-      ],
-    ] satisfies [string, InMemoryRoadmapRepositoryOptions, string][])(
-      "says why for %s, keeping what was typed",
-      async (_case, options, message) => {
-        const { user } = await renderList(repositoryWith(options))
-        const form = await openDialog(user)
-        await fillIn(user)
+    // Each kind's message is `failure-messages.test.ts`'s, and an unsent write's `network`
+    // and a missing template's `invalid-data` the repository contract's; this wires a
+    // failure through the form.
+    it("says why, keeping what was typed, and never tries the write again by itself", async () => {
+      const addRoadmap = vi
+        .fn<RoadmapRepository["addRoadmap"]>()
+        .mockRejectedValue(new AppError("rate-limited"))
+      const { user } = await renderList({ ...repositoryWith(), addRoadmap })
+      const form = await openDialog(user)
+      await fillIn(user)
 
-        await submit(user)
+      await submit(user)
 
-        const alert = within(await form.findByRole("alert"))
-        expect(alert.getByText("Couldn't add the roadmap")).toBeInTheDocument()
-        expect(alert.getByText(message)).toBeInTheDocument()
-        expect(form.getByRole("textbox", { name: "Product name" })).toHaveValue(
-          "Community Nursing roadmap",
-        )
-        expect(form.getByRole("textbox", { name: "Short name" })).toHaveValue(
-          "Community Nursing",
-        )
-        expect(form.getByRole("button", { name: "Add roadmap" })).toBeEnabled()
-      },
-    )
+      const alert = within(await form.findByRole("alert"))
+      expect(alert.getByText("Couldn't add the roadmap")).toBeInTheDocument()
+      expect(
+        alert.getByText(
+          "Too many requests right now. Wait a moment and try again.",
+        ),
+      ).toBeInTheDocument()
+      expect(form.getByRole("textbox", { name: "Product name" })).toHaveValue(
+        "Community Nursing roadmap",
+      )
+      expect(form.getByRole("textbox", { name: "Short name" })).toHaveValue(
+        "Community Nursing",
+      )
+      expect(form.getByRole("button", { name: "Add roadmap" })).toBeEnabled()
+      expect(addRoadmap).toHaveBeenCalledOnce()
+    })
 
     it("says it in the footer, above Add roadmap and Cancel, where it stays in view (STY-076 S5)", async () => {
       const { user } = await renderList(
@@ -898,25 +888,6 @@ describe("adding a roadmap from the list (STY-041)", () => {
         form.getByRole("button", { name: "Cancel" }),
       )
       expect(footer?.firstElementChild).toBe(alert)
-    })
-
-    it("says a rate-limited write can be tried again", async () => {
-      const addRoadmap = vi
-        .fn<RoadmapRepository["addRoadmap"]>()
-        .mockRejectedValue(new AppError("rate-limited"))
-      const { user } = await renderList({ ...repositoryWith(), addRoadmap })
-      const form = await openDialog(user)
-      await fillIn(user)
-
-      await submit(user)
-
-      expect(
-        await form.findByText(
-          "Too many requests right now. Wait a moment and try again.",
-        ),
-      ).toBeInTheDocument()
-      // A write is never retried by itself.
-      expect(addRoadmap).toHaveBeenCalledOnce()
     })
 
     it("closes, holding the app, when the answer is lost and a check can't settle it (DEF-015 S2)", async () => {

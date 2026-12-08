@@ -1,6 +1,7 @@
 # CHO-014: Each check in the test suite is held once, at the lowest layer that can see it
 
-- **Status**: Proposed — an umbrella: its work was CHO-036 to CHO-042 (Done) and now its D15 follow-up CHO-085, CHO-086 and CHO-090 to CHO-093, each selected alone (D9, D16); S6 is delivered (D11)
+- **Status**: Done — 2026-12-08; CHO-036 to CHO-042 and D16's follow-ups CHO-085,
+  CHO-086 and CHO-090 to CHO-093 are delivered, and S6 was delivered ahead of them (D11)
 - **Type**: Refactor
 - **Area**: E2E + Features/UI + Domain (tests only)
 - **Epic**: standalone
@@ -9,7 +10,7 @@
 - **Binding ADRs**: ADR-002, ADR-006, ADR-008, ADR-010, ADR-015
 - **Suggested model**: Sonnet — each test needs reading to tell a behaviour from a
   repeat; no production code
-- **Delivered**: _(add on delivery)_
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
@@ -239,6 +240,9 @@ column, a token) rests on the Sheets or GIS adapter's own tests, which go with i
   tours in `focus-indicator.spec.ts` while keeping both light and dark themes on
   `"each kind of control"`, since zero `dark:` utility overrides exist in
   `apps/editor/src/{components,features}/`.
+- **D17** (agent, 2026-12-08, CHO-093): with CHO-093, the last of D16's follow-ups, this
+  umbrella closes as D9 sets ("Done when they are"). D15's review was held as D16; a
+  later revisit of the suite's growth is a new chore, not this record.
 
 ## Out of scope
 
@@ -252,3 +256,42 @@ column, a token) rests on the Sheets or GIS adapter's own tests, which go with i
   a tour runs in both themes.
 - Running the suite faster by other means (workers, shards, a shared sign-in): no
   record yet.
+
+## Delivery
+
+### Departures
+
+- **Delivered in sub-chores** (agent): each criterion was delivered by the sub-chores
+  D9 and D16 opened, each selected alone with its own Measurement re-read case by case
+  (D12), its cuts listed in its PR and Delivery with where each scenario is still held
+  (S5), and its own Scenario evidence:
+  - CHO-036 (the look checks), CHO-037 (editing items), CHO-038 (the roadmap page),
+    CHO-039 (shell, list and navigation), CHO-040 (connecting and publishing), CHO-041
+    (the Vitest suite) and CHO-042 (one reflow helper), from the `9ee767b` audit (D9);
+  - CHO-085 (E2E chrome, dialog and geometry), CHO-090 (E2E editing, navigation, list,
+    `FakeApi` and full-stack), CHO-091 (E2E look, accessibility, focus tours and repeat
+    loops, with D16's single-theme Tab tours), CHO-086 (API-adapter, component, domain
+    and app Vitest), CHO-092 (roadmap-detail page suites) and CHO-093 (list, family,
+    auth, hook and test-helper suites), from the `89fa8d21` audit (D16).
+- **S6** was delivered ahead of the sub-chores, in the PR that recorded D8 to D14
+  (D11).
+
+### Contract for dependents
+
+- `apps/editor/tests/e2e/AGENTS.md` (_What earns an E2E test_) and the root guide's
+  test rule say when a repeat, a geometry check or a second seam is earned; a later
+  audit of the suite opens its own chore (D17).
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                             |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | The sub-chores whose criteria name it: CHO-037 and CHO-039 (CHO-014 S1 holds for each), CHO-038 S1 ("A run repeats only where it can fail alone") and CHO-091 S3 ("Remaining repeat loops run only where a repeat can fail alone"). |
+| S2       | CHO-038 and CHO-039 (CHO-014 S2 holds for each), and CHO-085 S2, which merged or deleted the dialog, side-panel and sub-pixel geometry specs.                                                                                       |
+| S3       | CHO-042 S1 ("Reflow is checked by one helper").                                                                                                                                                                                     |
+| S4       | Every sub-chore's last criterion holds it for its cuts (CHO-091's as D16 amends it), each with its Scenario evidence.                                                                                                               |
+| S5       | Every sub-chore's last criterion holds it: each PR and Delivery list its cuts with where each scenario is still held, and a cut that left a scenario clause untested gained that record's Decisions entry (CHO-086, on STY-015 D6). |
+| S6       | `apps/editor/tests/e2e/AGENTS.md` (_What earns an E2E test_) and `.agents/skills/implement-story/references/validation.md`, delivered with D8 to D14 (D11).                                                                         |
+| S7       | CHO-037, CHO-038, CHO-039 and CHO-040 (CHO-014 S7 holds for each), and CHO-085 and CHO-090, whose specs hold only browser-only behaviour.                                                                                           |
+| S8       | CHO-041, CHO-086, CHO-092 and CHO-093 (CHO-014 S8 holds for each).                                                                                                                                                                  |
+| S9       | Every sub-chore's last criterion holds it (D10, D13).                                                                                                                                                                               |

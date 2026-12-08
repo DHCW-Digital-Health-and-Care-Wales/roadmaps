@@ -359,7 +359,7 @@ finding, so those lines are left out below. Each primary PR gained its record-on
     [CHO-012](../../backlog/_archive/chores/CHO-012-the-other-tests-use-the-shared-fixtures.md) and
     [CHO-013](../../backlog/_archive/chores/CHO-013-the-page-focus-tour-tells-its-stops-apart.md)
     (Proposed), and
-    [CHO-014](../../backlog/chores/CHO-014-slim-the-e2e-suite.md) (Proposed; not to be
+    [CHO-014](../../backlog/_archive/chores/CHO-014-slim-the-e2e-suite.md) (Proposed; not to be
     selected until its measurements grow).
 - For whoever closes EPC-011: where each note in its `delivery-notes.md` goes, as #93
   sorted them. Nothing moves while STY-048 to STY-050 remain.

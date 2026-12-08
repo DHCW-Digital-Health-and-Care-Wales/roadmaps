@@ -232,6 +232,7 @@ describe("RoadmapsPage", () => {
     })
   })
 
+  // Each plural form, in English and Welsh, is `create-i18n.test.ts`'s.
   describe("the count of roadmaps not published", () => {
     const withUnpublished = [
       ...roadmaps.slice(0, 2),
@@ -252,57 +253,6 @@ describe("RoadmapsPage", () => {
       await renderWithProviders({ authState: connected, roadmaps })
       expect(await main().findByText("3 roadmaps")).toBeInTheDocument()
       expect(main().queryByText(/not published/)).not.toBeInTheDocument()
-    })
-
-    it.each([
-      [1, 1, "1 roadmap, 1 not published"],
-      [2, 2, "2 roadmaps, 2 not published"],
-    ])(
-      "uses the right plurals in English for %i roadmaps, %i not published (S10)",
-      async (total, unpublished, expected) => {
-        await renderWithProviders({
-          authState: connected,
-          roadmaps: Array.from({ length: total }, (_, index) =>
-            createTestRoadmap(`r${String(index)}`, `Roadmap ${String(index)}`, {
-              published: index >= unpublished,
-            }),
-          ),
-        })
-        expect(await main().findByText(expected)).toBeInTheDocument()
-      },
-    )
-
-    it.each([
-      [1, 1, "1 map trywydd, 1 heb ei gyhoeddi"],
-      [2, 1, "2 fap trywydd, 1 heb ei gyhoeddi"],
-      [3, 2, "3 map trywydd, 2 heb eu cyhoeddi"],
-      [4, 3, "4 o fapiau trywydd, 3 heb eu cyhoeddi"],
-      [7, 6, "7 o fapiau trywydd, 6 heb eu cyhoeddi"],
-      [6, 6, "6 map trywydd, 6 heb eu cyhoeddi"],
-      [12, 12, "12 o fapiau trywydd, 12 heb eu cyhoeddi"],
-    ])(
-      "uses the right plurals in Welsh for %i roadmaps, %i not published (S10)",
-      async (total, unpublished, expected) => {
-        await renderWithProviders({
-          authState: connected,
-          language: "cy",
-          roadmaps: Array.from({ length: total }, (_, index) =>
-            createTestRoadmap(`r${String(index)}`, `Roadmap ${String(index)}`, {
-              published: index >= unpublished,
-            }),
-          ),
-        })
-        expect(await main().findByText(expected)).toBeInTheDocument()
-      },
-    )
-
-    it("says only the count in Welsh when all are published (S10)", async () => {
-      await renderWithProviders({
-        authState: connected,
-        roadmaps,
-        language: "cy",
-      })
-      expect(await main().findByText("3 map trywydd")).toBeInTheDocument()
     })
   })
 

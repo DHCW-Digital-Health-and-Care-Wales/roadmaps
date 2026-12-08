@@ -2,12 +2,12 @@
 
 - **Goal**: `apps/public-site` can build from the new unauthenticated public read API as an
   opt-in build-time source alongside Google Sheets (keeping live GitHub Pages on Sheets
-  while validating the API data source), and a separate IAP-gated scale-to-zero public
-  service in `dev` proves `ROADMAPS_SERVE_MODE=public` and the grilled `dev` public-site
-  hosting approach ahead of production cut-over and Google Sheets removal.
-- **Status**: Needs grilling — skeleton slice created (2026-12-07) following owner choices
-  (1a, 2a, 3c); stories `STY-157`, `STY-158` and `STY-159` and the proposed epic-order
-  bypass below await separate grilling
+  while validating the API data source), and a separate IAP-gated scale-to-zero `dev` public
+  service (`roadmaps-public`) proves `ROADMAPS_SERVE_MODE=public` ahead of production
+  cut-over and Google Sheets removal.
+- **Status**: Active — grilled in rounds 1–2 with Opus (owner accepted epic-order bypass and
+  settled `STY-157`, `STY-160`, `STY-158`, `STY-159` and `DEF-058`, 2026-12-07); `STY-157`
+  and `STY-160` are selectable now
 - **Spans**:
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md),
   [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)
@@ -37,55 +37,65 @@
 
 ## Path
 
-Build the unauthenticated public read API first (`STY-157`), then add the opt-in build-time
-API sync source and canonical roadmap model in `apps/public-site` alongside Google Sheets
-(`STY-158`), and finally add the separate IAP-gated scale-to-zero `dev` public service and
-grilled `dev` public-site hosting (`STY-159`, following
+`STY-157` (unauthenticated public read API) and `STY-160` (canonical public-site data model,
+independent bilingual details outlines and OGL v3.0 attribution) can start now in parallel;
+once `STY-157` and `STY-160` land, `STY-158` adds the opt-in build-time API sync and CI
+full-stack proof, while `STY-159` adds the second IAP-gated scale-to-zero `dev` public-read
+service (`roadmaps-public`) in parallel with `STY-158` (following
 [EPC-023's delivery notes](../EPC-023-hosting-and-infrastructure-security/delivery-notes.md)
-and [Google Cloud hosting](../../operations/google-cloud-hosting.md)). Stories may split
-further when grilled.
+and [Google Cloud hosting](../../operations/google-cloud-hosting.md)). Standalone editor copy
+defect
+[DEF-058](../defects/DEF-058-api-mode-says-the-public-site-shows-a-publish-after-its-next-nightly-update.md)
+is also `Proposed` as its own small PR outside this slice's stories.
 
-| Step | Epic                                                                                   | Story                                                                                                                                          | Scope to cover                                                                                                                                                |
-| ---- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md) | [STY-157](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) | Unauthenticated public read API under `ROADMAPS_SERVE_MODE=public` serving current publications with live tenant lists, open CORS and OGL v3.0 attribution    |
-| 2    | [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md) | [STY-158](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-158-optional-api-data-source-for-the-public-site.md)           | Optional build-time API sync beside Google Sheets (Sheets default), adopting the API's roadmap/outline shape and proving the API-built public site in CI      |
-| 3    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)                    | [STY-159](../EPC-023-hosting-and-infrastructure-security/STY-159-dev-scale-to-zero-public-read-service-and-public-site-hosting.md)             | Separate IAP-gated `0..1` `dev` public-mode Cloud Run service with seeded PostgreSQL sidecar, multi-service `policy-check`/deploy and grilled `dev` site host |
+| Step | Epic                                                                                   | Story                                                                                                                                                 | Scope to cover                                                                                                                                                 |
+| ---- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1a   | [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md) | [STY-157](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md)        | Bulk public read API (`GET /api/v1/public/{tenantSlug}/roadmaps`), `roadmaps_site_reader` + restrictive RLS, `categories` key/position, split public OpenAPI   |
+| 1b   | [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md) | [STY-160](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-160-canonical-public-site-data-model-outlines-and-ogl-attribution.md) | Canonical public-site model: independent `{ en, cy }` details outlines, live-ready list metadata and bilingual OGL v3.0 footer + `roadmap.json` attribution    |
+| 2a   | [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md) | [STY-158](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-158-optional-api-data-source-for-the-public-site.md)                  | Optional build-time API sync (`ROADMAPS_SOURCE=api`) with fail-closed fetch bounds, `classify-changes.sh` wiring and CI full-stack proof against seeded API    |
+| 2b   | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)                    | [STY-159](../EPC-023-hosting-and-infrastructure-security/STY-159-dev-scale-to-zero-public-read-service-and-public-site-hosting.md)                    | Second IAP-gated `0..1` `dev` public service (`roadmaps-public`), `dev-seed`, GCS-pinned `policy_check.py`, multi-level IAP `allow_http_options` check & alert |
 
 ## Bypassed by this slice
 
-_Awaiting owner acceptance during grilling:_
-
-- **Epic-order bypass (proposed)**: starts `EPC-028`'s public read API and optional
-  public-site API sync (`STY-157`, `STY-158`) ahead of remaining `EPC-024` (`STY-104`),
-  `EPC-025` (`STY-094`, `STY-110`–`STY-114`), non-MVP `EPC-026`/`EPC-027` stories and
-  `EPC-023`'s `pre-prod`/`prod` edge and promotion (`STY-120`–`STY-122`, which wait on
-  Phase 1 cyber sign-off, DNS ownership and org-policy confirmation). `EPC-023`'s
-  `STY-159` depends on `STY-157` (and conditionally `STY-158`), so starting `STY-159`
-  ahead of `STY-120`–`STY-122` relies on this bypass too. None of the bypassed work is a
-  technical prerequisite for validating the public read API and public site locally, in CI
-  and in fake-data `dev`.
+- **Epic-order bypass (accepted by owner, 2026-12-07, grilling R1 #1a)**: starts `EPC-028`'s
+  public read API and optional public-site API sync (`STY-157`, `STY-160`, `STY-158`) ahead
+  of remaining `EPC-024` (`STY-104`), `EPC-025` (`STY-094`, `STY-110`–`STY-114`), non-MVP
+  `EPC-026`/`EPC-027` stories and `EPC-023`'s `pre-prod`/`prod` edge and promotion
+  (`STY-120`–`STY-122`, which wait on Phase 1 cyber sign-off, DNS ownership and org-policy
+  confirmation). `EPC-023`'s `STY-159` depends on `STY-157` (having dropped its conditional
+  dependency on `STY-158` once `dev` was kept API-only) and runs alongside `STY-158` under
+  the same bypass. None of the bypassed work is a technical prerequisite for validating the
+  public read API and public site locally, in CI and in fake-data `dev`.
 - **Remaining `EPC-028` cut-over work (kept for later)**: Google Sheets quarantine import,
   Microsoft Entra ID spike/linking and Google sign-in retirement, penetration test,
-  production switch-over and removal of Sheets code and adapters.
+  production switch-over (including `ADR-015` Option 2 static-site take-down amendment) and
+  removal of Sheets code and adapters.
 
-## Points to settle when grilling
+## Settled decisions
 
-- **Owner acceptance of the proposed epic-order bypass** above.
-- **[STY-157](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md)**:
-  API shape and granularity (bulk tenant snapshot JSON vs per-roadmap REST endpoints or
-  both), URL layout, caching/ETag and open CORS headers, OGL v3.0 attribution, and
-  unauthenticated tenant lookup (`ADR-015` amendment) and database role.
-- **[STY-158](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-158-optional-api-data-source-for-the-public-site.md)**:
-  build-time source selector (`ROADMAPS_SOURCE=sheets|api`) and fetch safety bounds,
-  adopting independent `{ en, cy }` details outlines now for clean Sheets removal,
-  single-tenant vs multi-tenant URL addressing for MVP, publish freshness and
-  unpublish/redaction take-down latency (alongside
-  [DEF-058](../defects/DEF-058-api-mode-says-the-public-site-shows-a-publish-after-its-next-nightly-update.md)),
-  and production static hosting boundary (GitHub Pages vs `STY-120`'s public host/CDN).
-- **[STY-159](../EPC-023-hosting-and-infrastructure-security/STY-159-dev-scale-to-zero-public-read-service-and-public-site-hosting.md)**:
-  pros and cons of serving the built static `apps/public-site` bundle alongside the `dev`
-  public-mode Cloud Run service (behind IAP, as a `dev`-only artifact) vs separate static
-  serving vs API-only in `dev` + CI-built site; seed-only sidecar startup without
-  `dev-oidc`; multi-service `policy-check` (including IAP `allow_http_options` off),
-  `deploy-dev`, alert and bootstrap runbook updates; and `ADR-021` (plus any
-  `ADR-019`/`ADR-020`) amendments.
+Recorded in each story's Decisions and the amended ADRs (owner, 2026-12-07, grilling rounds
+1–2 after consulting Opus):
+
+- **Public read API (`STY-157`, `ADR-015`, `ADR-017`, `ADR-019`, `ADR-020`)**: bulk-only
+  `GET /api/v1/public/{tenantSlug}/roadmaps` in `REPEATABLE READ READ ONLY`; dedicated
+  read-only caller role `roadmaps_site_reader` with `AS RESTRICTIVE` `SELECT` policies on
+  `publications` and `snapshots` and an exact-slug GUC policy on `tenants`; natural keys only
+  (zero UUIDv7s); bilingual OGL v3.0 `licence` object (English + Welsh National Archives URLs)
+  and `Link` header; `categories` `key` + `position` migration (`'lists'` snapshot v3);
+  `PUBLIC_READ_ROUTES` allow-list admitted only in public mode; separate committed
+  `apps/api/openapi-public.json` + `@roadmaps/api-types/public`; `Cache-Control: public, max-age=300`
+  (no ETag until `STY-120`), `ACAO: *` + `no-store` on `404`/`5xx`, `OPTIONS` `405`.
+- **Public site (`STY-160`, `STY-158`, `DEF-058`)**: canonical model refactor and bilingual OGL
+  v3.0 footer + `roadmap.json` attribution split to `STY-160`; production static site stays on
+  GitHub Pages (`product-roadmaps`) at `/product-roadmaps/<lang>/<slug>/` for MVP (multi-tenant
+  URLs wait for moving off GitHub Pages / custom domain); `ROADMAPS_SOURCE=sheets|api` with
+  IP-literal loopback HTTP (`127.0.0.1` / `[::1]` only), streamed 10 MiB cap, 15 s timeout and
+  fail-closed empty-list refusal; `DEF-058` promoted to `Proposed` as its own standalone PR
+  with neutral API-mode copy (_"after the public site's next update"_).
+- **`dev` public hosting (`STY-159`, `ADR-021`)**: `dev` Cloud Run hosts the public-read API
+  service (`roadmaps-public`) only, sharing `dev-runtime` SA (asserted zero extra grants),
+  with `dev-seed` minimal `/health` sidecar (no `mock_oidc`) and cookie-stripping public
+  `dev_ingress`; `policy_check.py` moves to a bootstrap-owned GCS object verified against an
+  inline-pinned `filesha256`; multi-level IAP `allow_http_options` check + 7th guard alert on
+  `UpdateIapSettings`; OpenTelemetry traces/spans already active in public mode (exported
+  locally via Jaeger, hosted export in `STY-122`).

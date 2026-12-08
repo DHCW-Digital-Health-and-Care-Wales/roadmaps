@@ -11,7 +11,8 @@
   planning (_EPC-023 amendments_), STY-128 grilling (_STY-128 amendments_) and the
   amendment notes of STY-130 and STY-132 (_STY-130 and STY-132 amendments_), CHO-076's
   delivery of the bounds STY-130 left pending (_CHO-076 amendments_), STY-141's convergent
-  no-op broadening, and STY-143 to STY-150 grilling (_STY-143 to STY-150 amendments_).
+  no-op broadening, STY-143 to STY-150 grilling (_STY-143 to STY-150 amendments_), and
+  STY-157 grilling (_STY-157 amendments_).
 - Date: 2026-11-21 (amended by ADR-020: CORS, serving the editor, response rules;
   STY-090: URL paths, tracing after the skeleton; STY-091: roles, migrations, `/ready`
   and the test workers; STY-101: two plain-text refusals, log messages; STY-092:
@@ -32,7 +33,10 @@
   STY-141, 2026-12-06: the convergent no-op amendment covers `POST /publish` and
   `POST /unpublish`; STY-143 to STY-150, 2026-12-06: convergent no-op extends to
   `POST /tags` active matches and `POST /save` zero-write merges, server-values-only `409`
-  extends to `roadmap.conflict`, and `roadmap.choice_not_listed` unifies `{ fields, items }`)
+  extends to `roadmap.conflict`, and `roadmap.choice_not_listed` unifies `{ fields, items }`;
+  STY-157, 2026-12-07: bulk public read endpoint, natural-key wire shape with bilingual OGL
+  v3.0 attribution, split `openapi-public.json` and `@roadmaps/api-types/public`,
+  `roadmaps_site_reader` `/ready` check and public caching without ETag until `STY-120`)
 
 ## Current summary
 
@@ -46,9 +50,10 @@ sections below are authoritative where this summary and they differ._
 - **Schema**: text enums with a `CHECK`; UTC `timestamptz`; foreign keys state `ondelete`;
   every `text` column bounded (_Schema conventions_, _CHO-076_).
 - **Wire and contract**: camelCase; request models refuse unknown keys; `{ en, cy }` text,
-  `cy` nullable; committed OpenAPI generates `packages/api-types`, imported only in the
-  editor's `src/infrastructure/`, and CI fails on drift (_The contract with the editor_,
-  _STY-092_, _CHO-047_, _STY-116 amendments_).
+  `cy` nullable; committed `openapi.json` (editor) and `openapi-public.json` (public) generate
+  `packages/api-types` (editor root + `/public` subpath), imported only in the editor's
+  `src/infrastructure/` and the public site's sync script, and CI fails on drift (_The
+  contract with the editor_, _STY-092_, _CHO-047_, _STY-116_, _STY-157 amendments_).
 - **Errors**: refusals are `{detail, code, params}` but Starlette's plain-text 400 and
   413; the editor maps each code, else falls back by status; a route's failed database
   wait answers `503 service.unavailable` (_Errors_, _STY-101_, _STY-092_, _CHO-049_).
@@ -58,8 +63,9 @@ sections below are authoritative where this summary and they differ._
   `POST /tags` match, a zero-write save) answer `200`, no change set (_STY-128_, _STY-130
   and STY-132_, _STY-143 to STY-150 amendments_).
 - **HTTP surface**: contract routes under `/api/v1`, probes at the root; editor endpoints
-  same-origin, no CORS; the keyless public read, still to come, allows `*` (_The public
-  read_, _STY-090_, _ADR-020 amendments_).
+  same-origin, no CORS; the keyless bulk public read `/api/v1/public/{tenantSlug}/roadmaps`
+  allows `*` with `max-age=300` and bilingual OGL v3.0 attribution (_The public read_,
+  _STY-090_, _ADR-020_, _STY-157 amendments_).
 - **Migrations and tests**: Alembic, upgrade-only, before a version serves; no-login roles
   in `bootstrap.sql`; tests as the app role on template clones, at most four xdist
   workers (_Migrations_, _Tests_, _STY-091_, _STY-103 amendments_).
@@ -530,6 +536,36 @@ _STY-130 and STY-132 amendments_ above, they hold; the rest stands.
   no-echo rule to `409 roadmap.conflict` (returning server current values/items only,
   never submitted `base`/`value`), and both `POST /roadmaps` and `POST /save` share one
   `409 roadmap.choice_not_listed` `params` shape (`{ fields, items }`).
+
+### STY-157 amendments
+
+From the owner's grilling of `STY-157`–`STY-159` (2026-12-07, rounds 1–2, after consulting
+Opus; `STY-157` D2–D7). Where these bullets refine _The public read_, _The contract with the
+editor_ and _STY-091_ / _STY-103 amendments_ above, they hold; the rest stands.
+
+- **Bulk public read endpoint in `REPEATABLE READ READ ONLY` with natural keys only**
+  (_The public read_; `STY-157` D2, D7): `ROADMAPS_SERVE_MODE=public` serves a single bulk
+  endpoint `GET /api/v1/public/{tenantSlug}/roadmaps` (leaving `/{roadmapSlug}` free for
+  future single-product consumers), resolving the tenant slug in a short lookup transaction
+  and reading publications, pinned `schema_version = 2` snapshots and live lists in one
+  `REPEATABLE READ READ ONLY` transaction. Responses omit all internal UUIDv7s (identifying
+  records by `tenant.slug`, `roadmap.slug`, `category.key` and `organisation.code`), carry
+  bilingual OGL v3.0 attribution (`licence.name` and `licence.url` as `LocalisedTextResponse`
+  linking both English and Welsh National Archives URLs, plus `Link: <…>; rel="license"`),
+  sort tags and organisations deterministically under `COLLATE "C"`, answer `404
+request.not_found` for both unknown and malformed slugs (rejecting malformed slugs before
+  touching PostgreSQL), and answer `200` with `roadmaps: []` for a known tenant with zero
+  publications.
+- **Split public OpenAPI document and `@roadmaps/api-types/public` subpath** (_The contract
+  with the editor_, _STY-092 amendments_; `STY-157` D5): `export_openapi.py` exports
+  `apps/api/openapi.json` from `create_app(EditorSettings)` and `apps/api/openapi-public.json`
+  (carrying OGL v3.0 `info.license`) from `create_app(PublicSettings)`, and `packages/api-types`
+  exposes generated public types and `zod/mini` schemas under `@roadmaps/api-types/public` so
+  editor and public schemas stay isolated.
+- **Mode-aware `/ready` role check and public caching** (_STY-091_, _STY-103 amendments_;
+  `STY-157` D3, D6): `/ready` checks `roadmaps_site_reader` in `ROADMAPS_SERVE_MODE=public`
+  and `roadmaps_app` in `editor` mode. Public `200` responses send `Cache-Control: public,
+max-age=300` without `ETag`/`304` (deferred to `STY-120`'s CDN).
 
 ## Consequences
 

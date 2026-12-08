@@ -9,7 +9,8 @@
   with `NOT NULL role_id` and ended membership; by STY-105, 2026-11-27: offline code
   catalogue check at start-up with per-read fail-closed validation of `role_permissions`
   under forced RLS; by STY-118, 2026-12-02: exact static editor routes and `/assets`
-  `StaticFiles` mount)
+  `StaticFiles` mount; by STY-157, 2026-12-07: dedicated public-mode-only
+  `PUBLIC_READ_ROUTES` allow-list in `verify_app_routes`)
 
 ## Context
 
@@ -245,6 +246,19 @@ static serving (ADR-020), it holds; every other check stands.
   needs `/`, `/favicon.svg`, `/theme-init.js` and `/assets/*`. Every other `Mount`,
   `Host`, `WebSocketRoute`, plain `APIRoute` and low-priority route remains refused at
   start-up.
+
+### STY-157 amendments
+
+From the owner's grilling of `STY-157` (2026-12-07, round 1 #2a, after consulting Opus;
+`STY-157` D2). Where this refines _STY-105_ and _STY-118 amendments_'s default-deny start-up
+route verification, it holds; every other check stands.
+
+- **Public-mode-only `PUBLIC_READ_ROUTES` allow-list**: unauthenticated public-read endpoints
+  (`/api/v1/public/{tenantSlug}/roadmaps`) live in a dedicated `PUBLIC_READ_ROUTES` allow-list
+  kept separate from `PUBLIC_ROUTES` (which holds mode-independent probes and editor auth
+  routes), admitted by `verify_app_routes` **only** when `create_app` runs in
+  `ROADMAPS_SERVE_MODE=public` — mirroring `STATIC_ROUTES` in editor mode so mounting a
+  public-read route in editor mode fails closed at start-up.
 
 ## Consequences
 

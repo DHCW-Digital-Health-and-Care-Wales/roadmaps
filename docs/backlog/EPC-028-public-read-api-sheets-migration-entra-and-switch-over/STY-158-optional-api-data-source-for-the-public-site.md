@@ -1,90 +1,140 @@
 # STY-158: Optional build-time API data source for the public site alongside Google Sheets
 
-- **Status**: Placeholder — awaits grilling after `STY-157`'s public read API contract is
-  settled
-- **Type**: Feature + Refactor + Docs
-- **Area**: Infrastructure + Features/UI + CI/CD + E2E + Docs
+- **Status**: Proposed — grilled in rounds 1–2 with Opus (2026-12-07); model refactor split to
+  `STY-160`; ready once `STY-157` and `STY-160` land
+- **Type**: Feature + CI/CD + Docs
+- **Area**: Infrastructure + CI/CD + E2E + Docs
 - **Epic**: EPC-028-public-read-api-sheets-migration-entra-and-switch-over
 - **Depends on**:
-  [STY-157](STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (hard)
-- **Binding ADRs**: ADR-007 §Supply chain, ADR-008, ADR-015 §Publication, Options 4 & 5 &
-  §STY-135 to STY-138 amendments; ADR-016 §The public site; ADR-017 §The public read
-- **Suggested model**: Opus — public-site data contract migration (independent bilingual
-  outlines), untrusted-response validation, optional build-time sync switch and CI
-  full-stack proof
+  [STY-157](STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (hard),
+  [STY-160](STY-160-canonical-public-site-data-model-outlines-and-ogl-attribution.md) (hard)
+- **Binding ADRs**: ADR-007 §Supply chain, ADR-008, ADR-015 §Publication & §STY-157 amendments,
+  ADR-016 §The public site, ADR-017 §The public read & §STY-157 amendments
+- **Suggested model**: Opus — fail-closed untrusted API fetch/validation, workspace change
+  classification and full-stack public-site CI proof
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Adds an optional build-time sync from the public read API (`STY-157`) alongside the
-existing Google Sheets sync in the public site, keeping Google Sheets as the default for
-the live GitHub Pages deployment while we validate the API data source end to end. Adopts
-the API's roadmap shape now — including independent per-language details outlines — with
-Google Sheets kept as a removable adapter so decommissioning Google Sheets at production
-cut-over is a clean deletion. Preserves static prerendering, no-JavaScript rendering,
-accessibility, SEO and the script size budget. May split at grilling.
+Adds an opt-in build-time API sync (`ROADMAPS_SOURCE=api`) beside the default Google Sheets sync
+in `apps/public-site`, reading `STY-157`'s bulk public endpoint into `STY-160`'s canonical
+`.data/roadmaps.json` snapshot while keeping GitHub Pages (`product-roadmaps`) on Google Sheets
+until production cut-over. Enforces strict origin, slug, timeout, size, redirect and schema safety
+bounds on the untrusted API response, routes `packages/api-types` changes to CI's `site` jobs, and
+proves the API-built public site end to end in CI against a locally started seeded public-mode
+API. Leaves Google Sheets removal and production cut-over to later `EPC-028` stories.
 
-## Why this is a placeholder
+## Scope
 
-Several choices depend on `STY-157`'s API contract and need grilling before scenarios are
-written:
+- Build-time sync (`apps/public-site/scripts/sync-roadmaps.ts` and API loader helper):
+  `ROADMAPS_SOURCE=sheets|api` selector (default `sheets`), origin/slug validation, bounded
+  `fetch`, `@roadmaps/api-types/public` `zod/mini` parsing and `validateSnapshot` mapping into
+  `.data/roadmaps.json`.
+- Workspace & CI (`scripts/ci/classify-changes.sh`, `.github/workflows/ci.yml`, `knip` cleanup of
+  any temporary `/public` allow-list from `STY-157`): route `packages/api-types/*` to `site=true`
+  and run a full-stack API-synced public-site build + Playwright E2E + axe + Lighthouse check
+  against a locally started seeded public-mode API (`pnpm api:public`).
+- Documentation (`apps/public-site/README.md`, `docs/operations/github-pages-deployment.md`):
+  document `ROADMAPS_SOURCE=api` local testing and manual `workflow_dispatch` as the immediate
+  take-down/redaction runbook step on `product-roadmaps`.
 
-1. **Build-time source selector and fetch safety rules**: exact environment variables and
-   defaults (for example `ROADMAPS_SOURCE=sheets|api`, defaulting to `sheets`, plus an
-   exact pinned API origin and tenant slug); failing the build closed on an unknown
-   selector or missing config with no silent fallback to Google Sheets or a stale snapshot;
-   HTTPS-only enforcement with an explicit loopback exception for local/CI runs and
-   redirect refusal so the final URL stays pinned; response size and timeout bounds; zero
-   credentials sent; validating every API response through `validateSnapshot` as untrusted
-   network input; and governance over who can switch the live deploy's source in the
-   `product-roadmaps` deploy repository.
-2. **Target roadmap model and clean Sheets-deletion seam**: adopting the API's canonical
-   roadmap shape inside `apps/public-site` now — including migrating `DetailLine[]` and
-   `DetailList` from line-by-line paired items to independent per-language `{ en, cy }`
-   outlines with whole-outline fallback (`ADR-015` §STY-135 to STY-138 amendments) and
-   consuming `@roadmaps/api-types` where appropriate — while adapting the Sheets parser to
-   that shape so later Sheets removal only deletes the Sheets adapter and switch.
-3. **Multi-tenant addressing vs single-tenant MVP**: how `ADR-015` Option 5 ("one public
-   site, each tenant under its own address") maps to the MVP — whether MVP keeps
-   `/product-roadmaps/` for DHCW alone or introduces tenant-scoped paths now — and how OGL
-   v3.0 attribution appears on the public site (`ADR-017` §The public read).
-4. **CI and change-classification wiring**: updating `scripts/ci/classify-changes.sh` so
-   `packages/api-types` changes trigger the `site` job (`EPC-028` Design item 1), and
-   proving the API-synced build in CI against a locally run seeded public-mode API (unit,
-   prerender, Playwright E2E, axe and Lighthouse) without granting CI IAP access to hosted
-   `dev`.
-5. **Publish freshness, unpublish/redaction take-down latency and production static
-   hosting**: under build-time sync (D1), an unpublish, redaction or list rename stays as
-   built on the static site until the next rebuild (plus any `STY-157` `Cache-Control`
-   `max-age`). Grilling needs to decide whether MVP keeps the current nightly/manual build
-   cadence (recording the take-down latency as an accepted residual risk and amending
-   `ADR-015` Option 2's "at once" wording where it covers the static site) or adds a
-   rebuild trigger, how that resolves
-   [DEF-058](../defects/DEF-058-api-mode-says-the-public-site-shows-a-publish-after-its-next-nightly-update.md),
-   and whether production static output stays on GitHub Pages or moves behind `STY-120`'s
-   public host and CDN.
+## Acceptance criteria
 
-## Rough shape of the work
+### S1: Explicit build-time source selector defaults to Sheets and fails closed
 
-_Not acceptance criteria — candidate scope to grill once the questions above settle:_
+**Given** `pnpm site:sync`
+**When** `ROADMAPS_SOURCE` is unset or `sheets`
+**Then** the Google Sheets sync runs identically to today (preserving `--include-disabled` and
+`SHEET_ID`)
+**And** when `ROADMAPS_SOURCE` is any value other than `sheets` or `api`, or when
+`ROADMAPS_SOURCE=api` lacks `ROADMAPS_API_ORIGIN` or `ROADMAPS_TENANT_SLUG`, sync exits non-zero
+without writing `.data/roadmaps.json`, never falling back to Google Sheets or a stale snapshot.
 
-- Refactor `apps/public-site`'s internal roadmap/details model (and `DetailList` + ARIA
-  snapshots + unit tests) to match the API's canonical shape, including independent
-  `{ en, cy }` outlines with whole-outline fallback; update the Google Sheets parser to
-  produce the same shape without changing Sheets-mode behaviour on GitHub Pages.
-- Add a build-time API sync loader beside `apps/public-site/scripts/sync-roadmaps.ts`,
-  chosen by an explicit build-time option (defaulting to Google Sheets), enforcing the
-  fetch safety bounds and validating API responses through `validateSnapshot` into
-  `.data/roadmaps.json` before `vite build` and `prerender.ts`.
-- Keep all static prerendering, no-JS HTML, Lighthouse SEO (`minScore: 1`) and 100 KB
-  script budget intact, with zero data-source branching compiled into the client bundle.
-- Wire `scripts/ci/classify-changes.sh` (`packages/api-types` → `site`) and a CI job/check
-  that starts the seeded API in `ROADMAPS_SERVE_MODE=public` locally, runs the API-mode
-  public-site sync and build, and verifies the resulting site end to end.
+### S2: Strict origin, slug and fetch safety bounds against untrusted network input
+
+**Given** `ROADMAPS_SOURCE=api`
+**When** the API loader validates config and fetches the tenant's published roadmaps
+**Then**:
+
+- `ROADMAPS_API_ORIGIN` must be a bare `https://host[:port]` origin (no path, query, fragment or
+  userinfo) or an explicit IP loopback origin `http://127.0.0.1[:port]` or `http://[::1][:port]`
+  (refusing plain `http://localhost` and non-loopback HTTP);
+- `ROADMAPS_TENANT_SLUG` must match `^[a-z0-9]+(?:-[a-z0-9]+)*$` with length 2–63, and the
+  request URL is built as `new URL(\`/api/v1/public/${encodeURIComponent(slug)}/roadmaps\`, origin)`;
+- `fetch` enforces `redirect: "error"`, `credentials: "omit"`, `Accept: application/json`,
+  `AbortSignal.timeout(15_000)` covering headers and body read, and a streamed body byte cap of
+  10 MiB (aborting on overflow without trusting `Content-Length`);
+- non-`2xx` statuses (including `404`), non-JSON `Content-Type`, malformed JSON, schema violations
+  against `@roadmaps/api-types/public`'s generated `zod/mini` schema, empty `roadmaps: []`
+  (deliberately failing the build closed even though the API returns `200 []`) or `validateSnapshot`
+  failures all abort the sync non-zero without touching `.data/roadmaps.json`.
+
+### S3: API payload maps cleanly into `STY-160`'s canonical snapshot and single-tenant URLs
+
+**Given** a `200 OK` response from `GET /api/v1/public/{tenantSlug}/roadmaps`
+**When** `ROADMAPS_SOURCE=api pnpm site:sync && pnpm site:build` runs
+**Then** `.data/roadmaps.json` validates through `validateSnapshot`, preserves live category,
+organisation, family and tag names (including referenced retired entries), family colours (with
+`DEFAULT_COLOUR` fallback), independent `{ en, cy }` details outlines and the bilingual OGL v3.0
+`licence` object
+**And** static pages build at `/product-roadmaps/<lang>/<slug>/` with zero data-source branching
+in the client bundle and every Playwright, axe and Lighthouse threshold (including the 100 KB
+script budget) satisfied.
+
+### S4: Change classification and CI full-stack proof without hosted `dev` IAP access
+
+**Given** `scripts/ci/classify-changes.sh` and `.github/workflows/ci.yml`
+**When** a pull request changes `packages/api-types/*` (or `apps/public-site/*` / `apps/api/*`)
+**Then** `classify-changes.sh` sets `site=true` for `packages/api-types/*` changes
+**And** CI runs a full-stack public-site check that starts the local seeded PostgreSQL database
+and API in `ROADMAPS_SERVE_MODE=public` (`roadmaps_site_reader_login`), runs
+`ROADMAPS_SOURCE=api` sync and `pnpm site:build`, and verifies the API-built site with prerendered
+no-JS checks, Playwright E2E, axe and Lighthouse (uploading Playwright HTML/screenshot artefacts
+for visual inspection) without ever accessing hosted `dev` or holding GCP credentials.
+
+### S5: Production GitHub Pages deploy stays untouched and redaction take-down runbook is recorded
+
+**Given** `product-roadmaps` stays on Google Sheets until production cut-over (`EPC-028` item 4)
+**When** this story delivers
+**Then** no workflow in `product-roadmaps` switches off Sheets yet, and
+`docs/operations/github-pages-deployment.md` records manual `workflow_dispatch` as the immediate
+take-down/redaction rebuild procedure once API mode goes live (noting that switching the live
+deploy's `ROADMAPS_SOURCE` is an owner-reviewed cut-over change).
+
+## Tests
+
+- Unit tests in `apps/public-site/scripts/`: config selector, bare origin & IP-literal loopback
+  refusal (including refusing `http://localhost`), 2–63 char slug validation, redirect refusal,
+  timeout, streamed 10 MiB byte-cap overflow, content-type check, `404` & `200 []` refusal,
+  `zod/mini` schema failure, `validateSnapshot` mapping and no stale-file overwrite on error.
+- `scripts/ci/classify-changes.sh` tests: `packages/api-types/*` sets `site=true`.
+- CI full-stack public-site E2E & Lighthouse run against the real seeded public-mode API.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-07, skeleton planning Q1 & Q3 → 3c): API mode uses build-time sync
-  into `.data/roadmaps.json` and static prerendering alongside Google Sheets (Sheets
-  remains the default until cut-over), over runtime browser fetch or per-request SSR,
-  preserving no-JS prerendering, SEO, the 100 KB script budget and a clean Sheets-code
-  deletion path for the production MVP.
+- **D1** (owner, 2026-12-07, skeleton planning Q1 & Q3 → 3c): API mode uses build-time sync into
+  `.data/roadmaps.json` and static prerendering alongside Google Sheets (Sheets remains the
+  default until cut-over), over runtime browser fetch or per-request SSR, preserving no-JS
+  prerendering, SEO, the 100 KB script budget and a clean Sheets-code deletion path for the
+  production MVP.
+- **D2** (owner, 2026-12-07, grilling R1 #6a & #7a, after consulting Opus): keep production
+  `apps/public-site` on GitHub Pages (`product-roadmaps`) for MVP with existing nightly + manual
+  `workflow_dispatch` cadence during validation; document manual `workflow_dispatch` as the
+  immediate redaction take-down runbook step and defer `ADR-015` Option 2's static-site take-down
+  amendment to the cut-over story.
+- **D3** (owner, 2026-12-07, grilling R1 #9a): keep single-tenant `/product-roadmaps/<lang>/<slug>/`
+  URLs for MVP (`ROADMAPS_TENANT_SLUG`); multi-tenant URL addressing waits until moving off GitHub
+  Pages and/or onto a custom domain (`EPC-030`).
+- **D4** (owner, 2026-12-07, grilling R2 #13a & #14a, after consulting Opus): split the canonical
+  model & OGL footer refactor to `STY-160`; restrict HTTP loopback to `127.0.0.1` and `[::1]` IP
+  literals (no `localhost`), enforce streamed 10 MiB cap, `AbortSignal.timeout(15_000)` and 2–63
+  char slug check, and fail the build closed on empty `roadmaps: []`.
+
+## Out of scope
+
+- Canonical public-site data model refactor and OGL v3.0 footer/`roadmap.json` attribution
+  (`STY-160`).
+- Switching `product-roadmaps` live deploy from Sheets to API, removing Sheets sync/parser code
+  and amending `ADR-015` Option 2 for production static take-down latency (`EPC-028` item 4).
+- Hosting a static public-site bundle in `dev` Cloud Run (rejected in `STY-159` D2; CI proves the
+  API-built site instead).

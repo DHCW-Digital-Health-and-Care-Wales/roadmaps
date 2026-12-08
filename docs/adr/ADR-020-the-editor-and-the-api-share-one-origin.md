@@ -4,14 +4,15 @@
   identity and authorisation grilling (2026-11-21); the options chosen are marked ✅.
   Amended by the owner's STY-101 grilling (_STY-101 amendments_), CHO-053 decision
   (_CHO-053 amendments_), DEF-040 triage and grilling (_DEF-040 amendments_), DEF-043
-  triage (_DEF-043 amendments_), STY-118 grilling (_STY-118 amendments_) and CHO-094
-  instruction (_CHO-094 amendments_).
+  triage (_DEF-043 amendments_), STY-118 grilling (_STY-118 amendments_), CHO-094
+  instruction (_CHO-094 amendments_) and STY-157 grilling (_STY-157 amendments_).
 - Date: 2026-11-21 (amended in STY-101: Starlette's body limit and `Host` allow-list;
   CHO-053: 422 `loc` trimming; DEF-040: 422 error cap, `loc` segment truncation and
   recursive-union rule; DEF-043: native Pydantic collection bounds; STY-118: public
   editor asset caching, endpoint-identity header tiers, HSTS without `includeSubDomains`
   until custom domain, and separate Cloud Run services per serving mode; CHO-094: bounded
-  unknown-key validation)
+  unknown-key validation; STY-157: public-read endpoint header tier, open CORS with
+  `CORP: cross-origin`, error CORS with `no-store` and `OPTIONS` `405`)
 
 ## Context
 
@@ -194,6 +195,26 @@ amendments_, _DEF-040 amendments_ and _DEF-043 amendments_ stands.
   subclass reading a field by name or by an `AliasChoices` or `AliasPath` is refused once
   it is complete (as it is defined, or once a model it refers to is), so no key it declares
   is mistaken for an unknown one and dropped.
+
+### STY-157 amendments
+
+From the owner's grilling of `STY-157` (2026-12-07, rounds 1–2, after consulting Opus;
+`STY-157` D6). Where this refines _Decision_ and _STY-118 amendments_'s endpoint-identity
+header tiers for public serving mode, it holds; editor mode remains unchanged with zero CORS
+headers.
+
+- **Public-read response headers by endpoint identity**: in `ROADMAPS_SERVE_MODE=public`,
+  `RequestContext` selects the public tier on `200` by matched endpoint object identity,
+  sending `Cache-Control: public, max-age=300`, `Access-Control-Allow-Origin: *`,
+  `Cross-Origin-Resource-Policy: cross-origin` and
+  `Link: <https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/>; rel="license"`
+  (no `Set-Cookie`, no `Access-Control-Allow-Credentials`, no `Vary: Origin`, and no `ETag`
+  until `STY-120`'s CDN).
+- **Public-mode errors and `OPTIONS`**: `404` and `5xx` responses in public mode send
+  `Access-Control-Allow-Origin: *` (so cross-origin callers can read the error envelope) and
+  `Cache-Control: no-store` (so CDNs never cache refusals). `OPTIONS` stays outside
+  `PolicyAPIRoute`'s `ALLOWED_METHODS` (`405`), as simple cross-origin `GET` requests need no
+  preflight.
 
 ## Consequences
 

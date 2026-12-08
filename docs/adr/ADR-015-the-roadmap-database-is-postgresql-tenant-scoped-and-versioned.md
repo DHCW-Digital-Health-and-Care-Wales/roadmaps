@@ -41,7 +41,10 @@
   rotates a `uuidv7()` `version` while `POST /save` enforces `scratchVersion` with a
   single editor retry, clearing optional English clears paired `*_cy`, `TM-40` item-ID
   collision check joins `roadmaps_history_definer`, and cross-person scratch deletion
-  waits for post-parity `EPC-026`)
+  waits for post-parity `EPC-026`; by STY-157, 2026-12-07: fifth mutually exclusive
+  read-only caller role `roadmaps_site_reader` with restrictive published-only RLS on
+  `publications` and `snapshots` and an exact-slug GUC `tenants` policy, plus immutable `key`
+  and `position` on `categories` bumping `'lists'` snapshots to `schema_version = 3`)
 
 ## Current summary
 
@@ -58,9 +61,10 @@ sections below are authoritative where this summary and they differ._
 - **Tenancy**: `tenant_id` on every tenant-owned row and foreign key; forced RLS on all
   tables but `alembic_version`, failing closed; unset-tenant person-keyed policies read
   active memberships only (_Tenancy_; _STY-091_, _STY-103_, _STY-106 amendments_).
-- **Roles**: no-login owner, migration and application roles, each login in exactly one;
-  the app runs no DDL, bypasses no RLS; each closed-list `SECURITY DEFINER` routine has a
-  dedicated definer owner (_Roles, operation and data protection_; _STY-091_, _STY-102_).
+- **Roles**: no-login owner, migration, application and read-only public-site roles, each
+  login in exactly one; the app runs no DDL, bypasses no RLS; each closed-list
+  `SECURITY DEFINER` routine has a dedicated definer owner (_Roles, operation and data
+  protection_; _STY-091_, _STY-102_, _STY-157 amendments_).
 - **Access**: identities are `(issuer, subject)`; members join by invitation with one
   `NOT NULL` role; memberships and assignments soft-end (_People, access and permissions_;
   _ADR-018 and ADR-019_, _STY-103_, _STY-127 and STY-128 amendments_).
@@ -71,8 +75,9 @@ sections below are authoritative where this summary and they differ._
   scope's revision (none for a convergent no-op); the commit function builds snapshots;
   only redaction rewrites history (_History_; _STY-130 and STY-132 amendments_).
 - **Publication**: pins its roadmap's `snapshot_id`; ended, never deleted; read publicly
-  via the API with live list names; `roadmaps.published` frozen until `CHO-074` drops it
-  (_Publication_; _STY-140 amendments_).
+  via the API under `roadmaps_site_reader` with restrictive published-only RLS and live list
+  names; `roadmaps.published` frozen until `CHO-074` drops it (_Publication_; _STY-140_,
+  _STY-157 amendments_).
 
 ## Context
 
@@ -729,6 +734,42 @@ refine _Tenancy_, _Editing_ and _EPC-026 amendments_ above, they hold; the rest 
   assignment-end, retirement and 30-day expiry deletion land in post-parity `EPC-026`
   scratch-lifecycle work via a dedicated `SECURITY DEFINER` role with a `DELETE`-only RLS
   policy and its own amendment.
+
+### STY-157 amendments
+
+From the owner's grilling of `STY-157`–`STY-159` (2026-12-07, rounds 1–2, after consulting
+Opus; `STY-157` D3, D4 and D8). Where these bullets refine _Publication_, _Roles, operation
+and data protection_, _Tenancy_, _Model the domain, not the spreadsheet_ and _STY-103_ /
+_STY-130 and STY-132 amendments_ above, they hold; the rest stands.
+
+- **Dedicated read-only caller role `roadmaps_site_reader` with restrictive published-only
+  RLS** (_Publication_, _Roles, operation and data protection_, _STY-103 amendments_;
+  `STY-157` D3): refining _Publication_'s "the database has no public role" (which meant
+  PostgreSQL's `PUBLIC` and a direct database connection from the public site, still refused),
+  `bootstrap.sql` adds a fifth mutually exclusive no-login caller role `roadmaps_site_reader`
+  for the internet-facing `ROADMAPS_SERVE_MODE=public` API process. It holds `SELECT` only on
+  `tenants (id, slug, name_en, name_cy)`, `publications`, `snapshots`, `families`,
+  `categories`, `organisations`, `tags` and `alembic_version`, with zero grants on `roadmaps`,
+  `roadmap_items`, `roadmap_scratches`, `people`, `identities`, `sessions`, `memberships`,
+  `invitations`, `change_sets`, `change_summaries`, `roles`, `role_permissions` or any
+  write/definer routine. Two `AS RESTRICTIVE` `FOR SELECT TO roadmaps_site_reader` policies
+  enforce published-only reads inside PostgreSQL itself: `ended_at IS NULL` on `publications`,
+  and `scope = 'roadmap'` joined to an active `publications` row (`snapshot_id = snapshots.id`
+  and `ended_at IS NULL`) on `snapshots`.
+- **Exact-slug GUC `tenants` policy scoped to `roadmaps_site_reader`** (_Tenancy_; `STY-157`
+  D4): `tenants` gains a `FOR SELECT TO roadmaps_site_reader` policy matching
+  `slug = NULLIF(current_setting('app.public_tenant_slug', true), '')`, allowing the public
+  API to resolve `{tenantSlug}` to `tenant_id` in a short lookup transaction before opening
+  the tenant-scoped read transaction without adding a `SECURITY DEFINER` routine or widening
+  `roadmaps_app`'s `tenants` policy.
+- **`categories` gains immutable `key` and display `position`; `'lists'` snapshots bump to
+  `schema_version = 3`** (_Model the domain, not the spreadsheet_, _STY-130 and STY-132
+  amendments_; `STY-157` D8): `categories` carries a tenant-unique slug `key`
+  (`^[a-z0-9]+(?:-[a-z0-9]+)*$`, derived once from `name_en` and never changed on rename,
+  leaving room for future editor-managed category descriptions, colours and icons) and an
+  integer `position >= 1` for landing-page display order. `sign_off_lists_change_set[_internal]`
+  writes `schema_version = 3` `'lists'` snapshots including `key` and `position` while keeping
+  existing v1 and v2 `'lists'` snapshots valid.
 
 ## Consequences
 

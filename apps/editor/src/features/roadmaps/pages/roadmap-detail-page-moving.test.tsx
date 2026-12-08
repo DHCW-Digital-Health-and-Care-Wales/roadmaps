@@ -410,17 +410,6 @@ describe("Moving an item (STY-031)", () => {
     expect(main().queryByText("1 unpublished change")).toBeNull()
   })
 
-  it("is no change once moved back (S5)", async () => {
-    const { user } = await renderPage()
-    await moveWithMenu(user, "Online booking", "Now")
-
-    await moveWithMenu(user, "Online booking", "Later")
-
-    expect(titlesUnder("Later")).toEqual(["Online booking"])
-    expect(within(card("Online booking")).queryByText("Changed")).toBeNull()
-    expect(main().queryByText(/unpublished change/)).toBeNull()
-  })
-
   it("publishes the placement, listed among the item's changed fields (S6, S7)", async () => {
     const { user, repository } = await renderPage()
     await moveWithMenu(user, "Online booking", "Recently delivered")

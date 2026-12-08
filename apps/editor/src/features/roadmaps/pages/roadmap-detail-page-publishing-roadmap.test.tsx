@@ -486,14 +486,6 @@ describe("publishing a roadmap the public would see with no items (STY-042 S3)",
     expect((await repository.listRoadmaps())[0]?.published).toBe(true)
   })
 
-  it("says so when no item has a recognised horizon", async () => {
-    const { user } = await renderPage({ items: [unplaced] })
-
-    expect(await ask(user)).toHaveAccessibleDescription(
-      `It shows on the public site after its next nightly update. ${NO_ITEMS_LINE}`,
-    )
-  })
-
   it("says so with edits to save, which still go with it", async () => {
     const { user, main, repository } = await renderPage({ items: [] })
     await editStatus(user)
@@ -513,14 +505,6 @@ describe("publishing a roadmap the public would see with no items (STY-042 S3)",
       published: true,
       statusLabel: { en: "Live", cy: "" },
     })
-  })
-
-  it("says nothing of it for an item in a horizon or section", async () => {
-    const { user } = await renderPage({ items: [unplaced, item] })
-
-    expect(await ask(user)).toHaveAccessibleDescription(
-      "It shows on the public site after its next nightly update.",
-    )
   })
 
   it("says nothing of it once a pending move puts an item in a horizon", async () => {

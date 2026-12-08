@@ -1,13 +1,13 @@
 """STY-135 S1-S3: roadmap items, their tags and organisations, and their triggers.
 
 Proves against real PostgreSQL 18, as `roadmaps_app` unless a case needs the superuser,
-that an item holds a position no other item of its placement on its roadmap holds there,
-checked at the end of each statement, and the models' placements and details pattern are
-the migration's; that its id is one across every tenant and its links name entries of
-its own tenant; that row-level security isolates tenants and the guard refuses a change
-to an item's keys or a link; and that every write, a cascaded delete included, needs the
-open `'roadmap'` change set on its roadmap and leaves allow-listed change summaries. The
-app's grants are `test_schema_and_privileges.py`'s.
+that no two items in one placement of a roadmap share a position, checked at the end of
+each statement; that the models' placements and details pattern are the migration's; that
+an item's id is one across every tenant and its links name entries of its own tenant; that
+row-level security isolates tenants and the guard refuses a change to an item's keys or a
+link; and that every write, a cascaded delete included, needs the open `'roadmap'` change
+set on its roadmap and leaves allow-listed change summaries. The app's grants are
+`test_schema_and_privileges.py`'s.
 """
 
 import hashlib

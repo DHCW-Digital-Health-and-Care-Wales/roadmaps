@@ -657,7 +657,7 @@ def test_auth_definer_invitation_purge_delete_is_exempt_from_access_triggers(
         assert after_summaries == before_summaries
 
 
-def test_a_null_revoker_an_un_ended_membership_and_terminal_invitation_edits_are_refused(
+def test_the_app_cannot_drop_a_revoker_kind_un_end_a_membership_or_edit_a_terminal_invitation(
     sessions: sessionmaker[Session],
     access_env: AccessFixture,
     worker_database: str,
@@ -687,8 +687,9 @@ def test_a_null_revoker_an_un_ended_membership_and_terminal_invitation_edits_are
         repo = AccessChangeSetRepository(session, access_env.tenant_a)
         opened = repo.open(idempotency_key="inv-guards", request_hash=HASH_TWO)
 
-        # revoked_at set with revoked_by_kind = NULL must be refused (CHECK + RLS WITH CHECK).
-        with pytest.raises((IntegrityError, ProgrammingError)) as rev_exc, session.begin_nested():
+        # revoked_at set with revoked_by_kind = NULL: the app's update policy, which admits
+        # only a person's revocation, refuses it before any CHECK is met.
+        with pytest.raises(ProgrammingError) as rev_exc, session.begin_nested():
             session.execute(
                 text(
                     "UPDATE public.invitations SET revoked_at = now(),"
@@ -696,10 +697,7 @@ def test_a_null_revoker_an_un_ended_membership_and_terminal_invitation_edits_are
                 ),
                 {"p": access_env.person_a1, "id": pending_id},
             )
-        assert isinstance(
-            rev_exc.value.orig,
-            (psycopg.errors.CheckViolation, psycopg.errors.InsufficientPrivilege),
-        )
+        assert isinstance(rev_exc.value.orig, psycopg.errors.InsufficientPrivilege)
 
         # An ended membership is never un-ended: RLS hides it from the update.
         assert (

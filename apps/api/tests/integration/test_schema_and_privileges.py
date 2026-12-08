@@ -690,6 +690,26 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> tuple[set[int],
 def test_exact_privileges_and_definer_bounds_after_migration(
     worker_admin: psycopg.Connection,
 ) -> None:
+    # The maps below read named roles only. No other role holds a grant on a relation or
+    # a column in `public`: not `PUBLIC` (grantee 0), whose grants every login inherits.
+    acl_grantees = worker_admin.execute(
+        "SELECT CASE g.grantee WHEN 0 THEN 'PUBLIC' ELSE g.grantee::regrole::text END"
+        " FROM pg_class AS c, aclexplode(c.relacl) AS g"
+        " WHERE c.relnamespace = 'public'::regnamespace AND c.relname <> %(probe)s"
+        " UNION"
+        " SELECT CASE g.grantee WHEN 0 THEN 'PUBLIC' ELSE g.grantee::regrole::text END"
+        " FROM pg_attribute AS a"
+        " JOIN pg_class AS c ON c.oid = a.attrelid, aclexplode(a.attacl) AS g"
+        " WHERE c.relnamespace = 'public'::regnamespace AND c.relname <> %(probe)s",
+        {"probe": harness.PROBE_TABLE},
+    ).fetchall()
+    assert {grantee for (grantee,) in acl_grantees} == {
+        OWNER_ROLE,
+        APP_ROLE,
+        HISTORY_DEFINER_ROLE,
+        AUTH_DEFINER_ROLE,
+    }
+
     app_privs = _table_privileges(worker_admin, APP_ROLE)
     # Every table has an entry, so a new table cannot go unasserted.
     assert set(EXPECTED_APP_PRIVILEGES) == EXPECTED_TABLES

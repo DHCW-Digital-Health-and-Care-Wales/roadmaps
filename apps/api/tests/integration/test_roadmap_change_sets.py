@@ -72,7 +72,6 @@ class RoadmapsFixture:
     person_a1: uuid.UUID
     person_a2: uuid.UUID
     family_a: uuid.UUID
-    category_a: uuid.UUID
     family_b: uuid.UUID
     category_b: uuid.UUID
     roadmap_a: uuid.UUID
@@ -109,7 +108,6 @@ def roadmaps_env(
         person_a1=person_a1,
         person_a2=person_a2,
         family_a=family_a,
-        category_a=category_a,
         family_b=family_b,
         category_b=category_b,
         roadmap_a=roadmap_a,

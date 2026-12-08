@@ -63,14 +63,14 @@ At commit `89fa8d21`:
 
 ### Departures
 
-- **Counts** (agent): the ten suites go from 6,617 to 5,256 lines (−1,361, against
-  ~1,500–1,650) and from 81 test functions to 64: `test_schema_and_privileges.py` 1,410 → 939,
+- **Counts** (agent): the ten suites go from 6,617 to 5,272 lines (−1,345, against
+  ~1,500–1,650) and from 81 test functions to 64: `test_schema_and_privileges.py` 1,410 → 959,
   `test_roadmap_items.py` 816 → 558, `test_snapshots.py` 696 → 536,
   `test_lists_change_sets.py` 784 → 638, `test_roadmap_assignments.py` 384 → 304,
-  `test_access_change_sets.py` 854 → 786, `test_roadmap_change_sets.py` 917 → 850,
+  `test_access_change_sets.py` 854 → 784, `test_roadmap_change_sets.py` 917 → 848,
   `test_roadmap_scratches.py` 357 → 310, `test_migrations.py` 289 → 251 and
   `test_plpgsql_check.py` 110 → 84. The shortfall is what stays below: the per-routine guard
-  and bad-input tests, the history boundary and the scratch grant guard.
+  and bad-input tests, the history boundary, the scratch grant guard and the review's grantee guard.
 - **Line references** (agent): the Measurement's lines are at `89fa8d21`; in
   `test_schema_and_privileges.py` everything below `test_every_text_column_is_bounded`
   sits 3 lines lower since `CHO-083` D4 added its `checked` column probe, which stays.
@@ -80,13 +80,19 @@ At commit `89fa8d21`:
   now returning the tenant, person and role alone, since only the deleted cases read
   the identity or its Google issuer.
 - **Multi-branch `CHECK`s** (agent): `apps/api/tests/integration/AGENTS.md` keeps
-  standing tests for multi-branch predicates where SQL `NULL` can slip. Every
-  multi-branch `CHECK` the raw-SQL matrix exercised (actor, inviter, revoker, redemption,
-  change-set and snapshot scope, and sign-in purpose) names each nullable column with
-  `IS [NOT] NULL` and wraps its branches in `IS TRUE`, so none can pass on `NULL`; they
-  are declarative constraints the owner's D1 leaves to PostgreSQL. The one such
-  predicate reached through RLS, a revocation with no `revoked_by_kind`, stays in
-  `test_access_change_sets.py`.
+  standing tests for multi-branch predicates where SQL `NULL` can slip. The kind-keyed
+  `CHECK`s the raw-SQL matrix exercised (actor, inviter, revoker, redemption, change-set
+  and snapshot scope, and sign-in purpose) name each nullable column with
+  `IS [NOT] NULL` and wrap their branches in `IS TRUE`, so none can pass on `NULL`. The
+  two-branch ones it also exercised are `x IS NULL OR …` whose second branch reads only
+  that column and non-null ones (`*_cy_needs_en`, `*_non_blank`, and publications'
+  `ended_after_published` against the non-null `published_at` and
+  `ended_by_another_change_set` against the non-null `published_by_change_set_id`), so
+  they cannot yield `NULL` either. All are declarative constraints the owner's D1 leaves
+  to PostgreSQL. The revocation with no `revoked_by_kind` that stays in
+  `test_access_change_sets.py` proves the app's update policy refuses it (now asserting
+  `InsufficientPrivilege` alone, since the policy meets it before any `CHECK`), not
+  `ck_invitations_revoker_exclusive`.
 - **Change-set guard and bad-input tests stay per routine** (agent): S1's "consolidate
   shared change-set guard assertions" found nothing shared. Each scope's
   `open_*_change_set_internal`, sign-off routine and guard trigger is its own PL/pgSQL
@@ -94,8 +100,8 @@ At commit `89fa8d21`:
   `.sql`), so each `test_routines_refuse_bad_input_with_static_messages` and
   `test_guard_refuses_*` tests a distinct branch and stays whole. What goes is the
   runtime `InsufficientPrivilege` loops: roadmaps (10 statements and the app's
-  `UPDATE … revision`), lists (18), items (8), and in
-  `test_a_null_revoker_an_un_ended_membership_and_terminal_invitation_edits_are_refused`
+  `UPDATE … revision`), lists (18), items (9), and in
+  `test_the_app_cannot_drop_a_revoker_kind_un_end_a_membership_or_edit_a_terminal_invitation`
   (was `test_invitation_update_guards_against_null_revoker_retargeting_and_terminal_edits`)
   the column-grant inserts and updates and the 30-day lifetime `CHECK`. Each RLS proof
   around them stays (an unset tenant reads and updates nothing, another tenant's row is
@@ -111,14 +117,29 @@ At commit `89fa8d21`:
 - **`test_roadmap_scratches.py` keeps its grant guard** (agent): of the Measurement's
   `L123–206`, only `test_the_table_holds_the_story_s_columns_and_keys` (`L123–168`) is a
   column copy. `test_only_the_app_is_granted_and_policed_and_no_trigger_guards_the_table`
-  is the one test asserting that no role but the owner and the app, `PUBLIC` included,
-  holds a grant on a person's private scratch, which the privilege map does not read
-  (it reads only the roles it names), so it stays.
+  asserts that no role but the owner and the app, `PUBLIC` included, holds a grant on a
+  person's private scratch, narrower than the schema-wide grantee guard below (which
+  admits the two definer roles on every table), so it stays.
+- **Grants to `PUBLIC` or an unnamed role** (agent, review round 1): the privilege maps
+  read only the roles they name, so once the runtime loops went, a later revision's
+  `GRANT TRUNCATE ON public.item_tags TO PUBLIC`, which every login inherits and which
+  `TRUNCATE` takes past RLS and the row triggers, would have passed every test.
+  `test_exact_privileges_and_definer_bounds_after_migration` now asserts the closed set
+  of grantees on every relation and column in `public` (the owner, the app and the
+  history and auth definers).
+- **PostgreSQL's regex time at the bound** (agent, review round 1): the deleted
+  `test_details_at_their_bound_are_judged_promptly` in `test_roadmap_items.py` was not a
+  copy of `tests/test_scratch_payload.py`'s: it timed PostgreSQL's own regex engine on
+  accepted 8,000-character details, where the unit test times Python's `re` on refused
+  ones. A later change to `ROADMAP_ITEM_DETAILS_PATTERN` that PostgreSQL matches slowly
+  on a valid value is no longer caught by a test; the save's 10 s `statement_timeout`
+  (`ROUTE_DEADLINES`) still bounds it, answering `503`. Left as the owner's D1 ordered.
 - **ADR-015's citation** (agent): its _STY-130 and STY-132 amendments_ cited
   `test_version_1_lists_snapshots_stay_as_stored_beside_version_2` for version 1
   snapshots staying as stored; S2 deletes it, so the citation now names
   `test_the_app_reads_its_tenant_s_snapshots_and_nobody_rewrites_one`, whose
-  immutability trigger is what keeps any stored snapshot as it is. A stale path fixed in
+  immutability trigger is what keeps any stored snapshot as it is. No test, then or now,
+  reads both versions. A stale path fixed in
   place (`ADR-FORMAT.md`); the decision is unchanged.
 - **Alembic's command line** (agent): S2 deletes
   `test_alembic_s_command_line_drafts_from_the_pyproject_configuration`, the one test that
@@ -126,17 +147,17 @@ At commit `89fa8d21`:
   `alembic revision --autogenerate` takes; `pnpm api:migrate` and every test hand
   `env.py` a connection. The `src/roadmaps_api` floor holds (99.9% against 98%), and a
   break there shows the next time a revision is drafted, before any deploy.
-- **Dead constants** (agent): `SIGN_OFF_ROADMAP_INTERNAL` in `test_roadmap_items.py` and
-  `HASH_TWO` in `test_roadmap_assignments.py`, unused on the base too, go with the
-  touched files.
+- **Dead names** (agent): `SIGN_OFF_ROADMAP_INTERNAL` in `test_roadmap_items.py`,
+  `HASH_TWO` in `test_roadmap_assignments.py` and `RoadmapsFixture.category_a` in
+  `test_roadmap_change_sets.py`, unused on the base too, go with the touched files.
 
 ### Scenario evidence
 
 Each red below was a grant planted inside a transaction the check rolled back, run
-through the surviving guard; nothing was committed.
+through the surviving guard from a throwaway test; nothing was committed.
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `test_schema_and_privileges.py` (`test_exact_privileges_and_definer_bounds_after_migration`), red on each runtime refusal the deleted loops held, planted one at a time as a grant to `roadmaps_app`: `UPDATE` of `roadmaps.revision` or `.slug`, `DELETE` on `roadmaps` or `families`, `TRUNCATE` on `roadmap_items`, `UPDATE` of `roadmap_items.roadmap_id`, `item_tags.tag_id` or `organisations.tenant_id`, `INSERT` on `memberships`, `UPDATE` of `memberships.person_id` or `invitations.email`, `INSERT` of `invitations.created_at`, and `EXECUTE` on `open_lists_change_set_internal` or `sign_off_roadmap_change_set_internal`; `test_roadmap_scratches.py` (`test_only_the_app_is_granted_and_policed_and_no_trigger_guards_the_table`) red on `SELECT` to `PUBLIC` on `roadmap_scratches`, which the privilege map passes. Forced RLS, `SECURITY DEFINER` ownership, the text-bound guard with `CHO-083` D4's probe, the platform, purge and app login refusals, the partial unique indexes, both retired-name proofs, the history immutability boundary, `test_check_constraint_names.py` and `test_rls_isolates_*` are unchanged |
-| S2       | `test_migrations.py` (`test_the_command_brings_the_database_to_the_latest_revision_as_the_owner`, `test_the_models_match_the_migrations` with its standing failing case); `test_plpgsql_check.py` (`test_plpgsql_check_finds_nothing_in_any_routine`); `test_bootstrap.py` (`test_the_file_makes_the_roles_and_a_second_run_changes_nothing`, no default ACL granting `PUBLIC`) and `test_schema_and_privileges.py` (`_assert_public_routines`, no routine executable by `PUBLIC`) hold what `test_no_routine_in_public_is_executable_by_public` did; `test_create_roadmap.py` (`test_a_product_lead_creates_an_unpublished_roadmap_and_is_assigned_to_it`, `test_the_writes_run_in_lock_order`) holds the create-and-assign transaction                                                                                                                                                                                                                                                                                                                                                                                                       |
-| S3       | `pnpm api:lint`, `pnpm api:typecheck`, `pnpm api:openapi:check` and `pnpm api:test` (1,587 passed, `src/roadmaps_api` coverage 99.9% against its 98% floor) pass on the head (PR body)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1       | `test_schema_and_privileges.py` (`test_exact_privileges_and_definer_bounds_after_migration`), red on each of a sample of 20 planted grants: to `roadmaps_app`, `UPDATE` of `roadmaps.revision` or `.slug`, `DELETE` on `roadmaps` or `families`, `TRUNCATE` on `roadmap_items`, `UPDATE` of `roadmap_items.roadmap_id`, `item_tags.tag_id` or `organisations.tenant_id`, `INSERT` on `memberships`, `UPDATE` of `memberships.person_id` or `invitations.email`, `INSERT` of `invitations.created_at`, and `EXECUTE` on `open_lists_change_set_internal` or `sign_off_roadmap_change_set_internal`; to `PUBLIC`, `TRUNCATE` on `item_tags` or `roadmap_items`, `UPDATE` of `roadmaps.slug`, `DELETE` on `families` and `SELECT` on `roadmap_scratches`; and `SELECT` on `tenants` to `roadmaps_platform`. `test_roadmap_scratches.py` (`test_only_the_app_is_granted_and_policed_and_no_trigger_guards_the_table`) also red on the `PUBLIC` scratch grant. Forced RLS, `SECURITY DEFINER` ownership, the text-bound guard with `CHO-083` D4's probe, the platform, purge and app login refusals, the partial unique indexes, both retired-name proofs, the history immutability boundary, `test_check_constraint_names.py` and `test_rls_isolation.py` are unchanged, and the RLS assertions of each `test_rls_isolates_*` stay |
+| S2       | `test_migrations.py` (`test_the_command_brings_the_database_to_the_latest_revision_as_the_owner`, `test_the_models_match_the_migrations` with its standing failing case); `test_plpgsql_check.py` (`test_plpgsql_check_finds_nothing_in_any_routine`); `test_bootstrap.py` (`test_the_file_makes_the_roles_and_a_second_run_changes_nothing`, no default ACL granting `PUBLIC`) and `test_schema_and_privileges.py` (`_assert_public_routines`, no routine executable by `PUBLIC`) hold what `test_no_routine_in_public_is_executable_by_public` did; `test_create_roadmap.py` (`test_a_product_lead_creates_an_unpublished_roadmap_and_is_assigned_to_it`, `test_the_writes_run_in_lock_order`) holds the create-and-assign transaction                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| S3       | `pnpm api:lint`, `pnpm api:typecheck`, `pnpm api:openapi:check` and `pnpm api:test` pass on the head, with `src/roadmaps_api` coverage above its 98% floor (counts in the PR body)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |

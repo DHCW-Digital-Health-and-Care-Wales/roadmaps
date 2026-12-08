@@ -24,7 +24,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 const ENV = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
 )
-const PORTS = [41001, 41002, 41003, 41004]
+const PORTS = {
+  PREVIEW_PORT: 41001,
+  SITE_PREVIEW_PORT: 41002,
+  EDITOR_API_PREVIEW_PORT: 41003,
+  EDITOR_FULL_STACK_PORT: 41004,
+}
 
 let repo: string
 let calls: string
@@ -36,11 +41,12 @@ function write(path: string, content: string, mode = 0o644): void {
 }
 
 /** Writes .env.worktree's preview ports, as worktree.sh does. */
-function writePorts([editor, site, api, fullStack]: number[]): void {
+function writePorts(ports: typeof PORTS): void {
   write(
     ".env.worktree",
-    `PREVIEW_PORT=${String(editor)}\nSITE_PREVIEW_PORT=${String(site)}\n` +
-      `EDITOR_API_PREVIEW_PORT=${String(api)}\nEDITOR_FULL_STACK_PORT=${String(fullStack)}\n`,
+    Object.entries(ports)
+      .map(([name, port]) => `${name}=${String(port)}\n`)
+      .join(""),
   )
 }
 
@@ -139,7 +145,7 @@ describe("verify-gate.sh", () => {
     [
       "a committed root file",
       "package.json",
-      true,
+      "committed",
       [
         "root",
         "repository",
@@ -152,16 +158,23 @@ describe("verify-gate.sh", () => {
       ],
     ],
     [
+      "a change staged but not committed",
+      "apps/public-site/src/a.ts",
+      "staged",
+      ["root", "repository", "site"],
+    ],
+    [
       "a file not yet added",
       "apps/public-site/src/a.ts",
-      false,
+      "untracked",
       ["root", "repository", "site"],
     ],
   ])(
     "lists the stages CI runs for %s, and runs none on a dry run",
-    (_case, path, committed, expected) => {
-      if (committed) commit(path)
+    (_case, path, state, expected) => {
+      if (state === "committed") commit(path)
       else write(path, "x\n")
+      if (state === "staged") git("add", path)
 
       const run = gate(["--dry-run"])
 
@@ -223,8 +236,7 @@ describe("verify-gate.sh", () => {
     try {
       const address = server.address()
       if (address === null || typeof address === "string") throw new Error()
-      // The public site's preview port.
-      writePorts(PORTS.map((port, i) => (i === 1 ? address.port : port)))
+      writePorts({ ...PORTS, SITE_PREVIEW_PORT: address.port })
       commit("apps/public-site/src/a.ts")
 
       const run = gate([])

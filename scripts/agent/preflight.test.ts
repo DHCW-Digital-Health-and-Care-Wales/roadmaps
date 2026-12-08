@@ -68,13 +68,17 @@ afterEach(() => {
   s.remove()
 })
 
-/** Runs the hook in a remote session launched in `clone`, its cwd in `checkout`. */
-function hook(checkout: string) {
+/** Runs the hook in a session launched in `clone`, its cwd in `checkout`. */
+function hook(checkout: string, { remote = true } = {}) {
   const copy = join(s.dir, "session-start.sh")
   copyFileSync(HOOK, copy)
   return runScript(copy, [], {
     cwd: clone,
-    env: { ...s.env, CLAUDE_PROJECT_DIR: clone, CLAUDE_CODE_REMOTE: "true" },
+    env: {
+      ...s.env,
+      CLAUDE_PROJECT_DIR: clone,
+      ...(remote ? { CLAUDE_CODE_REMOTE: "true" } : {}),
+    },
     input: JSON.stringify({ cwd: join(checkout, "apps") }),
   })
 }
@@ -110,18 +114,26 @@ describe("Claude Code's session-start hook", () => {
     expect(existsSync(join(clone, "apps", "editor", ".env.local"))).toBe(true)
   }, 30_000)
 
-  it("bootstraps a worktree of the same repository with the launch copy, never the worktree's own", async () => {
+  it("orients a worktree of the same repository with the launch copy, never the worktree's own, installing nothing in a local session", async () => {
     const session = await worktree()
     const marker = join(s.dir, "worktree-preflight-ran")
     plantPreflight(session, marker)
+    // The launch preflight prints the session checkout's ports, which only it reaches.
+    writeFileSync(join(session, ".env.worktree"), "WORKTREE_SLOT=1\n")
+    mkdirSync(join(session, "scripts", "worktree"), { recursive: true })
+    writeStub(
+      join(session, "scripts", "worktree"),
+      "worktree.sh",
+      'echo "worktree-stub $*"\n',
+    )
 
-    const result = await hook(session)
+    const result = await hook(session, { remote: false })
 
     expect(result.code).toBe(0)
+    expect(result.stdout).toMatch(/^worktree-stub info$/m)
     expect(existsSync(marker)).toBe(false)
-    expect(called(s.calls, "pnpm")).toEqual([
-      `${session} install --frozen-lockfile`,
-    ])
+    expect(called(s.calls, "pnpm")).toEqual([])
+    expect(called(s.calls, "uv")).toEqual([])
   }, 30_000)
 
   it.each([

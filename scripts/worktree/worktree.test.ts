@@ -185,7 +185,7 @@ describe("worktree.sh", () => {
     expect(stopped()).not.toContain(21000 + slot * 10 + 5)
   })
 
-  it("tears down only its own slot's database and ports when its .env.worktree names another's", async () => {
+  it("tears down only its own registry slot's database and ports, whatever its .env.worktree names", async () => {
     const root = worktree("copied")
     const slot = await setup(root)
     const other = worktree("other")
@@ -200,6 +200,16 @@ describe("worktree.sh", () => {
     expect(
       stopped().filter((port) => port >= otherBase && port < otherBase + 10),
     ).toEqual([])
+    expect(slots()).toEqual([String(otherSlot)])
+
+    // Torn down again, with no registry slot left: the file's slot is no fallback.
+    copyFileSync(join(other, ".env.worktree"), join(root, ".env.worktree"))
+    const before = { docker: called("docker"), lsof: called("lsof") }
+
+    const { stderr } = await script(root, "teardown")
+
+    expect(stderr).toMatch(/no registry slot holds .*copied/)
+    expect({ docker: called("docker"), lsof: called("lsof") }).toEqual(before)
     expect(slots()).toEqual([String(otherSlot)])
   })
 

@@ -252,8 +252,10 @@ well formed, not that a design is right or works: the shape's reference says
 what to check by eye and by hand.
 
 For system Chromium, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its
-executable. If the browser blocks file URLs, serve the page and pass its
-HTTP(S) URL instead of a file path.
+executable, and confirm the setting on the scripts' own fixtures
+(`node --test '.agents/skills/ux-prototypes/scripts/*.test.mjs'`). If the
+browser blocks file URLs, serve the page and pass its HTTP(S) URL instead of a
+file path.
 
 Done when the check passes and the shape's own check is done.
 

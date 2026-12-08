@@ -101,7 +101,7 @@ describe("resolveServicePort", () => {
       file: () => envFile("API_PORT=abc\n"),
       error: INVALID("API_PORT"),
     },
-  ])("resolves the port $name", ({ file, port, error }) => {
+  ])("resolves or refuses the port $name", ({ file, port, error }) => {
     const resolve = () => resolveServicePort(API_PORT, file())
 
     if (error) expect(resolve).toThrow(error)

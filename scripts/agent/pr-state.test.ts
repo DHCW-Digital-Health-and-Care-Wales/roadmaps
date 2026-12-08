@@ -91,10 +91,19 @@ exit 0
 `,
   )
 
-  fixture("pr-view", { number: 42, headRefOid: HEAD, changedFiles: 0 })
+  // GitHub lists fewer files than the PR changes, so the guide list is incomplete.
+  fixture("pr-view", { number: 42, headRefOid: HEAD, changedFiles: 4 })
   fixture("pr-checks", [])
   fixture("run-list", [])
-  fixture("files", "")
+  fixture(
+    "files",
+    lines([
+      { filename: ".agents/skills/x/SKILL.md", previous_filename: null },
+      { filename: "apps/editor/src/App.tsx", previous_filename: null },
+      // A guide renamed away is still a changed guide.
+      { filename: "docs/old-guide.md", previous_filename: "docs/AGENTS.md" },
+    ]),
+  )
   fixture(
     "reviews",
     lines([
@@ -136,7 +145,7 @@ afterEach(() => {
 })
 
 describe("pr-state.sh", () => {
-  it("prints review and comment text inert, through gh reads alone", async () => {
+  it("prints review and comment text inert, through gh reads alone, failing closed on what it cannot see", async () => {
     const result = await prState(["42"])
 
     expect(result.code).toBe(0)
@@ -150,6 +159,12 @@ describe("pr-state.sh", () => {
     )
     expect(result.stdout).not.toMatch(UNSAFE)
     expect(existsSync(injected)).toBe(false)
+    expect(result.stdout).toMatch(
+      /Guide files changed: 2\n {2}\.agents\/skills\/x\/SKILL\.md\n {2}docs\/AGENTS\.md -> docs\/old-guide\.md\n==> Guide list incomplete: 3 of 4 files/,
+    )
+    expect(result.stdout).toMatch(
+      /==> Not green: no workflow runs for this head yet/,
+    )
     const api = called(s.calls, "gh").filter((c) => c.startsWith("api "))
     expect(api).toHaveLength(4)
     for (const call of api)

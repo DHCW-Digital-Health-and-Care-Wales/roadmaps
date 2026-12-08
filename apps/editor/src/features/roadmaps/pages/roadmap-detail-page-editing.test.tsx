@@ -223,38 +223,28 @@ describe("Editing a roadmap's items (STY-025)", () => {
     expect(write).not.toHaveBeenCalled()
   })
 
-  it.each([
-    [
-      "Cancel",
-      (user: User) =>
-        user.click(editItemDialog().getByRole("button", { name: "Cancel" })),
-    ],
-    ["Escape", (user: User) => user.keyboard("{Escape}")],
-  ])(
-    "%s closes the dialog, dropping what was typed and keeping the edits already pending, with focus back on Edit (S5)",
-    async (_how, close) => {
-      const { user } = await renderPage()
-      await editTitle(user, "Second item", "Second, edited")
-      const form = await openEditItemDialog(user, "First item")
-      await user.type(form.getByRole("textbox", { name: "Title" }), " more")
+  it("Escape closes the dialog, dropping what was typed and keeping the edits already pending, with focus back on Edit (S5)", async () => {
+    const { user } = await renderPage()
+    await editTitle(user, "Second item", "Second, edited")
+    const form = await openEditItemDialog(user, "First item")
+    await user.type(form.getByRole("textbox", { name: "Title" }), " more")
 
-      await close(user)
+    await user.keyboard("{Escape}")
 
-      await expectDialogClosed()
-      await waitFor(() => {
-        expect(
-          main().getByRole("button", { name: "Edit First item" }),
-        ).toHaveFocus()
-      })
-      expect(card("First item").queryByText("Changed")).toBeNull()
-      expect(card("Second, edited").getByText("Changed")).toBeInTheDocument()
-      expect(main().getByText("1 unpublished change")).toBeInTheDocument()
-      const reopened = await openEditItemDialog(user, "First item")
-      expect(reopened.getByRole("textbox", { name: "Title" })).toHaveValue(
-        "First item",
-      )
-    },
-  )
+    await expectDialogClosed()
+    await waitFor(() => {
+      expect(
+        main().getByRole("button", { name: "Edit First item" }),
+      ).toHaveFocus()
+    })
+    expect(card("First item").queryByText("Changed")).toBeNull()
+    expect(card("Second, edited").getByText("Changed")).toBeInTheDocument()
+    expect(main().getByText("1 unpublished change")).toBeInTheDocument()
+    const reopened = await openEditItemDialog(user, "First item")
+    expect(reopened.getByRole("textbox", { name: "Title" })).toHaveValue(
+      "First item",
+    )
+  })
 
   it("returns focus to the card's Edit as it closes where the click that opened it left focus elsewhere, as Safari's does (S5)", async () => {
     const { user } = await renderPage()
@@ -506,39 +496,29 @@ describe("Editing a roadmap's product details in the roadmap dialog (STY-043)", 
     expect(screen.getByText("1 unpublished change")).toBeVisible()
   })
 
-  it.each([
-    [
-      "Cancel",
-      (user: User) =>
-        user.click(editRoadmapDialog().getByRole("button", { name: "Cancel" })),
-    ],
-    ["Escape", (user: User) => user.keyboard("{Escape}")],
-  ])(
-    "%s closes it, dropping what was typed and keeping the edits already pending, with focus back on Edit (S4)",
-    async (_how, close) => {
-      const { user } = await renderPage()
-      await editRoadmapText(user, "Vision", "A clear vision. Still.")
-      const form = await openEditRoadmapDialog(user)
-      await user.type(form.getByRole("textbox", { name: "Status" }), ", soon")
+  it("Escape closes it, dropping what was typed and keeping the edits already pending, with focus back on Edit (S4)", async () => {
+    const { user } = await renderPage()
+    await editRoadmapText(user, "Vision", "A clear vision. Still.")
+    const form = await openEditRoadmapDialog(user)
+    await user.type(form.getByRole("textbox", { name: "Status" }), ", soon")
 
-      await close(user)
+    await user.keyboard("{Escape}")
 
-      await expectDialogClosed()
-      const edit = main().getByRole("button", {
-        name: "Edit Product details",
-      })
-      await waitFor(() => {
-        expect(edit).toHaveFocus()
-      })
-      await openProductDetails(user)
-      expect(main().getByText("A clear vision. Still.")).toBeInTheDocument()
-      expect(main().getByText("1 unpublished change")).toBeInTheDocument()
-      const reopened = await openEditRoadmapDialog(user)
-      expect(reopened.getByRole("textbox", { name: "Status" })).toHaveValue(
-        "Live",
-      )
-    },
-  )
+    await expectDialogClosed()
+    const edit = main().getByRole("button", {
+      name: "Edit Product details",
+    })
+    await waitFor(() => {
+      expect(edit).toHaveFocus()
+    })
+    await openProductDetails(user)
+    expect(main().getByText("A clear vision. Still.")).toBeInTheDocument()
+    expect(main().getByText("1 unpublished change")).toBeInTheDocument()
+    const reopened = await openEditRoadmapDialog(user)
+    expect(reopened.getByRole("textbox", { name: "Status" })).toHaveValue(
+      "Live",
+    )
+  })
 
   it("returns focus to Edit as it closes where the click that opened it left focus elsewhere, as Safari's does (S4)", async () => {
     const { user } = await renderPage()

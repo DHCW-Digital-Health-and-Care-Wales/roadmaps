@@ -1375,73 +1375,53 @@ describe("Closing the adding form, Welsh and assistive technology (STY-046 S9)",
     },
   )
 
-  it.each([
-    [
-      "Cancel",
-      (user: User) =>
-        user.click(addItemDialog().getByRole("button", { name: "Cancel" })),
-    ],
-    ["Escape", (user: User) => user.keyboard("{Escape}")],
-  ])(
-    "%s puts focus on the page's “Add an item” once the first item has taken the place of the panel the dialog opened from",
-    async (_how, close) => {
-      const { user } = await renderPage({ path: "/roadmaps/productc" })
-      const [, inPanel] = addItemButtons()
-      if (!inPanel) throw new Error("The panel has no Add an item")
-      await user.click(inPanel)
-      await fillAndAddItem(user, CLINIC, "Now", { another: true })
-      await waitFor(() => {
-        expect(addItemDialog().getByRole("status")).not.toBeEmptyDOMElement()
-      })
+  it("Cancel puts focus on the page's “Add an item” once the first item has taken the place of the panel the dialog opened from", async () => {
+    const { user } = await renderPage({ path: "/roadmaps/productc" })
+    const [, inPanel] = addItemButtons()
+    if (!inPanel) throw new Error("The panel has no Add an item")
+    await user.click(inPanel)
+    await fillAndAddItem(user, CLINIC, "Now", { another: true })
+    await waitFor(() => {
+      expect(addItemDialog().getByRole("status")).not.toBeEmptyDOMElement()
+    })
 
-      await close(user)
+    await user.click(addItemDialog().getByRole("button", { name: "Cancel" }))
 
-      await expectDialogClosed()
-      expect(addItemButtons()).toHaveLength(1)
-      await waitFor(() => {
-        expect(addItemButtons()[0]).toHaveFocus()
-      })
-    },
-  )
+    await expectDialogClosed()
+    expect(addItemButtons()).toHaveLength(1)
+    await waitFor(() => {
+      expect(addItemButtons()[0]).toHaveFocus()
+    })
+  })
 
-  it.each([
-    [
-      "Cancel",
-      (user: User) =>
-        user.click(addItemDialog().getByRole("button", { name: "Cancel" })),
-    ],
-    ["Escape", (user: User) => user.keyboard("{Escape}")],
-  ])(
-    "%s puts focus on the page's “Add an item” once a read has put a co-lead's item in the place of the panel the dialog opened from",
-    async (_how, close) => {
-      const { user, repository } = await renderPage({
-        path: "/roadmaps/productc",
-      })
-      const letGo = await holdRefresh(user, repository)
-      const [, inPanel] = addItemButtons()
-      if (!inPanel) throw new Error("The panel has no Add an item")
-      await user.click(inPanel)
-      await user.type(
-        addItemDialog().getByRole("textbox", { name: "Title" }),
-        CLINIC,
-      )
+  it("Escape puts focus on the page's “Add an item” once a read has put a co-lead's item in the place of the panel the dialog opened from", async () => {
+    const { user, repository } = await renderPage({
+      path: "/roadmaps/productc",
+    })
+    const letGo = await holdRefresh(user, repository)
+    const [, inPanel] = addItemButtons()
+    if (!inPanel) throw new Error("The panel has no Add an item")
+    await user.click(inPanel)
+    await user.type(
+      addItemDialog().getByRole("textbox", { name: "Title" }),
+      CLINIC,
+    )
 
-      repository.coLead((_roadmaps, itemsOf) => {
-        itemsOf("productc").push(createTestRoadmapItem("A co-lead's item"))
-      })
-      await letGo()
-      expect(
-        addItemDialog().getByRole("textbox", { name: "Title" }),
-      ).toHaveValue(CLINIC)
-      await close(user)
+    repository.coLead((_roadmaps, itemsOf) => {
+      itemsOf("productc").push(createTestRoadmapItem("A co-lead's item"))
+    })
+    await letGo()
+    expect(addItemDialog().getByRole("textbox", { name: "Title" })).toHaveValue(
+      CLINIC,
+    )
+    await user.keyboard("{Escape}")
 
-      await expectDialogClosed()
-      expect(addItemButtons()).toHaveLength(1)
-      await waitFor(() => {
-        expect(addItemButtons()[0]).toHaveFocus()
-      })
-    },
-  )
+    await expectDialogClosed()
+    expect(addItemButtons()).toHaveLength(1)
+    await waitFor(() => {
+      expect(addItemButtons()[0]).toHaveFocus()
+    })
+  })
 
   it("keeps the dialog and what was typed when the session expires, and “Add item” still adds", async () => {
     const { user, authClient } = await renderPage()

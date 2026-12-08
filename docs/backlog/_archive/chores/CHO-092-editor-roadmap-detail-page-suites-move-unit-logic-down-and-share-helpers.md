@@ -1,7 +1,7 @@
 # CHO-092: Editor roadmap-detail page suites move hook/component logic down, remove cross-seam duplicates and share setup helpers
 
 - **Status**: Done — 2026-12-08; `useMovedMark` and `FieldName` are tested at their own
-  seams, the 26 detail-page suites go from 633 tests to 569 and 16,413 lines to 15,420,
+  seams, the 27 detail-page suites go from 633 tests to 569 and 16,413 lines to 15,420,
   and every detail-page suite takes `main`, `card`, `titlesUnder` and `publish` from
   `testing/roadmap-page.ts`
 - **Type**: Refactor
@@ -64,7 +64,7 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
 
 ### Departures
 
-- **Counts** (agent, re-read case by case at `cd7bef2f`, `CHO-014` D12): the 26
+- **Counts** (agent, re-read case by case at `cd7bef2f`, `CHO-014` D12): the 27
   `roadmap-detail-page*.test.tsx` suites go from 633 tests to 569 (64 fewer) and from
   16,413 lines to 15,420 (993 fewer), and their tests' summed run time from 524 s to 488 s; `testing/roadmap-page.ts` goes from 144 lines to 174. The new
   `editing/moved-mark.test.ts` (24 tests, 507 lines) and `components/field-name.test.tsx`
@@ -74,11 +74,12 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
   → 386, 15; `editing` 2,051, 71 → 2,001, 67; `adding` 1,630, 62 → 1,586, 60;
   `quick-add` 801, 37 → 781, 35; `compact` 594, 23 → 530, 20; `details` 1,221, 43 →
   1,192, 38; `tags` 986, 40 → 957, 39; `organisations` 181, 7 → 129, 4;
-  `publishing-roadmap` 631, 23 → 615, 21; `moving` 663, 25 → 636, 24; the other eleven
-  lose only their copied helpers. Fewer tests than the estimate's ~65–70, and the hook
-  test is longer than its ~100–130 lines: it drives `useMovedMark` through the real
-  pending-changes store and items read (`renderHookWithProviders`), so a co-lead's
-  change and a read are the ones the page makes, rather than a hand-built state.
+  `publishing-roadmap` 631, 23 → 615, 21; `moving` 663, 25 → 636, 24; eleven of the
+  other twelve lose only their copied helpers, and `matching` is unchanged. Fewer tests
+  go than the estimate's ~65–70, and the hook test is longer than its ~100–130 lines:
+  it drives `useMovedMark` through the real pending-changes store and items read
+  (`renderHookWithProviders`), so a co-lead's change and a read are the ones the page
+  makes, rather than a hand-built state.
 - **S1, `useMovedMark`** (agent): `editing/moved-mark.test.ts` holds every keep and clear
   case the page suite booted the page for. The page suite keeps what only the page holds:
   each control that marks (the Move menu within and across placements, the item dialog,
@@ -190,9 +191,9 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
 - **Shared helpers** (agent, S2): `testing/roadmap-page.ts` exports `main`, `card` (the
   card or row element, which a suite wraps in `within` where it queries it),
   `titlesUnder` and `publish` (an action, "Publish changes" unless named), and its own
-  helpers use `main`. All 26 detail-page suites drop their copies, beyond the touched
-  ones, so none is left to drift; `compact`'s and `items`' `itemOf` and five inline
-  `closest("li")` lookups become `card`. `removing` keeps its own `publish`, which
+  helpers use `main`. The 26 detail-page suites that copied them drop their copies,
+  beyond the touched ones, so none is left to drift; `compact`'s and `items`' `itemOf`
+  and five inline `closest("li")` lookups become `card`. `removing` keeps its own `publish`, which
   returns what the dialog listed.
 - **Archived evidence tables** (agent): the Scenario evidence tables of STY-031,
   STY-038, STY-051 and CHO-038 name some of the tests cut here; they record what held
@@ -214,5 +215,5 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
 | Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S1       | `editing/moved-mark.test.ts` passes 24 of 24; each of twelve breaks of `moved-mark.ts` turned at least one red (dropping the clear for an item no longer shown, for a new "published" notice, or a "published" test that takes any notice; the re-check on a read; the placement-left check; the kind of move; the new item, pending placement and pending order that keep a move to another placement; `orderUndone` clearing every mark, or none; the place's index). `components/field-name.test.tsx` passes 7 of 7; dropping each icon, giving organisations the tag icon, `in` for `Object.hasOwn` and the icon after the name each turned one or more red. `roadmap-detail-page-moved-mark.test.tsx` (24, `CHO-091`'s compact "Placed" included) and `roadmap-detail-page-field-icons.test.tsx` (8) pass. |
-| S2       | The 26 detail-page suites pass 569 of 569, with the two new suites 600 of 600; Departures names where each cut test is held. `main`, `card`, `titlesUnder` and `publish` are exported from `testing/roadmap-page.ts` and no detail-page suite defines its own `main`, `card` or `titlesUnder`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| S2       | The 27 detail-page suites pass 569 of 569, with the two new suites 600 of 600; Departures names where each cut test is held. `main`, `card`, `titlesUnder` and `publish` are exported from `testing/roadmap-page.ts` and no detail-page suite defines its own `main`, `card` or `titlesUnder`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | S3       | `pnpm editor:lint`, `editor:typecheck`, `editor:test`, `knip`, `test:docs` and `format:check` pass (counts in the PR). Every behaviour assertion cut is held at the lower seam or by the page test Departures names, or joins another test (S4, S8); no scenario is left without a test (S5); each holder is a hook, component, domain or page test that outlives Sheets (S9).                                                                                                                                                                                                                                                                                                                                                                                                                                  |

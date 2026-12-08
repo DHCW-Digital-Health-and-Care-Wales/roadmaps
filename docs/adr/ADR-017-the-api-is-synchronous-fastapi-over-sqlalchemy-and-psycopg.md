@@ -569,7 +569,7 @@ editor_ and _STY-091_ / _STY-103 amendments_ above, they hold; the rest stands.
   `tools/bootstrap_database.py` creates its local password login
   `roadmaps_site_reader_login`). `/ready` checks `roadmaps_site_reader` in
   `ROADMAPS_SERVE_MODE=public` and `roadmaps_app` in `editor` mode. Public `200` responses
-  send `Cache-Control: public, max-age=300` (accepting a 5-minute public cache window)
+  send `Cache-Control: public, max-age=300` (a 5-minute public cache window)
   without `ETag`/`304` (deferred to `STY-120`'s CDN).
 
 ## Consequences

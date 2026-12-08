@@ -98,11 +98,12 @@ for visual inspection) without ever accessing hosted `dev` or holding GCP creden
 **When** this story delivers
 **Then** no workflow in `product-roadmaps` switches off Sheets yet, and
 `docs/operations/github-pages-deployment.md` records manual `workflow_dispatch` as the immediate
-take-down/redaction rebuild procedure once API mode goes live (including the break-glass
-procedure when a take-down leaves zero published roadmaps or sync fails — unpublishing/taking
-down the Pages site or running an explicit allow-empty override so fail-closed sync does not keep
-serving withdrawn content — and noting that switching the live deploy's `ROADMAPS_SOURCE` is an
-owner-reviewed cut-over change).
+take-down/redaction rebuild procedure once API mode goes live — including verifying the withdrawn
+slug is absent from the live site (rerunning after 5 minutes if a shared cache in `STY-120` served
+a pre-unpublish response; `STY-120` must purge or bypass CDN cache on take-downs), the break-glass
+procedure when a take-down leaves zero published roadmaps or sync fails (unpublishing/taking down
+the GitHub Pages site so fail-closed sync does not keep serving withdrawn content), and noting that
+switching the live deploy's `ROADMAPS_SOURCE` is an owner-reviewed cut-over change.
 
 ## Tests
 

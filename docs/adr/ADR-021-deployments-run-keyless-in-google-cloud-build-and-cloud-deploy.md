@@ -177,19 +177,20 @@ From the owner's grilling of `STY-159` (2026-12-07, rounds 1–2, after consulti
   `policy-check` while retiring Cloud Build's 10,000-character per-arg limit for the
   evaluator.
 - **Multi-service `policy-check`, multi-level IAP `allow_http_options` check, IAP
-  `DATA_WRITE` audit logging and a seventh guard alert**: `policy-check` verifies the
-  declared list of `dev` services (`roadmaps`, `roadmaps-public`) and checks
-  `access_settings.cors_settings.allow_http_options` across project-owned IAP levels
-  (`project`, `iap_web`, `iap_web/cloud_run-<region>` and each service) via `getSettings`
-  permissions on `roadmapsIapPolicyReader`; where Terraform's `google_iap_settings` supports
-  Cloud Run service targets, `infra/envs/dev/` sets `allow_http_options = false` explicitly
-  per service (overriding any ancestor) and `policy-check` asserts explicit `false`, else
-  project-owned levels must be unset or `false` with ancestor org/folder IAP settings
-  checked out of band alongside ancestor IAM (`STY-119` D32). Because Google records
-  `UpdateIapSettings` as a Data Access (`DATA_WRITE`) audit log rather than Admin Activity,
-  `infra/bootstrap/audit.tf` enables `iap.googleapis.com` `DATA_WRITE` only (never
-  `DATA_READ`, so developer IAP accesses with emails are not logged) to feed the seventh
-  guard alert in `infra/bootstrap/alerts.tf`.
+  `DATA_WRITE` audit logging and a seventh guard alert**: `infra/bootstrap/` sets
+  `access_settings.cors_settings.allow_http_options = false` explicitly at
+  `projects/{project_id}` via `google_iap_settings` (operator-applied, overriding any org or
+  folder ancestor without granting `dev-infra-apply` any IAP settings write right).
+  `policy-check` verifies the declared list of `dev` services (`roadmaps`, `roadmaps-public`)
+  and asserts project-level `allow_http_options` is explicitly `false` and lower levels
+  (`iap_web`, `iap_web/cloud_run-<region>` and each service) are unset or `false` via
+  `getSettings` permissions (`iap.projects.getSettings`, `iap.web.getSettings`,
+  `iap.webTypes.getSettings`, `iap.webServices.getSettings`) on `roadmapsIapPolicyReader`.
+  Because Google records `UpdateIapSettings` as a Data Access (`DATA_WRITE`) audit log rather
+  than Admin Activity, `infra/bootstrap/audit.tf` enables `iap.googleapis.com` with log-type
+  set `["DATA_WRITE"]` only (excluding `ADMIN_READ` and `DATA_READ`) to feed the seventh
+  guard alert in `infra/bootstrap/alerts.tf` (matching `serviceName` and `methodName` with no
+  `logName` clause).
 
 ## Consequences
 

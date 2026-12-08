@@ -213,16 +213,13 @@ OpenTelemetry request spans and SQLAlchemy child spans (exporting to Jaeger when
   checks `roadmaps_site_reader` in public mode.
 - **D4** (owner, 2026-12-07, grilling R1 #4a, after consulting Opus): exact-slug GUC `SELECT` RLS
   policy on `tenants` scoped to `roadmaps_site_reader` alone (`SELECT (id, slug, name_en, name_cy)`),
-  rescoping the existing `tenant_or_active_member_select` policy to `roadmaps_app, roadmaps_owner`
-  so `roadmaps_site_reader` never evaluates its `memberships` subquery or holds any `memberships`
-  privilege, using two short transactions reusing `_apply_tenant_and_person` (no new
-  `SECURITY DEFINER` routine or definer role).
+  using two short transactions reusing `_apply_tenant_and_person` (no new `SECURITY DEFINER`
+  routine or definer role).
 - **D5** (owner, 2026-12-07, grilling R1 #5a, after consulting Opus): separate committed
   `apps/api/openapi-public.json` (exported from `create_app(PublicSettings)` with OGL v3.0
   `info.license`) and `@roadmaps/api-types/public` subpath export.
 - **D6** (owner, 2026-12-07, grilling R1 #6a & R2 #11a, after consulting Opus):
-  `Cache-Control: public, max-age=300` (accepting a 5-minute public API cache window after
-  publish, unpublish, redaction or list rename), `Access-Control-Allow-Origin: *`,
+  `Cache-Control: public, max-age=300`, `Access-Control-Allow-Origin: *`,
   `Cross-Origin-Resource-Policy: cross-origin` and `Link: <…>; rel="license"` on `200`, skipping
   `ETag`/`304` until `STY-120`'s CDN; `Access-Control-Allow-Origin: *` + `Cache-Control: no-store`
   on public-mode `404`/`5xx`; `OPTIONS` stays `405`.
@@ -231,13 +228,17 @@ OpenTelemetry request spans and SQLAlchemy child spans (exporting to Jaeger when
   `organisation.code`); include bilingual `licence` (`name` and `url` as `LocalisedTextResponse`,
   linking both English and `https://www.nationalarchives.gov.uk/doc/open-government-licence-cymraeg/version/3/`);
   malformed and unknown `tenantSlug` both return `404 request.not_found`; empty tenant returns
-  `200` with `roadmaps: []` (accepting as residual that `200 []` vs `404` distinguishes a known
-  tenant with zero publications from an unknown slug, since tenant slugs are public addresses per
-  `ADR-015` Option 5).
+  `200` with `roadmaps: []`.
 - **D8** (owner, 2026-12-07, grilling R1 #8a & R2 #12a, after consulting Opus): add immutable `key`
   and `position` to `categories` inside `STY-157`'s migration (plus seeder and `'lists'` snapshot
   v3); future `EPC-026` category creation will derive `key` once from `name_en` and append
   `position = max + 1`, keeping room for future editable description, colour and icon in the editor.
+- **D9** (agent, 2026-12-08, Round 1 review refinement on D3, D4, D6, D7): rescope existing
+  `tenant_or_active_member_select` on `tenants` (`ALTER POLICY … TO roadmaps_app, roadmaps_owner`)
+  so `roadmaps_site_reader` can execute D4's slug lookup with zero `memberships` privileges (never
+  granting `memberships`); note the 300 s cache window implied by D6 (`max-age=300`) and the
+  `200 []` vs `404` tenant-existence residual implied by D7 (slugs are public addresses per
+  `ADR-015` Option 5) for owner confirmation on the PR.
 
 ## Starting point
 

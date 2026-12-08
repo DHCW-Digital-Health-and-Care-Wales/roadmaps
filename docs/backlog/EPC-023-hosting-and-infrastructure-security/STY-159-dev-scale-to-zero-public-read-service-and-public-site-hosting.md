@@ -115,17 +115,19 @@ and `alerts.tf`
 - `dev-runtime` SA holds zero unexpected project-level grants;
 - IAP `access_settings.cors_settings.allow_http_options` across every project-owned inheritance
   level (`project`, `iap_web`, `iap_web/cloud_run-<region>` and each declared service), backed by
-  minimal `getSettings` permissions on `roadmapsIapPolicyReader`: where Terraform's
-  `google_iap_settings` supports Cloud Run service targets, `infra/envs/dev/` explicitly sets
-  `allow_http_options = false` on each service (overriding any ancestor) and `policy-check`
-  asserts explicit `false`; otherwise project-owned levels must be unset or `false` and
-  org/folder-level IAP settings are recorded alongside out-of-band ancestor IAM verification
-  (`STY-119` D32);
-  **And** `infra/bootstrap/audit.tf` enables `iap.googleapis.com` `DATA_WRITE` audit logs only
-  (explicitly excluding `DATA_READ` so developer IAP accesses with emails are not logged),
-  feeding a 7th log-match guard alert in `infra/bootstrap/alerts.tf` on IAP `UpdateIapSettings`
-  (confirming exact `methodName` against `google.cloud.iap.v1.IdentityAwareProxyAdminService.UpdateIapSettings`),
-  with `bootstrap.tftest.hcl` asserting the audit config, `getSettings` permissions and 7 alerts.
+  all four minimal `getSettings` permissions on `roadmapsIapPolicyReader`
+  (`iap.projects.getSettings`, `iap.web.getSettings`, `iap.webTypes.getSettings`,
+  `iap.webServices.getSettings`): `infra/bootstrap/` sets `allow_http_options = false` explicitly
+  at `projects/{project_id}` via `google_iap_settings` (operator-applied, overriding any org or
+  folder ancestor without granting `dev-infra-apply` any IAP settings write right), and
+  `policy-check` asserts explicit `false` at project level and unset or `false` at every lower
+  level;
+  **And** `infra/bootstrap/audit.tf` enables `iap.googleapis.com` with log-type set exactly
+  `["DATA_WRITE"]` (excluding `ADMIN_READ` and `DATA_READ` so developer IAP accesses with emails
+  are not logged), feeding a 7th log-match guard alert in `infra/bootstrap/alerts.tf` matching
+  `serviceName` and `methodName` (`UpdateIapSettings`) with no `logName` clause (resilient to any
+  GCP log-type change), with `bootstrap.tftest.hcl` asserting the exact `["DATA_WRITE"]` audit
+  config, `getSettings` permissions, project-level `google_iap_settings` and 7 alerts.
 
 ### S5: Multi-service SLSA-verified `deploy-dev` and IAP smoke checks
 
@@ -173,21 +175,24 @@ run), and preserves all public-repo hygiene rules (`build/public-identifiers.tes
   public site in CI (`STY-158`), dropping `STY-159`'s conditional dependency on `STY-158`.
 - **D3** (owner, 2026-12-07, grilling R2 #15d, after discussing Cloud Build inline limits): move
   `policy_check.py` from inline `base64gzip` trigger args into a Terraform-managed object in the
-  bootstrap-owned config bucket read via a separate `dev-policy-checker`-only
-  `roles/storage.objectViewer` condition on that exact object (leaving `dev-infra-apply`'s
-  `dev-variables-only` condition untouched) and verified against an inline-pinned `filesha256`
-  before execution, preserving `ADR-021`'s trust boundary with zero size ceiling for the evaluator.
+  bootstrap-owned config bucket verified against an inline-pinned `filesha256` before execution,
+  preserving `ADR-021`'s trust boundary with zero size ceiling for the evaluator.
 - **D4** (owner, 2026-12-07, grilling R2 #15a, after consulting Opus): assert IAP
   `allow_http_options` is off across all project-owned inheritance levels (`project`, `iap_web`,
-  `iap_web/cloud_run-<region>`, each service — explicitly setting `allow_http_options = false` per
-  service where `google_iap_settings` supports Cloud Run targets), enable `iap.googleapis.com`
-  `DATA_WRITE`-only audit logs in `audit.tf` to feed a 7th guard alert on `UpdateIapSettings`, and
+  `iap_web/cloud_run-<region>`, each service), add a 7th guard alert on `UpdateIapSettings`, and
   run `dev-seed` as a minimal stdlib `/health` sidecar (never importing `mock_oidc`) with
   cookie-stripping public `dev_ingress`.
 - **D5** (owner, 2026-12-07, grilling R2 #16a, after consulting Opus): name the second service
   `roadmaps-public` sharing `dev-runtime` SA (asserting zero extra project grants in
   `policy-check`), use per-service `containers.json`, deploy & IAP-smoke-check both services from
   one verified image digest in `deploy-dev`, and amend `ADR-021`.
+- **D6** (agent, 2026-12-08, Round 1–2 review refinements on D3 and D4): add a separate
+  `dev-policy-checker`-only `roles/storage.objectViewer` condition on the exact `policy_check.py`
+  object (keeping `dev-infra-apply`'s `dev-variables-only` condition untouched); set
+  `allow_http_options = false` explicitly at `projects/{project_id}` from operator-applied
+  `infra/bootstrap/` (overriding org/folder ancestors without giving `dev-infra-apply` IAP write
+  rights); enable `iap.googleapis.com` `["DATA_WRITE"]` audit logs in `audit.tf` and match
+  `UpdateIapSettings` without a `logName` clause.
 
 ## Starting point
 
@@ -198,8 +203,9 @@ Audited at commit `1fe7ba89`:
 - `infra/bootstrap/tests/bootstrap.tftest.hcl` asserts `endswith(p, ".getIamPolicy")` on
   `roadmapsIapPolicyReader` and `length(google_monitoring_alert_policy.guard) == 6`; update both
   assertions alongside the `getSettings` permissions and 7th guard alert.
-- Verify exact `iap.webTypes.getSettings` permission support and `UpdateIapSettings` audit-log
-  `methodName` against GCP when applying `infra/bootstrap/`.
+- Verify custom-role support for all four `getSettings` permissions (`iap.projects.getSettings`,
+  `iap.web.getSettings`, `iap.webTypes.getSettings`, `iap.webServices.getSettings`) and the exact
+  `UpdateIapSettings` audit-log `methodName` against GCP when applying `infra/bootstrap/`.
 - Public-mode OpenTelemetry tracing is already wired in `create_app` (`app.py`); hosted `dev`
   export stays off until `STY-122` configures `OTEL_EXPORTER_OTLP_ENDPOINT`.
 

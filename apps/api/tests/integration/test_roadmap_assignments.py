@@ -4,8 +4,9 @@ Proves against real PostgreSQL 18, as `roadmaps_app` unless a case needs the sup
 that an assignment is written only inside an open `'access'` change set, summarised from
 its allow-list, inserted with its tenant, roadmap and person alone, ended but never
 un-ended, deleted or truncated, one active row per roadmap and person, held to its
-tenant; and that `lock_tenant_scope` holds a tenant's scope ahead of a roadmap's lock, so
-one transaction creates a roadmap and assigns its creator.
+tenant; and that `lock_tenant_scope` holds a tenant's scope until its transaction ends.
+`test_create_roadmap.py` holds one transaction creating a roadmap and assigning its
+creator, in lock order.
 """
 
 import hashlib
@@ -20,17 +21,15 @@ from sqlalchemy.exc import DataError, IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session, sessionmaker
 
 from roadmaps_api.database import session_info
-from roadmaps_api.models import ChangeSet, ChangeSummary, Roadmap, RoadmapAssignment, Snapshot
+from roadmaps_api.models import ChangeSummary, RoadmapAssignment
 from roadmaps_api.repositories.change_set import (
     AccessChangeSetRepository,
     ListsChangeSetRepository,
-    RoadmapChangeSetRepository,
 )
 from roadmaps_api.repositories.roadmap_assignments import RoadmapAssignmentRepository
 from tests import harness, seeding
 
 HASH_ONE = hashlib.sha256(b"assignment-payload-1").digest()
-HASH_TWO = hashlib.sha256(b"assignment-payload-2").digest()
 ENDED_AT = datetime(2026, 12, 4, 9, 30, tzinfo=UTC)
 
 
@@ -89,35 +88,6 @@ def _summaries(worker_database: str, change_set_id: uuid.UUID) -> list[tuple[obj
                 .order_by(ChangeSummary.field)
             )
         ]
-
-
-def test_roadmap_assignments_table_holds_the_story_s_columns(
-    worker_admin: psycopg.Connection,
-) -> None:
-    # Catalog probes: columns, and the one active row per roadmap and person.
-    columns = set(
-        worker_admin.execute(
-            "SELECT column_name, data_type, is_nullable FROM information_schema.columns"
-            " WHERE table_schema = 'public' AND table_name = 'roadmap_assignments'"
-        ).fetchall()
-    )
-    assert columns == {
-        ("id", "uuid", "NO"),
-        ("tenant_id", "uuid", "NO"),
-        ("roadmap_id", "uuid", "NO"),
-        ("person_id", "uuid", "NO"),
-        ("created_at", "timestamp with time zone", "NO"),
-        ("updated_at", "timestamp with time zone", "NO"),
-        ("ended_at", "timestamp with time zone", "YES"),
-    }
-    [(definition,)] = worker_admin.execute(
-        "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public'"
-        " AND indexname = 'uq_roadmap_assignments_tenant_id_roadmap_id_person_id_active'"
-    ).fetchall()
-    assert definition.startswith("CREATE UNIQUE INDEX")
-    assert definition.endswith("(tenant_id, roadmap_id, person_id) WHERE (ended_at IS NULL)"), (
-        definition
-    )
 
 
 def test_an_assignment_is_added_and_ended_in_access_change_sets_with_summaries(
@@ -266,56 +236,6 @@ def test_assignments_are_written_only_inside_an_open_access_change_set(
                 roadmap_id=env.roadmap_a, person_id=env.lead_a
             )
         assert _message(signed_off) == "write after change set sign-off is forbidden"
-
-
-def test_one_transaction_locks_access_creates_a_roadmap_and_assigns_its_creator(
-    sessions: sessionmaker[Session],
-    assignments_env: AssignmentsFixture,
-    worker_database: str,
-) -> None:
-    # STY-128's order: the tenant's access scope, then the roadmap, then the assignment.
-    env = assignments_env
-    new_id = uuid.uuid7()
-    batch_ref = uuid.uuid7()
-    with _person_session(sessions, env.tenant_a, env.lead_a) as session:
-        access = AccessChangeSetRepository(session, env.tenant_a)
-        access.lock()
-        created = RoadmapChangeSetRepository(
-            session, env.tenant_a, roadmap_id=new_id, kind="create"
-        )
-        opened = created.open(idempotency_key="key", request_hash=HASH_ONE, batch_ref=batch_ref)
-        session.add(
-            Roadmap(
-                id=new_id,
-                tenant_id=env.tenant_a,
-                short_name="New",
-                slug="new",
-                title_en="New roadmap",
-                revision=opened.revision,
-            )
-        )
-        session.flush()
-        created.sign_off(opened.change_set_id)
-        assigned = access.open(
-            idempotency_key="key:access", request_hash=HASH_ONE, batch_ref=batch_ref
-        )
-        RoadmapAssignmentRepository(session, env.tenant_a).assign(
-            roadmap_id=new_id, person_id=env.lead_a
-        )
-        access.sign_off(assigned.change_set_id)
-        session.commit()
-
-    with harness.admin_session(worker_database) as session:
-        change_sets = session.execute(
-            select(ChangeSet.scope, ChangeSet.kind, ChangeSet.revision)
-            .where(ChangeSet.batch_ref == batch_ref)
-            .order_by(ChangeSet.scope)
-        ).all()
-        assert change_sets == [("access", "access_change", 1), ("roadmap", "create", 1)]
-        assert session.scalars(
-            select(Snapshot.scope_id).where(Snapshot.change_set_id == opened.change_set_id)
-        ).all() == [new_id]
-        assert session.scalars(select(RoadmapAssignment.person_id)).all() == [env.lead_a]
 
 
 def test_lock_tenant_scope_holds_the_scope_until_the_transaction_ends(

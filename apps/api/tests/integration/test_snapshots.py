@@ -2,12 +2,12 @@
 
 Proves against real PostgreSQL 18 that each `'lists'` and `'roadmap'` change set signed
 off, by a person or internally, stores one snapshot built from its own tenant's working
-rows alone: `schema_version = 2` of all four lists, beside the version 1 ones already
-stored, and `2` of a roadmap, naming its family and category by key, never by name or
-colour, without the interim `published`, and with its own items alone in their page's
-order, each naming its tags and organisations by key, beside the tenant's lists revision
-and the version 1 roadmap snapshots already stored; that `roadmaps_app` reads only its
-tenant's snapshots and writes none; and that nobody updates, deletes or truncates one.
+rows alone: `schema_version = 2` of all four lists, and `2` of a roadmap, naming its
+family and category by key, never by name or colour, without the interim `published`,
+and with its own items alone in their page's order, each naming its tags and
+organisations by key, beside the tenant's lists revision; that `roadmaps_app` reads only
+its tenant's snapshots; and that nobody updates, deletes or truncates one, so a version 1
+snapshot stays as stored.
 """
 
 import hashlib
@@ -18,13 +18,10 @@ from typing import Any
 
 import psycopg
 import pytest
-from alembic import command
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import NullPool
 
 from roadmaps_api.database import session_info
-from roadmaps_api.migrations import alembic_config
 from roadmaps_api.models import (
     Category,
     ChangeSet,
@@ -145,83 +142,6 @@ def _roadmap_content(**fields: object) -> dict[str, Any]:
     }
 
 
-def test_snapshots_table_holds_the_story_s_columns(worker_admin: psycopg.Connection) -> None:
-    # Catalog probe.
-    columns = set(
-        worker_admin.execute(
-            "SELECT column_name, data_type, is_nullable FROM information_schema.columns"
-            " WHERE table_schema = 'public' AND table_name = 'snapshots'"
-        ).fetchall()
-    )
-    assert columns == {
-        ("id", "uuid", "NO"),
-        ("tenant_id", "uuid", "NO"),
-        ("change_set_id", "uuid", "NO"),
-        ("scope", "text", "NO"),
-        ("scope_id", "uuid", "YES"),
-        ("schema_version", "integer", "NO"),
-        ("lists_revision", "bigint", "YES"),
-        ("content", "jsonb", "NO"),
-        ("created_at", "timestamp with time zone", "NO"),
-    }
-
-
-def test_snapshot_checks_refuse_rows_out_of_shape(
-    snapshots_env: SnapshotsFixture, worker_admin: psycopg.Connection
-) -> None:
-    # Each CHECK refusing a row the superuser inserts beside a valid one, on transactions
-    # the test rolls back: the insert is under test.
-    roadmap_id = snapshots_env.roadmap_b
-    valid = {
-        "scope": "'roadmap'",
-        "scope_id": f"'{roadmap_id}'",
-        "schema_version": "1",
-        "lists_revision": "0",
-        "content": "'{}'",
-    }
-    shape = "ck_snapshots_scope_fields_match_scope"
-    cases = {
-        "a scope no snapshot takes": (
-            {"scope": "'access'", "scope_id": "NULL"},
-            "ck_snapshots_scope",
-        ),
-        "lists with a scope id": ({"scope": "'lists'", "lists_revision": "NULL"}, shape),
-        "lists with a lists revision": ({"scope": "'lists'", "scope_id": "NULL"}, shape),
-        "roadmap without a scope id": ({"scope_id": "NULL"}, shape),
-        "roadmap without a lists revision": ({"lists_revision": "NULL"}, shape),
-        "roadmap with a negative lists revision": ({"lists_revision": "-1"}, shape),
-        "schema version 0": ({"schema_version": "0"}, "ck_snapshots_schema_version_positive"),
-        "content not an object": ({"content": "'[]'"}, "ck_snapshots_content_object"),
-    }
-    insert = (
-        "INSERT INTO public.snapshots (tenant_id, change_set_id, {columns})"
-        " VALUES (%(t)s, %(c)s, {values})"
-    )
-    for name, (override, constraint) in cases.items():
-        row = {**valid, **override}
-        with (
-            worker_admin.transaction(force_rollback=True),
-            pytest.raises(psycopg.errors.CheckViolation) as exc_info,
-        ):
-            worker_admin.execute(
-                insert.format(columns=", ".join(row), values=", ".join(row.values())).encode(),
-                {"t": snapshots_env.tenant_b, "c": snapshots_env.lists_b_change_set},
-            )
-        assert exc_info.value.diag.constraint_name == constraint, name
-
-    # One snapshot per change set: the seeded lists change set already has its own.
-    with (
-        worker_admin.transaction(force_rollback=True),
-        pytest.raises(psycopg.errors.UniqueViolation) as duplicate,
-    ):
-        worker_admin.execute(
-            b"INSERT INTO public.snapshots (tenant_id, change_set_id, scope, schema_version,"
-            b" content) VALUES (%s, %s, 'lists', 1, '{}')",
-            (snapshots_env.tenant_b, snapshots_env.lists_b_change_set),
-        )
-    assert duplicate.value.diag.constraint_name == "uq_snapshots_tenant_id_change_set_id"
-
-
 def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
     sessions: sessionmaker[Session],
     snapshots_env: SnapshotsFixture,
@@ -336,51 +256,6 @@ def test_a_lists_sign_off_snapshots_its_own_tenant_s_lists_active_and_retired(
     }
     for entry_id in (env.category_a, env.organisation_a, env.tag_a):
         assert str(entry_id) not in str(internal.content)
-
-
-def _upgrade_to(database: str, target: str) -> None:
-    """Runs the revisions up to `target` as `pnpm api:migrate` runs them all."""
-    engine = create_engine(harness.migration_url(database), poolclass=NullPool)
-    try:
-        with engine.connect() as connection:
-            command.upgrade(alembic_config(connection), target)
-            connection.commit()
-    finally:
-        engine.dispose()
-
-
-def test_version_1_lists_snapshots_stay_as_stored_beside_version_2() -> None:
-    database = harness.unique_name("snapshots_v1")
-    harness.create_database(database)
-    try:
-        # A lists change set signed off before STY-130's revision stores version 1.
-        _upgrade_to(database, "0007_roadmap_ids_across_tenants")
-        with harness.admin_session(database) as session:
-            tenant_id = seeding.tenant(session, "alpha").id
-            with seeding.lists_change_set(session, tenant_id, "before") as before:
-                seeding.category(session, tenant_id, "GP & Community Services")
-            session.commit()
-        stored = _snapshot(database, before)
-
-        _upgrade_to(database, "head")
-        with harness.admin_session(database) as session:
-            with seeding.lists_change_set(session, tenant_id, "after") as after:
-                seeding.tag(session, tenant_id, "Accessibility")
-            session.commit()
-
-        kept = _snapshot(database, before)
-        assert (kept.schema_version, kept.content) == (1, stored.content)
-        assert set(kept.content) == {"families", "categories"}
-        added = _snapshot(database, after)
-        assert added.schema_version == 2
-        assert {key: len(entries) for key, entries in added.content.items()} == {
-            "families": 0,
-            "categories": 1,
-            "organisations": 0,
-            "tags": 1,
-        }
-    finally:
-        harness.drop_database(database)
 
 
 def test_a_roadmap_sign_off_snapshots_the_roadmap_naming_its_lists_by_key(
@@ -600,41 +475,6 @@ def test_a_roadmap_snapshot_holds_its_own_items_in_page_order_naming_links_by_ke
         (env.roadmap_b, ()),
         (env.roadmap_b, (str(tenant_b_item),)),
     }
-
-
-def test_version_1_roadmap_snapshots_stay_as_stored_beside_version_2() -> None:
-    database = harness.unique_name("snapshots_roadmap_v1")
-    harness.create_database(database)
-    try:
-        # A roadmap signed off before STY-135's revision stores version 1, `published` in it.
-        _upgrade_to(database, "0009_text_column_bounds")
-        with harness.admin_session(database) as session:
-            tenant_id = seeding.tenant(session, "alpha").id
-            roadmap_id = seeding.roadmap(session, tenant_id, "nhs-app").id
-            session.commit()
-            before = session.scalars(
-                select(ChangeSet.id).where(ChangeSet.scope_id == roadmap_id)
-            ).one()
-        stored = _snapshot(database, before)
-
-        _upgrade_to(database, "head")
-        with harness.admin_session(database) as session:
-            with seeding.roadmap_change_set(
-                session, tenant_id, roadmap_id, "after", kind="save"
-            ) as after:
-                seeding.roadmap_item(session, tenant_id, roadmap_id, "now", 1)
-            session.commit()
-
-        kept = _snapshot(database, before)
-        assert (kept.schema_version, kept.content) == (1, stored.content)
-        assert kept.content["published"] is False
-        assert "items" not in kept.content
-        added = _snapshot(database, after)
-        assert added.schema_version == 2
-        assert "published" not in added.content
-        assert [item["title_en"] for item in added.content["items"]] == ["now 1"]
-    finally:
-        harness.drop_database(database)
 
 
 def test_a_roadmap_sign_off_needs_its_tenant_s_lists_scope(

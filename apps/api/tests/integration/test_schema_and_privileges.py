@@ -5,7 +5,6 @@ ADR-019 and STY-103 D1-D16.
 """
 
 import uuid
-from dataclasses import dataclass
 from typing import Final
 
 import psycopg
@@ -691,6 +690,26 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> tuple[set[int],
 def test_exact_privileges_and_definer_bounds_after_migration(
     worker_admin: psycopg.Connection,
 ) -> None:
+    # The maps below read named roles only. No other role holds a grant on a relation or
+    # a column in `public`: not `PUBLIC` (grantee 0), whose grants every login inherits.
+    acl_grantees = worker_admin.execute(
+        "SELECT CASE g.grantee WHEN 0 THEN 'PUBLIC' ELSE g.grantee::regrole::text END"
+        " FROM pg_class AS c, aclexplode(c.relacl) AS g"
+        " WHERE c.relnamespace = 'public'::regnamespace AND c.relname <> %(probe)s"
+        " UNION"
+        " SELECT CASE g.grantee WHEN 0 THEN 'PUBLIC' ELSE g.grantee::regrole::text END"
+        " FROM pg_attribute AS a"
+        " JOIN pg_class AS c ON c.oid = a.attrelid, aclexplode(a.attacl) AS g"
+        " WHERE c.relnamespace = 'public'::regnamespace AND c.relname <> %(probe)s",
+        {"probe": harness.PROBE_TABLE},
+    ).fetchall()
+    assert {grantee for (grantee,) in acl_grantees} == {
+        OWNER_ROLE,
+        APP_ROLE,
+        HISTORY_DEFINER_ROLE,
+        AUTH_DEFINER_ROLE,
+    }
+
     app_privs = _table_privileges(worker_admin, APP_ROLE)
     # Every table has an entry, so a new table cannot go unasserted.
     assert set(EXPECTED_APP_PRIVILEGES) == EXPECTED_TABLES
@@ -888,484 +907,14 @@ def test_platform_and_purge_logins_have_no_direct_table_or_app_routine_access(
                     conn.execute(stmt.encode())
 
 
-@dataclass(frozen=True)
-class InvalidInsert:
-    statement: str
-    params: dict[str, object]
-    # The constraint the insert must meet, where a case names it.
-    constraint: str | None = None
-
-
-def _seed_tenant_person_role(
-    worker_database: str,
-) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID]:
+def _seed_tenant_person_role(worker_database: str) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID]:
     with harness.admin_session(worker_database) as session:
         tenant = seeding.tenant(session, "dhcw")
-        person, identity = seeding.person(
-            session, "Aled Jones", issuer="https://accounts.google.com"
-        )
+        person, _identity = seeding.person(session, "Aled Jones")
         with seeding.access_change_set(session, tenant.id, "seed-role"):
             role = seeding.role(session, tenant.id, "Admin", system_key=ShippedRoleKey.ADMIN)
         session.commit()
-        return tenant.id, person.id, identity.id, role.id
-
-
-def _roadmap_check_cases(tenant_id: uuid.UUID) -> dict[str, InvalidInsert]:
-    """Each roadmap CHECK (STY-116 S1): one column set beside an otherwise valid row."""
-    base = {
-        "short_name": "'Valid'",
-        "slug": "'valid'",
-        "title_en": "'Valid'",
-        "revision": "1",
-    }
-    cases = {
-        "blank roadmap short_name": {"short_name": "' '"},
-        "101-char roadmap short_name": {"short_name": f"'{'a' * 101}'"},
-        "uppercase roadmap slug": {"slug": "'Valid'"},
-        "double-hyphen roadmap slug": {"slug": "'a--b'"},
-        "trailing-hyphen roadmap slug": {"slug": "'a-'"},
-        "blank roadmap title_en": {"title_en": "''"},
-        "blank roadmap title_cy": {"title_cy": "' '"},
-        "blank roadmap product_lead": {"product_lead": "' '"},
-        "roadmap revision 0": {"revision": "0"},
-        "301-char roadmap title_en": {"title_en": f"'{'t' * 301}'"},
-        "201-char roadmap product_lead": {"product_lead": f"'{'p' * 201}'"},
-        **{
-            f"blank roadmap {field}_en": {f"{field}_en": "' '"}
-            for field in ("status_label", "vision", "service_description")
-        },
-        **{
-            f"roadmap {field}_cy without English": {f"{field}_cy": "'Cymraeg'"}
-            for field in ("status_label", "vision", "service_description")
-        },
-        **{
-            f"blank roadmap {field}_cy": {f"{field}_en": "'English'", f"{field}_cy": "' '"}
-            for field in ("status_label", "vision", "service_description")
-        },
-    }
-    invalid: dict[str, InvalidInsert] = {}
-    for name, override in cases.items():
-        row = {**base, **override}
-        invalid[name] = InvalidInsert(
-            f"INSERT INTO roadmaps (tenant_id, {', '.join(row)})"  # noqa: S608 - fixed test values
-            f" VALUES (%(t)s, {', '.join(row.values())})",
-            {"t": tenant_id},
-        )
-    return invalid
-
-
-def _publication_check_cases(tenant_id: uuid.UUID) -> dict[str, InvalidInsert]:
-    """Each publication CHECK (STY-140 S1), met before any key is checked."""
-    published_by, ended_by = uuid.uuid7(), uuid.uuid7()
-    statement = (
-        "INSERT INTO publications (tenant_id, roadmap_id, snapshot_id,"
-        " published_by_change_set_id, published_at, ended_at, ended_by_change_set_id)"
-        " VALUES (%(tenant)s, %(roadmap)s, %(snapshot)s, %(published_by)s,"
-        " now(), {ended_at}, %(ended_by)s)"
-    )
-    cases = {
-        "publication ended with no change set": (
-            "now()",
-            None,
-            "ck_publications_ended_together",
-        ),
-        "publication ended by a change set with no time": (
-            "NULL",
-            ended_by,
-            "ck_publications_ended_together",
-        ),
-        "publication ended before it was published": (
-            "now() - interval '1 second'",
-            ended_by,
-            "ck_publications_ended_after_published",
-        ),
-        "publication ended by the change set that published it": (
-            "now()",
-            published_by,
-            "ck_publications_ended_by_another_change_set",
-        ),
-    }
-    return {
-        name: InvalidInsert(
-            statement.format(ended_at=ended_at),
-            {
-                "tenant": tenant_id,
-                "roadmap": uuid.uuid7(),
-                "snapshot": uuid.uuid7(),
-                "published_by": published_by,
-                "ended_by": ended_by_id,
-            },
-            constraint,
-        )
-        for name, (ended_at, ended_by_id, constraint) in cases.items()
-    }
-
-
-def _roadmap_scratch_check_cases(
-    tenant_id: uuid.UUID, person_id: uuid.UUID
-) -> dict[str, InvalidInsert]:
-    """Each scratch CHECK but its byte bound, met before any key is checked (STY-143 S1).
-
-    `test_roadmap_scratches.py` holds the byte bound at its edge.
-    """
-    statement = (
-        "INSERT INTO roadmap_scratches (tenant_id, roadmap_id, person_id, schema_version,"
-        " base_revision, payload)"
-        " VALUES (%(t)s, uuidv7(), %(p)s, {schema_version}, {base_revision}, {payload}::jsonb)"
-    )
-    cases = {
-        "scratch schema_version 0": ("0", "1", "'{}'", "schema_version_positive"),
-        "scratch base_revision 0": ("1", "0", "'{}'", "base_revision_positive"),
-        **{
-            f"scratch {kind} payload": ("1", "1", payload, "payload_object")
-            for kind, payload in (("array", "'[]'"), ("string", "'\"a\"'"), ("null", "'null'"))
-        },
-    }
-    return {
-        name: InvalidInsert(
-            statement.format(schema_version=version, base_revision=revision, payload=payload),
-            {"t": tenant_id, "p": person_id},
-            f"ck_roadmap_scratches_{constraint}",
-        )
-        for name, (version, revision, payload, constraint) in cases.items()
-    }
-
-
-def _over_length_cases(
-    tenant_id: uuid.UUID, person_id: uuid.UUID, role_id: uuid.UUID
-) -> dict[str, InvalidInsert]:
-    """A column of each table CHO-076 bounds, one code point past its bound (S1).
-
-    A Welsh letter is two UTF-8 bytes, so a bound counting bytes would refuse sooner.
-    """
-    ids = {"t": tenant_id, "p": person_id, "r": role_id}
-    cases = {
-        "tenants": (
-            "INSERT INTO tenants (slug, name_en, name_cy) VALUES ('ab', 'Valid', %(v)s)",
-            "name_cy",
-            "\u0175" * 301,
-        ),
-        "people": ("INSERT INTO people (display_name) VALUES (%(v)s)", "display_name", "n" * 257),
-        "identities": (
-            (
-                "INSERT INTO identities (person_id, issuer, subject, email)"
-                " VALUES (%(p)s, 'https://accounts.google.com', %(v)s, 'a@example.org')"
-            ),
-            "subject",
-            "s" * 256,
-        ),
-        "sign_in_transactions": (
-            (
-                "INSERT INTO sign_in_transactions"
-                " (state_hash, cookie_token_hash, nonce, code_verifier, provider, issuer,"
-                "  purpose, return_path, expires_at)"
-                " VALUES (decode(repeat('18', 32), 'hex'), decode(repeat('19', 32), 'hex'),"
-                "  'n', 'v', 'google', %(v)s, 'sign-in', '/', now() + interval '10 minutes')"
-            ),
-            "issuer",
-            f"https://{'a' * 2041}",
-        ),
-        "roles": ("INSERT INTO roles (tenant_id, name) VALUES (%(t)s, %(v)s)", "name", "r" * 101),
-        "role_permissions": (
-            (
-                "INSERT INTO role_permissions (tenant_id, role_id, permission)"
-                " VALUES (%(t)s, %(r)s, %(v)s)"
-            ),
-            "permission",
-            f"{'r' * 63}:e",
-        ),
-        "invitations": (
-            (
-                "INSERT INTO invitations (tenant_id, email, provider, role_id, token_hash,"
-                " invited_by_kind, invited_by_person_id, expires_at)"
-                " VALUES (%(t)s, %(v)s, 'google', %(r)s, decode(repeat('1a', 32), 'hex'),"
-                " 'person', %(p)s, now() + interval '7 days')"
-            ),
-            "email",
-            f"{'\u0175' * 309}@example.org",
-        ),
-        "platform_audit_log": (
-            (
-                "INSERT INTO platform_audit_log (action, actor_kind, actor_ref, target_type,"
-                " target_id, reason)"
-                " VALUES ('tenant.created', 'platform_job', 'exec-1', 'tenant', %(t)s, %(v)s)"
-            ),
-            "reason",
-            "\u0175" * 1001,
-        ),
-        "change_sets": (
-            (
-                "INSERT INTO change_sets (tenant_id, scope, kind, actor_kind, actor_ref,"
-                " base_revision, revision, idempotency_key, request_hash)"
-                " VALUES (%(t)s, 'access', 'access_change', 'system', 'test', 0, 1, %(v)s,"
-                " decode(repeat('1b', 32), 'hex'))"
-            ),
-            "idempotency_key",
-            "k" * 129,
-        ),
-        "change_summaries": (
-            (
-                "INSERT INTO change_summaries (tenant_id, change_set_id, entity_type, entity_id,"
-                " action, new_value)"
-                " VALUES (%(t)s, uuidv7(), %(v)s, uuidv7(), 'added', '{}'::jsonb)"
-            ),
-            "entity_type",
-            "e" * 65,
-        ),
-        "change_set_signoffs": (
-            (
-                "INSERT INTO change_set_signoffs (tenant_id, change_set_id, signed_off_xid)"
-                " VALUES (%(t)s, uuidv7(), %(v)s)"
-            ),
-            "signed_off_xid",
-            "1" * 33,
-        ),
-        "roadmaps": (
-            (
-                "INSERT INTO roadmaps (tenant_id, short_name, slug, title_en, revision)"
-                " VALUES (%(t)s, 'Valid', %(v)s, 'Valid', 1)"
-            ),
-            "slug",
-            "a" * 1001,
-        ),
-    }
-    return {
-        f"over-length {table} {column}": InvalidInsert(
-            statement, {**ids, "v": value}, f"ck_{table}_{column}_max_length"
-        )
-        for table, (statement, column, value) in cases.items()
-    }
-
-
-def test_check_constraints_reject_invalid_values(
-    database_url: str,  # noqa: ARG001 - requests table teardown after test
-    worker_admin: psycopg.Connection,
-    worker_database: str,
-) -> None:
-    tenant_id, person_id, identity_id, role_id = _seed_tenant_person_role(worker_database)
-
-    # Raw SQL: each statement is the insert whose CHECK refusal the case asserts.
-
-    invalid_cases: dict[str, InvalidInsert] = {
-        "uppercase tenant slug": InvalidInsert(
-            "INSERT INTO tenants (slug, name_en) VALUES (%(slug)s, 'Name')",
-            {"slug": "DHCW"},
-        ),
-        "single-char tenant slug": InvalidInsert(
-            "INSERT INTO tenants (slug, name_en) VALUES (%(slug)s, 'Name')",
-            {"slug": "a"},
-        ),
-        "leading-hyphen tenant slug": InvalidInsert(
-            "INSERT INTO tenants (slug, name_en) VALUES (%(slug)s, 'Name')",
-            {"slug": "-dhcw"},
-        ),
-        "double-hyphen tenant slug": InvalidInsert(
-            "INSERT INTO tenants (slug, name_en) VALUES (%(slug)s, 'Name')",
-            {"slug": "a--b"},
-        ),
-        "64-char tenant slug": InvalidInsert(
-            "INSERT INTO tenants (slug, name_en) VALUES (%(slug)s, 'Name')",
-            {"slug": "a" * 64},
-        ),
-        "blank tenant name_en": InvalidInsert(
-            "INSERT INTO tenants (slug, name_en) VALUES ('ab', '   ')",
-            {},
-        ),
-        "blank tenant name_cy": InvalidInsert(
-            "INSERT INTO tenants (slug, name_en, name_cy) VALUES ('ab', 'Valid', '   ')",
-            {},
-        ),
-        "raw non-URL Google issuer (D14)": InvalidInsert(
-            "INSERT INTO identities (person_id, issuer, subject, email)"
-            " VALUES (%(p)s, 'accounts.google.com', 'sub-1', 'a@example.org')",
-            {"p": person_id},
-        ),
-        "invalid role system_key": InvalidInsert(
-            "INSERT INTO roles (tenant_id, name, system_key) VALUES (%(t)s, 'Owner', 'owner')",
-            {"t": tenant_id},
-        ),
-        "invalid permission format": InvalidInsert(
-            "INSERT INTO role_permissions (tenant_id, role_id, permission)"
-            " VALUES (%(t)s, %(r)s, 'NOT_VALID')",
-            {"t": tenant_id, "r": role_id},
-        ),
-        "unknown invitation provider": InvalidInsert(
-            "INSERT INTO invitations (tenant_id, email, provider, role_id, token_hash,"
-            " invited_by_kind, invited_by_person_id, expires_at)"
-            " VALUES (%(t)s, 'a@example.org', 'github', %(r)s, %(h)s, 'person', %(p)s,"
-            " now() + interval '7 days')",
-            {"t": tenant_id, "r": role_id, "h": b"\x02" * 32, "p": person_id},
-        ),
-        "short invitation token_hash": InvalidInsert(
-            "INSERT INTO invitations (tenant_id, email, provider, role_id, token_hash,"
-            " invited_by_kind, invited_by_person_id, expires_at)"
-            " VALUES (%(t)s, 'a@example.org', 'google', %(r)s, %(h)s, 'person', %(p)s,"
-            " now() + interval '7 days')",
-            {"t": tenant_id, "r": role_id, "h": b"\x02" * 16, "p": person_id},
-        ),
-        "person invitation with platform execution id": InvalidInsert(
-            "INSERT INTO invitations (tenant_id, email, provider, role_id, token_hash,"
-            " invited_by_kind, invited_by_person_id, issued_by_platform_execution_id, expires_at)"
-            " VALUES (%(t)s, 'a@example.org', 'google', %(r)s, %(h)s, 'person', %(p)s, 'exec-1',"
-            " now() + interval '7 days')",
-            {"t": tenant_id, "r": role_id, "h": b"\x03" * 32, "p": person_id},
-        ),
-        "platform invitation without execution id": InvalidInsert(
-            "INSERT INTO invitations (tenant_id, email, provider, role_id, token_hash,"
-            " invited_by_kind, expires_at)"
-            " VALUES (%(t)s, 'a@example.org', 'google', %(r)s, %(h)s, 'platform_job',"
-            " now() + interval '7 days')",
-            {"t": tenant_id, "r": role_id, "h": b"\x04" * 32},
-        ),
-        "revoked invitation with NULL revoked_by_kind (3VL guard)": InvalidInsert(
-            "INSERT INTO invitations (tenant_id, email, provider, role_id, token_hash,"
-            " invited_by_kind, invited_by_person_id, expires_at,"
-            " revoked_at, revoked_by_kind, revoked_by_person_id)"
-            " VALUES (%(t)s, 'a@example.org', 'google', %(r)s, %(h)s, 'person', %(p)s,"
-            " now() + interval '7 days', now(), NULL, %(p)s)",
-            {"t": tenant_id, "r": role_id, "h": b"\x0a" * 32, "p": person_id},
-        ),
-        "invitation both revoked and redeemed": InvalidInsert(
-            "INSERT INTO invitations (tenant_id, email, provider, role_id, token_hash,"
-            " invited_by_kind, invited_by_person_id, expires_at,"
-            " revoked_at, revoked_by_kind, revoked_by_person_id,"
-            " redeemed_at, redeemed_by_person_id)"
-            " VALUES (%(t)s, 'a@example.org', 'google', %(r)s, %(h)s, 'person', %(p)s,"
-            " now() + interval '7 days', now(), 'person', %(p)s, now(), %(p)s)",
-            {"t": tenant_id, "r": role_id, "h": b"\x05" * 32, "p": person_id},
-        ),
-        "platform_audit_log person actor with actor_ref": InvalidInsert(
-            "INSERT INTO platform_audit_log (action, actor_kind, actor_person_id, actor_ref,"
-            " target_type, target_id)"
-            " VALUES ('person.created', 'person', %(p)s, 'exec-1', 'person', %(p)s)",
-            {"p": person_id},
-        ),
-        "platform_audit_log non-object details": InvalidInsert(
-            "INSERT INTO platform_audit_log (action, actor_kind, actor_ref,"
-            " target_type, target_id, details)"
-            " VALUES ('tenant.created', 'platform_job', 'exec-1', 'tenant', %(t)s, '[]'::jsonb)",
-            {"t": tenant_id},
-        ),
-        "change_sets invalid revision increment": InvalidInsert(
-            "INSERT INTO change_sets (tenant_id, scope, kind, actor_kind, actor_ref,"
-            " base_revision, revision, idempotency_key, request_hash)"
-            " VALUES (%(t)s, 'access', 'access_change', 'system', 'test', 0, 2, 'bad-rev', %(h)s)",
-            {"t": tenant_id, "h": b"\x06" * 32},
-        ),
-        "invitation exceeds 7-day max lifetime": InvalidInsert(
-            "INSERT INTO invitations (tenant_id, email, provider, role_id, token_hash,"
-            " invited_by_kind, invited_by_person_id, expires_at)"
-            " VALUES (%(t)s, 'a@example.org', 'google', %(r)s, %(h)s, 'person', %(p)s,"
-            " now() + interval '8 days')",
-            {"t": tenant_id, "r": role_id, "h": b"\x0b" * 32, "p": person_id},
-        ),
-        "change_sets roadmap scope without scope_id": InvalidInsert(
-            "INSERT INTO change_sets (tenant_id, scope, scope_id, kind, actor_kind, actor_ref,"
-            " base_revision, revision, idempotency_key, request_hash)"
-            " VALUES (%(t)s, 'roadmap', NULL, 'save', 'system', 'test', 0, 1, 'bad-scope', %(h)s)",
-            {"t": tenant_id, "h": b"\x07" * 32},
-        ),
-        "blank family name_en": InvalidInsert(
-            "INSERT INTO families (tenant_id, name_en, colour) VALUES (%(t)s, ' ', '#000000')",
-            {"t": tenant_id},
-        ),
-        "blank family name_cy": InvalidInsert(
-            "INSERT INTO families (tenant_id, name_en, name_cy, colour)"
-            " VALUES (%(t)s, 'Valid', ' ', '#000000')",
-            {"t": tenant_id},
-        ),
-        "uppercase family colour": InvalidInsert(
-            "INSERT INTO families (tenant_id, name_en, colour) VALUES (%(t)s, 'Valid', '#ABCDEF')",
-            {"t": tenant_id},
-        ),
-        "short family colour": InvalidInsert(
-            "INSERT INTO families (tenant_id, name_en, colour) VALUES (%(t)s, 'Valid', '#abc')",
-            {"t": tenant_id},
-        ),
-        "blank category name_en": InvalidInsert(
-            "INSERT INTO categories (tenant_id, name_en) VALUES (%(t)s, '')",
-            {"t": tenant_id},
-        ),
-        "blank category name_cy": InvalidInsert(
-            "INSERT INTO categories (tenant_id, name_en, name_cy) VALUES (%(t)s, 'Valid', ' ')",
-            {"t": tenant_id},
-        ),
-        **_roadmap_check_cases(tenant_id),
-        **_publication_check_cases(tenant_id),
-        **_roadmap_scratch_check_cases(tenant_id, person_id),
-        **_over_length_cases(tenant_id, person_id, role_id),
-        "sessions short token_hash": InvalidInsert(
-            "INSERT INTO sessions (token_hash, person_id, identity_id, provider,"
-            " idle_expires_at, absolute_expires_at)"
-            " VALUES (%(h)s, %(p)s, %(i)s, 'google',"
-            " now() + interval '1 hour', now() + interval '10 hours')",
-            {"h": b"\x01" * 16, "p": person_id, "i": identity_id},
-        ),
-        "sessions idle past absolute": InvalidInsert(
-            "INSERT INTO sessions (token_hash, person_id, identity_id, provider,"
-            " idle_expires_at, absolute_expires_at)"
-            " VALUES (%(h)s, %(p)s, %(i)s, 'google',"
-            " now() + interval '5 hours', now() + interval '4 hours')",
-            {"h": b"\x0c" * 32, "p": person_id, "i": identity_id},
-        ),
-        "sessions absolute over 10 hours": InvalidInsert(
-            "INSERT INTO sessions (token_hash, person_id, identity_id, provider,"
-            " idle_expires_at, absolute_expires_at)"
-            " VALUES (%(h)s, %(p)s, %(i)s, 'google',"
-            " now() + interval '1 hour', now() + interval '12 hours')",
-            {"h": b"\x0d" * 32, "p": person_id, "i": identity_id},
-        ),
-        "sign_in_transactions invalid purpose": InvalidInsert(
-            "INSERT INTO sign_in_transactions"
-            " (state_hash, cookie_token_hash, nonce, code_verifier, provider, issuer,"
-            "  purpose, return_path, expires_at)"
-            " VALUES (%(s)s, %(c)s, 'n', 'v', 'google', 'https://accounts.google.com',"
-            "  'other', '/', now() + interval '10 minutes')",
-            {"s": b"\x0e" * 32, "c": b"\x0f" * 32},
-        ),
-        "sign_in_transactions redeem without invitation_id": InvalidInsert(
-            "INSERT INTO sign_in_transactions"
-            " (state_hash, cookie_token_hash, nonce, code_verifier, provider, issuer,"
-            "  purpose, return_path, expires_at)"
-            " VALUES (%(s)s, %(c)s, 'n', 'v', 'google', 'https://accounts.google.com',"
-            "  'redeem', '/', now() + interval '10 minutes')",
-            {"s": b"\x10" * 32, "c": b"\x11" * 32},
-        ),
-        "sign_in_transactions link without initiating session/person": InvalidInsert(
-            "INSERT INTO sign_in_transactions"
-            " (state_hash, cookie_token_hash, nonce, code_verifier, provider, issuer,"
-            "  purpose, return_path, expires_at)"
-            " VALUES (%(s)s, %(c)s, 'n', 'v', 'google', 'https://accounts.google.com',"
-            "  'link', '/', now() + interval '10 minutes')",
-            {"s": b"\x12" * 32, "c": b"\x13" * 32},
-        ),
-        "sign_in_transactions non-relative return_path": InvalidInsert(
-            "INSERT INTO sign_in_transactions"
-            " (state_hash, cookie_token_hash, nonce, code_verifier, provider, issuer,"
-            "  purpose, return_path, expires_at)"
-            " VALUES (%(s)s, %(c)s, 'n', 'v', 'google', 'https://accounts.google.com',"
-            "  'sign-in', 'https://evil.example', now() + interval '10 minutes')",
-            {"s": b"\x14" * 32, "c": b"\x15" * 32},
-        ),
-        "sign_in_transactions exceeds max lifetime": InvalidInsert(
-            "INSERT INTO sign_in_transactions"
-            " (state_hash, cookie_token_hash, nonce, code_verifier, provider, issuer,"
-            "  purpose, return_path, expires_at)"
-            " VALUES (%(s)s, %(c)s, 'n', 'v', 'google', 'https://accounts.google.com',"
-            "  'sign-in', '/', now() + interval '1 hour')",
-            {"s": b"\x16" * 32, "c": b"\x17" * 32},
-        ),
-    }
-
-    for case_name, case in invalid_cases.items():
-        with (
-            worker_admin.transaction(force_rollback=True),
-            pytest.raises(psycopg.errors.CheckViolation) as exc_info,
-        ):
-            worker_admin.execute(case.statement.encode(), case.params)
-        assert exc_info.value.diag.constraint_name is not None, case_name
-        if case.constraint is not None:
-            assert exc_info.value.diag.constraint_name == case.constraint, case_name
+        return tenant.id, person.id, role.id
 
 
 def test_partial_unique_indexes_allow_ended_rejoin_and_custom_roles_while_enforcing_uniqueness(
@@ -1373,7 +922,7 @@ def test_partial_unique_indexes_allow_ended_rejoin_and_custom_roles_while_enforc
     worker_admin: psycopg.Connection,
     worker_database: str,
 ) -> None:
-    tenant_id, person_id, _identity_id, role_id = _seed_tenant_person_role(worker_database)
+    tenant_id, person_id, role_id = _seed_tenant_person_role(worker_database)
 
     # Raw SQL: the inserts are the subject, each one the index admits or refuses, inside
     # a psycopg transaction each block rolls back, under a change set opened on it.

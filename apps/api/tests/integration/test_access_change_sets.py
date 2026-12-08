@@ -657,7 +657,7 @@ def test_auth_definer_invitation_purge_delete_is_exempt_from_access_triggers(
         assert after_summaries == before_summaries
 
 
-def test_invitation_update_guards_against_null_revoker_retargeting_and_terminal_edits(
+def test_the_app_cannot_drop_a_revoker_kind_un_end_a_membership_or_edit_a_terminal_invitation(
     sessions: sessionmaker[Session],
     access_env: AccessFixture,
     worker_database: str,
@@ -687,8 +687,9 @@ def test_invitation_update_guards_against_null_revoker_retargeting_and_terminal_
         repo = AccessChangeSetRepository(session, access_env.tenant_a)
         opened = repo.open(idempotency_key="inv-guards", request_hash=HASH_TWO)
 
-        # revoked_at set with revoked_by_kind = NULL must be refused (CHECK + RLS WITH CHECK).
-        with pytest.raises((IntegrityError, ProgrammingError)) as rev_exc, session.begin_nested():
+        # revoked_at set with revoked_by_kind = NULL: the app's update policy, which admits
+        # only a person's revocation, refuses it before any CHECK is met.
+        with pytest.raises(ProgrammingError) as rev_exc, session.begin_nested():
             session.execute(
                 text(
                     "UPDATE public.invitations SET revoked_at = now(),"
@@ -696,66 +697,9 @@ def test_invitation_update_guards_against_null_revoker_retargeting_and_terminal_
                 ),
                 {"p": access_env.person_a1, "id": pending_id},
             )
-        assert isinstance(
-            rev_exc.value.orig,
-            (psycopg.errors.CheckViolation, psycopg.errors.InsufficientPrivilege),
-        )
+        assert isinstance(rev_exc.value.orig, psycopg.errors.InsufficientPrivilege)
 
-        # roadmaps_app cannot INSERT invitations with server-controlled or terminal columns,
-        # or with an expiry beyond 7 days.
-        with pytest.raises(ProgrammingError) as created_exc, session.begin_nested():
-            session.execute(
-                text(
-                    "INSERT INTO public.invitations"
-                    " (tenant_id, email, provider, role_id, token_hash,"
-                    "  invited_by_kind, invited_by_person_id, created_at, expires_at)"
-                    " VALUES (:t, 'backdated@example.org', 'google', :r, :h,"
-                    "  'person', :p, now() + interval '1 year', now() + interval '1 year 1 day')"
-                ),
-                {
-                    "t": access_env.tenant_a,
-                    "r": access_env.role_a,
-                    "h": b"\x98" * 32,
-                    "p": access_env.person_a1,
-                },
-            )
-        assert isinstance(created_exc.value.orig, psycopg.errors.InsufficientPrivilege)
-
-        with pytest.raises(IntegrityError) as lifetime_exc, session.begin_nested():
-            session.execute(
-                text(
-                    "INSERT INTO public.invitations"
-                    " (tenant_id, email, provider, role_id, token_hash,"
-                    "  invited_by_kind, invited_by_person_id, expires_at)"
-                    " VALUES (:t, 'long@example.org', 'google', :r, :h,"
-                    "  'person', :p, now() + interval '30 days')"
-                ),
-                {
-                    "t": access_env.tenant_a,
-                    "r": access_env.role_a,
-                    "h": b"\x97" * 32,
-                    "p": access_env.person_a1,
-                },
-            )
-        assert isinstance(lifetime_exc.value.orig, psycopg.errors.CheckViolation)
-
-        # roadmaps_app cannot INSERT memberships, re-point person_id, or un-end an ended row.
-        for bad_membership in (
-            ("INSERT INTO public.memberships (tenant_id, person_id, role_id) VALUES (:t, :p2, :r)"),
-            "UPDATE public.memberships SET person_id = :p2 WHERE id = :m",
-        ):
-            with pytest.raises(ProgrammingError) as mem_exc, session.begin_nested():
-                session.execute(
-                    text(bad_membership),
-                    {
-                        "t": access_env.tenant_a,
-                        "p2": access_env.person_b1,
-                        "r": access_env.role_a,
-                        "m": access_env.membership_a1,
-                    },
-                )
-            assert isinstance(mem_exc.value.orig, psycopg.errors.InsufficientPrivilege)
-
+        # An ended membership is never un-ended: RLS hides it from the update.
         assert (
             session.connection()
             .execute(
@@ -765,20 +709,6 @@ def test_invitation_update_guards_against_null_revoker_retargeting_and_terminal_
             .rowcount
             == 0
         )
-
-        # roadmaps_app cannot UPDATE non-revocation columns on invitations.
-        for bad_update in (
-            "UPDATE public.invitations SET email = 'other@example.org' WHERE id = :id",
-            "UPDATE public.invitations SET token_hash = :h WHERE id = :id",
-            "UPDATE public.invitations SET expires_at = now() + interval '30 days' WHERE id = :id",
-            "UPDATE public.invitations SET invited_by_person_id = :p WHERE id = :id",
-        ):
-            with pytest.raises(ProgrammingError) as col_exc, session.begin_nested():
-                session.execute(
-                    text(bad_update),
-                    {"id": pending_id, "h": b"\x99" * 32, "p": access_env.person_a2},
-                )
-            assert isinstance(col_exc.value.orig, psycopg.errors.InsufficientPrivilege), bad_update
 
         # roadmaps_app cannot un-revoke or overwrite terminal (revoked or redeemed) invitations.
         assert (

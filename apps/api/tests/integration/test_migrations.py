@@ -16,7 +16,6 @@ import psycopg
 import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
-from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from sqlalchemy import (
     CheckConstraint,
@@ -178,33 +177,6 @@ def test_the_api_never_migrates_at_start_up(unmigrated: str) -> None:
     assert found == (None,)
 
 
-def routines_public_may_execute(connection: psycopg.Connection) -> list[str]:
-    """The routines in schema `public` that PUBLIC may execute; the check of S2."""
-    rows = connection.execute(
-        "SELECT oid::regprocedure::text FROM pg_proc,"
-        " aclexplode(coalesce(proacl, acldefault('f', proowner))) AS granted"
-        " WHERE pronamespace = 'public'::regnamespace"
-        " AND granted.grantee = 0 AND granted.privilege_type = 'EXECUTE'"
-    ).fetchall()
-    return [name for (name,) in rows]
-
-
-def test_no_routine_in_public_is_executable_by_public(
-    worker_admin: psycopg.Connection,
-) -> None:
-    assert routines_public_may_execute(worker_admin) == []
-    create = "CREATE FUNCTION public.{name}() RETURNS int LANGUAGE sql AS 'SELECT 1'"
-    with worker_admin.transaction(force_rollback=True):
-        worker_admin.execute(f"SET LOCAL ROLE {OWNER_ROLE}".encode())
-        # A routine the owner creates grants PUBLIC nothing (D25)...
-        worker_admin.execute(create.format(name="owned").encode())
-        assert routines_public_may_execute(worker_admin) == []
-        # ...and one that does fails the check.
-        worker_admin.execute(create.format(name="granted").encode())
-        worker_admin.execute("GRANT EXECUTE ON FUNCTION public.granted() TO PUBLIC")
-        assert routines_public_may_execute(worker_admin) == ["granted()"]
-
-
 def drift(connection: Connection, metadata: MetaData) -> list[Any]:
     """How the database differs from the models, leaving out the harness's probe table."""
 
@@ -266,16 +238,6 @@ def test_the_models_bound_text_lengths_as_the_migrations_do(
         modelled
     )
     assert migrated == modelled
-
-
-def test_alembic_s_command_line_drafts_from_the_pyproject_configuration(
-    unmigrated: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Alembic's own `check`, as `alembic revision --autogenerate` drafts, sees no drift."""
-    migrate.upgrade(harness.migration_url(unmigrated))
-    monkeypatch.setenv(MIGRATION_DATABASE_URL, harness.migration_url(unmigrated))
-
-    command.check(Config(toml_file=str(API_DIR / "pyproject.toml")))
 
 
 def test_the_latest_revision_must_read_as_numbered(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -2,11 +2,12 @@
 
 Proves against real PostgreSQL 18, as `roadmaps_app` unless a case needs the superuser,
 that a roadmap's slug stays reserved within its tenant, its family and category belong
-to its tenant, tenants are isolated, the app cannot delete a roadmap, rewrite its keys or
-forge its revision, and every roadmap write needs an open, unsigned-off `'roadmap'`
+to its tenant, tenants are isolated, the guard refuses a forged revision or a move to
+another tenant or id, and every roadmap write needs an open, unsigned-off `'roadmap'`
 change set on that roadmap, signed off before commit, with allow-listed change summaries
 and idempotent replays; and that a `'create'` or `'import'` opens only on a new roadmap and
-a `'save'` or `'retire'` only on an existing one, after any replay is answered.
+a `'save'` or `'retire'` only on an existing one, after any replay is answered. The app's
+grants are `test_schema_and_privileges.py`'s.
 """
 
 import hashlib
@@ -71,7 +72,6 @@ class RoadmapsFixture:
     person_a1: uuid.UUID
     person_a2: uuid.UUID
     family_a: uuid.UUID
-    category_a: uuid.UUID
     family_b: uuid.UUID
     category_b: uuid.UUID
     roadmap_a: uuid.UUID
@@ -108,7 +108,6 @@ def roadmaps_env(
         person_a1=person_a1,
         person_a2=person_a2,
         family_a=family_a,
-        category_a=category_a,
         family_b=family_b,
         category_b=category_b,
         roadmap_a=roadmap_a,
@@ -136,42 +135,6 @@ def _refusal(exc_info: pytest.ExceptionInfo[ProgrammingError]) -> str | None:
     orig = exc_info.value.orig
     assert isinstance(orig, psycopg.errors.RaiseException)
     return orig.diag.message_primary
-
-
-def test_roadmaps_table_holds_the_story_s_columns_and_no_colour(
-    worker_admin: psycopg.Connection,
-) -> None:
-    # Catalog probe: colour lives on families only (D3); published is interim (D2), frozen
-    # until CHO-074 drops it (STY-140 S3).
-    columns = set(
-        worker_admin.execute(
-            "SELECT column_name, data_type, is_nullable FROM information_schema.columns"
-            " WHERE table_schema = 'public' AND table_name = 'roadmaps'"
-        ).fetchall()
-    )
-    assert columns == {
-        ("id", "uuid", "NO"),
-        ("tenant_id", "uuid", "NO"),
-        ("short_name", "text", "NO"),
-        ("slug", "text", "NO"),
-        ("title_en", "text", "NO"),
-        ("title_cy", "text", "YES"),
-        ("published", "boolean", "NO"),
-        ("family_id", "uuid", "YES"),
-        ("category_id", "uuid", "YES"),
-        ("status_label_en", "text", "YES"),
-        ("status_label_cy", "text", "YES"),
-        ("product_lead", "text", "YES"),
-        ("last_updated", "date", "YES"),
-        ("vision_en", "text", "YES"),
-        ("vision_cy", "text", "YES"),
-        ("service_description_en", "text", "YES"),
-        ("service_description_cy", "text", "YES"),
-        ("revision", "bigint", "NO"),
-        ("retired_at", "timestamp with time zone", "YES"),
-        ("created_at", "timestamp with time zone", "NO"),
-        ("updated_at", "timestamp with time zone", "NO"),
-    }
 
 
 def test_slugs_stay_reserved_and_lists_belong_to_the_roadmap_s_tenant(
@@ -367,18 +330,6 @@ def test_guard_refuses_writes_outside_an_open_change_set_on_the_roadmap(
             )
         assert _refusal(insert_exc) == "roadmap revision does not match its change set"
 
-    # An update setting the revision: the app holds no UPDATE on the column (D6).
-    with _person_session(sessions, roadmaps_env.tenant_a, roadmaps_env.person_a1) as session:
-        _repo(session, roadmaps_env, roadmaps_env.roadmap_a).open(
-            idempotency_key="forge-update", request_hash=HASH_ONE
-        )
-        with pytest.raises(ProgrammingError) as update_exc:
-            session.execute(
-                text("UPDATE public.roadmaps SET revision = 9 WHERE id = :id"),
-                {"id": roadmaps_env.roadmap_a},
-            )
-        assert isinstance(update_exc.value.orig, psycopg.errors.InsufficientPrivilege)
-
     # After sign-off, at once.
     with _person_session(sessions, roadmaps_env.tenant_a, roadmaps_env.person_a1) as session:
         repo = _repo(session, roadmaps_env, roadmaps_env.roadmap_a)
@@ -504,7 +455,7 @@ def test_idempotency_replays_the_first_result_and_refuses_any_mismatch(
         session.commit()
 
 
-def test_rls_isolates_tenants_and_the_app_cannot_delete_rekey_or_forge(
+def test_rls_isolates_tenants_across_roadmaps(
     sessions: sessionmaker[Session], roadmaps_env: RoadmapsFixture
 ) -> None:
     # Unset tenant: nothing to read, nothing to update.
@@ -543,26 +494,6 @@ def test_rls_isolates_tenants_and_the_app_cannot_delete_rekey_or_forge(
                 },
             )
         assert isinstance(insert_exc.value.orig, psycopg.errors.InsufficientPrivilege)
-
-        for statement in (
-            "DELETE FROM public.roadmaps",
-            "TRUNCATE public.roadmaps",
-            "UPDATE public.roadmaps SET id = uuidv7()",
-            "UPDATE public.roadmaps SET tenant_id = :t",
-            "UPDATE public.roadmaps SET created_at = now()",
-            "UPDATE public.roadmaps SET revision = 1",
-            # A slug and short name never change, so an old address is never another's.
-            "UPDATE public.roadmaps SET slug = 'renamed'",
-            "UPDATE public.roadmaps SET short_name = 'Renamed'",
-            (
-                "SELECT * FROM public.open_roadmap_change_set_internal("
-                " :t, :t, 'import', 'system', NULL, 'forged', 'forged', :h, NULL, NULL)"
-            ),
-            "SELECT public.sign_off_roadmap_change_set_internal(:t, :t)",
-        ):
-            with pytest.raises(ProgrammingError) as exc_info, session.begin_nested():
-                session.execute(text(statement), {"t": roadmaps_env.tenant_b, "h": HASH_TWO})
-            assert isinstance(exc_info.value.orig, psycopg.errors.InsufficientPrivilege), statement
         session.rollback()
 
 

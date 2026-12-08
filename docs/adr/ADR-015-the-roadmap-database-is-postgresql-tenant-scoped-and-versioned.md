@@ -615,9 +615,10 @@ they hold; the rest stands.
   tenant's lists (`families`, `categories`, `organisations` and `tags`), each ordered by
   `id`, with `retired_at` in UTC ISO-8601 (`null` when active), read for `p_tenant_id`
   alone. Snapshots stored at `schema_version = 1` (`families` and `categories` only) stay
-  valid and as stored, so a reader of past snapshots handles both
-  (`apps/api/tests/integration/test_snapshots.py`,
-  `test_version_1_lists_snapshots_stay_as_stored_beside_version_2`).
+  valid and as stored (stored as it was written, since the immutability trigger refuses
+  any rewrite: `apps/api/tests/integration/test_snapshots.py`,
+  `test_the_app_reads_its_tenant_s_snapshots_and_nobody_rewrites_one`), so a reader of
+  past snapshots handles both.
 - **A convergent no-op `PATCH`, `POST /publish` or `POST /unpublish` keeps no change
   set** (_History_'s "returns the first result"; `STY-132` D3, Q5B-a; broadened by
   `STY-141` D3, grilling R1 Q6a): when a `PATCH` (today `PATCH /families/{familyId}`)

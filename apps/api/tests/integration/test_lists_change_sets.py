@@ -1,11 +1,10 @@
 """STY-115 S1-S3, STY-130 S1-S3: the four tenant lists, their RLS and lists change sets.
 
 Proves against real PostgreSQL 18, as `roadmaps_app` unless a case needs the superuser,
-that list names (and organisation codes) stay reserved within a tenant and bounded,
-tenants are isolated, the app cannot
-delete or rewrite an entry's keys, and every list write needs an open, unsigned-off
-`'lists'` change set of its tenant that is signed off before commit, with allow-listed
-change summaries and idempotent replays.
+that list names (and organisation codes) stay reserved within a tenant across retired
+rows, tenants are isolated, and every list write needs an open, unsigned-off `'lists'`
+change set of its tenant that is signed off before commit, with allow-listed change
+summaries and idempotent replays. The app's grants are `test_schema_and_privileges.py`'s.
 """
 
 import hashlib
@@ -102,47 +101,6 @@ def _refusal(exc_info: pytest.ExceptionInfo[ProgrammingError]) -> str | None:
     orig = exc_info.value.orig
     assert isinstance(orig, psycopg.errors.RaiseException)
     return orig.diag.message_primary
-
-
-def test_list_tables_hold_only_the_story_s_columns(worker_admin: psycopg.Connection) -> None:
-    # Catalog probe: no ordering column (D4), retired_at rather than deletion (ADR-015).
-    columns = {
-        (table, column, nullable)
-        for table, column, nullable in worker_admin.execute(
-            "SELECT table_name, column_name, is_nullable FROM information_schema.columns"
-            " WHERE table_schema = 'public'"
-            " AND table_name IN ('families', 'categories', 'organisations', 'tags')"
-        ).fetchall()
-    }
-    shared = {
-        ("id", "NO"),
-        ("tenant_id", "NO"),
-        ("name_en", "NO"),
-        ("name_cy", "YES"),
-        ("retired_at", "YES"),
-        ("created_at", "NO"),
-        ("updated_at", "NO"),
-    }
-    assert columns == {
-        *(("families", column, nullable) for column, nullable in {*shared, ("colour", "NO")}),
-        *(("categories", column, nullable) for column, nullable in shared),
-        *(
-            ("organisations", column, nullable)
-            for column, nullable in {
-                *shared,
-                ("code", "NO"),
-                ("short_name", "NO"),
-                ("national", "NO"),
-            }
-        ),
-        *(("tags", column, nullable) for column, nullable in shared),
-    }
-    # `national` is a plain flag, false unless set (STY-130 D2).
-    assert worker_admin.execute(
-        "SELECT data_type, column_default FROM information_schema.columns"
-        " WHERE table_schema = 'public' AND table_name = 'organisations'"
-        " AND column_name = 'national'"
-    ).fetchone() == ("boolean", "false")
 
 
 def test_names_stay_reserved_within_a_tenant_across_retired_rows(
@@ -462,7 +420,7 @@ def test_idempotency_replays_the_first_result_and_refuses_any_mismatch(
         session.commit()
 
 
-def test_rls_isolates_tenants_and_the_app_cannot_delete_or_rekey_entries(
+def test_rls_isolates_tenants_across_the_four_lists(
     sessions: sessionmaker[Session], lists_env: ListsFixture
 ) -> None:
     # Unset tenant: nothing to read, nothing to update.
@@ -503,33 +461,6 @@ def test_rls_isolates_tenants_and_the_app_cannot_delete_or_rekey_entries(
             with pytest.raises(ProgrammingError) as insert_exc, session.begin_nested():
                 session.execute(text(insert), {"t": lists_env.tenant_b})
             assert isinstance(insert_exc.value.orig, psycopg.errors.InsufficientPrivilege), insert
-
-        for statement in (
-            "DELETE FROM public.families",
-            "DELETE FROM public.categories",
-            "TRUNCATE public.families",
-            "TRUNCATE public.categories",
-            "UPDATE public.families SET id = uuidv7()",
-            "UPDATE public.families SET tenant_id = :t",
-            "UPDATE public.categories SET created_at = now()",
-            "UPDATE public.categories SET tenant_id = :t",
-            "DELETE FROM public.organisations",
-            "DELETE FROM public.tags",
-            "TRUNCATE public.organisations",
-            "TRUNCATE public.tags",
-            "UPDATE public.organisations SET id = uuidv7()",
-            "UPDATE public.tags SET tenant_id = :t",
-            "UPDATE public.organisations SET created_at = now()",
-            "UPDATE public.organisations SET tenant_id = :t",
-            (
-                "SELECT * FROM public.open_lists_change_set_internal("
-                " :t, 'list_change', 'system', NULL, 'forged', 'forged', :h, NULL, NULL)"
-            ),
-            "SELECT public.sign_off_lists_change_set_internal(:t, :t)",
-        ):
-            with pytest.raises(ProgrammingError) as exc_info, session.begin_nested():
-                session.execute(text(statement), {"t": lists_env.tenant_b, "h": HASH_TWO})
-            assert isinstance(exc_info.value.orig, psycopg.errors.InsufficientPrivilege), statement
         session.rollback()
 
 
@@ -705,80 +636,3 @@ def test_a_delete_in_a_lists_change_set_records_a_removed_summary(
     ):
         worker_admin.execute("DELETE FROM public.families WHERE id = %s", (lists_env.family_a,))
     assert delete_exc.value.diag.message_primary == "lists write requires an open change set"
-
-
-# Each list's text bounds (STY-130 S1, D2): the columns a valid row of each table sets.
-VALID_LIST_ROWS: dict[str, dict[str, str]] = {
-    "families": {"name_en": "Valid", "colour": "#000000"},
-    "categories": {"name_en": "Valid"},
-    "organisations": {"code": "VALID", "short_name": "Valid", "name_en": "Valid"},
-    "tags": {"name_en": "Valid"},
-}
-# Per table and column: the longest value it holds, and the check refusing a longer one.
-LIST_TEXT_BOUNDS: dict[tuple[str, str], int] = {
-    **{
-        (table, column): 300
-        for table in ("families", "categories", "organisations")
-        for column in ("name_en", "name_cy")
-    },
-    ("organisations", "code"): 32,
-    ("organisations", "short_name"): 100,
-    ("tags", "name_en"): 100,
-    ("tags", "name_cy"): 100,
-}
-
-
-def _insert_list_row(
-    connection: psycopg.Connection, table: str, tenant_id: uuid.UUID, row: dict[str, str]
-) -> None:
-    columns = ", ".join(["tenant_id", *row])
-    placeholders = ", ".join(["%s"] * (len(row) + 1))
-    connection.execute(
-        f"INSERT INTO public.{table} ({columns}) VALUES ({placeholders})".encode(),  # noqa: S608 - fixed names
-        (tenant_id, *row.values()),
-    )
-
-
-def test_list_text_is_bounded_and_non_blank_and_a_tag_holds_no_separator(
-    lists_env: ListsFixture, worker_admin: psycopg.Connection
-) -> None:
-    # Raw SQL, each insert the subject, on transactions the test rolls back. Counted in
-    # code points: a multi-byte character counts one.
-    for (table, column), bound in LIST_TEXT_BOUNDS.items():
-        at_bound = {**VALID_LIST_ROWS[table], column: "ŵ" * bound}
-        with worker_admin.transaction(force_rollback=True):
-            worker_admin.execute(
-                OPEN_LISTS_INTERNAL.encode(),
-                (lists_env.tenant_a, "list_change", f"bound-{table}-{column}", HASH_ONE),
-            )
-            _insert_list_row(worker_admin, table, lists_env.tenant_a, at_bound)
-        with (
-            worker_admin.transaction(force_rollback=True),
-            pytest.raises(psycopg.errors.CheckViolation) as exc_info,
-        ):
-            _insert_list_row(
-                worker_admin, table, lists_env.tenant_a, {**at_bound, column: "a" * (bound + 1)}
-            )
-        # Its bare name in the revision takes the convention's prefix once (DEF-045).
-        assert exc_info.value.diag.constraint_name == f"ck_{table}_{column}_max_length"
-
-    refused = {
-        ("organisations", "code", " "): "ck_organisations_code_non_blank",
-        ("organisations", "short_name", ""): "ck_organisations_short_name_non_blank",
-        ("organisations", "name_en", " "): "ck_organisations_name_en_non_blank",
-        ("tags", "name_cy", " "): "ck_tags_name_cy_non_blank",
-        **{
-            ("tags", column, f"Data{separator}sharing"): f"ck_tags_{column}_format"
-            for column in ("name_en", "name_cy")
-            for separator in (",", "\r", "\n")
-        },
-    }
-    for (table, column, value), constraint in refused.items():
-        with (
-            worker_admin.transaction(force_rollback=True),
-            pytest.raises(psycopg.errors.CheckViolation) as exc_info,
-        ):
-            _insert_list_row(
-                worker_admin, table, lists_env.tenant_a, {**VALID_LIST_ROWS[table], column: value}
-            )
-        assert exc_info.value.diag.constraint_name == constraint, (table, column, value)

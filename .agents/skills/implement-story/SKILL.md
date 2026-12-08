@@ -130,13 +130,16 @@ method, several routes, a rewritten screen) so each such scenario's test goes
 red before the code that passes it.
 
 Any other behaviour may take its test after the code, a review fix to it
-included: layout, copy and wording, an Alembic DDL migration, a seed factory
-and a pure Pydantic wire-model definition. Show that test red by breaking each
-condition the new behaviour adds, since a condition whose break leaves the test
-green is untested or dead; for a migration, seed or wire model, a targeted
-negative case does it (a constraint rejecting a bad row, the model rejecting a
-malformed payload or telling two shapes apart). Record the red in Delivery's
-Scenario evidence; this order is no departure. Red shown by breaking finished
+included: layout, copy and wording, custom SQL in an Alembic migration (RLS
+policies, triggers, `SECURITY DEFINER` routines, backfills, multi-branch
+predicates) and custom Pydantic validators. Show that test red by breaking each
+condition the custom behaviour adds, since a condition whose break leaves the
+test green is untested or dead; declarative PostgreSQL `CHECK`, `NOT NULL`,
+`UNIQUE` and foreign-key constraints, built-in Pydantic field bounds and
+dev-only seed factories need no standing negative tests outside the runtime
+proofs ADR-015 and ADR-019 require (such as a retired name staying reserved)
+and production-refusal guards. Record the red in Delivery's Scenario evidence;
+no departure. Red shown by breaking finished
 code proves a test discriminates, not that it came first: on a test-first
 change, report it as a departure, never as TDD evidence. Undo a break from a
 copy of the file saved before it: `git checkout -- <file>` puts back the last
@@ -147,11 +150,11 @@ departure.
 A value with no behaviour of its own to assert (a retry count, a chunk group,
 a CI job graph) is evidenced by an observed run showing its effect, recorded in
 Delivery's Scenario evidence, not by a test that restates it. A condition only a
-real external tool can exercise (a container's lifecycle, a host-network probe)
-is evidenced by the CI job that runs it, cited in Scenario evidence; its
-standing test holds only the wiring that run would pass either way (worktree
-ports, container names, bind addresses), through stubs that log calls and hold
-no more state than the script needs to reach that wiring. A security-relevant
+real external tool can exercise (a container's lifecycle, a host-network probe,
+a local dev or skill script) is evidenced by the CI job or observed run cited in
+Scenario evidence; add a standing test only where the bar in root `AGENTS.md`
+and `docs/operations/authoring-agent-instructions.md` (_Where it goes_) is met.
+A security-relevant
 value (an OAuth scope, a token never reaching storage) gets a test of the
 property. Work that completes a migration, a rename or a one-off verification
 deletes its one-off scripts and rename guards in the same PR.

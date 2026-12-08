@@ -95,12 +95,22 @@ apps share, and these, the editor's own:
 
 - E2E lives in `apps/editor/tests/e2e/`; commit the generated
   `apps/editor/src/routeTree.gen.ts` when routes change.
-- The seams of the root guide's test rule, lowest first: a domain or editing-state
-  function, a component, a page, the app. A rule the Sheets adapter and the in-memory
-  repository must both honour keeps all its cases in the repository contract (ADR-002),
-  whatever a domain test also holds; `ApiRoadmapRepository` keeps its cases in stateless
-  MSW tests and its journeys in `apps/editor/tests/e2e/full-stack/`. What earns a
-  Playwright spec is `apps/editor/tests/e2e/AGENTS.md` (_What earns an E2E test_).
+- The seams of the root guide's test rule, lowest first: a domain, editing-state or
+  pure helper/hook module, a component, a page, the app. Extract and unit-test pure
+  logic or stateful hooks directly rather than booting a full page per case; test
+  shared HTTP client headers, path guards and Zod boundary parsing once on
+  `createApiHttpClient` (and `sheets-client`), error/retryable mapping once on
+  `apps/editor/src/infrastructure/roadmaps-api/api-error.ts`, lost-answer replay once
+  on `sendReplayingOnce`, and query retry policy once on
+  `apps/editor/src/lib/query-client.ts` rather than per repository method.
+- Leave primitive styling checks to `apps/editor/build/design-token-lint.ts`,
+  `apps/editor/src/styles/tokens.test.ts` and `apps/editor/src/styles/contrast.test.ts`
+  rather than asserting Tailwind class names on UI primitives.
+- A rule the Sheets adapter and the in-memory repository must both honour keeps all its
+  cases in the repository contract (ADR-002), whatever a domain test also holds;
+  `ApiRoadmapRepository` keeps its method-mapping cases in stateless MSW tests and its
+  journeys in `apps/editor/tests/e2e/full-stack/`. What earns a Playwright spec is
+  `apps/editor/tests/e2e/AGENTS.md` (_What earns an E2E test_).
 - In jsdom tests, await `expectOpeningFocus`
   (`apps/editor/src/features/roadmaps/testing/opening-focus.ts`) before pressing a key in
   an opened dialog, menu or field (focus lands a frame later in Base UI popups).

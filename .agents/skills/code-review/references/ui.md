@@ -43,10 +43,11 @@ working order, and grade and report findings as it sets.
   `data-disabled`, not `:disabled`, so `disabled:` variants do not apply; a
   Base UI `render={<Link/>}` button adds `role="button"`). A visual no-op, or a
   rule that carries behaviour (hiding, showing, raising), needs computed-style
-  or visual evidence: a selector that never matches passes every test that does
-  not look. Hold UI to WCAG 2.2 AA: accessible names that contain their visible
-  text (the language switcher's "Language English" keeps a space node), native
-  structure and landmarks, live regions (above), `aria-busy`, focus order and
+  or visual evidence (delivery screenshots for routine visual layout, or a
+  single reachability/computed-style check in the owning spec): a selector that
+  never matches passes every test that does not look. Hold UI to WCAG 2.2 AA:
+  accessible names that contain their visible text (the language switcher's
+  "Language English" keeps a space node), native structure and landmarks, live regions (above), `aria-busy`, focus order and
   visible focus, focus management in `AppShell` (focus moves to `<main>` after
   in-app navigation, and when the focused control inside `<main>` is removed;
   the skip link focuses `<main>` because hash history owns the fragment), menu
@@ -55,9 +56,8 @@ working order, and grade and report findings as it sets.
   upstream shadcn (Base UI flavour, no Radix); hand-rolled competing primitives
   are a finding.
 - **Responsive layout.** Check a changed screen at 375 px and 200% zoom, and a
-  changed row of controls in Welsh at the widths
-  `.agents/skills/implement-story/references/validation.md` sets for visible UI,
-  where each wider layout arrives at its narrowest. A stuck or pinned bar is
-  `position: fixed`, so a page `scrollWidth` check misses its overflow: its
-  evidence is each control it keeps in view (a pinned foot's bar, not its
-  notices) in the viewport.
+  changed row of controls in Welsh at each changed layout's narrowest width
+  (`apps/editor/tests/e2e/AGENTS.md`, _What earns an E2E test_; screenshots carry
+  routine visual layout checks). A stuck or pinned bar is `position: fixed`, so
+  a page `scrollWidth` check misses its overflow: its evidence is each control it
+  keeps in view (a pinned foot's bar, not its notices) in the viewport.

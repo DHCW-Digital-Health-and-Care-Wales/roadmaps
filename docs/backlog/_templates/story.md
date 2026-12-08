@@ -70,12 +70,12 @@ which layers it touches (`domain/`, `infrastructure/`, `features/`, `routes/`,
 ## Acceptance criteria
 
 _One scenario per observable behaviour, numbered S1, S2… and never renumbered.
-Cover refusal, loading, empty, error and expired-session states and Welsh
-where they exist. A scenario added by an owner decision carries its source in
-the heading. A scenario that a linter or another tool the repository only
-configures rejects a violation is held by one observed run of a planted
-violation, in Scenario evidence; a check the repository wrote, and the
-repository's wiring of a control an ADR relies on, keep a standing test
+Cover refusal, loading, empty, error, expired-session and Welsh behaviour where
+this story introduces or alters it. A scenario added by an owner decision
+carries its source in the heading. A scenario that a linter or another tool the repository only configures rejects a
+violation is held by one observed run of a planted violation, in Scenario
+evidence; a check the repository wrote, and the repository's wiring of a
+control an ADR relies on, keep a standing test
 (`docs/operations/authoring-agent-instructions.md`, *Where it goes*)._
 
 ### S1: <what it proves>
@@ -87,9 +87,9 @@ repository's wiring of a control an ADR relies on, keep a standing test
 
 ## Tests _(optional)_
 
-_Only when the level matters: which scenarios need a component test, an MSW
-integration test or Playwright against the fake GIS and Sheets, and why a
-lower level would not hold them. Evidence goes in Delivery._
+_Only when the level matters: point to the owning app's `AGENTS.md` seams and
+state why a lower seam would not hold any scenario placed higher. Evidence goes
+in Delivery._
 
 ## Open questions _(while Needs grilling; delete once answered)_
 
@@ -152,6 +152,9 @@ the record that resolves it, callers deliberately left for a named record.
 Omit when the change has no dependents._
 
 ### Scenario evidence
+
+_A scenario held by an existing shared lower-seam test plus one wiring test at
+the changed surface may cite both rather than adding a duplicate high-seam test._
 
 | Scenario | Held by                                                |
 | -------- | ------------------------------------------------------ |

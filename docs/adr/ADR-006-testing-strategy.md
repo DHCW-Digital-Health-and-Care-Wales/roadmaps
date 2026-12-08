@@ -1,7 +1,7 @@
 # ADR-006: Testing strategy
 
 - Status: Accepted
-- Date: 2026-11-10 (amended in CHO-079: the API's fakes and full-stack suite; see below)
+- Date: 2026-11-10 (amended in CHO-079; amended 2026-12-08: shared HTTP-client seam and API coverage floor; see below)
 
 ## Decision
 
@@ -41,6 +41,33 @@ choice in `CHO-079` D1):
   merge rules; any route it does not serve fails the test.
 - A fake that re-implements the rules of a service this repository owns and CI runs
   is a review finding (`quality-review`).
+
+### 2026-12-08 amendments
+
+Refines the HTTP integration seam and API coverage floor (owner decisions, 2026-12-08):
+
+- **Shared HTTP client seam**: headers, path-traversal guards, Zod boundary parsing and
+  `toApiError` / retryable mapping are tested once on the shared HTTP client
+  (`createApiHttpClient` / `sheets-client`) and error mapper, lost-answer replay once on
+  `sendReplayingOnce`, and query retry policy once on `apps/editor/src/lib/query-client.ts`.
+  `ApiRoadmapRepository`'s MSW tests hold each method's own request/response mapping,
+  with one wiring check at the repository seam rather than repeating shared client error
+  paths per method.
+- **API branch coverage (`apps/api/pyproject.toml`)**: branch coverage measures
+  `src/roadmaps_api` at the floor `apps/api/pyproject.toml` sets (with `# pragma: no cover`
+  and a short reason for genuinely unreachable defensive branches). `apps/api/tools/` —
+  which holds seeders, mock OIDC, CI checks (`check_permissions.py`,
+  `check_transactions.py`), `bootstrap_database.py`, and hosted `dev` ingress/start
+  (`dev_ingress`, `dev_start.py`) — stays outside the floor; its security guards, CI
+  checks and hosted `dev` ingress are held by their standing tests and
+  `scripts/container/verify-dev-stack.sh` rather than the floor. Accepted residual risks:
+  the floor's slack below 100% is undirected across `src/roadmaps_api`, and an
+  unexecuted branch added under `tools/` is caught by review and standing tests rather
+  than coverage.
+- **Lowest seam and built-in mechanics**: test our own logic at the lowest seam (root
+  `AGENTS.md`), preserving the runtime proofs ADR-015 and ADR-019 require while
+  relying on built-in framework, PostgreSQL and Tailwind mechanics for declarative
+  constraints and primitive styles.
 
 ## Consequences
 

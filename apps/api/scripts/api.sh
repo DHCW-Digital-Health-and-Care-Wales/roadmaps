@@ -28,7 +28,7 @@
 #   image-smoke-stop
 #            print the smoke container's log when asked (--log), then remove it
 #   test     db-up, then pytest under coverage against it, locally and in CI, holding
-#            the 100% floor only on a run given no pytest arguments
+#            the coverage floor only on a run given no pytest arguments
 #   jaeger, jaeger-stop
 #            start or stop the Jaeger every worktree shares (jaeger/compose.yaml),
 #            on fixed ports
@@ -469,10 +469,10 @@ case "${1:-}" in
     uv run --locked coverage run -m pytest "$@"
     uv run --locked coverage combine --quiet
     # A run given pytest arguments is taken to be partial, so only a run given none, as
-    # CI's is, holds pyproject.toml's 100% floor.
+    # CI's is, holds pyproject.toml's coverage floor.
     if [ "$#" -gt 0 ]; then
       uv run --locked coverage report --fail-under=0
-      echo "The 100% coverage floor holds only on a run given no pytest arguments." >&2
+      echo "The coverage floor holds only on a run given no pytest arguments." >&2
     else
       uv run --locked coverage report
     fi

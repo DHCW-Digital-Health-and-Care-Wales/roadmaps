@@ -42,6 +42,7 @@ Trigger to select this chore: the next change that adds new polling, retry or co
 ## Decisions
 
 - **D1** (owner, 2026-12-03, PR #410 review, Opus consulted): defer the Python extraction out of PR #410 rather than expanding `CHO-070`'s scope. Keep plain argument-wiring bash + logging-only (or single-marker) stubs as the standing rule until the next change adds polling, retry or container-probing logic to `apps/api/scripts/api.sh`, at which point this chore triggers.
+- **D2** (owner, 2026-12-08, `ADR-006` amendment): `apps/api/tools/` is no longer measured under `apps/api/pyproject.toml`'s branch-coverage floor. S1's direct Python unit tests remain required for the polling, probing and failure-path rules, without the 100% branch-coverage gate on `tools/`.
 
 ## Out of scope
 

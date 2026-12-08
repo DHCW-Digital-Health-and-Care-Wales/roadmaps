@@ -57,9 +57,13 @@ writes_).
   actionable finding in the backlog (`docs/AGENTS.md`), since a PR note is not a record.
 - Test a rule's cases once, at the lowest seam that holds them all, with one wiring test
   at each seam above; cases that differ only in data taking no new branch are one
-  table-driven test. A Playwright test holds only what jsdom cannot see, and runs again
-  per theme, language or width only where that run can fail alone. Each app's guide
-  names its seams and what earns an E2E test.
+  table-driven test. Test our own logic only: rely on built-in framework, database and
+  library mechanics, assert invariants rather than config copies, hold test doubles
+  through a shared contract or their callers rather than isolated self-tests, and test
+  local or skill scripts only when a silent bug crosses a security or deploy boundary.
+  A Playwright test holds only what jsdom cannot see, and varies one axis at a time
+  only where that run can fail alone. Each app's guide names its seams and what earns
+  an E2E test.
 
 ## Delivery
 

@@ -38,8 +38,9 @@ End-to-end tests of the production build, with Google faked (ADR-006).
 - At 1280 px the navigation rail shares link names with cards: scope page queries to
   `main`, and pass `exact: true` for `"More"` since Playwright matches role names by
   substring.
-- Run layout checks with `reducedMotion: "reduce"` too, measure border boxes, and read
-  compared boxes in one `boxesOf` call (`apps/editor/tests/e2e/fixtures/layout.ts`).
+- Measure border boxes and read compared boxes in one `boxesOf` call
+  (`apps/editor/tests/e2e/fixtures/layout.ts`); add a `reducedMotion: "reduce"` run
+  only where an animation moves or hides the measured control.
 - Wait for popup focus/close transitions to settle before acting next: opening helpers
   (`openDialog`, `openAccountMenu`) return once focus is inside; closing/confirming
   helpers (`refreshRoadmap`, `confirmPublish`, `escapeFrom`) return once the popup is
@@ -77,12 +78,14 @@ End-to-end tests of the production build, with Google faked (ADR-006).
   gesture, and the axe scans and aria snapshots of _Look checks_) and for one round
   trip per kind of write (through the Google fakes in Sheets mode, against the real API
   in `full-stack/`), asserting no more than its page test cannot.
-- Run a journey once. Repeat it per theme for a colour, per language where Welsh copy
-  can change the layout or a structure snapshot, and per width at a width each side of
-  a breakpoint where the page offers different controls; assert in a repeat only what
-  can differ.
-- Check a position or a size only where it is an accessibility rule, such as reflow at
-  375 px, or decides what a user can see or reach.
+- Run a journey once and vary one axis at a time, avoiding multi-axis cross-products:
+  test Welsh alone for overflow and wrapping; repeat in dark theme only where `dark:`
+  styles or colour contrast can differ; test each changed layout once at its narrowest
+  width rather than a pair either side of every breakpoint; assert in a repeat only
+  what can differ; and extend the owning spec instead of adding a parallel chrome or
+  dialog spec.
+- Check a position or a size only for an accessibility rule (such as reflow at 375 px)
+  or visibility and reachability, never cosmetic pixel equality or sub-pixel alignment.
 
 ## Look checks
 
@@ -104,5 +107,7 @@ tours.
 - Compare computed styles with `tokenColour(page, "--token")`
   (`apps/editor/tests/e2e/fixtures/look.ts`), never a copied colour.
 - Every tab stop in `apps/editor/tests/e2e/focus-indicator.spec.ts` must match
-  `focus-fill`, `focus-ring` or `focus-link` and carry a unique label; open any new
+  `focus-fill`, `focus-ring` or `focus-link` and carry a unique label; run full page
+  and dialog tours in one theme unless a control introduces a `dark:` focus override,
+  keeping both themes on the representative control-kind check, and open any new
   on-request form field in the item dialog tour there too.

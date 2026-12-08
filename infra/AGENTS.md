@@ -26,10 +26,15 @@ the stacks; `docs/operations/google-cloud-hosting.md` is the operator's runbook.
   Google credentials (`infra/README.md`, _Checks_). `pnpm repo:test` holds the identifier
   check and `build/infra-step-images.test.ts`, which fails until an image a Cloud Build
   step runs and its pin in `infra/cloudbuild/step-images.compose.yaml` change together.
-- A mocked `terraform test` cannot see Google refuse a configuration. Before building on
-  a Google behaviour its documentation does not state plainly, ask the owner to have it
+- A mocked `terraform test` cannot see Google refuse a configuration; write one only for
+  non-trivial expressions, loops, `validation` blocks or cross-resource IAM and policy
+  invariants, never to copy literal resource attributes from `.tf` files. Before building
+  on a Google behaviour its documentation does not state plainly, ask the owner to have it
   tried once in `dev` with a throwaway resource, logged in the runbook's _Changes made by
   hand_; make no IAM grant for it unless the owner asks.
+- Unit-test `infra/` Python scripts on their pure decision logic (policy evaluation,
+  allow-lists, diffing, input validation) with direct data rather than multi-endpoint
+  cloud URL fakes, failure-banner matrices or `urllib`/`subprocess` mock-patch suites.
 - Prove a new property of the production image or the `dev` stack by extending
   `scripts/container/verify-image.sh` or `scripts/container/verify-dev-stack.sh`, which
   both CI and Cloud Build run, never a parallel check.

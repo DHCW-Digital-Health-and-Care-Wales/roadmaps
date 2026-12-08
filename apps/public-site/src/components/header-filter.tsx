@@ -1,5 +1,5 @@
 import { ListFilter, X } from "lucide-react"
-import { useStrings } from "../i18n"
+import { localise, useLanguage, useStrings } from "../i18n"
 import {
   firstCardOnScreen,
   focusCard,
@@ -8,7 +8,7 @@ import {
   ORG_FILTER_ID,
 } from "../lib/focus"
 import { setOrgFilter } from "../lib/router"
-import { type OrganisationId, NO_ORG_FILTER } from "../lib/types"
+import { type Organisation, NO_ORG_FILTER } from "../lib/types"
 
 /** Opens the filter panel, scrolling to it. */
 const openFilter = () => {
@@ -33,9 +33,9 @@ function clearFilter() {
  * In the header from `sm` up while filtered: the organisation's short name,
  * which opens the filter, and a button to clear it.
  */
-export function FilterChip({ org }: { org: OrganisationId }) {
+export function FilterChip({ org }: { org: Organisation }) {
   const strings = useStrings()
-  const short = strings.organisations[org].short
+  const short = localise(org.shortName, useLanguage().lang)
 
   return (
     <div className="hidden sm:block">
@@ -69,9 +69,9 @@ export function FilterChip({ org }: { org: OrganisationId }) {
  * Under the header below `sm` while filtered, in place of FilterChip. One line
  * of height `--filter-strip-height`, which index.css moves the page down by.
  */
-export function FilterStrip({ org }: { org: OrganisationId }) {
+export function FilterStrip({ org }: { org: Organisation }) {
   const strings = useStrings()
-  const short = strings.organisations[org].short
+  const short = localise(org.shortName, useLanguage().lang)
 
   return (
     <div

@@ -1,12 +1,11 @@
 import type { ReactNode } from "react"
-import { CATEGORY_SHEET_VALUES } from "../../lib/types"
 import { plural } from "../plural"
 import { sentence } from "../sentence"
 
 /**
  * The public site's English text (ADR-008): its interface, and the fixed text it owns
- * about horizons, sections, categories and organisations. Roadmap content stays in the
- * sheet. The source of truth: `cy.ts` is typed against it. A function fills in values,
+ * about horizons, sections, built-in categories and organisation groups. Roadmap
+ * content, with its categories' and organisations' names, stays in the snapshot. The source of truth: `cy.ts` is typed against it. A function fills in values,
  * such as a count or a name, and `sentence()` places an element, such as roadmap content.
  */
 export const en = {
@@ -48,7 +47,15 @@ export const en = {
   footer: {
     nav: "Footer links",
     roadmapData: "Roadmap data (JSON)",
-    licence: "Licence",
+    // The link to the Open Government Licence, distinct from the code's licence.
+    contentLicence: ({ licence }: { licence: ReactNode }) =>
+      sentence(
+        "All content is available under the ",
+        licence,
+        ", except where otherwise stated",
+      ),
+    contentLicenceName: "Open Government Licence v3.0",
+    codeLicence: "Code licence",
     onGitHub: "This project on GitHub",
     listView: "List view",
     cardView: "Card view",
@@ -251,37 +258,23 @@ export const en = {
         "Being clear about what we’re not doing keeps the focus where it matters.",
     },
   },
-  // The English labels are the sheet's Category values.
+  // The built-in categories' descriptions, by key; a category's name is the roadmaps'.
   categories: {
-    "public-health-apps": {
-      label: CATEGORY_SHEET_VALUES["public-health-apps"],
-      description: "Vaccination, screening and digital services for the public",
-    },
-    "gp-community-services": {
-      label: CATEGORY_SHEET_VALUES["gp-community-services"],
-      description: "GP practices, community pharmacies and care closer to home",
-    },
-    "tests-scans-results": {
-      label: CATEGORY_SHEET_VALUES["tests-scans-results"],
-      description: "Requesting tests, laboratory systems and reporting results",
-    },
-    "urgent-emergency-care": {
-      label: CATEGORY_SHEET_VALUES["urgent-emergency-care"],
-      description: "Emergency departments and unscheduled care",
-    },
-    "hospital-specialist-care": {
-      label: CATEGORY_SHEET_VALUES["hospital-specialist-care"],
-      description:
-        "Hospital records, nursing, pharmacy and specialist services",
-    },
-    "national-systems-data": {
-      label: CATEGORY_SHEET_VALUES["national-systems-data"],
-      description: "Shared records, national data and connecting systems",
-    },
-    other: {
-      label: "Other roadmaps",
-      description: "Roadmaps not yet in a category",
-    },
+    "public-health-apps":
+      "Vaccination, screening and digital services for the public",
+    "gp-community-services":
+      "GP practices, community pharmacies and care closer to home",
+    "tests-scans-results":
+      "Requesting tests, laboratory systems and reporting results",
+    "urgent-emergency-care": "Emergency departments and unscheduled care",
+    "hospital-specialist-care":
+      "Hospital records, nursing, pharmacy and specialist services",
+    "national-systems-data":
+      "Shared records, national data and connecting systems",
+  },
+  otherCategory: {
+    label: "Other roadmaps",
+    description: "Roadmaps not yet in a category",
   },
   organisationGroups: {
     "all-wales": "All of Wales",
@@ -289,63 +282,5 @@ export const en = {
     "nhs-trusts": "NHS trusts",
     "special-health-authorities": "Special health authorities",
     "other-nhs-wales-bodies": "Other NHS Wales bodies",
-  },
-  organisations: {
-    national: {
-      name: "All Wales (national)",
-      short: "All Wales",
-    },
-    abuhb: {
-      name: "Aneurin Bevan University Health Board",
-      short: "Aneurin Bevan",
-    },
-    bcuhb: {
-      name: "Betsi Cadwaladr University Health Board",
-      short: "Betsi Cadwaladr",
-    },
-    cavuhb: {
-      name: "Cardiff and Vale University Health Board",
-      short: "Cardiff and Vale",
-    },
-    ctmuhb: {
-      name: "Cwm Taf Morgannwg University Health Board",
-      short: "Cwm Taf Morgannwg",
-    },
-    hduhb: {
-      name: "Hywel Dda University Health Board",
-      short: "Hywel Dda",
-    },
-    pthb: {
-      name: "Powys Teaching Health Board",
-      short: "Powys",
-    },
-    sbuhb: {
-      name: "Swansea Bay University Health Board",
-      short: "Swansea Bay",
-    },
-    vunhst: {
-      name: "Velindre University NHS Trust",
-      short: "Velindre",
-    },
-    wast: {
-      name: "Welsh Ambulance Services University NHS Trust",
-      short: "Welsh Ambulance Services",
-    },
-    phw: {
-      name: "Public Health Wales",
-      short: "Public Health Wales",
-    },
-    heiw: {
-      name: "Health Education and Improvement Wales",
-      short: "HEIW",
-    },
-    dhcw: {
-      name: "Digital Health and Care Wales",
-      short: "Digital Health and Care Wales",
-    },
-    pi: {
-      name: "NHS Wales Performance and Improvement",
-      short: "Performance and Improvement",
-    },
   },
 }

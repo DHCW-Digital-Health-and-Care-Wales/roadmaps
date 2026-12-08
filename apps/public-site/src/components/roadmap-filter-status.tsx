@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useStrings } from "../i18n"
+import { useLanguage, useStrings } from "../i18n"
 import {
   countItems,
   includesAllWales,
@@ -20,12 +20,13 @@ export function FilterBanner({
   filter: OrgFilter
 }) {
   const strings = useStrings()
+  const { lang } = useLanguage()
   if (!filter.org) return null
 
   return (
     <div className="mt-6 max-w-3xl rounded-card border border-l-4 border-border border-l-action bg-surface p-4">
       <p className="font-bold text-heading">
-        {itemsStatus(countItems(roadmap, filter), filter, strings, {
+        {itemsStatus(countItems(roadmap, filter), filter, strings, lang, {
           withAllWales: false,
         })}
       </p>
@@ -63,6 +64,7 @@ export function FilterAnnouncer({
   filter: OrgFilter
 }) {
   const strings = useStrings()
+  const { lang } = useLanguage()
   const [initial] = useState(filter)
   const [changed, setChanged] = useState(false)
   if (!changed && filter !== initial) setChanged(true)
@@ -70,7 +72,7 @@ export function FilterAnnouncer({
   return (
     <p role="status" className="sr-only">
       {changed
-        ? itemsStatus(countItems(roadmap, filter), filter, strings)
+        ? itemsStatus(countItems(roadmap, filter), filter, strings, lang)
         : null}
     </p>
   )

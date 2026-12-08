@@ -6,7 +6,7 @@ hashes, printed only for pending invitations and never logged; and refusal, befo
 row changes, of a login that is not a superuser or an environment the seeder may not run
 in, with `PGHOSTADDR` unable to move it off its URL's host. What the seed writes for each
 entity is dev fixture content, but for DHCW's categories, whose keys and order are the
-public site's `CATEGORY_IDS` (STY-157 S7); `tools/seed/factories.py` is held by the
+public site's `BUILT_IN_CATEGORY_KEYS` (STY-157 S7); `tools/seed/factories.py` is held by the
 integration tests that set up their rows through it (`tests/integration/AGENTS.md`).
 """
 
@@ -204,17 +204,17 @@ def _snapshot_database(connection: psycopg.Connection) -> _DatabaseSnapshot:
     )
 
 
-# The public site's landing page categories, in display order.
+# The public site's built-in landing page categories, in display order.
 PUBLIC_SITE_TYPES = Path(__file__).parents[3] / "public-site" / "src" / "lib" / "types.ts"
 
 
 def public_site_category_ids() -> list[str]:
-    """`CATEGORY_IDS` as `apps/public-site/src/lib/types.ts` declares it."""
+    """`BUILT_IN_CATEGORY_KEYS` as `apps/public-site/src/lib/types.ts` declares it."""
     declared = re.search(
-        r"export const CATEGORY_IDS = \[(?P<ids>[^\]]*)\] as const",
+        r"export const BUILT_IN_CATEGORY_KEYS = \[(?P<ids>[^\]]*)\] as const",
         PUBLIC_SITE_TYPES.read_text(encoding="utf-8"),
     )
-    assert declared is not None, "the public site declares no CATEGORY_IDS"
+    assert declared is not None, "the public site declares no BUILT_IN_CATEGORY_KEYS"
     return re.findall(r'"([a-z0-9-]+)"', declared["ids"])
 
 

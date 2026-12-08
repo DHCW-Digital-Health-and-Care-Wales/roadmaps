@@ -2,7 +2,7 @@ import { useId } from "react"
 import { ChevronDown } from "lucide-react"
 import { useStrings } from "../i18n"
 import type { RoadmapItem } from "../lib/types"
-import { isExpandable } from "../lib/roadmap-helpers"
+import { isExpandable, itemOrganisations } from "../lib/roadmap-helpers"
 import { DetailList } from "./detail-list"
 import { OrgPills } from "./org-pills"
 import { RichText } from "./rich-text"
@@ -78,20 +78,20 @@ export function RoadmapListItem({
           {item.details ? (
             <div>
               <p className="font-bold">{strings.roadmap.details}</p>
-              <DetailList items={item.details} className="mt-1" />
+              <DetailList details={item.details} className="mt-1" />
             </div>
           ) : null}
         </div>
       ) : null}
 
-      {item.phase || item.labels ? (
+      {item.phase || item.tags ? (
         <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
           {item.phase ? (
             <span className="rounded-sm border border-nhs-wales-blue px-2 py-0.5 font-bold text-nhs-wales-blue">
               <ContentText value={item.phase} />
             </span>
           ) : null}
-          {item.labels?.map((label) => (
+          {item.tags?.map((label) => (
             <span
               key={label.en}
               className="rounded-sm bg-surface-muted px-2 py-0.5 font-medium text-ink-700"
@@ -103,7 +103,7 @@ export function RoadmapListItem({
       ) : null}
 
       {item.organisations ? (
-        <OrgPills organisations={item.organisations} className="mt-2" />
+        <OrgPills organisations={itemOrganisations(item)} className="mt-2" />
       ) : null}
     </li>
   )

@@ -29,6 +29,12 @@ describe("roadmap snapshot schema", () => {
   }
   const nowItem = (data: Roadmaps) =>
     firstRoadmap(data).items.now[0] as unknown as Record<string, unknown>
+  const organisation = {
+    code: "",
+    shortName: { en: "Short", cy: "" },
+    name: { en: "Name", cy: "" },
+    national: false,
+  }
   it.each<[string, (data: Roadmaps) => unknown, RegExp]>([
     ["duplicate slugs", ([a]) => [a, a], /Duplicate URL slugs/],
     [
@@ -56,21 +62,67 @@ describe("roadmap snapshot schema", () => {
       /hex colour/,
     ],
     [
-      "an unknown category",
+      "a category key that is not URL-safe",
       (data) => {
-        ;(firstRoadmap(data).meta as { category: string }).category =
-          "dentistry"
+        firstRoadmap(data).meta.category = {
+          key: "Dentistry & More",
+          name: { en: "Dentistry", cy: "" },
+          position: 7,
+        }
         return data
       },
-      /category/,
+      /Invalid category key/,
     ],
     [
-      "an unknown organisation",
+      "a category position below 1",
       (data) => {
-        nowItem(data).organisations = ["cardiff"]
+        firstRoadmap(data).meta.category = {
+          key: "dentistry",
+          name: { en: "Dentistry", cy: "" },
+          position: 0,
+        }
         return data
       },
-      /organisations/,
+      /position/,
+    ],
+    [
+      "an organisation its roadmap does not list",
+      (data) => {
+        nowItem(data).organisations = ["Cardiff"]
+        return data
+      },
+      /not one of its roadmap's organisations/,
+    ],
+    [
+      "an organisation code with no letters or digits",
+      (data) => {
+        firstRoadmap(data).organisations.push({
+          ...organisation,
+          code: "&&",
+        })
+        return data
+      },
+      /Organisation code with no letters or digits/,
+    ],
+    [
+      "two organisation codes that make the same filter id",
+      (data) => {
+        firstRoadmap(data).organisations.push({
+          ...organisation,
+          code: "Cav-UHB",
+        })
+        return data
+      },
+      /Organisation codes "CAVUHB" and "Cav-UHB" make the same filter id/,
+    ],
+    [
+      "two roadmaps whose organisation codes make the same filter id",
+      (data) => {
+        const [, second] = data
+        second?.organisations.push({ ...organisation, code: "cav uhb" })
+        return data
+      },
+      /Organisation codes "CAVUHB" and "cav uhb" make the same filter id/,
     ],
     [
       "an empty organisation list",
@@ -90,13 +142,13 @@ describe("roadmap snapshot schema", () => {
       /later/,
     ],
     [
-      "plain strings for phase and labels",
+      "plain strings for phase and tags",
       (data) => {
         nowItem(data).phase = "Beta"
-        nowItem(data).labels = ["Web"]
+        nowItem(data).tags = ["Web"]
         return data
       },
-      /phase[\s\S]*labels/,
+      /phase[\s\S]*tags/,
     ],
     [
       "Welsh with no English",
@@ -107,13 +159,38 @@ describe("roadmap snapshot schema", () => {
       /Welsh text with no English/,
     ],
     [
-      "an empty detail line",
+      "a blank details line",
       (data) => {
-        nowItem(data).details = [{ level: 0, text: { en: "", cy: "" } }]
+        nowItem(data).details = { en: [{ level: 0, text: " " }], cy: [] }
         return data
       },
-      /Empty English text/,
+      /Blank text/,
     ],
+    [
+      "details with Welsh but no English",
+      (data) => {
+        nowItem(data).details = { en: [], cy: [{ level: 0, text: "Un" }] }
+        return data
+      },
+      /details/,
+    ],
+    ...(
+      [
+        ["a details outline that starts nested", [1]],
+        ["a details outline that skips a level", [0, 2]],
+        ["a details outline nested too deep", [0, 1, 2, 3]],
+      ] as const
+    ).map(([name, levels]): [string, (data: Roadmaps) => unknown, RegExp] => [
+      name,
+      (data) => {
+        nowItem(data).details = {
+          en: [{ level: 0, text: "One" }],
+          cy: levels.map((level) => ({ level, text: "Un" })),
+        }
+        return data
+      },
+      /level/,
+    ]),
   ])("rejects %s", (_, corrupt, message) => {
     expect(() => validateSnapshot(corrupt(valid()))).toThrow(message)
   })

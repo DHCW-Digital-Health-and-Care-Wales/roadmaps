@@ -137,16 +137,16 @@ picks one.
 
 **Roadmap tabs**: one row per item, in any column order.
 
-| Column          | Use                                                                                                  |
-| --------------- | ---------------------------------------------------------------------------------------------------- |
-| `Title`         | Card heading. Required.                                                                              |
-| `Description`   | What the work is. Each line shows as its own paragraph; start lines with `- ` to make a bullet list. |
-| `Outcome`       | What changes when it is done. Optional. Lines and `- ` bullets work as in `Description`.             |
-| `Horizon`       | `Now`, `Next`, `Later`, `Recently delivered`, `Delivered this year` or `Not doing`. Required.        |
-| `Phase`         | Free-text tag shown above the card title, for example `Discovery`.                                   |
-| `Labels`        | Comma separated; each becomes a tag.                                                                 |
-| `Organisations` | Who the work is for: organisation codes from the list below, comma separated. Optional.              |
-| `Details`       | Expandable "What this covers" list. One bullet per line; start a line with `-` to nest it.           |
+| Column          | Use                                                                                                               |
+| --------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `Title`         | Card heading. Required.                                                                                           |
+| `Description`   | What the work is. Each line shows as its own paragraph; start lines with `- ` to make a bullet list.              |
+| `Outcome`       | What changes when it is done. Optional. Lines and `- ` bullets work as in `Description`.                          |
+| `Horizon`       | `Now`, `Next`, `Later`, `Recently delivered`, `Delivered this year` or `Not doing`. Required.                     |
+| `Phase`         | Free-text tag shown above the card title, for example `Discovery`.                                                |
+| `Labels`        | Comma separated; each becomes a tag.                                                                              |
+| `Organisations` | Who the work is for: organisation codes from the list below, comma separated. Optional.                           |
+| `Details`       | Expandable "What this covers" list. One bullet per line; start a line with `-` to nest it, `--` to nest it again. |
 
 `Organisations` takes one or more of these codes, comma separated, matched ignoring
 case, spaces and punctuation:
@@ -182,8 +182,9 @@ appear in sheet order within their horizon or section.
 `Title (cy)`; `(Welsh)` and `(Cymraeg)` also work. Welsh is shown when the reader picks
 Cymraeg; if the column is missing or the cell is blank, the English is shown instead.
 `Labels (cy)` and `Details (cy)` are matched to the English by position, so they need
-the same number of labels or lines. Leave an entry blank, or put just `-`, to show the
-English for that entry (for example `Gwasanaeth X, -`). Nesting comes from the English,
+the same number of labels or lines. Leave a label blank, or put just `-`, to show the
+English for that label (for example `Gwasanaeth X, -`); details show in Welsh only when
+every line has Welsh, and otherwise in English, whole. Nesting comes from the English,
 so Welsh lines may repeat or omit the `-` prefixes. If the counts differ, all the Welsh
 in that cell is ignored. Labels can't contain commas in either language.
 

@@ -3,20 +3,22 @@
  */
 import { localise, type Language, type Strings } from "../i18n"
 import {
-  CATEGORIES,
-  ORGANISATIONS,
+  isBuiltInCategoryKey,
   OTHER_CATEGORY,
   SECTIONS,
+  toCategory,
   type Category,
 } from "./content"
+import { organisationDirectory, organisationId } from "./organisations"
+import { ORGANISATIONS } from "./roadmaps"
 import { compareText, fold } from "./text"
 import {
   HORIZON_IDS,
   PLACEMENT_IDS,
-  type CategoryId,
+  type CategoryRef,
   type Horizon,
   type Localised,
-  type OrganisationId,
+  type Organisation,
   type Placement,
   type Roadmap,
   type RoadmapItem,
@@ -93,6 +95,12 @@ export function placementHeadingId(id: Placement): string {
 export const showsPlacement = (id: Placement, total: number): boolean =>
   total > 0 || isHorizon(id)
 
+/** The organisations an item is for, in display order. */
+export function itemOrganisations(item: RoadmapItem): Organisation[] {
+  const ids = new Set((item.organisations ?? []).map(organisationId))
+  return ORGANISATIONS.filter((o) => ids.has(o.id))
+}
+
 /**
  * Whether an item is for the filter's organisation. All-Wales items are for
  * every organisation, so they match too unless `includeNational` is false.
@@ -103,13 +111,16 @@ export function itemMatches(
   { org, includeNational }: OrgFilter,
 ): boolean {
   if (!org) return true
-  const orgs = item.organisations ?? []
-  return orgs.includes(org) || (includeNational && orgs.includes("national"))
+  const orgs = itemOrganisations(item)
+  return (
+    orgs.some((o) => o.id === org.id) ||
+    (includeNational && orgs.some((o) => o.national))
+  )
 }
 
 /** Whether the filter is for one organisation and takes in all-Wales work. */
 export const includesAllWales = ({ org, includeNational }: OrgFilter) =>
-  org !== null && org !== "national" && includeNational
+  org !== null && !org.national && includeNational
 
 /** An item with its place in the unfiltered list, which keys it while filtering. */
 export interface ShownItem {
@@ -164,23 +175,26 @@ export const emptyText = (
   filter: OrgFilter,
   total: number,
   strings: Strings,
+  lang: Language,
 ): string =>
   filter.org && hiddenCount(filter, total) > 0
     ? strings.roadmap.nothingFor({
-        organisation: strings.organisations[filter.org].short,
+        organisation: localise(filter.org.shortName, lang),
       })
     : strings.roadmap.nothingYet
 
 /** Organisations that any item is for, in display order. */
-export function organisationsWithWork(roadmaps: Roadmap[]): OrganisationId[] {
+export function organisationsWithWork(roadmaps: Roadmap[]): Organisation[] {
   const used = new Set(
     roadmaps.flatMap((roadmap) =>
       PLACEMENT_IDS.flatMap((id) =>
-        roadmap.items[id].flatMap((item) => item.organisations ?? []),
+        roadmap.items[id].flatMap((item) =>
+          (item.organisations ?? []).map(organisationId),
+        ),
       ),
     ),
   )
-  return ORGANISATIONS.filter((o) => used.has(o.id)).map((o) => o.id)
+  return organisationDirectory(roadmaps).filter((o) => used.has(o.id))
 }
 
 /**
@@ -193,6 +207,7 @@ export function itemsStatus(
   { shown, total }: ItemCount,
   filter: OrgFilter,
   strings: Strings,
+  lang: Language,
   { withAllWales = true } = {},
 ): string {
   if (!filter.org) return strings.roadmap.showingAllItems({ total })
@@ -203,7 +218,7 @@ export function itemsStatus(
   return summary({
     shown,
     total,
-    organisation: strings.organisations[filter.org].name,
+    organisation: localise(filter.org.name, lang),
   })
 }
 
@@ -251,8 +266,26 @@ export function roadmapGroups(
 export const roadmapSummary = (meta: RoadmapMeta): Localised | null =>
   meta.serviceDescription.en ? meta.serviceDescription : null
 
+/**
+ * A landing page group's section id. A key never has capitals, so "Other roadmaps"
+ * can't share one with a category.
+ */
 export const categorySectionId = (category: Category) =>
-  `category-${category.id}`
+  category.key === null ? "category-Other" : `category-${category.key}`
+
+/**
+ * A landing page group's description: a built-in category's, or that of "Other
+ * roadmaps". Any other category has none.
+ */
+export const categoryDescription = (
+  { key }: Category,
+  strings: Strings,
+): string | null =>
+  key === null
+    ? strings.otherCategory.description
+    : isBuiltInCategoryKey(key)
+      ? strings.categories[key]
+      : null
 
 export interface CategoryGroup {
   category: Category
@@ -261,12 +294,28 @@ export interface CategoryGroup {
 
 /** A landing page jump link: a named category and its number of matches. */
 export interface CategoryTile {
-  category: Category<CategoryId>
+  category: Category
   count: number
 }
 
 /**
- * Groups roadmaps by category in display order, leaving out empty categories.
+ * The categories of the roadmaps, once each by key (the first roadmap to name one
+ * gives its name), in position order, then by key.
+ */
+function categoriesOf(roadmaps: Roadmap[]): Category[] {
+  const byKey = new Map<string, CategoryRef>()
+  for (const { meta } of roadmaps) {
+    if (meta.category && !byKey.has(meta.category.key)) {
+      byKey.set(meta.category.key, meta.category)
+    }
+  }
+  return [...byKey.values()]
+    .sort((a, b) => a.position - b.position || compareText(a.key, b.key))
+    .map(toCategory)
+}
+
+/**
+ * Groups roadmaps by category in display order, so with no empty category.
  * Roadmaps with no category come last under "Other roadmaps". Within a group,
  * roadmaps are sorted by title in `lang` (falling back to English), ignoring
  * case and accents, then by slug.
@@ -286,9 +335,9 @@ export function groupByCategory(
         compareText(a.roadmap.slug, b.roadmap.slug),
     )
     .map(({ roadmap }) => roadmap)
-  const groups: CategoryGroup[] = CATEGORIES.map((category) => ({
+  const groups: CategoryGroup[] = categoriesOf(roadmaps).map((category) => ({
     category,
-    roadmaps: sorted.filter((r) => r.meta.category === category.id),
+    roadmaps: sorted.filter((r) => r.meta.category?.key === category.key),
   }))
   groups.push({
     category: OTHER_CATEGORY,
@@ -356,6 +405,7 @@ export function roadmapsStatus(
   query: string,
   filter: OrgFilter,
   strings: Strings,
+  lang: Language,
 ): string {
   if (filter.org) {
     const summary = includesAllWales(filter)
@@ -364,7 +414,7 @@ export function roadmapsStatus(
     return summary({
       shown,
       total,
-      organisation: strings.organisations[filter.org].short,
+      organisation: localise(filter.org.shortName, lang),
     })
   }
   return query.trim()
@@ -381,11 +431,9 @@ export const categoryTiles = (
   roadmaps: Roadmap[],
   shown: CategoryGroup[],
 ): CategoryTile[] =>
-  CATEGORIES.filter((category) =>
-    roadmaps.some((r) => r.meta.category === category.id),
-  ).map((category) => ({
+  categoriesOf(roadmaps).map((category) => ({
     category,
     count:
-      shown.find((group) => group.category.id === category.id)?.roadmaps
+      shown.find((group) => group.category.key === category.key)?.roadmaps
         .length ?? 0,
   }))

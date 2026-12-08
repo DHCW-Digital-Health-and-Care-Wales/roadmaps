@@ -20,9 +20,10 @@ import {
   titleWithFamily,
   categoryTiles,
 } from "./roadmap-helpers"
+import { organisationDirectory } from "./organisations"
 import {
-  type CategoryId,
-  type OrganisationId,
+  type CategoryRef,
+  type Organisation,
   type Roadmap,
   NO_ORG_FILTER,
   type OrgFilter,
@@ -40,17 +41,35 @@ const loc = (en: string) => ({ en, cy: "" })
 const [productA, productB] = snapshot
 if (!productA || !productB)
   throw new Error("The example data has too few roadmaps")
-const cardiff: OrgFilter = { org: "cavuhb", includeNational: true }
-const cardiffOnly: OrgFilter = { org: "cavuhb", includeNational: false }
-const allWales: OrgFilter = { org: "national", includeNational: true }
+const organisation = (id: string): Organisation => {
+  const found = organisationDirectory(snapshot).find((o) => o.id === id)
+  if (!found) throw new Error(`The example data has no organisation ${id}`)
+  return found
+}
+const cardiff: OrgFilter = {
+  org: organisation("cavuhb"),
+  includeNational: true,
+}
+const cardiffOnly: OrgFilter = {
+  org: organisation("cavuhb"),
+  includeNational: false,
+}
+const allWales: OrgFilter = {
+  org: organisation("national"),
+  includeNational: true,
+}
 type ItemCount = Parameters<typeof itemsStatus>[0]
-type ItemsStatusOptions = NonNullable<Parameters<typeof itemsStatus>[3]>
+type ItemsStatusOptions = NonNullable<Parameters<typeof itemsStatus>[4]>
 
 describe("isExpandable", () => {
   it.each([
     ["neither", {}, false],
     ["an outcome", { outcome: loc("Why") }, true],
-    ["details", { details: [{ text: loc("What"), level: 0 }] }, true],
+    [
+      "details",
+      { details: { en: [{ text: "What", level: 0 }], cy: [] } },
+      true,
+    ],
   ])("is %s -> %s", (_, extra, expected) => {
     expect(
       isExpandable({ title: loc("T"), description: loc(""), ...extra }),
@@ -146,21 +165,21 @@ describe("roadmapGroups", () => {
 })
 
 describe("itemMatches", () => {
-  const item = (organisations?: OrganisationId[]) => ({
+  const item = (organisations?: string[]) => ({
     title: loc("Card"),
     description: loc(""),
     organisations,
   })
 
-  it.each<[string, OrganisationId[] | undefined, OrgFilter, boolean]>([
+  it.each<[string, string[] | undefined, OrgFilter, boolean]>([
     ["anything without a filter", undefined, NO_ORG_FILTER, true],
-    ["its own organisation", ["cavuhb", "sbuhb"], cardiff, true],
-    ["not another organisation", ["sbuhb"], cardiff, false],
+    ["its own organisation", ["CAVUHB", "SBUHB"], cardiff, true],
+    ["not another organisation", ["SBUHB"], cardiff, false],
     ["not an item with no organisations", undefined, cardiff, false],
-    ["all-Wales work when included", ["national"], cardiff, true],
-    ["not all-Wales work when left out", ["national"], cardiffOnly, false],
-    ["all-Wales work for all of Wales", ["national"], allWales, true],
-    ["not one organisation for all of Wales", ["cavuhb"], allWales, false],
+    ["all-Wales work when included", ["National"], cardiff, true],
+    ["not all-Wales work when left out", ["National"], cardiffOnly, false],
+    ["all-Wales work for all of Wales", ["National"], allWales, true],
+    ["not one organisation for all of Wales", ["CAVUHB"], allWales, false],
   ])("matches %s", (_, organisations, filter, expected) => {
     expect(itemMatches(item(organisations), filter)).toBe(expected)
   })
@@ -210,21 +229,25 @@ describe("countInParentheses", () => {
 
 describe("emptyText", () => {
   it("names the organisation while the filter hides items", () => {
-    expect(emptyText(NO_ORG_FILTER, 0, en)).toBe("Nothing to show here yet.")
-    expect(emptyText(cardiff, 2, en)).toBe("Nothing for Cardiff and Vale here.")
-    expect(emptyText(cardiff, 2, cy)).toBe(
+    expect(emptyText(NO_ORG_FILTER, 0, en, "en")).toBe(
+      "Nothing to show here yet.",
+    )
+    expect(emptyText(cardiff, 2, en, "en")).toBe(
+      "Nothing for Cardiff and Vale here.",
+    )
+    expect(emptyText(cardiff, 2, cy, "cy")).toBe(
       "Dim byd ar gyfer Caerdydd a’r Fro yma.",
     )
   })
 
   it("says there is nothing yet when there are no items to hide", () => {
-    expect(emptyText(cardiff, 0, en)).toBe("Nothing to show here yet.")
+    expect(emptyText(cardiff, 0, en, "en")).toBe("Nothing to show here yet.")
   })
 })
 
 describe("organisationsWithWork", () => {
   it("lists the organisations with any items, in display order", () => {
-    expect(organisationsWithWork(snapshot)).toEqual([
+    expect(organisationsWithWork(snapshot).map((o) => o.id)).toEqual([
       "national",
       "bcuhb",
       "cavuhb",
@@ -275,11 +298,11 @@ describe("itemsStatus", () => {
       "Showing all 9 items",
     ],
   ])("%s", (_, count, filter, options, expected) => {
-    expect(itemsStatus(count, filter, en, options)).toBe(expected)
+    expect(itemsStatus(count, filter, en, "en", options)).toBe(expected)
   })
 
   it("is in Welsh too", () => {
-    expect(itemsStatus({ shown: 9, total: 9 }, NO_ORG_FILTER, cy)).toBe(
+    expect(itemsStatus({ shown: 9, total: 9 }, NO_ORG_FILTER, cy, "cy")).toBe(
       "Yn dangos pob un o’r 9 eitem",
     )
   })
@@ -306,9 +329,24 @@ describe("formatDate", () => {
   })
 })
 
+// DHCW's built-in categories, by key, in their display order.
+const BUILT_IN_POSITIONS: Record<string, number> = {
+  "public-health-apps": 1,
+  "gp-community-services": 2,
+  "tests-scans-results": 3,
+  "urgent-emergency-care": 4,
+  "hospital-specialist-care": 5,
+  "national-systems-data": 6,
+}
+
+const categoryRef = (
+  key: string,
+  position = BUILT_IN_POSITIONS[key] ?? 1,
+): CategoryRef => ({ key, name: loc(`Name of ${key}`), position })
+
 const roadmap = (
   slug: string,
-  category: CategoryId | "",
+  category: string | CategoryRef | null,
   title: { en: string; cy?: string },
   extra: Partial<Roadmap["meta"]> = {},
 ): Roadmap => ({
@@ -317,7 +355,7 @@ const roadmap = (
   meta: {
     ...productA.meta,
     title: { cy: "", ...title },
-    category,
+    category: typeof category === "string" ? categoryRef(category) : category,
     family: loc(""),
     ...extra,
   },
@@ -326,7 +364,7 @@ const roadmap = (
 describe("groupByCategory", () => {
   const ids = (roadmaps: Roadmap[], lang: "en" | "cy" = "en") =>
     groupByCategory(roadmaps, lang).map((g) => [
-      g.category.id,
+      g.category.key,
       g.roadmaps.map((r) => r.slug),
     ])
 
@@ -345,15 +383,38 @@ describe("groupByCategory", () => {
     ])
   })
 
+  it("orders categories by position then key, with the neutral look for an unknown key", () => {
+    const groups = groupByCategory(
+      [
+        roadmap("a", "national-systems-data", { en: "A" }),
+        roadmap("b", categoryRef("dentistry", 2), { en: "B" }),
+        roadmap("c", "gp-community-services", { en: "C" }),
+        roadmap("d", "public-health-apps", { en: "D" }),
+      ],
+      "en",
+    )
+    expect(groups.map((g) => g.category.key)).toEqual([
+      "public-health-apps",
+      "dentistry",
+      "gp-community-services",
+      "national-systems-data",
+    ])
+    expect(groups[1]?.category).toMatchObject({
+      name: loc("Name of dentistry"),
+      colour: "#5a6675",
+    })
+    expect(groups[0]?.category.colour).toBe("#0b7a5a")
+  })
+
   it("puts roadmaps with no category in a last Other group", () => {
     expect(
       ids([
-        roadmap("other", "", { en: "Other" }),
+        roadmap("other", null, { en: "Other" }),
         roadmap("a", "hospital-specialist-care", { en: "A" }),
       ]),
     ).toEqual([
       ["hospital-specialist-care", ["a"]],
-      ["other", ["other"]],
+      [null, ["other"]],
     ])
   })
 
@@ -406,7 +467,7 @@ describe("matchesSearch", () => {
   })
 
   it("searches an English title shown on a Welsh page", () => {
-    const english = roadmap("e", "", { en: "Pathology" })
+    const english = roadmap("e", null, { en: "Pathology" })
     expect(matchesSearch(english, "patholog", "cy")).toBe(true)
   })
 
@@ -439,11 +500,11 @@ describe("filterGroups", () => {
     roadmap("a", "public-health-apps", { en: "Vaccines" }),
     roadmap("b", "public-health-apps", { en: "Screening" }),
     roadmap("c", "national-systems-data", { en: "Data" }),
-    roadmap("d", "", { en: "Misc vaccines" }),
+    roadmap("d", null, { en: "Misc vaccines" }),
   ]
   const groups = (query: string) =>
     filterGroups(roadmaps, query, "en").map((g) => [
-      g.category.id,
+      g.category.key,
       g.roadmaps.map((r) => r.slug),
     ])
 
@@ -451,14 +512,14 @@ describe("filterGroups", () => {
     expect(groups(" ")).toEqual([
       ["public-health-apps", ["b", "a"]],
       ["national-systems-data", ["c"]],
-      ["other", ["d"]],
+      [null, ["d"]],
     ])
   })
 
   it("keeps only matching roadmaps and drops empty groups", () => {
     expect(groups("vaccines")).toEqual([
       ["public-health-apps", ["a"]],
-      ["other", ["d"]],
+      [null, ["d"]],
     ])
     expect(groups("nothing")).toEqual([])
   })
@@ -503,8 +564,8 @@ describe("roadmapsStatus", () => {
       "Yn dangos 12 o 14 trywydd ar gyfer Cymru gyfan",
     ],
   ])('for "%s" and %o is "%s"', (query, filter, english, welsh) => {
-    expect(roadmapsStatus(12, 14, query, filter, en)).toBe(english)
-    expect(roadmapsStatus(12, 14, query, filter, cy)).toBe(welsh)
+    expect(roadmapsStatus(12, 14, query, filter, en, "en")).toBe(english)
+    expect(roadmapsStatus(12, 14, query, filter, cy, "cy")).toBe(welsh)
   })
 })
 
@@ -512,11 +573,11 @@ describe("categoryTiles", () => {
   const roadmaps = [
     roadmap("a", "public-health-apps", { en: "Vaccines" }),
     roadmap("c", "national-systems-data", { en: "Data" }),
-    roadmap("d", "", { en: "Misc" }),
+    roadmap("d", null, { en: "Misc" }),
   ]
   const tiles = (query: string) =>
     categoryTiles(roadmaps, filterGroups(roadmaps, query, "en")).map((tile) => [
-      tile.category.id,
+      tile.category.key,
       tile.count,
     ])
 

@@ -1,4 +1,4 @@
-import { useStrings } from "../i18n"
+import { useLanguage, useStrings } from "../i18n"
 import { focusCard, keepInPlace } from "../lib/focus"
 import { emptyText, hiddenCount } from "../lib/roadmap-helpers"
 import { setOrgFilter } from "../lib/router"
@@ -23,11 +23,12 @@ export function EmptyItems({
   className?: string
 }) {
   const strings = useStrings()
+  const { lang } = useLanguage()
   const hidden = hiddenCount(filter, total)
 
   return (
     <div className={`text-ink-700 ${className}`.trim()}>
-      <p>{emptyText(filter, total, strings)}</p>
+      <p>{emptyText(filter, total, strings, lang)}</p>
       {hidden > 0 ? (
         <button
           type="button"

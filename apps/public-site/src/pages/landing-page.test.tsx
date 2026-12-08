@@ -10,8 +10,9 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { LanguageProvider } from "../components/language-provider"
 import { ANNOUNCE_DELAY_MS } from "../components/search-bar"
+import { findOrganisation } from "../lib/roadmaps"
 import {
-  type CategoryId,
+  type CategoryRef,
   type Roadmap,
   NO_ORG_FILTER,
   type OrgFilter,
@@ -24,9 +25,28 @@ if (!base || !withoutCardiff)
   throw new Error("The example data has too few roadmaps")
 const loc = (en: string, cy = "") => ({ en, cy })
 
+// Categories as the snapshot names them: DHCW's built-in ones by key.
+const CATEGORIES: Record<string, CategoryRef> = {
+  "public-health-apps": {
+    key: "public-health-apps",
+    name: loc("Public Health & Apps", "Iechyd y Cyhoedd ac Apiau"),
+    position: 1,
+  },
+  "gp-community-services": {
+    key: "gp-community-services",
+    name: loc("GP & Community Services"),
+    position: 2,
+  },
+  "hospital-specialist-care": {
+    key: "hospital-specialist-care",
+    name: loc("Hospital & Specialist Care"),
+    position: 5,
+  },
+}
+
 const roadmap = (
   slug: string,
-  category: CategoryId | "",
+  category: string | CategoryRef | null,
   title: string,
   family = "",
   welshTitle = "",
@@ -36,7 +56,8 @@ const roadmap = (
   meta: {
     ...base.meta,
     title: loc(title, welshTitle),
-    category,
+    category:
+      typeof category === "string" ? (CATEGORIES[category] ?? null) : category,
     family: loc(family),
     serviceDescription: loc(`About ${title}`),
   },
@@ -57,7 +78,7 @@ const categorised = [
   roadmap("core", "hospital-specialist-care", "Core Experience"),
   roadmap("pharmacy", "gp-community-services", "Choose Pharmacy"),
 ]
-const uncategorised = roadmap("misc", "", "Miscellany")
+const uncategorised = roadmap("misc", null, "Miscellany")
 
 const renderLanding = (
   roadmaps: Roadmap[],
@@ -144,6 +165,24 @@ describe("LandingPage", () => {
     expect(
       screen.getByRole("link", { name: /Public Health & Apps/ }).textContent,
     ).toContain("1 roadmap")
+  })
+
+  it("names a category not built in from the snapshot, with no description", () => {
+    renderLanding([
+      vaccines,
+      roadmap(
+        "dental",
+        { key: "dentistry", name: loc("Dentistry"), position: 3 },
+        "Dental",
+      ),
+    ])
+    expect(sectionHeadings()).toEqual(["Public Health & Apps", "Dentistry"])
+    const section = screen.getByRole("region", { name: "Dentistry" })
+    expect(section.id).toBe("category-dentistry")
+    expect(section.querySelector("h2")?.nextElementSibling).toBeNull()
+    expect(screen.getByRole("link", { name: /Dentistry/ }).textContent).toBe(
+      "Dentistry1 roadmap",
+    )
   })
 
   it("never has an Other tile, even when nothing has a category", () => {
@@ -320,7 +359,10 @@ describe("LandingPage", () => {
   describe("filtered by organisation", () => {
     // The fixture's first roadmap has 2 of its 9 items for Cardiff and Vale
     // alone; its second has none.
-    const cardiffOnly: OrgFilter = { org: "cavuhb", includeNational: false }
+    const cardiffOnly: OrgFilter = {
+      org: findOrganisation("cavuhb") ?? null,
+      includeNational: false,
+    }
     const roadmaps = [
       ...categorised,
       {

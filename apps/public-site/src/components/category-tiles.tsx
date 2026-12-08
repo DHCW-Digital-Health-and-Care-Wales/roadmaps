@@ -1,6 +1,11 @@
 import { useStrings } from "../i18n"
-import { categorySectionId, type CategoryTile } from "../lib/roadmap-helpers"
+import {
+  categoryDescription,
+  categorySectionId,
+  type CategoryTile,
+} from "../lib/roadmap-helpers"
 import { CategoryIcon } from "./category-icon"
+import { CategoryName } from "./category-name"
 
 const NAV_ID = "categories"
 
@@ -23,6 +28,7 @@ export function CategoryTiles({ tiles }: { tiles: CategoryTile[] }) {
       </h2>
       <ul className="card-gap grid sm:grid-cols-2 lg:grid-cols-3">
         {tiles.map(({ category, count }) => {
+          const description = categoryDescription(category, strings)
           const content = (
             <>
               <CategoryIcon category={category} size="small" />
@@ -30,11 +36,13 @@ export function CategoryTiles({ tiles }: { tiles: CategoryTile[] }) {
                 <span
                   className={`block text-lg font-bold text-heading ${count ? "group-hover:underline" : ""}`}
                 >
-                  {strings.categories[category.id].label}
+                  <CategoryName category={category} />
                 </span>
-                <span className="mt-0.5 block text-sm text-ink-700">
-                  {strings.categories[category.id].description}
-                </span>
+                {description ? (
+                  <span className="mt-0.5 block text-sm text-ink-700">
+                    {description}
+                  </span>
+                ) : null}
                 <span className="mt-1.5 block text-sm text-ink-700">
                   {strings.landing.roadmapCount(count)}
                 </span>
@@ -42,7 +50,7 @@ export function CategoryTiles({ tiles }: { tiles: CategoryTile[] }) {
             </>
           )
           return (
-            <li key={category.id}>
+            <li key={category.key}>
               {count ? (
                 <a
                   href={`#${categorySectionId(category)}`}

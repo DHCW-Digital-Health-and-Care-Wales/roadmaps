@@ -2,23 +2,24 @@
  * Turns Google Sheet tabs into roadmaps. Used by sync-roadmaps.ts at build
  * time. The first tab lists the roadmaps, one per row, and its "Sheet" column
  * names the tab holding that roadmap's cards. See README.md for the columns.
+ * It is the sheet's adapter to the snapshot (src/lib/types.ts), which any other
+ * source fills the same way.
  */
+import { settleLevels } from "../src/lib/outline.ts"
 import {
-  CATEGORY_IDS,
-  CATEGORY_SHEET_VALUES,
-  ORGANISATION_IDS,
-  ORGANISATION_SHEET_VALUES,
+  DEFAULT_COLOUR,
   PLACEMENT_IDS,
-  type CategoryId,
-  type DetailLine,
+  type CategoryRef,
   type Localised,
-  type OrganisationId,
+  type OrganisationRef,
+  type Outlines,
   type Placement,
   type Roadmap,
   type RoadmapItem,
   type RoadmapMeta,
 } from "../src/lib/types.ts"
 import { fold } from "../src/lib/text.ts"
+import { SHEET_CATEGORIES, SHEET_ORGANISATIONS } from "./sheet-lists.ts"
 
 export interface Worksheet {
   name: string
@@ -37,8 +38,6 @@ export interface SheetWarning {
   row?: number | undefined
   message: string
 }
-
-const DEFAULT_COLOUR = "#325083"
 
 // Missing required columns fail the sync; missing optional ones only warn.
 // `welsh` columns may also have a "<Column> (cy)" column.
@@ -84,15 +83,18 @@ const PLACEMENTS = new Map<string, Placement>(
 )
 
 // Values accepted in the list's "Category" column, so " gp & community
-// services" matches 'gp-community-services'.
-const CATEGORIES = new Map<string, CategoryId>(
-  CATEGORY_IDS.map((id) => [key(CATEGORY_SHEET_VALUES[id]), id]),
+// services" matches "GP & Community Services".
+const CATEGORIES = new Map<string, CategoryRef>(
+  SHEET_CATEGORIES.map((category) => [key(category.name.en), category]),
 )
 
 // Values accepted in a card's "Organisations" column, so " cavuhb" matches
-// 'cavuhb'.
-const ORGANISATIONS = new Map<string, OrganisationId>(
-  ORGANISATION_IDS.map((id) => [key(ORGANISATION_SHEET_VALUES[id]), id]),
+// "CAVUHB".
+const ORGANISATIONS = new Map<string, OrganisationRef>(
+  SHEET_ORGANISATIONS.map((organisation) => [
+    key(organisation.code),
+    organisation,
+  ]),
 )
 
 export const slugify = (value: string) =>
@@ -341,10 +343,12 @@ const stripWelshDashes = (line: string, level: number) =>
   )
 
 /**
- * One list entry per line; leading "-" characters nest an entry. Welsh lines
- * take their nesting from the English line in the same position.
+ * One outline line per text line; leading "-" characters nest a line. Welsh lines
+ * take their nesting from the English line in the same position, as the editor
+ * reads them (ADR-011, _STY-151 amendment_), and are the Welsh outline only when
+ * they translate every English line; otherwise the English outline is shown whole.
  */
-function parseDetails(ctx: RowContext): DetailLine[] | undefined {
+function parseDetails(ctx: RowContext): Outlines | undefined {
   const { en, cy } = readText(ctx, "Details")
   const lines = splitEntries(en, /\r?\n/)
   const levels = lines.map(levelOf)
@@ -367,16 +371,31 @@ function parseDetails(ctx: RowContext): DetailLine[] | undefined {
       }
     })
   }
-  const details = texts.flatMap((text, index) =>
-    text.en ? [{ level: levels[index] ?? 0, text }] : [],
+  const kept = texts.flatMap((text, index) =>
+    text.en ? [{ text, level: levels[index] ?? 0 }] : [],
   )
-  return details.length > 0 ? details : undefined
+  if (kept.length === 0) return undefined
+  const settled = settleLevels(kept.map((line) => line.level))
+  const outline = (lang: "en" | "cy") =>
+    kept.map((line, index) => ({
+      text: line.text[lang],
+      level: settled[index] ?? 0,
+    }))
+  const welsh = kept.filter((line) => line.text.cy).length
+  if (welsh > 0 && welsh < kept.length) {
+    warn(
+      ctx.sheet,
+      `Details of "${ctx.label}": Welsh is missing for some lines, so the English is shown`,
+      ctx.line,
+    )
+  }
+  return { en: outline("en"), cy: welsh === kept.length ? outline("cy") : [] }
 }
 
-function parseLabels(ctx: RowContext): Localised[] | undefined {
+function parseTags(ctx: RowContext): Localised[] | undefined {
   const { en, cy } = readText(ctx, "Labels")
   const seen = new Set<string>()
-  const labels = pairLists(
+  const tags = pairLists(
     ctx,
     "Labels",
     splitEntries(en, /[,\n]/),
@@ -386,34 +405,35 @@ function parseLabels(ctx: RowContext): Localised[] | undefined {
     seen.add(label.en)
     return true
   })
-  return labels.length > 0 ? labels : undefined
+  return tags.length > 0 ? tags : undefined
 }
 
 /**
- * Reads the comma-separated organisation codes, in ORGANISATION_IDS order.
- * Codes that aren't dropdown options are left out with a warning.
+ * Reads the comma-separated organisation codes, giving each in its
+ * SHEET_ORGANISATIONS spelling and order. Codes that aren't dropdown options are
+ * left out with a warning.
  */
-function parseOrganisations(ctx: RowContext): OrganisationId[] | undefined {
+function parseOrganisations(ctx: RowContext): string[] | undefined {
   // Read directly, not with readText(), as Organisations has no Welsh column.
-  const found = new Set<OrganisationId>()
+  const found = new Set<OrganisationRef>()
   for (const value of splitEntries(ctx.cells.organisations ?? "", /[,\n]/)) {
     if (!value) continue
-    const id = ORGANISATIONS.get(key(value))
-    if (id) {
-      found.add(id)
+    const organisation = ORGANISATIONS.get(key(value))
+    if (organisation) {
+      found.add(organisation)
       continue
     }
-    const allowed = ORGANISATION_IDS.map(
-      (org) => `"${ORGANISATION_SHEET_VALUES[org]}"`,
-    )
+    const allowed = SHEET_ORGANISATIONS.map((org) => `"${org.code}"`)
     warn(
       ctx.sheet,
       `Organisation "${value}" for "${ctx.label}" is not one of ${allowed.join(", ")}; left out`,
       ctx.line,
     )
   }
-  const organisations = ORGANISATION_IDS.filter((id) => found.has(id))
-  return organisations.length > 0 ? organisations : undefined
+  const codes = SHEET_ORGANISATIONS.filter((org) => found.has(org)).map(
+    (org) => org.code,
+  )
+  return codes.length > 0 ? codes : undefined
 }
 
 function toItem(ctx: RowContext): RoadmapItem {
@@ -424,7 +444,7 @@ function toItem(ctx: RowContext): RoadmapItem {
     description: readText(ctx, "Description"),
     outcome: outcome.en ? outcome : undefined,
     phase: phase.en ? phase : undefined,
-    labels: parseLabels(ctx),
+    tags: parseTags(ctx),
     details: parseDetails(ctx),
     organisations: parseOrganisations(ctx),
   }
@@ -432,22 +452,22 @@ function toItem(ctx: RowContext): RoadmapItem {
 
 /**
  * Matches a Category ignoring case, spaces and punctuation. Blank, or a value
- * that isn't one of the dropdown options (with a warning), returns '', which
+ * that isn't one of the dropdown options (with a warning), returns null, which
  * shows the roadmap under "Other roadmaps".
  */
-function parseCategory(ctx: RowContext): CategoryId | "" {
+function parseCategory(ctx: RowContext): CategoryRef | null {
   // Read directly, not with readText(), as Category has no Welsh column.
   const value = ctx.cells.category ?? ""
-  if (!value) return ""
+  if (!value) return null
   const category = CATEGORIES.get(key(value))
   if (category) return category
-  const allowed = CATEGORY_IDS.map((id) => `"${CATEGORY_SHEET_VALUES[id]}"`)
+  const allowed = SHEET_CATEGORIES.map((c) => `"${c.name.en}"`)
   warn(
     ctx.sheet,
     `Category "${value}" for "${ctx.label}" is not one of ${allowed.join(", ")}; shown under "Other roadmaps"`,
     ctx.line,
   )
-  return ""
+  return null
 }
 
 /** Only an exact "Yes" publishes a roadmap; anything else leaves it out. */
@@ -534,10 +554,16 @@ export function parseRoadmap(listing: Listing, sheet: Worksheet): Roadmap {
     )
   }
 
+  const used = new Set(
+    PLACEMENT_IDS.flatMap((placement) =>
+      items[placement].flatMap((item) => item.organisations ?? []),
+    ),
+  )
   return {
     slug,
     sheetName: listing.sheet,
     meta: listing.meta,
+    organisations: SHEET_ORGANISATIONS.filter((org) => used.has(org.code)),
     items,
   }
 }

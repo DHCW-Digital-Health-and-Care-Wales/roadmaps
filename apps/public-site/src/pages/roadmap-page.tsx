@@ -1,4 +1,4 @@
-import type { OrganisationId, Roadmap, OrgFilter } from "../lib/types"
+import type { Organisation, Roadmap, OrgFilter } from "../lib/types"
 import { SECTIONS } from "../lib/content"
 import { filterItems, showsPlacement } from "../lib/roadmap-helpers"
 import type { View } from "../lib/router"
@@ -28,7 +28,7 @@ export function RoadmapPage({
   view: View
   filter: OrgFilter
   /** The organisations the filter offers. */
-  organisations: readonly OrganisationId[]
+  organisations: readonly Organisation[]
 }) {
   const sections = (placement: "before" | "after") =>
     SECTIONS.filter(

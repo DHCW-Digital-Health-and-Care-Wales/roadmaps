@@ -1,13 +1,13 @@
 # STY-158: Optional build-time API data source for the public site alongside Google Sheets
 
 - **Status**: Proposed — grilled in rounds 1–2 with Opus (2026-12-07); model refactor split to
-  `STY-160`; ready once `STY-161` and `STY-160` land
+  `STY-160`; ready once `STY-161` lands
 - **Type**: Feature + CI/CD + Docs
 - **Area**: Infrastructure + CI/CD + E2E + Docs
 - **Epic**: EPC-028-public-read-api-sheets-migration-entra-and-switch-over
 - **Depends on**:
   [STY-161](STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md) (hard),
-  [STY-160](STY-160-canonical-public-site-data-model-outlines-and-ogl-attribution.md) (hard)
+  [STY-160](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-160-canonical-public-site-data-model-outlines-and-ogl-attribution.md) (hard)
 - **Binding ADRs**: ADR-007 §Supply chain, ADR-008, ADR-015 §Publication & §STY-157 amendments,
   ADR-016 §The public site, ADR-017 §The public read & §STY-157 amendments
 - **Suggested model**: Opus — fail-closed untrusted API fetch/validation, workspace change

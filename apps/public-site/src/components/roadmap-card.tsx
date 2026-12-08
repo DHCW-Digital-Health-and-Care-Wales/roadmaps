@@ -1,5 +1,6 @@
 import { ChevronRight, Layers, Tag } from "lucide-react"
 import { useStrings } from "../i18n"
+import { itemOrganisations } from "../lib/roadmap-helpers"
 import type { RoadmapItem } from "../lib/types"
 import { DetailList } from "./detail-list"
 import { OrgPills } from "./org-pills"
@@ -9,7 +10,7 @@ import { ContentText } from "./content-text"
 /**
  * A single roadmap item. Shows the phase, title, description and outcome, then
  * a footer pinned to the bottom of the card (so footers line up across a grid
- * row) with the details, labels and the organisations it is for. Never shows a
+ * row) with the details, tags and the organisations it is for. Never shows a
  * date: the roadmap communicates priority and confidence, not committed dates.
  */
 export function RoadmapCard({
@@ -21,12 +22,12 @@ export function RoadmapCard({
 }) {
   const strings = useStrings()
   const Heading = headingLevel === 3 ? "h3" : "h4"
-  const labels = item.labels ?? []
+  const tags = item.tags ?? []
   // Each footer item has its own check below; keep this in step with them so a
   // card with none gets no empty footer.
   const hasFooter =
     item.details !== undefined ||
-    labels.length > 0 ||
+    tags.length > 0 ||
     item.organisations !== undefined
 
   return (
@@ -88,11 +89,11 @@ export function RoadmapCard({
                   strokeWidth={2.5}
                 />
               </summary>
-              <DetailList items={item.details} className="pb-3 text-base" />
+              <DetailList details={item.details} className="pb-3 text-base" />
             </details>
           ) : null}
 
-          {labels.length ? (
+          {tags.length ? (
             <p className="flex gap-1.5 border-t border-border pt-3 text-sm text-ink-700">
               <Tag
                 aria-hidden="true"
@@ -101,13 +102,13 @@ export function RoadmapCard({
               />
               <span>
                 <span className="sr-only">{strings.roadmap.tags} </span>
-                {labels.map((label, i) => (
+                {tags.map((label, i) => (
                   // Each dot ends the topic before it, so a wrapped line never
                   // starts with one; screen readers hear a comma instead.
                   <span key={label.en}>
                     <span className="inline-block max-w-full">
                       <ContentText value={label} />
-                      {i < labels.length - 1 ? (
+                      {i < tags.length - 1 ? (
                         <>
                           <span className="sr-only">,</span>
                           <span
@@ -127,7 +128,7 @@ export function RoadmapCard({
 
           {item.organisations ? (
             <OrgPills
-              organisations={item.organisations}
+              organisations={itemOrganisations(item)}
               className="border-t border-border pt-3"
             />
           ) : null}

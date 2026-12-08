@@ -2,16 +2,9 @@ import { readFileSync } from "node:fs"
 import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { BOTH, MOBILE_ONLY } from "./tags.ts"
-import { CATEGORY_SHEET_VALUES, type CategoryId } from "../src/lib/types.ts"
+import type { Roadmap } from "../src/lib/types.ts"
 
-interface SnapshotRoadmap {
-  slug: string
-  meta: {
-    title: { en: string }
-    family: { en: string }
-    category: CategoryId | ""
-  }
-}
+type SnapshotRoadmap = Roadmap
 
 const roadmaps = JSON.parse(
   readFileSync(new URL("fixtures/roadmaps.json", import.meta.url), "utf8"),
@@ -87,6 +80,43 @@ test.describe("without JavaScript", () => {
     await page.getByRole("link", { name: "Gweld pob trywydd" }).click()
     await expect(page).toHaveURL(/\/product-roadmaps\/cy\/$/)
     await expect(h1(page)).toHaveText("Trywyddion cynnyrch")
+  })
+
+  test("a Welsh page links the Welsh licence and shows English details whole", async ({
+    page,
+  }) => {
+    await page.goto(`cy/${first.slug}/`)
+    await expect(
+      page.getByRole("link", { name: "Drwydded Llywodraeth Agored v3.0" }),
+    ).toHaveAttribute(
+      "href",
+      "https://www.nationalarchives.gov.uk/doc/open-government-licence-cymraeg/version/3/",
+    )
+    // The fixture's "Earlier delivery this year" has English details alone.
+    const english = page.locator('ul[lang="en"]', {
+      hasText: "What it included",
+    })
+    await expect(english.locator("li")).toHaveText([
+      "What it included",
+      "Another thing it included",
+    ])
+  })
+
+  test("a roadmap's JSON is under the Open Government Licence", async ({
+    request,
+  }) => {
+    const response = await request.get(`${first.slug}/roadmap.json`)
+    expect(response.ok()).toBe(true)
+    expect(((await response.json()) as { licence: unknown }).licence).toEqual({
+      name: {
+        en: "Open Government Licence v3.0",
+        cy: "Trwydded Llywodraeth Agored v3.0",
+      },
+      url: {
+        en: "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+        cy: "https://www.nationalarchives.gov.uk/doc/open-government-licence-cymraeg/version/3/",
+      },
+    })
   })
 
   test("a missing page is in Welsh and English", async ({ page }) => {
@@ -216,15 +246,10 @@ test.describe("landing page", () => {
     const categories = page.getByRole("navigation", {
       name: "Browse by category",
     })
-    await categories
-      .getByRole("link", { name: CATEGORY_SHEET_VALUES[category] })
-      .click()
-    await expect(page).toHaveURL(new RegExp(`#category-${category}$`))
+    await categories.getByRole("link", { name: category.name.en }).click()
+    await expect(page).toHaveURL(new RegExp(`#category-${category.key}$`))
     await expect(
-      page.getByRole("heading", {
-        level: 2,
-        name: CATEGORY_SHEET_VALUES[category],
-      }),
+      page.getByRole("heading", { level: 2, name: category.name.en }),
     ).toBeInViewport()
   })
 })

@@ -1,11 +1,5 @@
 import { readFileSync } from "node:fs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import {
-  CATEGORY_IDS,
-  CATEGORY_SHEET_VALUES,
-  ORGANISATION_IDS,
-  ORGANISATION_SHEET_VALUES,
-} from "../src/lib/types.ts"
 import { parseCsv } from "./csv.ts"
 import {
   checkTranslation,
@@ -17,6 +11,7 @@ import {
   toIsoDate,
   type Worksheet,
 } from "./parse-roadmap.ts"
+import { SHEET_CATEGORIES, SHEET_ORGANISATIONS } from "./sheet-lists.ts"
 
 const fixture = (name: string): Worksheet => ({
   name,
@@ -212,7 +207,7 @@ describe("parseRoadmapList", () => {
     })
     expect(listing?.meta).toMatchObject({
       title: { en: "X", cy: "Trywydd X" },
-      category: "urgent-emergency-care",
+      category: { key: "urgent-emergency-care" },
       family: { en: "Single Record", cy: "Cofnod Sengl" },
       statusLabel: { en: "Beta", cy: "Beta" },
       vision: { en: "V", cy: "G" },
@@ -252,12 +247,12 @@ describe("Category and Family", () => {
       includeDisabled: true,
     })
     expect(
-      listings.map((l) => [l.sheet, l.meta.category, l.meta.family]),
+      listings.map((l) => [l.sheet, l.meta.category?.key, l.meta.family]),
     ).toEqual([
       ["ProductA", "gp-community-services", { en: "Single Record", cy: "" }],
       [
         "ProductB",
-        "",
+        undefined,
         {
           en: "Medicines & Diagnostics",
           cy: "Meddyginiaethau a Diagnosteg",
@@ -265,27 +260,35 @@ describe("Category and Family", () => {
       ],
       ["ProductC", "tests-scans-results", { en: "", cy: "" }],
     ])
+    expect(listings[0]?.meta.category).toEqual({
+      key: "gp-community-services",
+      name: {
+        en: "GP & Community Services",
+        cy: "Meddygon Teulu a Gwasanaethau Cymunedol",
+      },
+      position: 2,
+    })
   })
 
   it("accepts every dropdown value, ignoring case and spaces", () => {
-    const values = CATEGORY_IDS.map((id) => CATEGORY_SHEET_VALUES[id])
+    const values = SHEET_CATEGORIES.map((category) => category.name.en)
     expect(
       list(
         ...values.map((value, i) => [`T${String(i)}`, "Yes", value, ""]),
       ).map((l) => l.meta.category),
-    ).toEqual([...CATEGORY_IDS])
+    ).toEqual(SHEET_CATEGORIES)
     expect(
       list(
         ["A", "Yes", "  public health & APPS ", ""],
         ["B", "Yes", "tests, scans &results", ""],
-      ).map((l) => l.meta.category),
+      ).map((l) => l.meta.category?.key),
     ).toEqual(["public-health-apps", "tests-scans-results"])
     expect(rowWarnings()).toEqual([])
   })
 
   it("leaves a blank category and family blank", () => {
     const [listing] = list(["A", "Yes", "", ""])
-    expect(listing?.meta.category).toBe("")
+    expect(listing?.meta.category).toBeNull()
     expect(listing?.meta.family).toEqual({ en: "", cy: "" })
     expect(rowWarnings()).toEqual([])
   })
@@ -295,15 +298,15 @@ describe("Category and Family", () => {
       ["A", "Yes", "Hospital & Specialist Care", ""],
       ["B", "Yes", "Dentistry", ""],
     )
-    expect(listing?.meta.category).toBe("")
+    expect(listing?.meta.category).toBeNull()
     const [warning, ...rest] = rowWarnings()
     expect(rest).toEqual([])
     expect(warning).toMatchObject({ sheet: "Roadmaps", row: 3 })
     expect(warning?.message).toMatch(
       /^Category "Dentistry" for "B" is not one of /,
     )
-    for (const value of Object.values(CATEGORY_SHEET_VALUES)) {
-      expect(warning?.message).toContain(`"${value}"`)
+    for (const category of SHEET_CATEGORIES) {
+      expect(warning?.message).toContain(`"${category.name.en}"`)
     }
     expect(warning?.message).toMatch(/shown under "Other roadmaps"$/)
   })
@@ -316,7 +319,7 @@ describe("Category and Family", () => {
         ["A", "Yes"],
       ],
     })
-    expect(listing?.meta.category).toBe("")
+    expect(listing?.meta.category).toBeNull()
     expect(listing?.meta.family).toEqual({ en: "", cy: "" })
     expect(takeWarnings().map((w) => w.message)).toEqual(
       expect.arrayContaining([
@@ -328,36 +331,46 @@ describe("Category and Family", () => {
 })
 
 describe("Organisations", () => {
-  const cards = (...values: string[]) =>
+  const roadmapOf = (...values: string[]) =>
     parseRoadmap(firstOf(parseRoadmapList(fixture("Roadmaps"))), {
       name: "ProductA",
       rows: [
         ["Title", "Horizon", "Organisations"],
         ...values.map((value, i) => [`Card ${String(i)}`, "Now", value]),
       ],
-    }).items.now.map((item) => item.organisations)
+    })
+  const cards = (...values: string[]) =>
+    roadmapOf(...values).items.now.map((item) => item.organisations)
+  const codes = SHEET_ORGANISATIONS.map((organisation) => organisation.code)
   const rowWarnings = () => takeWarnings().filter((w) => w.row !== undefined)
 
   it("accepts every dropdown value, ignoring case and spaces", () => {
-    const values = ORGANISATION_IDS.map((id) => ORGANISATION_SHEET_VALUES[id])
-    expect(cards(values.join(", "), " cavuhb ,NATIONAL")).toEqual([
-      [...ORGANISATION_IDS],
-      ["national", "cavuhb"],
+    expect(cards(codes.join(", "), " cavuhb ,NATIONAL")).toEqual([
+      codes,
+      ["National", "CAVUHB"],
     ])
     expect(rowWarnings()).toEqual([])
   })
 
   it("puts codes in list order, drops repeats and leaves blank cells out", () => {
     expect(cards("WAST, ABUHB\nWAST,", "")).toEqual([
-      ["abuhb", "wast"],
+      ["ABUHB", "WAST"],
       undefined,
     ])
     expect(rowWarnings()).toEqual([])
   })
 
+  it("lists the roadmap's organisations its cards are for, in list order", () => {
+    expect(roadmapOf("WAST, p&i", "national").organisations).toEqual(
+      SHEET_ORGANISATIONS.filter((organisation) =>
+        ["National", "WAST", "P&I"].includes(organisation.code),
+      ),
+    )
+  })
+
   it("warns about an unknown code and leaves it out", () => {
     expect(cards("CAVUHB, Cardiff", "Dentistry")).toEqual([
-      ["cavuhb"],
+      ["CAVUHB"],
       undefined,
     ])
     const [first, second, ...rest] = rowWarnings()
@@ -427,10 +440,10 @@ describe("parseRoadmap", () => {
     expect(roadmap.slug).toBe("producta")
     expect(roadmap.items.now).toHaveLength(3)
     expect(roadmap.items["not-doing"]).toHaveLength(1)
-    expect(roadmap.items.now[0]?.details?.map((d) => d.level)).toEqual([
+    expect(roadmap.items.now[0]?.details?.en.map((d) => d.level)).toEqual([
       0, 1, 2, 0,
     ])
-    expect(roadmap.items.now[0]?.labels).toEqual([
+    expect(roadmap.items.now[0]?.tags).toEqual([
       { en: "Service X", cy: "Gwasanaeth X" },
       { en: "Service Y", cy: "Gwasanaeth Y" },
     ])
@@ -444,7 +457,7 @@ describe("parseRoadmap", () => {
       en: "Example card with every column",
       cy: "Cerdyn enghreifftiol gyda phob colofn",
     })
-    expect(full?.details?.[1]?.text.cy).toBe(
+    expect(full?.details?.cy[1]?.text).toBe(
       'Dechreuwch linell gyda "-" i’w nythu o dan y llinell uchod',
     )
     expect(minimal?.title.cy).toBe("")
@@ -454,7 +467,7 @@ describe("parseRoadmap", () => {
     })
   })
 
-  it("ignores Welsh lists that do not match the English", () => {
+  it("ignores Welsh labels that do not match the English", () => {
     const listing = firstOf(listings())
     const roadmap = parseRoadmap(listing, {
       name: "ProductA",
@@ -471,16 +484,12 @@ describe("parseRoadmap", () => {
       ],
     })
     const [card] = roadmap.items.now
-    expect(card?.labels).toEqual([
+    expect(card?.tags).toEqual([
       { en: "A", cy: "" },
       { en: "B", cy: "" },
     ])
-    expect(card?.details?.map((d) => d.text.cy)).toEqual(["", ""])
     expect(warnings).toHaveBeenCalledWith(
       expect.stringContaining('Labels of "Card" has 2 English and 1 Welsh'),
-    )
-    expect(warnings).toHaveBeenCalledWith(
-      expect.stringContaining('Details of "Card" has 2 English and 3 Welsh'),
     )
   })
 
@@ -511,39 +520,61 @@ describe("parseRoadmap", () => {
       }).items.now,
     )
 
-  it("lets single Welsh list entries fall back to English", () => {
-    const card = parseCard(
-      ["Labels", "Labels (cy)", "Details", "Details (cy)"],
-      ["A, B, C", "Ay, , Ec", "One\n- Two\nThree", "Un\n-\n-5 gradd"],
-    )
-    expect(card.labels?.map((l) => l.cy)).toEqual(["Ay", "", "Ec"])
-    expect(card.details).toEqual([
-      { level: 0, text: { en: "One", cy: "Un" } },
-      { level: 1, text: { en: "Two", cy: "" } },
-      { level: 0, text: { en: "Three", cy: "-5 gradd" } },
-    ])
+  it("lets single Welsh labels fall back to English", () => {
+    const card = parseCard(["Labels", "Labels (cy)"], ["A, B, C", "Ay, , Ec"])
+    expect(card.tags?.map((l) => l.cy)).toEqual(["Ay", "", "Ec"])
     expect(
       takeWarnings().filter((w) => !w.message.startsWith("Missing column")),
     ).toEqual([])
   })
 
-  it("strips Welsh nesting dashes that mirror the English", () => {
-    const card = parseCard(
-      ["Details", "Details (cy)"],
-      ["One\n- Two\n--Three", "Un\n- Dau\n--Tri"],
+  const outline = (...lines: [number, string][]) =>
+    lines.map(([level, text]) => ({ level, text }))
+  const detailsOf = (en: string, cy: string) =>
+    parseCard(["Details", "Details (cy)"], [en, cy]).details
+  const otherWarnings = () =>
+    takeWarnings().filter((w) => !w.message.startsWith("Missing column"))
+
+  it("gives Welsh details the English nesting, line by line", () => {
+    const english = outline([0, "One"], [1, "Two"], [2, "Three"], [0, "Four"])
+    const welsh = outline([0, "Un"], [1, "Dau"], [2, "Tri"], [0, "Pedwar"])
+    expect(
+      detailsOf("One\n- Two\n--Three\nFour", "Un\n- Dau\n--Tri\nPedwar"),
+    ).toEqual({ en: english, cy: welsh })
+    expect(
+      detailsOf("One\r\n- Two\r\n-- Three\nFour", "Un\nDau\nTri\nPedwar"),
+    ).toEqual({ en: english, cy: welsh })
+    expect(detailsOf("One\nTwo", "Un\n-5 gradd")?.cy).toEqual(
+      outline([0, "Un"], [0, "-5 gradd"]),
     )
-    expect(card.details?.map((d) => d.text.cy)).toEqual(["Un", "Dau", "Tri"])
+    expect(otherWarnings()).toEqual([])
   })
 
-  it("handles CRLF line endings", () => {
-    const card = parseCard(
-      ["Details", "Details (cy)"],
-      ["One\r\n- Two", "Un\r\n- Dau"],
-    )
-    expect(card.details).toEqual([
-      { level: 0, text: { en: "One", cy: "Un" } },
-      { level: 1, text: { en: "Two", cy: "Dau" } },
+  it("pulls up a line nested more than a level below the one above", () => {
+    expect(detailsOf("- One\n--- Two\n----Three", "")).toEqual({
+      en: outline([0, "One"], [1, "Two"], [2, "Three"]),
+      cy: [],
+    })
+  })
+
+  it("shows the English details whole unless the Welsh translates every line", () => {
+    expect(detailsOf("One\n- Two\nThree", "")?.cy).toEqual([])
+    expect(otherWarnings()).toEqual([])
+    expect(detailsOf("One\n- Two\nThree", "Un\n-\nTri")?.cy).toEqual([])
+    expect(otherWarnings().map((w) => w.message)).toEqual([
+      'Details of "Card": Welsh is missing for some lines, so the English is shown',
     ])
+    expect(detailsOf("One\n- Two", "Un\n- Dau\nTri")?.cy).toEqual([])
+    expect(otherWarnings().map((w) => w.message)).toEqual([
+      expect.stringMatching(/^Details of "Card" has 2 English and 3 Welsh/),
+    ])
+  })
+
+  it("flags Welsh detail lines copied from the English", () => {
+    detailsOf("One\nShare the data safely", "Un\nShare the data safely")
+    expect(warnings).toHaveBeenCalledWith(
+      expect.stringContaining('Details line 2 of "Card": Welsh is the same'),
+    )
   })
 
   it("drops empty and duplicate entries", () => {
@@ -551,31 +582,22 @@ describe("parseRoadmap", () => {
       ["Labels", "Details"],
       ["Web, , Web, App,", "One\n-\nTwo"],
     )
-    expect(card.labels?.map((l) => l.en)).toEqual(["Web", "App"])
-    expect(card.details?.map((d) => d.text.en)).toEqual(["One", "Two"])
+    expect(card.tags?.map((l) => l.en)).toEqual(["Web", "App"])
+    expect(card.details?.en.map((d) => d.text)).toEqual(["One", "Two"])
   })
 
   it("drops Welsh with no English", () => {
     const card = parseCard(
-      ["Description", "Description (cy)", "Outcome (cy)"],
-      ["", "Disgrifiad", "Canlyniad"],
+      ["Description", "Description (cy)", "Outcome (cy)", "Details (cy)"],
+      ["", "Disgrifiad", "Canlyniad", "Un"],
     )
     expect(card.description).toEqual({ en: "", cy: "" })
     expect(card.outcome).toBeUndefined()
+    expect(card.details).toBeUndefined()
     expect(warnings).toHaveBeenCalledWith(
       expect.stringContaining(
         'Description of "Card": has Welsh but no English',
       ),
-    )
-  })
-
-  it("flags Welsh detail lines copied from the English", () => {
-    parseCard(
-      ["Details", "Details (cy)"],
-      ["One\nShare the data safely", "Un\nShare the data safely"],
-    )
-    expect(warnings).toHaveBeenCalledWith(
-      expect.stringContaining('Details line 2 of "Card": Welsh is the same'),
     )
   })
 

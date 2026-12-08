@@ -87,7 +87,19 @@ describe("prerender", () => {
     expect(files.map((f) => f.file)).toEqual(
       snapshot.map((roadmap) => `${roadmap.slug}/roadmap.json`),
     )
-    expect(JSON.parse(files[0]?.content ?? "")).toEqual(first)
+    expect(JSON.parse(files[0]?.content ?? "")).toEqual({
+      ...first,
+      licence: {
+        name: {
+          en: "Open Government Licence v3.0",
+          cy: "Trwydded Llywodraeth Agored v3.0",
+        },
+        url: {
+          en: "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+          cy: "https://www.nationalarchives.gov.uk/doc/open-government-licence-cymraeg/version/3/",
+        },
+      },
+    })
   })
 
   it("prerenders each language", () => {

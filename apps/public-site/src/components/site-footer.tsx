@@ -1,6 +1,6 @@
 import logoImage from "../assets/dhcw-logo.png"
 import { useLanguage, useStrings } from "../i18n"
-import { FEEDBACK_URL, REPO_URL } from "../lib/links"
+import { CONTENT_LICENCE, FEEDBACK_URL, REPO_URL } from "../lib/links"
 import {
   dataPathFor,
   onNavigate,
@@ -26,7 +26,8 @@ interface FooterLink {
 
 /**
  * Footer: feedback route, links to the accessibility statement and privacy
- * note, the licence and a link back to the GitHub repository. On a roadmap
+ * note, the code's licence and a link back to the GitHub repository, then the
+ * content's licence, the Open Government Licence. On a roadmap
  * page (`dataSlug`) it also links to that roadmap's published JSON and to the
  * other layout (cards or list), keeping the organisation filter.
  */
@@ -88,9 +89,9 @@ export function SiteFooter({
         ]
       : []),
     {
-      key: "licence",
+      key: "code-licence",
       href: `${REPO_URL}/blob/main/LICENSE`,
-      label: strings.footer.licence,
+      label: strings.footer.codeLicence,
       kind: "external",
     },
     {
@@ -131,7 +132,21 @@ export function SiteFooter({
             ))}
           </ul>
         </nav>
-        <p className="mt-6 text-sm text-white/80">
+        <p className="mt-6 text-sm">
+          {strings.footer.contentLicence({
+            licence: (
+              <a
+                href={CONTENT_LICENCE.url[lang]}
+                rel="license noreferrer"
+                target="_blank"
+                className="underline underline-offset-4 hover:no-underline"
+              >
+                {strings.footer.contentLicenceName}
+              </a>
+            ),
+          })}
+        </p>
+        <p className="mt-2 text-sm text-white/80">
           {strings.site.organisationFooter}
         </p>
       </div>

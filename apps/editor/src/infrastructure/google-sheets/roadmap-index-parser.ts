@@ -123,7 +123,7 @@ const WELSH_COLUMNS: readonly TextColumn[] = [
 ]
 
 /**
- * How the public site's `Category` values are spelled (its `CATEGORY_SHEET_VALUES`),
+ * How the public site's `Category` values are spelled (its `SHEET_CATEGORIES`),
  * read when there is no category list (STY-027 D5).
  */
 const PUBLIC_SITE_CATEGORIES = [

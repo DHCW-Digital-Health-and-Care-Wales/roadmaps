@@ -72,10 +72,13 @@ describe("RoadmapListItem", () => {
       title: loc("Full item"),
       description: loc(""),
       outcome: loc("Why it matters"),
-      details: [
-        { text: loc("Parent"), level: 0 },
-        { text: loc("Child"), level: 1 },
-      ],
+      details: {
+        en: [
+          { text: "Parent", level: 0 },
+          { text: "Child", level: 1 },
+        ],
+        cy: [],
+      },
     })
     expect(screen.getByText("Outcome").nextElementSibling?.textContent).toBe(
       "Why it matters",
@@ -102,12 +105,12 @@ describe("RoadmapListItem", () => {
     ).toEqual(["add search", "go live", "faster results"])
   })
 
-  it("puts the panel between the description and the labels", () => {
+  it("puts the panel between the description and the tags", () => {
     renderItem({
       title: loc("Full item"),
       description: loc("What it is"),
       outcome: loc("Why it matters"),
-      labels: [loc("Web")],
+      tags: [loc("Web")],
     })
     const panel = screen.getByText("Why it matters").parentElement
     const follows = (a: Node | null, b: Node | null) =>

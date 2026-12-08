@@ -1,9 +1,9 @@
 /**
- * What every roadmap shares, besides its text: where each section goes, the
- * landing page categories' icons and colours, and the organisations' groups
- * and sheet codes. Their names and descriptions are in the catalogues
- * (src/i18n/locales/), under `horizons`, `sections`, `categories`,
- * `organisationGroups` and `organisations`.
+ * What every roadmap shares, besides its text: where each section goes, and the
+ * landing page categories' icons and colours, by key. Their names are the
+ * snapshot's; the built-in categories' descriptions and the sections' names are in
+ * the catalogues (src/i18n/locales/), under `horizons`, `sections`, `categories`
+ * and `otherCategory`.
  */
 import {
   Ambulance,
@@ -16,12 +16,11 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import {
-  CATEGORY_IDS,
-  ORGANISATION_IDS,
-  ORGANISATION_SHEET_VALUES,
+  BUILT_IN_CATEGORY_KEYS,
   SECTION_IDS,
-  type CategoryId,
-  type OrganisationId,
+  type BuiltInCategoryKey,
+  type CategoryRef,
+  type Localised,
   type SectionId,
 } from "./types"
 
@@ -36,18 +35,20 @@ export const SECTIONS = SECTION_IDS.map((id) => ({
   placement: SECTION_PLACEMENT[id],
 }))
 
-/** Id of the "Other roadmaps" group, for roadmaps with no Category. */
-type CategoryKey = CategoryId | "other"
-
 /** A landing page group of roadmaps. */
-export interface Category<Id extends CategoryKey = CategoryKey> {
-  id: Id
+export interface Category {
+  /** Its snapshot key, or null for "Other roadmaps", which has no category. */
+  key: string | null
+  /** Its snapshot name, or null for "Other roadmaps", named in the catalogues. */
+  name: Localised | null
   /** Icon background, at least 3:1 contrast against white. */
   colour: string
   icon: LucideIcon
 }
 
-const CATEGORY_LOOKS: Record<CategoryId, Omit<Category, "id">> = {
+type Look = Pick<Category, "colour" | "icon">
+
+const CATEGORY_LOOKS: Record<BuiltInCategoryKey, Look> = {
   "public-health-apps": { colour: "#0b7a5a", icon: ShieldPlus },
   "gp-community-services": { colour: "#325083", icon: House },
   "tests-scans-results": { colour: "#0e7189", icon: FlaskConical },
@@ -56,58 +57,25 @@ const CATEGORY_LOOKS: Record<CategoryId, Omit<Category, "id">> = {
   "national-systems-data": { colour: "#7a4a00", icon: Database },
 }
 
-/** Landing page categories in display order. */
-export const CATEGORIES: Category<CategoryId>[] = CATEGORY_IDS.map((id) => ({
-  id,
-  ...CATEGORY_LOOKS[id],
-}))
+/** The look of "Other roadmaps" and of any category not built in. */
+const NEUTRAL_LOOK: Look = { colour: "#5a6675", icon: LayoutGrid }
+
+/** Whether a key is one of DHCW's built-in categories, with its own look and description. */
+export const isBuiltInCategoryKey = (
+  key: string | null,
+): key is BuiltInCategoryKey =>
+  (BUILT_IN_CATEGORY_KEYS as readonly (string | null)[]).includes(key)
+
+/** A snapshot category with its look: its own when built in, otherwise the neutral one. */
+export const toCategory = ({ key, name }: CategoryRef): Category => ({
+  key,
+  name,
+  ...(isBuiltInCategoryKey(key) ? CATEGORY_LOOKS[key] : NEUTRAL_LOOK),
+})
 
 /** The last landing page group, for roadmaps with no Category. */
-export const OTHER_CATEGORY: Category<"other"> = {
-  id: "other",
-  colour: "#5a6675",
-  icon: LayoutGrid,
+export const OTHER_CATEGORY: Category = {
+  key: null,
+  name: null,
+  ...NEUTRAL_LOOK,
 }
-
-/** Groups of organisations in the filter's dropdown, in display order. */
-export const ORGANISATION_GROUP_IDS = [
-  "all-wales",
-  "health-boards",
-  "nhs-trusts",
-  "special-health-authorities",
-  "other-nhs-wales-bodies",
-] as const
-
-type OrganisationGroupId = (typeof ORGANISATION_GROUP_IDS)[number]
-
-/** An organisation a card's work can be for. */
-export interface Organisation {
-  id: OrganisationId
-  group: OrganisationGroupId
-  /** The sheet code, shown after the name in the dropdown; '' for National. */
-  code: string
-}
-
-const ORGANISATION_GROUP: Record<OrganisationId, OrganisationGroupId> = {
-  national: "all-wales",
-  abuhb: "health-boards",
-  bcuhb: "health-boards",
-  cavuhb: "health-boards",
-  ctmuhb: "health-boards",
-  hduhb: "health-boards",
-  pthb: "health-boards",
-  sbuhb: "health-boards",
-  vunhst: "nhs-trusts",
-  wast: "nhs-trusts",
-  phw: "nhs-trusts",
-  heiw: "special-health-authorities",
-  dhcw: "special-health-authorities",
-  pi: "other-nhs-wales-bodies",
-}
-
-/** Organisations in display order. */
-export const ORGANISATIONS: Organisation[] = ORGANISATION_IDS.map((id) => ({
-  id,
-  group: ORGANISATION_GROUP[id],
-  code: id === "national" ? "" : ORGANISATION_SHEET_VALUES[id],
-}))

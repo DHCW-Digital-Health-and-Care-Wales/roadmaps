@@ -1,7 +1,12 @@
 import { useStrings } from "../i18n"
-import { categorySectionId, type CategoryGroup } from "../lib/roadmap-helpers"
+import {
+  categoryDescription,
+  categorySectionId,
+  type CategoryGroup,
+} from "../lib/roadmap-helpers"
 import type { OrgFilter } from "../lib/types"
 import { CategoryIcon } from "./category-icon"
+import { CategoryName } from "./category-name"
 import { ProductCard } from "./product-card"
 
 /** One category's heading and roadmap cards. */
@@ -14,6 +19,7 @@ export function CategorySection({
 }) {
   const strings = useStrings()
   const id = categorySectionId(category)
+  const description = categoryDescription(category, strings)
   return (
     <section
       id={id}
@@ -25,11 +31,11 @@ export function CategorySection({
         <CategoryIcon category={category} size="large" />
         <div>
           <h2 id={`${id}-heading`} className="text-2xl font-bold text-heading">
-            {strings.categories[category.id].label}
+            <CategoryName category={category} />
           </h2>
-          <p className="mt-0.5 text-ink-700">
-            {strings.categories[category.id].description}
-          </p>
+          {description ? (
+            <p className="mt-0.5 text-ink-700">{description}</p>
+          ) : null}
         </div>
       </div>
       <ul className="mt-6 card-gap grid sm:grid-cols-2 lg:grid-cols-3">

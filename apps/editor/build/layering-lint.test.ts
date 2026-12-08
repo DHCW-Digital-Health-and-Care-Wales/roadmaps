@@ -40,6 +40,17 @@ async function reports(code: string, filePath: string): Promise<string[]> {
   )
 }
 
+/** What reports a static import of `specifier` in `filePath`, then what an `import()`. */
+async function importReports(
+  specifier: string,
+  filePath: string,
+): Promise<string[][]> {
+  return [
+    await reports(`export * from "${specifier}"`, filePath),
+    await reports(`export const load = () => import("${specifier}")`, filePath),
+  ]
+}
+
 /** One file of each layer block, and a layer that block forbids (ADR-002). */
 const LAYER_BLOCKS = [
   ["src/domain/roadmap/roadmap.ts", "@/features/auth"],
@@ -54,10 +65,7 @@ describe("the editor's layering (ADR-002)", () => {
   it.each(LAYER_BLOCKS)(
     "rejects a static import and import() in %s of %s",
     async (file, layer) => {
-      expect(await reports(`export * from "${layer}"`, file)).toEqual([STATIC])
-      expect(
-        await reports(`export const load = () => import("${layer}")`, file),
-      ).toEqual([EXPRESSION])
+      expect(await importReports(layer, file)).toEqual([[STATIC], [EXPRESSION]])
     },
   )
 
@@ -150,12 +158,10 @@ describe("the API's generated package (ADR-017)", () => {
   it.each(OUTSIDE_INFRASTRUCTURE)(
     "rejects a static import and import() of it in %s",
     async (file) => {
-      expect(await reports(`export * from "${API_TYPES}"`, file)).toEqual([
-        STATIC,
+      expect(await importReports(API_TYPES, file)).toEqual([
+        [STATIC],
+        [EXPRESSION],
       ])
-      expect(
-        await reports(`export const load = () => import("${API_TYPES}")`, file),
-      ).toEqual([EXPRESSION])
     },
   )
 
@@ -167,32 +173,30 @@ describe("the API's generated package (ADR-017)", () => {
     `${API_TYPES}?raw`,
     "../../../../packages/api-types#fragment",
   ])("rejects a static import and import() of %s", async (specifier) => {
-    const file = "src/domain/roadmap/roadmap.ts"
-
-    expect(await reports(`export * from "${specifier}"`, file)).toEqual([
-      STATIC,
-    ])
     expect(
-      await reports(`export const load = () => import("${specifier}")`, file),
-    ).toEqual([EXPRESSION])
+      await importReports(specifier, "src/domain/roadmap/roadmap.ts"),
+    ).toEqual([[STATIC], [EXPRESSION]])
   })
 
-  it("rejects a template that builds onto the package's name", async () => {
-    const code =
-      "export const load = (rest: string) => import(`@roadmaps/api-types${rest}`)"
-
-    expect(await reports(code, "src/domain/roadmap/roadmap.ts")).toEqual([
+  // Types too: the pattern allows no type import, so the domain never speaks the wire.
+  it.each([
+    [`import type { ErrorCode } from "${API_TYPES}"`, STATIC],
+    [`export type Code = import("${API_TYPES}").ErrorCode`, EXPRESSION],
+    [
+      "export const load = (rest: string) => import(`@roadmaps/api-types${rest}`)",
       EXPRESSION,
-    ])
+    ],
+  ])("rejects %s", async (code, rule) => {
+    expect(await reports(code, "src/domain/roadmap/roadmap.ts")).toEqual([rule])
   })
 
   it("allows a static import and import() of it in infrastructure", async () => {
-    const file = "src/infrastructure/roadmaps-api/api-error.ts"
-
-    expect(await reports(`export * from "${API_TYPES}"`, file)).toEqual([])
     expect(
-      await reports(`export const load = () => import("${API_TYPES}")`, file),
-    ).toEqual([])
+      await importReports(
+        API_TYPES,
+        "src/infrastructure/roadmaps-api/api-error.ts",
+      ),
+    ).toEqual([[], []])
   })
 })
 
@@ -201,10 +205,15 @@ describe("the editor's globals", () => {
     ["src/features/auth/probe.ts", `export const answer = fetch("/api")`],
     [
       "src/features/auth/probe.ts",
+      "export const request = new XMLHttpRequest()",
+    ],
+    [
+      "src/features/auth/probe.ts",
       `export const answer = window.fetch("/api")`,
     ],
     ["src/features/auth/probe.ts", "export const gis = google"],
     ["src/infrastructure/roadmaps-api/probe.ts", "export const gis = google"],
+    ["src/test/probe.ts", "export const gis = google"],
   ])("rejects in %s: %s", async (file, code) => {
     expect(await reports(code, file)).toEqual([GLOBALS])
   })
@@ -225,11 +234,17 @@ describe("the editor's globals", () => {
 })
 
 describe("the editor's routes", () => {
-  it("rejects a test, since every file there becomes a route", async () => {
-    expect(
-      await reports("export const probe = 1", "src/routes/account.test.tsx"),
-    ).toEqual([ROUTE_TEST])
-  })
+  it.each([
+    "src/routes/account.test.tsx",
+    "src/routes/$tenantSlug/probe.spec.ts",
+  ])(
+    "rejects a test in %s, since every file there becomes a route",
+    async (file) => {
+      expect(await reports("export const probe = 1", file)).toEqual([
+        ROUTE_TEST,
+      ])
+    },
+  )
 
   it("leaves a route alone", async () => {
     expect(

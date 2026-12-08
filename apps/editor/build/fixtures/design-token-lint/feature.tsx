@@ -28,6 +28,7 @@ export const s1UnknownClasses = [
   <div className="font-mono" />, // ✗ Unknown class detected: font-mono
   <div className="tracking-tight" />, // ✗ Unknown class detected: tracking-tight
   buttonVariants({ variant: "secondary", className: "bg-red-500" }), // ✗ Unknown class detected: bg-red-500
+  buttonVariants({ class: "bg-red-600" }), // ✗ Unknown class detected: bg-red-600
 ]
 
 export const TONE_CLASSES = "bg-zinc-500" // ✗ Unknown class detected: bg-zinc-500
@@ -57,10 +58,13 @@ export const s2ArbitraryValues = [
   <div className="[font-variant-emoji:emoji]" />, // ✗ Arbitrary font-variant-emoji
   <div className="[--primary:red]" />, // ✗ Custom properties are set in globals.css
   <div className="leading-6" />, // ✗ leading-* sets type by hand
+  <div className="tracking-[0.1em]" />, // ✗ tracking-* sets type by hand
   <div className="rounded-tl-(--x)" />, // ✗ Arbitrary radius
   <div className="drop-shadow-(--x)" />, // ✗ Arbitrary drop-shadow value
   <div className="font-[Comic_Sans_MS]" />, // ✗ Arbitrary font
   <div className="bg-linear-[to_right,red_1px,transparent_1px]" />, // ✗ Arbitrary gradient
+  <div className="bg-radial-[at_50%_0%,color-mix(in_oklch,red,transparent)]" />, // ✗ Arbitrary gradient
+  <div className="bg-conic-(--x)" />, // ✗ Arbitrary gradient
   <div className="bg-linear-to-r from-muted to-card" />,
   <div className="max-h-(--available-height) w-[37rem] min-w-[96px] grid-cols-[auto_1fr]" />,
   <div className="bg-size-[56px_56px] transition-[border-color,box-shadow]" />,
@@ -81,6 +85,7 @@ export const s3DarkAndFocus = [
 
 export const s4BackDoors = [
   <span style={{ backgroundColor: "#fff" }} />, // ✗ Design property in an inline style
+  <span style={{ borderTopColor: "red" }} />, // ✗ Design property in an inline style
   <span style={{ borderBottomLeftRadius: 4 }} />, // ✗ Design property in an inline style
   <span style={{ fontVariantEmoji: "emoji" }} />, // ✗ Design property in an inline style
   <span style={{ "background-color": "red" }} />, // ✗ Design property in an inline style
@@ -102,6 +107,7 @@ export const s4BackDoors = [
   <svg fill={String(active) === "selected" ? "currentColor" : "none"} />,
   <svg fill="none" stroke="currentColor" />,
   <div className="bg-(--nhsw-link-colour)" />, // ✗ primitive outside globals.css
+  <span style={{ "--x": "var(--app-dark-link)" } as React.CSSProperties} />, // ✗ primitive outside globals.css
 ]
 
 export const s4ClassVariables = [

@@ -58,24 +58,36 @@ At commit `89fa8d21`:
 
 ### Departures
 
-- **Measurement's line targets** (agent): S1's four files go from 1,154 to 1,053 lines
-  (−101, against ~250–300) and S2's from 740 to 576 (−164). Each row or probe left is a
-  distinct branch of the helper or rule it tests, or a live scan S1 keeps: the
-  `agent-guides.test.ts` helper self-tests keep one case per branch (missing, modified
-  and orphan shim; each invocation-policy mismatch), since without them a guard that
-  silently returns nothing would pass its live scan. `ci-workflow.test.ts` grows by 5
-  lines: the Trivy `if:` is read as terms through a helper the deploy test now shares.
+- **Measurement's line targets** (agent): S1's four files go from 1,154 to 1,073 lines
+  (−81, against ~250–300) and S2's from 740 to 597 (−143). Each row or probe left is a
+  distinct branch of the helper or rule it tests, a spelling of a pattern the repository
+  wrote itself, or a live scan S1 keeps. The `agent-guides.test.ts` helper self-tests
+  keep one case per branch (missing, modified and orphan shim; each invocation-policy
+  mismatch), since without them a guard that silently returns nothing would pass its
+  live scan. Review restored the probes whose removal left part of a rule of ours
+  unguarded: `XMLHttpRequest`, the `google` global in `src/test/`, a `.spec` file under
+  `src/routes/`, and in the design-token fixture `tracking-*`, `bg-radial` and
+  `bg-conic` gradients, `…Variants({ class })`, a side's border colour and the
+  `--app-dark-*` primitive.
+- **Trivy `if:` held as a closed set of terms** (agent, from review): rather than
+  verbatim, `ci-workflow.test.ts` requires exactly `!cancelled()`, the push exclusion,
+  the `image-deps` term and one `steps.<id>.outcome == 'success'` per `docker build`
+  step before the scan, so any further term (`success()`, an event or actor) fails as
+  well as a dropped one. It also holds that each output of the changes job forwards the
+  classifier's answer of the same name, in place of the old copy of the `image-deps`
+  line. The file grows by 23 lines; the ruleset check moves under the gate it names.
 - **`selectGuides` table** (agent): its 17 rows are replaced by the live assertion over
-  the repository's guides, which now names one guide of each inclusion branch
-  (`AGENTS.md` and `CLAUDE.md` names, a standalone file, each guide directory) and the
-  two exclusions the repository holds (`docs/AGENTS.md`, a skill's PNG asset).
-- **`api-types-lint.test.ts` merge** (agent): `layering-lint.test.ts` keeps its every-folder
-  coverage guard and a static import and `import()` per folder outside infrastructure,
-  the pattern's own spellings (a subpath, a path into the folder, a `?` query, a `#`
-  fragment, a template built onto the name), and one infrastructure file allowed. Static
-  spellings of the same specifier (`import type`, `export *`, `export { }`) were the
-  built-in rule's mechanics and are dropped. `apps/editor/build/api-types-lint.ts` stays:
-  `eslint.config.ts` reads the pattern from it.
+  the repository's guides, which names one guide of each inclusion branch (`AGENTS.md`
+  and `CLAUDE.md` names, a standalone file, each guide directory) and holds that
+  `docs/AGENTS.md` and no binary file is among them.
+- **`api-types-lint.test.ts` merge** (agent): `layering-lint.test.ts` keeps its
+  every-folder coverage guard and a static import and `import()` per folder outside
+  infrastructure, the pattern's own spellings (a subpath, a path into the folder, a `?`
+  query, a `#` fragment, a template built onto the name), a type import and an
+  `import("…")` type, and one infrastructure file allowed. `export { }` and the further
+  relative-path spellings of the same specifier exercised only the built-in rule.
+  `apps/editor/build/api-types-lint.ts` stays: `eslint.config.ts` reads the pattern
+  from it.
 - **`aria-snapshot-literals.test.ts`** (agent): the property row now reads `/url: /help/`,
   a value that would read as a pattern without the property branch, where `/url: /#main`
   passed either way.
@@ -85,8 +97,8 @@ At commit `89fa8d21`:
 Each changed assertion was shown red by breaking what it holds, restored from a saved copy
 after.
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                          |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| S1       | `build/ci-workflow.test.ts`: red when the Trivy step's `if:` drops `!cancelled()`, the push exclusion or the `image-deps` term, or gains an `\|\|`; `build/agent-guides.test.ts`: red when `selectGuides` stops excluding `docs/AGENTS.md` or binary files, or stops reading the standalone guide files; `build/git-hooks.test.ts` keeps the postinstall install and CI cases unchanged          |
-| S2       | `apps/editor/build/layering-lint.test.ts`: red when the features block forbids imports without `apiTypesImport`, and when the pattern stops reading a `?` query or `#` fragment; `aria-snapshot-literals.test.ts`: red without the property branch; `fixtures/design-token-lint/feature.tsx` is self-checking (each marked line must report its message, every other line lint clean) and passes |
-| S3       | `pnpm repo:test` (496 passed), `pnpm editor:test` (4,119 passed), `pnpm knip`, `pnpm test:docs` (339 passed), `pnpm lint`, `pnpm typecheck` and `pnpm format:check` pass; the files S3 lists are unchanged                                                                                                                                                                                       |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1       | `build/ci-workflow.test.ts`: red when the Trivy step's `if:` drops `!cancelled()`, the push exclusion, the `image-deps` term or a build's success term, gains an `\|\|`, `&& success()` or an actor term, or swaps both build terms for `success()`, and when the changes job's `image-deps` output forwards the `infra` answer; `build/agent-guides.test.ts`: red when `selectGuides` stops excluding `docs/AGENTS.md` or binary files, or stops reading the standalone guide files; `build/git-hooks.test.ts` keeps the postinstall install and CI cases unchanged                                                                                         |
+| S2       | `apps/editor/build/layering-lint.test.ts`: red when the features block forbids imports without `apiTypesImport`, when the pattern stops reading a `?` query or `#` fragment, when it allows type imports, when `XMLHttpRequest` or `src/test/`'s `google` block goes, and when the route-test glob drops `spec`; `aria-snapshot-literals.test.ts`: red without the property branch; `fixtures/design-token-lint/feature.tsx` is self-checking (each marked line must report its message, every other line lint clean), and red when `tracking`, `radial`/`conic`, `app-dark`, the `class` key of `…Variants` or the `top` side leaves `design-token-lint.ts` |
+| S3       | `pnpm repo:test`, `pnpm editor:test`, `pnpm knip`, `pnpm test:docs`, `pnpm lint`, `pnpm typecheck` and `pnpm format:check` pass on the head (PR body); the files S3 lists are unchanged                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |

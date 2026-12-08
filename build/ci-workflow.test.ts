@@ -16,8 +16,14 @@ const GATE = "ci-result"
 const AFTER_THE_GATE = new Set([GATE, "deploy"])
 /** GitHub Actions' app, so a status posted by anything else cannot pass the check. */
 const GITHUB_ACTIONS_INTEGRATION_ID = 15368
+/**
+ * What would run a step or job past a failure it waits on: an `||` alternative, or
+ * always() or failure() in place of !cancelled().
+ */
+const RUNS_PAST_A_FAILURE = /\|\||always\(|failure\(/
 
 interface Step {
+  id?: string
   name?: string
   if?: string
   run?: string
@@ -78,6 +84,16 @@ describe("ci.yml's CI result gate", () => {
   it("runs whatever the jobs it needs did", () => {
     expect(gate?.if).toBe("always()")
   })
+
+  it("is the one check main's ruleset requires, from GitHub Actions", () => {
+    const checks = ruleset.rules
+      .filter((rule) => rule.type === "required_status_checks")
+      .flatMap((rule) => rule.parameters?.required_status_checks ?? [])
+
+    expect(checks).toEqual([
+      { context: gate?.name, integration_id: GITHUB_ACTIONS_INTEGRATION_ID },
+    ])
+  })
 })
 
 /**
@@ -97,9 +113,7 @@ describe("ci.yml's deploy", () => {
   })
 
   it("runs only once every job it needs has passed", () => {
-    // An `||` could run deploy whatever the jobs it needs did; always() or failure()
-    // in place of !cancelled() would run it in a run cancelled after the gate passed.
-    expect(deploy?.if).not.toMatch(/\|\||always\(|failure\(/)
+    expect(deploy?.if).not.toMatch(RUNS_PAST_A_FAILURE)
     for (const job of needs) {
       const term = `needs.${job}.result == 'success'`
       expect(
@@ -134,14 +148,13 @@ describe("ci.yml's app jobs", () => {
     }
   })
 
-  it("is the one check main's ruleset requires, from GitHub Actions", () => {
-    const checks = ruleset.rules
-      .filter((rule) => rule.type === "required_status_checks")
-      .flatMap((rule) => rule.parameters?.required_status_checks ?? [])
+  it("read the classifier's answer of the same name, so none reads another's", () => {
+    const outputs = Object.entries(workflow.jobs.changes?.outputs ?? {})
 
-    expect(checks).toEqual([
-      { context: gate?.name, integration_id: GITHUB_ACTIONS_INTEGRATION_ID },
-    ])
+    expect(outputs).not.toEqual([])
+    for (const [name, value] of outputs) {
+      expect(value, name).toBe(`\${{ steps.classify.outputs.${name} }}`)
+    }
   })
 })
 
@@ -185,19 +198,24 @@ describe("the images' Trivy scan", () => {
   }
 
   it("runs on a pull request or manual run that can change an image, in container-verify", () => {
-    expect(workflow.jobs.changes?.outputs?.["image-deps"]).toBeDefined()
     const { job, step } = theScan(workflow.jobs)
     expect(job).toBe(workflow.jobs["container-verify"])
-    // Every term must hold, so an `||` or an always() could scan past a failed build
-    // or skip none of the runs it should; !cancelled() runs it whatever the browser
-    // checks before it did.
-    expect(step.if).not.toMatch(/\|\||always\(|failure\(/)
-    expect(termsOf(step.if)).toEqual(
-      expect.arrayContaining([
+    // Once each image it scans is built, whatever the browser checks did: the
+    // condition holds these terms and no other, since a further term (success(), an
+    // event or actor) would skip the scan, and an `||` would widen it.
+    const steps = job.steps ?? []
+    const builds = steps
+      .slice(0, steps.indexOf(step))
+      .filter((each) => each.run?.startsWith("docker build"))
+    expect(builds).not.toEqual([])
+    expect(step.if).not.toMatch(RUNS_PAST_A_FAILURE)
+    expect(termsOf(step.if).sort()).toEqual(
+      [
         "!cancelled()",
         "github.event_name != 'push'",
         "needs.changes.outputs.image-deps != 'false'",
-      ]),
+        ...builds.map(({ id }) => `steps.${String(id)}.outcome == 'success'`),
+      ].sort(),
     )
     expect(step["continue-on-error"]).toBeUndefined()
     expect(job["continue-on-error"]).toBeUndefined()

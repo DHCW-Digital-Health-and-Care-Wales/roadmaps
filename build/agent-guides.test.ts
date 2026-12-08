@@ -248,7 +248,9 @@ describe("agent guides", () => {
       ]),
     )
     expect(guides).not.toContain(RECORDS_GUIDE)
-    expect(guides).not.toContain(".agents/skills/shadcn/assets/shadcn.png")
+    expect(
+      guides.filter((path) => BINARY_EXTENSIONS.has(extname(path))),
+    ).toEqual([])
   })
 
   it.each(guides)("%s cites no backlog record IDs", (path) => {

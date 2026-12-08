@@ -622,16 +622,19 @@ def test_every_text_column_is_bounded(worker_admin: psycopg.Connection) -> None:
     """STY-130 D5, with no column exempt since CHO-076 bounded the last of them (S2)."""
     assert _unbounded_text_columns(worker_admin) == set()
 
-    # A standing failing case: an unbounded column of each kind is named, a bounded one not.
+    # A standing failing case: an unbounded column of each kind is named, one whose CHECK
+    # bounds nothing among them (CHO-083 D4), and a bounded one not.
     with worker_admin.transaction(force_rollback=True):
         worker_admin.execute(
             "CREATE TABLE public.unbounded (plain text, open varchar, list text[],"
+            " checked text CHECK (btrim(checked) <> ''),"
             " bounded text CHECK (char_length(bounded) <= 1))"
         )
         assert _unbounded_text_columns(worker_admin) == {
             ("unbounded", "plain"),
             ("unbounded", "open"),
             ("unbounded", "list"),
+            ("unbounded", "checked"),
         }
 
 

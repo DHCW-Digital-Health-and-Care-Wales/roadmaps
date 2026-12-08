@@ -16,12 +16,13 @@ import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, func, insert, select, update
+from sqlalchemy import Connection, select
 from sqlalchemy.orm import Session
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import PERSON_ASSERTION_HEADER, ShippedRoleKey, get_current_principal
 from roadmaps_api.models import ChangeSet, ChangeSetSignoff, Publication, Roadmap
+from roadmaps_api.repositories.publications import PublicationsRepository
 from tests import harness, seeding
 from tests.support import (
     RESPONSE_HEADERS,
@@ -69,22 +70,10 @@ def _publish_now(session: Session, tenant_id: uuid.UUID, roadmap_id: uuid.UUID, 
     with seeding.roadmap_change_set(
         session, tenant_id, roadmap_id, key, kind="publish"
     ) as change_set_id:
-        session.execute(
-            update(Publication)
-            .where(Publication.roadmap_id == roadmap_id, Publication.ended_at.is_(None))
-            .values(
-                ended_at=func.greatest(func.clock_timestamp(), Publication.published_at),
-                ended_by_change_set_id=change_set_id,
-            )
-        )
-        session.execute(
-            insert(Publication).values(
-                tenant_id=tenant_id,
-                roadmap_id=roadmap_id,
-                snapshot_id=latest_roadmap_snapshot_id(session, tenant_id, roadmap_id),
-                published_by_change_set_id=change_set_id,
-            )
-        )
+        publications = PublicationsRepository(session, tenant_id, roadmap_id)
+        if (active := publications.active()) is not None:
+            publications.end(active.id, change_set_id=change_set_id)
+        publications.publish(publications.latest_snapshot_id(), change_set_id=change_set_id)
 
 
 @pytest.fixture
@@ -310,7 +299,7 @@ OPEN: Final = "open_roadmap_change_set"
 
 
 @pytest.mark.parametrize("action", ACTIONS)
-def test_a_publication_committed_after_the_request_began_is_ended_after_it_started(
+def test_a_publication_committed_after_the_request_began_is_ended_and_superseded_in_order(
     app: FastAPI, post: Post, env: PublishFixture, worker_database: str, action: Action
 ) -> None:
     def publish_first(_connection: Connection) -> None:

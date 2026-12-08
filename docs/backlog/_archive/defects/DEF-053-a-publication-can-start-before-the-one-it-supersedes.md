@@ -70,9 +70,7 @@ committed
 
 ### Departures
 
-- None. S1 was written test-first at both the repository/database seam and the
-  `POST …/publish` route seam, observed failing against `now()`, and turned green by
-  revision `0016_publication_published_at`.
+- None.
 
 ### Contract for dependents
 
@@ -82,11 +80,12 @@ committed
   `published_at` remains database-defaulted and never caller-supplied.
 - A superseding publication inserted after taking the roadmap's lock and ending the
   previous active publication at `GREATEST(clock_timestamp(), published_at)` now starts no
-  earlier than the publication it ended (`newer.published_at >= ended.ended_at >=
-ended.published_at`), keeping publication history ordered by `published_at`.
+  earlier than the publication it ended
+  (`newer.published_at >= ended.ended_at >= ended.published_at`), keeping publication
+  history ordered by `published_at`.
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `apps/api/tests/integration/test_publications.py` (`test_a_superseding_publication_starts_no_earlier_than_the_one_it_ends`) and `apps/api/tests/integration/test_publish_roadmap.py` (`test_a_publication_committed_after_the_request_began_is_ended_after_it_started[publish]`); both observed red on `now()` (`ended.ended_at is None`), green after `0016_publication_published_at` |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/integration/test_publications.py` (`test_a_superseding_publication_starts_no_earlier_than_the_one_it_ends`) and `apps/api/tests/integration/test_publish_roadmap.py` (`test_a_publication_committed_after_the_request_began_is_ended_and_superseded_in_order[publish]`); both observed red on `now()` (`ended.ended_at is None`), green after `0016_publication_published_at` |

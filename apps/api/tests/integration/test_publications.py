@@ -140,13 +140,16 @@ def _insert(
 
 
 def _end(session: Session, publication_id: uuid.UUID, change_set_id: uuid.UUID) -> int:
-    """Ends the publication now, as the app ends one; the rows it ended."""
+    """Ends the publication at `clock_timestamp()`, as the app ends one; the rows it ended."""
     return (
         session.connection()
         .execute(
             update(Publication)
             .where(Publication.id == publication_id)
-            .values(ended_at=func.now(), ended_by_change_set_id=change_set_id)
+            .values(
+                ended_at=func.greatest(func.clock_timestamp(), Publication.published_at),
+                ended_by_change_set_id=change_set_id,
+            )
         )
         .rowcount
     )
@@ -294,14 +297,7 @@ def test_a_superseding_publication_starts_no_earlier_than_the_one_it_ends(
             with seeding.roadmap_change_set(
                 other, env.tenant_a, env.roadmap, "concurrent-publish", kind="publish"
             ) as other_cs:
-                other.execute(
-                    insert(Publication).values(
-                        tenant_id=env.tenant_a,
-                        roadmap_id=env.roadmap,
-                        snapshot_id=latest_roadmap_snapshot_id(other, env.tenant_a, env.roadmap),
-                        published_by_change_set_id=other_cs,
-                    )
-                )
+                _insert(other, env, env.roadmap, other_cs)
             seeding.save(other, env.tenant_a, env.roadmap, "concurrent-save")
             other.commit()
 

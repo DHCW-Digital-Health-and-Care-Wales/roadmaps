@@ -68,10 +68,10 @@ At commit `89fa8d21`:
 
 ### Departures
 
-- **Counts** (agent): 1,020 lines go and 110 come in across 12 files (against
+- **Counts** (agent): 1,025 lines go and 117 come in across 12 files (against
   ~970–1,030): the `.snap` 480, the two mobile ARIA snapshots 162 → 9 each,
   `app.test.tsx` 542 → 483, `landing-page.test.tsx` 395 → 373, `entry-server.test.tsx`
-  194 → 178, `site.spec.ts` 515 → 503 (the list-view scans and the wider tag list come
+  194 → 178, `site.spec.ts` 515 → 505 (the list-view scans and the wider tag list come
   in), `roadmap-helpers.test.ts` 548 → 540, `parse-roadmap.test.ts` 675 → 669,
   `roadmap-intro.test.tsx` 147 → 148 (Prettier splits the merged props). The cases that go
   are the 14 jsdom axe runs, the 2 snapshot runs, the 4 phase-banner runs and 10 merged or

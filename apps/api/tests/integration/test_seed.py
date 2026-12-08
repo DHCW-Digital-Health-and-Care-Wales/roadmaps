@@ -203,6 +203,20 @@ def _snapshot_database(connection: psycopg.Connection) -> _DatabaseSnapshot:
     )
 
 
+# The public site's landing page categories, in display order.
+PUBLIC_SITE_TYPES = Path(__file__).parents[3] / "public-site" / "src" / "lib" / "types.ts"
+
+
+def public_site_category_ids() -> list[str]:
+    """`CATEGORY_IDS` as `apps/public-site/src/lib/types.ts` declares it."""
+    declared = re.search(
+        r"export const CATEGORY_IDS = \[(?P<ids>[^\]]*)\] as const",
+        PUBLIC_SITE_TYPES.read_text(encoding="utf-8"),
+    )
+    assert declared is not None, "the public site declares no CATEGORY_IDS"
+    return re.findall(r'"([a-z0-9-]+)"', declared["ids"])
+
+
 @pytest.mark.usefixtures("database_url")
 def test_seed_truncates_manual_edits_and_fills_every_table_through_the_real_triggers(
     worker_database: str,
@@ -226,9 +240,19 @@ def test_seed_truncates_manual_edits_and_fills_every_table_through_the_real_trig
 
     with harness.admin_session(worker_database) as session:
         assert set(session.scalars(select(Tenant.slug))) == {DHCW_SLUG, CWM_AUR_SLUG}
+        dhcw_categories = session.execute(
+            select(Category.key, Category.position)
+            .join(Tenant, Tenant.id == Category.tenant_id)
+            .where(Tenant.slug == DHCW_SLUG)
+            .order_by(Category.position)
+        ).all()
         # Every identity, named or generated, is the loopback mock's, on a reserved domain.
         identities = session.execute(select(Identity.issuer, Identity.email)).all()
         invitation_emails = list(session.scalars(select(Invitation.email)))
+    # DHCW's categories are the public site's, under its keys and in its order (STY-157 S7).
+    assert dhcw_categories == [
+        (key, position) for position, key in enumerate(public_site_category_ids(), start=1)
+    ]
     assert all(issuer == LOCAL_MOCK_ISSUER for issuer, _email in identities)
     assert all(
         email.endswith(".example")

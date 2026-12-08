@@ -1,16 +1,15 @@
 # STY-157: Public-read database role, restrictive RLS and `categories` key/position
 
-- **Status**: Proposed — grilled in rounds 1–2 with Opus (2026-12-07); HTTP endpoint, headers,
-  split OpenAPI and local startup split to `STY-161` (2026-12-08); ready to start
+- **Status**: Done — delivered on `feat/sty-157-public-read-db-role-rls-categories`
 - **Type**: Feature + Docs
 - **Area**: API + Docs
 - **Epic**: EPC-028-public-read-api-sheets-migration-entra-and-switch-over
 - **Depends on**:
-  [STY-118](../_archive/EPC-023-hosting-and-infrastructure-security/STY-118-production-container-image-and-api-static-serving.md)
+  [STY-118](../EPC-023-hosting-and-infrastructure-security/STY-118-production-container-image-and-api-static-serving.md)
   (hard),
-  [STY-140](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md)
+  [STY-140](../EPC-026-roadmaps-lists-and-versioned-api/STY-140-publications-schema-publish-unpublish-routines-seeder-and-read-switch.md)
   (hard),
-  [STY-148](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-148-atomic-save-and-publish-and-republish-if-published-api.md)
+  [STY-148](../EPC-026-roadmaps-lists-and-versioned-api/STY-148-atomic-save-and-publish-and-republish-if-published-api.md)
   (hard)
 - **Binding ADRs**: ADR-015 §Publication, §Roles & §STY-157 amendments, ADR-017 §STY-091, §STY-103
   & §STY-157 amendments
@@ -142,3 +141,65 @@ Audited at commit `1fe7ba89`:
   `EPC-027` work).
 - Public-site model refactor (`STY-160`), build-time API sync (`STY-158`) and `dev` Cloud Run
   public hosting (`STY-162`, `STY-163`, `STY-159`).
+
+## Delivery
+
+### Departures
+
+- **Revision name** (agent, routine path drift): the revision is
+  `0015_site_reader_categories`, since Alembic's `alembic_version.version_num` holds 32
+  characters at most.
+- **`p.tenant_id` join left out of the snapshots policy** (agent): ADR-015 _STY-157
+  amendments_ names `snapshot_id = snapshots.id` and `ended_at IS NULL`; both are in the
+  restrictive policy. Its `scope = 'roadmap'` conjunct is implied by `publications`' composite
+  foreign key onto `(tenant_id, scope, id)`, and `p.ended_at IS NULL` by `publications`' own
+  restrictive policy, which applies inside the subquery: each stays as the ADR's stated
+  defence in depth, and breaking either alone leaves the proofs green (Scenario evidence).
+- **Category key derivation** (agent, D8 "derived once from `name_en`"): lower case, each run
+  of anything but `a-z0-9` one hyphen, trimmed, cut to 54 code points (key bound 64), with
+  `category` when nothing is left and `-2`, `-3`, … appended in `id` order on a collision
+  within the tenant. Non-ASCII letters drop rather than fold, since the migration uses no
+  extension. Positions are `1..n` per tenant in `id` (UUIDv7, creation) order. The backfill
+  runs with the two lists triggers disabled and row-level security unforced inside the
+  migration's transaction, so it opens no change set: it is schema evolution, and the next
+  lists sign-off snapshots the keys.
+- **Key and position are insert-only** (agent): `roadmaps_app` keeps its table-level `INSERT`
+  on `categories`, which covers both columns, and is granted no `UPDATE` of either; `position`
+  is `>= 1` and not unique, so a later reorder needs no deferred constraint.
+- **Lists summary allow-list** (agent): `record_lists_change_summary` also records a
+  category's `key` and `position` when one is added or removed, so history names what a
+  `schema_version = 3` snapshot holds.
+- **Readiness wiring** (agent): `services/readiness.serving_role(settings)` picks the caller
+  role once in `create_app` (`app.state.serving_role`); `ReadinessRepository.login_is_safe`
+  takes it as `caller_role`.
+
+### Contract for dependents
+
+- `STY-161`: the public read sets `app.public_tenant_slug`
+  (`database.PUBLIC_TENANT_SLUG_SETTING`) with `set_config(…, true)` in its lookup
+  transaction; the session listener does not set it yet. With it unset or empty,
+  `roadmaps_site_reader` finds no tenant, and a tenant set through `app.tenant_id` shows it
+  none either. The lists tables show retired rows to the role, so the read filters them.
+- `STY-161`, `STY-162`, `STY-163`: a public-mode process must log in as a member of
+  `roadmaps_site_reader` alone, or `/ready` answers 503 (`readiness.login_unsafe`); locally
+  `roadmaps_site_reader_login` (password `roadmaps`), where hosted an IAM login EPC-023
+  creates and grants that role.
+- `categories.key` (`^[a-z0-9]+(?:-[a-z0-9]+)*$`, at most 64) is unique per tenant across
+  active and retired rows and never updated; `position` is an integer `>= 1`, not unique, so
+  a reader orders by `(position, key)`. A future category write (EPC-026) supplies both.
+- `'lists'` snapshots are `schema_version = 3` from this revision, each category with `key`
+  and `position`; version 1 and 2 snapshots stay as stored.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S5       | `apps/api/tests/integration/test_schema_and_privileges.py` (`test_exact_privileges_and_definer_bounds_after_migration`: exact table, column and routine grants, `memberships` and every other table none)                                                                                                                                                                                     |
+| S5       | `apps/api/tests/integration/test_site_reader.py` (active publication and pinned snapshot only, on a raw `SELECT *`; no tenant set and another tenant; exact-slug `tenants` lookup; no `memberships` privilege; `roadmaps_app` lookup unchanged)                                                                                                                                               |
+| S5       | `apps/api/tests/integration/test_bootstrap.py` (five caller roles, exclusivity and `CREATE` refusals, five local logins), `test_migrations.py` (`alembic_version` grants)                                                                                                                                                                                                                     |
+| S5       | `apps/api/tests/integration/test_readiness.py` (`test_ready_in_public_mode_serves_the_site_reader_s_login_alone`, `test_ready_refuses_non_app_caller_logins`), written first: red with the site reader refused and the app login served in public mode                                                                                                                                        |
+| S5       | red by breaking each policy condition: `ended_at IS NULL` on `publications`, `p.snapshot_id = snapshots.id`, the slug match, the `ALTER POLICY` rescope, and the slug policy's `TO roadmaps_site_reader`; `p.ended_at IS NULL` red together with `publications`' policy; `scope = 'roadmap'` and the slug's `NULLIF` stay green alone (implied by the foreign key and `tenants`' slug format) |
+| S5       | red by dropping `roadmaps_site_reader` from `bootstrap.sql`'s caller list and from its `CREATE` check list                                                                                                                                                                                                                                                                                    |
+| S7       | `apps/api/tests/integration/test_category_keys.py` (backfill: collisions, natural-suffix clash, empty and cut keys, retired rows, per-tenant positions), red by breaking each of `lower`, `btrim`, `rtrim`, the `category` fallback, the collision loop, the per-tenant partition and both orderings                                                                                          |
+| S7       | `apps/api/tests/integration/test_seed.py` (DHCW's keys and order equal the public site's `CATEGORY_IDS`), red with a seeded key or the order changed; `test_snapshots.py`, `test_lists_change_sets.py`, `test_family_writes.py`, `test_tag_writes.py` (`schema_version = 3`, category `key` and `position`)                                                                                   |
+| S7       | `test_migrations.py` (`test_the_models_match_the_migrations`), `test_schema_and_privileges.py` (`test_every_text_column_is_bounded`)                                                                                                                                                                                                                                                          |

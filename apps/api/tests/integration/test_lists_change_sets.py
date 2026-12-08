@@ -29,7 +29,8 @@ from tests import harness, seeding
 HASH_ONE = hashlib.sha256(b"lists-payload-1").digest()
 HASH_TWO = hashlib.sha256(b"lists-payload-2").digest()
 FAMILY_SUMMARY_FIELDS = {"name_en", "name_cy", "colour", "retired_at"}
-CATEGORY_SUMMARY_FIELDS = {"name_en", "name_cy", "retired_at"}
+# A category added names its key and position too (STY-157 S7).
+CATEGORY_SUMMARY_FIELDS = {"key", "position", "name_en", "name_cy", "retired_at"}
 ORGANISATION_SUMMARY_FIELDS = {"code", "short_name", "name_en", "name_cy", "national", "retired_at"}
 TAG_SUMMARY_FIELDS = {"name_en", "name_cy", "retired_at"}
 OPEN_LISTS_INTERNAL = (
@@ -121,8 +122,8 @@ def test_names_stay_reserved_within_a_tenant_across_retired_rows(
         (
             "categories",
             (
-                "INSERT INTO public.categories (tenant_id, name_en)"
-                " VALUES (%s, 'gp & community services')"
+                "INSERT INTO public.categories (tenant_id, key, position, name_en)"
+                " VALUES (%s, 'another', 1, 'gp & community services')"
             ),
             "uq_categories_tenant_id_name_en_key",
         ),
@@ -341,7 +342,10 @@ def test_guard_refuses_writes_outside_an_open_lists_change_set_of_the_tenant(
     # statement is the write under test.
     for statement, params in (
         (
-            "INSERT INTO public.categories (tenant_id, name_en) VALUES (%s, 'Elsewhere')",
+            (
+                "INSERT INTO public.categories (tenant_id, key, position, name_en)"
+                " VALUES (%s, 'elsewhere', 1, 'Elsewhere')"
+            ),
             (lists_env.tenant_b,),
         ),
         ("UPDATE public.families SET name_cy = 'B' WHERE id = %s", (lists_env.family_b,)),
@@ -451,7 +455,10 @@ def test_rls_isolates_tenants_across_the_four_lists(
         )
         # ...and a row for tenant B fails RLS WITH CHECK before any trigger.
         for insert in (
-            "INSERT INTO public.categories (tenant_id, name_en) VALUES (:t, 'Elsewhere')",
+            (
+                "INSERT INTO public.categories (tenant_id, key, position, name_en)"
+                " VALUES (:t, 'elsewhere', 1, 'Elsewhere')"
+            ),
             (
                 "INSERT INTO public.organisations (tenant_id, code, short_name, name_en)"
                 " VALUES (:t, 'X', 'Elsewhere', 'Elsewhere')"
@@ -606,7 +613,13 @@ def test_a_delete_in_a_lists_change_set_records_a_removed_summary(
             "category",
             lists_env.category_a,
             "removed",
-            {"name_en": "GP & Community Services", "name_cy": None, "retired_at": None},
+            {
+                "key": "gp-community-services",
+                "position": 1,
+                "name_en": "GP & Community Services",
+                "name_cy": None,
+                "retired_at": None,
+            },
         ),
         (
             "organisation",

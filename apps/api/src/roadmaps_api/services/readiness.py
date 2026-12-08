@@ -14,7 +14,8 @@ from roadmaps_api.database import TIMEOUT_SECONDS, Sessions
 from roadmaps_api.errors import ApiError, ErrorCode
 from roadmaps_api.migrations import Revision
 from roadmaps_api.repositories.readiness import ReadinessRepository
-from roadmaps_api.roles import APP_ROLE, CLOUD_SQL_IAM_ROLES
+from roadmaps_api.roles import APP_ROLE, CLOUD_SQL_IAM_ROLES, SITE_READER_ROLE
+from roadmaps_api.settings import PublicSettings, Settings
 
 logger = logging.getLogger(__name__)
 
@@ -55,11 +56,19 @@ def served_revision(latest: Revision, revisions: list[str] | None) -> Revision |
     return found
 
 
+def serving_role(settings: Settings) -> str:
+    """The caller role a serving login holds (ADR-017 _STY-157 amendments_).
+
+    The site reader's in public mode, else the application's.
+    """
+    return SITE_READER_ROLE if isinstance(settings, PublicSettings) else APP_ROLE
+
+
 class ReadinessService:
     """Whether the API may serve, answered within about two seconds.
 
     Its database answers, at a revision the code serves, through a login that holds the
-    application's role and nothing more.
+    serving mode's caller role (`serving_role`) and nothing more.
 
     The check runs in a thread of its own, with its own session: a database process that
     freezes while its kernel still acknowledges TCP meets none of the engine's deadlines
@@ -68,9 +77,10 @@ class ReadinessService:
     amendments_).
     """
 
-    def __init__(self, sessions: sessionmaker[Session], latest: Revision) -> None:
+    def __init__(self, sessions: sessionmaker[Session], latest: Revision, role: str) -> None:
         self._sessions = sessions
         self._latest = latest
+        self._role = role
 
     def check(self) -> None:
         """Raises `service.not_ready` unless the API may serve."""
@@ -109,7 +119,7 @@ class ReadinessService:
             with self._sessions() as session:
                 repository = ReadinessRepository(session)
                 repository.limit_statement_time()
-                safe = repository.login_is_safe(APP_ROLE, CLOUD_SQL_IAM_ROLES)
+                safe = repository.login_is_safe(self._role, CLOUD_SQL_IAM_ROLES)
                 # An unsafe login's revision is not read: it may lack the grant.
                 found = Found(
                     login_is_safe=safe, revisions=repository.revisions() if safe else None
@@ -121,7 +131,9 @@ class ReadinessService:
 
 
 def get_readiness_service(request: Request, sessions: Sessions) -> ReadinessService:
-    return ReadinessService(sessions, request.app.state.latest_revision)
+    return ReadinessService(
+        sessions, request.app.state.latest_revision, request.app.state.serving_role
+    )
 
 
 Readiness = Annotated[ReadinessService, Depends(get_readiness_service)]

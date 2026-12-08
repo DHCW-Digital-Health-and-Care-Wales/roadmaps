@@ -247,7 +247,7 @@ def test_a_new_name_adds_a_tag_in_a_signed_off_lists_change_set(
         None,
     )
     assert scope.revision == before.lists_revision + 1
-    assert (snapshot.scope, snapshot.schema_version) == ("lists", 2)
+    assert (snapshot.scope, snapshot.schema_version) == ("lists", 3)
     [entry] = [entry for entry in snapshot.content["tags"] if entry["id"] == str(tag_id)]
     assert (entry["name_en"], entry["name_cy"], entry["retired_at"]) == (
         "Patient Flow",

@@ -1,10 +1,10 @@
 # EPC-028: Public read API, Sheets migration, Entra and switch-over — retiring Google Sheets
 
-- **Status**: Active — `STY-157`, `STY-161`, `STY-160` and `STY-158` grilled, sized and
+- **Status**: Active — `STY-157` Done; `STY-161`, `STY-160` and `STY-158` grilled, sized and
   `Proposed` (owner, 2026-12-07 & 2026-12-08); remaining Sheets import, Entra and cut-over scope
   waits on decisions below
-- **Progress**: 0 of 4 terminal (`STY-157`, `STY-161`, `STY-160`, `STY-158` Proposed); next
-  selectable: `STY-157`, `STY-160`; blocked on: EPC-023 (except `STY-162`–`STY-163` and `STY-159`,
+- **Progress**: 1 of 4 terminal (`STY-157` Done; `STY-161`, `STY-160`, `STY-158` Proposed); next
+  selectable: `STY-161`, `STY-160`; blocked on: EPC-023 (except `STY-162`–`STY-163` and `STY-159`,
   where `STY-163` and `STY-159` follow `STY-161`), EPC-026 and EPC-027 for later cut-over stories
 - **Binding ADRs**: ADR-002, ADR-007, ADR-015, ADR-016, ADR-017, ADR-018, ADR-019, ADR-020
 
@@ -114,12 +114,12 @@ independent penetration test (ADR-018).
 
 ## Stories
 
-| ID      | Story                                                                                                                                                                         | Area                                                | Depends on                      | State |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------- | ----- |
-| STY-157 | [Public-read database role, restrictive RLS and `categories` key/position](STY-157-unauthenticated-public-read-api-for-published-roadmaps.md)                                 | API + Docs                                          | `STY-118`, `STY-140`, `STY-148` |       |
-| STY-161 | [Bulk public read endpoint, public headers, split OpenAPI and local public startup](STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md)                  | API + Docs                                          | `STY-157`                       |       |
-| STY-160 | [Canonical public-site data model, independent bilingual details outlines and OGL v3.0 attribution](STY-160-canonical-public-site-data-model-outlines-and-ogl-attribution.md) | Infrastructure + Features/UI + i18n (en + cy) + E2E | none                            |       |
-| STY-158 | [Optional build-time API data source for the public site alongside Google Sheets](STY-158-optional-api-data-source-for-the-public-site.md)                                    | Infrastructure + CI/CD + E2E + Docs                 | `STY-161`, `STY-160`            |       |
+| ID      | Story                                                                                                                                                                                                                    | Area                                                | Depends on                      | State |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- | ------------------------------- | ----- |
+| STY-157 | [Public-read database role, restrictive RLS and `categories` key/position](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) | API + Docs                                          | `STY-118`, `STY-140`, `STY-148` | ✅    |
+| STY-161 | [Bulk public read endpoint, public headers, split OpenAPI and local public startup](STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md)                                                             | API + Docs                                          | `STY-157`                       |       |
+| STY-160 | [Canonical public-site data model, independent bilingual details outlines and OGL v3.0 attribution](STY-160-canonical-public-site-data-model-outlines-and-ogl-attribution.md)                                            | Infrastructure + Features/UI + i18n (en + cy) + E2E | none                            |       |
+| STY-158 | [Optional build-time API data source for the public site alongside Google Sheets](STY-158-optional-api-data-source-for-the-public-site.md)                                                                               | Infrastructure + CI/CD + E2E + Docs                 | `STY-161`, `STY-160`            |       |
 
 Remaining epic scope (Sheets quarantine import, Microsoft Entra ID & identity linking,
 Google sign-in retirement, penetration test, production cut-over and Sheets removal) is

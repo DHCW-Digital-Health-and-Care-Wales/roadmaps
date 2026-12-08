@@ -31,6 +31,7 @@ from tools.bootstrap_database import (
     MIGRATION_LOGIN,
     PLATFORM_LOGIN,
     PURGE_LOGIN,
+    SITE_READER_LOGIN,
     libpq_url,
 )
 from tools.local_db import ADMIN_DATABASE_URL, PUBLIC_TABLES_QUERY, VERSION_TABLE
@@ -82,6 +83,10 @@ def platform_url(database: str) -> str:
 
 def purge_url(database: str) -> str:
     return login_url(PURGE_LOGIN, database)
+
+
+def site_reader_url(database: str) -> str:
+    return login_url(SITE_READER_LOGIN, database)
 
 
 @contextmanager

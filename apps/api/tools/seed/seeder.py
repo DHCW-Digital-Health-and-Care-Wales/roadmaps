@@ -521,6 +521,8 @@ def _seed_tenant_lists(
                 ctx.session,
                 CategoryInput(
                     tenant_id=tenant.id,
+                    key=category.key,
+                    position=index + 1,
                     name_en=category.name_en,
                     name_cy=category.name_cy,
                     created_at=created_at,

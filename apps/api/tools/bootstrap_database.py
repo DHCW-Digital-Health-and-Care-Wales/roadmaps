@@ -1,12 +1,12 @@
-"""Bootstraps the slot's local database: four password logins, then the roles' file.
+"""Bootstraps the slot's local database: five password logins, then the roles' file.
 
 `scripts/api.sh` runs it (`pnpm api:db:up`, and so `api:dev`, `api:migrate` and
 `api:test`), as `python -m tools.bootstrap_database`, with `ROADMAPS_ENV` and
 `ROADMAPS_ADMIN_DATABASE_URL`, Compose's superuser. In one transaction it creates the
-migration, application, platform and purge logins, with fixed local passwords, runs
-`roadmaps_api/bootstrap.sql`, then makes each login a member of exactly one of the four
-caller roles. A second run changes nothing, so an existing volume is brought up to date in
-place.
+migration, application, platform, purge and site reader logins, with fixed local
+passwords, runs `roadmaps_api/bootstrap.sql`, then makes each login a member of exactly
+one of the five caller roles. A second run changes nothing, so an existing volume is
+brought up to date in place.
 
 It refuses, naming the setting and never its value, unless `ROADMAPS_ENV` and the Cloud
 Run markers admit the mock (`local` or `test` off Cloud Run, or hosted `dev`, whose
@@ -32,6 +32,7 @@ from roadmaps_api.roles import (
     MIGRATION_ROLE,
     PLATFORM_ROLE,
     PURGE_ROLE,
+    SITE_READER_ROLE,
     bootstrap_sql,
 )
 from roadmaps_api.settings import SettingsError, refuse
@@ -49,12 +50,14 @@ MIGRATION_LOGIN: Final = "roadmaps_migrator_login"
 APP_LOGIN: Final = "roadmaps_app_login"
 PLATFORM_LOGIN: Final = "roadmaps_platform_login"
 PURGE_LOGIN: Final = "roadmaps_purge_login"
+SITE_READER_LOGIN: Final = "roadmaps_site_reader_login"
 LOCAL_PASSWORD: Final = "roadmaps"  # noqa: S105 - the local container's, as Compose's own
 LOGINS: Final = {
     MIGRATION_LOGIN: MIGRATION_ROLE,
     APP_LOGIN: APP_ROLE,
     PLATFORM_LOGIN: PLATFORM_ROLE,
     PURGE_LOGIN: PURGE_ROLE,
+    SITE_READER_LOGIN: SITE_READER_ROLE,
 }
 
 

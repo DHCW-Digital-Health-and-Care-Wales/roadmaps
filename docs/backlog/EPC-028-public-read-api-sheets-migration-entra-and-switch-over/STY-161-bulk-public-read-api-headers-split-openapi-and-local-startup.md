@@ -6,7 +6,7 @@
 - **Area**: API + Docs
 - **Epic**: EPC-028-public-read-api-sheets-migration-entra-and-switch-over
 - **Depends on**:
-  [STY-157](STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (hard)
+  [STY-157](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md) (hard)
 - **Binding ADRs**: ADR-008, ADR-015 §Publication & §STY-157 amendments, ADR-017 §The public read &
   §STY-157 amendments, ADR-019 §STY-157 amendments, ADR-020 §STY-118 & §STY-157 amendments
 - **Suggested model**: Opus — public-mode route allow-list, `REPEATABLE READ` bulk query and

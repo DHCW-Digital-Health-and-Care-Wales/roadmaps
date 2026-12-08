@@ -32,7 +32,7 @@ from sqlalchemy.pool import NullPool
 from roadmaps_api import migrate, migrations
 from roadmaps_api.migrations import UpgradeOnlyError, alembic_config, latest_revision, scripts
 from roadmaps_api.models import Base
-from roadmaps_api.roles import APP_ROLE, OWNER_ROLE
+from roadmaps_api.roles import APP_ROLE, OWNER_ROLE, SITE_READER_ROLE
 from roadmaps_api.settings import MIGRATION_DATABASE_URL
 from tests import harness
 from tests.support import Lines, make_settings, serving
@@ -89,10 +89,14 @@ def test_the_command_brings_the_database_to_the_latest_revision_as_the_owner(
         ).fetchone()
     assert owners == [(OWNER_ROLE,)]
     # The one table without row-level security, which only its owner writes and the
-    # application's role reads (D28).
+    # serving roles, the application's and the site reader's, read (D28, STY-157 S5).
     assert version_table == (
         False,
-        [f"{OWNER_ROLE}=arwdDxtm/{OWNER_ROLE}", f"{APP_ROLE}=r/{OWNER_ROLE}"],
+        [
+            f"{OWNER_ROLE}=arwdDxtm/{OWNER_ROLE}",
+            f"{APP_ROLE}=r/{OWNER_ROLE}",
+            f"{SITE_READER_ROLE}=r/{OWNER_ROLE}",
+        ],
     )
 
 

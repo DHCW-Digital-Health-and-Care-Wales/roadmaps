@@ -788,11 +788,30 @@ class Family(_TenantListEntry, Base):
     colour: Mapped[str] = mapped_column(Text, nullable=False)
 
 
+# A category's key, the public site's stable name for it (STY-157 D8).
+CATEGORY_KEY_PATTERN: Final = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
+CATEGORY_KEY_MAX_LENGTH: Final = 64
+
+
 class Category(_TenantListEntry, Base):
-    """A tenant's category, an area of care a roadmap belongs to (ADR-015)."""
+    """A tenant's category, an area of care a roadmap belongs to (ADR-015).
+
+    Its `key`, derived once from its English name, is unique within its tenant across
+    active and retired categories and never changes on a rename; `position` orders the
+    public site's landing page (STY-157 D8).
+    """
 
     __tablename__ = "categories"
-    __table_args__ = _tenant_list_table_args("categories", name_max_length=LIST_NAME_MAX_LENGTH)
+    __table_args__ = (
+        *_tenant_list_table_args("categories", name_max_length=LIST_NAME_MAX_LENGTH),
+        UniqueConstraint("tenant_id", "key", name="uq_categories_tenant_id_key"),
+        CheckConstraint(f"key ~ '{CATEGORY_KEY_PATTERN}'", name="key_format"),
+        _max_length("key", CATEGORY_KEY_MAX_LENGTH),
+        CheckConstraint("position >= 1", name="position_positive"),
+    )
+
+    key: Mapped[str] = mapped_column(Text, nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class Organisation(_TenantListEntry, Base):

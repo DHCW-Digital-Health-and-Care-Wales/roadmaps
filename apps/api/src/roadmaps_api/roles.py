@@ -1,12 +1,13 @@
 """ADR-015's database roles, which `bootstrap.sql` makes (STY-091, STY-103).
 
 The owner role owns the database, schema `public` and every table, view and sequence a
-migration creates. Four mutually exclusive caller roles hold runtime grants: a login of
+migration creates. Five mutually exclusive caller roles hold runtime grants: a login of
 the migration role switches to the owner to migrate; logins of the application, platform
-and purge roles run the API, platform operator jobs and retention purge jobs. Three
-dedicated definer owner roles own only their reviewed `SECURITY DEFINER` routines in
-`public` (never `roadmaps_owner`). All eight are no-login roles: each login is a member
-of exactly one caller role.
+and purge roles run the API, platform operator jobs and retention purge jobs; a login of
+the site reader role runs the API in public mode, reading published roadmaps only
+(STY-157). Three dedicated definer owner roles own only their reviewed `SECURITY DEFINER`
+routines in `public` (never `roadmaps_owner`). All nine are no-login roles: each login is
+a member of exactly one caller role.
 """
 
 from importlib.resources import files
@@ -17,14 +18,15 @@ MIGRATION_ROLE: Final = "roadmaps_migrator"
 APP_ROLE: Final = "roadmaps_app"
 PLATFORM_ROLE: Final = "roadmaps_platform"
 PURGE_ROLE: Final = "roadmaps_purge"
+SITE_READER_ROLE: Final = "roadmaps_site_reader"
 AUTH_DEFINER_ROLE: Final = "roadmaps_auth_definer"
 HISTORY_DEFINER_ROLE: Final = "roadmaps_history_definer"
 PLATFORM_DEFINER_ROLE: Final = "roadmaps_platform_definer"
 
-CALLER_ROLES: Final = (MIGRATION_ROLE, APP_ROLE, PLATFORM_ROLE, PURGE_ROLE)
+CALLER_ROLES: Final = (MIGRATION_ROLE, APP_ROLE, PLATFORM_ROLE, PURGE_ROLE, SITE_READER_ROLE)
 DEFINER_ROLES: Final = (AUTH_DEFINER_ROLE, HISTORY_DEFINER_ROLE, PLATFORM_DEFINER_ROLE)
-# Roles Cloud SQL gives an IAM login, which `/ready` admits beside the application's
-# while they hold no attribute and own nothing (STY-091 D34).
+# Roles Cloud SQL gives an IAM login, which `/ready` admits beside the serving mode's
+# caller role while they hold no attribute and own nothing (STY-091 D34).
 CLOUD_SQL_IAM_ROLES: Final = ("cloudsqliamuser", "cloudsqliamserviceaccount")
 
 # The line where the bootstrap's database-scoped part starts, which a database cloned

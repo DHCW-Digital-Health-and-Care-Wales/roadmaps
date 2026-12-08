@@ -43,6 +43,9 @@ KEEPALIVES: Final = {
 # `Session.info` they are taken from.
 TENANT_SETTING: Final = "app.tenant_id"
 PERSON_SETTING: Final = "app.person_id"
+# The public read's tenant, by its exact slug: the one `tenants` row the site reader's
+# policy shows (STY-157 D4).
+PUBLIC_TENANT_SLUG_SETTING: Final = "app.public_tenant_slug"
 TENANT_KEY: Final = "tenant_id"
 PERSON_KEY: Final = "person_id"
 # A tenant-owned table's policy, for `USING` and `WITH CHECK`: no row matches while the

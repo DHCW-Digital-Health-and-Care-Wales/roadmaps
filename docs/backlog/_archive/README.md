@@ -123,6 +123,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-093](chores/CHO-093-editor-list-family-auth-hook-and-test-helper-suites-drop-duplicates-and-fake-self-tests.md)                | Editor list, family, auth, hook and test-helper suites drop cross-seam duplicates and fake self-tests (CHO-014)                                                           | Done     |
 | [CHO-094](chores/CHO-094-request-models-validate-a-bounded-number-of-unknown-keys.md)                                               | Request models validate at most 26 unknown keys per object, closing an amplification open on sign-in without a session                                                    | Done     |
 | [CHO-095](chores/CHO-095-infrastructure-tests-hold-deploy-and-security-invariants-without-failure-matrix-fakes-or-config-copies.md) | Infrastructure tests hold deploy and security invariants without failure-matrix fakes or config copies                                                                    | Done     |
+| [CHO-098](chores/CHO-098-the-api-guide-files-public-read-routes-and-generated-contracts.md)                                         | The API guide files public-read routes and the public contract's generated files                                                                                          | Done     |
 
 ## Defects
 

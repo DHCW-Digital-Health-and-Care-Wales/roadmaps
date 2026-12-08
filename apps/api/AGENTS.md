@@ -30,8 +30,9 @@ the root, unversioned (ADR-017's amendments).
   `create_app` refuses to start on a route `verify_app_routes` cannot admit
   (`apps/api/src/roadmaps_api/authz/routing.py`).
 - Add each new route to `CALL_SPECS` (`apps/api/tests/integration/test_authorisation.py`),
-  which the authorisation sweeps run from, and a new `public()` route to `PUBLIC_ROUTES`,
-  the reviewed allow-list in `apps/api/src/roadmaps_api/authz/routing.py`.
+  which the authorisation sweeps run from, and a new `public()` route to a reviewed
+  allow-list in `apps/api/src/roadmaps_api/authz/routing.py`: `PUBLIC_READ_ROUTES` for one
+  that public mode alone serves, else `PUBLIC_ROUTES`, which both modes admit.
 
 ## The database (ADR-015, ADR-017)
 
@@ -78,10 +79,11 @@ the root, unversioned (ADR-017's amendments).
   `Sequence` or `Mapping`): set `Field(max_length=…)` on every `list`, pair `FailFast()`
   with `Field(max_length=…)` on every `dict`, `set`, `frozenset` and variadic `tuple`, and
   bound every `dict` key with `Annotated[str, StringConstraints(max_length=…)]` (ADR-020).
-- `apps/api/openapi.json` and `packages/api-types/src/generated/` are generated and
-  committed, never edited by hand. After a change to a route, a wire model or
-  `ErrorCode`, run `pnpm api:contract`, which needs no database, and commit what it
-  writes. CI fails on drift: `pnpm api:openapi:check` for the document,
+- `apps/api/openapi.json`, `apps/api/openapi-public.json`,
+  `packages/api-types/src/generated/` and `packages/api-types/src/public/generated/` are
+  generated and committed, never edited by hand. After a change to a route, a wire model
+  or `ErrorCode`, run `pnpm api:contract`, which needs no database, and commit what it
+  writes. CI fails on drift: `pnpm api:openapi:check` for the documents,
   `pnpm api-types:check` for the generated source.
 
 ## Errors and responses

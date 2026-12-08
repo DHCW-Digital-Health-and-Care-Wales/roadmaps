@@ -1,7 +1,6 @@
 # CHO-098: The API guide files public-read routes and the public contract's generated files
 
-- **Status**: Proposed — declined from STY-161's review as outside its one authorised guide
-  line
+- **Status**: Done — delivered by STY-161's retrospective; archived
 - **Type**: Docs
 - **Area**: Docs
 - **Epic**: standalone
@@ -52,3 +51,23 @@ files_
 passes.
 
 ## Decisions
+
+## Delivery
+
+### Departures
+
+- **S1, which list takes the rest** (agent): the guide sends every `public()` route that
+  public mode does not alone serve to `PUBLIC_ROUTES`, not only one both modes serve. Three
+  of the routes that list holds, sign-in's, are mounted in editor mode alone.
+
+### Contract for dependents
+
+- A `public()` route that public mode alone serves goes in `PUBLIC_READ_ROUTES`, any other
+  in `PUBLIC_ROUTES` (`apps/api/AGENTS.md`, _Route policies_).
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1       | `apps/api/AGENTS.md`, _Route policies_, read against `verify_app_routes` (`apps/api/src/roadmaps_api/authz/routing.py`), which admits `PUBLIC_READ_ROUTES` only under `serves_public_read`.                                                                                                      |
+| S2       | `apps/api/AGENTS.md`, _The contract_, and `delegation.md`, _Generated files_, name all four paths. The two checks _Generated files_ names cover them: `tools/export_openapi.py`'s `DOCUMENTS` holds both documents, and `packages/api-types/scripts/contract.ts`'s `CONTRACTS` both directories. |

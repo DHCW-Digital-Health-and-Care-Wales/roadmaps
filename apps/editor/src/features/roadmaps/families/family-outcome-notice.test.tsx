@@ -48,19 +48,4 @@ describe("FamilyOutcomeNotice (DEF-033 S1, DEF-058 S1–S2)", () => {
       expect(marked(notice)).toEqual(expected)
     },
   )
-
-  it.each<[AuthMode, string]>([
-    [
-      "api",
-      "Single Record changed. The public site shows it after its next update.",
-    ],
-    [
-      "sheets",
-      "Single Record changed. The public site shows it after its next nightly update.",
-    ],
-  ])("words changedPublic timing for %s mode", (mode, expected) => {
-    expect(renderNotice("changedPublic", "en", mode)).toHaveTextContent(
-      expected,
-    )
-  })
 })

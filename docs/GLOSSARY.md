@@ -162,8 +162,8 @@ _Avoid_: Unsaved change, draft (an API-mode term)
 
 **Publish**:
 To write a published roadmap's pending edits to the shared data source in one deliberate
-step, all or none, after which the public site shows them from its next nightly update
-("Publish changes"). The MVP has no review or draft step (ADR-012). Also, to make a
+step, all or none, after which the public site shows them from its next update (nightly
+in Sheets mode; "Publish changes"). The MVP has no review or draft step (ADR-012). Also, to make a
 roadmap a published roadmap ("Publish roadmap"), taking any pending edits with it
 ("Save and publish"); unpublishing takes it off the public site (STY-035).
 _Avoid_: Save (for a published roadmap), sync, push, go live, enable

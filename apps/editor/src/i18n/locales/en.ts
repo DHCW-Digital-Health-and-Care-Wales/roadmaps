@@ -1006,9 +1006,11 @@ export const en = {
         },
         note: {
           publish: "It shows on the public site after its next nightly update.",
-          publishApi: "It shows on the public site after its next update.",
+          publishApi:
+            "It shows on the public site after the site's next update.",
           unpublish: "It leaves the public site after its next nightly update.",
-          unpublishApi: "It leaves the public site after its next update.",
+          unpublishApi:
+            "It leaves the public site after the site's next update.",
         },
         /** Publishing a roadmap with no item in a horizon or section (STY-042 S3). */
         noItems: "The public site will show it with no items.",
@@ -1034,7 +1036,7 @@ export const en = {
         unpublished:
           "<title /> is unpublished. It leaves the public site after its next nightly update.",
         unpublishedApi:
-          "<title /> is unpublished. It leaves the public site after its next update.",
+          "<title /> is unpublished. It leaves the public site after the site's next update.",
         changed:
           "This roadmap changed while you were looking. Nothing was changed.",
         failed: {

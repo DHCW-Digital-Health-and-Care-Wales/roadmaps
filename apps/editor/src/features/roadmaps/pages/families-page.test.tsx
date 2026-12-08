@@ -1076,8 +1076,13 @@ describe("FamiliesPage in API mode, a family write's tenant (STY-134 S3)", () =>
       expect(write).toHaveBeenCalledOnce()
     },
   )
+})
 
-  it("uses neutral timing copy when changing a family with published roadmaps in API mode (DEF-058 S1)", async () => {
+describe("family change timing copy in API mode (DEF-058 S1)", () => {
+  it("uses neutral timing copy when changing a family with published roadmaps in API mode", async () => {
+    const admin = createTestApiSession({
+      memberships: [{ ...membership, permissions: ["lists:edit"] }],
+    })
     const user = userEvent.setup()
     await renderWithProviders({
       authMode: "api",

@@ -135,7 +135,7 @@ What agents delivering or reviewing this epic's stories need, beside
   session.
 - **A read that pairs a roadmap's revision with its rows takes one snapshot** (`STY-137`
   S2): its service begins the session with `REPEATABLE READ` and `postgresql_readonly`
-  before the first statement, as `_begin_one_snapshot` in `services/roadmaps.py` does,
+  before the first statement, calling `begin_one_snapshot` (`apps/api/src/roadmaps_api/database.py`),
   since a save may commit between two `READ COMMITTED` statements; a test can commit a
   save from a `before_cursor_execute` hook to prove it
   (`test_a_save_between_the_reads_is_not_half_seen`).

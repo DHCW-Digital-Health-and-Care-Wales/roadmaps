@@ -2,8 +2,10 @@
 
 A tenant by its exact slug, then the tenant's active publications with the snapshot each
 pins, and the list entries those snapshots name, retired ones included. Row-level
-security shows `roadmaps_site_reader` nothing more (ADR-015 _STY-157 amendments_); the
-reads here name the tenant too. Never ends a transaction (ADR-017 _Layering_).
+security shows `roadmaps_site_reader` only active publications and their snapshots, but
+the four lists whole within the tenant (ADR-015 _STY-157 amendments_), so every list read
+here takes the ids a published snapshot names; the reads name the tenant too. Never ends
+a transaction (ADR-017 _Layering_).
 """
 
 from collections.abc import Collection, Sequence

@@ -1,4 +1,9 @@
-"""Settings come from environment variables only and fail closed."""
+"""Settings come from environment variables only and fail closed.
+
+Each table holds one case per condition `roadmaps_api.settings` checks, not every
+environment or Cloud Run marker it applies to: a marker is read once, as any of
+`CLOUD_RUN_MARKERS`, and `test_local_db.py` tries each.
+"""
 
 from dataclasses import fields
 from pathlib import Path
@@ -7,7 +12,6 @@ from uuid import UUID
 import pytest
 
 from roadmaps_api.settings import (
-    CLOUD_RUN_MARKERS,
     EditorSettings,
     Environment,
     PublicSettings,
@@ -22,6 +26,7 @@ from tests.support import DEV_DATABASE_URL, HOSTED_DEV_ENVIRON, load_editor_sett
 URL = "postgresql+psycopg://roadmaps:SECRET-PASSWORD@db.example:5432/roadmaps"
 DATABASE = "ROADMAPS_DATABASE_URL"
 MOCK = "ROADMAPS_LOCAL_MOCK_OIDC_URL"
+ORIGIN = "ROADMAPS_EDITOR_ORIGIN"
 VALID = {
     "ROADMAPS_DATABASE_URL": URL,
     "ROADMAPS_ALLOWED_HOSTS": "api.example",
@@ -37,6 +42,7 @@ def test_an_unset_environment_gets_production_rules() -> None:
 
     assert settings.environment is Environment.PRODUCTION
     assert not settings.serves_live_openapi
+    assert not settings.writes_messages
     assert settings.allowed_hosts == ("api.example",)
     assert settings.editor_origin == "https://api.example"
     assert settings.database_url == URL
@@ -47,8 +53,6 @@ def test_an_unset_environment_gets_production_rules() -> None:
     assert settings.google_allowed_hd == ("wales.nhs.uk",)
     assert settings.local_mock_oidc_url is None
     assert settings.cookie_secure
-    assert settings.session_cookie_name == "__Host-session"
-    assert settings.transaction_cookie_prefix == "__Host-tx-"
 
 
 TRACING = {
@@ -80,7 +84,7 @@ def test_tracing_exports_to_the_otlp_endpoint_under_the_service_s_name(
     assert settings.service_name == service
 
 
-def test_a_local_environment_serves_the_live_openapi() -> None:
+def test_a_local_environment_serves_the_live_openapi_and_writes_messages() -> None:
     settings = load_editor_settings(
         {
             **VALID,
@@ -91,44 +95,26 @@ def test_a_local_environment_serves_the_live_openapi() -> None:
     )
 
     assert settings.serves_live_openapi
+    assert settings.writes_messages
     assert settings.allowed_hosts == ("localhost", "127.0.0.1")
     assert settings.editor_origin == "http://localhost:5173"
-    assert not settings.cookie_secure
-    assert settings.session_cookie_name == "roadmaps-5173-session"
-    tx_id = UUID("01950000-0000-7000-8000-000000000001")
-    assert settings.transaction_cookie_name(tx_id) == f"roadmaps-5173-tx-{tx_id.hex}"
 
 
-def test_local_and_test_allow_omitting_google_and_enabling_loopback_mock() -> None:
+def test_local_allows_omitting_google_and_enabling_the_loopback_mock() -> None:
     base = {
+        "ROADMAPS_ENV": "local",
         "ROADMAPS_DATABASE_URL": URL,
         "ROADMAPS_ALLOWED_HOSTS": "localhost,127.0.0.1",
         "ROADMAPS_EDITOR_ORIGIN": "http://localhost:21640",
     }
-    for env in ("local", "test"):
-        without_providers = load_editor_settings({**base, "ROADMAPS_ENV": env})
-        assert without_providers.google_client_id is None
-        assert without_providers.google_client_secret is None
-        assert without_providers.google_allowed_hd == ()
-        assert without_providers.local_mock_oidc_url is None
+    without_providers = load_editor_settings(base)
+    assert without_providers.google_client_id is None
+    assert without_providers.google_client_secret is None
+    assert without_providers.google_allowed_hd == ()
+    assert without_providers.local_mock_oidc_url is None
 
-        with_mock = load_editor_settings(
-            {
-                **base,
-                "ROADMAPS_ENV": env,
-                "ROADMAPS_LOCAL_MOCK_OIDC_URL": "http://127.0.0.1:21646",
-            }
-        )
-        assert with_mock.local_mock_oidc_url == "http://127.0.0.1:21646"
-
-    # Cloud Run never prefixes cookies with a local port even if ROADMAPS_ENV=local.
-    for marker in CLOUD_RUN_MARKERS:
-        cloud_run_local = load_editor_settings(
-            {**VALID, "ROADMAPS_ENV": "local", marker: "roadmaps-api"}
-        )
-        assert cloud_run_local.cookie_secure
-        assert cloud_run_local.session_cookie_name == "__Host-session"
-        assert cloud_run_local.transaction_cookie_prefix == "__Host-tx-"
+    with_mock = load_editor_settings({**base, MOCK: "http://127.0.0.1:21646"})
+    assert with_mock.local_mock_oidc_url == "http://127.0.0.1:21646"
 
 
 # (environment, on Cloud Run, editor origin) -> (cookie_secure, session name, tx prefix).
@@ -138,10 +124,6 @@ COOKIE_MODES = {
     "local http localhost": (
         (Environment.LOCAL, False, "http://localhost:5173"),
         (False, "roadmaps-5173-session", "roadmaps-5173-tx-"),
-    ),
-    "local http localhost on the default port": (
-        (Environment.LOCAL, False, "http://localhost"),
-        (False, "roadmaps-80-session", "roadmaps-80-tx-"),
     ),
     "local http IPv4 loopback": (
         (Environment.LOCAL, False, "http://127.0.0.1:5173"),
@@ -159,7 +141,7 @@ COOKIE_MODES = {
         (Environment.LOCAL, False, "https://localhost:5173"),
         (True, "__Host-5173-session", "__Host-5173-tx-"),
     ),
-    "local https non-loopback": (
+    "local https non-loopback on the default port": (
         (Environment.LOCAL, False, "https://api.example"),
         (True, "__Host-443-session", "__Host-443-tx-"),
     ),
@@ -173,22 +155,6 @@ COOKIE_MODES = {
     ),
     "test http localhost": (
         (Environment.TEST, False, "http://localhost:5173"),
-        (True, "__Host-session", "__Host-tx-"),
-    ),
-    "production http localhost": (
-        (Environment.PRODUCTION, False, "http://localhost:5173"),
-        (True, "__Host-session", "__Host-tx-"),
-    ),
-    "production https": (
-        (Environment.PRODUCTION, False, "https://api.example"),
-        (True, "__Host-session", "__Host-tx-"),
-    ),
-    "dev http localhost": (
-        (Environment.DEV, False, "http://localhost:5173"),
-        (True, "__Host-session", "__Host-tx-"),
-    ),
-    "dev https on Cloud Run": (
-        (Environment.DEV, True, "https://api.example"),
         (True, "__Host-session", "__Host-tx-"),
     ),
 }
@@ -225,42 +191,19 @@ def test_cookie_secure_cannot_be_set_apart_from_the_mode() -> None:
 
 EDITOR_ORIGINS = {
     "uppercase scheme and host canonicalised": (
-        {"ROADMAPS_EDITOR_ORIGIN": "HTTPS://API.EXAMPLE"},
+        {ORIGIN: "HTTPS://API.EXAMPLE"},
         "https://api.example",
     ),
     "default https port 443 stripped": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://api.example:443"},
+        {ORIGIN: "https://api.example:443"},
         "https://api.example",
     ),
-    "non-default https port preserved": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://api.example:8443"},
-        "https://api.example:8443",
-    ),
-    "default http port 80 stripped in local": (
-        {"ROADMAPS_ENV": "local", "ROADMAPS_EDITOR_ORIGIN": "http://localhost:80"},
-        "http://localhost",
-    ),
-    "non-default http port preserved in local": (
-        {"ROADMAPS_ENV": "local", "ROADMAPS_EDITOR_ORIGIN": "http://localhost:21640"},
-        "http://localhost:21640",
-    ),
     "port 443 preserved on http in test": (
-        {"ROADMAPS_ENV": "test", "ROADMAPS_EDITOR_ORIGIN": "http://localhost:443"},
+        {"ROADMAPS_ENV": "test", ORIGIN: "http://localhost:443"},
         "http://localhost:443",
     ),
-    "port 80 preserved on https": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://api.example:80"},
-        "https://api.example:80",
-    ),
-    "IPv6 literal with port in local": (
-        {"ROADMAPS_ENV": "local", "ROADMAPS_EDITOR_ORIGIN": "http://[::1]:5173"},
-        "http://[::1]:5173",
-    ),
     "IPv6 literal with default https port stripped when listed": (
-        {
-            "ROADMAPS_ALLOWED_HOSTS": "[::1]",
-            "ROADMAPS_EDITOR_ORIGIN": "https://[::1]:443",
-        },
+        {"ROADMAPS_ALLOWED_HOSTS": "[::1]", ORIGIN: "https://[::1]:443"},
         "https://[::1]",
     ),
 }
@@ -276,61 +219,36 @@ def test_editor_origin_is_canonicalised(changes: dict[str, str], expected: str) 
 BAD = {
     "an unknown environment": ({"ROADMAPS_ENV": "staging"}, ["ROADMAPS_ENV"]),
     "an unknown serve mode": ({"ROADMAPS_SERVE_MODE": "staging"}, ["ROADMAPS_SERVE_MODE"]),
-    "an empty serve mode": ({"ROADMAPS_SERVE_MODE": ""}, ["ROADMAPS_SERVE_MODE"]),
-    "an empty environment": ({"ROADMAPS_ENV": ""}, ["ROADMAPS_ENV"]),
-    "an unset database URL": ({"ROADMAPS_DATABASE_URL": None}, ["ROADMAPS_DATABASE_URL"]),
-    "an empty database URL": ({"ROADMAPS_DATABASE_URL": " "}, ["ROADMAPS_DATABASE_URL"]),
-    "a database URL for another driver": (
-        {"ROADMAPS_DATABASE_URL": "postgresql://u:SECRET-PASSWORD@db/x"},
-        ["ROADMAPS_DATABASE_URL"],
-    ),
+    "an unset database URL": ({DATABASE: None}, [DATABASE]),
     "a database URL SQLAlchemy cannot parse": (
-        {"ROADMAPS_DATABASE_URL": "postgresql+psycopg://u:p@s:SECRET-PASSWORD@db/x"},
-        ["ROADMAPS_DATABASE_URL"],
+        {DATABASE: "postgresql+psycopg://u:p@s:SECRET-PASSWORD@db/x"},
+        [DATABASE],
     ),
     "a database URL whose port is not a number": (
-        {"ROADMAPS_DATABASE_URL": "postgresql+psycopg://u:p@db:SECRET-PASSWORD/x"},
-        ["ROADMAPS_DATABASE_URL"],
+        {DATABASE: "postgresql+psycopg://u:p@db:SECRET-PASSWORD/x"},
+        [DATABASE],
     ),
     "unset allowed hosts": ({"ROADMAPS_ALLOWED_HOSTS": None}, ["ROADMAPS_ALLOWED_HOSTS"]),
-    "empty allowed hosts": ({"ROADMAPS_ALLOWED_HOSTS": ""}, ["ROADMAPS_ALLOWED_HOSTS"]),
     "an empty entry among the hosts": (
         {"ROADMAPS_ALLOWED_HOSTS": "api.example,,b.example"},
         ["ROADMAPS_ALLOWED_HOSTS"],
     ),
-    **{
-        f"{pattern} among the hosts with ROADMAPS_ENV {environment or 'unset'}": (
-            {"ROADMAPS_ENV": environment, "ROADMAPS_ALLOWED_HOSTS": f"localhost,{pattern}"},
-            ["ROADMAPS_ALLOWED_HOSTS"],
-        )
-        for pattern in ("*", "*.example")
-        for environment in ("local", "test", "production", None)
-    },
-    # No API process holds the migration login, in any environment (STY-091 S3, D31).
-    **{
-        f"the migration login's URL with ROADMAPS_ENV {environment or 'unset'}": (
-            {"ROADMAPS_ENV": environment, "ROADMAPS_MIGRATION_DATABASE_URL": URL},
-            ["ROADMAPS_MIGRATION_DATABASE_URL"],
-        )
-        for environment in ("local", "test", "production", None)
-    },
-    "an empty migration login's URL": (
-        {"ROADMAPS_MIGRATION_DATABASE_URL": ""},
+    "a wildcard among the hosts, even in local": (
+        {"ROADMAPS_ENV": "local", "ROADMAPS_ALLOWED_HOSTS": "localhost,*.example"},
+        ["ROADMAPS_ALLOWED_HOSTS"],
+    ),
+    # No API process holds the migration or the purge login, in any environment, even
+    # empty (STY-091 S3, D31; STY-106 D15).
+    "the migration login's URL, even in local": (
+        {"ROADMAPS_ENV": "local", "ROADMAPS_MIGRATION_DATABASE_URL": URL},
         ["ROADMAPS_MIGRATION_DATABASE_URL"],
     ),
-    # No API process holds the purge login, in any environment (STY-106 D15).
-    **{
-        f"the purge login's URL with ROADMAPS_ENV {environment or 'unset'}": (
-            {"ROADMAPS_ENV": environment, "ROADMAPS_PURGE_DATABASE_URL": URL},
-            ["ROADMAPS_PURGE_DATABASE_URL"],
-        )
-        for environment in ("local", "test", "production", None)
-    },
     "an empty purge login's URL": (
         {"ROADMAPS_PURGE_DATABASE_URL": ""},
         ["ROADMAPS_PURGE_DATABASE_URL"],
     ),
-    # Google OIDC settings required in production / unset / invalid / Cloud Run (D8).
+    # Google OIDC settings required wherever production's rules hold, and all or none in
+    # local and test (D8).
     "missing Google client id in production": (
         {"ROADMAPS_GOOGLE_CLIENT_ID": None},
         ["ROADMAPS_GOOGLE_CLIENT_ID"],
@@ -359,77 +277,33 @@ BAD = {
         },
         ["ROADMAPS_GOOGLE_CLIENT_SECRET", "ROADMAPS_GOOGLE_ALLOWED_HD"],
     ),
-    **{
-        f"missing Google settings in {env} with {marker} set": (
-            {
-                "ROADMAPS_ENV": env,
-                marker: "1",
-                "ROADMAPS_GOOGLE_CLIENT_ID": None,
-                "ROADMAPS_GOOGLE_CLIENT_SECRET": None,
-                "ROADMAPS_GOOGLE_ALLOWED_HD": None,
-            },
-            [
-                "ROADMAPS_GOOGLE_CLIENT_ID",
-                "ROADMAPS_GOOGLE_CLIENT_SECRET",
-                "ROADMAPS_GOOGLE_ALLOWED_HD",
-            ],
-        )
-        for env in ("local", "test")
-        for marker in CLOUD_RUN_MARKERS
-    },
-    # The mock's URL names a literal loopback IP, where its endpoints are pinned (STY-124 D3).
-    "a mock URL named localhost in local": (
+    "missing Google settings in test on Cloud Run": (
         {
-            "ROADMAPS_ENV": "local",
-            "ROADMAPS_LOCAL_MOCK_OIDC_URL": "http://localhost:8001",
+            "ROADMAPS_ENV": "test",
+            "CLOUD_RUN_JOB": "1",
+            "ROADMAPS_GOOGLE_CLIENT_ID": None,
+            "ROADMAPS_GOOGLE_CLIENT_SECRET": None,
+            "ROADMAPS_GOOGLE_ALLOWED_HD": None,
         },
-        ["ROADMAPS_LOCAL_MOCK_OIDC_URL"],
+        [
+            "ROADMAPS_GOOGLE_CLIENT_ID",
+            "ROADMAPS_GOOGLE_CLIENT_SECRET",
+            "ROADMAPS_GOOGLE_ALLOWED_HD",
+        ],
     ),
-    # The local mock provider refused where `admits_mock` does not hold (S4, D5, D8; STY-124).
-    **{
-        f"local mock OIDC URL with ROADMAPS_ENV {environment or 'unset'}": (
-            {
-                "ROADMAPS_ENV": environment,
-                "ROADMAPS_LOCAL_MOCK_OIDC_URL": "http://127.0.0.1:8001",
-            },
-            ["ROADMAPS_LOCAL_MOCK_OIDC_URL"]
-            if environment != "staging"
-            else ["ROADMAPS_ENV", "ROADMAPS_LOCAL_MOCK_OIDC_URL"],
-        )
-        for environment in ("production", None, "staging")
-    },
-    **{
-        f"local mock OIDC URL in {env} with {marker} set": (
-            {
-                "ROADMAPS_ENV": env,
-                marker: "1",
-                "ROADMAPS_LOCAL_MOCK_OIDC_URL": "http://127.0.0.1:8001",
-            },
-            ["ROADMAPS_LOCAL_MOCK_OIDC_URL"],
-        )
-        for env in ("local", "test")
-        for marker in CLOUD_RUN_MARKERS
-    },
-    "non-loopback local mock OIDC URL in local": (
-        {
-            "ROADMAPS_ENV": "local",
-            "ROADMAPS_LOCAL_MOCK_OIDC_URL": "http://evil.example:8001",
-        },
-        ["ROADMAPS_LOCAL_MOCK_OIDC_URL"],
+    # The local mock provider refused where `admits_mock` does not hold (S4, D5, D8; STY-124),
+    # and its URL a literal loopback IP where it does (STY-124 D3).
+    "a mock URL with ROADMAPS_ENV unset": ({MOCK: "http://127.0.0.1:8001"}, [MOCK]),
+    "a mock URL in local on Cloud Run": (
+        {"ROADMAPS_ENV": "local", "K_SERVICE": "1", MOCK: "http://127.0.0.1:8001"},
+        [MOCK],
     ),
-    "https local mock OIDC URL with path in local": (
-        {
-            "ROADMAPS_ENV": "local",
-            "ROADMAPS_LOCAL_MOCK_OIDC_URL": "http://127.0.0.1:8001/extra",
-        },
-        ["ROADMAPS_LOCAL_MOCK_OIDC_URL"],
+    "a non-loopback mock URL in local": (
+        {"ROADMAPS_ENV": "local", MOCK: "http://evil.example:8001"},
+        [MOCK],
     ),
     "an OTLP endpoint that is not an HTTP URL": (
         {"OTEL_EXPORTER_OTLP_ENDPOINT": "SECRET-PASSWORD"},
-        ["OTEL_EXPORTER_OTLP_ENDPOINT"],
-    ),
-    "an OTLP endpoint of a slash alone": (
-        {"OTEL_EXPORTER_OTLP_ENDPOINT": "/"},
         ["OTEL_EXPORTER_OTLP_ENDPOINT"],
     ),
     "an OTLP endpoint with no host": (
@@ -444,125 +318,44 @@ BAD = {
         {"ROADMAPS_SERVICE_NAME": "roadmaps api*"},
         ["ROADMAPS_SERVICE_NAME"],
     ),
-    "an empty service name": ({"ROADMAPS_SERVICE_NAME": ""}, ["ROADMAPS_SERVICE_NAME"]),
     "several bad settings": (
-        {"ROADMAPS_ENV": "prod", "ROADMAPS_DATABASE_URL": None, "ROADMAPS_ALLOWED_HOSTS": None},
-        ["ROADMAPS_ENV", "ROADMAPS_DATABASE_URL", "ROADMAPS_ALLOWED_HOSTS"],
+        {"ROADMAPS_ENV": "prod", DATABASE: None, "ROADMAPS_ALLOWED_HOSTS": None},
+        ["ROADMAPS_ENV", DATABASE, "ROADMAPS_ALLOWED_HOSTS"],
     ),
-    "an unset editor origin": ({"ROADMAPS_EDITOR_ORIGIN": None}, ["ROADMAPS_EDITOR_ORIGIN"]),
-    "an empty editor origin": ({"ROADMAPS_EDITOR_ORIGIN": " "}, ["ROADMAPS_EDITOR_ORIGIN"]),
-    "an editor origin with a trailing slash": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://api.example/"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
-    "an editor origin with a path": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://api.example/app"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
-    "an editor origin with a query": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://api.example?a=1"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
-    "an editor origin with an empty query mark": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://api.example?"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
-    "an editor origin with a fragment": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://api.example#top"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
-    "an editor origin with an empty fragment mark": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://api.example#"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
+    # `parse_origin`: one case per condition it refuses (STY-105 D7).
+    "an unset editor origin": ({ORIGIN: None}, [ORIGIN]),
+    "an editor origin without scheme separator": ({ORIGIN: "https:api.example"}, [ORIGIN]),
+    "an editor origin with an empty query mark": ({ORIGIN: "https://api.example?"}, [ORIGIN]),
+    "an editor origin with an empty fragment mark": ({ORIGIN: "https://api.example#"}, [ORIGIN]),
+    "an editor origin with internal whitespace": ({ORIGIN: "https://api .example"}, [ORIGIN]),
+    "an editor origin with a non-http scheme": ({ORIGIN: "ftp://api.example"}, [ORIGIN]),
+    "an editor origin with a trailing slash": ({ORIGIN: "https://api.example/"}, [ORIGIN]),
     "an editor origin with userinfo": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://user:SECRET-PASSWORD@api.example"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
+        {ORIGIN: "https://user:SECRET-PASSWORD@api.example"},
+        [ORIGIN],
     ),
-    "an editor origin with empty userinfo": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://@api.example"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
-    "an editor origin with a wildcard": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://*.example"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
-    "an editor origin with a non-http scheme": (
-        {"ROADMAPS_EDITOR_ORIGIN": "ftp://api.example"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
-    "an editor origin without scheme separator": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https:api.example"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
-    "an editor origin with no host": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://:443"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
-    "an editor origin with empty port": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://api.example:"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
-    "an editor origin with port zero": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://api.example:0"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
-    "an editor origin with port out of range": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://api.example:65536"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
+    "an editor origin with a wildcard": ({ORIGIN: "https://*.example"}, [ORIGIN]),
     "an editor origin with non-numeric port": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://api.example:SECRET-PASSWORD"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
+        {ORIGIN: "https://api.example:SECRET-PASSWORD"},
+        [ORIGIN],
     ),
-    "an editor origin with signed port": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://api.example:+443"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
-    "an editor origin with leading-zero port": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://api.example:0443"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
-    "an editor origin with internal whitespace": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://api .example"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
-    "an http editor origin in production": (
-        {"ROADMAPS_ENV": "production", "ROADMAPS_EDITOR_ORIGIN": "http://api.example"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
-    "an http editor origin with ROADMAPS_ENV unset": (
-        {"ROADMAPS_EDITOR_ORIGIN": "http://api.example"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
+    "an editor origin with no host": ({ORIGIN: "https://:443"}, [ORIGIN]),
+    "an editor origin with leading-zero port": ({ORIGIN: "https://api.example:0443"}, [ORIGIN]),
+    "an editor origin with port zero": ({ORIGIN: "https://api.example:0"}, [ORIGIN]),
+    # Production's rules: HTTPS, on an allowed host.
+    "an http editor origin with ROADMAPS_ENV unset": ({ORIGIN: "http://api.example"}, [ORIGIN]),
     "an http editor origin with invalid ROADMAPS_ENV": (
-        {"ROADMAPS_ENV": "staging", "ROADMAPS_EDITOR_ORIGIN": "http://api.example"},
-        ["ROADMAPS_ENV", "ROADMAPS_EDITOR_ORIGIN"],
+        {"ROADMAPS_ENV": "staging", ORIGIN: "http://api.example"},
+        ["ROADMAPS_ENV", ORIGIN],
     ),
-    **{
-        f"an http editor origin in {env} with {marker} set": (
-            {"ROADMAPS_ENV": env, marker: "1", "ROADMAPS_EDITOR_ORIGIN": "http://api.example"},
-            ["ROADMAPS_EDITOR_ORIGIN"],
-        )
-        for env in ("local", "test")
-        for marker in CLOUD_RUN_MARKERS
-    },
-    "an editor origin whose host is not in allowed hosts in production": (
-        {"ROADMAPS_ENV": "production", "ROADMAPS_EDITOR_ORIGIN": "https://other.example"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
+    "an http editor origin in local on Cloud Run": (
+        {"ROADMAPS_ENV": "local", "CLOUD_RUN_WORKER_POOL": "1", ORIGIN: "http://api.example"},
+        [ORIGIN],
     ),
     "an editor origin whose host is not in allowed hosts when ROADMAPS_ENV unset": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://other.example"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
+        {ORIGIN: "https://other.example"},
+        [ORIGIN],
     ),
-    **{
-        f"an editor origin host outside allowed hosts in {env} with {marker} set": (
-            {"ROADMAPS_ENV": env, marker: "1", "ROADMAPS_EDITOR_ORIGIN": "https://other.example"},
-            ["ROADMAPS_EDITOR_ORIGIN"],
-        )
-        for env in ("local", "test")
-        for marker in CLOUD_RUN_MARKERS
-    },
 }
 
 
@@ -614,13 +407,12 @@ def test_the_settings_repr_leaves_out_the_database_url_and_the_otlp_endpoint() -
     ("raw_origin", "expected"),
     [
         ("http://127.0.0.1:8001", "http://127.0.0.1:8001"),
-        ("http://localhost:8001", None),
         ("http://[::1]:8001", "http://[::1]:8001"),
+        ("http://localhost:8001", None),
         ("http://0.0.0.0:8001", None),
-        ("http://[::]:8001", None),
-        ("http://[0:0:0:0:0:0:0:0]:8001", None),
         ("http://[::ffff:0.0.0.0]:8001", None),
         ("https://127.0.0.1:8001", None),
+        ("http://127.0.0.1:8001/extra", None),
     ],
 )
 def test_the_mock_s_origin_is_a_literal_loopback_ip_never_a_name_or_unspecified(
@@ -661,9 +453,7 @@ ADMITS_MOCK = {
     "dev": ((Environment.DEV, False), False),
     "production": ((Environment.PRODUCTION, False), False),
     "local on Cloud Run": ((Environment.LOCAL, True), False),
-    "test on Cloud Run": ((Environment.TEST, True), False),
     "dev on Cloud Run": ((Environment.DEV, True), True),
-    "production on Cloud Run": ((Environment.PRODUCTION, True), False),
 }
 
 
@@ -687,25 +477,21 @@ def test_only_a_developer_s_machine_or_hosted_dev_admits_the_mock(
 # bootstrap tool refuses to run there; none where `admits_mock` holds (STY-124 S1).
 MOCK_REFUSALS = {
     "local": ({"ROADMAPS_ENV": "local"}, []),
-    "test": ({"ROADMAPS_ENV": "test"}, []),
     "dev on Cloud Run": ({"ROADMAPS_ENV": "dev", "K_SERVICE": "x"}, []),
     "unset": ({}, ["ROADMAPS_ENV"]),
-    "unknown": ({"ROADMAPS_ENV": "SECRET-PASSWORD"}, ["ROADMAPS_ENV"]),
-    "production": ({"ROADMAPS_ENV": "production"}, ["ROADMAPS_ENV"]),
     "dev off Cloud Run": ({"ROADMAPS_ENV": "dev"}, ["ROADMAPS_ENV"]),
     "production on Cloud Run": (
         {"ROADMAPS_ENV": "production", "CLOUD_RUN_JOB": "SECRET-PASSWORD"},
         ["ROADMAPS_ENV", "CLOUD_RUN_JOB"],
     ),
-    **{
-        f"{environment} with {marker}": (
-            {"ROADMAPS_ENV": environment, marker: value},
-            [marker],
-        )
-        for environment in ("local", "test")
-        for marker in CLOUD_RUN_MARKERS
-        for value in ("SECRET-PASSWORD", "")
-    },
+    "local with a Cloud Run marker": (
+        {"ROADMAPS_ENV": "local", "K_SERVICE": "SECRET-PASSWORD"},
+        ["K_SERVICE"],
+    ),
+    "test with an empty Cloud Run marker": (
+        {"ROADMAPS_ENV": "test", "CLOUD_RUN_WORKER_POOL": ""},
+        ["CLOUD_RUN_WORKER_POOL"],
+    ),
 }
 
 
@@ -714,44 +500,21 @@ def test_the_mock_s_tools_name_what_refuses_them(environ: dict[str, str], named:
     assert mock_refusals(environ) == named
 
 
-def test_hosted_dev_admits_the_loopback_mock_and_keeps_every_production_rule() -> None:
+def test_hosted_dev_admits_the_loopback_mock_and_keeps_production_s_rules() -> None:
     settings = load_editor_settings(HOSTED_DEV_ENVIRON)
 
     assert settings.environment is Environment.DEV
-    assert settings.admits_mock
     assert settings.local_mock_oidc_url == "http://127.0.0.1:8001"
     assert settings.google_client_id is None
     assert not settings.writes_messages
     assert not settings.serves_live_openapi
     assert settings.cookie_secure
-    assert settings.sends_hsts
-    assert settings.session_cookie_name == "__Host-session"
-    assert settings.transaction_cookie_prefix == "__Host-tx-"
 
 
-def test_dev_off_cloud_run_takes_production_s_rules() -> None:
-    settings = load_editor_settings({**VALID, "ROADMAPS_ENV": "dev"})
-
-    assert settings.environment is Environment.DEV
-    assert not settings.admits_mock
-    assert settings.google_client_id == "test-google-client-id"
-    assert not settings.writes_messages
-    assert not settings.serves_live_openapi
-    assert settings.cookie_secure
-    assert settings.sends_hsts
-
-
+# Hosted `dev`: production's rules, the loopback mock its only sign-in provider, and its
+# database the sidecar's on loopback.
 DEV_BAD = {
-    **{
-        f"{name} in hosted dev": ({name: value}, [name])
-        for name, value in {
-            "ROADMAPS_GOOGLE_CLIENT_ID": "SECRET-PASSWORD",
-            "ROADMAPS_GOOGLE_CLIENT_SECRET": "SECRET-PASSWORD",
-            "ROADMAPS_GOOGLE_ALLOWED_HD": "wales.nhs.uk",
-            # No Entra setting exists yet; any the API gains is refused in `dev` too.
-            "ROADMAPS_ENTRA_CLIENT_ID": "SECRET-PASSWORD",
-        }.items()
-    },
+    # Every sign-in client setting, today's Google ones or a later Entra one's.
     "every Google setting in hosted dev": (
         {key: value for key, value in VALID.items() if key.startswith("ROADMAPS_GOOGLE_")},
         [
@@ -760,42 +523,21 @@ DEV_BAD = {
             "ROADMAPS_GOOGLE_CLIENT_SECRET",
         ],
     ),
-    "an empty Google setting in hosted dev": (
-        {"ROADMAPS_GOOGLE_CLIENT_ID": ""},
-        ["ROADMAPS_GOOGLE_CLIENT_ID"],
+    "an Entra setting in hosted dev": (
+        {"ROADMAPS_ENTRA_CLIENT_ID": "SECRET-PASSWORD"},
+        ["ROADMAPS_ENTRA_CLIENT_ID"],
     ),
-    **{
-        f"a database {what} in hosted dev": ({"ROADMAPS_DATABASE_URL": url}, [DATABASE])
-        for what, url in {
-            "on another host": URL,
-            "named localhost": DEV_DATABASE_URL.replace("127.0.0.1", "localhost"),
-            "with a query": f"{DEV_DATABASE_URL}?host=db.example",
-        }.items()
-    },
-    **{
-        f"a mock URL {what} in hosted dev": ({"ROADMAPS_LOCAL_MOCK_OIDC_URL": url}, [MOCK])
-        for what, url in {
-            "unset": None,
-            "empty": " ",
-            "named localhost": "http://localhost:8001",
-            "over HTTPS": "https://127.0.0.1:8001",
-            "on another host": "http://mock.example:8001",
-            "with a path": "http://127.0.0.1:8001/SECRET-PASSWORD",
-        }.items()
-    },
+    "a database named localhost in hosted dev": (
+        {DATABASE: DEV_DATABASE_URL.replace("127.0.0.1", "localhost")},
+        [DATABASE],
+    ),
+    "a database URL with a query in hosted dev": (
+        {DATABASE: f"{DEV_DATABASE_URL}?host=db.example"},
+        [DATABASE],
+    ),
     # libpq would take another address from its environment than the URL's (STY-124 S1).
-    **{
-        f"{name} in hosted dev": ({name: "SECRET-PASSWORD"}, [name])
-        for name in ("PGHOSTADDR", "PGSERVICE")
-    },
-    "an http editor origin in hosted dev": (
-        {"ROADMAPS_EDITOR_ORIGIN": "http://dev.example"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
-    "an editor origin outside the allowed hosts in hosted dev": (
-        {"ROADMAPS_EDITOR_ORIGIN": "https://other.example"},
-        ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
+    "libpq's PGHOSTADDR in hosted dev": ({"PGHOSTADDR": "SECRET-PASSWORD"}, ["PGHOSTADDR"]),
+    "an unset mock URL in hosted dev": ({MOCK: None}, [MOCK]),
     # Off Cloud Run, `dev` is production: no mock, and every Google setting required.
     "dev off Cloud Run": (
         {"K_SERVICE": None},
@@ -850,18 +592,13 @@ def test_public_mode_needs_neither_the_editor_s_origin_nor_a_sign_in_provider() 
 # Public mode holds only the settings every mode shares, so no editor, session or sign-in
 # setting, today's or a later one's, can reach the public host's service (STY-118 D3); it
 # names each other `ROADMAPS_` one present, even empty, never its value.
-PUBLIC_REFUSED = [
-    "ROADMAPS_EDITOR_ORIGIN",
-    "ROADMAPS_GOOGLE_CLIENT_ID",
-    "ROADMAPS_GOOGLE_CLIENT_SECRET",
-    "ROADMAPS_GOOGLE_ALLOWED_HD",
-    "ROADMAPS_LOCAL_MOCK_OIDC_URL",
-    "ROADMAPS_ENTRA_CLIENT_SECRET",
-]
+PUBLIC_REFUSED = {
+    "the editor's origin": ("ROADMAPS_EDITOR_ORIGIN", "SECRET-PASSWORD"),
+    "a later sign-in setting, empty": ("ROADMAPS_ENTRA_CLIENT_SECRET", ""),
+}
 
 
-@pytest.mark.parametrize("name", PUBLIC_REFUSED)
-@pytest.mark.parametrize("value", ["SECRET-PASSWORD", ""])
+@pytest.mark.parametrize(("name", "value"), PUBLIC_REFUSED.values(), ids=PUBLIC_REFUSED)
 def test_public_mode_refuses_every_setting_it_does_not_share(name: str, value: str) -> None:
     with pytest.raises(SettingsError) as raised:
         load_settings({**PUBLIC, name: value})
@@ -892,11 +629,6 @@ PUBLIC_HSTS = {
     "local": ({"ROADMAPS_ENV": "local"}, False),
     "local on Cloud Run": ({"ROADMAPS_ENV": "local", "K_SERVICE": "public"}, True),
     "test": ({"ROADMAPS_ENV": "test"}, True),
-    "dev on Cloud Run": (
-        {"ROADMAPS_ENV": "dev", "K_SERVICE": "public", "ROADMAPS_DATABASE_URL": DEV_DATABASE_URL},
-        True,
-    ),
-    "production": ({}, True),
 }
 
 

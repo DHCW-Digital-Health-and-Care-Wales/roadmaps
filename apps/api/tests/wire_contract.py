@@ -1,9 +1,8 @@
 """Checks every route against the API's contract (`apps/api/AGENTS.md`, _The contract_).
 
 Each check returns what it finds wrong, as messages naming the route or field, so a test
-lists every breach at once and `test_wire_contract.py` can try each one on a throwaway
-app or model. A route is checked as FastAPI serves it: its effective dependencies, those
-its router is included with among them.
+lists every breach at once. A route is checked as FastAPI serves it: its effective
+dependencies, those its router is included with among them.
 
 - A handler is synchronous (`def`), as `apps/api/AGENTS.md` _Layering_ holds routes.
 - A response is declared by the return annotation alone: no `response_model=` apart from

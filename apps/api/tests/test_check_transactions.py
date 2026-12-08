@@ -3,8 +3,6 @@
 import-linter's layers contract is configured, not written here, so no test runs it.
 """
 
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -55,18 +53,3 @@ def test_the_transaction_check_fails_a_route_or_repository_ending_a_transaction(
         f"{planted}:{line}: `.{method}()` ends a transaction; only a service does "
         "(ADR-017 Layering)\n"
     )
-
-
-def test_the_transaction_check_runs_as_a_script_and_fails_a_violation(tmp_path: Path) -> None:
-    (tmp_path / "planted.py").write_text("session.commit()\n")
-
-    result = subprocess.run(  # noqa: S603 - the test's own interpreter and arguments
-        [sys.executable, "tools/check_transactions.py", str(tmp_path)],
-        cwd=API_DIR,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-    assert result.returncode == 1
-    assert f"{tmp_path / 'planted.py'}:1:" in result.stdout

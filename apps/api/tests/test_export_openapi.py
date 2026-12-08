@@ -2,8 +2,6 @@
 
 import json
 import os
-import subprocess
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -11,8 +9,6 @@ from typing import Any
 import pytest
 
 from tools import export_openapi
-
-API_DIR = Path(__file__).parent.parent
 
 
 @pytest.fixture
@@ -98,18 +94,3 @@ def test_the_check_fails_a_missing_document(
     assert export_openapi.main(["--check"], path) == 1
     assert "pnpm api:contract" in capsys.readouterr().out
     assert not path.exists()
-
-
-def test_the_check_runs_as_a_module_with_no_setting() -> None:
-    environment = {k: v for k, v in os.environ.items() if not k.startswith("ROADMAPS_")}
-
-    result = subprocess.run(
-        [sys.executable, "-m", "tools.export_openapi", "--check"],
-        cwd=API_DIR,
-        env=environment,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")

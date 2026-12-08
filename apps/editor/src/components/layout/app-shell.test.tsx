@@ -183,7 +183,7 @@ describe("the shell in Welsh", () => {
   })
 })
 
-/** What nothing in a language changes: held once, in English. */
+/** Where the shell's parts sit, the phase banner's dismissal, and an absent address. */
 describe("the shell's structure", () => {
   const c = copy.en
 

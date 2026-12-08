@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from "vitest"
 
 import { Button } from "./button"
 
-// How each size and variant looks is the design tokens' (`build/design-token-lint.ts`,
-// `src/styles/contrast.test.ts`), not a class name asserted here.
+// Its look is deliberately not asserted as class names: `build/design-token-lint.ts` keeps
+// its colours, radii and focus styles to the tokens, and no test holds its heights.
 describe("Button", () => {
   it("stays focusable when disabled with focusableWhenDisabled, and ignores a click", async () => {
     const onClick = vi.fn()

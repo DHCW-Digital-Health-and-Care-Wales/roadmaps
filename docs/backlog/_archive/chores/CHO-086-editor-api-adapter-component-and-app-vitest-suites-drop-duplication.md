@@ -1,7 +1,7 @@
 # CHO-086: Editor API-adapter, component, domain and app Vitest suites drop duplication and class-string tests
 
-- **Status**: Done — 2026-12-08; the 16 suites go from 474 tests to 367 and 5,877 lines
-  to 5,425, each cut rule held at its lowest seam, the class-string tests gone, and
+- **Status**: Done — 2026-12-08; the 16 suites go from 474 tests to 369 and 5,877 lines
+  to 5,443, each cut rule held at its lowest seam, the class-string tests gone, and
   `msw-server.test.ts` proving MSW itself refuses an unhandled request
 - **Type**: Refactor + Chore
 - **Area**: Infrastructure + Features/UI + Domain (tests only)
@@ -64,14 +64,14 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
 ### Departures
 
 - **Counts** (agent, re-read case by case at `df136fb9`, `CHO-014` D12): the 16 files go
-  from 5,877 lines to 5,425 (452 fewer) and from 474 tests to 367 (107 fewer), against
+  from 5,877 lines to 5,443 (434 fewer) and from 474 tests to 369 (105 fewer), against
   the estimate's ~1,200–1,475 lines. By file (lines, tests):
   `api-roadmap-repository` 2,041, 140 → 1,888, 112; `api-roadmap-repository-publish`
-  1,147, 58 → 1,083, 41; `api-auth-client` 1,111, 65 → 1,076, 62; `inset-text` 13, 1,
+  1,147, 58 → 1,081, 41; `api-auth-client` 1,111, 65 → 1,097, 65; `inset-text` 13, 1,
   `empty` 14, 1 and `badge` 43, 7 → deleted; `alert` 73, 8 → 54, 3; `button` 62, 5 →
   30, 1; `app-shell` 246, 22 → 278, 15; `app-shell-navigation` 263, 14 → 255, 13;
   `dialog` 219, 11 → 203, 10; `short-name` 162, 81 → 97, 57; `field-length` 81, 19 →
-  72, 19; `composition` 253, 9 → 226, 7; `config` 127, 31 → 136, 26; `msw-server` 22,
+  72, 19; `composition` 253, 9 → 226, 7; `config` 127, 31 → 135, 25; `msw-server` 22,
   2 → 27, 1. Fewer lines than estimated: most of what the estimate counted as the
   repository suites re-testing the shared seams is the repository's own mapping (a
   refusal's params read by code, the settling read's wiring, the scratch-replaced retry,
@@ -82,10 +82,13 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
 - **The repository's wiring tests** (agent, S1): "at most one wiring test" is read per
   method and per seam. Each method keeps an answer outside its own contract (its
   schema, which `createApiHttpClient` cannot choose), its cancellation where it takes a
-  signal, and, for a write, a server failure sent once (no settling read, no resend);
-  each path segment it encodes keeps its test. The refusal and lost-request rows each
+  signal; `addRoadmap`, `addFamily` and `changeFamily` keep a server failure sent once
+  (no settling read, no resend), while `setRoadmapPublished` and `publishRoadmapChanges`
+  rely for it on `send-replaying-once.test.ts` beside their kept `authz.forbidden` row.
+  Each path segment a method encodes keeps its test. The refusal and lost-request rows each
   method repeated go to `api-http-client.test.ts` ("maps a refusal through the API's
-  error envelope", "maps a fetch failure to a retryable network error") and
+  error envelope, 401 as unauthenticated", "maps a fetch failure to a retryable network
+  error") and
   `api-error.test.ts` (each code's kind, `authz.forbidden`,
   `request.idempotency_conflict` and `auth.unauthenticated` included).
 - **Cuts in `api-roadmap-repository.test.ts`**, each with where its scenario is held
@@ -102,7 +105,7 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
     row, the same "rethrow, sent once" branch.
   - `addFamily`'s colour row and `changeFamily`'s blank-name row: `checkFamilyInput`'s
     cases in `family-changes.test.ts` ("refuses a colour that is not #rrggbb", "finds the
-    name %j blank"); each method keeps one row of its wiring, and `changeFamily` its own
+    name %j %s", its blank rows); each method keeps one row of its wiring, and `changeFamily` its own
     "nothing changed".
   - A lost family change settled as `family-not-found`: `family-changes.test.ts`
     "is family-not-found once the family is not listed"; the change's wiring into
@@ -134,16 +137,19 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
   `setRoadmapPublished` with changes keeps its route's wiring (`save-and-publish`, its
   body, a new key, the person), one outcome it passes on unsaved (refused), and its own
   `asAsked` replay ("is unconfirmed when the replay answers the roadmap not published"),
-  which also holds that its replay goes to its route; its abort before sending stays in
+  which also holds that its replay goes to its route (two sends to `save-and-publish`); its abort before sending stays in
   `api-roadmap-repository.test.ts`.
 - **`api-auth-client.test.ts`** (agent, S1): "refuses to leave for an address that isn't
   safe" (`javascript:`) goes to `authorization-url.test.ts` "refuses a javascript:
   address"; "checks the address against the provider chosen" stays as the wiring.
   "carries on with the same person after another tab signed them in again" and "signs
-  the tab out when another person signed in meanwhile" ran `refreshSession` through a
-  tab coming back, whose trigger the comeback table holds; their asserts (connected,
-  no sign-out; signed out once) join "carries on when a check finds the same person
-  again" and "never publishes another person's session from a check".
+  the tab out when another person signed in meanwhile" ran `refreshSession` through an
+  expired tab coming back. The comeback table now starts each trigger from an expired
+  session as well as a connected one ("asks who is signed in when the tab %s, while it
+  knows a person (%s)"), so the check an expired tab makes is held at this seam, not only
+  by `tests/e2e/api/re-sign-in.spec.ts`; their outcomes (connected, no sign-out; signed
+  out once) join "carries on when a check finds the same person again" and "never
+  publishes another person's session from a check".
 - **The class-name tests** (agent, S2, owner-approved by D1 and S2): `inset-text`'s
   left border, `badge`'s status inks, square corners and no hover or focus style,
   `alert`'s variant borders, heading size and icon colours, and `button`'s 40px and 32px
@@ -151,9 +157,12 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
   `build/design-token-lint.ts` keeps every colour, radius and focus utility to the
   tokens, `src/styles/contrast.test.ts` holds the status inks' contrast, and
   `tests/e2e/styles.spec.ts` the primary button's tokens; the empty panel's square
-  corners (DEF-007 D1) are held by `tests/e2e/roadmap-page.spec.ts`. The heights, the
-  inset border, the alert's variant borders and the badge's lack of a hover style are
-  held by nothing else, as the guide's styling rule intends. `alert` keeps its role,
+  corners (DEF-007 D1) are held by `tests/e2e/roadmap-page.spec.ts`. Held by no test
+  now, as the guide's styling rule intends and STY-015 D6 records (S5): the buttons'
+  heights, the secondary and warning variants' classes and the disabled half opacity with
+  no shadow; the badge's square corners (the lint allows any radius step), outline and
+  ink classes and its lack of a hover, focus or cursor style; the alert's variant
+  borders, heading size and icon colours; and the inset text's left border. `alert` keeps its role,
   default variant (`data-variant`, which `api-routing.test.tsx` reads), `note` role,
   heading level and action; `button` its `focusableWhenDisabled` behaviour.
 - **`app-shell.test.tsx`** (agent, S2): its eight checks run once, in English, and one
@@ -173,14 +182,15 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
   `VITE_FEEDBACK_URL`, each variable keeping its own rejection.
 - **`msw-server.test.ts`** (agent, S2): its first test, that a registered handler
   answers, goes as MSW's own mechanics, which every MSW-backed test relies on. The
-  unhandled request asserts the rejection's cause, MSW's `[MSW] Cannot bypass a request
-when using the "error" strategy…`, so a request that reached the network
-  (`ENOTFOUND`) fails it. `setup.ts` is unchanged (D3).
+  unhandled request asserts a `TypeError` whose cause is MSW's own refusal ("Cannot
+  bypass a request when using the error strategy"), so a request that reached the
+  network (`ENOTFOUND`) fails it. `setup.ts` is unchanged (D3).
 
 ### Contract for dependents
 
 - An `ApiRoadmapRepository` method's test holds its own mapping and outcomes, its
-  contract, its cancellation and, for a write, one failure sent once; a new refusal
+  contract, its cancellation and, for a write, one failure sent once (the save routes'
+  held on `sendReplayingOnce`); a new refusal
   code's kind goes in `api-error.test.ts`, a new replay rule in
   `send-replaying-once.test.ts`.
 - The save pipeline is tested through `publishRoadmapChanges`; `setRoadmapPublished`
@@ -190,6 +200,6 @@ when using the "error" strategy…`, so a request that reached the network
 
 | Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | The three `roadmaps-api` suites pass 215 of 215 (112, 41, 62) and the folder 312 of 312; Departures names where each cut row and test is held, and no `describe.each(SAVES)` remains.                                                                                                                                                                                                                      |
-| S2       | The S2 files pass 152 of 152; `inset-text`, `empty` and `badge` are deleted. The `msw-server.test.ts` test fails when its server listens with `onUnhandledFrame: "bypass"` (a scratch copy: `getaddrinfo ENOTFOUND`, which the old `rejects.toThrow()` passed), and passes with `setup.ts` as it is.                                                                                                       |
-| S3       | `pnpm editor:lint`, `editor:typecheck`, `editor:test` (192 files, 4,019 tests), `knip`, `test:docs` and `format:check` pass. Every behaviour assertion cut is held at the lower seam Departures names (S4, S8); the class-name cuts are the owner's (D1, S2) and listed with what holds their styling, or that nothing does (S5); each holder is a Vitest, contract or E2E test that outlives Sheets (S9). |
+| S1       | The three `roadmaps-api` suites pass 218 of 218 (112, 41, 65) and the folder 315 of 315; Departures names where each cut row and test is held, and no `describe.each(SAVES)` remains.                                                                                                                                                                                                                      |
+| S2       | The S2 files pass 151 of 151; `inset-text`, `empty` and `badge` are deleted. The `msw-server.test.ts` test fails when its server listens with `onUnhandledFrame: "bypass"` (a scratch copy: `getaddrinfo ENOTFOUND`, which the old `rejects.toThrow()` passed), and passes with `setup.ts` as it is.                                                                                                       |
+| S3       | `pnpm editor:lint`, `editor:typecheck`, `editor:test` (192 files, 4,021 tests), `knip`, `test:docs` and `format:check` pass. Every behaviour assertion cut is held at the lower seam Departures names (S4, S8); the class-name cuts are the owner's (D1, S2) and listed with what holds their styling, or that nothing does (S5); each holder is a Vitest, contract or E2E test that outlives Sheets (S9). |

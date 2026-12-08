@@ -11,17 +11,17 @@ describe("test harness network", () => {
       logged.mockRestore()
     })
 
-    const error: unknown = await fetch("https://api.example.test/unhandled")
-      .then(() => expect.fail("expected the request to fail"))
-      .catch((reason: unknown) => reason)
-
     // A request that reached the network would fail on its address (`ENOTFOUND`), with
     // no word from MSW: `setup.ts`'s `onUnhandledFrame: "error"` refuses it first.
-    expect(error).toBeInstanceOf(TypeError)
-    expect((error as TypeError).cause).toMatchObject({
-      message: expect.stringContaining(
-        '[MSW] Cannot bypass a request when using the "error" strategy',
-      ) as unknown,
-    })
+    await expect(fetch("https://api.example.test/unhandled")).rejects.toThrow(
+      expect.objectContaining({
+        name: "TypeError",
+        cause: expect.objectContaining({
+          message: expect.stringContaining(
+            '[MSW] Cannot bypass a request when using the "error" strategy',
+          ) as unknown,
+        }) as unknown,
+      }),
+    )
   })
 })

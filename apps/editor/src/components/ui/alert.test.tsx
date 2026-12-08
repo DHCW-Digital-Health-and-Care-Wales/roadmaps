@@ -9,8 +9,8 @@ import {
   AlertTitle,
 } from "./alert"
 
-// How each variant looks is the design tokens' (`build/design-token-lint.ts`,
-// `src/styles/contrast.test.ts`), not a class name asserted here.
+// Its look is deliberately not asserted as class names: `build/design-token-lint.ts` keeps
+// its colours and radii to the tokens, and no test holds its borders or heading size.
 describe("Alert", () => {
   it("announces itself by default, as an info notice holding its title and description", () => {
     render(

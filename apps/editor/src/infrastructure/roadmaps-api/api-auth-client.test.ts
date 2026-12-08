@@ -936,10 +936,31 @@ describe("createApiAuthClient: checking again as the tab comes back (STY-109 D9)
     ],
   ]
 
-  it.each(comebacks)(
-    "asks who is signed in when the tab %s, while it knows a person",
-    async (_name, comeBack) => {
-      await startConnected()
+  // An expired tab still knows its person: its check is what finds another tab's sign-in.
+  const knowingAPerson: [string, () => Promise<void>][] = [
+    [
+      "connected",
+      async () => {
+        await startConnected()
+      },
+    ],
+    [
+      "expired",
+      async () => {
+        await startConnected()
+        client?.reportUnauthenticated()
+      },
+    ],
+  ]
+
+  it.each(
+    knowingAPerson.flatMap(([session, startFrom]) =>
+      comebacks.map(([name, comeBack]) => [name, session, startFrom, comeBack]),
+    ) as [string, string, () => Promise<void>, () => void][],
+  )(
+    "asks who is signed in when the tab %s, while it knows a person (%s)",
+    async (_name, _session, startFrom, comeBack) => {
+      await startFrom()
       await vi.advanceTimersByTimeAsync(COOLDOWN_MS)
       const checks = meChecks()
 

@@ -329,7 +329,6 @@ type SaveRoute = "save" | "save-and-publish"
 
 /** A write that saves a roadmap's changes, as a test sends it. */
 interface SaveWrite {
-  name: string
   /** The route that saves the scratch. */
   route: SaveRoute
   /** What its save sends beside the scratch's version. */
@@ -356,7 +355,6 @@ function loadedAs(roadmapId: string): Roadmap {
 
 /** "Publish changes": the changes alone, republishing a roadmap that is published. */
 const PUBLISH_CHANGES: SaveWrite = {
-  name: "publishRoadmapChanges",
   route: "save",
   body: { republishIfPublished: true },
   send: (repository, roadmapId, changes, options) =>
@@ -366,7 +364,6 @@ const PUBLISH_CHANGES: SaveWrite = {
 
 /** "Save and publish": the changes and the roadmap published, together. */
 const SAVE_AND_PUBLISH: SaveWrite = {
-  name: "setRoadmapPublished with changes",
   route: "save-and-publish",
   body: {},
   send: (repository, roadmapId, changes, options) =>
@@ -1056,7 +1053,7 @@ describe("ApiRoadmapRepository.publishRoadmapChanges, once the save's answer is 
 
 describe("ApiRoadmapRepository.setRoadmapPublished with changes, once the save's answer is lost (STY-150 S2)", () => {
   it("is unconfirmed when the replay answers the roadmap not published, a co-lead having unpublished it since", async () => {
-    serve({
+    const { sentTo } = serve({
       save: (_sent, call) =>
         call === 1
           ? HttpResponse.error()
@@ -1066,6 +1063,7 @@ describe("ApiRoadmapRepository.setRoadmapPublished with changes, once the save's
     await expect(send(SAVE_AND_PUBLISH)).resolves.toEqual({
       status: "unconfirmed",
     })
+    expect(sentTo("save-and-publish")).toHaveLength(2)
   })
 })
 

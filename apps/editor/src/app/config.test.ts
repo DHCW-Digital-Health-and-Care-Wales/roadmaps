@@ -121,7 +121,6 @@ describe.each([
 /** Both addresses take the one rule: its cases are held once, on the feedback address. */
 describe("parseConfig, an address to link to", () => {
   it.each([
-    "http://example.org/feedback",
     "mailto:team@example.org",
     "javascript:alert(1)",
     "//example.org/feedback",

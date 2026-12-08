@@ -134,6 +134,17 @@ horizontally at 375px
   link or button, so a menu item never looks different from the link or button beside it.
   The ring stays for cards and toasts. `focus-indicator.spec.ts` asserts the fill on the
   menu item.
+- **D6** (owner, 2026-12-08, through CHO-086 D1 and S2): the class-name tests of
+  `ui/button.test.tsx`, `ui/badge.test.tsx`, `ui/alert.test.tsx` and
+  `layout/inset-text.test.tsx` are gone, per the editor guide's styling rule.
+  `build/design-token-lint.ts` keeps their colours, radii and focus utilities to the
+  tokens, `contrast.test.ts` the status inks' contrast and `styles.spec.ts` the primary
+  button's tokens; the alert's role, default variant, `note` role, heading level and
+  action and the button's `focusableWhenDisabled` keep their tests. No test now holds S1's
+  40px and 32px heights, the secondary and warning looks or the disabled half opacity
+  with no shadow; S2's square corners, outline and ink classes or that a tag never looks
+  clickable; S3's variant borders, heading size or icon colours; or S5's inset left
+  border. The Scenario evidence below is as delivered.
 
 ## Starting point
 

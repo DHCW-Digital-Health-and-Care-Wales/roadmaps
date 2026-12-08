@@ -152,6 +152,9 @@ Follow-up chores:
   `STY-144` tags; ✅ Done).
 - [CHO-080](../chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)
   (whether a tenant list's name refuses control and format characters; `Needs grilling`).
+- [CHO-082](../chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)
+  (whether a tenant's lists are capped against quadratic `'lists'` snapshot history;
+  `Needs grilling`).
 
 ## Sequencing
 

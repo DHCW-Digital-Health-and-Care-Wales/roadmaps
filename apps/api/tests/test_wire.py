@@ -7,7 +7,7 @@ import pytest
 from fastapi import FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.testclient import TestClient
-from pydantic import ConfigDict, ValidationError
+from pydantic import AliasChoices, AliasPath, ConfigDict, Field, ValidationError
 
 from roadmaps_api.app import create_app
 from roadmaps_api.authz import public
@@ -250,13 +250,63 @@ def test_a_request_model_not_forbidding_unknown_keys_takes_any_number(
     assert (None if extra is None else len(extra)) == kept
 
 
-def test_a_request_model_refuses_what_is_not_an_object_as_before() -> None:
+def test_a_request_model_refuses_what_is_not_an_object_with_model_type() -> None:
     with pytest.raises(ValidationError) as refusal:
         Counted.model_validate(list(range(10_000)))
 
     assert [(error["loc"], error["type"]) for error in refusal.value.errors()] == [
         ((), "model_type")
     ]
+
+
+# A request model forbidding unknown keys reads each field by its one string alias, so
+# the keys it declares are known before any are dropped (CHO-081): each of these is
+# refused as it is defined.
+def by_name() -> type[ApiRequestModel]:
+    class ByName(ApiRequestModel):
+        model_config = ConfigDict(validate_by_name=True)
+
+        item_count: int
+
+    return ByName
+
+
+def by_choice_of_aliases() -> type[ApiRequestModel]:
+    class ByChoices(ApiRequestModel):
+        item_count: int = Field(validation_alias=AliasChoices("itemCount", "count"))
+
+    return ByChoices
+
+
+def by_path() -> type[ApiRequestModel]:
+    class ByPath(ApiRequestModel):
+        item_count: int = Field(validation_alias=AliasPath("item", "count"))
+
+    return ByPath
+
+
+UNREADABLE: dict[str, Callable[[], type[ApiRequestModel]]] = {
+    "by name as well": by_name,
+    "by a choice of aliases": by_choice_of_aliases,
+    "by a path": by_path,
+}
+
+
+@pytest.mark.parametrize("define", UNREADABLE.values(), ids=UNREADABLE)
+def test_a_request_model_forbidding_unknown_keys_reads_each_field_by_one_alias(
+    define: Callable[[], type[ApiRequestModel]],
+) -> None:
+    with pytest.raises(TypeError, match="one string alias"):
+        define()
+
+
+def test_a_request_model_not_forbidding_unknown_keys_may_read_fields_otherwise() -> None:
+    class Header(ApiRequestModel):
+        model_config = ConfigDict(extra="ignore", validate_by_name=True)
+
+        item_count: int = Field(validation_alias=AliasChoices("itemCount", "count"))
+
+    assert Header.model_validate({"count": 1}).item_count == 1
 
 
 def test_signing_in_validates_a_bounded_number_of_unknown_keys() -> None:

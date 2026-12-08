@@ -22,8 +22,8 @@ from roadmaps_api.text import collapse_white_space, is_storable, trim
 # A 422 lists at most this many errors (`validation_error` in `errors.py`, ADR-020
 # _DEF-040 amendments_).
 MAX_VALIDATION_ERRORS: Final = 25
-# Unknown keys an object's validation meets, one past what a 422 lists so that it still
-# says `truncated` (CHO-081).
+# The unknown keys an object's validation meets, one past what a 422 lists, so that it
+# still says `truncated` (CHO-081).
 _UNKNOWN_KEYS_VALIDATED: Final = MAX_VALIDATION_ERRORS + 1
 
 
@@ -31,9 +31,11 @@ class ApiRequestModel(BaseModel):
     """Binds camelCase names alone, and refuses any key it does not declare.
 
     A field's snake_case name is such a key: sending it answers `extra_forbidden`, and
-    `missing` beside it for a required field. An object validates every key its model
-    declares and only the first 26 it does not, so one packed with unknown keys costs no
-    more than 26 do and still answers `extra_forbidden` (CHO-081).
+    `missing` beside it for a required field. Validating an object packed with unknown
+    keys costs no more than validating the first few (`_bound_unknown_keys`); so that the
+    keys it declares are known, a subclass that forbids unknown keys reads each field by
+    its one string alias, as the camelCase generator gives it, or is refused as it is
+    defined (CHO-081).
 
     Which keys a model is given is FastAPI's choice (as 0.163 makes it):
 
@@ -58,17 +60,35 @@ class ApiRequestModel(BaseModel):
         extra="forbid",
     )
 
+    @classmethod
+    def __pydantic_init_subclass__(cls, **kwargs: Any) -> None:  # noqa: ANN401 - Pydantic's
+        """Refuses a model forbidding unknown keys that reads a field other than by alias.
+
+        `_bound_unknown_keys` keeps the keys a model declares by their string aliases: a
+        key read by field name, or by an `AliasChoices` or `AliasPath`, could be dropped.
+        """
+        super().__pydantic_init_subclass__(**kwargs)
+        if cls.model_config.get("extra") == "forbid" and (
+            cls.model_config.get("validate_by_name")
+            or not all(
+                isinstance(field.validation_alias, str) for field in cls.model_fields.values()
+            )
+        ):
+            message = f"{cls.__name__} must read each field by one string alias alone."
+            raise TypeError(message)
+
     @model_validator(mode="before")
     @classmethod
     def _bound_unknown_keys(cls, data: Any) -> Any:  # noqa: ANN401 - any input, as sent
-        """Drops each unknown key past the first 26 before Pydantic meets it.
+        """Drops each unknown key past the bound before Pydantic meets it.
 
-        Pydantic collects an `extra_forbidden` error per unknown key before `errors.py`
-        caps what a 422 lists, so a body could make tens of thousands. An object holding
-        more keys than the bound is rebuilt from the keys its model declares, then the
-        first 26 others in the order sent, reading no further: it is still refused, and
-        its 422 is unchanged, since Pydantic lists a model's field errors before its
-        unknown keys, in the order sent.
+        Pydantic raises an `extra_forbidden` error per unknown key before `errors.py` caps
+        what a 422 lists, so a body could make tens of thousands. An object with more keys
+        than the bound is rebuilt from the keys its model declares, then the first
+        `_UNKNOWN_KEYS_VALIDATED` others in the order sent, reading no further. It is still
+        refused, with the same 422: Pydantic lists a model's field errors before its
+        unknown keys, in the order sent, and the keys dropped come after more errors than a
+        422 lists.
         """
         if (
             cls.model_config.get("extra") != "forbid"

@@ -1,29 +1,26 @@
 # CHO-081: Request models validate a bounded number of unknown keys
 
-- **Status**: Done — 2026-12-08; `ApiRequestModel` validates every key an object's model
-  declares and at most 26 it does not, so a body packed with unknown keys costs no more
-  than 26 do, with every 422 unchanged
+- **Status**: Done — 2026-12-08; `ApiRequestModel` validates at most 26 unknown keys per
+  object, with every 422 unchanged
 - **Type**: Chore
 - **Area**: API + Docs
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: ADR-017 (_Errors_), ADR-020 (_CHO-053 amendments_, _DEF-040
-  amendments_, _DEF-043 amendments_)
+  amendments_, _DEF-043 amendments_; this chore adds _CHO-081 amendments_)
 - **Suggested model**: Opus — untrusted input at an unauthenticated trust boundary, in
   the base every request model inherits
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
-Found in STY-153's security review. Pydantic collects one `extra_forbidden` error per
-unknown key before `validation_error` (`apps/api/src/roadmaps_api/errors.py`) slices
-`exc.errors()` to the 25 a 422 lists, so the cap bounds the response, not the validation
-work or its memory. Every `ApiRequestModel` refuses unknown keys, `SignInStartRequest` on
-`POST /api/v1/auth/sign-in` among them, which takes no session: one request within the
-1 MiB body limit made over 110,000 errors and 100 MiB of them. STY-153 bounded its own ID
-lists with `FailFast()`; unknown keys stayed bounded by the body limit alone (ADR-020
-_Consequences_). Done is every request model validating a bounded number of unknown keys
-per object, with each refusal and its 422 as they were.
+Found in STY-153's security review. Pydantic raises one `extra_forbidden` error per
+unknown key before `validation_error` (`apps/api/src/roadmaps_api/errors.py`) keeps the
+25 a 422 lists, so the cap bounds the response, not the validation work. Every
+`ApiRequestModel` refuses unknown keys, `SignInStartRequest` among them, which takes no
+session: one sign-in within the 1 MiB body limit made over 110,000 errors and 100 MiB of
+them. Done is every request model validating a bounded number of unknown keys per
+object, each refusal and its 422 as they were.
 
 ## Measurement
 
@@ -70,6 +67,14 @@ the body limit
 **When** this chore is delivered
 **Then** it says unknown keys are bounded per object by `ApiRequestModel`
 
+### S5: A request model that could lose a key it declares is refused as it is defined
+
+**Given** an `ApiRequestModel` subclass that forbids unknown keys
+**When** it reads a field by name as well as by alias, or by an `AliasChoices` or
+`AliasPath`
+**Then** defining it raises `TypeError`, so no key it declares is taken for an unknown one
+and dropped; a subclass that does not forbid unknown keys may read fields so
+
 ## Decisions
 
 - **D1** (owner, 2026-12-08, STY-153 security review follow-up): fix the unknown-key
@@ -82,7 +87,16 @@ the body limit
   internals (ADR-020 _CHO-053 amendments_), and leaves Pydantic to raise each
   `extra_forbidden` error, so `validation_error`'s `loc` trimming and cap apply unchanged.
   26 is one past `MAX_VALIDATION_ERRORS` (now in `wire.py`, which `errors.py` imports), so
-  a 422 says `truncated` exactly when it did before.
+  a 422 says `truncated` exactly when it did before. Recorded in ADR-020 as _CHO-081
+  amendments_, narrowing _DEF-043 amendments_'s "no custom pre-validation framework
+  layer" for unknown keys alone; awaiting the owner's acceptance in the PR.
+- **D3** (agent, 2026-12-08, Round 1 security and quality review): the validator knows a
+  model's declared keys by their string aliases, so a model forbidding unknown keys that
+  read a field by name or by an `AliasChoices` or `AliasPath` could have a declared key
+  dropped, and a refused body accepted. No model does; rather than rest on that
+  inventory, `ApiRequestModel.__pydantic_init_subclass__` refuses such a model as it is
+  defined (S5), over skipping the bound for it, which would bring the amplification back
+  unseen.
 
 ## Delivery
 
@@ -95,6 +109,11 @@ None.
 - Every `ApiRequestModel` that refuses unknown keys validates at most 26 per object
   (`_bound_unknown_keys` in `apps/api/src/roadmaps_api/wire.py`); a model setting
   `extra="ignore"` or `extra="allow"` gets every key, as before.
+- Such a model reads each field by its one string alias: setting `validate_by_name` or an
+  `AliasChoices` or `AliasPath` on it raises `TypeError` as it is defined. A header or
+  cookie model, which sets `extra="ignore"`, may still.
+- Only validation is bounded: parsing a body packed with unknown keys still grows with it,
+  bounded by the 1 MiB body limit.
 - A 422 is byte-for-byte what it was: Pydantic lists a model's field errors before its
   unknown keys, in the order sent, and a 422 lists 25, so the keys dropped past the 26th
   never reached it.
@@ -108,5 +127,6 @@ None.
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S1       | `apps/api/tests/test_wire.py` (`test_a_request_model_validates_a_bounded_number_of_unknown_keys`: at the bound, one past it, a declared key after 10,000 unknown ones, a required key missing among them, a nested model's). Written first: four of its five cases failed (27 or 10,000 errors where 26 were expected); the case at the bound passed, as it holds behaviour already there. A differential run of 240 randomised bodies (sign-in, roadmap creation, the scratch payload and a family change, unknown keys at every depth) gave identical 422 `params` before and after the change. |
 | S2       | `apps/api/tests/test_wire.py` (`test_signing_in_validates_a_bounded_number_of_unknown_keys`, counting the errors raised through a wrapped `RequestValidationError` handler). Written first: it failed with 30,000 errors raised. Observed on the 111,845-key body of _Measurement_: 26 errors, the 422 in 0.05 s (from 0.36 s), peak traced Python allocation 15.0 MiB (from 100.6 MiB), what remains being the parsed body itself.                                                                                                                                                               |
-| S3       | `apps/api/tests/test_wire.py` (`test_a_request_model_not_forbidding_unknown_keys_takes_any_number`, `test_a_request_model_refuses_what_is_not_an_object_as_before`). Shown red by breaking each condition: dropping the `extra` check failed the allowing case (10,000 keys kept became 26); dropping the mapping check failed the non-object case. The condition skipping an object of at most 26 keys changes no result, only spares rebuilding it.                                                                                                                                             |
-| S4       | `docs/adr/ADR-020-the-editor-and-the-api-share-one-origin.md` (_Consequences_); `pnpm format:check && pnpm test:docs` and the live-docs sweep.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| S3       | `apps/api/tests/test_wire.py` (`test_a_request_model_not_forbidding_unknown_keys_takes_any_number`, `test_a_request_model_refuses_what_is_not_an_object_with_model_type`). Shown red by breaking each condition: dropping the `extra` check failed the allowing case (10,000 keys kept became 26); dropping the mapping check failed the non-object case. The condition skipping an object of at most 26 keys changes no result, only spares rebuilding it.                                                                                                                                       |
+| S4       | `docs/adr/ADR-020-the-editor-and-the-api-share-one-origin.md` (_CHO-081 amendments_, _Consequences_); `pnpm format:check && pnpm test:docs` and the live-docs sweep.                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| S5       | `apps/api/tests/test_wire.py` (`test_a_request_model_forbidding_unknown_keys_reads_each_field_by_one_alias`: by name as well, by a choice of aliases, by a path; `test_a_request_model_not_forbidding_unknown_keys_may_read_fields_otherwise`). Written first, in review: the three refused definitions failed (no `TypeError`). Shown red by breaking each condition: dropping the `extra` check failed the not-forbidding case; dropping the `validate_by_name` check failed the by-name case.                                                                                                  |

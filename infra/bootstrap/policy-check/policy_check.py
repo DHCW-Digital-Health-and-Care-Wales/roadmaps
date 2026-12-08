@@ -60,7 +60,7 @@ WATCHED = frozenset(
 )
 PUBLIC = frozenset({"allUsers", "allAuthenticatedUsers"})
 SIGN_IN_SETTING = re.compile(r"^ROADMAPS_(GOOGLE|ENTRA)_")
-# No query, fragment or whitespace: libpq's `host`/`hostaddr` parameter would name another server.
+# No query (libpq's `host`/`hostaddr` parameter would name another server), fragment or whitespace.
 LOOPBACK_DATABASE = re.compile(r"^[a-z0-9+]+://[^@/?\s#]+@127\.0\.0\.1(:[0-9]+)?/[^?\s#]*$")
 # Who IAP may admit: individual NHS Wales accounts alone (STY-119 D8, D12).
 # In lowercase, as IAM stores a `user:` member's address, so each matches its

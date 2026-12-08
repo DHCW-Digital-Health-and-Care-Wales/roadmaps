@@ -109,6 +109,16 @@ ROLE_PERMISSIONS: dict[str, list[str] | None] = {
     "roles/iap.httpsResourceAccessor": ["iap.webServiceVersions.accessViaIAP"],
     "roles/iam.serviceAccountUser": ["iam.serviceAccounts.actAs"],
     "roles/run.serviceAgent": ["iam.serviceAccounts.actAs", "run.routes.invoke"],
+    "roles/cloudbuild.serviceAgent": ["iam.serviceAccounts.getAccessToken"],
+    # As live (DEF-047): the relay's agents hold watched permissions by Google's design.
+    "roles/eventarc.serviceAgent": [
+        "iam.serviceAccounts.actAs",
+        "iam.serviceAccounts.getOpenIdToken",
+    ],
+    "roles/workflows.serviceAgent": [
+        "iam.serviceAccounts.getAccessToken",
+        "iam.serviceAccounts.getOpenIdToken",
+    ],
     "roles/editor": ["iam.serviceAccounts.actAs"],
     "roles/logging.viewer": ["logging.logEntries.list"],
     SELF_SIGN: ["iam.serviceAccounts.signJwt"],
@@ -177,6 +187,18 @@ def observed() -> dict[str, Any]:
                     binding("roles/run.admin", INFRA),
                     binding("roles/owner", OPERATOR),
                     binding("roles/run.serviceAgent", RUN_AGENT),
+                    binding(
+                        "roles/cloudbuild.serviceAgent",
+                        f"serviceAccount:service-{PN}@gcp-sa-cloudbuild.iam.gserviceaccount.com",
+                    ),
+                    binding(
+                        "roles/eventarc.serviceAgent",
+                        f"serviceAccount:service-{PN}@gcp-sa-eventarc.iam.gserviceaccount.com",
+                    ),
+                    binding(
+                        "roles/workflows.serviceAgent",
+                        f"serviceAccount:service-{PN}@gcp-sa-workflows.iam.gserviceaccount.com",
+                    ),
                     binding(
                         "roles/editor", f"serviceAccount:{PN}@cloudservices.gserviceaccount.com"
                     ),
@@ -249,26 +271,23 @@ class EvaluateTest(unittest.TestCase):
     def test_what_bootstrap_declares_passes(self) -> None:
         self.assertEqual(evaluate(observed(), EXPECTED), [])
 
-    def test_allowed_service_agent_on_service_account_and_declared_runtime_grant_pass(
-        self,
-    ) -> None:
-        with self.subTest(case="Google service agent on a service account"):
-            state = observed()
-            state["policies"][f"service_account:{RUNTIME}"]["bindings"].append(
-                binding("roles/run.serviceAgent", RUN_AGENT)
-            )
-            self.assertEqual(evaluate(state, EXPECTED), [])
+    def test_a_google_service_agent_on_a_service_account_passes(self) -> None:
+        state = observed()
+        state["policies"][f"service_account:{RUNTIME}"]["bindings"].append(
+            binding("roles/run.serviceAgent", RUN_AGENT)
+        )
+        self.assertEqual(evaluate(state, EXPECTED), [])
 
-        with self.subTest(case="declared grant to dev-runtime"):
-            expected = copy.deepcopy(EXPECTED)
-            expected["allowed"]["project"].append(
-                {"role": "roles/logging.viewer", "member": f"serviceAccount:{RUNTIME}"}
-            )
-            state = observed()
-            state["policies"]["project"]["bindings"].append(
-                binding("roles/logging.viewer", f"serviceAccount:{RUNTIME}")
-            )
-            self.assertEqual(evaluate(state, expected), [])
+    def test_a_declared_grant_to_dev_runtime_passes(self) -> None:
+        expected = copy.deepcopy(EXPECTED)
+        expected["allowed"]["project"].append(
+            {"role": "roles/logging.viewer", "member": f"serviceAccount:{RUNTIME}"}
+        )
+        state = observed()
+        state["policies"]["project"]["bindings"].append(
+            binding("roles/logging.viewer", f"serviceAccount:{RUNTIME}")
+        )
+        self.assertEqual(evaluate(state, expected), [])
 
     def test_each_extra_grant_fails(self) -> None:
         outsider = "user:outsider@wales.nhs.uk"
@@ -280,6 +299,14 @@ class EvaluateTest(unittest.TestCase):
             "undeclared accessor on the service": (
                 "iap_service:roadmaps",
                 binding("roles/iap.httpsResourceAccessor", outsider),
+            ),
+            "service invoker": (
+                "run_service:roadmaps",
+                binding("roles/run.invoker", outsider),
+            ),
+            "actAs on a service account": (
+                f"service_account:{RUNTIME}",
+                binding("roles/iam.serviceAccountUser", f"serviceAccount:{BUILDER}"),
             ),
             "a declared role to another member": (
                 "project",
@@ -483,9 +510,13 @@ class EvaluateTest(unittest.TestCase):
                 with_env_entry(
                     {
                         "name": "ROADMAPS_DATABASE_URL",
-                        "valueFrom": {"secretKeyRef": {"secret": "db"}},
+                        "valueSource": {"secretKeyRef": {"secret": "db", "version": "latest"}},
                     }
                 ),
+                not_loopback,
+            ),
+            "a database with a fragment": (
+                with_env("ROADMAPS_DATABASE_URL", "postgresql+psycopg://u:p@127.0.0.1:5432/db#x"),
                 not_loopback,
             ),
             "a database with a trailing newline": (
@@ -814,7 +845,7 @@ class IapSettingsTest(unittest.TestCase):
 
 class StubFetch:
     """Matches the first substring in `overrides`, then `defaults`; echoes any other read as
-    `(method, url, body)` when `echo` is true, or returns `None`."""
+    a dict of `method`, `url` and `body` when `echo` is true, or returns `None`."""
 
     def __init__(
         self,
@@ -836,27 +867,39 @@ class StubFetch:
         return {"method": method, "url": url, "body": body} if self.echo else None
 
 
+def knative(name: str, location: str) -> dict[str, Any]:
+    return {"metadata": {"name": name, "labels": {"cloud.googleapis.com/location": location}}}
+
+
 class GatherTest(unittest.TestCase):
+    # Page-two patterns come first so first-substring matching hits them before page one.
     GATHER_DEFAULTS: dict[str, Any] = {
-        "/serviceAccounts?pageSize=": {
-            "accounts": [{"email": e} for e in [*EXPECTED["service_accounts"], BUILDER]]
+        "/serviceAccounts?pageSize=100&pageToken=a2": {
+            "accounts": [{"email": e} for e in EXPECTED["service_accounts"][1:]]
+            + [{"email": BUILDER}]
         },
+        "/serviceAccounts?pageSize=100": {"accounts": [{"email": RUNTIME}], "nextPageToken": "a2"},
         f"/{BUILDER}/keys?keyTypes=USER_MANAGED": {"keys": [{"name": "k"}]},
         "/keys?keyTypes=USER_MANAGED": {"keys": []},
         "/locations?pageSize=": {"locations": [{"locationId": "europe-west2"}]},
         "/triggers?pageSize=": {"triggers": [{"name": "policy-check"}]},
-        "/namespaces/p/services?": {
-            "items": [
-                {
-                    "metadata": {
-                        "name": "roadmaps",
-                        "labels": {"cloud.googleapis.com/location": "europe-west2"},
-                    }
-                }
-            ]
+        "/namespaces/p/services?limit=500&continue=s2": {
+            "items": [knative("debug", "us-central1")]
+        },
+        "/namespaces/p/services?limit=500": {
+            "items": [knative("roadmaps", "europe-west2")],
+            "metadata": {"continue": "s2"},
         },
         "dev.tfvars.json": {"iap_members": [DEVELOPER], "waived_org_policies": []},
     }
+
+    def gather(
+        self,
+        overrides: dict[str, Any] | None = None,
+        expected: dict[str, Any] = EXPECTED,
+    ) -> tuple[dict[str, Any], StubFetch]:
+        fetch = StubFetch(overrides, defaults=self.GATHER_DEFAULTS, echo=True)
+        return gather(fetch, expected), fetch
 
     def test_list_paginates_and_fails_closed(self) -> None:
         base = "https://example.test/items?pageSize=100"
@@ -895,7 +938,13 @@ class GatherTest(unittest.TestCase):
                 },
                 "/locations/europe-west2/triggers": {"triggers": [{"name": "policy-check"}]},
                 "/locations/us-central1/triggers": {"triggers": [{"name": "deploy-dev"}]},
-                "/locations/global/triggers": {"triggers": [{"name": "build-prod"}]},
+                "/locations/global/triggers?pageSize=200&pageToken=t2": {
+                    "triggers": [{"name": "infra-apply"}]
+                },
+                "/locations/global/triggers": {
+                    "triggers": [{"name": "build-prod"}],
+                    "nextPageToken": "t2",
+                },
             }
         )
         self.assertEqual(
@@ -904,6 +953,7 @@ class GatherTest(unittest.TestCase):
                 {"name": "policy-check", "location": "europe-west2"},
                 {"name": "deploy-dev", "location": "us-central1"},
                 {"name": "build-prod", "location": "global"},
+                {"name": "infra-apply", "location": "global"},
             ],
         )
         for case, answers in {
@@ -920,7 +970,7 @@ class GatherTest(unittest.TestCase):
                 self.assertIsNone(_triggers(StubFetch(answers), "p", "europe-west2"))
 
     def test_role_permissions_never_reads_a_role_defined_above_the_project(self) -> None:
-        fetch = StubFetch(
+        gathered, fetch = self.gather(
             {
                 "/projects/p:getIamPolicy": {
                     "bindings": [
@@ -931,11 +981,8 @@ class GatherTest(unittest.TestCase):
                 },
                 "/v1/roles/run.invoker": {"includedPermissions": ["run.routes.invoke"]},
                 "/v1/projects/p/roles/custom": {"includedPermissions": ["storage.objects.get"]},
-            },
-            defaults=self.GATHER_DEFAULTS,
-            echo=True,
+            }
         )
-        gathered = gather(fetch, EXPECTED)
         self.assertEqual(
             gathered["role_permissions"],
             {
@@ -946,10 +993,9 @@ class GatherTest(unittest.TestCase):
         )
         self.assertEqual([url for _, url, _ in fetch.calls if "organizations" in url], [])
 
-    def test_gather_wires_every_resource_inside_the_project_and_checks_accounts(self) -> None:
+    def test_gather_wires_every_resource_inside_the_project(self) -> None:
         expected = {**EXPECTED, "services": ["roadmaps", PUBLIC_SERVICE]}
-        fetch = StubFetch(defaults=self.GATHER_DEFAULTS, echo=True)
-        gathered = gather(fetch, expected)
+        gathered, fetch = self.gather(expected=expected)
 
         self.assertEqual(gathered["iap_members"], [DEVELOPER])
         self.assertEqual(gathered["waived_org_policies"], [])
@@ -957,7 +1003,13 @@ class GatherTest(unittest.TestCase):
             gathered["service_account_keys"],
             {email: [] for email in EXPECTED["service_accounts"]} | {BUILDER: [{"name": "k"}]},
         )
-        self.assertEqual(gathered["services"], [{"name": "roadmaps", "location": "europe-west2"}])
+        self.assertEqual(
+            gathered["services"],
+            [
+                {"name": "roadmaps", "location": "europe-west2"},
+                {"name": "debug", "location": "us-central1"},
+            ],
+        )
         self.assertEqual(
             gathered["triggers"],
             [
@@ -972,30 +1024,29 @@ class GatherTest(unittest.TestCase):
         self.assertEqual(list(gathered["iap_settings"]), list(levels))
         for level, name in levels.items():
             self.assertTrue(gathered["iap_settings"][level]["url"].endswith(f"/{name}:iapSettings"))
-        expected_policies = {
-            "project": ("POST", "/projects/p:getIamPolicy", v3),
-            **{k: ("POST", f"/{n}:getIamPolicy", v3) for k, n in levels.items() if k != "project"},
+        policy_suffixes = {
+            "project": "/projects/p:getIamPolicy",
+            **{k: f"/{n}:getIamPolicy" for k, n in levels.items() if k != "project"},
             **{
-                f"run_service:{s}": (
-                    "GET",
-                    f"/services/{s}:getIamPolicy?options.requestedPolicyVersion=3",
-                    None,
-                )
+                f"run_service:{s}": f"/locations/europe-west2/services/{s}:getIamPolicy?options.requestedPolicyVersion=3"
                 for s in expected["services"]
             },
             **{
-                f"service_account:{e}": ("POST", f"/serviceAccounts/{e}:getIamPolicy", v3)
+                f"service_account:{e}": f"/serviceAccounts/{e}:getIamPolicy"
                 for e in expected["service_accounts"]
             },
         }
-        self.assertEqual(set(gathered["policies"]), set(expected_policies))
-        for key, (method, suffix, body) in expected_policies.items():
+        self.assertEqual(set(gathered["policies"]), set(policy_suffixes))
+        for key, suffix in policy_suffixes.items():
             got = gathered["policies"][key]
-            self.assertEqual((got["method"], got["body"]), (method, body))
+            want = ("GET", None) if key.startswith("run_service:") else ("POST", v3)
+            self.assertEqual((got["method"], got["body"]), want)
             self.assertTrue(got["url"].endswith(suffix), (key, got["url"]))
         for service in expected["services"]:
             self.assertTrue(
-                gathered["service_configs"][service]["url"].endswith(f"/services/{service}")
+                gathered["service_configs"][service]["url"].endswith(
+                    f"/locations/europe-west2/services/{service}"
+                )
             )
         for constraint in ALL_CONSTRAINTS:
             self.assertTrue(
@@ -1003,31 +1054,22 @@ class GatherTest(unittest.TestCase):
                     f"/policies/{constraint}:getEffectivePolicy"
                 )
             )
-        outside = [
-            url
-            for _, url, _ in fetch.calls
-            if not any(
-                inside in url
-                for inside in (
-                    "/projects/p/",
-                    "/projects/p:",
-                    f"/projects/{PN}:",
-                    f"/projects/{PN}/",
-                    "/namespaces/p/",
-                    "/roles/",
-                    "/b/p-config/",
-                )
-            )
-        ]
-        self.assertEqual(outside, [])
+        inside = (
+            "/projects/p/",
+            "/projects/p:",
+            f"/projects/{PN}:",
+            f"/projects/{PN}/",
+            "/namespaces/p/",
+            "/roles/",
+            "/b/p-config/",
+        )
+        self.assertEqual([u for _, u, _ in fetch.calls if not any(p in u for p in inside)], [])
 
-        with self.subTest(case="bootstrap account missing from serviceAccounts list"):
-            missing = StubFetch(
-                {"/serviceAccounts?pageSize=": {"accounts": [{"email": RUNTIME}]}},
-                defaults=self.GATHER_DEFAULTS,
-                echo=True,
-            )
-            self.assertIsNone(gather(missing, EXPECTED)["service_account_keys"])
+    def test_gather_fails_closed_when_a_bootstrap_account_is_missing(self) -> None:
+        gathered, _ = self.gather(
+            {"/serviceAccounts?pageSize=": {"accounts": [{"email": RUNTIME}]}}
+        )
+        self.assertIsNone(gathered["service_account_keys"])
 
     def test_a_waived_organisation_policy_is_not_read(self) -> None:
         # STY-126 D3: bootstrap leaves the waived constraint out of what it expects.
@@ -1035,12 +1077,9 @@ class GatherTest(unittest.TestCase):
         expected["waived_org_policies"] = sorted(ALL_CONSTRAINTS)
         expected["org_policies"] = {"enforced": [], "locations": None}
         # The dev variables file's own order, unsorted.
-        fetch = StubFetch(
-            {"dev.tfvars.json": {"waived_org_policies": ALL_CONSTRAINTS}},
-            defaults=self.GATHER_DEFAULTS,
-            echo=True,
+        gathered, fetch = self.gather(
+            {"dev.tfvars.json": {"waived_org_policies": ALL_CONSTRAINTS}}, expected
         )
-        gathered = gather(fetch, expected)
         self.assertEqual([url for _, url, _ in fetch.calls if "orgpolicy" in url], [])
         self.assertNotEqual(ALL_CONSTRAINTS, sorted(ALL_CONSTRAINTS))
         self.assertEqual(gathered["waived_org_policies"], sorted(ALL_CONSTRAINTS))
@@ -1061,8 +1100,8 @@ class InfraApplyTest(unittest.TestCase):
     def check(self, **change: object) -> list[str]:
         fetch = StubFetch(
             {
-                "/triggers/infra-apply": {"id": "t-infra"},
-                f"/builds/{BUILD_ID}": {**self.BUILD, **change},
+                "/projects/p/locations/europe-west2/triggers/infra-apply": {"id": "t-infra"},
+                f"/projects/p/locations/europe-west2/builds/{BUILD_ID}": {**self.BUILD, **change},
             }
         )
         return check_infra_apply(fetch, EXPECTED, BUILD_ID, "a" * 40)

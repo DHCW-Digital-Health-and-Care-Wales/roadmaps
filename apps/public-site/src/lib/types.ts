@@ -1,8 +1,9 @@
 /**
  * Roadmap content model: the snapshot in .data/roadmaps.json that
  * scripts/sync-roadmaps.ts writes at build time, shaped like the public read API's
- * roadmaps (ADR-017, _STY-157 amendments_) whatever its source; today that is the
- * Google Sheet (scripts/parse-roadmap.ts). Text shared by every roadmap is in the
+ * roadmaps (ADR-017, _STY-157 amendments_) whatever its source: the Google Sheet
+ * (scripts/parse-roadmap.ts) by default, or the public read API with
+ * `ROADMAPS_SOURCE=api` (scripts/api-roadmaps.ts). Text shared by every roadmap is in the
  * catalogues (src/i18n/locales/). Display text is language-keyed, and empty Welsh
  * falls back to English (src/i18n/localised.ts).
  */

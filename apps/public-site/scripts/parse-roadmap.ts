@@ -1,5 +1,5 @@
 /**
- * Turns Google Sheet tabs into roadmaps. Used by sync-roadmaps.ts at build
+ * Turns Google Sheet tabs into roadmaps. Used by sheet-roadmaps.ts at build
  * time. The first tab lists the roadmaps, one per row, and its "Sheet" column
  * names the tab holding that roadmap's cards. See README.md for the columns.
  * It is the sheet's adapter to the snapshot (src/lib/types.ts), which any other

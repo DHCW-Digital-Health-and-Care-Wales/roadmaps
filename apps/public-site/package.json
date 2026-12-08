@@ -15,7 +15,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:api": "playwright test --config playwright.api.config.ts",
     "lighthouse": "ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm build && node scripts/lighthouse.ts",
+    "lighthouse:built": "node scripts/lighthouse.ts",
     "sync": "node scripts/sync-roadmaps.ts"
   },
   "dependencies": {
@@ -28,6 +30,7 @@
     "@axe-core/playwright": "catalog:",
     "@lhci/cli": "0.16.1",
     "@playwright/test": "catalog:",
+    "@roadmaps/api-types": "workspace:*",
     "@tailwindcss/vite": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/node": "catalog:",

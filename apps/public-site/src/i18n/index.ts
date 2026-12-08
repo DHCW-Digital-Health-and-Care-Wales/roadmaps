@@ -12,5 +12,5 @@ export {
   supportedLanguages,
   type Language,
 } from "./languages"
-export { localise, resolve } from "./localised"
+export { localise, localiseMarked, resolve } from "./localised"
 export { catalogues, type Strings } from "./strings"

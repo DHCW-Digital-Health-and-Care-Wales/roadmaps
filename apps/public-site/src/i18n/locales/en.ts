@@ -105,8 +105,8 @@ export const en = {
     }: {
       shown: number
       total: number
-      organisation: string
-    }) => `Showing ${shown} of ${total} roadmaps for ${organisation}`,
+      organisation: ReactNode
+    }) => sentence(`Showing ${shown} of ${total} roadmaps for `, organisation),
     showingRoadmapsForWithNational: ({
       shown,
       total,
@@ -114,31 +114,39 @@ export const en = {
     }: {
       shown: number
       total: number
-      organisation: string
+      organisation: ReactNode
     }) =>
-      `Showing ${shown} of ${total} roadmaps for ${organisation}, including all-Wales work`,
+      sentence(
+        `Showing ${shown} of ${total} roadmaps for `,
+        organisation,
+        ", including all-Wales work",
+      ),
     noMatches: "No roadmaps match your search. Try a different word.",
-    noMatchesFor: ({ organisation }: { organisation: string }) =>
-      `No roadmaps match your search for ${organisation}. Try a different word.`,
+    noMatchesFor: ({ organisation }: { organisation: ReactNode }) =>
+      sentence(
+        "No roadmaps match your search for ",
+        organisation,
+        ". Try a different word.",
+      ),
     noRoadmaps: "No roadmaps have been published yet.",
-    noWorkFor: ({ organisation }: { organisation: string }) =>
-      `No roadmaps have work for ${organisation} yet.`,
+    noWorkFor: ({ organisation }: { organisation: ReactNode }) =>
+      sentence("No roadmaps have work for ", organisation, " yet."),
     showAllOrganisations: "Show all organisations",
     // A product card's share of items, e.g. "5 of 9" then "items for Powys".
     countOf: ({ shown, total }: { shown: number; total: number }) =>
       `${shown} of ${total}`,
-    itemsFor: ({ organisation }: { organisation: string }) =>
-      `items for ${organisation}`,
+    itemsFor: ({ organisation }: { organisation: ReactNode }) =>
+      sentence("items for ", organisation),
     updated: ({ date }: { date: ReactNode }) => sentence("Updated ", date),
     viewRoadmap: "View roadmap",
   },
   filter: {
     // `organisation` is an organisation's short name, or its name where said so.
     byOrganisation: "Filter by organisation",
-    filteredByOrganisation: ({ organisation }: { organisation: string }) =>
-      `Filtered by organisation: ${organisation}`,
-    filteredBy: ({ organisation }: { organisation: string }) =>
-      `Filtered by: ${organisation}`,
+    filteredByOrganisation: ({ organisation }: { organisation: ReactNode }) =>
+      sentence("Filtered by organisation: ", organisation),
+    filteredBy: ({ organisation }: { organisation: ReactNode }) =>
+      sentence("Filtered by: ", organisation),
     organisation: "Organisation",
     organisationHint: "Show only roadmaps and work for this organisation",
     allOrganisations: "All organisations",
@@ -185,8 +193,8 @@ export const en = {
     openAll: "Open all",
     closeAll: "Close all",
     nothingYet: "Nothing to show here yet.",
-    nothingFor: ({ organisation }: { organisation: string }) =>
-      `Nothing for ${organisation} here.`,
+    nothingFor: ({ organisation }: { organisation: ReactNode }) =>
+      sentence("Nothing for ", organisation, " here."),
     showHiddenItems: plural("en", {
       one: (count) => `Show ${count} hidden item`,
       other: (count) => `Show ${count} hidden items`,
@@ -198,8 +206,8 @@ export const en = {
     }: {
       shown: number
       total: number
-      organisation: string
-    }) => `Showing ${shown} of ${total} items for ${organisation}`,
+      organisation: ReactNode
+    }) => sentence(`Showing ${shown} of ${total} items for `, organisation),
     showingItemsForWithNational: ({
       shown,
       total,
@@ -207,9 +215,13 @@ export const en = {
     }: {
       shown: number
       total: number
-      organisation: string
+      organisation: ReactNode
     }) =>
-      `Showing ${shown} of ${total} items for ${organisation}, including all-Wales work`,
+      sentence(
+        `Showing ${shown} of ${total} items for `,
+        organisation,
+        ", including all-Wales work",
+      ),
     showingAllItems: ({ total }: { total: number }) =>
       `Showing all ${total} items`,
     includesAllWales: "Includes work for all of Wales.",

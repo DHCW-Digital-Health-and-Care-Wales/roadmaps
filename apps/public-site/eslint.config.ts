@@ -11,6 +11,8 @@ export default reactAppConfig(
     "dist-ssr",
     "test-results",
     "playwright-report",
+    "test-results-api",
+    "playwright-report-api",
     ".lighthouseci",
   ]),
   {

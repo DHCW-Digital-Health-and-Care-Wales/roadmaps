@@ -18,7 +18,7 @@ export function SearchBar({
   query: string
   onQueryChange: (query: string) => void
   /** The result count for a query. */
-  status: (query: string) => string
+  status: (query: string) => ReactNode
   children?: ReactNode
 }) {
   const strings = useStrings()

@@ -102,27 +102,36 @@ export const cy = {
     showingRoadmaps: ({ shown, total }) =>
       `Yn dangos ${shown} o ${total} trywydd`,
     showingRoadmapsFor: ({ shown, total, organisation }) =>
-      `Yn dangos ${shown} o ${total} trywydd ar gyfer ${organisation}`,
+      sentence(`Yn dangos ${shown} o ${total} trywydd ar gyfer `, organisation),
     showingRoadmapsForWithNational: ({ shown, total, organisation }) =>
-      `Yn dangos ${shown} o ${total} trywydd ar gyfer ${organisation}, gan gynnwys gwaith Cymru gyfan`,
+      sentence(
+        `Yn dangos ${shown} o ${total} trywydd ar gyfer `,
+        organisation,
+        ", gan gynnwys gwaith Cymru gyfan",
+      ),
     noMatches:
       "Does dim trywyddion yn cyfateb i’ch chwiliad. Rhowch gynnig ar air gwahanol.",
     noMatchesFor: ({ organisation }) =>
-      `Does dim trywyddion yn cyfateb i’ch chwiliad ar gyfer ${organisation}. Rhowch gynnig ar air gwahanol.`,
+      sentence(
+        "Does dim trywyddion yn cyfateb i’ch chwiliad ar gyfer ",
+        organisation,
+        ". Rhowch gynnig ar air gwahanol.",
+      ),
     noRoadmaps: "Does dim trywyddion wedi’u cyhoeddi eto.",
     noWorkFor: ({ organisation }) =>
-      `Does dim trywyddion â gwaith ar gyfer ${organisation} eto.`,
+      sentence("Does dim trywyddion â gwaith ar gyfer ", organisation, " eto."),
     showAllOrganisations: "Dangos pob sefydliad",
     countOf: ({ shown, total }) => `${shown} o ${total}`,
-    itemsFor: ({ organisation }) => `eitem ar gyfer ${organisation}`,
+    itemsFor: ({ organisation }) => sentence("eitem ar gyfer ", organisation),
     updated: ({ date }) => sentence("Diweddarwyd ", date),
     viewRoadmap: "Gweld y trywydd",
   },
   filter: {
     byOrganisation: "Hidlo yn ôl sefydliad",
     filteredByOrganisation: ({ organisation }) =>
-      `Wedi’i hidlo yn ôl sefydliad: ${organisation}`,
-    filteredBy: ({ organisation }) => `Wedi’i hidlo yn ôl: ${organisation}`,
+      sentence("Wedi’i hidlo yn ôl sefydliad: ", organisation),
+    filteredBy: ({ organisation }) =>
+      sentence("Wedi’i hidlo yn ôl: ", organisation),
     organisation: "Sefydliad",
     organisationHint:
       "Dangos trywyddion a gwaith ar gyfer y sefydliad hwn yn unig",
@@ -162,7 +171,8 @@ export const cy = {
     openAll: "Agor y cyfan",
     closeAll: "Cau’r cyfan",
     nothingYet: "Dim byd i’w ddangos yma eto.",
-    nothingFor: ({ organisation }) => `Dim byd ar gyfer ${organisation} yma.`,
+    nothingFor: ({ organisation }) =>
+      sentence("Dim byd ar gyfer ", organisation, " yma."),
     showHiddenItems: plural("cy", {
       zero: (count) => `Dangos ${count} eitem gudd`,
       one: (count) => `Dangos ${count} eitem gudd`,
@@ -172,9 +182,13 @@ export const cy = {
       other: (count) => `Dangos ${count} eitem gudd`,
     }),
     showingItemsFor: ({ shown, total, organisation }) =>
-      `Yn dangos ${shown} o ${total} eitem ar gyfer ${organisation}`,
+      sentence(`Yn dangos ${shown} o ${total} eitem ar gyfer `, organisation),
     showingItemsForWithNational: ({ shown, total, organisation }) =>
-      `Yn dangos ${shown} o ${total} eitem ar gyfer ${organisation}, gan gynnwys gwaith Cymru gyfan`,
+      sentence(
+        `Yn dangos ${shown} o ${total} eitem ar gyfer `,
+        organisation,
+        ", gan gynnwys gwaith Cymru gyfan",
+      ),
     showingAllItems: ({ total }) => `Yn dangos pob un o’r ${total} eitem`,
     includesAllWales: "Mae’n cynnwys gwaith ar gyfer Cymru gyfan.",
     filterHelp:

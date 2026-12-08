@@ -2,6 +2,8 @@
 # Prints which apps' CI jobs run as GitHub Actions outputs (`editor=true`), one line per
 # app, then `full-stack`, the production image's job with the editor's E2E against the
 # real API, which runs when the editor or the API can be affected (CHO-061, CHO-070), then
+# `site-api`, the public site built from a local API, which runs when the public site or
+# the API can be affected (STY-158 S4; CI's alone, as verify-gate.sh runs no API), then
 # `image-deps`, whether that job scans the images with Trivy (CHO-070 S4), then `infra`,
 # the Infrastructure job's checks of infra/ (STY-125 S2); ci.yml's changes job runs it.
 # With --all, every job runs (a push to main, a manual run). Otherwise it reads a pull
@@ -9,9 +11,10 @@
 # in documentation, the agents' configuration, the root package's tests, the dependency
 # audit's accepted findings, a shared fixture whose readers it names, the public site's
 # category IDs (which the API's tests read too), one app's directory or the API's
-# generated package runs every app's jobs, the root's configuration, the lockfile, the
-# workflows and a directory under apps/ that is no app included (STY-087 S5, STY-088 S4,
-# STY-090 S10, STY-092 S8, STY-157 S7, CHO-062, CHO-072). `image-deps` fails closed too:
+# generated package, which every app reads (STY-158 S4), runs every app's jobs, the
+# root's configuration, the lockfile, the workflows and a directory under apps/ that is
+# no app included (STY-087 S5, STY-088 S4, STY-090 S10, STY-092 S8, STY-157 S7,
+# CHO-062, CHO-072). `image-deps` fails closed too:
 # it is false for the documentation, agents' configuration, root tests, accepted findings
 # and shared fixtures above, and for paths in an app's directory or packages/api-types/
 # other than an image's Dockerfile, ignore file, manifest, lockfile or Python version, so
@@ -27,6 +30,7 @@ if [ "${1:-}" = "--all" ]; then
   echo "site=true"
   echo "api=true"
   echo "full-stack=true"
+  echo "site-api=true"
   echo "image-deps=true"
   echo "infra=true"
   exit 0
@@ -65,7 +69,8 @@ while IFS= read -r path || [ -n "$path" ]; do
       site=true
       ;;
     # What the images install from: the editor's and the generated package's manifests,
-    # which the production image's editor stage installs, and the API's Python, its
+    # which the production image's editor stage installs (the public site reads the
+    # package too), and the API's Python, its
     # manifest, lockfile and the `dev` tools image's Dockerfile and ignore file. The root's
     # (Dockerfile, .dockerignore, .trivyignore.yaml, .nvmrc, package.json, the pnpm
     # lockfile and workspace) take the default branch below.
@@ -80,6 +85,7 @@ while IFS= read -r path || [ -n "$path" ]; do
       ;;
     packages/api-types/package.json)
       editor=true
+      site=true
       api=true
       image_deps=true
       ;;
@@ -92,10 +98,12 @@ while IFS= read -r path || [ -n "$path" ]; do
       ;;
     apps/public-site/*) site=true ;;
     apps/api/*) api=true ;;
-    # The API's generated types and schemas, which the editor imports and the public
-    # site does not yet (STY-092 D8). Any other package runs every app's jobs.
+    # The API's generated types and schemas: the editor imports them, and the public
+    # site's API sync the public read's (STY-158 S4). Any other package runs every
+    # app's jobs.
     packages/api-types/*)
       editor=true
+      site=true
       api=true
       ;;
     *)
@@ -115,6 +123,11 @@ if [ "$editor" = true ] || [ "$api" = true ]; then
   echo "full-stack=true"
 else
   echo "full-stack=false"
+fi
+if [ "$site" = true ] || [ "$api" = true ]; then
+  echo "site-api=true"
+else
+  echo "site-api=false"
 fi
 echo "image-deps=$image_deps"
 echo "infra=$infra"

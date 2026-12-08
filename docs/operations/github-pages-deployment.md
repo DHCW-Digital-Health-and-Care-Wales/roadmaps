@@ -19,6 +19,7 @@ changes ──┤                            │
           ├──► site-verify ────────────┤   the public site: typecheck · lint · test · build (example data)
           ├──► site-e2e ───────────────┤   the public site's Playwright, in the same image
           ├──► site-lighthouse ────────┤   the public site's Lighthouse budgets
+          ├──► site-api ───────────────┤   the public site built from a seeded local API: no-JS · axe · Lighthouse
           ├──► api-verify ─────────────┤   the API: lint · typecheck · OpenAPI drift · tests against PostgreSQL
           └──► container-verify ───────┤   the production image: its proof · hosted dev's stack · the editor's CSP · full-stack Playwright against it · Trivy
                                        ▼
@@ -30,6 +31,10 @@ changes ──┤                            │
   under `docs/`, `.agents/`, `.claude/` or `build/`, in another app's directory, or a
   shared fixture that app does not read; any other file, a push to `main` or a manual run
   runs them.
+  `site-api` runs when the public site's or the API's would (the `site-api` output):
+  it seeds PostgreSQL in Docker, serves the API in public mode on `127.0.0.1`, syncs
+  with `ROADMAPS_SOURCE=api` and checks that build, with no credential and no hosted
+  environment (STY-158).
   `container-verify` runs when the editor's or the API's would (the `full-stack`
   output), since the production image holds both (STY-118): it runs the editor's
   full-stack Playwright suite against the image under `ROADMAPS_ENV=test`, with
@@ -159,6 +164,32 @@ checkout roadmaps refs/heads/main ─► pnpm install ─► site:sync ─► si
   with `--persona auditor`), as this repository's Repository job lints its own; its
   ruleset is `.github/rulesets/product-roadmaps.json`
   ([protecting main](protecting-main.md#product-roadmaps)).
+
+### Taking a roadmap down
+
+The deploy reads the sheet until production cut-over. Switching it to the public read
+API (`ROADMAPS_SOURCE=api`, with `ROADMAPS_API_ORIGIN` and `ROADMAPS_TENANT_SLUG`, in
+`product-roadmaps`' `deploy.yml`) is an owner-reviewed cut-over change, never one made in
+passing. From then on, a roadmap a Product Lead unpublishes, or content redacted from it,
+stays on the live site until the next deploy, so a take-down is:
+
+1. Unpublish (or redact and republish) the roadmap in the editor.
+2. Run the deploy by hand at once: _Actions → Deploy to GitHub Pages → Run workflow_ in
+   `product-roadmaps`, rather than waiting for the nightly run.
+3. When it has deployed, check the roadmap is gone: `en/<slug>/`, `cy/<slug>/` and
+   `<slug>/roadmap.json` under the site answer `404`, and neither landing page lists it.
+   GitHub Pages lets browsers and its CDN keep a page for up to 10 minutes, so add a
+   query string the cache has not seen (`?check=<time>`) to each address you check.
+4. If it is still there, run the deploy again after 5 minutes: the API lets a shared
+   cache keep its answer for 300 seconds, and the sync may have read one from before the
+   unpublish. The CDN in front of the public read (STY-120) must purge or bypass its
+   cache on a take-down.
+
+When the deploy cannot run, the site stays as it was, withdrawn content included: the
+sync fails closed when the take-down leaves the tenant no published roadmap, and when the
+API or the sync fails. Then take the site down: in `product-roadmaps`, _Settings →
+Pages → Unpublish site_ (an owner of the repository). Publish it again by running the
+deploy once a roadmap is published and the sync succeeds.
 
 ## Troubleshooting
 

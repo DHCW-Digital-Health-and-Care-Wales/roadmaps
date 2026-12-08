@@ -1,3 +1,5 @@
+import { createElement, Fragment, type ReactNode } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 import { catalogues } from "../i18n"
 import {
@@ -58,6 +60,18 @@ const allWales: OrgFilter = {
   org: organisation("national"),
   includeNational: true,
 }
+// An organisation with no Welsh names, as the public read API gives its short name.
+const englishOnly: OrgFilter = {
+  org: {
+    ...organisation("cavuhb"),
+    shortName: loc("Cardiff and Vale"),
+    name: loc("Cardiff and Vale University Health Board"),
+  },
+  includeNational: false,
+}
+/** A sentence as the page renders it, any English in a Welsh one marked. */
+const html = (node: ReactNode) =>
+  renderToStaticMarkup(createElement(Fragment, null, node))
 type ItemCount = Parameters<typeof itemsStatus>[0]
 type ItemsStatusOptions = NonNullable<Parameters<typeof itemsStatus>[4]>
 
@@ -229,19 +243,27 @@ describe("countInParentheses", () => {
 
 describe("emptyText", () => {
   it("names the organisation while the filter hides items", () => {
-    expect(emptyText(NO_ORG_FILTER, 0, en, "en")).toBe(
+    expect(html(emptyText(NO_ORG_FILTER, 0, en, "en"))).toBe(
       "Nothing to show here yet.",
     )
-    expect(emptyText(cardiff, 2, en, "en")).toBe(
+    expect(html(emptyText(cardiff, 2, en, "en"))).toBe(
       "Nothing for Cardiff and Vale here.",
     )
-    expect(emptyText(cardiff, 2, cy, "cy")).toBe(
+    expect(html(emptyText(cardiff, 2, cy, "cy"))).toBe(
       "Dim byd ar gyfer Caerdydd a’r Fro yma.",
     )
   })
 
+  it("marks an English short name on a Welsh page", () => {
+    expect(html(emptyText(englishOnly, 2, cy, "cy"))).toBe(
+      'Dim byd ar gyfer <span lang="en">Cardiff and Vale</span> yma.',
+    )
+  })
+
   it("says there is nothing yet when there are no items to hide", () => {
-    expect(emptyText(cardiff, 0, en, "en")).toBe("Nothing to show here yet.")
+    expect(html(emptyText(cardiff, 0, en, "en"))).toBe(
+      "Nothing to show here yet.",
+    )
   })
 })
 
@@ -298,12 +320,20 @@ describe("itemsStatus", () => {
       "Showing all 9 items",
     ],
   ])("%s", (_, count, filter, options, expected) => {
-    expect(itemsStatus(count, filter, en, "en", options)).toBe(expected)
+    expect(html(itemsStatus(count, filter, en, "en", options))).toBe(expected)
   })
 
   it("is in Welsh too", () => {
-    expect(itemsStatus({ shown: 9, total: 9 }, NO_ORG_FILTER, cy, "cy")).toBe(
-      "Yn dangos pob un o’r 9 eitem",
+    expect(
+      html(itemsStatus({ shown: 9, total: 9 }, NO_ORG_FILTER, cy, "cy")),
+    ).toBe("Yn dangos pob un o’r 9 eitem")
+  })
+
+  it("marks an English name on a Welsh page", () => {
+    expect(
+      html(itemsStatus({ shown: 5, total: 9 }, englishOnly, cy, "cy")),
+    ).toBe(
+      'Yn dangos 5 o 9 eitem ar gyfer <span lang="en">Cardiff and Vale University Health Board</span>',
     )
   })
 })
@@ -564,8 +594,14 @@ describe("roadmapsStatus", () => {
       "Yn dangos 12 o 14 trywydd ar gyfer Cymru gyfan",
     ],
   ])('for "%s" and %o is "%s"', (query, filter, english, welsh) => {
-    expect(roadmapsStatus(12, 14, query, filter, en, "en")).toBe(english)
-    expect(roadmapsStatus(12, 14, query, filter, cy, "cy")).toBe(welsh)
+    expect(html(roadmapsStatus(12, 14, query, filter, en, "en"))).toBe(english)
+    expect(html(roadmapsStatus(12, 14, query, filter, cy, "cy"))).toBe(welsh)
+  })
+
+  it("marks an English short name on a Welsh page", () => {
+    expect(html(roadmapsStatus(12, 14, "", englishOnly, cy, "cy"))).toBe(
+      'Yn dangos 12 o 14 trywydd ar gyfer <span lang="en">Cardiff and Vale</span>',
+    )
   })
 })
 

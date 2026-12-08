@@ -44,6 +44,7 @@ jobs:
       site: ${{ steps.classify.outputs.site }}
       api: ${{ steps.classify.outputs.api }}
       full-stack: ${{ steps.classify.outputs.full-stack }}
+      site-api: ${{ steps.classify.outputs.site-api }}
       image-deps: ${{ steps.classify.outputs.image-deps }}
       infra: ${{ steps.classify.outputs.infra }}
     steps:
@@ -367,6 +368,89 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # The public site built from the public read API (STY-158 S4), as product-roadmaps'
+  # deploy will build it once it reads the API: PostgreSQL in the runner's Docker,
+  # migrated and seeded (pnpm api:seed), the API in public mode as the site reader's login
+  # (pnpm api:public), then `ROADMAPS_SOURCE=api pnpm site:sync` from it and the build. The
+  # build is checked without JavaScript, with axe and by Lighthouse's budgets, and its
+  # report holds a screenshot of each page to look at. Everything runs on 127.0.0.1: the
+  # job reaches no hosted environment and holds no credential. It runs when the public
+  # site or the API can be affected.
+  site-api:
+    name: "Public site: built from the API"
+    needs: changes
+    # Skips only on an explicit false, so a missing output runs the job.
+    if: needs.changes.outputs.site-api != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The uv version apps/api/pyproject.toml pins (required-version), which fetches the
+      # Python of apps/api/.python-version.
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          working-directory: apps/api
+      # The Chromium of the installed @playwright/test; the runner's image already has
+      # the system packages Chrome needs, so nothing is installed from apt.
+      - name: Install Playwright's Chromium
+        working-directory: apps/public-site
+        run: ./node_modules/.bin/playwright install chromium
+      # Starts the database, then migrates and seeds it with DHCW's roadmaps.
+      - run: pnpm api:seed
+      # api.sh's defaults outside a worktree: the API on 127.0.0.1:8000.
+      - name: Start the API in public mode
+        run: |
+          nohup pnpm api:public > "${RUNNER_TEMP}/api-public.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:8000/ready > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error title=Public API::The API in public mode did not answer /ready; its log is below."
+          cat "${RUNNER_TEMP}/api-public.log"
+          exit 1
+      - name: Sync the roadmaps from the API
+        env:
+          ROADMAPS_SOURCE: api
+          ROADMAPS_API_ORIGIN: http://127.0.0.1:8000
+          ROADMAPS_TENANT_SLUG: dhcw
+        run: pnpm site:sync
+      - run: pnpm site:build
+      # The source is chosen at build time alone: nothing in the browser's script names it.
+      - name: Check the client bundle holds no data source
+        run: |
+          if grep -rlE 'ROADMAPS_SOURCE|ROADMAPS_API_ORIGIN|/api/v1/public' apps/public-site/dist/assets; then
+            echo "::error title=Data source in the bundle::The files above name the data source."
+            exit 1
+          fi
+      # The Playwright web server serves the build with `vite preview`.
+      - run: pnpm site:test:e2e:api
+      - run: pnpm site:lighthouse:built
+      - name: Show the API's log
+        if: ${{ failure() }}
+        run: cat "${RUNNER_TEMP}/api-public.log"
+      - name: Upload the Playwright and Lighthouse reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-api-reports-attempt-${{ github.run_attempt }}
+          path: |
+            apps/public-site/playwright-report-api/
+            apps/public-site/test-results-api/
+            apps/public-site/.lighthouseci
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: ignore
+
   # The API (apps/api): ruff, import-linter, the transaction and permission-literal checks,
   # ty, drift in its committed OpenAPI document and pytest at pyproject.toml's branch
   # coverage floor, through its pnpm scripts, which run uv. pnpm api:test starts the
@@ -526,6 +610,7 @@ jobs:
       - site-verify
       - site-e2e
       - site-lighthouse
+      - site-api
       - api-verify
       - container-verify
       - infra-verify

@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { type Roadmap, NO_ORG_FILTER, type OrgFilter } from "../lib/types"
 import { openOrgFilter } from "../lib/focus"
-import { localise, useLanguage, useStrings } from "../i18n"
+import { useLanguage, useStrings } from "../i18n"
 import {
   categorySectionId,
   categoryTiles,
@@ -12,6 +12,7 @@ import {
 } from "../lib/roadmap-helpers"
 import { setOrgFilter } from "../lib/router"
 import { CategorySection } from "../components/category-section"
+import { ContentText } from "../components/content-text"
 import { CategoryTiles } from "../components/category-tiles"
 import { FeedbackLink } from "../components/feedback-link"
 import { OrgFilterDisclosure } from "../components/org-filter-disclosure"
@@ -120,13 +121,12 @@ export function LandingPage({
 /** Says nothing matches, offering to clear the filter if there is one. */
 function NoMatches({ query, filter }: { query: string; filter: OrgFilter }) {
   const strings = useStrings()
-  const { lang } = useLanguage()
   const box =
     "rounded-card border border-border bg-surface-subtle p-5 font-medium text-ink-700"
   if (!filter.org) {
     return <p className={box}>{strings.landing.noMatches}</p>
   }
-  const organisation = localise(filter.org.shortName, lang)
+  const organisation = <ContentText value={filter.org.shortName} />
   const message = query.trim()
     ? strings.landing.noMatchesFor
     : strings.landing.noWorkFor

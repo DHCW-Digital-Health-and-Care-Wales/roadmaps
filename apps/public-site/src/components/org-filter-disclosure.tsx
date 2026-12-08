@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react"
 import { ChevronDown, ListFilter } from "lucide-react"
-import { localise, resolve, useLanguage, useStrings } from "../i18n"
+import { resolve, useLanguage, useStrings } from "../i18n"
+import { ContentText } from "./content-text"
 import { ORG_FILTER_ID, ORG_SELECT_ID } from "../lib/focus"
 import { findOrganisation, ORGANISATIONS } from "../lib/roadmaps"
 import { setOrgFilter, useHasJs } from "../lib/router"
@@ -72,7 +73,7 @@ export function OrgFilterDisclosure({
         <span className={linkText}>
           {org
             ? strings.filter.filteredByOrganisation({
-                organisation: localise(org.shortName, lang),
+                organisation: <ContentText value={org.shortName} />,
               })
             : strings.filter.byOrganisation}
         </span>

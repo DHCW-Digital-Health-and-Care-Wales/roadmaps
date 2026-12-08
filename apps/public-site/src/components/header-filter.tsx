@@ -1,5 +1,5 @@
 import { ListFilter, X } from "lucide-react"
-import { localise, useLanguage, useStrings } from "../i18n"
+import { useStrings } from "../i18n"
 import {
   firstCardOnScreen,
   focusCard,
@@ -36,7 +36,7 @@ function clearFilter() {
  */
 export function FilterChip({ org }: { org: Organisation }) {
   const strings = useStrings()
-  const short = localise(org.shortName, useLanguage().lang)
+  const short = <ContentText value={org.shortName} />
 
   return (
     <div className="hidden sm:block">
@@ -50,9 +50,7 @@ export function FilterChip({ org }: { org: Organisation }) {
           <span className="sr-only">
             {strings.filter.filteredByOrganisation({ organisation: short })}
           </span>
-          <span aria-hidden="true">
-            <ContentText value={org.shortName} />
-          </span>
+          <span aria-hidden="true">{short}</span>
         </button>
         <button
           type="button"
@@ -74,7 +72,6 @@ export function FilterChip({ org }: { org: Organisation }) {
  */
 export function FilterStrip({ org }: { org: Organisation }) {
   const strings = useStrings()
-  const short = localise(org.shortName, useLanguage().lang)
 
   return (
     <div
@@ -88,7 +85,9 @@ export function FilterStrip({ org }: { org: Organisation }) {
       >
         <ListFilter aria-hidden="true" className="h-4 w-4 shrink-0" />
         <span className="truncate">
-          {strings.filter.filteredBy({ organisation: short })}
+          {strings.filter.filteredBy({
+            organisation: <ContentText value={org.shortName} />,
+          })}
         </span>
       </button>
       <button

@@ -1,19 +1,19 @@
 # STY-162: Bootstrap GCS-pinned `policy-check`, multi-level IAP guard and audit alert
 
-- **Status**: In progress — `feat/sty-162-bootstrap-gcs-policy-check-iap-guard`; code, tests
-  and runbook delivered, the operator's live `dev` bootstrap apply and its checks outstanding
+- **Status**: Done — live `dev` `infra/bootstrap/` applied and verified (2026-12-08)
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
 - **Depends on**:
-  [STY-125](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md)
+  [STY-125](STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md)
   (hard),
-  [STY-126](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
+  [STY-126](STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md)
   (hard)
 - **Binding ADRs**: ADR-021 §STY-119, §STY-126 & §STY-159 amendments, ADR-018 §EPC-023 amendments
 - **Suggested model**: Opus — bootstrap GCS integrity boundary, IAM/storage conditions,
   multi-level IAP settings guard, Data Access audit config and guard alert
-- **Delivered**: _(PR link in merge history)_
+- **Delivered**: https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps/pull/538
+  (code, tests and runbook); _(completion and live verification record PR in merge history)_
 
 ## Summary
 
@@ -134,7 +134,8 @@ public-repo hygiene rules (`build/public-identifiers.test.ts`).
   parameterised starting with `["roadmaps"]` so live `dev` stays green before `roadmaps-public`
   exists, and the bootstrap runbook portion of `S6`) so bootstrap guardrails can ship and be
   operator-applied independently ahead of `STY-159`, with no dependency on `STY-157`/`STY-161`.
-- **D5** (agent, 2026-12-08, review round 1, changing how D3's project-level setting is made):
+- **D5** (agent, 2026-12-08, review round 1; accepted by owner, 2026-12-08, changing how D3's
+  project-level setting is made):
   the pinned provider's `google_iap_settings` (8.12.0) drops `allow_http_options = false` from
   its request as an empty value, so it would never set it. `infra/bootstrap/iap.tf` instead runs
   `gcloud iap settings set` from the operator's apply, with a file holding the project's whole
@@ -142,6 +143,22 @@ public-repo hygiene rules (`build/public-identifiers.test.ts`).
   exist. `dev-infra-apply` still holds no IAP settings write; `policy-check`'s explicit-`false`
   rule is the enforcing check, and Terraform does not read the setting back, so an operator
   re-runs it by replacing the resource.
+- **D6** (owner, 2026-12-08, after consulting Opus and reviewing `roles/iap.viewer`): accept
+  Google's `TESTING` custom-role support level for the four IAP `getSettings` permissions
+  (`iap.projects.getSettings`, `iap.web.getSettings`, `iap.webTypes.getSettings`,
+  `iap.webServices.getSettings`) in `roadmapsIapPolicyReader` **for `dev` alone**, as observed
+  against `dev` on 2026-12-08. Google documents `TESTING` permissions as _"might see unexpected
+  behavior"_ and _"Not recommended for production use"_, so any `pre-prod` or `prod` bootstrap
+  (`STY-121`) returns to the owner before applying. Predefined alternatives were rejected for
+  `dev`: `roles/iap.viewer` carries `getSettings` without `updateSettings`/`setIamPolicy` but
+  omits `getIamPolicy` (so the custom role is still needed) and adds `iap.resources.egressViaIAP`
+  (an access permission, not read-only) plus tunnel-group and project reads;
+  `roles/iam.securityReviewer` omits `getSettings`; `roles/iap.settingsAdmin` and `roles/iap.admin`
+  grant `updateSettings`; and `roles/viewer` grants broad project-wide read. Because `policy-check`
+  fails closed on a 403 (`cannot read IAP's settings at <level>`), alerts and blocks `deploy-dev`,
+  withdrawal by Google is an availability risk rather than a security one. Any other `TESTING`
+  permission, or any missing or `NOT_SUPPORTED` permission (including if any of these four moves
+  to `NOT_SUPPORTED`), still stops and returns to the owner.
 
 ## Starting point
 
@@ -183,11 +200,10 @@ Audited at commit `1fe7ba89`:
 - **The Python tests live in `infra/tests/test_policy_check.py`** (agent, path drift), beside
   the other infra script tests and their shared `support.py`, not
   `infra/bootstrap/policy-check/test_policy_check.py`.
-- **Status stays `In progress`** (agent, pending the owner's answer): S3's live operator apply
-  and its checks (custom-role support for the four `getSettings` permissions, the observed
-  `UpdateIapSettings` method name, a passing `policy-check`) run only when an operator applies
-  `infra/bootstrap/`; agents hold no Google credential. The record closes once that apply is
-  recorded here, unless the owner moves its tracking to `STY-159`.
+- **Four IAP `getSettings` permissions report `TESTING` custom-role support** (owner, D6):
+  all four were accepted into `roadmapsIapPolicyReader` for `dev` alone, retained in the
+  role's `includedPermissions` and proven live by `policy-check`; `pre-prod`/`prod` returns to
+  the owner before applying.
 
 ### Contract for dependents
 
@@ -209,8 +225,8 @@ Audited at commit `1fe7ba89`:
 
 ### Scenario evidence
 
-| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                            |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1       | `bootstrap.tftest.hcl` (`infra_apply_runs_on_main_alone_and_policy_check_inline`, `the_buckets_are_never_public_and_the_config_is_read_by_object`); observed run of the step script in the pinned step image: a matching hash ran the evaluator, a mismatch exited 1 before Python                                                                                                                 |
-| S2       | `infra/tests/test_policy_check.py` (`MultiServiceTest`, `IapSettingsTest`, `EvaluateTest`, `GatherTest`); `bootstrap.tftest.hcl` (`audit_logs_cover_what_the_guard_alerts_read`, `iap_answers_no_preflight_unauthenticated_and_a_change_to_its_settings_alerts`, `dev_policy_checker_reads_and_never_administers`, `dev_infra_apply_administers_no_iam_service_account_connection_or_deny_policy`) |
-| S3       | `docs/operations/google-cloud-hosting.md` (_Re-apply the bootstrap_, _Guard alerts and `policy-check`_); the live operator apply is outstanding (Status)                                                                                                                                                                                                                                           |
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `bootstrap.tftest.hcl` (`infra_apply_runs_on_main_alone_and_policy_check_inline`, `the_buckets_are_never_public_and_the_config_is_read_by_object`); observed run of the step script in the pinned step image: a matching hash ran the evaluator, a mismatch exited 1 before Python                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| S2       | `infra/tests/test_policy_check.py` (`MultiServiceTest`, `IapSettingsTest`, `EvaluateTest`, `GatherTest`); `bootstrap.tftest.hcl` (`audit_logs_cover_what_the_guard_alerts_read`, `iap_answers_no_preflight_unauthenticated_and_a_change_to_its_settings_alerts`, `dev_policy_checker_reads_and_never_administers`, `dev_infra_apply_administers_no_iam_service_account_connection_or_deny_policy`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| S3       | `docs/operations/google-cloud-hosting.md` (_Re-apply the bootstrap_, _Guard alerts and `policy-check`_); live `dev` `infra/bootstrap/` apply (`5 added, 3 changed, 0 destroyed`) and post-apply checks on 2026-12-08: pre-apply IAP read clean; `roadmapsIapPolicyReader` retained all 8 permissions (`getSettings` accepted at `TESTING` per D6); GCS `policy_check.py` SHA-256 matched local; config-bucket IAM conditions isolated `dev-policy-checker` (`policy_check.py`) from `dev-infra-apply` (`dev.tfvars.json` alone); project `allowHttpOptions` read `false`; project `auditConfigs` held `DATA_WRITE` alone for `iap.googleapis.com`; observed `UpdateIapSettings` audit-log `methodName` was `google.cloud.iap.v1.IdentityAwareProxyAdminService.UpdateIapSettings`; live `policy-check-schedule` run succeeded with `/workspace/policy_check.py: OK`, `policy-check: PASS` and zero `cannot read IAP's settings` lines |

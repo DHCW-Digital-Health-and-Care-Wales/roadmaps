@@ -324,8 +324,13 @@ the same apply, so a check that runs between the two fails its hash check and al
      --format='table(name,customRolesSupportLevel)'
    ```
 
-   It lists all four, each with no support level or `SUPPORTED`. Any missing, `TESTING`
-   or `NOT_SUPPORTED` returns to the owner before the apply.
+   It lists all four. For these four `getSettings` permissions in `dev` alone, `TESTING`
+   is accepted (`STY-162` D6, observed on `dev` 2026-12-08; Google may emit a warning when
+   a `TESTING` permission enters a custom role, which is expected). Because Google
+   documents `TESTING` permissions as not recommended for production use, any `pre-prod`
+   or `prod` bootstrap returns to the owner before applying. Any other permission
+   reporting `TESTING`, or any permission missing or reporting `NOT_SUPPORTED` (including
+   if any of these four moves to `NOT_SUPPORTED`), returns to the owner before the apply.
 
 3. **After applying**, check what the bootstrap holds:
 
@@ -337,6 +342,10 @@ the same apply, so a check that runs between the two fails its hash check and al
    # condition; dev-infra-apply reads dev.tfvars.json alone.
    gcloud storage buckets get-iam-policy "gs://$PROJECT_ID-config" \
      --format='table(bindings.role,bindings.members,bindings.condition.title,bindings.condition.expression)'
+   # roadmapsIapPolicyReader retained all eight permissions (confirming Google dropped
+   # none of the TESTING getSettings permissions on update; proven on dev in STY-162).
+   gcloud iam roles describe roadmapsIapPolicyReader --project=$PROJECT_ID \
+     --format='yaml(includedPermissions)'
    # IAP answers no preflight unauthenticated: allowHttpOptions is false.
    gcloud iap settings get --project=$PROJECT_ID
    # IAP's Data Access logs hold its writes alone: under iap.googleapis.com, DATA_WRITE
@@ -353,10 +362,11 @@ the same apply, so a check that runs between the two fails its hash check and al
      --project=$PROJECT_ID --freshness=1h --format='value(protoPayload.methodName)'
    ```
 
-   It prints a method name ending in `UpdateIapSettings`, which the alert matches, and the
-   alert _IAP's settings changed_ fires once for it, which is expected and recorded
-   privately. If it prints nothing, or another name, the alert cannot fire: return it to
-   the owner.
+   It prints a method name ending in `UpdateIapSettings` (observed on `dev` in `STY-162`:
+   `google.cloud.iap.v1.IdentityAwareProxyAdminService.UpdateIapSettings`), which the
+   alert matches, and the alert _IAP's settings changed_ fires once for it, which is
+   expected and recorded privately. If it prints nothing, or another name, the alert
+   cannot fire: return it to the owner.
 
 5. **Check IAP logs no one's access.** Open `dev` through IAP and sign in, then within
    the hour run this, which prints nothing but `UpdateIapSettings` lines; any other line
@@ -369,7 +379,9 @@ the same apply, so a check that runs between the two fails its hash check and al
 
 6. **Run `policy-check`** (`gcloud builds triggers run policy-check-schedule
 --region=$REGION --project=$PROJECT_ID`) and see it pass: its log shows the evaluator's
-   hash check (`/workspace/policy_check.py: OK`) before the evaluator's own lines.
+   hash check (`/workspace/policy_check.py: OK`), `policy-check: PASS` and no
+   `cannot read IAP's settings at …` line for any level (proving the four `TESTING`
+   `getSettings` permissions work live; if any appears, stop and return to the owner).
 
 ## Guard alerts and `policy-check`
 
@@ -412,9 +424,16 @@ secret read. The response:
   setting. A `FAIL` that says it cannot list or read something is usually Google not
   answering, in any of the regions it lists; `policy-check` already makes four attempts
   (three retries, 7 seconds of backoff) before failing, so run the check again (below)
-  before treating the `FAIL` as a change. Remove or revert the grant or setting (a grant Terraform made is reverted by fixing the code and
-  merging; one made by hand is removed by hand and recorded in DHCW's private governance
-  record), then run `gcloud builds triggers run policy-check-schedule --region=$REGION
+  before treating the `FAIL` as a change. If the `FAIL` is `cannot read IAP's settings at
+…` with a `403` on an earlier stderr line (`policy-check: GET …:iapSettings: HTTP Error
+403`), or a bootstrap apply fails updating `roadmapsIapPolicyReader`, check both
+  _Re-apply the bootstrap_ step 2's `list-testable-permissions` query and step 3's
+  `gcloud iam roles describe` first: if Google changed the custom-role support level of
+  any `getSettings` permission (`STY-162` D6), return to the owner for a decision rather
+  than substituting a predefined role as a quick fix; if the support level is unchanged,
+  check the role or its binding for drift. Remove or revert the grant or setting (a grant
+  Terraform made is reverted by fixing the code and merging; one made by hand is removed
+  by hand and recorded in DHCW's private governance record), then run `gcloud builds triggers run policy-check-schedule --region=$REGION
 --project=$PROJECT_ID` to see it pass. If it cannot be removed at once, stop `dev`
   serving until it is: `gcloud run services update $SERVICE --region=$REGION
 --project=$PROJECT_ID --scaling=0`. `STY-126` ran every step here but this last one.

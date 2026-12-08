@@ -134,3 +134,8 @@ _Not acceptance criteria — candidate scope to grill once prerequisites settle:
   `waived_org_policies`: every policy `infra/org-policies.json` lists is enforced there,
   and a stack built from `infra/envs/dev/` or `infra/bootstrap/` drops the variable or
   validates it empty, rather than inheriting `dev`'s waiver.
+- **D7** (owner, 2026-12-08, from `STY-162` D6): `dev`'s acceptance of Google's `TESTING`
+  custom-role support level for the four IAP `getSettings` permissions on
+  `roadmapsIapPolicyReader` does not carry over to `pre-prod` or `prod` (Google documents
+  `TESTING` permissions as not recommended for production use); any `pre-prod` or `prod`
+  bootstrap that needs IAP settings checks returns to the owner before applying.

@@ -8,7 +8,7 @@
 - **Status**: Active — grilled in rounds 1–2 with Opus (owner accepted epic-order bypass and
   settled `STY-157`, `STY-160`, `STY-158`, `STY-159` and `DEF-058`, 2026-12-07) and sized
   into `STY-157` + `STY-161` and `STY-162` + `STY-163` + `STY-159` (owner, 2026-12-08);
-  `STY-157` and `STY-160` are done; `STY-161` is selectable now and `STY-162` is in progress
+  `STY-157`, `STY-160` and `STY-162` are done; `STY-161` is selectable now
 - **Spans**:
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md),
   [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)
@@ -38,14 +38,14 @@
 
 ## Path
 
-`STY-157` (public-read DB role, restrictive RLS and `categories` key/position) and `STY-160`
+`STY-157` (public-read DB role, restrictive RLS and `categories` key/position), `STY-160`
 (canonical public-site data model, independent bilingual details outlines and OGL v3.0
-attribution) are done. `STY-161` (the bulk public read HTTP endpoint, public headers, split
-OpenAPI contract and `pnpm api:public`) and `STY-162` (bootstrap GCS-pinned `policy-check`,
-multi-level IAP guard and 7th alert) can start now in parallel. Once `STY-161`
+attribution) and `STY-162` (bootstrap GCS-pinned `policy-check`, multi-level IAP guard and 7th
+alert) are done. `STY-161` (the bulk public read HTTP endpoint, public headers, split
+OpenAPI contract and `pnpm api:public`) is selectable now. Once `STY-161`
 lands, `STY-158` (on `STY-160`'s model) adds the opt-in build-time API sync and CI full-stack proof,
 while `STY-163` delivers the `dev-seed` sidecar, cookie-stripping public `dev_ingress` and
-Docker public stack proof. Finally, once `STY-161`, `STY-162` and `STY-163` have landed,
+Docker public stack proof. Finally, once `STY-161` and `STY-163` have landed,
 `STY-159` provisions `roadmaps-public` in `dev`, switches `policy-check` to
 `["roadmaps", "roadmaps-public"]` and runs multi-service SLSA `deploy-dev` (following
 [EPC-023's delivery notes](../EPC-023-hosting-and-infrastructure-security/delivery-notes.md)
@@ -58,7 +58,7 @@ is done as its own small PR outside this slice's stories.
 | ---- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1a   | [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md) | [STY-157](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-157-unauthenticated-public-read-api-for-published-roadmaps.md)        | `roadmaps_site_reader` role + restrictive RLS, exact-slug `tenants` policy + rescoping, `categories` `key`/`position`, `'lists'` snapshot v3, `/ready` role check                           |
 | 1b   | [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md) | [STY-160](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-160-canonical-public-site-data-model-outlines-and-ogl-attribution.md) | Canonical public-site model: independent `{ en, cy }` details outlines, live-ready list metadata and bilingual OGL v3.0 footer + `roadmap.json` attribution                                 |
-| 1c   | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)                    | [STY-162](../EPC-023-hosting-and-infrastructure-security/STY-162-bootstrap-gcs-policy-check-multi-level-iap-guard-and-audit-alert.md)                          | Bootstrap GCS-pinned `policy_check.py`, multi-service-ready evaluator (`["roadmaps"]`), project-level IAP `allow_http_options = false` + 4-level check, `DATA_WRITE` + 7th alert            |
+| 1c   | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)                    | [STY-162](../_archive/EPC-023-hosting-and-infrastructure-security/STY-162-bootstrap-gcs-policy-check-multi-level-iap-guard-and-audit-alert.md)                 | Bootstrap GCS-pinned `policy_check.py`, multi-service-ready evaluator (`["roadmaps"]`), project-level IAP `allow_http_options = false` + 4-level check, `DATA_WRITE` + 7th alert            |
 | 2    | [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md) | [STY-161](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md)           | Bulk public read API (`GET /api/v1/public/{tenantSlug}/roadmaps`), `PUBLIC_READ_ROUTES`, public CORS/headers, split `openapi-public.json` + `@roadmaps/api-types/public`, `pnpm api:public` |
 | 3a   | [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md) | [STY-158](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-158-optional-api-data-source-for-the-public-site.md)                           | Optional build-time API sync (`ROADMAPS_SOURCE=api`) with fail-closed fetch bounds, `classify-changes.sh` wiring and CI full-stack proof against seeded API                                 |
 | 3b   | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)                    | [STY-163](../EPC-023-hosting-and-infrastructure-security/STY-163-public-mode-dev-tools-seed-sidecar-and-docker-stack-proof.md)                                 | `dev-seed` sidecar (minimal stdlib `/health`, no `mock_oidc`), cookie-stripping public `dev_ingress` and Docker public stack proof (`verify-dev-stack.sh`)                                  |

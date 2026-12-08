@@ -475,8 +475,10 @@ test.describe("accessibility (axe, including colour contrast)", () => {
     "filtered product list": `${first.slug}/?view=list&org=sbuhb`,
   }
 
-  // Desktop scans every page in both languages. A phone's header differs only on
-  // these pages (the menu button, the filter strip), so it scans them in English.
+  // Desktop scans every page in both languages. A phone's header differs on the
+  // product and filtered pages (the menu button, the filter strip); the list
+  // view's header is the card view's, so a phone scans the card views alone, in
+  // English.
   const phonePages = ["product", "filtered landing", "filtered product"]
 
   for (const lang of ["en", "cy"]) {

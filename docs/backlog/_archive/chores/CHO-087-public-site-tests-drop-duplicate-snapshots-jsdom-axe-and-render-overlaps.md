@@ -73,9 +73,9 @@ At commit `89fa8d21`:
   `app.test.tsx` 542 → 483, `landing-page.test.tsx` 395 → 373, `entry-server.test.tsx`
   194 → 178, `site.spec.ts` 515 → 503 (the list-view scans and the wider tag list come
   in), `roadmap-helpers.test.ts` 548 → 540, `parse-roadmap.test.ts` 675 → 669,
-  `roadmap-intro.test.tsx` 147 → 148 (Prettier splits the merged props). Vitest runs 303
-  tests, 30 fewer: the 14 jsdom axe runs, the 2 snapshot runs, the 4 phase-banner runs and
-  10 merged or redundant cases.
+  `roadmap-intro.test.tsx` 147 → 148 (Prettier splits the merged props). The cases that go
+  are the 14 jsdom axe runs, the 2 snapshot runs, the 4 phase-banner runs and 10 merged or
+  redundant cases.
 - **Chromium axe adds `best-practice`** (agent): the jsdom scans ran axe's default rules,
   which include the `best-practice` rules (landmarks, heading order and the like), while
   the Chromium scans ran only the WCAG tags, so the jsdom scans were not strict subsets.
@@ -128,5 +128,5 @@ Each moved or merged check was shown red by a temporary break restored from a sa
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S1       | `parse-roadmap.test.ts` _matches the end-to-end test data in e2e/fixtures, without warnings_ red when `parseRoadmap` warns once for `ProductB`; `structure.spec.ts` on mobile regenerated `product{,-cy}-mobile.aria.yml` as the banner alone (the menu button in place of the section navigation), the desktop files unchanged |
 | S2       | `site.spec.ts` _product list_ and _filtered product list_ red in both languages with `color-contrast` when list view's glance counts are faded to 30% opacity, every other page green; the landing scans red with `heading-order` (`best-practice`) on a planted `<h5>`                                                         |
-| S3       | `site.spec.ts` _moves between pages without reloading_ carries the `window.marker` check; Vitest 303 passed; every merged case keeps its assertions (Departures)                                                                                                                                                                |
-| S4       | `pnpm site:lint`, `site:typecheck`, `site:test`, `site:test:e2e` (52 passed), `knip`, `test:docs`, `format:check` and `pnpm install --frozen-lockfile` pass on the head (PR body)                                                                                                                                               |
+| S3       | `site.spec.ts` _moves between pages without reloading_ carries the `window.marker` check; every merged case keeps its assertions (Departures)                                                                                                                                                                                   |
+| S4       | `pnpm site:lint`, `site:typecheck`, `site:test`, `site:test:e2e`, `knip`, `test:docs`, `format:check` and `pnpm install --frozen-lockfile` pass on the head (PR body)                                                                                                                                                           |

@@ -17,10 +17,10 @@ const pages = {
   "product-cy": "cy/producta/",
   "privacy-cy": "cy/privacy/",
 }
-const differsOnPhone = ["product", "product-cy"]
+const headerDiffersOnPhone = ["product", "product-cy"]
 
 for (const [name, path] of Object.entries(pages)) {
-  const details = differsOnPhone.includes(name) ? BOTH : {}
+  const details = headerDiffersOnPhone.includes(name) ? BOTH : {}
   test(`${name} page structure`, details, async ({ page, isMobile }) => {
     await page.goto(path)
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible()

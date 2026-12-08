@@ -57,7 +57,7 @@ describe("RoadmapIntro", () => {
     expect(hidden.map((el) => el.textContent)).toEqual(["·", "·"])
   })
 
-  it("marks only the English status inside the Welsh line", () => {
+  it("labels the Welsh line in Welsh, marking only the English status", () => {
     renderIntro(
       {
         statusLabel: loc("Beta"),

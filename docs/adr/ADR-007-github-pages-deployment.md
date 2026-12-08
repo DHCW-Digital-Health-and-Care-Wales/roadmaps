@@ -140,8 +140,7 @@
 - **The skills and the Claude configuration skip the apps' jobs**: a pull request's
   file under `.agents/` or `.claude/` runs no app's jobs, as Markdown does, since no app
   reads them and the Repository job, which runs on every run, holds what checks them
-  (Prettier, the root's lint and tests, the skills' script tests, knip). Any other path
-  still fails closed.
+  (Prettier, the root's lint and tests, knip). Any other path still fails closed.
 
 ### CHO-072 amendment
 

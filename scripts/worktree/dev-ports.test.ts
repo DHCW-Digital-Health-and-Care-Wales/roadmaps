@@ -21,165 +21,112 @@ const WORKTREE_ENV = [
   "SITE_DEV_PORT=21032",
   "SITE_PREVIEW_PORT=21033",
   "API_PORT=21034",
-  "DB_PORT=21035",
   "",
 ].join("\n")
+const WITHOUT_SETUP =
+  "this linked git worktree has no .env.worktree, so it would take the ports another checkout serves; run pnpm worktree:setup"
+const INVALID = (variable: string) =>
+  `.env.worktree has no valid ${variable}; rerun pnpm worktree:setup to rewrite it`
 
-const APPS = [
-  {
-    name: "the editor",
-    app: EDITOR_PORTS,
-    defaults: { dev: 5173, preview: 4173 },
-    fromFile: { dev: 21030, preview: 21031 },
-    variables: ["DEV_PORT", "PREVIEW_PORT"],
-  },
-  {
-    name: "the public site",
-    app: PUBLIC_SITE_PORTS,
-    defaults: { dev: 5174, preview: 4174 },
-    fromFile: { dev: 21032, preview: 21033 },
-    variables: ["SITE_DEV_PORT", "SITE_PREVIEW_PORT"],
-  },
-] as const
+const directories: string[] = []
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+  for (const directory of directories.splice(0))
+    rmSync(directory, { recursive: true, force: true })
+})
+
+/**
+ * A checkout's `.env.worktree`, beside its `.git`: none, as a container build copies
+ * the sources alone; a directory, as a main checkout and CI's hold; or a file, as a
+ * linked worktree holds.
+ */
+function envFile(
+  contents?: string,
+  git: "none" | "directory" | "file" = "none",
+): URL {
+  const directory = mkdtempSync(join(tmpdir(), "dev-ports-"))
+  directories.push(directory)
+  if (git === "directory") mkdirSync(join(directory, ".git"))
+  if (git === "file")
+    writeFileSync(
+      join(directory, ".git"),
+      "gitdir: /elsewhere/.git/worktrees/a\n",
+    )
+  const path = join(directory, ".env.worktree")
+  if (contents !== undefined) writeFileSync(path, contents)
+  return pathToFileURL(path)
+}
+
+// Every app and service reads its ports through the same reader, so its cases run once,
+// on the API's port.
+describe("resolveServicePort", () => {
+  it.each([
+    { name: "outside a parallel worktree", file: () => envFile(), port: 8000 },
+    {
+      name: "in a main checkout",
+      file: () => envFile(undefined, "directory"),
+      port: 8000,
+    },
+    {
+      name: "ignoring an ambient API_PORT",
+      file: () => {
+        vi.stubEnv("API_PORT", "1234")
+        return envFile()
+      },
+      port: 8000,
+    },
+    {
+      name: "from the shared .env.worktree",
+      file: () => envFile(WORKTREE_ENV, "file"),
+      port: 21034,
+    },
+    {
+      name: "in a linked worktree without .env.worktree",
+      file: () => envFile(undefined, "file"),
+      error: WITHOUT_SETUP,
+    },
+    {
+      name: "with the port missing",
+      file: () => envFile("WORKTREE_SLOT=3\n"),
+      error: INVALID("API_PORT"),
+    },
+    {
+      name: "with a port out of range",
+      file: () => envFile("API_PORT=70000\n"),
+      error: INVALID("API_PORT"),
+    },
+    {
+      name: "with a port that is not a number",
+      file: () => envFile("API_PORT=abc\n"),
+      error: INVALID("API_PORT"),
+    },
+  ])("resolves the port $name", ({ file, port, error }) => {
+    const resolve = () => resolveServicePort(API_PORT, file())
+
+    if (error) expect(resolve).toThrow(error)
+    else expect(resolve()).toBe(port)
+  })
+})
 
 describe("resolveDevPorts", () => {
-  let directory: string | undefined
-
-  afterEach(() => {
-    vi.unstubAllEnvs()
-    if (directory) rmSync(directory, { recursive: true, force: true })
-    directory = undefined
-  })
-
-  /**
-   * A checkout's `.env.worktree`, beside its `.git`: none, as a container build copies
-   * the sources alone; a directory, as a main checkout and CI's hold; or a file, as a
-   * linked worktree holds.
-   */
-  function envFile(
-    contents?: string,
-    git: "none" | "directory" | "file" = "none",
-  ): URL {
-    directory = mkdtempSync(join(tmpdir(), "dev-ports-"))
-    if (git === "directory") mkdirSync(join(directory, ".git"))
-    if (git === "file") {
-      writeFileSync(
-        join(directory, ".git"),
-        "gitdir: /elsewhere/.git/worktrees/a\n",
-      )
-    }
-    const path = join(directory, ".env.worktree")
-    if (contents !== undefined) writeFileSync(path, contents)
-    return pathToFileURL(path)
-  }
-
-  const WITHOUT_SETUP =
-    "this linked git worktree has no .env.worktree, so it would take the ports another checkout serves; run pnpm worktree:setup"
-
-  it.each(APPS)(
-    "keeps $name's default ports outside a parallel worktree",
-    ({ app, defaults }) => {
-      expect(resolveDevPorts(app, envFile())).toEqual(defaults)
-    },
-  )
-
-  it.each(APPS)(
-    "keeps $name's default ports in a main checkout",
-    ({ app, defaults }) => {
-      expect(resolveDevPorts(app, envFile(undefined, "directory"))).toEqual(
-        defaults,
-      )
-    },
-  )
-
-  it.each(APPS)(
-    "reads $name's own ports from the shared .env.worktree",
-    ({ app, fromFile }) => {
+  it("reads each app's own pair of ports from the file, and its defaults without it", () => {
+    for (const [app, fromFile, defaults] of [
+      [
+        EDITOR_PORTS,
+        { dev: 21030, preview: 21031 },
+        { dev: 5173, preview: 4173 },
+      ],
+      [
+        PUBLIC_SITE_PORTS,
+        { dev: 21032, preview: 21033 },
+        { dev: 5174, preview: 4174 },
+      ],
+    ] as const) {
       expect(resolveDevPorts(app, envFile(WORKTREE_ENV, "file"))).toEqual(
         fromFile,
       )
-    },
-  )
-
-  it.each(APPS)(
-    "stops $name in a linked worktree without .env.worktree, naming the fix",
-    ({ app }) => {
-      expect(() => resolveDevPorts(app, envFile(undefined, "file"))).toThrow(
-        WITHOUT_SETUP,
-      )
-    },
-  )
-
-  it.each(APPS)(
-    "ignores $name's ambient port variables",
-    ({ app, defaults, variables }) => {
-      for (const variable of variables) vi.stubEnv(variable, "1234")
-
       expect(resolveDevPorts(app, envFile())).toEqual(defaults)
-    },
-  )
-
-  it.each(
-    APPS.flatMap(({ name, app, variables: [dev, preview] }) => [
-      {
-        name,
-        app,
-        variable: dev,
-        fault: "a missing port",
-        text: `${preview}=21031\n`,
-      },
-      {
-        name,
-        app,
-        variable: preview,
-        fault: "a port out of range",
-        text: `${dev}=21030\n${preview}=70000\n`,
-      },
-      {
-        name,
-        app,
-        variable: preview,
-        fault: "a port that is not a number",
-        text: `${dev}=21030\n${preview}=abc\n`,
-      },
-      {
-        name,
-        app,
-        variable: dev,
-        fault: "a file that predates its ports",
-        text: "WORKTREE_SLOT=3\n",
-      },
-    ]),
-  )(
-    "rejects $fault for $name, naming $variable and the fix",
-    ({ app, variable, text }) => {
-      expect(() => resolveDevPorts(app, envFile(text))).toThrow(
-        `.env.worktree has no valid ${variable}; rerun pnpm worktree:setup to rewrite it`,
-      )
-    },
-  )
-
-  describe("resolveServicePort", () => {
-    it("keeps the API's default port outside a parallel worktree", () => {
-      expect(resolveServicePort(API_PORT, envFile())).toBe(8000)
-    })
-
-    it("stops in a linked worktree without .env.worktree, naming the fix", () => {
-      expect(() =>
-        resolveServicePort(API_PORT, envFile(undefined, "file")),
-      ).toThrow(WITHOUT_SETUP)
-    })
-
-    it("reads the API's own port from the shared .env.worktree", () => {
-      expect(resolveServicePort(API_PORT, envFile(WORKTREE_ENV))).toBe(21034)
-    })
-
-    it("rejects a file that predates the API's port, naming it and the fix", () => {
-      expect(() =>
-        resolveServicePort(API_PORT, envFile("WORKTREE_SLOT=3\n")),
-      ).toThrow(
-        ".env.worktree has no valid API_PORT; rerun pnpm worktree:setup to rewrite it",
-      )
-    })
+    }
   })
 })

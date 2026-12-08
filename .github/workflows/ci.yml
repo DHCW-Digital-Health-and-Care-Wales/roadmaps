@@ -73,8 +73,7 @@ jobs:
   # backlog's status lines, the worktree and CI scripts, that CI result needs every job,
   # and that infra/ and the hosting runbook hold no internal identifier and pin their
   # step images in lockstep), ShellCheck of the shell scripts, ruff of the Python outside
-  # the API, the skills' script tests, knip, the API's generated package and the
-  # workflows.
+  # the API, knip, the API's generated package and the workflows.
   repository:
     name: Repository
     runs-on: ubuntu-latest
@@ -103,14 +102,6 @@ jobs:
         with:
           working-directory: apps/api
       - run: pnpm repo:python:lint
-      # The node --test suites of the skills' scripts: skills:test (package.json) runs
-      # every *.test.mjs directly in a skill's scripts/, so a new one there runs unlisted.
-      # The UX prototype suites launch Chromium: the runner's Chrome, as the Lighthouse
-      # job uses, so no browser is installed.
-      - name: Test the skills' scripts
-        run: pnpm skills:test
-        env:
-          PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: /usr/bin/google-chrome
       # Unused files, exports and dependencies across the pnpm workspace (knip.jsonc).
       - run: pnpm knip
       # The API's generated package: its types, its lint, its tests and, against

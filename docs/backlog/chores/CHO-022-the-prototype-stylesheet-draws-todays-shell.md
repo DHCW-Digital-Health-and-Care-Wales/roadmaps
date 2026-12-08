@@ -57,6 +57,12 @@ placement links and the pinned foot bar match the captures in size and place
 
 ## Decisions
 
+- **D1** (agent, 2026-12-08, CHO-081): CHO-081 deleted the `ux-prototypes` skill's
+  script tests, as its owner-approved scenario S1 required, so S1's last line here, _the
+  skill's script tests pass_, has no tests left to run. The owner decides, when this chore
+  is next grilled or selected, whether that line is dropped or another check of the
+  assembled page takes its place.
+
 ## Out of scope
 
 - Redrawing committed prototype pages: each is self-contained and keeps its styles.

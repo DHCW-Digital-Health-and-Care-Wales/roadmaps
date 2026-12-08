@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 
 import { boxOf } from "./layout"
 import {
@@ -8,7 +8,7 @@ import {
   type DialogNames,
 } from "./form-dialogs"
 import type { Language } from "./look"
-import { connect, expect, roadmapCards } from "./test"
+import { connect, roadmapCards } from "./test"
 
 // The form dialogs (EPC-011, _The dialogs_): how a spec opens one and clicks outside
 // it. A story that adds a dialog adds its names and its way in here, or in

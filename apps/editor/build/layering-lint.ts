@@ -5,8 +5,10 @@
  * `no-restricted-imports` reads a static import, a re-export and `import x = require()`,
  * never an `import()`, an `import("…")` type, a `require()` call or Vite's
  * `import.meta.glob`. `layering/no-restricted-import-expressions` reads those against the
- * same options, so every block sets both from one list (`forbidImports`). A specifier
- * built at run time from a variable alone is beyond either.
+ * same options, so a block sets both from one list (`forbidImports`). A block that adds a
+ * named-import ban sets the static rule alone, listing its module bans again, and an
+ * earlier block's expression rule still holds those. A specifier built at run time from
+ * a variable alone is beyond either.
  */
 import type { Linter, Rule } from "eslint"
 import tseslint from "typescript-eslint"
@@ -178,6 +180,19 @@ const playwrightTest: PathRestriction = {
     "Import test and expect from the suite's fixtures/test.ts, so every test gets the fakes and the hermetic guard; only types come from @playwright/test (tests/e2e/AGENTS.md).",
 }
 
+/**
+ * The API-mode and full-stack suites share some of `tests/e2e/fixtures/`, and
+ * `fixtures/test.ts` installs the Sheets fakes, so every fixture there takes `expect`
+ * from Playwright. Four shared fixtures took it from `./test` until CHO-090; review by
+ * 2027-03-08 whether it has caught any since.
+ */
+const sheetsExpect = ["./test", "./test.ts"].map((name) => ({
+  name,
+  importNames: ["expect"],
+  message:
+    "Import expect from @playwright/test: ./test loads the Sheets fakes into any API-mode or full-stack suite that shares this fixture.",
+}))
+
 /** `@typescript-eslint`'s rule, which alone allows type imports. */
 const E2E_STATIC_RULE = "@typescript-eslint/no-restricted-imports"
 
@@ -208,5 +223,16 @@ export const layeringRules: Linter.Config[] = [
       { paths: [playwrightTest], patterns: [editorSource] },
       E2E_STATIC_RULE,
     ),
+  },
+  {
+    // Static imports alone: `importNames` means nothing to the expression rule, so the
+    // first E2E block's still holds `editorSource` here.
+    files: ["tests/e2e/fixtures/**"],
+    rules: {
+      [E2E_STATIC_RULE]: [
+        "error",
+        { paths: sheetsExpect, patterns: [editorSource] },
+      ],
+    },
   },
 ]

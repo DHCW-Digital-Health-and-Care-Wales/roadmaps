@@ -1,8 +1,7 @@
-import type { Locator, Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 
 import type { Language } from "./look"
 import { openMenu } from "./menus"
-import { expect } from "./test"
 
 const TRIGGER_NAME = { en: "Account", cy: "Cyfrif" } as const
 

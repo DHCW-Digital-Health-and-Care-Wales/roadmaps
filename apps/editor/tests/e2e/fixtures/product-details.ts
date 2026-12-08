@@ -3,8 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test"
 import type { Language } from "./look"
 
 // A roadmap's facts line and "Product details", the disclosure that ends it
-// (STY-065), as either data source's suite finds them. It imports `expect` from
-// Playwright itself, as `./test` would load the Sheets fakes into the full-stack suite.
+// (STY-065), as either data source's suite finds them.
 
 const PRODUCT_DETAILS = {
   en: { productDetails: "Product details", facts: "Roadmap details" },

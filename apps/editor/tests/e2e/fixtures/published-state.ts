@@ -2,8 +2,7 @@ import { expect, type Page } from "@playwright/test"
 
 // Publishing or unpublishing a roadmap from its page (STY-035), in either data source's
 // suite: the action, from the page's notice or its More menu, then its dialog's
-// confirmation. It imports `expect` from Playwright itself, as `./test` would load the
-// Sheets fakes into the API-mode and full-stack suites.
+// confirmation.
 
 /**
  * Chooses `action` ("Publish roadmap" or "Unpublish roadmap"), from the page or its More

@@ -18,7 +18,7 @@ const AFTER_THE_GATE = new Set([GATE, "deploy"])
 const GITHUB_ACTIONS_INTEGRATION_ID = 15368
 
 interface Defaults {
-  run?: { shell?: string }
+  run?: { shell?: string; "working-directory"?: string }
 }
 interface Step {
   id?: string
@@ -26,6 +26,8 @@ interface Step {
   if?: string
   run?: string
   shell?: string
+  env?: Record<string, string>
+  "working-directory"?: string
   "continue-on-error"?: boolean | string
 }
 interface Job {
@@ -34,6 +36,7 @@ interface Job {
   if?: string
   container?: { image?: string }
   defaults?: Defaults
+  env?: Record<string, string>
   outputs?: Record<string, string>
   steps?: Step[]
   "continue-on-error"?: boolean | string
@@ -41,6 +44,7 @@ interface Job {
 interface Workflow {
   on: Record<string, unknown>
   defaults?: Defaults
+  env?: Record<string, string>
   jobs: Record<string, Job>
 }
 interface Ruleset {
@@ -181,10 +185,21 @@ describe("ci.yml's E2E jobs", () => {
  * container-verify job on a pull request or manual run that can change an image, after
  * the browser checks and whatever they did, and the dependency audit on each push to main
  * and weekly. Neither may swallow the script's exit status by `continue-on-error`, a
- * custom `shell`, or shell syntax wrapping or following the command.
+ * custom `shell`, a `working-directory`, `env`/`container` override, or shell syntax
+ * wrapping or following the command.
  */
 describe("the images' Trivy scan", () => {
   const SCRIPT = "scripts/container/trivy-scan.sh"
+  /**
+   * Single simple command invoking `SCRIPT` with one or more image or `${VAR}`
+   * arguments, so no shell list (`||`, `&&`, `;`), pipe, subshell, backgrounding,
+   * negation, conditional, comment, command substitution or second line can replace or
+   * swallow its exit status.
+   */
+  const DIRECT_SCAN =
+    /^(?:\.\/)?scripts\/container\/trivy-scan\.sh(?:[ \t]+(?:"\$\{[A-Za-z_]\w*\}"|[A-Za-z0-9][\w.:/@-]*))+$/
+  /** Env keys that can intercept bash startup, script lookup or Trivy's own flags. */
+  const SCAN_ENV_OVERRIDE = /^(?:BASH_ENV|ENV|PATH|TRIVY_.*)$/i
 
   /** The one step, and its job, that runs the script; fails unless there is exactly one. */
   function theScan(jobs: Record<string, Job>): { job: Job; step: Step } {
@@ -202,51 +217,20 @@ describe("the images' Trivy scan", () => {
     return scan
   }
 
-  const PLAIN_VAR_OR_IMAGE_CHARS =
-    /^(?:[A-Za-z0-9._:/@-]|\$(?:\{[A-Za-z_][A-Za-z0-9_]*\}|[A-Za-z_][A-Za-z0-9_]*))+$/
-  const SINGLE_QUOTED_IMAGE = /^'[A-Za-z0-9][A-Za-z0-9._:/@-]*'$/
-
-  /**
-   * One argument to `trivy-scan.sh`: a literal image reference or plain shell variable
-   * expansion (`$VAR` / `${VAR}`), optionally quoted, starting with a letter, digit or
-   * variable (never `-`, so it cannot pass a Trivy flag) and holding no shell
-   * metacharacters, command substitution or line breaks.
-   */
-  function isSimpleImageArg(token: string): boolean {
-    if (SINGLE_QUOTED_IMAGE.test(token)) return true
-    const unquoted =
-      token.length >= 2 && token.startsWith('"') && token.endsWith('"')
-        ? token.slice(1, -1)
-        : token
-    return (
-      /^[A-Za-z0-9$]/.test(unquoted) && PLAIN_VAR_OR_IMAGE_CHARS.test(unquoted)
-    )
-  }
-
-  /**
-   * True only when `run` is a single simple command invoking `SCRIPT` with one or more
-   * image arguments, so no shell list (`||`, `&&`, `;`), pipe, subshell, backgrounding,
-   * negation, conditional, comment or second line can replace or swallow its exit status.
-   */
-  function isDirectScanCommand(run: string | undefined): boolean {
-    const trimmed = run?.trim() ?? ""
-    if (!trimmed || /[\r\n]/.test(trimmed)) return false
-    const [command, ...args] = trimmed.split(/[ \t]+/)
-    return (
-      (command === SCRIPT || command === `./${SCRIPT}`) &&
-      args.length > 0 &&
-      args.every(isSimpleImageArg)
-    )
-  }
-
   function assertExitStatusReachesStep(
     wf: Workflow,
     job: Job,
     step: Step,
   ): void {
     const label = step.name ?? "(unnamed step)"
-    expect(step["continue-on-error"], label).toBeUndefined()
-    expect(job["continue-on-error"], label).toBeUndefined()
+    expect(
+      step["continue-on-error"],
+      `${label}: step continue-on-error`,
+    ).toBeUndefined()
+    expect(
+      job["continue-on-error"],
+      `${label}: job continue-on-error`,
+    ).toBeUndefined()
     expect(step.shell ?? "bash", `${label}: step shell`).toBe("bash")
     expect(job.defaults?.run?.shell ?? "bash", `${label}: job shell`).toBe(
       "bash",
@@ -255,9 +239,32 @@ describe("the images' Trivy scan", () => {
       "bash",
     )
     expect(
-      isDirectScanCommand(step.run),
-      `${label} must invoke ${SCRIPT} as a single command so its exit status reaches the step: ${JSON.stringify(step.run)}`,
-    ).toBe(true)
+      step["working-directory"],
+      `${label}: step working-directory`,
+    ).toBeUndefined()
+    expect(
+      job.defaults?.run?.["working-directory"],
+      `${label}: job working-directory`,
+    ).toBeUndefined()
+    expect(
+      wf.defaults?.run?.["working-directory"],
+      `${label}: workflow working-directory`,
+    ).toBeUndefined()
+    expect(job.container, `${label}: job container`).toBeUndefined()
+    expect(step.env, `${label}: step env`).toBeUndefined()
+    for (const [scope, env] of [
+      ["job", job.env],
+      ["workflow", wf.env],
+    ] as const) {
+      const overrides = Object.keys(env ?? {}).filter((key) =>
+        SCAN_ENV_OVERRIDE.test(key),
+      )
+      expect(overrides, `${label}: ${scope} env`).toEqual([])
+    }
+    expect(
+      step.run?.trim() ?? "",
+      `${label} must invoke ${SCRIPT} as a single command so its exit status reaches the step`,
+    ).toMatch(DIRECT_SCAN)
   }
 
   it("runs on a pull request or manual run that can change an image, in container-verify", () => {
@@ -299,108 +306,91 @@ describe("the images' Trivy scan", () => {
     assertExitStatusReachesStep(audit, job, step)
   })
 
-  it.each([
+  const validScanStep = (): { wf: Workflow; job: Job; step: Step } => ({
+    wf: { on: {}, jobs: {} },
+    job: {
+      env: { IMAGE: "roadmaps:ci", DEV_TOOLS_IMAGE: "roadmaps-dev-tools:ci" },
+    },
+    step: {
+      name: "Scan the images with Trivy",
+      run: `${SCRIPT} "\${IMAGE}" "\${DEV_TOOLS_IMAGE}"`,
+    },
+  })
+
+  it("accepts a direct invocation with explicit bash shell, ./ prefix, literal image and trailing newline", () => {
+    const { wf, job, step } = validScanStep()
+    expect(() => {
+      assertExitStatusReachesStep(wf, job, {
+        ...step,
+        shell: "bash",
+        run: `./${SCRIPT} "\${IMAGE}" roadmaps:ci\n`,
+      })
+    }).not.toThrow()
+  })
+
+  it.each<
     [
-      "direct command with quoted env vars",
-      `${SCRIPT} "\${IMAGE}" "\${DEV_TOOLS_IMAGE}"`,
-      true,
+      string,
+      { wf?: Partial<Workflow>; job?: Partial<Job>; step?: Partial<Step> },
+    ]
+  >([
+    ["OR list (|| true)", { step: { run: `${SCRIPT} "\${IMAGE}" || true` } }],
+    [
+      "semicolon list (; true)",
+      { step: { run: `${SCRIPT} "\${IMAGE}"; true` } },
     ],
     [
-      "leading ./ with single-quoted literal, unquoted var and trailing newline",
-      `./${SCRIPT} 'roadmaps:ci' $DEV_TOOLS_IMAGE\n`,
-      true,
+      "AND list (&& echo ok)",
+      { step: { run: `${SCRIPT} "\${IMAGE}" && echo ok` } },
     ],
-    ["OR list (|| true)", `${SCRIPT} "\${IMAGE}" || true`, false],
-    ["semicolon list (; true)", `${SCRIPT} "\${IMAGE}"; true`, false],
-    ["AND list (&& echo ok)", `${SCRIPT} "\${IMAGE}" && echo ok`, false],
-    ["pipe (| cat)", `${SCRIPT} "\${IMAGE}" | cat`, false],
-    ["backgrounded (&)", `${SCRIPT} "\${IMAGE}" &`, false],
-    ["multi-line command", `${SCRIPT} "\${IMAGE}"\ntrue`, false],
-    ["negation (!)", `! ${SCRIPT} "\${IMAGE}"`, false],
-    ["conditional (if)", `if ${SCRIPT} "\${IMAGE}"; then :; fi`, false],
-    ["subshell", `(${SCRIPT} "\${IMAGE}")`, false],
-    ["commented out", `# ${SCRIPT} "\${IMAGE}"`, false],
-    ["command substitution in arg", `${SCRIPT} "$(true)"`, false],
+    ["pipe (| cat)", { step: { run: `${SCRIPT} "\${IMAGE}" | cat` } }],
+    ["backgrounded (&)", { step: { run: `${SCRIPT} "\${IMAGE}" &` } }],
+    ["multi-line command", { step: { run: `${SCRIPT} "\${IMAGE}"\ntrue` } }],
+    ["negation (!)", { step: { run: `! ${SCRIPT} "\${IMAGE}"` } }],
+    [
+      "conditional (if)",
+      { step: { run: `if ${SCRIPT} "\${IMAGE}"; then :; fi` } },
+    ],
+    ["subshell", { step: { run: `(${SCRIPT} "\${IMAGE}")` } }],
+    ["commented out", { step: { run: `# ${SCRIPT} "\${IMAGE}"` } }],
+    ["command substitution in arg", { step: { run: `${SCRIPT} "$(true)"` } }],
     [
       "smuggled operator between quotes",
-      `${SCRIPT} "\${IMAGE}"||"true"`,
-      false,
+      { step: { run: `${SCRIPT} "\${IMAGE}"||"true"` } },
     ],
-    ["leading flag arg", `${SCRIPT} --help`, false],
-    ["no image arguments", SCRIPT, false],
-  ])(
-    "holds that a scan step's run propagates exit status (%s)",
-    (_case, run, valid) => {
-      const wf: Workflow = { on: {}, jobs: {} }
-      const job: Job = {}
-      const step: Step = { name: "Scan the images with Trivy", run }
-      if (valid) {
-        expect(() => {
-          assertExitStatusReachesStep(wf, job, step)
-        }).not.toThrow()
-      } else {
-        expect(() => {
-          assertExitStatusReachesStep(wf, job, step)
-        }).toThrow(/Scan the images with Trivy/)
-      }
-    },
-  )
-
-  it.each<[string, Workflow, Job, Step]>([
-    [
-      "step shell wrapper",
-      { on: {}, jobs: {} },
-      {},
-      {
-        name: "Scan the images with Trivy",
-        run: `${SCRIPT} "\${IMAGE}"`,
-        shell: "bash {0} || true",
-      },
-    ],
+    ["leading flag arg", { step: { run: `${SCRIPT} --help` } }],
+    ["step shell wrapper", { step: { shell: "bash {0} || true" } }],
     [
       "job default shell wrapper",
-      { on: {}, jobs: {} },
-      { defaults: { run: { shell: "bash {0} || true" } } },
-      {
-        name: "Scan the images with Trivy",
-        run: `${SCRIPT} "\${IMAGE}"`,
-      },
+      { job: { defaults: { run: { shell: "bash {0} || true" } } } },
     ],
     [
       "workflow default shell wrapper",
-      {
-        on: {},
-        defaults: { run: { shell: "bash {0} || true" } },
-        jobs: {},
-      },
-      {},
-      {
-        name: "Scan the images with Trivy",
-        run: `${SCRIPT} "\${IMAGE}"`,
-      },
+      { wf: { defaults: { run: { shell: "bash {0} || true" } } } },
+    ],
+    ["step continue-on-error", { step: { "continue-on-error": true } }],
+    ["job continue-on-error", { job: { "continue-on-error": true } }],
+    ["step env", { step: { env: { BASH_ENV: "/tmp/hook.sh" } } }],
+    ["job BASH_ENV", { job: { env: { BASH_ENV: "/tmp/hook.sh" } } }],
+    ["workflow TRIVY_* env", { wf: { env: { TRIVY_SCANNERS: "secret" } } }],
+    ["step working-directory", { step: { "working-directory": "decoy" } }],
+    [
+      "job default working-directory",
+      { job: { defaults: { run: { "working-directory": "decoy" } } } },
     ],
     [
-      "step continue-on-error",
-      { on: {}, jobs: {} },
-      {},
-      {
-        name: "Scan the images with Trivy",
-        run: `${SCRIPT} "\${IMAGE}"`,
-        "continue-on-error": true,
-      },
+      "workflow default working-directory",
+      { wf: { defaults: { run: { "working-directory": "decoy" } } } },
     ],
-    [
-      "job continue-on-error",
-      { on: {}, jobs: {} },
-      { "continue-on-error": true },
-      {
-        name: "Scan the images with Trivy",
-        run: `${SCRIPT} "\${IMAGE}"`,
-      },
-    ],
-  ])("rejects %s, naming the step", (_case, wf, job, step) => {
+    ["job container", { job: { container: { image: "ubuntu:latest" } } }],
+  ])("rejects %s, naming the step", (_case, overrides) => {
+    const base = validScanStep()
     expect(() => {
-      assertExitStatusReachesStep(wf, job, step)
+      assertExitStatusReachesStep(
+        { ...base.wf, ...overrides.wf },
+        { ...base.job, ...overrides.job },
+        { ...base.step, ...overrides.step },
+      )
     }).toThrow(/Scan the images with Trivy/)
   })
 

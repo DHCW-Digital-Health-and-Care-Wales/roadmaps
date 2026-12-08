@@ -953,21 +953,22 @@ describe("createApiAuthClient: checking again as the tab comes back (STY-109 D9)
     ],
   ]
 
-  it.each(
-    knowingAPerson.flatMap(([session, startFrom]) =>
-      comebacks.map(([name, comeBack]) => [name, session, startFrom, comeBack]),
-    ) as [string, string, () => Promise<void>, () => void][],
-  )(
-    "asks who is signed in when the tab %s, while it knows a person (%s)",
-    async (_name, _session, startFrom, comeBack) => {
-      await startFrom()
-      await vi.advanceTimersByTimeAsync(COOLDOWN_MS)
-      const checks = meChecks()
+  describe.each(knowingAPerson)(
+    "while it knows a person, %s",
+    (_session, startFrom) => {
+      it.each(comebacks)(
+        "asks who is signed in when the tab %s",
+        async (_name, comeBack) => {
+          await startFrom()
+          await vi.advanceTimersByTimeAsync(COOLDOWN_MS)
+          const checks = meChecks()
 
-      comeBack()
-      await settle()
+          comeBack()
+          await settle()
 
-      expect(meChecks()).toBe(checks + 1)
+          expect(meChecks()).toBe(checks + 1)
+        },
+      )
     },
   )
 

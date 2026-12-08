@@ -139,10 +139,11 @@ horizontally at 375px
   `layout/inset-text.test.tsx` are gone, per the editor guide's styling rule.
   `build/design-token-lint.ts` keeps their colours, radii and focus utilities to the
   tokens, `contrast.test.ts` the status inks' contrast and `styles.spec.ts` the primary
-  button's tokens; the alert's role, default variant, `note` role, heading level and
+  button's background and text colours; the alert's role, default variant, `note` role, heading level and
   action and the button's `focusableWhenDisabled` keep their tests. No test now holds S1's
-  40px and 32px heights, the secondary and warning looks or the disabled half opacity
-  with no shadow; S2's square corners, outline and ink classes or that a tag never looks
+  bold text, 4px corners, the primary's resting 2px shadow, the 40px and 32px heights, the
+  secondary and warning looks or the disabled half opacity with no shadow; S2's bold text,
+  1px border, square corners, outline and ink classes or that a tag never looks
   clickable; S3's variant borders, heading size or icon colours; or S5's inset left
   border. The Scenario evidence below is as delivered.
 

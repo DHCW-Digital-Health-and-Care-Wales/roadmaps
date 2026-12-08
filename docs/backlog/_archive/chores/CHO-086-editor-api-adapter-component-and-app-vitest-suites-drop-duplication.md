@@ -1,7 +1,7 @@
 # CHO-086: Editor API-adapter, component, domain and app Vitest suites drop duplication and class-string tests
 
 - **Status**: Done — 2026-12-08; the 16 suites go from 474 tests to 369 and 5,877 lines
-  to 5,443, each cut rule held at its lowest seam, the class-string tests gone, and
+  to 5,444, each cut rule held at its lowest seam, the class-string tests gone, and
   `msw-server.test.ts` proving MSW itself refuses an unhandled request
 - **Type**: Refactor + Chore
 - **Area**: Infrastructure + Features/UI + Domain (tests only)
@@ -64,10 +64,10 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
 ### Departures
 
 - **Counts** (agent, re-read case by case at `df136fb9`, `CHO-014` D12): the 16 files go
-  from 5,877 lines to 5,443 (434 fewer) and from 474 tests to 369 (105 fewer), against
+  from 5,877 lines to 5,444 (433 fewer) and from 474 tests to 369 (105 fewer), against
   the estimate's ~1,200–1,475 lines. By file (lines, tests):
   `api-roadmap-repository` 2,041, 140 → 1,888, 112; `api-roadmap-repository-publish`
-  1,147, 58 → 1,081, 41; `api-auth-client` 1,111, 65 → 1,097, 65; `inset-text` 13, 1,
+  1,147, 58 → 1,081, 41; `api-auth-client` 1,111, 65 → 1,098, 65; `inset-text` 13, 1,
   `empty` 14, 1 and `badge` 43, 7 → deleted; `alert` 73, 8 → 54, 3; `button` 62, 5 →
   30, 1; `app-shell` 246, 22 → 278, 15; `app-shell-navigation` 263, 14 → 255, 13;
   `dialog` 219, 11 → 203, 10; `short-name` 162, 81 → 97, 57; `field-length` 81, 19 →
@@ -145,8 +145,8 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
   "carries on with the same person after another tab signed them in again" and "signs
   the tab out when another person signed in meanwhile" ran `refreshSession` through an
   expired tab coming back. The comeback table now starts each trigger from an expired
-  session as well as a connected one ("asks who is signed in when the tab %s, while it
-  knows a person (%s)"), so the check an expired tab makes is held at this seam, not only
+  session as well as a connected one ("while it knows a person, %s" › "asks who is signed
+  in when the tab %s"), so the check an expired tab makes is held at this seam, not only
   by `tests/e2e/api/re-sign-in.spec.ts`; their outcomes (connected, no sign-out; signed
   out once) join "carries on when a check finds the same person again" and "never
   publishes another person's session from a check".
@@ -156,11 +156,12 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
   heights (STY-015 S1), variant classes and disabled dimming are no longer asserted:
   `build/design-token-lint.ts` keeps every colour, radius and focus utility to the
   tokens, `src/styles/contrast.test.ts` holds the status inks' contrast, and
-  `tests/e2e/styles.spec.ts` the primary button's tokens; the empty panel's square
+  `tests/e2e/styles.spec.ts` the primary button's background and text colours; the empty panel's square
   corners (DEF-007 D1) are held by `tests/e2e/roadmap-page.spec.ts`. Held by no test
   now, as the guide's styling rule intends and STY-015 D6 records (S5): the buttons'
-  heights, the secondary and warning variants' classes and the disabled half opacity with
-  no shadow; the badge's square corners (the lint allows any radius step), outline and
+  bold text, 4px corners, the primary's resting 2px shadow, heights, the secondary and
+  warning variants' classes and the disabled half opacity with no shadow; the badge's
+  bold text, 1px border, square corners (the lint allows any radius step), outline and
   ink classes and its lack of a hover, focus or cursor style; the alert's variant
   borders, heading size and icon colours; and the inset text's left border. `alert` keeps its role,
   default variant (`data-variant`, which `api-routing.test.tsx` reads), `note` role,

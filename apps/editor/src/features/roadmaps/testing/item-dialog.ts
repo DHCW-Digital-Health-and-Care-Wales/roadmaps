@@ -9,6 +9,7 @@ import {
   editDialog,
   expectDialogClosed,
   openEditDialog,
+  pasteOver,
   retype,
 } from "./edit-dialog"
 
@@ -113,10 +114,7 @@ export async function fillAndAddItem(
 ) {
   const names = ADD_NAMES[language]
   const form = addItemDialog(language)
-  const field = form.getByRole("textbox", { name: names.title })
-  await user.clear(field)
-  await user.click(field)
-  await user.paste(title)
+  await pasteOver(user, form.getByRole("textbox", { name: names.title }), title)
   await user.selectOptions(
     form.getByRole("combobox", { name: names.placement }),
     placement,

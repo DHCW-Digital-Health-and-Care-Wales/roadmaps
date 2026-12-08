@@ -50,6 +50,19 @@ export async function retype(
 }
 
 /**
+ * Replaces the text in `control` by pasting `to`, avoiding per-keystroke re-renders
+ * when entering long values or filling fields repeatedly.
+ */
+export async function pasteOver(
+  user: UserEvent,
+  control: HTMLElement,
+  to: string,
+) {
+  await user.clear(control)
+  await user.paste(to)
+}
+
+/**
  * Chooses Done in the dialog and waits for it to go. A test of a Done the form refuses
  * clicks the button itself.
  */

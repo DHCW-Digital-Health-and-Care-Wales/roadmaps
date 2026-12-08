@@ -57,29 +57,31 @@ load as often as it does alone
 ## Decisions
 
 - **D1** (owner, 2026-12-08, defect triage): fix — promoted to Proposed and delivered in this PR.
-- **D2** (agent, 2026-12-08): clear, focus and paste `title` inside `fillAndAddItem` over
-  bypassing `fillAndAddItem` in `roadmap-detail-page-field-lengths.test.tsx` alone, so
-  every caller of `fillAndAddItem` and `addItem` avoids per-character re-renders and
-  future long-title callers cannot reintroduce the timeout; keystroke paths (such as
-  `Enter` submission) stay covered by direct `user.type` calls in
-  `roadmap-detail-page-adding.test.tsx`.
+- **D2** (agent, 2026-12-08): clear and paste `title` via a shared `pasteOver` helper
+  (`apps/editor/src/features/roadmaps/testing/edit-dialog.ts`) called from
+  `fillAndAddItem` and `roadmap-detail-page-field-lengths.test.tsx` over bypassing
+  `fillAndAddItem` in the field-lengths test alone, so every caller of `fillAndAddItem`
+  and `addItem` avoids per-character re-renders and future long-title callers cannot
+  reintroduce the timeout; keystroke paths (such as `Enter` submission) stay covered by
+  direct `user.type` calls in `roadmap-detail-page-adding.test.tsx`.
 
 ## Delivery
 
 ### Departures
 
 - No standing regression test added: the fault is in the test helper `fillAndAddItem`
-  rather than production code, and root `AGENTS.md` holds test helpers through their
-  callers rather than isolated self-tests. Verified by before/after timing on the
-  existing S1 test and a parallel Vitest run of all consumers of `item-dialog.ts`
-  (agent, 2026-12-08).
+  rather than production code, and a test helper is held through its callers, not by an
+  isolated self-test. Verified by before/after timing on the existing S1 test and a
+  parallel Vitest run of all consumers of `item-dialog.ts` (agent, 2026-12-08).
 
 ### Contract for dependents
 
-- `fillAndAddItem` (`apps/editor/src/features/roadmaps/testing/item-dialog.ts`) clears,
-  focuses and pastes `title` rather than typing character by character; tests that
-  exercise keystroke behaviour (such as `Enter` submission) call `user.type` on the
-  Title textbox directly.
+- `pasteOver(user, control, to)`
+  (`apps/editor/src/features/roadmaps/testing/edit-dialog.ts`) clears and pastes into a
+  text field without per-keystroke re-renders; `fillAndAddItem`
+  (`apps/editor/src/features/roadmaps/testing/item-dialog.ts`) uses it to enter `title`
+  rather than typing character by character; tests that exercise keystroke behaviour
+  (such as `Enter` submission) call `user.type` on the Title textbox directly.
 
 ### Scenario evidence
 

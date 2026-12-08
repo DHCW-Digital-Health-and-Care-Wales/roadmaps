@@ -36,6 +36,7 @@ from roadmaps_api.repositories.change_set import (
     PersonRoadmapChangeKind,
     RoadmapChangeSetRepository,
 )
+from roadmaps_api.repositories.publications import PublicationsRepository
 from tests import harness, seeding
 from tools.seed.factories import latest_roadmap_snapshot_id
 
@@ -279,6 +280,54 @@ def test_publishing_again_ends_the_active_publication_in_the_same_change_set(
         }
     assert rows[second] == (None, change_set_id)
     assert rows[first][0] == change_set_id
+
+
+def test_a_superseding_publication_starts_no_earlier_than_the_one_it_ends(
+    sessions: sessionmaker[Session], worker_database: str, env: PublicationsFixture
+) -> None:
+    """DEF-053 S1: a publish started before another commits still starts after ending it."""
+    with _session(sessions, env) as session:
+        # Begin transaction A and fix its `now()` before transaction B publishes.
+        tx_a_started_at = session.execute(select(func.now())).scalar_one()
+
+        with harness.admin_session(worker_database) as other:
+            with seeding.roadmap_change_set(
+                other, env.tenant_a, env.roadmap, "concurrent-publish", kind="publish"
+            ) as other_cs:
+                other.execute(
+                    insert(Publication).values(
+                        tenant_id=env.tenant_a,
+                        roadmap_id=env.roadmap,
+                        snapshot_id=latest_roadmap_snapshot_id(other, env.tenant_a, env.roadmap),
+                        published_by_change_set_id=other_cs,
+                    )
+                )
+            seeding.save(other, env.tenant_a, env.roadmap, "concurrent-save")
+            other.commit()
+
+        with _change_set(session, env, env.roadmap, "publish") as change_set_id:
+            publications = PublicationsRepository(session, env.tenant_a, env.roadmap)
+            active = publications.active()
+            assert active is not None
+            publications.end(active.id, change_set_id=change_set_id)
+            publications.publish(publications.latest_snapshot_id(), change_set_id=change_set_id)
+        session.commit()
+
+    with harness.admin_session(worker_database) as session:
+        rows = list(
+            session.scalars(
+                select(Publication)
+                .where(Publication.roadmap_id == env.roadmap)
+                .order_by(Publication.published_at, Publication.id)
+            )
+        )
+    ended, current = rows
+    assert ended.ended_at is not None
+    assert ended.ended_by_change_set_id == change_set_id
+    assert current.ended_at is None
+    assert current.published_by_change_set_id == change_set_id
+    assert current.published_at >= ended.ended_at >= ended.published_at
+    assert current.published_at > tx_a_started_at
 
 
 def test_a_publication_pins_only_its_own_roadmap_s_snapshot(

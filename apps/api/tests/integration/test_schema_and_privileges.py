@@ -294,7 +294,8 @@ EXPECTED_APP_COLUMN_WRITE_PRIVILEGES: dict[tuple[str, str], frozenset[str]] = {
     - {"id", "tenant_id", "roadmap_id", "created_at"},
     ("item_tags", "INSERT"): ITEM_TAG_COLUMNS,
     ("item_organisations", "INSERT"): ITEM_ORGANISATION_COLUMNS,
-    # Inserted active by its keys, so `published_at` is `now()`, and only ended (STY-140 S1).
+    # Inserted active by its keys, so `published_at` is `clock_timestamp()`, and only ended
+    # (STY-140 S1, DEF-053).
     ("publications", "INSERT"): frozenset(
         {"tenant_id", "roadmap_id", "snapshot_id", "published_by_change_set_id"}
     ),

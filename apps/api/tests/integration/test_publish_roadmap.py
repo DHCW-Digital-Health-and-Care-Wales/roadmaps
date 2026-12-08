@@ -61,7 +61,7 @@ class PublishFixture:
 
 
 def _publish_now(session: Session, tenant_id: uuid.UUID, roadmap_id: uuid.UUID, key: str) -> None:
-    """The roadmap's latest snapshot published at the database's `now()`, as the app does.
+    """The roadmap's latest snapshot published at `clock_timestamp()`, as the app does.
 
     Not `seeding.publish`, which publishes at `SEED_TIME`: a publication committed while a
     request waits must start after that request's transaction did.
@@ -72,7 +72,10 @@ def _publish_now(session: Session, tenant_id: uuid.UUID, roadmap_id: uuid.UUID, 
         session.execute(
             update(Publication)
             .where(Publication.roadmap_id == roadmap_id, Publication.ended_at.is_(None))
-            .values(ended_at=func.now(), ended_by_change_set_id=change_set_id)
+            .values(
+                ended_at=func.greatest(func.clock_timestamp(), Publication.published_at),
+                ended_by_change_set_id=change_set_id,
+            )
         )
         session.execute(
             insert(Publication).values(
@@ -299,7 +302,9 @@ def test_an_assigned_lead_unpublishes_a_roadmap_ending_its_publication(
 
 
 # Ending a publication committed after the request's transaction began, while the request
-# waited for the roadmap: `now()` would be before that publication's `published_at`.
+# waited for the roadmap: `now()` would be before that publication's `published_at`, so
+# both the ended time and the superseding publication's start time use `clock_timestamp()`
+# (STY-141 S1, S2; DEF-053 S1).
 
 OPEN: Final = "open_roadmap_change_set"
 
@@ -323,10 +328,18 @@ def test_a_publication_committed_after_the_request_began_is_ended_after_it_start
     assert len(ran) == 1
     _assert_answers(response, env.draft, published=action == "publish")
     [change_set] = _change_sets(worker_database)
-    [ended] = [p for p in _publications(worker_database, env.draft) if p.ended_at is not None]
+    publications = _publications(worker_database, env.draft)
+    if action == "publish":
+        ended, active = publications
+        assert ended.ended_at is not None
+        assert active.ended_at is None
+        assert active.published_by_change_set_id == change_set.id
+        assert active.published_at >= ended.ended_at >= ended.published_at
+    else:
+        [ended] = publications
+        assert ended.ended_at is not None
+        assert ended.ended_at >= ended.published_at
     assert ended.ended_by_change_set_id == change_set.id
-    assert ended.ended_at is not None
-    assert ended.ended_at >= ended.published_at
 
 
 # S1, S2: a call already made keeps no change set.

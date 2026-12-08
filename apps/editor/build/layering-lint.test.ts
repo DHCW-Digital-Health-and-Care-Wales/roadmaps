@@ -284,6 +284,25 @@ describe("the editor's E2E imports", () => {
     expect(await reports(VALUE, file)).toEqual([])
   })
 
+  it("rejects expect from ./test in a fixture, which would load the Sheets fakes", async () => {
+    expect(
+      await reports(
+        `import { connect, expect } from "./test"`,
+        "tests/e2e/fixtures/probe.ts",
+      ),
+    ).toEqual([E2E_STATIC])
+  })
+
+  it("allows a fixture connect from ./test and expect from Playwright", async () => {
+    const code = [
+      `import { expect } from "@playwright/test"`,
+      `import { connect } from "./test"`,
+      `export { connect, expect }`,
+    ].join("\n")
+
+    expect(await reports(code, "tests/e2e/fixtures/probe.ts")).toEqual([])
+  })
+
   it.each([
     ["tests/e2e/probe.spec.ts", SOURCE],
     [

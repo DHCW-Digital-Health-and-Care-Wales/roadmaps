@@ -5,8 +5,7 @@ import { openProductDetails } from "./product-details"
 
 // A roadmap's page's form dialogs as either data source's suite opens them: the
 // roadmap dialog from "Product details", the item dialog to add or edit an item, and how a spec
-// waits for one to be ready. It imports `expect` from Playwright itself, as `./test`
-// would load the Sheets fakes into the full-stack suite; `dialogs.ts` holds the rest.
+// waits for one to be ready; `dialogs.ts` holds the rest.
 
 /** What a form dialog is found by, in the page's language. */
 export interface DialogNames {

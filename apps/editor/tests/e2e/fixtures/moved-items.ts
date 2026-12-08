@@ -1,7 +1,7 @@
-import type { Locator, Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 
 import type { Language } from "./look"
-import { connect, expect } from "./test"
+import { connect } from "./test"
 
 // A roadmap's items as EPC-018 moves them: each with its Move menu, in Cards or the
 // compact view, the item moved scrolled into the room between the pinned bars

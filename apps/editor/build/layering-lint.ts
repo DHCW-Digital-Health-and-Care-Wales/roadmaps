@@ -178,6 +178,19 @@ const playwrightTest: PathRestriction = {
     "Import test and expect from the suite's fixtures/test.ts, so every test gets the fakes and the hermetic guard; only types come from @playwright/test (tests/e2e/AGENTS.md).",
 }
 
+/**
+ * The API-mode and full-stack suites share some of `tests/e2e/fixtures/`, and
+ * `fixtures/test.ts` installs the Sheets fakes, so every fixture there takes `expect`
+ * from Playwright. Four shared fixtures took it from `./test` until CHO-090; review by
+ * 2027-03-08 whether it has caught any since.
+ */
+const sheetsExpect: PathRestriction & { importNames: readonly string[] } = {
+  name: "./test",
+  importNames: ["expect"],
+  message:
+    "Import expect from @playwright/test: ./test loads the Sheets fakes into the API-mode and full-stack suites that share this fixture.",
+}
+
 /** `@typescript-eslint`'s rule, which alone allows type imports. */
 const E2E_STATIC_RULE = "@typescript-eslint/no-restricted-imports"
 
@@ -208,5 +221,16 @@ export const layeringRules: Linter.Config[] = [
       { paths: [playwrightTest], patterns: [editorSource] },
       E2E_STATIC_RULE,
     ),
+  },
+  {
+    // Static imports alone: `importNames` means nothing to the expression rule, so the
+    // first E2E block's still holds `editorSource` here.
+    files: ["tests/e2e/fixtures/**"],
+    rules: {
+      [E2E_STATIC_RULE]: [
+        "error",
+        { paths: [sheetsExpect], patterns: [editorSource] },
+      ],
+    },
   },
 ]

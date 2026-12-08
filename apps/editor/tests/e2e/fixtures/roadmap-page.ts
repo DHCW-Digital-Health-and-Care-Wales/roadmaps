@@ -1,10 +1,10 @@
-import type { Locator, Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 
 import { EXAMPLE_SPREADSHEET, type FakeTab, withTabRows } from "./fake-sheets"
 import { animationsDone } from "./layout"
 import { type Language, useLanguage } from "./look"
 import { openMenu } from "./menus"
-import { connect, expect } from "./test"
+import { connect } from "./test"
 
 // A roadmap's page as STY-052, STY-053, STY-059, STY-060 and STY-065 shaped it: the
 // title with Add an item and More, Edit product details, Refresh and "Unpublish

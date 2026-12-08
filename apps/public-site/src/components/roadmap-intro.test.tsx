@@ -57,16 +57,17 @@ describe("RoadmapIntro", () => {
     expect(hidden.map((el) => el.textContent)).toEqual(["·", "·"])
   })
 
-  it("shows the same product lead name in Welsh, with a Welsh label", () => {
-    renderIntro({ productLead: "Alex Jones" }, "/product-roadmaps/cy/x/")
-    expect(screen.getByText(/Arweinydd cynnyrch: Alex Jones/)).toBeTruthy()
-  })
-
   it("marks only the English status inside the Welsh line", () => {
     renderIntro(
-      { statusLabel: loc("Beta"), lastUpdated: "2026-10-01" },
+      {
+        statusLabel: loc("Beta"),
+        lastUpdated: "2026-10-01",
+        productLead: "Alex Jones",
+      },
       "/product-roadmaps/cy/x/",
     )
+    // The product lead's name is the same in Welsh, with a Welsh label.
+    expect(screen.getByText(/Arweinydd cynnyrch: Alex Jones/)).toBeTruthy()
     const status = screen.getByText("Beta")
     expect(status.getAttribute("lang")).toBe("en")
     expect(status.parentElement?.textContent).toBe("Statws: Beta")

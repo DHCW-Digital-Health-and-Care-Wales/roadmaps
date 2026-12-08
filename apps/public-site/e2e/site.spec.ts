@@ -105,6 +105,10 @@ test.describe("navigation", () => {
     page,
   }) => {
     await page.goto("en/")
+    // Lost if the page reloads.
+    await page.evaluate(() => {
+      ;(window as unknown as { marker: boolean }).marker = true
+    })
     await page.getByRole("link", { name: title }).click()
 
     await expect(page).toHaveURL(
@@ -120,6 +124,11 @@ test.describe("navigation", () => {
 
     await page.goForward()
     await expect(h1(page)).toHaveText(pageTitle)
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { marker?: boolean }).marker,
+      ),
+    ).toBe(true)
   })
 
   test("scrolls to a heading linked in the list view", async ({ page }) => {
@@ -127,37 +136,6 @@ test.describe("navigation", () => {
     await expect(
       page.getByRole("heading", { level: 2, name: "Later", exact: true }),
     ).toBeInViewport()
-  })
-})
-
-test.describe("accessibility and privacy pages", () => {
-  test("open from the footer and go back, without reloading", async ({
-    page,
-  }) => {
-    await page.goto("en/")
-    await page.evaluate(() => {
-      ;(window as unknown as { marker: boolean }).marker = true
-    })
-    await expect(page.getByText(/WCAG/)).toHaveCount(0)
-    await expect(page.getByText(/Simple Analytics/)).toHaveCount(0)
-
-    await page.getByRole("link", { name: "Accessibility statement" }).click()
-    await expect(page).toHaveURL(/\/product-roadmaps\/en\/accessibility\/$/)
-    await expect(h1(page)).toBeFocused()
-    await expect(page.getByText(/WCAG/)).toBeVisible()
-
-    await page.getByRole("link", { name: "Privacy" }).click()
-    await expect(page).toHaveURL(/\/product-roadmaps\/en\/privacy\/$/)
-    await expect(page.getByText(/Simple Analytics/)).toBeVisible()
-
-    await page.getByRole("link", { name: "View all roadmaps" }).click()
-    await expect(page).toHaveURL(/\/product-roadmaps\/en\/$/)
-    await expect(h1(page)).toHaveText("Product roadmaps")
-    expect(
-      await page.evaluate(
-        () => (window as unknown as { marker?: boolean }).marker,
-      ),
-    ).toBe(true)
   })
 })
 
@@ -493,6 +471,8 @@ test.describe("accessibility (axe, including colour contrast)", () => {
     privacy: "privacy/",
     "filtered landing": "?org=cavuhb",
     "filtered product": `${first.slug}/?org=cavuhb&all=no`,
+    "product list": `${first.slug}/?view=list`,
+    "filtered product list": `${first.slug}/?view=list&org=sbuhb`,
   }
 
   // Desktop scans every page in both languages. A phone's header differs only on
@@ -505,8 +485,16 @@ test.describe("accessibility (axe, including colour contrast)", () => {
       test(`${name} page in ${lang}`, onPhone ? BOTH : {}, async ({ page }) => {
         await page.goto(`${lang}/${path}`)
         await expect(h1(page)).toBeVisible()
+        // WCAG 2.2 AA, with axe's best-practice rules (landmarks, heading order).
         const results = await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+          .withTags([
+            "wcag2a",
+            "wcag2aa",
+            "wcag21a",
+            "wcag21aa",
+            "wcag22aa",
+            "best-practice",
+          ])
           .analyze()
         expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
       })

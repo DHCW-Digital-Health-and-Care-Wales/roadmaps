@@ -409,14 +409,7 @@ describe("warnings", () => {
 describe("parseRoadmap", () => {
   const listings = () => parseRoadmapList(fixture("Roadmaps"))
 
-  it.each(["ProductA", "ProductB"])("matches the %s snapshot", (name) => {
-    const listing = listings().find((l) => l.sheet === name)
-    if (!listing) throw new Error(`No ${name} listing in the example sheet`)
-    expect(parseRoadmap(listing, fixture(name))).toMatchSnapshot()
-    expect(warnings).not.toHaveBeenCalled()
-  })
-
-  it("matches the end-to-end test data in e2e/fixtures", () => {
+  it("matches the end-to-end test data in e2e/fixtures, without warnings", () => {
     const parsed = listings().map((l) => parseRoadmap(l, fixture(l.sheet)))
     const e2e: unknown = JSON.parse(
       readFileSync(
@@ -425,6 +418,7 @@ describe("parseRoadmap", () => {
       ),
     )
     expect(e2e).toEqual(parsed)
+    expect(warnings).not.toHaveBeenCalled()
   })
 
   it("places cards and parses nested details", () => {

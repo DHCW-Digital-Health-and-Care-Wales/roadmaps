@@ -115,50 +115,40 @@ afterEach(() => {
 })
 
 describe("LandingPage", () => {
-  it("links to each non-empty category in order, with counts", () => {
-    renderLanding(categorised)
-    expect(tiles()).toEqual([
-      "#category-public-health-apps",
-      "#category-gp-community-services",
-      "#category-hospital-specialist-care",
-    ])
-    const hospital = screen.getByRole("link", {
-      name: /Hospital & Specialist Care/,
-    })
-    expect(hospital.textContent).toContain("2 roadmaps")
-    expect(
-      screen.getByRole("link", { name: /Public Health & Apps/ }).textContent,
-    ).toContain("1 roadmap")
-  })
-
-  it("shows one section per non-empty category, cards sorted by title", () => {
-    renderLanding(categorised)
+  // roadmap-helpers.test.ts holds the grouping, sorting and counting rules.
+  it("shows a section per category, Other last, each named one linked from a counted tile", () => {
+    renderLanding([uncategorised, ...categorised])
     expect(sectionHeadings()).toEqual([
       "Public Health & Apps",
       "GP & Community Services",
       "Hospital & Specialist Care",
+      "Other roadmaps",
     ])
     expect(cardTitles("Hospital & Specialist Care")).toEqual([
       "Core Experience",
       "Patients",
     ])
+    expect(cardTitles("Other roadmaps")).toEqual(["Miscellany"])
     expect(
       screen.getByRole("region", { name: "Hospital & Specialist Care" }).id,
     ).toBe("category-hospital-specialist-care")
-  })
-
-  it("lists uncategorised roadmaps last, under Other, with no tile", () => {
-    renderLanding([uncategorised, ...categorised])
-    expect(sectionHeadings().slice(-1)[0]).toBe("Other roadmaps")
-    expect(cardTitles("Other roadmaps")).toEqual(["Miscellany"])
-    expect(tiles()).not.toContain("#category-other")
-    expect(tiles()).toHaveLength(3)
+    expect(tiles()).toEqual([
+      "#category-public-health-apps",
+      "#category-gp-community-services",
+      "#category-hospital-specialist-care",
+    ])
+    expect(
+      screen.getByRole("link", { name: /Hospital & Specialist Care/ })
+        .textContent,
+    ).toContain("2 roadmaps")
+    expect(
+      screen.getByRole("link", { name: /Public Health & Apps/ }).textContent,
+    ).toContain("1 roadmap")
   })
 
   it("never has an Other tile, even when nothing has a category", () => {
     renderLanding([uncategorised])
     expect(sectionHeadings()).toEqual(["Other roadmaps"])
-    expect(tiles()).toEqual([])
     expect(
       screen.queryByRole("navigation", { name: "Browse by category" }),
     ).toBeNull()
@@ -177,28 +167,10 @@ describe("LandingPage", () => {
     expect(coreCard?.textContent).not.toContain("Single Record")
   })
 
-  it("filters cards and sections, announcing the count", () => {
+  it("filters cards and sections, keeping every tile and announcing the count", () => {
     renderLanding([uncategorised, ...categorised])
     const status = screen.getByRole("status")
     expect(status.textContent).toBe("5 roadmaps")
-
-    search("  record ")
-    expect(sectionHeadings()).toEqual(["Hospital & Specialist Care"])
-    expect(cardTitles("Hospital & Specialist Care")).toEqual(["Patients"])
-    pause()
-    expect(status.textContent).toBe("Showing 1 of 5 roadmaps")
-
-    search("about MISC")
-    expect(sectionHeadings()).toEqual(["Other roadmaps"])
-
-    search("")
-    expect(sectionHeadings()).toHaveLength(4)
-    pause()
-    expect(status.textContent).toBe("5 roadmaps")
-  })
-
-  it("keeps every category tile while searching, updating the counts", () => {
-    renderLanding([uncategorised, ...categorised])
     const nav = screen.getByRole("navigation", { name: "Browse by category" })
     const tile = (name: string) => {
       const found = within(nav)
@@ -214,7 +186,9 @@ describe("LandingPage", () => {
     ]
     expect(within(nav).getAllByRole("listitem")).toHaveLength(3)
 
-    search("record")
+    search("  record ")
+    expect(sectionHeadings()).toEqual(["Hospital & Specialist Care"])
+    expect(cardTitles("Hospital & Specialist Care")).toEqual(["Patients"])
     expect(within(nav).getAllByRole("listitem")).toHaveLength(3)
     expect(tile("Hospital & Specialist Care").textContent).toContain(
       "1 roadmap",
@@ -230,14 +204,21 @@ describe("LandingPage", () => {
       expect(within(tile(name)).queryByRole("link")).toBeNull()
     }
 
+    pause()
+    expect(status.textContent).toBe("Showing 1 of 5 roadmaps")
+
     search("about MISC")
+    expect(sectionHeadings()).toEqual(["Other roadmaps"])
     expect(within(nav).getAllByRole("listitem")).toHaveLength(3)
     expect(tiles()).toEqual([])
 
     search("")
+    expect(sectionHeadings()).toHaveLength(4)
     for (const name of names) {
       expect(within(tile(name)).getByRole("link")).toBeTruthy()
     }
+    pause()
+    expect(status.textContent).toBe("5 roadmaps")
   })
 
   it("describes the search with hint text", () => {
@@ -271,8 +252,24 @@ describe("LandingPage", () => {
     expect(sectionHeadings()).toEqual([])
   })
 
-  it("is in Welsh", () => {
-    renderLanding([uncategorised, ...categorised], "cy")
+  it("is in Welsh, sorting and searching the Welsh text", () => {
+    renderLanding(
+      [
+        uncategorised,
+        welshSummary(
+          roadmap(
+            "vaccines",
+            "public-health-apps",
+            "Vaccines",
+            "",
+            "Brechlynnau",
+          ),
+        ),
+        roadmap("apps", "public-health-apps", "Apps", "", "Ystafell apiau"),
+        roadmap("screening", "public-health-apps", "Screening"),
+      ],
+      "cy",
+    )
     expect(
       screen.getByRole("navigation", { name: "Pori yn ôl categori" }),
     ).toBeTruthy()
@@ -282,7 +279,14 @@ describe("LandingPage", () => {
     expect(
       screen.getByRole("heading", { level: 2, name: "Trywyddion eraill" }),
     ).toBeTruthy()
-    expect(screen.getByRole("status").textContent).toBe("5 trywydd")
+    expect(screen.getByRole("status").textContent).toBe("4 trywydd")
+    expect(cardTitles("Iechyd y Cyhoedd ac Apiau")).toEqual([
+      "Brechlynnau",
+      "Screening",
+      "Ystafell apiau",
+    ])
+    search("brechlyn")
+    expect(cardTitles("Iechyd y Cyhoedd ac Apiau")).toEqual(["Brechlynnau"])
   })
 
   it("announces the count only once typing pauses", () => {
@@ -303,32 +307,6 @@ describe("LandingPage", () => {
       vi.advanceTimersByTime(100)
     })
     expect(status.textContent).toBe("Showing 1 of 4 roadmaps")
-  })
-
-  it("searches and sorts by the Welsh text", () => {
-    renderLanding(
-      [
-        welshSummary(
-          roadmap(
-            "vaccines",
-            "public-health-apps",
-            "Vaccines",
-            "",
-            "Brechlynnau",
-          ),
-        ),
-        roadmap("apps", "public-health-apps", "Apps", "", "Ystafell apiau"),
-        roadmap("screening", "public-health-apps", "Screening"),
-      ],
-      "cy",
-    )
-    expect(cardTitles("Iechyd y Cyhoedd ac Apiau")).toEqual([
-      "Brechlynnau",
-      "Screening",
-      "Ystafell apiau",
-    ])
-    search("brechlyn")
-    expect(cardTitles("Iechyd y Cyhoedd ac Apiau")).toEqual(["Brechlynnau"])
   })
 
   it("says when there are no roadmaps", () => {

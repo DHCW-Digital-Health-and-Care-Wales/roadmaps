@@ -198,12 +198,8 @@ describe("A roadmap's page to a member who may not change it (STY-139)", () => {
   it("opens and closes a compact row, which has no Move, Edit, Undo changes or Remove (S2)", async () => {
     localStorage.setItem(ITEMS_VIEW_STORAGE_KEY, "compact")
     const { user } = await renderPage(VIEWER)
-    const title = await main().findByRole("heading", {
-      level: 3,
-      name: "First now",
-    })
-    const row = title.closest("li")
-    if (!row) throw new Error("No row")
+    await main().findByRole("heading", { level: 3, name: "First now" })
+    const row = card("First now")
 
     expect(within(row).getAllByRole("button")).toHaveLength(1)
     await user.click(

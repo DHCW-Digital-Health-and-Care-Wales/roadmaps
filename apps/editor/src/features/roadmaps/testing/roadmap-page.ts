@@ -26,7 +26,10 @@ export function card(title: string): HTMLElement {
   return item
 }
 
-/** The titles of the items listed under a horizon or section heading, in order. */
+/**
+ * The titles of the items listed under a horizon or section heading, in order. Throws
+ * when the heading has no list of items.
+ */
 export function titlesUnder(heading: string): string[] {
   return within(main().getByRole("list", { name: heading }))
     .getAllByRole("heading", { level: 3 })

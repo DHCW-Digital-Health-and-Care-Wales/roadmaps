@@ -25,11 +25,9 @@ import { usePendingChangesStore } from "./pending-changes-context"
 import type { PublishNotice } from "./pending-changes-store"
 import { type OrderMove, reorderItem, undoOrder } from "./pending-orders"
 
-/**
- * `useMovedMark` (STY-071) over a roadmap's items as the page reads them, its pending
- * changes made as the page's controls make them. Which control makes each, and what the
- * mark looks like, is the page's (`roadmap-detail-page-moved-mark.test.tsx`).
- */
+// `useMovedMark` (STY-071) over a roadmap's items as the page reads them, its pending
+// changes made as the page's controls make them. Which control makes each, and what the
+// mark looks like, is the page's (`roadmap-detail-page-moved-mark.test.tsx`).
 
 const ROADMAP = "producta"
 
@@ -49,6 +47,8 @@ const ITEMS: RoadmapItem[] = [
   item("Foxtrot", "next"),
   item("Solo", "later"),
 ]
+
+type MovedMarkPage = Awaited<ReturnType<typeof renderMovedMark>>
 
 async function renderMovedMark() {
   const repository = createInMemoryRoadmapRepository(
@@ -388,9 +388,7 @@ describe("useMovedMark clears the mark (S8)", () => {
     expect(page.marked()).toBeNull()
   })
 
-  it.each<
-    [string, (page: Awaited<ReturnType<typeof renderMovedMark>>) => void]
-  >([
+  it.each<[string, (page: MovedMarkPage) => void]>([
     [
       "“Undo changes” puts the item back where it was",
       (page) => {
@@ -423,17 +421,15 @@ describe("useMovedMark clears the mark (S8)", () => {
         page.discard()
       },
     ],
-  ])("once %s", async (_name, act) => {
+  ])("once %s", async (_name, arrange) => {
     const page = await renderMovedMark()
 
-    act(page)
+    arrange(page)
 
     expect(page.marked()).toBeNull()
   })
 
-  it.each<
-    [string, (page: Awaited<ReturnType<typeof renderMovedMark>>) => void]
-  >([
+  it.each<[string, (page: MovedMarkPage) => void]>([
     [
       "after a move that came to no change (D9, D17)",
       (page) => {
@@ -471,9 +467,9 @@ describe("useMovedMark clears the mark (S8)", () => {
         })
       },
     ],
-  ])("on a read %s", async (_name, act) => {
+  ])("on a read %s", async (_name, arrange) => {
     const page = await renderMovedMark()
-    act(page)
+    arrange(page)
     expect(page.marked()).not.toBeNull()
 
     await page.read()

@@ -100,7 +100,7 @@ async function renderPage({
 }
 
 /** Confirms the publish dialog, returning what it listed. */
-async function publish(user: User) {
+async function publishListing(user: User) {
   await user.click(main().getByRole("button", { name: "Publish changes" }))
   const dialog = within(screen.getByRole("alertdialog"))
   const listed = dialog
@@ -397,7 +397,10 @@ describe("Publishing a removal (S5, S7)", () => {
     await changePhase(user, "Online form", "Live")
     await confirmRemoval(user, FAX)
 
-    expect(await publish(user)).toEqual(["Online formPhase", `${FAX}Removed`])
+    expect(await publishListing(user)).toEqual([
+      "Online formPhase",
+      `${FAX}Removed`,
+    ])
 
     expect(await main().findByText(/^Changes published\./)).toBeVisible()
     expect(main().queryByRole("heading", { level: 3, name: FAX })).toBeNull()
@@ -417,7 +420,7 @@ describe("Publishing a removal (S5, S7)", () => {
       )
     })
 
-    await publish(user)
+    await publishListing(user)
 
     expect(await main().findByText(/^Changes published\./)).toBeVisible()
     expect(main().queryByText(/couldn't be kept/)).toBeNull()
@@ -444,7 +447,7 @@ describe("A co-lead's change to a removed item (S6)", () => {
         new AppError("network"),
       )
     }
-    await publish(user)
+    await publishListing(user)
     const review = await openConflictReview(user)
     return { ...rendered, review }
   }

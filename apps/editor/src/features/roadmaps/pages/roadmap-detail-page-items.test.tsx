@@ -146,12 +146,6 @@ const PLACEMENT_HEADINGS = [
   "Not doing",
 ]
 
-/** The `li` of the item whose title heading has this name. */
-function itemOf(title: string) {
-  const item = card(title)
-  return item
-}
-
 /** A nested list as text: each entry's own text (its block), with its sub-list's entries after it. */
 function outline(list: Element): unknown[] {
   return [...list.children].map((entry) => {
@@ -210,7 +204,7 @@ describe("RoadmapDetailPage items", () => {
       name: "Example card with every column",
     })
     const field = (label: string) =>
-      fieldTerm(itemOf("Example card with every column"), label)
+      fieldTerm(card("Example card with every column"), label)
         ?.nextElementSibling
     expect(field("Phase")).toHaveTextContent("Beta")
     expect(field("Description")?.textContent).toBe(
@@ -231,7 +225,7 @@ describe("RoadmapDetailPage items", () => {
       "Another top-level bullet point",
     ])
 
-    const minimal = itemOf("Minimal card")
+    const minimal = card("Minimal card")
     expect(
       within(minimal)
         .getAllByRole("term")
@@ -239,7 +233,7 @@ describe("RoadmapDetailPage items", () => {
     ).toEqual(["Description"])
 
     expect(
-      within(itemOf("Card awaiting release")).getByText("All Wales"),
+      within(card("Card awaiting release")).getByText("All Wales"),
     ).toBeInTheDocument()
   })
 
@@ -284,8 +278,8 @@ describe("RoadmapDetailPage items", () => {
       "Undecided work",
       "Work coming soon",
     ])
-    expect(itemOf("Undecided work")).toHaveTextContent("No horizon")
-    expect(itemOf("Work coming soon")).toHaveTextContent(
+    expect(card("Undecided work")).toHaveTextContent("No horizon")
+    expect(card("Work coming soon")).toHaveTextContent(
       "Horizon “Soon” isn't recognised",
     )
     expect(titlesUnder("Now")).toEqual(["Placed work"])
@@ -316,7 +310,7 @@ describe("RoadmapDetailPage items", () => {
       "Ddim yn bwrw ymlaen",
     ])
     const field = (label: string) =>
-      fieldTerm(itemOf("Cerdyn enghreifftiol gyda phob colofn"), label)
+      fieldTerm(card("Cerdyn enghreifftiol gyda phob colofn"), label)
         ?.nextElementSibling
     expect(field("Disgrifiad")).toHaveTextContent("Beth yw’r gwaith hwn.")
     expect(field("Tagiau")).toHaveTextContent("Gwasanaeth X, Gwasanaeth Y")
@@ -327,7 +321,7 @@ describe("RoadmapDetailPage items", () => {
       /^Pwynt bwled cyntafWedi’i nythu unwaithWedi’i nythu ddwywaith$/,
     )
     expect(
-      within(itemOf("Cerdyn darganfod")).getByText("Darganfod"),
+      within(card("Cerdyn darganfod")).getByText("Darganfod"),
     ).toBeInTheDocument()
     expect(
       main().getByRole("heading", { level: 3, name: "Minimal card" }),

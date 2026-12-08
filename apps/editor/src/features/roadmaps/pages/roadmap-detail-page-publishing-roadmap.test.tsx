@@ -28,6 +28,7 @@ import {
   chooseFromMore,
   closeConflictReview,
   findRefusal,
+  main,
   moreButton,
   openConflictReview,
   openMore,
@@ -77,10 +78,11 @@ async function renderPage({
     repository,
     ...(language ? { language } : {}),
   })
-  const main = within(screen.getByRole("main"))
   // The items are read once a heading follows the product details': a placement's, or "No items yet".
   await waitFor(() => {
-    expect(main.getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(1)
+    expect(main().getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(
+      1,
+    )
   })
   return { user, main, repository, ...rendered }
 }
@@ -112,8 +114,10 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
   it("offers Publish roadmap beside a roadmap not published (S1)", async () => {
     const { main } = await renderPage()
 
-    expect(main.getByText("Not published")).toBeVisible()
-    expect(main.getByRole("button", { name: "Publish roadmap" })).toBeVisible()
+    expect(main().getByText("Not published")).toBeVisible()
+    expect(
+      main().getByRole("button", { name: "Publish roadmap" }),
+    ).toBeVisible()
   })
 
   it("offers Unpublish roadmap beside a published roadmap (S1)", async () => {
@@ -121,7 +125,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
       roadmaps: [{ ...draft, published: true }, other],
     })
 
-    expect(main.queryByText("Not published")).toBeNull()
+    expect(main().queryByText("Not published")).toBeNull()
     const menu = await openMore(user)
     expect(
       within(menu).getByRole("menuitem", { name: "Unpublish roadmap" }),
@@ -134,10 +138,11 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
       authState: connected,
       repository: createInMemoryRoadmapRepository([draft, other]),
     })
-    const main = within(screen.getByRole("main"))
 
-    expect(await main.findByText("Not published")).toBeVisible()
-    expect(main.queryByRole("button", { name: /publish roadmap/i })).toBeNull()
+    expect(await main().findByText("Not published")).toBeVisible()
+    expect(
+      main().queryByRole("button", { name: /publish roadmap/i }),
+    ).toBeNull()
   })
 
   it("asks to reconnect when the session has expired, then asks to publish (S1; STY-057)", async () => {
@@ -162,7 +167,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
 
   it("asks to reconnect when confirmed once the session has expired, then publishes (STY-057)", async () => {
     const { user, main, authClient, repository } = await renderPage()
-    await user.click(main.getByRole("button", { name: "Publish roadmap" }))
+    await user.click(main().getByRole("button", { name: "Publish roadmap" }))
     const dialog = await screen.findByRole("alertdialog", {
       name: "Publish Product A roadmap?",
     })
@@ -185,7 +190,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
   it("asks first, writes nothing on Cancel, then publishes and says so (S2)", async () => {
     const { user, main, repository } = await renderPage()
 
-    await user.click(main.getByRole("button", { name: "Publish roadmap" }))
+    await user.click(main().getByRole("button", { name: "Publish roadmap" }))
     const dialog = await screen.findByRole("alertdialog", {
       name: "Publish Product A roadmap?",
     })
@@ -200,18 +205,18 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }))
     expect((await repository.listRoadmaps())[0]?.published).toBe(false)
     await expectOpeningFocus(() =>
-      main.getByRole("button", { name: "Publish roadmap" }),
+      main().getByRole("button", { name: "Publish roadmap" }),
     )
 
     await choose(user, "Publish roadmap")
 
     // Its outcome shows at the foot, focus on it, as a publish's does (STY-052 D21).
-    const published = await main.findByText(
+    const published = await main().findByText(
       "Product A roadmap is published. The public site shows it after its next nightly update.",
     )
     expect(published).toBeVisible()
     await expectOpeningFocus(() => noticeOf(published))
-    expect(main.queryByText("Not published")).toBeNull()
+    expect(main().queryByText("Not published")).toBeNull()
     const menu = await openMore(user)
     expect(
       within(menu).getByRole("menuitem", { name: "Unpublish roadmap" }),
@@ -254,12 +259,12 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
       }),
     )
 
-    const unpublished = await main.findByText(
+    const unpublished = await main().findByText(
       /^Product A roadmap is unpublished\./,
     )
     expect(unpublished).toBeVisible()
     await expectOpeningFocus(() => noticeOf(unpublished))
-    expect(main.getByText("Not published")).toBeVisible()
+    expect(main().getByText("Not published")).toBeVisible()
     expect((await repository.listRoadmaps())[0]?.published).toBe(false)
   })
 
@@ -270,7 +275,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
 
     await choose(user, "Publish roadmap")
 
-    const alert = await main.findByRole("alert")
+    const alert = await main().findByRole("alert")
     expect(
       within(alert).getByText("Couldn't publish Product A roadmap"),
     ).toBeVisible()
@@ -287,16 +292,16 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
         "Its colour #abc has 3 digits. Write it with 6, like #aabbcc.",
       ),
     ).toBeVisible()
-    expect(main.getByText("Not published")).toBeVisible()
+    expect(main().getByText("Not published")).toBeVisible()
     expect((await repository.listRoadmaps())[0]?.published).toBe(false)
   })
 
   it("offers Save and publish for a roadmap with unsaved edits, writing both (S5)", async () => {
     const { user, main, repository } = await renderPage()
     await editStatus(user)
-    expect(main.getByText("1 change to save")).toBeVisible()
+    expect(main().getByText("1 change to save")).toBeVisible()
 
-    await user.click(main.getByRole("button", { name: "Publish roadmap" }))
+    await user.click(main().getByRole("button", { name: "Publish roadmap" }))
     const dialog = await screen.findByRole("alertdialog")
     expect(
       within(dialog).getByText(/Your unsaved change goes public with it\./),
@@ -315,9 +320,11 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
     )
 
     expect(
-      await main.findByText(/^Changes saved and Product A roadmap published\./),
+      await main().findByText(
+        /^Changes saved and Product A roadmap published\./,
+      ),
     ).toBeVisible()
-    expect(main.queryByText(/change to save|unpublished change/)).toBeNull()
+    expect(main().queryByText(/change to save|unpublished change/)).toBeNull()
     expect((await repository.listRoadmaps())[0]).toMatchObject({
       published: true,
       statusLabel: { en: "Live", cy: "" },
@@ -339,7 +346,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
     )
     await expectOpeningFocus(() => refusal)
     expect(
-      main.getByRole("button", { name: "Publish roadmap" }),
+      main().getByRole("button", { name: "Publish roadmap" }),
     ).toHaveAttribute("aria-disabled", "true")
     expect((await repository.listRoadmaps())[0]?.published).toBe(false)
 
@@ -347,7 +354,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
     await user.click(within(review).getByRole("button", { name: /^Keep mine/ }))
     await closeConflictReview(user, review)
     expect(
-      main.getByRole("button", { name: "Publish roadmap" }),
+      main().getByRole("button", { name: "Publish roadmap" }),
     ).toHaveAttribute("aria-disabled", "false")
   })
 
@@ -356,7 +363,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
       roadmaps: [{ ...draft, published: true }],
     })
     await editStatus(user)
-    expect(main.getByText("1 unpublished change")).toBeVisible()
+    expect(main().getByText("1 unpublished change")).toBeVisible()
 
     await chooseFromMore(user, "Unpublish roadmap")
     const dialog = within(await screen.findByRole("alertdialog"))
@@ -372,8 +379,8 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
       }),
     )
 
-    expect(await main.findByText("1 change to save")).toBeVisible()
-    expect(main.getByRole("button", { name: "Save changes" })).toBeVisible()
+    expect(await main().findByText("1 change to save")).toBeVisible()
+    expect(main().getByRole("button", { name: "Save changes" })).toBeVisible()
     expect((await repository.listRoadmaps())[0]).toMatchObject({
       published: false,
       statusLabel: { en: "Beta", cy: "" },
@@ -388,7 +395,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
 
     await choose(user, "Publish roadmap", "Save and publish")
 
-    const alert = await main.findByRole("alert")
+    const alert = await main().findByRole("alert")
     expect(
       within(alert).getByText("Couldn't publish Product A roadmap"),
     ).toBeVisible()
@@ -398,8 +405,8 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
     expect(
       within(alert).getByText("Your changes are kept in this tab."),
     ).toBeVisible()
-    expect(main.getByText("Not published")).toBeVisible()
-    expect(main.getByText("1 change to save")).toBeVisible()
+    expect(main().getByText("Not published")).toBeVisible()
+    expect(main().getByText("1 change to save")).toBeVisible()
     expect((await repository.listRoadmaps())[0]?.published).toBe(false)
   })
 
@@ -428,7 +435,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
     })
 
     await user.click(
-      main.getByRole("button", { name: "Cyhoeddi'r map trywydd" }),
+      main().getByRole("button", { name: "Cyhoeddi'r map trywydd" }),
     )
     const dialog = await screen.findByRole("alertdialog", {
       name: "Cyhoeddi Product A roadmap?",
@@ -437,7 +444,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
       within(dialog).getByRole("button", { name: "Cyhoeddi'r map trywydd" }),
     )
 
-    const alert = await main.findByRole("alert")
+    const alert = await main().findByRole("alert")
     // The title has no Welsh: only it is marked English in the Welsh sentence (STY-098).
     const failed = within(alert).getByText(/^Doedd dim modd cyhoeddi/)
     expect(failed).toHaveTextContent(
@@ -481,7 +488,7 @@ describe("publishing a roadmap the public would see with no items (STY-042 S3)",
     )
 
     expect(
-      await main.findByText(/^Product A roadmap is published\./),
+      await main().findByText(/^Product A roadmap is published\./),
     ).toBeVisible()
     expect((await repository.listRoadmaps())[0]?.published).toBe(true)
   })
@@ -499,7 +506,9 @@ describe("publishing a roadmap the public would see with no items (STY-042 S3)",
     )
 
     expect(
-      await main.findByText(/^Changes saved and Product A roadmap published\./),
+      await main().findByText(
+        /^Changes saved and Product A roadmap published\./,
+      ),
     ).toBeVisible()
     expect((await repository.listRoadmaps())[0]).toMatchObject({
       published: true,
@@ -509,7 +518,9 @@ describe("publishing a roadmap the public would see with no items (STY-042 S3)",
 
   it("says nothing of it once a pending move puts an item in a horizon", async () => {
     const { user, main } = await renderPage({ items: [unplaced] })
-    await user.click(main.getByRole("button", { name: "Move Undecided work" }))
+    await user.click(
+      main().getByRole("button", { name: "Move Undecided work" }),
+    )
     await user.click(await screen.findByRole("menuitem", { name: "Later" }))
 
     expect(await ask(user)).toHaveAccessibleDescription(
@@ -568,16 +579,15 @@ describe("publishing a roadmap, then moving to another tenant's with the same id
       repositoryFor: (tenantSlug) =>
         tenantSlug === "cwm-aur" ? cwmAurRepository : dhcwRepository,
     })
-    const main = within(screen.getByRole("main"))
-    await main.findByRole("heading", { level: 1, name: "Cwm Aur product" })
+    await main().findByRole("heading", { level: 1, name: "Cwm Aur product" })
     await act(() =>
       router.navigate({
         to: "/$tenantSlug/roadmaps/$roadmapId",
         params: { tenantSlug: "dhcw", roadmapId: "producta" },
       }),
     )
-    await main.findByRole("heading", { level: 1, name: "Product A roadmap" })
-    await user.click(main.getByRole("button", { name: "Publish roadmap" }))
+    await main().findByRole("heading", { level: 1, name: "Product A roadmap" })
+    await user.click(main().getByRole("button", { name: "Publish roadmap" }))
     const dialog = await screen.findByRole("alertdialog")
     await user.click(
       within(dialog).getByRole("button", { name: "Publish roadmap" }),
@@ -593,7 +603,7 @@ describe("publishing a roadmap, then moving to another tenant's with the same id
         params: { tenantSlug: "cwm-aur", roadmapId: "producta" },
       }),
     )
-    await main.findByRole("heading", { level: 1, name: "Cwm Aur product" })
+    await main().findByRole("heading", { level: 1, name: "Cwm Aur product" })
     expect(screen.queryByRole("alertdialog")).toBeNull()
     await act(async () => {
       release()
@@ -608,8 +618,10 @@ describe("publishing a roadmap, then moving to another tenant's with the same id
         )?.[0]?.published,
       ).toBe(true)
     })
-    expect(main.queryByText(/is published/)).toBeNull()
-    expect(main.getByText("Not published")).toBeVisible()
-    expect(main.getByRole("button", { name: "Publish roadmap" })).toBeEnabled()
+    expect(main().queryByText(/is published/)).toBeNull()
+    expect(main().getByText("Not published")).toBeVisible()
+    expect(
+      main().getByRole("button", { name: "Publish roadmap" }),
+    ).toBeEnabled()
   })
 })

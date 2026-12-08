@@ -7,6 +7,7 @@ route of their own, and the body limit a route that reads no body. The server te
 
 import contextlib
 import json
+import logging
 import socket
 import threading
 import time
@@ -119,6 +120,19 @@ class Lines:
         parsed = [json.loads(line) for line in captured.out.splitlines()]
         # The test client's own lines, one per request it sends.
         return [line for line in parsed if line["logger"] != "httpx2"]
+
+
+def logged_lines(capsys: pytest.CaptureFixture[str]) -> list[dict[str, Any]]:
+    """The JSON lines written on stdout, as `Lines` reads them but unchecked."""
+    return [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+
+
+def log_failure(fail: Callable[[], object]) -> None:
+    """Logs the exception `fail` raises, as the API logs one it does not expect."""
+    try:
+        fail()
+    except Exception:
+        logging.getLogger("roadmaps_api.test").exception("failed")
 
 
 def server_span(spans: InMemorySpanExporter) -> ReadableSpan:

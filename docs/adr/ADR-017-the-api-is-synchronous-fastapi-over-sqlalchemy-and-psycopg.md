@@ -376,7 +376,7 @@ job; refining _Operation_ and _Errors_, the rest of both stands.
 
 - **Each wait a query can meet has a deadline but one**, set on the engine
   (`create_database_engine` in `apps/api/src/roadmaps_api/database.py`), not by a thread
-  per route. `apps/api/tests/test_database_waits.py` holds the statement, lock and
+  per route. `apps/api/tests/integration/test_database_waits.py` holds the statement, lock and
   stalled-peer deadlines and each engine's statement, lock, `tcp_user_timeout` and
   keepalive settings. Each limit bounds one wait, not a request, which may wait several
   times:

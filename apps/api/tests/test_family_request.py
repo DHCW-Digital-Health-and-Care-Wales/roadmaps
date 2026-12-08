@@ -2,9 +2,9 @@
 
 The models alone, with no app or database: a new name, English and Welsh, and a rename's
 new English name are trimmed with each inner run of white space one space, and bounded
-once collapsed; a rename's base stays trimmed only (D2). That the routes answer with what
-the models keep, and a refusal as a `422` that echoes nothing, is
-`tests/integration/test_family_writes.py`'s.
+once collapsed; a rename's base stays trimmed only (D2); and each refusal of a new family's
+or a change's shape at its location. That the routes answer with what the models keep, and
+a refusal as a `422` that echoes nothing, is `tests/integration/test_family_writes.py`'s.
 """
 
 from collections.abc import Callable
@@ -17,6 +17,8 @@ from roadmaps_api.routes.families import ChangeFamilyRequest, CreateFamilyReques
 
 FAMILY: Final = "01950000-0000-7000-8000-000000000041"
 COLOUR: Final = "#00a3e0"
+# A UUID of version 4, not 7.
+V4: Final = "6f1c1d6e-35a4-4e8b-9f5d-2a7d1c8b9e10"
 
 
 def _new(name: dict[str, Any]) -> CreateFamilyRequest:
@@ -118,3 +120,75 @@ def test_a_rename_out_of_bounds_is_refused_at_its_location(
     base: str, value: str, loc: tuple[str | int, ...], error_type: str
 ) -> None:
     assert _refusals(lambda: _rename(base, value)) == [(loc, error_type)]
+
+
+@pytest.mark.parametrize(
+    ("fields", "loc", "error_type"),
+    [
+        ({"other": 1}, ("other",), "extra_forbidden"),
+        ({"name": {"en": "Name", "other": 1}}, ("name", "other"), "extra_forbidden"),
+        ({"id": V4}, ("id",), "uuid_version"),
+        ({"id": "not-a-uuid"}, ("id",), "uuid_parsing"),
+        ({"colour": "#ABCDEF"}, ("colour",), "string_pattern_mismatch"),
+        ({"colour": "#abc"}, ("colour",), "string_pattern_mismatch"),
+        ({"colour": "#abcdef\n"}, ("colour",), "string_pattern_mismatch"),
+        ({"colour": "teal"}, ("colour",), "string_pattern_mismatch"),
+    ],
+    ids=[
+        "an unknown key",
+        "an unknown name key",
+        "a version 4 id",
+        "an id that is no UUID",
+        "an upper-case colour",
+        "a short colour",
+        "a colour with a trailing line break",
+        "a colour by name",
+    ],
+)
+def test_a_new_family_out_of_shape_is_refused_at_its_location(
+    fields: dict[str, Any], loc: tuple[str | int, ...], error_type: str
+) -> None:
+    body = {"id": FAMILY, "name": {"en": "Name"}, "colour": COLOUR, **fields}
+
+    assert _refusals(lambda: CreateFamilyRequest.model_validate(body)) == [(loc, error_type)]
+
+
+@pytest.mark.parametrize(
+    ("body", "loc", "error_type"),
+    [
+        ({}, (), "change_empty"),
+        ({"nameEn": None, "colour": None}, (), "change_empty"),
+        ({"nameCy": {"base": "Nyrsio", "value": "Nyrsys"}}, ("nameCy",), "extra_forbidden"),
+        (
+            {"nameEn": {"base": "Single Record", "value": "Name", "other": 1}},
+            ("nameEn", "other"),
+            "extra_forbidden",
+        ),
+        ({"nameEn": {"value": "Name"}}, ("nameEn", "base"), "missing"),
+        ({"nameEn": {"base": "", "value": "Name"}}, ("nameEn", "base"), "too_short"),
+        (
+            {"colour": {"base": COLOUR, "value": "#FF0000"}},
+            ("colour", "value"),
+            "string_pattern_mismatch",
+        ),
+        (
+            {"colour": {"base": "teal", "value": "#ff0000"}},
+            ("colour", "base"),
+            "string_pattern_mismatch",
+        ),
+    ],
+    ids=[
+        "no change",
+        "each change null",
+        "a Welsh name, never changed (D2)",
+        "an unknown name change key",
+        "a name change with no base",
+        "a blank base",
+        "an upper-case colour",
+        "a base colour by name",
+    ],
+)
+def test_a_change_out_of_shape_is_refused_at_its_location(
+    body: dict[str, Any], loc: tuple[str | int, ...], error_type: str
+) -> None:
+    assert _refusals(lambda: ChangeFamilyRequest.model_validate(body)) == [(loc, error_type)]

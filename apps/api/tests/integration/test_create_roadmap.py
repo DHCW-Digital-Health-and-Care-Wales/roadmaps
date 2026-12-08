@@ -3,8 +3,9 @@
 Through the real app over real PostgreSQL 18 as `roadmaps_app`, with the caller's
 principal injected. Which members reach the route, and its same-origin and person
 guards, are `test_authorisation.py`'s; the short-name rule's cases are
-`test_short_name.py`'s, wired here once per problem; how a unique violation is classified
-is `test_unique_violations.py`'s.
+`test_short_name.py`'s, and the wire model's refusals, one per short-name problem among
+them, `test_create_roadmap_request.py`'s; how a unique violation is classified is
+`test_unique_violations.py`'s.
 """
 
 import hashlib
@@ -640,7 +641,8 @@ def test_a_reused_key_or_id_is_refused_alike_and_nothing_is_kept(
     assert _counts(worker_database) == before
 
 
-# S4: request validation.
+# S4: request validation; what the model admits and refuses is
+# `tests/test_create_roadmap_request.py`'s.
 
 SUBMITTED: Final = "submitted-value-never-echoed"
 
@@ -649,32 +651,9 @@ SUBMITTED: Final = "submitted-value-never-echoed"
     ("change", "loc", "error_type"),
     [
         ({"slug": SUBMITTED}, ["body"], "extra_forbidden"),
-        (
-            {"title": {"en": "Title", "cy": None, SUBMITTED: 1}},
-            ["body", "title"],
-            "extra_forbidden",
-        ),
-        ({"id": str(uuid.uuid4())}, ["body", "id"], "uuid_version"),
-        ({"id": SUBMITTED}, ["body", "id"], "uuid_parsing"),
-        ({"title": {"en": " \t "}}, ["body", "title", "en"], "too_short"),
-        ({"title": {"en": "t" * 301}}, ["body", "title", "en"], "too_long"),
-        ({"title": {"en": "Title", "cy": "\u3000"}}, ["body", "title", "cy"], "too_short"),
-        ({"title": {"en": "Title", "cy": "c" * 301}}, ["body", "title", "cy"], "too_long"),
-        ({"title": None}, ["body", "title"], "model_attributes_type"),
-        ({"productLead": "  "}, ["body", "productLead"], "too_short"),
-        ({"productLead": "p" * 201}, ["body", "productLead"], "too_long"),
-        ({"title": {"en": "Nursing\u0000Care"}}, ["body", "title", "en"], "text_not_storable"),
-        (
-            {"title": {"en": "Title", "cy": "Nyrsio\ud800"}},
-            ["body", "title", "cy"],
-            "text_not_storable",
-        ),
-        ({"productLead": "\udfffLead"}, ["body", "productLead"], "text_not_storable"),
-        ({"shortName": "  "}, ["body", "shortName"], "short_name_blank"),
         ({"shortName": f"{SUBMITTED}!"}, ["body", "shortName"], "short_name_invalid_character"),
-        ({"shortName": "a" * 101}, ["body", "shortName"], "short_name_too_long"),
-        ({"shortName": "---"}, ["body", "shortName"], "short_name_no_address"),
     ],
+    ids=["a slug", "a short name with an invalid character"],
 )
 def test_an_invalid_body_is_refused_without_echoing_it(  # noqa: PLR0913, PLR0917
     post: Post,

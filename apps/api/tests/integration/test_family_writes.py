@@ -861,31 +861,20 @@ def test_two_families_with_one_name_race_and_the_second_answers_name_taken(
     assert len(_change_sets(worker_database, families_env.alpha)) == 1
 
 
-# S3: request validation.
+# S3: request validation; what the models admit and refuse is `tests/test_family_request.py`'s.
 
 
 @pytest.mark.parametrize(
     ("change", "loc", "error_type"),
     [
-        ({SUBMITTED: 1}, ["body"], "extra_forbidden"),
-        ({"name": {"en": "Name", SUBMITTED: 1}}, ["body", "name"], "extra_forbidden"),
-        ({"id": str(uuid.uuid4())}, ["body", "id"], "uuid_version"),
-        ({"id": SUBMITTED}, ["body", "id"], "uuid_parsing"),
-        ({"name": {"en": " \t "}}, ["body", "name", "en"], "too_short"),
-        ({"name": {"en": "n" * 301}}, ["body", "name", "en"], "too_long"),
-        ({"name": {"en": "Name", "cy": "\u3000"}}, ["body", "name", "cy"], "too_short"),
-        ({"name": {"en": "Name", "cy": "c" * 301}}, ["body", "name", "cy"], "too_long"),
-        ({"name": {"en": "Nursing\u0000Care"}}, ["body", "name", "en"], "text_not_storable"),
         (
-            {"name": {"en": "Name", "cy": "Nyrsio\ud800"}},
-            ["body", "name", "cy"],
+            {"name": {"en": f"{SUBMITTED}\u0000Care"}},
+            ["body", "name", "en"],
             "text_not_storable",
         ),
-        ({"colour": "#ABCDEF"}, ["body", "colour"], "string_pattern_mismatch"),
-        ({"colour": "#abc"}, ["body", "colour"], "string_pattern_mismatch"),
-        ({"colour": "#abcdef\n"}, ["body", "colour"], "string_pattern_mismatch"),
-        ({"colour": SUBMITTED}, ["body", "colour"], "string_pattern_mismatch"),
+        ({SUBMITTED: 1}, ["body"], "extra_forbidden"),
     ],
+    ids=["a NUL", "an unknown key"],
 )
 def test_an_invalid_new_family_is_refused_without_echoing_it(  # noqa: PLR0913, PLR0917
     send: Send,
@@ -907,42 +896,9 @@ def test_an_invalid_new_family_is_refused_without_echoing_it(  # noqa: PLR0913, 
     ("body", "loc", "error_type"),
     [
         ({}, ["body"], "change_empty"),
-        ({"nameEn": None, "colour": None}, ["body"], "change_empty"),
         ({"nameCy": {"base": "Nyrsio", "value": SUBMITTED}}, ["body"], "extra_forbidden"),
-        (
-            {"nameEn": {"base": "Nursing", "value": "Nurses", SUBMITTED: 1}},
-            ["body", "nameEn"],
-            "extra_forbidden",
-        ),
-        ({"nameEn": {"value": "Nurses"}}, ["body", "nameEn", "base"], "missing"),
-        ({"nameEn": {"base": "Nursing", "value": " "}}, ["body", "nameEn", "value"], "too_short"),
-        ({"nameEn": {"base": "", "value": "Nurses"}}, ["body", "nameEn", "base"], "too_short"),
-        (
-            {"nameEn": {"base": "b" * 301, "value": "Nurses"}},
-            ["body", "nameEn", "base"],
-            "too_long",
-        ),
-        (
-            {"nameEn": {"base": "Nursing", "value": "v" * 301}},
-            ["body", "nameEn", "value"],
-            "too_long",
-        ),
-        (
-            {"nameEn": {"base": "Nursing", "value": "Nurses\u0000"}},
-            ["body", "nameEn", "value"],
-            "text_not_storable",
-        ),
-        (
-            {"colour": {"base": SEEDED_COLOUR, "value": "#FF0000"}},
-            ["body", "colour", "value"],
-            "string_pattern_mismatch",
-        ),
-        (
-            {"colour": {"base": SUBMITTED, "value": "#ff0000"}},
-            ["body", "colour", "base"],
-            "string_pattern_mismatch",
-        ),
     ],
+    ids=["no change", "a Welsh name"],
 )
 def test_an_invalid_change_is_refused_without_echoing_it(  # noqa: PLR0913, PLR0917
     send: Send,
@@ -970,8 +926,10 @@ def test_a_malformed_family_id_is_refused(send: Send) -> None:
     assert SUBMITTED not in response.text
 
 
-@pytest.mark.parametrize("method", ["POST", "PATCH"])
-@pytest.mark.parametrize(("key", "error_type"), [(None, "missing"), (SUBMITTED, "uuid_parsing")])
+@pytest.mark.parametrize(
+    ("method", "key", "error_type"),
+    [("POST", None, "missing"), ("PATCH", SUBMITTED, "uuid_parsing")],
+)
 def test_a_missing_or_malformed_idempotency_key_is_refused(  # noqa: PLR0913, PLR0917
     app: FastAPI,
     client: TestClient,

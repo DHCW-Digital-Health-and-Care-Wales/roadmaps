@@ -141,7 +141,7 @@ def test_hosted_mock_puts_its_sign_in_page_on_the_editor_s_origin() -> None:
     )
     # No script, not even the caller's state, which the page carries escaped.
     assert "<script" not in picker.text.lower()
-    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in picker.text
+    assert "st-&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;" in picker.text
 
 
 @pytest.mark.parametrize(

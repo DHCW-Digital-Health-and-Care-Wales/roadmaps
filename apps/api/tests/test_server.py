@@ -105,6 +105,8 @@ def test_the_server_logs_no_query_string_or_exception_text_on_either_stream(
         raw.recv(1024)
     run = finish(process, tmp_path)
 
+    # uvicorn names no server (`server_header=False`).
+    assert "server" not in not_found.headers
     assert PLANTED not in run.stdout
     assert PLANTED not in run.stderr
     lines = run.lines()
@@ -222,22 +224,16 @@ def test_a_port_that_is_not_a_number_stops_the_command(monkeypatch: pytest.Monke
 
 
 @pytest.mark.usefixtures("server_environment")
-def test_uvicorn_trusts_no_proxy_header_and_names_no_server(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_uvicorn_trusts_no_proxy_header(monkeypatch: pytest.MonkeyPatch) -> None:
     runs: list[dict[str, object]] = []
     monkeypatch.setattr(server.uvicorn, "run", lambda _app, **options: runs.append(options))
 
     server.serve(host="127.0.0.1", port=8080, reload=False, settings=load_settings())
 
+    # The Host header is the only one read (ADR-020): no forwarded header stands in for
+    # the caller's address. Not observable from outside, so held on the call.
     [options] = runs
-    # The Host header is the only one read (ADR-020), and the API writes its own access
-    # line, which the real server's tests above hold to no query string (ADR-018).
-    assert (options["proxy_headers"], options["server_header"], options["access_log"]) == (
-        False,
-        False,
-        False,
-    )
+    assert options["proxy_headers"] is False
 
 
 @pytest.mark.usefixtures("json_logging")

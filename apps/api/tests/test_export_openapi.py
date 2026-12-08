@@ -10,8 +10,6 @@ import pytest
 
 from tools import export_openapi
 
-API_DIR = Path(__file__).parent.parent
-
 
 @pytest.fixture
 def no_settings(monkeypatch: pytest.MonkeyPatch) -> None:

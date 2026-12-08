@@ -579,7 +579,11 @@ def test_cold_jwks_outage_and_redirects_fail_closed() -> None:
     with pytest.raises(OidcProviderError):
         client_302.exchange_code_and_verify(OidcProviderId.GOOGLE, _exchange_request(now=now))
 
-    # A token endpoint's 302 is refused below, with the token endpoint's other refusals.
+    # A token endpoint's 302 to another host is not followed (allow_redirects=False).
+    adapter_tok_302, _ = _make_google_transport([key], lambda: token, token_status=302)
+    client_tok_302 = OidcClient(build_provider_configs(_google_settings()), adapter=adapter_tok_302)
+    with pytest.raises(OidcProviderError):
+        client_tok_302.exchange_code_and_verify(OidcProviderId.GOOGLE, _exchange_request(now=now))
 
     # Discovery returning a mismatched-issuer document fails closed.
     bad_discovery = {**_standard_discovery(), "issuer": "https://evil.example"}

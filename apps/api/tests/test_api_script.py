@@ -3,9 +3,12 @@
 Every command refuses a `.env.worktree` whose slot the registry does not hold for this
 checkout, or whose slot, project or ports are invalid, and a linked worktree without one,
 since each could aim Compose, the seed's truncation or `docker rm` at another slot's
-database and containers; and `test` holds the coverage floor only on a run given no
-pytest arguments, as CI's is. CI's `container-verify` and full-stack jobs run the
-serving and image commands against real Docker, so no stub here models them.
+database and containers. Within its own slot, `e2e` seeds the suite's database, never the
+developer's, and the image commands' containers carry the slot's name: CI runs one slot
+on an empty database, so it would see neither go wrong. `test` holds the coverage floor
+only on a run given no pytest arguments, as CI's is. CI's `container-verify` and
+full-stack jobs run the serving and image commands against real Docker, so the stubs
+here only log, and return a fixed status.
 """
 
 import os
@@ -32,12 +35,13 @@ def _registry(root: Path) -> Path:
 
 
 def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tuple[Path, Path]:
-    """Stages a copy of `api.sh` with logging-only `docker` and `uv` stubs.
+    """Stages a copy of `api.sh` with logging-only `docker`, `uv` and `curl` stubs.
 
-    With `STUB_LOG` set, each stub appends its call to that file. The `uv` stub's
-    `coverage report` fails, as a total under the floor would, unless given
-    `--fail-under=0`. The slot registry holds `WORKTREE_ENV`'s slot 64 for the staged
-    checkout.
+    With `STUB_LOG` set, each stub appends its call to that file, then a tab and the
+    database URL its environment holds, if any. The `uv` stub's `coverage report` fails,
+    as a total under the floor would, unless given `--fail-under=0`; `curl` always fails,
+    so a mock OIDC server never answers. The slot registry holds `WORKTREE_ENV`'s slot 64
+    for the staged checkout.
     """
     script_dir = tmp_path / "apps" / "api" / "scripts"
     script_dir.mkdir(parents=True)
@@ -51,7 +55,9 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     log_call = (
-        '[ -n "${STUB_LOG:-}" ] && printf "%s %s\\n" "$(basename "$0")" "$*" >> "$STUB_LOG"\n'
+        '[ -n "${STUB_LOG:-}" ] && printf "%s %s\\t%s\\n" "$(basename "$0")" "$*" '
+        '"${ROADMAPS_ADMIN_DATABASE_URL:-}${ROADMAPS_MIGRATION_DATABASE_URL:-}'
+        '${ROADMAPS_DATABASE_URL:-}" >> "$STUB_LOG"\n'
     )
     for name, body in (
         ("docker", log_call),
@@ -61,6 +67,7 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
             "  exit 7\n"
             "fi\n",
         ),
+        ("curl", log_call + "exit 1\n"),
     ):
         exe = bin_dir / name
         exe.write_text(f"#!/usr/bin/env bash\n{body}exit 0\n", encoding="utf-8")
@@ -231,3 +238,37 @@ def test_api_script_test_holds_the_coverage_floor_only_without_arguments(
     result = _run_script(script, bin_dir, "test", *pytest_args)
 
     assert result.returncode == expected_returncode, result.stderr
+
+
+def test_api_script_e2e_drops_migrates_seeds_and_serves_only_the_suite_s_database(
+    tmp_path: Path,
+) -> None:
+    """The seed truncates: aimed at `roadmaps`, it would wipe the developer's own data."""
+    script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
+    stub_log = tmp_path / "calls.log"
+
+    # It stops at the mock OIDC server, which never answers; by then each step has run.
+    _run_script(script, bin_dir, "e2e", stub_log=stub_log)
+
+    calls = [line.partition("\t") for line in stub_log.read_text().splitlines()]
+    [drop] = [call for call, _, _ in calls if "DROP DATABASE" in call]
+    assert "DROP DATABASE IF EXISTS roadmaps_e2e WITH (FORCE)" in drop
+    steps = ("roadmaps_api.migrate", "tools.seed", "tools.mock_oidc")
+    databases = {
+        (step, url.rsplit("/", 1)[-1])
+        for call, _, url in calls
+        for step in steps
+        if f"-m {step}" in call
+    }
+    assert databases == {(step, "roadmaps_e2e") for step in steps}
+
+
+def test_api_script_names_the_image_containers_for_its_slot(tmp_path: Path) -> None:
+    """A fixed name would let one worktree's `docker rm --force` stop another's run."""
+    script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
+    stub_log = tmp_path / "calls.log"
+
+    result = _run_script(script, bin_dir, "image-smoke-stop", stub_log=stub_log)
+
+    assert result.returncode == 0, result.stderr
+    assert stub_log.read_text().splitlines() == ["docker rm --force roadmaps-slot-64-image-smoke\t"]

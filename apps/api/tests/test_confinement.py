@@ -1,7 +1,8 @@
 """D4: import-linter's confinement contracts reject a break, so none of them passes vacuously.
 
-One run over one copy of `src/`, planted with a break of each contract the source alone
-would never show broken; ruff's banned imports are config ruff applies itself.
+One run over one copy of `src/`, planted with a break of each of the three confinement
+contracts (the sign-in libraries, the sessions repository, the merge's purity), which
+the source alone never shows broken; ruff's banned imports are config ruff applies itself.
 """
 
 import shutil

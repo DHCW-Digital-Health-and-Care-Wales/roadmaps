@@ -425,16 +425,15 @@ secret read. The response:
   answering, in any of the regions it lists; `policy-check` already makes four attempts
   (three retries, 7 seconds of backoff) before failing, so run the check again (below)
   before treating the `FAIL` as a change. If the `FAIL` is `cannot read IAP's settings at
-…` with a `403` on the stderr line before it (or a bootstrap apply fails updating
-  `roadmapsIapPolicyReader`), check both _Re-apply the bootstrap_ step 2's
-  `list-testable-permissions` query and step 3's `gcloud iam roles describe` first: if
-  Google changed the custom-role support level of any `getSettings` permission (`STY-162`
-  D6), return to the owner for a decision rather than substituting a predefined role as a
-  quick fix; if the support level is unchanged, check the role or its binding for drift.
-  Remove or revert the grant or setting (a grant Terraform made is reverted by fixing the
-  code and
-  merging; one made by hand is removed by hand and recorded in DHCW's private governance
-  record), then run `gcloud builds triggers run policy-check-schedule --region=$REGION
+…` with a `403` on an earlier stderr line (`policy-check: GET …:iapSettings: HTTP Error
+403`), or a bootstrap apply fails updating `roadmapsIapPolicyReader`, check both
+  _Re-apply the bootstrap_ step 2's `list-testable-permissions` query and step 3's
+  `gcloud iam roles describe` first: if Google changed the custom-role support level of
+  any `getSettings` permission (`STY-162` D6), return to the owner for a decision rather
+  than substituting a predefined role as a quick fix; if the support level is unchanged,
+  check the role or its binding for drift. Remove or revert the grant or setting (a grant
+  Terraform made is reverted by fixing the code and merging; one made by hand is removed
+  by hand and recorded in DHCW's private governance record), then run `gcloud builds triggers run policy-check-schedule --region=$REGION
 --project=$PROJECT_ID` to see it pass. If it cannot be removed at once, stop `dev`
   serving until it is: `gcloud run services update $SERVICE --region=$REGION
 --project=$PROJECT_ID --scaling=0`. `STY-126` ran every step here but this last one.

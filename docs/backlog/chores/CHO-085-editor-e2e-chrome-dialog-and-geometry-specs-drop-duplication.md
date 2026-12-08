@@ -48,7 +48,7 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
 ## Decisions
 
 - **D1** (owner, 2026-12-08, workspace test audit): approved Chore D as recommended (`CHO-014` D15 follow-up).
-- **D2** (owner, 2026-12-08, `$refine-sizing`): split the 38-file E2E chore into three independent `CHO-014` sub-chores — `CHO-085` (10 chrome/dialog/geometry specs, `e2e` only), `CHO-090` (19 files: Vitest-duplicate editing/nav/list specs, `sheets-writes`, `FakeApi`/fixtures and `full-stack/` trims), and `CHO-091` (9 files: look, `accessibility`, `focus-indicator` and repeat loops).
+- **D2** (owner, 2026-12-08, `$refine-sizing`): split the 41-file E2E chore into three independent `CHO-014` sub-chores — `CHO-085` (10 chrome/dialog/geometry specs, `e2e` only), `CHO-090` (22 files: Vitest-duplicate editing/nav/list specs, `sheets-writes`, `FakeApi`/fixtures and `full-stack/` trims), and `CHO-091` (9 files: look, `accessibility`, `focus-indicator` and repeat loops).
 
 ## Out of scope
 

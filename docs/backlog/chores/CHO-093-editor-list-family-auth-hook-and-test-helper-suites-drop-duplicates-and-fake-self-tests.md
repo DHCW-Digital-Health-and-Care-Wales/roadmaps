@@ -51,6 +51,6 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
 
 ## Out of scope
 
-- `roadmaps-api`/`components`/`app`/`domain`/`setup.ts` (`CHO-086`) and `roadmap-detail-page-*` suites (`CHO-092`).
+- `roadmaps-api`/`components`/`app`/`domain`/`msw-server.test.ts` (`CHO-086`) and `roadmap-detail-page-*` suites (`CHO-092`).
 - Sheets-only feature tests and `in-memory-roadmap-repository.ts` Sheets simulation retired in `EPC-028` (`CHO-014` D13).
 - Any change to editor production code.

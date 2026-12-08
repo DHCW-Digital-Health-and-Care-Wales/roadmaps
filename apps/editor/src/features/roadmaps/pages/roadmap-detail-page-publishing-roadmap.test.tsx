@@ -84,7 +84,7 @@ async function renderPage({
       1,
     )
   })
-  return { user, main, repository, ...rendered }
+  return { user, repository, ...rendered }
 }
 
 /** Chooses the action, then the dialog's button named `confirm`. */
@@ -112,7 +112,7 @@ function editStatus(user: ReturnType<typeof userEvent.setup>) {
 
 describe("publishing or unpublishing a roadmap (STY-035)", () => {
   it("offers Publish roadmap beside a roadmap not published (S1)", async () => {
-    const { main } = await renderPage()
+    await renderPage()
 
     expect(main().getByText("Not published")).toBeVisible()
     expect(
@@ -121,7 +121,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
   })
 
   it("offers Unpublish roadmap beside a published roadmap (S1)", async () => {
-    const { user, main } = await renderPage({
+    const { user } = await renderPage({
       roadmaps: [{ ...draft, published: true }, other],
     })
 
@@ -166,7 +166,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
   })
 
   it("asks to reconnect when confirmed once the session has expired, then publishes (STY-057)", async () => {
-    const { user, main, authClient, repository } = await renderPage()
+    const { user, authClient, repository } = await renderPage()
     await user.click(main().getByRole("button", { name: "Publish roadmap" }))
     const dialog = await screen.findByRole("alertdialog", {
       name: "Publish Product A roadmap?",
@@ -188,7 +188,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
   })
 
   it("asks first, writes nothing on Cancel, then publishes and says so (S2)", async () => {
-    const { user, main, repository } = await renderPage()
+    const { user, repository } = await renderPage()
 
     await user.click(main().getByRole("button", { name: "Publish roadmap" }))
     const dialog = await screen.findByRole("alertdialog", {
@@ -240,7 +240,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
   })
 
   it("unpublishes the only published roadmap after asking, unchecked (S3)", async () => {
-    const { user, main, repository } = await renderPage({
+    const { user, repository } = await renderPage({
       roadmaps: [{ ...draft, published: true }],
       syncFaults: { producta: ["short-colour"] },
     })
@@ -269,7 +269,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
   })
 
   it("refuses to publish a roadmap the public site's update would fail on, naming each problem (S4)", async () => {
-    const { user, main, repository } = await renderPage({
+    const { user, repository } = await renderPage({
       syncFaults: { producta: ["short-colour", "no-horizon-column"] },
     })
 
@@ -297,7 +297,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
   })
 
   it("offers Save and publish for a roadmap with unsaved edits, writing both (S5)", async () => {
-    const { user, main, repository } = await renderPage()
+    const { user, repository } = await renderPage()
     await editStatus(user)
     expect(main().getByText("1 change to save")).toBeVisible()
 
@@ -332,7 +332,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
   })
 
   it("publishes nothing on a co-lead's conflicting change, its refusal at the foot taking focus, then opens the review (S6; STY-052 D21)", async () => {
-    const { user, main, repository } = await renderPage()
+    const { user, repository } = await renderPage()
     await editStatus(user)
     repository.coLead(([roadmap]) => {
       if (roadmap) roadmap.statusLabel = { en: "Alpha", cy: "" }
@@ -359,7 +359,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
   })
 
   it("leaves pending edits pending on unpublishing, the step then reading Save changes (S7)", async () => {
-    const { user, main, repository } = await renderPage({
+    const { user, repository } = await renderPage({
       roadmaps: [{ ...draft, published: true }],
     })
     await editStatus(user)
@@ -388,7 +388,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
   })
 
   it("says a refused write changed nothing, keeping pending edits (S8)", async () => {
-    const { user, main, repository } = await renderPage({
+    const { user, repository } = await renderPage({
       write: { fails: "forbidden" },
     })
     await editStatus(user)
@@ -429,7 +429,7 @@ describe("publishing or unpublishing a roadmap (STY-035)", () => {
   })
 
   it("speaks Welsh throughout (S9)", async () => {
-    const { user, main } = await renderPage({
+    const { user } = await renderPage({
       language: "cy",
       syncFaults: { producta: ["short-colour"] },
     })
@@ -477,7 +477,7 @@ describe("publishing a roadmap the public would see with no items (STY-042 S3)",
   }
 
   it("says so for a roadmap with no items, which can still be published", async () => {
-    const { user, main, repository } = await renderPage({ items: [] })
+    const { user, repository } = await renderPage({ items: [] })
 
     const dialog = await ask(user)
     expect(dialog).toHaveAccessibleDescription(
@@ -494,7 +494,7 @@ describe("publishing a roadmap the public would see with no items (STY-042 S3)",
   })
 
   it("says so with edits to save, which still go with it", async () => {
-    const { user, main, repository } = await renderPage({ items: [] })
+    const { user, repository } = await renderPage({ items: [] })
     await editStatus(user)
 
     const dialog = await ask(user)
@@ -517,7 +517,7 @@ describe("publishing a roadmap the public would see with no items (STY-042 S3)",
   })
 
   it("says nothing of it once a pending move puts an item in a horizon", async () => {
-    const { user, main } = await renderPage({ items: [unplaced] })
+    const { user } = await renderPage({ items: [unplaced] })
     await user.click(
       main().getByRole("button", { name: "Move Undecided work" }),
     )

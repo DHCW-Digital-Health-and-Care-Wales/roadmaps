@@ -62,7 +62,7 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
 ### Departures
 
 - **Counts** (agent, re-read case by case at `ebf49ad3`, CHO-014 D12): the 22 files go
-  from 5,079 lines to 4,035 (1,044 fewer), and the suites from 450 runs to 419 (31
+  from 5,079 lines to 4,037 (1,042 fewer), and the suites from 450 runs to 419 (31
   fewer), against the estimate's ~1,300–1,500 lines. By file (lines, runs):
   `sheets-writes` 119, 2, `editing-an-item` 80, 2 and `editing-a-roadmap` 52, 1 →
   deleted; `editing` 1,283, 29 → 1,142, 24; `roadmap-page` 276, 7 → 110, 5;
@@ -71,7 +71,7 @@ At commit `89fa8d21` (estimates to re-verify case by case at delivery, `CHO-014`
   `navigation-width` 291, 10 → 256, 7; `roadmaps` 404, 11 → 359, 10;
   `api/read-only-roadmap` 112, 9 → 112, 6; `full-stack/publishing-roadmap` 61, 2 →
   54, 1; `full-stack/roadmap-items` 204, 3 → 143, 1; `full-stack/roadmap-rights` 174, 4
-  → 177, 3; `full-stack/adding-a-roadmap` 108, 3 → 97, 2; `fake-api.ts` 687 → 562; the
+  → 177, 3; `full-stack/adding-a-roadmap` 108, 3 → 97, 2; `fake-api.ts` 687 → 564; the
   five fixtures 389 → 374. Fewer lines than estimated: `editing.spec.ts`' Sheets write
   round trips stay for `EPC-028`, and `FakeApi`'s seed keeps the NHS Wales App's items
   (below). Outside the 22, `accessibility.spec.ts` and `adding-a-roadmap.spec.ts` take

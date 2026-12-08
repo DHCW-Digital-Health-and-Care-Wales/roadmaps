@@ -22,7 +22,9 @@ import {
 import {
   chooseFromMore,
   findRoadmapFacts,
+  main,
   openConflictReview,
+  publish,
   roadmapFacts,
 } from "../testing/roadmap-page"
 
@@ -40,10 +42,6 @@ const items = {
 }
 
 type User = ReturnType<typeof userEvent.setup>
-
-function main() {
-  return within(screen.getByRole("main"))
-}
 
 function productDetails() {
   return within(
@@ -386,13 +384,3 @@ describe("Setting when a roadmap was last updated (STY-036)", () => {
     expect(field).toHaveValue("2026-11-13")
   })
 })
-
-/** Opens the publish dialog and confirms it. */
-async function publish(user: User, action: string) {
-  await user.click(main().getByRole("button", { name: action }))
-  await user.click(
-    within(screen.getByRole("alertdialog")).getByRole("button", {
-      name: action,
-    }),
-  )
-}

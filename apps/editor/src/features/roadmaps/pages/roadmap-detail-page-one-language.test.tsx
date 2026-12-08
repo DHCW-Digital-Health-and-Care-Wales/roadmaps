@@ -15,7 +15,7 @@ import { confirmItemEdit, openEditItemDialog } from "../testing/item-dialog"
 import { marked } from "../testing/marked"
 import { confirmRemoval } from "../testing/removal-dialog"
 import { editRoadmapText } from "../testing/roadmap-dialog"
-import { openConflictReview } from "../testing/roadmap-page"
+import { card, main, openConflictReview } from "../testing/roadmap-page"
 
 // Text the editor shows in one language whatever the interface's is marked where the
 // two differ (DEF-033 S1): organisations' short names, the English being edited, and
@@ -48,10 +48,6 @@ const other = createTestRoadmapItem("Reminders", {
   tags: [{ id: null, en: "Clinics", cy: "" }],
 })
 
-function main() {
-  return within(screen.getByRole("main"))
-}
-
 async function renderPage(language: Language, items: RoadmapItem[]) {
   const user = userEvent.setup()
   const repository = createInMemoryRoadmapRepository(
@@ -77,11 +73,7 @@ describe("An item's text in English alone (DEF-033 S1)", () => {
   it("marks its organisations' short names on its card in Welsh", async () => {
     await renderPage("cy", [booking, other])
 
-    const card = main()
-      .getByRole("heading", { level: 3, name: "Archebu ar-lein" })
-      .closest("li")
-    if (!card) throw new Error("No card")
-    expect(marked(card)).toContain("en: All Wales")
+    expect(marked(card("Archebu ar-lein"))).toContain("en: All Wales")
   })
 
   it("marks in Welsh the tags and organisations its form shows, shut and open, and its shut details", async () => {

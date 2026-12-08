@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react"
+import { screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it } from "vitest"
 
@@ -25,6 +25,7 @@ import {
   editRoadmapDialog,
   openEditRoadmapDialog,
 } from "../testing/roadmap-dialog"
+import { main } from "../testing/roadmap-page"
 
 // The editing forms refuse a value longer than the API will store (STY-155 S2), and a
 // new item takes its ID from the data source (S1).
@@ -54,10 +55,6 @@ const held: RoadmapItem = createTestRoadmapItem("Held item", {
 })
 
 type User = ReturnType<typeof userEvent.setup>
-
-function main() {
-  return within(screen.getByRole("main"))
-}
 
 async function renderPage(language?: Language) {
   const user = userEvent.setup()

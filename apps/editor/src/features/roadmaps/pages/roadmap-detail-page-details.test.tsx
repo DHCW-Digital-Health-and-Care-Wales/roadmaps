@@ -24,8 +24,11 @@ import {
 import { confirmItemEdit, openEditItemDialog } from "../testing/item-dialog"
 import { expectOpeningFocus } from "../testing/opening-focus"
 import {
+  card,
   closeConflictReview,
+  main,
   openConflictReview,
+  publish,
   refreshRoadmap,
 } from "../testing/roadmap-page"
 
@@ -55,18 +58,6 @@ const items: RoadmapItem[] = [
 
 type User = ReturnType<typeof userEvent.setup>
 type Within = BoundFunctions<typeof queries>
-
-function main() {
-  return within(screen.getByRole("main"))
-}
-
-/** The card of the item headed `title`. */
-function card(title: string) {
-  const heading = main().getByRole("heading", { level: 3, name: title })
-  const item = heading.closest("li")
-  if (!item) throw new Error(`No card for ${title}`)
-  return item
-}
 
 /** A nested list as pairs of text and level, in order. */
 function pairsOf(list: Element | null | undefined): Pair[] {
@@ -176,15 +167,6 @@ function firstConflict(review: HTMLElement) {
 }
 
 const status = (field: Within) => field.getByRole("status").textContent
-
-async function publish(user: User) {
-  await user.click(main().getByRole("button", { name: "Publish changes" }))
-  await user.click(
-    within(screen.getByRole("alertdialog")).getByRole("button", {
-      name: "Publish changes",
-    }),
-  )
-}
 
 const storedDetails = async (
   repository: InMemoryRoadmapRepository,

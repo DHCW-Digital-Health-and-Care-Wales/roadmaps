@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react"
+import { act, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -23,12 +23,15 @@ import {
 } from "../testing/in-memory-roadmap-repository"
 import { expectOpeningFocus } from "../testing/opening-focus"
 import {
-  productDetailsField,
+  card,
   goToList,
+  main,
   moreButton,
-  openProductDetails,
   openMore,
+  openProductDetails,
+  productDetailsField,
   refreshRoadmap,
+  titlesUnder,
 } from "../testing/roadmap-page"
 
 // The roadmap's own text comes first, above the items.
@@ -143,16 +146,9 @@ const PLACEMENT_HEADINGS = [
   "Not doing",
 ]
 
-function main() {
-  return within(screen.getByRole("main"))
-}
-
 /** The `li` of the item whose title heading has this name. */
 function itemOf(title: string) {
-  const item = main()
-    .getByRole("heading", { level: 3, name: title })
-    .closest("li")
-  if (!item) throw new Error(`No list item for ${title}`)
+  const item = card(title)
   return item
 }
 
@@ -163,16 +159,6 @@ function outline(list: Element): unknown[] {
     const sub = entry.querySelector(":scope > ul")
     return sub ? [own, outline(sub)] : own
   })
-}
-
-/** The item titles under the level-2 heading with this name, in order. */
-function titlesUnder(heading: string) {
-  const list = main().queryByRole("list", { name: heading })
-  return list
-    ? within(list)
-        .getAllByRole("heading", { level: 3 })
-        .map((title) => title.textContent)
-    : []
 }
 
 function renderRoadmap(

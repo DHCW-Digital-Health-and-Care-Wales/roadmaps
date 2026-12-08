@@ -25,6 +25,7 @@ import {
   confirmItemEdit,
   openEditItemDialog,
 } from "../testing/item-dialog"
+import { card, main, titlesUnder } from "../testing/roadmap-page"
 
 // A roadmap's items as compact rows, and the switch between the views (STY-067). A
 // row's one line, its cut and the placement kept in view are layout, which jsdom does
@@ -57,25 +58,6 @@ const items: RoadmapItem[] = [
 ]
 
 type User = ReturnType<typeof userEvent.setup>
-
-function main() {
-  return within(screen.getByRole("main"))
-}
-
-/** The card or row of the item headed `title`. */
-function itemOf(title: string) {
-  const heading = main().getByRole("heading", { level: 3, name: title })
-  const item = heading.closest("li")
-  if (!item) throw new Error(`No item for ${title}`)
-  return item
-}
-
-/** The titles of the items listed under a horizon or section heading. */
-function titlesUnder(heading: string) {
-  return within(main().getByRole("list", { name: heading }))
-    .getAllByRole("heading", { level: 3 })
-    .map(({ textContent }) => textContent)
-}
 
 function chevron(title: string) {
   return main().getByRole("button", { name: `Show the rest of ${title}` })
@@ -178,7 +160,7 @@ describe("the switch, from a tablet's width (S1, S3)", () => {
     expect(
       main().queryByRole("button", { name: /^Show the rest of/ }),
     ).toBeNull()
-    expect(within(itemOf("First now")).getByText("Phase")).toBeVisible()
+    expect(within(card("First now")).getByText("Phase")).toBeVisible()
   })
 
   it("is in Welsh too", async () => {
@@ -229,7 +211,7 @@ describe("a row (S4, S5, S10)", () => {
     await chooseCompact(user)
     await editTitle(user, "First now", "First now two")
 
-    const row = within(itemOf("First now two"))
+    const row = within(card("First now two"))
     expect(
       row.getByRole("button", { name: "Show the rest of First now two" }),
     ).toHaveAttribute("aria-expanded", "false")
@@ -250,7 +232,7 @@ describe("a row (S4, S5, S10)", () => {
       "Edit First now two",
     ])
     // An item with no description shows its title alone.
-    expect(within(itemOf("Last now")).queryByRole("paragraph")).toBeNull()
+    expect(within(card("Last now")).queryByRole("paragraph")).toBeNull()
   })
 
   it("shows, on a phone, the title with no description, the tag under it, and Move and Edit as icons", async () => {
@@ -258,7 +240,7 @@ describe("a row (S4, S5, S10)", () => {
     await user.click(main().getByRole("button", { name: "Compact view" }))
     await editTitle(user, "First now", "First now two")
 
-    const row = within(itemOf("First now two"))
+    const row = within(card("First now two"))
     expect(row.queryByText("What the first is, in a sentence.")).toBeNull()
     expect(row.getByText("Changed")).toBeVisible()
     for (const name of ["Move", "Edit"]) {
@@ -284,9 +266,7 @@ describe("a row (S4, S5, S10)", () => {
       ),
     ).toBeVisible()
     expect(
-      within(itemOf("Someday item")).getByText(
-        "Horizon “Soon” isn't recognised",
-      ),
+      within(card("Someday item")).getByText("Horizon “Soon” isn't recognised"),
     ).toBeVisible()
     // Four placements hold none: each offers its first item, in place of "No items".
     expect(main().getAllByText("Add the first item")).toHaveLength(4)
@@ -311,18 +291,18 @@ describe("an opened row (S6, S9)", () => {
     })
     expect(hide).toHaveFocus()
     expect(hide).toHaveAttribute("aria-expanded", "true")
-    const fields = within(itemOf("First now"))
+    const fields = within(card("First now"))
       .getAllByRole("term")
       .map(({ textContent }) => textContent)
     expect(fields).toEqual(["Phase", "Description", "Expected outcome", "Tags"])
     expect(
-      within(itemOf("First now")).getByText("Patients book at any hour."),
+      within(card("First now")).getByText("Patients book at any hour."),
     ).toBeVisible()
 
     await user.click(hide)
 
     expect(chevron("First now")).toHaveAttribute("aria-expanded", "false")
-    expect(within(itemOf("First now")).queryByRole("term")).toBeNull()
+    expect(within(card("First now")).queryByRole("term")).toBeNull()
   })
 
   it("opens any number of rows at once, all closed again once the view changes", async () => {
@@ -358,7 +338,7 @@ describe("an opened row (S6, S9)", () => {
     await waitFor(() => {
       expect(edit).toHaveFocus()
     })
-    expect(within(itemOf("Last now")).queryByText("Changed")).toBeNull()
+    expect(within(card("Last now")).queryByText("Changed")).toBeNull()
   })
 
   it("ends in Remove for an item added and not yet published, tagged New, which drops it once asked", async () => {
@@ -366,7 +346,7 @@ describe("an opened row (S6, S9)", () => {
     await chooseCompact(user)
     await addItem(user, "Brand new", "Next")
 
-    const row = within(itemOf("Brand new"))
+    const row = within(card("Brand new"))
     expect(row.getByText("New")).toBeVisible()
     await user.click(
       row.getByRole("button", { name: "Show the rest of Brand new" }),
@@ -404,7 +384,7 @@ describe("Move and Edit on a row (S8, S9)", () => {
         main().getByRole("button", { name: "Move Online booking" }),
       ).toHaveFocus()
     })
-    expect(within(itemOf("Online booking")).getByText("Changed")).toBeVisible()
+    expect(within(card("Online booking")).getByText("Changed")).toBeVisible()
     expect(chevron("Online booking")).toBeInTheDocument()
   })
 

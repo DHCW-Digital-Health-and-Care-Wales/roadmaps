@@ -35,10 +35,14 @@ import {
 import { expectOpeningFocus } from "../testing/opening-focus"
 import { confirmRemoval } from "../testing/removal-dialog"
 import {
+  card,
   closeConflictReview,
   goToList,
+  main,
   moreButton,
   openConflictReview,
+  publish,
+  titlesUnder,
 } from "../testing/roadmap-page"
 import { expectWriteHold, refreshHold } from "../testing/write-hold"
 
@@ -68,25 +72,6 @@ const PLACEMENT_HEADINGS = [
 ]
 
 type User = ReturnType<typeof userEvent.setup>
-
-function main() {
-  return within(screen.getByRole("main"))
-}
-
-/** The card of the item headed `title`. */
-function card(title: string) {
-  const heading = main().getByRole("heading", { level: 3, name: title })
-  const item = heading.closest("li")
-  if (!item) throw new Error(`No card for ${title}`)
-  return within(item)
-}
-
-/** The titles of the cards listed under a horizon or section heading. */
-function titlesUnder(heading: string) {
-  return within(main().getByRole("list", { name: heading }))
-    .getAllByRole("heading", { level: 3 })
-    .map(({ textContent }) => textContent)
-}
 
 interface RenderOptions {
   /** `productc` is not published and has no items. */
@@ -122,15 +107,6 @@ async function renderPage({
     )
   })
   return { user, repository, ...rendered }
-}
-
-async function publish(user: User, action = "Publish changes") {
-  await user.click(main().getByRole("button", { name: action }))
-  await user.click(
-    within(screen.getByRole("alertdialog")).getByRole("button", {
-      name: action,
-    }),
-  )
 }
 
 describe("“Add an item” on a roadmap's page (STY-046 S1)", () => {
@@ -365,7 +341,7 @@ describe("“Add item” (STY-046 S3)", () => {
     await addItem(user, CLINIC, "Next")
 
     expect(titlesUnder("Next")).toEqual(["Text reminders", CLINIC])
-    const added = card(CLINIC)
+    const added = within(card(CLINIC))
     expect(added.getByText("New")).toBeVisible()
     for (const name of ["Edit", "Move", "Remove"]) {
       expect(
@@ -399,7 +375,7 @@ describe("“Add item” (STY-046 S3)", () => {
     await fillAndAddItem(user, `  ${CLINIC} `, "Later")
     await expectDialogClosed()
 
-    const added = card(CLINIC)
+    const added = within(card(CLINIC))
     expect(titlesUnder("Later")).toEqual([CLINIC])
     expect(added.getByText("Pick where you are seen.")).toBeVisible()
     expect(added.getByText("Shorter journeys")).toBeVisible()
@@ -486,7 +462,7 @@ describe("“Add and start another” (STY-046 S4)", () => {
     await user.click(form.getByRole("button", { name: "Cancel" }))
     await expectDialogClosed()
     // The one added kept its own.
-    const added = card(CLINIC)
+    const added = within(card(CLINIC))
     expect(added.getByText("Carers")).toBeVisible()
     expect(added.getByText("Cardiff and Vale")).toBeVisible()
     expect(added.getByText("Outpatients")).toBeVisible()
@@ -573,7 +549,7 @@ describe("A new item is one pending change (STY-046 S5)", () => {
     await letGo()
 
     expect(titlesUnder("Next")).toEqual(["Text reminders", CLINIC])
-    expect(card(CLINIC).getByText("New")).toBeVisible()
+    expect(within(card(CLINIC)).getByText("New")).toBeVisible()
 
     await user.click(
       main().getByRole("button", { name: "Discard all changes" }),
@@ -615,7 +591,7 @@ describe("A new item before it is published (STY-046 S6)", () => {
     await confirmItemEdit(user)
 
     expect(titlesUnder("Later")).toEqual(["Choose a clinic near you"])
-    const edited = card("Choose a clinic near you")
+    const edited = within(card("Choose a clinic near you"))
     expect(edited.getByText("New")).toBeVisible()
     expect(edited.queryByText("Changed")).toBeNull()
     expect(edited.queryByRole("button", { name: /^Undo changes/ })).toBeNull()
@@ -661,8 +637,8 @@ describe("A new item before it is published (STY-046 S6)", () => {
       expect(titlesUnder("Now")).toEqual(["Online booking", CLINIC])
     })
     expect(titlesUnder("Next")).toEqual(["Text reminders"])
-    expect(card(CLINIC).getByText("New")).toBeVisible()
-    expect(card(CLINIC).queryByText("Changed")).toBeNull()
+    expect(within(card(CLINIC)).getByText("New")).toBeVisible()
+    expect(within(card(CLINIC)).queryByText("Changed")).toBeNull()
     expect(main().getByText("1 unpublished change")).toBeVisible()
     await waitFor(() => {
       expect(
@@ -703,7 +679,7 @@ describe("Publishing a new item (STY-046 S7)", () => {
 
     expect(await main().findByText(/^Changes published\./)).toBeVisible()
     expect(titlesUnder("Next")).toEqual(["Text reminders", CLINIC])
-    const published = card(CLINIC)
+    const published = within(card(CLINIC))
     expect(published.queryByText("New")).toBeNull()
     // Removed now, it would leave the public roadmap when published (STY-049).
     expect(
@@ -734,7 +710,7 @@ describe("Publishing a new item (STY-046 S7)", () => {
 
     expect(await main().findByText("Changes saved")).toBeVisible()
     expect(titlesUnder("Later")).toEqual([CLINIC])
-    expect(card(CLINIC).queryByText("New")).toBeNull()
+    expect(within(card(CLINIC)).queryByText("New")).toBeNull()
     expect(main().queryByText(/change to save/)).toBeNull()
     expect(
       (await repository.listRoadmapItems("productc")).map(
@@ -821,7 +797,7 @@ describe("Publishing a new item (STY-046 S7)", () => {
         main().getByRole("button", { name: `${name} ${CLINIC}` }),
       ).toHaveAttribute("aria-disabled", "false")
     }
-    expect(card(CLINIC).getByText("New")).toBeVisible()
+    expect(within(card(CLINIC)).getByText("New")).toBeVisible()
     expect(main().getByText("1 unpublished change")).toBeVisible()
   })
 })
@@ -861,7 +837,7 @@ describe("A published new item the roadmap can't be read back with (DEF-015 S6)"
     await refreshHold(user, hold)
 
     expect(main().getByText(/^Changes published\./)).toBeVisible()
-    expect(card(CLINIC).queryByText("New")).toBeNull()
+    expect(within(card(CLINIC)).queryByText("New")).toBeNull()
     expect(titlesUnder("Next")).toEqual(["Text reminders", CLINIC])
     expect(main().queryByText(/unpublished change/)).toBeNull()
     expect(
@@ -1147,7 +1123,7 @@ describe("The publish dialog names the new items (STY-047 S1)", () => {
       await closeConflictReview(user, review)
       // Nothing was written, and the new item is still pending, on its card.
       expect(await titlesHeld()).toEqual(held)
-      expect(card(CLINIC).getByText("New")).toBeVisible()
+      expect(within(card(CLINIC)).getByText("New")).toBeVisible()
       expect(main().getByText(pending)).toBeVisible()
     },
   )
@@ -1504,7 +1480,7 @@ describe("Closing the adding form, Welsh and assistive technology (STY-046 S9)",
     )
     await expectDialogClosed()
 
-    const added = card(CLINIC)
+    const added = within(card(CLINIC))
     expect(added.getByText("Newydd")).toBeVisible()
     expect(added.getByRole("button", { name: `Tynnu ${CLINIC}` })).toBeVisible()
   })
@@ -1528,7 +1504,7 @@ describe("Closing the adding form, Welsh and assistive technology (STY-046 S9)",
     const { user } = await renderPage()
     await addItem(user, CLINIC, "Next")
 
-    const added = card(CLINIC)
+    const added = within(card(CLINIC))
     expect(added.getByText("New")).toHaveTextContent(`New ${CLINIC}`)
     expect(
       added.getByRole("button", { name: `Remove ${CLINIC}` }),
@@ -1562,7 +1538,7 @@ describe("Publishing an empty roadmap with a new item (STY-046 S10)", () => {
         ({ title }) => title.en,
       ),
     ).toEqual([CLINIC])
-    expect(card(CLINIC).queryByText("New")).toBeNull()
+    expect(within(card(CLINIC)).queryByText("New")).toBeNull()
   })
 })
 

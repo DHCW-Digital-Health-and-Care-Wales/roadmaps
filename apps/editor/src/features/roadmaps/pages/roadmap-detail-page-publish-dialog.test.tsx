@@ -19,7 +19,7 @@ import {
   confirmRoadmapEdit,
   openEditRoadmapDialog,
 } from "../testing/roadmap-dialog"
-import { openMore } from "../testing/roadmap-page"
+import { main, openMore } from "../testing/roadmap-page"
 
 // A dialog that publishes shows what it asked until it has gone (DEF-010).
 
@@ -35,10 +35,6 @@ const items = {
 }
 
 type User = ReturnType<typeof userEvent.setup>
-
-function main() {
-  return within(screen.getByRole("main"))
-}
 
 async function renderPage(path: string) {
   const user = userEvent.setup()

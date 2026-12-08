@@ -19,6 +19,7 @@ import {
 } from "../testing/in-memory-roadmap-repository"
 import { addItemDialog, editItemDialog } from "../testing/item-dialog"
 import { expectOpeningFocus } from "../testing/opening-focus"
+import { card, main, titlesUnder } from "../testing/roadmap-page"
 
 // Quick add (STY-080): each placement ends with "Add an item", which opens a title
 // field in its place.
@@ -49,19 +50,9 @@ const PLACEMENTS = [
 
 type User = ReturnType<typeof userEvent.setup>
 
-function main() {
-  return within(screen.getByRole("main"))
-}
-
 /** The list of the placement headed `heading`. */
 function listOf(heading: string) {
   return within(main().getByRole("list", { name: heading }))
-}
-
-function titlesUnder(heading: string) {
-  return listOf(heading)
-    .queryAllByRole("heading", { level: 3 })
-    .map(({ textContent }) => textContent)
 }
 
 function quickAdd(placement: string) {
@@ -199,11 +190,7 @@ describe("Its field (S2–S6)", () => {
       else await user.click(main().getByRole("button", { name: "Add" }))
 
       expect(titlesUnder("Next")).toEqual(["See your waiting time", HEARING])
-      const card = main()
-        .getByRole("heading", { level: 3, name: HEARING })
-        .closest("li")
-      if (!card) throw new Error("No card")
-      expect(within(card).getByText("New")).toBeVisible()
+      expect(within(card(HEARING)).getByText("New")).toBeVisible()
       expect(main().getByText("1 unpublished change")).toBeVisible()
       expect(field("Next")).toHaveValue("")
       expect(field("Next")).toHaveFocus()
@@ -623,11 +610,7 @@ describe("Adding in the dialog (STY-081 S3, S7)", () => {
     await expectDialogClosed()
     expect(titlesUnder("Later")).toEqual([TIDIED])
     expect(titlesUnder("Next")).toEqual(["See your waiting time"])
-    const card = main()
-      .getByRole("heading", { level: 3, name: TIDIED })
-      .closest("li")
-    if (!card) throw new Error("No card")
-    expect(within(card).getByText("New")).toBeVisible()
+    expect(within(card(TIDIED)).getByText("New")).toBeVisible()
     const edit = main().getByRole("button", { name: `Edit ${TIDIED}` })
     await waitFor(() => {
       expect(edit).toHaveFocus()

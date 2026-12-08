@@ -32,7 +32,9 @@ infrastructure that hosts the API and the editor (`infra/`).
      `pnpm editor:test:e2e:full-stack`, which starts the real API on `pnpm api:dev`'s
      ports (stop that first), and `pnpm image:verify`, which builds the production
      image and runs its browser check (`pnpm editor:test:e2e:container`) and container
-     proof; both need Docker. The public site's is `pnpm site:test:e2e`.
+     proof; both need Docker. The public site's is `pnpm site:test:e2e`, and
+     `pnpm site:test:e2e:api` checks a build of it from the API
+     ([Build from the API](apps/public-site/README.md#build-from-the-api)).
    - After a change to an API route, wire model or error code, run `pnpm api:contract`
      and commit what it writes; `pnpm api:openapi:check` and `pnpm api-types:check`
      fail while the committed contract or its generated types are out of date.

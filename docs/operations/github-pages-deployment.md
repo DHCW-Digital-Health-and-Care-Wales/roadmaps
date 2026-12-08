@@ -170,26 +170,47 @@ checkout roadmaps refs/heads/main ─► pnpm install ─► site:sync ─► si
 The deploy reads the sheet until production cut-over. Switching it to the public read
 API (`ROADMAPS_SOURCE=api`, with `ROADMAPS_API_ORIGIN` and `ROADMAPS_TENANT_SLUG`, in
 `product-roadmaps`' `deploy.yml`) is an owner-reviewed cut-over change, never one made in
-passing. From then on, a roadmap a Product Lead unpublishes, or content redacted from it,
+passing. It also widens the deploy's install to `--filter @roadmaps/public-site...`, so
+the dependencies of the API's types, which only the API's sync loads, are installed too. From then on, a roadmap a Product Lead unpublishes, or content redacted from it,
 stays on the live site until the next deploy, so a take-down is:
 
-1. Unpublish (or redact and republish) the roadmap in the editor.
+1. In the editor, unpublish the roadmap, or redact the content and republish it.
 2. Run the deploy by hand at once: _Actions → Deploy to GitHub Pages → Run workflow_ in
    `product-roadmaps`, rather than waiting for the nightly run.
-3. When it has deployed, check the roadmap is gone: `en/<slug>/`, `cy/<slug>/` and
-   `<slug>/roadmap.json` under the site answer `404`, and neither landing page lists it.
-   GitHub Pages lets browsers and its CDN keep a page for up to 10 minutes, so add a
-   query string the cache has not seen (`?check=<time>`) to each address you check.
-4. If it is still there, run the deploy again after 5 minutes: the API lets a shared
-   cache keep its answer for 300 seconds, and the sync may have read one from before the
-   unpublish. The CDN in front of the public read (STY-120) must purge or bypass its
-   cache on a take-down.
+3. When it has deployed, check the site. GitHub Pages lets browsers and its CDN keep a
+   page for up to 10 minutes, so add a query string the cache has not seen
+   (`?check=<time>`) to each address you check.
+   - **Unpublished**: `en/<slug>/`, `cy/<slug>/` and `<slug>/roadmap.json` answer `404`,
+     and neither landing page (`en/`, `cy/`) lists the roadmap.
+   - **Redacted**: the roadmap is still published, so its addresses answer `200`. Search
+     `en/<slug>/`, `cy/<slug>/` and `<slug>/roadmap.json` for the removed text, in both
+     languages, and both landing pages too when it was in the roadmap's title or
+     description; it is in none of them.
+4. If the check fails, run the deploy again after 5 minutes: the API lets a shared cache
+   keep its answer for 300 seconds, and the sync may have read one from before the
+   change. The CDN in front of the public read (STY-120) must purge or bypass its cache
+   on a take-down.
 
-When the deploy cannot run, the site stays as it was, withdrawn content included: the
-sync fails closed when the take-down leaves the tenant no published roadmap, and when the
-API or the sync fails. Then take the site down: in `product-roadmaps`, _Settings →
-Pages → Unpublish site_ (an owner of the repository). Publish it again by running the
-deploy once a roadmap is published and the sync succeeds.
+The deploy fails closed rather than publish what it cannot check: when the API or the
+sync fails, or the take-down leaves the tenant no published roadmap, the site stays as it
+was, withdrawn content included. Then, or when the editor cannot take the content down
+(it is unavailable, or nobody who can unpublish the roadmap can be reached), take the
+whole site down, in this order, as an administrator of `product-roadmaps`:
+
+1. Disable the deploy: _Actions → Deploy to GitHub Pages → ⋯ → Disable workflow_. Any
+   run of it, the nightly one included, would otherwise publish the site again,
+   withdrawn content and all.
+2. Unpublish the site: _Settings → Pages → Unpublish site_.
+3. Once the public read's answer (`<origin>/api/v1/public/<tenant>/roadmaps`) no longer
+   holds the content, enable the workflow and run it: that run publishes the site again.
+   With no roadmap published, leave it disabled until one is.
+
+The deploy reaches only the live site. Each earlier run's `github-pages` artefact stays
+in `product-roadmaps`' Actions, where anyone signed in to GitHub can download it from a
+public repository, until it expires: delete the artefacts of the runs that published the
+content. Copies outside the repository stay too (search engines' caches and web
+archives, and any `roadmap.json` someone downloaded); ask the search engines to remove
+their outdated copies.
 
 ## Troubleshooting
 

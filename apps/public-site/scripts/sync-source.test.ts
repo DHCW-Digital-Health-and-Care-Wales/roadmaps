@@ -83,11 +83,9 @@ describe("readSyncSource", () => {
     ).toThrow(/^(?!.*secret).*ROADMAPS_API_ORIGIN/s)
   })
 
-  it("admits a tenant of 2 and of 63 characters", () => {
-    for (const slug of ["ab", "a".repeat(63)]) {
-      expect(readSyncSource(api("https://a.example", slug), [])).toMatchObject({
-        tenantSlug: slug,
-      })
-    }
+  it.each(["ab", "a".repeat(63)])("admits the tenant %s", (slug) => {
+    expect(readSyncSource(api("https://a.example", slug), [])).toMatchObject({
+      tenantSlug: slug,
+    })
   })
 })

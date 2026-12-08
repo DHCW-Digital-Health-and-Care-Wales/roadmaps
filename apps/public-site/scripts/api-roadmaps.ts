@@ -13,7 +13,7 @@ import {
   type PublicRoadmapsResponse,
   zPublicRoadmapsResponse,
 } from "@roadmaps/api-types/public"
-import { settleLevels } from "../src/lib/outline.ts"
+import { levelOf, settleLevels } from "../src/lib/outline.ts"
 import {
   DEFAULT_COLOUR,
   type Localised,
@@ -49,8 +49,6 @@ const orEmpty = (text: LocalisedTextResponse | null): Localised =>
 
 const orAbsent = (text: LocalisedTextResponse | null): Localised | undefined =>
   text ? localised(text) : undefined
-
-const levelOf = (line: string) => /^-*/.exec(line)?.[0].length ?? 0
 
 /**
  * One language's details: canonical hyphen-per-level text (ADR-015, _STY-135 to
@@ -124,7 +122,7 @@ function toRoadmap(roadmap: PublicRoadmapResponse): Roadmap {
   }
   return {
     slug: roadmap.slug,
-    // The sync's name for a roadmap in its log; the API's is its slug.
+    // The API has no sheet: its name for a roadmap is its slug.
     sheetName: roadmap.slug,
     meta: {
       title: localised(roadmap.title),
@@ -196,9 +194,14 @@ async function readJson(url: URL, limits: ReadLimits): Promise<unknown> {
       headers: { Accept: "application/json" },
       signal,
     })
-    if (!response.ok || !response.body) {
+    if (!response.ok) {
       await response.body?.cancel()
       throw new Error(`The API answered ${String(response.status)}, not 2xx`)
+    }
+    if (!response.body) {
+      throw new Error(
+        `The API answered ${String(response.status)} with no body`,
+      )
     }
     if (!isJson(response.headers.get("content-type"))) {
       await response.body.cancel()
@@ -240,6 +243,7 @@ export async function fetchApiRoadmaps(
   const parsed = zPublicRoadmapsResponse.safeParse(await readJson(url, limits))
   if (!parsed.success) {
     // Paths and codes alone: an issue's message can quote the answer's values.
+    // (validateSnapshot quotes the few it names escaped.)
     const issues = parsed.error.issues
       .slice(0, 20)
       .map((issue) => `  ${issue.path.join(".")}: ${issue.code}`)

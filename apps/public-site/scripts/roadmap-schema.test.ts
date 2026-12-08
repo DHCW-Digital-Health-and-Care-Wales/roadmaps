@@ -124,6 +124,27 @@ describe("roadmap snapshot schema", () => {
       },
       /Organisation codes "CAVUHB" and "cav uhb" make the same filter id/,
     ],
+    // A code is quoted escaped, so a line break in it cannot start a line of the
+    // sync's output (a CI workflow command, say).
+    [
+      "two organisation codes that make the same filter id, one with a line break",
+      (data) => {
+        firstRoadmap(data).organisations.push({
+          ...organisation,
+          code: "Cav\nUHB",
+        })
+        return data
+      },
+      /Organisation codes "CAVUHB" and "Cav\\nUHB" make the same filter id/,
+    ],
+    [
+      "an unlisted organisation code with a line break",
+      (data) => {
+        nowItem(data).organisations = ["Card\niff"]
+        return data
+      },
+      /"Card\\niff" is not one of its roadmap's organisations/,
+    ],
     [
       "an empty organisation list",
       (data) => {

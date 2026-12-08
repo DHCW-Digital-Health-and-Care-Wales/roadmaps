@@ -2,7 +2,7 @@ import { createContext, use } from "react"
 import type { Route } from "../lib/router"
 import type { Localised } from "../lib/types"
 import type { Language } from "./languages"
-import { resolve } from "./localised"
+import { resolveMarked } from "./localised"
 import { catalogues, type Strings } from "./strings"
 
 export interface LanguageContextValue {
@@ -27,19 +27,10 @@ export function useStrings(): Strings {
   return catalogues[useLanguage().lang]
 }
 
-/**
- * Content in the page's language. `lang` is set only when the text fell back to
- * English, for the element that shows it, so screen readers switch pronunciation
- * (WCAG 2.2 SC 3.1.2).
- */
+/** Content in the page's language, with the `lang` its element needs (`resolveMarked`). */
 export function useResolved(value: Localised): {
   text: string
   lang: Language | undefined
 } {
-  const { lang } = useLanguage()
-  const resolved = resolve(value, lang)
-  return {
-    text: resolved.text,
-    lang: resolved.lang === lang ? undefined : resolved.lang,
-  }
+  return resolveMarked(value, useLanguage().lang)
 }

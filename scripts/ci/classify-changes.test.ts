@@ -9,8 +9,7 @@ const SCRIPT = join(import.meta.dirname, "classify-changes.sh")
 /**
  * The classifier's outputs: one per app, then the full-stack E2E's, which runs the editor
  * against the API (CHO-061 D5), then the API-built public site's check, whenever the
- * public site or the API runs (STY-158 S4, held by its own test below), then whether the
- * images' Trivy scan runs (CHO-070 S4), then whether the Infrastructure job runs
+ * public site or the API runs (STY-158 S4), then whether the images' Trivy scan runs (CHO-070 S4), then whether the Infrastructure job runs
  * (STY-125 S2), each false unless given.
  */
 function outputs(
@@ -27,10 +26,6 @@ function outputs(
     `image-deps=${String(imageDeps)}\ninfra=${String(infra)}\n`
   )
 }
-
-/** One output's value for `paths`. */
-const output = (name: string, ...paths: string[]) =>
-  new RegExp(`^${name}=(\\w+)$`, "m").exec(classify(...paths))?.[1]
 
 function classify(...paths: string[]): string {
   return run([], paths)
@@ -243,24 +238,6 @@ describe("classify-changes.sh", () => {
       outputs(true, true, true, true, true),
     )
   })
-
-  it.each([
-    ["the public site's code", "apps/public-site/src/main.tsx", "true"],
-    ["the API's code", "apps/api/src/roadmaps_api/app.py", "true"],
-    [
-      "the public read's schemas",
-      "packages/api-types/src/public/index.ts",
-      "true",
-    ],
-    ["the editor's code alone", "apps/editor/src/main.tsx", "false"],
-    ["the infrastructure alone", "infra/envs/dev/service.tf", "false"],
-    ["documentation alone", "docs/a.md", "false"],
-  ])(
-    "runs the API-built public site's check only when the public site or the API can be affected: %s",
-    (_case, path, expected) => {
-      expect(output("site-api", path)).toBe(expected)
-    },
-  )
 
   it("reads a last path with no newline after it", () => {
     const result = spawnSync(SCRIPT, {

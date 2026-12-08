@@ -3,7 +3,7 @@
 # app, then `full-stack`, the production image's job with the editor's E2E against the
 # real API, which runs when the editor or the API can be affected (CHO-061, CHO-070), then
 # `site-api`, the public site built from a local API, which runs when the public site or
-# the API can be affected (STY-158 S4; CI's alone, as verify-gate.sh runs no API), then
+# the API can be affected (STY-158 S4; CI's alone: verify-gate.sh has no such stage), then
 # `image-deps`, whether that job scans the images with Trivy (CHO-070 S4), then `infra`,
 # the Infrastructure job's checks of infra/ (STY-125 S2); ci.yml's changes job runs it.
 # With --all, every job runs (a push to main, a manual run). Otherwise it reads a pull

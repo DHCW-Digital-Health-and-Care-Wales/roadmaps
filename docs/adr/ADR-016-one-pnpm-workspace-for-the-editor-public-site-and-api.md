@@ -11,7 +11,8 @@
   i18next; STY-089: where shared config, data and code live; CHO-045 and CHO-046: the
   ESLint base's focus handlers and one owner per React rule; STY-092: workspace-wide
   knip and `packages/api-types` CI routing; CHO-070: the dependency audit scans the
-  images with Trivy, and CI only a pull request that can change one)
+  images with Trivy, and CI only a pull request that can change one; STY-158: the API's
+  types package routes to the public site too, and CI builds the site from the API)
 
 ## Context
 
@@ -229,7 +230,8 @@ rest of _Workspace tooling_ and _CI_ stands.
   `packages/api-types/src/generated/**` from unused-export checks so API stories can land
   ahead of editor consumers.
 - **`packages/api-types/*` routes to `editor` and `api` only** in
-  `scripts/ci/classify-changes.sh` (`site=false` until the public site adopts the API).
+  `scripts/ci/classify-changes.sh` (`site=false` until the public site adopts the API;
+  STY-158 routes it to `site` too).
   CI's `repository` job runs `knip`, `@roadmaps/api-types` typecheck and lint, and
   generated-schema drift; `api-verify` runs OpenAPI drift; `lefthook.yml` stays fast
   without `knip` or drift checks.
@@ -246,6 +248,18 @@ amendments stand.
   only on a pull request or manual run that can change an image (`classify-changes.sh`'s
   `image-deps`, which fails closed), and feeds the gate; blocking scans before
   promotion are STY-121's.
+
+### STY-158 amendments
+
+From STY-158 S4, as the story's owner-approved scenarios set it; the rest of the STY-092
+amendments stands.
+
+- **`packages/api-types/*` routes to `site` too**, as well as `editor` and `api`, since
+  the public site's API sync reads the public read's schemas (`@roadmaps/api-types/public`).
+- **A `site-api` output runs CI's `site-api` job** whenever the public site or the API can
+  be affected: the site built from a local seeded API in public mode, checked without
+  JavaScript, by axe and by Lighthouse, after checking the sheet's sync starts under
+  `product-roadmaps`' narrower `--filter @roadmaps/public-site` install.
 
 ## Consequences
 

@@ -3,10 +3,13 @@
  * and writes them to the snapshot, `.data/roadmaps.json`, only once they pass its
  * schema (scripts/roadmap-schema.ts). The file is replaced whole by a rename, so a
  * failed or interrupted sync leaves the last snapshot as it was.
+ *
+ * The API's reader is loaded only when the API is the source: it needs
+ * `@roadmaps/api-types`' own dependencies, which product-roadmaps' deploy, reading the
+ * sheet, does not install (scripts/ci/deploy-install-check.sh).
  */
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import type { Roadmap } from "../src/lib/types.ts"
-import { fetchApiRoadmaps } from "./api-roadmaps.ts"
 import { validateSnapshot } from "./roadmap-schema.ts"
 import { fetchSheetRoadmaps } from "./sheet-roadmaps.ts"
 import { readSyncSource } from "./sync-source.ts"
@@ -36,7 +39,9 @@ export async function syncRoadmaps({
   const source = readSyncSource(env, argv)
   const roadmaps =
     source.kind === "api"
-      ? await fetchApiRoadmaps(source.url, source.tenantSlug)
+      ? await (
+          await import("./api-roadmaps.ts")
+        ).fetchApiRoadmaps(source.url, source.tenantSlug)
       : await fetchSheetRoadmaps(source)
   const json = `${JSON.stringify(roadmaps, null, 2)}\n`
   validateSnapshot(JSON.parse(json))

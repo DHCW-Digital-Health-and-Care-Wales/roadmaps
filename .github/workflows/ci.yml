@@ -373,9 +373,10 @@ jobs:
   # migrated and seeded (pnpm api:seed), the API in public mode as the site reader's login
   # (pnpm api:public), then `ROADMAPS_SOURCE=api pnpm site:sync` from it and the build. The
   # build is checked without JavaScript, with axe and by Lighthouse's budgets, and its
-  # report holds a screenshot of each page to look at. Everything runs on 127.0.0.1: the
-  # job reaches no hosted environment and holds no credential. It runs when the public
-  # site or the API can be affected.
+  # report holds a screenshot of each page to look at. First, the sync must start under
+  # the narrower install product-roadmaps' deploy uses today, reading the sheet. Everything
+  # runs on 127.0.0.1: the job reaches no hosted environment and holds no credential. It
+  # runs when the public site or the API can be affected.
   site-api:
     name: "Public site: built from the API"
     needs: changes
@@ -393,6 +394,10 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # `--filter @roadmaps/public-site`, in a copy of the checkout, from the store the
+      # install above filled.
+      - name: Check the sync starts under the deploy's install
+        run: scripts/ci/deploy-install-check.sh
       # The uv version apps/api/pyproject.toml pins (required-version), which fetches the
       # Python of apps/api/.python-version.
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -428,6 +433,7 @@ jobs:
       # The source is chosen at build time alone: nothing in the browser's script names it.
       - name: Check the client bundle holds no data source
         run: |
+          test -d apps/public-site/dist/assets
           if grep -rlE 'ROADMAPS_SOURCE|ROADMAPS_API_ORIGIN|/api/v1/public' apps/public-site/dist/assets; then
             echo "::error title=Data source in the bundle::The files above name the data source."
             exit 1

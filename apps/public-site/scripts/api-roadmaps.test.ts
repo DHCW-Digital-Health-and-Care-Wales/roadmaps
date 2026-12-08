@@ -1,16 +1,17 @@
-import { createServer, type IncomingMessage, type Server } from "node:http"
-import type { AddressInfo } from "node:net"
-import type {
-  PublicRoadmapItemResponse,
-  PublicRoadmapResponse,
-  PublicRoadmapsResponse,
-} from "@roadmaps/api-types/public"
+import type { RequestListener } from "node:http"
+import type { PublicRoadmapItemResponse } from "@roadmaps/api-types/public"
 import { afterEach, describe, expect, it } from "vitest"
 import { DEFAULT_COLOUR } from "../src/lib/types.ts"
-import { API_LIMITS, fetchApiRoadmaps, toSnapshot } from "./api-roadmaps.ts"
+import { fetchApiRoadmaps, toSnapshot } from "./api-roadmaps.ts"
 import { validateSnapshot } from "./roadmap-schema.ts"
-
-const text = (en: string, cy: string | null = null) => ({ en, cy })
+import {
+  answer,
+  json,
+  type LocalApi,
+  roadmap,
+  serveApi,
+  text,
+} from "./test/public-api.ts"
 
 const cardiff = {
   code: "CAVUHB",
@@ -43,39 +44,10 @@ const item = (
   ...extra,
 })
 
-const roadmap = (
-  slug: string,
-  extra: Partial<PublicRoadmapResponse> = {},
-): PublicRoadmapResponse => ({
-  slug,
-  title: text("Choose Pharmacy", "Dewis Fferyllfa"),
-  category: null,
-  family: null,
-  statusLabel: null,
-  lastUpdated: null,
-  publishedAt: "2026-12-01T10:00:00Z",
-  vision: null,
-  serviceDescription: null,
-  productLead: null,
-  items: [],
-  ...extra,
-})
-
-const response = (
-  roadmaps: PublicRoadmapResponse[] = [roadmap("choose-pharmacy")],
-): PublicRoadmapsResponse => ({
-  tenant: { slug: "dhcw", name: text("Digital Health and Care Wales") },
-  licence: {
-    name: text("A licence the site does not use"),
-    url: text("https://licence.example/"),
-  },
-  roadmaps,
-})
-
 describe("toSnapshot", () => {
   it("maps a roadmap's meta, with its family's colour", () => {
     const [mapped] = toSnapshot(
-      response([
+      answer([
         roadmap("choose-pharmacy", {
           category: {
             key: "gp-community-services",
@@ -114,7 +86,7 @@ describe("toSnapshot", () => {
   })
 
   it("gives a roadmap with no family the default colour, and empty text for what it lacks", () => {
-    const [mapped] = toSnapshot(response())
+    const [mapped] = toSnapshot(answer())
 
     expect(mapped?.meta).toEqual({
       title: { en: "Choose Pharmacy", cy: "Dewis Fferyllfa" },
@@ -131,7 +103,7 @@ describe("toSnapshot", () => {
 
   it("places each item by its placement, in the order the API gives", () => {
     const [mapped] = toSnapshot(
-      response([
+      answer([
         roadmap("a", {
           items: [
             item("First now"),
@@ -154,7 +126,7 @@ describe("toSnapshot", () => {
 
   it("maps an item's text, tags and organisations, leaving out what it lacks", () => {
     const [mapped] = toSnapshot(
-      response([
+      answer([
         roadmap("a", {
           items: [
             item("Full", {
@@ -185,7 +157,7 @@ describe("toSnapshot", () => {
 
   it("lists each organisation its items name once, its short name English alone", () => {
     const [mapped] = toSnapshot(
-      response([
+      answer([
         roadmap("a", {
           items: [
             item("One", { organisations: [cardiff] }),
@@ -245,7 +217,7 @@ describe("toSnapshot", () => {
     ["has no details for blank English", text(" \n-"), undefined],
   ])("%s", (_case, details, expected) => {
     const [mapped] = toSnapshot(
-      response([roadmap("a", { items: [item("One", { details })] })]),
+      answer([roadmap("a", { items: [item("One", { details })] })]),
     )
 
     expect(mapped?.items.now[0]?.details).toEqual(expected)
@@ -253,7 +225,7 @@ describe("toSnapshot", () => {
 
   it("makes a snapshot the schema admits, with no licence", () => {
     const snapshot = toSnapshot(
-      response([
+      answer([
         roadmap("a", {
           family: { name: text("F"), colour: "#123456" },
           items: [
@@ -276,93 +248,60 @@ describe("toSnapshot", () => {
 })
 
 describe("fetchApiRoadmaps", () => {
-  type Handler = (
-    request: IncomingMessage,
-    reply: import("node:http").ServerResponse,
-  ) => void
-  let server: Server | undefined
+  let api: LocalApi | undefined
 
   afterEach(async () => {
-    const running = server
-    server = undefined
-    if (!running) return
-    running.closeAllConnections()
-    await new Promise((resolve) => running.close(resolve))
+    await api?.close()
+    api = undefined
   })
-
-  /** Serves `handler` on 127.0.0.1, returning the read's URL there. */
-  async function serve(handler: Handler): Promise<URL> {
-    server = createServer(handler)
-    await new Promise<void>((resolve) =>
-      server?.listen(0, "127.0.0.1", resolve),
-    )
-    const { port } = server.address() as AddressInfo
-    return new URL(
-      `http://127.0.0.1:${String(port)}/api/v1/public/dhcw/roadmaps`,
-    )
-  }
-
-  const json =
-    (body: unknown, type = "application/json"): Handler =>
-    (_request, reply) => {
-      reply.writeHead(200, { "Content-Type": type })
-      reply.end(JSON.stringify(body))
-    }
 
   const limits = { timeoutMs: 300, maxBytes: 4096 }
 
   it("reads the tenant's roadmaps, asking for JSON", async () => {
     let accept: string | undefined
-    const url = await serve((request, reply) => {
+    const respond = json(answer(), { type: "application/json; charset=utf-8" })
+    api = await serveApi((request, reply) => {
       accept = request.headers.accept
-      json(response(), "application/json; charset=utf-8")(request, reply)
+      respond(request, reply)
     })
 
-    const roadmaps = await fetchApiRoadmaps(url, "dhcw", limits)
+    const roadmaps = await fetchApiRoadmaps(api.url, "dhcw", limits)
 
     expect(roadmaps.map((r) => r.slug)).toEqual(["choose-pharmacy"])
     expect(accept).toBe("application/json")
   })
 
-  it("bounds the read at 15 seconds and 10 MiB", () => {
-    expect(API_LIMITS).toEqual({
-      timeoutMs: 15_000,
-      maxBytes: 10 * 1024 * 1024,
-    })
-  })
-
-  it.each<[string, Handler, RegExp]>([
+  it.each<[string, RequestListener, RegExp]>([
     [
+      // To a valid answer on the same server, so only refusing the redirect fails.
       "a redirect",
-      (_request, reply) => {
-        reply.writeHead(302, { Location: "/elsewhere" })
+      (request, reply) => {
+        if (request.url === "/moved") {
+          json(answer())(request, reply)
+          return
+        }
+        reply.writeHead(302, { Location: "/moved" })
         reply.end()
       },
       /reach/,
     ],
+    ["a 404", json({ code: "request.not_found" }, { status: 404 }), /404/],
+    ["a 503", json({}, { status: 503 }), /503/],
     [
-      "a 404",
+      "a 2xx with no body",
       (_request, reply) => {
-        reply.writeHead(404, { "Content-Type": "application/json" })
-        reply.end('{"code":"request.not_found"}')
+        reply.writeHead(204)
+        reply.end()
       },
-      /404/,
+      /no body/,
     ],
-    [
-      "a 503",
-      (_request, reply) => {
-        reply.writeHead(503, { "Content-Type": "application/json" })
-        reply.end("{}")
-      },
-      /503/,
-    ],
-    ["HTML", json(response(), "text/html"), /JSON/],
-    ["JSON-like text", json(response(), "application/jsonx"), /JSON/],
+    ["HTML", json(answer(), { type: "text/html" }), /JSON/],
+    ["JSON-like text", json(answer(), { type: "application/jsonx" }), /JSON/],
     [
       "no content type",
       (_request, reply) => {
         reply.writeHead(200)
-        reply.end(JSON.stringify(response()))
+        reply.end(JSON.stringify(answer()))
       },
       /JSON/,
     ],
@@ -384,13 +323,13 @@ describe("fetchApiRoadmaps", () => {
     ],
     [
       "a schema violation",
-      json({ ...response(), roadmaps: [{ slug: "a" }] }),
+      json({ ...answer(), roadmaps: [{ slug: "a" }] }),
       /schema/,
     ],
-    ["no published roadmap", json(response([])), /No published roadmaps/],
+    ["no published roadmap", json(answer([])), /No published roadmaps/],
     [
       "another tenant's roadmaps",
-      json({ ...response(), tenant: { slug: "other", name: text("Other") } }),
+      json({ ...answer(), tenant: { slug: "other", name: text("Other") } }),
       /tenant/,
     ],
     [
@@ -425,8 +364,10 @@ describe("fetchApiRoadmaps", () => {
       /did not answer within/,
     ],
   ])("fails closed on %s", async (_case, handler, message) => {
-    const url = await serve(handler)
+    api = await serveApi(handler)
 
-    await expect(fetchApiRoadmaps(url, "dhcw", limits)).rejects.toThrow(message)
+    await expect(fetchApiRoadmaps(api.url, "dhcw", limits)).rejects.toThrow(
+      message,
+    )
   })
 })

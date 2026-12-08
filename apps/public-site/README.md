@@ -89,7 +89,7 @@ was, when:
   anything but `127.0.0.1` or `[::1]` (not `localhost`);
 - `ROADMAPS_TENANT_SLUG` is not 2 to 63 lower-case letters, digits and single hyphens;
 - the API redirects, answers anything but `2xx` (a `404` for an unknown tenant
-  included) or anything but `application/json`, takes over 15 seconds for the whole
+  included), no body or anything but `application/json`, takes over 15 seconds for the whole
   answer, or sends over 10 MiB;
 - the answer is not well-formed JSON, does not match the API's schema
   (`@roadmaps/api-types/public`), is another tenant's or holds no roadmap, or fails the
@@ -98,6 +98,12 @@ was, when:
 The API has no Welsh short name for an organisation, so Welsh pages built from it show
 the English one, marked as English for screen readers. Its licence is not used: every
 `roadmap.json` names the site's own pinned Open Government Licence v3.0.
+
+Only the API's sync loads `@roadmaps/api-types`, so the sheet's sync still runs under
+`pnpm install --filter @roadmaps/public-site`, as `product-roadmaps`' deploy installs it;
+a deploy that reads the API installs with `--filter @roadmaps/public-site...`, which
+adds the API types' own dependencies. CI's `site-api` job checks the first
+(`scripts/ci/deploy-install-check.sh`).
 
 The dev server renders everything in the browser, so it shows a blank page without
 JavaScript. To check the prerendered pages, run `pnpm site:build && pnpm site:preview`

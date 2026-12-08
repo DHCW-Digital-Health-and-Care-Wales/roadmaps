@@ -171,25 +171,36 @@ switching the live deploy's `ROADMAPS_SOURCE` is an owner-reviewed cut-over chan
   non-ASCII host and a short IPv4 form (`127.1`) are refused beside S2's path, query,
   fragment and userinfo. Errors name the setting, never its value.
 - **S2, more than S2 lists** (agent): the sync also refuses an answer for another tenant
-  than `ROADMAPS_TENANT_SLUG` and a body that is not UTF-8. A schema failure is reported by
-  each issue's path and code alone, since an issue's message can quote the answer.
+  than `ROADMAPS_TENANT_SLUG`, a `2xx` with no body and a body that is not UTF-8. A schema
+  failure is reported by each issue's path and code alone, since an issue's message can
+  quote the answer; the snapshot's own checks quote the codes they name escaped
+  (`JSON.stringify`), so a line break in the API's data cannot start a line of the sync's
+  output, such as a CI workflow command (review round 1).
 - **S1, S2, the snapshot written by rename** (agent): the sync writes a temporary file
   beside `.data/roadmaps.json` and renames it over the snapshot after `validateSnapshot`,
   for the sheet as for the API, so an interrupted write never leaves part of one. The
   sheet's reading moved unchanged from `scripts/sync-roadmaps.ts` to
   `scripts/sheet-roadmaps.ts`; `scripts/sync.ts` chooses the source and writes.
+- **S1, the deploy's install** (review round 1): `product-roadmaps`' deploy installs with
+  `--filter @roadmaps/public-site`, which leaves out `@roadmaps/api-types`' own `zod`, so a
+  sync that loaded the API's reader whatever the source failed at import before reading
+  the sheet. `scripts/sync.ts` imports `scripts/api-roadmaps.ts` only when the source is
+  `api`, and the `site-api` job first runs `scripts/ci/deploy-install-check.sh`, which
+  installs a copy of the checkout that way and runs the sync with a refused source. A
+  deploy that reads the API installs with `--filter @roadmaps/public-site...`.
 - **S3, `sheetName`** (agent): a roadmap read from the API has no sheet, so its `sheetName`,
-  which only the sync's log line prints, is its slug.
+  which the sync's log line prints and `roadmap.json` publishes, is its slug.
 - **S3, D5, full names too** (agent): the API's organisation `name` may have no Welsh, so
   the filtered roadmap's status (`itemsStatus`, which names the organisation in full) is
   marked as the short-name sentences are. Content placed in a sentence goes through
-  `localiseMarked()` (`src/i18n/localised.ts`), which `<ContentText>` now uses too; a name in
+  `localiseMarked()` (`src/i18n/localised.ts`), which `<ContentText>` now uses too, and
+  `useResolved()` and it share one rule, `resolveMarked()`; a name in
   a `title` attribute (`showOnlyWorkFor`) stays a plain string, as ADR-008 allows.
 - **S4, the `site-api` output** (agent): CI's job runs on a new classifier output,
   `site-api`, true whenever the public site's or the API's jobs run, as `full-stack` is for
   the editor's and the API's, since `build/ci-workflow.test.ts` holds each app job to one
-  output. `pnpm verify:gate` runs no stage for it (it starts no API), so the API-built
-  site's check runs in CI alone, as zizmor does.
+  output. `pnpm verify:gate` has no stage for it (a note in `scripts/ci/verify-gate.sh`
+  says so), so the API-built site's check runs in CI alone, as zizmor does.
 - **S4, the Playwright suite** (agent): the API-built site runs its own suite,
   `e2e/api/built-site.spec.ts` under `playwright.api.config.ts` (`pnpm site:test:e2e:api`),
   whose checks hold for any data (every roadmap prerendered and listed without JavaScript,
@@ -200,6 +211,16 @@ switching the live deploy's `ROADMAPS_SOURCE` is an owner-reviewed cut-over chan
   roadmap page from the roadmaps the build published, not from a data file.
 - **S5, GitHub Pages' own cache** (agent): the take-down runbook also checks with a query
   string the cache has not seen, since GitHub Pages serves `Cache-Control: max-age=600`.
+- **S5, redaction and break-glass** (review round 1): the runbook checks an unpublished
+  roadmap (its addresses answer `404`, no landing page lists it) apart from a redacted one
+  (its addresses answer `200`, and the removed text is in none of its pages or its JSON).
+  Its break-glass disables the deploy workflow before unpublishing the Pages site, since any
+  run, the nightly one included, would publish it again, and it is also the path when the
+  editor cannot take the content down. It names the copies the deploy cannot reach: earlier
+  runs' `github-pages` artefacts, search engines' and archives' copies, downloads.
+- **Found and recorded** (review round 1): DEF-065 (organisation codes the API holds
+  apart but the site's filter folds together fail every API sync) and DEF-066 (a roadmap
+  slugged `privacy` or `accessibility` collides with an info page, from either source).
 - **D6**: `knip.jsonc` needed no change, as D6 records.
 
 ### Contract for dependents
@@ -207,7 +228,9 @@ switching the live deploy's `ROADMAPS_SOURCE` is an owner-reviewed cut-over chan
 - **Selector** (`scripts/sync-source.ts`): `ROADMAPS_SOURCE` unset or `sheets` reads the sheet
   (`SHEET_ID`, `--include-disabled`); `api` needs `ROADMAPS_API_ORIGIN` and
   `ROADMAPS_TENANT_SLUG` and reads `GET /api/v1/public/{tenantSlug}/roadmaps` through
-  `fetchApiRoadmaps()` (`scripts/api-roadmaps.ts`, its bounds in `API_LIMITS`). The cut-over
+  `fetchApiRoadmaps()` (`scripts/api-roadmaps.ts`, its bounds in `API_LIMITS`), loaded only
+  for `api`; switching the deploy to `api` widens its install to
+  `--filter @roadmaps/public-site...`. The cut-over
   story deletes the sheet branch, `scripts/sheet-roadmaps.ts`, `parse-roadmap.ts`, `csv.ts`
   and `sheet-lists.ts`, and makes `api` the only source.
 - **Welsh short names**: `organisationRef()` in `scripts/api-roadmaps.ts` maps the API's one
@@ -217,7 +240,8 @@ switching the live deploy's `ROADMAPS_SOURCE` is an owner-reviewed cut-over chan
   `noMatchesFor`, `noWorkFor`, `itemsFor`, `filteredByOrganisation`, `filteredBy`,
   `nothingFor`, `showingItemsFor` and their `WithNational` forms) take a `ReactNode` and
   return a `sentence()`; `emptyText`, `itemsStatus` and `roadmapsStatus` return a `ReactNode`.
-- **CI**: the `site-api` job (`Public site: built from the API`) seeds a local database, serves
+- **CI**: the `site-api` job (`Public site: built from the API`) checks the sync starts under
+  the deploy's narrower install, seeds a local database, serves
   `pnpm api:public` on `127.0.0.1:8000`, syncs tenant `dhcw`, and uploads
   `site-api-reports-attempt-<n>` (Playwright report with screenshots, Lighthouse reports).
   `STY-159`, `STY-163` and the cut-over can reuse its steps.
@@ -227,10 +251,10 @@ switching the live deploy's `ROADMAPS_SOURCE` is an owner-reviewed cut-over chan
 | Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S1       | `apps/public-site/scripts/sync-source.test.ts` (`reads the Google Sheet when the source is %s`, `keeps the sheet's SHEET_ID and --include-disabled`, `refuses %s`: empty and unknown source, no origin, no tenant); `scripts/sync.test.ts` (`writes nothing when the source is refused, before any read`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| S2       | `scripts/sync-source.test.ts` (bare origins admitted, each refusal, `names the setting it refuses but never its value`, 2- and 63-character tenants); `scripts/api-roadmaps.test.ts` (`fails closed on %s` against a local server: redirect, 404, 503, HTML, no or look-alike content type, malformed JSON, not UTF-8, schema violation, no roadmap, another tenant, the byte cap with and without a length, no answer, a stalled body; `reads the tenant's roadmaps, asking for JSON`); `scripts/sync.test.ts` (`leaves the last snapshot as it was on %s`)                                                                                                                                                                                                                                                                                                                          |
+| S2       | `scripts/sync-source.test.ts` (bare origins admitted, each refusal, `names the setting it refuses but never its value`, 2- and 63-character tenants); `scripts/api-roadmaps.test.ts` (`fails closed on %s` against a local server: a redirect to a valid answer, 404, 503, HTML, no or look-alike content type, malformed JSON, not UTF-8, schema violation, no roadmap, another tenant, a `2xx` with no body, the byte cap with and without a length, no answer, a stalled body; `reads the tenant's roadmaps, asking for JSON`); `scripts/sync.test.ts` (`leaves the last snapshot as it was on %s`); `scripts/roadmap-schema.test.ts` (codes with a line break quoted escaped)                                                                                                                                                                                                     |
 | S3       | `scripts/api-roadmaps.test.ts` (`toSnapshot`: meta and family colour, `DEFAULT_COLOUR`, placements, item fields, organisations once, outlines settled, `makes a snapshot the schema admits, with no licence`); `src/i18n/localised.test.ts` (`localiseMarked`); `src/lib/roadmap-helpers.test.ts` (`marks an English short name on a Welsh page`, `marks an English name on a Welsh page`); `src/components/header-filter.test.tsx`; `src/pages/landing-page.test.tsx` (`marks an English short name in each of its sentences on a Welsh page`); `e2e/api/built-site.spec.ts`; observed run: against a local seeded `pnpm api:public`, `ROADMAPS_SOURCE=api pnpm site:sync` wrote 4 roadmaps, the build's script names no data source, `pnpm site:test:e2e:api` passed 18 tests and `pnpm site:lighthouse:built` met every assertion (script 99,398 bytes; the example data's 98,694) |
-| S4       | `scripts/ci/classify-changes.test.ts` (`runs every app's jobs and the full-stack E2E, but not the images' scan, for %s`, the manifest's case, `runs the API-built public site's check only when the public site or the API can be affected`); `build/ci-workflow.test.ts` (CI result needs `site-api`); the `site-api` job's run on this PR                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| S5       | `docs/operations/github-pages-deployment.md` (_Taking a roadmap down_); `product-roadmaps` unchanged                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| S4       | `scripts/ci/classify-changes.test.ts` (`runs every app's jobs and the full-stack E2E, but not the images' scan, for %s`, the manifest's case, and `site-api` in every case's outputs); `build/ci-workflow.test.ts` (CI result needs `site-api`); `scripts/ci/deploy-install-check.sh` in the `site-api` job; the `site-api` job's runs on this branch (manual run 48178588874 passed on the first head)                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| S5       | `docs/operations/github-pages-deployment.md` (_Taking a roadmap down_: unpublish and redaction checks, break-glass); `product-roadmaps` unchanged                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 The sync's selector, API read and write tests and the D5 helper and `localiseMarked` tests
 were written first and run red before their code (against stubs: 63 of 66 script tests
@@ -238,3 +262,8 @@ and 6 i18n and helper tests failed on their assertions); the classifier's tests 
 then the `site-api` output's). The component wiring tests followed the code, and breaking
 each site that places a name (the header's chip and strip, the filter's summary, the
 product card, the landing page's empty state, the roadmaps' status) broke its test.
+Review round 1's fixes ran red first too: the two escaped-code cases and the no-body case
+failed on their assertions; the redirect case, rewritten to redirect to a valid answer,
+failed with `redirect: "follow"` in place of `"error"`; and
+`scripts/ci/deploy-install-check.sh` on the first head failed with
+`ERR_MODULE_NOT_FOUND: Cannot find package 'zod'` before passing on the fix.

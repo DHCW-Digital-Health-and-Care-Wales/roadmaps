@@ -155,6 +155,10 @@ export interface RoadmapMeta {
 
 export interface Roadmap {
   slug: string
+  /**
+   * The source's name for the roadmap: its sheet's tab, or its slug when read from the
+   * API. The sync's log prints it and `roadmap.json` publishes it.
+   */
   sheetName: string
   meta: RoadmapMeta
   /** The organisations its items are for, in any order (the directory sorts them). */

@@ -76,6 +76,13 @@ const item = z.strictObject({
 const items = z.array(item)
 
 /**
+ * A value quoted in a message, its control characters escaped: the sync prints the
+ * message, so a line break in the data must not start a line of its output (a CI
+ * workflow command, say).
+ */
+const quote = (value: string) => JSON.stringify(value)
+
+/**
  * Names the first two organisation codes that make the same filter id (as
  * `organisationId()` makes it), which the filter could not tell apart.
  */
@@ -85,7 +92,7 @@ function sameFilterId(organisations: OrganisationRef[]): string | undefined {
     const id = organisationId(code)
     const earlier = codes.get(id)
     if (earlier !== undefined && earlier !== code) {
-      return `Organisation codes "${earlier}" and "${code}" make the same filter id`
+      return `Organisation codes ${quote(earlier)} and ${quote(code)} make the same filter id`
     }
     codes.set(id, code)
   }
@@ -124,7 +131,7 @@ const roadmap = z
           context.addIssue({
             code: "custom",
             path: ["items", placement, index, "organisations"],
-            message: `"${code}" is not one of its roadmap's organisations`,
+            message: `${quote(code)} is not one of its roadmap's organisations`,
           })
         }
       })

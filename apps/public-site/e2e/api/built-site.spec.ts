@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Page, type TestInfo } from "@playwright/test"
 import { CONTENT_LICENCE } from "../../src/lib/links.ts"
 import { organisationId } from "../../src/lib/organisations.ts"
 import type { Localised, Roadmap } from "../../src/lib/types.ts"
 import { validateSnapshot } from "../../scripts/roadmap-schema.ts"
+import { axeViolations, failOnConsoleErrors, h1 } from "../page-checks.ts"
 
 /**
  * The site as built from whatever snapshot the build read (STY-158 S4): in CI, the
@@ -30,8 +30,6 @@ const inLang = (text: Localised, lang: (typeof LANGS)[number]) =>
 // The first organisation any roadmap's items name, to filter by.
 const firstOrganisation = roadmaps.flatMap((r) => r.organisations)[0]
 
-const h1 = (page: Page) => page.getByRole("heading", { level: 1 })
-
 async function attachScreenshot(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, {
     body: await page.screenshot({ fullPage: true }),
@@ -39,20 +37,7 @@ async function attachScreenshot(page: Page, testInfo: TestInfo, name: string) {
   })
 }
 
-// React reports hydration mismatches as console errors.
-let errors: string[] = []
-
-test.beforeEach(({ page }) => {
-  errors = []
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text())
-  })
-  page.on("pageerror", (error) => errors.push(error.message))
-})
-
-test.afterEach(() => {
-  expect(errors).toEqual([])
-})
+failOnConsoleErrors()
 
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false })
@@ -76,18 +61,18 @@ test.describe("without JavaScript", () => {
       }
     })
   }
+})
 
-  test("each roadmap's JSON is published under the site's own licence", async ({
-    request,
-  }) => {
-    for (const roadmap of roadmaps) {
-      const response = await request.get(`${roadmap.slug}/roadmap.json`)
-      expect(response.status()).toBe(200)
-      const json = (await response.json()) as { slug: string; licence: unknown }
-      expect(json.slug).toBe(roadmap.slug)
-      expect(json.licence).toEqual(CONTENT_LICENCE)
-    }
-  })
+test("each roadmap's JSON is published under the site's own licence", async ({
+  request,
+}) => {
+  for (const roadmap of roadmaps) {
+    const response = await request.get(`${roadmap.slug}/roadmap.json`)
+    expect(response.status()).toBe(200)
+    const json = (await response.json()) as { slug: string; licence: unknown }
+    expect(json.slug).toBe(roadmap.slug)
+    expect(json.licence).toEqual(CONTENT_LICENCE)
+  }
 })
 
 test.describe("accessibility (axe)", () => {
@@ -107,19 +92,9 @@ test.describe("accessibility (axe)", () => {
       test(`${name} page in ${lang}`, async ({ page }, testInfo) => {
         await page.goto(`${lang}/${path}`)
         await expect(h1(page)).toBeVisible()
-        // WCAG 2.2 AA, with axe's best-practice rules, as e2e/site.spec.ts scans.
-        const results = await new AxeBuilder({ page })
-          .withTags([
-            "wcag2a",
-            "wcag2aa",
-            "wcag21a",
-            "wcag21aa",
-            "wcag22aa",
-            "best-practice",
-          ])
-          .analyze()
+        const violations = await axeViolations(page)
         await attachScreenshot(page, testInfo, `${lang}-${name}`)
-        expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+        expect(violations).toEqual([])
       })
     }
   }

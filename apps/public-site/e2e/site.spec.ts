@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
-import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Locator, type Page } from "@playwright/test"
+import { axeViolations, failOnConsoleErrors, h1 } from "./page-checks.ts"
 import { BOTH, MOBILE_ONLY } from "./tags.ts"
 import type { Roadmap } from "../src/lib/types.ts"
 
@@ -17,8 +17,6 @@ const fullTitle = (roadmap: Roadmap) =>
     : roadmap.meta.title.en
 const pageTitle = fullTitle(first)
 
-const h1 = (page: Page) => page.getByRole("heading", { level: 1 })
-
 async function tabTo(page: Page, target: Locator) {
   for (let i = 0; i < 30; i++) {
     await page.keyboard.press("Tab")
@@ -27,25 +25,7 @@ async function tabTo(page: Page, target: Locator) {
   throw new Error("Target is not reachable with Tab")
 }
 
-// React reports hydration mismatches as console errors.
-let errors: string[] = []
-
-test.beforeEach(({ page }) => {
-  errors = []
-  page.on("console", (message) => {
-    if (message.type() !== "error") return
-    // Missing pages are served as 404.html with a 404 status, as on GitHub Pages.
-    const isPage404 =
-      message.text().includes("status of 404") &&
-      message.location().url === page.url()
-    if (!isPage404) errors.push(message.text())
-  })
-  page.on("pageerror", (error) => errors.push(error.message))
-})
-
-test.afterEach(() => {
-  expect(errors).toEqual([])
-})
+failOnConsoleErrors()
 
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false })
@@ -510,18 +490,7 @@ test.describe("accessibility (axe, including colour contrast)", () => {
       test(`${name} page in ${lang}`, onPhone ? BOTH : {}, async ({ page }) => {
         await page.goto(`${lang}/${path}`)
         await expect(h1(page)).toBeVisible()
-        // WCAG 2.2 AA, with axe's best-practice rules (landmarks, heading order).
-        const results = await new AxeBuilder({ page })
-          .withTags([
-            "wcag2a",
-            "wcag2aa",
-            "wcag21a",
-            "wcag21aa",
-            "wcag22aa",
-            "best-practice",
-          ])
-          .analyze()
-        expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+        expect(await axeViolations(page)).toEqual([])
       })
     }
   }

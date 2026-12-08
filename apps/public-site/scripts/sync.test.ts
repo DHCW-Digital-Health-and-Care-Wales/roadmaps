@@ -6,40 +6,24 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs"
-import { createServer, type RequestListener, type Server } from "node:http"
-import type { AddressInfo } from "node:net"
+import type { RequestListener } from "node:http"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { syncRoadmaps } from "./sync.ts"
-
-const text = (en: string) => ({ en, cy: null })
-
-const published = {
-  tenant: { slug: "dhcw", name: text("DHCW") },
-  licence: { name: text("OGL"), url: text("https://licence.example/") },
-  roadmaps: [
-    {
-      slug: "choose-pharmacy",
-      title: text("Choose Pharmacy"),
-      category: null,
-      family: null,
-      statusLabel: null,
-      lastUpdated: null,
-      publishedAt: "2026-12-01T10:00:00Z",
-      vision: null,
-      serviceDescription: null,
-      productLead: null,
-      items: [],
-    },
-  ],
-}
+import {
+  answer,
+  json,
+  type LocalApi,
+  roadmap,
+  serveApi,
+} from "./test/public-api.ts"
 
 describe("syncRoadmaps", () => {
   let dir: string
   let output: URL
-  let server: Server | undefined
+  let api: LocalApi | undefined
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "site-sync-"))
@@ -48,36 +32,22 @@ describe("syncRoadmaps", () => {
 
   afterEach(async () => {
     rmSync(dir, { recursive: true, force: true })
-    const running = server
-    server = undefined
-    if (!running) return
-    running.closeAllConnections()
-    await new Promise((resolve) => running.close(resolve))
+    await api?.close()
+    api = undefined
   })
 
-  /** The API on 127.0.0.1, answering every request with `handler`. */
+  /** The sync's settings for the API on 127.0.0.1, answering with `handler`. */
   async function apiEnv(handler: RequestListener) {
-    server = createServer(handler)
-    await new Promise<void>((resolve) =>
-      server?.listen(0, "127.0.0.1", resolve),
-    )
-    const { port } = server.address() as AddressInfo
+    api = await serveApi(handler)
     return {
       ROADMAPS_SOURCE: "api",
-      ROADMAPS_API_ORIGIN: `http://127.0.0.1:${String(port)}`,
+      ROADMAPS_API_ORIGIN: api.origin,
       ROADMAPS_TENANT_SLUG: "dhcw",
     }
   }
 
-  const answer =
-    (status: number, body: unknown): RequestListener =>
-    (_request, reply) => {
-      reply.writeHead(status, { "Content-Type": "application/json" })
-      reply.end(JSON.stringify(body))
-    }
-
   it("writes the API's roadmaps as the snapshot, the directory made", async () => {
-    const env = await apiEnv(answer(200, published))
+    const env = await apiEnv(json(answer()))
 
     await syncRoadmaps({ env, argv: [], output })
 
@@ -85,15 +55,12 @@ describe("syncRoadmaps", () => {
     expect(written).toMatchObject([{ slug: "choose-pharmacy" }])
   })
 
+  // One failure in the read, one in the snapshot's own checks after it.
   it.each<[string, RequestListener]>([
-    ["a refusal", answer(404, { code: "request.not_found" })],
-    ["no roadmaps", answer(200, { ...published, roadmaps: [] })],
+    ["a refused read", json({ code: "request.not_found" }, { status: 404 })],
     [
       "roadmaps the snapshot's checks refuse",
-      answer(200, {
-        ...published,
-        roadmaps: [published.roadmaps[0], published.roadmaps[0]],
-      }),
+      json(answer([roadmap("twice"), roadmap("twice")])),
     ],
   ])("leaves the last snapshot as it was on %s", async (_case, handler) => {
     const env = await apiEnv(handler)

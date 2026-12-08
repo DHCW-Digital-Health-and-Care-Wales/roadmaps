@@ -181,13 +181,18 @@ switching the live deploy's `ROADMAPS_SOURCE` is an owner-reviewed cut-over chan
   for the sheet as for the API, so an interrupted write never leaves part of one. The
   sheet's reading moved unchanged from `scripts/sync-roadmaps.ts` to
   `scripts/sheet-roadmaps.ts`; `scripts/sync.ts` chooses the source and writes.
-- **S1, the deploy's install** (review round 1): `product-roadmaps`' deploy installs with
-  `--filter @roadmaps/public-site`, which leaves out `@roadmaps/api-types`' own `zod`, so a
-  sync that loaded the API's reader whatever the source failed at import before reading
-  the sheet. `scripts/sync.ts` imports `scripts/api-roadmaps.ts` only when the source is
-  `api`, and the `site-api` job first runs `scripts/ci/deploy-install-check.sh`, which
-  installs a copy of the checkout that way and runs the sync with a refused source. A
-  deploy that reads the API installs with `--filter @roadmaps/public-site...`.
+- **S1, S5, the deploy's install** (review rounds 1 and 2): `product-roadmaps`' deploy
+  installs with `--filter @roadmaps/public-site`, which leaves out `@roadmaps/api-types`'
+  own `zod`, so a sync that loaded the API's reader whatever the source failed at import
+  before reading the sheet, and `pnpm site:build`'s `tsc -b`, which type-checked
+  `scripts/` too, failed on the API's types. `scripts/sync.ts` imports
+  `scripts/api-roadmaps.ts` only when the source is `api`; `pnpm site:build` type-checks
+  the app alone (`tsc -b tsconfig.app.json`), and `pnpm site:typecheck` still checks
+  everything after CI's full install. The `site-api` job first runs
+  `scripts/ci/deploy-install-check.sh`, which installs a copy of the checkout that way
+  and runs the deploy's two steps: the sync with a refused source, then the build from
+  the example data. A deploy that reads the API installs with
+  `--filter @roadmaps/public-site...`.
 - **S3, `sheetName`** (agent): a roadmap read from the API has no sheet, so its `sheetName`,
   which the sync's log line prints and `roadmap.json` publishes, is its slug.
 - **S3, D5, full names too** (agent): the API's organisation `name` may have no Welsh, so
@@ -207,20 +212,26 @@ switching the live deploy's `ROADMAPS_SOURCE` is an owner-reviewed cut-over chan
   each `roadmap.json` under the pinned licence, axe on every page in both languages, no
   console error, a screenshot of each page in the report); the example data's suite and its
   ARIA snapshots name fixture content, so they keep running on the fixture build alone.
-  `pnpm lighthouse:built` audits a build as it is, and Lighthouse now takes its Welsh
+  `pnpm site:lighthouse:built` audits a build as it is, and Lighthouse now takes its Welsh
   roadmap page from the roadmaps the build published, not from a data file.
 - **S5, GitHub Pages' own cache** (agent): the take-down runbook also checks with a query
   string the cache has not seen, since GitHub Pages serves `Cache-Control: max-age=600`.
 - **S5, redaction and break-glass** (review round 1): the runbook checks an unpublished
   roadmap (its addresses answer `404`, no landing page lists it) apart from a redacted one
   (its addresses answer `200`, and the removed text is in none of its pages or its JSON).
-  Its break-glass disables the deploy workflow before unpublishing the Pages site, since any
-  run, the nightly one included, would publish it again, and it is also the path when the
-  editor cannot take the content down. It names the copies the deploy cannot reach: earlier
+  Its break-glass disables the deploy workflow and cancels its queued and running runs
+  (review round 2) before unpublishing the Pages site, since any run, the nightly one
+  included, would publish it again, and it is also the path when the editor cannot take
+  the content down. It names the copies the deploy cannot reach: earlier
   runs' `github-pages` artefacts, search engines' and archives' copies, downloads.
 - **Found and recorded** (review round 1): DEF-065 (organisation codes the API holds
   apart but the site's filter folds together fail every API sync) and DEF-066 (a roadmap
   slugged `privacy` or `accessibility` collides with an info page, from either source).
+- **Left as they are** (review round 2): an answer marked `Content-Encoding: gzip` whose
+  body is not gzip left the read unsettled on Node 22, which exits 13 ("unsettled
+  top-level await") rather than with the sync's own message; it still fails closed,
+  writing nothing. The sheet's sync prints sheet tab names in its errors as it did before;
+  the cut-over deletes it.
 - **D6**: `knip.jsonc` needed no change, as D6 records.
 
 ### Contract for dependents
@@ -266,4 +277,6 @@ Review round 1's fixes ran red first too: the two escaped-code cases and the no-
 failed on their assertions; the redirect case, rewritten to redirect to a valid answer,
 failed with `redirect: "follow"` in place of `"error"`; and
 `scripts/ci/deploy-install-check.sh` on the first head failed with
-`ERR_MODULE_NOT_FOUND: Cannot find package 'zod'` before passing on the fix.
+`ERR_MODULE_NOT_FOUND: Cannot find package 'zod'` before passing on the fix. Round 2's
+build step in that check failed first on round 1's head (`TS2307: Cannot find module
+'zod/mini'`), then passed once the build type-checked the app alone.

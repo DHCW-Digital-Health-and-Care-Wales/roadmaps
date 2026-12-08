@@ -1,8 +1,8 @@
 # DEF-066: A roadmap slugged privacy or accessibility collides with an info page
 
 - **Status**: Needs triage — found by the STY-158 delivery's security review
-- **Severity**: Low — no roadmap has either slug; one that did would publish two pages
-  at one address, and which survives is untested
+- **Severity**: Low — no roadmap has either slug; one that did would lose its own page
+  and give the privacy or accessibility page its title, with the build passing
 - **Area**: Public site
 - **Epic**: standalone
 - **Depends on**: none
@@ -16,24 +16,27 @@ The prerender writes each info page and each roadmap to `<lang>/<id or slug>/ind
 The info pages are `accessibility` and `privacy`, and nothing stops a roadmap's slug
 being either: the snapshot's schema checks only the slug's form, and the editor and the
 sheet's sync derive slugs from names. Such a roadmap and the info page would write the
-same file, and one of them would be lost from the site. Present before STY-158, from the
-sheet as from the API.
+same file: the roadmap's page is lost, and the info page takes its title. Present before
+STY-158, from the sheet as from the API.
 
 ## Reproduce
 
-At commit `23eebbc1` on `feat/sty-158-optional-api-data-source-public-site`, read
-`apps/public-site/src/entry-server.tsx` (the pages list near line 150: info pages from
-`INFO_PAGE_IDS`, then roadmaps by slug) and `INFO_PAGE_IDS` in
-`apps/public-site/src/lib/router.ts`; `apps/public-site/scripts/roadmap-schema.ts` admits
-the slug `privacy`. Not run: which page wins.
+At commit `60940b9f` on the default branch, in `apps/public-site` (a copy installed with
+`pnpm install --filter @roadmaps/public-site`):
 
-**Expected**: a snapshot holding a roadmap slugged `privacy` or `accessibility` is refused
-(or such a slug cannot be made).
-**Actual**: it is admitted.
+1. Copy `e2e/fixtures/roadmaps.json`, setting its first roadmap's `slug` to `privacy`.
+2. Run `ROADMAPS_DATA=<the copy> pnpm build`.
+3. Open `dist/en/privacy/index.html` and `dist/cy/privacy/index.html`.
+
+**Expected**: the build fails closed, naming the slug, and writes nothing.
+**Actual**: the build passes. Each page's `<h1>` is the privacy note's ("Privacy",
+"Preifatrwydd") while its `<title>` is the roadmap's ("Single Record: Product A roadmap –
+DHCW roadmaps"), so the roadmap's page is gone and the privacy page carries its title and
+description; `dist/privacy/roadmap.json` is the roadmap's.
 
 ## Cause
 
-Verified at `23eebbc1`: `SLUG` in `roadmap-schema.ts` is a form check alone, and no
+Verified at `60940b9f`: `SLUG` in `roadmap-schema.ts` is a form check alone, and no
 reserved-slug list exists in the public site or the API (`rg -n "reserved" apps` finds
 only retired names and slugs kept reserved).
 

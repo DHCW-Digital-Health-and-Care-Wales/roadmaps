@@ -99,10 +99,12 @@ The API has no Welsh short name for an organisation, so Welsh pages built from i
 the English one, marked as English for screen readers. Its licence is not used: every
 `roadmap.json` names the site's own pinned Open Government Licence v3.0.
 
-Only the API's sync loads `@roadmaps/api-types`, so the sheet's sync still runs under
-`pnpm install --filter @roadmaps/public-site`, as `product-roadmaps`' deploy installs it;
-a deploy that reads the API installs with `--filter @roadmaps/public-site...`, which
-adds the API types' own dependencies. CI's `site-api` job checks the first
+Only the API's sync loads `@roadmaps/api-types`, so the sheet's sync and the build still
+run under `pnpm install --filter @roadmaps/public-site`, as `product-roadmaps`' deploy
+installs it: `pnpm site:build` type-checks the app alone (`tsconfig.app.json`), and
+`pnpm site:typecheck` the scripts and tests too. A deploy that reads the API installs
+with `--filter @roadmaps/public-site...`, which adds the API types' own dependencies.
+CI's `site-api` job checks the deploy's sync and build under its install
 (`scripts/ci/deploy-install-check.sh`).
 
 The dev server renders everything in the browser, so it shows a blank page without

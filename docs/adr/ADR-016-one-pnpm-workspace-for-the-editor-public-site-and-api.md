@@ -251,15 +251,15 @@ amendments stand.
 
 ### STY-158 amendments
 
-From STY-158 S4, as the story's owner-approved scenarios set it; the rest of the STY-092
-amendments stands.
+From STY-158 S4, as the story's owner-approved scenarios set it, and the deploy check its
+review added; the rest of the STY-092 amendments stands.
 
 - **`packages/api-types/*` routes to `site` too**, as well as `editor` and `api`, since
   the public site's API sync reads the public read's schemas (`@roadmaps/api-types/public`).
 - **A `site-api` output runs CI's `site-api` job** whenever the public site or the API can
   be affected: the site built from a local seeded API in public mode, checked without
-  JavaScript, by axe and by Lighthouse, after checking the sheet's sync starts under
-  `product-roadmaps`' narrower `--filter @roadmaps/public-site` install.
+  JavaScript, by axe and by Lighthouse, after checking the sheet's sync and the build
+  run under `product-roadmaps`' narrower `--filter @roadmaps/public-site` install.
 
 ## Consequences
 

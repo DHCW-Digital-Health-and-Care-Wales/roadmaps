@@ -6,7 +6,8 @@
  *
  * The API's reader is loaded only when the API is the source: it needs
  * `@roadmaps/api-types`' own dependencies, which product-roadmaps' deploy, reading the
- * sheet, does not install (scripts/ci/deploy-install-check.sh).
+ * sheet, does not install (scripts/ci/deploy-install-check.sh); `pnpm site:build`
+ * type-checks the app alone for the same reason.
  */
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import type { Roadmap } from "../src/lib/types.ts"

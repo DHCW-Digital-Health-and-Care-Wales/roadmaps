@@ -9,8 +9,9 @@ const SCRIPT = join(import.meta.dirname, "classify-changes.sh")
 /**
  * The classifier's outputs: one per app, then the full-stack E2E's, which runs the editor
  * against the API (CHO-061 D5), then the API-built public site's check, whenever the
- * public site or the API runs (STY-158 S4), then whether the images' Trivy scan runs (CHO-070 S4), then whether the Infrastructure job runs
- * (STY-125 S2), each false unless given.
+ * public site or the API runs (STY-158 S4), then whether the images' Trivy scan runs
+ * (CHO-070 S4), then whether the Infrastructure job runs (STY-125 S2), each false unless
+ * given.
  */
 function outputs(
   editor: boolean,

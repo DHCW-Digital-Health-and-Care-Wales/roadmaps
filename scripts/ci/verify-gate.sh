@@ -109,9 +109,9 @@ if gate editor; then
   stage editor "pnpm editor:typecheck" "pnpm editor:lint" "pnpm editor:test" \
     "pnpm editor:build" "@stop-preview-ports" "pnpm editor:test:e2e" "pnpm editor:test:e2e:api"
 fi
-# The public site built from the API, and the sync under product-roadmaps' install,
-# are CI's site-api job alone (STY-158 S4); apps/public-site/README.md gives the first's
-# commands.
+# The public site built from the API, and the sync and build under product-roadmaps'
+# install, are CI's site-api job alone (STY-158 S4); apps/public-site/README.md gives the
+# first's commands.
 if gate site; then
   stage site "pnpm site:typecheck" "pnpm site:lint" "pnpm site:test" \
     "ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:build" "@stop-preview-ports" \

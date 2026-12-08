@@ -373,8 +373,8 @@ jobs:
   # migrated and seeded (pnpm api:seed), the API in public mode as the site reader's login
   # (pnpm api:public), then `ROADMAPS_SOURCE=api pnpm site:sync` from it and the build. The
   # build is checked without JavaScript, with axe and by Lighthouse's budgets, and its
-  # report holds a screenshot of each page to look at. First, the sync must start under
-  # the narrower install product-roadmaps' deploy uses today, reading the sheet. Everything
+  # report holds a screenshot of each page to look at. First, the sync must start and the
+  # site build under the narrower install product-roadmaps' deploy uses today. Everything
   # runs on 127.0.0.1: the job reaches no hosted environment and holds no credential. It
   # runs when the public site or the API can be affected.
   site-api:
@@ -396,7 +396,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # `--filter @roadmaps/public-site`, in a copy of the checkout, from the store the
       # install above filled.
-      - name: Check the sync starts under the deploy's install
+      - name: Check the deploy's sync and build under its install
         run: scripts/ci/deploy-install-check.sh
       # The uv version apps/api/pyproject.toml pins (required-version), which fetches the
       # Python of apps/api/.python-version.

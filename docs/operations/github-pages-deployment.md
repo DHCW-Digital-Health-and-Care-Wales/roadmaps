@@ -171,8 +171,9 @@ The deploy reads the sheet until production cut-over. Switching it to the public
 API (`ROADMAPS_SOURCE=api`, with `ROADMAPS_API_ORIGIN` and `ROADMAPS_TENANT_SLUG`, in
 `product-roadmaps`' `deploy.yml`) is an owner-reviewed cut-over change, never one made in
 passing. It also widens the deploy's install to `--filter @roadmaps/public-site...`, so
-the dependencies of the API's types, which only the API's sync loads, are installed too. From then on, a roadmap a Product Lead unpublishes, or content redacted from it,
-stays on the live site until the next deploy, so a take-down is:
+the dependencies of the API's types, which only the API's sync loads, are installed too.
+From then on, a roadmap a Product Lead unpublishes, or content redacted from it, stays on
+the live site until the next deploy, so a take-down is:
 
 1. In the editor, unpublish the roadmap, or redact the content and republish it.
 2. Run the deploy by hand at once: _Actions → Deploy to GitHub Pages → Run workflow_ in
@@ -200,8 +201,12 @@ whole site down, in this order, as an administrator of `product-roadmaps`:
 1. Disable the deploy: _Actions → Deploy to GitHub Pages → ⋯ → Disable workflow_. Any
    run of it, the nightly one included, would otherwise publish the site again,
    withdrawn content and all.
-2. Unpublish the site: _Settings → Pages → Unpublish site_.
-3. Once the public read's answer (`<origin>/api/v1/public/<tenant>/roadmaps`) no longer
+2. Cancel every run of it still queued or in progress, and wait until none is: disabling
+   a workflow does not stop the runs it has already started, and one that finishes
+   after the next step publishes the site again.
+3. Unpublish the site: _Settings → Pages → Unpublish site_. Check the site's landing page
+   answers `404`, with a query string the cache has not seen.
+4. Once the public read's answer (`<origin>/api/v1/public/<tenant>/roadmaps`) no longer
    holds the content, enable the workflow and run it: that run publishes the site again.
    With no roadmap published, leave it disabled until one is.
 

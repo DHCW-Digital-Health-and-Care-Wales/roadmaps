@@ -5,7 +5,7 @@
   different, such as `P&I` and `PI`, fail every API sync of the tenant, take-downs
   included; no route writes an organisation yet, so only a seed or the database can
   make them
-- **Area**: API, public site
+- **Area**: API + public site
 - **Epic**: standalone
 - **Depends on**: none
 - **Binding ADRs**: ADR-015, ADR-017
@@ -25,7 +25,7 @@ stops updating, withdrawn content included, until one code changes.
 
 ## Reproduce
 
-At commit `23eebbc1` on `feat/sty-158-optional-api-data-source-public-site`:
+At commit `60940b9f` on the default branch:
 
 1. In `apps/public-site`, run `scripts/roadmap-schema.test.ts`: its case "two roadmaps
    whose organisation codes make the same filter id" refuses `CAVUHB` beside `cav uhb`.
@@ -38,7 +38,7 @@ At commit `23eebbc1` on `feat/sty-158-optional-api-data-source-public-site`:
 
 ## Cause
 
-Verified at `23eebbc1`: the API's index (above) and `organisationId()` in
+Verified at `60940b9f`: the API's index (above) and `organisationId()` in
 `apps/public-site/src/lib/organisations.ts`, held by `sameFilterId()` in
 `apps/public-site/scripts/roadmap-schema.ts`. `apps/api/src/roadmaps_api/routes/lists.py`
 has only `GET` routes for organisations, so nothing writes one outside the seed.

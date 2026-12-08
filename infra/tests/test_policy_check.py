@@ -700,8 +700,9 @@ def knative(name: str, location: str) -> dict[str, Any]:
     return {"metadata": {"name": name, "labels": {"cloud.googleapis.com/location": location}}}
 
 
-# Each list `dev` is judged on: the accounts, locations and services over two pages, and
-# triggers in each location; any other read answers an empty object.
+# Each list `dev` is judged on, over two pages: the accounts, locations, services and
+# `global`'s triggers, beside one page of triggers in each region; any other read answers
+# an empty object.
 LISTS: dict[str, Any] = {
     f"{ACCOUNTS}?pageSize=100": {"accounts": [{"email": RUNTIME}], "nextPageToken": "a2"},
     f"{ACCOUNTS}?pageSize=100&pageToken=a2": {
@@ -712,7 +713,8 @@ LISTS: dict[str, Any] = {
     f"{LOCATIONS}&pageToken=l2": {"locations": [{"locationId": "us-central1"}]},
     triggers_in("europe-west2"): {"triggers": [{"name": "policy-check"}]},
     triggers_in("us-central1"): {"triggers": [{"name": "deploy-dev"}]},
-    triggers_in("global"): {"triggers": [{"name": "build-prod"}]},
+    triggers_in("global"): {"triggers": [{"name": "build-prod"}], "nextPageToken": "t2"},
+    f"{triggers_in('global')}&pageToken=t2": {"triggers": [{"name": "infra-apply"}]},
     SERVICES: {"items": [knative("roadmaps", "europe-west2")], "metadata": {"continue": "s2"}},
     f"{SERVICES}&continue=s2": {"items": [knative("debug", "us-central1")]},
 }
@@ -733,6 +735,7 @@ class GatherTest(unittest.TestCase):
                 {"name": "policy-check", "location": "europe-west2"},
                 {"name": "deploy-dev", "location": "us-central1"},
                 {"name": "build-prod", "location": "global"},
+                {"name": "infra-apply", "location": "global"},
             ],
         )
         self.assertEqual(

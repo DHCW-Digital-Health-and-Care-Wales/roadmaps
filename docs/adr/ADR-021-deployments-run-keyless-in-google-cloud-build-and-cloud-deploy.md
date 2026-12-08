@@ -15,7 +15,9 @@
   `policy-check` and `deploy-dev`, and a seventh service account; amended in `STY-159`,
   2026-12-07: second IAP-gated `0..1` `dev` Cloud Run service (`roadmaps-public`) for public
   mode, bootstrap-owned GCS `policy_check.py` verified by inline `filesha256`, multi-level
-  IAP `allow_http_options` checks and a seventh guard alert on `UpdateIapSettings`)
+  IAP `allow_http_options` checks and a seventh guard alert on `UpdateIapSettings`; amended
+  in `STY-162`, 2026-12-08: IAP's project setting made with `gcloud iap settings set`, not
+  `google_iap_settings`, which the pinned provider cannot make send `false`)
 
 ## Context
 

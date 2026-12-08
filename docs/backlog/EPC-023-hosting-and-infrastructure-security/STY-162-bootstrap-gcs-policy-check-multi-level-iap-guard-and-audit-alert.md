@@ -170,9 +170,9 @@ Audited at commit `1fe7ba89`:
 ### Departures
 
 - **IAP's project-level setting is made with `gcloud`, not `google_iap_settings`** (agent, D5):
-  S2 and D3 name the resource, which the pinned provider cannot make write `false`. No mocked
-  test can see that, so `bootstrap.tftest.hcl` asserts the settings the command sends, and the
-  runbook checks the live value after the apply.
+  S2 and S3 name the resource, which the pinned provider cannot make write `false`. No mocked
+  test can see what the command sends: `bootstrap.tftest.hcl` asserts the settings it is given,
+  and the runbook's check after the apply and `policy-check` hold the live value.
 - **The evaluator is fetched through the GCS JSON API with `curl`**, not `gcloud storage cp`
   (agent): `gcloud storage cp` probes the bucket, which a single-object grant refuses
   (`DEF-054`). The pinned step image holds `curl` and `sha256sum`.

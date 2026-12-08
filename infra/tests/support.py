@@ -8,9 +8,8 @@ import email.message
 import io
 import sys
 import urllib.error
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
 INFRA = Path(__file__).resolve().parents[1]
 for directory in (INFRA / "cloudbuild" / "scripts", INFRA / "bootstrap" / "policy-check"):
@@ -18,12 +17,8 @@ for directory in (INFRA / "cloudbuild" / "scripts", INFRA / "bootstrap" / "polic
 
 
 class FakeResponse:
-    def __init__(
-        self, body: bytes | Exception, status: int = 200, headers: Mapping[str, str] | None = None
-    ) -> None:
+    def __init__(self, body: bytes) -> None:
         self._body = body
-        self.status = status
-        self.headers = dict(headers or {})
 
     def __enter__(self) -> FakeResponse:
         return self
@@ -32,25 +27,11 @@ class FakeResponse:
         return None
 
     def read(self, _: int = -1) -> bytes:
-        if isinstance(self._body, Exception):
-            raise self._body
         return self._body
 
 
-class _BodyStream(Protocol):
-    def read(self, size: int = -1) -> bytes: ...
-    def close(self) -> None: ...
-
-
 def make_http_error(
-    url: str,
-    code: int,
-    reason: str,
-    body: bytes | _BodyStream | None = None,
-    headers: Mapping[str, str] | None = None,
+    url: str, code: int, reason: str, body: bytes | None = None
 ) -> urllib.error.HTTPError:
-    msg = email.message.Message()
-    for key, value in (headers or {}).items():
-        msg[key] = value
-    fp: Any = io.BytesIO(body) if isinstance(body, bytes) else body
-    return urllib.error.HTTPError(url, code, reason, msg, fp)
+    fp = io.BytesIO(body) if body is not None else None
+    return urllib.error.HTTPError(url, code, reason, email.message.Message(), fp)

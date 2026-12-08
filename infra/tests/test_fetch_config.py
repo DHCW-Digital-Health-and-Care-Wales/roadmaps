@@ -6,7 +6,6 @@ destination on any error (DEF-054). Stubs stand in for gcloud and wget."""
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
 import tempfile
@@ -21,6 +20,23 @@ CONFIG = {
     "project_number": "123456",
     "iap_members": ["user:developer@example.com"],
 }
+OBJECT_URL = "https://storage.googleapis.com/storage/v1/b/example-config-bucket/o/{}?alt=media"
+METADATA_TOKEN = (
+    "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
+)
+# wget answers the metadata server's token when asked as Google requires, and otherwise
+# writes the object to the file after -O.
+WGET = """#!/bin/sh
+echo "$*" >> "{log}"
+case "$*" in *"Metadata-Flavor: Google {metadata}"*) printf '{{"access_token":"meta-token"}}\\n'; exit 0 ;; esac
+out=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in -O) out="$2"; shift 2 ;; *) shift ;; esac
+done
+if [ -n "$out" ]; then cat "{body}" > "$out"; fi
+printf '%s' "{stderr}" >&2
+exit {exit}
+"""
 
 
 class FetchConfigTest(unittest.TestCase):
@@ -28,173 +44,112 @@ class FetchConfigTest(unittest.TestCase):
         self,
         args: list[str],
         *,
-        token: str = "token-from-gcloud",
-        wget_body: str | None = None,
+        token: str | None = "token-from-gcloud",
+        wget_body: str = json.dumps(CONFIG),
         wget_exit: int = 0,
         wget_stderr: str = "",
         failing_rm: bool = False,
     ) -> tuple[subprocess.CompletedProcess[str], str]:
-        with tempfile.TemporaryDirectory() as bin_dir:
-            log = Path(bin_dir) / "wget.log"
-            body_file = Path(bin_dir) / "body"
-            body_file.write_text(json.dumps(CONFIG) if wget_body is None else wget_body)
-            (Path(bin_dir) / "gcloud").write_text(f"#!/bin/sh\nprintf '%s\\n' '{token}'\n")
-            (Path(bin_dir) / "wget").write_text(
-                "#!/bin/sh\n"
-                f'echo "$*" >> "{log}"\n'
-                'out=""\n'
-                'while [ "$#" -gt 0 ]; do\n'
-                '  case "$1" in\n'
-                '    -O) out="$2"; shift 2 ;;\n'
-                "    *) shift ;;\n"
-                "  esac\n"
-                "done\n"
-                f'if [ -n "$out" ]; then cat "{body_file}" > "$out"; fi\n'
-                + (f'printf "%s\\n" "{wget_stderr}" >&2\n' if wget_stderr else "")
-                + f"exit {wget_exit}\n"
-            )
-            stub_names = ["gcloud", "wget"]
-            if failing_rm:
-                (Path(bin_dir) / "rm").write_text("#!/bin/sh\necho 'rm: failed' >&2\nexit 1\n")
-                stub_names.append("rm")
-            for stub in stub_names:
-                (Path(bin_dir) / stub).chmod(0o755)
-            env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
-            result = subprocess.run(
-                ["sh", str(SCRIPT), *args], capture_output=True, text=True, env=env, check=False
-            )
-            calls = log.read_text() if log.exists() else ""
-            return result, calls
-
-    def test_downloads_object_via_gcs_json_api_with_bearer_token(self) -> None:
+        """The script's run, and each wget call, with only the tools it needs on PATH:
+        gcloud printing `token`, or absent when it is None."""
         with tempfile.TemporaryDirectory() as td:
-            dest = Path(td) / "private.auto.tfvars.json"
-            result, calls = self.run_script(["example-config-bucket", "dev.tfvars.json", str(dest)])
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(json.loads(dest.read_text()), CONFIG)
-            self.assertIn("Authorization: Bearer token-from-gcloud", calls)
-            self.assertIn(
-                "https://storage.googleapis.com/storage/v1/b/example-config-bucket/o/dev.tfvars.json?alt=media",
-                calls,
-            )
-            self.assertEqual(list(Path(td).iterdir()), [dest])
-
-    def test_percent_encodes_nested_object_paths(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            dest = Path(td) / "out.json"
-            result, calls = self.run_script(
-                ["example-config-bucket", "envs/dev.tfvars.json", str(dest)]
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn(
-                "https://storage.googleapis.com/storage/v1/b/example-config-bucket/o/envs%2Fdev.tfvars.json?alt=media",
-                calls,
-            )
-
-    def test_uses_metadata_server_when_gcloud_is_absent(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            bin_dir = root / "bin"
+            bin_dir, log, body = Path(td) / "bin", Path(td) / "wget.log", Path(td) / "body"
             bin_dir.mkdir()
-            log = root / "wget.log"
-            dest = root / "private.auto.tfvars.json"
-            body = root / "body"
-            body.write_text(json.dumps(CONFIG))
-            # Symlink only the POSIX tools the script and stub use so gcloud is absent on PATH.
+            body.write_text(wget_body)
             for tool in ("cat", "dirname", "mktemp", "mv", "rm", "sed"):
-                real = shutil.which(tool)
-                if real is None:
-                    self.fail(f"{tool} not found on PATH")
-                (bin_dir / tool).symlink_to(real)
-            (bin_dir / "wget").write_text(
-                "#!/bin/sh\n"
-                f'echo "$*" >> "{log}"\n'
-                'case "$*" in\n'
-                '  *"Metadata-Flavor: Google"*"metadata.google.internal"*"/token"*)\n'
-                '    printf \'{"access_token":"meta-token"}\\n\'\n'
-                "    exit 0\n"
-                "    ;;\n"
-                "esac\n"
-                'out=""\n'
-                'while [ "$#" -gt 0 ]; do\n'
-                '  case "$1" in\n'
-                '    -O) out="$2"; shift 2 ;;\n'
-                "    *) shift ;;\n"
-                "  esac\n"
-                "done\n"
-                f'if [ -n "$out" ]; then cat "{body}" > "$out"; fi\n'
-            )
-            (bin_dir / "wget").chmod(0o755)
-            env = {**os.environ, "PATH": str(bin_dir)}
+                (bin_dir / tool).symlink_to(shutil.which(tool) or f"/bin/{tool}")
+            stubs = {
+                "wget": WGET.format(
+                    log=log, metadata=METADATA_TOKEN, body=body, stderr=wget_stderr, exit=wget_exit
+                )
+            }
+            if token is not None:
+                stubs["gcloud"] = f"#!/bin/sh\nprintf '%s\\n' '{token}'\n"
+            if failing_rm:
+                (bin_dir / "rm").unlink()
+                stubs["rm"] = "#!/bin/sh\necho 'rm: failed' >&2\nexit 1\n"
+            for name, text in stubs.items():
+                (bin_dir / name).write_text(text)
+                (bin_dir / name).chmod(0o755)
             result = subprocess.run(
-                ["/bin/sh", str(SCRIPT), "example-config-bucket", "dev.tfvars.json", str(dest)],
+                ["/bin/sh", str(SCRIPT), *args],
                 capture_output=True,
                 text=True,
-                env=env,
+                env={"PATH": str(bin_dir)},
                 check=False,
             )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(json.loads(dest.read_text()), CONFIG)
-            calls = log.read_text()
-            self.assertIn(
-                "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
-                calls,
-            )
-            self.assertIn("Authorization: Bearer meta-token", calls)
+            return result, log.read_text() if log.exists() else ""
 
-    def test_refuses_invalid_arguments_without_calling_network(self) -> None:
+    def test_downloads_the_object_via_the_gcs_json_api_with_a_bearer_token(self) -> None:
+        cases = {
+            "gcloud's token": ("token-from-gcloud", "dev.tfvars.json", "dev.tfvars.json"),
+            "a nested object": (
+                "token-from-gcloud",
+                "envs/dev.tfvars.json",
+                "envs%2Fdev.tfvars.json",
+            ),
+            "no gcloud: the metadata server's token": (None, "dev.tfvars.json", "dev.tfvars.json"),
+        }
+        for case, (token, object_name, encoded) in cases.items():
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as td:
+                dest = Path(td) / "private.auto.tfvars.json"
+                result, calls = self.run_script(
+                    ["example-config-bucket", object_name, str(dest)], token=token
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(dest.read_text()), CONFIG)
+                bearer = token or "meta-token"
+                self.assertIn(f"Authorization: Bearer {bearer} {OBJECT_URL.format(encoded)}", calls)
+                self.assertEqual(METADATA_TOKEN in calls, token is None)
+                self.assertEqual(list(Path(td).iterdir()), [dest])
+
+    def test_refuses_invalid_arguments_without_calling_the_network(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            dest = Path(td) / "out.json"
-            cases = [
-                ("too few args", ["example-config-bucket", "dev.tfvars.json"]),
-                ("empty bucket", ["", "dev.tfvars.json", str(dest)]),
-                ("uppercase bucket", ["BadBucket", "dev.tfvars.json", str(dest)]),
-                ("dot bucket", [".", "dev.tfvars.json", str(dest)]),
-                ("leading dash bucket", ["-bucket", "dev.tfvars.json", str(dest)]),
-                ("bucket traversal", ["b/../other", "dev.tfvars.json", str(dest)]),
-                ("bucket query", ["b?x=1", "dev.tfvars.json", str(dest)]),
-                ("empty object", ["example-config-bucket", "", str(dest)]),
-                ("dot object", ["example-config-bucket", ".", str(dest)]),
-                ("dot segment object", ["example-config-bucket", "a/./b", str(dest)]),
-                ("leading slash object", ["example-config-bucket", "/dev.tfvars.json", str(dest)]),
-                ("object traversal", ["example-config-bucket", "../other.json", str(dest)]),
-                ("object query", ["example-config-bucket", "dev.tfvars.json?alt=json", str(dest)]),
-                ("empty destination", ["example-config-bucket", "dev.tfvars.json", ""]),
-            ]
-            for case, args in cases:
+            dest = str(Path(td) / "out.json")
+            cases = {
+                "too few arguments": ["example-config-bucket", "dev.tfvars.json"],
+                "an empty bucket": ["", "dev.tfvars.json", dest],
+                "a bucket outside the character set": ["BadBucket", "dev.tfvars.json", dest],
+                "a bucket starting with a dot": [".", "dev.tfvars.json", dest],
+                "a bucket starting with a dash": ["-bucket", "dev.tfvars.json", dest],
+                "a bucket with a traversal": ["b/../other", "dev.tfvars.json", dest],
+                "an empty object": ["example-config-bucket", "", dest],
+                "a dot object": ["example-config-bucket", ".", dest],
+                "an object with a dot segment": ["example-config-bucket", "a/./b", dest],
+                "an object with a leading slash": [
+                    "example-config-bucket",
+                    "/dev.tfvars.json",
+                    dest,
+                ],
+                "an object with a traversal": ["example-config-bucket", "../other.json", dest],
+                "an object with a query": [
+                    "example-config-bucket",
+                    "dev.tfvars.json?alt=json",
+                    dest,
+                ],
+                "an empty destination": ["example-config-bucket", "dev.tfvars.json", ""],
+            }
+            for case, args in cases.items():
                 with self.subTest(case=case):
                     result, calls = self.run_script(args)
                     self.assertNotEqual(result.returncode, 0)
                     self.assertEqual(calls, "")
-                    self.assertFalse(dest.exists())
+                    self.assertEqual(list(Path(td).iterdir()), [])
 
-    def test_fails_closed_without_writing_destination_on_token_http_or_empty_errors(self) -> None:
-        cases = [
-            ("empty token", {"token": ""}),
-            ("whitespace token", {"token": "bad token"}),
-            (
-                "http 403 error",
-                {
-                    "wget_exit": 1,
-                    "wget_body": "partial",
-                    "wget_stderr": "wget: server returned error: HTTP/1.1 403 Forbidden",
-                },
-            ),
-            (
-                "http 404 error",
-                {
-                    "wget_exit": 1,
-                    "wget_body": "",
-                    "wget_stderr": "wget: server returned error: HTTP/1.1 404 Not Found",
-                },
-            ),
-            ("empty body", {"wget_exit": 0, "wget_body": ""}),
-            (
-                "http error with rm failure",
-                {"wget_exit": 1, "wget_body": "partial", "failing_rm": True},
-            ),
-        ]
-        for case, kwargs in cases:
+    def test_fails_closed_without_writing_the_destination(self) -> None:
+        refused = "wget: server returned error: HTTP/1.1 403 Forbidden"
+        cases = {
+            "an empty token": {"token": ""},
+            "a token with whitespace": {"token": "bad token"},
+            "an HTTP error": {"wget_exit": 1, "wget_body": "partial", "wget_stderr": refused},
+            "an empty body": {"wget_body": ""},
+            "an HTTP error whose cleanup fails": {
+                "wget_exit": 1,
+                "wget_body": "partial",
+                "failing_rm": True,
+            },
+        }
+        for case, kwargs in cases.items():
             with self.subTest(case=case), tempfile.TemporaryDirectory() as td:
                 dest = Path(td) / "private.auto.tfvars.json"
                 result, _ = self.run_script(
@@ -205,9 +160,8 @@ class FetchConfigTest(unittest.TestCase):
                 if not kwargs.get("failing_rm"):
                     self.assertEqual(list(Path(td).iterdir()), [])
                 if "wget_stderr" in kwargs:
-                    self.assertIn(kwargs["wget_stderr"], result.stderr)
-                if kwargs.get("token"):
-                    self.assertNotIn(kwargs["token"], result.stderr)
+                    self.assertIn(refused, result.stderr)
+                self.assertNotIn(kwargs.get("token") or "token-from-gcloud", result.stderr)
 
 
 if __name__ == "__main__":

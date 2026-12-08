@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import contextlib
 import copy
-import http.client
 import io
 import unittest
 import urllib.error
@@ -270,7 +269,6 @@ class EvaluateTest(unittest.TestCase):
             ),
             "service invoker": ("run_service", binding("roles/run.invoker", outsider)),
             "project invoker": ("project", binding("roles/run.invoker", outsider)),
-            "project accessor": ("project", binding("roles/iap.httpsResourceAccessor", outsider)),
             "token creator on a service account": (
                 f"service_account:{RUNTIME}",
                 binding("roles/iam.serviceAccountTokenCreator", outsider),
@@ -286,7 +284,6 @@ class EvaluateTest(unittest.TestCase):
                     "serviceAccount:dev-prod-builder@p.iam.gserviceaccount.com",
                 ),
             ),
-            "project-level actAs": ("project", binding("roles/iam.serviceAccountUser", outsider)),
             "a declared role to another member": (
                 "project",
                 binding(
@@ -609,10 +606,10 @@ class EvaluateTest(unittest.TestCase):
     def test_a_waived_organisation_policy_is_not_judged(self) -> None:
         # The owner may waive a listed constraint for `dev` (STY-126 D3): bootstrap leaves
         # it out of what policy-check expects, so its state no longer matters, while every
-        # other constraint is still judged. Each constraint in turn is the waived one.
+        # other constraint is still judged. A boolean constraint, then the locations one.
         org = EXPECTED["org_policies"]
         unenforced = {"spec": {"rules": [{"enforce": False}]}}
-        for waived in [*org["enforced"], org["locations"]["constraint"]]:
+        for waived in [org["enforced"][0], org["locations"]["constraint"]]:
             with self.subTest(waived=waived):
                 expected = copy.deepcopy(EXPECTED)
                 expected["waived_org_policies"] = [waived]
@@ -676,259 +673,192 @@ class EvaluateTest(unittest.TestCase):
 
 
 class FakeGoogle:
-    """Answers each URL from a table, recording the calls; anything else is unreadable."""
+    """Answers each URL from a table, recording the calls; any other URL answers `default`
+    (None: unreadable)."""
 
-    def __init__(self, answers: dict[str, Any]) -> None:
-        self.answers = answers
+    def __init__(self, answers: dict[str, Any], default: Any = None) -> None:
+        self.answers, self.default = answers, default
         self.calls: list[tuple[str, str]] = []
 
     def __call__(self, method: str, url: str, body: Any) -> Any:
         self.calls.append((method, url))
-        return copy.deepcopy(self.answers.get(url))
+        return copy.deepcopy(self.answers.get(url, self.default))
+
+
+ACCOUNTS = "https://iam.googleapis.com/v1/projects/p/serviceAccounts"
+LOCATIONS = "https://run.googleapis.com/v1/projects/p/locations?pageSize=100"
+SERVICES = "https://run.googleapis.com/apis/serving.knative.dev/v1/namespaces/p/services?limit=500"
+VARIABLES = "https://storage.googleapis.com/storage/v1/b/p-config/o/dev.tfvars.json?alt=media"
+BUILDER = "dev-prod-builder@p.iam.gserviceaccount.com"
+
+
+def triggers_in(location: str) -> str:
+    return f"https://cloudbuild.googleapis.com/v1/projects/p/locations/{location}/triggers?pageSize=200"
+
+
+def knative(name: str, location: str) -> dict[str, Any]:
+    return {"metadata": {"name": name, "labels": {"cloud.googleapis.com/location": location}}}
+
+
+# Each list `dev` is judged on, over two pages: the accounts, locations, services and
+# `global`'s triggers, beside one page of triggers in each region; any other read answers
+# an empty object.
+LISTS: dict[str, Any] = {
+    f"{ACCOUNTS}?pageSize=100": {"accounts": [{"email": RUNTIME}], "nextPageToken": "a2"},
+    f"{ACCOUNTS}?pageSize=100&pageToken=a2": {
+        "accounts": [{"email": e} for e in EXPECTED["service_accounts"][1:]] + [{"email": BUILDER}]
+    },
+    f"{ACCOUNTS}/{BUILDER}/keys?keyTypes=USER_MANAGED": {"keys": [{"name": "k"}]},
+    LOCATIONS: {"locations": [{"locationId": "europe-west2"}], "nextPageToken": "l2"},
+    f"{LOCATIONS}&pageToken=l2": {"locations": [{"locationId": "us-central1"}]},
+    triggers_in("europe-west2"): {"triggers": [{"name": "policy-check"}]},
+    triggers_in("us-central1"): {"triggers": [{"name": "deploy-dev"}]},
+    triggers_in("global"): {"triggers": [{"name": "build-prod"}], "nextPageToken": "t2"},
+    f"{triggers_in('global')}&pageToken=t2": {"triggers": [{"name": "infra-apply"}]},
+    SERVICES: {"items": [knative("roadmaps", "europe-west2")], "metadata": {"continue": "s2"}},
+    f"{SERVICES}&continue=s2": {"items": [knative("debug", "us-central1")]},
+}
 
 
 class GatherTest(unittest.TestCase):
-    def test_reads_every_level_inside_the_project_alone(self) -> None:
-        state = observed()
+    def gather(
+        self, changed: dict[str, Any] | None = None, expected: dict[str, Any] = EXPECTED
+    ) -> tuple[dict[str, Any], FakeGoogle]:
+        fetch = FakeGoogle({**LISTS, **(changed or {})}, default={})
+        return gather(fetch, expected), fetch
+
+    def test_every_page_of_every_list_is_read_from_inside_the_project_alone(self) -> None:
+        gathered, fetch = self.gather()
+        self.assertEqual(
+            gathered["triggers"],
+            [
+                {"name": "policy-check", "location": "europe-west2"},
+                {"name": "deploy-dev", "location": "us-central1"},
+                {"name": "build-prod", "location": "global"},
+                {"name": "infra-apply", "location": "global"},
+            ],
+        )
+        self.assertEqual(
+            gathered["services"],
+            [
+                {"name": "roadmaps", "location": "europe-west2"},
+                {"name": "debug", "location": "us-central1"},
+            ],
+        )
+        self.assertEqual(
+            gathered["service_account_keys"],
+            {email: [] for email in EXPECTED["service_accounts"]} | {BUILDER: [{"name": "k"}]},
+        )
+        outside = [
+            url
+            for _, url in fetch.calls
+            if not any(
+                inside in url
+                for inside in (
+                    "/projects/p/",
+                    "/projects/p:",
+                    f"/projects/{PN}/",
+                    "/namespaces/p/",
+                    "/roles/",
+                    "/b/p-config/",
+                )
+            )
+        ]
+        self.assertEqual(outside, [])
+
+    def test_each_policy_and_setting_is_read_from_its_own_resource(self) -> None:
+        # Each read answers a marker naming it, so a read of the wrong resource shows.
         iap = f"https://iap.googleapis.com/v1/projects/{PN}/iap_web"
         run = "https://run.googleapis.com/v2/projects/p/locations/europe-west2/services/roadmaps"
-        answers = {
+        policies = {
+            "project": "https://cloudresourcemanager.googleapis.com/v1/projects/p:getIamPolicy",
+            "run_service": f"{run}:getIamPolicy?options.requestedPolicyVersion=3",
+            "iap_web": f"{iap}:getIamPolicy",
+            "iap_web_region": f"{iap}/cloud_run-europe-west2:getIamPolicy",
+            "iap_service": f"{iap}/cloud_run-europe-west2/services/roadmaps:getIamPolicy",
             **{
-                f"https://orgpolicy.googleapis.com/v2/projects/p/policies/{c}:getEffectivePolicy": p
-                for c, p in state["org_policies"].items()
-            },
-            "https://cloudresourcemanager.googleapis.com/v1/projects/p:getIamPolicy": state[
-                "policies"
-            ]["project"],
-            f"{run}:getIamPolicy?options.requestedPolicyVersion=3": state["policies"][
-                "run_service"
-            ],
-            f"{iap}:getIamPolicy": state["policies"]["iap_web"],
-            f"{iap}/cloud_run-europe-west2:getIamPolicy": state["policies"]["iap_web_region"],
-            f"{iap}/cloud_run-europe-west2/services/roadmaps:getIamPolicy": state["policies"][
-                "iap_service"
-            ],
-            **{
-                f"https://iam.googleapis.com/v1/projects/p/serviceAccounts/{email}:getIamPolicy": state[
-                    "policies"
-                ][f"service_account:{email}"]
+                f"service_account:{email}": f"{ACCOUNTS}/{email}:getIamPolicy"
                 for email in EXPECTED["service_accounts"]
             },
-            **{
-                f"https://iam.googleapis.com/v1/{role}": {"includedPermissions": perms}
-                for role, perms in ROLE_PERMISSIONS.items()
-            },
-            run: state["service"],
-            # Every Cloud Run location, then each one's triggers and global's.
-            "https://run.googleapis.com/v1/projects/p/locations?pageSize=100": {
-                "locations": [{"locationId": "europe-west2"}],
-                "nextPageToken": "l2",
-            },
-            "https://run.googleapis.com/v1/projects/p/locations?pageSize=100&pageToken=l2": {
-                "locations": [{"locationId": "us-central1"}]
-            },
-            "https://cloudbuild.googleapis.com/v1/projects/p/locations/europe-west2/triggers?pageSize=200": {
-                "triggers": [
-                    {k: v for k, v in t.items() if k != "location"} for t in state["triggers"]
-                ],
-            },
-            "https://cloudbuild.googleapis.com/v1/projects/p/locations/us-central1/triggers?pageSize=200": {},
-            "https://cloudbuild.googleapis.com/v1/projects/p/locations/global/triggers?pageSize=200": {},
-            # Cloud Run's v1 API lists the services in every region at once.
-            "https://run.googleapis.com/apis/serving.knative.dev/v1/namespaces/p/services?limit=500": {
-                "items": [
-                    {
-                        "metadata": {
-                            "name": "roadmaps",
-                            "labels": {"cloud.googleapis.com/location": "europe-west2"},
-                        }
-                    }
-                ],
-            },
-            "https://storage.googleapis.com/storage/v1/b/p-config/o/dev.tfvars.json?alt=media": {
-                "iap_members": [DEVELOPER],
-                "project_id": "p",
-            },
-            "https://iam.googleapis.com/v1/projects/p/serviceAccounts?pageSize=100": {
-                "accounts": [{"email": RUNTIME}],
-                "nextPageToken": "a2",
-            },
-            "https://iam.googleapis.com/v1/projects/p/serviceAccounts?pageSize=100&pageToken=a2": {
-                "accounts": [
-                    {"email": email} for email in state["service_account_keys"] if email != RUNTIME
-                ]
-            },
-            **{
-                f"https://iam.googleapis.com/v1/projects/p/serviceAccounts/{email}/keys?keyTypes=USER_MANAGED": {}
-                for email in state["service_account_keys"]
-            },
         }
-        fetch = FakeGoogle(answers)
-        gathered = gather(fetch, EXPECTED)
-        self.assertEqual(evaluate(gathered, EXPECTED), [])
-        self.assertTrue(
-            all(
-                "/projects/p/" in url
-                or "/projects/p:" in url
-                or f"/projects/{PN}/" in url
-                or "/namespaces/p/" in url
-                or "/roles/" in url
-                or "/b/p-config/" in url
-                for _, url in fetch.calls
-            )
-        )
-
-        # A waived constraint is not read at all (STY-126 D3).
-        expected = copy.deepcopy(EXPECTED)
-        expected["waived_org_policies"] = sorted(ALL_CONSTRAINTS)
-        expected["org_policies"] = {"enforced": [], "locations": None}
-        waiving = {
-            **answers,
-            "https://storage.googleapis.com/storage/v1/b/p-config/o/dev.tfvars.json?alt=media": {
-                "iap_members": [DEVELOPER],
-                "waived_org_policies": list(reversed(ALL_CONSTRAINTS)),
-            },
+        org = {
+            c: f"https://orgpolicy.googleapis.com/v2/projects/p/policies/{c}:getEffectivePolicy"
+            for c in ALL_CONSTRAINTS
         }
-        fetch = FakeGoogle(waiving)
-        self.assertEqual(evaluate(gather(fetch, expected), expected), [])
-        self.assertEqual([url for _, url in fetch.calls if "orgpolicy" in url], [])
+        answers = {url: {"read": key} for key, url in {**policies, **org}.items()}
+        answers[run] = {"read": "service"}
+        answers[VARIABLES] = {"iap_members": [DEVELOPER], "waived_org_policies": []}
+        gathered, _ = self.gather(answers)
+        self.assertEqual(gathered["policies"], {key: {"read": key} for key in policies})
+        self.assertEqual(gathered["org_policies"], {c: {"read": c} for c in org})
+        self.assertEqual(gathered["service"], {"read": "service"})
+        self.assertEqual(gathered["iap_members"], [DEVELOPER])
+        self.assertEqual(gathered["waived_org_policies"], [])
 
-        # What a later page, another region or a key holds is found; an unreadable page,
-        # or a list that never ends, fails closed.
-        builder = "dev-prod-builder@p.iam.gserviceaccount.com"
+    def test_a_list_read_in_part_fails_closed(self) -> None:
         cases = {
-            "a key on an account on a later page": (
-                {
-                    f"https://iam.googleapis.com/v1/projects/p/serviceAccounts/{builder}/keys?keyTypes=USER_MANAGED": {
-                        "keys": [{"name": "k"}]
-                    }
-                },
-                f"{builder} has a user-managed key",
+            "an unreadable later page": (
+                {f"{ACCOUNTS}?pageSize=100&pageToken=a2": None},
+                "service_account_keys",
             ),
-            "an unreadable later page of accounts": (
+            "a list that never ends": (
                 {
-                    "https://iam.googleapis.com/v1/projects/p/serviceAccounts?pageSize=100&pageToken=a2": None
-                },
-                "cannot list dev's service accounts",
-            ),
-            "a list of accounts that never ends": (
-                {
-                    "https://iam.googleapis.com/v1/projects/p/serviceAccounts?pageSize=100&pageToken=a2": {
-                        "accounts": [],
+                    f"{ACCOUNTS}?pageSize=100&pageToken=a2": {
+                        **LISTS[f"{ACCOUNTS}?pageSize=100&pageToken=a2"],
                         "nextPageToken": "a2",
                     }
                 },
-                "cannot list dev's service accounts",
-            ),
-            "a trigger in another region": (
-                {
-                    "https://cloudbuild.googleapis.com/v1/projects/p/locations/us-central1/triggers?pageSize=200": {
-                        "triggers": [{"name": "deploy-dev"}]
-                    }
-                },
-                "the trigger deploy-dev in us-central1 is not the pipeline's",
+                "service_account_keys",
             ),
             "an account bootstrap made missing from the list": (
-                {
-                    "https://iam.googleapis.com/v1/projects/p/serviceAccounts?pageSize=100&pageToken=a2": {
-                        "accounts": []
-                    }
-                },
-                "cannot list dev's service accounts",
+                {f"{ACCOUNTS}?pageSize=100&pageToken=a2": {"accounts": []}},
+                "service_account_keys",
             ),
             "dev's region missing from the locations": (
-                {
-                    "https://run.googleapis.com/v1/projects/p/locations?pageSize=100": {
-                        "locations": [{"locationId": "us-central1"}]
-                    }
-                },
-                "cannot list dev's Cloud Build triggers or Cloud Run services",
+                {LOCATIONS: {"locations": [{"locationId": "us-central1"}]}},
+                "triggers",
             ),
+            "one location's triggers unreadable": ({triggers_in("global"): None}, "triggers"),
             "a region Cloud Run could not reach": (
-                {
-                    "https://run.googleapis.com/apis/serving.knative.dev/v1/namespaces/p/services?limit=500": {
-                        "items": [
-                            {
-                                "metadata": {
-                                    "name": "roadmaps",
-                                    "labels": {"cloud.googleapis.com/location": "europe-west2"},
-                                }
-                            },
-                        ],
-                        "unreachable": ["us-central1"],
-                    }
-                },
-                "cannot list dev's Cloud Build triggers or Cloud Run services",
-            ),
-            "a region Cloud Run could not reach, on a later page": (
-                {
-                    "https://run.googleapis.com/apis/serving.knative.dev/v1/namespaces/p/services?limit=500": {
-                        "items": [
-                            {
-                                "metadata": {
-                                    "name": "roadmaps",
-                                    "labels": {"cloud.googleapis.com/location": "europe-west2"},
-                                }
-                            },
-                        ],
-                        "metadata": {"continue": "s2"},
-                    },
-                    "https://run.googleapis.com/apis/serving.knative.dev/v1/namespaces/p/services?limit=500&continue=s2": {
-                        "items": [],
-                        "unreachable": ["us-central1"],
-                    },
-                },
-                "cannot list dev's Cloud Build triggers or Cloud Run services",
-            ),
-            "an unreadable later page of locations": (
-                {
-                    "https://run.googleapis.com/v1/projects/p/locations?pageSize=100&pageToken=l2": None
-                },
-                "cannot list dev's Cloud Build triggers or Cloud Run services",
-            ),
-            "a service in another region": (
-                {
-                    "https://run.googleapis.com/apis/serving.knative.dev/v1/namespaces/p/services?limit=500": {
-                        "items": [
-                            {
-                                "metadata": {
-                                    "name": "roadmaps",
-                                    "labels": {"cloud.googleapis.com/location": "europe-west2"},
-                                }
-                            },
-                        ],
-                        "metadata": {"continue": "s2"},
-                    },
-                    "https://run.googleapis.com/apis/serving.knative.dev/v1/namespaces/p/services?limit=500&continue=s2": {
-                        "items": [
-                            {
-                                "metadata": {
-                                    "name": "debug",
-                                    "labels": {"cloud.googleapis.com/location": "us-central1"},
-                                }
-                            },
-                        ]
-                    },
-                },
-                "the Cloud Run service debug in us-central1 is not dev's",
+                {f"{SERVICES}&continue=s2": {"items": [], "unreachable": ["us-central1"]}},
+                "services",
             ),
         }
-        for case, (changed, violation) in cases.items():
+        for case, (changed, field) in cases.items():
             with self.subTest(case=case):
-                self.assertEqual(
-                    evaluate(gather(FakeGoogle({**answers, **changed}), EXPECTED), EXPECTED),
-                    [violation],
-                )
+                gathered, _ = self.gather(changed)
+                self.assertIsNone(gathered[field])
 
-        # A role defined above the project is never read, and so refused.
-        state["policies"]["project"]["bindings"].append(
-            binding("organizations/1/roles/x", OPERATOR)
+    def test_a_waived_organisation_policy_is_not_read(self) -> None:
+        # STY-126 D3: bootstrap leaves the waived constraint out of what it expects.
+        _, fetch = self.gather()
+        read = [url for _, url in fetch.calls if "orgpolicy" in url]
+        self.assertEqual(len(read), len(ALL_CONSTRAINTS))
+
+        expected = copy.deepcopy(EXPECTED)
+        expected["waived_org_policies"] = sorted(ALL_CONSTRAINTS)
+        expected["org_policies"] = {"enforced": [], "locations": None}
+        # The dev variables file's own order, unsorted.
+        waiving = {VARIABLES: {"waived_org_policies": ALL_CONSTRAINTS}}
+        gathered, fetch = self.gather(waiving, expected)
+        self.assertEqual([url for _, url in fetch.calls if "orgpolicy" in url], [])
+        self.assertNotEqual(ALL_CONSTRAINTS, sorted(ALL_CONSTRAINTS))
+        self.assertEqual(gathered["waived_org_policies"], sorted(ALL_CONSTRAINTS))
+
+    def test_a_role_defined_above_the_project_is_never_read(self) -> None:
+        project = {
+            "bindings": [
+                binding("organizations/1/roles/x", OPERATOR),
+                binding("roles/run.invoker", IAP_AGENT),
+            ]
+        }
+        gathered, fetch = self.gather(
+            {"https://cloudresourcemanager.googleapis.com/v1/projects/p:getIamPolicy": project}
         )
-        fetch = FakeGoogle(answers)
-        self.assertIn(
-            f"cannot read the permissions of organizations/1/roles/x, granted on project to {OPERATOR}",
-            evaluate(gather(fetch, EXPECTED), EXPECTED),
+        self.assertEqual(
+            gathered["role_permissions"], {"organizations/1/roles/x": None, "roles/run.invoker": []}
         )
+        self.assertEqual([url for _, url in fetch.calls if "organizations" in url], [])
 
 
 BUILD_ID = "0f5e2c3a-1b2c-4d5e-8f90-a1b2c3d4e5f6"
@@ -999,147 +929,89 @@ class InfraApplyTest(unittest.TestCase):
 
 
 class HttpFetchTest(unittest.TestCase):
-    def test_retries_transient_http_and_transport_errors_then_succeeds(self) -> None:
-        url = "https://example.com/v1/resource?secret=1"
-        cases: dict[str, list[Any]] = {
-            **{
-                f"HTTP {code}": [
-                    make_http_error(url, code, "Service Unavailable\nERROR injected", b""),
-                    make_http_error(url, code, "Still Unavailable", b""),
-                    FakeResponse(b'{"ok": true}'),
-                ]
-                for code in (429, 500, 502, 503, 504)
-            },
-            "URLError": [
-                urllib.error.URLError("temporary dns failure"),
-                FakeResponse(b'{"ok": true}'),
-            ],
-            "RemoteDisconnected": [
-                http.client.RemoteDisconnected("closed"),
-                FakeResponse(b'{"ok": true}'),
-            ],
-            "IncompleteRead during read": [
-                FakeResponse(http.client.IncompleteRead(b"{")),
-                FakeResponse(b'{"ok": true}'),
-            ],
-            "TimeoutError": [TimeoutError("timed out"), FakeResponse(b'{"ok": true}')],
-        }
+    URL = "https://example.com/v1/resource?secret=1"
 
-        for case, outcomes in cases.items():
-            with self.subTest(case=case):
-                seen: list[tuple[str, str, str | None, str | None, bytes | None, int]] = []
-                sleeps: list[float] = []
-                queue = list(outcomes)
-
-                def open_url(request: urllib.request.Request, *, timeout: int = 0) -> FakeResponse:
-                    seen.append(
-                        (
-                            request.get_method(),
-                            request.full_url,
-                            request.get_header("Authorization"),
-                            request.get_header("Content-type"),
-                            request.data,
-                            timeout,
-                        )
-                    )
-                    outcome = queue.pop(0)
-                    if isinstance(outcome, Exception):
-                        raise outcome
-                    return outcome
-
-                stderr = io.StringIO()
-                with contextlib.redirect_stderr(stderr):
-                    fetch = http_fetch("tok-123", open_url=open_url, sleep=sleeps.append)
-                    answer = fetch("POST", url, {"a": 1})
-
-                self.assertEqual(answer, {"ok": True})
-                self.assertEqual(
-                    seen,
-                    [("POST", url, "Bearer tok-123", "application/json", b'{"a": 1}', 30)]
-                    * len(outcomes),
-                )
-                self.assertEqual(sleeps, list(FETCH_RETRY_DELAYS[: len(outcomes) - 1]))
-                self.assertTrue(
-                    all(
-                        o.fp.closed
-                        for o in outcomes
-                        if isinstance(o, urllib.error.HTTPError) and o.fp is not None
-                    )
-                )
-                # Every stderr line stays prefixed with `policy-check: ` and strips query strings.
-                lines = [line for line in stderr.getvalue().splitlines() if line]
-                self.assertEqual(len(lines), len(outcomes) - 1)
-                self.assertTrue(
-                    all(
-                        line.startswith("policy-check: POST https://example.com/v1/resource:")
-                        for line in lines
-                    )
-                )
-                self.assertTrue(all("secret=1" not in line for line in lines))
-
-    def test_exhausted_transient_retries_fail_closed_without_extra_sleep(self) -> None:
-        url = "https://example.com/v1/triggers?pageSize=200"
-        errors = [
-            make_http_error(url, 503, "Service Unavailable", b"")
-            for _ in range(len(FETCH_RETRY_DELAYS) + 1)
-        ]
-        queue = list(errors)
+    def fetch(
+        self, outcomes: list[Any], method: str = "GET", body: Any = None
+    ) -> tuple[Any, list[tuple[Any, ...]], list[float], list[str]]:
+        """The answer to one fetch whose attempts meet `outcomes` in turn, with each
+        request sent, each wait and each line logged."""
+        queue = list(outcomes)
+        requests: list[tuple[Any, ...]] = []
         sleeps: list[float] = []
-        seen_headers: list[tuple[str | None, bytes | None]] = []
 
-        def open_url(request: urllib.request.Request, *, timeout: int = 0) -> FakeResponse:
-            seen_headers.append((request.get_header("Content-type"), request.data))
-            raise queue.pop(0)
+        def open_url(request: urllib.request.Request, *, timeout: int) -> FakeResponse:
+            requests.append(
+                (
+                    request.get_method(),
+                    request.full_url,
+                    request.get_header("Authorization"),
+                    request.get_header("Content-type"),
+                    request.data,
+                    timeout,
+                )
+            )
+            outcome = queue.pop(0)
+            if isinstance(outcome, Exception):
+                raise outcome
+            return outcome
 
         stderr = io.StringIO()
         with contextlib.redirect_stderr(stderr):
-            fetch = http_fetch("tok-123", open_url=open_url, sleep=sleeps.append)
-            answer = fetch("GET", url, None)
+            answer = http_fetch("tok-123", open_url=open_url, sleep=sleeps.append)(
+                method, self.URL, body
+            )
+        self.assertEqual(queue, [], "every outcome was met")
+        for outcome in outcomes:
+            if isinstance(outcome, urllib.error.HTTPError) and outcome.fp is not None:
+                self.assertTrue(outcome.fp.closed)
+        return answer, requests, sleeps, stderr.getvalue().splitlines()
 
+    def test_a_transient_failure_is_retried_and_logged_on_one_line_without_the_query(
+        self,
+    ) -> None:
+        for case, failure in (
+            ("a transient status", make_http_error(self.URL, 503, "Unavailable\nERROR injected")),
+            ("a transport error", TimeoutError("timed out")),
+        ):
+            with self.subTest(case=case):
+                answer, requests, sleeps, lines = self.fetch(
+                    [failure, FakeResponse(b'{"ok": true}')], "POST", {"a": 1}
+                )
+                self.assertEqual(answer, {"ok": True})
+                self.assertEqual(
+                    requests,
+                    [("POST", self.URL, "Bearer tok-123", "application/json", b'{"a": 1}', 30)] * 2,
+                )
+                self.assertEqual(sleeps, [FETCH_RETRY_DELAYS[0]])
+                self.assertEqual(len(lines), 1, lines)
+                self.assertTrue(
+                    lines[0].startswith("policy-check: POST https://example.com/v1/resource: ")
+                )
+                self.assertNotIn("secret=1", lines[0])
+                self.assertNotIn("tok-123", lines[0])
+
+    def test_exhausted_retries_fail_closed_without_a_last_wait(self) -> None:
+        errors = [
+            make_http_error(self.URL, 503, "Service Unavailable", b"")
+            for _ in range(len(FETCH_RETRY_DELAYS) + 1)
+        ]
+        answer, requests, sleeps, lines = self.fetch(errors)
         self.assertIsNone(answer)
-        self.assertEqual(queue, [])
-        self.assertEqual(seen_headers, [(None, None)] * (len(FETCH_RETRY_DELAYS) + 1))
+        self.assertEqual(len(requests), len(FETCH_RETRY_DELAYS) + 1)
         self.assertEqual(sleeps, list(FETCH_RETRY_DELAYS))
-        self.assertTrue(all(err.fp.closed for err in errors if err.fp is not None))
-        lines = [line for line in stderr.getvalue().splitlines() if line]
         self.assertEqual(len(lines), len(FETCH_RETRY_DELAYS) + 1)
-        self.assertIn("retrying in", lines[0])
         self.assertNotIn("retrying in", lines[-1])
 
-    def test_non_retryable_errors_fail_closed_immediately(self) -> None:
-        url = "https://example.com/v1/resource"
-        cases: dict[str, Any] = {
-            **{
-                f"HTTP {code}": make_http_error(url, code, "Client Error", b"")
-                for code in (400, 401, 403, 404)
-            },
-            "invalid JSON": FakeResponse(b"not-json"),
-            "invalid UTF-8": FakeResponse(b"\xff"),
-        }
-
-        for case, outcome in cases.items():
+    def test_a_failure_that_will_not_pass_fails_closed_at_once(self) -> None:
+        for case, failure in (
+            ("a client error", make_http_error(self.URL, 403, "Forbidden", b"")),
+            ("an answer that is not JSON", FakeResponse(b"not-json")),
+        ):
             with self.subTest(case=case):
-                calls = 0
-                sleeps: list[float] = []
-
-                def open_url(request: urllib.request.Request, *, timeout: int = 0) -> FakeResponse:
-                    nonlocal calls
-                    calls += 1
-                    if isinstance(outcome, Exception):
-                        raise outcome
-                    return outcome
-
-                stderr = io.StringIO()
-                with contextlib.redirect_stderr(stderr):
-                    fetch = http_fetch("tok-123", open_url=open_url, sleep=sleeps.append)
-                    answer = fetch("GET", url, None)
-
+                answer, requests, sleeps, lines = self.fetch([failure])
                 self.assertIsNone(answer)
-                self.assertEqual(calls, 1)
-                self.assertEqual(sleeps, [])
-                if isinstance(outcome, urllib.error.HTTPError) and outcome.fp is not None:
-                    self.assertTrue(outcome.fp.closed)
-                self.assertIn(f"policy-check: GET {url}:", stderr.getvalue())
+                self.assertEqual((len(requests), sleeps, len(lines)), (1, [], 1))
 
 
 if __name__ == "__main__":

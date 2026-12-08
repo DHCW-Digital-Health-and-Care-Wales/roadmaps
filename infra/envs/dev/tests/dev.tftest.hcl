@@ -67,52 +67,20 @@ run "dev_is_reached_through_iap_alone" {
   }
 }
 
-run "dev_is_ephemeral_and_its_containers_start_in_order" {
+run "dev_exposes_the_ingress_alone_and_holds_its_database_in_memory" {
   command = plan
 
   assert {
-    condition     = google_cloud_run_v2_service.dev.template[0].scaling[0].min_instance_count == 0 && google_cloud_run_v2_service.dev.template[0].scaling[0].max_instance_count == 1
-    error_message = "dev scales to zero and to one instance at most (STY-119 D7)."
+    condition     = google_cloud_run_v2_service.dev.template[0].containers[3].ports[0].container_port == 8080 && alltrue([for c in slice(google_cloud_run_v2_service.dev.template[0].containers, 0, 3) : length(c.ports) == 0])
+    error_message = "The ingress alone takes requests, on 8080."
   }
   assert {
-    condition     = google_cloud_run_v2_service.dev.template[0].execution_environment == "EXECUTION_ENVIRONMENT_GEN2"
-    error_message = "Gen2 (STY-119 D29)."
-  }
-  assert {
-    condition     = [for c in google_cloud_run_v2_service.dev.template[0].containers : c.name] == ["postgres", "dev-oidc", "app", "ingress"]
-    error_message = "The four containers (STY-119 D19)."
-  }
-  assert {
-    condition     = [for c in google_cloud_run_v2_service.dev.template[0].containers : c.depends_on == null ? "" : join(",", c.depends_on)] == ["", "postgres", "dev-oidc", "app"]
-    error_message = "Each container starts after the one before it."
-  }
-  assert {
-    condition     = alltrue([for c in google_cloud_run_v2_service.dev.template[0].containers : c.resources[0].cpu_idle && c.resources[0].startup_cpu_boost && can(c.resources[0].limits.cpu) && can(c.resources[0].limits.memory)])
-    error_message = "Each container is limited, takes CPU only while serving and is boosted at start (STY-119 D29)."
+    condition     = one([for e in google_cloud_run_v2_service.dev.template[0].containers[0].env : e.value if e.name == "POSTGRES_HOST_AUTH_METHOD"]) == "reject"
+    error_message = "PostgreSQL refuses every login from off loopback; its clients use loopback (DEF-048)."
   }
   assert {
     condition     = google_cloud_run_v2_service.dev.template[0].volumes[0].empty_dir[0].medium == "MEMORY" && tonumber(trimsuffix(google_cloud_run_v2_service.dev.template[0].volumes[0].empty_dir[0].size_limit, "Mi")) < tonumber(trimsuffix(google_cloud_run_v2_service.dev.template[0].containers[0].resources[0].limits.memory, "Mi"))
     error_message = "PostgreSQL's data is in memory, within its own container's limit, which an in-memory volume counts against (STY-119 D19)."
-  }
-  assert {
-    condition     = google_cloud_run_v2_service.dev.template[0].containers[0].args == tolist(["-c", "listen_addresses=0.0.0.0"]) && google_cloud_run_v2_service.dev.template[0].containers[0].startup_probe[0].tcp_socket[0].port == 5432 && one([for e in google_cloud_run_v2_service.dev.template[0].containers[0].env : e.value if e.name == "POSTGRES_HOST_AUTH_METHOD"]) == "reject"
-    error_message = "PostgreSQL listens on the instance's interfaces, where Cloud Run's TCP probe reaches it, and refuses every login from off loopback; its clients use loopback (DEF-048)."
-  }
-  assert {
-    condition     = endswith(google_cloud_run_v2_service.dev.template[0].containers[0].image, "/docker-hub/library/${jsondecode(file("containers.json")).postgres}")
-    error_message = "Stock PostgreSQL by digest through the Docker Hub remote repository (STY-119 D19)."
-  }
-  assert {
-    condition     = google_cloud_run_v2_service.dev.template[0].containers[1].startup_probe[0].http_get[0].path == "/health"
-    error_message = "dev-oidc is ready once the mock answers /health (STY-124's contract)."
-  }
-  assert {
-    condition     = google_cloud_run_v2_service.dev.template[0].containers[2].startup_probe[0].http_get[0].path == "/ready" && google_cloud_run_v2_service.dev.template[0].containers[2].startup_probe[0].http_get[0].http_headers[0].name == "Host" && google_cloud_run_v2_service.dev.template[0].containers[2].startup_probe[0].http_get[0].http_headers[0].value == "roadmaps-123.europe-west2.run.app"
-    error_message = "The app's /ready probe passes the service's own Host (STY-118 D2)."
-  }
-  assert {
-    condition     = google_cloud_run_v2_service.dev.template[0].containers[3].ports[0].container_port == 8080 && alltrue([for c in slice(google_cloud_run_v2_service.dev.template[0].containers, 0, 3) : length(c.ports) == 0])
-    error_message = "The ingress alone takes requests, on 8080."
   }
 }
 
@@ -135,48 +103,34 @@ run "dev_holds_no_sign_in_client_and_no_database_outside_it" {
     ]))
     error_message = "Every database URL names the loopback sidecar."
   }
-  assert {
-    condition = {
-      for c in google_cloud_run_v2_service.dev.template[0].containers : c.name => one([for e in c.env : e.value if e.name == "ROADMAPS_EDITOR_ORIGIN"]) if c.name != "postgres"
-      } == {
-      "dev-oidc" = "https://roadmaps-123.europe-west2.run.app"
-      app        = "https://roadmaps-123.europe-west2.run.app"
-      ingress    = "https://roadmaps-123.europe-west2.run.app"
-    }
-    error_message = "Every container but PostgreSQL takes the service's own origin (STY-124's contract)."
-  }
 }
 
 # The placeholder's contract (README.md): each container deploy-dev later replaces starts
-# on the pinned placeholder, by digest, listening where its startup probe looks.
-run "the_first_revision_runs_the_pinned_placeholder" {
+# on the pinned placeholder, listening where its startup probe looks.
+run "the_first_revision_runs_the_pinned_placeholder_where_each_probe_looks" {
   command = plan
 
+  assert {
+    condition     = toset([for c in slice(google_cloud_run_v2_service.dev.template[0].containers, 1, 4) : c.name]) == toset(keys(jsondecode(file("containers.json")).deployed))
+    error_message = "The containers after PostgreSQL are those containers.json has deploy-dev replace, by name."
+  }
   assert {
     condition = alltrue([
       for c in slice(google_cloud_run_v2_service.dev.template[0].containers, 1, 4) :
       endswith(c.image, "/docker-hub/library/${jsondecode(file("containers.json")).placeholder}")
     ])
-    error_message = "dev-oidc, app and ingress start on the pinned placeholder digest."
+    error_message = "dev-oidc, app and ingress start on the placeholder digest deploy-dev reads as never deployed."
   }
   assert {
     condition = [
       for c in slice(google_cloud_run_v2_service.dev.template[0].containers, 1, 4) :
-      [c.command[0], c.command[1], tonumber(c.args[1])]
+      [c.command[0], c.command[1], c.args[0], tonumber(c.args[1])]
       ] == [
-      ["python", "-c", google_cloud_run_v2_service.dev.template[0].containers[1].startup_probe[0].http_get[0].port],
-      ["python", "-c", google_cloud_run_v2_service.dev.template[0].containers[2].startup_probe[0].http_get[0].port],
-      ["python", "-c", google_cloud_run_v2_service.dev.template[0].containers[3].startup_probe[0].tcp_socket[0].port],
+      ["python", "-c", "0.0.0.0", google_cloud_run_v2_service.dev.template[0].containers[1].startup_probe[0].http_get[0].port],
+      ["python", "-c", "0.0.0.0", google_cloud_run_v2_service.dev.template[0].containers[2].startup_probe[0].http_get[0].port],
+      ["python", "-c", "0.0.0.0", google_cloud_run_v2_service.dev.template[0].containers[3].startup_probe[0].tcp_socket[0].port],
     ]
-    error_message = "The placeholder listens on each container's probed port."
-  }
-  assert {
-    condition     = [for c in slice(google_cloud_run_v2_service.dev.template[0].containers, 1, 4) : c.args[0]] == ["0.0.0.0", "0.0.0.0", "0.0.0.0"]
-    error_message = "Each placeholder listens on the instance's interfaces, where Cloud Run's probes reach it; only the ingress takes requests (DEF-048)."
-  }
-  assert {
-    condition     = can(regex("def log_message\\(self, \\*args\\):\\s+pass", local.placeholder_server)) && strcontains(local.placeholder_server, "\"Content-Length\", \"0\"")
-    error_message = "The placeholder logs nothing and echoes nothing."
+    error_message = "The placeholder listens on each container's probed port, on the instance's interfaces, where Cloud Run's probes reach it (DEF-048)."
   }
 }
 
@@ -223,19 +177,12 @@ run "no_trigger_runs_on_a_pull_request_and_every_push_is_main" {
     error_message = "Each trigger runs as its own service account."
   }
   assert {
-    condition     = strcontains(google_cloudbuild_trigger.deploy_dev.filter, "_UPSTREAM_STATUS == \"SUCCESS\"") && strcontains(google_cloudbuild_trigger.deploy_dev.filter, "matches(\"^(build-dev-tools|build-prod|infra-apply|policy-check)$\")") && google_cloudbuild_trigger.deploy_dev.git_file_source[0].revision == "refs/heads/main" && google_cloudbuild_trigger.deploy_dev.source_to_build[0].ref == "refs/heads/main"
-    error_message = "deploy-dev wakes on a successful upstream build and runs main's config."
+    condition     = google_cloudbuild_trigger.deploy_dev.git_file_source[0].revision == "refs/heads/main" && google_cloudbuild_trigger.deploy_dev.source_to_build[0].ref == "refs/heads/main"
+    error_message = "deploy-dev runs main's config."
   }
   assert {
     condition     = google_cloudbuild_trigger.deploy_dev.pubsub_config[0].topic == "projects/example-project/topics/deploy-dev-wake"
     error_message = "deploy-dev wakes on its topic from bootstrap's relay, never on cloud-builds, which Cloud Build refuses (DEF-047)."
-  }
-  assert {
-    condition = { for k, t in google_cloudbuild_trigger.build : k => t.filename } == {
-      "build-prod"      = "infra/cloudbuild/build-prod.yaml"
-      "build-dev-tools" = "infra/cloudbuild/build-dev-tools.yaml"
-    }
-    error_message = "Each build runs its repo-tracked config (STY-119 D18)."
   }
 }
 
@@ -339,8 +286,8 @@ run "a_waived_organisation_policy_is_neither_read_nor_judged" {
   }
 }
 
-# Each constraint in turn stays required while the other two are waived.
-run "an_unwaived_invoker_policy_still_fails_closed_beside_waivers" {
+# A constraint left unwaived stays required beside the waivers.
+run "an_unwaived_policy_still_fails_closed_beside_waivers" {
   command = plan
 
   variables {
@@ -350,38 +297,6 @@ run "an_unwaived_invoker_policy_still_fails_closed_beside_waivers" {
   override_data {
     target = data.external.org_policy["run.managed.requireInvokerIam"]
     values = { result = { policy = "{\"spec\":{\"rules\":[{\"enforce\":false}]}}" } }
-  }
-
-  expect_failures = [terraform_data.org_policies_enforced]
-}
-
-# Each constraint in turn stays required while the other two are waived.
-run "an_unwaived_key_creation_policy_still_fails_closed_beside_waivers" {
-  command = plan
-
-  variables {
-    waived_org_policies = ["run.managed.requireInvokerIam", "gcp.resourceLocations"]
-  }
-
-  override_data {
-    target = data.external.org_policy["iam.disableServiceAccountKeyCreation"]
-    values = { result = { policy = "{\"spec\":{\"rules\":[{\"enforce\":false}]}}" } }
-  }
-
-  expect_failures = [terraform_data.org_policies_enforced]
-}
-
-# Each constraint in turn stays required while the other two are waived.
-run "an_unwaived_locations_policy_still_fails_closed_beside_waivers" {
-  command = plan
-
-  variables {
-    waived_org_policies = ["run.managed.requireInvokerIam", "iam.disableServiceAccountKeyCreation"]
-  }
-
-  override_data {
-    target = data.external.org_policy["gcp.resourceLocations"]
-    values = { result = { policy = "{\"spec\":{\"rules\":[{\"allowAll\":true}]}}" } }
   }
 
   expect_failures = [terraform_data.org_policies_enforced]

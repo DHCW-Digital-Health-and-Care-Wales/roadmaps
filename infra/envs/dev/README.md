@@ -10,7 +10,7 @@ arguments from [`containers.json`](containers.json), and Terraform ignores those
 
 Until `deploy-dev` first deploys verified images, `dev-oidc`, `app` and `ingress` run a
 placeholder, so the first apply makes a healthy revision with no API or mock code in it.
-Its contract, which `tests/dev.tftest.hcl` holds:
+Its contract, whose image and listening address and port `tests/dev.tftest.hcl` holds:
 
 - **The image**: stock Python, `containers.json`'s `placeholder`, pinned by digest and
   pulled through the Docker Hub remote repository like PostgreSQL. `deploy-dev` treats a

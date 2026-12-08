@@ -59,6 +59,10 @@ passes.
 - **S1, which list takes the rest** (agent): the guide sends every `public()` route that
   public mode does not alone serve to `PUBLIC_ROUTES`, not only one both modes serve. Three
   of the routes that list holds, sign-in's, are mounted in editor mode alone.
+- **Two more statements** (agent, review round 1): `public()`'s docstring
+  (`apps/api/src/roadmaps_api/authz/policies.py`) and row TM-39 of
+  `docs/analysis/identity-threat-model.md` also named `PUBLIC_ROUTES` alone; both are
+  corrected with the three lines.
 
 ### Contract for dependents
 

@@ -191,7 +191,7 @@ test.describe("a desktop's row (S4)", () => {
 })
 
 test.describe("a phone's row (S5)", () => {
-  test("shows the title whole on its lines, no description, the flag under it, Move and Edit as icons at its end", async ({
+  test("shows the title whole on its lines, no description, the flag under it, Move and Edit as icons at its end, and fits the phone once opened", async ({
     page,
     sheets,
   }) => {

@@ -167,7 +167,7 @@ a string that must fit a 375px header needs a short form.
 
 `apps/public-site/src/i18n/locales/en.ts` and `cy.ts` hold the public site's
 interface and the fixed text it owns about horizons, sections, categories and
-organisations; roadmap content is sheet data, never catalogue text. The
+organisations; roadmap content is data, never catalogue text. The
 working order holds, in this register and with the site's own catalogue shape:
 
 - **Typed objects, read by property** (ADR-008's amendments):

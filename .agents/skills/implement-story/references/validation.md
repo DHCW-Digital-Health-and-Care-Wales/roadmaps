@@ -8,18 +8,19 @@ Read `package.json`, each touched app's manifest and tool configuration
 The commands below identify families; the scripts remain authoritative. Run
 from the repository root.
 
-The full gate before a PR runs what CI runs for the change: `pnpm verify:gate`
-(`--dry-run` lists its commands and runs none). It runs the root's checks and the rest of
-CI's Repository job but zizmor (the CI workflows item below), then the gate of each
-output that `scripts/ci/classify-changes.sh` marks for the paths changed since
-`origin/main` (`--base <ref>` for another), uncommitted and new files included. A root
-file that runs every CI job runs every gate. To rerun one gate by hand, take its commands
-from here:
+The full gate before a PR runs what CI runs for the change, except zizmor (the CI
+workflows item below) and the `site-api` job: `pnpm verify:gate` (`--dry-run` lists its
+commands and runs none). It runs the root's checks and the rest of CI's Repository job,
+then the gate of each output that `scripts/ci/classify-changes.sh` marks for the paths
+changed since `origin/main` (`--base <ref>` for another), uncommitted and new files
+included. A root file that runs every CI job runs every local gate. To rerun one gate by
+hand, take its commands from here:
 
 | Output       | Its gate                                                                                                                                                            |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `editor`     | `pnpm editor:typecheck && pnpm editor:lint && pnpm editor:test && pnpm editor:build && pnpm editor:test:e2e && pnpm editor:test:e2e:api`                            |
 | `site`       | `pnpm site:typecheck && pnpm site:lint && pnpm site:test && ROADMAPS_DATA=e2e/fixtures/roadmaps.json pnpm site:build && pnpm site:test:e2e && pnpm site:lighthouse` |
+| `site-api`   | `scripts/ci/deploy-install-check.sh` on a committed head, then _Build from the API_ in `apps/public-site/README.md`                                                 |
 | `api`        | `pnpm api:lint && pnpm api:typecheck && pnpm api:openapi:check && pnpm api:test`; `api:test` starts the slot's database in Docker, as `api:dev` does                |
 | `full-stack` | CI's container-verify job: `pnpm image:verify`, the `dev` tools image and `scripts/container/verify-dev-stack.sh`, then the full-stack suite against the image      |
 | `image-deps` | `scripts/container/trivy-scan.sh` on the production and `dev` tools images the `full-stack` gate built                                                              |

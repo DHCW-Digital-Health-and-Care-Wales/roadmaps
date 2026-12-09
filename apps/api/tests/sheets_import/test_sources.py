@@ -10,9 +10,7 @@ import os
 import urllib.error
 import urllib.request
 import urllib.response
-from collections.abc import Iterator
 from email.message import Message
-from http.client import HTTPMessage
 from pathlib import Path
 
 import pytest
@@ -28,65 +26,7 @@ from roadmaps_api.sheets_import.sources import (
     is_valid_sheet_id,
     tab_url,
 )
-
-SHEET_ID = "1wuk_pK1LpfLKmdbg6WsY_qKeBC5lcN4rlsjqkAxtflw"
-CSV = b"Sheet,Enabled\nProductA,Yes\n"
-
-
-def headers(**values: str) -> HTTPMessage:
-    message = HTTPMessage()
-    for name, value in values.items():
-        message[name.replace("_", "-")] = value
-    return message
-
-
-class FakeResponse:
-    def __init__(
-        self,
-        body: bytes = CSV,
-        *,
-        status: int = 200,
-        content_type: str = "text/csv; charset=utf-8",
-        url: str = "https://docs.google.com/spreadsheets/d/x/gviz/tq",
-        extra: dict[str, str] | None = None,
-    ) -> None:
-        self.status = status
-        self.headers = headers(Content_Type=content_type, **(extra or {}))
-        self._body = io.BytesIO(body)
-        self._url = url
-        self.reads: list[int] = []
-        self.closed = False
-
-    def read(self, amt: int, /) -> bytes:
-        self.reads.append(amt)
-        return self._body.read(amt)
-
-    def geturl(self) -> str:
-        return self._url
-
-    def close(self) -> None:
-        self.closed = True
-
-
-class FakeOpener:
-    def __init__(self, *answers: FakeResponse | Exception) -> None:
-        self._answers = list(answers)
-        self.calls: list[tuple[str, float]] = []
-
-    def open(self, request: urllib.request.Request, *, timeout: float) -> FakeResponse:
-        self.calls.append((request.full_url, timeout))
-        answer = self._answers.pop(0)
-        if isinstance(answer, Exception):
-            raise answer
-        return answer
-
-
-class Clock:
-    def __init__(self, *readings: float) -> None:
-        self._readings: Iterator[float] = iter(readings)
-
-    def __call__(self) -> float:
-        return next(self._readings)
+from tests.sheets_import.support import CSV, SHEET_ID, Clock, FakeOpener, FakeResponse
 
 
 @pytest.mark.parametrize(
@@ -152,30 +92,33 @@ def test_a_tab_name_is_percent_encoded_as_one_query_value() -> None:
 def test_each_tab_is_fetched_with_its_own_timeout_within_the_run_s_deadline() -> None:
     opener = FakeOpener(FakeResponse(), FakeResponse(b"Title\nA\n"))
     limits = Limits(request_timeout_seconds=30, deadline_seconds=100)
-    source = SheetSource(
-        SHEET_ID, limits=limits, opener=opener, clock=Clock(0, 0, 1, 1, 80, 80, 81)
-    )
+    source = SheetSource(SHEET_ID, limits=limits, opener=opener, clock=Clock(0, 0, 1, 1, 1, 80))
 
     assert source.read_index().rows == (("Sheet", "Enabled"), ("ProductA", "Yes"))
     assert source.read_tab("Product A") is not None
     assert opener.calls == [(tab_url(SHEET_ID, None), 30), (tab_url(SHEET_ID, "Product A"), 20)]
 
 
-def test_a_run_past_its_deadline_fails_before_and_while_reading() -> None:
+def test_a_run_past_its_deadline_fails_before_while_and_after_reading() -> None:
     limits = Limits(deadline_seconds=10)
     before = SheetSource(SHEET_ID, limits=limits, opener=FakeOpener(), clock=Clock(0, 10))
     with pytest.raises(SourceError) as raised:
         before.read_index()
     assert raised.value.failure is ReadFailure.FETCH_DEADLINE
 
-    response = FakeResponse()
-    during = SheetSource(
-        SHEET_ID, limits=limits, opener=FakeOpener(response), clock=Clock(0, 1, 2, 11)
-    )
-    with pytest.raises(SourceError) as raised:
-        during.read_tab("ProductA")
-    assert (raised.value.failure, raised.value.tab) == (ReadFailure.FETCH_DEADLINE, "ProductA")
-    assert response.closed
+    # Clock readings: the run's start, the request, then before each receive and after.
+    for readings in ((0, 1, 2, 11), (0, 1, 2, 3, 11)):
+        response = FakeResponse()
+        late = SheetSource(
+            SHEET_ID, limits=limits, opener=FakeOpener(response), clock=Clock(*readings)
+        )
+        with pytest.raises(SourceError) as raised:
+            late.read_tab("ProductA")
+        assert (raised.value.failure, raised.value.tab) == (
+            ReadFailure.FETCH_DEADLINE,
+            "ProductA",
+        )
+        assert response.closed
 
 
 def test_a_tab_past_its_byte_cap_fails_as_it_streams_without_reading_the_rest() -> None:
@@ -188,6 +131,26 @@ def test_a_tab_past_its_byte_cap_fails_as_it_streams_without_reading_the_rest() 
     assert raised.value.failure is ReadFailure.FETCH_TOO_LARGE
     assert response.reads == [101]
     assert response.closed
+
+
+@pytest.mark.parametrize(
+    ("length", "failure"),
+    [("9" * 5000, ReadFailure.FETCH_TOO_LARGE), ("\u00b2", None), ("-1", None)],
+    ids=["thousands-of-digits", "superscript-digit", "negative"],
+)
+def test_a_content_length_past_the_cap_fails_and_one_not_a_number_is_ignored(
+    length: str, failure: ReadFailure | None
+) -> None:
+    source = SheetSource(
+        SHEET_ID, opener=FakeOpener(FakeResponse(extra={"Content-Length": length}))
+    )
+
+    if failure is None:
+        assert len(source.read_index().rows) == 2
+    else:
+        with pytest.raises(SourceError) as raised:
+            source.read_index()
+        assert raised.value.failure is failure
 
 
 def test_a_tab_at_its_byte_cap_is_read_whole() -> None:
@@ -232,7 +195,7 @@ def test_an_answer_that_is_not_the_tab_s_csv_fails_naming_the_tab(
 
 def test_a_read_that_breaks_off_fails() -> None:
     class Broken(FakeResponse):
-        def read(self, _amt: int, /) -> bytes:
+        def read1(self, _amt: int, /) -> bytes:
             raise ConnectionResetError
 
     with pytest.raises(SourceError) as raised:
@@ -273,12 +236,27 @@ class _Answer(urllib.response.addinfourl):
     msg = "answer"
 
 
+class _Body(io.BytesIO):
+    """A body that counts the bytes read from it."""
+
+    taken = 0
+
+    def read(self, size: int | None = -1, /) -> bytes:
+        data = super().read(size)
+        self.taken += len(data)
+        return data
+
+
 class FakeHttps(urllib.request.BaseHandler):
-    """Answers HTTPS requests by URL, as Google would: a redirect or the tab's CSV."""
+    """Answers HTTPS requests by URL, as Google would: a redirect or the tab's CSV.
+
+    A redirect's body is a megabyte, as a hostile answer's might be.
+    """
 
     def __init__(self, answers: dict[str, tuple[int, dict[str, str]]]) -> None:
         self._answers = answers
         self.requested: list[str] = []
+        self.redirect_bodies: list[_Body] = []
 
     def https_open(self, request: urllib.request.Request) -> urllib.response.addinfourl:
         self.requested.append(request.full_url)
@@ -286,11 +264,14 @@ class FakeHttps(urllib.request.BaseHandler):
         message = Message()
         for name, value in values.items():
             message[name] = value
-        return _Answer(io.BytesIO(CSV), message, request.full_url, status)
+        body = _Body(CSV if status == 200 else b"x" * 1_000_000)
+        if status != 200:
+            self.redirect_bodies.append(body)
+        return _Answer(body, message, request.full_url, status)
 
 
-def redirect(location: str) -> tuple[int, dict[str, str]]:
-    return 302, {"Location": location}
+def redirect(location: str, code: int = 302) -> tuple[int, dict[str, str]]:
+    return code, {"Location": location}
 
 
 CSV_ANSWER = (200, {"Content-Type": "text/csv"})
@@ -308,20 +289,22 @@ def fetch(
     return https
 
 
-def test_a_redirect_within_google_is_followed_relative_or_absolute(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("code", [301, 302, 303, 307, 308])
+def test_a_redirect_within_google_is_followed_its_body_closed_unread(
+    code: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     content = "https://x.googleusercontent.com/csv"
     https = fetch(
         {
-            START: redirect("/moved"),
-            "https://docs.google.com/moved": redirect(content),
+            START: redirect("/moved", code),
+            "https://docs.google.com/moved": redirect(content, code),
             content: CSV_ANSWER,
         },
         monkeypatch,
     )
 
     assert https.requested == [START, "https://docs.google.com/moved", content]
+    assert [(body.taken, body.closed) for body in https.redirect_bodies] == [(0, True)] * 2
 
 
 @pytest.mark.parametrize(
@@ -358,13 +341,11 @@ def test_at_most_five_redirects_are_followed(monkeypatch: pytest.MonkeyPatch) ->
     assert raised.value.failure is ReadFailure.FETCH_TOO_MANY_REDIRECTS
 
 
-def test_the_opener_speaks_no_scheme_but_https(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_opener_speaks_no_scheme_but_https() -> None:
     opener = https_opener(FakeHttps({}))
     for url in ("http://docs.google.com/x", "file:///etc/passwd", "data:text/csv,a"):
         with pytest.raises(urllib.error.URLError):
             opener.open(urllib.request.Request(url), timeout=1)  # noqa: S310 - refused
-    monkeypatch.delenv("HTTPS_PROXY", raising=False)
-    assert https_opener() is not None
 
 
 def write(directory: Path, name: str, data: bytes = CSV) -> Path:

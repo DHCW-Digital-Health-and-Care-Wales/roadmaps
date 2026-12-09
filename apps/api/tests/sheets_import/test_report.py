@@ -5,13 +5,15 @@ from pathlib import Path
 
 import pytest
 
-from roadmaps_api.sheets_import import report
 from roadmaps_api.sheets_import.findings import CONTEXT_MAX_LENGTH, Finding, bounded_context
 from roadmaps_api.sheets_import.lists import BUILT_IN_CATEGORIES, BUILT_IN_ORGANISATIONS
 from roadmaps_api.sheets_import.plan import Counts, ImportPlan, Validation
 from roadmaps_api.sheets_import.report import (
+    REPORT_MAX_BYTES,
+    REPORT_MAX_FINDINGS,
     TAB_NAME_MAX_LENGTH,
     report_document,
+    report_text,
     safe_name,
     summary_lines,
     write_report,
@@ -79,11 +81,10 @@ def test_the_summary_holds_counts_reasons_rows_and_escaped_names_but_no_cell_tex
     assert lines[8] == 'warning "A" row 1: header.duplicate_column'
 
 
-def test_the_summary_lists_at_most_its_cap_of_findings(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(report, "SUMMARY_MAX_FINDINGS", 2)
+def test_the_summary_lists_at_most_its_cap_of_findings() -> None:
     findings = [Finding("A", row, None, "item.unplaced") for row in range(2, 7)]
 
-    lines = summary_lines(validation(findings), tenant_slug="dhcw")
+    lines = summary_lines(validation(findings), tenant_slug="dhcw", max_findings=2)
 
     assert lines[5:8] == [
         'quarantine "A" row 2: item.unplaced',
@@ -100,16 +101,14 @@ def test_a_finding_s_context_is_bounded() -> None:
     assert len(bounded) == CONTEXT_MAX_LENGTH
 
 
-def test_the_report_holds_each_finding_s_context_within_its_caps(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(report, "REPORT_MAX_FINDINGS", 3)
+def test_the_report_holds_each_finding_s_context_within_its_caps() -> None:
     long_tab = "t" * 100
     findings = [Finding(long_tab, row, "Title", "text.too_long", "c" * 200) for row in range(2, 6)]
 
     document = report_document(
         validation(findings, [Finding("A", 2, "Details (cy)", "details_cy.placeholder_lines")]),
         tenant_slug="dhcw",
+        max_findings=3,
     )
 
     assert document["counts"] == {
@@ -132,16 +131,25 @@ def test_the_report_holds_each_finding_s_context_within_its_caps(
     assert document["omitted"] == {"quarantined": 1, "warnings": 1}
 
 
-def test_the_report_stops_at_its_byte_cap(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(report, "REPORT_MAX_BYTES", 64 * 1024 + 1000)
-    findings = [Finding("A", row, None, "item.unplaced", "c" * 200) for row in range(100)]
+def test_the_report_as_written_stays_within_its_byte_cap() -> None:
+    # The worst mix: as many findings as the report holds, each with a long tab name, a
+    # Welsh column and a full context of Welsh text, every `\u0175` six bytes escaped.
+    welsh = "\u0175" * CONTEXT_MAX_LENGTH
+    findings = [
+        Finding(welsh, row, "Description (cy)", "text.too_long", welsh)
+        for row in range(2 * REPORT_MAX_FINDINGS)
+    ]
 
-    document = report_document(validation(findings), tenant_slug="dhcw")
+    document = report_document(validation(findings, findings), tenant_slug="dhcw")
 
+    size = len(report_text(document))
+    assert REPORT_MAX_BYTES - 64 * 1024 < size <= REPORT_MAX_BYTES
     entries = document["quarantined"]
     assert isinstance(entries, list)
-    assert 0 < len(entries) < 10
-    assert document["omitted"] == {"quarantined": 100 - len(entries), "warnings": 0}
+    assert document["omitted"] == {
+        "quarantined": len(findings) - len(entries),
+        "warnings": len(findings),
+    }
 
 
 def test_the_report_is_ascii_json_its_owner_alone_reads(tmp_path: Path) -> None:

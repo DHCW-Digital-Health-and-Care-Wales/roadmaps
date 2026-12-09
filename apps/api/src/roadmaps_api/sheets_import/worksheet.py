@@ -20,6 +20,9 @@ from roadmaps_api.text import fold_text, trim
 
 # The most columns a tab may have: far past the 15 the index has.
 MAX_COLUMNS: Final = 200
+# Code points of a header cell read as a Welsh column's: far past the longest known
+# header's, and short enough that matching one stays quick whatever its text.
+WELSH_HEADER_MAX_LENGTH: Final = 100
 
 _NOT_KEY: Final = re.compile(r"[^a-z0-9]")
 _WELSH_HEADER: Final = re.compile(
@@ -111,7 +114,8 @@ def _header_keys(worksheet: Worksheet, columns: Columns) -> tuple[list[str | Non
     keys: list[str | None] = []
     findings: list[Finding] = []
     for cell in header:
-        welsh = _WELSH_HEADER.match(trim(cell))
+        text = trim(cell)
+        welsh = _WELSH_HEADER.match(text) if len(text) <= WELSH_HEADER_MAX_LENGTH else None
         key = match_key(cell)
         if welsh is not None:
             base = match_key(welsh.group(1))

@@ -39,7 +39,8 @@ MESSAGES: dict[ReadFailure, str] = {
     ReadFailure.FETCH_CONTENT_TYPE: "Google answered with something other than text/csv",
     ReadFailure.FETCH_TOO_LARGE: "a tab is larger than a tab may be",
     ReadFailure.FETCH_TOO_MANY_REDIRECTS: "Google redirected more times than allowed",
-    ReadFailure.FETCH_REDIRECT_REFUSED: "a redirect led away from Google's allowed hosts",
+    ReadFailure.FETCH_REDIRECT_REFUSED: "a redirect led away from Google's allowed hosts; "
+    'is the sheet shared as "Anyone with the link can view"?',
     ReadFailure.TOO_MANY_TABS: "the sheet names more tabs than a run reads",
     ReadFailure.INPUT_DIR_MISSING: "--input-dir is not a directory",
     ReadFailure.INPUT_DIR_NO_INDEX: "--input-dir has no Roadmaps.csv",

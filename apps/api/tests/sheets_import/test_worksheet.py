@@ -1,5 +1,7 @@
 """STY-164 S1, S2: a tab's CSV and its header, read as the public site and the editor read them."""
 
+import time
+
 import pytest
 
 from roadmaps_api.sheets_import.failures import ReadFailure, SourceError
@@ -66,6 +68,19 @@ def test_a_welsh_column_is_its_english_header_with_a_welsh_suffix(welsh_header: 
 
     assert table.rows[0].read_welsh("Title") == "B"
     assert table.findings == ()
+
+
+def test_a_header_cell_too_long_to_be_a_welsh_column_s_is_read_quickly_as_unknown() -> None:
+    # Matching this against the Welsh suffix backtracks for minutes; a header this long
+    # is no column's, Welsh or not.
+    long_header = "a" + "-" * 100_000 + "x"
+    started = time.perf_counter()
+
+    table = read_table(sheet(("Title", "Horizon", long_header), ("A", "Now", "B")), COLUMNS)
+
+    assert time.perf_counter() - started < 1
+    assert table.rows[0].read("Title") == "A"
+    assert table.missing_required == ()
 
 
 def test_rows_are_numbered_as_the_sheet_numbers_them_trimmed_and_blank_ones_skipped() -> None:

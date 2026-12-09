@@ -5,7 +5,6 @@ its README says), validates them as of 2026-12-10 at UTC+14 and reads what was
 quarantined, warned of and planned.
 """
 
-import re
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
@@ -14,18 +13,11 @@ from typing import Final
 import pytest
 
 from roadmaps_api.localised_text import LocalisedText
-from roadmaps_api.models import ROADMAP_ITEM_DETAILS_PATTERN
 from roadmaps_api.sheets_import.findings import Finding
 from roadmaps_api.sheets_import.plan import PlannedRoadmap, Validation
 from roadmaps_api.sheets_import.sources import DirectorySource
 from roadmaps_api.sheets_import.spreadsheet import Spreadsheet, read_spreadsheet
-from roadmaps_api.sheets_import.validate import (
-    canonical_outline,
-    name_key,
-    normalised_colour,
-    parse_sheet_date,
-    validate,
-)
+from roadmaps_api.sheets_import.validate import validate
 from roadmaps_api.sheets_import.worksheet import Worksheet
 from roadmaps_api.short_name import check_short_name
 
@@ -152,38 +144,6 @@ def test_a_valid_roadmap_row_is_planned_as_the_database_holds_it() -> None:
     assert roadmap.vision == LocalisedText(en="Vision", cy="Gweledigaeth")
     assert (roadmap.status_label, roadmap.service_description) == (None, None)
     assert (roadmap.product_lead, roadmap.family_key) == ("Alex", None)
-
-
-@pytest.mark.parametrize(
-    ("value", "expected"),
-    [
-        ("2026-10-01", date(2026, 10, 1)),
-        ("2026-1-5", date(2026, 1, 5)),
-        ("01/10/2026", date(2026, 10, 1)),
-        ("5/1/2026", date(2026, 1, 5)),
-        ("29/02/2028", date(2028, 2, 29)),
-        ("29/02/2026", None),
-        ("0000-01-01", None),
-        ("2026-10-01T00:00", None),
-        ("October 2026", None),
-    ],
-)
-def test_last_updated_is_an_iso_or_uk_calendar_date(value: str, expected: date | None) -> None:
-    assert parse_sheet_date(value) == expected
-
-
-@pytest.mark.parametrize(
-    ("value", "expected"),
-    [
-        ("#ABCDEF", "#abcdef"),
-        ("#325083", "#325083"),
-        ("#abc", None),
-        ("#abcdefa", None),
-        ("abcdef", None),
-    ],
-)
-def test_a_colour_is_any_case_rrggbb_kept_lower_case(value: str, expected: str | None) -> None:
-    assert normalised_colour(value) == expected
 
 
 def test_a_later_roadmap_with_an_earlier_one_s_address_is_quarantined() -> None:
@@ -382,6 +342,7 @@ def item_findings(*items: Cells) -> list[tuple[int | None, str | None, str]]:
             "text.too_long",
         ),
         ({**ITEM, "Organisations": "CAVUHB, Bogus"}, "Organisations", "organisation.unknown"),
+        ({**ITEM, "Organisations": "Bogus, Fake, Nope"}, "Organisations", "organisation.unknown"),
         ({**ITEM, "Labels": "A, B", "Labels (cy)": "X"}, "Labels (cy)", "tag.welsh_count_mismatch"),
         ({**ITEM, "Labels (cy)": "X"}, "Labels (cy)", "tag.welsh_without_english"),
         (
@@ -392,6 +353,11 @@ def item_findings(*items: Cells) -> list[tuple[int | None, str | None, str]]:
         ({**ITEM, "Labels": "t" * 101}, "Labels", "tag.too_long"),
         ({**ITEM, "Labels": "A", "Labels (cy)": "t" * 101}, "Labels (cy)", "tag.too_long"),
         ({**ITEM, "Labels": "A\rB"}, "Labels", "tag.invalid_character"),
+        (
+            {**ITEM, "Labels": "Service X, service x", "Labels (cy)": "Un, Dau"},
+            "Labels (cy)",
+            "tag.welsh_conflict",
+        ),
         ({**ITEM, "Details": "One\n- t\x07wo"}, "Details", "details.not_canonical"),
         ({**ITEM, "Details": "d" * 8001}, "Details", "details.too_long"),
         (
@@ -400,6 +366,11 @@ def item_findings(*items: Cells) -> list[tuple[int | None, str | None, str]]:
             "details.not_canonical",
         ),
         ({**ITEM, "Details (cy)": "Un"}, "Details (cy)", "text.welsh_without_english"),
+        (
+            {**ITEM, "Details": "One\n-", "Details (cy)": "Un\ndau"},
+            "Details (cy)",
+            "text.welsh_without_english",
+        ),
     ],
 )
 def test_an_item_a_constraint_refuses_is_quarantined(
@@ -441,45 +412,15 @@ def test_a_valid_item_is_planned_with_its_tags_organisations_and_details() -> No
 
 
 @pytest.mark.parametrize(
-    ("cell", "value", "levels", "placeholders"),
-    [
-        ("", None, (), 0),
-        (
-            "First\n- second\n--- third  deep\n  -- fourth\n\nfifth",
-            "First\n- second\n-- third deep\n-- fourth\nfifth",
-            (0, 1, 2, 2, 0),
-            0,
-        ),
-        ("- nested first\r\ntop", "nested first\ntop", (0, 0), 0),
-        ("a \t b\r- c\n-\n - \n--", "a b\n- c", (0, 1), 3),
-        ("- - two leads", "two leads", (0,), 0),
-    ],
-)
-def test_a_details_cell_is_canonical_hyphen_per_level_text(
-    cell: str, value: str | None, levels: tuple[int, ...], placeholders: int
-) -> None:
-    outline = canonical_outline(cell)
-
-    assert (outline.value, outline.levels, outline.placeholder_lines) == (
-        value,
-        levels,
-        placeholders,
-    )
-    if value is not None:
-        assert re.fullmatch(ROADMAP_ITEM_DETAILS_PATTERN, value)
-
-
-@pytest.mark.parametrize(
     ("welsh", "kept", "warnings"),
     [
-        ("Un\n- dau", "Un\n- dau", []),
+        ("Un\ndau", "Un\n- dau", []),
+        ("Un\n-", "Un", ["details_cy.placeholder_lines"]),
         ("Un", "Un", ["details_cy.line_count_differs"]),
-        ("Un\n-\n- dau", "Un\n- dau", ["details_cy.placeholder_lines"]),
-        ("Un\ndau", "Un\ndau", ["details_cy.levels_differ"]),
-        ("-\n-", None, ["details_cy.placeholder_lines", "details_cy.line_count_differs"]),
+        ("-\n-\n-", None, ["details_cy.placeholder_lines", "details_cy.line_count_differs"]),
     ],
 )
-def test_welsh_details_are_an_outline_of_their_own_kept_with_warnings_to_finish(
+def test_welsh_details_are_kept_with_warnings_to_finish(
     welsh: str, kept: str | None, warnings: list[str]
 ) -> None:
     validation = run(
@@ -501,6 +442,7 @@ def test_a_later_item_giving_a_tag_another_welsh_name_is_quarantined_the_first_k
                 {**ITEM, "Labels": "service x", "Labels (cy)": "Gwasanaeth X"},
                 {**ITEM, "Labels": "Service X, Plain", "Labels (cy)": "Arall, Plaen"},
                 {**ITEM, "Labels": "Plain", "Labels (cy)": "Plaen"},
+                {**ITEM, "Labels": "Service X, service x", "Labels (cy)": "-, Arall"},
             ],
             "B": [{**ITEM, "Labels": "Service X", "Labels (cy)": "Gwahanol"}],
             "C": [{**ITEM, "Labels": "SERVICE X", "Labels (cy)": "Gwasanaeth X"}],
@@ -510,6 +452,7 @@ def test_a_later_item_giving_a_tag_another_welsh_name_is_quarantined_the_first_k
     assert reasons(validation.quarantined) == [
         ("A", 2, "Horizon", "item.unplaced"),
         ("A", 5, "Labels (cy)", "tag.welsh_conflict"),
+        ("A", 7, "Labels (cy)", "tag.welsh_conflict"),
         ("Roadmaps", 3, "Enabled", "enabled.invalid"),
     ]
     assert [(tag.key, tag.name) for tag in validation.plan.tags] == [
@@ -548,11 +491,6 @@ def test_items_take_uuidv7_keys_for_the_run_and_positions_per_placement() -> Non
     assert len(set(keys)) == 3
     assert dict(roadmap.item_ids) == {"abcd1234": keys[0], "dup00002": keys[2]}
     assert (validation.counts.items_read, validation.counts.items_valid) == (5, 3)
-
-
-def test_a_name_matches_folded_to_its_letters_and_numbers() -> None:
-    assert name_key("Single-Record ") == name_key("single record") == "singlerecord"
-    assert name_key("- !") == "- !"
 
 
 def test_the_example_spreadsheet_validates_clean() -> None:

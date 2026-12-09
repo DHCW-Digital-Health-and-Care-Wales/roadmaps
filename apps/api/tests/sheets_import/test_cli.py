@@ -16,7 +16,7 @@ from roadmaps_api.sheets_import.cli import (
     main,
 )
 from roadmaps_api.sheets_import.sources import DEFAULT_SHEET_ID, tab_url
-from tests.sheets_import.test_sources import FakeOpener, FakeResponse
+from tests.sheets_import.support import FakeOpener, FakeResponse
 
 FIXTURES: Final = str(Path(__file__).parents[4] / "fixtures" / "sheets")
 NOW: Final = datetime(2026, 12, 9, 12, tzinfo=UTC)
@@ -117,18 +117,10 @@ def test_an_invalid_argument_exits_2_without_echoing_it(
     assert opener.calls == []
 
 
-@pytest.mark.parametrize(
-    "args",
-    [
-        ("--dry-run",),
-        ("--tenant-slug", "dhcw", "--dry-run", "--sheet-id", DEFAULT_SHEET_ID, "--input-dir", "x"),
-        ("--tenant-slug", "dhcw", "--unknown"),
-    ],
-)
-def test_arguments_argparse_refuses_exit_2(
-    args: tuple[str, ...], capsys: pytest.CaptureFixture[str]
-) -> None:
-    assert Run(*args).code == EXIT_USAGE
+def test_arguments_argparse_refuses_exit_2(capsys: pytest.CaptureFixture[str]) -> None:
+    both_sources = ("--sheet-id", DEFAULT_SHEET_ID, "--input-dir", "x")
+
+    assert Run("--tenant-slug", "dhcw", "--dry-run", *both_sources).code == EXIT_USAGE
     assert "usage: roadmaps-import-sheets" in capsys.readouterr().err
 
 

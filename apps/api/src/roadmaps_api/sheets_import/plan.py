@@ -29,7 +29,7 @@ class PlannedFamily:
 
 @dataclass(frozen=True)
 class PlannedTag:
-    """A tag, `key` its English name case-folded, as `lower(btrim(name_en))` is unique."""
+    """A tag, `key` its English name case-folded: no finer than `lower(btrim(name_en))`."""
 
     key: str
     name: LocalisedText

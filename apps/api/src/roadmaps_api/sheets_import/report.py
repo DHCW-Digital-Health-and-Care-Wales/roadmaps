@@ -10,10 +10,11 @@ import json
 import os
 from collections import Counter
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-from roadmaps_api.sheets_import.findings import Finding
+from roadmaps_api.sheets_import.findings import Finding, cut
 from roadmaps_api.sheets_import.plan import Validation
 
 # Code points of a tab name the summary and the report keep.
@@ -23,14 +24,20 @@ SUMMARY_MAX_FINDINGS: Final = 100
 # The report's findings, at most, and its size as written, in bytes.
 REPORT_MAX_FINDINGS: Final = 10_000
 REPORT_MAX_BYTES: Final = 4 * 1024 * 1024
-_ELLIPSIS: Final = "\u2026"
+# Bytes of the report kept for all but its findings: counts, reason codes and brackets.
+_REPORT_FRAME_BYTES: Final = 64 * 1024
 _REPORT_FILE_MODE: Final = 0o600
+_COMPACT: Final = (",", ":")
 
 
 def safe_name(name: str) -> str:
     """A name from the sheet as it may be printed: cut short, an ASCII JSON string."""
-    cut = name if len(name) <= TAB_NAME_MAX_LENGTH else name[: TAB_NAME_MAX_LENGTH - 1] + _ELLIPSIS
-    return json.dumps(cut, ensure_ascii=True)
+    return json.dumps(cut(name, TAB_NAME_MAX_LENGTH), ensure_ascii=True)
+
+
+def _json(value: object) -> str:
+    """`value` as the report writes it: compact ASCII JSON."""
+    return json.dumps(value, ensure_ascii=True, separators=_COMPACT)
 
 
 def _place(finding: Finding) -> str:
@@ -43,7 +50,9 @@ def _reasons(findings: Iterable[Finding]) -> dict[str, int]:
     return dict(sorted(Counter(finding.reason for finding in findings).items()))
 
 
-def summary_lines(validation: Validation, *, tenant_slug: str) -> list[str]:
+def summary_lines(
+    validation: Validation, *, tenant_slug: str, max_findings: int = SUMMARY_MAX_FINDINGS
+) -> list[str]:
     """The run's summary, line by line, holding no text from any cell."""
     counts = validation.counts
     plan = validation.plan
@@ -76,17 +85,15 @@ def summary_lines(validation: Validation, *, tenant_slug: str) -> list[str]:
             f"{label}s: {len(findings)}"
             + "".join(f"; {reason} {count}" for reason, count in reasons.items())
         )
-        lines.extend(f"{label} {_place(finding)}" for finding in findings[:SUMMARY_MAX_FINDINGS])
-        if len(findings) > SUMMARY_MAX_FINDINGS:
-            lines.append(f"{label}s: {len(findings) - SUMMARY_MAX_FINDINGS} more in the report")
+        lines.extend(f"{label} {_place(finding)}" for finding in findings[:max_findings])
+        if len(findings) > max_findings:
+            lines.append(f"{label}s: {len(findings) - max_findings} more in the report")
     return lines
 
 
 def _entry(finding: Finding) -> dict[str, object]:
     return {
-        "tab": finding.tab
-        if len(finding.tab) <= TAB_NAME_MAX_LENGTH
-        else finding.tab[: TAB_NAME_MAX_LENGTH - 1] + _ELLIPSIS,
+        "tab": cut(finding.tab, TAB_NAME_MAX_LENGTH),
         "row": finding.row,
         "column": finding.column,
         "reason": finding.reason,
@@ -94,31 +101,44 @@ def _entry(finding: Finding) -> dict[str, object]:
     }
 
 
-def _bounded_entries(
-    findings: Iterable[Finding], budget: list[int]
-) -> tuple[list[dict[str, object]], int]:
-    """As many findings as the report's budget holds, and how many it left out."""
-    entries: list[dict[str, object]] = []
-    omitted = 0
-    for finding in findings:
-        entry = _entry(finding)
-        size = len(json.dumps(entry, ensure_ascii=True)) + 2
-        if budget[0] <= 0 or budget[1] < size:
-            omitted += 1
-            continue
-        budget[0] -= 1
-        budget[1] -= size
-        entries.append(entry)
-    return entries, omitted
+@dataclass
+class _Budget:
+    """What is left of the report for findings: how many, and how many bytes."""
+
+    findings: int
+    size: int
+
+    def entries(self, findings: Iterable[Finding]) -> tuple[list[dict[str, object]], int]:
+        """As many of `findings` as the budget holds, and how many it left out."""
+        entries: list[dict[str, object]] = []
+        omitted = 0
+        for finding in findings:
+            entry = _entry(finding)
+            size = len(_json(entry)) + 1  # and the comma after it
+            if self.findings <= 0 or self.size < size:
+                omitted += 1
+                continue
+            self.findings -= 1
+            self.size -= size
+            entries.append(entry)
+        return entries, omitted
 
 
-def report_document(validation: Validation, *, tenant_slug: str) -> Mapping[str, object]:
-    """The JSON report: counts, reasons and each finding with its bounded context."""
+def report_document(
+    validation: Validation,
+    *,
+    tenant_slug: str,
+    max_findings: int = REPORT_MAX_FINDINGS,
+    max_bytes: int = REPORT_MAX_BYTES,
+) -> Mapping[str, object]:
+    """The JSON report: counts, reasons and each finding with its bounded context.
+
+    Written by `write_report`, it is at most `max_bytes` long.
+    """
     counts = validation.counts
-    # Findings left, and bytes left for them, under a margin for everything else.
-    budget = [REPORT_MAX_FINDINGS, REPORT_MAX_BYTES - 64 * 1024]
-    quarantined, quarantined_omitted = _bounded_entries(validation.quarantined, budget)
-    warnings, warnings_omitted = _bounded_entries(validation.warnings, budget)
+    budget = _Budget(findings=max_findings, size=max_bytes - _REPORT_FRAME_BYTES)
+    quarantined, quarantined_omitted = budget.entries(validation.quarantined)
+    warnings, warnings_omitted = budget.entries(validation.warnings)
     return {
         "tenantSlug": tenant_slug,
         "dryRun": True,
@@ -140,9 +160,14 @@ def report_document(validation: Validation, *, tenant_slug: str) -> Mapping[str,
     }
 
 
+def report_text(document: Mapping[str, object]) -> str:
+    """The report as written: compact ASCII JSON, ending in a newline."""
+    return _json(document) + "\n"
+
+
 def write_report(path: Path, document: Mapping[str, object]) -> None:
     """Writes the report as ASCII JSON, readable by its owner alone, never via a symlink."""
-    text = json.dumps(document, ensure_ascii=True, indent=2) + "\n"
+    text = report_text(document)
     descriptor = os.open(
         path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, _REPORT_FILE_MODE
     )

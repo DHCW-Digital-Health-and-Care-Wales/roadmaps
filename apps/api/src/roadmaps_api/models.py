@@ -1110,7 +1110,7 @@ _ROADMAP_ITEM_PLACEMENT_VALUES: Final = ", ".join(f"'{p}'" for p in ROADMAP_ITEM
 # service description (STY-135 D4).
 ROADMAP_ITEM_TITLE_MAX_LENGTH: Final = ROADMAP_TITLE_MAX_LENGTH
 ROADMAP_ITEM_DETAILS_MAX_LENGTH: Final = 8000
-_ROADMAP_ITEM_OPTIONAL_BILINGUAL_MAX_LENGTHS: Final = {
+ROADMAP_ITEM_OPTIONAL_BILINGUAL_MAX_LENGTHS: Final = {
     "phase": ROADMAP_STATUS_LABEL_MAX_LENGTH,
     "expected_outcome": ROADMAP_VISION_MAX_LENGTH,
     "description": ROADMAP_SERVICE_DESCRIPTION_MAX_LENGTH,
@@ -1165,7 +1165,7 @@ class RoadmapItem(Base):
         CheckConstraint("title_cy IS NULL OR btrim(title_cy) <> ''", name="title_cy_non_blank"),
         _max_length("title_en", ROADMAP_ITEM_TITLE_MAX_LENGTH),
         _max_length("title_cy", ROADMAP_ITEM_TITLE_MAX_LENGTH, nullable=True),
-        *_optional_bilingual_checks(_ROADMAP_ITEM_OPTIONAL_BILINGUAL_MAX_LENGTHS),
+        *_optional_bilingual_checks(ROADMAP_ITEM_OPTIONAL_BILINGUAL_MAX_LENGTHS),
         CheckConstraint(
             f"details_en IS NULL OR details_en ~ '{ROADMAP_ITEM_DETAILS_PATTERN}'",
             name="details_en_format",

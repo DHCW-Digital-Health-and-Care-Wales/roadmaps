@@ -3,9 +3,12 @@
 Both are untrusted input at a trust boundary (`STY-164` S1). The live sheet is fetched over
 HTTPS from Google's CSV export alone, through an opener that speaks HTTPS only and follows
 at most `MAX_REDIRECTS` redirects, each to an allow-listed Google host, within a timeout per
-request, a deadline for the whole run and a byte cap per tab, read as it streams. A
-directory is read without any network call, and only a file whose real path stays inside
-it. A source fails with a `SourceError` naming a reason code, never the data it read.
+request, a deadline for the whole run and a byte cap per tab, read as it streams. The
+deadline is checked before each request and each receive, and once a tab is read, so a run
+ends at most one request timeout past it. An `https_proxy` in the environment is used as a
+CONNECT tunnel, the certificate still verified against Google's host. A directory is read
+without any network call, and only a file whose real path stays inside it. A source fails
+with a `SourceError` naming a reason code, never the data it read.
 """
 
 import email.message
@@ -43,6 +46,8 @@ _GOOGLE_CONTENT_HOST: Final = re.compile(
 )
 _CONTROL_OR_SPACE: Final = re.compile(r"[\x00-\x20\x7f]")
 _CHUNK_BYTES: Final = 64 * 1024
+# Leading digits of a `Content-Length` read: any value this long is past every cap.
+_LENGTH_DIGITS: Final = 18
 
 
 @dataclass(frozen=True)
@@ -96,8 +101,42 @@ def tab_url(sheet_id: str, tab: str | None) -> str:
     return url if tab is None else f"{url}&sheet={quote(tab, safe='')}"
 
 
+class _Unread:
+    """A redirect's body as urllib's redirect handling sees it: closed, never read.
+
+    urllib drains a redirect's body whole before following it; this one reads as empty,
+    so a redirect's body is never held, whatever its size (`STY-164` S1).
+    """
+
+    def __init__(self, fp: IO[bytes]) -> None:
+        self._fp = fp
+
+    def read(self, *_: object) -> bytes:
+        return b""
+
+    def close(self) -> None:
+        self._fp.close()
+
+
 class AllowListRedirectHandler(urllib.request.HTTPRedirectHandler):
     """Follows a redirect only to an allowed URL, and at most `MAX_REDIRECTS` of them."""
+
+    def http_error_302(
+        self,
+        req: urllib.request.Request,
+        fp: IO[bytes],
+        code: int,
+        msg: str,
+        headers: HTTPMessage,
+    ) -> object:
+        unread = _Unread(fp)
+        try:
+            # urllib reads and closes the body alone; `_Unread` is all of `IO` it uses.
+            return super().http_error_302(req, unread, code, msg, headers)  # ty: ignore[invalid-argument-type]
+        finally:
+            unread.close()
+
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
 
     def redirect_request(  # noqa: PLR0913, PLR0917 - the base class's signature
         self,
@@ -132,7 +171,7 @@ class HttpResponse(Protocol):
     @property
     def headers(self) -> email.message.Message: ...
 
-    def read(self, amt: int, /) -> bytes: ...
+    def read1(self, amt: int, /) -> bytes: ...
 
     def geturl(self) -> str: ...
 
@@ -241,14 +280,16 @@ class SheetSource:
         if response.headers.get_content_type() != "text/csv":
             raise SourceError(ReadFailure.FETCH_CONTENT_TYPE, name)
         declared = response.headers.get("Content-Length", "")
-        if declared.isdigit() and int(declared) > cap:
+        if declared.isascii() and declared.isdigit() and int(declared[:_LENGTH_DIGITS]) > cap:
             raise SourceError(ReadFailure.FETCH_TOO_LARGE, name)
         chunks: list[bytes] = []
         total = 0
         try:
             while True:
                 self._remaining(name)
-                chunk = response.read(min(_CHUNK_BYTES, cap + 1 - total))
+                # One receive at a time, so the deadline is checked at least once a
+                # request timeout however slowly the body arrives.
+                chunk = response.read1(min(_CHUNK_BYTES, cap + 1 - total))
                 if not chunk:
                     break
                 total += len(chunk)
@@ -257,6 +298,7 @@ class SheetSource:
                 chunks.append(chunk)
         except HTTPException, OSError, ValueError:
             raise SourceError(ReadFailure.FETCH_FAILED, name) from None
+        self._remaining(name)
         return b"".join(chunks)
 
 

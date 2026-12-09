@@ -60,13 +60,15 @@ in the production container image.
   `slug = NULLIF(current_setting('app.public_tenant_slug', true), '')` (matching
   `roadmaps_site_reader`'s policy without broadening `roadmaps_app` or weakening tenant
   isolation);
-- `ADR-015` records an amendment for all four changes (the lifted `'lists'` import guard,
-  the temporary `roadmaps_owner` internal-routine grants, the temporary `roadmaps_owner`
-  exact-slug `tenants` policy, and importing lists/roadmaps/publications into an existing
-  tenant whose access already exists), `docs/analysis/identity-threat-model.md` updates its
-  role table, `tenants` policy description and definer routine closed list in step (never
-  editing owner-only §7), and the standing RLS, immutability, change-set, role-exclusivity
-  and updated privilege-catalogue assertions pass.
+- `ADR-015` records an amendment (accepted on the owner's word per `docs/AGENTS.md`) for
+  all five changes (the lifted `'lists'` import guard, the temporary `roadmaps_owner`
+  internal-routine grants, the temporary `roadmaps_owner` exact-slug `tenants` policy, the
+  temporary exception that the Sheets import job runs as `roadmaps_migrator` →
+  `roadmaps_owner`, and importing lists/roadmaps/publications into an existing tenant whose
+  access already exists), `docs/analysis/identity-threat-model.md` updates its role table,
+  `tenants` policy description and definer routine closed list in step (never editing
+  owner-only §7), and the standing RLS, immutability, change-set, role-exclusivity and
+  updated privilege-catalogue assertions pass.
 
 ### S2: Migration-role execution under forced RLS requires an explicit source and an empty target tenant
 
@@ -113,7 +115,8 @@ with `--skip-quarantined`
 
 **Given** an empty target tenant and valid data to write
 **When** the importer commits in a single database transaction with a shared `batch_ref`
-UUIDv7 and `actor_kind = 'system'` (e.g. `actor_ref = 'sheets-import:<run-id>'`)
+UUIDv7 and `actor_kind = 'system'` (`actor_ref = 'sheets-import:<run-id>'`, using
+`CLOUD_RUN_EXECUTION` as `<run-id>` when set and a generated run UUID otherwise)
 **Then**:
 
 - it opens and signs off one `'lists'` change set of `kind = 'import'` inserting:
@@ -172,7 +175,8 @@ Following `apps/api/AGENTS.md` seams:
     `open_lists_change_set`, `roadmaps_owner` holds `EXECUTE` on the four lists/roadmap
     internal routines while `roadmaps_app`, `roadmaps_platform`, `roadmaps_purge` and
     `roadmaps_site_reader` remain refused (moving the four routines from
-    `UNGRANTED_INTERNAL_ROUTINES` to the owner-granted set in
+    `UNGRANTED_INTERNAL_ROUTINES` into a new owner-only set asserting
+    `grantee_set == {OWNER_ROLE}` in
     `test_exact_privileges_and_definer_bounds_after_migration` in
     `apps/api/tests/integration/test_schema_and_privileges.py`, and updating
     `apps/api/tests/integration/test_lists_change_sets.py`), and `roadmaps_owner`'s
@@ -199,16 +203,15 @@ Following `apps/api/AGENTS.md` seams:
 ## Decisions
 
 - **D1** (owner, 2026-12-09, `refine-sizing` split from `STY-164`): carries `STY-164` D1
-  (no hosted `dev`), D3 (fail-closed default on writes, opt-in `--skip-quarantined`), D4
+  (no hosted `dev`), D3 (fail-closed writes, opt-in `--skip-quarantined`), D4
   (`roadmaps_migrator` / `roadmaps_owner`, `actor_kind = 'system'`, empty existing tenant
-  with local `tools.seed --access-only`, writing lists, roadmaps and publications only —
-  access already exists, amending `ADR-015` _Consequences_) and D5 (`Details (cy)` kept,
-  14 organisations from `sheet-lists.ts` with English `short_name`).
-- **D2** (agent, 2026-12-09, Round 1 security & correctness review): require explicit
-  `--sheet-id` or `--input-dir` on write runs (default sheet ID stays `--dry-run`-only) and
-  record the temporary `roadmaps_owner` internal-routine grants and `tenants` slug policy
-  in S1's migration, `ADR-015`, `identity-threat-model.md`, and `EPC-028` item 4's
-  retirement cleanup.
+  with local `--access-only` seed, importing lists/roadmaps/publications only) and D5
+  (`Details (cy)` kept; 14 orgs from `sheet-lists.ts` with English `short_name`).
+- **D2** (agent, 2026-12-09, Round 1 & 2 reviews): require explicit `--sheet-id` or
+  `--input-dir` on write runs; record the temporary `roadmaps_owner` grants, `tenants`
+  policy and owner-run job exception in S1's `ADR-015` amendment (confirmed with the owner
+  before accepting the ADR per `docs/AGENTS.md`), `identity-threat-model.md`, and `EPC-028`
+  item 4's retirement cleanup.
 
 ## Starting point
 
@@ -217,8 +220,8 @@ Audited at `a651efa7`:
 - `apps/api/src/roadmaps_api/migrations/versions/0004_families_and_categories.sql` restricts
   `open_lists_change_set_internal` to `p_kind = 'list_change'` (pre-snapshot `STY-115 D7`
   guard), tested in `apps/api/tests/integration/test_lists_change_sets.py:575-584`;
-  `open_roadmap_change_set_internal` (`0011_publications.sql`) already permits `p_kind =
-'import'` and `'publish'`.
+  `open_roadmap_change_set_internal` (`0011_publications.sql`) already permits
+  `p_kind = 'import'` and `'publish'`.
 - `roadmaps_owner` currently holds `EXECUTE` only on the access-scope internal routines
   (`0002_tenancy_and_access_schema.py:808-819`), NOT on the lists or roadmap internal
   pairs: `apps/api/tests/integration/test_schema_and_privileges.py:443-454` lists all four

@@ -85,7 +85,8 @@ _Candidate scope, to be grilled and split into stories when this epic is planned
 4. **Assurance, switch-over and cleanup**: close DHCW cyber threat-model review and
    independent penetration test; once `pre-prod`/`prod` Cloud SQL exists (`EPC-023`
    `STY-121`), provision and run the temporary `roadmaps-import-sheets` Cloud Run Job under
-   the migration SA (settling live fetch vs archived CSV export and egress); switch the
+   the migration SA (settling live fetch vs archived CSV export, egress, and `TM-57`/`TM-58`
+   argument-control and execution attribution); switch the
    deployed editor off GitHub Pages/Sheets and
    switch `apps/public-site` to make the public read API its default and only data source;
    record superseding ADR amending ADR-002 and superseding ADR-007, ADR-009, ADR-011,

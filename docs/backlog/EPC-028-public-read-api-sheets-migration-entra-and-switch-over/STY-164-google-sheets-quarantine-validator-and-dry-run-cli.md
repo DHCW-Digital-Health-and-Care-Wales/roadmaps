@@ -65,7 +65,8 @@ hosted `dev` is left untouched.
   each roadmap's `<Sheet>.csv` directly from disk with path-traversal refusal (every
   resolved tab path must stay inside `--input-dir`) and zero network calls;
 - invalid arguments, invalid tenant slug, or unreachable/malformed CSV sources fail closed
-  non-zero without logging credentials or spreadsheet content in structured logs.
+  non-zero without raw tracebacks on expected failures and without emitting raw spreadsheet
+  content or credentials to structured logs, stdout or stderr.
 
 ### S2: Full-sheet validation enforces every PostgreSQL constraint and reports quarantine items
 
@@ -78,7 +79,7 @@ hosted `dev` is left untouched.
 - roadmaps with missing/invalid short name (`check_short_name`), duplicate slug, missing
   worksheet tab, invalid `Enabled` value (anything other than `Yes`, `No` or blank),
   unparseable or future `Last updated` (accepting `YYYY-MM-DD` and UK `DD/MM/YYYY`, bounded
-  at UTC+14 per `ADR-015` _CHO-005_), invalid hex colour (normalising uppercase `#RRGGBB`
+  at UTC+14 per `ADR-015` _CHO-005_), invalid hex colour (normalising any-case `#RRGGBB`
   to lowercase `#rrggbb` and quarantining `#rgb` or any other non-`#rrggbb` value), unknown
   category, missing or out-of-step family when a `Families` tab is present (or conflicting
   colours / Welsh names when families are derived from index rows), Welsh text without
@@ -87,9 +88,10 @@ hosted `dev` is left untouched.
   items), unknown organisation code (not in the 14 built-in NHS Wales codes from
   `apps/public-site/scripts/sheet-lists.ts`), Welsh text without paired English text,
   `Labels (cy)` without paired `Labels` or mismatched tag counts, conflicting non-blank
-  Welsh translations for an already-seen case-folded English tag (quarantining the later
-  conflicting item deterministically in sheet/row order so the first item's translation is
-  preserved), `Details` or `Details (cy)` that cannot be normalised to canonical
+  Welsh translations for an already-seen case-folded English tag (evaluating tag conflicts
+  only across items not quarantined for other reasons, and quarantining the later
+  conflicting item deterministically in sheet/row order so the first valid item's
+  translation is preserved), `Details` or `Details (cy)` that cannot be normalised to canonical
   hyphen-per-level format (`ROADMAP_ITEM_DETAILS_PATTERN`) or exceeds 8000 code points, or
   any other text exceeding its `models.py` `char_length` bound;
 - independent bilingual `Details (cy)` outlines are **kept** whenever valid non-blank
@@ -107,11 +109,11 @@ hosted `dev` is left untouched.
 **Then**:
 
 - with `--dry-run`: it validates the full spreadsheet, prints a stdout summary carrying
-  only counts, reason codes, row numbers and control-character-escaped, length-capped tab
-  names (never raw cell text, preventing terminal/log injection), writes any bounded,
-  JSON-encoded cell context only to the `--report-path` JSON file (with per-entry and total
-  size caps), touches no database, and exits `0` when zero rows are quarantined or non-zero
-  when any row is quarantined;
+  only counts, reason codes, row numbers and ASCII-escaped (`json.dumps(..., ensure_ascii=True)`),
+  length-capped tab names (never raw cell text on stdout or stderr, preventing terminal/log
+  injection), writes any bounded, JSON-encoded cell context only to the `--report-path` JSON
+  file (with per-entry and total size caps), touches no database, and exits `0` when zero
+  rows are quarantined or non-zero when any row is quarantined;
 - without `--dry-run`: until [STY-165](STY-165-postgresql-sheets-import-writer-and-migration.md)
   adds the PostgreSQL writer, it fails closed non-zero explaining that only `--dry-run` is
   available before `STY-165`, without touching any database.
@@ -130,11 +132,13 @@ Following `apps/api/AGENTS.md` seams (all pure unit tests, no DB or live network
 - Parser, validator, report and CLI unit tests: CSV/header matching (including Welsh
   headers), bilingual text pairing, independent `Details (cy)` canonicalisation and
   remediation reporting, tag deduplication and deterministic later-item quarantine on Welsh
-  conflict, `Families` tab vs derived-family rules, UK/ISO date & UTC+14 bound, `#RRGGBB`
-  lowercasing & `#rgb` quarantine, `models.py` length & format quarantine checks, in-memory
-  `Item ID` -> UUIDv7 mapping, control characters / ANSI escapes / newlines in tab names
-  escaped on stdout, JSON report size caps, `--dry-run` exit codes (against
-  `fixtures/sheets` and crafted invalid fixtures), and write-mode refusal before `STY-165`.
+  conflict (including an unplaced/quarantined earlier item not blocking a later valid item's
+  Welsh tag), `Families` tab vs derived-family rules, UK/ISO date & UTC+14 bound, any-case
+  `#RRGGBB` lowercasing & `#rgb` quarantine, `models.py` length & format quarantine checks,
+  in-memory `Item ID` -> UUIDv7 mapping, control characters / ANSI escapes / newlines /
+  `U+009B` / `U+202E` in tab names escaped on stdout and stderr, JSON report size caps,
+  `--dry-run` exit codes (against `fixtures/sheets` and crafted invalid fixtures), and
+  write-mode refusal before `STY-165`.
 - Observed run in Delivery: run `roadmaps-import-sheets --dry-run` against the live public
   Google Sheet (`1wuk_pK1LpfLKmdbg6WsY_qKeBC5lcN4rlsjqkAxtflw`) during verification (or
   record if sandbox lacks egress) and note any real-sheet quarantine findings / length

@@ -4,18 +4,28 @@ Run as `docker exec -i <container> python - <check> < dev_stack_checks.py`, with
 `dev` tools image's own Python and standard library, reaching the containers on the
 loopback they share, as Cloud Run's containers of one instance do (STY-124 S2).
 
-Checks:
+Checks, of the editor's service (`dev-oidc`) and the public read's (`dev-seed`, STY-163):
   health    the mock answers 200 on 127.0.0.1:8001/health, once `tools.dev_start` has
             seeded the database and exec'd it
+  seed      `dev-seed`, run in it: `tools.dev_health` is its process, without the admin
+            URL, and answers 200 on 127.0.0.1:8001/health once seeded, 405 to another
+            method and 404 on any other path, the mock's included
   ready     the app answers 200 on 127.0.0.1:8000/ready, as its startup probe asks
   ingress   through the ingress on 127.0.0.1:8080: /ready; a sign-in start redirects to
             the editor's `/__dev-oidc/authorize`, which answers 200 with the hosted
             mock's headers; every other mock path and `/_test/*` answer 404
-  echo      serves, in place of the app (8000) and the mock (8001), each request's
-            method, path and headers back as JSON (the `stripping` check's upstreams)
+  public    through the public read's ingress: /ready; the public read of the seeded
+            `dhcw` answers 200 with public mode's headers, no cookie and a trace's ID;
+            another host is refused; every mock path, the sign-in page's too, and
+            `/_test/*` answer 404
+  echo      serves, in place of the app (8000) and the sidecar (8001), each request's
+            method, path and headers back as JSON (the stripping checks' upstreams)
   stripping through the ingress, in front of `echo`: IAP's identity headers reach
             neither the app nor the mock, the app gets only the API's own auth cookies,
             and the mock none
+  public-stripping
+            through the public read's ingress, in front of `echo`: the app gets neither
+            IAP's identity headers nor any cookie, and nothing reaches 8001
 
 Its helpers mirror http_checks.py's rather than import them: each file reaches its
 container on stdin alone.
@@ -36,7 +46,11 @@ HOST = "dev.example"
 ORIGIN = f"https://{HOST}"
 INGRESS = 8080
 APP = 8000
+# The sidecar: `dev-oidc`'s mock or `dev-seed`'s `/health`.
 MOCK = 8001
+PUBLIC_READ = "/api/v1/public/dhcw/roadmaps"
+ADMIN_DATABASE_URL = "ROADMAPS_ADMIN_DATABASE_URL"
+TRACE_ID = re.compile(r"[0-9a-f]{32}")
 HOSTED_HEADERS = {
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
@@ -61,6 +75,9 @@ BLOCKED = (
     # A request-target that is not a path must not name the upstream's host.
     ("GET", "%2F@127.0.0.1:8001/token"),
 )
+# The public read's service has no mock beside it: its sign-in page is blocked too.
+SIGN_IN_PAGE = (("GET", "/__dev-oidc/authorize"), ("POST", "/__dev-oidc/authorize"))
+PUBLIC_BLOCKED = (*SIGN_IN_PAGE, *BLOCKED)
 
 
 class CheckError(Exception):
@@ -153,6 +170,55 @@ def ingress() -> None:
         print(f"ok: {method} {path} answers 404")
 
 
+def seed() -> None:
+    wait_for(MOCK, "/health", 120)
+    with open("/proc/1/cmdline", "rb") as cmdline:
+        command = cmdline.read().split(b"\0")[1:-1]
+    check(
+        command == [b"-m", b"tools.dev_health", b"--port", b"8001"],
+        f"dev-seed runs {command}",
+    )
+    with open("/proc/1/environ", "rb") as environ:
+        names = {entry.split(b"=", 1)[0] for entry in environ.read().split(b"\0")}
+    check(ADMIN_DATABASE_URL.encode() not in names, f"dev-seed holds {ADMIN_DATABASE_URL}")
+    print(f"ok: dev-seed runs tools.dev_health without {ADMIN_DATABASE_URL}")
+    for method, path, expected in (
+        ("POST", "/health", 405),
+        ("GET", "/authorize", 404),
+        ("GET", "/.well-known/openid-configuration", 404),
+        ("GET", "/ready", 404),
+    ):
+        status, _, _ = request(MOCK, path, method=method)
+        check(status == expected, f"dev-seed answered {method} {path} with {status}")
+        print(f"ok: dev-seed answers {method} {path} with {expected}")
+
+
+def public() -> None:
+    status, _, _ = request(INGRESS, "/ready")
+    check(status == 200, f"/ready through the ingress answered {status}")
+    print("ok: /ready through the ingress answers 200")
+
+    sent = {**IAP_HEADERS, "Cookie": COOKIES, "Origin": "https://elsewhere.example"}
+    status, headers, body = request(INGRESS, PUBLIC_READ, headers=sent)
+    check(status == 200, f"the public read answered {status}: {body[:200]!r}")
+    check(json.loads(body)["roadmaps"], "the public read holds no roadmap")
+    check(headers.get("access-control-allow-origin") == "*", f"the public read's {headers}")
+    check(headers.get("cache-control") == "public, max-age=300", f"the public read's {headers}")
+    check("set-cookie" not in headers, "the public read set a cookie")
+    request_id = headers.get("x-request-id", "")
+    check(TRACE_ID.fullmatch(request_id) is not None, f"the request ID {request_id!r}")
+    print(f"ok: {PUBLIC_READ} answers 200 with public mode's headers and a trace's ID")
+
+    status, _, _ = request(INGRESS, PUBLIC_READ, headers={"Host": "elsewhere.example"})
+    check(status == 400, f"another host answered {status}")
+    print("ok: the app refuses another host, the one the ingress kept")
+
+    for method, path in PUBLIC_BLOCKED:
+        status, _, _ = request(INGRESS, path, method=method)
+        check(status == 404, f"{method} {path} answered {status}")
+        print(f"ok: {method} {path} answers 404")
+
+
 class Echo(BaseHTTPRequestHandler):
     def _echo(self) -> None:
         length = int(self.headers.get("Content-Length", "0"))
@@ -184,12 +250,12 @@ def echo() -> None:
     servers[0].serve_forever()
 
 
-def stripping() -> None:
+def stripping(
+    cases: tuple[tuple[str, str, int, str, list[str]], ...],
+    blocked: tuple[tuple[str, str], ...] = (),
+) -> None:
     sent = {**IAP_HEADERS, "Cookie": COOKIES, "Origin": ORIGIN, "Sec-Fetch-Site": "same-origin"}
-    for method, path, port, upstream_path, expected_cookies in (
-        ("GET", "/api/v1/me?x=1", APP, "/api/v1/me?x=1", [AUTH_COOKIES]),
-        ("POST", "/__dev-oidc/authorize", MOCK, "/authorize", []),
-    ):
+    for method, path, port, upstream_path, expected_cookies in cases:
         status, _, body = request(INGRESS, path, method=method, headers=sent, body=b"")
         check(status == 200, f"{method} {path} through the ingress answered {status}")
         seen = json.loads(body)
@@ -205,14 +271,29 @@ def stripping() -> None:
         check(kept.get("origin") == ORIGIN, f"{path} passed on Origin {kept.get('origin')}")
         check(kept.get("sec-fetch-site") == "same-origin", f"{path} lost Sec-Fetch-Site")
         print(f"ok: {method} {path} reaches port {port} with the cookies {expected_cookies}")
+    # The echo answers 200 on every path of either port: a 404 is the ingress's own.
+    for method, path in blocked:
+        status, _, _ = request(INGRESS, path, method=method, headers=sent, body=b"")
+        check(status == 404, f"{method} {path} through the ingress answered {status}")
+        print(f"ok: {method} {path} reaches nothing")
+
+
+EDITOR_STRIPPING = (
+    ("GET", "/api/v1/me?x=1", APP, "/api/v1/me?x=1", [AUTH_COOKIES]),
+    ("POST", "/__dev-oidc/authorize", MOCK, "/authorize", []),
+)
+PUBLIC_STRIPPING = (("GET", f"{PUBLIC_READ}?x=1", APP, f"{PUBLIC_READ}?x=1", []),)
 
 
 CHECKS = {
     "health": lambda: wait_for(MOCK, "/health", 120),
+    "seed": seed,
     "ready": lambda: wait_for(APP, "/ready", 60),
     "ingress": ingress,
+    "public": public,
     "echo": echo,
-    "stripping": stripping,
+    "stripping": lambda: stripping(EDITOR_STRIPPING),
+    "public-stripping": lambda: stripping(PUBLIC_STRIPPING, SIGN_IN_PAGE),
 }
 
 if __name__ == "__main__":

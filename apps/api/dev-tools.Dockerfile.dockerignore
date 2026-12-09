@@ -12,6 +12,8 @@
 !tools/local_db.py
 !tools/bootstrap_database.py
 !tools/dev_start.py
+!tools/dev_health.py
+!tools/hosted_dev.py
 !tools/dev_ingress/
 !tools/mock_oidc/
 !tools/seed/

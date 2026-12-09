@@ -15,21 +15,14 @@ from typing import Final
 import uvicorn
 
 from roadmaps_api.logs import log_config
-from roadmaps_api.settings import (
-    EDITOR_ORIGIN,
-    ENV,
-    Environment,
-    SettingsError,
-    mock_refusals,
-    parse_origin,
-    refuse,
-)
+from roadmaps_api.settings import SettingsError, mock_refusals, refuse
+from tools.hosted_dev import SIDECAR_PORT, hosted_editor_origin
 from tools.mock_oidc.app import create_mock_oidc_app
 
 LOOPBACK_HOST: Final = "127.0.0.1"
 # Hosted `dev`: every interface of the instance, where Cloud Run's startup probe connects.
 INSTANCE_HOST: Final = "0.0.0.0"  # noqa: S104
-DEFAULT_OIDC_PORT: Final = 8001
+DEFAULT_OIDC_PORT: Final = SIDECAR_PORT
 
 
 def validate_mock_environment(environ: Mapping[str, str]) -> None:
@@ -37,19 +30,6 @@ def validate_mock_environment(environ: Mapping[str, str]) -> None:
     invalid = mock_refusals(environ)
     if invalid:
         refuse(invalid)
-
-
-def hosted_editor_origin(environ: Mapping[str, str]) -> str | None:
-    """Hosted `dev`'s HTTPS editor origin, the hosted mock's sign-in page's; `None` locally.
-
-    Refuses, naming `ROADMAPS_EDITOR_ORIGIN`, a missing or non-HTTPS one in `dev`.
-    """
-    if environ.get(ENV) != Environment.DEV:
-        return None
-    origin = parse_origin(environ.get(EDITOR_ORIGIN, "").strip())
-    if origin is None or origin.scheme != "https":
-        refuse([EDITOR_ORIGIN])
-    return origin.canonical
 
 
 def main(

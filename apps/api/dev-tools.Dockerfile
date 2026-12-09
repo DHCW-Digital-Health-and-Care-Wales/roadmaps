@@ -1,11 +1,14 @@
 # The `dev` tools image (STY-124 D1, ADR-018 _EPC-023 amendments_): the mock sign-in
 # provider, the seeder, the bootstrap tool and hosted `dev`'s ingress, for the `dev`
-# environment alone and never promoted. Hosted `dev` runs two containers from it beside
-# the root Dockerfile's unchanged production image and a PostgreSQL sidecar, each
-# reaching the others on one instance's loopback:
+# environment alone and never promoted. Each hosted `dev` service runs two containers
+# from it beside the root Dockerfile's unchanged production image and a PostgreSQL
+# sidecar, each reaching the others on one instance's loopback:
 #   dev-oidc  python -m tools.dev_start    bootstraps, migrates and seeds the sidecar,
 #                                          then becomes the mock, reached at
 #                                          127.0.0.1:8001 (the default command)
+#   dev-seed  python -m tools.dev_start    the public read's service's in its place
+#             --seed-only                  (STY-163): the same, then serves /health
+#                                          alone on 8001 (tools.dev_health)
 #   ingress   python -m tools.dev_ingress  takes Cloud Run's requests on PORT (8080)
 # scripts/container/verify-dev-stack.sh runs them so, with Docker alone.
 #

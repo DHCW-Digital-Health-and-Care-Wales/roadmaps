@@ -1,8 +1,8 @@
 # STY-159: Scale-to-zero `dev` public-read service (`roadmaps-public`)
 
 - **Status**: Proposed — grilled in rounds 1–2 with Opus (2026-12-07); bootstrap guardrails split
-  to `STY-162` (Done) and `dev` tools/Docker proof split to `STY-163` (2026-12-08); ready once
-  `STY-163` lands
+  to `STY-162` (Done) and `dev` tools/Docker proof split to `STY-163` (Done) (2026-12-08);
+  ready
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -14,7 +14,7 @@
   [STY-161](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md)
   (hard),
   [STY-162](../_archive/EPC-023-hosting-and-infrastructure-security/STY-162-bootstrap-gcs-policy-check-multi-level-iap-guard-and-audit-alert.md) (hard),
-  [STY-163](STY-163-public-mode-dev-tools-seed-sidecar-and-docker-stack-proof.md) (hard)
+  [STY-163](../_archive/EPC-023-hosting-and-infrastructure-security/STY-163-public-mode-dev-tools-seed-sidecar-and-docker-stack-proof.md) (hard)
 - **Binding ADRs**: ADR-021 §STY-159 amendments, ADR-020 §STY-118 & §STY-157 amendments, ADR-019
   §STY-157 amendments, ADR-018 §EPC-023 amendments, ADR-017 §The public read & §STY-157
   amendments, ADR-015 §STY-157 amendments

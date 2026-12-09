@@ -2,11 +2,11 @@
 
 - **Status**: Active — Cloud Build + Cloud Deploy + Terraform chosen over GitHub Actions
   WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-123`,
-  `STY-118`, `STY-124`, `STY-125`, `STY-126` and `STY-162` are Done (`STY-124`–`STY-126`
-  superseding `STY-119`), `STY-163`, `STY-159` and `CHO-069` are `Proposed`; story-level
+  `STY-118`, `STY-124`, `STY-125`, `STY-126`, `STY-162` and `STY-163` are Done
+  (`STY-124`–`STY-126` superseding `STY-119`), `STY-159` and `CHO-069` are `Proposed`; story-level
   decisions for placeholder stories `STY-120`–`STY-122` stay open below
-- **Progress**: 7 of 13 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
-  `STY-162` Done; `STY-119` Superseded by `STY-124`–`STY-126`; `STY-163`, `STY-159` and
+- **Progress**: 8 of 13 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
+  `STY-162`, `STY-163` Done; `STY-119` Superseded by `STY-124`–`STY-126`; `STY-159` and
   `CHO-069` Proposed; `STY-120`–`STY-122` Placeholder). Owner-recorded DHCW cyber
   security Phase 1 sign-off in [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
   §7 gates any hosted API deployment or Google Workspace client, except isolated
@@ -494,7 +494,7 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
 | STY-125 | [Terraform foundation, Cloud Build `dev` pipeline definitions, Terraform CI and hosting runbook](../_archive/EPC-023-hosting-and-infrastructure-security/STY-125-terraform-foundation-cloud-build-dev-pipeline-and-ci.md) | Infrastructure + CI/CD + Docs            | `STY-118`, `STY-124`                                  | ✅           |
 | STY-126 | [Live `dev` GCP bootstrap, SLSA verifying-key pinning and end-to-end deployment proof](../_archive/EPC-023-hosting-and-infrastructure-security/STY-126-live-dev-gcp-bootstrap-provenance-key-pinning-and-verification.md) | Infrastructure + CI/CD + Docs            | `STY-125`                                             | ✅           |
 | STY-162 | [Bootstrap GCS-pinned `policy-check`, multi-level IAP guard and audit alert](../_archive/EPC-023-hosting-and-infrastructure-security/STY-162-bootstrap-gcs-policy-check-multi-level-iap-guard-and-audit-alert.md)         | Infrastructure + CI/CD + Docs            | `STY-125`, `STY-126`                                  | ✅           |
-| STY-163 | [Public-mode `dev-seed` sidecar, cookie-stripping `dev_ingress` and Docker stack proof](STY-163-public-mode-dev-tools-seed-sidecar-and-docker-stack-proof.md)                                                             | API + CI/CD                              | `STY-124`, `STY-161`                                  |              |
+| STY-163 | [Public-mode `dev-seed` sidecar, cookie-stripping `dev_ingress` and Docker stack proof](../_archive/EPC-023-hosting-and-infrastructure-security/STY-163-public-mode-dev-tools-seed-sidecar-and-docker-stack-proof.md)     | API + CI/CD                              | `STY-124`, `STY-161`                                  | ✅           |
 | STY-159 | [Scale-to-zero `dev` public-read service (`roadmaps-public`)](STY-159-dev-scale-to-zero-public-read-service-and-public-site-hosting.md)                                                                                   | Infrastructure + CI/CD + Docs            | `STY-125`, `STY-126`, `STY-161`, `STY-162`, `STY-163` |              |
 | STY-120 | [Custom domain, HTTPS load balancer, Cloud Armor rate limits and public-read CDN](STY-120-custom-domain-load-balancer-cloud-armor-and-public-cdn.md)                                                                      | Infrastructure                           | `STY-125`, `STY-126`                                  |              |
 | STY-121 | [Pre-prod and prod environments with Cloud Deploy promotion and Google Workspace OIDC](STY-121-pre-prod-and-prod-environments-cloud-deploy-and-google-oidc.md)                                                            | Infrastructure + CI/CD                   | `STY-125`, `STY-126`, `STY-120`                       |              |

@@ -1,9 +1,10 @@
 """Runs hosted `dev`'s ingress under uvicorn: `python -m tools.dev_ingress` (STY-124 D2).
 
-It reads the API's own settings, as the app beside it does, for the API's auth cookies'
-names, and runs only in hosted `dev` (`ROADMAPS_ENV=dev` on Cloud Run), on `0.0.0.0` and
-Cloud Run's `PORT`, else 8080. It writes no access line: a request's query string is not
-one to write (ADR-018 _Records and retention_).
+It reads the API's own settings, as the app beside it does, for its serving mode and, in
+front of the editor's app, the API's auth cookies' names (`IngressRules`, STY-163). It
+runs only in hosted `dev` (`ROADMAPS_ENV=dev` on Cloud Run), refusing any settings the app
+would, on `0.0.0.0` and Cloud Run's `PORT`, else 8080. It writes no access line: a
+request's query string is not one to write (ADR-018 _Records and retention_).
 """
 
 import logging.config
@@ -14,8 +15,15 @@ from typing import Final
 import uvicorn
 
 from roadmaps_api.logs import log_config
-from roadmaps_api.settings import ENV, EditorSettings, SettingsError, load_settings, refuse
-from tools.dev_ingress.app import CookieAllowList, create_ingress_app
+from roadmaps_api.settings import (
+    ENV,
+    EditorSettings,
+    PublicSettings,
+    SettingsError,
+    load_settings,
+    refuse,
+)
+from tools.dev_ingress.app import IngressRules, create_ingress_app
 
 # Cloud Run's ingress port: every interface of the instance, as its own container's.
 INGRESS_HOST: Final = "0.0.0.0"  # noqa: S104
@@ -24,10 +32,10 @@ DEFAULT_PORT: Final = "8080"
 HIGHEST_PORT: Final = 65535
 
 
-def hosted_dev_settings(environ: Mapping[str, str]) -> EditorSettings:
-    """The app's settings, refused unless they are hosted `dev`'s editor ones."""
+def hosted_dev_settings(environ: Mapping[str, str]) -> EditorSettings | PublicSettings:
+    """The app's settings, in either serving mode, refused unless they are hosted `dev`'s."""
     settings = load_settings(environ)
-    if not (isinstance(settings, EditorSettings) and settings.is_hosted_dev):
+    if not settings.is_hosted_dev:
         refuse([ENV])
     return settings
 
@@ -52,7 +60,7 @@ def main(environ: Mapping[str, str] | None = None) -> int:
         # The settings' names are logged.
         return 1
     uvicorn.run(
-        create_ingress_app(cookies=CookieAllowList.from_settings(settings)),
+        create_ingress_app(rules=IngressRules.from_settings(settings)),
         host=INGRESS_HOST,
         port=listen_on,
         http="h11",

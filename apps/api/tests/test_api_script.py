@@ -46,10 +46,11 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
     """Stages a copy of `api.sh` with logging-only `docker` and `uv` stubs.
 
     With `STUB_LOG` set, each stub appends its call to that file, then a tab and the
-    database URL its environment holds, if any. `docker` prints `BRIDGE_ADDRESS`. The
-    `uv` stub's `coverage report` fails, as a total under the floor would, unless given
-    `--fail-under=0`, as does a call holding `STUB_UV_FAILS`, when set. The slot registry
-    holds `WORKTREE_ENV`'s slot 64 for the staged checkout.
+    database URL its environment holds, if any. `docker` prints `BRIDGE_ADDRESS`, but
+    for `ps`, which prints `STUB_DOCKER_PS`, no container unless set. The `uv` stub's
+    `coverage report` fails, as a total under the floor would, unless given
+    `--fail-under=0`; each stub fails a call holding `STUB_<NAME>_FAILS`, when set. The
+    slot registry holds `WORKTREE_ENV`'s slot 64 for the staged checkout.
     """
     script_dir = tmp_path / "apps" / "api" / "scripts"
     script_dir.mkdir(parents=True)
@@ -67,16 +68,26 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
         '"${ROADMAPS_ADMIN_DATABASE_URL:-}${ROADMAPS_MIGRATION_DATABASE_URL:-}'
         '${ROADMAPS_DATABASE_URL:-}" >> "$STUB_LOG"\n'
     )
+
+    def fails(name: str) -> str:
+        variable = f"STUB_{name.upper()}_FAILS"
+        return (
+            f'if [ -n "${{{variable}:-}}" ] && [[ "$*" == *"${variable}"* ]]; then\n  exit 1\nfi\n'
+        )
+
     for name, body in (
-        ("docker", log_call + f"echo {BRIDGE_ADDRESS}\n"),
+        (
+            "docker",
+            log_call
+            + fails("docker")
+            + 'if [ "$1" = ps ]; then echo "${STUB_DOCKER_PS:-}"; '
+            + f"else echo {BRIDGE_ADDRESS}; fi\n",
+        ),
         (
             "uv",
             log_call + 'if [[ "$*" == *"coverage report"* && "$*" != *"--fail-under=0"* ]]; then\n'
             "  exit 7\n"
-            "fi\n"
-            'if [ -n "${STUB_UV_FAILS:-}" ] && [[ "$*" == *"$STUB_UV_FAILS"* ]]; then\n'
-            "  exit 1\n"
-            "fi\n",
+            "fi\n" + fails("uv"),
         ),
     ):
         exe = bin_dir / name
@@ -90,9 +101,9 @@ def _run_script(
     bin_dir: Path,
     *args: str,
     stub_log: Path | None = None,
-    uv_fails: str | None = None,
+    stubs: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Runs the staged script with the stubs first on `PATH`."""
+    """Runs the staged script with the stubs first on `PATH`, and `stubs` their settings."""
     env = {
         k: v
         for k, v in os.environ.items()
@@ -102,8 +113,7 @@ def _run_script(
     env["RE_WORKTREE_REGISTRY"] = str(_registry(script.parents[3]))
     if stub_log is not None:
         env["STUB_LOG"] = str(stub_log)
-    if uv_fails is not None:
-        env["STUB_UV_FAILS"] = uv_fails
+    env.update(stubs or {})
     return subprocess.run(  # noqa: S603 - staged repo script with controlled PATH
         [BASH, str(script), *args],
         capture_output=True,
@@ -357,7 +367,7 @@ def test_api_script_names_the_image_containers_for_its_slot_and_fails_on_a_taken
         "image-smoke",
         "example/image:1",
         stub_log=stub_log,
-        uv_fails="tools.readiness ports-free 21648",
+        stubs={"STUB_UV_FAILS": "tools.readiness ports-free 21648"},
     )
 
     assert result.returncode == 1
@@ -366,19 +376,37 @@ def test_api_script_names_the_image_containers_for_its_slot_and_fails_on_a_taken
     assert not any("DROP DATABASE" in call or "roadmaps_api.migrate" in call for call in calls)
 
 
-def test_api_script_image_stop_removes_every_image_container_of_its_slot(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("stubs", "returncode"),
+    [
+        ({}, 0),
+        ({"STUB_DOCKER_FAILS": "ps --all"}, 1),
+        ({"STUB_DOCKER_PS": "0123456789ab"}, 1),
+    ],
+    ids=["removed", "Docker unreachable", "one left"],
+)
+def test_api_script_image_stop_removes_every_image_container_or_fails(
+    tmp_path: Path, stubs: dict[str, str], returncode: int
+) -> None:
     """A container left publishing a port would hold it.
 
     On rootless Docker that port's listener is Docker's own, which `pnpm verify:gate`'s
-    `fuser -k` before a suite would otherwise stop.
+    `fuser -k` before a suite would otherwise stop, so `image-stop` succeeds only once
+    Docker says none of them is left.
     """
     script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
     stub_log = tmp_path / "calls.log"
 
-    result = _run_script(script, bin_dir, "image-stop", stub_log=stub_log)
+    result = _run_script(script, bin_dir, "image-stop", stub_log=stub_log, stubs=stubs)
 
-    assert result.returncode == 0, result.stderr
-    assert _removed([call for call, _ in _logged_calls(stub_log)]) == [IMAGE_CONTAINERS]
+    assert result.returncode == returncode, result.stderr
+    calls = [call for call, _ in _logged_calls(stub_log)]
+    assert _removed(calls) == [IMAGE_CONTAINERS]
+    if returncode == 0:
+        assert [call for call in calls if call.startswith("docker ps")] == [
+            "docker ps --all --quiet "
+            + " ".join(f"--filter name=^{name}$" for name in IMAGE_CONTAINERS)
+        ]
 
 
 def _docker_runs(stub_log: Path) -> dict[str, list[str]]:

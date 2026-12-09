@@ -238,8 +238,9 @@ its container's address there, read on each run, and publish each port on `127.0
 alone (CHO-097): they need no host networking. Rootless Docker and rootful Linux run
 them; Docker Desktop and a Docker-in-Docker daemon whose published ports reach the
 caller should too, though neither has been observed. They fail before migrating when a
-port they publish is taken, and `scripts/api.sh image-stop` removes every container
-they start.
+port they publish is taken. `scripts/api.sh image-stop` removes the containers they
+leave running, failing unless Docker confirms them gone, and `pnpm verify:gate` runs it
+before stopping what listens on the suites' ports.
 
 `python -m roadmaps_api.server` listens on `--host` (`127.0.0.1` unless given; the image's
 command gives `0.0.0.0`) and `--port` (else Cloud Run's `PORT`, else `8080`), as one h11

@@ -172,9 +172,9 @@ listens() {
 
 # Stops the listener on each preview port, by its port, and fails while one still
 # listens two seconds later: a server fuser cannot kill, such as another user's. It
-# first removes the image commands' containers, since a port one publishes is Docker's
-# own listener, on rootless Docker the process every worktree's containers run under,
-# which fuser would kill.
+# first removes the image commands' containers, failing when it cannot, since a port one
+# publishes is Docker's own listener, on rootless Docker the process every worktree's
+# containers run under, which fuser would kill.
 stop_preview_ports() {
   local port tries
   if ! command -v fuser > /dev/null 2>&1; then
@@ -185,7 +185,10 @@ stop_preview_ports() {
     echo "verify-gate: .env.worktree lacks a preview port; rerun pnpm worktree:setup" >&2
     return 1
   fi
-  apps/api/scripts/api.sh image-stop || true
+  if ! apps/api/scripts/api.sh image-stop; then
+    echo "verify-gate: the image commands' containers could not be removed, so no preview port's listener is stopped: on rootless Docker it could be Docker's own" >&2
+    return 1
+  fi
   for port in "${ports[@]}"; do
     fuser -k "$port/tcp" > /dev/null 2>&1 || true
   done

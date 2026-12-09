@@ -498,11 +498,10 @@ jobs:
   # serves the editor with, then runs the editor's full-stack E2E suite against it under
   # `ROADMAPS_ENV=test` (CHO-070 D1), each on Docker's default bridge with its ports
   # published on 127.0.0.1 alone (apps/api/scripts/api.sh image-smoke, e2e-image;
-  # CHO-097). Last, on a pull request
-  # or manual run that can change either image, it scans both with Trivy; a push to main,
-  # and the week's newly disclosed findings, are the dependency audit's
-  # (.github/workflows/dependency-audit.yml, CHO-070 D3). It runs when the editor or the
-  # API can be affected, the Dockerfiles and lockfiles included.
+  # CHO-097). Last, on a pull request or manual run that can change either image, it
+  # scans both with Trivy; a push to main, and the week's newly disclosed findings, are
+  # the dependency audit's (.github/workflows/dependency-audit.yml, CHO-070 D3). It runs
+  # when the editor or the API can be affected, the Dockerfiles and lockfiles included.
   container-verify:
     name: "Image: verify"
     needs: changes

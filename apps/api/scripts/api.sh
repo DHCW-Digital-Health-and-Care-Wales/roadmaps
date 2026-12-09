@@ -40,8 +40,9 @@
 #   image-smoke-stop
 #            print the smoke container's log when asked (--log), then remove it
 #   image-stop
-#            remove every container the image commands start, as pnpm verify:gate
-#            does before stopping what listens on the suites' ports
+#            remove the containers the image commands start, failing unless Docker
+#            confirms them gone, as pnpm verify:gate runs it before stopping what
+#            listens on the suites' ports
 #   test     db-up, then pytest under coverage against it, locally and in CI, holding
 #            the coverage floor only on a run given no pytest arguments
 #   jaeger, jaeger-stop
@@ -50,8 +51,9 @@
 #
 # The image commands run their containers on Docker's default bridge, beside the slot's
 # database, each port published on 127.0.0.1 alone, so they need no host networking
-# (CHO-097): rootless Docker, Docker Desktop and a Docker-in-Docker daemon whose ports
-# published on 127.0.0.1 reach this machine run them as rootful Linux does. They fail
+# (CHO-097): rootless Docker runs them as rootful Linux does, and Docker Desktop and a
+# Docker-in-Docker daemon whose ports published on 127.0.0.1 reach this machine should
+# too, though neither has been observed. They fail
 # before migrating when a port they publish is taken. Their servers listen on their
 # container's interfaces, where a published port reaches them, so other containers on
 # the default bridge reach them too, as they reach the slot's database
@@ -319,9 +321,22 @@ is_ipv4() {
   [[ "$1" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]
 }
 
-# Removes every container the image commands start.
+# Removes the containers the image commands start, and fails unless Docker then lists
+# none of them: on rootless Docker a port one publishes is Docker's own listener, the
+# process every worktree's containers run under, so stopping that port's listener by its
+# port would stop them all. A machine without Docker has none.
 remove_image_containers() {
+  command -v docker >/dev/null 2>&1 || return 0
+  local name filters=() left
+  # `docker rm` may fail for a container that is not there, so only what is left counts.
   docker rm --force "$SMOKE_CONTAINER" "$E2E_CONTAINER" "$E2E_OIDC_CONTAINER" >/dev/null 2>&1 || true
+  for name in "$SMOKE_CONTAINER" "$E2E_CONTAINER" "$E2E_OIDC_CONTAINER"; do
+    filters+=(--filter "name=^$name\$")
+  done
+  if ! left="$(docker ps --all --quiet "${filters[@]}")" || [ -n "$left" ]; then
+    echo "api: Docker could not confirm the image commands' containers removed ($SMOKE_CONTAINER, $E2E_CONTAINER, $E2E_OIDC_CONTAINER)" >&2
+    return 1
+  fi
 }
 
 # Prepares an image command that publishes the ports given: removes the containers an
@@ -489,7 +504,7 @@ case "${1:-}" in
     fi
     docker rm --force "$SMOKE_CONTAINER" >/dev/null 2>&1 || true
     ;;
-  image-stop) remove_image_containers ;;
+  image-stop) remove_image_containers || exit 1 ;;
   jaeger)
     jaeger up --detach --wait --quiet-pull
     echo "==> Jaeger on http://127.0.0.1:16686; a pnpm api:dev started before it sends traces once restarted" >&2

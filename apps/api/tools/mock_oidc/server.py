@@ -1,10 +1,13 @@
 """Runner for the mock OIDC provider (ADR-018, STY-106 S4, D5; STY-124 D3).
 
-On a developer's machine it serves the E2E suites' mock on loopback alone. In hosted
-`dev` it serves the hosted mock, whose sign-in page is on `ROADMAPS_EDITOR_ORIGIN`
-(`tools.dev_ingress`), on the instance's interfaces, where Cloud Run's startup probe
-connects; Cloud Run sends no request there, and the app and the ingress reach it on
-loopback, its issuer's host (DEF-048).
+On a developer's machine it serves the E2E suites' mock on loopback alone, unless
+`--all-interfaces` says otherwise: `scripts/api.sh e2e-image` alone passes it, for the
+container that shares its network namespace with the image's, its port published on
+127.0.0.1 alone (CHO-097, ADR-018 _CHO-097 amendments_). In hosted `dev` it serves the
+hosted mock, whose sign-in page is on `ROADMAPS_EDITOR_ORIGIN` (`tools.dev_ingress`), on
+the instance's interfaces, where Cloud Run's startup probe connects; Cloud Run sends no
+request there, and the app and the ingress reach it on loopback, its issuer's host
+(DEF-048). Its issuer's host is loopback wherever it runs.
 """
 
 import argparse
@@ -20,7 +23,7 @@ from tools.hosted_dev import SIDECAR_PORT, hosted_editor_origin
 from tools.mock_oidc.app import create_mock_oidc_app
 
 LOOPBACK_HOST: Final = "127.0.0.1"
-# Hosted `dev`: every interface of the instance, where Cloud Run's startup probe connects.
+# Hosted `dev`, and `--all-interfaces`: every interface of the instance or container.
 INSTANCE_HOST: Final = "0.0.0.0"  # noqa: S104
 
 
@@ -43,6 +46,7 @@ def main(
         return 1
     parser = argparse.ArgumentParser(prog="mock_oidc")
     parser.add_argument("--port", type=int, default=SIDECAR_PORT)
+    parser.add_argument("--all-interfaces", action="store_true")
     args = parser.parse_args(argv)
     hosted = editor_origin is not None
     app = create_mock_oidc_app(
@@ -54,7 +58,7 @@ def main(
     # one to write (ADR-018 _Records and retention_).
     uvicorn.run(
         app,
-        host=INSTANCE_HOST if hosted else LOOPBACK_HOST,
+        host=INSTANCE_HOST if hosted or args.all_interfaces else LOOPBACK_HOST,
         port=args.port,
         log_config=log_config(),
         access_log=False,

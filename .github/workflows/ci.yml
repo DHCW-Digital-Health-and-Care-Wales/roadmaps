@@ -557,11 +557,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: apps/api/scripts/api.sh image-smoke-stop
       # The Playwright web server serves the image under `ROADMAPS_ENV=test` over a fresh
-      # seeded database, with the mock provider beside it, and fails each test on any CSP
-      # or Trusted Types violation (CHO-070 D2).
+      # seeded database, with the mock provider from the dev tools image in its network
+      # namespace, and fails each test on any CSP or Trusted Types violation (CHO-070 D2).
       - name: Run the full-stack E2E suite against the image
         env:
           FULL_STACK_IMAGE: ${{ env.IMAGE }}
+          FULL_STACK_DEV_TOOLS_IMAGE: ${{ env.DEV_TOOLS_IMAGE }}
         run: pnpm editor:test:e2e:full-stack
       # After the browser checks, which run whatever it finds, and whatever they did.
       # HIGH and CRITICAL findings with a fix fail the job, but for those

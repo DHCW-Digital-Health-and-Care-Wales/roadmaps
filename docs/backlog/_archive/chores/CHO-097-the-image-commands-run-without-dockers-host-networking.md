@@ -1,6 +1,8 @@
 # CHO-097: The image commands run without Docker's host networking
 
-- **Status**: Proposed
+- **Status**: Done — 2026-12-09; the image commands run on Docker's default bridge, their ports
+  published on `127.0.0.1` alone, and the suite's mock runs from the `dev` tools image in
+  the app's network namespace; delivered with `CHO-071`
 - **Type**: Chore
 - **Area**: E2E + CI/CD + Infrastructure
 - **Epic**: standalone
@@ -122,3 +124,51 @@ model's owner-only §7 untouched.
 - `pnpm api:dev` and the suite run from source, which already need no host networking.
 - `scripts/container/verify-image.sh` and `verify-dev-stack.sh`, which already run without
   it.
+
+## Delivery
+
+### Departures
+
+- **`CHO-071` delivered with S2** (agent, D5): the waits and the port check move to
+  `tools.readiness`, and the host-network probe goes with its last use, as `CHO-071`'s
+  Delivery records.
+- **The `dev` tools image is named to the suite** (agent): by
+  `FULL_STACK_DEV_TOOLS_IMAGE`, which the full-stack config requires beside
+  `FULL_STACK_IMAGE`, and `api.sh e2e-image <image> <dev tools image>`; CI's job,
+  `pnpm verify:gate` and `validation.md` pass the one they build.
+- **The mock owns the suite's namespace** (agent, D2): D2 needed an owner other than the
+  slot's Compose database; the mock's own container is that owner and publishes both
+  ports, so no separate holder container runs. The app joins it with
+  `--network container:`.
+- **A taken port is any listener** (agent): `tools.readiness ports-free` connects over
+  TCP where `curl` asked for HTTP, so a listener that is not an HTTP server also counts;
+  `e2e-image` checks `OIDC_PORT` too, before migrating, where the mock's start used to
+  find it after. A port taken between that check and `docker run` fails the run, its
+  error Docker's.
+- **The database's address** (agent): `compose ps --quiet db`, then the container's
+  address on the network named `bridge`, checked as a dotted IPv4 address, failing
+  before migrating when there is none.
+- **The logging `docker` stub prints one fixed line** (agent): the address it reads; it
+  holds no state (`CHO-071` S2).
+- **D6's environments observed**: rootless Docker 29.4.3 on this machine and rootful
+  Linux on CI's `ubuntu-latest` runner; Docker Desktop on macOS and Docker-in-Docker were
+  not observed.
+
+### Contract for dependents
+
+- `apps/api/scripts/api.sh e2e-image <image> <dev tools image>`; the full-stack config
+  reads `FULL_STACK_IMAGE` and `FULL_STACK_DEV_TOOLS_IMAGE` together.
+- The image commands' containers are `<project>-image-smoke`, `<project>-image-e2e` and
+  `<project>-image-e2e-oidc`; `pnpm worktree:teardown` removes the same three.
+- `python -m tools.mock_oidc --all-interfaces` listens on every interface; only
+  `e2e-image` passes it (ADR-018 _CHO-097 amendments_).
+- The image commands depend on the slot's database staying on Docker's default bridge
+  (`network_mode: bridge`, `apps/api/compose.yaml`).
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/test_api_script.py` (`test_api_script_image_smoke_publishes_on_loopback_and_reaches_the_database_on_the_bridge`; `..._names_the_image_containers_for_its_slot_and_fails_on_a_taken_port`); negative probe: `image_smoke`'s publish without `127.0.0.1:` failed both publish tests (2 failed, 24 passed), restored green; observed run: `pnpm image:verify` passed on rootless Docker 29.4.3, the CSP check 3 passed, no container left behind                                                                                              |
+| S2       | `apps/api/tests/test_api_script.py` (`test_api_script_e2e_image_shares_the_mock_s_namespace_published_on_loopback`); `apps/api/tests/test_mock_oidc.py` (`test_the_mock_server_runs_on_loopback_locally_and_refuses_production`, `test_the_mock_server_runs_hosted_in_dev`); `scripts/worktree/worktree.test.ts` (the names removed); observed run: `FULL_STACK_IMAGE=… FULL_STACK_DEV_TOOLS_IMAGE=… pnpm editor:test:e2e:full-stack` passed (16) on rootless Docker 29.4.3, the app reaching the database at its bridge address, no container left behind |
+| S3       | CI's `container-verify` job on the PR's head; `rg -n -i 'host network\|--network host\|host-network-probe'` over live files finds no delivered command said to need it                                                                                                                                                                                                                                                                                                                                                                                     |

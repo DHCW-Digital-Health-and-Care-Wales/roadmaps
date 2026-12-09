@@ -26,11 +26,12 @@
 #            roadmaps_e2e database beside the dev one, migrated and seeded, then the
 #            mock OIDC server and the API on dev's ports, without reload or traces,
 #            for the editor served on EDITOR_FULL_STACK_PORT
-#   e2e-image <image>
+#   e2e-image <image> <dev tools image>
 #            the same suite against a built production image (CHO-070): db-up, then a
 #            fresh roadmaps_e2e database, migrated from the image and seeded, then the
-#            mock OIDC server and the image under ROADMAPS_ENV=test, serving the editor
-#            and the API together on 127.0.0.1:EDITOR_FULL_STACK_PORT
+#            mock OIDC server from the `dev` tools image on 127.0.0.1:OIDC_PORT and the
+#            image under ROADMAPS_ENV=test, serving the editor and the API together on
+#            127.0.0.1:EDITOR_FULL_STACK_PORT, in one network namespace (CHO-097)
 #   image-smoke <image>
 #            the image's production smoke (CHO-070): db-up, then a fresh roadmaps_e2e
 #            database migrated from the image, then the image in the background under
@@ -44,9 +45,14 @@
 #            start or stop the Jaeger every worktree shares (jaeger/compose.yaml),
 #            on fixed ports
 #
-# The image commands run it with Docker's host networking, since the mock provider
-# advertises its own 127.0.0.1 origin and the API takes only a loopback one, and fail
-# before migrating when this machine cannot reach a container there.
+# The image commands run their containers on Docker's default bridge, beside the slot's
+# database, each port published on 127.0.0.1 alone, so they need no host networking
+# (CHO-097): rootless Docker, Docker Desktop and a Docker-in-Docker daemon whose ports
+# published on 127.0.0.1 reach this machine run them as rootful Linux does. They fail
+# before migrating when a port they publish is taken. Their servers listen on their
+# container's interfaces, where a published port reaches them, so other containers on
+# the default bridge reach them too, as they reach the slot's database
+# (ADR-018 _CHO-097 amendments_).
 #
 # Ports and the Compose project come from the .env.worktree that
 # scripts/worktree/worktree.sh writes, refused before any command runs unless its slot
@@ -152,13 +158,14 @@ fi
 DEV_DATABASE=roadmaps
 E2E_DATABASE=roadmaps_e2e
 
-# A URL of the slot's container for one database: as Compose's superuser, taken only by
-# the bootstrap, the local seeder and the test harness, or as a login the bootstrap
-# makes, with the fixed local passwords of tools/bootstrap_database.py.
-admin_url() { echo "postgresql+psycopg://roadmaps:roadmaps@127.0.0.1:$DB_PORT/$1"; }
-migration_url() { echo "postgresql+psycopg://roadmaps_migrator_login:roadmaps@127.0.0.1:$DB_PORT/$1"; }
-app_url() { echo "postgresql+psycopg://roadmaps_app_login:roadmaps@127.0.0.1:$DB_PORT/$1"; }
-site_reader_url() { echo "postgresql+psycopg://roadmaps_site_reader_login:roadmaps@127.0.0.1:$DB_PORT/$1"; }
+# A URL of the slot's container for database $1, at the address $2, else this machine's
+# 127.0.0.1:DB_PORT: as Compose's superuser, taken only by the bootstrap, the local
+# seeder and the test harness, or as a login the bootstrap makes, with the fixed local
+# passwords of tools/bootstrap_database.py.
+admin_url() { echo "postgresql+psycopg://roadmaps:roadmaps@${2:-127.0.0.1:$DB_PORT}/$1"; }
+migration_url() { echo "postgresql+psycopg://roadmaps_migrator_login:roadmaps@${2:-127.0.0.1:$DB_PORT}/$1"; }
+app_url() { echo "postgresql+psycopg://roadmaps_app_login:roadmaps@${2:-127.0.0.1:$DB_PORT}/$1"; }
+site_reader_url() { echo "postgresql+psycopg://roadmaps_site_reader_login:roadmaps@${2:-127.0.0.1:$DB_PORT}/$1"; }
 
 compose() {
   DB_PORT="$DB_PORT" docker compose --project-name "$DB_PROJECT" \
@@ -220,30 +227,18 @@ recreate_e2e_database() {
   bootstrap "$E2E_DATABASE"
 }
 
+# The waits and the port check (tools/readiness.py), which exit 1 naming what failed.
+readiness() {
+  uv run --locked python -m tools.readiness "$@"
+}
+
 # Starts the local mock OIDC server on OIDC_PORT in the background, as MOCK_OIDC_PID, in
 # the environment the caller exports, and returns once it answers /health.
 MOCK_OIDC_PID=""
 start_mock_oidc() {
   uv run --locked python -m tools.mock_oidc --port "$OIDC_PORT" &
   MOCK_OIDC_PID=$!
-  for _ in $(seq 1 50); do
-    if ! kill -0 "$MOCK_OIDC_PID" 2>/dev/null; then
-      echo "api: mock OIDC exited before becoming ready on 127.0.0.1:$OIDC_PORT" >&2
-      exit 1
-    fi
-    if curl --noproxy '*' -fsS --max-time 1 "http://127.0.0.1:$OIDC_PORT/health" >/dev/null 2>&1; then
-      return 0
-    fi
-    sleep 0.1
-  done
-  if ! kill -0 "$MOCK_OIDC_PID" 2>/dev/null; then
-    echo "api: mock OIDC exited before becoming ready on 127.0.0.1:$OIDC_PORT" >&2
-    exit 1
-  fi
-  if ! curl --noproxy '*' -fsS --max-time 1 "http://127.0.0.1:$OIDC_PORT/health" >/dev/null 2>&1; then
-    echo "api: mock OIDC did not become ready on 127.0.0.1:$OIDC_PORT" >&2
-    exit 1
-  fi
+  readiness process "$MOCK_OIDC_PID" "http://127.0.0.1:$OIDC_PORT/health" "mock OIDC"
 }
 
 stop_mock_oidc() {
@@ -304,130 +299,118 @@ serve_public() {
   exec uv run --locked python -m roadmaps_api.server --port "$API_PORT" "$@"
 }
 
-# The image commands' container names, one per slot's Compose project, so worktrees never
-# remove each other's.
+# The image commands' container names, one set per slot's Compose project, so worktrees
+# never remove each other's; pnpm worktree:teardown removes them by the same names
+# (scripts/worktree/worktree.sh).
 SMOKE_CONTAINER="$DB_PROJECT-image-smoke"
 E2E_CONTAINER="$DB_PROJECT-image-e2e"
+E2E_OIDC_CONTAINER="$DB_PROJECT-image-e2e-oidc"
 
-# Fails, before anything migrates, unless the host reaches a container from image $1 on
-# Docker's host network at 127.0.0.1:EDITOR_FULL_STACK_PORT, where the image commands serve:
-# where that network is Docker's own, as rootless Docker's can be and Docker Desktop's is
-# without host networking enabled, a browser on the host could never reach the image, nor
-# the image the mock.
-require_host_network() {
-  local probe="$DB_PROJECT-host-network-probe" reached=""
-  # The image commands' containers an interrupted run left behind would otherwise hold
-  # the port.
-  docker rm --force "$probe" "$SMOKE_CONTAINER" "$E2E_CONTAINER" >/dev/null 2>&1 || true
-  if curl --noproxy '*' -sS --max-time 1 "http://127.0.0.1:$FULL_STACK_PORT/" >/dev/null 2>&1; then
-    echo "api: 127.0.0.1:$FULL_STACK_PORT is already taken: stop the server there first" >&2
+# The slot's database on Docker's default bridge, where the image commands' containers
+# reach it, as host:port (read_database_address).
+BRIDGE_DB=""
+
+# Whether $1 is a dotted IPv4 address, in ASCII digits whatever the locale.
+is_ipv4() {
+  local LC_ALL=C
+  [[ "$1" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]
+}
+
+# Prepares an image command that publishes the ports given: removes the containers an
+# interrupted run left behind, which would otherwise hold them, fails unless each is free
+# on 127.0.0.1, then reads the slot's database container's address on the default
+# bridge. Read afresh on each run, never kept: every slot's database has the same
+# logins, so a stale address could reach another slot's data.
+prepare_image_run() {
+  docker rm --force "$SMOKE_CONTAINER" "$E2E_CONTAINER" "$E2E_OIDC_CONTAINER" >/dev/null 2>&1 || true
+  readiness ports-free "$@"
+  local id address=""
+  id="$(compose ps --quiet db)"
+  if [ -n "$id" ]; then
+    address="$(docker inspect --format '{{with index .NetworkSettings.Networks "bridge"}}{{.IPAddress}}{{end}}' "$id")"
+  fi
+  if ! is_ipv4 "$address"; then
+    echo "api: the slot's database container has no address on Docker's default bridge (apps/api/compose.yaml keeps it there)" >&2
     exit 1
   fi
-  docker run --detach --rm --name "$probe" --network host "$1" \
-    python -m http.server --bind 127.0.0.1 "$FULL_STACK_PORT" >/dev/null
-  for _ in $(seq 20); do
-    if curl --noproxy '*' -fsS --max-time 1 "http://127.0.0.1:$FULL_STACK_PORT/" >/dev/null 2>&1; then
-      reached=yes
-      break
-    fi
-    sleep 0.5
-  done
-  docker rm --force "$probe" >/dev/null 2>&1 || true
-  if [ -z "$reached" ]; then
-    echo "api: Docker host networking is unavailable: this machine cannot reach a container on --network host at 127.0.0.1:$FULL_STACK_PORT (rootless Docker may keep its own; Docker Desktop needs host networking enabled in Settings → Resources → Network)" >&2
-    exit 1
-  fi
+  BRIDGE_DB="$address:5432"
 }
 
 # Migrates database $2, already bootstrapped, from image $1, as the migration login.
 migrate_from_image() {
-  docker run --rm --network host \
-    --env "ROADMAPS_MIGRATION_DATABASE_URL=$(migration_url "$2")" \
+  docker run --rm \
+    --env "ROADMAPS_MIGRATION_DATABASE_URL=$(migration_url "$2" "$BRIDGE_DB")" \
     "$1" python -m roadmaps_api.migrate
 }
 
-# Waits for the container named $1 to answer /ready on 127.0.0.1:EDITOR_FULL_STACK_PORT,
-# where it binds, as the allowed host `localhost`, and fails unless that container, not
-# another server on the port, is what answered.
-wait_for_container() {
-  local ready=""
-  for _ in $(seq 60); do
-    if curl --noproxy '*' -fsS --max-time 1 --header "Host: localhost:$FULL_STACK_PORT" \
-      "http://127.0.0.1:$FULL_STACK_PORT/ready" >/dev/null 2>&1; then
-      ready=yes
-      break
-    fi
-    if [ "$(docker inspect --format '{{.State.Running}}' "$1" 2>/dev/null)" != true ]; then
-      break
-    fi
-    sleep 1
-  done
-  if [ "$(docker inspect --format '{{.State.Running}}' "$1" 2>/dev/null)" != true ]; then
-    echo "api: container $1 is not running (is 127.0.0.1:$FULL_STACK_PORT already taken?)" >&2
-    docker logs "$1" >&2 2>&1 || true
-    exit 1
-  fi
-  if [ -z "$ready" ]; then
-    echo "api: container $1 never answered /ready on 127.0.0.1:$FULL_STACK_PORT" >&2
-    docker logs "$1" >&2 2>&1 || true
-    exit 1
-  fi
-}
-
 # Starts the image's production smoke in the background: production's settings, as
-# Cloud Run sets them, over database $2, migrated from image $1.
+# Cloud Run sets them, over database $2, migrated from image $1. It returns once the
+# container answers /ready, as the allowed host `localhost`, on its port published on
+# 127.0.0.1:EDITOR_FULL_STACK_PORT.
 image_smoke() {
-  docker rm --force "$SMOKE_CONTAINER" >/dev/null 2>&1 || true
-  docker run --detach --name "$SMOKE_CONTAINER" --network host \
+  docker run --detach --name "$SMOKE_CONTAINER" \
+    --publish "127.0.0.1:$FULL_STACK_PORT:$FULL_STACK_PORT" \
     --env ROADMAPS_ENV=production --env K_SERVICE=roadmaps-editor \
-    --env "ROADMAPS_DATABASE_URL=$(app_url "$2")" --env ROADMAPS_ALLOWED_HOSTS=localhost \
+    --env "ROADMAPS_DATABASE_URL=$(app_url "$2" "$BRIDGE_DB")" --env ROADMAPS_ALLOWED_HOSTS=localhost \
     --env ROADMAPS_EDITOR_ORIGIN=https://localhost \
     --env ROADMAPS_GOOGLE_CLIENT_ID=image-smoke \
     --env ROADMAPS_GOOGLE_CLIENT_SECRET=image-smoke \
     --env ROADMAPS_GOOGLE_ALLOWED_HD=wales.nhs.uk \
-    "$1" python -m roadmaps_api.server --host 127.0.0.1 --port "$FULL_STACK_PORT" >/dev/null
-  wait_for_container "$SMOKE_CONTAINER"
+    "$1" python -m roadmaps_api.server --host 0.0.0.0 --port "$FULL_STACK_PORT" >/dev/null
+  readiness container "$SMOKE_CONTAINER" "http://127.0.0.1:$FULL_STACK_PORT/ready" \
+    --host-header "localhost:$FULL_STACK_PORT"
   echo "==> image $1 under production's settings on http://localhost:$FULL_STACK_PORT/ (stop with image-smoke-stop)" >&2
 }
 
-# Runs the mock OIDC server on OIDC_PORT, then image $1 under ROADMAPS_ENV=test, off Cloud
-# Run, over database $2, serving the editor and the API on 127.0.0.1:EDITOR_FULL_STACK_PORT,
-# until either is stopped. `test` keeps production's `__Host-` cookies, HSTS and closed
-# live OpenAPI, and still admits the loopback mock.
+# Runs the mock OIDC server from `dev` tools image $2, then image $1 under
+# ROADMAPS_ENV=test, off Cloud Run, over database $3, serving the editor and the API on
+# 127.0.0.1:EDITOR_FULL_STACK_PORT, until either is stopped. `test` keeps production's
+# `__Host-` cookies, HSTS and closed live OpenAPI, and still admits the loopback mock.
+# Both share the mock's network namespace, so each reaches the other, and the browser
+# both, at the same literal 127.0.0.1 origins: the mock publishes both ports, since a
+# container that joins another's namespace can publish none, and listens on its
+# interfaces, which a published port reaches, by the argument only this command passes
+# (ADR-018 _CHO-097 amendments_).
 serve_image() {
-  local image="$1" database="$2" origin="http://localhost:$FULL_STACK_PORT"
-  echo "==> image $image on $origin, mock OIDC on http://127.0.0.1:$OIDC_PORT, database $database on 127.0.0.1:$DB_PORT" >&2
-  docker rm --force "$E2E_CONTAINER" >/dev/null 2>&1 || true
+  local image="$1" tools="$2" database="$3" origin="http://localhost:$FULL_STACK_PORT"
+  echo "==> image $image on $origin, mock OIDC from $tools on http://127.0.0.1:$OIDC_PORT, database $database on $BRIDGE_DB" >&2
   IMAGE_PID=""
   cleanup_serve_image() {
-    docker rm --force "$E2E_CONTAINER" >/dev/null 2>&1 || true
+    docker rm --force "$E2E_CONTAINER" "$E2E_OIDC_CONTAINER" >/dev/null 2>&1 || true
     if [ -n "$IMAGE_PID" ]; then
       wait "$IMAGE_PID" 2>/dev/null || true
     fi
-    stop_mock_oidc
   }
   trap cleanup_serve_image EXIT INT TERM
-  # The mock's only setting; the image takes its own through --env alone.
-  export ROADMAPS_ENV=test
-  start_mock_oidc
-  docker run --rm --name "$E2E_CONTAINER" --network host \
+  docker run --detach --name "$E2E_OIDC_CONTAINER" \
+    --publish "127.0.0.1:$OIDC_PORT:$OIDC_PORT" \
+    --publish "127.0.0.1:$FULL_STACK_PORT:$FULL_STACK_PORT" \
     --env ROADMAPS_ENV=test \
-    --env "ROADMAPS_DATABASE_URL=$(app_url "$database")" \
+    "$tools" python -m tools.mock_oidc --port "$OIDC_PORT" --all-interfaces >/dev/null
+  readiness container "$E2E_OIDC_CONTAINER" "http://127.0.0.1:$OIDC_PORT/health"
+  docker run --rm --name "$E2E_CONTAINER" --network "container:$E2E_OIDC_CONTAINER" \
+    --env ROADMAPS_ENV=test \
+    --env "ROADMAPS_DATABASE_URL=$(app_url "$database" "$BRIDGE_DB")" \
     --env ROADMAPS_ALLOWED_HOSTS=localhost \
     --env "ROADMAPS_EDITOR_ORIGIN=$origin" \
     --env "ROADMAPS_LOCAL_MOCK_OIDC_URL=http://127.0.0.1:$OIDC_PORT" \
     --env "ROADMAPS_SERVICE_NAME=$SERVICE_NAME" \
-    "$image" python -m roadmaps_api.server --host 127.0.0.1 --port "$FULL_STACK_PORT" &
+    "$image" python -m roadmaps_api.server --host 0.0.0.0 --port "$FULL_STACK_PORT" &
   IMAGE_PID=$!
   wait "$IMAGE_PID"
 }
 
-# The image argument of an image command, named $1 in its usage.
-require_image() {
-  if [ -z "$2" ]; then
-    echo "usage: $0 $1 <image>" >&2
-    exit 2
-  fi
+# Fails with image command $1's usage, its arguments $2, unless each further argument,
+# an image it names, is given.
+require_images() {
+  local command="$1" usage="$2" image
+  shift 2
+  for image in "$@"; do
+    if [ -z "$image" ]; then
+      echo "usage: $0 $command $usage" >&2
+      exit 2
+    fi
+  done
 }
 
 cd "$API_DIR"
@@ -473,21 +456,21 @@ case "${1:-}" in
     serve "$E2E_DATABASE" "http://localhost:$FULL_STACK_PORT"
     ;;
   e2e-image)
-    require_image e2e-image "${2:-}"
+    require_images e2e-image "<image> <dev tools image>" "${2:-}" "${3:-}"
     require_port OIDC_PORT "$OIDC_PORT"
     require_port EDITOR_FULL_STACK_PORT "$FULL_STACK_PORT"
     db_up
-    require_host_network "$2"
+    prepare_image_run "$OIDC_PORT" "$FULL_STACK_PORT"
     recreate_e2e_database
     migrate_from_image "$2" "$E2E_DATABASE"
     seed_database "$E2E_DATABASE"
-    serve_image "$2" "$E2E_DATABASE"
+    serve_image "$2" "$3" "$E2E_DATABASE"
     ;;
   image-smoke)
-    require_image image-smoke "${2:-}"
+    require_images image-smoke "<image>" "${2:-}"
     require_port EDITOR_FULL_STACK_PORT "$FULL_STACK_PORT"
     db_up
-    require_host_network "$2"
+    prepare_image_run "$FULL_STACK_PORT"
     recreate_e2e_database
     migrate_from_image "$2" "$E2E_DATABASE"
     image_smoke "$2" "$E2E_DATABASE"
@@ -525,7 +508,7 @@ case "${1:-}" in
     fi
     ;;
   *)
-    echo "usage: $0 {db-up|db-down|migrate|seed [--seed <int>] [--access-only]|import-sheets <args>|dev|public|e2e|e2e-image <image>|image-smoke <image>|image-smoke-stop [--log]|test [pytest args]|jaeger|jaeger-stop}" >&2
+    echo "usage: $0 {db-up|db-down|migrate|seed [--seed <int>] [--access-only]|import-sheets <args>|dev|public|e2e|e2e-image <image> <dev tools image>|image-smoke <image>|image-smoke-stop [--log]|image-stop|test [pytest args]|jaeger|jaeger-stop}" >&2
     exit 2
     ;;
 esac

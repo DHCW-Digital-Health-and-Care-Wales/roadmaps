@@ -100,7 +100,7 @@ const slots = () => readdirSync(registry).filter((f) => /^\d+$/.test(f))
 function databaseRemoved(slot: number): string[] {
   const project = `roadmaps-slot-${String(slot)}`
   return [
-    `/ rm --force ${project}-image-smoke ${project}-image-e2e ${project}-host-network-probe`,
+    `/ rm --force ${project}-image-smoke ${project}-image-e2e ${project}-image-e2e-oidc`,
     `/ compose --project-name ${project} down --volumes --remove-orphans`,
   ]
 }

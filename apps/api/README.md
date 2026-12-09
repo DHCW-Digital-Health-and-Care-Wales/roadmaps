@@ -36,8 +36,9 @@ pnpm api:jaeger:stop  # stop it, forgetting its traces
 
 `pnpm editor:test:e2e:full-stack` runs the editor's API-mode build against this API, which
 `scripts/api.sh e2e` serves from a `roadmaps_e2e` database seeded afresh on each run, or,
-with `FULL_STACK_IMAGE=<image>`, against a built production image, which
-`scripts/api.sh e2e-image` serves (`apps/editor/README.md`).
+with `FULL_STACK_IMAGE=<image>` and `FULL_STACK_DEV_TOOLS_IMAGE=<dev tools image>`,
+against a built production image, which `scripts/api.sh e2e-image` serves beside the
+mock provider from the `dev` tools image (`apps/editor/README.md`).
 
 Outside a worktree the API listens on <http://127.0.0.1:8000>, the local mock OIDC
 provider on <http://127.0.0.1:8001> and its database on `127.0.0.1:15432`; a worktree has
@@ -231,9 +232,12 @@ image-smoke`), the editor's full-stack suite against the image under `ROADMAPS_E
 scan (`scripts/container/trivy-scan.sh`), which the dependency audit also runs on `main`
 and weekly (CHO-070). `pnpm image:verify` builds the image and runs `verify-image.sh` and
 the production smoke with its CSP check locally, on the worktree's
-`EDITOR_FULL_STACK_PORT`, bound to `127.0.0.1`. The image commands need Docker's host
-networking reachable from the host, which rootless Docker may not give, nor Docker
-Desktop without it enabled, and fail first when it is missing.
+`EDITOR_FULL_STACK_PORT`, published on `127.0.0.1`. The image commands run their
+containers on Docker's default bridge, beside the slot's database, which they reach at
+its container's address there, read on each run, and publish each port on `127.0.0.1`
+alone (CHO-097): they need no host networking, so rootless Docker, Docker Desktop and a
+Docker-in-Docker daemon whose published ports reach the caller run them too. They fail
+before migrating when a port they publish is taken.
 
 `python -m roadmaps_api.server` listens on `--host` (`127.0.0.1` unless given; the image's
 command gives `0.0.0.0`) and `--port` (else Cloud Run's `PORT`, else `8080`), as one h11

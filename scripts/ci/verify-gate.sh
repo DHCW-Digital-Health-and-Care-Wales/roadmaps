@@ -125,7 +125,8 @@ if gate full-stack; then
     stage full-stack "@stop-preview-ports" "pnpm image:verify" \
       "docker build --file apps/api/dev-tools.Dockerfile --tag $dev_tools_image apps/api" \
       "scripts/container/verify-dev-stack.sh $image $dev_tools_image" \
-      "@stop-preview-ports" "FULL_STACK_IMAGE=$image pnpm editor:test:e2e:full-stack"
+      "@stop-preview-ports" \
+      "FULL_STACK_IMAGE=$image FULL_STACK_DEV_TOOLS_IMAGE=$dev_tools_image pnpm editor:test:e2e:full-stack"
   else
     stage full-stack "@stop-preview-ports" "pnpm editor:test:e2e:full-stack"
   fi

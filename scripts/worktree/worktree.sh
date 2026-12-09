@@ -58,7 +58,7 @@ db_project() {
 remove_database() {
   command -v docker >/dev/null 2>&1 || return 0
   # `docker rm` fails for a container that is not there, so only Compose's answer counts.
-  ( cd / && { docker rm --force "$1-image-smoke" "$1-image-e2e" "$1-host-network-probe" >/dev/null 2>&1 || true; } \
+  ( cd / && { docker rm --force "$1-image-smoke" "$1-image-e2e" "$1-image-e2e-oidc" >/dev/null 2>&1 || true; } \
     && docker compose --project-name "$1" down --volumes --remove-orphans >/dev/null 2>&1 ) && return 0
   echo "worktree: could not remove Compose project $1; start Docker and rerun, or run docker compose --project-name $1 down --volumes" >&2
   return 1

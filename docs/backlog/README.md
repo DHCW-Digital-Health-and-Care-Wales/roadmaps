@@ -58,14 +58,12 @@ None is active; terminal slices are listed in [`_archive/README.md`](_archive/RE
 | [CHO-035](chores/CHO-035-test-regexes-match-interpolated-strings-literally.md)           | Test regexes match the strings they interpolate literally                                                                        | Proposed       |
 | [CHO-052](chores/CHO-052-upgrade-typescript-to-7-and-remove-dependabot-ignore.md)        | Upgrade TypeScript to 7 and remove the Dependabot major-version ignore                                                           | Proposed       |
 | [CHO-069](chores/CHO-069-enforce-trusted-types-after-pre-prod-trial.md)                  | Enforce Trusted Types on the editor document once signed-in `dev` and `pre-prod` trials run clean (`STY-118` D9 exit condition)  | Proposed       |
-| [CHO-071](chores/CHO-071-move-api-script-polling-and-probing-to-python.md)               | Move `api.sh` readiness polling and host-network probing into Python once the next change adds polling or probing logic          | Proposed       |
 | [CHO-073](chores/CHO-073-guard-cloud-build-configs-against-substitutions-in-shell.md)    | No Cloud Build config puts a substitution into shell text                                                                        | Needs grilling |
 | [CHO-074](chores/CHO-074-drop-interim-roadmaps-published-column.md)                      | Drop the interim `roadmaps.published` column in a release after `STY-140` (`publications`) ships (EPC-026)                       | Placeholder    |
 | [CHO-078](chores/CHO-078-retire-the-not-implemented-error-kind.md)                       | No error kind or notice is kept for an API method not served yet                                                                 | Needs grilling |
 | [CHO-080](chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)              | A tenant list's name holds no character that cannot be seen: refuse control and format characters, or keep them (EPC-026)        | Needs grilling |
 | [CHO-082](chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)            | A tenant's lists hold a bounded number of entries: whether to cap them against quadratic `'lists'` history (EPC-026)             | Needs grilling |
 | [CHO-096](chores/CHO-096-skill-scripts-drop-interfaces-only-their-deleted-tests-used.md) | Skill scripts drop the interfaces only their deleted tests used                                                                  | Proposed       |
-| [CHO-097](chores/CHO-097-the-image-commands-run-without-dockers-host-networking.md)      | The image commands run without Docker's host networking                                                                          | Proposed       |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

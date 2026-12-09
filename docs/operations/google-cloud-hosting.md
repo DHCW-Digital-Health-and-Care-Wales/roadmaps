@@ -356,7 +356,9 @@ service it left on the new commit unchecked; a failing run's last line, `REFUSED
   is unknown (`… its rollout not confirmed`, or no word on that service): nothing needs
   doing by hand. The next push to `main` deploys its newer commit to both and checks
   them; a later wake-up for the same commit, if one comes, finds the one service already
-  on it, deploys the other alone and checks both.
+  on it, deploys the other alone and checks both. A run that deployed and checked one
+  commit but could not finish a newer one ends green with each service checked on the
+  commit it runs, and the next push brings them together.
 - **A revision that never became ready** (`… its new revision not ready`): every later run
   refuses that commit for that service and checks the other, until a newer commit lands.
   Read the revision's log for the cause (_Bootstrap a project_, step 9), fix it in a pull

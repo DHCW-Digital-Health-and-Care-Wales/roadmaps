@@ -6,11 +6,14 @@ since each could aim Compose, the seed's truncation or `docker rm` at another sl
 database and containers. Within its own slot, `dev` and `e2e` take the slot's ports, `e2e`
 seeds the suite's database, never the developer's, and the image commands' containers
 carry the slot's name: CI runs one slot, on the default ports and an empty database, so
-it would see none go wrong. The image commands need an image, and `test` holds the
-coverage floor only on a run given no pytest arguments, as CI's is. CI's
-`container-verify` job runs `image-smoke`, `image-smoke-stop` and `e2e-image` against
-real Docker; no CI job runs `dev` or `e2e`. The stubs here only log, and return a fixed
-status.
+it would see none go wrong. The image commands need their images, publish each port on
+127.0.0.1 alone, never on Docker's host network, and reach the database at the address
+its container holds on Docker's default bridge (CHO-097); `test` holds the coverage
+floor only on a run given no pytest arguments, as CI's is. CI's `container-verify` job
+runs `image-smoke`, `image-smoke-stop` and `e2e-image` against real Docker; no CI job
+runs `dev` or `e2e`. The stubs here only log, print a fixed line and return a fixed
+status: the waits and the port check are `tools.readiness`'s, held in
+`test_readiness.py` (CHO-071).
 """
 
 import os
@@ -25,6 +28,9 @@ from roadmaps_api.settings import CLOUD_RUN_MARKERS
 
 API_DIR = Path(__file__).parent.parent
 BASH = shutil.which("bash") or "/bin/bash"
+# What the `docker` stub prints for every call, so a container's bridge address reads as
+# this one.
+BRIDGE_ADDRESS = "172.17.0.2"
 WORKTREE_ENV = (
     "WORKTREE_SLOT=64\nDEV_PORT=21640\nAPI_PORT=21644\nDB_PORT=21645\nOIDC_PORT=21646\n"
     "EDITOR_FULL_STACK_PORT=21648\nAPI_DB_PROJECT=roadmaps-slot-64\n"
@@ -37,13 +43,14 @@ def _registry(root: Path) -> Path:
 
 
 def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tuple[Path, Path]:
-    """Stages a copy of `api.sh` with logging-only `docker`, `uv` and `curl` stubs.
+    """Stages a copy of `api.sh` with logging-only `docker` and `uv` stubs.
 
     With `STUB_LOG` set, each stub appends its call to that file, then a tab and the
-    database URL its environment holds, if any. The `uv` stub's `coverage report` fails,
-    as a total under the floor would, unless given `--fail-under=0`; `curl` fails, as
-    when nothing answers, unless `STUB_CURL_STATUS` says otherwise. The slot registry
-    holds `WORKTREE_ENV`'s slot 64 for the staged checkout.
+    database URL its environment holds, if any. `docker` prints `BRIDGE_ADDRESS`, but
+    for `ps`, which prints `STUB_DOCKER_PS`, no container unless set. The `uv` stub's
+    `coverage report` fails, as a total under the floor would, unless given
+    `--fail-under=0`; each stub fails a call holding `STUB_<NAME>_FAILS`, when set. The
+    slot registry holds `WORKTREE_ENV`'s slot 64 for the staged checkout.
     """
     script_dir = tmp_path / "apps" / "api" / "scripts"
     script_dir.mkdir(parents=True)
@@ -61,15 +68,27 @@ def _prepare_api_script_sandbox(tmp_path: Path, env_worktree: str | None) -> tup
         '"${ROADMAPS_ADMIN_DATABASE_URL:-}${ROADMAPS_MIGRATION_DATABASE_URL:-}'
         '${ROADMAPS_DATABASE_URL:-}" >> "$STUB_LOG"\n'
     )
+
+    def fails(name: str) -> str:
+        variable = f"STUB_{name.upper()}_FAILS"
+        return (
+            f'if [ -n "${{{variable}:-}}" ] && [[ "$*" == *"${variable}"* ]]; then\n  exit 1\nfi\n'
+        )
+
     for name, body in (
-        ("docker", log_call),
+        (
+            "docker",
+            log_call
+            + fails("docker")
+            + 'if [ "$1" = ps ]; then echo "${STUB_DOCKER_PS:-}"; '
+            + f"else echo {BRIDGE_ADDRESS}; fi\n",
+        ),
         (
             "uv",
             log_call + 'if [[ "$*" == *"coverage report"* && "$*" != *"--fail-under=0"* ]]; then\n'
             "  exit 7\n"
-            "fi\n",
+            "fi\n" + fails("uv"),
         ),
-        ("curl", log_call + 'exit "${STUB_CURL_STATUS:-1}"\n'),
     ):
         exe = bin_dir / name
         exe.write_text(f"#!/usr/bin/env bash\n{body}exit 0\n", encoding="utf-8")
@@ -82,9 +101,9 @@ def _run_script(
     bin_dir: Path,
     *args: str,
     stub_log: Path | None = None,
-    curl_answers: bool = False,
+    stubs: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Runs the staged script with the stubs first on `PATH`."""
+    """Runs the staged script with the stubs first on `PATH`, and `stubs` their settings."""
     env = {
         k: v
         for k, v in os.environ.items()
@@ -94,8 +113,7 @@ def _run_script(
     env["RE_WORKTREE_REGISTRY"] = str(_registry(script.parents[3]))
     if stub_log is not None:
         env["STUB_LOG"] = str(stub_log)
-    if curl_answers:
-        env["STUB_CURL_STATUS"] = "0"
+    env.update(stubs or {})
     return subprocess.run(  # noqa: S603 - staged repo script with controlled PATH
         [BASH, str(script), *args],
         capture_output=True,
@@ -245,15 +263,24 @@ def test_api_script_test_holds_the_coverage_floor_only_without_arguments(
     assert result.returncode == expected_returncode, result.stderr
 
 
-@pytest.mark.parametrize("command", ["e2e-image", "image-smoke"])
-def test_api_script_image_commands_need_an_image(tmp_path: Path, command: str) -> None:
+@pytest.mark.parametrize(
+    ("command", "usage"),
+    [
+        (["e2e-image"], "e2e-image <image> <dev tools image>"),
+        (["e2e-image", "example/image:1"], "e2e-image <image> <dev tools image>"),
+        (["image-smoke"], "image-smoke <image>"),
+    ],
+)
+def test_api_script_image_commands_need_their_images(
+    tmp_path: Path, command: list[str], usage: str
+) -> None:
     script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
     stub_log = tmp_path / "calls.log"
 
-    result = _run_script(script, bin_dir, command, stub_log=stub_log)
+    result = _run_script(script, bin_dir, *command, stub_log=stub_log)
 
     assert result.returncode == 2
-    assert f"{command} <image>" in result.stderr
+    assert usage in result.stderr
     assert not stub_log.exists()
 
 
@@ -273,14 +300,20 @@ def test_api_script_serves_on_the_slot_s_ports(
     script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
     stub_log = tmp_path / "calls.log"
 
-    # It stops at the mock OIDC server, which never answers, so the API never starts.
+    # The stubbed wait for the mock passes, and the API's stub returns at once.
     result = _run_script(script, bin_dir, command, stub_log=stub_log)
 
+    assert result.returncode == 0, result.stderr
     calls = _logged_calls(stub_log)
     urls = [url for _, url in calls if url]
     assert urls
     assert all("@127.0.0.1:21645/" in url for url in urls)
     assert any(call.endswith("-m tools.mock_oidc --port 21646") for call, _ in calls)
+    assert any(
+        "-m tools.readiness process" in call and "http://127.0.0.1:21646/health mock OIDC" in call
+        for call, _ in calls
+    )
+    assert any("-m roadmaps_api.server --port 21644" in call for call, _ in calls)
     assert f"for the editor at http://localhost:{editor_port}" in result.stderr
 
 
@@ -291,14 +324,12 @@ def test_api_script_e2e_drops_migrates_seeds_and_serves_only_the_suite_s_databas
     script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
     stub_log = tmp_path / "calls.log"
 
-    # The API never starts (above); the mock's call carries the database URL `serve`
-    # exports for it.
     _run_script(script, bin_dir, "e2e", stub_log=stub_log)
 
     calls = _logged_calls(stub_log)
     [drop] = [call for call, _ in calls if "DROP DATABASE" in call]
     assert "DROP DATABASE IF EXISTS roadmaps_e2e WITH (FORCE)" in drop
-    steps = ("roadmaps_api.migrate", "tools.seed", "tools.mock_oidc")
+    steps = ("roadmaps_api.migrate", "tools.seed", "roadmaps_api.server")
     databases = {
         (step, url.rsplit("/", 1)[-1])
         for call, url in calls
@@ -308,28 +339,143 @@ def test_api_script_e2e_drops_migrates_seeds_and_serves_only_the_suite_s_databas
     assert databases == {(step, "roadmaps_e2e") for step in steps}
 
 
-def test_api_script_names_the_image_containers_for_its_slot(tmp_path: Path) -> None:
+# Every container the image commands start, named for the slot's Compose project.
+IMAGE_CONTAINERS = [
+    "roadmaps-slot-64-image-smoke",
+    "roadmaps-slot-64-image-e2e",
+    "roadmaps-slot-64-image-e2e-oidc",
+]
+
+
+def _removed(calls: list[str]) -> list[list[str]]:
+    """The containers each logged `docker rm --force` named."""
+    return [call.split()[3:] for call in calls if call.startswith("docker rm --force")]
+
+
+def test_api_script_names_the_image_containers_for_its_slot_and_fails_on_a_taken_port(
+    tmp_path: Path,
+) -> None:
     """A fixed name would let one worktree's `docker rm --force` stop another's run."""
     script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
     stub_log = tmp_path / "calls.log"
 
-    # With the port answering, `image-smoke` stops once it has removed what an
-    # interrupted run left behind.
+    # With the port taken, `image-smoke` stops once it has removed what an interrupted
+    # run left behind, before anything migrates.
     result = _run_script(
-        script, bin_dir, "image-smoke", "example/image:1", stub_log=stub_log, curl_answers=True
+        script,
+        bin_dir,
+        "image-smoke",
+        "example/image:1",
+        stub_log=stub_log,
+        stubs={"STUB_UV_FAILS": "tools.readiness ports-free 21648"},
     )
 
     assert result.returncode == 1
-    assert "already taken" in result.stderr
-    removed = [
-        call.split()[3:]
-        for call, _ in _logged_calls(stub_log)
-        if call.startswith("docker rm --force")
+    calls = [call for call, _ in _logged_calls(stub_log)]
+    assert _removed(calls) == [IMAGE_CONTAINERS]
+    assert not any("DROP DATABASE" in call or "roadmaps_api.migrate" in call for call in calls)
+
+
+@pytest.mark.parametrize(
+    ("stubs", "returncode"),
+    [
+        ({}, 0),
+        ({"STUB_DOCKER_FAILS": "ps --all"}, 1),
+        ({"STUB_DOCKER_PS": "0123456789ab"}, 1),
+    ],
+    ids=["removed", "Docker unreachable", "one left"],
+)
+def test_api_script_image_stop_removes_every_image_container_or_fails(
+    tmp_path: Path, stubs: dict[str, str], returncode: int
+) -> None:
+    """A container left publishing a port would hold it.
+
+    On rootless Docker that port's listener is Docker's own, which `pnpm verify:gate`'s
+    `fuser -k` before a suite would otherwise stop, so `image-stop` succeeds only once
+    Docker says none of them is left.
+    """
+    script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
+    stub_log = tmp_path / "calls.log"
+
+    result = _run_script(script, bin_dir, "image-stop", stub_log=stub_log, stubs=stubs)
+
+    assert result.returncode == returncode, result.stderr
+    calls = [call for call, _ in _logged_calls(stub_log)]
+    assert _removed(calls) == [IMAGE_CONTAINERS]
+
+
+def _docker_runs(stub_log: Path) -> dict[str, list[str]]:
+    """Each logged `docker run`'s arguments, by its image's command's module."""
+    runs = [
+        call.split()[2:] for call, _ in _logged_calls(stub_log) if call.startswith("docker run")
     ]
-    assert removed == [
-        [
-            "roadmaps-slot-64-host-network-probe",
-            "roadmaps-slot-64-image-smoke",
-            "roadmaps-slot-64-image-e2e",
-        ]
-    ]
+    return {args[args.index("-m") + 1]: args for args in runs}
+
+
+def _published(args: list[str]) -> list[str]:
+    return [args[i + 1] for i, arg in enumerate(args) if arg == "--publish"]
+
+
+def _bridge_url(login: str) -> str:
+    return f"postgresql+psycopg://{login}:roadmaps@{BRIDGE_ADDRESS}:5432/roadmaps_e2e"
+
+
+def test_api_script_image_smoke_publishes_on_loopback_and_reaches_the_database_on_the_bridge(
+    tmp_path: Path,
+) -> None:
+    """A port published without 127.0.0.1 would open the image to the machine's network."""
+    script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
+    stub_log = tmp_path / "calls.log"
+
+    result = _run_script(script, bin_dir, "image-smoke", "example/image:1", stub_log=stub_log)
+
+    assert result.returncode == 0, result.stderr
+    runs = _docker_runs(stub_log)
+    assert set(runs) == {"roadmaps_api.migrate", "roadmaps_api.server"}
+    # Docker's default bridge: no `--network` at all.
+    assert all("--network" not in args for args in runs.values())
+    assert _published(runs["roadmaps_api.migrate"]) == []
+    assert _published(runs["roadmaps_api.server"]) == ["127.0.0.1:21648:21648"]
+    assert (
+        f"ROADMAPS_MIGRATION_DATABASE_URL={_bridge_url('roadmaps_migrator_login')}"
+        in (runs["roadmaps_api.migrate"])
+    )
+    assert (
+        f"ROADMAPS_DATABASE_URL={_bridge_url('roadmaps_app_login')}"
+        in (runs["roadmaps_api.server"])
+    )
+    # Its container's interfaces, which the published port reaches.
+    assert runs["roadmaps_api.server"][-4:] == ["--host", "0.0.0.0", "--port", "21648"]  # noqa: S104
+    calls = [call for call, _ in _logged_calls(stub_log)]
+    assert (
+        "uv run --locked python -m tools.readiness container roadmaps-slot-64-image-smoke "
+        "http://127.0.0.1:21648/ready --host-header localhost:21648"
+    ) in calls
+
+
+def test_api_script_e2e_image_shares_the_mock_s_namespace_published_on_loopback(
+    tmp_path: Path,
+) -> None:
+    """The browser and the image reach the mock at one 127.0.0.1 origin, its issuer's."""
+    script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
+    stub_log = tmp_path / "calls.log"
+
+    result = _run_script(
+        script, bin_dir, "e2e-image", "example/image:1", "example/tools:1", stub_log=stub_log
+    )
+
+    assert result.returncode == 0, result.stderr
+    runs = _docker_runs(stub_log)
+    assert set(runs) == {"roadmaps_api.migrate", "tools.mock_oidc", "roadmaps_api.server"}
+    mock, app = runs["tools.mock_oidc"], runs["roadmaps_api.server"]
+    assert "example/tools:1" in mock
+    assert "example/image:1" in app
+    # The mock owns the namespace and publishes both ports; the app joins it.
+    assert _published(mock) == ["127.0.0.1:21646:21646", "127.0.0.1:21648:21648"]
+    assert mock[-3:] == ["--port", "21646", "--all-interfaces"]
+    assert _published(app) == []
+    assert app[app.index("--network") + 1] == "container:roadmaps-slot-64-image-e2e-oidc"
+    assert "ROADMAPS_LOCAL_MOCK_OIDC_URL=http://127.0.0.1:21646" in app
+    assert f"ROADMAPS_DATABASE_URL={_bridge_url('roadmaps_app_login')}" in app
+    assert app[-4:] == ["--host", "0.0.0.0", "--port", "21648"]  # noqa: S104
+    assert "--network" not in mock

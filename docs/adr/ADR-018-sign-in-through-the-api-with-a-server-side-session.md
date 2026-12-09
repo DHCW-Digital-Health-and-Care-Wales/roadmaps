@@ -9,8 +9,8 @@
   review follow-up (_STY-103 amendments_), STY-108 grilling (_STY-108 amendments_),
   STY-106 grilling (_STY-106 amendments_), the owner's CHO-067 local testing session
   (_CHO-067 amendments_), EPC-023 planning (_EPC-023 amendments_), the owner's
-  DEF-048 decision (_DEF-048 amendments_), and the owner's STY-147 decision
-  (_Consequences_).
+  DEF-048 decision (_DEF-048 amendments_), the owner's STY-147 decision
+  (_Consequences_), and the owner's CHO-097 decision (_CHO-097 amendments_).
 - Date: 2026-11-21 (amended in STY-101: the log allow-list's codes, local messages;
   amended in EPC-024, 2026-11-25: threat model review gates deployment and real data
   rather than local/dev identity implementation, phased by Google Workspace / Entra and
@@ -29,7 +29,9 @@
   alone; amended in DEF-048, 2026-12-04: in hosted `dev` the mock and the other sidecars
   listen on the instance's interfaces for Cloud Run's startup probes, reached on
   loopback alone; amended in STY-147, 2026-12-07: an accepted risk on reused roadmap item
-  ids, recorded here because the threat model's accepted risks all are)
+  ids, recorded here because the threat model's accepted risks all are; amended in
+  CHO-097, 2026-12-09: the full-stack suite against the image runs the mock in a
+  container, listening beyond loopback, its port published on `127.0.0.1` alone)
 
 ## Current summary
 
@@ -39,8 +41,10 @@ sections below are authoritative where this summary and they differ._
 - **Sign-in**: the API is a confidential OIDC client (PKCE, `state`, `nonce`), keeps no
   provider token, validates ID tokens in full by one library, and admits a fixed issuer
   allow-list, stored canonical (_The API runs the sign-in_, _STY-103 amendments_).
-- **Mock provider**: one code path; a loopback process locally; on Cloud Run only in `dev`
-  (a `dev`-only image), reached on loopback (_STY-106_, _EPC-023_, _DEF-048 amendments_).
+- **Mock provider**: one code path; a loopback process locally, but for the full-stack
+  suite against the image, where it runs from the `dev`-only image published on
+  `127.0.0.1`; on Cloud Run only in `dev` (that image), reached on loopback (_STY-106_,
+  _EPC-023_, _DEF-048_, _CHO-097 amendments_).
 - **Transaction**: a same-origin `POST` (`sign-in`, `link`, `redeem`) holds state for ten
   minutes; the callback is the one state-changing `GET`; Google starts send
   `prompt=select_account` (_The sign-in transaction_, _STY-106 amendments_).
@@ -538,6 +542,31 @@ did not reach a sidecar listening on loopback. It amends _The API runs the sign-
   rejected: Cloud Run would lose their ordered start, and a revision could report ready
   before it was.
 - **On a developer's machine the mock still binds loopback alone** (`DEF-048` D2).
+
+### CHO-097 amendments
+
+From the owner's decision on 2026-12-09 (`CHO-097` D3), so that the image commands run
+without Docker's host networking. It amends _The API runs the sign-in_'s "the mock binds
+to loopback", _STY-106 amendments_' "a separate loopback process, not a Compose
+container" and _DEF-048 amendments_' "on a developer's machine the mock still binds
+loopback alone" for the full-stack suite against the image alone; the rest stands.
+
+- **The full-stack suite against the image runs the mock in a container**:
+  `apps/api/scripts/api.sh e2e-image` runs `tools.mock_oidc` from the `dev` tools image in
+  a network namespace it shares with the production image. There the mock listens on the
+  namespace's interfaces, by an argument only that command passes, and its port and the
+  app's are published on `127.0.0.1` alone. The app and the browser reach the mock at the
+  same literal `127.0.0.1` origin, so the loopback URL and issuer _EPC-023 amendments_
+  require, and `settings.py`'s loopback rules, are unchanged. `test_mock_oidc.py` holds
+  where each start listens.
+- **Its reach, accepted** (`CHO-097` D3, D4): publishing on `127.0.0.1` bounds the
+  machine's side of the mapping alone. Other containers on Docker's default bridge reach
+  the mock and the app at their container's address, as they reach the slot's database;
+  both hold seeded data alone. On rootful Linux it relies on Docker Engine 28.3.3 or
+  later, documented rather than checked (`apps/api/compose.yaml`): an older engine can
+  let a host on the same network segment reach a port published to localhost.
+- **Every other start of the mock off hosted `dev` still binds loopback alone**:
+  `pnpm api:dev`, the suite run from source and the API's tests.
 
 ## Consequences
 

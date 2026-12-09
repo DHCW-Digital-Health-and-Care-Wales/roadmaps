@@ -1,6 +1,8 @@
 # The `dev` tools image (STY-124 D1, ADR-018 _EPC-023 amendments_): the mock sign-in
 # provider, the seeder, the bootstrap tool and hosted `dev`'s ingress, for the `dev`
-# environment alone and never promoted. Each hosted `dev` service runs two containers
+# environment alone and never promoted; locally and in CI, the full-stack suite against
+# the production image takes its mock from it too (scripts/api.sh e2e-image, CHO-097,
+# ADR-018 _CHO-097 amendments_). Each hosted `dev` service runs two containers
 # from it beside the root Dockerfile's unchanged production image and a PostgreSQL
 # sidecar, each reaching the others on one instance's loopback:
 #   dev-oidc  python -m tools.dev_start    bootstraps, migrates and seeds the sidecar,

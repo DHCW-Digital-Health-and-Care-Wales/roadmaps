@@ -19,12 +19,26 @@ const API = `http://127.0.0.1:${String(resolveServicePort(API_PORT))}`
 // `<editor origin>/#/…` (CHO-061 D4).
 const baseURL = `http://localhost:${String(PORT)}/`
 const ci = Boolean(process.env.CI)
+/** The image reference `variable` names, or `undefined` when it names none. */
+function imageFrom(variable: string): string | undefined {
+  const named = process.env[variable] ?? ""
+  if (named === "") return undefined
+  // Never one that starts as an option would, which `docker run` would read as one.
+  if (!/^\w[\w./:@-]*$/.test(named)) {
+    throw new Error(`${variable} is not an image reference: ${named}`)
+  }
+  return named
+}
+
 // A built production image to run the suite against in place of `vite preview` and the
-// API from source (CHO-070 D1), as CI's container-verify job does.
-const named = process.env.FULL_STACK_IMAGE ?? ""
-const image = named === "" ? undefined : named
-if (image !== undefined && !/^[\w./:@-]+$/.test(image)) {
-  throw new Error(`FULL_STACK_IMAGE is not an image reference: ${image}`)
+// API from source (CHO-070 D1), as CI's container-verify job does, with the `dev` tools
+// image whose mock provider shares its network namespace (CHO-097).
+const image = imageFrom("FULL_STACK_IMAGE")
+const devTools = imageFrom("FULL_STACK_DEV_TOOLS_IMAGE")
+if (image !== undefined && devTools === undefined) {
+  throw new Error(
+    "FULL_STACK_IMAGE needs FULL_STACK_DEV_TOOLS_IMAGE, the dev tools image to take the mock provider from",
+  )
 }
 
 type WebServers = NonNullable<PlaywrightTestConfig["webServer"]>
@@ -61,13 +75,14 @@ const fromSource: WebServers = [
 ]
 
 // The image, serving the editor's files and the API on the suite's own origin under
-// `ROADMAPS_ENV=test`: production's static serving, headers and cookies, with the mock.
-const fromImage = (name: string): WebServers => ({
-  command: `../api/scripts/api.sh e2e-image ${name}`,
+// `ROADMAPS_ENV=test`: production's static serving, headers and cookies, with the mock
+// from the `dev` tools image.
+const fromImage = (name: string, tools: string): WebServers => ({
+  command: `../api/scripts/api.sh e2e-image ${name} ${tools}`,
   url: `${baseURL}ready`,
   reuseExistingServer: false,
   timeout: 300_000,
-  // The script's trap removes the container, which Playwright's default SIGKILL would
+  // The script's trap removes the containers, which Playwright's default SIGKILL would
   // leave running.
   gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
   stdout: "ignore",
@@ -79,9 +94,10 @@ const fromImage = (name: string): WebServers => ({
  * against the real API, enabling the local mock provider, over a database of its own
  * seeded afresh each run. Locally, by default, `vite preview` serves the build and
  * proxies `/api` to the API run from source (`apps/api/scripts/api.sh e2e`); with
- * `FULL_STACK_IMAGE=<image>`, as CI runs it, the production image serves both
- * (`apps/api/scripts/api.sh e2e-image`, CHO-070). Nothing is faked: each API-backed
- * journey adds its round trip here.
+ * `FULL_STACK_IMAGE=<image>` and `FULL_STACK_DEV_TOOLS_IMAGE=<dev tools image>`, as CI
+ * runs it, the production image serves both, beside the mock from the `dev` tools image
+ * (`apps/api/scripts/api.sh e2e-image`, CHO-070, CHO-097). Nothing is faked: each
+ * API-backed journey adds its round trip here.
  */
 export default defineConfig({
   testDir: "tests/e2e/full-stack",
@@ -117,5 +133,8 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: image === undefined ? fromSource : fromImage(image),
+  webServer:
+    image === undefined || devTools === undefined
+      ? fromSource
+      : fromImage(image, devTools),
 })

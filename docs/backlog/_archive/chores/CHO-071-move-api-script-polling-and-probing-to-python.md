@@ -1,13 +1,14 @@
 # CHO-071: Move api.sh readiness polling and host-network probing into Python
 
-- **Status**: Proposed — deferred from CHO-070; select when the next change adds polling, retry or container-probing logic to `apps/api/scripts/api.sh`
+- **Status**: Done — 2026-12-09; with `CHO-097`, `api.sh`'s waits and port check run in
+  `tools.readiness`, and its host-network probe is gone
 - **Type**: Chore + Refactor
 - **Area**: Infrastructure + CI/CD
 - **Epic**: standalone
 - **Depends on**: CHO-070 (hard)
 - **Binding ADRs**: none
 - **Suggested model**: Sonnet — extract bash polling/probing helpers into a small `apps/api/tools/` module with direct Python unit tests
-- **Delivered**: _(add on delivery)_
+- **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
@@ -50,3 +51,33 @@ Trigger to select this chore: the next change that adds new polling, retry or co
 
 - Rewriting `api.sh`'s thin command-dispatch / `docker compose` / `uv run` wrappers into Python when they have no polling or stateful probing.
 - Changing `scripts/container/verify-image.sh`, `scripts/container/verify-dev-stack.sh` or `scripts/container/image-verify.sh` (already tested end-to-end against real Docker in CI's `container-verify`).
+
+## Delivery
+
+### Departures
+
+- **Delivered with `CHO-097`** (agent, D4): `CHO-097` removes `require_host_network`
+  with its last use, so no host-network probe moves; its fail-fast diagnostic goes with
+  it. The port check that probe began with moves instead, as `ports-free`.
+- **The module** (agent): `apps/api/tools/readiness.py`, run by `api.sh` as
+  `python -m tools.readiness ports-free|process|container`. `wait_until` holds the loop
+  (each attempt: an answer, then whether the process or container still runs, then a
+  pause, none after the last); `answers`, `port_taken`, `process_alive` and
+  `container_running` are its boundaries. The budgets are unchanged: 50 × 0.1 s for the
+  local mock, 60 × 1 s for a container.
+- **The messages** (agent): a container that stops says `container <name> is not
+running`, without "is 127.0.0.1:<port> already taken?", since `docker run` itself now
+  fails on a taken published port; each wait names the URL it polled.
+- **S1's coverage** (owner, D2): unit tests, without the branch-coverage gate.
+- **S2's stubs** (agent): `docker` prints one fixed line, the bridge address `CHO-097`
+  reads; `uv` fails a call holding `STUB_UV_FAILS`, as it already failed a
+  `coverage report` without `--fail-under=0`. The `curl` stub goes. D3's checks return:
+  `dev`'s and `e2e`'s API on its own `--port`, and the image's `--host`, now `0.0.0.0`
+  published on `127.0.0.1` (`CHO-097` D4).
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                        |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/test_readiness.py` (red first: the module did not exist); observed runs: `pnpm image:verify` and the full-stack suite against the image (`CHO-097`)                            |
+| S2       | `apps/api/tests/test_api_script.py` (`test_api_script_serves_on_the_slot_s_ports`, `test_api_script_e2e_drops_migrates_seeds_and_serves_only_the_suite_s_database`, the image commands' tests) |

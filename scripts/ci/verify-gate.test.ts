@@ -87,6 +87,7 @@ beforeEach(() => {
   }
   for (const name of [
     "scripts/ci/actionlint.sh",
+    "apps/api/scripts/api.sh",
     "scripts/container/verify-dev-stack.sh",
     "scripts/container/trivy-scan.sh",
     ".bin/pnpm",
@@ -227,7 +228,19 @@ describe("verify-gate.sh", () => {
     expect(run.calls).toContain("pnpm infra:verify")
   })
 
-  it("fails a Playwright stage, running no suite, when a server still listens on a preview port", async () => {
+  it("fails a Playwright stage, stopping no port, when the image commands' containers cannot be removed", () => {
+    // On rootless Docker a port such a container publishes is Docker's own listener.
+    commit("apps/public-site/src/a.ts")
+
+    const run = gate([], { FAIL: "apps/api/scripts/api.sh image-stop" })
+
+    expect(run.status, run.stderr).toBe(1)
+    expect(run.calls.some((call) => call.startsWith("fuser"))).toBe(false)
+    expect(run.calls).not.toContain("pnpm site:test:e2e")
+    expect(run.stdout).toMatch(/^ {2}site: failed: @stop-preview-ports/m)
+  })
+
+  it("removes the image commands' containers before stopping a preview port, and fails while a server still listens", async () => {
     // fuser's stub kills nothing, as fuser cannot kill another user's server.
     const server = createServer()
     await new Promise<void>((resolve) => {
@@ -242,7 +255,13 @@ describe("verify-gate.sh", () => {
       const run = gate([])
 
       expect(run.status, run.stderr).toBe(1)
-      expect(run.calls).toContain(`fuser -k ${String(address.port)}/tcp`)
+      // On rootless Docker a port a container publishes is Docker's own listener, which
+      // fuser would stop for every worktree.
+      const removed = run.calls.indexOf("apps/api/scripts/api.sh image-stop")
+      expect(removed).toBeGreaterThanOrEqual(0)
+      expect(removed).toBeLessThan(
+        run.calls.indexOf(`fuser -k ${String(address.port)}/tcp`),
+      )
       expect(run.calls).not.toContain("pnpm site:test:e2e")
       expect(run.stdout).toMatch(/^ {2}site: failed: @stop-preview-ports/m)
     } finally {

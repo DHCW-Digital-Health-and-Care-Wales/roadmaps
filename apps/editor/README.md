@@ -276,14 +276,16 @@ first. Its second builds API mode into `dist-full-stack` at the origin's root an
 it on :4176 (a worktree's `EDITOR_FULL_STACK_PORT`), proxying `/api` to that API. It
 needs Docker and the API's environment (`uv sync --locked` in `apps/api`).
 
-With `FULL_STACK_IMAGE=<image>`, as CI's `container-verify` job runs it, the suite runs
-against a built production image instead (CHO-070): `apps/api/scripts/api.sh e2e-image`
-migrates the `roadmaps_e2e` database from the image, seeds it, starts the mock provider
-and runs the image with Docker's host networking under `ROADMAPS_ENV=test`, serving the
-editor and the API together on `127.0.0.1` at the same port, with production's static
-serving, headers, CSP and `__Host-` cookies. There, any CSP or Trusted Types violation
-fails the test. `pnpm image:verify` builds the image and runs `verify-image.sh` and the
-production smoke with its CSP check locally.
+With `FULL_STACK_IMAGE=<image>` and `FULL_STACK_DEV_TOOLS_IMAGE=<dev tools image>`, as
+CI's `container-verify` job runs it, the suite runs against a built production image
+instead (CHO-070): `apps/api/scripts/api.sh e2e-image` migrates the `roadmaps_e2e`
+database from the image, seeds it, starts the mock provider from the `dev` tools image
+(`apps/api/dev-tools.Dockerfile`) and runs the image in its network namespace under
+`ROADMAPS_ENV=test`, serving the editor and the API together on `127.0.0.1` at the same
+port, with production's static serving, headers, CSP and `__Host-` cookies. There, any
+CSP or Trusted Types violation fails the test. It needs no host networking: both ports
+are published on `127.0.0.1` alone (CHO-097). `pnpm image:verify` builds the image and
+runs `verify-image.sh` and the production smoke with its CSP check locally.
 
 ## Operations
 

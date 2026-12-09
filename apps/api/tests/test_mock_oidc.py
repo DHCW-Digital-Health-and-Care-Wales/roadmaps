@@ -111,8 +111,10 @@ def test_the_mock_server_runs_on_loopback_locally_and_refuses_production(
     )
 
     assert mock_server.main(["--port", "21646"], environ={ENV: "local"}) == 0
+    # The containerised full-stack suite's mock alone, published on 127.0.0.1 (CHO-097).
+    assert mock_server.main(["--port", "21646", "--all-interfaces"], environ={ENV: "test"}) == 0
     assert mock_server.main([], environ={ENV: "production"}) == 1
-    assert calls == [("127.0.0.1", 21646)]
+    assert calls == [("127.0.0.1", 21646), ("0.0.0.0", 21646)]  # noqa: S104
 
 
 def test_hosted_mock_puts_its_sign_in_page_on_the_editor_s_origin() -> None:

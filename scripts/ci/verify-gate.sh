@@ -17,9 +17,10 @@
 # full-stack suite from source rather than against the images, and image-deps does not
 # run. --dry-run prints each stage's commands and runs none.
 #
-# Before each Playwright suite it stops what listens on the preview ports, by port, since
-# Playwright reuses a server already listening there; that stage fails without fuser,
-# when .env.worktree lacks a preview port, or when a server still listens there after it.
+# Before each Playwright suite it removes the image commands' containers, then stops what
+# listens on the preview ports, by port, since Playwright reuses a server already
+# listening there; that stage fails without fuser, when .env.worktree lacks a preview
+# port, or when a server still listens there after it.
 # Each stage stops at its first failing command and the next stage still runs, but for
 # image-deps, which scans only images a passing full-stack stage built. The summary lists
 # each stage's result and seconds, and the gate fails if any stage failed.
@@ -125,7 +126,8 @@ if gate full-stack; then
     stage full-stack "@stop-preview-ports" "pnpm image:verify" \
       "docker build --file apps/api/dev-tools.Dockerfile --tag $dev_tools_image apps/api" \
       "scripts/container/verify-dev-stack.sh $image $dev_tools_image" \
-      "@stop-preview-ports" "FULL_STACK_IMAGE=$image pnpm editor:test:e2e:full-stack"
+      "@stop-preview-ports" \
+      "FULL_STACK_IMAGE=$image FULL_STACK_DEV_TOOLS_IMAGE=$dev_tools_image pnpm editor:test:e2e:full-stack"
   else
     stage full-stack "@stop-preview-ports" "pnpm editor:test:e2e:full-stack"
   fi
@@ -157,7 +159,7 @@ preview_ports() {
 }
 read -r -a ports <<< "$(preview_ports || true)"
 if [ "${#ports[@]}" -gt 0 ]; then
-  stopping="stop what listens on ports ${ports[*]}"
+  stopping="remove the image commands' containers, then stop what listens on ports ${ports[*]}"
 else
   stopping="fail: .env.worktree lacks a preview port, so rerun pnpm worktree:setup"
 fi
@@ -169,7 +171,10 @@ listens() {
 }
 
 # Stops the listener on each preview port, by its port, and fails while one still
-# listens two seconds later: a server fuser cannot kill, such as another user's.
+# listens two seconds later: a server fuser cannot kill, such as another user's. It
+# first removes the image commands' containers, failing when it cannot, since a port one
+# publishes is Docker's own listener, on rootless Docker the process every worktree's
+# containers run under, which fuser would kill.
 stop_preview_ports() {
   local port tries
   if ! command -v fuser > /dev/null 2>&1; then
@@ -178,6 +183,10 @@ stop_preview_ports() {
   fi
   if [ "${#ports[@]}" -eq 0 ]; then
     echo "verify-gate: .env.worktree lacks a preview port; rerun pnpm worktree:setup" >&2
+    return 1
+  fi
+  if ! apps/api/scripts/api.sh image-stop; then
+    echo "verify-gate: the image commands' containers could not be removed, so no preview port's listener is stopped: on rootless Docker it could be Docker's own" >&2
     return 1
   fi
   for port in "${ports[@]}"; do

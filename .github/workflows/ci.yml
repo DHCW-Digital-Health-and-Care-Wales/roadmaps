@@ -496,12 +496,12 @@ jobs:
   # (scripts/container/verify-dev-stack.sh), then serves the image under production's
   # settings over a database migrated from it for the browser's check of the CSP it
   # serves the editor with, then runs the editor's full-stack E2E suite against it under
-  # `ROADMAPS_ENV=test` (CHO-070 D1), each on 127.0.0.1 alone, with Docker's host
-  # networking (apps/api/scripts/api.sh image-smoke, e2e-image). Last, on a pull request
-  # or manual run that can change either image, it scans both with Trivy; a push to main,
-  # and the week's newly disclosed findings, are the dependency audit's
-  # (.github/workflows/dependency-audit.yml, CHO-070 D3). It runs when the editor or the
-  # API can be affected, the Dockerfiles and lockfiles included.
+  # `ROADMAPS_ENV=test` (CHO-070 D1), each on Docker's default bridge with its ports
+  # published on 127.0.0.1 alone (apps/api/scripts/api.sh image-smoke, e2e-image;
+  # CHO-097). Last, on a pull request or manual run that can change either image, it
+  # scans both with Trivy; a push to main, and the week's newly disclosed findings, are
+  # the dependency audit's (.github/workflows/dependency-audit.yml, CHO-070 D3). It runs
+  # when the editor or the API can be affected, the Dockerfiles and lockfiles included.
   container-verify:
     name: "Image: verify"
     needs: changes
@@ -535,7 +535,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # The uv version apps/api/pyproject.toml pins (required-version), which fetches the
       # Python of apps/api/.python-version, for the database's bootstrap, the seed and the
-      # mock provider, which the image does not hold.
+      # readiness waits (tools.readiness), which the image does not hold.
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           working-directory: apps/api
@@ -557,11 +557,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: apps/api/scripts/api.sh image-smoke-stop
       # The Playwright web server serves the image under `ROADMAPS_ENV=test` over a fresh
-      # seeded database, with the mock provider beside it, and fails each test on any CSP
-      # or Trusted Types violation (CHO-070 D2).
+      # seeded database, with the mock provider from the dev tools image in its network
+      # namespace, and fails each test on any CSP or Trusted Types violation (CHO-070 D2).
       - name: Run the full-stack E2E suite against the image
         env:
           FULL_STACK_IMAGE: ${{ env.IMAGE }}
+          FULL_STACK_DEV_TOOLS_IMAGE: ${{ env.DEV_TOOLS_IMAGE }}
         run: pnpm editor:test:e2e:full-stack
       # After the browser checks, which run whatever it finds, and whatever they did.
       # HIGH and CRITICAL findings with a fix fail the job, but for those

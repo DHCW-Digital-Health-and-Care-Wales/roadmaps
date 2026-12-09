@@ -57,8 +57,8 @@ db_project() {
 # no worktree inherits the data. A host without Docker has no database to remove.
 remove_database() {
   command -v docker >/dev/null 2>&1 || return 0
-  # `docker rm` fails for a container that is not there, so only Compose's answer counts.
-  ( cd / && { docker rm --force "$1-image-smoke" "$1-image-e2e" "$1-host-network-probe" >/dev/null 2>&1 || true; } \
+  # `docker rm` may fail for a container that is not there, so only Compose's answer counts.
+  ( cd / && { docker rm --force "$1-image-smoke" "$1-image-e2e" "$1-image-e2e-oidc" >/dev/null 2>&1 || true; } \
     && docker compose --project-name "$1" down --volumes --remove-orphans >/dev/null 2>&1 ) && return 0
   echo "worktree: could not remove Compose project $1; start Docker and rerun, or run docker compose --project-name $1 down --volumes" >&2
   return 1
@@ -276,11 +276,15 @@ teardown() {
   local slot removed=true offset
   slot="$(own_slot)"
   if [ -n "$slot" ]; then
-    # The database first, so stopping DB_PORT's listener below finds none; if Docker
-    # cannot remove it, DB_PORT is Docker's own listener, left alone.
+    # The database and the image commands' containers first, so stopping their ports'
+    # listeners below finds none; if Docker cannot remove them, a port they publish is
+    # Docker's own listener, left alone: on rootless Docker it is the process every
+    # worktree's containers run under. Docker publishes DB_PORT for the database
+    # (apps/api/compose.yaml), OIDC_PORT and EDITOR_FULL_STACK_PORT for the image
+    # commands (apps/api/scripts/api.sh).
     remove_database "$(db_project "$slot")" || removed=false
     for offset in "${!PORT_VARS[@]}"; do
-      [ "$removed" = false ] && [ "${PORT_VARS[$offset]}" = DB_PORT ] && continue
+      [ "$removed" = false ] && [[ "${PORT_VARS[$offset]}" =~ ^(DB_PORT|OIDC_PORT|EDITOR_FULL_STACK_PORT)$ ]] && continue
       stop_port $((PORT_BASE + slot * 10 + offset))
     done
     # The slot stays claimed until its database is gone.

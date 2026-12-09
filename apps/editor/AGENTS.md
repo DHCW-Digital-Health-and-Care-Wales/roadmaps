@@ -86,7 +86,7 @@ Rules no lint catches:
   stop `pnpm api:dev` first.
 - `pnpm image:verify` builds the production image, then runs
   `pnpm editor:test:e2e:container` (its CSP check) against it and its container proof;
-  it needs Docker with host networking.
+  it needs Docker.
 
 ## Conventions
 

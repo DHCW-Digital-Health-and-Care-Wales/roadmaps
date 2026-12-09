@@ -37,6 +37,7 @@ from deploy_dev import (
     NotReady,
     Refused,
     RolloutFailed,
+    RolloutUnfinished,
     UpdateOutcomeUnknown,
     check_services,
     check_triggers,
@@ -458,11 +459,9 @@ class UpdatedServiceTest(unittest.TestCase):
 
 class FakeCloud:
     """Cloud Build and Cloud Run for deploy(): builds read in turn from a queue whose last
-    entry repeats, each service read as it stands, and each update sent through the real
-    update_service, applied unless its etag is stale, and rolled out to a revision that
-    becomes ready unless its service is `unready`. `events` maps a seam's nth call (1-based,
-    across services) to an exception it raises, or to a change to the cloud made just
-    before the call runs."""
+    entry repeats, each service read as it stands, and each update applied unless its etag
+    is stale. `events` maps a seam's nth call (1-based, across services) to an exception it
+    raises, or to a change to the cloud made just before the call runs (which may raise)."""
 
     def __init__(
         self,
@@ -470,11 +469,9 @@ class FakeCloud:
         services: Mapping[str, dict[str, Any]],
         checks: list[Mapping[str, list[str]]] | None = None,
         events: Mapping[tuple[str, int], Exception | Callable[[FakeCloud], None]] | None = None,
-        unready: frozenset[str] = frozenset(),
     ) -> None:
         self.builds = builds
         self.services = json.loads(json.dumps(services))
-        self.unready = unready
         self.updates: list[tuple[str, dict[str, Any]]] = []
         self.checks = checks or [{}]
         self.checked: list[list[str]] = []
@@ -506,34 +503,22 @@ class FakeCloud:
 
     def update(self, name: str, body: Mapping[str, Any]) -> None:
         self._hit("update")
-        update_service(self, CONTEXT, name, body, sleep=lambda _: None)  # type: ignore[arg-type]
-
-    def call(self, method: str, url: str, body: Any = None) -> Any:
-        """Cloud Run v2's PATCH and GET of a service, for update_service."""
-        name = url.rsplit("/", 1)[1]
-        if method == "GET":
-            return json.loads(json.dumps(self.services[name]))
         if body["etag"] != self.services[name]["etag"]:
-            raise urllib.error.HTTPError(url, 412, "stale etag", email.message.Message(), None)
-        self.updates.append((name, body))
-        revision, before = f"r{len(self.updates)}", self.services[name]
-        ready = name not in self.unready
+            raise Conflict
+        self.updates.append((name, dict(body)))
         self.services[name] = {
             **body,
             "etag": body["etag"] + "+",
-            "latestCreatedRevision": revision,
-            "latestReadyRevision": revision if ready else before["latestReadyRevision"],
-            "terminalCondition": {"state": "CONDITION_SUCCEEDED"}
-            if ready
-            else {"state": "CONDITION_FAILED", "message": "probe failed"},
+            "latestCreatedRevision": f"r{len(self.updates)}",
+            "latestReadyRevision": f"r{len(self.updates)}",
         }
-        return {}
 
     def check(self, names: Sequence[str]) -> Mapping[str, list[str]]:
         """Each named service's problems, from a queue whose last entry repeats."""
         self._hit("check")
         self.checked.append(list(names))
-        return self.checks[min(len(self.checked) - 1, len(self.checks) - 1)]
+        problems = self.checks[min(len(self.checked) - 1, len(self.checks) - 1)]
+        return {name: problems.get(name, []) for name in names}
 
     def commits(self) -> dict[str, str | None]:
         return {name: s["labels"].get("roadmaps-commit") for name, s in self.services.items()}
@@ -598,6 +583,28 @@ def both(commit: str | None) -> dict[str, str | None]:
     return dict.fromkeys(SERVICES, commit)
 
 
+def rollout_refused(
+    name: str, commit: str, wanted: Mapping[str, str]
+) -> Callable[[FakeCloud], None]:
+    """Cloud Run accepts the service's update to `commit`, whose revision then never becomes
+    ready, the older one serving on: update_service's refusal (UpdateServiceTest)."""
+
+    def refuse(cloud: FakeCloud) -> None:
+        cloud.services[name] = {
+            **service_running(commit, wanted, etag="e8"),
+            "latestReadyRevision": "rev-00000-old",
+        }
+        raise Refused(f"{name}'s new revision did not become ready: probe failed")
+
+    return refuse
+
+
+def changed_by_someone_else(cloud: FakeCloud) -> None:
+    """Someone else (an operator, an apply) changes the public read: a new etag."""
+    public = cloud.services[PUBLIC]
+    cloud.services[PUBLIC] = {**public, "etag": public["etag"] + "x"}
+
+
 class DeployTest(unittest.TestCase):
     def test_the_first_deploy_verifies_once_updates_both_services_then_checks_dev(self) -> None:
         cloud = FakeCloud([builds_for(NEW)], PLACEHOLDERS)
@@ -631,7 +638,11 @@ class DeployTest(unittest.TestCase):
         # The public read's revision fails its startup probe: the editor, already updated,
         # is checked before the run ends refused, and again by each later run until a
         # newer commit fixes the public read.
-        cloud = FakeCloud([builds_for(NEW)], PLACEHOLDERS, unready=frozenset({PUBLIC}))
+        cloud = FakeCloud(
+            [builds_for(NEW)],
+            PLACEHOLDERS,
+            events={("update", 2): rollout_refused(PUBLIC, NEW, WANTED[PUBLIC])},
+        )
         with self.assertRaises(Refused) as caught:
             cloud.deploy()
         self.assertEqual(
@@ -640,12 +651,16 @@ class DeployTest(unittest.TestCase):
             f"revision not ready): roadmaps-public's new revision did not become ready: probe failed",
         )
         self.assertEqual([cloud.commits(), cloud.checked], [both(NEW), [[EDITOR]]])
-        for builds, commit, updated in (
-            (builds_for(NEW), NEW, []),
-            (builds_for_newer(), NEWER, list(SERVICES)),
+        for builds, commit, wanted, updated in (
+            (builds_for(NEW), NEW, WANTED, []),
+            (builds_for_newer(), NEWER, NEWER_WANTED, [EDITOR]),
         ):
             with self.subTest(commit=commit):
-                later = FakeCloud([builds], cloud.services, unready=frozenset({PUBLIC}))
+                later = FakeCloud(
+                    [builds],
+                    cloud.services,
+                    events={("update", 2): rollout_refused(PUBLIC, commit, wanted[PUBLIC])},
+                )
                 with self.assertRaises(Refused) as caught:
                     later.deploy()
                 self.assertEqual([later.updated(), later.checked], [updated, [[EDITOR]]])
@@ -655,6 +670,20 @@ class DeployTest(unittest.TestCase):
                     ),
                     caught.exception.format(),
                 )
+
+    def test_a_rollout_that_does_not_finish_in_time_is_not_called_not_ready(self) -> None:
+        cloud = FakeCloud(
+            [builds_for(NEW)],
+            PLACEHOLDERS,
+            events={("update", 2): RolloutUnfinished("Cloud Run did not finish rolling out")},
+        )
+        with self.assertRaises(Refused) as caught:
+            cloud.deploy()
+        self.assertEqual(
+            caught.exception.format(),
+            f"REFUSED (roadmaps runs {NEW}, checked; roadmaps-public updated to {NEW}, its "
+            "rollout not confirmed): Cloud Run did not finish rolling out",
+        )
 
     def test_one_services_refusal_never_leaves_the_other_unchecked(self) -> None:
         for name, other in ((EDITOR, PUBLIC), (PUBLIC, EDITOR)):
@@ -704,7 +733,61 @@ class DeployTest(unittest.TestCase):
                 )
                 cloud = FakeCloud([builds_for(NEW)], services)
                 self.assertEqual(cloud.deploy(), 0)
-                self.assertEqual([len(cloud.updates), cloud.checked], [0, []])
+                other = [n for n in SERVICES if n != name]
+                self.assertEqual([len(cloud.updates), cloud.checked], [0, [other]])
+
+    def test_a_refusal_outranks_a_rollout_in_progress_in_either_order(self) -> None:
+        for refused, rolling in ((EDITOR, PUBLIC), (PUBLIC, EDITOR)):
+            with self.subTest(refused=refused):
+                services = running(NEW)
+                services[refused]["latestReadyRevision"] = "rev-00000-old"
+                services[rolling].update(reconciling=True, latestCreatedRevision="r2")
+                cloud = FakeCloud([builds_for(NEW)], services)
+                with self.assertRaisesRegex(Refused, f"{refused}'s revision for {NEW} never"):
+                    cloud.deploy()
+                self.assertEqual(cloud.updates, [])
+
+    def test_every_way_a_run_ends_checks_what_it_left_on_the_new_commit(self) -> None:
+        # roadmaps is updated, then the public read's update conflicts, as someone else
+        # changes it; whatever ends the run, roadmaps is checked before it does.
+        working = builds_for_newer()
+        working["build-prod"][-1]["status"] = "WORKING"
+
+        def rolling_out(cloud: FakeCloud) -> None:
+            changed_by_someone_else(cloud)
+            cloud.services[PUBLIC]["reconciling"] = True
+
+        conflicts = dict.fromkeys((("update", n) for n in (2, 3, 4)), changed_by_someone_else)
+        cases: dict[str, tuple[list[Any], dict[tuple[str, int], Any], int, list[list[str]]]] = {
+            "the change still rolling out": (
+                [builds_for(NEW)],
+                {("update", 2): rolling_out},
+                0,
+                [[EDITOR]],
+            ),
+            "a newer commit not yet built": (
+                [builds_for(NEW), working],
+                {("update", 2): changed_by_someone_else},
+                0,
+                [[EDITOR]],
+            ),
+            "a conflict every round": ([builds_for(NEW)], conflicts, 1, [[EDITOR]]),
+            "a conflict every later round, after a checked one": (
+                [builds_for(NEW), builds_for_newer()],
+                dict.fromkeys((("update", n) for n in (4, 5)), changed_by_someone_else),
+                0,
+                [list(SERVICES), [EDITOR]],
+            ),
+        }
+        for case, (builds, events, status, checked) in cases.items():
+            with self.subTest(case=case):
+                cloud = FakeCloud(builds, PLACEHOLDERS, events=events)
+                try:
+                    result = cloud.deploy()
+                except Refused as reason:
+                    self.assertRegex(reason.format(), r"^REFUSED \(roadmaps runs \w+, checked\)")
+                    result = 1
+                self.assertEqual([result, cloud.checked], [status, checked])
 
     def test_a_newer_deploy_landing_after_this_update_supersedes_it(self) -> None:
         cloud = FakeCloud(
@@ -749,6 +832,16 @@ class DeployTest(unittest.TestCase):
         self.assertEqual(
             [cloud.commits(), len(cloud.updates), len(cloud.checked)], [both(newest), 6, 3]
         )
+
+    def test_a_service_the_check_gives_no_answer_for_fails_it(self) -> None:
+        class Silent(FakeCloud):
+            def check(self, names: Sequence[str]) -> Mapping[str, list[str]]:
+                super().check(names)
+                return {}
+
+        cloud = Silent([builds_for(NEW)], PLACEHOLDERS)
+        self.assertEqual(cloud.deploy(), 1)
+        self.assertIn("roadmaps-public: its check gave no answer", cloud.last_stderr)
 
     def test_a_failed_check_fails_the_build_and_ends_with_one_failed_line(self) -> None:
         # After a deploy, and of a commit dev already runs.
@@ -869,6 +962,12 @@ class DeployTest(unittest.TestCase):
                 2,
                 {("read_service", 3): newer_lands("e9"), ("read_builds", 2): timed_out},
                 "FAILED: reading builds for trigger build-prod: timed out",
+            ),
+            "after a newer deploy superseded one service": (
+                PLACEHOLDERS,
+                2,
+                {("read_service", 3): newer_lands("e9", EDITOR), ("read_builds", 2): timed_out},
+                f"FAILED (roadmaps-public runs {NEW}, checked): reading builds for trigger build-prod: timed out",
             ),
             "after a conflict on one service, the other is still known": (
                 PLACEHOLDERS,
@@ -1017,8 +1116,11 @@ class UpdateServiceTest(unittest.TestCase):
             with self.subTest(status=status), self.assertRaises(Conflict):
                 self.update(FakeRunApi([ROLLED_OUT], patch=status))
 
-    def test_a_revision_that_failed_or_never_finished_is_refused(self) -> None:
-        for case, reads in (
+    def test_a_revision_that_failed_or_never_finished_is_refused_naming_its_service(
+        self,
+    ) -> None:
+        # Only a rollout that never finished is RolloutUnfinished: it may yet become ready.
+        for case, reads, unfinished in (
             (
                 "failed",
                 [
@@ -1030,12 +1132,14 @@ class UpdateServiceTest(unittest.TestCase):
                         },
                     }
                 ],
+                False,
             ),
-            ("an older revision serves", [{**ROLLED_OUT, "latestReadyRevision": "r1"}]),
-            ("never finished", [{"reconciling": True}]),
+            ("an older revision serves", [{**ROLLED_OUT, "latestReadyRevision": "r1"}], False),
+            ("never finished", [{"reconciling": True}], True),
         ):
-            with self.subTest(case=case), self.assertRaises(Refused):
+            with self.subTest(case=case), self.assertRaisesRegex(Refused, "roadmaps") as caught:
                 self.update(FakeRunApi(reads))
+            self.assertIs(isinstance(caught.exception, RolloutUnfinished), unfinished)
 
     def test_only_a_4xx_patch_is_a_refusal_and_any_other_failure_leaves_the_outcome_unknown(
         self,
@@ -1258,6 +1362,13 @@ class PublicSmokeTest(unittest.TestCase):
 class FailureReasonTest(unittest.TestCase):
     """A failure's one line names what failed and why, and never what a secret could be
     in: a command's stdout, a URL's query or an error body that is not Google's own."""
+
+    def test_a_refusal_reports_on_one_line(self) -> None:
+        reason = "roadmaps-public's new revision did not become ready: probe\n  failed"
+        self.assertEqual(
+            Refused(reason).format(),
+            "REFUSED: roadmaps-public's new revision did not become ready: probe failed",
+        )
 
     def test_a_failed_command_reports_its_stderr_tail_on_one_line_and_never_its_stdout(
         self,

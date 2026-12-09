@@ -154,11 +154,12 @@ preserving all public-repo hygiene rules (`build/public-identifiers.test.ts`).
 - **Per-service `containers.json` is `infra/envs/dev/containers/<service>.json`**
   (agent, path drift): `containers.json` moved to `containers/roadmaps.json`, beside
   `containers/roadmaps-public.json`.
-- **A refusal or failure checks what it leaves behind** (review, security): a run that
-  stops after updating one service checks each service it left on the new commit before
-  it ends, and one service's refusal checks the other, so a `roadmaps-public` revision
-  that never becomes ready never leaves `roadmaps` running unchecked. Its `REFUSED (…)`
-  or `FAILED (…)` line names what each service runs as far as the run knows.
+- **Every run checks what it leaves behind** (review, security): however a run ends,
+  waiting, refused or failed, it first checks each service it left on the new commit
+  unchecked, and one service's refusal, wait or conflict never stops the other's check,
+  so a `roadmaps-public` revision that never becomes ready never leaves `roadmaps` running
+  unchecked. A failing run's `REFUSED (…)` or `FAILED (…)` line names what each service
+  runs as far as the run knows.
 - **`deploy-dev`'s build timeout is 3600s** (review): room for both services' rollouts,
   each waited on for up to 15 minutes.
 - **`roadmaps-public`'s limits start at `roadmaps`'s** (agent): measured calibration needs

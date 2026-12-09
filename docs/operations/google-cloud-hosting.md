@@ -348,13 +348,15 @@ An operator runs these steps, in order, once the pull request is merged:
 
 `deploy-dev` verifies both images once and updates `roadmaps`, then `roadmaps-public`,
 from the same digests, so a run that stops between the two leaves them on different
-commits. Before it ends, refused or failed, it checks through IAP each service it left on
-the new commit unchecked, and its last line, `REFUSED (…)` or `FAILED (…)`, names what
-each service runs as far as the run knows.
+commits. However it ends, waiting, refused or failed, it first checks through IAP each
+service it left on the new commit unchecked; a failing run's last line, `REFUSED (…)` or
+`FAILED (…)`, names what each service runs as far as the run knows.
 
 - **A failure between the updates**, a change by someone else, or an update whose outcome
-  is unknown: the next run finds the one service already on the commit, deploys the other
-  alone and checks both. Nothing needs doing by hand; the next push to `main` wakes it.
+  is unknown (`… its rollout not confirmed`, or no word on that service): nothing needs
+  doing by hand. The next push to `main` deploys its newer commit to both and checks
+  them; a later wake-up for the same commit, if one comes, finds the one service already
+  on it, deploys the other alone and checks both.
 - **A revision that never became ready** (`… its new revision not ready`): every later run
   refuses that commit for that service and checks the other, until a newer commit lands.
   Read the revision's log for the cause (_Bootstrap a project_, step 9), fix it in a pull

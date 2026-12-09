@@ -23,7 +23,8 @@ const ci = Boolean(process.env.CI)
 function imageFrom(variable: string): string | undefined {
   const named = process.env[variable] ?? ""
   if (named === "") return undefined
-  if (!/^[\w./:@-]+$/.test(named)) {
+  // Never one that starts as an option would, which `docker run` would read as one.
+  if (!/^\w[\w./:@-]*$/.test(named)) {
     throw new Error(`${variable} is not an image reference: ${named}`)
   }
   return named

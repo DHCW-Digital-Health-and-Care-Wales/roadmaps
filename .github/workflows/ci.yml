@@ -496,8 +496,9 @@ jobs:
   # (scripts/container/verify-dev-stack.sh), then serves the image under production's
   # settings over a database migrated from it for the browser's check of the CSP it
   # serves the editor with, then runs the editor's full-stack E2E suite against it under
-  # `ROADMAPS_ENV=test` (CHO-070 D1), each on 127.0.0.1 alone, with Docker's host
-  # networking (apps/api/scripts/api.sh image-smoke, e2e-image). Last, on a pull request
+  # `ROADMAPS_ENV=test` (CHO-070 D1), each on Docker's default bridge with its ports
+  # published on 127.0.0.1 alone (apps/api/scripts/api.sh image-smoke, e2e-image;
+  # CHO-097). Last, on a pull request
   # or manual run that can change either image, it scans both with Trivy; a push to main,
   # and the week's newly disclosed findings, are the dependency audit's
   # (.github/workflows/dependency-audit.yml, CHO-070 D3). It runs when the editor or the
@@ -535,7 +536,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # The uv version apps/api/pyproject.toml pins (required-version), which fetches the
       # Python of apps/api/.python-version, for the database's bootstrap, the seed and the
-      # mock provider, which the image does not hold.
+      # readiness waits (tools.readiness), which the image does not hold.
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           working-directory: apps/api

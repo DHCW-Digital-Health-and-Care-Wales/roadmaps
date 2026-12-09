@@ -180,9 +180,12 @@ describe("worktree.sh", () => {
     expect(slots()).toEqual(
       expect.arrayContaining([String(slot), String(deletedSlot)]),
     )
-    // The dev servers still stop; Docker's own listener on DB_PORT is left alone.
+    // The dev servers still stop; Docker's own listeners on DB_PORT, OIDC_PORT and
+    // EDITOR_FULL_STACK_PORT are left alone.
     expect(stopped()).toContain(21000 + slot * 10)
-    expect(stopped()).not.toContain(21000 + slot * 10 + 5)
+    for (const offset of [5, 6, 8]) {
+      expect(stopped()).not.toContain(21000 + slot * 10 + offset)
+    }
   })
 
   it("tears down only its own registry slot's database and ports, whatever its .env.worktree names", async () => {

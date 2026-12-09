@@ -9,8 +9,8 @@ calls it.
 
 ## Run locally
 
-You need [uv](https://docs.astral.sh/uv/getting-started/installation/), `curl` and Docker
-with Compose, beside the workspace's Node and pnpm. `pnpm worktree:setup`, or
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and Docker with
+Compose, beside the workspace's Node and pnpm. `pnpm worktree:setup`, or
 `uv sync --locked` here, installs the pinned Python and the dependencies. From the
 repository's root:
 
@@ -235,9 +235,11 @@ the production smoke with its CSP check locally, on the worktree's
 `EDITOR_FULL_STACK_PORT`, published on `127.0.0.1`. The image commands run their
 containers on Docker's default bridge, beside the slot's database, which they reach at
 its container's address there, read on each run, and publish each port on `127.0.0.1`
-alone (CHO-097): they need no host networking, so rootless Docker, Docker Desktop and a
-Docker-in-Docker daemon whose published ports reach the caller run them too. They fail
-before migrating when a port they publish is taken.
+alone (CHO-097): they need no host networking. Rootless Docker and rootful Linux run
+them; Docker Desktop and a Docker-in-Docker daemon whose published ports reach the
+caller should too, though neither has been observed. They fail before migrating when a
+port they publish is taken, and `scripts/api.sh image-stop` removes every container
+they start.
 
 `python -m roadmaps_api.server` listens on `--host` (`127.0.0.1` unless given; the image's
 command gives `0.0.0.0`) and `--port` (else Cloud Run's `PORT`, else `8080`), as one h11

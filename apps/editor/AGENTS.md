@@ -85,7 +85,8 @@ Rules no lint catches:
   environment `apps/api/AGENTS.md` names) and mock provider on `pnpm api:dev`'s ports, so
   stop `pnpm api:dev` first.
 - `pnpm image:verify` builds the production image, then runs
-  `pnpm editor:test:e2e:container` (its CSP check) against it and its container proof.
+  `pnpm editor:test:e2e:container` (its CSP check) against it and its container proof;
+  it needs Docker.
 
 ## Conventions
 

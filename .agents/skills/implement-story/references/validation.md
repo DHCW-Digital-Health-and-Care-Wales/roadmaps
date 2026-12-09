@@ -26,9 +26,9 @@ every CI job runs every local gate. To run one gate by hand, take its commands f
 | `image-deps` | `scripts/container/trivy-scan.sh` on the production and `dev` tools images the `full-stack` gate built                                                              |
 | `infra`      | `pnpm infra:verify`; runs the Terraform, TFLint, Trivy and `infra/tests/` checks with no Google credentials                                                         |
 
-The full-stack suite (`FULL_STACK_IMAGE=<image> FULL_STACK_DEV_TOOLS_IMAGE=<dev tools image>
-pnpm editor:test:e2e:full-stack`) starts
-the slot's database, API and mock provider on `API_PORT` and `OIDC_PORT`, so stop
+The full-stack suite
+(`FULL_STACK_IMAGE=<image> FULL_STACK_DEV_TOOLS_IMAGE=<dev tools image> pnpm editor:test:e2e:full-stack`)
+starts the slot's database, API and mock provider on `API_PORT` and `OIDC_PORT`, so stop
 `pnpm api:dev` first. `pnpm verify:gate --skip-container` runs it from source instead,
 with no image built or scanned; CI still runs the images, so say so in the PR.
 

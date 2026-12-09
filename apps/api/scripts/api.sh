@@ -39,6 +39,9 @@
 #            127.0.0.1:EDITOR_FULL_STACK_PORT, until image-smoke-stop
 #   image-smoke-stop
 #            print the smoke container's log when asked (--log), then remove it
+#   image-stop
+#            remove every container the image commands start, as pnpm verify:gate
+#            does before stopping what listens on the suites' ports
 #   test     db-up, then pytest under coverage against it, locally and in CI, holding
 #            the coverage floor only on a run given no pytest arguments
 #   jaeger, jaeger-stop
@@ -316,13 +319,18 @@ is_ipv4() {
   [[ "$1" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]
 }
 
+# Removes every container the image commands start.
+remove_image_containers() {
+  docker rm --force "$SMOKE_CONTAINER" "$E2E_CONTAINER" "$E2E_OIDC_CONTAINER" >/dev/null 2>&1 || true
+}
+
 # Prepares an image command that publishes the ports given: removes the containers an
 # interrupted run left behind, which would otherwise hold them, fails unless each is free
 # on 127.0.0.1, then reads the slot's database container's address on the default
 # bridge. Read afresh on each run, never kept: every slot's database has the same
 # logins, so a stale address could reach another slot's data.
 prepare_image_run() {
-  docker rm --force "$SMOKE_CONTAINER" "$E2E_CONTAINER" "$E2E_OIDC_CONTAINER" >/dev/null 2>&1 || true
+  remove_image_containers
   readiness ports-free "$@"
   local id address=""
   id="$(compose ps --quiet db)"
@@ -481,6 +489,7 @@ case "${1:-}" in
     fi
     docker rm --force "$SMOKE_CONTAINER" >/dev/null 2>&1 || true
     ;;
+  image-stop) remove_image_containers ;;
   jaeger)
     jaeger up --detach --wait --quiet-pull
     echo "==> Jaeger on http://127.0.0.1:16686; a pnpm api:dev started before it sends traces once restarted" >&2

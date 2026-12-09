@@ -64,6 +64,15 @@ remove_database() {
   return 1
 }
 
+# Whether the port variable $1 names a port Docker publishes for the slot: the database's
+# (apps/api/compose.yaml) and the image commands' (apps/api/scripts/api.sh).
+docker_publishes() {
+  case "$1" in
+    DB_PORT | OIDC_PORT | EDITOR_FULL_STACK_PORT) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 port_in_use() {
   (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null || (exec 3<>"/dev/tcp/::1/$1") 2>/dev/null
 }
@@ -276,11 +285,13 @@ teardown() {
   local slot removed=true offset
   slot="$(own_slot)"
   if [ -n "$slot" ]; then
-    # The database first, so stopping DB_PORT's listener below finds none; if Docker
-    # cannot remove it, DB_PORT is Docker's own listener, left alone.
+    # The database and the image commands' containers first, so stopping their ports'
+    # listeners below finds none; if Docker cannot remove them, a port they publish is
+    # Docker's own listener, left alone: on rootless Docker it is the process every
+    # worktree's containers run under.
     remove_database "$(db_project "$slot")" || removed=false
     for offset in "${!PORT_VARS[@]}"; do
-      [ "$removed" = false ] && [ "${PORT_VARS[$offset]}" = DB_PORT ] && continue
+      [ "$removed" = false ] && docker_publishes "${PORT_VARS[$offset]}" && continue
       stop_port $((PORT_BASE + slot * 10 + offset))
     done
     # The slot stays claimed until its database is gone.

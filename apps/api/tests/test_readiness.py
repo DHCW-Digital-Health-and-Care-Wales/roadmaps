@@ -46,11 +46,16 @@ def _sequence(values: list[bool]) -> Callable[[], bool]:
     ids=["at once", "after two waits", "answered as it exited", "exited", "never answered"],
 )
 def test_wait_until_stops_at_the_first_answer_or_exit_and_otherwise_after_its_attempts(
-    ready: Callable[[], bool], alive: Callable[[], bool], outcome: Outcome, sleeps: int
+    monkeypatch: pytest.MonkeyPatch,
+    ready: Callable[[], bool],
+    alive: Callable[[], bool],
+    outcome: Outcome,
+    sleeps: int,
 ) -> None:
     slept: list[float] = []
+    monkeypatch.setattr(readiness.time, "sleep", slept.append)
 
-    result = wait_until(ready, alive, attempts=5, interval=0.25, sleep=slept.append)
+    result = wait_until(ready, alive, attempts=5, interval=0.25)
 
     assert result is outcome
     # No wait after the last attempt.

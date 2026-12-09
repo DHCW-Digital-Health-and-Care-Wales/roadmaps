@@ -50,17 +50,15 @@ def wait_until(
     *,
     attempts: int,
     interval: float,
-    sleep: Callable[[float], None] | None = None,
 ) -> Outcome:
     """Checks `ready`, then `alive`, up to `attempts` times, `interval` seconds apart."""
-    pause = time.sleep if sleep is None else sleep  # noqa: TID251 - a poll interval
     for attempt in range(attempts):
         if ready():
             return Outcome.READY
         if not alive():
             return Outcome.EXITED
         if attempt < attempts - 1:
-            pause(interval)
+            time.sleep(interval)  # noqa: TID251 - a poll interval between checks
     return Outcome.TIMEOUT
 
 

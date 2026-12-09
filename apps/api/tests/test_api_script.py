@@ -329,6 +329,19 @@ def test_api_script_e2e_drops_migrates_seeds_and_serves_only_the_suite_s_databas
     assert databases == {(step, "roadmaps_e2e") for step in steps}
 
 
+# Every container the image commands start, named for the slot's Compose project.
+IMAGE_CONTAINERS = [
+    "roadmaps-slot-64-image-smoke",
+    "roadmaps-slot-64-image-e2e",
+    "roadmaps-slot-64-image-e2e-oidc",
+]
+
+
+def _removed(calls: list[str]) -> list[list[str]]:
+    """The containers each logged `docker rm --force` named."""
+    return [call.split()[3:] for call in calls if call.startswith("docker rm --force")]
+
+
 def test_api_script_names_the_image_containers_for_its_slot_and_fails_on_a_taken_port(
     tmp_path: Path,
 ) -> None:
@@ -349,15 +362,23 @@ def test_api_script_names_the_image_containers_for_its_slot_and_fails_on_a_taken
 
     assert result.returncode == 1
     calls = [call for call, _ in _logged_calls(stub_log)]
-    removed = [call.split()[3:] for call in calls if call.startswith("docker rm --force")]
-    assert removed == [
-        [
-            "roadmaps-slot-64-image-smoke",
-            "roadmaps-slot-64-image-e2e",
-            "roadmaps-slot-64-image-e2e-oidc",
-        ]
-    ]
+    assert _removed(calls) == [IMAGE_CONTAINERS]
     assert not any("DROP DATABASE" in call or "roadmaps_api.migrate" in call for call in calls)
+
+
+def test_api_script_image_stop_removes_every_image_container_of_its_slot(tmp_path: Path) -> None:
+    """A container left publishing a port would hold it.
+
+    On rootless Docker that port's listener is Docker's own, which `pnpm verify:gate`'s
+    `fuser -k` before a suite would otherwise stop.
+    """
+    script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
+    stub_log = tmp_path / "calls.log"
+
+    result = _run_script(script, bin_dir, "image-stop", stub_log=stub_log)
+
+    assert result.returncode == 0, result.stderr
+    assert _removed([call for call, _ in _logged_calls(stub_log)]) == [IMAGE_CONTAINERS]
 
 
 def _docker_runs(stub_log: Path) -> dict[str, list[str]]:

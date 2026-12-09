@@ -17,9 +17,10 @@
 # full-stack suite from source rather than against the images, and image-deps does not
 # run. --dry-run prints each stage's commands and runs none.
 #
-# Before each Playwright suite it stops what listens on the preview ports, by port, since
-# Playwright reuses a server already listening there; that stage fails without fuser,
-# when .env.worktree lacks a preview port, or when a server still listens there after it.
+# Before each Playwright suite it removes the image commands' containers, then stops what
+# listens on the preview ports, by port, since Playwright reuses a server already
+# listening there; that stage fails without fuser, when .env.worktree lacks a preview
+# port, or when a server still listens there after it.
 # Each stage stops at its first failing command and the next stage still runs, but for
 # image-deps, which scans only images a passing full-stack stage built. The summary lists
 # each stage's result and seconds, and the gate fails if any stage failed.
@@ -158,7 +159,7 @@ preview_ports() {
 }
 read -r -a ports <<< "$(preview_ports || true)"
 if [ "${#ports[@]}" -gt 0 ]; then
-  stopping="stop what listens on ports ${ports[*]}"
+  stopping="remove the image commands' containers, then stop what listens on ports ${ports[*]}"
 else
   stopping="fail: .env.worktree lacks a preview port, so rerun pnpm worktree:setup"
 fi
@@ -170,7 +171,10 @@ listens() {
 }
 
 # Stops the listener on each preview port, by its port, and fails while one still
-# listens two seconds later: a server fuser cannot kill, such as another user's.
+# listens two seconds later: a server fuser cannot kill, such as another user's. It
+# first removes the image commands' containers, since a port one publishes is Docker's
+# own listener, on rootless Docker the process every worktree's containers run under,
+# which fuser would kill.
 stop_preview_ports() {
   local port tries
   if ! command -v fuser > /dev/null 2>&1; then
@@ -181,6 +185,7 @@ stop_preview_ports() {
     echo "verify-gate: .env.worktree lacks a preview port; rerun pnpm worktree:setup" >&2
     return 1
   fi
+  apps/api/scripts/api.sh image-stop || true
   for port in "${ports[@]}"; do
     fuser -k "$port/tcp" > /dev/null 2>&1 || true
   done

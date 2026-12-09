@@ -546,10 +546,10 @@ did not reach a sidecar listening on loopback. It amends _The API runs the sign-
 ### CHO-097 amendments
 
 From the owner's decision on 2026-12-09 (`CHO-097` D3), so that the image commands run
-without Docker's host networking. It amends _STY-106 amendments_' "a separate loopback
-process, not a Compose container" and _DEF-048 amendments_' "on a developer's machine the
-mock still binds loopback alone" for the full-stack suite against the image alone; the
-rest stands.
+without Docker's host networking. It amends _The API runs the sign-in_'s "the mock binds
+to loopback", _STY-106 amendments_' "a separate loopback process, not a Compose
+container" and _DEF-048 amendments_' "on a developer's machine the mock still binds
+loopback alone" for the full-stack suite against the image alone; the rest stands.
 
 - **The full-stack suite against the image runs the mock in a container**:
   `apps/api/scripts/api.sh e2e-image` runs `tools.mock_oidc` from the `dev` tools image in

@@ -23,7 +23,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final, TextIO
 
-from sqlalchemy.exc import ArgumentError, DBAPIError, SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
 from roadmaps_api.authz.policies import is_tenant_slug
 from roadmaps_api.settings import MIGRATION_DATABASE_URL, is_database_url
@@ -133,7 +133,7 @@ def _checked(args: argparse.Namespace, environ: Mapping[str, str]) -> _Write | N
         msg = _unwritten("a write needs --sheet-id or --input-dir")
         raise _StoppedError(msg)
     url = environ.get(MIGRATION_DATABASE_URL, "").strip()
-    if not _engine_accepts(url):
+    if not is_database_url(url):
         msg = _unwritten(f"{MIGRATION_DATABASE_URL} is missing or not a database URL")
         raise _StoppedError(msg)
     try:
@@ -141,21 +141,6 @@ def _checked(args: argparse.Namespace, environ: Mapping[str, str]) -> _Write | N
     except ValueError as error:
         msg = _unwritten(str(error))
         raise _StoppedError(msg) from None
-
-
-def _engine_accepts(url: str) -> bool:
-    """Whether the engine can be built from `url`, connecting to nothing.
-
-    The driver refuses some URLs SQLAlchemy parses (a port in the query that is not a
-    number, or one per host that does not match), with the URL's own text.
-    """
-    if not is_database_url(url):
-        return False
-    try:
-        import_engine(url).dispose()
-    except ArgumentError:
-        return False
-    return True
 
 
 def _unwritten(problem: str) -> str:

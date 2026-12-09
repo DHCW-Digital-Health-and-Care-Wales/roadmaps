@@ -99,7 +99,7 @@ model's owner-only §7 untouched.
 - **D3** (owner, 2026-12-09, chat): approved amending `ADR-018` for the containerised
   `e2e-image` suite alone so `tools.mock_oidc` runs in a container with its port published
   on `127.0.0.1`, accepting D4's bridge-network reach to the mock and app (seeded data
-  only) and the Engine floor D4 names, documented rather than checked
+  only) and Docker Engine 28.3.3 or later on rootful Linux, documented rather than checked
   (`apps/api/compose.yaml`).
 - **D4** (agent, 2026-12-08): publishing on `127.0.0.1` bounds the machine's side of the
   mapping alone. The app, and S2's mock, must listen on the container's interfaces, since

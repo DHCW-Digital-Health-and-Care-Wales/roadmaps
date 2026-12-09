@@ -19,7 +19,10 @@ publications through the internal, non-person change-set routines, as a `'system
   setting unset or empty, so the import resolves `--tenant-slug` under forced row-level
   security. No other role's policy changes.
 
-All three are temporary: `EPC-028` item 4 retires them with the importer after cut-over.
+The grants and the policy are temporary: `EPC-028` item 4 revokes and drops them with the
+importer after cut-over. The two kinds stay, since ADR-015 _History_'s data fixes open
+`'migration'` lists change sets.
+
 The version before this one, which serves while a deploy migrates, never opens a lists
 change set but as a person, never calls the internal routines and never reads `tenants`
 as the owner, so it runs unchanged against this schema.

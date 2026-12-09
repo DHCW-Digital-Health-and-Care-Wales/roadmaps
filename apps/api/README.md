@@ -149,7 +149,8 @@ everywhere else) and
 OpenTelemetry's `OTEL_EXPORTER_OTLP_ENDPOINT` (see _Traces_). `ROADMAPS_DATABASE_URL`,
 `ROADMAPS_ALLOWED_HOSTS` and `ROADMAPS_EDITOR_ORIGIN` are required: any one missing, or
 any setting invalid, stops start-up, naming it, as do `ROADMAPS_MIGRATION_DATABASE_URL`
-(read only by `python -m roadmaps_api.migrate` and Alembic's command line when drafting)
+(read only by `python -m roadmaps_api.migrate`, Alembic's command line when drafting and,
+until `EPC-028` item 4 retires it, `roadmaps-import-sheets`)
 and `ROADMAPS_PURGE_DATABASE_URL` (read only by the retention purge CLIs
 `roadmaps-purge-transactions` and `roadmaps-purge-sessions`). Every log line is JSON on
 stdout; only a local API's lines carry an exception's or another library's message.
@@ -162,7 +163,8 @@ item 4). It reads the live public sheet (`--sheet-id`) or a directory of the she
 exported as CSV (`--input-dir`), validates every list entry, roadmap and item, and prints a
 summary holding counts, rows and reasons but no cell text; `--report-path <file>` also
 writes the JSON quarantine report, each finding with its cell's text, readable by its owner
-alone.
+alone. The report records what was validated, for a dry run or a write (`dryRun`), before
+anything is written; the summary's last line says whether a write was made.
 
 - `--dry-run` writes nothing and reaches no database, reading DHCW's sheet when given no
   source; it exits `0` when nothing is quarantined and `1` when anything is.
@@ -219,7 +221,8 @@ mode serves at `/`, `/favicon.svg`, `/theme-init.js` and `/assets/*` with the ed
 document headers (`roadmaps_api.editor_files`, `middleware.py`). A checkout has no such
 directory, so `pnpm api:dev` serves no editor file; on Cloud Run, editor mode refuses to
 start without it. `scripts/container/verify-image.sh <image>` proves the image's boundary
-with Docker alone, and that `roadmaps-import-sheets --help` runs in it with no network. CI's `container-verify` job runs it, then, each stage's containers
+with Docker alone, including that `roadmaps-import-sheets --help` runs with no network;
+CI's `container-verify` job runs that script, then, each stage's containers
 removed before the next, hosted `dev`'s stacks, the migrations from the image with a
 browser check of the editor's CSP under production's settings (`scripts/api.sh
 image-smoke`), the editor's full-stack suite against the image under `ROADMAPS_ENV=test`

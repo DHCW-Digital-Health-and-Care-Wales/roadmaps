@@ -23,12 +23,14 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from psycopg import sql
-from sqlalchemy import Engine, func, select
+from sqlalchemy import Engine, func, select, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import IntegrityError
 
 from roadmaps_api.app import create_app
 from roadmaps_api.database import PUBLIC_TENANT_SLUG_SETTING
 from roadmaps_api.models import (
+    Base,
     Category,
     ChangeSet,
     ChangeSummary,
@@ -291,26 +293,23 @@ def test_the_site_reader_serves_the_imported_published_roadmaps_alone(
     }
 
 
-def write_without_history(worker_database: str, table: str, tenant: UUID) -> None:
+def write_without_history(worker_database: str, row: Base) -> None:
     """A list row written with triggers off, as no writer can: the import's last guard."""
-    columns = {
-        "families": ("name_en", "colour"),
-        "categories": ("name_en", "key", "position"),
-        "organisations": ("name_en", "code", "short_name"),
-        "tags": ("name_en",),
-    }[table]
-    values = {"name_en": "Raw", "colour": "#000000", "key": "raw", "position": 1}
-    values |= {"code": "RAW", "short_name": "Raw"}
-    with harness.admin(worker_database) as connection, connection.transaction():
-        connection.execute(b"SET LOCAL session_replication_role = replica")
-        connection.execute(
-            sql.SQL("INSERT INTO public.{} (tenant_id, {}) VALUES (%s, {})").format(
-                sql.Identifier(table),
-                sql.SQL(", ").join(map(sql.Identifier, columns)),
-                sql.SQL(", ").join(sql.Placeholder() * len(columns)),
-            ),
-            (tenant, *(values[column] for column in columns)),
-        )
+    with harness.admin_session(worker_database) as session:
+        session.execute(text("SET LOCAL session_replication_role = replica"))
+        session.add(row)
+        session.commit()
+
+
+def raw_list_rows(tenant: UUID) -> dict[str, Base]:
+    return {
+        "families": Family(tenant_id=tenant, name_en="Raw", colour="#000000"),
+        "categories": Category(tenant_id=tenant, name_en="Raw", key="raw", position=1),
+        "organisations": Organisation(
+            tenant_id=tenant, name_en="Raw", code="RAW", short_name="Raw"
+        ),
+        "tags": Tag(tenant_id=tenant, name_en="Raw"),
+    }
 
 
 def populate_lists(worker_database: str, tenant: UUID) -> None:
@@ -332,7 +331,9 @@ POPULATED = {
     "a roadmap": populate_roadmap,
     **{
         f"a {table} row without history": (
-            lambda database, tenant, table=table: write_without_history(database, table, tenant)
+            lambda database, tenant, table=table: write_without_history(
+                database, raw_list_rows(tenant)[table]
+            )
         )
         for table in ("families", "categories", "organisations", "tags")
     },
@@ -353,26 +354,22 @@ def test_a_populated_tenant_is_refused_and_left_as_it_was(
     assert table_counts(worker_database) == before
 
 
+COUNTED: Final[tuple[type[Base], ...]] = (
+    ChangeSet,
+    Snapshot,
+    Publication,
+    Family,
+    Category,
+    Organisation,
+    Tag,
+    Roadmap,
+    RoadmapItem,
+)
+
+
 def table_counts(worker_database: str) -> dict[str, int]:
-    """Each history and working table's row count; a raw read, since it walks them all."""
-    tables = (
-        "change_sets",
-        "snapshots",
-        "publications",
-        "families",
-        "categories",
-        "organisations",
-        "tags",
-        "roadmaps",
-        "roadmap_items",
-    )
-    with harness.admin(worker_database) as connection:
-        return {
-            table: connection.execute(
-                sql.SQL("SELECT count(*) FROM public.{}").format(sql.Identifier(table))
-            ).fetchone()[0]  # ty: ignore[not-subscriptable]
-            for table in tables
-        }
+    """Each history and working table's row count, across every tenant."""
+    return {model.__tablename__: harness.count_rows(worker_database, model) for model in COUNTED}
 
 
 def test_a_second_import_into_the_same_tenant_is_refused(
@@ -413,7 +410,7 @@ def test_a_write_the_database_refuses_part_way_rolls_the_whole_import_back(
     clash = replace(plan.roadmaps[1], slug=plan.roadmaps[0].slug, items=(), item_ids={})
     before = table_counts(worker_database)
 
-    with pytest.raises(Exception, match="uq_roadmaps"):
+    with pytest.raises(IntegrityError, match="uq_roadmaps"):
         write_plan(
             engine,
             replace(plan, roadmaps=(*plan.roadmaps[:1], clash)),
@@ -538,8 +535,8 @@ def run_cli(sheet: Path, database: str, *extra: str) -> tuple[int, str, str]:
 
 @pytest.fixture
 def quarantine_sheet(tmp_path: Path) -> Path:
-    for name, text in QUARANTINE_SHEET.items():
-        (tmp_path / f"{name}.csv").write_text(text, encoding="utf-8")
+    for name, content in QUARANTINE_SHEET.items():
+        (tmp_path / f"{name}.csv").write_text(content, encoding="utf-8")
     return tmp_path
 
 
@@ -571,8 +568,8 @@ def test_skipping_quarantined_rows_writes_the_rest_its_positions_closed_up(
             .where(RoadmapItem.tenant_id == tenant)
             .order_by(RoadmapItem.placement, RoadmapItem.position)
         ).all()
-    # The roadmap with no title goes with its item; the item with no horizon alone, the
-    # one after it closing up.
+    # The roadmap with a colour that is not `#rrggbb` goes with its item; the item with no
+    # horizon alone, the one after it closing up.
     assert slugs == ["good"]
     assert items == [("Later", "next", 1), ("First", "now", 1), ("Third", "now", 2)]
 

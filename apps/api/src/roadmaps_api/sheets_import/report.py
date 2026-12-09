@@ -136,12 +136,14 @@ def report_document(
     validation: Validation,
     *,
     tenant_slug: str,
+    dry_run: bool,
     max_findings: int = REPORT_MAX_FINDINGS,
     max_bytes: int = REPORT_MAX_BYTES,
 ) -> Mapping[str, object]:
     """The JSON report: counts, reasons and each finding with its bounded context.
 
-    Written by `write_report`, it is at most `max_bytes` long.
+    It records what was validated, for a dry run or a write (`dryRun`), not whether the
+    write then succeeded. Written by `write_report`, it is at most `max_bytes` long.
     """
     counts = validation.counts
     budget = _Budget(findings=max_findings, size=max_bytes - _REPORT_FRAME_BYTES)
@@ -149,7 +151,7 @@ def report_document(
     warnings, warnings_omitted = budget.entries(validation.warnings)
     return {
         "tenantSlug": tenant_slug,
-        "dryRun": True,
+        "dryRun": dry_run,
         "counts": {
             "roadmapsRead": counts.roadmaps_read,
             "roadmapsValid": counts.roadmaps_valid,

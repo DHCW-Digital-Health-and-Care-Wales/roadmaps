@@ -3,8 +3,8 @@
 `pnpm api:migrate` and `pnpm api:dev` run it locally, and each deploy where the API is
 hosted runs it before the new version takes traffic (EPC-023), never the API at
 start-up. It connects as a login of the migration role, from
-`ROADMAPS_MIGRATION_DATABASE_URL`, which only the migration tooling reads (STY-091 D22,
-D31).
+`ROADMAPS_MIGRATION_DATABASE_URL`, which only the migration tooling and, until `EPC-028`
+item 4 retires it, the Sheets import read (STY-091 D22, D31).
 """
 
 import logging

@@ -23,7 +23,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final, TextIO
 
-from sqlalchemy.exc import DBAPIError, SQLAlchemyError
+from sqlalchemy.exc import ArgumentError, DBAPIError, SQLAlchemyError
 
 from roadmaps_api.authz.policies import is_tenant_slug
 from roadmaps_api.settings import MIGRATION_DATABASE_URL, is_database_url
@@ -133,7 +133,7 @@ def _checked(args: argparse.Namespace, environ: Mapping[str, str]) -> _Write | N
         msg = _unwritten("a write needs --sheet-id or --input-dir")
         raise _StoppedError(msg)
     url = environ.get(MIGRATION_DATABASE_URL, "").strip()
-    if not is_database_url(url):
+    if not _engine_accepts(url):
         msg = _unwritten(f"{MIGRATION_DATABASE_URL} is missing or not a database URL")
         raise _StoppedError(msg)
     try:
@@ -141,6 +141,21 @@ def _checked(args: argparse.Namespace, environ: Mapping[str, str]) -> _Write | N
     except ValueError as error:
         msg = _unwritten(str(error))
         raise _StoppedError(msg) from None
+
+
+def _engine_accepts(url: str) -> bool:
+    """Whether the engine can be built from `url`, connecting to nothing.
+
+    The driver refuses some URLs SQLAlchemy parses (a port in the query that is not a
+    number, or one per host that does not match), with the URL's own text.
+    """
+    if not is_database_url(url):
+        return False
+    try:
+        import_engine(url).dispose()
+    except ArgumentError:
+        return False
+    return True
 
 
 def _unwritten(problem: str) -> str:
@@ -170,14 +185,15 @@ def _reported(args: argparse.Namespace, validation: Validation, out: TextIO) -> 
     if args.report_path is not None:
         try:
             write_report(
-                args.report_path, report_document(validation, tenant_slug=args.tenant_slug)
+                args.report_path,
+                report_document(validation, tenant_slug=args.tenant_slug, dry_run=args.dry_run),
             )
         except OSError:
             msg = "the report could not be written"
             raise _StoppedError(msg, EXIT_UNREADABLE) from None
 
 
-def _written(write: _Write, plan: ImportPlan, tenant_slug: str) -> Written:
+def _write_to_database(write: _Write, plan: ImportPlan, tenant_slug: str) -> Written:
     engine = import_engine(write.url)
     try:
         return write_plan(engine, plan, tenant_slug=tenant_slug, run_id=write.run_id)
@@ -205,14 +221,12 @@ def _run(
     write = _checked(args, environ)
     validation = _validated(args, opener=opener, now=now)
     _reported(args, validation, out)
-    if write is None or (validation.quarantined and not args.skip_quarantined):
-        if write is not None:
-            print(
-                "nothing was written: fix the quarantined rows or pass --skip-quarantined",
-                file=out,
-            )
+    if write is None:
         return EXIT_QUARANTINED if validation.quarantined else EXIT_OK
-    written = _written(write, validation.plan, args.tenant_slug)
+    if validation.quarantined and not args.skip_quarantined:
+        print("nothing was written: fix the quarantined rows or pass --skip-quarantined", file=out)
+        return EXIT_QUARANTINED
+    written = _write_to_database(write, validation.plan, args.tenant_slug)
     print(
         f"written: {written.roadmaps} roadmaps ({written.published} published),"
         f" {written.items} items, {written.families} families, {written.tags} tags"

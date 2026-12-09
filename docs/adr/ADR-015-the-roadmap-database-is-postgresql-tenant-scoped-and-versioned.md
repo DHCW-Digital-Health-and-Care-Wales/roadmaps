@@ -800,10 +800,10 @@ _STY-130 and STY-132 amendments_ above, they hold; the rest stands.
 ### STY-165 amendments
 
 _Proposed — awaiting the owner's confirmation (`STY-165` D2); not accepted until then._
-From `STY-164` D4 and `STY-165` D1–D2 (2026-12-09). Where these bullets refine _History_,
-_Roles, operation and data protection_, _Tenancy_, _Consequences_ and the _STY-115 and
-STY-116 amendments_ above, they hold until `EPC-028` item 4 retires the importer after
-cut-over; the rest stands.
+From `STY-164` D4 and `STY-165` D1–D2 (2026-12-09). The bullets marked _temporary_ hold
+until `EPC-028` item 4 retires the importer after cut-over, which revokes the grants and
+drops the policy; the first bullet stands, since _History_'s data fixes open
+`'migration'` lists change sets, and so does the rest.
 
 - **Lists change sets of kind `'import'` and `'migration'`** (_History_, _STY-115 and
   STY-116 amendments_): with snapshots in place, `open_lists_change_set_internal` accepts
@@ -822,9 +822,10 @@ cut-over; the rest stands.
   `roadmaps_site_reader`'s does, finding none with the setting unset or empty; no other
   role's policy changes.
 - **The Google Sheets import job runs as `roadmaps_migrator` switched to
-  `roadmaps_owner`** (_Roles, operation and data protection_; temporary exception to "only
-  migrations run as the owner"): `roadmaps-import-sheets` connects as a migration login
-  from `ROADMAPS_MIGRATION_DATABASE_URL` and switches to `roadmaps_owner` for its one
+  `roadmaps_owner`** (_Roles, operation and data protection_; a temporary exception to
+  "Migrations run as a login of the migration role, switched to the owner", _STY-091
+  amendments_): `roadmaps-import-sheets` connects as a migration login from
+  `ROADMAPS_MIGRATION_DATABASE_URL` and switches to `roadmaps_owner` for its one
   transaction, under forced row-level security with every trigger on; it refuses a
   superuser, a `BYPASSRLS` login, a login of another role and a session with triggers off,
   and writes as a `'system'` actor (`actor_ref` `sheets-import:<run>`).

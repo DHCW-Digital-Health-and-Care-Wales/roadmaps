@@ -161,26 +161,25 @@ def write_plan(engine: Engine, plan: ImportPlan, *, tenant_slug: str, run_id: st
     """Writes the plan into the tenant the slug names, or raises having written nothing."""
     batch_ref = uuid7()
     with engine.begin() as connection:
-        tenant_id = _empty_tenant(connection, tenant_slug)
+        tenant_id = _claim_empty_tenant(connection, tenant_slug)
         batch = _Batch(
             tenant_id=tenant_id, batch_ref=batch_ref, actor_ref=ACTOR_REF_PREFIX + run_id
         )
         with Session(bind=connection, autoflush=False) as session:
             lists = _write_lists(session, batch, plan)
-            published = sum(
-                _write_roadmap(session, batch, lists, roadmap) for roadmap in plan.roadmaps
-            )
+            for roadmap in plan.roadmaps:
+                _write_roadmap(session, batch, lists, roadmap)
     return Written(
         batch_ref=batch_ref,
         roadmaps=len(plan.roadmaps),
-        published=published,
+        published=sum(roadmap.published for roadmap in plan.roadmaps),
         items=sum(len(roadmap.items) for roadmap in plan.roadmaps),
         families=len(plan.families),
         tags=len(plan.tags),
     )
 
 
-def _empty_tenant(connection: Connection, tenant_slug: str) -> UUID:
+def _claim_empty_tenant(connection: Connection, tenant_slug: str) -> UUID:
     """As the owner, the tenant's id, its lists scope locked, when it holds nothing yet."""
     if not connection.execute(_LOGIN_IS_SAFE, {"migrator": MIGRATION_ROLE}).scalar():
         raise ImportRefusedError(Refusal.UNSAFE_LOGIN)
@@ -272,8 +271,8 @@ def _write_lists(session: Session, batch: _Batch, plan: ImportPlan) -> _ListIds:
 
 def _write_roadmap(
     session: Session, batch: _Batch, lists: _ListIds, roadmap: PlannedRoadmap
-) -> bool:
-    """Imports one roadmap and publishes it when the sheet does; whether it did."""
+) -> None:
+    """Imports one roadmap and publishes it when the sheet does."""
     roadmap_id = uuid7()
     tenant_id = batch.tenant_id
     imported = {**batch.params(f"import:{roadmap_id}"), "roadmap_id": roadmap_id, "kind": "import"}
@@ -302,7 +301,7 @@ def _write_roadmap(
                 for code in item.organisation_codes
             )
     if not roadmap.published:
-        return False
+        return
     snapshot_id = session.scalars(
         select(Snapshot.id).where(
             Snapshot.tenant_id == tenant_id, Snapshot.change_set_id == change_set_id
@@ -318,15 +317,14 @@ def _write_roadmap(
                 published_by_change_set_id=publish_id,
             )
         )
-    return True
 
 
-def _en(text: LocalisedText | None) -> str | None:
-    return None if text is None else text.en
+def _en(localised: LocalisedText | None) -> str | None:
+    return None if localised is None else localised.en
 
 
-def _cy(text: LocalisedText | None) -> str | None:
-    return None if text is None else text.cy
+def _cy(localised: LocalisedText | None) -> str | None:
+    return None if localised is None else localised.cy
 
 
 def _roadmap_row(

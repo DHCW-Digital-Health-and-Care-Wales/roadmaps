@@ -4,11 +4,14 @@ import io
 import json
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final
+from typing import Final, NoReturn
 
+import psycopg
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from roadmaps_api.settings import MIGRATION_DATABASE_URL
+from roadmaps_api.sheets_import import cli
 from roadmaps_api.sheets_import.cli import (
     EXIT_OK,
     EXIT_QUARANTINED,
@@ -114,6 +117,11 @@ WRITE_REFUSALS = {
         {**WRITE_ENVIRON, CLOUD_RUN_EXECUTION: f"job-1\n{SECRET}"},
         f"{CLOUD_RUN_EXECUTION} is not a Cloud Run execution name",
     ),
+    "a database URL whose port the driver refuses": (
+        ("--tenant-slug", "dhcw", "--input-dir", FIXTURES),
+        {MIGRATION_DATABASE_URL: f"{DATABASE_URL}?port=not-a-port"},
+        f"{MIGRATION_DATABASE_URL} is missing or not a database URL",
+    ),
     "skipping quarantined rows on a dry run": (
         ("--tenant-slug", "dhcw", "--input-dir", FIXTURES, "--dry-run", "--skip-quarantined"),
         WRITE_ENVIRON,
@@ -137,11 +145,41 @@ def test_a_write_s_arguments_are_refused_before_any_tab_is_read(
     assert (run.out, opener.calls) == ("", [])
 
 
-def test_a_database_that_cannot_be_reached_exits_5_naming_no_credential() -> None:
-    run = Run("--tenant-slug", "dhcw", "--input-dir", FIXTURES, environ=WRITE_ENVIRON)
+def test_a_database_that_cannot_be_reached_exits_5_naming_no_credential(tmp_path: Path) -> None:
+    report = tmp_path / "report.json"
+
+    run = Run(
+        "--tenant-slug",
+        "dhcw",
+        "--input-dir",
+        FIXTURES,
+        "--report-path",
+        str(report),
+        environ=WRITE_ENVIRON,
+    )
 
     assert run.code == EXIT_WRITE_FAILED
     assert run.err == "roadmaps-import-sheets: error: the database write failed\n"
+    assert SECRET not in run.out + run.err
+    assert json.loads(report.read_text())["dryRun"] is False
+
+
+def test_a_write_the_database_refuses_exits_5_with_its_sqlstate_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The driver's message and the statement's parameters hold a cell's text.
+    violation = psycopg.errors.UniqueViolation(f"duplicate key value (title_en)=({SECRET})")
+
+    def refused(*_args: object, **_kwargs: object) -> NoReturn:
+        statement = "INSERT INTO roadmaps (title_en) VALUES (%(title_en)s)"
+        raise IntegrityError(statement, {"title_en": SECRET}, violation)
+
+    monkeypatch.setattr(cli, "write_plan", refused)
+
+    run = Run("--tenant-slug", "dhcw", "--input-dir", FIXTURES, environ=WRITE_ENVIRON)
+
+    assert run.code == EXIT_WRITE_FAILED
+    assert run.err == "roadmaps-import-sheets: error: the database write failed (23505)\n"
     assert SECRET not in run.out + run.err
 
 

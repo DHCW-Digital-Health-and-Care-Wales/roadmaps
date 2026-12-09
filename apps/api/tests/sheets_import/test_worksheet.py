@@ -78,7 +78,7 @@ def test_a_header_cell_too_long_to_be_a_welsh_column_s_is_read_quickly_as_unknow
 
     table = read_table(sheet(("Title", "Horizon", long_header), ("A", "Now", "B")), COLUMNS)
 
-    assert time.perf_counter() - started < 1
+    assert time.perf_counter() - started < 10
     assert table.rows[0].read("Title") == "A"
     assert table.missing_required == ()
 

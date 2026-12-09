@@ -7,6 +7,7 @@ import pytest
 
 from roadmaps_api.models import ROADMAP_ITEM_DETAILS_PATTERN
 from roadmaps_api.sheets_import.cells import (
+    Outline,
     canonical_outline,
     name_key,
     normalised_colour,
@@ -64,7 +65,6 @@ def test_a_name_matches_folded_to_its_letters_and_numbers() -> None:
         ),
         ("- nested first\r\ntop", "nested first\ntop", (0, 0), 0),
         ("a \t b\r- c\n-\n - \n--", "a b\n- c", (0, 1), 3),
-        ("- - two leads", "two leads", (0,), 0),
     ],
 )
 def test_a_details_cell_is_canonical_hyphen_per_level_text(
@@ -127,3 +127,26 @@ def test_welsh_details_take_the_english_nesting_line_by_line_else_their_own(  # 
         orphans,
         paired,
     )
+
+
+@pytest.mark.parametrize(
+    ("outline", "value"),
+    [
+        (canonical_outline("One\n- -5 gradd"), "One\n- -5 gradd"),
+        (canonical_outline("- - two leads"), "- two leads"),
+        (welsh_outline("One\n- two", "Un\n- -5 gradd"), "Un\n- -5 gradd"),
+        (welsh_outline("One", "-5 gradd"), "-5 gradd"),
+        (welsh_outline("One\nTwo", "Un\n- - dau"), "Un\n- dau"),
+    ],
+    ids=[
+        "english-minus",
+        "english-second-dash",
+        "welsh-minus-after-nesting",
+        "welsh-minus",
+        "welsh-text-that-reads-as-nesting",
+    ],
+)
+def test_a_line_whose_text_starts_with_a_hyphen_keeps_it_and_is_counted(
+    outline: Outline, value: str
+) -> None:
+    assert (outline.value, outline.hyphen_lines) == (value, 1)

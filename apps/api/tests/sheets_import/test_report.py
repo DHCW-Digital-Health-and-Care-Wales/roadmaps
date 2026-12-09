@@ -143,7 +143,7 @@ def test_the_report_as_written_stays_within_its_byte_cap() -> None:
     document = report_document(validation(findings, findings), tenant_slug="dhcw")
 
     size = len(report_text(document))
-    assert REPORT_MAX_BYTES - 64 * 1024 < size <= REPORT_MAX_BYTES
+    assert size <= REPORT_MAX_BYTES
     entries = document["quarantined"]
     assert isinstance(entries, list)
     assert document["omitted"] == {

@@ -7,6 +7,8 @@ rule through urllib's own redirect handling over a fake HTTPS handler.
 import io
 import itertools
 import os
+import threading
+import time
 import urllib.error
 import urllib.request
 import urllib.response
@@ -151,6 +153,50 @@ def test_a_content_length_past_the_cap_fails_and_one_not_a_number_is_ignored(
         with pytest.raises(SourceError) as raised:
             source.read_index()
         assert raised.value.failure is failure
+
+
+@pytest.mark.parametrize(
+    ("framing", "failure"),
+    [
+        ({"Content-Length": str(len(CSV))}, None),
+        ({"Content-Length": "100"}, ReadFailure.FETCH_INCOMPLETE),
+        ({}, ReadFailure.FETCH_INCOMPLETE),
+    ],
+    ids=["whole", "cut-short", "no-length"],
+)
+def test_an_answer_not_chunked_must_be_as_long_as_its_content_length(
+    framing: dict[str, str], failure: ReadFailure | None
+) -> None:
+    source = SheetSource(SHEET_ID, opener=FakeOpener(FakeResponse(framing=framing)))
+
+    if failure is None:
+        assert len(source.read_index().rows) == 2
+    else:
+        with pytest.raises(SourceError) as raised:
+            source.read_index()
+        assert raised.value.failure is failure
+
+
+def test_a_request_still_running_at_the_deadline_fails_without_waiting_for_it() -> None:
+    released = threading.Event()
+
+    class Stalled(FakeOpener):
+        def open(self, request: urllib.request.Request, *, timeout: float) -> FakeResponse:
+            released.wait(10)
+            return super().open(request, timeout=timeout)
+
+    source = SheetSource(
+        SHEET_ID, limits=Limits(deadline_seconds=0.2), opener=Stalled(FakeResponse())
+    )
+    started = time.monotonic()
+    try:
+        with pytest.raises(SourceError) as raised:
+            source.read_tab("ProductA")
+    finally:
+        released.set()
+
+    assert (raised.value.failure, raised.value.tab) == (ReadFailure.FETCH_DEADLINE, "ProductA")
+    assert time.monotonic() - started < 5
 
 
 def test_a_tab_at_its_byte_cap_is_read_whole() -> None:
@@ -341,7 +387,9 @@ def test_at_most_five_redirects_are_followed(monkeypatch: pytest.MonkeyPatch) ->
     assert raised.value.failure is ReadFailure.FETCH_TOO_MANY_REDIRECTS
 
 
-def test_the_opener_speaks_no_scheme_but_https() -> None:
+def test_the_opener_speaks_no_scheme_but_https(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("http_proxy", "ftp_proxy", "all_proxy"):
+        monkeypatch.setenv(name, "https://proxy.example:3128")
     opener = https_opener(FakeHttps({}))
     for url in ("http://docs.google.com/x", "file:///etc/passwd", "data:text/csv,a"):
         with pytest.raises(urllib.error.URLError):
@@ -362,6 +410,7 @@ def test_a_directory_is_read_by_tab_and_a_missing_tab_is_none(tmp_path: Path) ->
     assert source.read_index().rows[1] == ("ProductA", "Yes")
     assert source.read_tab("Product Ŵ") is not None
     assert source.read_tab("Missing") is None
+    assert source.read_tab("\uff41" * 100) is None  # A name too long for any file system
 
 
 @pytest.mark.parametrize(

@@ -366,6 +366,18 @@ def item_findings(*items: Cells) -> list[tuple[int | None, str | None, str]]:
             "details.not_canonical",
         ),
         ({**ITEM, "Details (cy)": "Un"}, "Details (cy)", "text.welsh_without_english"),
+        ({**ITEM, "Details": "One\n- -5 degrees"}, "Details", "details.not_canonical"),
+        (
+            {**ITEM, "Details": "One\n- two", "Details (cy)": "Un\n- -5 gradd"},
+            "Details (cy)",
+            "details.not_canonical",
+        ),
+        (
+            # Rendered as is, `- dau` at the top level would read as nested `dau`.
+            {**ITEM, "Details": "One\nTwo", "Details (cy)": "Un\n- - dau"},
+            "Details (cy)",
+            "details.not_canonical",
+        ),
         (
             {**ITEM, "Details": "One\n-", "Details (cy)": "Un\ndau"},
             "Details (cy)",

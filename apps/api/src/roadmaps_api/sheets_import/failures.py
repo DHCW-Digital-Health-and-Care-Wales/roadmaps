@@ -15,6 +15,7 @@ class ReadFailure(StrEnum):
     FETCH_STATUS = "fetch.status"
     FETCH_CONTENT_TYPE = "fetch.content_type"
     FETCH_TOO_LARGE = "fetch.too_large"
+    FETCH_INCOMPLETE = "fetch.incomplete"
     FETCH_TOO_MANY_REDIRECTS = "fetch.too_many_redirects"
     FETCH_REDIRECT_REFUSED = "fetch.redirect_refused"
     TOO_MANY_TABS = "source.too_many_tabs"
@@ -38,6 +39,7 @@ MESSAGES: dict[ReadFailure, str] = {
     ReadFailure.FETCH_STATUS: "Google answered with a status other than 200",
     ReadFailure.FETCH_CONTENT_TYPE: "Google answered with something other than text/csv",
     ReadFailure.FETCH_TOO_LARGE: "a tab is larger than a tab may be",
+    ReadFailure.FETCH_INCOMPLETE: "a tab's answer ended early, or gave no length to check it by",
     ReadFailure.FETCH_TOO_MANY_REDIRECTS: "Google redirected more times than allowed",
     ReadFailure.FETCH_REDIRECT_REFUSED: "a redirect led away from Google's allowed hosts; "
     'is the sheet shared as "Anyone with the link can view"?',

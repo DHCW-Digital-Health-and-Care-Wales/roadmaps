@@ -15,6 +15,7 @@ from roadmaps_api.sheets_import.cli import (
     EXIT_USAGE,
     main,
 )
+from roadmaps_api.sheets_import.failures import MESSAGES, ReadFailure
 from roadmaps_api.sheets_import.sources import DEFAULT_SHEET_ID, tab_url
 from tests.sheets_import.support import FakeOpener, FakeResponse
 
@@ -127,6 +128,10 @@ def test_arguments_argparse_refuses_exit_2(capsys: pytest.CaptureFixture[str]) -
 def test_help_exits_0(capsys: pytest.CaptureFixture[str]) -> None:
     assert Run("--help").code == EXIT_OK
     assert "--dry-run" in capsys.readouterr().out
+
+
+def test_every_read_failure_has_a_fixed_message_to_print() -> None:
+    assert set(MESSAGES) == set(ReadFailure)
 
 
 def test_an_unreadable_tab_exits_3_naming_it_escaped_with_no_traceback(tmp_path: Path) -> None:

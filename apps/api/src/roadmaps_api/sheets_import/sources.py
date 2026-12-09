@@ -3,17 +3,21 @@
 Both are untrusted input at a trust boundary (`STY-164` S1). The live sheet is fetched over
 HTTPS from Google's CSV export alone, through an opener that speaks HTTPS only and follows
 at most `MAX_REDIRECTS` redirects, each to an allow-listed Google host, within a timeout per
-request, a deadline for the whole run and a byte cap per tab, read as it streams. The
-deadline is checked before each request and each receive, and once a tab is read, so a run
-ends at most one request timeout past it. An `https_proxy` in the environment is used as a
+request, a deadline for the whole run and a byte cap per tab, read as it streams. Each
+request runs, redirects, headers and body together, under a watchdog that stops waiting at
+the deadline, so the run fails on time however slowly any part arrives; the abandoned
+request ends with its socket's timeout. A body must arrive whole: chunked, or as long as
+its `Content-Length`. An `https_proxy` in the environment, and no other, is used as a
 CONNECT tunnel, the certificate still verified against Google's host. A directory is read
 without any network call, and only a file whose real path stays inside it. A source fails
 with a `SourceError` naming a reason code, never the data it read.
 """
 
 import email.message
+import errno
 import re
 import ssl
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -46,7 +50,7 @@ _GOOGLE_CONTENT_HOST: Final = re.compile(
 )
 _CONTROL_OR_SPACE: Final = re.compile(r"[\x00-\x20\x7f]")
 _CHUNK_BYTES: Final = 64 * 1024
-# Leading digits of a `Content-Length` read: any value this long is past every cap.
+# Significant digits of a `Content-Length` read: any value this long is past every cap.
 _LENGTH_DIGITS: Final = 18
 
 
@@ -147,6 +151,8 @@ class AllowListRedirectHandler(urllib.request.HTTPRedirectHandler):
         headers: HTTPMessage,
         newurl: str,
     ) -> urllib.request.Request | None:
+        # Counted here, not by urllib's `max_redirections`: urllib counts distinct URLs
+        # and refuses with an `HTTPError` no other answer can be told from, after the hop.
         hops = int(getattr(req, _HOPS_ATTRIBUTE, 0)) + 1
         refusal = (
             ReadFailure.FETCH_TOO_MANY_REDIRECTS
@@ -183,12 +189,13 @@ class Opener(Protocol):
 
 
 class _HttpsOpener:
-    """An opener of HTTPS alone: no `http:`, `file:`, `ftp:` or `data:` handler."""
+    """An opener of HTTPS alone: no `http:`, `file:`, `ftp:` or `data:` handler or proxy."""
 
     def __init__(self, https: urllib.request.BaseHandler) -> None:
         self._director = urllib.request.OpenerDirector()
+        proxy = urllib.request.getproxies().get("https")
         for handler in (
-            urllib.request.ProxyHandler(),
+            urllib.request.ProxyHandler({"https": proxy} if proxy else {}),
             urllib.request.UnknownHandler(),
             https,
             urllib.request.HTTPDefaultErrorHandler(),
@@ -252,7 +259,12 @@ class SheetSource:
         request = urllib.request.Request(  # noqa: S310 - HTTPS alone, its host allow-listed
             url, headers={"Accept": "text/csv", "User-Agent": "roadmaps-import-sheets"}
         )
-        timeout = min(self._limits.request_timeout_seconds, self._remaining(name))
+        remaining = self._remaining(name)
+        timeout = min(self._limits.request_timeout_seconds, remaining)
+        data = _within_deadline(remaining, name, lambda: self._download(name, request, timeout))
+        return parse_csv(name, data, max_rows=max_rows)
+
+    def _download(self, name: str, request: urllib.request.Request, timeout: float) -> bytes:
         try:
             response = self._opener.open(request, timeout=timeout)
         except SourceError as error:
@@ -260,10 +272,9 @@ class SheetSource:
         except urllib.error.URLError, HTTPException, OSError, ValueError:
             raise SourceError(ReadFailure.FETCH_FAILED, name) from None
         try:
-            data = self._read_body(name, response)
+            return self._read_body(name, response)
         finally:
             response.close()
-        return parse_csv(name, data, max_rows=max_rows)
 
     def _remaining(self, name: str) -> float:
         remaining = self._deadline - self._clock()
@@ -279,16 +290,14 @@ class SheetSource:
             raise SourceError(ReadFailure.FETCH_REDIRECT_REFUSED, name)
         if response.headers.get_content_type() != "text/csv":
             raise SourceError(ReadFailure.FETCH_CONTENT_TYPE, name)
-        declared = response.headers.get("Content-Length", "")
-        if declared.isascii() and declared.isdigit() and int(declared[:_LENGTH_DIGITS]) > cap:
+        declared = _declared_length(response.headers)
+        if declared is not None and declared > cap:
             raise SourceError(ReadFailure.FETCH_TOO_LARGE, name)
         chunks: list[bytes] = []
         total = 0
         try:
             while True:
                 self._remaining(name)
-                # One receive at a time, so the deadline is checked at least once a
-                # request timeout however slowly the body arrives.
                 chunk = response.read1(min(_CHUNK_BYTES, cap + 1 - total))
                 if not chunk:
                     break
@@ -299,7 +308,45 @@ class SheetSource:
         except HTTPException, OSError, ValueError:
             raise SourceError(ReadFailure.FETCH_FAILED, name) from None
         self._remaining(name)
+        chunked = "chunked" in response.headers.get("Transfer-Encoding", "").lower()
+        if not chunked and declared != total:
+            # A connection closed early reads as a clean end: only the length tells.
+            raise SourceError(ReadFailure.FETCH_INCOMPLETE, name)
         return b"".join(chunks)
+
+
+def _declared_length(headers: email.message.Message) -> int | None:
+    """`Content-Length` as a number, `None` unless plain ASCII digits; any long one is huge."""
+    value = headers.get("Content-Length", "")
+    if not (value.isascii() and value.isdigit()):
+        return None
+    digits = value.lstrip("0") or "0"
+    return int(digits) if len(digits) <= _LENGTH_DIGITS else 10**_LENGTH_DIGITS
+
+
+def _within_deadline[T](seconds: float, name: str, work: Callable[[], T]) -> T:
+    """`work()`'s result, or `fetch.deadline` once `seconds` pass, the work left to end alone.
+
+    The work runs on a daemon thread, so a request that outlives the deadline holds the
+    run no longer: it ends with its socket's timeout, or with the process.
+    """
+    outcome: list[tuple[T] | BaseException] = []
+
+    def run() -> None:
+        try:
+            outcome.append((work(),))
+        except BaseException as error:  # noqa: BLE001 - raised again on the waiting thread
+            outcome.append(error)
+
+    worker = threading.Thread(target=run, name="roadmaps-import-sheets-fetch", daemon=True)
+    worker.start()
+    worker.join(seconds)
+    if not outcome:
+        raise SourceError(ReadFailure.FETCH_DEADLINE, name)
+    (result,) = outcome
+    if isinstance(result, BaseException):
+        raise result
+    return result[0]
 
 
 def _is_safe_file_name(name: str) -> bool:
@@ -322,7 +369,7 @@ class DirectorySource:
     def __init__(self, directory: Path, *, limits: Limits | None = None) -> None:
         try:
             root = directory.resolve(strict=True)
-        except OSError, RuntimeError:
+        except OSError:  # A symbolic link loop included (Python 3.13+)
             raise SourceError(ReadFailure.INPUT_DIR_MISSING) from None
         if not root.is_dir():
             raise SourceError(ReadFailure.INPUT_DIR_MISSING)
@@ -347,7 +394,9 @@ class DirectorySource:
             path = (self._root / f"{name}.csv").resolve(strict=True)
         except FileNotFoundError:
             return None
-        except OSError, RuntimeError:
+        except OSError as error:
+            if error.errno == errno.ENAMETOOLONG:
+                return None  # No file has a name this long: the tab is missing.
             raise SourceError(ReadFailure.INPUT_DIR_READ_FAILED, name) from None
         if not path.is_relative_to(self._root) or path == self._root:
             raise SourceError(ReadFailure.INPUT_DIR_PATH_REFUSED, name)

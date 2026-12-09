@@ -30,6 +30,7 @@ from roadmaps_api.models import (
     ROADMAP_VISION_MAX_LENGTH,
 )
 from roadmaps_api.sheets_import.cells import name_key, normalised_colour, parse_sheet_date
+from roadmaps_api.sheets_import.fields import check_bounded, read_text
 from roadmaps_api.sheets_import.findings import Finding, RowFindings
 from roadmaps_api.sheets_import.items import ITEM_COLUMNS, Item, read_item, tag_key
 from roadmaps_api.sheets_import.lists import (
@@ -218,7 +219,7 @@ class _Validator:
 
     def _families_tab(self) -> _ListTab[PlannedFamily] | None:
         def family(row: Row, findings: RowFindings) -> PlannedFamily | None:
-            name = findings.text(row, "Name", LIST_NAME_MAX_LENGTH)
+            name = read_text(row, "Name", LIST_NAME_MAX_LENGTH, findings)
             colour = normalised_colour(row.read("Colour"))
             if colour is None:
                 findings.quarantine("colour.invalid", "Colour", row.read("Colour"))
@@ -255,9 +256,9 @@ class _Validator:
         enabled = row.read("Enabled")
         if enabled not in {"", "Yes", "No"}:
             findings.quarantine("enabled.invalid", "Enabled", enabled)
-        title = findings.text(row, "Title", ROADMAP_TITLE_MAX_LENGTH, fallback=sheet)
+        title = read_text(row, "Title", ROADMAP_TITLE_MAX_LENGTH, findings, fallback=sheet)
         product_lead = row.read("Product Lead")
-        findings.bounded(product_lead, "Product Lead", ROADMAP_PRODUCT_LEAD_MAX_LENGTH)
+        check_bounded(product_lead, "Product Lead", ROADMAP_PRODUCT_LEAD_MAX_LENGTH, findings)
         return _Roadmap(
             findings=findings,
             row=row,
@@ -266,10 +267,10 @@ class _Validator:
             slug=slug,
             published=enabled == "Yes",
             title=title,
-            status_label=findings.text(row, "Status label", ROADMAP_STATUS_LABEL_MAX_LENGTH),
-            vision=findings.text(row, "Vision", ROADMAP_VISION_MAX_LENGTH),
-            service_description=findings.text(
-                row, "Service description", ROADMAP_SERVICE_DESCRIPTION_MAX_LENGTH
+            status_label=read_text(row, "Status label", ROADMAP_STATUS_LABEL_MAX_LENGTH, findings),
+            vision=read_text(row, "Vision", ROADMAP_VISION_MAX_LENGTH, findings),
+            service_description=read_text(
+                row, "Service description", ROADMAP_SERVICE_DESCRIPTION_MAX_LENGTH, findings
             ),
             product_lead=product_lead or None,
             last_updated=self._last_updated(row, findings),
@@ -294,7 +295,7 @@ class _Validator:
             findings.quarantine("colour.invalid", "Colour", colour_cell)
         return _FamilyCells(
             family_id=row.read("Family ID"),
-            name=findings.text(row, "Family", LIST_NAME_MAX_LENGTH),
+            name=read_text(row, "Family", LIST_NAME_MAX_LENGTH, findings),
             colour_cell=colour_cell,
             colour=colour,
         )
@@ -407,12 +408,12 @@ class _Validator:
             for column in table.missing_required:
                 roadmap.findings.quarantine("tab.missing_column", column)
             return
-        self._read_tab_items(roadmap, table, roadmap.sheet)
+        self._read_tab_items(roadmap, table)
 
-    def _read_tab_items(self, roadmap: _Roadmap, table: Table, sheet: str) -> None:
+    def _read_tab_items(self, roadmap: _Roadmap, table: Table) -> None:
         seen_ids: set[str] = set()
         for row in table.rows:
-            item = read_item(row, RowFindings(sheet, row.number))
+            item = read_item(row, RowFindings(roadmap.sheet, row.number))
             if item.sheet_item_id:
                 if item.sheet_item_id in seen_ids:
                     item.findings.quarantine(

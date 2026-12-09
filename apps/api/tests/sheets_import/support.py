@@ -17,17 +17,24 @@ def headers(**values: str) -> HTTPMessage:
 
 
 class FakeResponse:
-    def __init__(
+    """An answer as Google gives one: chunked unless `framing` says otherwise."""
+
+    def __init__(  # noqa: PLR0913 - one keyword for each part of an answer
         self,
         body: bytes = CSV,
         *,
         status: int = 200,
         content_type: str = "text/csv; charset=utf-8",
         url: str = "https://docs.google.com/spreadsheets/d/x/gviz/tq",
+        framing: dict[str, str] | None = None,
         extra: dict[str, str] | None = None,
     ) -> None:
         self.status = status
-        self.headers = headers(Content_Type=content_type, **(extra or {}))
+        self.headers = headers(
+            Content_Type=content_type,
+            **({"Transfer_Encoding": "chunked"} if framing is None else framing),
+            **(extra or {}),
+        )
         self._body = io.BytesIO(body)
         self._url = url
         self.reads: list[int] = []

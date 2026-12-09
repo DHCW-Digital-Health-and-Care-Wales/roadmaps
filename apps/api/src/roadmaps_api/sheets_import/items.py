@@ -25,6 +25,7 @@ from roadmaps_api.sheets_import.cells import (
     split_entries,
     welsh_outline,
 )
+from roadmaps_api.sheets_import.fields import read_text
 from roadmaps_api.sheets_import.findings import RowFindings
 from roadmaps_api.sheets_import.lists import BUILT_IN_ORGANISATIONS
 from roadmaps_api.sheets_import.worksheet import Columns, Row, match_key
@@ -48,6 +49,8 @@ _BOUNDS: Final = ROADMAP_ITEM_OPTIONAL_BILINGUAL_MAX_LENGTHS
 
 @dataclass
 class Item:
+    """An item row as read: its findings, and its cells in the form the plan takes."""
+
     findings: RowFindings
     sheet_item_id: str
     placement: str | None
@@ -71,7 +74,7 @@ def tag_key(name: str) -> str:
 
 def read_item(row: Row, findings: RowFindings) -> Item:
     """A tab's row as an item, its findings on `findings`."""
-    title = findings.text(row, "Title", ROADMAP_ITEM_TITLE_MAX_LENGTH)
+    title = read_text(row, "Title", ROADMAP_ITEM_TITLE_MAX_LENGTH, findings)
     if title is None:
         findings.quarantine("item.title_blank", "Title")
     horizon = row.read("Horizon")
@@ -83,9 +86,9 @@ def read_item(row: Row, findings: RowFindings) -> Item:
         sheet_item_id=row.read("Item ID"),
         placement=placement,
         title=title,
-        description=findings.text(row, "Description", _BOUNDS["description"]),
-        expected_outcome=findings.text(row, "Outcome", _BOUNDS["expected_outcome"]),
-        phase=findings.text(row, "Phase", _BOUNDS["phase"]),
+        description=read_text(row, "Description", _BOUNDS["description"], findings),
+        expected_outcome=read_text(row, "Outcome", _BOUNDS["expected_outcome"], findings),
+        phase=read_text(row, "Phase", _BOUNDS["phase"], findings),
         details=_details(row, findings),
         tags=_tags(row, findings),
         organisation_codes=_organisations(row, findings),
@@ -108,7 +111,11 @@ def _details(row: Row, findings: RowFindings) -> LocalisedText | None:
             continue
         if len(outline.value) > ROADMAP_ITEM_DETAILS_MAX_LENGTH:
             findings.quarantine("details.too_long", column)
-        elif not is_storable(outline.value) or _DETAILS.fullmatch(outline.value) is None:
+        elif (
+            outline.hyphen_lines
+            or not is_storable(outline.value)
+            or _DETAILS.fullmatch(outline.value) is None
+        ):
             findings.quarantine("details.not_canonical", column)
     if welsh.orphan_lines or (welsh.value is not None and english.value is None):
         findings.quarantine("text.welsh_without_english", "Details (cy)", welsh_cell)

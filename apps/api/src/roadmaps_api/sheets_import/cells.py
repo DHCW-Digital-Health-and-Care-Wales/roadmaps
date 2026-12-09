@@ -20,8 +20,10 @@ _ISO_DATE: Final = re.compile(r"([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})")
 _UK_DATE: Final = re.compile(r"([0-9]{1,2})/([0-9]{1,2})/([0-9]{4})")
 LIST_SEPARATOR: Final = re.compile(r"[,\n]")
 _LINE_BREAK: Final = re.compile(r"\r\n|\r|\n")
-_DETAIL_LEAD: Final = re.compile(r"^[\s-]*")
-_WELSH_DASHES_AND_SPACE: Final = re.compile(r"-+\s")
+# The nesting dashes the sheet's readers strip: the editor's `^-+\s*` for English, and
+# its `^-+\s+` for Welsh dashes followed by a space.
+_ENGLISH_LEAD: Final = re.compile(r"^-+\s*")
+_WELSH_LEAD: Final = re.compile(r"^-+\s+")
 _MAX_DETAIL_LEVEL: Final = 2
 
 
@@ -75,6 +77,8 @@ class Outline:
     `paired` says a Welsh outline took its nesting from the English, line by line; one
     read on its own, its line count differing, is not paired. `orphan_lines` counts the
     Welsh lines of a paired outline beside a blank English line, which no reader shows.
+    `hyphen_lines` counts lines whose text itself starts with a hyphen (`-5 gradd`), which
+    canonical text cannot hold without reading it as nesting.
     """
 
     value: str | None
@@ -82,6 +86,7 @@ class Outline:
     placeholder_lines: int
     paired: bool = False
     orphan_lines: int = 0
+    hyphen_lines: int = 0
 
 
 def _shown_levels(levels: Iterable[int]) -> list[int]:
@@ -119,14 +124,16 @@ def _outline(
         placeholder_lines=placeholders,
         paired=paired,
         orphan_lines=orphans,
+        hyphen_lines=sum(text.startswith("-") for _, text in lines),
     )
 
 
 def canonical_outline(cell: str) -> Outline:
     """A details cell as canonical hyphen-per-level text, as the editor keeps details.
 
-    Each line's leading hyphens nest it (ADR-011); its text has no hyphen or space before
-    it and its white space collapsed. A line of hyphens alone is a placeholder, dropped.
+    Each line's leading hyphens nest it (ADR-011), stripped with the white space after them
+    as the editor strips them; its white space is collapsed. A line of hyphens alone is a
+    placeholder, dropped.
     Levels settle as the editor's `settleDetails` settles them (ADR-015 _STY-135 to
     STY-138 amendments_).
     """
@@ -134,7 +141,7 @@ def canonical_outline(cell: str) -> Outline:
     placeholders = 0
     for raw in _LINE_BREAK.split(cell):
         line = trim(raw)
-        text = _detail_text(_DETAIL_LEAD.sub("", line, count=1))
+        text = _english_text(line)
         if text == "":
             placeholders += line != ""
             continue
@@ -142,14 +149,19 @@ def canonical_outline(cell: str) -> Outline:
     return _outline(lines, placeholders, paired=False)
 
 
+def _english_text(line: str) -> str:
+    """An English line's text: its nesting dashes and the white space after them stripped."""
+    return _detail_text(_ENGLISH_LEAD.sub("", line, count=1))
+
+
 def _strip_welsh_dashes(line: str, level: int) -> str:
     """A Welsh line's text, as the editor's `stripWelshDashes` strips it.
 
-    Dashes then a space are nesting, all stripped; otherwise at most as many dashes as
+    Dashes then white space are nesting, stripped; otherwise at most as many dashes as
     the English line has, so `-5 gradd` beside a top-level line keeps its dash.
     """
-    if _WELSH_DASHES_AND_SPACE.match(line):
-        return _detail_text(_DETAIL_LEAD.sub("", line, count=1))
+    if _WELSH_LEAD.match(line):
+        return _detail_text(or_blank(_WELSH_LEAD.sub("", line, count=1)))
     return _detail_text(or_blank(line[min(level, _written_level(line)) :]))
 
 
@@ -171,7 +183,7 @@ def welsh_outline(english_cell: str, welsh_cell: str) -> Outline:
     for en, cy in zip(english, welsh, strict=True):
         level = _written_level(en)
         text = _strip_welsh_dashes(cy, level)
-        if _detail_text(_DETAIL_LEAD.sub("", en, count=1)) == "":
+        if _english_text(en) == "":
             orphans += text != ""
         elif text == "":
             placeholders += 1

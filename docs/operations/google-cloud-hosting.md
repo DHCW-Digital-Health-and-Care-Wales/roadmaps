@@ -306,26 +306,33 @@ declared one missing, so the merge that creates it and the bootstrap apply that 
 it each make it fail until the other lands; `deploy-dev` deploys nothing while it fails.
 An operator runs these steps, in order, once the pull request is merged:
 
-1. **Watch the push's `infra-apply`.** Its plan moves `roadmaps` and its three grants to
-   their keyed addresses (`google_cloud_run_v2_service.dev["editor"]` and so on) with no
-   change to them, and creates `roadmaps-public` on the placeholder, with its invoker,
-   developer and accessor grants. Any update to or replacement of `roadmaps` in that plan
-   is a fault: return it to the owner.
+1. **Read the push's `infra-apply` log.** It applies without approval, so its plan shows
+   what has already happened: `roadmaps` and its three grants moved to their keyed
+   addresses (`google_cloud_run_v2_service.dev["editor"]` and so on) with no change to
+   them, and `roadmaps-public` created on the placeholder, with its invoker, developer and
+   accessor grants. Any update to or replacement of `roadmaps` in that plan is a fault:
+   return it to the owner at once.
 2. **Apply the bootstrap from `main` at once** (_Re-apply the bootstrap_, with the merge
    commit checked out). Its plan changes only the inline expectations of the two
    `policy-check` triggers (`services` gains `roadmaps-public`, with its own
    `run_service:` and `iap_service:` grants); anything else returns to the owner. Then run
    its checks 3 and 6: `policy-check` passes with no `FAIL` line naming either service.
-3. **If the push's own `policy-check` ran before step 2 landed**, it failed on
-   `the Cloud Run service roadmaps-public in $REGION is not dev's`, and _`policy-check` did
-   not pass_ fired once: expected, and recorded privately. `deploy-dev` deploys only after
-   the `policy-check` tied to the same `infra-apply` passed, so it waits for the next push
-   to `main`, whose `infra-apply` and `policy-check` both pass. A scheduled check between
-   the merge and step 2 fails and alerts the same way.
+3. **If the push's own `policy-check` ran before step 2 landed**, it failed, and
+   _`policy-check` did not pass, or what starts it changed_ fired: expected, and recorded
+   privately. A scheduled check between the merge and step 2 fails and alerts the same
+   way, and step 2's own apply fires the alert once more, for the operator's own changes to
+   the two triggers. In each failing run's log the one expected `FAIL` line is
+   `the Cloud Run service roadmaps-public in $REGION is not dev's`; any other `FAIL` line,
+   or any other change or cancellation under that alert in the window, is handled as
+   _Guard alerts and `policy-check`_ says. `deploy-dev` deploys only after the
+   `policy-check` tied to the same `infra-apply` passed, so it waits for the next push to
+   `main`, whose `infra-apply` and `policy-check` both pass.
 4. **Watch `deploy-dev`** on the push whose `policy-check` passed. Its log shows each image
-   verified once (`verified …'s provenance`, two lines), `deployed <commit> to roadmaps,
-roadmaps-public` (or `roadmaps-public` alone, if `roadmaps` already ran the commit)
-   and `the post-deploy check through IAP passed`. Then both services run the commit:
+   verified once (`verified …'s provenance`, two lines), the services it deployed
+   (`deployed <commit> to roadmaps, roadmaps-public`, or `roadmaps-public` alone if
+   `roadmaps` already ran the commit) and
+   `the post-deploy check of roadmaps, roadmaps-public through IAP passed`. Then both
+   services run the commit:
 
    ```sh
    for SERVICE in roadmaps roadmaps-public; do
@@ -337,13 +344,21 @@ roadmaps-public` (or `roadmaps-public` alone, if `roadmaps` already ran the comm
 5. **Calibrate it** (_Bootstrap a project_, step 9) and record the measured peaks and cold
    start in the story's Delivery, without identifiers.
 
-**A partial deploy**: `deploy-dev` verifies both images once and updates `roadmaps`, then
-`roadmaps-public`, from the same digests. A run that fails between the two updates, or in
-the second's rollout, leaves the services on different commits until the next run, which
-finds the one already on the target, deploys the other alone and checks both. Its
-`FAILED (…)` line names what each service runs as far as the run knows. Nothing needs
-doing by hand: wake `deploy-dev` again as EPC-023's delivery notes say, or wait for the
-next push.
+## When `deploy-dev` stops between services
+
+`deploy-dev` verifies both images once and updates `roadmaps`, then `roadmaps-public`,
+from the same digests, so a run that stops between the two leaves them on different
+commits. Before it ends, refused or failed, it checks through IAP each service it left on
+the new commit unchecked, and its last line, `REFUSED (…)` or `FAILED (…)`, names what
+each service runs as far as the run knows.
+
+- **A failure between the updates**, a change by someone else, or an update whose outcome
+  is unknown: the next run finds the one service already on the commit, deploys the other
+  alone and checks both. Nothing needs doing by hand; the next push to `main` wakes it.
+- **A revision that never became ready** (`… its new revision not ready`): every later run
+  refuses that commit for that service and checks the other, until a newer commit lands.
+  Read the revision's log for the cause (_Bootstrap a project_, step 9), fix it in a pull
+  request, and its merge deploys both.
 
 ## Re-apply the bootstrap
 

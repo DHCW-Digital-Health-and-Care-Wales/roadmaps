@@ -17,7 +17,7 @@ locals {
 
   # Each service's settings, by mode. The ingress reads the app's, its cookie allow-list
   # and mode among them; public mode refuses to start beside any editor setting.
-  dev_services = {
+  service_settings = {
     editor = {
       sidecar = "dev-oidc"
       sidecar_env = {
@@ -147,14 +147,14 @@ resource "google_cloud_run_v2_service" "dev" {
     # 127.0.0.1:8001: the mock sign-in as `dev-oidc` (STY-124's `dev_start`), or
     # `/health` alone as `dev-seed` (STY-163's `dev_start --seed-only`).
     containers {
-      name       = local.dev_services[each.key].sidecar
+      name       = local.service_settings[each.key].sidecar
       image      = "${local.docker_hub}/${local.containers[each.key].placeholder}"
       command    = ["python", "-c", local.placeholder_server]
       args       = ["0.0.0.0", "8001"]
       depends_on = ["postgres"]
 
       dynamic "env" {
-        for_each = local.dev_services[each.key].sidecar_env
+        for_each = local.service_settings[each.key].sidecar_env
         content {
           name  = env.key
           value = env.value
@@ -189,10 +189,10 @@ resource "google_cloud_run_v2_service" "dev" {
       image      = "${local.docker_hub}/${local.containers[each.key].placeholder}"
       command    = ["python", "-c", local.placeholder_server]
       args       = ["0.0.0.0", "8000"]
-      depends_on = [local.dev_services[each.key].sidecar]
+      depends_on = [local.service_settings[each.key].sidecar]
 
       dynamic "env" {
-        for_each = local.dev_services[each.key].app_env
+        for_each = local.service_settings[each.key].app_env
         content {
           name  = env.key
           value = env.value
@@ -237,7 +237,7 @@ resource "google_cloud_run_v2_service" "dev" {
       }
 
       dynamic "env" {
-        for_each = local.dev_services[each.key].app_env
+        for_each = local.service_settings[each.key].app_env
         content {
           name  = env.key
           value = env.value

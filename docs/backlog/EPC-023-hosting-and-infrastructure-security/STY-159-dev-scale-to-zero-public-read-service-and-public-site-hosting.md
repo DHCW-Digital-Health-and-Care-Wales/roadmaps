@@ -1,8 +1,6 @@
 # STY-159: Scale-to-zero `dev` public-read service (`roadmaps-public`)
 
-- **Status**: In progress — `feat/sty-159-dev-public-read-service`; code, tests and runbook
-  delivered, the operator's live `dev` rollout (`infra-apply`, the two-service bootstrap
-  apply, the push deploy of both services and `roadmaps-public`'s calibration) outstanding
+- **Status**: In progress — delivered; the operator's live `dev` rollout outstanding
 - **Type**: Feature + Docs
 - **Area**: Infrastructure + CI/CD + Docs
 - **Epic**: EPC-023-hosting-and-infrastructure-security
@@ -152,38 +150,32 @@ preserving all public-repo hygiene rules (`build/public-identifiers.test.ts`).
   `infra/envs/dev/` makes, `deploy-dev` deploys and checks, and the bootstrap declares to
   `policy-check` (`local.policy_check_services = values(local.pipeline.services)`), so
   the three cannot drift. A change to it still reaches `policy-check` only through an
-  operator's bootstrap apply. `deploy-dev` refuses a pipeline without exactly both modes.
+  operator's bootstrap apply.
 - **Per-service `containers.json` is `infra/envs/dev/containers/<service>.json`**
-  (agent, path drift): `containers.json` moved to `containers/roadmaps.json`, and
-  `containers/roadmaps-public.json` holds `dev-seed`'s, the app's and the ingress's
-  commands. Each file names the stock PostgreSQL and the placeholder it starts on, so a
-  service's file is all it runs; `build/locksteps.test.ts` holds both files' PostgreSQL to
-  the database image and their placeholders to each other, and
-  `build/infra-step-images.test.ts` reads both.
-- **One resource per kind, keyed by mode** (agent): `google_cloud_run_v2_service.dev` and
-  its three IAM bindings take `for_each` over `services`, with `moved` blocks from the
-  editor's old addresses to `["editor"]`, so its state moves without a change and both
-  services take the same grants by construction.
-- **`deploy-dev`'s state names each service** (agent): a failure line's parenthesis reads
-  what this run knows each service it deployed to runs (`roadmaps updated to <commit>,
-not yet checked; roadmaps-public runs <commit>, checked`), so a partial deploy is
-  visible. Each post-deploy problem is prefixed with its service's name.
+  (agent, path drift): `containers.json` moved to `containers/roadmaps.json`, beside
+  `containers/roadmaps-public.json`.
+- **A refusal or failure checks what it leaves behind** (review, security): a run that
+  stops after updating one service checks each service it left on the new commit before
+  it ends, and one service's refusal checks the other, so a `roadmaps-public` revision
+  that never becomes ready never leaves `roadmaps` running unchecked. Its `REFUSED (…)`
+  or `FAILED (…)` line names what each service runs as far as the run knows.
+- **`deploy-dev`'s build timeout is 3600s** (review): room for both services' rollouts,
+  each waited on for up to 15 minutes.
 - **`roadmaps-public`'s limits start at `roadmaps`'s** (agent): measured calibration needs
   the live service, so it is the runbook's post-merge step (_Roll out `roadmaps-public`_,
   step 5), with `dev-seed`'s floor at `dev-oidc`'s.
 - **The Docker proof also checks the public read's licence `Link`** (agent): S5's live
-  check asserts it, so `verify-dev-stack.sh`'s `public` check asserts the same header,
-  from one constant both import (`dev_stack_checks.LICENCE_LINK`).
+  check asserts it, from one constant both import (`dev_stack_checks.LICENCE_LINK`).
 
 ### Contract for dependents
 
 - A third `dev` service is a new mode in `pipeline.json`'s `services`, a
-  `containers/<service>.json`, its entry in `service.tf`'s `dev_services` and its post-deploy
-  check in `deploy_dev.SMOKES`; the bootstrap declares it to `policy-check` on its next
-  operator apply.
+  `containers/<service>.json`, its entry in `service.tf`'s `service_settings` and its
+  post-deploy check in `deploy_dev.SMOKES`, whose keys are the modes `deploy-dev` accepts;
+  the bootstrap declares it to `policy-check` on its next operator apply.
 - `deploy-dev` verifies both images once per commit and updates `roadmaps`, then
-  `roadmaps-public`; a run failing between them leaves them on different commits until the
-  next run deploys the other alone (runbook, _A partial deploy_).
+  `roadmaps-public`; how a run that stops between them recovers is the runbook's _When
+  `deploy-dev` stops between services_.
 - Post-merge (this story's live step): the operator's sequence is the runbook's _Roll out
   `roadmaps-public`_; its observed results, `roadmaps-public`'s measured peaks and cold
   start, are recorded here before this story is archived.
@@ -194,5 +186,5 @@ not yet checked; roadmaps-public runs <commit>, checked`), so a partial deploy i
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S2       | `infra/envs/dev/tests/dev.tftest.hcl` (`dev_is_reached_through_iap_alone`, `dev_exposes_the_ingress_alone_and_holds_its_database_in_memory`, `dev_holds_no_sign_in_client_and_no_database_outside_it`, `the_public_read_holds_public_modes_settings_and_each_app_its_own_host`, `the_first_revision_runs_the_pinned_placeholder_where_each_probe_looks`); observed run of `scripts/container/verify-dev-stack.sh` under Docker on 2026-12-09 with each stack's commands read from its service's file: both stacks passed every check; live `infra-apply` pending (post-merge) |
 | S4       | `infra/bootstrap/tests/bootstrap.tftest.hcl` (`policy_check_declares_each_service_and_no_one_at_the_higher_iap_levels`); `infra/tests/test_policy_check.py` (`MultiServiceTest`, unchanged: `policy_check.py` was already multi-service); live bootstrap apply and `policy-check` pending (post-merge)                                                                                                                                                                                                                                                                        |
-| S5       | `infra/tests/test_deploy_dev.py` (`DeployTest`, `LoadTest`, `PublicSmokeTest`, `SmokeTest`, `MainTest.test_deploy_is_handed_the_real_seams`); live push deploy pending (post-merge)                                                                                                                                                                                                                                                                                                                                                                                           |
-| S6       | `docs/operations/google-cloud-hosting.md` (_Bootstrap a project_ step 9, _Roll out `roadmaps-public`_, _What else guards `dev`_); `build/public-identifiers.test.ts`; live calibration pending (post-merge)                                                                                                                                                                                                                                                                                                                                                                   |
+| S5       | `infra/tests/test_deploy_dev.py` (`DeployTest`, `LoadTest`, `PublicSmokeTest`, `SmokeTest`, `CheckServicesTest`, `MainTest.test_deploy_is_handed_the_real_seams`); live push deploy pending (post-merge)                                                                                                                                                                                                                                                                                                                                                                      |
+| S6       | `docs/operations/google-cloud-hosting.md` (_Bootstrap a project_ step 9, _Roll out `roadmaps-public`_, _When `deploy-dev` stops between services_, _What else guards `dev`_); `build/public-identifiers.test.ts`; live calibration pending (post-merge)                                                                                                                                                                                                                                                                                                                       |

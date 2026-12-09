@@ -551,7 +551,7 @@ flowchart LR
     of both editor and public `dev` stacks (`verify-dev-stack.sh`).
   - **`STY-159`** (after `STY-161`, `STY-162` and `STY-163`) adds the second IAP-gated
     scale-to-zero `dev` Cloud Run service (`roadmaps-public`) running
-    `ROADMAPS_SERVE_MODE=public` with per-service `containers.json`, switches `policy-check` to
+    `ROADMAPS_SERVE_MODE=public` with per-service `containers/<service>.json`, switches `policy-check` to
     `["roadmaps", "roadmaps-public"]` and updates `deploy-dev` for both services (no static
     public site in `dev`; CI proves the API-built site in `STY-158`); holds fake data only, so
     it does not wait on `STY-120` or Phase 1 cyber sign-off.

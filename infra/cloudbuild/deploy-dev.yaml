@@ -16,4 +16,6 @@ steps:
 options:
   logging: CLOUD_LOGGING_ONLY
   substitutionOption: ALLOW_LOOSE
-timeout: 1800s
+# Room for both services' rollouts, each waited on for up to 15 minutes, and their
+# checks; a run cut short is checked by the next (deploy_dev.py, step 5).
+timeout: 3600s

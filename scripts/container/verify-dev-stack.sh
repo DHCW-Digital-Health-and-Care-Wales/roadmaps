@@ -105,10 +105,10 @@ app_env=(
 )
 
 # Reads service $2's command for its container $3, run from image $1, into the array
-# `command`, failing when there is none.
+# `container_command`, failing when there is none.
 read_command() {
-  mapfile -t command < <(dev_command "$1" "$2" "$3")
-  [ "${#command[@]}" -gt 0 ] || fail "no $3 command in $dev_containers/$2.json"
+  mapfile -t container_command < <(dev_command "$1" "$2" "$3")
+  [ "${#container_command[@]}" -gt 0 ] || fail "no $3 command in $dev_containers/$2.json"
 }
 
 # Starts PostgreSQL as infra/envs/dev/service.tf starts it for service $2, as container
@@ -134,7 +134,7 @@ start_ingress() {
   shift 5
   read_command "$tools" "$service" ingress
   start "$name" --network "container:$namespace" "$@" --env PORT=8080 "$tools" \
-    "${command[@]}"
+    "${container_command[@]}"
   for _ in $(seq 30); do
     if checks_in "$runner" "$check" > /dev/null 2>&1; then
       break
@@ -162,7 +162,7 @@ echo "ok: PostgreSQL refuses a login from off loopback"
 read_command "$tools" roadmaps dev-oidc
 start "$run-dev-oidc" "${shared[@]}" "${dev_env[@]}" \
   --env ROADMAPS_ADMIN_DATABASE_URL=postgresql+psycopg://postgres:dev-superuser@127.0.0.1:5432/roadmaps \
-  "$tools" "${command[@]}"
+  "$tools" "${container_command[@]}"
 checks_in "$run-dev-oidc" health || fail "dev-oidc"
 # Read whole before searching: `grep -q` leaving a pipe early fails it under pipefail.
 dev_oidc_log="$(docker logs "$run-dev-oidc" 2>&1)"
@@ -170,7 +170,7 @@ grep -qF '"dev_start.ready"' <<< "$dev_oidc_log" || fail "dev-oidc never logged 
 echo "ok: dev_start bootstrapped, migrated and seeded, then exec'd the mock"
 
 read_command "$prod" roadmaps app
-start "$run-app" "${shared[@]}" "${app_env[@]}" "$prod" "${command[@]}"
+start "$run-app" "${shared[@]}" "${app_env[@]}" "$prod" "${container_command[@]}"
 checks_in "$run-dev-oidc" ready || fail "app"
 
 start_ingress "$run-ingress" "$run-postgres" ingress "$run-dev-oidc" roadmaps "${app_env[@]}"
@@ -198,14 +198,14 @@ public_shared=(--network "container:$run-public-postgres")
 read_command "$tools" roadmaps-public dev-seed
 start "$run-dev-seed" "${public_shared[@]}" "${public_env[@]}" \
   --env ROADMAPS_ADMIN_DATABASE_URL=postgresql+psycopg://postgres:dev-superuser@127.0.0.1:5432/roadmaps \
-  "$tools" "${command[@]}"
+  "$tools" "${container_command[@]}"
 checks_in "$run-dev-seed" seed || fail "dev-seed"
 dev_seed_log="$(docker logs "$run-dev-seed" 2>&1)"
 grep -qF '"dev_start.ready"' <<< "$dev_seed_log" || fail "dev-seed never logged dev_start.ready"
 echo "ok: dev_start --seed-only bootstrapped, migrated and seeded, then exec'd /health alone"
 
 read_command "$prod" roadmaps-public app
-start "$run-public-app" "${public_shared[@]}" "${public_app_env[@]}" "$prod" "${command[@]}"
+start "$run-public-app" "${public_shared[@]}" "${public_app_env[@]}" "$prod" "${container_command[@]}"
 checks_in "$run-dev-seed" ready || fail "the public read's app"
 start_ingress "$run-public-ingress" "$run-public-postgres" public "$run-dev-seed" \
   roadmaps-public "${public_app_env[@]}"

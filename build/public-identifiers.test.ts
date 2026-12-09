@@ -114,7 +114,7 @@ describe("the identifier check", () => {
     ],
     [
       "an interpolated run.app host",
-      '"${local.service_name}-${var.project_number}.${var.region}.run.app"',
+      '"${name}-${var.project_number}.${var.region}.run.app"',
     ],
     [
       "a fixture's service account",

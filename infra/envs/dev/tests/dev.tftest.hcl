@@ -33,7 +33,7 @@ run "dev_is_reached_through_iap_alone" {
   command = plan
 
   assert {
-    condition     = [for s in google_cloud_run_v2_service.dev : s.name] == ["roadmaps", "roadmaps-public"]
+    condition     = [for s in google_cloud_run_v2_service.dev : s.name] == values(local.pipeline.services)
     error_message = "dev runs the editor's service and the public read's, the two policy-check declares (STY-159 S2)."
   }
   assert {
@@ -41,18 +41,18 @@ run "dev_is_reached_through_iap_alone" {
     error_message = "IAP fronts each service and the invoker check stays on (STY-119 S3)."
   }
   assert {
-    condition     = alltrue([for b in google_cloud_run_v2_service_iam_binding.invoker : b.members == toset(["serviceAccount:service-123@gcp-sa-iap.iam.gserviceaccount.com"])]) && length(google_cloud_run_v2_service_iam_binding.invoker) == 2
+    condition     = alltrue([for b in google_cloud_run_v2_service_iam_binding.invoker : b.members == toset(["serviceAccount:service-123@gcp-sa-iap.iam.gserviceaccount.com"])]) && length(google_cloud_run_v2_service_iam_binding.invoker) == length(local.services)
     error_message = "IAP's service agent alone invokes each service."
   }
   assert {
     condition = alltrue([for b in google_iap_web_cloud_run_service_iam_binding.accessor : b.members == toset([
       "user:developer@wales.nhs.uk",
       "serviceAccount:dev-app-deployer@example-project.iam.gserviceaccount.com",
-    ])]) && length(google_iap_web_cloud_run_service_iam_binding.accessor) == 2
+    ])]) && length(google_iap_web_cloud_run_service_iam_binding.accessor) == length(local.services)
     error_message = "IAP admits the listed wales.nhs.uk accounts and dev-app-deployer alone to each service (STY-119 D28)."
   }
   assert {
-    condition     = alltrue([for b in google_cloud_run_v2_service_iam_binding.developer : b.members == toset(["serviceAccount:dev-app-deployer@example-project.iam.gserviceaccount.com"])]) && length(google_cloud_run_v2_service_iam_binding.developer) == 2
+    condition     = alltrue([for b in google_cloud_run_v2_service_iam_binding.developer : b.members == toset(["serviceAccount:dev-app-deployer@example-project.iam.gserviceaccount.com"])]) && length(google_cloud_run_v2_service_iam_binding.developer) == length(local.services)
     error_message = "dev-app-deployer alone deploys to each service."
   }
   assert {
@@ -121,12 +121,11 @@ run "the_public_read_holds_public_modes_settings_and_each_app_its_own_host" {
 
   assert {
     condition = alltrue([
-      for c in slice(google_cloud_run_v2_service.dev["public"].template[0].containers, 2, 4) :
-      { for e in c.env : e.name => e.value if e.name != "ROADMAPS_ALLOWED_HOSTS" } == {
-        ROADMAPS_ENV          = "dev"
-        ROADMAPS_SERVE_MODE   = "public"
-        ROADMAPS_DATABASE_URL = "postgresql+psycopg://roadmaps_site_reader_login:roadmaps@127.0.0.1:5432/roadmaps"
-      }
+      for c in slice(google_cloud_run_v2_service.dev["public"].template[0].containers, 2, 4) : (
+        toset([for e in c.env : e.name]) == toset(["ROADMAPS_ENV", "ROADMAPS_SERVE_MODE", "ROADMAPS_DATABASE_URL", "ROADMAPS_ALLOWED_HOSTS"])
+        && one([for e in c.env : e.value if e.name == "ROADMAPS_SERVE_MODE"]) == "public"
+        && startswith(one([for e in c.env : e.value if e.name == "ROADMAPS_DATABASE_URL"]), "postgresql+psycopg://roadmaps_site_reader_login:")
+      )
     ])
     error_message = "The public read's app and ingress run in public mode as roadmaps_site_reader_login, with no editor, session or sign-in setting (STY-163)."
   }

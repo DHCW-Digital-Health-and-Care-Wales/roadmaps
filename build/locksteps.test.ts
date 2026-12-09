@@ -20,6 +20,7 @@ const DATABASE_DOCKERFILE = "apps/api/db/Dockerfile"
 const DEV_CONTAINERS = readdirSync(join(ROOT, "infra/envs/dev/containers"))
   .filter((file) => file.endsWith(".json"))
   .map((file) => `infra/envs/dev/containers/${file}`)
+const PIPELINE = "infra/cloudbuild/pipeline.json"
 const CI_WORKFLOW = ".github/workflows/ci.yml"
 const WORKSPACE = "pnpm-workspace.yaml"
 
@@ -110,11 +111,16 @@ function devContainers(path: string): {
 }
 
 describe("the API's database image", () => {
-  it("reads each dev service's containers", () => {
-    expect(DEV_CONTAINERS).toEqual([
-      "infra/envs/dev/containers/roadmaps-public.json",
-      "infra/envs/dev/containers/roadmaps.json",
-    ])
+  it("reads the containers of each dev service pipeline.json names, and no other", () => {
+    const { services } = JSON.parse(read(PIPELINE)) as {
+      services: Record<string, string>
+    }
+
+    expect(DEV_CONTAINERS.toSorted()).toEqual(
+      Object.values(services)
+        .map((name) => `infra/envs/dev/containers/${name}.json`)
+        .toSorted(),
+    )
   })
 
   it.each(DEV_CONTAINERS)(

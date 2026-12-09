@@ -3,8 +3,9 @@
 The service that will replace the Google spreadsheet behind the editor and the public
 site: synchronous FastAPI on Python 3.15, over PostgreSQL 18 through SQLAlchemy and
 psycopg 3 ([ADR-017](../../docs/adr/ADR-017-the-api-is-synchronous-fastapi-over-sqlalchemy-and-psycopg.md)).
-It runs locally and in CI; it holds only local data, what `pnpm api:seed` writes and the
-sessions its own sign-in makes, and nothing deployed calls it.
+It runs locally and in CI; it holds only local data, what `pnpm api:seed` and
+`pnpm api:import-sheets` write and the sessions its own sign-in makes, and nothing deployed
+calls it.
 
 ## Run locally
 
@@ -19,6 +20,8 @@ pnpm api:public     # the database, migrations, then the API in public mode, as 
 pnpm api:db:up      # the database alone, its roles and local logins bootstrapped
 pnpm api:migrate    # the database, then the migrations
 pnpm api:seed       # migrate, truncate and deterministically seed local data (pass --seed <int> to vary)
+pnpm api:seed -- --access-only  # the same, leaving every tenant's lists and roadmaps empty for an import
+pnpm api:import-sheets -- …     # the temporary Google Sheets import into the local database (below)
 pnpm api:db:down    # stop it, keeping its data
 pnpm api:format     # ruff format, and ruff's fixes
 pnpm api:lint       # ruff, import-linter, transaction check and permission-literal check
@@ -146,10 +149,61 @@ everywhere else) and
 OpenTelemetry's `OTEL_EXPORTER_OTLP_ENDPOINT` (see _Traces_). `ROADMAPS_DATABASE_URL`,
 `ROADMAPS_ALLOWED_HOSTS` and `ROADMAPS_EDITOR_ORIGIN` are required: any one missing, or
 any setting invalid, stops start-up, naming it, as do `ROADMAPS_MIGRATION_DATABASE_URL`
-(read only by `python -m roadmaps_api.migrate` and Alembic's command line when drafting)
+(read only by `python -m roadmaps_api.migrate`, Alembic's command line when drafting and,
+until `EPC-028` item 4 retires it, `roadmaps-import-sheets`)
 and `ROADMAPS_PURGE_DATABASE_URL` (read only by the retention purge CLIs
 `roadmaps-purge-transactions` and `roadmaps-purge-sessions`). Every log line is JSON on
 stdout; only a local API's lines carry an exception's or another library's message.
+
+## Importing the Google Sheet (temporary)
+
+`roadmaps-import-sheets` (`roadmaps_api.sheets_import`, `STY-164`, `STY-165`) moves the
+roadmap Google Sheet into one tenant once, at cut-over, and is removed after it (`EPC-028`
+item 4). It reads the live public sheet (`--sheet-id`) or a directory of the sheet's tabs
+exported as CSV (`--input-dir`), validates every list entry, roadmap and item, and prints a
+summary holding counts, rows and reasons but no cell text; `--report-path <file>` also
+writes the JSON quarantine report, each finding with its cell's text, readable by its owner
+alone, so keep it outside the checkout. The report records what was validated, for a dry
+run or a write (`dryRun`), before anything is written; the exit code, not the report, says
+whether the write was made.
+
+- `--dry-run` writes nothing and reaches no database, reading DHCW's sheet when given no
+  source; it exits `0` when nothing is quarantined and `1` when anything is.
+- A write needs `--sheet-id` or `--input-dir`, so DHCW's sheet never lands in another
+  tenant by default, and connects as a migration login from
+  `ROADMAPS_MIGRATION_DATABASE_URL`, switching to `roadmaps_owner` under forced row-level
+  security. It refuses (exit `4`) a superuser, a `BYPASSRLS` login, a login of another
+  role, a session with triggers off, a tenant no slug names and a tenant with any lists
+  history, list entry or roadmap.
+- With any row quarantined a write writes nothing and exits `1`; fix the sheet from the
+  report, or pass `--skip-quarantined` to write what passed (a quarantined roadmap's items
+  go with it, and a quarantined item's placement closes up). It then writes one
+  transaction: the lists, each roadmap and, for each roadmap `Enabled` `Yes`, its
+  publication, as `import` and `publish` change sets of one batch by the system actor
+  `sheets-import:<run>`, and exits `0`. Anything the database refuses rolls it all back
+  (exit `5`, printing the SQLSTATE alone).
+
+Locally, against the worktree's database:
+
+```sh
+pnpm api:seed -- --access-only        # tenants, people and access; dhcw's lists and roadmaps empty
+pnpm api:import-sheets -- --tenant-slug dhcw --dry-run --report-path /tmp/dhcw-report.json
+pnpm api:import-sheets -- --tenant-slug dhcw --input-dir fixtures/sheets
+pnpm api:import-sheets -- --tenant-slug dhcw --sheet-id <id> --skip-quarantined
+```
+
+`pnpm api:import-sheets` runs from where pnpm was run, so `--input-dir` and
+`--report-path` resolve there, with the slot's migration login; it neither starts nor
+migrates the database, which `pnpm api:seed` does. Run `pnpm api:seed -- --access-only`
+again to import afresh.
+
+Where the API is hosted, the import runs once per tenant as a one-off Cloud Run Job from the
+production image, overriding its command with `roadmaps-import-sheets` and its arguments,
+under the migration service account with `ROADMAPS_MIGRATION_DATABASE_URL` set
+(`EPC-028` item 4, once `pre-prod` and `prod` have Cloud SQL, `STY-121`). Its change sets
+name the run `sheets-import:<CLOUD_RUN_EXECUTION>`, an execution name Cloud Run gives,
+refusing any other. Rehearse with `--dry-run --report-path`, fix or accept the quarantined
+rows, then write.
 
 ## Serving modes and the production image
 
@@ -168,7 +222,8 @@ mode serves at `/`, `/favicon.svg`, `/theme-init.js` and `/assets/*` with the ed
 document headers (`roadmaps_api.editor_files`, `middleware.py`). A checkout has no such
 directory, so `pnpm api:dev` serves no editor file; on Cloud Run, editor mode refuses to
 start without it. `scripts/container/verify-image.sh <image>` proves the image's boundary
-with Docker alone. CI's `container-verify` job runs it, then, each stage's containers
+with Docker alone, including that `roadmaps-import-sheets --help` runs with no network;
+CI's `container-verify` job runs that script, then, each stage's containers
 removed before the next, hosted `dev`'s stacks, the migrations from the image with a
 browser check of the editor's CSP under production's settings (`scripts/api.sh
 image-smoke`), the editor's full-stack suite against the image under `ROADMAPS_ENV=test`

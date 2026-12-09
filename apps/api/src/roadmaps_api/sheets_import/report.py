@@ -51,7 +51,11 @@ def _reasons(findings: Iterable[Finding]) -> dict[str, int]:
 
 
 def summary_lines(
-    validation: Validation, *, tenant_slug: str, max_findings: int = SUMMARY_MAX_FINDINGS
+    validation: Validation,
+    *,
+    tenant_slug: str,
+    dry_run: bool,
+    max_findings: int = SUMMARY_MAX_FINDINGS,
 ) -> list[str]:
     """The run's summary, line by line, holding no text from any cell."""
     counts = validation.counts
@@ -60,7 +64,11 @@ def summary_lines(
         counts.items_read - counts.items_valid - counts.items_in_quarantined_roadmaps
     )
     lines = [
-        f"roadmaps-import-sheets: dry run for tenant {tenant_slug}; no database was touched",
+        (
+            f"roadmaps-import-sheets: dry run for tenant {tenant_slug}; no database was touched"
+            if dry_run
+            else f"roadmaps-import-sheets: validated for a write to tenant {tenant_slug}"
+        ),
         (
             f"roadmaps: {counts.roadmaps_read} read, {counts.roadmaps_valid} valid, "
             f"{counts.roadmaps_read - counts.roadmaps_valid} quarantined"
@@ -128,12 +136,14 @@ def report_document(
     validation: Validation,
     *,
     tenant_slug: str,
+    dry_run: bool,
     max_findings: int = REPORT_MAX_FINDINGS,
     max_bytes: int = REPORT_MAX_BYTES,
 ) -> Mapping[str, object]:
     """The JSON report: counts, reasons and each finding with its bounded context.
 
-    Written by `write_report`, it is at most `max_bytes` long.
+    It records what was validated, for a dry run or a write (`dryRun`), not whether the
+    write then succeeded. Written by `write_report`, it is at most `max_bytes` long.
     """
     counts = validation.counts
     budget = _Budget(findings=max_findings, size=max_bytes - _REPORT_FRAME_BYTES)
@@ -141,7 +151,7 @@ def report_document(
     warnings, warnings_omitted = budget.entries(validation.warnings)
     return {
         "tenantSlug": tenant_slug,
-        "dryRun": True,
+        "dryRun": dry_run,
         "counts": {
             "roadmapsRead": counts.roadmaps_read,
             "roadmapsValid": counts.roadmaps_valid,

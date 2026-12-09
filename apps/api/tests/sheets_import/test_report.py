@@ -65,6 +65,7 @@ def test_the_summary_holds_counts_reasons_rows_and_escaped_names_but_no_cell_tex
     lines = summary_lines(
         validation(findings, [Finding("A", 1, None, "header.duplicate_column", "SECRET")]),
         tenant_slug="dhcw",
+        dry_run=True,
     )
 
     text = "\n".join(lines)
@@ -81,10 +82,25 @@ def test_the_summary_holds_counts_reasons_rows_and_escaped_names_but_no_cell_tex
     assert lines[8] == 'warning "A" row 1: header.duplicate_column'
 
 
+def test_a_write_s_summary_says_it_validated_for_a_write() -> None:
+    lines = summary_lines(validation([]), tenant_slug="dhcw", dry_run=False)
+
+    assert lines[0] == "roadmaps-import-sheets: validated for a write to tenant dhcw"
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_the_report_says_whether_it_validated_a_dry_run_or_a_write(
+    dry_run: bool,  # noqa: FBT001 - parametrised
+) -> None:
+    document = report_document(validation([]), tenant_slug="dhcw", dry_run=dry_run)
+
+    assert document["dryRun"] is dry_run
+
+
 def test_the_summary_lists_at_most_its_cap_of_findings() -> None:
     findings = [Finding("A", row, None, "item.unplaced") for row in range(2, 7)]
 
-    lines = summary_lines(validation(findings), tenant_slug="dhcw", max_findings=2)
+    lines = summary_lines(validation(findings), tenant_slug="dhcw", dry_run=True, max_findings=2)
 
     assert lines[5:8] == [
         'quarantine "A" row 2: item.unplaced',
@@ -108,6 +124,7 @@ def test_the_report_holds_each_finding_s_context_within_its_caps() -> None:
     document = report_document(
         validation(findings, [Finding("A", 2, "Details (cy)", "details_cy.placeholder_lines")]),
         tenant_slug="dhcw",
+        dry_run=True,
         max_findings=3,
     )
 
@@ -140,7 +157,7 @@ def test_the_report_as_written_stays_within_its_byte_cap() -> None:
         for row in range(2 * REPORT_MAX_FINDINGS)
     ]
 
-    document = report_document(validation(findings, findings), tenant_slug="dhcw")
+    document = report_document(validation(findings, findings), tenant_slug="dhcw", dry_run=True)
 
     size = len(report_text(document))
     assert size <= REPORT_MAX_BYTES

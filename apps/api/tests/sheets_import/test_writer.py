@@ -1,0 +1,34 @@
+"""STY-165 S4: the run a write's change sets name, from Cloud Run's execution or fresh."""
+
+from uuid import UUID
+
+import pytest
+
+from roadmaps_api.models import ACTOR_REF_MAX_LENGTH
+from roadmaps_api.sheets_import.writer import ACTOR_REF_PREFIX, CLOUD_RUN_EXECUTION, run_id
+
+
+def test_a_run_outside_cloud_run_takes_a_fresh_uuidv7() -> None:
+    first, second = run_id({}), run_id({})
+
+    assert UUID(first).version == 7
+    assert first != second
+
+
+def test_a_cloud_run_job_s_run_is_its_execution() -> None:
+    assert run_id({CLOUD_RUN_EXECUTION: "roadmaps-import-sheets-x7k2p"}) == (
+        "roadmaps-import-sheets-x7k2p"
+    )
+
+
+@pytest.mark.parametrize(
+    "execution",
+    ["", "Roadmaps-Import", "-leading", "trailing-", "a" * 64, "job\nforged: line", "job\x1b[2J"],
+)
+def test_an_execution_name_cloud_run_never_gives_is_refused(execution: str) -> None:
+    with pytest.raises(ValueError, match=CLOUD_RUN_EXECUTION):
+        run_id({CLOUD_RUN_EXECUTION: execution})
+
+
+def test_the_longest_run_fits_a_change_set_s_actor_reference() -> None:
+    assert len(ACTOR_REF_PREFIX + run_id({CLOUD_RUN_EXECUTION: "a" * 63})) <= ACTOR_REF_MAX_LENGTH

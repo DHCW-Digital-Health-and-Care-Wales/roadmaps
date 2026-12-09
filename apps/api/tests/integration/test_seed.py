@@ -55,6 +55,10 @@ from roadmaps_api.models import (
     TenantScope,
 )
 from roadmaps_api.settings import ENV, SettingsError
+from roadmaps_api.sheets_import.sources import DirectorySource
+from roadmaps_api.sheets_import.spreadsheet import read_spreadsheet
+from roadmaps_api.sheets_import.validate import validate
+from roadmaps_api.sheets_import.writer import import_engine, write_plan
 from tests import harness
 from tests.support import Lines
 from tools.local_db import ADMIN_DATABASE_URL, truncate_public_tables
@@ -68,8 +72,10 @@ from tools.seed import (
     hash_invitation_token,
     run_seed,
 )
+from tools.seed.cli import main as seed_main
 
 API_DIR = Path(__file__).parent.parent.parent
+SHEET_FIXTURES = API_DIR.parents[1] / "fixtures" / "sheets"
 FIXED_NOW = datetime(2026, 11, 27, 12, 0, 0, tzinfo=UTC)
 SEED_ENV = {ENV: "test"}
 
@@ -438,3 +444,45 @@ def test_truncate_public_tables_on_empty_database_is_a_noop() -> None:
             truncate_public_tables(connection)
     finally:
         harness.drop_database(empty_db)
+
+
+@pytest.mark.usefixtures("database_url")
+def test_access_only_seeds_people_and_access_leaving_lists_and_roadmaps_for_an_import(
+    worker_database: str,
+) -> None:
+    code = seed_main(
+        ["--access-only"],
+        environ={**SEED_ENV, ADMIN_DATABASE_URL: harness.admin_url(worker_database)},
+    )
+
+    assert code == 0
+    for model in (Tenant, Person, Identity, Role, RolePermission, Membership, Invitation):
+        assert harness.count_rows(worker_database, model) > 0, model.__tablename__
+    for model in (
+        Family,
+        Category,
+        Organisation,
+        Tag,
+        Roadmap,
+        RoadmapItem,
+        RoadmapAssignment,
+        Publication,
+        Snapshot,
+    ):
+        assert harness.count_rows(worker_database, model) == 0, model.__tablename__
+    with harness.admin_session(worker_database) as session:
+        lists_revisions = set(
+            session.scalars(select(TenantScope.revision).where(TenantScope.scope == "lists"))
+        )
+    assert lists_revisions == {0}
+
+    # STY-165 S5: the import then fills DHCW as it would a tenant `create-tenant` made.
+    engine = import_engine(harness.migration_url(worker_database))
+    try:
+        plan = validate(
+            read_spreadsheet(DirectorySource(SHEET_FIXTURES)), latest_date=FIXED_NOW.date()
+        )
+        written = write_plan(engine, plan.plan, tenant_slug=DHCW_SLUG, run_id="access-only")
+    finally:
+        engine.dispose()
+    assert written.roadmaps == 3

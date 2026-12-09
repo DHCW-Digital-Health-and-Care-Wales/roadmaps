@@ -1,9 +1,9 @@
 # EPC-028: Public read API, Sheets migration, Entra and switch-over — retiring Google Sheets
 
-- **Status**: Active — `STY-157`, `STY-160`, `STY-161`, `STY-158` and `STY-164` Done;
-  `STY-165` Proposed; remaining Entra and cut-over scope waits on decisions below
-- **Progress**: 5 of 6 terminal (`STY-157`, `STY-160`, `STY-161`, `STY-158`, `STY-164`
-  Done; `STY-165` Proposed); next selectable: `STY-165`; remaining Entra and cut-over
+- **Status**: Active — `STY-157`, `STY-160`, `STY-161`, `STY-158`, `STY-164` and
+  `STY-165` Done; remaining Entra and cut-over scope waits on decisions below
+- **Progress**: 6 of 6 terminal (`STY-157`, `STY-160`, `STY-161`, `STY-158`, `STY-164`,
+  `STY-165` Done); next selectable: none; remaining Entra and cut-over
   scope waits on grilling; blocked on: EPC-023
   (except `STY-162`–`STY-163` and `STY-159`, where `STY-163` and `STY-159` follow
   `STY-161`), EPC-026 and EPC-027 for later cut-over stories
@@ -143,7 +143,7 @@ independent penetration test (ADR-018).
 | STY-160 | [Canonical public-site data model, independent bilingual details outlines and OGL v3.0 attribution](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-160-canonical-public-site-data-model-outlines-and-ogl-attribution.md) | Infrastructure + Features/UI + i18n (en + cy) + E2E | none                            | ✅    |
 | STY-158 | [Optional build-time API data source for the public site alongside Google Sheets](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-158-optional-api-data-source-for-the-public-site.md)                                    | Infrastructure + CI/CD + E2E + Docs                 | `STY-161`, `STY-160`            | ✅    |
 | STY-164 | [Google Sheets and CSV quarantine validator and `--dry-run` CLI](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-164-google-sheets-quarantine-validator-and-dry-run-cli.md)                                               | API                                                 | `STY-157`, `STY-161`, `STY-158` | ✅    |
-| STY-165 | [PostgreSQL migration, atomic Sheets import writer, `--access-only` seed and container readiness](STY-165-postgresql-sheets-import-writer-and-migration.md)                                                                                              | API + Docs                                          | `STY-164`                       |       |
+| STY-165 | [PostgreSQL migration, atomic Sheets import writer, `--access-only` seed and container readiness](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-165-postgresql-sheets-import-writer-and-migration.md)                   | API + Docs                                          | `STY-164`                       | ✅    |
 
 Remaining epic scope (Microsoft Entra ID & identity linking,
 Google sign-in retirement, penetration test, production cut-over and Sheets removal) is
@@ -158,10 +158,10 @@ Follows [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
 restrictive RLS and `categories` key/position), `STY-160` (canonical public-site data model
 and OGL v3.0 attribution), `STY-161` (bulk public read endpoint, headers,
 split OpenAPI and `pnpm api:public`) and `STY-158` (optional build-time API sync and CI
-full-stack proof) and `STY-164` (Google Sheets & CSV quarantine validator and
-`--dry-run` CLI) are done. `STY-165` (PostgreSQL migration, atomic import writer,
-`--access-only` seed and container readiness) is next selectable; it needs neither
-`STY-104` nor hosted Cloud SQL. Entra and full switch-over follow. The Entra spike can run earlier once
+full-stack proof), `STY-164` (Google Sheets & CSV quarantine validator and
+`--dry-run` CLI) and `STY-165` (PostgreSQL migration, atomic import writer,
+`--access-only` seed and container readiness) are done. Entra and full switch-over
+follow. The Entra spike can run earlier once
 the NHS Wales Entra app registration lead time starts (EPC-023).
 
 ## Out of scope

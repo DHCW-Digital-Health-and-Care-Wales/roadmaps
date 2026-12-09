@@ -20,6 +20,8 @@
 #   read, which fails closed with no database (S1, S2; STY-161; http_checks.py).
 # - S5: a request uvicorn cannot parse leaves only JSON lines, with no message and no
 #   value from the request.
+# - STY-165 S5: the temporary Sheets import's console script answers --help with no
+#   network, so the image is ready to run it as a one-off Cloud Run Job.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -76,6 +78,14 @@ if docker run --rm "$image" python -c "import pip" > /dev/null 2>&1; then
   fail "the image has pip"
 fi
 echo "ok: the image has no pip"
+
+echo "== STY-165 S5: the Sheets import's entrypoint"
+# Its help alone: no sheet is read and no database is reached, with no network at all.
+import_help="$(docker run --rm --network none "$image" roadmaps-import-sheets --help)" \
+  || fail "roadmaps-import-sheets --help failed"
+grep -qF -- "--skip-quarantined" <<< "$import_help" \
+  || fail "roadmaps-import-sheets --help: $import_help"
+echo "ok: roadmaps-import-sheets --help runs with no network"
 
 # Starts the image's default command with the editor's settings and those given, and
 # expects it to stop with exit status 1, having logged `settings.invalid` naming $1 and

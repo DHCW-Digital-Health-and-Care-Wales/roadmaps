@@ -4,19 +4,25 @@ import io
 import json
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final
+from typing import Final, NoReturn
 
+import psycopg
 import pytest
+from sqlalchemy.exc import IntegrityError
 
+from roadmaps_api.settings import MIGRATION_DATABASE_URL
+from roadmaps_api.sheets_import import cli
 from roadmaps_api.sheets_import.cli import (
     EXIT_OK,
     EXIT_QUARANTINED,
     EXIT_UNREADABLE,
     EXIT_USAGE,
+    EXIT_WRITE_FAILED,
     main,
 )
 from roadmaps_api.sheets_import.failures import MESSAGES, ReadFailure
 from roadmaps_api.sheets_import.sources import DEFAULT_SHEET_ID, tab_url
+from roadmaps_api.sheets_import.writer import CLOUD_RUN_EXECUTION
 from tests.sheets_import.support import FakeOpener, FakeResponse
 
 FIXTURES: Final = str(Path(__file__).parents[4] / "fixtures" / "sheets")
@@ -24,9 +30,18 @@ NOW: Final = datetime(2026, 12, 9, 12, tzinfo=UTC)
 
 
 class Run:
-    def __init__(self, *args: str, opener: FakeOpener | None = None) -> None:
+    def __init__(
+        self, *args: str, opener: FakeOpener | None = None, environ: dict[str, str] | None = None
+    ) -> None:
         out, err = io.StringIO(), io.StringIO()
-        self.code = main(list(args), stdout=out, stderr=err, opener=opener, now=lambda: NOW)
+        self.code = main(
+            list(args),
+            stdout=out,
+            stderr=err,
+            opener=opener,
+            now=lambda: NOW,
+            environ=environ or {},
+        )
         self.out = out.getvalue()
         self.err = err.getvalue()
 
@@ -76,22 +91,96 @@ def test_a_quarantined_row_exits_1_its_cell_text_in_the_report_alone(tmp_path: P
     assert contexts == ["\x1b]0;pwned\x07Evil\u202e", "Someday"]
 
 
-@pytest.mark.parametrize(
-    "args",
-    [
-        ("--tenant-slug", "dhcw", "--input-dir", "/nonexistent"),
+# The login's password, planted to prove no message holds it.
+SECRET: Final = "s3cret-planted"  # noqa: S105 - planted, to prove no message holds it
+DATABASE_URL: Final = f"postgresql+psycopg://roadmaps_migrator_login:{SECRET}@127.0.0.1:1/roadmaps"
+WRITE_ENVIRON: Final = {MIGRATION_DATABASE_URL: DATABASE_URL}
+
+WRITE_REFUSALS = {
+    "no source": (
         ("--tenant-slug", "dhcw"),
+        WRITE_ENVIRON,
+        "a write needs --sheet-id or --input-dir",
+    ),
+    "no database URL": (
         ("--tenant-slug", "dhcw", "--sheet-id", DEFAULT_SHEET_ID),
-    ],
+        {},
+        f"{MIGRATION_DATABASE_URL} is missing or not a database URL",
+    ),
+    "a database URL of another scheme": (
+        ("--tenant-slug", "dhcw", "--input-dir", FIXTURES),
+        {MIGRATION_DATABASE_URL: DATABASE_URL.replace("postgresql+psycopg", "mysql")},
+        f"{MIGRATION_DATABASE_URL} is missing or not a database URL",
+    ),
+    "a Cloud Run execution name a run reference cannot hold": (
+        ("--tenant-slug", "dhcw", "--input-dir", FIXTURES),
+        {**WRITE_ENVIRON, CLOUD_RUN_EXECUTION: f"job-1\n{SECRET}"},
+        f"{CLOUD_RUN_EXECUTION} is not a Cloud Run execution name",
+    ),
+    "a database URL whose port the driver refuses": (
+        ("--tenant-slug", "dhcw", "--input-dir", FIXTURES),
+        {MIGRATION_DATABASE_URL: f"{DATABASE_URL}?port=not-a-port"},
+        f"{MIGRATION_DATABASE_URL} is missing or not a database URL",
+    ),
+    "skipping quarantined rows on a dry run": (
+        ("--tenant-slug", "dhcw", "--input-dir", FIXTURES, "--dry-run", "--skip-quarantined"),
+        WRITE_ENVIRON,
+        "--skip-quarantined applies to a write alone",
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    ("args", "environ", "message"), WRITE_REFUSALS.values(), ids=WRITE_REFUSALS
 )
-def test_without_dry_run_it_refuses_before_reading_any_tab(args: tuple[str, ...]) -> None:
+def test_a_write_s_arguments_are_refused_before_any_tab_is_read(
+    args: tuple[str, ...], environ: dict[str, str], message: str
+) -> None:
     opener = FakeOpener()
 
-    run = Run(*args, opener=opener)
+    run = Run(*args, opener=opener, environ=environ)
 
     assert run.code == EXIT_USAGE
-    assert "only --dry-run is available until STY-165" in run.err
+    assert run.err == f"roadmaps-import-sheets: error: {message}; nothing was written\n"
     assert (run.out, opener.calls) == ("", [])
+
+
+def test_a_database_that_cannot_be_reached_exits_5_naming_no_credential(tmp_path: Path) -> None:
+    report = tmp_path / "report.json"
+
+    run = Run(
+        "--tenant-slug",
+        "dhcw",
+        "--input-dir",
+        FIXTURES,
+        "--report-path",
+        str(report),
+        environ=WRITE_ENVIRON,
+    )
+
+    assert run.code == EXIT_WRITE_FAILED
+    assert run.err == "roadmaps-import-sheets: error: the database write failed\n"
+    assert SECRET not in run.out + run.err
+    assert json.loads(report.read_text())["dryRun"] is False
+
+
+def test_a_write_the_database_refuses_exits_5_with_its_sqlstate_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The driver's message and the statement's parameters hold a cell's text.
+    violation = psycopg.errors.UniqueViolation(f"duplicate key value (title_en)=({SECRET})")
+
+    def refused(*_args: object, **_kwargs: object) -> NoReturn:
+        statement = "INSERT INTO roadmaps (title_en) VALUES (%(title_en)s)"
+        raise IntegrityError(statement, {"title_en": SECRET}, violation)
+
+    monkeypatch.setattr(cli, "write_plan", refused)
+
+    run = Run("--tenant-slug", "dhcw", "--input-dir", FIXTURES, environ=WRITE_ENVIRON)
+
+    assert run.code == EXIT_WRITE_FAILED
+    assert run.err == "roadmaps-import-sheets: error: the database write failed (23505)\n"
+    assert SECRET not in run.out + run.err
 
 
 @pytest.mark.parametrize(

@@ -6,7 +6,13 @@
 #            bootstrap its roles and local logins (tools/bootstrap_database.py)
 #   db-down  stop and remove it, keeping its data volume
 #   migrate  db-up, then the migrations, as the migration login
-#   seed     migrate, then truncate and deterministically seed local data (tools/seed)
+#   seed     migrate, then truncate and deterministically seed local data (tools/seed);
+#            --access-only leaves lists and roadmaps for import-sheets
+#   import-sheets
+#            the temporary Google Sheets import (roadmaps-import-sheets, STY-165) against
+#            the slot's database, as the migration login, run from where pnpm was run so
+#            --input-dir and --report-path resolve there; it neither starts nor migrates
+#            the database (pnpm api:seed -- --access-only does both)
 #   dev      migrate, then the local mock OIDC server on OIDC_PORT and the API
 #            with reload on the slot's API_PORT, as the application's login, its
 #            traces sent to the shared Jaeger if it answers as the API starts,
@@ -437,6 +443,16 @@ case "${1:-}" in
     migrate
     seed_database "$DEV_DATABASE" "$@"
     ;;
+  import-sheets)
+    shift
+    if [ "${1:-}" = "--" ]; then
+      shift
+    fi
+    # Only this command's environment holds the migration login (STY-091 D31).
+    cd "${INIT_CWD:-$PWD}"
+    ROADMAPS_MIGRATION_DATABASE_URL="$(migration_url "$DEV_DATABASE")" \
+      uv run --project "$API_DIR" --locked roadmaps-import-sheets "$@"
+    ;;
   dev)
     require_port OIDC_PORT "$OIDC_PORT"
     migrate
@@ -509,7 +525,7 @@ case "${1:-}" in
     fi
     ;;
   *)
-    echo "usage: $0 {db-up|db-down|migrate|seed [--seed <int>]|dev|public|e2e|e2e-image <image>|image-smoke <image>|image-smoke-stop [--log]|test [pytest args]|jaeger|jaeger-stop}" >&2
+    echo "usage: $0 {db-up|db-down|migrate|seed [--seed <int>] [--access-only]|import-sheets <args>|dev|public|e2e|e2e-image <image>|image-smoke <image>|image-smoke-stop [--log]|test [pytest args]|jaeger|jaeger-stop}" >&2
     exit 2
     ;;
 esac

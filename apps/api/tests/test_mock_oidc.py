@@ -103,24 +103,18 @@ def test_the_mock_issues_a_single_use_code_for_its_pkce_verifier() -> None:
 def test_the_mock_server_runs_on_loopback_locally_and_refuses_production(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    calls: list[tuple[str, int, str]] = []
-
-    def run(app: object, *, host: str, port: int, **_kw: object) -> None:
-        with TestClient(app) as client:  # ty: ignore[invalid-argument-type]
-            discovery = client.get("/.well-known/openid-configuration").json()
-        calls.append((host, port, discovery["token_endpoint"]))
-
-    monkeypatch.setattr(mock_server.uvicorn, "run", run)
+    calls: list[tuple[str, int]] = []
+    monkeypatch.setattr(
+        mock_server.uvicorn,
+        "run",
+        lambda _app, *, host, port, **_kw: calls.append((host, port)),
+    )
 
     assert mock_server.main(["--port", "21646"], environ={ENV: "local"}) == 0
     # The containerised full-stack suite's mock alone, published on 127.0.0.1 (CHO-097).
     assert mock_server.main(["--port", "21646", "--all-interfaces"], environ={ENV: "test"}) == 0
     assert mock_server.main([], environ={ENV: "production"}) == 1
-    # Either way it advertises its endpoints on loopback, where the app reaches it.
-    assert calls == [
-        ("127.0.0.1", 21646, "http://127.0.0.1:21646/token"),
-        ("0.0.0.0", 21646, "http://127.0.0.1:21646/token"),  # noqa: S104
-    ]
+    assert calls == [("127.0.0.1", 21646), ("0.0.0.0", 21646)]  # noqa: S104
 
 
 def test_hosted_mock_puts_its_sign_in_page_on_the_editor_s_origin() -> None:

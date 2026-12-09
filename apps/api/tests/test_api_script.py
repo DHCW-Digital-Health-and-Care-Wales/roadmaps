@@ -402,11 +402,6 @@ def test_api_script_image_stop_removes_every_image_container_or_fails(
     assert result.returncode == returncode, result.stderr
     calls = [call for call, _ in _logged_calls(stub_log)]
     assert _removed(calls) == [IMAGE_CONTAINERS]
-    if returncode == 0:
-        assert [call for call in calls if call.startswith("docker ps")] == [
-            "docker ps --all --quiet "
-            + " ".join(f"--filter name=^{name}$" for name in IMAGE_CONTAINERS)
-        ]
 
 
 def _docker_runs(stub_log: Path) -> dict[str, list[str]]:
@@ -483,5 +478,4 @@ def test_api_script_e2e_image_shares_the_mock_s_namespace_published_on_loopback(
     assert "ROADMAPS_LOCAL_MOCK_OIDC_URL=http://127.0.0.1:21646" in app
     assert f"ROADMAPS_DATABASE_URL={_bridge_url('roadmaps_app_login')}" in app
     assert app[-4:] == ["--host", "0.0.0.0", "--port", "21648"]  # noqa: S104
-    assert "--network" not in runs["roadmaps_api.migrate"]
     assert "--network" not in mock

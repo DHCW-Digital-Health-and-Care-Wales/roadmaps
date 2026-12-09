@@ -312,14 +312,8 @@ E2E_CONTAINER="$DB_PROJECT-image-e2e"
 E2E_OIDC_CONTAINER="$DB_PROJECT-image-e2e-oidc"
 
 # The slot's database on Docker's default bridge, where the image commands' containers
-# reach it, as host:port (read_database_address).
+# reach it, as host:port (prepare_image_run).
 BRIDGE_DB=""
-
-# Whether $1 is a dotted IPv4 address, in ASCII digits whatever the locale.
-is_ipv4() {
-  local LC_ALL=C
-  [[ "$1" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]
-}
 
 # Removes the containers the image commands start, and fails unless Docker then lists
 # none of them: on rootless Docker a port one publishes is Docker's own listener, the
@@ -347,12 +341,9 @@ remove_image_containers() {
 prepare_image_run() {
   remove_image_containers
   readiness ports-free "$@"
-  local id address=""
-  id="$(compose ps --quiet db)"
-  if [ -n "$id" ]; then
-    address="$(docker inspect --format '{{with index .NetworkSettings.Networks "bridge"}}{{.IPAddress}}{{end}}' "$id")"
-  fi
-  if ! is_ipv4 "$address"; then
+  local address
+  address="$(docker inspect --format '{{with index .NetworkSettings.Networks "bridge"}}{{.IPAddress}}{{end}}' "$(compose ps --quiet db)")"
+  if [ -z "$address" ]; then
     echo "api: the slot's database container has no address on Docker's default bridge (apps/api/compose.yaml keeps it there)" >&2
     exit 1
   fi
@@ -423,17 +414,13 @@ serve_image() {
   wait "$IMAGE_PID"
 }
 
-# Fails with image command $1's usage, its arguments $2, unless each further argument,
-# an image it names, is given.
-require_images() {
-  local command="$1" usage="$2" image
-  shift 2
-  for image in "$@"; do
-    if [ -z "$image" ]; then
-      echo "usage: $0 $command $usage" >&2
-      exit 2
-    fi
-  done
+# Fails with image command $1's usage, its arguments $2, unless its last argument, $3,
+# is given.
+require_image() {
+  if [ -z "$3" ]; then
+    echo "usage: $0 $1 $2" >&2
+    exit 2
+  fi
 }
 
 cd "$API_DIR"
@@ -479,7 +466,7 @@ case "${1:-}" in
     serve "$E2E_DATABASE" "http://localhost:$FULL_STACK_PORT"
     ;;
   e2e-image)
-    require_images e2e-image "<image> <dev tools image>" "${2:-}" "${3:-}"
+    require_image e2e-image "<image> <dev tools image>" "${3:-}"
     require_port OIDC_PORT "$OIDC_PORT"
     require_port EDITOR_FULL_STACK_PORT "$FULL_STACK_PORT"
     db_up
@@ -490,7 +477,7 @@ case "${1:-}" in
     serve_image "$2" "$3" "$E2E_DATABASE"
     ;;
   image-smoke)
-    require_images image-smoke "<image>" "${2:-}"
+    require_image image-smoke "<image>" "${2:-}"
     require_port EDITOR_FULL_STACK_PORT "$FULL_STACK_PORT"
     db_up
     prepare_image_run "$FULL_STACK_PORT"

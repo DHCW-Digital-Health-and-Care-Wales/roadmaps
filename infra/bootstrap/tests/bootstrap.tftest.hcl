@@ -323,17 +323,22 @@ run "policy_check_declares_each_service_and_no_one_at_the_higher_iap_levels" {
     error_message = "No grant at iap_web or iap_web/cloud_run-<region> is declared."
   }
   assert {
-    condition     = local.policy_check_expected.allowed["iap_service:roadmaps"] == [{ role = "roles/iap.httpsResourceAccessor", member = "serviceAccount:dev-app-deployer@example-project.iam.gserviceaccount.com" }]
-    error_message = "dev-app-deployer is the one declared accessor beside the variables file's people (STY-119 D28)."
+    condition     = local.policy_check_expected.services == ["roadmaps", "roadmaps-public"]
+    error_message = "policy-check declares dev's two services, the editor's and the public read's, and no other (STY-159 S4)."
   }
   assert {
     condition = alltrue(flatten([
       for s in local.policy_check_expected.services : [
-        contains(keys(local.policy_check_expected.allowed), "run_service:${s}"),
-        contains(keys(local.policy_check_expected.allowed), "iap_service:${s}"),
+        local.policy_check_expected.allowed["run_service:${s}"] == [
+          { role = "roles/run.invoker", member = "serviceAccount:service-123@gcp-sa-iap.iam.gserviceaccount.com" },
+          { role = "roles/run.developer", member = "serviceAccount:dev-app-deployer@example-project.iam.gserviceaccount.com" },
+        ],
+        local.policy_check_expected.allowed["iap_service:${s}"] == [
+          { role = "roles/iap.httpsResourceAccessor", member = "serviceAccount:dev-app-deployer@example-project.iam.gserviceaccount.com" },
+        ],
       ]
-    ])) && local.policy_check_expected.services == [local.pipeline.service]
-    error_message = "policy-check declares the pipeline's service and the grants on it; STY-159 adds roadmaps-public."
+    ]))
+    error_message = "Each service takes the same declared grants: IAP's service agent invokes it, and dev-app-deployer deploys to it and is its one declared accessor beside the variables file's people (STY-119 D28)."
   }
   assert {
     condition     = !anytrue([for g in local.policy_check_expected.allowed.project : g.member == local.policy_check_expected.runtime_member]) && local.policy_check_expected.runtime_member == "serviceAccount:dev-runtime@example-project.iam.gserviceaccount.com"

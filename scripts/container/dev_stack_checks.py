@@ -15,7 +15,8 @@ Checks, of the editor's service (`dev-oidc`) and the public read's (`dev-seed`, 
             the editor's `/__dev-oidc/authorize`, which answers 200 with the hosted
             mock's headers
   public    through the public read's ingress: /ready; the public read of the seeded
-            `dhcw` answers 200 with public mode's headers, no cookie and a trace's ID;
+            `dhcw` answers 200 with public mode's headers, its licence's link, no
+            cookie and a trace's ID;
             another host is refused
   echo      serves, in place of the app (8000) and the sidecar (8001), each request's
             method, path and headers back as JSON (the stripping checks' upstreams)
@@ -50,6 +51,10 @@ APP = 8000
 # The sidecar: `dev-oidc`'s mock or `dev-seed`'s `/health`.
 SIDECAR = 8001
 PUBLIC_READ = "/api/v1/public/dhcw/roadmaps"
+# The public read's licence, by RFC 8288's link (roadmaps_api.licence, ADR-017).
+LICENCE_LINK = (
+    '<https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/>; rel="license"'
+)
 ADMIN_DATABASE_URL = "ROADMAPS_ADMIN_DATABASE_URL"
 TRACE_ID = re.compile(r"[0-9a-f]{32}")
 HOSTED_HEADERS = {
@@ -206,10 +211,11 @@ def public() -> None:
     check(json.loads(body)["roadmaps"], "the public read holds no roadmap")
     check(headers.get("access-control-allow-origin") == "*", f"the public read's {headers}")
     check(headers.get("cache-control") == "public, max-age=300", f"the public read's {headers}")
+    check(headers.get("link") == LICENCE_LINK, f"the public read's {headers}")
     check("set-cookie" not in headers, "the public read set a cookie")
     request_id = headers.get("x-request-id", "")
     check(TRACE_ID.fullmatch(request_id) is not None, f"the request ID {request_id!r}")
-    print(f"ok: {PUBLIC_READ} answers 200 with public mode's headers and a trace's ID")
+    print(f"ok: {PUBLIC_READ} answers 200 with public mode's headers, its licence and a trace's ID")
 
     status, _, _ = request(INGRESS, PUBLIC_READ, headers={"Host": "elsewhere.example"})
     check(status == 400, f"another host answered {status}")

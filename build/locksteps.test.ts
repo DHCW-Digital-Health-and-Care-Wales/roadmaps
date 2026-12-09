@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { describe, expect, it } from "vitest"
@@ -9,14 +9,17 @@ import { ROOT } from "./markdown-helpers.ts"
 /**
  * A version or image digest written in two files moves in both together. Dependabot
  * bumps each Dockerfile's directory in its own pull request (.github/dependabot.yml)
- * and leaves alone a RUN line's pnpm, .nvmrc, containers.json and ci.yml's container
+ * and leaves alone a RUN line's pnpm, .nvmrc, dev's containers/*.json and ci.yml's container
  * image, so a bump that left its twin behind would build, test and ship two versions
  * of one tool. Each test fails naming both files and both values.
  */
 const DOCKERFILE = "Dockerfile"
 const DEV_TOOLS_DOCKERFILE = "apps/api/dev-tools.Dockerfile"
 const DATABASE_DOCKERFILE = "apps/api/db/Dockerfile"
-const DEV_CONTAINERS = "infra/envs/dev/containers.json"
+// Each `dev` service's containers, one file per service (STY-159).
+const DEV_CONTAINERS = readdirSync(join(ROOT, "infra/envs/dev/containers"))
+  .filter((file) => file.endsWith(".json"))
+  .map((file) => `infra/envs/dev/containers/${file}`)
 const CI_WORKFLOW = ".github/workflows/ci.yml"
 const WORKSPACE = "pnpm-workspace.yaml"
 
@@ -99,16 +102,46 @@ describe("the production and dev-tools images' Python toolchain", () => {
   )
 })
 
+function devContainers(path: string): {
+  postgres: string
+  placeholder: string
+} {
+  return JSON.parse(read(path)) as { postgres: string; placeholder: string }
+}
+
 describe("the API's database image", () => {
-  it("is the PostgreSQL dev runs, by tag and digest", () => {
-    const built = theBaseImage(DATABASE_DOCKERFILE, "postgres")
-    const dev = (JSON.parse(read(DEV_CONTAINERS)) as { postgres: string })
-      .postgres
+  it("reads each dev service's containers", () => {
+    expect(DEV_CONTAINERS).toEqual([
+      "infra/envs/dev/containers/roadmaps-public.json",
+      "infra/envs/dev/containers/roadmaps.json",
+    ])
+  })
+
+  it.each(DEV_CONTAINERS)(
+    "is the PostgreSQL dev runs in %s, by tag and digest",
+    (path) => {
+      const built = theBaseImage(DATABASE_DOCKERFILE, "postgres")
+      const dev = devContainers(path).postgres
+
+      expect(
+        dev,
+        `${path} runs ${dev}, ${DATABASE_DOCKERFILE} builds on ${built}: move both together.`,
+      ).toBe(built)
+    },
+  )
+})
+
+describe("dev's placeholder", () => {
+  it("is one image, by digest, in every dev service", () => {
+    const pinned = DEV_CONTAINERS.map((path) => ({
+      path,
+      placeholder: devContainers(path).placeholder,
+    }))
 
     expect(
-      dev,
-      `${DEV_CONTAINERS} runs ${dev}, ${DATABASE_DOCKERFILE} builds on ${built}: move both together.`,
-    ).toBe(built)
+      new Set(pinned.map(({ placeholder }) => placeholder)).size,
+      `Each dev service starts on its own placeholder: move them together. ${JSON.stringify(pinned)}`,
+    ).toBe(1)
   })
 })
 

@@ -20,9 +20,9 @@
 # other than an image's Dockerfile, ignore file, manifest, lockfile or Python version, so
 # source an image copies leaves it false, the dependency audit's to scan after merge; any
 # other path, the default branch's included, sets it, and so `full-stack`. `infra` is set
-# by infra/, the hosting runbook and the default branch. Of those, only
-# infra/envs/dev/containers.json also runs an app's jobs: it sets `api`, and so
-# `full-stack`, whose image job runs `dev`'s containers (DEF-048).
+# by infra/, the hosting runbook and the default branch. Of those, only each `dev`
+# service's infra/envs/dev/containers/<service>.json also runs an app's jobs: it sets
+# `api`, and so `full-stack`, whose image job runs `dev`'s containers (DEF-048, STY-159).
 set -euo pipefail
 
 if [ "${1:-}" = "--all" ]; then
@@ -44,7 +44,7 @@ infra=false
 while IFS= read -r path || [ -n "$path" ]; do
   case "$path" in
     # `dev`'s containers: `api` reaches `full-stack`, whose image job runs them.
-    infra/envs/dev/containers.json)
+    infra/envs/dev/containers/*)
       api=true
       infra=true
       ;;

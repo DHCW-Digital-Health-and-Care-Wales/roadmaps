@@ -1,5 +1,5 @@
 # Every image a Cloud Build config here or infra/bootstrap/policy-check/ runs as a step,
-# and the stock PostgreSQL infra/envs/dev/containers.json pulls through Artifact Registry,
+# and the stock PostgreSQL infra/envs/dev/containers/*.json pull through Artifact Registry,
 # each by versioned tag and digest, so Dependabot's docker-compose ecosystem refreshes
 # them (.github/dependabot.yml, a week's cooldown; STY-119 D31). Nothing runs this file.
 # build/infra-step-images.test.ts fails unless each image here appears verbatim where it

@@ -33,31 +33,35 @@ run "dev_is_reached_through_iap_alone" {
   command = plan
 
   assert {
-    condition     = google_cloud_run_v2_service.dev.iap_enabled == true && google_cloud_run_v2_service.dev.invoker_iam_disabled == false
-    error_message = "IAP fronts dev and the invoker check stays on (STY-119 S3)."
+    condition     = [for s in google_cloud_run_v2_service.dev : s.name] == ["roadmaps", "roadmaps-public"]
+    error_message = "dev runs the editor's service and the public read's, the two policy-check declares (STY-159 S2)."
   }
   assert {
-    condition     = google_cloud_run_v2_service_iam_binding.invoker.members == toset(["serviceAccount:service-123@gcp-sa-iap.iam.gserviceaccount.com"])
-    error_message = "IAP's service agent alone invokes dev."
+    condition     = alltrue([for s in google_cloud_run_v2_service.dev : s.iap_enabled == true && s.invoker_iam_disabled == false])
+    error_message = "IAP fronts each service and the invoker check stays on (STY-119 S3)."
   }
   assert {
-    condition = google_iap_web_cloud_run_service_iam_binding.accessor.members == toset([
+    condition     = alltrue([for b in google_cloud_run_v2_service_iam_binding.invoker : b.members == toset(["serviceAccount:service-123@gcp-sa-iap.iam.gserviceaccount.com"])]) && length(google_cloud_run_v2_service_iam_binding.invoker) == 2
+    error_message = "IAP's service agent alone invokes each service."
+  }
+  assert {
+    condition = alltrue([for b in google_iap_web_cloud_run_service_iam_binding.accessor : b.members == toset([
       "user:developer@wales.nhs.uk",
       "serviceAccount:dev-app-deployer@example-project.iam.gserviceaccount.com",
-    ])
-    error_message = "IAP admits the listed wales.nhs.uk accounts and dev-app-deployer alone (STY-119 D28)."
+    ])]) && length(google_iap_web_cloud_run_service_iam_binding.accessor) == 2
+    error_message = "IAP admits the listed wales.nhs.uk accounts and dev-app-deployer alone to each service (STY-119 D28)."
   }
   assert {
-    condition     = google_cloud_run_v2_service_iam_binding.developer.members == toset(["serviceAccount:dev-app-deployer@example-project.iam.gserviceaccount.com"])
-    error_message = "dev-app-deployer alone deploys to dev."
+    condition     = alltrue([for b in google_cloud_run_v2_service_iam_binding.developer : b.members == toset(["serviceAccount:dev-app-deployer@example-project.iam.gserviceaccount.com"])]) && length(google_cloud_run_v2_service_iam_binding.developer) == 2
+    error_message = "dev-app-deployer alone deploys to each service."
   }
   assert {
     condition = length(setintersection(
       toset(["allUsers", "allAuthenticatedUsers"]),
       setunion(
-        google_cloud_run_v2_service_iam_binding.invoker.members,
-        google_cloud_run_v2_service_iam_binding.developer.members,
-        google_iap_web_cloud_run_service_iam_binding.accessor.members,
+        flatten([for b in google_cloud_run_v2_service_iam_binding.invoker : b.members]),
+        flatten([for b in google_cloud_run_v2_service_iam_binding.developer : b.members]),
+        flatten([for b in google_iap_web_cloud_run_service_iam_binding.accessor : b.members]),
         module.prod_images.writers, module.prod_images.readers,
         module.dev_tools_images.writers, module.dev_tools_images.readers,
         toset([google_artifact_registry_repository_iam_member.docker_hub_reader.member]),
@@ -71,15 +75,15 @@ run "dev_exposes_the_ingress_alone_and_holds_its_database_in_memory" {
   command = plan
 
   assert {
-    condition     = google_cloud_run_v2_service.dev.template[0].containers[3].ports[0].container_port == 8080 && alltrue([for c in slice(google_cloud_run_v2_service.dev.template[0].containers, 0, 3) : length(c.ports) == 0])
-    error_message = "The ingress alone takes requests, on 8080."
+    condition     = alltrue([for s in google_cloud_run_v2_service.dev : s.template[0].containers[3].ports[0].container_port == 8080 && alltrue([for c in slice(s.template[0].containers, 0, 3) : length(c.ports) == 0])])
+    error_message = "The ingress alone takes requests, on 8080, in each service."
   }
   assert {
-    condition     = one([for e in google_cloud_run_v2_service.dev.template[0].containers[0].env : e.value if e.name == "POSTGRES_HOST_AUTH_METHOD"]) == "reject"
+    condition     = alltrue([for s in google_cloud_run_v2_service.dev : one([for e in s.template[0].containers[0].env : e.value if e.name == "POSTGRES_HOST_AUTH_METHOD"]) == "reject"])
     error_message = "PostgreSQL refuses every login from off loopback; its clients use loopback (DEF-048)."
   }
   assert {
-    condition     = google_cloud_run_v2_service.dev.template[0].volumes[0].empty_dir[0].medium == "MEMORY" && tonumber(trimsuffix(google_cloud_run_v2_service.dev.template[0].volumes[0].empty_dir[0].size_limit, "Mi")) < tonumber(trimsuffix(google_cloud_run_v2_service.dev.template[0].containers[0].resources[0].limits.memory, "Mi"))
+    condition     = alltrue([for s in google_cloud_run_v2_service.dev : s.template[0].volumes[0].empty_dir[0].medium == "MEMORY" && tonumber(trimsuffix(s.template[0].volumes[0].empty_dir[0].size_limit, "Mi")) < tonumber(trimsuffix(s.template[0].containers[0].resources[0].limits.memory, "Mi"))])
     error_message = "PostgreSQL's data is in memory, within its own container's limit, which an in-memory volume counts against (STY-119 D19)."
   }
 }
@@ -89,47 +93,94 @@ run "dev_holds_no_sign_in_client_and_no_database_outside_it" {
 
   assert {
     condition = alltrue(flatten([
-      for c in google_cloud_run_v2_service.dev.template[0].containers : [
-        for e in c.env : !can(regex("^ROADMAPS_(GOOGLE|ENTRA)_", e.name))
+      for s in google_cloud_run_v2_service.dev : [
+        for c in s.template[0].containers : [
+          for e in c.env : !can(regex("^ROADMAPS_(GOOGLE|ENTRA)_", e.name))
+        ]
       ]
     ]))
     error_message = "No Google or Entra sign-in setting in dev (ADR-018 EPC-023 amendments)."
   }
   assert {
     condition = alltrue(flatten([
-      for c in google_cloud_run_v2_service.dev.template[0].containers : [
-        for e in c.env : can(regex("@127\\.0\\.0\\.1:5432/", e.value)) if can(regex("DATABASE_URL$", e.name))
+      for s in google_cloud_run_v2_service.dev : [
+        for c in s.template[0].containers : [
+          for e in c.env : can(regex("@127\\.0\\.0\\.1:5432/", e.value)) if can(regex("DATABASE_URL$", e.name))
+        ]
       ]
     ]))
     error_message = "Every database URL names the loopback sidecar."
   }
 }
 
+# STY-163's contract: the public read's app and ingress hold public mode's settings and
+# no editor one, which public mode refuses to start beside, and each service's app
+# admits its own host alone, as its startup probe sends it.
+run "the_public_read_holds_public_modes_settings_and_each_app_its_own_host" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for c in slice(google_cloud_run_v2_service.dev["public"].template[0].containers, 2, 4) :
+      { for e in c.env : e.name => e.value if e.name != "ROADMAPS_ALLOWED_HOSTS" } == {
+        ROADMAPS_ENV          = "dev"
+        ROADMAPS_SERVE_MODE   = "public"
+        ROADMAPS_DATABASE_URL = "postgresql+psycopg://roadmaps_site_reader_login:roadmaps@127.0.0.1:5432/roadmaps"
+      }
+    ])
+    error_message = "The public read's app and ingress run in public mode as roadmaps_site_reader_login, with no editor, session or sign-in setting (STY-163)."
+  }
+  assert {
+    condition     = toset([for e in google_cloud_run_v2_service.dev["public"].template[0].containers[1].env : e.name]) == toset(["ROADMAPS_ENV", "ROADMAPS_ADMIN_DATABASE_URL"])
+    error_message = "dev-seed takes ROADMAPS_ENV and the admin URL alone (STY-163)."
+  }
+  assert {
+    condition = {
+      for s in google_cloud_run_v2_service.dev : s.name => toset(concat(
+        [for c in slice(s.template[0].containers, 2, 4) : one([for e in c.env : e.value if e.name == "ROADMAPS_ALLOWED_HOSTS"])],
+        [s.template[0].containers[2].startup_probe[0].http_get[0].http_headers[0].value],
+      ))
+      } == {
+      roadmaps          = toset(["roadmaps-123.europe-west2.run.app"])
+      "roadmaps-public" = toset(["roadmaps-public-123.europe-west2.run.app"])
+    }
+    error_message = "Each service's app and ingress admit its own run.app host alone, the one its startup probe sends."
+  }
+}
+
 # The placeholder's contract (README.md): each container deploy-dev later replaces starts
-# on the pinned placeholder, listening where its startup probe looks.
+# on the pinned placeholder of its service's containers/<service>.json, listening where its
+# startup probe looks.
 run "the_first_revision_runs_the_pinned_placeholder_where_each_probe_looks" {
   command = plan
 
   assert {
-    condition     = toset([for c in slice(google_cloud_run_v2_service.dev.template[0].containers, 1, 4) : c.name]) == toset(keys(jsondecode(file("containers.json")).deployed))
-    error_message = "The containers after PostgreSQL are those containers.json has deploy-dev replace, by name."
+    condition = alltrue([
+      for s in google_cloud_run_v2_service.dev :
+      toset([for c in slice(s.template[0].containers, 1, 4) : c.name]) == toset(keys(jsondecode(file("containers/${s.name}.json")).deployed))
+    ])
+    error_message = "The containers after PostgreSQL are those the service's containers/<service>.json has deploy-dev replace, by name."
+  }
+  assert {
+    condition = alltrue(flatten([
+      for s in google_cloud_run_v2_service.dev : [
+        for c in slice(s.template[0].containers, 1, 4) :
+        endswith(c.image, "/docker-hub/library/${jsondecode(file("containers/${s.name}.json")).placeholder}")
+      ]
+    ]))
+    error_message = "Each service's sidecar, app and ingress start on the placeholder digest deploy-dev reads as never deployed."
   }
   assert {
     condition = alltrue([
-      for c in slice(google_cloud_run_v2_service.dev.template[0].containers, 1, 4) :
-      endswith(c.image, "/docker-hub/library/${jsondecode(file("containers.json")).placeholder}")
+      for s in google_cloud_run_v2_service.dev : [
+        for c in slice(s.template[0].containers, 1, 4) :
+        [c.command[0], c.command[1], c.args[0], tonumber(c.args[1])]
+        ] == [
+        ["python", "-c", "0.0.0.0", s.template[0].containers[1].startup_probe[0].http_get[0].port],
+        ["python", "-c", "0.0.0.0", s.template[0].containers[2].startup_probe[0].http_get[0].port],
+        ["python", "-c", "0.0.0.0", s.template[0].containers[3].startup_probe[0].tcp_socket[0].port],
+      ]
     ])
-    error_message = "dev-oidc, app and ingress start on the placeholder digest deploy-dev reads as never deployed."
-  }
-  assert {
-    condition = [
-      for c in slice(google_cloud_run_v2_service.dev.template[0].containers, 1, 4) :
-      [c.command[0], c.command[1], c.args[0], tonumber(c.args[1])]
-      ] == [
-      ["python", "-c", "0.0.0.0", google_cloud_run_v2_service.dev.template[0].containers[1].startup_probe[0].http_get[0].port],
-      ["python", "-c", "0.0.0.0", google_cloud_run_v2_service.dev.template[0].containers[2].startup_probe[0].http_get[0].port],
-      ["python", "-c", "0.0.0.0", google_cloud_run_v2_service.dev.template[0].containers[3].startup_probe[0].tcp_socket[0].port],
-    ]
     error_message = "The placeholder listens on each container's probed port, on the instance's interfaces, where Cloud Run's probes reach it (DEF-048)."
   }
 }

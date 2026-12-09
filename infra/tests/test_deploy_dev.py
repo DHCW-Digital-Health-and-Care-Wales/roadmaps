@@ -26,6 +26,9 @@ from support import make_http_error
 import deploy_dev
 from deploy_dev import (
     BLOCKED,
+    LICENCE_LINK,
+    PUBLIC_BLOCKED,
+    PUBLIC_READ,
     REASON_LIMIT,
     Conflict,
     Context,
@@ -45,6 +48,7 @@ from deploy_dev import (
     load_containers,
     load_pinned_key,
     load_pipeline,
+    public_smoke,
     sign_jwt,
     smoke,
     update_service,
@@ -54,8 +58,8 @@ from deploy_dev import (
 )
 from provenance import Expectation, ProvenanceError
 
-CONTAINERS = load_containers()
 PIPELINE = load_pipeline()
+CONTAINERS = load_containers(PIPELINE)
 OLD, NEW, NEWER = "a" * 40, "b" * 40, "c" * 40
 PROD = "europe-west2-docker.pkg.dev/p/roadmaps/roadmaps"
 TOOLS = "europe-west2-docker.pkg.dev/p/roadmaps-dev-tools/roadmaps-dev-tools"
@@ -263,9 +267,16 @@ class ChooseTest(unittest.TestCase):
         check_triggers(CONTEXT)
 
 
-PLACEHOLDER = f"europe-west2-docker.pkg.dev/p/docker-hub/library/{CONTAINERS['placeholder']}"
+EDITOR, PUBLIC = PIPELINE.services["editor"], PIPELINE.services["public"]
+SERVICES = (EDITOR, PUBLIC)
+
+
+def placeholder(name: str) -> str:
+    return f"europe-west2-docker.pkg.dev/p/docker-hub/library/{CONTAINERS[name]['placeholder']}"
+
+
 TARGET = choose(builds_for(NEW), CONTEXT)
-WANTED = wanted_images(TARGET, CONTEXT, CONTAINERS)
+WANTED = {name: wanted_images(TARGET, CONTEXT, CONTAINERS[name]) for name in SERVICES}
 
 
 def on_dev(commit: str | None, images: Mapping[str, str]) -> Deployed:
@@ -277,54 +288,80 @@ def ancestry(*pairs: tuple[str, str]) -> Any:
     return lambda a, d: a == d or (a, d) in known
 
 
+def gate_editor(current: Deployed, is_ancestor: Any) -> bool:
+    return gate(
+        EDITOR, TARGET, current, WANTED[EDITOR], CONTAINERS[EDITOR]["placeholder"], is_ancestor
+    )
+
+
+class LoadTest(unittest.TestCase):
+    def test_each_service_deploys_its_own_containers_from_the_same_images(self) -> None:
+        self.assertEqual(SERVICES, ("roadmaps", "roadmaps-public"))
+        self.assertEqual(
+            {name: list(c["deployed"]) for name, c in CONTAINERS.items()},
+            {EDITOR: ["dev-oidc", "app", "ingress"], PUBLIC: ["dev-seed", "app", "ingress"]},
+        )
+        # One app, one image, in both modes (STY-163's contract): the mode is the service's.
+        self.assertEqual(
+            CONTAINERS[EDITOR]["deployed"]["app"], CONTAINERS[PUBLIC]["deployed"]["app"]
+        )
+
+    def test_a_pipeline_without_both_modes_is_refused(self) -> None:
+        pipeline = json.loads(deploy_dev.PIPELINE_PATH.read_text(encoding="utf-8"))
+        for case, services in (
+            ("one service", {"editor": "roadmaps"}),
+            ("an unknown mode", {**pipeline["services"], "admin": "roadmaps-admin"}),
+            ("one name twice", {"editor": "roadmaps", "public": "roadmaps"}),
+            ("the old single service", None),
+        ):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as work:
+                path = os.path.join(work, "pipeline.json")
+                changed = {k: v for k, v in pipeline.items() if k != "services"}
+                if services is not None:
+                    changed["services"] = services
+                else:
+                    changed["service"] = "roadmaps"
+                with open(path, "w", encoding="utf-8") as file:
+                    json.dump(changed, file)
+                with self.assertRaisesRegex(Failed, "'services'"):
+                    load_pipeline(deploy_dev.Path(path))
+
+
 class GateTest(unittest.TestCase):
     def test_the_first_deploy_replaces_the_placeholder(self) -> None:
-        current = on_dev(None, {name: PLACEHOLDER for name in WANTED})
-        self.assertTrue(gate(TARGET, current, WANTED, CONTAINERS["placeholder"], ancestry()))
+        current = on_dev(None, {name: placeholder(EDITOR) for name in WANTED[EDITOR]})
+        self.assertTrue(gate_editor(current, ancestry()))
 
     def test_a_descendant_of_the_commit_dev_runs_deploys(self) -> None:
-        self.assertTrue(
-            gate(TARGET, on_dev(OLD, {}), WANTED, CONTAINERS["placeholder"], ancestry())
-        )
+        self.assertTrue(gate_editor(on_dev(OLD, {}), ancestry()))
 
     def test_the_commit_dev_runs_is_left_as_it_is(self) -> None:
-        self.assertFalse(
-            gate(TARGET, on_dev(NEW, WANTED), WANTED, CONTAINERS["placeholder"], ancestry())
-        )
+        self.assertFalse(gate_editor(on_dev(NEW, WANTED[EDITOR]), ancestry()))
 
     def test_each_unsafe_deploy_is_refused(self) -> None:
+        other_placeholder = placeholder(EDITOR)[:-1] + (
+            "1" if placeholder(EDITOR).endswith("0") else "0"
+        )
         cases = {
             "an older commit than dev runs": (on_dev(NEWER, {}), ancestry((NEW, NEWER))),
             "a commit on another line": (on_dev(NEWER, {}), ancestry()),
             "a commit not on main": (on_dev(OLD, {}), lambda a, d: (a, d) == (OLD, NEW)),
             "no recorded commit and not the placeholder": (
-                on_dev(None, {name: f"{PROD}@sha256:{'f' * 64}" for name in WANTED}),
+                on_dev(None, {name: f"{PROD}@sha256:{'f' * 64}" for name in WANTED[EDITOR]}),
                 ancestry(),
             ),
             "no recorded commit and a placeholder by another digest": (
-                on_dev(
-                    None,
-                    {
-                        name: PLACEHOLDER[:-1] + ("1" if PLACEHOLDER.endswith("0") else "0")
-                        for name in WANTED
-                    },
-                ),
+                on_dev(None, {name: other_placeholder for name in WANTED[EDITOR]}),
                 ancestry(),
             ),
         }
         for case, (current, is_ancestor) in cases.items():
             with self.subTest(case=case), self.assertRaises(Refused):
-                gate(TARGET, current, WANTED, CONTAINERS["placeholder"], is_ancestor)
+                gate_editor(current, is_ancestor)
 
     def test_a_target_whose_revision_never_became_ready_is_refused_not_skipped(self) -> None:
-        with self.assertRaisesRegex(Refused, "never became ready"):
-            gate(
-                TARGET,
-                Deployed(NEW, WANTED, "etag", ready=False),
-                WANTED,
-                CONTAINERS["placeholder"],
-                ancestry(),
-            )
+        with self.assertRaisesRegex(Refused, f"{EDITOR}'s revision for {NEW} never became ready"):
+            gate_editor(Deployed(NEW, WANTED[EDITOR], "etag", ready=False), ancestry())
 
     def test_the_service_is_read_as_its_label_images_etag_and_readiness(self) -> None:
         service = {
@@ -348,14 +385,15 @@ class GateTest(unittest.TestCase):
 def service_running(
     commit: str | None, images: Mapping[str, str], etag: str = "e1"
 ) -> dict[str, Any]:
-    """dev as Cloud Run v2 describes it: PostgreSQL, then the three containers deploy-dev sets."""
+    """A service as Cloud Run v2 describes it: PostgreSQL, then the three containers
+    deploy-dev sets."""
     return {
         "etag": etag,
-        "latestCreatedRevision": "roadmaps-00001-abc",
-        "latestReadyRevision": "roadmaps-00001-abc",
+        "latestCreatedRevision": "rev-00001-abc",
+        "latestReadyRevision": "rev-00001-abc",
         "labels": {"roadmaps-commit": commit} if commit else {"managed-by": "terraform"},
         "template": {
-            "revision": "roadmaps-00001-abc",
+            "revision": "rev-00001-abc",
             "containers": [
                 {"name": "postgres", "image": "pg", "args": ["-c", "listen_addresses=0.0.0.0"]},
                 *(
@@ -373,61 +411,74 @@ def service_running(
     }
 
 
-PLACEHOLDER_SERVICE = service_running(None, {name: PLACEHOLDER for name in WANTED})
+def on_placeholder(name: str) -> dict[str, Any]:
+    return service_running(None, {c: placeholder(name) for c in WANTED[name]})
+
+
+def running(
+    commit: str, wanted: Mapping[str, Mapping[str, str]] = WANTED, etag: str = "e1"
+) -> dict[str, dict[str, Any]]:
+    return {name: service_running(commit, wanted[name], etag=etag) for name in SERVICES}
+
+
+PLACEHOLDERS = {name: on_placeholder(name) for name in SERVICES}
 
 
 class UpdatedServiceTest(unittest.TestCase):
-    def test_each_container_takes_its_verified_image_and_containers_json_command(self) -> None:
+    def test_each_container_takes_its_verified_image_and_its_services_command(self) -> None:
         # Each image by the digest its build published (ChooseTest), never by tag.
         digest_ref = {"prod": f"{PROD}@sha256:{'b' * 64}", "tools": f"{TOOLS}@sha256:{'d' * 63}b"}
-        body = updated_service(PLACEHOLDER_SERVICE, TARGET, CONTEXT, CONTAINERS)
-        self.assertEqual(
-            {
-                c["name"]: (c["image"], c["command"], c["args"])
-                for c in body["template"]["containers"]
-                if c["name"] != "postgres"
-            },
-            {
-                name: (digest_ref[spec["image"]], spec["command"], spec["args"])
-                for name, spec in CONTAINERS["deployed"].items()
-            },
-        )
-        self.assertEqual(body["labels"], {"managed-by": "terraform", "roadmaps-commit": NEW})
+        for name in SERVICES:
+            with self.subTest(service=name):
+                body = updated_service(PLACEHOLDERS[name], TARGET, CONTEXT, CONTAINERS[name])
+                self.assertEqual(
+                    {
+                        c["name"]: (c["image"], c["command"], c["args"])
+                        for c in body["template"]["containers"]
+                        if c["name"] != "postgres"
+                    },
+                    {
+                        container: (digest_ref[spec["image"]], spec["command"], spec["args"])
+                        for container, spec in CONTAINERS[name]["deployed"].items()
+                    },
+                )
+                self.assertEqual(
+                    body["labels"], {"managed-by": "terraform", "roadmaps-commit": NEW}
+                )
 
     def test_the_update_keeps_everything_else_and_the_etag_it_was_read_with(self) -> None:
-        body = updated_service(PLACEHOLDER_SERVICE, TARGET, CONTEXT, CONTAINERS)
+        service = PLACEHOLDERS[EDITOR]
+        body = updated_service(service, TARGET, CONTEXT, CONTAINERS[EDITOR])
         self.assertEqual(body["etag"], "e1")
-        self.assertEqual(
-            body["template"]["containers"][0], PLACEHOLDER_SERVICE["template"]["containers"][0]
-        )
+        self.assertEqual(body["template"]["containers"][0], service["template"]["containers"][0])
         self.assertEqual(
             body["template"]["containers"][2]["env"], [{"name": "ROADMAPS_ENV", "value": "dev"}]
         )
         self.assertNotIn("revision", body["template"])
         self.assertEqual(
-            PLACEHOLDER_SERVICE["template"]["revision"],
-            "roadmaps-00001-abc",
-            "the read service is left as read",
+            service["template"]["revision"], "rev-00001-abc", "the read service is left as read"
         )
 
 
 class FakeCloud:
     """Cloud Build and Cloud Run for deploy(): builds read in turn from a queue whose last
-    entry repeats, the service read as it stands, and each update applied unless its etag
-    is stale. `events` maps a seam's nth call (1-based) to an exception it raises, or to a
-    change to the cloud made just before the call runs."""
+    entry repeats, each service read as it stands, and each update applied unless its etag
+    is stale. `events` maps a seam's nth call (1-based, across services) to an exception it
+    raises, or to a change to the cloud made just before the call runs."""
 
     def __init__(
         self,
         builds: list[dict[str, Any]],
-        service: dict[str, Any],
+        services: Mapping[str, dict[str, Any]],
         checks: list[list[str]] | None = None,
         events: Mapping[tuple[str, int], Exception | Callable[[FakeCloud], None]] | None = None,
     ) -> None:
-        self.builds, self.service = builds, service
-        self.updates: list[dict[str, Any]] = []
+        self.builds = builds
+        self.services = json.loads(json.dumps(services))
+        self.updates: list[tuple[str, dict[str, Any]]] = []
         self.checks = checks or [[]]
         self.checked = 0
+        self.verified = 0
         self.events = dict(events or {})
         self._calls: dict[str, int] = {}
         self.last_stderr = ""
@@ -445,19 +496,20 @@ class FakeCloud:
         self._hit("read_builds")
         return self.builds.pop(0) if len(self.builds) > 1 else self.builds[0]
 
-    def read_service(self) -> dict[str, Any]:
+    def read_service(self, name: str) -> dict[str, Any]:
         self._hit("read_service")
-        return json.loads(json.dumps(self.service))
+        return json.loads(json.dumps(self.services[name]))
 
     def verify_images(self, target: Any) -> None:
         self._hit("verify_images")
+        self.verified += 1
 
-    def update(self, body: dict[str, Any]) -> None:
+    def update(self, name: str, body: dict[str, Any]) -> None:
         self._hit("update")
-        if body["etag"] != self.service["etag"]:
+        if body["etag"] != self.services[name]["etag"]:
             raise Conflict
-        self.updates.append(body)
-        self.service = {
+        self.updates.append((name, body))
+        self.services[name] = {
             **body,
             "etag": body["etag"] + "+",
             "latestCreatedRevision": f"r{len(self.updates)}",
@@ -468,6 +520,12 @@ class FakeCloud:
         self._hit("check")
         self.checked += 1
         return self.checks[min(self.checked - 1, len(self.checks) - 1)]
+
+    def commits(self) -> dict[str, str | None]:
+        return {name: s["labels"].get("roadmaps-commit") for name, s in self.services.items()}
+
+    def updated(self) -> list[str]:
+        return [name for name, _ in self.updates]
 
     def deploy(self, is_ancestor: Any = None) -> int:
         stderr = io.StringIO()
@@ -505,86 +563,122 @@ def builds_for_newer() -> dict[str, list[dict[str, Any]]]:
     return builds_then(builds_for(NEW), NEWER, 30)
 
 
-def newer_lands(etag: str) -> Callable[[FakeCloud], None]:
-    """Another deploy-dev's update of `dev` to NEWER, landing beside this one."""
-    wanted = wanted_images(choose(builds_for_newer(), CONTEXT), CONTEXT, CONTAINERS)
-    return lambda cloud: setattr(cloud, "service", service_running(NEWER, wanted, etag=etag))
+NEWER_WANTED = {
+    name: wanted_images(choose(builds_for_newer(), CONTEXT), CONTEXT, CONTAINERS[name])
+    for name in SERVICES
+}
 
 
-def deployed_commit(cloud: FakeCloud) -> str | None:
-    return cloud.service["labels"].get("roadmaps-commit")
+def newer_lands(etag: str, *names: str) -> Callable[[FakeCloud], None]:
+    """Another deploy-dev's update of each named service (every one by default) to NEWER,
+    landing beside this one."""
+
+    def land(cloud: FakeCloud) -> None:
+        for name in names or SERVICES:
+            cloud.services[name] = service_running(NEWER, NEWER_WANTED[name], etag=etag)
+
+    return land
+
+
+def both(commit: str | None) -> dict[str, str | None]:
+    return dict.fromkeys(SERVICES, commit)
 
 
 class DeployTest(unittest.TestCase):
-    def test_the_first_deploy_replaces_the_placeholder_then_checks_dev(self) -> None:
-        cloud = FakeCloud([builds_for(NEW)], PLACEHOLDER_SERVICE)
+    def test_the_first_deploy_verifies_once_updates_both_services_then_checks_dev(self) -> None:
+        cloud = FakeCloud([builds_for(NEW)], PLACEHOLDERS)
         self.assertEqual(cloud.deploy(), 0)
-        self.assertEqual([deployed_commit(cloud), len(cloud.updates), cloud.checked], [NEW, 1, 1])
+        self.assertEqual(
+            [cloud.commits(), cloud.updated(), cloud.verified, cloud.checked],
+            [both(NEW), list(SERVICES), 1, 1],
+        )
+        # Both from the same verified digests.
+        self.assertEqual(
+            {name: deployed(s).images["app"] for name, s in cloud.services.items()},
+            dict.fromkeys(SERVICES, TARGET.ref(CONTEXT, "prod")),
+        )
+
+    def test_a_service_already_on_the_target_is_left_and_the_other_deployed(self) -> None:
+        # A run that failed between its two updates (the partial deploy): the next one
+        # deploys the public read alone, then checks both.
+        cloud = FakeCloud(
+            [builds_for(NEW)],
+            {EDITOR: service_running(NEW, WANTED[EDITOR]), PUBLIC: PLACEHOLDERS[PUBLIC]},
+        )
+        self.assertEqual(cloud.deploy(), 0)
+        self.assertEqual(
+            [cloud.commits(), cloud.updated(), cloud.verified, cloud.checked],
+            [both(NEW), [PUBLIC], 1, 1],
+        )
 
     def test_a_service_changed_since_it_was_read_is_never_overwritten(self) -> None:
         # Another deploy-dev deploys NEWER between this one's read and its update: Cloud
         # Run refuses the stale etag, and the next read finds NEWER already running.
-        cloud = FakeCloud(
-            [builds_for(NEW), builds_for_newer()],
-            PLACEHOLDER_SERVICE,
-            events={("update", 1): newer_lands("e2")},
-        )
-        self.assertEqual(cloud.deploy(), 0)
-        self.assertEqual([deployed_commit(cloud), len(cloud.updates), cloud.checked], [NEWER, 0, 1])
+        for case, update in (("the first update", 1), ("the second update", 2)):
+            with self.subTest(case=case):
+                cloud = FakeCloud(
+                    [builds_for(NEW), builds_for_newer()],
+                    PLACEHOLDERS,
+                    events={("update", update): newer_lands("e2")},
+                )
+                self.assertEqual(cloud.deploy(), 0)
+                self.assertEqual(cloud.commits(), both(NEWER))
+                self.assertEqual([len(cloud.updates), cloud.checked], [update - 1, 1])
 
     def test_dev_already_running_the_target_is_checked_again(self) -> None:
         # A run that failed after its update leaves dev on the target unchecked.
-        cloud = FakeCloud([builds_for(NEW)], service_running(NEW, WANTED))
+        cloud = FakeCloud([builds_for(NEW)], running(NEW))
         self.assertEqual(cloud.deploy(), 0)
-        self.assertEqual([len(cloud.updates), cloud.checked], [0, 1])
+        self.assertEqual([len(cloud.updates), cloud.verified, cloud.checked], [0, 0, 1])
         cloud = FakeCloud(
-            [builds_for(NEW)], service_running(NEW, WANTED), checks=[["/ready answered 503"]]
+            [builds_for(NEW)], running(NEW), checks=[["roadmaps-public: /ready answered 503"]]
         )
         self.assertEqual(cloud.deploy(), 1)
         self.assertEqual(
             cloud.last_stderr.splitlines()[-1],
-            f"deploy-dev: FAILED: checking dev's {NEW}: post-deploy check: /ready answered 503",
+            f"deploy-dev: FAILED: checking dev's {NEW}: post-deploy check: roadmaps-public: /ready answered 503",
         )
 
-    def test_a_rollout_in_progress_is_left_for_a_later_wake_up(self) -> None:
-        cloud = FakeCloud(
-            [builds_for(NEW)],
-            {
-                **service_running(NEW, WANTED),
-                "reconciling": True,
-                "latestCreatedRevision": "r2",
-                "latestReadyRevision": "r1",
-            },
-        )
-        self.assertEqual(cloud.deploy(), 0)
-        self.assertEqual([len(cloud.updates), cloud.checked], [0, 0])
+    def test_a_rollout_in_progress_on_either_service_is_left_for_a_later_wake_up(self) -> None:
+        for name in SERVICES:
+            with self.subTest(service=name):
+                services = running(NEW)
+                services[name].update(
+                    reconciling=True, latestCreatedRevision="r2", latestReadyRevision="r1"
+                )
+                cloud = FakeCloud([builds_for(NEW)], services)
+                self.assertEqual(cloud.deploy(), 0)
+                self.assertEqual([len(cloud.updates), cloud.checked], [0, 0])
 
     def test_a_newer_deploy_landing_after_this_update_supersedes_it(self) -> None:
         cloud = FakeCloud(
             [builds_for(NEW), builds_for_newer()],
-            PLACEHOLDER_SERVICE,
-            events={("read_service", 2): newer_lands("e9")},
+            PLACEHOLDERS,
+            events={("read_service", 3): newer_lands("e9")},
         )
         self.assertEqual(cloud.deploy(), 0)
-        self.assertEqual([deployed_commit(cloud), len(cloud.updates), cloud.checked], [NEWER, 1, 1])
+        self.assertEqual([cloud.commits(), len(cloud.updates), cloud.checked], [both(NEWER), 2, 1])
 
     def test_dev_is_checked_after_a_deploy_even_when_a_newer_build_is_unfinished(self) -> None:
         working = builds_for_newer()
         working["build-prod"][-1]["status"] = "WORKING"
-        cloud = FakeCloud([builds_for(NEW), working], PLACEHOLDER_SERVICE)
+        cloud = FakeCloud([builds_for(NEW), working], PLACEHOLDERS)
         self.assertEqual(cloud.deploy(), 0)
-        self.assertEqual([deployed_commit(cloud), cloud.checked], [NEW, 1])
+        self.assertEqual([cloud.commits(), cloud.checked], [both(NEW), 1])
 
     def test_main_moving_mid_deploy_deploys_the_newer_commit_too(self) -> None:
-        cloud = FakeCloud([builds_for(NEW), builds_for_newer()], PLACEHOLDER_SERVICE)
+        cloud = FakeCloud([builds_for(NEW), builds_for_newer()], PLACEHOLDERS)
         self.assertEqual(cloud.deploy(), 0)
-        self.assertEqual([deployed_commit(cloud), len(cloud.updates), cloud.checked], [NEWER, 2, 2])
+        self.assertEqual(
+            [cloud.commits(), len(cloud.updates), cloud.verified, cloud.checked],
+            [both(NEWER), 4, 2, 2],
+        )
 
     def test_main_moving_every_round_ends_deployed_and_checked(self) -> None:
         newest = "d" * 40
         cloud = FakeCloud(
             [builds_for(NEW), builds_for_newer(), builds_then(builds_for_newer(), newest, 50)],
-            PLACEHOLDER_SERVICE,
+            PLACEHOLDERS,
         )
         self.assertEqual(
             cloud.deploy(
@@ -594,31 +688,33 @@ class DeployTest(unittest.TestCase):
             ),
             0,
         )
-        self.assertEqual(
-            [deployed_commit(cloud), len(cloud.updates), cloud.checked], [newest, 3, 3]
-        )
+        self.assertEqual([cloud.commits(), len(cloud.updates), cloud.checked], [both(newest), 6, 3])
 
     def test_a_failed_check_fails_the_build_and_ends_with_one_failed_line(self) -> None:
-        cloud = FakeCloud([builds_for(NEW)], PLACEHOLDER_SERVICE, checks=[["/ready answered 503"]])
+        cloud = FakeCloud(
+            [builds_for(NEW)], PLACEHOLDERS, checks=[["roadmaps: /ready answered 503"]]
+        )
         self.assertEqual(cloud.deploy(), 1)
         self.assertEqual(
             cloud.last_stderr.splitlines()[-1],
-            f"deploy-dev: FAILED (dev updated to {NEW}, not yet checked): post-deploy check: /ready answered 503",
+            f"deploy-dev: FAILED (roadmaps updated to {NEW}, not yet checked; roadmaps-public updated to {NEW}, not yet checked): post-deploy check: roadmaps: /ready answered 503",
         )
 
     def test_a_service_that_does_not_run_the_target_after_its_update_is_refused(self) -> None:
-        cloud = FakeCloud(
-            [builds_for(NEW)],
-            PLACEHOLDER_SERVICE,
-            events={("read_service", 2): lambda c: c.service["labels"].clear()},
-        )
-        with self.assertRaisesRegex(Refused, "after its update"):
-            cloud.deploy()
+        for name in SERVICES:
+            with self.subTest(service=name):
+                cloud = FakeCloud(
+                    [builds_for(NEW)],
+                    PLACEHOLDERS,
+                    events={("read_service", 3): lambda c, n=name: c.services[n]["labels"].clear()},
+                )
+                with self.assertRaisesRegex(Refused, f"{name} does not run {NEW} after its update"):
+                    cloud.deploy()
 
     def test_an_image_whose_provenance_does_not_verify_is_never_deployed(self) -> None:
         cloud = FakeCloud(
             [builds_for(NEW)],
-            PLACEHOLDER_SERVICE,
+            PLACEHOLDERS,
             events={("verify_images", 1): Refused("its provenance does not verify")},
         )
         with self.assertRaisesRegex(Refused, "provenance"):
@@ -628,98 +724,110 @@ class DeployTest(unittest.TestCase):
     def test_a_service_that_keeps_changing_is_refused_after_three_rounds(self) -> None:
         cloud = FakeCloud(
             [builds_for(NEW)],
-            PLACEHOLDER_SERVICE,
+            PLACEHOLDERS,
             events={("update", n): Conflict() for n in (1, 2, 3)},
         )
         with self.assertRaisesRegex(Refused, "moved 3 times"):
             cloud.deploy()
         self.assertEqual(cloud.updates, [])
 
-    def test_a_failure_names_what_dev_runs_as_far_as_this_run_knows(self) -> None:
-        # One case per place deploy() sets or clears what it reports `dev` runs.
+    def test_a_failure_names_what_each_service_runs_as_far_as_this_run_knows(self) -> None:
+        # One case per place deploy() sets or clears what it reports each service runs.
         timed_out = Failed("reading builds for trigger build-prod", "timed out")
         not_found = Failed("describing image ref", "exited 1: NOT_FOUND")
-        unchecked = f"FAILED (dev updated to {NEW}, not yet checked)"
+        editor_unchecked = f"roadmaps updated to {NEW}, not yet checked"
+        unchecked = (
+            f"FAILED ({editor_unchecked}; roadmaps-public updated to {NEW}, not yet checked)"
+        )
+        checked = f"FAILED (roadmaps runs {NEW}, checked; roadmaps-public runs {NEW}, checked)"
 
         def to_old(cloud: FakeCloud) -> None:
-            cloud.service = service_running(OLD, WANTED, etag="e5")
+            cloud.services = running(OLD, etag="e5")
 
-        cases: dict[str, tuple[dict[str, Any], int, dict[tuple[str, int], Any], str]] = {
+        cases: dict[
+            str, tuple[Mapping[str, dict[str, Any]], int, dict[tuple[str, int], Any], str]
+        ] = {
             "before any update": (
-                PLACEHOLDER_SERVICE,
+                PLACEHOLDERS,
                 1,
                 {("read_builds", 1): timed_out},
                 "FAILED: reading builds for trigger build-prod: timed out",
             ),
             "the rollout of an accepted update": (
-                PLACEHOLDER_SERVICE,
+                PLACEHOLDERS,
                 1,
                 {("update", 1): RolloutFailed("waiting for rollout", "timed out")},
-                f"{unchecked}: waiting for rollout: timed out",
+                f"FAILED ({editor_unchecked}): waiting for rollout: timed out",
+            ),
+            "the second service's update refused": (
+                PLACEHOLDERS,
+                1,
+                {("update", 2): Failed("updating service roadmaps-public", "HTTP Error 403")},
+                f"FAILED ({editor_unchecked}): updating roadmaps-public to {NEW}: HTTP Error 403",
             ),
             "the read after an update": (
-                PLACEHOLDER_SERVICE,
+                PLACEHOLDERS,
                 1,
-                {("read_service", 2): Failed("reading service roadmaps", "reset")},
+                {("read_service", 3): Failed("reading service roadmaps", "reset")},
                 f"{unchecked}: reading service roadmaps: reset",
             ),
             "the check after an update": (
-                PLACEHOLDER_SERVICE,
+                PLACEHOLDERS,
                 1,
                 {("check", 1): Failed("signing IAP JWT", "response lacked signedJwt")},
                 f"{unchecked}: signing IAP JWT: response lacked signedJwt",
             ),
             "the check of a commit dev already runs": (
-                service_running(NEW, WANTED),
+                running(NEW),
                 1,
                 {("check", 1): Failed("post-deploy check GET /ready", "timed out")},
                 f"FAILED: checking dev's {NEW}: post-deploy check GET /ready: timed out",
             ),
             "a later round, after a checked deploy": (
-                PLACEHOLDER_SERVICE,
+                PLACEHOLDERS,
                 2,
                 {("read_builds", 2): timed_out},
-                f"FAILED (dev runs {NEW}, checked): reading builds for trigger build-prod: timed out",
+                f"{checked}: reading builds for trigger build-prod: timed out",
             ),
             "a later round's update refused": (
-                PLACEHOLDER_SERVICE,
+                PLACEHOLDERS,
                 2,
-                {("update", 2): Failed("updating service roadmaps", "HTTP Error 403: Forbidden")},
-                f"FAILED (dev runs {NEW}, checked): updating dev to {NEWER}: HTTP Error 403: Forbidden",
+                {("update", 3): Failed("updating service roadmaps", "HTTP Error 403: Forbidden")},
+                f"{checked}: updating roadmaps to {NEWER}: HTTP Error 403: Forbidden",
             ),
             "a later round's update of unknown outcome": (
-                PLACEHOLDER_SERVICE,
+                PLACEHOLDERS,
                 2,
                 {
-                    ("update", 2): UpdateOutcomeUnknown(
+                    ("update", 3): UpdateOutcomeUnknown(
                         "updating service roadmaps", "HTTP Error 504"
                     )
                 },
-                f"FAILED: updating dev from {NEW} to {NEWER}: HTTP Error 504",
+                f"FAILED (roadmaps-public runs {NEW}, checked): updating roadmaps from {NEW} to {NEWER}: HTTP Error 504",
             ),
             "after a newer deploy superseded this one": (
-                PLACEHOLDER_SERVICE,
+                PLACEHOLDERS,
                 2,
-                {("read_service", 2): newer_lands("e9"), ("read_builds", 2): timed_out},
+                {("read_service", 3): newer_lands("e9"), ("read_builds", 2): timed_out},
                 "FAILED: reading builds for trigger build-prod: timed out",
             ),
             "after a conflict": (
-                PLACEHOLDER_SERVICE,
+                PLACEHOLDERS,
                 2,
-                {("update", 2): Conflict(), ("read_builds", 3): timed_out},
+                {("update", 3): Conflict(), ("read_builds", 3): timed_out},
                 "FAILED: reading builds for trigger build-prod: timed out",
             ),
             "after dev changed out of band": (
-                PLACEHOLDER_SERVICE,
+                PLACEHOLDERS,
                 2,
-                {("read_service", 3): to_old, ("verify_images", 2): not_found},
+                {("read_service", 5): to_old, ("verify_images", 2): not_found},
                 "FAILED: describing image ref: exited 1: NOT_FOUND",
             ),
         }
-        for case, (service, commits, events, expected) in cases.items():
+        for case, (services, commits, events, expected) in cases.items():
             with self.subTest(case=case):
                 builds = [builds_for(NEW), builds_for_newer()][:commits]
-                cloud = FakeCloud(builds, service, events=events)
+                cloud = FakeCloud(builds, services, events=events)
                 with self.assertRaises(Failed) as caught:
                     cloud.deploy()
                 self.assertEqual(caught.exception.format(), expected)
@@ -827,7 +935,7 @@ ROLLED_OUT = {
 
 class UpdateServiceTest(unittest.TestCase):
     def update(self, api: FakeRunApi) -> None:
-        update_service(api, CONTEXT, {"etag": "e1"}, sleep=lambda _: None)  # type: ignore[arg-type]
+        update_service(api, CONTEXT, "roadmaps", {"etag": "e1"}, sleep=lambda _: None)  # type: ignore[arg-type]
 
     def test_waits_for_the_rollout_by_reading_the_service_alone(self) -> None:
         api = FakeRunApi([{"reconciling": True}, {"reconciling": True}, ROLLED_OUT])
@@ -883,6 +991,7 @@ class UpdateServiceTest(unittest.TestCase):
 
 
 ORIGIN = "https://roadmaps-123.europe-west2.run.app"
+PUBLIC_ORIGIN = "https://roadmaps-public-123.europe-west2.run.app"
 DOCUMENT = {
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
     "cross-origin-opener-policy": "same-origin",
@@ -891,7 +1000,7 @@ DOCUMENT = {
 
 
 class FakeIap:
-    """dev behind IAP as STY-124 serves it; `change` overrides one answer."""
+    """The editor's service behind IAP as STY-124 serves it; `change` overrides one answer."""
 
     def __init__(self, **change: tuple[int, Mapping[str, str], bytes]) -> None:
         self.change = change
@@ -985,6 +1094,100 @@ class SmokeTest(unittest.TestCase):
 
         smoke(ORIGIN, "jwt", recording)
         self.assertTrue({f"{m} {p}" for m, p in BLOCKED if p.startswith("/")} <= set(seen))
+
+
+PUBLIC_HEADERS = {
+    "access-control-allow-origin": "*",
+    "cache-control": "public, max-age=300",
+    "link": LICENCE_LINK,
+}
+
+
+class FakePublicIap:
+    """The public read's service behind IAP as STY-163 serves it; `change` overrides one
+    answer."""
+
+    def __init__(self, **change: tuple[int, Mapping[str, str], bytes]) -> None:
+        self.change = change
+        self.seen: list[str] = []
+
+    def __call__(
+        self, method: str, url: str, headers: Mapping[str, str], body: bytes | None
+    ) -> tuple[int, Mapping[str, str], bytes]:
+        path = url.removeprefix(PUBLIC_ORIGIN)
+        key = f"{method} {path}" + ("" if "Authorization" in headers else " (no JWT)")
+        self.seen.append(key)
+        if key in self.change:
+            return self.change[key]
+        if "Authorization" not in headers:
+            return 302, {"location": "https://accounts.google.com/o/oauth2/v2/auth?x"}, b""
+        if key == "GET /ready":
+            return 200, {}, b"{}"
+        if key == f"GET {PUBLIC_READ}":
+            return 200, PUBLIC_HEADERS, b'{"roadmaps": []}'
+        return 404, {}, b""
+
+
+class PublicSmokeTest(unittest.TestCase):
+    def test_the_public_read_as_deployed_passes_every_check_of_s5(self) -> None:
+        iap = FakePublicIap()
+        self.assertEqual(public_smoke(PUBLIC_ORIGIN, "jwt", iap), [])
+        expected_404 = {
+            "GET /",
+            "GET /api/v1/auth/providers",
+            "GET /__dev-oidc/authorize",
+            "POST /__dev-oidc/authorize",
+            *(f"{m} {p}" for m, p in PUBLIC_BLOCKED if p.startswith("/")),
+        }
+        self.assertTrue({"POST /_test/reset", "POST /_test/rotate-key"} <= expected_404)
+        self.assertEqual(
+            set(iap.seen),
+            {f"GET {PUBLIC_READ} (no JWT)", "GET /ready", f"GET {PUBLIC_READ}", *expected_404},
+        )
+
+    def test_each_failure_is_reported(self) -> None:
+        read = f"GET {PUBLIC_READ}"
+        cases = {
+            "IAP lets an anonymous read through": (
+                {f"{read} (no JWT)": (200, PUBLIC_HEADERS, b"")},
+                ["IAP let a request with no JWT through: 200"],
+            ),
+            "/ready fails": ({"GET /ready": (503, {}, b"")}, ["/ready answered 503"]),
+            "the public read fails": (
+                {read: (500, PUBLIC_HEADERS, b"")},
+                [f"{PUBLIC_READ} answered 500"],
+            ),
+            "no wildcard origin": (
+                {read: (200, {**PUBLIC_HEADERS, "access-control-allow-origin": "https://x"}, b"")},
+                [f"{PUBLIC_READ}'s access-control-allow-origin is 'https://x', not '*'"],
+            ),
+            "not cached publicly": (
+                {read: (200, {**PUBLIC_HEADERS, "cache-control": "no-store"}, b"")},
+                [f"{PUBLIC_READ}'s cache-control is 'no-store', not 'public, max-age=300'"],
+            ),
+            "no licence": (
+                {read: (200, {k: v for k, v in PUBLIC_HEADERS.items() if k != "link"}, b"")},
+                [f"{PUBLIC_READ}'s link is None, not {LICENCE_LINK!r}"],
+            ),
+            "the editor is served": ({"GET /": (200, {}, b"")}, ["GET / answered 200, not 404"]),
+            "a sign-in route is served": (
+                {"GET /api/v1/auth/providers": (200, {}, b"")},
+                ["GET /api/v1/auth/providers answered 200, not 404"],
+            ),
+            "the sign-in page is served": (
+                {"GET /__dev-oidc/authorize": (200, {}, b"")},
+                ["GET /__dev-oidc/authorize answered 200, not 404"],
+            ),
+            "a test hook is served": (
+                {"POST /_test/reset": (204, {}, b"")},
+                ["POST /_test/reset answered 204, not 404"],
+            ),
+        }
+        for case, (change, problems) in cases.items():
+            with self.subTest(case=case):
+                self.assertEqual(
+                    public_smoke(PUBLIC_ORIGIN, "jwt", FakePublicIap(**change)), problems
+                )
 
 
 class FailureReasonTest(unittest.TestCase):
@@ -1123,30 +1326,50 @@ class MainTest(unittest.TestCase):
             name: mock.Mock(name=name)
             for name in ("read_builds", "read_service", "verify_images", "update_service")
         }
-        real["sign_jwt"] = mock.Mock(return_value="jwt")
-        real["smoke"] = mock.Mock(return_value=[])
+        real["sign_jwt"] = mock.Mock(side_effect=lambda google, context, origin: f"jwt:{origin}")
+        # Each origin answers as its service does, with the public read failing /ready.
+        editor, public = FakeIap(), FakePublicIap(**{"GET /ready": (503, {}, b"")})
+        jwts: list[str] = []
+
+        def request(
+            method: str, url: str, headers: Mapping[str, str], body: bytes | None
+        ) -> tuple[int, Mapping[str, str], bytes]:
+            jwts.append(headers.get("Authorization", ""))
+            iap = public if url.startswith(PUBLIC_ORIGIN) else editor
+            return iap(method, url, headers, body)
 
         def deploy(context: Context, containers: Mapping[str, Any], **seams: Any) -> int:
             self.assertEqual((context, containers), (CONTEXT, CONTAINERS))
             self.assertIs(seams.pop("is_ancestor"), IS_ANCESTOR)
             seams.pop("read_builds")()
-            seams.pop("read_service")()
+            seams.pop("read_service")(PUBLIC)
             seams.pop("verify_images")(TARGET)
-            seams.pop("update")({"etag": "e"})
-            self.assertEqual(seams.pop("check")(), [])
+            seams.pop("update")(PUBLIC, {"etag": "e"})
+            # Each service takes its own mode's check, with a JWT for its own origin, and
+            # each problem names its service.
+            self.assertEqual(seams.pop("check")(), ["roadmaps-public: /ready answered 503"])
             self.assertEqual(seams, {}, "a seam this test does not follow")
             return 0
 
-        with mock.patch.multiple(deploy_dev, **real):
+        with (
+            mock.patch.multiple(deploy_dev, **real),
+            mock.patch.object(deploy_dev, "http_request", request),
+        ):
             self.assertEqual(self.main(TRIGGERS, deploy), (0, ""))
         google = real["read_builds"].call_args.args[0]
         self.assertEqual(google.token, "token")
         real["read_builds"].assert_called_once_with(google, CONTEXT)
-        real["read_service"].assert_called_once_with(google, CONTEXT)
+        real["read_service"].assert_called_once_with(google, CONTEXT, PUBLIC)
         real["verify_images"].assert_called_once_with(TARGET, CONTEXT, load_pinned_key())
-        real["update_service"].assert_called_once_with(google, CONTEXT, {"etag": "e"})
-        real["sign_jwt"].assert_called_once_with(google, CONTEXT, ORIGIN)
-        real["smoke"].assert_called_once_with(ORIGIN, "jwt", http_request)
+        real["update_service"].assert_called_once_with(google, CONTEXT, PUBLIC, {"etag": "e"})
+        self.assertEqual(
+            real["sign_jwt"].call_args_list,
+            [mock.call(google, CONTEXT, ORIGIN), mock.call(google, CONTEXT, PUBLIC_ORIGIN)],
+        )
+        self.assertEqual(
+            {jwt for jwt in jwts if jwt},
+            {f"Bearer jwt:{ORIGIN}", f"Bearer jwt:{PUBLIC_ORIGIN}"},
+        )
 
 
 class StubGoogle:

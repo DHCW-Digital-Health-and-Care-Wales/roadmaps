@@ -14,10 +14,10 @@
 #   refuses any Google setting on Cloud Run and the mock off it (STY-124 S1).
 #   scripts/container/verify-dev-stack.sh proves hosted `dev` starting.
 # - The default command serves editor mode on 0.0.0.0:$PORT with the editor's files and
-#   their header tiers; hosted `dev`'s app command (infra/envs/dev/containers.json)
-#   serves on 0.0.0.0:8000 alone (DEF-048); public mode answers 404 on every editor and
-#   session path, and mounts the public read, which fails closed with no database
-#   (S1, S2; STY-161; http_checks.py).
+#   their header tiers; hosted `dev`'s app command
+#   (infra/envs/dev/containers/roadmaps.json) serves on 0.0.0.0:8000 alone (DEF-048);
+#   public mode answers 404 on every editor and session path, and mounts the public
+#   read, which fails closed with no database (S1, S2; STY-161; http_checks.py).
 # - S5: a request uvicorn cannot parse leaves only JSON lines, with no message and no
 #   value from the request.
 set -euo pipefail
@@ -152,8 +152,8 @@ assert not [line for line in uvicorn if "message" in line], "a uvicorn line hold
 echo "ok: the server's log lines are JSON, with no message from uvicorn"
 
 echo "== hosted dev's app command"
-mapfile -t app_command < <(dev_app_command "$image")
-[ "${#app_command[@]}" -gt 0 ] || fail "no app command in $dev_containers"
+mapfile -t app_command < <(dev_command "$image" roadmaps app)
+[ "${#app_command[@]}" -gt 0 ] || fail "no app command in $dev_containers/roadmaps.json"
 start "${editor_env[@]}" --env K_SERVICE=roadmaps-editor "$image" "${app_command[@]}"
 sidecar="$started"
 docker exec --interactive "$sidecar" python - sidecar < "$checks" || fail "hosted dev's app command"

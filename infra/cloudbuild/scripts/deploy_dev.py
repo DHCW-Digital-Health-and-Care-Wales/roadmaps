@@ -8,16 +8,20 @@ treats the message as a wake-up alone and reads everything again from the Cloud 
    account and from its repo-tracked config; the policy-check run tagged with that
    infra-apply build; and the latest policy-check of all, scheduled ones included.
    Anything not yet finished leaves `dev` as it is, for a later wake-up.
-2. The commit `dev` runs, from the service's label: the target must be on main and
-   descend from it, or `dev` must still run the pinned placeholder (first deploy).
-3. Each digest's SLSA v1.0 provenance, verified against the pinned key (provenance.py).
-4. The update, sent with the etag of the service as it was read, so Cloud Run refuses it
-   if anything changed the service since: then everything is read again. It waits by
-   reading the service, which dev-app-deployer may, until Cloud Run has rolled out.
-5. The post-deploy check through IAP, with a JWT dev-app-deployer signs as itself, after
-   each update, and whenever `dev` already runs the target, so a run that failed after
-   its update is checked by the next; then the newest commit is read again, and deployed
-   in turn if main moved.
+2. The commit each of `dev`'s services runs, `roadmaps` (the editor) and
+   `roadmaps-public` (the public read), from its label: the target must be on main and
+   descend from it, or the service must still run its pinned placeholder (first deploy).
+3. Each digest's SLSA v1.0 provenance, verified against the pinned key (provenance.py),
+   once per commit, before any service is updated.
+4. Each update, of the services not yet on the target, from the same verified digests,
+   sent with the etag of the service as it was read, so Cloud Run refuses it if anything
+   changed the service since: then everything is read again. It waits by reading the
+   service, which dev-app-deployer may, until Cloud Run has rolled out. A run that fails
+   between two updates leaves the services on different commits until the next run.
+5. The post-deploy check of every service through IAP, with a JWT dev-app-deployer
+   signs as itself for each, after each update, and whenever `dev` already runs the
+   target, so a run that failed after its update is checked by the next; then the
+   newest commit is read again, and deployed in turn if main moved.
 
     deploy_dev.py --project <id> --project-number <number> --region <region>
 
@@ -48,15 +52,17 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "scripts" / "container"))
 
-# Imported after the path is set: STY-124's blocked paths, one list for both checks.
-from dev_stack_checks import BLOCKED
+# Imported after the path is set: STY-124's and STY-163's blocked paths, one list for
+# each service's checks, in Docker and here.
+from dev_stack_checks import BLOCKED, LICENCE_LINK, PUBLIC_BLOCKED, PUBLIC_READ
 from provenance import Expectation, PinnedKey, ProvenanceError, verify
 
 GITHUB = "https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps.git"
 PROVENANCE_REPOSITORY = "git+https://github.com/DHCW-Digital-Health-and-Care-Wales/roadmaps"
 COMMIT_LABEL = "roadmaps-commit"
 PIPELINE_PATH = ROOT / "infra" / "cloudbuild" / "pipeline.json"
-CONTAINERS = ROOT / "infra" / "envs" / "dev" / "containers.json"
+# Each service's containers, containers/<service>.json.
+CONTAINERS = ROOT / "infra" / "envs" / "dev" / "containers"
 PINNED_KEY = ROOT / "infra" / "cloudbuild" / "provenance-key.json"
 
 REPO_TRIGGER_NAMES = ("infra-apply", "build-prod", "build-dev-tools")
@@ -65,6 +71,8 @@ IMAGES = {
     "prod": ("build-prod", "roadmaps", "roadmaps"),
     "tools": ("build-dev-tools", "roadmaps-dev-tools", "roadmaps-dev-tools"),
 }
+# The modes pipeline.json's `services` names, in the order they deploy.
+MODES = ("editor", "public")
 MAX_ROUNDS = 3
 REASON_LIMIT = 500
 ERROR_BODY_LIMIT = 65536
@@ -86,14 +94,16 @@ class Conflict(Exception):
 
 @dataclass(frozen=True)
 class DeployState:
-    commit: str
-    checked: bool
+    """What this run knows each service it deployed to runs: (commit, checked) by name."""
+
+    services: Mapping[str, tuple[str, bool]]
 
     def label(self) -> str:
-        return (
-            f"dev runs {self.commit}, checked"
-            if self.checked
-            else f"dev updated to {self.commit}, not yet checked"
+        return "; ".join(
+            f"{name} runs {commit}, checked"
+            if checked
+            else f"{name} updated to {commit}, not yet checked"
+            for name, (commit, checked) in self.services.items()
         )
 
 
@@ -157,9 +167,10 @@ class RolloutFailed(Failed):
 
 @dataclass(frozen=True)
 class Pipeline:
-    """The pipeline's names, which the Terraform that makes the triggers reads too."""
+    """The pipeline's names, which the Terraform that makes the triggers and services reads
+    too. `services` maps each mode to its service's name, in MODES's order."""
 
-    service: str
+    services: Mapping[str, str]
     terminal: frozenset[str]
     repo_triggers: Mapping[str, tuple[str, str]]
     policy_checker: str
@@ -177,11 +188,16 @@ def _read_json_object(path: Path, what: str) -> Mapping[str, Any]:
 
 def load_pipeline(path: Path = PIPELINE_PATH) -> Pipeline:
     data = _read_json_object(path, path.name)
-    service = data.get("service")
+    services = data.get("services")
     terminal = data.get("terminal_statuses")
     triggers = data.get("triggers")
-    if not isinstance(service, str) or not service:
-        raise Failed(f"reading {path.name}", "missing or invalid 'service'")
+    if (
+        not isinstance(services, Mapping)
+        or set(services) != set(MODES)
+        or not all(isinstance(name, str) and name for name in services.values())
+        or len(set(services.values())) != len(MODES)
+    ):
+        raise Failed(f"reading {path.name}", "missing or invalid 'services'")
     if (
         not isinstance(terminal, list)
         or "SUCCESS" not in terminal
@@ -203,10 +219,22 @@ def load_pipeline(path: Path = PIPELINE_PATH) -> Pipeline:
     policy_checker = policy.get("service_account") if isinstance(policy, Mapping) else None
     if not isinstance(policy_checker, str) or not policy_checker:
         raise Failed(f"reading {path.name}", "missing or invalid 'policy-check' trigger")
-    return Pipeline(service, frozenset(terminal), repo_triggers, policy_checker)
+    return Pipeline(
+        {mode: services[mode] for mode in MODES}, frozenset(terminal), repo_triggers, policy_checker
+    )
 
 
-def load_containers(path: Path = CONTAINERS) -> Mapping[str, Any]:
+def load_containers(
+    pipeline: Pipeline, directory: Path = CONTAINERS
+) -> dict[str, Mapping[str, Any]]:
+    """Each service's containers, by its name."""
+    return {
+        name: _load_service_containers(directory / f"{name}.json")
+        for name in pipeline.services.values()
+    }
+
+
+def _load_service_containers(path: Path) -> Mapping[str, Any]:
     data = _read_json_object(path, path.name)
     placeholder = data.get("placeholder")
     deployed_specs = data.get("deployed")
@@ -252,9 +280,12 @@ class Context:
         return f"{account}@{self.project}.iam.gserviceaccount.com"
 
     @property
-    def origin(self) -> str:
-        """The service's own origin, as infra/envs/dev/ gives the editor and the mock."""
-        return f"https://{self.pipeline.service}-{self.project_number}.{self.region}.run.app"
+    def services(self) -> list[str]:
+        return list(self.pipeline.services.values())
+
+    def origin(self, service: str) -> str:
+        """The service's own origin, as infra/envs/dev/ gives its app (and the editor's mock)."""
+        return f"https://{service}-{self.project_number}.{self.region}.run.app"
 
     def image(self, kind: str) -> str:
         _, repository, image = IMAGES[kind]
@@ -435,22 +466,23 @@ def wanted_images(
 
 
 def gate(
+    service: str,
     target: Target,
     current: Deployed,
     wanted: Mapping[str, str],
     placeholder: str,
     is_ancestor: Callable[[str, str], bool],
 ) -> bool:
-    """Whether to deploy: False when `dev` already runs the target; Refused when it may not;
-    NotReady while Cloud Run is still rolling a revision out."""
+    """Whether to deploy to `service`: False when it already runs the target; Refused when it
+    may not; NotReady while Cloud Run is still rolling a revision of it out."""
     if current.reconciling:
-        raise NotReady("Cloud Run is still rolling out a revision of dev")
+        raise NotReady(f"Cloud Run is still rolling out a revision of {service}")
     if current.commit == target.commit and all(
         current.images.get(n) == ref for n, ref in wanted.items()
     ):
         if not current.ready:
             raise Refused(
-                f"dev's revision for {target.commit} never became ready; it serves an older one"
+                f"{service}'s revision for {target.commit} never became ready; it serves an older one"
             )
         return False
     if not is_ancestor(target.commit, "main"):
@@ -458,9 +490,11 @@ def gate(
     if current.commit is None:
         if all(current.images.get(name, "").endswith(f"/{placeholder}") for name in wanted):
             return True
-        raise Refused("dev runs images with no recorded commit, and not the placeholder")
+        raise Refused(f"{service} runs images with no recorded commit, and not the placeholder")
     if not is_ancestor(current.commit, target.commit):
-        raise Refused(f"{target.commit} does not descend from {current.commit}, which dev runs")
+        raise Refused(
+            f"{target.commit} does not descend from {current.commit}, which {service} runs"
+        )
     return True
 
 
@@ -468,8 +502,8 @@ def updated_service(
     service: Mapping[str, Any], target: Target, context: Context, containers: Mapping[str, Any]
 ) -> dict[str, Any]:
     """The service as read, with each application container's verified image, command and
-    arguments from containers.json and the commit's label, and the etag it was read with.
-    Everything Terraform set stays as it was read."""
+    arguments from its containers/<service>.json and the commit's label, and the etag it
+    was read with. Everything Terraform set stays as it was read."""
     body = json.loads(json.dumps(service))
     # A revision named in the template would be named twice; Cloud Run names the new one.
     body.get("template", {}).pop("revision", None)
@@ -497,23 +531,35 @@ def _checked(
     return 0
 
 
+class _Restart(Exception):
+    """A service changed since it was read, or a newer deploy superseded this one: the
+    round starts again from the builds."""
+
+
 def deploy(
     context: Context,
-    containers: Mapping[str, Any],
+    containers: Mapping[str, Mapping[str, Any]],
     *,
     read_builds: Callable[[], Mapping[str, Sequence[Build]]],
-    read_service: Callable[[], Mapping[str, Any]],
+    read_service: Callable[[str], Mapping[str, Any]],
     verify_images: Callable[[Target], None],
-    update: Callable[[Mapping[str, Any]], None],
+    update: Callable[[str, Mapping[str, Any]], None],
     is_ancestor: Callable[[str, str], bool],
     check: Callable[[], list[str]],
 ) -> int:
-    """Deploys main's newest ready commit, checking `dev` after each update; Refused and
-    Failed propagate. Returns the build's exit status."""
-    # `checked` tracks the last commit this run deployed and verified (used on loop exit);
-    # `state` tracks what we still know `dev` runs, and clears on supersession or conflict.
+    """Deploys main's newest ready commit to every service of `dev` from the same verified
+    digests, checking them all after each update; Refused and Failed propagate. Returns the
+    build's exit status."""
+    # `checked` is the last commit this run deployed and checked (used on loop exit);
+    # `known` what this run still knows each service it deployed to runs, (commit, checked)
+    # by name: dropped for a service found on another commit or after an update of unknown
+    # outcome, and cleared on supersession or conflict.
     checked: str | None = None
-    state: DeployState | None = None
+    known: dict[str, tuple[str, bool]] = {}
+
+    def state() -> DeployState | None:
+        return DeployState(dict(known)) if known else None
+
     for _ in range(MAX_ROUNDS):
         try:
             try:
@@ -521,13 +567,27 @@ def deploy(
             except NotReady as reason:
                 print(f"deploy-dev: nothing to deploy: {reason}")
                 return 0
-            service = read_service()
-            current = deployed(service)
-            if state is not None and current.commit != state.commit:
-                state = None
-            wanted = wanted_images(target, context, containers)
+            services = {name: read_service(name) for name in context.services}
+            current = {name: deployed(service) for name, service in services.items()}
+            for name, (commit, _) in list(known.items()):
+                if current[name].commit != commit:
+                    del known[name]
+            wanted = {
+                name: wanted_images(target, context, containers[name]) for name in context.services
+            }
             try:
-                deploying = gate(target, current, wanted, containers["placeholder"], is_ancestor)
+                deploying = [
+                    name
+                    for name in context.services
+                    if gate(
+                        name,
+                        target,
+                        current[name],
+                        wanted[name],
+                        containers[name]["placeholder"],
+                        is_ancestor,
+                    )
+                ]
             except NotReady as reason:
                 print(f"deploy-dev: nothing to deploy yet: {reason}")
                 return 0
@@ -535,7 +595,7 @@ def deploy(
                 if target.commit == checked:
                     return 0
                 print(f"deploy-dev: dev already runs {target.commit}; checking it")
-                state = None
+                known.clear()
                 try:
                     return _checked(
                         check, action=f"checking dev's {target.commit}: post-deploy check"
@@ -546,51 +606,77 @@ def deploy(
                     ) from None
             verify_images(target)
             try:
-                update(updated_service(service, target, context, containers))
-            except Conflict:
-                print("deploy-dev: dev changed since it was read; reading everything again")
-                state = None
+                for name in deploying:
+                    _update(name, services[name], target, context, containers[name], update, known)
+                for name in deploying:
+                    _confirm(name, read_service(name), target, wanted[name], is_ancestor)
+            except _Restart:
+                # Another deploy is under way: what this run knew is no longer.
+                known.clear()
                 continue
-            except RolloutFailed:
-                state = DeployState(target.commit, checked=False)
-                raise
-            except UpdateOutcomeUnknown as error:
-                action = (
-                    f"updating dev from {state.commit} to {target.commit}"
-                    if state is not None
-                    else f"updating dev to {target.commit}"
-                )
-                state = None
-                raise Failed(action, error.detail) from None
-            except Failed as error:
-                raise Failed(f"updating dev to {target.commit}", error.detail) from None
-            state = DeployState(target.commit, checked=False)
-            after = deployed(read_service())
-            if after.commit != target.commit or any(
-                after.images.get(n) != ref for n, ref in wanted.items()
-            ):
-                if (
-                    after.commit
-                    and after.commit != target.commit
-                    and is_ancestor(target.commit, after.commit)
-                ):
-                    print(
-                        f"deploy-dev: superseded: dev already runs {after.commit}, which descends from {target.commit}"
-                    )
-                    state = None
-                    continue
-                raise Refused(f"dev does not run {target.commit} after its update")
-            print(f"deploy-dev: deployed {target.commit}")
-            if _checked(check, action="post-deploy check", state=state):
+            print(f"deploy-dev: deployed {target.commit} to {', '.join(deploying)}")
+            if _checked(check, action="post-deploy check", state=state()):
                 return 1
         except Failed as error:
-            raise Failed(error.action, error.detail, state=state) from None
+            raise Failed(error.action, error.detail, state=state()) from None
         checked = target.commit
-        state = DeployState(target.commit, checked=True)
+        known = {name: (target.commit, True) for name in context.services}
     if checked is not None:
         # Deployed and checked, while main kept moving: a later wake-up deploys the rest.
         return 0
     raise Refused(f"dev or main moved {MAX_ROUNDS} times while deploy-dev deployed")
+
+
+def _update(
+    name: str,
+    service: Mapping[str, Any],
+    target: Target,
+    context: Context,
+    containers: Mapping[str, Any],
+    update: Callable[[str, Mapping[str, Any]], None],
+    known: dict[str, tuple[str, bool]],
+) -> None:
+    """Updates one service to the target, recording in `known` what it then runs."""
+    try:
+        update(name, updated_service(service, target, context, containers))
+    except Conflict:
+        print(f"deploy-dev: {name} changed since it was read; reading everything again")
+        raise _Restart from None
+    except RolloutFailed:
+        known[name] = (target.commit, False)
+        raise
+    except UpdateOutcomeUnknown as error:
+        before = known.pop(name, None)
+        action = (
+            f"updating {name} from {before[0]} to {target.commit}"
+            if before is not None
+            else f"updating {name} to {target.commit}"
+        )
+        raise Failed(action, error.detail) from None
+    except Failed as error:
+        raise Failed(f"updating {name} to {target.commit}", error.detail) from None
+    known[name] = (target.commit, False)
+
+
+def _confirm(
+    name: str,
+    service: Mapping[str, Any],
+    target: Target,
+    wanted: Mapping[str, str],
+    is_ancestor: Callable[[str, str], bool],
+) -> None:
+    """The service runs the target after its update, or a newer deploy superseded it."""
+    after = deployed(service)
+    if after.commit == target.commit and all(
+        after.images.get(n) == ref for n, ref in wanted.items()
+    ):
+        return
+    if after.commit and after.commit != target.commit and is_ancestor(target.commit, after.commit):
+        print(
+            f"deploy-dev: superseded: {name} already runs {after.commit}, which descends from {target.commit}"
+        )
+        raise _Restart
+    raise Refused(f"{name} does not run {target.commit} after its update")
 
 
 # The post-deploy check (STY-119 D28) ------------------------------------------------
@@ -600,15 +686,35 @@ Request = Callable[
 ]
 
 
-def smoke(origin: str, jwt: str, request: Request) -> list[str]:
-    """Through IAP: refused without a JWT; with one, the editor, /ready, sign-in and 404s."""
-    problems = []
-    auth = {"Authorization": f"Bearer {jwt}"}
-    status, headers, _ = request("GET", f"{origin}/", {}, None)
+def _iap_refuses(origin: str, path: str, request: Request) -> list[str]:
+    """IAP refuses a request with no JWT, or sends it to Google's sign-in."""
+    status, headers, _ = request("GET", f"{origin}{path}", {}, None)
     if status not in (302, 401, 403) or (
         status == 302 and not headers.get("location", "").startswith("https://accounts.google.com/")
     ):
-        problems.append(f"IAP let a request with no JWT through: {status}")
+        return [f"IAP let a request with no JWT through: {status}"]
+    return []
+
+
+def _blocked(
+    origin: str, auth: Mapping[str, str], blocked: Iterable[tuple[str, str]], request: Request
+) -> list[str]:
+    problems = []
+    for method, path in blocked:
+        if path.startswith("/"):
+            status, _, _ = request(
+                method, f"{origin}{path}", auth, b"" if method == "POST" else None
+            )
+            if status != 404:
+                problems.append(f"{method} {path} answered {status}, not 404")
+    return problems
+
+
+def smoke(origin: str, jwt: str, request: Request) -> list[str]:
+    """The editor's service through IAP: refused without a JWT; with one, the editor,
+    /ready, sign-in and 404s."""
+    auth = {"Authorization": f"Bearer {jwt}"}
+    problems = _iap_refuses(origin, "/", request)
     status, headers, _ = request("GET", f"{origin}/", auth, None)
     if status != 200:
         problems.append(f"/ answered {status}")
@@ -651,14 +757,37 @@ def smoke(origin: str, jwt: str, request: Request) -> list[str]:
         status, _, _ = request("GET", f"{origin}{authorize.path}?{authorize.query}", auth, None)
         if status != 200:
             problems.append(f"the sign-in page answered {status}")
-    for method, path in BLOCKED:
-        if path.startswith("/"):
-            status, _, _ = request(
-                method, f"{origin}{path}", auth, b"" if method == "POST" else None
-            )
-            if status != 404:
-                problems.append(f"{method} {path} answered {status}, not 404")
-    return problems
+    return [*problems, *_blocked(origin, auth, BLOCKED, request)]
+
+
+def public_smoke(origin: str, jwt: str, request: Request) -> list[str]:
+    """The public read's service through IAP (STY-159 S5): refused without a JWT; with one,
+    /ready, the public read of `dhcw` with public mode's headers, and 404 on the editor,
+    the sign-in providers and every blocked path, the sign-in page's included."""
+    auth = {"Authorization": f"Bearer {jwt}"}
+    problems = _iap_refuses(origin, PUBLIC_READ, request)
+    status, _, _ = request("GET", f"{origin}/ready", auth, None)
+    if status != 200:
+        problems.append(f"/ready answered {status}")
+    status, headers, _ = request("GET", f"{origin}{PUBLIC_READ}", auth, None)
+    if status != 200:
+        problems.append(f"{PUBLIC_READ} answered {status}")
+    for header, value in (
+        ("access-control-allow-origin", "*"),
+        ("cache-control", "public, max-age=300"),
+        ("link", LICENCE_LINK),
+    ):
+        if headers.get(header) != value:
+            problems.append(f"{PUBLIC_READ}'s {header} is {headers.get(header)!r}, not {value!r}")
+    editor = (("GET", "/"), ("GET", "/api/v1/auth/providers"))
+    return [*problems, *_blocked(origin, auth, (*editor, *PUBLIC_BLOCKED), request)]
+
+
+# Each mode's post-deploy check.
+SMOKES: Mapping[str, Callable[[str, str, Request], list[str]]] = {
+    "editor": smoke,
+    "public": public_smoke,
+}
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -796,32 +925,32 @@ def read_builds(google: Google, context: Context) -> dict[str, list[Build]]:
     return builds
 
 
-def service_url(context: Context) -> str:
-    return f"https://run.googleapis.com/v2/projects/{context.project}/locations/{context.region}/services/{context.pipeline.service}"
+def service_url(context: Context, service_name: str) -> str:
+    return f"https://run.googleapis.com/v2/projects/{context.project}/locations/{context.region}/services/{service_name}"
 
 
-def read_service(google: Google, context: Context) -> Mapping[str, Any]:
+def read_service(google: Google, context: Context, service_name: str) -> Mapping[str, Any]:
     return _google_call(
-        google, f"reading service {context.pipeline.service}", "GET", service_url(context)
+        google, f"reading service {service_name}", "GET", service_url(context, service_name)
     )
 
 
 def update_service(
     google: Google,
     context: Context,
+    service_name: str,
     body: Mapping[str, Any],
     sleep: Callable[[float], None] = time.sleep,
 ) -> None:
     """Cloud Run v2's update, refused when the body's etag is not the service's own; waits
     for the rollout by reading the service, which dev-app-deployer's grant on it allows,
     where the operation's own resource would need a project-wide grant."""
-    service_name = context.pipeline.service
     try:
         _google_call(
             google,
             f"updating service {service_name}",
             "PATCH",
-            service_url(context),
+            service_url(context, service_name),
             body,
             conflict_codes=(409, 412),
         )
@@ -839,7 +968,7 @@ def update_service(
                 google,
                 f"waiting for rollout of service {service_name}",
                 "GET",
-                service_url(context),
+                service_url(context, service_name),
             )
         except Failed as error:
             raise RolloutFailed(error.action, error.detail) from None
@@ -972,6 +1101,19 @@ def sign_jwt(google: Google, context: Context, origin: str) -> str:
     return jwt
 
 
+def check_services(context: Context, google: Google, request: Request) -> list[str]:
+    """Each service's post-deploy check through IAP, with a JWT for its own origin; each
+    problem names its service."""
+    problems = []
+    for mode, name in context.pipeline.services.items():
+        origin = context.origin(name)
+        problems += [
+            f"{name}: {problem}"
+            for problem in SMOKES[mode](origin, sign_jwt(google, context, origin), request)
+        ]
+    return problems
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--project", required=True)
@@ -981,7 +1123,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         pipeline = load_pipeline(PIPELINE_PATH)
-        containers = load_containers(CONTAINERS)
+        containers = load_containers(pipeline, CONTAINERS)
         key = load_pinned_key(PINNED_KEY)
         token = _run(["gcloud", "auth", "print-access-token"], "getting access token").strip()
         if not token or any(ch.isspace() for ch in token):
@@ -1004,13 +1146,11 @@ def main(argv: list[str] | None = None) -> int:
                 context,
                 containers,
                 read_builds=lambda: read_builds(google, context),
-                read_service=lambda: read_service(google, context),
+                read_service=lambda name: read_service(google, context, name),
                 verify_images=lambda target: verify_images(target, context, key),
-                update=lambda body: update_service(google, context, body),
+                update=lambda name, body: update_service(google, context, name, body),
                 is_ancestor=is_ancestor,
-                check=lambda: smoke(
-                    context.origin, sign_jwt(google, context, context.origin), http_request
-                ),
+                check=lambda: check_services(context, google, http_request),
             )
     except Refused as reason:
         print(f"deploy-dev: REFUSED: {reason}", file=sys.stderr)

@@ -48,13 +48,17 @@ const stepImages = CONFIGS.flatMap((path) =>
     image: step.name,
   })),
 )
-// The placeholder stays out: deploy-dev knows a never-deployed dev by its exact digest.
-const containers = JSON.parse(read("infra/envs/dev/containers.json")) as {
-  postgres: string
-}
+// Each `dev` service's PostgreSQL. The placeholder stays out: deploy-dev knows a
+// never-deployed service by its exact digest.
+const devContainers = readdirSync(join(ROOT, "infra/envs/dev/containers"))
+  .filter((file) => file.endsWith(".json"))
+  .map((file) => `infra/envs/dev/containers/${file}`)
 const used = [
   ...stepImages,
-  { path: "infra/envs/dev/containers.json", image: containers.postgres },
+  ...devContainers.map((path) => ({
+    path,
+    image: (JSON.parse(read(path)) as { postgres: string }).postgres,
+  })),
 ]
 
 const pinned = (name: string, path: string): string => {

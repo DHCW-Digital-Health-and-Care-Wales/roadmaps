@@ -12,8 +12,8 @@ Checks:
   public   public mode on 0.0.0.0:8080: every editor and session path 404, the probes,
            and the public read mounted, failing closed with no database (503), its
            malformed slug 404 and its OPTIONS 405 (STY-161)
-  sidecar  hosted `dev`'s app command (containers.json) on 0.0.0.0:8000 alone, where
-           Cloud Run's startup probe connects (DEF-048)
+  sidecar  hosted `dev`'s app command (infra/envs/dev/containers/roadmaps.json) on
+           0.0.0.0:8000 alone, where Cloud Run's startup probe connects (DEF-048)
 """
 
 import http.client

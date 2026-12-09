@@ -93,20 +93,18 @@ round's reviewers. Round 1 and every head you push wait for the full gate
 first (a loaded host excepted, below), on the current base: fetch the base before
 that gate and rebase when it has moved (`pull-requests.md`, _Update a branch_), since
 a base found moved at the push costs the gate again. After a passing full gate, a
-later head needs only each
-kind of change's evidence (the list above) for what the branch's own commits
-changed since then, the root checks, and each gate `classify-changes.sh` marks
+later head needs only each kind of change's evidence (the list above) for what the
+branch's own commits changed since then, the root checks, and each gate `classify-changes.sh` marks
 in both `<base>..<head>` and `<passed head>..<head>`:
 `pnpm verify:gate --since <passed head>` runs the last two. If only Markdown
 changed, run only that evidence plus `pnpm format:check` and `pnpm test:docs`.
 
-A loaded host (`uptime`'s 5-minute load average above `nproc` when the gate would
-start) leaves the full gate to CI. Locally run what a fix between review rounds needs,
-plus each kind of change's evidence short of a full suite; review on that, push a ready
+A loaded host (`uptime`'s 5-minute load average above `nproc` when a gate run would
+start) leaves every local gate run, the full gate and a later head's
+`verify:gate --since`, to CI. Locally run what a fix between review rounds needs, plus
+each kind of change's evidence short of a full suite; review on that, push a non-draft
 PR and list in its Verification what was left to CI. _CI result_ passing on a head then
-counts as its full gate. Until it passes, report the head unverified and the PR not
-ready; where the runtime notifies on checks, the top-level session waits for the result
-and handles a failure as `SKILL.md` step 5 sets.
+counts as its full gate; until it passes, report that head's full gate as pending CI.
 
 CI is the shared merge gate, and independent review covers requirements and
 judgement beyond deterministic checks. Never rely on one as a replacement for

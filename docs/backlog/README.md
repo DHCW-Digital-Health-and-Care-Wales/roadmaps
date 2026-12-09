@@ -65,6 +65,7 @@ None is active; terminal slices are listed in [`_archive/README.md`](_archive/RE
 | [CHO-080](chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)              | A tenant list's name holds no character that cannot be seen: refuse control and format characters, or keep them (EPC-026)        | Needs grilling |
 | [CHO-082](chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)            | A tenant's lists hold a bounded number of entries: whether to cap them against quadratic `'lists'` history (EPC-026)             | Needs grilling |
 | [CHO-096](chores/CHO-096-skill-scripts-drop-interfaces-only-their-deleted-tests-used.md) | Skill scripts drop the interfaces only their deleted tests used                                                                  | Proposed       |
+| [CHO-097](chores/CHO-097-the-image-commands-run-without-dockers-host-networking.md)      | The image commands run without Docker's host networking                                                                          | Proposed       |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

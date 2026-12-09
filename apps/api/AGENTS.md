@@ -36,12 +36,13 @@ the root, unversioned (ADR-017's amendments).
 
 ## The database (ADR-015, ADR-017)
 
-- The API connects as a login of `roadmaps_app`, the application's role; migrations
-  connect as a login of `roadmaps_migrator`, which switches to `roadmaps_owner`, the
-  owner of schema objects except `SECURITY DEFINER` routines (owned by dedicated definer
-  roles, ADR-015). `apps/api/src/roadmaps_api/bootstrap.sql` makes the database roles;
-  locally `apps/api/tools/bootstrap_database.py` runs it, and the hosting infrastructure
-  runs it where the API is hosted.
+- The API connects as a login of `roadmaps_app`, or, serving in public mode, of the
+  read-only `roadmaps_site_reader`; migrations connect as a login of `roadmaps_migrator`,
+  which switches to `roadmaps_owner`, the owner of schema objects except
+  `SECURITY DEFINER` routines (owned by dedicated definer roles, ADR-015).
+  `apps/api/src/roadmaps_api/bootstrap.sql` makes the database roles; locally
+  `apps/api/tools/bootstrap_database.py` runs it, and the hosting infrastructure runs it
+  where the API is hosted.
 - A schema change is a revision in `apps/api/src/roadmaps_api/migrations/versions/`,
   numbered next in the line (`NNNN_<slug>.py`, its revision ID the file's name), drafted
   by autogenerate and finished by hand (`[tool.alembic]` in `apps/api/pyproject.toml`).

@@ -9,12 +9,12 @@ The commands below identify families; the scripts remain authoritative. Run
 from the repository root.
 
 The full gate before a PR runs what CI runs for the change, except zizmor (the CI
-workflows item below) and the `site-api` job: `pnpm verify:gate` (`--dry-run` lists its
-commands and runs none). It runs the root's checks and the rest of CI's Repository job,
-then the gate of each output that `scripts/ci/classify-changes.sh` marks for the paths
-changed since `origin/main` (`--base <ref>` for another), uncommitted and new files
-included. A root file that runs every CI job runs every local gate. To rerun one gate by
-hand, take its commands from here:
+workflows item below), GitHub's dependency review, and the `site-api` job:
+`pnpm verify:gate` (`--dry-run` lists its commands and runs none). It runs the root's
+checks and the rest of CI's Repository job, then the gate of each output that
+`scripts/ci/classify-changes.sh` marks for the paths changed since `origin/main`
+(`--base <ref>` for another), uncommitted and new files included. A root file that runs
+every CI job runs every local gate. To run one gate by hand, take its commands from here:
 
 | Output       | Its gate                                                                                                                                                            |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

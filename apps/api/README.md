@@ -169,7 +169,7 @@ document headers (`roadmaps_api.editor_files`, `middleware.py`). A checkout has 
 directory, so `pnpm api:dev` serves no editor file; on Cloud Run, editor mode refuses to
 start without it. `scripts/container/verify-image.sh <image>` proves the image's boundary
 with Docker alone. CI's `container-verify` job runs it, then, each stage's containers
-removed before the next, hosted `dev`'s stack, the migrations from the image with a
+removed before the next, hosted `dev`'s stacks, the migrations from the image with a
 browser check of the editor's CSP under production's settings (`scripts/api.sh
 image-smoke`), the editor's full-stack suite against the image under `ROADMAPS_ENV=test`
 (`scripts/api.sh e2e-image`), and, on a pull request that can change an image, a Trivy
@@ -195,16 +195,16 @@ readiness probe takes no header of ours, so there is no HTTP readiness probe. Ne
 The `dev` environment (ADR-021) runs the editor's Cloud Run service, `roadmaps`, and,
 from `STY-159`, the public read's, `roadmaps-public` (`ROADMAPS_SERVE_MODE=public`), each
 on one instance, from two images beside a PostgreSQL sidecar that starts empty on every
-start (STY-124, STY-163, ADR-018 _EPC-023 amendments_). Each container takes `ROADMAPS_ENV=dev`, which on Cloud Run
-keeps every production rule but admits the loopback mock as the only sign-in provider: any
+start (STY-124, STY-163, ADR-018 _EPC-023 amendments_). Each container takes
+`ROADMAPS_ENV=dev`, which on Cloud Run keeps every production rule but admits the loopback mock as the only sign-in provider: any
 `ROADMAPS_GOOGLE_*` or `ROADMAPS_ENTRA_*` variable is refused, and the database and mock
 URLs must name a literal loopback IP. Off Cloud Run, `dev` is production. The production
 image runs the app, reached at `127.0.0.1:8000`; `dev-tools.Dockerfile` builds the `dev`
 tools image, never promoted, whose `python -m tools.dev_start` bootstraps, migrates and
 seeds the sidecar, then becomes the mock, reached at `127.0.0.1:8001`. Beside the public
 read, `python -m tools.dev_start --seed-only` (`dev-seed`) does the same, then serves
-`GET /health` alone on 8001 (`tools.dev_health`), and never imports the mock. Both listen
-on the instance's interfaces, where Cloud Run's startup probes connect; Cloud Run sends
+`GET /health` alone on 8001 (`tools.dev_health`), and never imports the mock. The app and
+the sidecar on 8001 listen on the instance's interfaces, where Cloud Run's startup probes connect; Cloud Run sends
 requests to the ingress's port alone (DEF-048). The tools image's
 `python -m tools.dev_ingress` takes Cloud Run's requests on `PORT`. The ingress strips the
 identity IAP adds, and every cookie but the API's own auth cookies in editor mode, and

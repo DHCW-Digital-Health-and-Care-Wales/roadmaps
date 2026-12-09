@@ -12,12 +12,12 @@ for the mock, which reads no cookie.
 In front of the editor's app, it forwards `GET` and `POST /__dev-oidc/authorize`, the
 mock's sign-in page on the editor's origin, to the mock's `/authorize`; in front of the
 public read's, which has no mock beside it, it forwards nothing to 8001. It answers `404`
-for anything else under `/__dev-oidc` or `/_test`, as sent or once httpx2 has removed its
-dot segments, and for a request-target that is not a path or that httpx2 cannot send (one
-holding `#`), and forwards everything else to the app, both on the instance's loopback,
-whose host and port the request cannot change. It streams bodies, drops hop-by-hop
-headers, follows no redirect and keeps `Host`, `Origin` and `Sec-Fetch-Site`, which the app
-checks.
+for anything else under `/__dev-oidc` or `/_test`, for a path holding a dot segment
+(`.` or `..`, encoded or not), which a client resolves before sending, and for a
+request-target that is not a path or that httpx2 cannot send (one holding `#`), and
+forwards everything else to the app, both on the instance's loopback, whose host and port
+the request cannot change. It streams bodies, drops hop-by-hop headers, follows no
+redirect and keeps `Host`, `Origin` and `Sec-Fetch-Site`, which the app checks.
 """
 
 from collections.abc import AsyncGenerator, Iterable
@@ -68,6 +68,7 @@ IAP_IDENTITY_PREFIXES: Final = ("x-goog-authenticated-", "x-goog-iap-")
 # caller sent, so an upstream never answers in an encoding the caller did not accept.
 CLIENT_DEFAULT_HEADERS: Final = ("accept", "accept-encoding", "user-agent")
 COOKIE: Final = "cookie"
+DOT_SEGMENTS: Final = frozenset({".", ".."})
 TIMEOUT: Final = httpx2.Timeout(60.0, connect=5.0)
 
 
@@ -157,8 +158,10 @@ def _upstream(request: Request, rules: IngressRules) -> _Upstream | None:
     path: str = request.url.path
     # The target's path as the client sent it, still encoded.
     client_path: bytes = request.scope.get("raw_path") or path.encode()
-    # Only a path: a request-target such as `%2F@host` must not become an authority.
-    if not client_path.startswith(b"/"):
+    # Only a path: a request-target such as `%2F@host` must not become an authority. No dot
+    # segment, encoded or not: httpx2 removes the plain ones, so `/x/../_test` would be sent
+    # as `/_test`, and the app's server might resolve the encoded ones.
+    if not client_path.startswith(b"/") or DOT_SEGMENTS & set(path.split("/")):
         return None
     if rules.sign_in and path == DEV_OIDC_AUTHORIZE_PATH and request.method in SIGN_IN_METHODS:
         origin, upstream_path, upstream_cookies = (
@@ -177,10 +180,6 @@ def _upstream(request: Request, rules: IngressRules) -> _Upstream | None:
         url = httpx2.URL(origin).copy_with(raw_path=target)
     except httpx2.InvalidURL:
         # A target httpx2 cannot send, such as one holding `#`.
-        return None
-    # httpx2 removes the target's dot segments, so `/x/../_test` would be sent as `/_test`:
-    # what it sends is checked too.
-    if origin == APP_ORIGIN and _blocked(url.path):
         return None
     return _Upstream(url=url, cookies=upstream_cookies)
 

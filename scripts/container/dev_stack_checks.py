@@ -1,4 +1,4 @@
-"""HTTP checks of hosted `dev`'s stack, run inside its containers by verify-dev-stack.sh.
+"""HTTP checks of hosted `dev`'s stacks, run inside their containers by verify-dev-stack.sh.
 
 Run as `docker exec -i <container> python - <check> < dev_stack_checks.py`, with the
 `dev` tools image's own Python and standard library, reaching the containers on the
@@ -13,7 +13,7 @@ Checks, of the editor's service (`dev-oidc`) and the public read's (`dev-seed`, 
   ready     the app answers 200 on 127.0.0.1:8000/ready, as its startup probe asks
   ingress   through the ingress on 127.0.0.1:8080: /ready; a sign-in start redirects to
             the editor's `/__dev-oidc/authorize`, which answers 200 with the hosted
-            mock's headers; every other mock path and `/_test/*` answer 404
+            mock's headers
   public    through the public read's ingress: /ready; the public read of the seeded
             `dhcw` answers 200 with public mode's headers, no cookie and a trace's ID;
             another host is refused
@@ -79,9 +79,12 @@ BLOCKED = (
 # The public read's service has no mock beside it: its sign-in page is blocked too.
 SIGN_IN_PAGE = (("GET", "/__dev-oidc/authorize"), ("POST", "/__dev-oidc/authorize"))
 PUBLIC_BLOCKED = (*SIGN_IN_PAGE, *BLOCKED)
-# Targets httpx2 sends without their dot segments, as `/__dev-oidc/authorize` and
-# `/_test/reset`.
-DOT_SEGMENTS = (("GET", "/x/../__dev-oidc/authorize"), ("POST", "/x/../_test/reset"))
+# Targets that resolve to `/__dev-oidc/authorize` and `/_test/reset`, plain or encoded.
+DOT_SEGMENTS = (
+    ("GET", "/x/../__dev-oidc/authorize"),
+    ("POST", "/x/../_test/reset"),
+    ("POST", "/x/%2e%2e/_test/reset"),
+)
 
 
 class CheckError(Exception):
@@ -167,11 +170,6 @@ def ingress() -> None:
     )
     check(b'action="/__dev-oidc/authorize"' in body, "the picker posts elsewhere")
     print("ok: the sign-in page answers 200 with the hosted mock's headers")
-
-    for method, path in BLOCKED:
-        status, _, _ = request(INGRESS, path, method=method)
-        check(status == 404, f"{method} {path} answered {status}")
-        print(f"ok: {method} {path} answers 404")
 
 
 def seed() -> None:

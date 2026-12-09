@@ -21,7 +21,7 @@ changes ──┤                            │
           ├──► site-lighthouse ────────┤   the public site's Lighthouse budgets
           ├──► site-api ───────────────┤   the public site built from a seeded local API: no-JS · axe · Lighthouse
           ├──► api-verify ─────────────┤   the API: lint · typecheck · OpenAPI drift · tests against PostgreSQL
-          └──► container-verify ───────┤   the production image: its proof · hosted dev's stack · the editor's CSP · full-stack Playwright against it · Trivy
+          └──► container-verify ───────┤   the production image: its proof · hosted dev's stacks · the editor's CSP · full-stack Playwright against it · Trivy
                                        ▼
                                    ci-result ──► deploy   (push to main only: deploy-pages → github-pages environment)
 ```

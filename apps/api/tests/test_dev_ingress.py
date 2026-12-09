@@ -12,6 +12,7 @@ import logging
 from collections.abc import AsyncIterator, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from urllib.parse import unquote
 
 import httpx2
 import pytest
@@ -327,7 +328,8 @@ async def _send_raw(raw_path: bytes, upstreams: Upstreams, rules: IngressRules =
         "http_version": "1.1",
         "method": "GET",
         "scheme": "http",
-        "path": raw_path.decode("latin-1").replace("%2F", "/").replace("%2f", "/"),
+        # As uvicorn decodes it.
+        "path": unquote(raw_path.decode("latin-1")),
         "raw_path": raw_path,
         "query_string": b"",
         "root_path": "",
@@ -392,19 +394,21 @@ def test_every_other_request_target_stays_on_the_app(raw_path: bytes, upstream: 
     assert str(request.url) == upstream
 
 
-@pytest.mark.parametrize("rules", [EDITOR, PUBLIC], ids=["editor", "public"])
 @pytest.mark.parametrize(
-    "raw_path",
+    ("rules", "raw_path"),
     [
-        b"/x/../__dev-oidc/authorize",
-        b"/x/../_test/reset",
-        b"/x/./../__dev-oidc/token",
-        b"/x/y/../../_test",
-        b"/x/../../_test/rotate-key",
+        (EDITOR, b"/x/../__dev-oidc/authorize"),
+        (EDITOR, b"/x/./../__dev-oidc/token"),
+        (EDITOR, b"/x/y/../../_test"),
+        (EDITOR, b"/x/%2e%2e/_test/reset"),
+        (EDITOR, b"/x/.%2E/__dev-oidc/token"),
+        (EDITOR, b"/x/..%2f_test/reset"),
+        (EDITOR, b"/x/../ready"),
+        (PUBLIC, b"/x/../_test/reset"),
     ],
 )
-def test_a_dot_segment_cannot_reach_a_blocked_path(rules: IngressRules, raw_path: bytes) -> None:
-    # httpx2 removes dot segments from the target it sends: what it would send is checked.
+def test_a_dot_segment_answers_404(rules: IngressRules, raw_path: bytes) -> None:
+    # Whether the app or httpx2 would resolve it, the ingress forwards none.
     upstreams = Upstreams()
     status = asyncio.run(_send_raw(raw_path, upstreams, rules))
     assert status == 404

@@ -15,9 +15,9 @@
 #   command, /ready 200), then ingress (`tools.dev_ingress` on 8080), each with
 #   ROADMAPS_ENV=dev and a Cloud Run marker, as hosted `dev` sets them. The image and the
 #   command are infra/envs/dev/containers.json's (dev-containers.sh).
-# - Through the ingress: /ready, a sign-in start's redirect to the editor's
-#   /__dev-oidc/authorize and its 200 with the hosted mock's headers, and 404 for every
-#   other mock path and /_test/* (dev_stack_checks.py).
+# - Through the ingress: /ready, and a sign-in start's redirect to the editor's
+#   /__dev-oidc/authorize and its 200 with the hosted mock's headers
+#   (dev_stack_checks.py).
 # - A second ingress, in front of an echo of each request in place of the app and the
 #   mock, passes on none of IAP's identity headers, and no cookie but the API's own to
 #   the app and none to the mock, and forwards no other mock path or /_test/*, dot
@@ -135,7 +135,7 @@ start_ingress() {
   checks_in "$runner" "$check" || fail "the ingress ($name): $check"
 }
 
-echo "== hosted dev's stack"
+echo "== hosted dev's editor stack"
 start_postgres "$run-postgres"
 shared=(--network "container:$run-postgres")
 

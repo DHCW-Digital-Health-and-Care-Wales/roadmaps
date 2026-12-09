@@ -3,7 +3,8 @@
 `python -m tools.dev_health --port 8001`, which `tools.dev_start --seed-only` execs once it
 has bootstrapped, migrated and seeded the PostgreSQL sidecar: it keeps the container
 alive, so Cloud Run's ordered start (`depends_on`) and the startup probe hold, and serves
-`GET /health` (`200`) alone: `404` for any other path, `405` for RFC 9110's other
+`GET /health` (`200`) alone, its leading slashes collapsed as `http.server` does: `404`
+for any other path, `405` for RFC 9110's other
 methods and `PATCH`, `501` for any other. It imports the standard library alone, never
 the mock or the API, and holds no database URL. It listens on the instance's interfaces,
 where Cloud Run's startup probe connects (DEF-048); Cloud Run sends no request there. It
@@ -61,7 +62,7 @@ class HealthHandler(BaseHTTPRequestHandler):
 class HealthServer(ThreadingHTTPServer):
     @override
     def handle_error(self, request: object, client_address: object) -> None:
-        """Writes nothing: a client that leaves early is no error to write."""
+        """Writes nothing for any error: one can hold a caller's value, or be a client gone."""
 
 
 def serve(port: int) -> None:

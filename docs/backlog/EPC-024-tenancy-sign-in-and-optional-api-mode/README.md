@@ -2,8 +2,7 @@
 
 - **Status**: Active — decomposed from owner answers (2026-11-25: 1a, 2b, 3a, 4a, 5a);
   stories start `Needs grilling` / `Placeholder` and become selectable as each is grilled
-- **Progress**: 10 of 11 terminal; next selectable: none (`STY-104` and `EPC-025`'s
-  `STY-111` still await grilling)
+- **Progress**: 10 of 11 terminal; next selectable: none (`STY-104` still awaits grilling)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -171,8 +170,9 @@ flowchart LR
   ADR-018 _EPC-024 amendments_).
 - **After `STY-106`**: `STY-104` (platform CLI, implementing and proving `disable-person`
   session revocation directly against real sessions) and `STY-107` (editor API mode +
-  stub) run in parallel, and `EPC-025`'s `STY-111` (members API) unblocks; once `STY-104`
-  also lands, `STY-110` (invitations API) unblocks.
+  stub) run in parallel, and `EPC-025`'s `STY-110` (invitations API; `STY-104` softened
+  per `STY-110` D6) unblocks; `EPC-025`'s `STY-111` (members API) follows `EPC-026`'s
+  `STY-166` (`STY-111` D2).
 - **After `STY-107` and `STY-108`**: `STY-109` (Done) delivered the API-mode sign-in,
   session-warning, single-tenant shell and Account experience, unblocking `EPC-025`'s UI
   stories (`STY-112`, `STY-113`) on that side.

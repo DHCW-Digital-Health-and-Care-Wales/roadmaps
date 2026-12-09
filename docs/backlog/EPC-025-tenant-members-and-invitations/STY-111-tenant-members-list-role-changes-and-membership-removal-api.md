@@ -6,7 +6,8 @@
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
-- **Depends on**: STY-105 (hard), STY-106 (hard)
+- **Depends on**: STY-105 (hard, Done), STY-106 (hard, Done), STY-127 (hard, Done),
+  STY-166 (hard — cross-person scratch deletion on membership end; D2)
 - **Binding ADRs**: ADR-015 §People, access and permissions, §History; ADR-017 §Errors,
   §The contract with the editor; ADR-019 §The catalogue and the shipped roles, §What
   members and assigned leads may do, §Keeping access current, §Enforcement
@@ -110,11 +111,15 @@ least one Admin survives and the second operation is refused with a dedicated er
   ended rows (`SoftEndMixin` filters ORM selects; raw SQL and the last-admin guard filter
   `ended_at IS NULL` explicitly, tested against ended Admin rows). `identities` RLS allows
   active tenant members (`members:manage` in service); Admin is `roles.system_key = 'admin'`.
+- **D2** (owner, 2026-12-09, user management planning R1 #5a and R2 #1a, #3a, with Opus):
+  ending a membership (`S3`) deletes that person's `roadmap_scratches` in the tenant via
+  `STY-166`'s privileged routine in the same `'access'` change set (adding hard dependency
+  on `STY-166`). Working direction for Q4 aligns with (a) (soft-end active
+  `roadmap_assignments` alongside scratch cleanup in the same change set), to be confirmed
+  alongside Q1–Q3 when `STY-111` is grilled.
 
 ## Out of scope
 
-- Showing "who leads which roadmap" per member (arrives when roadmap assignments exist in
-  `EPC-026`).
+- Showing "who leads which roadmap" per member and eligible lead candidates (`STY-167` in
+  `EPC-026`, `STY-169` in `EPC-027`).
 - Six-monthly access review confirmation endpoint (`STY-114`).
-- Deleting a member's scratch when their membership ends (wired in `EPC-026` once
-  scratches exist, per ADR-015).

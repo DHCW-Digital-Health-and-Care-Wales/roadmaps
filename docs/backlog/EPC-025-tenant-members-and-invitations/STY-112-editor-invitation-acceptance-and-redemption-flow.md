@@ -5,10 +5,12 @@
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
-- **Depends on**: STY-109 (hard), STY-110 (hard)
+- **Depends on**: STY-109 (hard, Done), STY-110 (hard), Prototype 1
+  (`invitation-acceptance-ux-analysis`, hard — UX settled before grilling to `Proposed`;
+  D4)
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-018 §Getting in
-- **Suggested model**: Sonnet — well-bounded vertical UI flow following a just-in-time
-  `ux-prototypes` pass after grilling and `STY-110`'s contract
+- **Suggested model**: Sonnet — well-bounded vertical UI flow following a
+  `ux-prototypes` pass before grilling to `Proposed` (`D4`) and `STY-110`'s contract
 
 ## Summary
 
@@ -24,9 +26,9 @@ revoked and mismatched-email states clearly in English and Welsh.
 
 New invitation port/adapter methods in `apps/editor/src/domain/` and
 `apps/editor/src/infrastructure/roadmaps-api/`, invitation acceptance feature and route
-(following a just-in-time `ux-prototypes` pass after grilling, D2), bilingual copy
-(`en.ts`, `cy.ts` via `copywriter`), unit and component tests, and an API-mode Playwright
-E2E test redeeming a mock OIDC invitation end to end.
+(following Prototype 1, `invitation-acceptance-ux-analysis`, before grilling to `Proposed`,
+D4), bilingual copy (`en.ts`, `cy.ts` via `copywriter`), unit and component tests, and an
+API-mode Playwright E2E test redeeming a mock OIDC invitation end to end.
 
 ## Acceptance criteria
 
@@ -94,6 +96,19 @@ expected email address or token values shown
 - **D3** (owner, 2026-11-30, `STY-116` D4 / `ADR-017` _STY-116 amendments_; refines D1):
   invitation preview carries the tenant name as a `{ en, cy }` object (`cy` nullable)
   rather than flat `nameEn`/`nameCy`.
+- **D4** (owner, 2026-12-09, user management planning R1 #6a and R2 #4a): tie `STY-112`
+  directly to the `invitation-acceptance-ux-analysis` (`ux-prototypes`) pass, completed
+  before grilling `STY-112` to `Proposed`.
+
+## Starting point
+
+- Audited at `HEAD` (2026-12-09):
+  - If Q1 chooses `(a)` (`/#/invitations/accept?token=…`), extract the raw token into
+    memory and strip it via `window.history.replaceState` **before** `createAppRouter`
+    parses the hash so TanStack Router never stores the token in `location.search` or its
+    history entries.
+  - Full-stack E2E redemption builds on `STY-110` Q4's mock OIDC invited-email /
+    uninvited-persona support.
 
 ## Out of scope
 

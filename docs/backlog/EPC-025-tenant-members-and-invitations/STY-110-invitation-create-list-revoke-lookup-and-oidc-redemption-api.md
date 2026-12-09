@@ -6,9 +6,11 @@
 - **Type**: Feature
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
-- **Depends on**: STY-093 (hard — seeder harness extended with invitation factories),
-  STY-102 (hard — threat model written first, ADR-018 _EPC-024 amendments_), STY-104
-  (hard), STY-106 (hard)
+- **Depends on**: STY-093 (hard, Done — seeder harness extended with invitation factories),
+  STY-102 (hard, Done — threat model written first, ADR-018 _EPC-024 amendments_),
+  STY-104 (soft — platform-issued invitation lookup/redemption tested via `STY-093`
+  factories; `STY-104` or `STY-165 --access-only` stays a production switch-over
+  prerequisite; D6), STY-106 (hard, Done)
 - **Binding ADRs**: ADR-015 §People, access and permissions, §History, §ADR-018 and
   ADR-019 amendments; ADR-017 §Errors, §The contract with the editor; ADR-018 §Getting
   in, §Records and retention; ADR-019 §What members and assigned leads may do,
@@ -116,6 +118,17 @@ active invitations untouched
   - (b) Use the same `invitation.unavailable` code for email mismatch too — reveals zero
     information about whether a link is still active, at the cost of a vaguer error for
     multi-account users (`STY-112` S3 then shows one uniform message).
+- **Q4**: How should the local mock OIDC provider (`apps/api/tools/mock_oidc/`) support
+  redeeming newly created invitations during local development and full-stack E2E tests,
+  given its picker currently lists only fixed personas with a single `UNINVITED_PERSONA`
+  (`sioned.parry@dhcw.example`)?
+  - (a) Add a local/test-only mock picker option (or `/_test` hook) to sign in as an
+    arbitrary invited email with a deterministic subject so multiple invite → redeem flows
+    work without reseeding between specs (recommended) — keeps full-stack E2E specs fast
+    and lets developers test any email locally while staying strictly inside `mock_oidc`.
+  - (b) Reuse the single `UNINVITED_PERSONA` (`sioned.parry@dhcw.example`) and reseed the
+    database between invite-redemption E2E specs — avoids changing the mock picker,
+    prevents testing arbitrary invited emails locally.
 
 ## Decisions
 
@@ -143,6 +156,25 @@ active invitations untouched
 - **D5** (owner, 2026-11-30, `STY-116` D4 / `ADR-017` _STY-116 amendments_; refines D2):
   bilingual tenant names on the wire use `LocalisedTextResponse` (`{ en, cy }`, `cy`
   nullable) rather than flat `nameEn`/`nameCy`.
+- **D6** (owner, 2026-12-09, user management planning R1 #1a, #2a, with Opus): soften
+  `STY-104` from hard to soft dependency (testing platform-issued invitations via
+  `STY-093`'s factories; `STY-104` or `STY-165 --access-only` remains required before
+  production switch-over) and keep invitations single-step with no pre-assigned roadmaps
+  at invite time (`invitations` schema stays as delivered in `STY-103`).
+
+## Starting point
+
+- Audited at `HEAD` (2026-12-09):
+  - `roadmaps_auth_definer` currently holds no grants/policies on `invitations` or
+    `platform_audit_log`, and holds `SELECT`/`UPDATE` (no `INSERT`) on `people` and
+    `identities` and no grants on `memberships`; `STY-110`'s migration adds the minimal
+    grants and RLS policies needed for lookup, atomic redemption and 90-day purge.
+  - `public.create_sign_in_transaction` (`0003_sign_in_and_sessions.sql`) currently refuses
+    any `purpose` other than `'sign-in'`; extend it with database-side binding checks for
+    `purpose = 'redeem'` and `invitation_id`.
+  - `invitations` RLS `app_update` (`0002_tenancy_and_access_schema.py`) restricts
+    `roadmaps_app` revocations to `invited_by_kind = 'person'`, matching `ADR-018`
+    (platform-issued invitations are revoked only by platform operators).
 
 ## Out of scope
 

@@ -1,0 +1,131 @@
+# STY-168: Editor roadmap detail assignments, co-lead controls and quiet read-only cue
+
+- **Status**: Needs grilling — builds the editor's assignments port/adapter, Roadmap
+  detail assigned-leads display & management, mid-edit `403` recovery and glossary entry
+  (after Prototype 2)
+- **Type**: Feature
+- **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
+- **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
+- **Depends on**: STY-139 (hard, Done), STY-167 (hard), Prototype 2
+  (`members-and-assignments-ux-analysis`, hard — UX settled before grilling to `Proposed`)
+- **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015 §People, access and permissions,
+  ADR-019 §What members and assigned leads may do
+- **Suggested model**: Opus — new API-mode domain port/adapter, co-lead/self-unassign
+  flows, mid-edit `403` recovery, bilingual copy, glossary and full-stack E2E
+- **Delivered**: _(PR link in merge history)_
+
+## Summary
+
+Brings roadmap assignments onto `RoadmapDetailPage` in API mode (leaving Google Sheets
+mode untouched), following the `members-and-assignments-ux-analysis` UX prototypes. Every
+member sees who is assigned to lead the roadmap — clearly distinct from the public
+free-text "Product lead" field — and unassigned Product Leads and Viewers see a calm
+read-only cue naming who leads it. Tenant Admins (`assignments:manage`) can assign or
+unassign eligible Product Leads from the roadmap; assigned Product Leads can add eligible
+co-leads or unassign themselves (with clear confirmation that unsaved changes are
+discarded and immediate `canEdit` refresh). Also handles mid-edit `403` after unassignment
+gracefully and adds _Assigned lead_ to `docs/GLOSSARY.md`.
+
+## Scope
+
+API-mode-only assignments domain port under `apps/editor/src/domain/`, HTTP adapter in
+`apps/editor/src/infrastructure/roadmaps-api/` (consuming `STY-167`'s tenant-wide
+assignments read and per-roadmap writes, plus `DELETE` support on `ApiHttpClient` if
+`STY-167` uses `DELETE`), shared tenant-scoped query/mutation hooks, `RoadmapDetailPage` /
+`RoadmapHeader` UI, mid-edit `403` recovery on `PUT /scratch` / save, `docs/GLOSSARY.md`
+entry distinguishing _Assigned lead_ from free-text _Product lead_, English and Welsh copy
+(`copywriter`), unit/component tests and a full-stack Playwright E2E journey.
+
+## Acceptance criteria
+
+### S1: Every member sees assigned leads on Roadmap detail, distinct from public "Product lead"
+
+**Given** a signed-in member (Admin, assigned Product Lead, unassigned Product Lead or
+Viewer) opening a roadmap in API mode
+**When** the page loads
+**Then** the roadmap displays its assigned leads (from `STY-167`'s assignments read)
+clearly separated from the public free-text "Product lead" product detail
+**And** for a Viewer or unassigned Product Lead (`!canEdit`), the quiet read-only cue
+identifies who leads the roadmap (or notes that an Admin can assign a lead when none is
+assigned) without showing disabled edit controls or "access denied"
+**And** Google Sheets mode renders unchanged with no assignment UI
+
+### S2: Tenant Admins manage assigned leads; assigned Product Leads add co-leads and unassign themselves
+
+**Given** a roadmap in API mode
+**When** a Tenant Admin (`assignments:manage`) assigns an eligible lead (from server-supplied
+candidates) or unassigns an assigned lead, or an assigned Product Lead adds an eligible
+co-lead or unassigns themselves (even as the last lead)
+**Then** unassigning requires explicit confirmation stating that any unsaved edits on that
+roadmap will be discarded and edit access ends immediately
+**And** the API updates the assignment, invalidates the tenant's assignments and roadmaps
+queries so `canEdit` / `canPublish` update immediately (e.g. switching the page cleanly to
+read-only after self-unassign), and announces the outcome accessibly
+**And** an assigned Product Lead has no control to unassign another lead; a Viewer or
+unassigned Product Lead has no assignment controls
+
+### S3: Mid-edit unassignment recovers cleanly from `403`
+
+**Given** an assigned Product Lead holding pending edits on a roadmap who is unassigned by
+a Tenant Admin (or demoted) in another session before saving/publishing
+**When** their write receives `403 authz.forbidden`
+**Then** the editor refetches the roadmaps and assignments queries, switches the page to
+its read-only state and explains clearly in English/Welsh why the change could not be
+saved, without a raw error code or crash
+
+### S4: Loading, empty (no assigned leads), error, expired-session and Welsh states hold
+
+**Given** loading, zero assigned leads, network/API failure, expired session (`401`) and
+Welsh (`cy`) locale states on desktop and phone
+**When** rendered
+**Then** every state renders cleanly with DHCW tokens, keyboard focus management, zero axe
+violations and complete English/Welsh copy, and `docs/GLOSSARY.md` defines _Assigned lead_
+beside _Assignment_ and _Product Lead_
+
+## Open questions
+
+- **Q1**: Exact placement, visual hierarchy and interaction pattern for assigned leads and
+  co-lead management on `RoadmapDetailPage` — to be settled by Prototype 2
+  (`members-and-assignments-ux-analysis`) before this story is grilled to `Proposed`.
+- **Q2**: When an assigned Product Lead with pending edits tries to unassign themselves
+  from the current roadmap, should the confirmation dialog also warn about discarding
+  their local browser-held pending edits and clear them on confirm?
+  - (a) Warn in the self-unassign confirmation and clear local pending edits for that
+    roadmap on confirm (recommended) — leaves no stale unsavable pending bar on a roadmap
+    they deliberately stepped off.
+  - (b) Keep pending edits tagged under the read-only page until they discard or navigate
+    away — consistent with `STY-139` remote-unassignment handling, noisier after a
+    deliberate self-unassign.
+- **Q3**: Confirm whether `STY-169` (Members-page roadmap assignments) stays its own
+  follow-on story or folds into this story once Prototype 2 settles the Members-page
+  interaction complexity.
+  - (a) Keep `STY-169` separate if Members-page assignment management has its own
+    interactive picker/panel; fold into `STY-168` only if Prototype 2 makes Members-page
+    assignments display-only or trivial (recommended).
+  - (b) Always keep `STY-169` separate regardless of Prototype 2.
+
+## Decisions
+
+- **D1** (owner, 2026-12-09, user management planning R1 #3a, #4a, #6a and R2 #2a, #3a with Opus):
+  order Roadmap detail assignments ahead of Members-page assignments (`STY-169`) so this
+  story establishes the shared API-mode assignments port/adapter, candidate picker and
+  query invalidation against `STY-167`'s single tenant-wide assignments read, guided by
+  Prototype 2 (`members-and-assignments-ux-analysis`).
+
+## Starting point
+
+- Audited at `HEAD` (2026-12-09):
+  - `apps/editor/src/features/roadmaps/components/roadmap-header.tsx:268-272` currently
+    renders a single generic `t("roadmaps.readOnly")` paragraph when `!canEdit`.
+  - `apps/editor/src/infrastructure/roadmaps-api/api-http-client.ts` currently implements
+    `get`, `post`, `patch` and `put` (no `delete` method yet if `STY-167` adopts `DELETE`).
+  - `apps/editor/src/domain/roadmap/roadmap.ts` is shared with Google Sheets mode; keep
+    roadmap assignments in an API-mode-only port rather than widening `Roadmap`.
+
+## Out of scope
+
+- Members-page roadmap assignments display and Admin assignment controls (`STY-169`).
+- "Assigned to you" indicator/filter on `RoadmapsPage` and assigned roadmaps on
+  `AccountPage` (`STY-170`, follow-on `Placeholder`).
+- Live server scratch warnings before unassigning (`EPC-027` post-parity live-scratch
+  work).

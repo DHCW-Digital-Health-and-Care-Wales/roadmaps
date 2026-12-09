@@ -294,10 +294,10 @@ Terraform cannot make these; each project needs them first:
    afterwards. Its public `app` serves no editor files and holds no session, so its peak
    may sit below the editor's: lower a limit only to the measured peak plus 30%, never
    below 128Mi, and lower nothing before a cold start has been measured. On `dev`,
-   calibration measured a 23.4 s cold start and container peaks matching `roadmaps`'s
+   calibration measured a 23.4 s cold start and container usage fitting `roadmaps`'s
    shared limits (`app` 95–108 MiB on 256Mi, `ingress` 64–73 MiB on 128Mi, `postgres`
-   83–95 MiB with 73–83 MiB tmpfs on 512Mi, `dev-seed` 17–19 MiB idle kept at 160Mi),
-   so both services keep one set of limits. Its `app`
+   83–95 MiB with 73–83 MiB tmpfs on 512Mi, and `dev-seed` 17–19 MiB idle kept at its
+   160Mi seed floor), so both services keep one set of limits. Its `app`
    startup probe sends `roadmaps-public`'s own host, the one `ROADMAPS_ALLOWED_HOSTS`
    admits there; if the first deployed revision does not become ready, read the probe's
    answer in the revision's log before changing either.

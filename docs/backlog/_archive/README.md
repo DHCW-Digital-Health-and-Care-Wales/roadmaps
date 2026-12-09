@@ -31,14 +31,15 @@ work in the live tree, a Won't do epic included, is indexed in
 
 ## Slices
 
-| Slice                                                                                | Spans            | Status |
-| ------------------------------------------------------------------------------------ | ---------------- | ------ |
-| [Seeded roadmaps list on the API](slices/seeded-roadmaps-list-on-api.md)             | EPC-026, EPC-027 | Done   |
-| [Add a roadmap on the API](slices/add-a-roadmap-on-api.md)                           | EPC-026, EPC-027 | Done   |
-| [Families and organisations on the API](slices/families-and-organisations-on-api.md) | EPC-026, EPC-027 | Done   |
-| [Roadmap items on the API](slices/roadmap-items-on-api.md)                           | EPC-026, EPC-027 | Done   |
-| [Publications on the API](slices/publications-on-api.md)                             | EPC-026, EPC-027 | Done   |
-| [Roadmap editing and conflict review on the API](slices/roadmap-editing-on-api.md)   | EPC-026, EPC-027 | Done   |
+| Slice                                                                                           | Spans            | Status |
+| ----------------------------------------------------------------------------------------------- | ---------------- | ------ |
+| [Seeded roadmaps list on the API](slices/seeded-roadmaps-list-on-api.md)                        | EPC-026, EPC-027 | Done   |
+| [Add a roadmap on the API](slices/add-a-roadmap-on-api.md)                                      | EPC-026, EPC-027 | Done   |
+| [Families and organisations on the API](slices/families-and-organisations-on-api.md)            | EPC-026, EPC-027 | Done   |
+| [Roadmap items on the API](slices/roadmap-items-on-api.md)                                      | EPC-026, EPC-027 | Done   |
+| [Publications on the API](slices/publications-on-api.md)                                        | EPC-026, EPC-027 | Done   |
+| [Roadmap editing and conflict review on the API](slices/roadmap-editing-on-api.md)              | EPC-026, EPC-027 | Done   |
+| [Public site on the API and `dev` public hosting](slices/public-site-on-api-and-dev-hosting.md) | EPC-028, EPC-023 | Done   |
 
 ## Chores
 

@@ -931,8 +931,13 @@ def seed_database(
     *,
     seed: int = DEFAULT_SEED,
     now: datetime | None = None,
+    access_only: bool = False,
 ) -> SeedResult:
-    """Seeds every access, lists and roadmaps table through ORM models and real triggers."""
+    """Seeds every access, lists and roadmaps table through ORM models and real triggers.
+
+    `access_only` leaves every tenant's lists and roadmaps empty, its lists at revision 0,
+    for `roadmaps-import-sheets` to fill (STY-165 S5).
+    """
     effective_now = datetime.now(UTC) if now is None else now.astimezone(UTC)
 
     tenants = _seed_tenants(session)
@@ -953,10 +958,11 @@ def seed_database(
 
     dhcw_invitations = _seed_dhcw_admin_actions(ctx, dhcw_roles, dhcw_memberships)
     cwm_aur_invitation = _seed_cwm_aur_admin_actions(ctx, cwm_aur_roles, cwm_aur_memberships)
-    dhcw_lists = _seed_tenant_lists(ctx, DHCW_SLUG, minute_offset=0)
-    cwm_aur_lists = _seed_tenant_lists(ctx, CWM_AUR_SLUG, minute_offset=5)
-    _seed_tenant_roadmaps(ctx, DHCW_SLUG, dhcw_lists, minute_offset=0)
-    _seed_tenant_roadmaps(ctx, CWM_AUR_SLUG, cwm_aur_lists, minute_offset=5)
+    if not access_only:
+        dhcw_lists = _seed_tenant_lists(ctx, DHCW_SLUG, minute_offset=0)
+        cwm_aur_lists = _seed_tenant_lists(ctx, CWM_AUR_SLUG, minute_offset=5)
+        _seed_tenant_roadmaps(ctx, DHCW_SLUG, dhcw_lists, minute_offset=0)
+        _seed_tenant_roadmaps(ctx, CWM_AUR_SLUG, cwm_aur_lists, minute_offset=5)
     _seed_platform_audit_log(ctx)
     session.flush()
 
@@ -995,6 +1001,7 @@ def run_seed(
     *,
     seed: int = DEFAULT_SEED,
     now: datetime | None = None,
+    access_only: bool = False,
     environ: Mapping[str, str] | None = None,
 ) -> SeedResult:
     """Truncates and deterministically seeds the local database under all five safety guards."""
@@ -1008,6 +1015,6 @@ def run_seed(
         ):
             assert_superuser(connection)
             truncate_public_tables(connection)
-            return seed_database(session, seed=seed, now=now)
+            return seed_database(session, seed=seed, now=now, access_only=access_only)
     finally:
         engine.dispose()

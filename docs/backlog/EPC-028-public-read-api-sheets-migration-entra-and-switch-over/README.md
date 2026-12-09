@@ -1,9 +1,9 @@
 # EPC-028: Public read API, Sheets migration, Entra and switch-over — retiring Google Sheets
 
 - **Status**: Active — `STY-157`, `STY-160`, `STY-161`, `STY-158` and `STY-164` Done;
-  `STY-165` Proposed; remaining Entra and cut-over scope waits on decisions below
+  `STY-165` In progress; remaining Entra and cut-over scope waits on decisions below
 - **Progress**: 5 of 6 terminal (`STY-157`, `STY-160`, `STY-161`, `STY-158`, `STY-164`
-  Done; `STY-165` Proposed); next selectable: `STY-165`; remaining Entra and cut-over
+  Done; `STY-165` In progress); next selectable: none; remaining Entra and cut-over
   scope waits on grilling; blocked on: EPC-023
   (except `STY-162`–`STY-163` and `STY-159`, where `STY-163` and `STY-159` follow
   `STY-161`), EPC-026 and EPC-027 for later cut-over stories
@@ -160,7 +160,7 @@ and OGL v3.0 attribution), `STY-161` (bulk public read endpoint, headers,
 split OpenAPI and `pnpm api:public`) and `STY-158` (optional build-time API sync and CI
 full-stack proof) and `STY-164` (Google Sheets & CSV quarantine validator and
 `--dry-run` CLI) are done. `STY-165` (PostgreSQL migration, atomic import writer,
-`--access-only` seed and container readiness) is next selectable; it needs neither
+`--access-only` seed and container readiness) is in progress; it needs neither
 `STY-104` nor hosted Cloud SQL. Entra and full switch-over follow. The Entra spike can run earlier once
 the NHS Wales Entra app registration lead time starts (EPC-023).
 

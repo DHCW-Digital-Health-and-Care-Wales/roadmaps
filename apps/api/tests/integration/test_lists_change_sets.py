@@ -572,8 +572,17 @@ def test_routines_refuse_bad_input_with_static_messages(
         )
     assert no_scope_exc.value.diag.message_primary == "lists scope lock row not found"
 
-    # Only list changes (D7): no import, migration or other kind.
-    for kind in ("import", "migration", "access_change"):
+    # A list change, an import or a data fix (STY-165 S1, lifting STY-115 D7), no other kind.
+    for kind in ("list_change", "import", "migration"):
+        with worker_admin.transaction(force_rollback=True):
+            [(change_set_id,)] = worker_admin.execute(
+                OPEN_LISTS_INTERNAL.encode(), (lists_env.tenant_a, kind, f"open-{kind}", HASH_ONE)
+            ).fetchall()
+            opened = worker_admin.execute(
+                "SELECT scope, kind FROM public.change_sets WHERE id = %s", (change_set_id,)
+            ).fetchall()
+        assert opened == [("lists", kind)]
+    for kind in ("access_change", "create", "redaction"):
         with (
             worker_admin.transaction(force_rollback=True),
             pytest.raises(psycopg.errors.InvalidParameterValue) as kind_exc,

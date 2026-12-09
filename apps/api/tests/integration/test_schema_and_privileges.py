@@ -440,10 +440,11 @@ INTERNAL_HISTORY_DEFINER_ROUTINES = frozenset(
     }
 )
 
-# No grant lets another role open or sign off a lists or roadmap change set without a
-# person (STY-115 D7, STY-116 D8): the person-scoped sign-offs call the internal ones as
-# their owner (STY-127), and a later story grants a non-person writer from its scenarios.
-UNGRANTED_INTERNAL_ROUTINES = frozenset(
+# Only the owner opens or signs off a lists or roadmap change set without a person: the
+# temporary Sheets import, run as `roadmaps_migrator` switched to `roadmaps_owner`
+# (STY-165 S1, ADR-015 _STY-165 amendments_). No caller role does (STY-115 D7, STY-116
+# D8); the person-scoped sign-offs call the internal ones as their owner (STY-127).
+OWNER_CALLABLE_INTERNAL_ROUTINES = frozenset(
     {
         "open_lists_change_set_internal(uuid,text,text,uuid,text,text,bytea,text,uuid)",
         "sign_off_lists_change_set_internal(uuid,uuid)",
@@ -701,7 +702,7 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> tuple[set[int],
     expected_history_routines = (
         APP_CALLABLE_HISTORY_ROUTINES
         | INTERNAL_HISTORY_DEFINER_ROUTINES
-        | UNGRANTED_INTERNAL_ROUTINES
+        | OWNER_CALLABLE_INTERNAL_ROUTINES
         | DEFINER_TRIGGER_ROUTINES
     )
     expected_auth_routines = APP_CALLABLE_AUTH_ROUTINES | PURGE_CALLABLE_AUTH_ROUTINES
@@ -722,8 +723,10 @@ def _assert_public_routines(worker_admin: psycopg.Connection) -> tuple[set[int],
                 assert grantee_set == {APP_ROLE}
             elif name in INTERNAL_HISTORY_DEFINER_ROUTINES:
                 assert grantee_set == {OWNER_ROLE, AUTH_DEFINER_ROLE, PLATFORM_DEFINER_ROLE}
+            elif name in OWNER_CALLABLE_INTERNAL_ROUTINES:
+                assert grantee_set == {OWNER_ROLE}, f"{name} grantees={grantee_set}"
             else:
-                # Triggers and the internal lists and roadmap routines: no grantee at all.
+                # Triggers: no grantee at all.
                 assert grantee_set == set(), f"{name} granted EXECUTE to {grantee_set}"
         else:
             assert owner == AUTH_DEFINER_ROLE, f"{name} owned by {owner}"

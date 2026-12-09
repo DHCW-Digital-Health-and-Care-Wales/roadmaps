@@ -11,6 +11,7 @@
     "db:down": "scripts/api.sh db-down",
     "migrate": "scripts/api.sh migrate",
     "seed": "scripts/api.sh seed",
+    "import-sheets": "scripts/api.sh import-sheets",
     "jaeger": "scripts/api.sh jaeger",
     "jaeger:stop": "scripts/api.sh jaeger-stop",
     "openapi": "uv run --locked python -m tools.export_openapi",

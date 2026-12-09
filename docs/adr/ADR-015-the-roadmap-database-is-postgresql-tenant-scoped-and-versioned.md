@@ -797,6 +797,45 @@ _STY-130 and STY-132 amendments_ above, they hold; the rest stands.
   writes `schema_version = 3` `'lists'` snapshots including `key` and `position` while keeping
   existing v1 and v2 `'lists'` snapshots valid.
 
+### STY-165 amendments
+
+_Proposed — awaiting the owner's confirmation (`STY-165` D2); not accepted until then._
+From `STY-164` D4 and `STY-165` D1–D2 (2026-12-09). Where these bullets refine _History_,
+_Roles, operation and data protection_, _Tenancy_, _Consequences_ and the _STY-115 and
+STY-116 amendments_ above, they hold until `EPC-028` item 4 retires the importer after
+cut-over; the rest stands.
+
+- **Lists change sets of kind `'import'` and `'migration'`** (_History_, _STY-115 and
+  STY-116 amendments_): with snapshots in place, `open_lists_change_set_internal` accepts
+  `'import'` and `'migration'` beside `'list_change'`, lifting `STY-115` D7's interim guard;
+  `open_lists_change_set`, which `roadmaps_app` calls, still opens only a person's
+  `'list_change'`.
+- **`roadmaps_owner` calls the lists and roadmap internal change-set routines**
+  (_Roles, operation and data protection_; temporary): `roadmaps_history_definer` grants
+  `EXECUTE` on `open_lists_change_set_internal`, `sign_off_lists_change_set_internal`,
+  `open_roadmap_change_set_internal` and `sign_off_roadmap_change_set_internal` to
+  `roadmaps_owner` alone, as it already does on the access pair; no caller role
+  (`roadmaps_app`, `roadmaps_platform`, `roadmaps_purge`, `roadmaps_site_reader`) holds it.
+- **`roadmaps_owner` finds a tenant by its exact slug** (_Tenancy_; temporary): `tenants`
+  gains a `FOR SELECT TO roadmaps_owner` policy matching
+  `slug = NULLIF(current_setting('app.public_tenant_slug', true), '')`, as
+  `roadmaps_site_reader`'s does, finding none with the setting unset or empty; no other
+  role's policy changes.
+- **The Google Sheets import job runs as `roadmaps_migrator` switched to
+  `roadmaps_owner`** (_Roles, operation and data protection_; temporary exception to "only
+  migrations run as the owner"): `roadmaps-import-sheets` connects as a migration login
+  from `ROADMAPS_MIGRATION_DATABASE_URL` and switches to `roadmaps_owner` for its one
+  transaction, under forced row-level security with every trigger on; it refuses a
+  superuser, a `BYPASSRLS` login, a login of another role and a session with triggers off,
+  and writes as a `'system'` actor (`actor_ref` `sheets-import:<run>`).
+- **The import fills an existing tenant whose access already exists** (_Consequences_:
+  "the import is each tenant's first batch of change sets … its lists, its access, then
+  one per roadmap"): the import writes only lists, roadmaps and publications, into a tenant
+  `create-tenant` (`STY-104`) or the local seed made, refusing one with any lists history,
+  list entry or roadmap; one `batch_ref` joins its `'lists'` `'import'` change set, one
+  `'roadmap'` `'import'` change set per roadmap and a `'publish'` change set per roadmap
+  the sheet publishes, which pins that roadmap's first snapshot. Access is never imported.
+
 ## Consequences
 
 - One write path: every draft, list and access write opens a change set and ends in the

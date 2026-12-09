@@ -26,6 +26,14 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         default=DEFAULT_SEED,
         help=f"Deterministic seed integer (default: {DEFAULT_SEED}).",
     )
+    parser.add_argument(
+        "--access-only",
+        action="store_true",
+        help=(
+            "Seed tenants, people and access alone, leaving every tenant's lists and roadmaps"
+            " empty for roadmaps-import-sheets (STY-165)."
+        ),
+    )
     return parser.parse_args(argv)
 
 
@@ -69,7 +77,7 @@ def main(
     env = os.environ if environ is None else environ
     try:
         url = validated_admin_url(env)
-        result = run_seed(url, seed=args.seed, environ=env)
+        result = run_seed(url, seed=args.seed, access_only=args.access_only, environ=env)
     except SettingsError:
         return 1
     except Exception:

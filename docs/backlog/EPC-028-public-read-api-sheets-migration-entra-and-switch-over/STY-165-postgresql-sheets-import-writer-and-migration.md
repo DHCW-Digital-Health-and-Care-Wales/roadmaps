@@ -1,6 +1,6 @@
 # STY-165: PostgreSQL migration, atomic Sheets import writer, `--access-only` seed and container readiness
 
-- **Status**: Proposed — split from `STY-164` with the owner (2026-12-09); waits on `STY-164`
+- **Status**: In progress — `feat/sty-165-sheets-import-writer-migration`
 - **Type**: Feature + Docs
 - **Area**: API + Docs
 - **Epic**: EPC-028-public-read-api-sheets-migration-entra-and-switch-over
@@ -253,3 +253,74 @@ Audited at `a651efa7`:
 - Switching `product-roadmaps` or the deployed editor off Google Sheets, or deleting this
   importer, its temporary migration grants/policy and the Sheets adapters (`EPC-028` item 4,
   after cut-over).
+
+## Delivery
+
+### Departures
+
+- **S2, an unsafe login** (agent): beyond the record, the writer refuses before switching
+  role (exit `4`) a superuser, a login with `BYPASSRLS`, a login not a member of
+  `roadmaps_migrator` and a session whose `session_replication_role` is not `origin`, so
+  forced row-level security and every trigger hold whatever URL it is given.
+- **S2, list rows without history** (agent): no writer can add a list entry without a lists
+  change set, which moves the revision, so the per-table checks are a last guard; their
+  test writes the row as the superuser with triggers off.
+- **S2–S3, exit codes and messages** (agent): a refused write argument or setting
+  (no source, a missing or non-database `ROADMAPS_MIGRATION_DATABASE_URL`, an execution
+  name Cloud Run never gives, `--skip-quarantined` with `--dry-run`) exits `2` before any
+  tab is read; a refused tenant or login exits `4`; anything the database refuses exits
+  `5`, printing its SQLSTATE alone, never its text, a parameter or the URL. A quarantined
+  write prints `nothing was written: …` and exits `1`.
+- **S3, the summary's first line** (agent): a write's summary says
+  `validated for a write to tenant <slug>` where a dry run's says no database was touched
+  (`report.summary_lines` takes `dry_run`).
+- **S4, the run** (agent): `CLOUD_RUN_EXECUTION` must be a Cloud Run resource name
+  (`[a-z0-9]`, inner hyphens, at most 63), else the run is refused, never cleaned; outside
+  Cloud Run the run is a fresh UUIDv7. Each change set's idempotency key is
+  `sheets-import:<batch_ref>:lists`, `…:import:<roadmap id>` or `…:publish:<roadmap id>`
+  (at most 95 characters) and its request hash the key's SHA-256: a fresh batch never
+  replays, and a repeat is refused as a populated tenant.
+- **S1, the lifted guard is not temporary** (agent): `open_lists_change_set_internal`'s
+  `'import'` and `'migration'` stay after cut-over (ADR-015 _History_: the migration
+  role's data fixes open `'migration'` change sets); `EPC-028` item 4's retirement
+  migration revokes the grants and drops the policy alone, as its README says.
+- **S5, `--access-only`** (agent): leaves both seeded tenants' lists and roadmaps empty
+  (and so no roadmap assignments), not `dhcw`'s alone. `pnpm api:import-sheets` neither
+  starts nor migrates the database (`pnpm api:seed` does) and runs from where pnpm was run,
+  so `--input-dir fixtures/sheets` and `--report-path` resolve there.
+
+### Contract for dependents
+
+- `EPC-028` item 4's retirement migration revokes `EXECUTE` on the four routines in
+  `0017_sheets_import_grants.INTERNAL_ROUTINES` from `roadmaps_owner` (as
+  `roadmaps_history_definer`) and drops `tenants`' `sheets_import_owner_slug_select`
+  policy, moving the routines back to an ungranted set in
+  `test_exact_privileges_and_definer_bounds_after_migration`; it keeps
+  `open_lists_change_set_internal`'s `'import'` and `'migration'` kinds (_Departures_).
+- The Cloud Run Job runs the image's `roadmaps-import-sheets --tenant-slug <slug>` with
+  `--sheet-id` (or `--input-dir` over an archived export), rehearsed first with
+  `--dry-run --report-path` and written with `--skip-quarantined` only where the
+  quarantined rows are accepted. It reads `ROADMAPS_MIGRATION_DATABASE_URL` (a
+  `roadmaps_migrator` login) and `CLOUD_RUN_EXECUTION`; exit `0` written, `1` quarantined
+  and nothing written, `2` a refused argument or setting, `3` a sheet that cannot be read,
+  `4` a refused tenant or login, `5` a database failure (`apps/api/README.md`, _Importing
+  the Google Sheet_).
+- Every row an import writes is in one batch: its change sets share a `batch_ref`, their
+  actor is `'system'` with `actor_ref = 'sheets-import:<run>'`, so a later audit finds an
+  import's rows by that prefix.
+
+### Scenario evidence
+
+Each custom-SQL and writer guard was also shown to discriminate by breaking it and seeing
+its test fail: the kind guard reverted, the owner grants removed, the slug policy made
+case-insensitive, a prefix match or open to an empty setting, and each `_LOGIN_IS_SAFE`
+clause, the revision check and a list table's emptiness check dropped.
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/integration/test_lists_change_sets.py` (`test_routines_refuse_bad_input_with_static_messages`); `apps/api/tests/integration/test_schema_and_privileges.py` (`test_exact_privileges_and_definer_bounds_after_migration`); `apps/api/tests/integration/test_sheets_import.py` (`test_the_owner_finds_a_tenant_by_its_exact_slug_alone`)                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| S2       | `apps/api/tests/sheets_import/test_cli.py` (`test_a_write_s_arguments_are_refused_before_any_tab_is_read`, `test_a_database_that_cannot_be_reached_exits_5_naming_no_credential`); `apps/api/tests/sheets_import/test_writer.py`; `apps/api/tests/integration/test_sheets_import.py` (`test_a_populated_tenant_is_refused_and_left_as_it_was`, `test_a_second_import_into_the_same_tenant_is_refused`, `test_a_tenant_no_slug_names_is_refused`, `test_an_unsafe_login_is_refused_before_anything_is_written`, `test_the_cli_refuses_a_populated_tenant_without_a_traceback`)                                                                                                                                                                                                         |
+| S3       | `apps/api/tests/integration/test_sheets_import.py` (`test_by_default_a_quarantined_row_writes_nothing`, `test_skipping_quarantined_rows_writes_the_rest_its_positions_closed_up`); `apps/api/tests/sheets_import/test_report.py` (`test_a_write_s_summary_says_it_validated_for_a_write`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| S4       | `apps/api/tests/integration/test_sheets_import.py` (`test_an_import_writes_one_batch_of_import_and_publish_change_sets`, `test_the_site_reader_serves_the_imported_published_roadmaps_alone`, `test_a_write_the_database_refuses_part_way_rolls_the_whole_import_back`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| S5       | `apps/api/tests/integration/test_seed.py` (`test_access_only_seeds_people_and_access_leaving_lists_and_roadmaps_for_an_import`); `scripts/container/verify-image.sh` (the `--help` check)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| S5       | observed run, 2026-12-09, slot 6: `pnpm api:seed -- --access-only`; `pnpm api:import-sheets -- --tenant-slug dhcw --sheet-id <the public sheet>` exited `1`, writing nothing (27 of 30 roadmaps and 505 of 512 items valid, 13 findings); with `--skip-quarantined --report-path` it exited `0`, writing 27 roadmaps (23 published), 505 items, 4 families and 146 tags, its report mode `0600`; a rerun with `--input-dir fixtures/sheets` was refused as a populated tenant. `pnpm api:public` served 23 roadmaps (488 items); `ROADMAPS_SOURCE=api pnpm site:sync` wrote 23 and the site's build prerendered each in English and Welsh; `pnpm api:dev` with `pnpm editor:dev:api`, signed in as `dhcw_product_lead`, listed 27 roadmaps (23 published), their items and 4 families |

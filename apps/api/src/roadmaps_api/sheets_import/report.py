@@ -51,7 +51,11 @@ def _reasons(findings: Iterable[Finding]) -> dict[str, int]:
 
 
 def summary_lines(
-    validation: Validation, *, tenant_slug: str, max_findings: int = SUMMARY_MAX_FINDINGS
+    validation: Validation,
+    *,
+    tenant_slug: str,
+    dry_run: bool,
+    max_findings: int = SUMMARY_MAX_FINDINGS,
 ) -> list[str]:
     """The run's summary, line by line, holding no text from any cell."""
     counts = validation.counts
@@ -60,7 +64,11 @@ def summary_lines(
         counts.items_read - counts.items_valid - counts.items_in_quarantined_roadmaps
     )
     lines = [
-        f"roadmaps-import-sheets: dry run for tenant {tenant_slug}; no database was touched",
+        (
+            f"roadmaps-import-sheets: dry run for tenant {tenant_slug}; no database was touched"
+            if dry_run
+            else f"roadmaps-import-sheets: validated for a write to tenant {tenant_slug}"
+        ),
         (
             f"roadmaps: {counts.roadmaps_read} read, {counts.roadmaps_valid} valid, "
             f"{counts.roadmaps_read - counts.roadmaps_valid} quarantined"

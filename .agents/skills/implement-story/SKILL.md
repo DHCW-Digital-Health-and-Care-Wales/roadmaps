@@ -15,10 +15,14 @@ retrospective check. Do not start the next story automatically.
 **PR policy.** By default a PR is raised, linked and left open for the owner:
 do not watch, babysit or merge it. When the user asks for babysitting ("babysit
 it"), step 5 follows `references/pr-watch.md` to green and stops with the PR
-ready for review; only an explicit merge request ("merge when green") adds the
-squash-merge. The same policy covers a retrospective PR. Explicit user
-constraints override these defaults, except that an agent never approves a
-PR, deploys, or changes rulesets, branch protections or repository settings.
+ready for review; only explicit merge approval ("merge when green", "merging
+approved") adds the squash-merge. That approval covers primary delivery PRs
+only; retrospective PRs stay open (unwatched and unmerged) for the owner unless
+the user explicitly includes them. When a merge request omits retrospective PRs,
+ask once whether they are included, assume no, and proceed without waiting for a
+reply (treating no reply as no). Explicit user constraints override these
+defaults, except that an agent never approves a PR, deploys, or changes
+rulesets, branch protections or repository settings.
 
 ## 1. Establish the task
 
@@ -272,10 +276,10 @@ actual friction and implement its evidence-based improvements on a new branch
 from the default branch. Keep the original PR unchanged. Use a new PR when
 there is an independent improvement; a no-op is valid with evidence.
 
-Retro PRs receive validation, the same independent reviews and the same PR
-policy, but **no further retro**. Explicit later requests can run one. If the
-platform cannot branch safely without losing work, preserve a handoff and
-report the blocker.
+Retro PRs receive validation and the same independent reviews, stay open under
+_PR policy_ unless explicitly included in a merge request, and get **no further
+retro**. Explicit later requests can run one. If the platform cannot branch
+safely without losing work, preserve a handoff and report the blocker.
 
 Completion: the skip line naming no trigger, a separate reviewed retro PR, or
 a documented no-op or external blocker. Report the PRs, actual checks,

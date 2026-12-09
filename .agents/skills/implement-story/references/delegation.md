@@ -71,16 +71,17 @@ fresh brief per the Worker contract that names
 
 ### Generated files
 
-A **generated file** (`apps/api/openapi.json`,
-`packages/api-types/src/generated/**`, `pnpm-lock.yaml`, `apps/api/uv.lock`,
-`apps/editor/src/routeTree.gen.ts`) is read structurally, not line by line,
-when its sources were reviewed in full and its generator's check passed on the
-head (`pnpm api:openapi:check`, `pnpm api-types:check`, a frozen or locked
-install, a clean regeneration); the brief states those results, and a
-generated file so read is not an unread part. A frozen or locked install
-proves only that a lockfile matches its manifests, so the structural read of
-`pnpm-lock.yaml` or `apps/api/uv.lock` also confirms that every added or
-changed package traces to a manifest change and that no added line resolves
+A **generated file** (`apps/api/openapi.json`, `apps/api/openapi-public.json`,
+`packages/api-types/src/generated/**`,
+`packages/api-types/src/public/generated/**`, `pnpm-lock.yaml`,
+`apps/api/uv.lock`, `apps/editor/src/routeTree.gen.ts`) is read structurally,
+not line by line, when its sources were reviewed in full and its generator's
+check passed on the head (`pnpm api:openapi:check`, `pnpm api-types:check`, a
+frozen or locked install, a clean regeneration); the brief states those
+results, and a generated file so read is not an unread part. A frozen or locked
+install proves only that a lockfile matches its manifests, so the structural
+read of `pnpm-lock.yaml` or `apps/api/uv.lock` also confirms that every added
+or changed package traces to a manifest change and that no added line resolves
 outside the registry (a `tarball:`, git or other URL, or a changed `source`).
 
 ## Dispatch and completion

@@ -86,7 +86,7 @@ pnpm test           # Vitest, every package, and the API's pytest (starts its da
 pnpm test:docs      # the documentation tests alone (links, agent guides, backlog status, public identifiers)
 pnpm build          # every app's production build
 pnpm infra:verify   # infra/'s checks that need no Google credentials
-pnpm verify:gate    # what CI runs for this checkout's changes (--dry-run lists it)
+pnpm verify:gate    # CI's checks for this checkout's changes that run locally (--dry-run lists them)
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says how to propose a change. Pull requests into

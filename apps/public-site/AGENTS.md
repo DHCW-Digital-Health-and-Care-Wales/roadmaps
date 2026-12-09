@@ -7,14 +7,15 @@ repository root.
 
 The public face of DHCW's product roadmaps, read by the public in English and Welsh: a
 static Vite and React site prerendered (`apps/public-site/scripts/prerender.ts`) from a
-snapshot of the spreadsheet that `pnpm site:sync` fetches. It is published at
-`/product-roadmaps/` by the `product-roadmaps` repository's deploy, nightly and by hand,
-from `main` here (ADR-016, _The public site_), so a change merged here goes public at the
-next run. The spreadsheet format it reads is the root README's _Spreadsheet format_.
+snapshot that `pnpm site:sync` fetches from the spreadsheet or the API's public
+read (`apps/public-site/README.md`). It is published at `/product-roadmaps/` by
+the `product-roadmaps` repository's deploy, nightly and by hand, from `main` here
+(ADR-016, _The public site_), so a change merged here goes public at the next run.
+The spreadsheet format it reads is the root README's _Spreadsheet format_.
 
 ## Content and data
 
-- Roadmap content lives in the spreadsheet. Commit no data from it:
+- Roadmap content lives in the spreadsheet or the API. Commit no data from either:
   `apps/public-site/.data/` is made by `pnpm site:sync` and ignored.
 - Tests, the E2E suite and Lighthouse use the example data in
   `apps/public-site/e2e/fixtures/roadmaps.json`, made from the workspace root's `fixtures/sheets/`;
@@ -30,7 +31,7 @@ next run. The spreadsheet format it reads is the root README's _Spreadsheet form
 - **Welsh**: put interface text in the catalogues `apps/public-site/src/i18n/locales/en.ts`
   and `cy.ts`, read by property through `useStrings()`, and write it with the
   `copywriter` skill. The site carries no i18n library, to keep within its 100 KB script
-  budget (ADR-008's amendments). Roadmap content stays sheet data, rendered with
+  budget (ADR-008's amendments). Roadmap content stays data, rendered with
   `<ContentText>`, which marks English shown in place of Welsh.
 - **Privacy**: add no cookies, analytics or calls to third-party services. The one
   exception is the Simple Analytics script in `apps/public-site/index.html`, which the

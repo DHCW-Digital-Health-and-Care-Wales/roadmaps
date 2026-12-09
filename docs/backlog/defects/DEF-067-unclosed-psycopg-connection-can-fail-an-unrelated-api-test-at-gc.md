@@ -15,18 +15,18 @@
 ## Summary
 
 During an API test run in CI, Python's garbage collector can finalise a previously opened
-`psycopg` connection during an unrelated test. Because pytest treats unraisable finaliser
-warnings as errors, that unrelated test fails with `PytestUnraisableExceptionWarning` on
-`BaseConnection.__del__`, even when the PR touched no API code. Observed once on PR #546
-(`CI/CD` run `48206834720`, job `147972785683`, failing 1 of 1624 tests); rerunning the failed
-job passed without code changes.
+`psycopg` connection during an unrelated test. Because the API suite configures
+`filterwarnings = ["error"]` in `apps/api/pyproject.toml`, that unrelated test fails with
+`PytestUnraisableExceptionWarning` on `BaseConnection.__del__`, even when the PR touched no API
+code. Observed once on PR #546 (`CI/CD` run `48206834720`, job `147972785683`, failing 1 of 1624
+tests); rerunning the failed job passed without code changes.
 
 ## Reproduce
 
-Observed at commit `7b96d944` (base `b84334e7` on `main`; PR #546 touched no files under
-`apps/api/`):
+Observed on PR #546 head `ddc5c6f6` (tree identical to `7b96d944` on `main`; PR #546 touched no
+files under `apps/api/`):
 
-1. Run the full API test suite in CI (`pnpm api:test`, pytest under strict warnings).
+1. Run the full API test suite in CI (`pnpm api:test`, pytest under `filterwarnings = ["error"]`).
 2. Observe non-deterministic failure during garbage collection of a `psycopg` `BaseConnection`
    object in an unrelated test:
 
@@ -35,34 +35,41 @@ Observed at commit `7b96d944` (base `b84334e7` on `main`; PR #546 touched no fil
 **Expected**: every API test closes or disposes every `psycopg` connection and SQLAlchemy engine
 it creates before teardown, so no connection reaches `BaseConnection.__del__` while open.
 **Actual**: an unclosed `psycopg` connection occasionally reaches `BaseConnection.__del__` during
-a later test and turns that test red under pytest's unraisable-exception warning-as-error policy.
+a later test and turns that test red under `filterwarnings = ["error"]`.
 
 ## Cause
 
 Suspected (not yet reproduced locally due to GC-timing non-determinism; observed in CI run
 `48206834720` job `147972785683`):
 
-- `rg -n 'open_admin|psycopg\.connect|create_engine' apps/api/src/ apps/api/tests/` — check every
-  `create_engine(...)` and `psycopg.connect(...)` site in `apps/api/tests/` (such as
-  `apps/api/tests/integration/test_auth.py:930`, `test_save_and_publish.py:71`,
-  `test_roadmaps_repository.py:183`, `test_roadmap_save.py:95`, `test_migrations.py:126,165,195`,
-  `apps/api/tests/integration/conftest.py:24`, and `apps/api/tests/harness.py:218`) and any
-  app-lifespan engine created by `create_app` without entering the ASGI lifespan or calling
-  `engine.dispose()`, so a `psycopg` `BaseConnection` is left open until GC runs in a later test.
+- `rg -n 'create_app\(' apps/api/tests/` — 43 calls. `create_app` creates its SQLAlchemy engine via
+  `create_database_engine` (`apps/api/src/roadmaps_api/app.py:108`) and disposes it only inside
+  the ASGI lifespan (`app.py:111–114`), so any test that serves a database request against a
+  `create_app(...)` instance without entering the ASGI lifespan (e.g. `TestClient(app)` without
+  `with`, or `ASGITransport` without lifespan) leaves checked-out `psycopg` connections open until
+  GC.
+- `rg -n 'create_database_engine\(' apps/api/tests/` — 9 call sites in
+  `apps/api/tests/integration/test_logs.py` (`42,52,73,136`) and
+  `apps/api/tests/integration/test_database_waits.py` (`121,164,183,206,341`); verify each
+  disposes its engine on every path.
+- Direct `create_engine(` and `open_admin(` sites (`test_auth.py:930`, `test_save_and_publish.py:71`,
+  `test_roadmap_save.py:95`, `test_roadmaps_repository.py:183`, `test_migrations.py:126,165,195`,
+  `integration/conftest.py:24`, `tests/conftest.py:69`) were checked and already close/dispose on
+  every path.
 
 ## Acceptance criteria
 
 ### S1: No API test leaves an open psycopg connection to garbage collection
 
-**Given** the full `apps/api` test suite running with `gc.collect()` forced at test teardown
-(or under pytest's default strict `PytestUnraisableExceptionWarning`)
+**Given** the full `apps/api` test suite running with `gc.collect()` forced at test teardown under
+the API suite's `filterwarnings = ["error"]`
 **When** `pnpm api:test` runs
 **Then** every test closes or disposes every `psycopg` connection and SQLAlchemy engine it opens,
 and zero `BaseConnection.__del__` unraisable-exception warnings occur
 
 ## Open questions _(while Needs grilling)_
 
-- Whether to add an explicit `gc.collect()` check in `apps/api/tests/conftest.py` (or a targeted
-  audit of `create_engine` / `create_app` fixtures without lifespan) when fixing this flake.
+- Whether to add an explicit `gc.collect()` check in `apps/api/tests/conftest.py` alongside fixing
+  the leaking test fixture(s).
 
 ## Decisions

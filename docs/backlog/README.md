@@ -81,6 +81,7 @@ Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status toke
 | [DEF-064](defects/DEF-064-policy-check-would-log-a-malformed-access-token-in-its-crash.md)          | policy-check would log a malformed access token in its crash          | Needs triage   |
 | [DEF-065](defects/DEF-065-organisation-codes-the-api-admits-can-fail-the-public-sites-sync.md)      | Organisation codes the API admits can fail the public site's sync     | Needs triage   |
 | [DEF-066](defects/DEF-066-a-roadmap-slugged-privacy-or-accessibility-collides-with-an-info-page.md) | A roadmap slugged privacy or accessibility collides with an info page | Needs triage   |
+| [DEF-067](defects/DEF-067-unclosed-psycopg-connection-can-fail-an-unrelated-api-test-at-gc.md)      | An unclosed psycopg connection can fail an unrelated API test at GC   | Needs triage   |
 
 A defect found during delivery is recorded in `defects/` with
 Status `Needs triage` and listed here until the owner triages it.

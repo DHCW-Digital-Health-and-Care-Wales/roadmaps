@@ -46,11 +46,7 @@ Cross-epic vertical slices in `slices/`, pointing one-way to the stories to sele
 from their epics (epics and stories never reference slices) without duplicating epic or
 story detail.
 
-| Slice                                                                                           | Spans            | Status |
-| ----------------------------------------------------------------------------------------------- | ---------------- | ------ |
-| [Public site on the API and `dev` public hosting](slices/public-site-on-api-and-dev-hosting.md) | EPC-028, EPC-023 | Active |
-
-Terminal slices are listed in [`_archive/README.md`](_archive/README.md#slices).
+None is active; terminal slices are listed in [`_archive/README.md`](_archive/README.md#slices).
 
 ## Chores
 

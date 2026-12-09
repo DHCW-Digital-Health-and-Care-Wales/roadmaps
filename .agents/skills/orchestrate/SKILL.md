@@ -11,9 +11,8 @@ Read `.agents/skills/implement-story/references/delegation.md` before
 dispatching workers, and
 `.agents/skills/implement-story/references/pr-watch.md` before handling a PR
 when the user authorized babysitting or merging. Every PR follows the PR
-policy in `.agents/skills/implement-story/SKILL.md`; explicit user merge
-approval governs primary PRs only unless the user explicitly includes
-retrospective PRs (stop policies govern both).
+policy in `.agents/skills/implement-story/SKILL.md` (stop policies govern
+primary and retrospective PRs alike).
 
 ## 1. Establish or resume the queue
 
@@ -35,9 +34,9 @@ State these policies, using the user's instructions where supplied:
   stop the queue there. Two policies change that, and only on the user's word:
   - _merging authorized_: the top-level orchestrator babysits each primary PR to
     green and squash-merges it per `pr-watch.md` before any dependant starts;
-    retrospective PRs stay open (unwatched and unmerged) unless the user
-    explicitly includes them (ask once when omitted, assume no, and proceed
-    without waiting for a reply);
+    per-item retrospective PRs follow _PR policy_ (record in `run-handoff.md`
+    whether retro PRs are included and when asked, so later sessions do not
+    re-ask), and orchestration retrospective PRs stay open regardless (step 6);
   - _stacked PRs requested_: the dependant branches from its prerequisite's
     branch and its PR targets that branch.
 

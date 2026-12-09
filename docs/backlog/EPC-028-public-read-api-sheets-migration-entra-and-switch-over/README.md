@@ -40,8 +40,9 @@ Greenfield for the migration and cut-over steps; inputs as of 2026-11-25:
 
 - ADR-015 requires the Sheets import to quarantine any row database constraints refuse
   (unplaced items, unknown organisation codes, Welsh tags without English) rather than
-  loosening constraints, and to record the import as each tenant's first `import` change
-  sets.
+  loosening constraints, and to record the import as each tenant's `import` change sets
+  (amended in `STY-165` to import lists, roadmaps and `publish` change sets into an
+  existing tenant whose access already exists).
 - ADR-017 and ADR-020 separate the public read onto its own host with open CORS, no
   cookies, OGL v3.0 attribution, and live list-name resolution.
 - ADR-018 sequences Google Workspace first, Entra next (via explicit guarded identity
@@ -82,14 +83,22 @@ _Candidate scope, to be grilled and split into stories when this epic is planned
    other sessions, refusing Google once Entra is linked), Account page linking UI, step-up
    amendment to ADR-018, and cut-over revoking Google sessions and disabling Google sign-in.
 4. **Assurance, switch-over and cleanup**: close DHCW cyber threat-model review and
-   independent penetration test; switch the deployed editor off GitHub Pages/Sheets and
+   independent penetration test; once `pre-prod`/`prod` Cloud SQL exists (`EPC-023`
+   `STY-121`), provision and run the temporary `roadmaps-import-sheets` Cloud Run Job under
+   the migration SA (settling live fetch vs archived CSV export and egress); switch the
+   deployed editor off GitHub Pages/Sheets and
    switch `apps/public-site` to make the public read API its default and only data source;
    record superseding ADR amending ADR-002 and superseding ADR-007, ADR-009, ADR-011,
    ADR-012, ADR-013, ADR-014; remove Sheets copy (including the data-source branches in
    `failure-messages` (`DEF-046`) and all of `publish-timing-key` (`DEF-058`)), editor `google-sheets/`,
-   `google-identity/` and `VITE_DATA_SOURCE` switch, the temporary Sheets importer
-   (`apps/api/src/roadmaps_api/sheets_import/`, `roadmaps-import-sheets` from `STY-164` /
-   `STY-165`), and public-site Sheets sync/CSV/parser
+   `google-identity/` and `VITE_DATA_SOURCE` switch, all temporary Sheets importer artefacts
+   (`apps/api/src/roadmaps_api/sheets_import/`, `[project.scripts]` `roadmaps-import-sheets`,
+   root and API `pnpm api:import-sheets` scripts, `tools.seed --access-only`, the `--help`
+   check in `scripts/container/verify-image.sh`, the `apps/api/README.md` import runbook,
+   and a retirement migration dropping `STY-165`'s temporary `roadmaps_owner` exact-slug
+   `tenants` policy and revoking `roadmaps_owner`'s temporary `EXECUTE` grants on the
+   lists/roadmap internal routines with matching `ADR-015` and `identity-threat-model.md`
+   updates), and public-site Sheets sync/CSV/parser
    code (`sheet-roadmaps.ts`, `csv.ts`, `parse-roadmap.ts`, `STY-158`'s source
    selector and `product-roadmaps`' `check-sheet.yml`).
 

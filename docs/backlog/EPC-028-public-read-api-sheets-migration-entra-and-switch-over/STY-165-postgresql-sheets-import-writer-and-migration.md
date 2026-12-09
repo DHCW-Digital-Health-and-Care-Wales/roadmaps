@@ -7,43 +7,41 @@
 - **Depends on**:
   [STY-164](STY-164-google-sheets-quarantine-validator-and-dry-run-cli.md) (hard)
 - **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet, §Tenancy, §History,
-  §Publication, §STY-135 to STY-138 amendments & §STY-157 amendments, ADR-017 §Database &
-  §Logs
-- **Suggested model**: Opus — `SECURITY DEFINER` migration update, `tenants` RLS policy,
-  forced-RLS migration-role transactions and production container verification
+  §Publication, §STY-115 and STY-116 amendments, §STY-135 to STY-138 amendments & §STY-157
+  amendments, ADR-017 §Migrations, §Operation & §CHO-049 amendments, ADR-018 §Records and
+  retention
+- **Suggested model**: Opus — `SECURITY DEFINER` migration & privilege grants, `tenants`
+  RLS policy, forced-RLS migration-role transactions and production container verification
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
 Completes the temporary Google Sheets migration CLI (`STY-164`) by adding the PostgreSQL
-write path and local end-to-end workflow. Lifts the pre-snapshot `'lists'` import guard
-and adds exact-slug tenant lookup for `roadmaps_owner` in an incremental migration, writes
-validated lists, roadmaps, items and publications atomically under forced RLS into an
-empty target tenant (failing closed by default on quarantined rows unless
-`--skip-quarantined` is passed), adds an `--access-only` seed mode for local inspection
-with the editor and public site, and proves the entrypoint inside the production container
-image ready for future `pre-prod` and `prod` Cloud Run Jobs.
+write path and local end-to-end workflow. Updates the database in an incremental migration
+(lifting the pre-snapshot `'lists'` import guard, granting `roadmaps_owner` execute on the
+four lists and roadmap internal change-set routines, and adding exact-slug tenant lookup
+for `roadmaps_owner`, with matching ADR-015 and threat-model updates), writes validated
+lists, roadmaps, items and publications atomically under forced RLS into an empty target
+tenant, adds an `--access-only` seed mode for local inspection, and proves the entrypoint
+in the production container image.
 
 ## Scope
 
-- Incremental Alembic migration in `apps/api/src/roadmaps_api/migrations/versions/`:
-  update `open_lists_change_set_internal` to permit `'import'` and `'migration'` alongside
-  `'list_change'`, and add a `FOR SELECT TO roadmaps_owner` exact-slug policy on `tenants`
-  using `app.public_tenant_slug`.
-- PostgreSQL writer (`apps/api/src/roadmaps_api/sheets_import/writer.py`) and CLI write
-  wiring in `roadmaps-import-sheets` (fail-closed default, `--skip-quarantined`,
-  `ROADMAPS_MIGRATION_DATABASE_URL` validation, `JOB_DEADLINES`, single-transaction
-  `import` + `publish` change sets).
-- Local developer ergonomics and container proof: `--access-only` option on
-  `apps/api/tools/seed/`, root and API `pnpm api:import-sheets` script wiring,
-  `roadmaps-import-sheets --help` proof in `scripts/container/verify-image.sh`, and runbook
-  documentation in `apps/api/README.md`.
-- No changes to hosted `dev` (`infra/envs/dev/`, `apps/api/tools/dev_start.py`) and no new
-  `roadmaps_platform` grants.
+- Incremental Alembic migration in the API migrations layer, plus the matching `ADR-015`
+  amendment and `docs/analysis/identity-threat-model.md` closed-list/role-table updates
+  (leaving owner-only §7 untouched).
+- Forced-RLS PostgreSQL writer and CLI write wiring inside the temporary `sheets_import`
+  package (explicit source requirement on writes, fail-closed default,
+  `--skip-quarantined`, `ROADMAPS_MIGRATION_DATABASE_URL`, `JOB_DEADLINES`, single
+  transaction with `import` and `publish` change sets).
+- Local developer tooling, container verification and operator docs: `--access-only` mode
+  on the local seeder, `pnpm api:import-sheets` wiring, production-image `--help` check,
+  and the API README runbook.
+- No changes to hosted `dev` and no new `roadmaps_platform` grants.
 
 ## Acceptance criteria
 
-### S1: Incremental migration lifts the pre-snapshot `'lists'` import guard and adds owner slug lookup
+### S1: Incremental migration, internal-routine grants, owner slug lookup and ADR/threat-model alignment
 
 **Given** the database schema at revision `0016`
 **When** the new Alembic migration upgrades the database
@@ -53,13 +51,24 @@ image ready for future `pre-prod` and `prod` Cloud Run Jobs.
   (lifting `0004`'s interim `STY-115 D7` guard now that `snapshots` exist), while
   `open_lists_change_set` (callable by `roadmaps_app`) continues to open only
   `'list_change'` under `'person'`;
+- as `roadmaps_history_definer`, `GRANT EXECUTE` on `open_lists_change_set_internal`,
+  `sign_off_lists_change_set_internal`, `open_roadmap_change_set_internal` and
+  `sign_off_roadmap_change_set_internal` is granted to `roadmaps_owner` alone, while
+  `roadmaps_app`, `roadmaps_platform`, `roadmaps_purge` and `roadmaps_site_reader` remain
+  refused;
 - `tenants` admits exact-slug `SELECT` for `roadmaps_owner` when
   `slug = NULLIF(current_setting('app.public_tenant_slug', true), '')` (matching
   `roadmaps_site_reader`'s policy without broadening `roadmaps_app` or weakening tenant
   isolation);
-- all existing RLS, immutability, change-set and role-exclusivity tests stay green.
+- `ADR-015` records an amendment for all four changes (the lifted `'lists'` import guard,
+  the temporary `roadmaps_owner` internal-routine grants, the temporary `roadmaps_owner`
+  exact-slug `tenants` policy, and importing lists/roadmaps/publications into an existing
+  tenant whose access already exists), `docs/analysis/identity-threat-model.md` updates its
+  role table, `tenants` policy description and definer routine closed list in step (never
+  editing owner-only §7), and the standing RLS, immutability, change-set, role-exclusivity
+  and updated privilege-catalogue assertions pass.
 
-### S2: Migration-role execution under forced RLS requires an empty target tenant
+### S2: Migration-role execution under forced RLS requires an explicit source and an empty target tenant
 
 **Given** a migrated PostgreSQL database and `ROADMAPS_MIGRATION_DATABASE_URL` connecting as
 a login of `roadmaps_migrator` (switching to `roadmaps_owner`, using `JOB_DEADLINES`)
@@ -67,6 +76,9 @@ a login of `roadmaps_migrator` (switching to `roadmaps_owner`, using `JOB_DEADLI
 `--tenant-slug <slug>`
 **Then**:
 
+- omitting both `--sheet-id` and `--input-dir` fails closed non-zero (the default DHCW sheet
+  ID applies only to `--dry-run`, preventing an accidental write of DHCW's sheet into
+  another tenant);
 - missing or invalid `ROADMAPS_MIGRATION_DATABASE_URL` fails closed non-zero without
   logging credentials or opening a write transaction;
 - it resolves the tenant by exact slug using `app.public_tenant_slug`, sets
@@ -83,15 +95,19 @@ a login of `roadmaps_migrator` (switching to `roadmaps_owner`, using `JOB_DEADLI
 
 **Given** a validated spreadsheet with one or more quarantined rows and an optional
 `--report-path <path>`
-**When** `roadmaps-import-sheets` runs without `--dry-run`:
+**When** `roadmaps-import-sheets` runs without `--dry-run`, either with default settings or
+with `--skip-quarantined`
+**Then**:
 
 - without `--skip-quarantined` (the default): if **any** row is quarantined, it commits
-  nothing to PostgreSQL, emits the quarantine report (stdout summary and optional JSON file)
-  and exits non-zero;
+  nothing to PostgreSQL, emits the safe stdout summary (escaped, length-capped tab names
+  and no raw cell text, per `STY-164` S3) plus optional JSON `--report-path` file, and
+  exits non-zero;
 - with `--skip-quarantined`: it excludes quarantined rows (quarantining an invalid roadmap
   excludes its items too; quarantining an invalid item skips only that item and compacts
   remaining positions `1..n` in its placement), commits all valid data atomically, emits
-  the quarantine report, and exits `0` with counts of imported and quarantined records.
+  the safe stdout summary and optional JSON report, and exits `0` with counts of imported
+  and quarantined records.
 
 ### S4: Atomic `import` and `publish` change sets, snapshots and built-in lists
 
@@ -102,10 +118,10 @@ UUIDv7 and `actor_kind = 'system'` (e.g. `actor_ref = 'sheets-import:<run-id>'`)
 
 - it opens and signs off one `'lists'` change set of `kind = 'import'` inserting:
   - the 6 built-in categories in display order with their `key`, `position`, `name_en` and
-    `name_cy` (`PUBLIC_SITE_CATEGORIES`);
-  - the 14 built-in NHS Wales organisations using `apps/public-site/scripts/sheet-lists.ts`'s
-    canonical English/Welsh names and short names (`"All Wales (national)"`,
-    `"Welsh Ambulance Services"`, `"HEIW"`, etc.);
+    `name_cy` (from `sheets_import`'s own constants matching `SHEET_CATEGORIES`);
+  - the 14 built-in NHS Wales organisations using `sheets_import`'s constants matching
+    `apps/public-site/scripts/sheet-lists.ts`'s English/Welsh names (`name_en`, `name_cy`)
+    and English short name (`short_name`; Welsh short names wait on `STY-158` D5);
   - the tenant's families (from the `Families` tab when present, else derived from index
     rows, lower-case `#rrggbb` colours) and deduplicated item tags (case-insensitively
     unique by `name_en`, preserving first non-blank `name_cy`),
@@ -132,17 +148,18 @@ UUIDv7 and `actor_kind = 'system'` (e.g. `actor_ref = 'sheets-import:<run-id>'`)
 - `tools.seed --access-only` seeds the tenants, shipped roles, named personas, identities
   and memberships (so local mock sign-in works immediately) while leaving `dhcw`'s lists
   and roadmaps empty (`lists` revision `0`);
-- importing from the live public sheet (or `--input-dir fixtures/sheets`) populates `dhcw`
-  so both the local API-mode editor (`pnpm api:dev` + `pnpm editor:dev:api`) and the local
-  API-synced public site (`pnpm api:public` + `ROADMAPS_SOURCE=api pnpm site:sync`) read
-  and render the imported roadmaps;
+- importing from the live public sheet (with explicit `--sheet-id`) or
+  `--input-dir fixtures/sheets` populates `dhcw` so both the local API-mode editor
+  (`pnpm api:dev` + `pnpm editor:dev:api`) and the local API-synced public site
+  (`pnpm api:public` + `ROADMAPS_SOURCE=api pnpm site:sync`) read and render the imported
+  roadmaps;
 - `roadmaps-import-sheets --help` succeeds inside the production container image
   (`scripts/container/verify-image.sh` continues to pass with zero `tools` or `faker`
   imports and zero `import-linter` regressions), ready to be attached as a one-off Cloud
-  Run Job once `pre-prod`/`prod` Cloud SQL exists (`STY-121`/`STY-122`);
+  Run Job during `EPC-028` item 4 once `pre-prod`/`prod` Cloud SQL exists (`STY-121`);
 - `apps/api/README.md` documents the local import commands, quarantine report workflow and
   future Cloud Run Job invocation (`ROADMAPS_MIGRATION_DATABASE_URL`, `--dry-run`,
-  `--skip-quarantined`, `--input-dir`).
+  `--skip-quarantined`, `--sheet-id`, `--input-dir`).
 
 ## Tests
 
@@ -150,15 +167,22 @@ Following `apps/api/AGENTS.md` seams:
 
 - Real PostgreSQL 18 integration tests running as `roadmaps_migrator_login` (never
   superuser):
-  - migration checks (`open_lists_change_set_internal` accepts `'import'` and `'migration'`,
-    `roadmaps_app` still limited to `'list_change'` via `open_lists_change_set`,
-    `roadmaps_owner` exact-slug `tenants` policy fails closed when `app.public_tenant_slug`
-    is unset or mismatched, updating existing `0004`-guard assertions in
-    `apps/api/tests/integration/test_lists_change_sets.py`);
+  - migration & privilege checks: `open_lists_change_set_internal` accepts `'import'` and
+    `'migration'`, `roadmaps_app` still limited to `'list_change'` via
+    `open_lists_change_set`, `roadmaps_owner` holds `EXECUTE` on the four lists/roadmap
+    internal routines while `roadmaps_app`, `roadmaps_platform`, `roadmaps_purge` and
+    `roadmaps_site_reader` remain refused (moving the four routines from
+    `UNGRANTED_INTERNAL_ROUTINES` to the owner-granted set in
+    `test_exact_privileges_and_definer_bounds_after_migration` in
+    `apps/api/tests/integration/test_schema_and_privileges.py`, and updating
+    `apps/api/tests/integration/test_lists_change_sets.py`), and `roadmaps_owner`'s
+    exact-slug `tenants` policy fails closed when `app.public_tenant_slug` is unset or
+    mismatched;
   - end-to-end import of `fixtures/sheets` and crafted quarantine fixtures verifying
-    fail-closed default rollback vs `--skip-quarantined` (including roadmap exclusion and
-    item-position compaction), empty-tenant refusal on re-run or populated tenant, missing
-    tenant refusal, transaction rollback on unexpected failure, `snapshots` (v3 lists, v2
+    explicit-source refusal on writes without `--sheet-id`/`--input-dir`, fail-closed
+    default rollback vs `--skip-quarantined` (including roadmap exclusion and item-position
+    compaction), empty-tenant refusal on re-run or populated tenant, missing tenant
+    refusal, transaction rollback on unexpected failure, `snapshots` (v3 lists, v2
     roadmaps), `publications` (`Enabled = Yes` published, `No`/blank unpublished) and
     `change_summaries`;
   - `roadmaps_site_reader` public-read API verification confirming imported published
@@ -168,24 +192,23 @@ Following `apps/api/AGENTS.md` seams:
     while lists and roadmaps remain empty, followed by a clean import.
 - Container image check: verify `roadmaps-import-sheets --help` in
   `scripts/container/verify-image.sh` (without hitting the network).
-- Observed run in Delivery: run the local end-to-end workflow (`api:seed -- --access-only`
-  - `api:import-sheets`) and verify both the local API-mode editor and
-    `ROADMAPS_SOURCE=api pnpm site:sync` against the imported tenant.
+- Observed run in Delivery: run the local end-to-end workflow (`api:seed -- --access-only`,
+  then `api:import-sheets`) and verify both the local API-mode editor and
+  `ROADMAPS_SOURCE=api pnpm site:sync` against the imported tenant.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-09, `refine-sizing` split from `STY-164`; carries `STY-164` D1,
-  D3, D4, D5):
-  - Hosted `dev` cloud invocation is dropped (`STY-164` D1); deliver local execution plus a
-    Cloud Run Job-ready entrypoint in the production image for `pre-prod`/`prod` Cloud SQL.
-  - Write runs fail closed by default when any row is quarantined, with opt-in
-    `--skip-quarantined` (`STY-164` D3).
-  - Run as `roadmaps_migrator` (`SET ROLE roadmaps_owner`, `actor_kind = 'system'`) under
-    forced RLS targeting an existing empty tenant, with local-only
-    `tools.seed --access-only` (`STY-164` D4).
-  - Keep valid independent `Details (cy)` outlines and seed the 14 built-in NHS Wales
-    organisations with `apps/public-site/scripts/sheet-lists.ts`'s public-site names
-    (`STY-164` D5).
+- **D1** (owner, 2026-12-09, `refine-sizing` split from `STY-164`): carries `STY-164` D1
+  (no hosted `dev`), D3 (fail-closed default on writes, opt-in `--skip-quarantined`), D4
+  (`roadmaps_migrator` / `roadmaps_owner`, `actor_kind = 'system'`, empty existing tenant
+  with local `tools.seed --access-only`, writing lists, roadmaps and publications only —
+  access already exists, amending `ADR-015` _Consequences_) and D5 (`Details (cy)` kept,
+  14 organisations from `sheet-lists.ts` with English `short_name`).
+- **D2** (agent, 2026-12-09, Round 1 security & correctness review): require explicit
+  `--sheet-id` or `--input-dir` on write runs (default sheet ID stays `--dry-run`-only) and
+  record the temporary `roadmaps_owner` internal-routine grants and `tenants` slug policy
+  in S1's migration, `ADR-015`, `identity-threat-model.md`, and `EPC-028` item 4's
+  retirement cleanup.
 
 ## Starting point
 
@@ -193,10 +216,17 @@ Audited at `a651efa7`:
 
 - `apps/api/src/roadmaps_api/migrations/versions/0004_families_and_categories.sql` restricts
   `open_lists_change_set_internal` to `p_kind = 'list_change'` (pre-snapshot `STY-115 D7`
-  guard), and `apps/api/tests/integration/test_lists_change_sets.py` explicitly tests that
-  interim refusal; `open_roadmap_change_set_internal` (`0011_publications.sql`) already
-  permits `p_kind = 'import'` and `'publish'`, and `roadmaps_owner` already holds `EXECUTE`
-  on both internal open/sign-off pairs (`migrations/ddl.py`).
+  guard), tested in `apps/api/tests/integration/test_lists_change_sets.py:575-584`;
+  `open_roadmap_change_set_internal` (`0011_publications.sql`) already permits `p_kind =
+'import'` and `'publish'`.
+- `roadmaps_owner` currently holds `EXECUTE` only on the access-scope internal routines
+  (`0002_tenancy_and_access_schema.py:808-819`), NOT on the lists or roadmap internal
+  pairs: `apps/api/tests/integration/test_schema_and_privileges.py:443-454` lists all four
+  in `UNGRANTED_INTERNAL_ROUTINES` and asserts no external grantee (the seeder called them
+  as superuser), and `bootstrap.sql:97` grants `roadmaps_owner` membership of the definer
+  roles `WITH INHERIT FALSE`. S1 adds the narrow `EXECUTE` grants to `roadmaps_owner` as
+  `roadmaps_history_definer` and updates the catalogue test and
+  `docs/analysis/identity-threat-model.md:268,276,322-325`.
 - `tenants` forced RLS (`0002` + `0015_site_reader_categories.py`) scopes
   `site_reader_slug_select` (`app.public_tenant_slug`) to `roadmaps_site_reader` alone, so
   `roadmaps_owner` needs the exact-slug `FOR SELECT TO roadmaps_owner` policy in S1 to
@@ -204,17 +234,19 @@ Audited at `a651efa7`:
 - `apps/api/src/roadmaps_api/database.py` provides `JOB_DEADLINES` for long-running CLI
   jobs; `migrate.py` demonstrates reading `ROADMAPS_MIGRATION_DATABASE_URL` via
   `settings.migration_url`.
-- `Dockerfile` excludes `apps/api/tools/` and dev dependencies (`scripts/container/verify-image.sh`
-  enforces this), so the writer and its built-in list constants live inside
-  `src/roadmaps_api/sheets_import/`.
+- `Dockerfile` excludes `apps/api/tools/` and dev dependencies
+  (`scripts/container/verify-image.sh` enforces this), so the writer and its built-in list
+  constants live inside `src/roadmaps_api/sheets_import/`.
 
 ## Out of scope
 
 - Running or wiring the importer in hosted `dev` (`STY-164` D1 — `dev` has no Cloud SQL).
-- Provisioning a Cloud Run Job definition or IAM bindings for the importer in `pre-prod` or
-  `prod` (`EPC-023` `STY-121` / `STY-122`, once Cloud SQL exists).
+- Provisioning and running the temporary Cloud Run Job in `pre-prod` or `prod` (live fetch
+  vs archived export, egress and IAM under the migration SA): `EPC-028` item 4, once Cloud
+  SQL exists from `EPC-023` `STY-121`.
 - Creating tenants, shipped roles, people or Admin invitations (`STY-104` `create-tenant`).
 - Importing Google Sheets revision history (`ADR-015` _Consequences_: final spreadsheet
   export is archived instead).
 - Switching `product-roadmaps` or the deployed editor off Google Sheets, or deleting this
-  importer and the Sheets adapters (`EPC-028` item 4, after cut-over).
+  importer, its temporary migration grants/policy and the Sheets adapters (`EPC-028` item 4,
+  after cut-over).

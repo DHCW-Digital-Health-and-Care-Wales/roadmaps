@@ -1,6 +1,6 @@
 # DEF-068: A database URL the driver refuses stops the API with a traceback, not the setting's name
 
-- **Status**: Needs triage — found by STY-165 delivery (Round 1 correctness review)
+- **Status**: Done — found by STY-165 delivery (Round 1 correctness review)
 - **Severity**: Low — start-up still fails closed, but with an uncaught exception and part
   of the URL's text instead of the setting's name
 - **Area**: Infrastructure
@@ -55,3 +55,33 @@ number, or ports that do not match its hosts
 **When** the API, `python -m roadmaps_api.migrate` or a purge CLI loads its settings
 **Then** it logs `settings.invalid` naming that setting and stops, with no exception text
 and no part of the URL in any output.
+
+## Decisions
+
+- **D1** (owner, 2026-12-09, relayed in the delivery brief): fix `DEF-068` directly,
+  moving it out of `Needs triage`.
+
+## Delivery
+
+### Departures
+
+None.
+
+### Contract for dependents
+
+`is_database_url` (`apps/api/src/roadmaps_api/settings.py`) is true only for a psycopg
+URL an engine can be built from, so a caller needs no second check before building one;
+the importer's own `_engine_accepts` is gone. A value the database or libpq refuses only
+at connection (a `sslmode` that does not exist, say) still passes it.
+
+### Scenario evidence
+
+- **S1**, test-first: the two query-port cases of
+  `test_start_up_stops_naming_each_bad_setting_never_its_value`
+  (`apps/api/tests/test_settings.py`) failed with `DID NOT RAISE SettingsError` before
+  the fix and pass after it.
+- **S1**, observed on this branch: with each of `?port=PLANTED-PORT` and
+  `?port=1&port=2`, `python -m roadmaps_api.server`, `python -m roadmaps_api.migrate`
+  and `roadmaps-purge-sessions` each exited `1` having written one line,
+  `settings.invalid` naming `ROADMAPS_DATABASE_URL`,
+  `ROADMAPS_MIGRATION_DATABASE_URL` and `ROADMAPS_PURGE_DATABASE_URL` respectively.

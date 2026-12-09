@@ -18,6 +18,7 @@ from typing import Final, NamedTuple, NoReturn, TypedDict, override
 from urllib.parse import urlsplit
 from uuid import UUID
 
+from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
@@ -475,11 +476,15 @@ def refuse(invalid: list[str]) -> NoReturn:
 
 
 def is_database_url(url: str) -> bool:
-    """A psycopg URL SQLAlchemy can parse, so the engine never fails on it with its text."""
+    """A psycopg URL an engine can be built from, connecting to nothing.
+
+    SQLAlchemy and its dialect refuse others (a query's port that is not a number, say)
+    with an exception that quotes the URL's text.
+    """
     if not url.startswith(DATABASE_URL_SCHEME):
         return False
     try:
-        make_url(url)
+        create_engine(url).dispose()
     except ArgumentError, ValueError:
         return False
     return True

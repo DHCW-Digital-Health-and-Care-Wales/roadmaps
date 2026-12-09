@@ -117,11 +117,6 @@ WRITE_REFUSALS = {
         {**WRITE_ENVIRON, CLOUD_RUN_EXECUTION: f"job-1\n{SECRET}"},
         f"{CLOUD_RUN_EXECUTION} is not a Cloud Run execution name",
     ),
-    "a database URL whose port the driver refuses": (
-        ("--tenant-slug", "dhcw", "--input-dir", FIXTURES),
-        {MIGRATION_DATABASE_URL: f"{DATABASE_URL}?port=not-a-port"},
-        f"{MIGRATION_DATABASE_URL} is missing or not a database URL",
-    ),
     "skipping quarantined rows on a dry run": (
         ("--tenant-slug", "dhcw", "--input-dir", FIXTURES, "--dry-run", "--skip-quarantined"),
         WRITE_ENVIRON,

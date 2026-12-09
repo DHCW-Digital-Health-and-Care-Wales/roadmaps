@@ -228,6 +228,14 @@ BAD = {
         {DATABASE: "postgresql+psycopg://u:p@db:SECRET-PASSWORD/x"},
         [DATABASE],
     ),
+    "a database URL whose query port is not a number": (
+        {DATABASE: f"{URL}?port=SECRET-PASSWORD"},
+        [DATABASE],
+    ),
+    "a database URL with more query ports than hosts": (
+        {DATABASE: f"{URL}?port=1&port=2"},
+        [DATABASE],
+    ),
     "unset allowed hosts": ({"ROADMAPS_ALLOWED_HOSTS": None}, ["ROADMAPS_ALLOWED_HOSTS"]),
     "an empty entry among the hosts": (
         {"ROADMAPS_ALLOWED_HOSTS": "api.example,,b.example"},

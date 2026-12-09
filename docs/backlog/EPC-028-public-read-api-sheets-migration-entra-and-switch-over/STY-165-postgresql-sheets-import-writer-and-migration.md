@@ -5,7 +5,7 @@
 - **Area**: API + Docs
 - **Epic**: EPC-028-public-read-api-sheets-migration-entra-and-switch-over
 - **Depends on**:
-  [STY-164](STY-164-google-sheets-quarantine-validator-and-dry-run-cli.md) (hard)
+  [STY-164](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-164-google-sheets-quarantine-validator-and-dry-run-cli.md) (hard)
 - **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet, §Tenancy, §History,
   §Publication, §STY-115 and STY-116 amendments, §STY-135 to STY-138 amendments & §STY-157
   amendments, ADR-017 §Migrations, §Operation & §CHO-049 amendments, ADR-018 §Records and

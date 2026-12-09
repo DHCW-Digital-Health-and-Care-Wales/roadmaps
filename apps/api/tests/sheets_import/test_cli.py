@@ -1,0 +1,191 @@
+"""STY-164 S1, S3: `roadmaps-import-sheets`'s arguments, exit codes and what it prints."""
+
+import io
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Final
+
+import pytest
+
+from roadmaps_api.sheets_import.cli import (
+    EXIT_OK,
+    EXIT_QUARANTINED,
+    EXIT_UNREADABLE,
+    EXIT_USAGE,
+    main,
+)
+from roadmaps_api.sheets_import.sources import DEFAULT_SHEET_ID, tab_url
+from tests.sheets_import.test_sources import FakeOpener, FakeResponse
+
+FIXTURES: Final = str(Path(__file__).parents[4] / "fixtures" / "sheets")
+NOW: Final = datetime(2026, 12, 9, 12, tzinfo=UTC)
+
+
+class Run:
+    def __init__(self, *args: str, opener: FakeOpener | None = None) -> None:
+        out, err = io.StringIO(), io.StringIO()
+        self.code = main(list(args), stdout=out, stderr=err, opener=opener, now=lambda: NOW)
+        self.out = out.getvalue()
+        self.err = err.getvalue()
+
+
+def test_a_clean_sheet_s_dry_run_exits_0_and_writes_its_report(tmp_path: Path) -> None:
+    report = tmp_path / "report.json"
+
+    run = Run(
+        "--tenant-slug", "dhcw", "--dry-run", "--input-dir", FIXTURES, "--report-path", str(report)
+    )
+
+    assert (run.code, run.err) == (EXIT_OK, "")
+    assert run.out.splitlines()[1] == "roadmaps: 3 read, 3 valid, 0 quarantined"
+    assert json.loads(report.read_text())["counts"]["roadmapsValid"] == 3
+
+
+def write_sheet(directory: Path, tabs: dict[str, str]) -> str:
+    for name, text in tabs.items():
+        (directory / f"{name}.csv").write_text(text, encoding="utf-8")
+    return str(directory)
+
+
+def test_a_quarantined_row_exits_1_its_cell_text_in_the_report_alone(tmp_path: Path) -> None:
+    sheet = write_sheet(
+        tmp_path,
+        {
+            "Roadmaps": (
+                'Sheet,Enabled,Last updated\n"\x1b]0;pwned\x07Evil\u202e",Yes,\nA,Yes,10/12/2026\n'
+            ),
+            "A": "Title,Horizon\n\x1b[2JHostile title,Someday\n",
+        },
+    )
+    report = tmp_path / "out.json"
+
+    run = Run(
+        "--tenant-slug", "dhcw", "--dry-run", "--input-dir", sheet, "--report-path", str(report)
+    )
+
+    assert (run.code, run.err) == (EXIT_QUARANTINED, "")
+    assert run.out.isascii()
+    assert "\x1b" not in run.out
+    assert "Hostile" not in run.out
+    assert "Evil" not in run.out
+    assert 'quarantine "A" row 2 "Horizon": item.unplaced' in run.out
+    assert 'quarantine "Roadmaps" row 2 "Sheet": short_name.invalid_character' in run.out
+    contexts = [entry["context"] for entry in json.loads(report.read_text())["quarantined"]]
+    assert contexts == ["\x1b]0;pwned\x07Evil\u202e", "Someday"]
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("--tenant-slug", "dhcw", "--input-dir", "/nonexistent"),
+        ("--tenant-slug", "dhcw"),
+        ("--tenant-slug", "dhcw", "--sheet-id", DEFAULT_SHEET_ID),
+    ],
+)
+def test_without_dry_run_it_refuses_before_reading_any_tab(args: tuple[str, ...]) -> None:
+    opener = FakeOpener()
+
+    run = Run(*args, opener=opener)
+
+    assert run.code == EXIT_USAGE
+    assert "only --dry-run is available until STY-165" in run.err
+    assert (run.out, opener.calls) == ("", [])
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (("--tenant-slug", "DHCW"), "--tenant-slug is not a tenant slug"),
+        (("--tenant-slug", "d"), "--tenant-slug is not a tenant slug"),
+        (("--tenant-slug", "d" * 64), "--tenant-slug is not a tenant slug"),
+        (("--tenant-slug", "dhcw\x1b[2J"), "--tenant-slug is not a tenant slug"),
+        (("--tenant-slug", "dhcw", "--sheet-id", "short"), "--sheet-id is not"),
+        (("--tenant-slug", "dhcw", "--sheet-id", "a/../b?c=defghijk"), "--sheet-id is not"),
+    ],
+)
+def test_an_invalid_argument_exits_2_without_echoing_it(
+    args: tuple[str, ...], message: str
+) -> None:
+    opener = FakeOpener()
+
+    run = Run(*args, "--dry-run", opener=opener)
+
+    assert run.code == EXIT_USAGE
+    assert message in run.err
+    assert "\x1b" not in run.err
+    assert opener.calls == []
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("--dry-run",),
+        ("--tenant-slug", "dhcw", "--dry-run", "--sheet-id", DEFAULT_SHEET_ID, "--input-dir", "x"),
+        ("--tenant-slug", "dhcw", "--unknown"),
+    ],
+)
+def test_arguments_argparse_refuses_exit_2(
+    args: tuple[str, ...], capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert Run(*args).code == EXIT_USAGE
+    assert "usage: roadmaps-import-sheets" in capsys.readouterr().err
+
+
+def test_help_exits_0(capsys: pytest.CaptureFixture[str]) -> None:
+    assert Run("--help").code == EXIT_OK
+    assert "--dry-run" in capsys.readouterr().out
+
+
+def test_an_unreadable_tab_exits_3_naming_it_escaped_with_no_traceback(tmp_path: Path) -> None:
+    sheet = write_sheet(tmp_path, {"Roadmaps": "Sheet\nŴ\n"})
+    (tmp_path / "Ŵ.csv").write_bytes(b"Title,Horizon\n\xff\n")
+
+    run = Run("--tenant-slug", "dhcw", "--dry-run", "--input-dir", sheet)
+
+    assert run.code == EXIT_UNREADABLE
+    assert run.err == ('roadmaps-import-sheets: error: a tab is not UTF-8 text (tab "\\u0174")\n')
+    assert run.out == ""
+
+
+def test_an_unreadable_source_without_a_tab_exits_3(tmp_path: Path) -> None:
+    run = Run("--tenant-slug", "dhcw", "--dry-run", "--input-dir", str(tmp_path / "missing"))
+
+    assert (run.code, run.err) == (
+        EXIT_UNREADABLE,
+        "roadmaps-import-sheets: error: --input-dir is not a directory\n",
+    )
+
+
+def test_a_dry_run_reads_dhcw_s_live_sheet_by_default() -> None:
+    index = FakeResponse(b"Sheet,Enabled\nProduct A,Yes\n")
+    tab = FakeResponse(b"Title,Horizon\nCard,Now\n")
+    first_tab = FakeResponse(b"Sheet,Enabled\nProduct A,Yes\n")
+    opener = FakeOpener(index, first_tab, FakeResponse(b"Sheet\n"), tab)
+
+    run = Run("--tenant-slug", "dhcw", "--dry-run", opener=opener)
+
+    assert run.code == EXIT_OK
+    assert [url for url, _timeout in opener.calls] == [
+        tab_url(DEFAULT_SHEET_ID, None),
+        tab_url(DEFAULT_SHEET_ID, "Families"),
+        tab_url(DEFAULT_SHEET_ID, "Categories"),
+        tab_url(DEFAULT_SHEET_ID, "Product A"),
+    ]
+
+
+def test_a_report_that_cannot_be_written_exits_3(tmp_path: Path) -> None:
+    run = Run(
+        "--tenant-slug",
+        "dhcw",
+        "--dry-run",
+        "--input-dir",
+        FIXTURES,
+        "--report-path",
+        str(tmp_path / "missing" / "report.json"),
+    )
+
+    assert (run.code, run.err) == (
+        EXIT_UNREADABLE,
+        "roadmaps-import-sheets: error: the report could not be written\n",
+    )

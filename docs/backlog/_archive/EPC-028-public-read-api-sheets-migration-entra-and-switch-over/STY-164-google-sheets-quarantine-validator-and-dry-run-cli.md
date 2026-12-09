@@ -1,6 +1,6 @@
 # STY-164: Google Sheets and CSV quarantine validator and `--dry-run` CLI
 
-- **Status**: Proposed — grilled and split with the owner (2026-12-09); ready for delivery
+- **Status**: Done
 - **Type**: Feature
 - **Area**: API
 - **Epic**: EPC-028-public-read-api-sheets-migration-entra-and-switch-over
@@ -212,3 +212,74 @@ Audited at `a651efa7`:
   export is archived instead).
 - Switching `product-roadmaps` or the deployed editor off Google Sheets, or deleting this
   importer and the Sheets adapters (`EPC-028` item 4, after cut-over).
+
+## Delivery
+
+### Departures
+
+- **Order of work, not test-first** (agent): the package's modules were written before
+  their tests, so the API guide's test-first rule for parser, validator and HTTP rules was
+  not followed. Each security and parity condition was instead shown to discriminate by
+  breaking it (_Scenario evidence_); that is proof the tests discriminate, not TDD.
+- **S1, a run that cannot be read** (agent): a source that is unreachable, not UTF-8, not
+  well-formed CSV, past a cap or without a `Sheet` column on its index stops the run
+  (exit `3`, a fixed message naming the tab as an escaped ASCII string), never a partial
+  quarantine. A `--sheet-id` or `--tenant-slug` in the wrong form, write mode and argparse
+  errors exit `2`; a quarantine `1`. A tab is fetched or read only when its `Sheet` value is
+  a valid short name, so no other name reaches a URL or a path; the directory reader still
+  refuses separators, NUL, controls and a leading dot, a real path outside `--input-dir`, a
+  directory and a symlink loop. The HTTPS opener holds no `http:`, `file:`, `ftp:` or
+  `data:` handler, and the final URL after redirects is checked again. Caps: 30 s a request,
+  600 s a run, 5 MiB a tab, 300 tabs, 290 index rows, 5000 rows a tab, 200 columns.
+- **S2, rules the record does not list** (agent): an index row with a blank `Sheet` is
+  quarantined (`short_name.blank`); a roadmap tab missing `Title` or `Horizon` quarantines
+  its roadmap (`tab.missing_column`) rather than stopping the run; a `Families` or
+  `Categories` tab missing a required column is quarantined (`list_tab.missing_column`) and
+  read as absent, as the editor reads it; a `Families` row is refused for a blank or
+  repeated `ID` or a repeated folded `Name` (the editor's rules) and a `Categories` row whose
+  name is not one of the six; a later item repeating an `Item ID` in its tab is quarantined,
+  so the run's map stays one-to-one; a non-blank `Colour` that is not `#rrggbb` is
+  quarantined on any row, and a family derived from a row with no colour is
+  (`colour.missing`), since `families.colour` is required.
+- **S2, families derived among valid rows** (agent): without a `Families` tab, families are
+  derived in row order from roadmaps not quarantined for another reason, as tag conflicts
+  are judged among valid items, so a quarantined row never blocks a later valid one.
+- **S2, warnings** (agent): a `Category` cell out of step with its linked `Category ID` is a
+  warning (the record quarantines only an out-of-step family); so are a repeated or
+  disallowed Welsh header, a missing optional column and, beside the record's two `Details
+(cy)` warnings, a Welsh outline with as many lines as the English nested otherwise
+  (`details_cy.levels_differ`), which marks legacy Welsh that borrowed the English nesting.
+- **S2, the slug's `roadmaps` checks** (agent): `ROADMAP_SLUG_PATTERN` and
+  `ROADMAP_SLUG_MAX_LENGTH` are checked, but no valid short name can fail them (100 code
+  points fold to far fewer than 1000 ASCII characters), so the branch is marked
+  `# pragma: no cover`.
+
+### Contract for dependents
+
+- `STY-165` writes `roadmaps_api.sheets_import.plan.ImportPlan` from
+  `validate(read_spreadsheet(source), latest_date=…)`: the six `BUILT_IN_CATEGORIES` (key,
+  names, position) and fourteen `BUILT_IN_ORGANISATIONS` (`lists.py`, `sheet-lists.ts`'s,
+  held to it by `tests/sheets_import/test_lists.py`; `short_name_cy` is there for `STY-158`
+  D5), `PlannedFamily` (key, `LocalisedText` name, lower-case colour; the `Families` tab's
+  valid rows, else derived), `PlannedTag` (case-folded key, first spelling, first non-blank
+  Welsh) and each valid `PlannedRoadmap` (`published` is `Enabled = Yes`; `family_key`,
+  `category_key`) with its valid `PlannedItem`s, positions already `1..n` per placement
+  among valid items in row order, a fresh `uuid7()` `id` each, and `item_ids` mapping each
+  sheet `Item ID` to it for the run only. Every text is trimmed and within its `models.py`
+  bound; details are canonical. `Validation.quarantined` decides the fail-closed default.
+- Write mode is refused in `cli._argument_problem`; the default sheet ID applies when
+  neither `--sheet-id` nor `--input-dir` is given, which `STY-165` S2 must refuse for a
+  write. Exit codes: `EXIT_OK`, `EXIT_QUARANTINED`, `EXIT_USAGE`, `EXIT_UNREADABLE`.
+- The console script is in `[project.scripts]`; the production image's `--help` check is
+  `STY-165`'s.
+
+### Scenario evidence
+
+| Scenario | Held by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1       | `apps/api/tests/sheets_import/test_sources.py` (sheet ID form, the host allow-list table, tab percent-encoding, timeout per request and deadline, streamed byte cap, status, content type, final URL, `Content-Length`, tab and row caps, redirects through urllib: followed within Google, refused away from it, at most five; HTTPS-only opener; directory path refusal, symlinks out, loops, caps), `test_spreadsheet.py` (tabs read only for valid short names, `gviz`'s first-tab answer as missing)                                                                                                                                                                                                                                                                                                           |
+| S1, S3   | `apps/api/tests/sheets_import/test_cli.py` (exit codes, write-mode refusal before any read, argument refusals without echo, unreadable tab named escaped, live default sheet over a fake opener, report write failure)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| S2       | `apps/api/tests/sheets_import/test_validate.py` (roadmap and item quarantine tables, dates, colours, families tab and derived, categories, tags and the Welsh conflict among valid items, independent `Details (cy)` and its warnings, `Item ID` to UUIDv7, positions, `fixtures/sheets` clean), `test_worksheet.py` (headers, Welsh headers, row numbers), `test_lists.py` (parity with `sheet-lists.ts`)                                                                                                                                                                                                                                                                                                                                                                                                          |
+| S3       | `apps/api/tests/sheets_import/test_report.py` (ANSI, C1 CSI, `U+202E`, line breaks escaped and cut; no cell text in the summary; report per-entry and total caps; `0600`, no symlink)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| S1–S3    | red shown by breaking each condition once, with the file restored from a copy: the host label boundary, HTTPS only, userinfo, port 443, the hop cap, the redirect allow-list, the streamed byte cap, the deadline while reading, the content type, the path inside `--input-dir`, the plain file name, `gviz`'s first tab, the ASCII escape, the tab name cap, the report's `O_NOFOLLOW` and mode, write refusal, tag conflicts among valid items and valid roadmaps, keeping Welsh details whose line count differs, the UTC+14 bound, family out of step, derived families among valid rows and the details pattern: each turned its test file red                                                                                                                                                                |
+| S1, S2   | observed run, 2026-12-09: `roadmaps-import-sheets --tenant-slug dhcw --dry-run` against the live public sheet (egress available) read the index, `Families`, `Categories` and every roadmap tab in 14 s and exited `1`: 30 roadmap rows, 27 valid, 3 quarantined for a missing tab; 512 item rows, 505 valid, 7 quarantined (one live row with no `Horizon`, six rows of two test tabs with no title or horizon); 4 families, 146 tags; no warnings. Longest texts against their bounds: item title 246/300, description 537/4000, outcome 419/2000, phase 28/100, details 1488/8000 canonical (Welsh 150), tag 48/100; roadmap title 70/300, vision 420/2000, service description 1222/4000, product lead 24/200, status label 5/100. the index's Welsh title, vision and service description columns hold no text |

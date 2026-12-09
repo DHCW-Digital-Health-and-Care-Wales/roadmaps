@@ -1,5 +1,5 @@
 # build-dev-tools (as dev-tools-builder, on each push to main): builds the dev tools
-# image and proves hosted dev's stack with it beside a production image built here for
+# image and proves hosted dev's stacks with it beside a production image built here for
 # the proof alone and never pushed, then publishes the tools image alone, tagged with its
 # commit, with VERIFIED SLSA provenance (STY-119 D21; STY-124's contract). Every step
 # image is pinned in step-images.compose.yaml.

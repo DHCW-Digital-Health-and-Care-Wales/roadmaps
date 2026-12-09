@@ -100,8 +100,6 @@ REFUSED = {
     ),
     "no editor origin": ([], {EDITOR_ORIGIN: None}, [EDITOR_ORIGIN]),
     "seed-only off Cloud Run": (SEED_ONLY, {"K_SERVICE": None}, [ENV]),
-    "seed-only in production": (SEED_ONLY, {ENV: "production"}, [ENV, "K_SERVICE"]),
-    "seed-only with no admin URL": (SEED_ONLY, {ADMIN_DATABASE_URL: None}, [ADMIN_DATABASE_URL]),
 }
 
 

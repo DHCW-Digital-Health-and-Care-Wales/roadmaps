@@ -20,15 +20,16 @@
 #   other mock path and /_test/* (dev_stack_checks.py).
 # - A second ingress, in front of an echo of each request in place of the app and the
 #   mock, passes on none of IAP's identity headers, and no cookie but the API's own to
-#   the app and none to the mock.
+#   the app and none to the mock, and forwards no other mock path or /_test/*, dot
+#   segments included.
 # - The public read's stack: postgres, then dev-seed (`tools.dev_start --seed-only`:
 #   bootstrap, migrate and seed, then `tools.dev_health`, never the mock, without the
 #   admin URL, /health 200 alone), then app (`ROADMAPS_SERVE_MODE=public` as
 #   `roadmaps_site_reader_login`, /ready 200), then ingress. Through it: /ready, the
-#   public read of the seeded `dhcw` with public mode's headers and a trace's ID, another
-#   host refused, and 404 for every mock path, the sign-in page's included, and /_test/*.
-#   A public ingress in front of an echo passes on no cookie and none of IAP's identity
-#   headers, keeps Host, and sends nothing to 8001. Its commands are STY-163's until
+#   public read of the seeded `dhcw` with public mode's headers and a trace's ID, and
+#   another host refused. A public ingress in front of an echo passes on no cookie and
+#   none of IAP's identity headers, keeps Host, and forwards no mock path, the sign-in
+#   page's included, and no /_test/*, dot segments included. Its commands are STY-163's until
 #   STY-159 gives `dev`'s public service its own containers.json.
 set -euo pipefail
 
@@ -121,17 +122,17 @@ start_postgres() {
 # Starts an ingress as container $1, in the network namespace $2, with the settings that
 # follow, then waits until check $3 passes through it, run in container $4.
 start_ingress() {
-  local name="$1" namespace="$2" check="$3" in="$4"
+  local name="$1" namespace="$2" check="$3" runner="$4"
   shift 4
   start "$name" --network "container:$namespace" "$@" --env PORT=8080 "$tools" \
     python -m tools.dev_ingress
   for _ in $(seq 30); do
-    if checks_in "$in" "$check" > /dev/null 2>&1; then
+    if checks_in "$runner" "$check" > /dev/null 2>&1; then
       break
     fi
     sleep 1
   done
-  checks_in "$in" "$check" || fail "the ingress ($name): $check"
+  checks_in "$runner" "$check" || fail "the ingress ($name): $check"
 }
 
 echo "== hosted dev's stack"

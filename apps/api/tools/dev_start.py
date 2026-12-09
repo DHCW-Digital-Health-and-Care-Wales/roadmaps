@@ -12,7 +12,7 @@ database: the hosted mock provider (`tools.mock_oidc`) or, seed-only, `tools.dev
 which serves `/health` alone. Seed-only, nothing here or in what it execs imports the mock.
 
 It runs only where the mock may (`admits_mock`), with `ROADMAPS_ADMIN_DATABASE_URL`, the
-sidecar's superuser on a literal loopback IP, and, in `dev` but seed-only, the mock's
+sidecar's superuser on a literal loopback IP, and, in `dev` unless seed-only, the mock's
 `ROADMAPS_EDITOR_ORIGIN`; it refuses before touching the database, naming each refused
 setting, never its value. On a developer's machine it readies their database the same way
 and execs the local mock. The admin URL is not passed on to what it execs. No line holds a
@@ -64,7 +64,7 @@ def main(
     seed_only: bool = parser.parse_args(argv).seed_only
     env = os.environ if environ is None else environ
     try:
-        # Both before the database is touched: the mock it execs needs the editor's origin.
+        # Before the database is touched; the editor's origin only for the mock it will exec.
         admin_url = validated_admin_url(env)
         if not seed_only:
             hosted_editor_origin(env)

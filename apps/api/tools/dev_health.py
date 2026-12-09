@@ -19,7 +19,6 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import FrameType
 from typing import Final, override
-from urllib.parse import urlsplit
 
 # Every interface of the instance, where Cloud Run's startup probe connects (DEF-048).
 INSTANCE_HOST: Final = "0.0.0.0"  # noqa: S104
@@ -44,7 +43,8 @@ class HealthHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def do_GET(self) -> None:
-        found = urlsplit(self.path).path == HEALTH_PATH
+        # Its path, without parsing a target that may not be one (`http://[x]/health`).
+        found = self.path.partition("?")[0] == HEALTH_PATH
         self._answer(HTTPStatus.OK if found else HTTPStatus.NOT_FOUND)
 
     def _not_allowed(self) -> None:
@@ -58,9 +58,15 @@ class HealthHandler(BaseHTTPRequestHandler):
         """Writes nothing: neither an access line nor an error's request line."""
 
 
+class HealthServer(ThreadingHTTPServer):
+    @override
+    def handle_error(self, request: object, client_address: object) -> None:
+        """Writes nothing: a client that leaves early is no error to write."""
+
+
 def serve(port: int) -> None:
     """Serves `/health` on `port` until `SIGTERM` or `SIGINT`."""
-    with ThreadingHTTPServer((INSTANCE_HOST, port), HealthHandler) as server:
+    with HealthServer((INSTANCE_HOST, port), HealthHandler) as server:
 
         def stop(_signum: int, _frame: FrameType | None) -> None:
             raise SystemExit(0)

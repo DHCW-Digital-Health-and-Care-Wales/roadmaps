@@ -12,11 +12,12 @@ for the mock, which reads no cookie.
 In front of the editor's app, it forwards `GET` and `POST /__dev-oidc/authorize`, the
 mock's sign-in page on the editor's origin, to the mock's `/authorize`; in front of the
 public read's, which has no mock beside it, it forwards nothing to 8001. It answers `404`
-for anything else under `/__dev-oidc`, for `/_test` and for a request-target that is not
-a path or that httpx2 cannot send (one holding `#`), and forwards everything else to the
-app, both on the instance's loopback, whose host and port the request cannot change. It
-streams bodies, drops hop-by-hop headers, follows no redirect and keeps `Host`, `Origin`
-and `Sec-Fetch-Site`, which the app checks.
+for anything else under `/__dev-oidc` or `/_test`, as sent or once httpx2 has removed its
+dot segments, and for a request-target that is not a path or that httpx2 cannot send (one
+holding `#`), and forwards everything else to the app, both on the instance's loopback,
+whose host and port the request cannot change. It streams bodies, drops hop-by-hop
+headers, follows no redirect and keeps `Host`, `Origin` and `Sec-Fetch-Site`, which the app
+checks.
 """
 
 from collections.abc import AsyncGenerator, Iterable
@@ -154,8 +155,7 @@ class _Upstream:
 def _upstream(request: Request, rules: IngressRules) -> _Upstream | None:
     """Where the request goes, or `None` when it must answer `404`."""
     path: str = request.url.path
-    # The target's path as the client sent it, still encoded (httpx2 removes its dot
-    # segments, which the app serves nothing under either way).
+    # The target's path as the client sent it, still encoded.
     client_path: bytes = request.scope.get("raw_path") or path.encode()
     # Only a path: a request-target such as `%2F@host` must not become an authority.
     if not client_path.startswith(b"/"):
@@ -166,7 +166,7 @@ def _upstream(request: Request, rules: IngressRules) -> _Upstream | None:
             MOCK_AUTHORIZE_PATH.encode(),
             NO_COOKIES,
         )
-    elif _under(path, DEV_OIDC_PREFIX) or _under(path, TEST_HOOKS_PREFIX):
+    elif _blocked(path):
         return None
     else:
         origin, upstream_path, upstream_cookies = APP_ORIGIN, client_path, rules.cookies
@@ -178,7 +178,15 @@ def _upstream(request: Request, rules: IngressRules) -> _Upstream | None:
     except httpx2.InvalidURL:
         # A target httpx2 cannot send, such as one holding `#`.
         return None
+    # httpx2 removes the target's dot segments, so `/x/../_test` would be sent as `/_test`:
+    # what it sends is checked too.
+    if origin == APP_ORIGIN and _blocked(url.path):
+        return None
     return _Upstream(url=url, cookies=upstream_cookies)
+
+
+def _blocked(path: str) -> bool:
+    return _under(path, DEV_OIDC_PREFIX) or _under(path, TEST_HOOKS_PREFIX)
 
 
 def _under(path: str, prefix: str) -> bool:

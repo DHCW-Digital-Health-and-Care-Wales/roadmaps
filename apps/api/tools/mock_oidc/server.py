@@ -22,7 +22,6 @@ from tools.mock_oidc.app import create_mock_oidc_app
 LOOPBACK_HOST: Final = "127.0.0.1"
 # Hosted `dev`: every interface of the instance, where Cloud Run's startup probe connects.
 INSTANCE_HOST: Final = "0.0.0.0"  # noqa: S104
-DEFAULT_OIDC_PORT: Final = SIDECAR_PORT
 
 
 def validate_mock_environment(environ: Mapping[str, str]) -> None:
@@ -43,7 +42,7 @@ def main(
     except SettingsError:
         return 1
     parser = argparse.ArgumentParser(prog="mock_oidc")
-    parser.add_argument("--port", type=int, default=DEFAULT_OIDC_PORT)
+    parser.add_argument("--port", type=int, default=SIDECAR_PORT)
     args = parser.parse_args(argv)
     hosted = editor_origin is not None
     app = create_mock_oidc_app(

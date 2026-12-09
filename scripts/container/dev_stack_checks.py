@@ -16,16 +16,17 @@ Checks, of the editor's service (`dev-oidc`) and the public read's (`dev-seed`, 
             mock's headers; every other mock path and `/_test/*` answer 404
   public    through the public read's ingress: /ready; the public read of the seeded
             `dhcw` answers 200 with public mode's headers, no cookie and a trace's ID;
-            another host is refused; every mock path, the sign-in page's too, and
-            `/_test/*` answer 404
+            another host is refused
   echo      serves, in place of the app (8000) and the sidecar (8001), each request's
             method, path and headers back as JSON (the stripping checks' upstreams)
   stripping through the ingress, in front of `echo`: IAP's identity headers reach
             neither the app nor the mock, the app gets only the API's own auth cookies,
-            and the mock none
+            and the mock none; every other mock path and `/_test/*`, dot segments
+            included, reach neither
   public-stripping
             through the public read's ingress, in front of `echo`: the app gets neither
-            IAP's identity headers nor any cookie, and nothing reaches 8001
+            IAP's identity headers nor any cookie; every mock path, the sign-in page's
+            included, and `/_test/*`, dot segments included, reach neither port
 
 Its helpers mirror http_checks.py's rather than import them: each file reaches its
 container on stdin alone.
@@ -47,7 +48,7 @@ ORIGIN = f"https://{HOST}"
 INGRESS = 8080
 APP = 8000
 # The sidecar: `dev-oidc`'s mock or `dev-seed`'s `/health`.
-MOCK = 8001
+SIDECAR = 8001
 PUBLIC_READ = "/api/v1/public/dhcw/roadmaps"
 ADMIN_DATABASE_URL = "ROADMAPS_ADMIN_DATABASE_URL"
 TRACE_ID = re.compile(r"[0-9a-f]{32}")
@@ -78,6 +79,9 @@ BLOCKED = (
 # The public read's service has no mock beside it: its sign-in page is blocked too.
 SIGN_IN_PAGE = (("GET", "/__dev-oidc/authorize"), ("POST", "/__dev-oidc/authorize"))
 PUBLIC_BLOCKED = (*SIGN_IN_PAGE, *BLOCKED)
+# Targets httpx2 sends without their dot segments, as `/__dev-oidc/authorize` and
+# `/_test/reset`.
+DOT_SEGMENTS = (("GET", "/x/../__dev-oidc/authorize"), ("POST", "/x/../_test/reset"))
 
 
 class CheckError(Exception):
@@ -171,7 +175,7 @@ def ingress() -> None:
 
 
 def seed() -> None:
-    wait_for(MOCK, "/health", 120)
+    wait_for(SIDECAR, "/health", 120)
     with open("/proc/1/cmdline", "rb") as cmdline:
         command = cmdline.read().split(b"\0")[1:-1]
     check(
@@ -188,7 +192,7 @@ def seed() -> None:
         ("GET", "/.well-known/openid-configuration", 404),
         ("GET", "/ready", 404),
     ):
-        status, _, _ = request(MOCK, path, method=method)
+        status, _, _ = request(SIDECAR, path, method=method)
         check(status == expected, f"dev-seed answered {method} {path} with {status}")
         print(f"ok: dev-seed answers {method} {path} with {expected}")
 
@@ -212,11 +216,6 @@ def public() -> None:
     status, _, _ = request(INGRESS, PUBLIC_READ, headers={"Host": "elsewhere.example"})
     check(status == 400, f"another host answered {status}")
     print("ok: the app refuses another host, the one the ingress kept")
-
-    for method, path in PUBLIC_BLOCKED:
-        status, _, _ = request(INGRESS, path, method=method)
-        check(status == 404, f"{method} {path} answered {status}")
-        print(f"ok: {method} {path} answers 404")
 
 
 class Echo(BaseHTTPRequestHandler):
@@ -244,7 +243,7 @@ class Echo(BaseHTTPRequestHandler):
 
 
 def echo() -> None:
-    servers = [ThreadingHTTPServer(("127.0.0.1", port), Echo) for port in (APP, MOCK)]
+    servers = [ThreadingHTTPServer(("127.0.0.1", port), Echo) for port in (APP, SIDECAR)]
     for server in servers[1:]:
         threading.Thread(target=server.serve_forever, daemon=True).start()
     servers[0].serve_forever()
@@ -280,20 +279,20 @@ def stripping(
 
 EDITOR_STRIPPING = (
     ("GET", "/api/v1/me?x=1", APP, "/api/v1/me?x=1", [AUTH_COOKIES]),
-    ("POST", "/__dev-oidc/authorize", MOCK, "/authorize", []),
+    ("POST", "/__dev-oidc/authorize", SIDECAR, "/authorize", []),
 )
 PUBLIC_STRIPPING = (("GET", f"{PUBLIC_READ}?x=1", APP, f"{PUBLIC_READ}?x=1", []),)
 
 
 CHECKS = {
-    "health": lambda: wait_for(MOCK, "/health", 120),
+    "health": lambda: wait_for(SIDECAR, "/health", 120),
     "seed": seed,
     "ready": lambda: wait_for(APP, "/ready", 60),
     "ingress": ingress,
     "public": public,
     "echo": echo,
-    "stripping": lambda: stripping(EDITOR_STRIPPING),
-    "public-stripping": lambda: stripping(PUBLIC_STRIPPING, SIGN_IN_PAGE),
+    "stripping": lambda: stripping(EDITOR_STRIPPING, (*BLOCKED, *DOT_SEGMENTS)),
+    "public-stripping": lambda: stripping(PUBLIC_STRIPPING, (*PUBLIC_BLOCKED, *DOT_SEGMENTS)),
 }
 
 if __name__ == "__main__":

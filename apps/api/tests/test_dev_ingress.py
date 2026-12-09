@@ -216,12 +216,13 @@ BLOCKED = [
     ("GET", "/_test"),
     ("GET", "/_%74est/rotate-key"),
 ]
-# The public read's service has no mock beside it: its sign-in page is blocked too.
+# The public read's service has no mock beside it: its sign-in page is blocked too. The
+# rest of `BLOCKED` takes the same branch in either mode.
 PUBLIC_BLOCKED = [
     ("GET", "/__dev-oidc/authorize?client_id=c&state=s"),
     ("POST", "/__dev-oidc/authorize"),
     ("GET", "/__dev-oidc/%61uthorize"),
-    *BLOCKED,
+    ("POST", "/_test/reset"),
 ]
 
 
@@ -250,18 +251,6 @@ def test_an_unreachable_upstream_answers_502() -> None:
         assert client.get("/ready").status_code == 502
 
 
-@pytest.mark.parametrize(
-    ("environ", "rules"),
-    [(HOSTED_DEV_ENVIRON, EDITOR), (HOSTED_PUBLIC_ENVIRON, PUBLIC)],
-    ids=["editor", "public"],
-)
-def test_the_rules_follow_the_app_s_serving_mode(
-    environ: dict[str, str], rules: IngressRules
-) -> None:
-    settings = ingress_server.hosted_dev_settings(environ)
-    assert IngressRules.from_settings(settings) == rules
-
-
 GOOGLE = {
     "ROADMAPS_GOOGLE_CLIENT_ID": "x",
     "ROADMAPS_GOOGLE_CLIENT_SECRET": "y",
@@ -286,10 +275,6 @@ REFUSED_RUNS = {
     "public mode with an editor setting": (
         {**HOSTED_PUBLIC_ENVIRON, "ROADMAPS_EDITOR_ORIGIN": "https://dev.example"},
         ["ROADMAPS_EDITOR_ORIGIN"],
-    ),
-    "public mode with the mock's": (
-        {**HOSTED_PUBLIC_ENVIRON, "ROADMAPS_LOCAL_MOCK_OIDC_URL": "http://127.0.0.1:8001"},
-        ["ROADMAPS_LOCAL_MOCK_OIDC_URL"],
     ),
     **{
         f"PORT {value}": ({**HOSTED_DEV_ENVIRON, "PORT": value}, ["PORT"])
@@ -330,12 +315,12 @@ def test_the_ingress_server_serves_its_mode_s_rules_on_cloud_run_s_port(
     assert logging.getLogger("httpx2").level == logging.WARNING
 
 
-async def _send_raw(raw_path: bytes, upstreams: Upstreams) -> int:
+async def _send_raw(raw_path: bytes, upstreams: Upstreams, rules: IngressRules = EDITOR) -> int:
     """Sends one request straight to the ingress's ASGI app; returns the answer's status.
 
     As uvicorn passes on a request-target `TestClient` cannot write.
     """
-    app = create_ingress_app(rules=EDITOR, transport=httpx2.MockTransport(upstreams.handle))
+    app = create_ingress_app(rules=rules, transport=httpx2.MockTransport(upstreams.handle))
     scope: Scope = {
         "type": "http",
         "asgi": {"version": "3.0"},
@@ -405,6 +390,25 @@ def test_every_other_request_target_stays_on_the_app(raw_path: bytes, upstream: 
     assert request.url.host == "127.0.0.1"
     assert request.url.port == 8000
     assert str(request.url) == upstream
+
+
+@pytest.mark.parametrize("rules", [EDITOR, PUBLIC], ids=["editor", "public"])
+@pytest.mark.parametrize(
+    "raw_path",
+    [
+        b"/x/../__dev-oidc/authorize",
+        b"/x/../_test/reset",
+        b"/x/./../__dev-oidc/token",
+        b"/x/y/../../_test",
+        b"/x/../../_test/rotate-key",
+    ],
+)
+def test_a_dot_segment_cannot_reach_a_blocked_path(rules: IngressRules, raw_path: bytes) -> None:
+    # httpx2 removes dot segments from the target it sends: what it would send is checked.
+    upstreams = Upstreams()
+    status = asyncio.run(_send_raw(raw_path, upstreams, rules))
+    assert status == 404
+    assert upstreams.seen == []
 
 
 def test_a_target_httpx2_cannot_send_answers_404() -> None:

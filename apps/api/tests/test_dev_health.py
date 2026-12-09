@@ -1,6 +1,8 @@
 """STY-163 S1, D2: `dev-seed`'s `/health`, the public `dev` service's sidecar once seeded."""
 
 import signal
+import socket
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -10,6 +12,21 @@ import httpx2
 from tests.support import free_port, wait_until_serving
 
 API_DIR = Path(__file__).parent.parent
+
+
+def raw_status(port: int, request_line: bytes) -> bytes:
+    """The status line answering a request-target an HTTP client would not send."""
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+        connection.sendall(request_line + b"\r\nHost: x\r\n\r\n")
+        return connection.makefile("rb").readline().strip()
+
+
+def reset_after_sending(port: int) -> None:
+    """Sends `GET /health` and resets the connection before the answer is read."""
+    connection = socket.create_connection(("127.0.0.1", port), timeout=10)
+    connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    connection.sendall(b"GET /health HTTP/1.1\r\nHost: x\r\n\r\n")
+    connection.close()
 
 
 def test_dev_health_serves_get_health_alone_writes_nothing_and_stops_on_sigterm() -> None:
@@ -39,6 +56,11 @@ def test_dev_health_serves_get_health_alone_writes_nothing_and_stops_on_sigterm(
                 ("BREW", "/health"),
             )
         }
+        # A target `urlsplit` refuses, holding a caller's value, and a client gone early.
+        bracketed = raw_status(port, b"GET http://[tok3n-value]/health HTTP/1.1")
+        for _ in range(5):
+            reset_after_sending(port)
+        wait_until_serving(base_url, timeout=30)
     finally:
         process.send_signal(signal.SIGTERM)
         stdout, stderr = process.communicate(timeout=10)
@@ -61,6 +83,7 @@ def test_dev_health_serves_get_health_alone_writes_nothing_and_stops_on_sigterm(
     assert health.headers["cache-control"] == "no-store"
     assert health.headers["server"] == "dev-seed"
     assert answers["POST", "/health"].headers["allow"] == "GET"
-    # SIGTERM ends it cleanly, having written no line, neither an access line nor an error.
+    assert bracketed.startswith(b"HTTP/1.0 404 ")
+    # SIGTERM ends it cleanly, having written no line: no access line, no error, no traceback.
     assert process.returncode == 0
     assert (stdout, stderr) == (b"", b"")

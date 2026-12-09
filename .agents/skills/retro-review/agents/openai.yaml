@@ -1,0 +1,5 @@
+interface:
+  display_name: "Retro Review"
+  short_description: "Critically evaluate open retro PRs and recommend merge, refine, combine, or close"
+policy:
+  allow_implicit_invocation: false

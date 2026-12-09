@@ -19,9 +19,9 @@ license is preserved in `mattpocock-LICENSE`.
 
 `shadcn` is a trimmed, repo-specific adaptation of the shadcn CLI's distributed
 skill, and `playwright-cli` comes from `@playwright/cli`'s own distribution
-(revisions unrecorded). `implement-story`,
-`orchestrate`, `code-review`, `quality-review`, `threat-review`, `copywriter`,
-`ux-prototypes`, `consult-opus` and `refine-sizing` are this repository's own.
+(revisions unrecorded). `implement-story`, `orchestrate`, `code-review`,
+`quality-review`, `threat-review`, `copywriter`, `ux-prototypes`,
+`consult-opus`, `refine-sizing` and `retro-review` are this repository's own.
 
 ## Local adaptations
 

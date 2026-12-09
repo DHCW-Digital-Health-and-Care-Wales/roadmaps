@@ -43,7 +43,7 @@ const PLACEHOLDERS = [
   // The runbook's placeholder: $PROJECT_NUMBER-compute@..., service-$PROJECT_NUMBER@...
   /^PROJECT_NUMBER(-compute)?@/,
   // run.app hosts built by Terraform or Python from variables, or a fixture's number.
-  /^(roadmaps-123\.europe-west2)?\.run\.app$/i,
+  /^(roadmaps(-public)?-123\.europe-west2)?\.run\.app$/i,
 ]
 
 /** Each match in `text` that is not a placeholder, with its line number. */
@@ -114,11 +114,15 @@ describe("the identifier check", () => {
     ],
     [
       "an interpolated run.app host",
-      '"${local.service_name}-${var.project_number}.${var.region}.run.app"',
+      '"${name}-${var.project_number}.${var.region}.run.app"',
     ],
     [
       "a fixture's service account",
       "dev-app-deployer@example-project.iam.gserviceaccount.com",
+    ],
+    [
+      "a fixture's public read host",
+      "https://roadmaps-public-123.europe-west2.run.app",
     ],
     ["a fixture's person", "user:developer@wales.nhs.uk"],
     ["an example address", "alerts@example.com"],

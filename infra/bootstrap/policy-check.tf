@@ -27,9 +27,11 @@ resource "google_cloud_scheduler_job" "policy_check" {
 }
 
 locals {
-  # The Cloud Run services `dev` runs, each checked alike; any other in any region fails.
-  # STY-159 adds roadmaps-public.
-  policy_check_services = [local.pipeline.service]
+  # The Cloud Run services `dev` runs, each checked alike; any other in any region fails:
+  # `roadmaps` and `roadmaps-public` (STY-159), pipeline.json's `services`, which
+  # infra/envs/dev/ makes and deploy-dev deploys. A change to it reaches policy-check only
+  # through an operator's bootstrap apply.
+  policy_check_services = values(local.pipeline.services)
 
   # What policy-check allows: exactly the grants this stack and infra/envs/dev/ make,
   # the operators' own, and Google's service agents. IAP's accessors beyond

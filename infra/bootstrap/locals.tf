@@ -43,7 +43,7 @@ locals {
     dev-infra-apply = [
       "roles/run.admin",
       "roles/artifactregistry.admin",
-      # IAP's policy on the `dev` service alone, never at a higher IAP level.
+      # IAP's policy on each `dev` service alone, never at a higher IAP level.
       local.custom_roles.iap_service_policy_admin,
       # Managing triggers needs builds.create, get and list alone; no role that can
       # cancel a build (builds.update), so it cannot stop a policy-check, nor read the

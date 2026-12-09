@@ -3,11 +3,12 @@
 - **Status**: Active — Cloud Build + Cloud Deploy + Terraform chosen over GitHub Actions
   WIF after GCP organisation-policy audit (owner, 2026-12-01; ADR-021); `STY-123`,
   `STY-118`, `STY-124`, `STY-125`, `STY-126`, `STY-162` and `STY-163` are Done
-  (`STY-124`–`STY-126` superseding `STY-119`), `STY-159` and `CHO-069` are `Proposed`; story-level
-  decisions for placeholder stories `STY-120`–`STY-122` stay open below
+  (`STY-124`–`STY-126` superseding `STY-119`), `STY-159` is In progress, and `CHO-069` is
+  `Proposed`; story-level decisions for placeholder stories `STY-120`–`STY-122` stay open
+  below
 - **Progress**: 8 of 13 terminal (`STY-123`, `STY-118`, `STY-124`, `STY-125`, `STY-126`,
-  `STY-162`, `STY-163` Done; `STY-119` Superseded by `STY-124`–`STY-126`; `STY-159` and
-  `CHO-069` Proposed; `STY-120`–`STY-122` Placeholder). Owner-recorded DHCW cyber
+  `STY-162`, `STY-163` Done; `STY-119` Superseded by `STY-124`–`STY-126`; `STY-159` In
+  progress; `CHO-069` Proposed; `STY-120`–`STY-122` Placeholder). Owner-recorded DHCW cyber
   security Phase 1 sign-off in [docs/analysis/identity-threat-model.md](../../analysis/identity-threat-model.md)
   §7 gates any hosted API deployment or Google Workspace client, except isolated
   fake-data `dev` (ADR-018 _EPC-023 amendments_), and Phase 2 sign-off gates any hosted
@@ -550,7 +551,7 @@ flowchart LR
     of both editor and public `dev` stacks (`verify-dev-stack.sh`).
   - **`STY-159`** (after `STY-161`, `STY-162` and `STY-163`) adds the second IAP-gated
     scale-to-zero `dev` Cloud Run service (`roadmaps-public`) running
-    `ROADMAPS_SERVE_MODE=public` with per-service `containers.json`, switches `policy-check` to
+    `ROADMAPS_SERVE_MODE=public` with per-service `containers/<service>.json`, switches `policy-check` to
     `["roadmaps", "roadmaps-public"]` and updates `deploy-dev` for both services (no static
     public site in `dev`; CI proves the API-built site in `STY-158`); holds fake data only, so
     it does not wait on `STY-120` or Phase 1 cyber sign-off.

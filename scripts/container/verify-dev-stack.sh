@@ -9,12 +9,13 @@
 #
 # - The `dev` tools image runs as a non-root UID, and holds the tools hosted `dev` runs,
 #   faker and httpx2, but not the rest of the API's dev dependencies or tools.
-# - postgres (the stock image `dev` runs, by digest, refusing every login from off
-#   loopback), then dev-oidc (`tools.dev_start`: bootstrap, migrate and seed, then the
-#   hosted mock, /health 200), then app (the unchanged production image with `dev`'s
-#   command, /ready 200), then ingress (`tools.dev_ingress` on 8080), each with
-#   ROADMAPS_ENV=dev and a Cloud Run marker, as hosted `dev` sets them. The image and the
-#   command are infra/envs/dev/containers.json's (dev-containers.sh).
+# - The editor's stack, `roadmaps`: postgres (the stock image `dev` runs, by digest,
+#   refusing every login from off loopback), then dev-oidc (`tools.dev_start`:
+#   bootstrap, migrate and seed, then the hosted mock, /health 200), then app (the
+#   unchanged production image with `dev`'s command, /ready 200), then ingress
+#   (`tools.dev_ingress` on 8080), each with ROADMAPS_ENV=dev and a Cloud Run marker, as
+#   hosted `dev` sets them. Each stack's PostgreSQL image and every command are its
+#   service's infra/envs/dev/containers/<service>.json's (dev-containers.sh).
 # - Through the ingress: /ready, and a sign-in start's redirect to the editor's
 #   /__dev-oidc/authorize and its 200 with the hosted mock's headers
 #   (dev_stack_checks.py).
@@ -22,15 +23,15 @@
 #   mock, passes on none of IAP's identity headers, and no cookie but the API's own to
 #   the app and none to the mock, and forwards no other mock path or /_test/*, dot
 #   segments included.
-# - The public read's stack: postgres, then dev-seed (`tools.dev_start --seed-only`:
+# - The public read's stack, `roadmaps-public`: postgres, then dev-seed
+#   (`tools.dev_start --seed-only`:
 #   bootstrap, migrate and seed, then `tools.dev_health`, never the mock, without the
 #   admin URL, /health 200 alone), then app (`ROADMAPS_SERVE_MODE=public` as
 #   `roadmaps_site_reader_login`, /ready 200), then ingress. Through it: /ready, the
 #   public read of the seeded `dhcw` with public mode's headers and a trace's ID, and
 #   another host refused. A public ingress in front of an echo passes on no cookie and
 #   none of IAP's identity headers, keeps Host, and forwards no mock path, the sign-in
-#   page's included, and no /_test/*, dot segments included. Its commands are STY-163's until
-#   STY-159 gives `dev`'s public service its own containers.json.
+#   page's included, and no /_test/*, dot segments included.
 set -euo pipefail
 
 if [ "$#" -ne 2 ]; then
@@ -43,8 +44,6 @@ here="$(dirname "$0")"
 checks="$here/dev_stack_checks.py"
 # shellcheck source=scripts/container/dev-containers.sh
 source "$here/dev-containers.sh"
-postgres="$(dev_postgres_image "$prod")"
-[ -n "$postgres" ] || { echo "no postgres image in $dev_containers" >&2; exit 1; }
 run="verify-dev-stack-$$"
 containers=()
 
@@ -105,9 +104,18 @@ app_env=(
   --env ROADMAPS_LOCAL_MOCK_OIDC_URL=http://127.0.0.1:8001
 )
 
-# Starts PostgreSQL as infra/envs/dev/service.tf starts it, as container $1, and waits
-# until it is ready.
+# Reads service $2's command for its container $3, run from image $1, into the array
+# `container_command`, failing when there is none.
+read_command() {
+  mapfile -t container_command < <(dev_command "$1" "$2" "$3")
+  [ "${#container_command[@]}" -gt 0 ] || fail "no $3 command in $dev_containers/$2.json"
+}
+
+# Starts PostgreSQL as infra/envs/dev/service.tf starts it for service $2, as container
+# $1, from the image it sets `postgres` to, and waits until it is ready.
 start_postgres() {
+  postgres="$(dev_postgres_image "$prod" "$2")"
+  [ -n "$postgres" ] || fail "no postgres image in $dev_containers/$2.json"
   start "$1" --env POSTGRES_PASSWORD=dev-superuser --env POSTGRES_DB=roadmaps \
     --env POSTGRES_HOST_AUTH_METHOD=reject "$postgres" -c listen_addresses=0.0.0.0
   for _ in $(seq 60); do
@@ -119,13 +127,14 @@ start_postgres() {
   fail "PostgreSQL ($1) never became ready"
 }
 
-# Starts an ingress as container $1, in the network namespace $2, with the settings that
-# follow, then waits until check $3 passes through it, run in container $4.
+# Starts service $5's ingress as container $1, in the network namespace $2, with the
+# settings that follow, then waits until check $3 passes through it, run in container $4.
 start_ingress() {
-  local name="$1" namespace="$2" check="$3" runner="$4"
-  shift 4
+  local name="$1" namespace="$2" check="$3" runner="$4" service="$5"
+  shift 5
+  read_command "$tools" "$service" ingress
   start "$name" --network "container:$namespace" "$@" --env PORT=8080 "$tools" \
-    python -m tools.dev_ingress
+    "${container_command[@]}"
   for _ in $(seq 30); do
     if checks_in "$runner" "$check" > /dev/null 2>&1; then
       break
@@ -136,7 +145,7 @@ start_ingress() {
 }
 
 echo "== hosted dev's editor stack"
-start_postgres "$run-postgres"
+start_postgres "$run-postgres" roadmaps
 shared=(--network "container:$run-postgres")
 
 # From another container, its password opens nothing.
@@ -150,25 +159,25 @@ grep -qF "pg_hba.conf rejects connection" <<< "$refused" \
   || fail "PostgreSQL's refusal from off loopback: $refused"
 echo "ok: PostgreSQL refuses a login from off loopback"
 
+read_command "$tools" roadmaps dev-oidc
 start "$run-dev-oidc" "${shared[@]}" "${dev_env[@]}" \
   --env ROADMAPS_ADMIN_DATABASE_URL=postgresql+psycopg://postgres:dev-superuser@127.0.0.1:5432/roadmaps \
-  "$tools"
+  "$tools" "${container_command[@]}"
 checks_in "$run-dev-oidc" health || fail "dev-oidc"
 # Read whole before searching: `grep -q` leaving a pipe early fails it under pipefail.
 dev_oidc_log="$(docker logs "$run-dev-oidc" 2>&1)"
 grep -qF '"dev_start.ready"' <<< "$dev_oidc_log" || fail "dev-oidc never logged dev_start.ready"
 echo "ok: dev_start bootstrapped, migrated and seeded, then exec'd the mock"
 
-mapfile -t app_command < <(dev_app_command "$prod")
-[ "${#app_command[@]}" -gt 0 ] || fail "no app command in $dev_containers"
-start "$run-app" "${shared[@]}" "${app_env[@]}" "$prod" "${app_command[@]}"
+read_command "$prod" roadmaps app
+start "$run-app" "${shared[@]}" "${app_env[@]}" "$prod" "${container_command[@]}"
 checks_in "$run-dev-oidc" ready || fail "app"
 
-start_ingress "$run-ingress" "$run-postgres" ingress "$run-dev-oidc" "${app_env[@]}"
+start_ingress "$run-ingress" "$run-postgres" ingress "$run-dev-oidc" roadmaps "${app_env[@]}"
 
 echo "== the ingress strips IAP's identity and every cookie but the API's own"
 start "$run-echo" --entrypoint python "$tools" -c "$(cat "$checks")" echo
-start_ingress "$run-echo-ingress" "$run-echo" stripping "$run-echo" "${app_env[@]}"
+start_ingress "$run-echo-ingress" "$run-echo" stripping "$run-echo" roadmaps "${app_env[@]}"
 
 # Hosted `dev`'s public read's settings, for the app and the ingress: public mode refuses
 # every editor, session and sign-in setting.
@@ -184,24 +193,26 @@ public_app_env=(
 )
 
 echo "== hosted dev's public read stack"
-start_postgres "$run-public-postgres"
+start_postgres "$run-public-postgres" roadmaps-public
 public_shared=(--network "container:$run-public-postgres")
+read_command "$tools" roadmaps-public dev-seed
 start "$run-dev-seed" "${public_shared[@]}" "${public_env[@]}" \
   --env ROADMAPS_ADMIN_DATABASE_URL=postgresql+psycopg://postgres:dev-superuser@127.0.0.1:5432/roadmaps \
-  "$tools" python -m tools.dev_start --seed-only
+  "$tools" "${container_command[@]}"
 checks_in "$run-dev-seed" seed || fail "dev-seed"
 dev_seed_log="$(docker logs "$run-dev-seed" 2>&1)"
 grep -qF '"dev_start.ready"' <<< "$dev_seed_log" || fail "dev-seed never logged dev_start.ready"
 echo "ok: dev_start --seed-only bootstrapped, migrated and seeded, then exec'd /health alone"
 
-start "$run-public-app" "${public_shared[@]}" "${public_app_env[@]}" "$prod" "${app_command[@]}"
+read_command "$prod" roadmaps-public app
+start "$run-public-app" "${public_shared[@]}" "${public_app_env[@]}" "$prod" "${container_command[@]}"
 checks_in "$run-dev-seed" ready || fail "the public read's app"
 start_ingress "$run-public-ingress" "$run-public-postgres" public "$run-dev-seed" \
-  "${public_app_env[@]}"
+  roadmaps-public "${public_app_env[@]}"
 
 echo "== the public read's ingress strips IAP's identity and every cookie"
 start "$run-public-echo" --entrypoint python "$tools" -c "$(cat "$checks")" echo
 start_ingress "$run-public-echo-ingress" "$run-public-echo" public-stripping \
-  "$run-public-echo" "${public_app_env[@]}"
+  "$run-public-echo" roadmaps-public "${public_app_env[@]}"
 
 echo "The dev stacks passed every check."

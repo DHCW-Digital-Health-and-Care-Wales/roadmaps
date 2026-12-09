@@ -14,17 +14,17 @@ locals {
   }
   iap_service_agent = "serviceAccount:service-${var.project_number}@gcp-sa-iap.iam.gserviceaccount.com"
 
-  # The service's own HTTPS origin, the editor's and the mock's (STY-124's contract).
-  service_name  = local.pipeline.service
-  editor_host   = "${local.service_name}-${var.project_number}.${var.region}.run.app"
-  editor_origin = "https://${local.editor_host}"
+  # `dev`'s services by mode, `editor` and `public` (STY-159), and each one's own host:
+  # the editor's origin is the mock's too (STY-124's contract).
+  services      = local.pipeline.services
+  hosts         = { for mode, name in local.services : mode => "${name}-${var.project_number}.${var.region}.run.app" }
+  editor_origin = "https://${local.hosts.editor}"
 
   # The images Cloud Run pulls through the Docker Hub remote repository (STY-119 D19),
-  # and what deploy-dev deploys, from containers.json, its source of truth.
-  containers  = jsondecode(file("${path.module}/containers.json"))
-  docker_hub  = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.docker_hub.repository_id}/library"
-  postgres    = "${local.docker_hub}/${local.containers.postgres}"
-  placeholder = "${local.docker_hub}/${local.containers.placeholder}"
+  # and what deploy-dev deploys, from each service's containers/<service>.json, its
+  # source of truth.
+  containers = { for mode, name in local.services : mode => jsondecode(file("${path.module}/containers/${name}.json")) }
+  docker_hub = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.docker_hub.repository_id}/library"
 
   org_policies           = jsondecode(file("${path.module}/../../org-policies.json"))
   org_policy_constraints = concat(local.org_policies.enforced, [local.org_policies.locations.constraint])

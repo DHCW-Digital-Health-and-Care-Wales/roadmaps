@@ -64,14 +64,14 @@ too.
 
 ## Placeholders
 
-| Placeholder       | What it stands for                                    |
-| ----------------- | ----------------------------------------------------- |
-| `$PROJECT_ID`     | The project's ID                                      |
-| `$PROJECT_NUMBER` | The project's number (`gcloud projects describe`)     |
-| `$REGION`         | `europe-west2`, the region every project uses         |
-| `$SERVICE`        | The Cloud Run service's name                          |
-| `$SERVICE_URL`    | The service's URL, `https://…` with no trailing slash |
-| `$SA`             | A service account's email address                     |
+| Placeholder       | What it stands for                                                                                  |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| `$PROJECT_ID`     | The project's ID                                                                                    |
+| `$PROJECT_NUMBER` | The project's number (`gcloud projects describe`)                                                   |
+| `$REGION`         | `europe-west2`, the region every project uses                                                       |
+| `$SERVICE`        | A Cloud Run service's name, in `dev` `roadmaps` (the editor) or `roadmaps-public` (the public read) |
+| `$SERVICE_URL`    | The service's URL, `https://…` with no trailing slash                                               |
+| `$SA`             | A service account's email address                                                                   |
 
 ## What DHCW's platform team provides
 
@@ -261,8 +261,8 @@ Terraform cannot make these; each project needs them first:
    again, which starts `policy-check`'s schedule: until `dev` exists every scheduled
    check would fail and alert. Check it runs: `gcloud scheduler jobs describe policy-check
 --location=$REGION --project=$PROJECT_ID --format='value(state)'` prints `ENABLED`.
-   Merge no bump of `containers.json`'s placeholder digest before the first deploy, which
-   knows a never-deployed `dev` by it. `deploy-dev` verifies each image's SLSA v1.0
+   Merge no bump of a service's `containers/<service>.json` placeholder digest before
+   that service's first deploy, which knows a never-deployed service by it. `deploy-dev` verifies each image's SLSA v1.0
    provenance against the key pinned in
    [`infra/cloudbuild/provenance-key.json`](../../infra/cloudbuild/provenance-key.json):
    Google's global `google-hosted-worker` key in its `verified-builder` project (`STY-126`).
@@ -273,19 +273,96 @@ Terraform cannot make these; each project needs them first:
    public key from Cloud KMS by that name; and pin it alone in its own PR, whose reviewers
    fetch it again and re-derive its checksum.
 
-9. **Calibrate `dev`'s cold start** once it serves (`STY-119` D29): measure each
-   container's peak memory (Cloud Monitoring's
-   `run.googleapis.com/container/memory/usage`, by `container_name`, and
-   `container/memory/tmpfs_usage` for PostgreSQL's in-memory data) and the seeded cold
+9. **Calibrate `dev`'s cold start** once it serves (`STY-119` D29), for each service:
+   measure each container's peak memory (Cloud Monitoring's
+   `run.googleapis.com/container/memory/usage`, by `service_name` and `container_name`,
+   and `container/memory/tmpfs_usage` for PostgreSQL's in-memory data) and the seeded cold
    start (`container/startup_latencies`), and set each limit to at least the peak plus
    30%, keeping the cold start well under a minute. PostgreSQL's limit also holds its
    in-memory volume, which counts against it; at 0.5 vCPU Cloud Run accepts 128Mi to 1Gi
-   per container. `dev`'s limits are calibrated so (`STY-126` D13). Cloud Run sends the
-   `app` startup probe's `Host` header, so the probe stays HTTP (`STY-118` D2): `dev`'s
-   first deployed revision became ready, and `ROADMAPS_ALLOWED_HOSTS` admits no other
-   host. Were that to change, switch it to a TCP probe rather than widen
+   per container. `roadmaps`'s limits are calibrated so (`STY-126` D13). Cloud Run sends
+   the `app` startup probe's `Host` header, so the probe stays HTTP (`STY-118` D2):
+   `dev`'s first deployed revision became ready, and `ROADMAPS_ALLOWED_HOSTS` admits no
+   other host. Were that to change, switch it to a TCP probe rather than widen
    `ROADMAPS_ALLOWED_HOSTS`. Malformed requests sent to `dev` were refused or normalised
    by Google's front end before IAP; none reached `app` (`STY-126`).
+
+   `roadmaps-public` starts on `roadmaps`'s limits and probes (`STY-159`) and is
+   calibrated the same way once `deploy-dev` first deploys it. `dev-seed` migrates and
+   seeds exactly as `dev-oidc` does before it serves `/health` alone, so its peak is the
+   seed's: keep its limit at least `dev-oidc`'s (its floor), whatever its idle use
+   afterwards. Its public `app` serves no editor files and holds no session, so its peak
+   may sit below the editor's: lower a limit only to the measured peak plus 30%, never
+   below 128Mi, and lower nothing before a cold start has been measured. Its `app`
+   startup probe sends `roadmaps-public`'s own host, the one `ROADMAPS_ALLOWED_HOSTS`
+   admits there; if the first deployed revision does not become ready, read the probe's
+   answer in the revision's log before changing either.
+
+## Roll out `roadmaps-public` (`STY-159`)
+
+`roadmaps-public` is `dev`'s second service, the public read (ADR-021 _STY-159
+amendments_). `policy-check` fails on a service the bootstrap does not declare, and on a
+declared one missing, so the merge that creates it and the bootstrap apply that declares
+it each make it fail until the other lands; `deploy-dev` deploys nothing while it fails.
+An operator runs these steps, in order, once the pull request is merged:
+
+1. **Read the push's `infra-apply` log.** It applies without approval, so its plan shows
+   what has already happened: `roadmaps` and its three grants moved to their keyed
+   addresses (`google_cloud_run_v2_service.dev["editor"]` and so on) with no change to
+   them, and `roadmaps-public` created on the placeholder, with its invoker, developer and
+   accessor grants. Any update to or replacement of `roadmaps` in that plan is a fault:
+   return it to the owner at once.
+2. **Apply the bootstrap from `main` at once** (_Re-apply the bootstrap_, with the merge
+   commit checked out). Its plan changes only the inline expectations of the two
+   `policy-check` triggers (`services` gains `roadmaps-public`, with its own
+   `run_service:` and `iap_service:` grants); anything else returns to the owner. Then run
+   its checks 3 and 6: `policy-check` passes with no `FAIL` line naming either service.
+3. **If the push's own `policy-check` ran before step 2 landed**, it failed, and
+   _`policy-check` did not pass, or what starts it changed_ fired: expected, and recorded
+   privately. A scheduled check between the merge and step 2 fails and alerts the same
+   way, and step 2's own apply fires the alert once more, for the operator's own changes to
+   the two triggers. In each failing run's log the one expected `FAIL` line is
+   `the Cloud Run service roadmaps-public in $REGION is not dev's`; any other `FAIL` line,
+   or any other change or cancellation under that alert in the window, is handled as
+   _Guard alerts and `policy-check`_ says. `deploy-dev` deploys only after the
+   `policy-check` tied to the same `infra-apply` passed, so it waits for the next push to
+   `main`, whose `infra-apply` and `policy-check` both pass.
+4. **Watch `deploy-dev`** on the push whose `policy-check` passed. Its log shows each image
+   verified once (`verified …'s provenance`, two lines), the services it deployed
+   (`deployed <commit> to roadmaps, roadmaps-public`, or `roadmaps-public` alone if
+   `roadmaps` already ran the commit) and
+   `the post-deploy check of roadmaps, roadmaps-public through IAP passed`. Then both
+   services run the commit:
+
+   ```sh
+   for SERVICE in roadmaps roadmaps-public; do
+     gcloud run services describe $SERVICE --region=$REGION --project=$PROJECT_ID \
+       --format='value(metadata.labels.roadmaps-commit,status.latestReadyRevisionName)'
+   done
+   ```
+
+5. **Calibrate it** (_Bootstrap a project_, step 9) and record the measured peaks and cold
+   start in the story's Delivery, without identifiers.
+
+## When `deploy-dev` stops between services
+
+`deploy-dev` verifies both images once and updates `roadmaps`, then `roadmaps-public`,
+from the same digests, so a run that stops between the two leaves them on different
+commits. However it ends, waiting, refused or failed, it first checks through IAP each
+service it left on the new commit unchecked; a failing run's last line, `REFUSED (…)` or
+`FAILED (…)`, names what each service runs as far as the run knows.
+
+- **A failure between the updates**, a change by someone else, or an update whose outcome
+  is unknown (`… its rollout not confirmed`, or no word on that service): nothing needs
+  doing by hand. The next push to `main` deploys its newer commit to both and checks
+  them; a later wake-up for the same commit, if one comes, finds the one service already
+  on it, deploys the other alone and checks both. A run that deployed and checked one
+  commit but could not finish a newer one ends green with each service checked on the
+  commit it runs, and the next push brings them together.
+- **A revision that never became ready** (`… its new revision not ready`): every later run
+  refuses that commit for that service and checks the other, until a newer commit lands.
+  Read the revision's log for the cause (_Bootstrap a project_, step 9), fix it in a pull
+  request, and its merge deploys both.
 
 ## Re-apply the bootstrap
 
@@ -435,7 +512,7 @@ secret read. The response:
   Terraform made is reverted by fixing the code and merging; one made by hand is removed
   by hand and recorded in DHCW's private governance record), then run `gcloud builds triggers run policy-check-schedule --region=$REGION
 --project=$PROJECT_ID` to see it pass. If it cannot be removed at once, stop `dev`
-  serving until it is: `gcloud run services update $SERVICE --region=$REGION
+  serving until it is, for each service: `gcloud run services update $SERVICE --region=$REGION
 --project=$PROJECT_ID --scaling=0`. `STY-126` ran every step here but this last one.
 - **`policy-check`'s evaluator failed its hash check** (`/workspace/policy_check.py:
 FAILED`): the object in the config bucket is not the evaluator the bootstrap uploaded.
@@ -454,7 +531,9 @@ FAILED`): the object in the config bucket is not the evaluator the bootstrap upl
   printf '{}' > "$d/none.json"
   gcloud iap settings set "$d/none.json" --project=$PROJECT_ID --resource-type=iap_web
   gcloud iap settings set "$d/none.json" --project=$PROJECT_ID --resource-type=cloud-run --region=$REGION
-  gcloud iap settings set "$d/none.json" --project=$PROJECT_ID --resource-type=cloud-run --region=$REGION --service=$SERVICE
+  for SERVICE in roadmaps roadmaps-public; do
+    gcloud iap settings set "$d/none.json" --project=$PROJECT_ID --resource-type=cloud-run --region=$REGION --service=$SERVICE
+  done
   rm -r "$d"
   ```
 
@@ -575,10 +654,15 @@ A throwaway service in `dev` showed these on 2026-12-02 (STY-119 D11):
 - `dev`'s Python ingress (`/__dev-oidc/authorize`, `STY-124`) strips IAP's identity
   headers and passes on only the API's own sign-in cookies imported from `Settings`
   (ADR-018 _EPC-023 amendments_, `STY-119` D20, D29).
-- `deploy-dev`'s post-deploy check calls `dev` through IAP with a JWT its service account
-  signs as itself, asserting IAP's refusal without one, `/` with ADR-020's headers,
-  `/ready`, the mock sign-in redirect and `404` on every blocked mock path (`STY-119`
-  D28).
+- `deploy-dev`'s post-deploy check calls each service through IAP with a JWT its service
+  account signs as itself for that service's URL (`STY-119` D28, `STY-159` S5). For
+  `roadmaps`: IAP's refusal without one, `/` with ADR-020's headers, `/ready`, the mock
+  sign-in redirect and `404` on every blocked mock path. For `roadmaps-public`: IAP's
+  refusal of the public read without one, `/ready`, the public read of `dhcw` with
+  `Access-Control-Allow-Origin: *`, `Cache-Control: public, max-age=300` and its licence's
+  `Link`, and `404` on `/`, `/api/v1/auth/providers`, the sign-in page, every mock path
+  and `/_test/*`. A `404` there cannot tell the ingress's from the app's or `dev-seed`'s;
+  `verify-dev-stack.sh` pins the ingress's own (`STY-163`).
 
 ## How the projects differ
 

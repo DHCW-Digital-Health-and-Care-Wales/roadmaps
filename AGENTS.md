@@ -39,7 +39,9 @@ writes_).
   binaries from the `node_modules/.bin/` of the package that declares them (the editor's
   in `apps/editor/`): `pnpm exec` there can reinstall and prune the shared `node_modules`.
 - Stop a process by its PID or port (`fuser -k <port>/tcp`), never by a name pattern:
-  worktrees share one host, and a pattern kill stops their servers too.
+  worktrees share one host, and a pattern kill stops their servers too. Stop a port a
+  container publishes (the slot's database) through Docker instead, since on rootless
+  Docker its listener is the process that runs every worktree's containers.
 
 ## Working conventions
 

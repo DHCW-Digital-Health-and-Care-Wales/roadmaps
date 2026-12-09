@@ -6,8 +6,9 @@ at most `MAX_REDIRECTS` redirects, each to an allow-listed Google host, within a
 request, a deadline for the whole run and a byte cap per tab, read as it streams. Each
 request runs, redirects, headers and body together, under a watchdog that stops waiting at
 the deadline, so the run fails on time however slowly any part arrives; the abandoned
-request ends with its socket's timeout. A body must arrive whole: chunked, or as long as
-its `Content-Length`. An `https_proxy` in the environment, and no other, is used as a
+request ends with its socket's timeout or, while bytes keep trickling in, with the
+process. A body must arrive whole: chunked, or as long as its `Content-Length`. An
+`https_proxy` in the environment, and no other, is used as a
 CONNECT tunnel, the certificate still verified against Google's host. A directory is read
 without any network call, and only a file whose real path stays inside it. A source fails
 with a `SourceError` naming a reason code, never the data it read.
@@ -308,7 +309,8 @@ class SheetSource:
         except HTTPException, OSError, ValueError:
             raise SourceError(ReadFailure.FETCH_FAILED, name) from None
         self._remaining(name)
-        chunked = "chunked" in response.headers.get("Transfer-Encoding", "").lower()
+        # Chunked exactly as `http.client` reads it, which then fails a body cut short.
+        chunked = response.headers.get("Transfer-Encoding", "").lower() == "chunked"
         if not chunked and declared != total:
             # A connection closed early reads as a clean end: only the length tells.
             raise SourceError(ReadFailure.FETCH_INCOMPLETE, name)

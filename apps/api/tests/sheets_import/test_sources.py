@@ -161,8 +161,12 @@ def test_a_content_length_past_the_cap_fails_and_one_not_a_number_is_ignored(
         ({"Content-Length": str(len(CSV))}, None),
         ({"Content-Length": "100"}, ReadFailure.FETCH_INCOMPLETE),
         ({}, ReadFailure.FETCH_INCOMPLETE),
+        (
+            {"Transfer-Encoding": "gzip, chunked", "Content-Length": "100"},
+            ReadFailure.FETCH_INCOMPLETE,
+        ),
     ],
-    ids=["whole", "cut-short", "no-length"],
+    ids=["whole", "cut-short", "no-length", "not-only-chunked"],
 )
 def test_an_answer_not_chunked_must_be_as_long_as_its_content_length(
     framing: dict[str, str], failure: ReadFailure | None

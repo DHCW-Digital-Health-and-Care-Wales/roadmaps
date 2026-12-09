@@ -232,10 +232,10 @@ Audited at `a651efa7`:
   missing tab. The HTTPS opener holds no `http:`, `file:`, `ftp:` or `data:` handler and no
   proxy but `https_proxy`, and the final URL after redirects is checked again; a
   redirect's body is closed unread, never drained. A body must arrive whole, chunked (as
-  `gviz` answers) or as long as its `Content-Length`, else `fetch.incomplete`. Caps: 30 s a
+  `gviz` answers, `Transfer-Encoding` exactly `chunked`) or as long as its `Content-Length`, else `fetch.incomplete`. Caps: 30 s a
   request, 600 s a run (each request, its redirects, headers and body run under a watchdog
   that stops waiting at the deadline; the abandoned request ends with its socket's
-  timeout), 5 MiB a tab (a `Content-Length` past it refused), 300 tabs, 290 index rows,
+  timeout or, while bytes keep trickling in, with the process), 5 MiB a tab (a `Content-Length` past it refused), 300 tabs, 290 index rows,
   5000 rows a tab, 200 columns, and the CSV reader's 131,072 characters a cell (past it,
   `csv.malformed`); a header cell over 100 code points is never matched as a Welsh
   column's, so no header backtracks.

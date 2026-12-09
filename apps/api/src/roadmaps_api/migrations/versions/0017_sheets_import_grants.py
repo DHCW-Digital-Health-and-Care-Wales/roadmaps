@@ -12,8 +12,9 @@ publications through the internal, non-person change-set routines, as a `'system
   so it replaces it as that role (`ddl.as_definer`), keeping its owner and grants; its
   `CREATE OR REPLACE` statement is in `0017_sheets_import_grants.sql`, run as written.
 - `roadmaps_history_definer` grants `EXECUTE` on the lists and roadmap internal open and
-  sign-off routines to `roadmaps_owner` alone, as it already does on the access ones; no
-  caller role is granted anything.
+  sign-off routines to `roadmaps_owner` and no other role, as it already grants the owner
+  the access ones (which the auth and platform definers hold too); no caller role is
+  granted anything.
 - `tenants` gains a `FOR SELECT TO roadmaps_owner` policy finding one row by its exact
   slug in `app.public_tenant_slug`, as `roadmaps_site_reader`'s does, and none with the
   setting unset or empty, so the import resolves `--tenant-slug` under forced row-level

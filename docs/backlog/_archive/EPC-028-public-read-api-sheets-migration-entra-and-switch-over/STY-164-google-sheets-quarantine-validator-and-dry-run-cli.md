@@ -114,7 +114,7 @@ hosted `dev` is left untouched.
   injection), writes any bounded, JSON-encoded cell context only to the `--report-path` JSON
   file (with per-entry and total size caps), touches no database, and exits `0` when zero
   rows are quarantined or non-zero when any row is quarantined;
-- without `--dry-run`: until [STY-165](../../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-165-postgresql-sheets-import-writer-and-migration.md)
+- without `--dry-run`: until [STY-165](STY-165-postgresql-sheets-import-writer-and-migration.md)
   adds the PostgreSQL writer, it fails closed non-zero explaining that only `--dry-run` is
   available before `STY-165`, without touching any database.
 
@@ -173,7 +173,7 @@ Following `apps/api/AGENTS.md` seams (all pure unit tests, no DB or live network
   names).
 - **D6** (owner, 2026-12-09, `refine-sizing`): split the original single import story into
   `STY-164` (pure-Python bounded reader, full-sheet quarantine validator, report and
-  `--dry-run` CLI) and [STY-165](../../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-165-postgresql-sheets-import-writer-and-migration.md)
+  `--dry-run` CLI) and [STY-165](STY-165-postgresql-sheets-import-writer-and-migration.md)
   (Alembic migration, forced-RLS writer, write modes, `--access-only` seed, container proof
   and runbook) so each fits one context window and one security boundary.
 
@@ -202,7 +202,7 @@ Audited at `a651efa7`:
 - Alembic migration, forced-RLS PostgreSQL writer, `--skip-quarantined` / fail-closed
   write modes, `tools.seed --access-only`, `pnpm api:import-sheets`, container image smoke
   check and `apps/api/README.md` runbook:
-  [STY-165](../../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-165-postgresql-sheets-import-writer-and-migration.md).
+  [STY-165](STY-165-postgresql-sheets-import-writer-and-migration.md).
 - Running or wiring the importer in hosted `dev` (D1 — `dev` has no Cloud SQL).
 - Provisioning and running the temporary Cloud Run Job in `pre-prod` or `prod` (live fetch
   vs archived export, egress and IAM under the migration SA): `EPC-028` item 4, once Cloud

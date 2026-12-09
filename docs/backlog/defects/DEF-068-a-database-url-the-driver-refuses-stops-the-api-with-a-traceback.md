@@ -15,9 +15,9 @@
 An operator who sets the API's database URL with a port in its query string that is not a
 number (`?port=abc`), or with one port per host that does not match its hosts, passes the
 settings check, and the API then stops at start-up with an uncaught SQLAlchemy exception.
-The exception's text quotes the bad port value, though not the password. The settings rule
-(`apps/api/AGENTS.md`, _Settings_) is that an invalid value fails closed naming the setting,
-never its value. The workaround is to fix the URL; nothing is served meanwhile.
+The exception's text quotes the bad port value, though not the password. The API's settings
+rule is that an invalid value fails closed naming the setting, never its value. The
+workaround is to fix the URL; nothing is served meanwhile.
 
 ## Reproduce
 
@@ -36,8 +36,9 @@ naming `ROADMAPS_DATABASE_URL` and raises `SettingsError`.
 ## Cause
 
 Verified: `is_database_url` (`apps/api/src/roadmaps_api/settings.py`) checks the scheme and
-that `make_url` parses the URL; the psycopg dialect's `create_connect_args`, run by
-`create_engine`, refuses the query's ports later.
+that `make_url` parses the URL, against the settings rule in `apps/api/AGENTS.md`
+(_Settings_); the psycopg dialect's `create_connect_args`, run by `create_engine`, refuses
+the query's ports later.
 
 - `rg -n 'is_database_url' apps/api/src` — the settings of `ROADMAPS_DATABASE_URL`,
   `ROADMAPS_MIGRATION_DATABASE_URL` (`migration_url`) and `ROADMAPS_PURGE_DATABASE_URL`, and

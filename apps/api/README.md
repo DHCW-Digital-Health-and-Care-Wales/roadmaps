@@ -163,8 +163,9 @@ item 4). It reads the live public sheet (`--sheet-id`) or a directory of the she
 exported as CSV (`--input-dir`), validates every list entry, roadmap and item, and prints a
 summary holding counts, rows and reasons but no cell text; `--report-path <file>` also
 writes the JSON quarantine report, each finding with its cell's text, readable by its owner
-alone. The report records what was validated, for a dry run or a write (`dryRun`), before
-anything is written; the summary's last line says whether a write was made.
+alone, so keep it outside the checkout. The report records what was validated, for a dry
+run or a write (`dryRun`), before anything is written; the exit code, not the report, says
+whether the write was made.
 
 - `--dry-run` writes nothing and reaches no database, reading DHCW's sheet when given no
   source; it exits `0` when nothing is quarantined and `1` when anything is.
@@ -186,7 +187,7 @@ Locally, against the worktree's database:
 
 ```sh
 pnpm api:seed -- --access-only        # tenants, people and access; dhcw's lists and roadmaps empty
-pnpm api:import-sheets -- --tenant-slug dhcw --dry-run --report-path report.json
+pnpm api:import-sheets -- --tenant-slug dhcw --dry-run --report-path /tmp/dhcw-report.json
 pnpm api:import-sheets -- --tenant-slug dhcw --input-dir fixtures/sheets
 pnpm api:import-sheets -- --tenant-slug dhcw --sheet-id <id> --skip-quarantined
 ```

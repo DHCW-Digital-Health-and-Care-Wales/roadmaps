@@ -1,11 +1,11 @@
 # STY-165: PostgreSQL migration, atomic Sheets import writer, `--access-only` seed and container readiness
 
-- **Status**: In progress — `feat/sty-165-sheets-import-writer-migration`
+- **Status**: Done
 - **Type**: Feature + Docs
 - **Area**: API + Docs
 - **Epic**: EPC-028-public-read-api-sheets-migration-entra-and-switch-over
 - **Depends on**:
-  [STY-164](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-164-google-sheets-quarantine-validator-and-dry-run-cli.md) (hard)
+  [STY-164](STY-164-google-sheets-quarantine-validator-and-dry-run-cli.md) (hard)
 - **Binding ADRs**: ADR-015 §Model the domain, not the spreadsheet, §Tenancy, §History,
   §Publication, §STY-115 and STY-116 amendments, §STY-135 to STY-138 amendments & §STY-157
   amendments, ADR-017 §Migrations, §Operation & §CHO-049 amendments, ADR-018 §Records and
@@ -212,6 +212,9 @@ Following `apps/api/AGENTS.md` seams:
   policy and owner-run job exception in S1's `ADR-015` amendment (confirmed with the owner
   before accepting the ADR per `docs/AGENTS.md`), `identity-threat-model.md`, and `EPC-028`
   item 4's retirement cleanup.
+- **D3** (owner, 2026-12-09, relayed by the orchestrating agent, answering D2's question on
+  the five S1 changes): "A (Recommended): Accept all five points as the `STY-165`
+  amendment to `ADR-015`". `ADR-015`'s _STY-165 amendments_ are recorded Accepted.
 
 ## Starting point
 
@@ -274,8 +277,8 @@ Audited at `a651efa7`:
 - **S3, the summary's first line and the report** (agent, the report after review): a
   write's summary says `validated for a write to tenant <slug>` where a dry run's says no
   database was touched, and its JSON report says `"dryRun": false`; the report is written
-  once validation ends, before the write, so it records what was validated and the
-  summary's last line whether it was written.
+  once validation ends, before the write, so it records what was validated, and the exit
+  code whether it was written.
 - **S2, a URL the driver refuses** (agent, after review): a migration URL SQLAlchemy parses
   but its driver refuses (a port in the query that is not a number, or ports not matching
   its hosts) exits `2` before any tab is read, the engine being built, connecting to

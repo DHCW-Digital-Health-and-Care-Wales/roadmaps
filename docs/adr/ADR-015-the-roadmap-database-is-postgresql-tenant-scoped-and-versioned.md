@@ -47,7 +47,11 @@
   fifth mutually exclusive read-only caller role `roadmaps_site_reader` with restrictive
   published-only RLS on `publications` and `snapshots` and an exact-slug GUC `tenants`
   policy, plus immutable `key` and `position` on `categories` bumping `'lists'` snapshots
-  to `schema_version = 3`)
+  to `schema_version = 3`; by STY-165, 2026-12-09: lists change sets of kind `'import'`
+  and `'migration'`, and, until `EPC-028` item 4, the one-off Google Sheets import job run
+  as the migration role switched to the owner, with the owner's `EXECUTE` on the lists and
+  roadmap internal change-set routines and an exact-slug `tenants` policy, importing into
+  a tenant whose access exists)
 
 ## Current summary
 
@@ -66,8 +70,9 @@ sections below are authoritative where this summary and they differ._
   active memberships only (_Tenancy_; _STY-091_, _STY-103_, _STY-106 amendments_).
 - **Roles**: no-login owner, migration, application and read-only public-site roles, each
   login in exactly one; the app runs no DDL, bypasses no RLS; each closed-list
-  `SECURITY DEFINER` routine has a dedicated definer owner (_Roles, operation and data
-  protection_; _STY-091_, _STY-102_, _STY-157 amendments_).
+  `SECURITY DEFINER` routine has a dedicated definer owner; until `EPC-028` item 4, the
+  one-off Google Sheets import runs as the migration role switched to the owner (_Roles,
+  operation and data protection_; _STY-091_, _STY-102_, _STY-157_, _STY-165 amendments_).
 - **Access**: identities are `(issuer, subject)`; members join by invitation with one
   `NOT NULL` role; memberships and assignments soft-end (_People, access and permissions_;
   _ADR-018 and ADR-019_, _STY-103_, _STY-127 and STY-128 amendments_).
@@ -799,11 +804,13 @@ _STY-130 and STY-132 amendments_ above, they hold; the rest stands.
 
 ### STY-165 amendments
 
-_Proposed — awaiting the owner's confirmation (`STY-165` D2); not accepted until then._
-From `STY-164` D4 and `STY-165` D1–D2 (2026-12-09). The bullets marked _temporary_ hold
-until `EPC-028` item 4 retires the importer after cut-over, which revokes the grants and
-drops the policy; the first bullet stands, since _History_'s data fixes open
-`'migration'` lists change sets, and so does the rest.
+From `STY-164` D4 and `STY-165` D1–D3, accepted by the owner on 2026-12-09: "A
+(Recommended): Accept all five points as the `STY-165` amendment to `ADR-015`". Where
+these bullets refine _History_, _Roles, operation and data protection_, _Tenancy_,
+_Consequences_ and the _STY-115 and STY-116 amendments_ above, they hold; the rest stands.
+The bullets marked _temporary_ hold only until `EPC-028` item 4 retires the importer
+after cut-over, revoking the grants and dropping the policy; the first bullet outlasts it,
+since _History_'s data fixes open `'migration'` lists change sets.
 
 - **Lists change sets of kind `'import'` and `'migration'`** (_History_, _STY-115 and
   STY-116 amendments_): with snapshots in place, `open_lists_change_set_internal` accepts
@@ -814,8 +821,9 @@ drops the policy; the first bullet stands, since _History_'s data fixes open
   (_Roles, operation and data protection_; temporary): `roadmaps_history_definer` grants
   `EXECUTE` on `open_lists_change_set_internal`, `sign_off_lists_change_set_internal`,
   `open_roadmap_change_set_internal` and `sign_off_roadmap_change_set_internal` to
-  `roadmaps_owner` alone, as it already does on the access pair; no caller role
-  (`roadmaps_app`, `roadmaps_platform`, `roadmaps_purge`, `roadmaps_site_reader`) holds it.
+  `roadmaps_owner` and no other role, as it already grants the owner the access pair
+  (which the auth and platform definers hold too); no caller role (`roadmaps_app`,
+  `roadmaps_platform`, `roadmaps_purge`, `roadmaps_site_reader`) holds it.
 - **`roadmaps_owner` finds a tenant by its exact slug** (_Tenancy_; temporary): `tenants`
   gains a `FOR SELECT TO roadmaps_owner` policy matching
   `slug = NULLIF(current_setting('app.public_tenant_slug', true), '')`, as

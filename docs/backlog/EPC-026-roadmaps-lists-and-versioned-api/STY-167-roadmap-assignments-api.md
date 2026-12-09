@@ -58,15 +58,15 @@ and `displayName` so the editor never hard-codes role names
 
 ### S3: Admins assign or unassign anyone; assigned Product Leads add co-leads and unassign themselves
 
-**Given** an active roadmap in tenant T and an eligible `roadmaps:edit` member
-**When** a Tenant Admin (`assignments:manage`) assigns or unassigns that member, or an
-assigned Product Lead assigns an eligible co-lead or unassigns themselves (including as
-the last assigned lead)
+**Given** an active roadmap in tenant T and a tenant member
+**When** a Tenant Admin (`assignments:manage`) assigns an eligible `roadmaps:edit` member
+or unassigns any assigned member, or an assigned Product Lead assigns an eligible co-lead
+or unassigns themselves (including as the last assigned lead)
 **Then** the API locks the tenant's `'access'` scope, re-checks roadmap activity, caller
-authority and target eligibility under the lock, writes the assignment insert or soft-end
-(`ended_at`) as a completed `'access'` change set with idempotency, and on unassign
-deletes the unassigned person's scratch for that roadmap via `STY-166` in the same
-transaction
+authority and (on assign) target eligibility under the lock, writes the assignment insert
+or soft-end (`ended_at`) as a completed `'access'` change set with idempotency, and on
+unassign deletes the unassigned person's scratch for that roadmap via `STY-166` in the
+same transaction (unless the person still holds `roadmaps:edit-any`)
 **And** assigning someone already actively assigned (or unassigning someone not actively
 assigned) converges cleanly without recording an empty change set (`ADR-015` convergent
 no-op)
@@ -79,16 +79,30 @@ and cross-tenant sweep)
 ## Open questions
 
 - **Q1**: Exact URL shape and candidate-list delivery:
-  - (a) `GET /api/v1/tenants/{tenantSlug}/roadmap-assignments` returning `{ assignments: [{ roadmapId, person: { id, displayName } }], eligibleLeads: [{ id, displayName }] }` (omitting or populating `eligibleLeads` for any `tenant_member`, or only callers with `assignments:manage` / `roadmaps:edit`), plus `PUT /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/leads/{personId}` and `DELETE /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/leads/{personId}` (recommended) — one cached tenant read feeds both `Roadmap detail` and `Members` with zero extra round-trip, and `PUT`/`DELETE` make assign/unassign naturally idempotent per `(roadmapId, personId)`.
-  - (b) Separate `GET …/eligible-leads` endpoint alongside `GET …/roadmap-assignments`, and `POST …/leads` + `DELETE …/leads/{personId}` — separates candidate reads from assignment reads, adds an extra query hook in the editor.
-- **Q2**: Should `eligibleLeads` / assignment writes refuse a **disabled** person (disabled
-  via `STY-104`'s platform job, whose membership row is still active)?
+  - (a) `GET /api/v1/tenants/{tenantSlug}/roadmap-assignments` returning
+    `{ assignments: [{ roadmapId, person: { id, displayName } }], eligibleLeads?: [{ id, displayName }] }`
+    — populating `eligibleLeads` **only** for callers who can assign (`assignments:manage`
+    or `roadmaps:edit`, omitted for Viewers) — plus
+    `PUT /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/leads/{personId}` and
+    `DELETE /api/v1/tenants/{tenantSlug}/roadmaps/{roadmapId}/leads/{personId}`
+    (recommended) — one cached tenant read feeds both `Roadmap detail` and `Members` with
+    zero extra round-trip, avoids disclosing candidate-filtering signals to Viewers, and
+    makes assign/unassign naturally idempotent per `(roadmapId, personId)`.
+  - (b) Separate `GET …/eligible-leads` endpoint alongside `GET …/roadmap-assignments`,
+    and `POST …/leads` + `DELETE …/leads/{personId}` — separates candidate reads from
+    assignment reads, adds an extra query hook in the editor.
+- **Q2**: Should `eligibleLeads` / assignment writes refuse a **disabled** person
+  (disabled via `STY-104`'s platform job, whose membership row is still active), and who
+  may learn that a colleague is disabled?
   - (a) Exclude disabled people from `eligibleLeads` and refuse assigning a disabled
-    person (`422` / dedicated error code), while still allowing an Admin to unassign a
-    disabled person (recommended) — prevents assigning a locked-out person as lead while
-    letting Admins clean up existing assignments.
+    person while allowing `assignments:manage` to unassign one; return the same uniform
+    refusal code (`assignment.not_eligible`) to non-`members:manage` callers so platform-wide
+    disabled state is never disclosed to Viewers or non-admin leads (recommended) —
+    prevents assigning a locked-out person without leaking platform incident state across
+    roles.
   - (b) Check only active membership + `roadmaps:edit` regardless of `disabled_at` —
-    simpler query, lets an Admin unknowingly assign a disabled user.
+    simpler query and zero disabled-state signal, lets an Admin unknowingly assign a
+    disabled user.
 - **Q3**: Error code and HTTP status when attempting to assign a tenant member who does
   not hold `roadmaps:edit` (e.g. a Viewer or an Admin) vs a person who is not an active
   member of the tenant:
@@ -99,15 +113,27 @@ and cross-tenant sweep)
     refusal if a member was concurrently demoted.
   - (b) `404 request.not_found` for both — hides role state, gives less helpful feedback
     on concurrent role demotion.
+- **Q4**: Under `ADR-019` Option 15, a Product Lead demoted to Viewer keeps their
+  `roadmap_assignments` rows (dormant while they lack `roadmaps:edit`). Should
+  `assignments:manage` holders be able to see and end dormant assignment rows (so
+  re-promoting a former lead does not silently restore old roadmaps), or accept the
+  `ADR-019` Option 15 residual?
+  - (a) Allow `assignments:manage` to unassign any active `roadmap_assignments` row
+    regardless of the target's current role or disabled state, and surface dormant rows to
+    `assignments:manage` (omitted from the public-to-members active-leads list)
+    (recommended) — keeps active leads clean for all members while letting Admins clean up
+    dormant rows before a re-promotion.
+  - (b) Hide dormant rows from all callers (keeping `DELETE` permissive for
+    `assignments:manage`) and record the re-promotion residual under `ADR-019` Option 15.
 
 ## Decisions
 
-- **D1** (owner, 2026-12-09, user management planning R1 #2a, #3a and R2 #2a, #3a with Opus): keep
-  inviting and assigning separate, enforce full `ADR-019` assignment rules (Admins via
-  `assignments:manage`, assigned Product Leads adding co-leads and self-unassigning), leave
-  `GET /roadmaps` (`RoadmapResponse`) unchanged in favour of one tenant-wide assignments
-  read returning display names and server-computed eligibility, and run independently of
-  `STY-111` (hard dependency on `STY-166` alone).
+- **D1** (owner, 2026-12-09, access and assignments planning R1 #2a, #3a and R2 #2a, #3a
+  with Opus): keep inviting and assigning separate, enforce full `ADR-019` assignment
+  rules (Admins via `assignments:manage`, assigned Product Leads adding co-leads and
+  self-unassigning), leave `GET /roadmaps` (`RoadmapResponse`) unchanged in favour of one
+  tenant-wide assignments read returning display names and server-computed eligibility,
+  and run independently of `STY-111` (hard dependency on `STY-166` alone).
 
 ## Starting point
 

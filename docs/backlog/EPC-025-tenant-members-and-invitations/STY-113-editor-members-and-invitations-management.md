@@ -6,9 +6,9 @@
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
-- **Depends on**: STY-109 (hard, Done), STY-110 (hard), STY-111 (hard), Prototype 2
-  (`members-and-assignments-ux-analysis`, hard — UX settled before grilling to `Proposed`;
-  D4)
+- **Depends on**: STY-109 (hard, Done), STY-110 (hard), STY-111 (hard),
+  `members-and-assignments-ux-analysis` (`ux-prototypes` pass, hard — UX settled before
+  grilling to `Proposed`; D4)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-018 §Getting in; ADR-019 §What
   members and assigned leads may do, §Keeping access current
 - **Suggested model**: Opus — new feature slice (domain port, API adapter, Admin &
@@ -99,10 +99,11 @@ zero axe violations and complete English/Welsh copy
   [Outcome](../../analysis/api-sign-in-and-account-ux-analysis.md#outcome)): **Members**
   sits directly beneath `Families, categories and organisations` in the sidebar and phone
   navigation drawer (Design 1A, omitted in `STY-109` and added here).
-- **D4** (owner, 2026-12-09, user management planning R1 #6a and R2 #4a): tie `STY-113`
-  directly to the combined `members-and-assignments-ux-analysis` (`ux-prototypes`) pass
-  shared with `STY-168` and `STY-169`, completed before grilling `STY-113` to `Proposed`
-  so the `Members` page leaves clean room for assigned roadmaps without redesign.
+- **D4** (owner, 2026-12-09, access and assignments planning R1 #6a and R2 #4a): tie
+  `STY-113` directly to the combined `members-and-assignments-ux-analysis`
+  (`ux-prototypes`) pass shared with `STY-168` and `STY-169`, completed before grilling
+  `STY-113` to `Proposed` so the `Members` page leaves clean room for assigned roadmaps
+  without redesign.
 
 ## Starting point
 

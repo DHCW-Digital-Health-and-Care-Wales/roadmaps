@@ -9,8 +9,8 @@
 - **Depends on**: STY-093 (hard, Done — seeder harness extended with invitation factories),
   STY-102 (hard, Done — threat model written first, ADR-018 _EPC-024 amendments_),
   STY-104 (soft — platform-issued invitation lookup/redemption tested via `STY-093`
-  factories; `STY-104` or `STY-165 --access-only` stays a production switch-over
-  prerequisite; D6), STY-106 (hard, Done)
+  factories; `STY-104` alone stays a production switch-over prerequisite; D6), STY-106
+  (hard, Done)
 - **Binding ADRs**: ADR-015 §People, access and permissions, §History, §ADR-018 and
   ADR-019 amendments; ADR-017 §Errors, §The contract with the editor; ADR-018 §Getting
   in, §Records and retention; ADR-019 §What members and assigned leads may do,
@@ -122,10 +122,13 @@ active invitations untouched
   redeeming newly created invitations during local development and full-stack E2E tests,
   given its picker currently lists only fixed personas with a single `UNINVITED_PERSONA`
   (`sioned.parry@dhcw.example`)?
-  - (a) Add a local/test-only mock picker option (or `/_test` hook) to sign in as an
-    arbitrary invited email with a deterministic subject so multiple invite → redeem flows
-    work without reseeding between specs (recommended) — keeps full-stack E2E specs fast
-    and lets developers test any email locally while staying strictly inside `mock_oidc`.
+  - (a) Allow the mock sign-in page itself (adding no route beyond the sign-in page) to
+    sign in as an arbitrary reserved `*.example` invited email with a deterministic
+    subject, refusing non-`*.example` addresses and stating whether this control is
+    disabled or `*.example`-bounded on Cloud Run `dev` (amending `ADR-018` _EPC-023
+    amendments_ when answered) (recommended) — keeps full-stack E2E specs fast and lets
+    developers test any `*.example` invited email locally without admitting real staff
+    emails into hosted `dev`.
   - (b) Reuse the single `UNINVITED_PERSONA` (`sioned.parry@dhcw.example`) and reseed the
     database between invite-redemption E2E specs — avoids changing the mock picker,
     prevents testing arbitrary invited emails locally.
@@ -156,11 +159,11 @@ active invitations untouched
 - **D5** (owner, 2026-11-30, `STY-116` D4 / `ADR-017` _STY-116 amendments_; refines D2):
   bilingual tenant names on the wire use `LocalisedTextResponse` (`{ en, cy }`, `cy`
   nullable) rather than flat `nameEn`/`nameCy`.
-- **D6** (owner, 2026-12-09, user management planning R1 #1a, #2a, with Opus): soften
-  `STY-104` from hard to soft dependency (testing platform-issued invitations via
-  `STY-093`'s factories; `STY-104` or `STY-165 --access-only` remains required before
-  production switch-over) and keep invitations single-step with no pre-assigned roadmaps
-  at invite time (`invitations` schema stays as delivered in `STY-103`).
+- **D6** (owner, 2026-12-09, access and assignments planning R1 #1a, #2a, with Opus):
+  soften `STY-104` from hard to soft dependency (testing platform-issued invitations via
+  `STY-093`'s factories; `STY-104` alone remains required before production switch-over)
+  and keep invitations single-step with no pre-assigned roadmaps at invite time
+  (`invitations` schema stays as delivered in `STY-103`).
 
 ## Starting point
 

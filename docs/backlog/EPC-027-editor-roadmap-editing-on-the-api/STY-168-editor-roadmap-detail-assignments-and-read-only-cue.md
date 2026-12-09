@@ -6,8 +6,9 @@
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + i18n (en + cy) + E2E + Docs
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-139 (hard, Done), STY-167 (hard), Prototype 2
-  (`members-and-assignments-ux-analysis`, hard — UX settled before grilling to `Proposed`)
+- **Depends on**: STY-139 (hard, Done), STY-167 (hard),
+  `members-and-assignments-ux-analysis` (`ux-prototypes` pass, hard — UX settled before
+  grilling to `Proposed`)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015 §People, access and permissions,
   ADR-019 §What members and assigned leads may do
 - **Suggested model**: Opus — new API-mode domain port/adapter, co-lead/self-unassign
@@ -56,8 +57,9 @@ assigned) without showing disabled edit controls or "access denied"
 **When** a Tenant Admin (`assignments:manage`) assigns an eligible lead (from server-supplied
 candidates) or unassigns an assigned lead, or an assigned Product Lead adds an eligible
 co-lead or unassigns themselves (even as the last lead)
-**Then** unassigning requires explicit confirmation stating that any unsaved edits on that
-roadmap will be discarded and edit access ends immediately
+**Then** unassigning requires explicit confirmation stating that edit access ends
+immediately and any unsaved server scratch on that roadmap will be discarded (with local
+pending-edit handling on self-unassign settled in Q2)
 **And** the API updates the assignment, invalidates the tenant's assignments and roadmaps
 queries so `canEdit` / `canPublish` update immediately (e.g. switching the page cleanly to
 read-only after self-unassign), and announces the outcome accessibly
@@ -106,11 +108,11 @@ beside _Assignment_ and _Product Lead_
 
 ## Decisions
 
-- **D1** (owner, 2026-12-09, user management planning R1 #3a, #4a, #6a and R2 #2a, #3a with Opus):
-  order Roadmap detail assignments ahead of Members-page assignments (`STY-169`) so this
-  story establishes the shared API-mode assignments port/adapter, candidate picker and
-  query invalidation against `STY-167`'s single tenant-wide assignments read, guided by
-  Prototype 2 (`members-and-assignments-ux-analysis`).
+- **D1** (owner, 2026-12-09, access and assignments planning R1 #3a, #4a, #6a and R2
+  #2a, #3a with Opus): order Roadmap detail assignments ahead of Members-page assignments
+  (`STY-169`) so this story establishes the shared API-mode assignments port/adapter,
+  candidate picker and query invalidation against `STY-167`'s single tenant-wide
+  assignments read, guided by `members-and-assignments-ux-analysis`.
 
 ## Starting point
 

@@ -5,8 +5,9 @@
 - **Type**: Feature
 - **Area**: Features/UI + i18n (en + cy) + E2E
 - **Epic**: [EPC-027-editor-roadmap-editing-on-the-api](README.md)
-- **Depends on**: STY-113 (hard), STY-168 (hard), Prototype 2
-  (`members-and-assignments-ux-analysis`, hard — UX settled before grilling to `Proposed`)
+- **Depends on**: STY-112 (hard — full-stack E2E exercises invitation acceptance),
+  STY-113 (hard), STY-168 (hard), `members-and-assignments-ux-analysis` (`ux-prototypes`
+  pass, hard — UX settled before grilling to `Proposed`)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-019 §What members and assigned leads
   may do
 - **Suggested model**: Sonnet — extends `STY-113`'s Members page using `STY-168`'s
@@ -79,10 +80,11 @@ violations and complete English/Welsh copy
 
 ## Decisions
 
-- **D1** (owner, 2026-12-09, user management planning R1 #2a, #4a, #6a and R2 #3a with Opus): keep
-  inviting and assigning separate (with a Prototype 2 cue for newly joined Product Leads
-  not yet leading any roadmaps) and layer Members-page assignments on top of `STY-113` and
-  `STY-168` so neither the Members page nor the assignments port is built twice.
+- **D1** (owner, 2026-12-09, access and assignments planning R1 #2a, #4a, #6a and R2
+  #3a with Opus): keep inviting and assigning separate (with a Prototype 2 cue for newly
+  joined Product Leads not yet leading any roadmaps) and layer Members-page assignments on
+  top of `STY-113` and `STY-168` so neither the Members page nor the assignments port is
+  built twice.
 
 ## Out of scope
 

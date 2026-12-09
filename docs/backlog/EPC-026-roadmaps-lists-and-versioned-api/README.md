@@ -26,10 +26,11 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
 ## Owner decisions waiting
 
 - [STY-166](STY-166-cross-person-scratch-deletion-and-access-change-race-guard.md#open-questions) —
-  `FOR SHARE` edit-right lock, `roadmaps_scratch_definer` role/RLS design and Admin
-  demotion scratch cleanup
+  `role_id`-checked `FOR SHARE` edit-right lock, `roadmaps_scratch_definer` role/RLS design
+  and role-demotion scratch cleanup
 - [STY-167](STY-167-roadmap-assignments-api.md#open-questions) — tenant-wide assignments
-  route shape, disabled-person eligibility and non-eligible refusal code
+  route shape, disabled-person eligibility/visibility, non-eligible refusal code and
+  dormant assignment rows
 - Story split and order for remaining post-parity `EPC-026` scope (`GET`/`DELETE /scratch`
   and live multi-tab refresh UX, scratch deletion on roadmap retirement, `POST /discard`,
   category/org writes and list retire/reinstate, roadmap retire/reinstate,
@@ -92,15 +93,17 @@ _Sheets-mode parity backend scope agreed with owner (2026-12-05, after consultin
    `POST /save-and-publish` + lock-checked `republishIfPublished` on `POST /save`
    (`STY-148`).
 
-_Post-parity `EPC-026` stories opened for tenant user management (2026-12-09, `Needs grilling`):_
+_Post-parity `EPC-026` stories opened for access and assignments (2026-12-09, `Needs grilling`):_
 
 - **`STY-166` (cross-person scratch deletion & race guard)**: dedicated no-login
-  `roadmaps_scratch_definer` role with paired `SELECT` + `DELETE` RLS on
-  `roadmap_scratches` (correcting `ADR-015` _STY-143 to STY-150 amendments_'s earlier
-  `"DELETE-only"` phrasing), precondition-checked tenant-wide (membership end, called by
-  `STY-111`) and per-roadmap (assignment end, called by `STY-167`) deletion routines, and
-  `FOR SHARE` locking on active `memberships`/`roadmap_assignments` in `edit_rights` write
-  paths.
+  `roadmaps_scratch_definer` role with tenant-scoped (`TENANT_POLICY`) paired `SELECT` +
+  `DELETE` RLS on `roadmap_scratches` and column-scoped `SELECT` excluding `payload`
+  (correcting `ADR-015` _STY-143 to STY-150 amendments_'s earlier `"DELETE-only"`
+  phrasing and updating `docs/analysis/identity-threat-model.md` `TM-55`),
+  precondition-checked tenant-wide (membership end, called by `STY-111`) and per-roadmap
+  (assignment end, called by `STY-167`) deletion routines, and `role_id`-checked
+  `FOR SHARE` locking on active `memberships`/`roadmap_assignments` in `edit_rights`
+  write paths.
 - **`STY-167` (roadmap assignments API)**: tenant-wide active assignments read
   (`GET /api/v1/tenants/{tenantSlug}/roadmap-assignments`, leaving `GET /roadmaps`
   unchanged), server-computed `roadmaps:edit` candidate eligibility, and full `ADR-019`

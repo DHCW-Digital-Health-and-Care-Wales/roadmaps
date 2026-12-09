@@ -20,7 +20,7 @@ the initial invitations-and-assignments delivery.
 ## Why this is a placeholder
 
 The owner deliberately kept `RoadmapsPage` and `AccountPage` unchanged during the initial
-tenant user management and roadmap assignment rollout (`STY-110`–`STY-113`,
+member, invitation and roadmap assignment rollout (`STY-110`–`STY-113`,
 `STY-166`–`STY-169`; owner, 2026-12-09, R1 #4a) so UX prototyping and delivery focus first
 on invitation acceptance, `Members` and `RoadmapDetailPage`. Promote to `Needs grilling`
 (with a quick `ux-prototypes` pass if needed) once `STY-168` and `STY-169` have landed.

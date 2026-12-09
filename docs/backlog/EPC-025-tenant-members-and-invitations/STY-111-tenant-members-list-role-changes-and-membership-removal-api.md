@@ -111,12 +111,13 @@ least one Admin survives and the second operation is refused with a dedicated er
   ended rows (`SoftEndMixin` filters ORM selects; raw SQL and the last-admin guard filter
   `ended_at IS NULL` explicitly, tested against ended Admin rows). `identities` RLS allows
   active tenant members (`members:manage` in service); Admin is `roles.system_key = 'admin'`.
-- **D2** (owner, 2026-12-09, user management planning R1 #5a and R2 #1a, #3a, with Opus):
-  ending a membership (`S3`) deletes that person's `roadmap_scratches` in the tenant via
-  `STY-166`'s privileged routine in the same `'access'` change set (adding hard dependency
-  on `STY-166`). Working direction for Q4 aligns with (a) (soft-end active
-  `roadmap_assignments` alongside scratch cleanup in the same change set), to be confirmed
-  alongside Q1–Q3 when `STY-111` is grilled.
+- **D2** (owner, 2026-12-09, access and assignments planning R1 #5a and R2 #1a, #3a, with
+  Opus): extends S3 — ending a membership deletes that person's `roadmap_scratches` in the
+  tenant via `STY-166`'s privileged routine in the same `'access'` change set (adding hard
+  dependency on `STY-166`; acceptance evidence added when `STY-111` is grilled). Working
+  direction for Q4 aligns with (a) (soft-end active `roadmap_assignments` alongside
+  scratch cleanup in the same change set), to be confirmed alongside Q1–Q3 when `STY-111`
+  is grilled.
 
 ## Out of scope
 

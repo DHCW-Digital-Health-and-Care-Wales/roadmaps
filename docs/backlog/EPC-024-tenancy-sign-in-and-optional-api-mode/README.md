@@ -87,7 +87,8 @@ Owner answers of 2026-11-25 (EPC-024 decomposition):
    `STY-109` (Sign-in/refusals/zero-membership, single-tenant authenticated shell &
    Account menu, Account page, and session expiry) ahead of `STY-107` (D10) against
    `product-lead.md`, `tenant-admin.md` and `viewer.md`. `EPC-025`'s UI stories
-   (`STY-112`, `STY-113`) each prototype just-in-time after they are grilled, and
+   (`STY-112`, `STY-113`) each prototype just-in-time before grilling to `Proposed`
+   (`STY-112` D4, `STY-113` D4), and
    multi-tenant editor UX (tenant switcher, multi-tenant `/` landing/picker, joining a
    second tenant) is deferred to
    [EPC-030](../EPC-030-multi-tenant-organisation-switching-and-onboarding-ux/README.md)

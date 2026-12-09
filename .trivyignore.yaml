@@ -43,3 +43,17 @@ vulnerabilities:
       which nothing in either image uses, as CVE-2026-107494's entry sets out. The next
       base image digest carries the fix.
     expired_at: 2027-01-15
+  - id: CVE-2026-136270
+    purls:
+      - pkg:deb/debian/libc-bin
+      - pkg:deb/debian/libc6
+    statement: >-
+      glibc 2.41-12+deb13u5 in python:3.15-slim, fixed by Debian in 2.41-12+deb13u6
+      (DSA-6693-1) after the pinned digest's build. Local privilege escalation via
+      OUTPUT_CHARSET passed to AT_SECURE (setuid) programs, requiring an attacker to
+      control environment variables and execute a setuid binary inside the container.
+      Neither image spawns subprocesses from request handling (dev's startup script only
+      execs Python itself once at startup), both run as unprivileged uid 10001 inside
+      Cloud Run's sandbox, and only dev is hosted. The next base image digest carries the
+      fix after its seven-day cooldown.
+    expired_at: 2027-01-15

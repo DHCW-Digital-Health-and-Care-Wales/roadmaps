@@ -2,10 +2,10 @@
 # API job tests against. Run it through `pnpm api:db:up`, `pnpm api:dev`,
 # `pnpm api:migrate` or `pnpm api:test` (scripts/api.sh), which name the Compose project
 # for the slot and set DB_PORT from it. The credentials are for this local fixture
-# database alone, published only on 127.0.0.1 (requiring Docker Engine 28.3.3+ on
-# rootful Linux so loopback-published ports stay off the LAN, CVE-2025-54388) and
-# sharing Docker's default bridge with other default-bridge containers on this machine
-# (build/api-compose.test.ts).
+# database alone, published only on 127.0.0.1 and sharing Docker's default bridge with
+# other default-bridge containers on this machine (build/api-compose.test.ts). On
+# rootful Linux, loopback-published ports rely on Docker Engine 28.3.3+ to stay off
+# the LAN (CVE-2025-54388, documented rather than checked).
 services:
   db:
     # PostgreSQL 18 with plpgsql_check, on a base pinned by digest (CHO-064). Built on

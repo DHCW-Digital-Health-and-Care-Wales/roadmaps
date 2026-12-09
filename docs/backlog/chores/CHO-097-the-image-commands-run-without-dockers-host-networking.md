@@ -80,8 +80,8 @@ three
 `scripts/worktree/worktree.sh`'s removal list and its test name the containers that exist
 **And** with S2, ADR-018 carries the D3 amendment and every statement that the local mock
 is reached on loopback alone matches it (`docs/analysis/identity-threat-model.md`'s
-trust-boundary diagram and TM-05, `tools/mock_oidc/server.py`'s docstring,
-`apps/api/compose.yaml`'s note), the threat model's owner-only §7 untouched.
+trust-boundary diagram and TM-05, `tools/mock_oidc/server.py`'s docstring), the threat
+model's owner-only §7 untouched.
 
 ## Decisions
 
@@ -99,17 +99,16 @@ trust-boundary diagram and TM-05, `tools/mock_oidc/server.py`'s docstring,
 - **D3** (owner, 2026-12-09, chat): approved amending `ADR-018` for the containerised
   `e2e-image` suite alone so `tools.mock_oidc` runs in a container with its port published
   on `127.0.0.1`, accepting D4's bridge-network reach to the mock and app (seeded data
-  only) and stating Docker Engine 28.3.3 or later for rootful Linux, documented rather than
-  checked (`apps/api/compose.yaml`).
+  only) and the Engine floor D4 names, documented rather than checked
+  (`apps/api/compose.yaml`).
 - **D4** (agent, 2026-12-08): publishing on `127.0.0.1` bounds the machine's side of the
   mapping alone. The app, and S2's mock, must listen on the container's interfaces, since
   `--host 127.0.0.1` inside it (`CHO-070` S1) is out of a published port's reach, so other
   containers on Docker's default bridge reach them at the container's address, as they
   reach the slot's database (`apps/api/compose.yaml`). On rootful Linux, Docker Engine
   older than 28.0.0 also lets a host on the same network segment reach a port published to
-  localhost (Docker, _Port publishing_), and before 28.3.3 a firewalld reload did so again
-  (CVE-2025-54388). The app and the mock hold seeded or empty data; the slot database's
-  header carries the same Engine 28.3.3+ note (`apps/api/compose.yaml`).
+  localhost (Docker, _Port publishing_), and from 28.2.0 until 28.3.3 a firewalld reload
+  did so again (CVE-2025-54388). The app and the mock hold seeded or empty data.
 - **D5** (agent, 2026-12-08): a readiness wait for the mock sidecar is new container
   polling, `CHO-071`'s trigger (its D1), so deliver `CHO-071` first or with S2.
 - **D6** (owner, 2026-12-09, chat): confirmed `D1`'s bridge Docker-in-Docker means a

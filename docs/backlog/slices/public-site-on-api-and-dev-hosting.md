@@ -8,8 +8,8 @@
 - **Status**: Active — grilled in rounds 1–2 with Opus (owner accepted epic-order bypass and
   settled `STY-157`, `STY-160`, `STY-158`, `STY-159` and `DEF-058`, 2026-12-07) and sized
   into `STY-157` + `STY-161` and `STY-162` + `STY-163` + `STY-159` (owner, 2026-12-08);
-  `STY-157`, `STY-160`, `STY-161`, `STY-162` and `STY-158` are done; `STY-163` is
-  selectable now
+  `STY-157`, `STY-160`, `STY-161`, `STY-162`, `STY-158` and `STY-163` are done; `STY-159`
+  is selectable now
 - **Spans**:
   [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md),
   [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)
@@ -44,8 +44,9 @@
 attribution), `STY-161` (the bulk public read HTTP endpoint, public headers, split
 OpenAPI contract and `pnpm api:public`) and `STY-162` (bootstrap GCS-pinned `policy-check`,
 multi-level IAP guard and 7th alert) are done, as is `STY-158` (on `STY-160`'s model: the
-opt-in build-time API sync and CI full-stack proof). Now `STY-163` delivers the `dev-seed` sidecar, cookie-stripping public `dev_ingress` and
-Docker public stack proof. Finally, once `STY-161` and `STY-163` have landed,
+opt-in build-time API sync and CI full-stack proof), as is `STY-163` (the `dev-seed` sidecar,
+cookie-stripping public `dev_ingress` and Docker public stack proof). Finally, with `STY-161`
+and `STY-163` landed,
 `STY-159` provisions `roadmaps-public` in `dev`, switches `policy-check` to
 `["roadmaps", "roadmaps-public"]` and runs multi-service SLSA `deploy-dev` (following
 [EPC-023's delivery notes](../EPC-023-hosting-and-infrastructure-security/delivery-notes.md)
@@ -61,7 +62,7 @@ is done as its own small PR outside this slice's stories.
 | 1c   | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)                    | [STY-162](../_archive/EPC-023-hosting-and-infrastructure-security/STY-162-bootstrap-gcs-policy-check-multi-level-iap-guard-and-audit-alert.md)                 | Bootstrap GCS-pinned `policy_check.py`, multi-service-ready evaluator (`["roadmaps"]`), project-level IAP `allow_http_options = false` + 4-level check, `DATA_WRITE` + 7th alert            |
 | 2    | [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md) | [STY-161](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-161-bulk-public-read-api-headers-split-openapi-and-local-startup.md)  | Bulk public read API (`GET /api/v1/public/{tenantSlug}/roadmaps`), `PUBLIC_READ_ROUTES`, public CORS/headers, split `openapi-public.json` + `@roadmaps/api-types/public`, `pnpm api:public` |
 | 3a   | [EPC-028](../EPC-028-public-read-api-sheets-migration-entra-and-switch-over/README.md) | [STY-158](../_archive/EPC-028-public-read-api-sheets-migration-entra-and-switch-over/STY-158-optional-api-data-source-for-the-public-site.md)                  | Optional build-time API sync (`ROADMAPS_SOURCE=api`) with fail-closed fetch bounds, `classify-changes.sh` wiring and CI full-stack proof against seeded API                                 |
-| 3b   | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)                    | [STY-163](../EPC-023-hosting-and-infrastructure-security/STY-163-public-mode-dev-tools-seed-sidecar-and-docker-stack-proof.md)                                 | `dev-seed` sidecar (minimal stdlib `/health`, no `mock_oidc`), cookie-stripping public `dev_ingress` and Docker public stack proof (`verify-dev-stack.sh`)                                  |
+| 3b   | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)                    | [STY-163](../_archive/EPC-023-hosting-and-infrastructure-security/STY-163-public-mode-dev-tools-seed-sidecar-and-docker-stack-proof.md)                        | `dev-seed` sidecar (minimal stdlib `/health`, no `mock_oidc`), cookie-stripping public `dev_ingress` and Docker public stack proof (`verify-dev-stack.sh`)                                  |
 | 4    | [EPC-023](../EPC-023-hosting-and-infrastructure-security/README.md)                    | [STY-159](../EPC-023-hosting-and-infrastructure-security/STY-159-dev-scale-to-zero-public-read-service-and-public-site-hosting.md)                             | Second IAP-gated `0..1` `dev` public service (`roadmaps-public`), per-service `containers.json`, live `["roadmaps", "roadmaps-public"]` `policy-check`, multi-service `deploy-dev`          |
 
 ## Bypassed by this slice

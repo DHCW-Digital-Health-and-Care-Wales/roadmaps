@@ -1,4 +1,7 @@
-"""STY-124 S1, D2: hosted `dev`'s ingress strips IAP's identity and serves only the sign-in page.
+"""STY-124 S1, D2; STY-163 S1: hosted `dev`'s ingress strips IAP's identity and every cookie.
+
+In front of the editor's app it passes on the API's own auth cookies and serves the mock's
+sign-in page alone; in front of the public read's, no cookie and nothing of the mock's.
 
 The ingress is driven through Starlette's `TestClient`, its upstreams through an
 `httpx2.MockTransport` that records what reaches the app and the mock.
@@ -9,6 +12,7 @@ import logging
 from collections.abc import AsyncIterator, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from urllib.parse import unquote
 
 import httpx2
 import pytest
@@ -16,16 +20,32 @@ from fastapi.testclient import TestClient
 from starlette.types import Message, Scope
 
 import tools.dev_ingress.server as ingress_server
-from roadmaps_api.settings import ENV
-from tests.support import HOSTED_DEV_ENVIRON, Lines
+from roadmaps_api.settings import ENV, SERVE_MODE
+from tests.support import DEV_DATABASE_URL, HOSTED_DEV_ENVIRON, Lines
 from tools.dev_ingress.app import (
     APP_ORIGIN,
     MOCK_ORIGIN,
+    NO_COOKIES,
     CookieAllowList,
+    IngressRules,
     create_ingress_app,
 )
 
-COOKIES = CookieAllowList(session="__Host-session", transaction_prefix="__Host-tx-")
+EDITOR = IngressRules(
+    cookies=CookieAllowList(names=frozenset({"__Host-session"}), prefixes=("__Host-tx-",)),
+    sign_in=True,
+)
+PUBLIC = IngressRules(cookies=NO_COOKIES, sign_in=False)
+# The public read's service, as hosted `dev` sets it (STY-163).
+HOSTED_PUBLIC_ENVIRON = {
+    ENV: "dev",
+    "K_SERVICE": "roadmaps-public",
+    SERVE_MODE: "public",
+    "ROADMAPS_DATABASE_URL": DEV_DATABASE_URL.replace(
+        "roadmaps_app_login", "roadmaps_site_reader_login"
+    ),
+    "ROADMAPS_ALLOWED_HOSTS": "dev.example",
+}
 SESSION = "__Host-session=s3ss10n"
 TRANSACTION = "__Host-tx-0195abcd=tx-value"
 IAP_HEADERS = {
@@ -68,15 +88,22 @@ class Upstreams:
 
 
 @contextmanager
-def ingress(upstreams: Upstreams) -> Generator[TestClient]:
-    app = create_ingress_app(cookies=COOKIES, transport=httpx2.MockTransport(upstreams.handle))
+def ingress(upstreams: Upstreams, rules: IngressRules = EDITOR) -> Generator[TestClient]:
+    app = create_ingress_app(rules=rules, transport=httpx2.MockTransport(upstreams.handle))
     with TestClient(app, base_url="https://dev.example") as client:
         yield client
 
 
-def test_a_request_reaches_the_app_without_iap_s_identity_or_other_cookies() -> None:
+@pytest.mark.parametrize(
+    ("rules", "cookies"),
+    [(EDITOR, [f"{SESSION}; {TRANSACTION}"]), (PUBLIC, [])],
+    ids=["editor", "public"],
+)
+def test_a_request_reaches_the_app_without_iap_s_identity_or_other_cookies(
+    rules: IngressRules, cookies: list[str]
+) -> None:
     upstreams = Upstreams()
-    with ingress(upstreams) as client:
+    with ingress(upstreams, rules) as client:
         response = client.post(
             "/api/v1/auth/sign-in?provider=local_mock",
             headers={
@@ -95,7 +122,7 @@ def test_a_request_reaches_the_app_without_iap_s_identity_or_other_cookies() -> 
     assert request.headers["host"] == "dev.example"
     assert request.headers["origin"] == "https://dev.example"
     assert request.headers["sec-fetch-site"] == "same-origin"
-    assert request.headers.get_list("cookie") == [f"{SESSION}; {TRANSACTION}"]
+    assert request.headers.get_list("cookie") == cookies
     assert not {name.lower() for name in IAP_HEADERS} & set(request.headers.keys())
     assert upstreams.bodies == [b"{}"]
 
@@ -174,28 +201,42 @@ def test_the_sign_in_page_alone_reaches_the_mock(method: str) -> None:
     assert not {name.lower() for name in IAP_HEADERS} & set(request.headers.keys())
 
 
+BLOCKED = [
+    ("GET", "/__dev-oidc/.well-known/openid-configuration"),
+    ("POST", "/__dev-oidc/token"),
+    ("GET", "/__dev-oidc/jwks"),
+    ("POST", "/__dev-oidc/_test/reset"),
+    ("GET", "/__dev-oidc"),
+    ("GET", "/__dev-oidc/"),
+    ("GET", "/__dev-oidc/authorize/"),
+    ("PUT", "/__dev-oidc/authorize"),
+    ("GET", "/__dev-oidc/%61uthorize/../token"),
+    ("GET", "/%5F_dev-oidc/token"),
+    ("POST", "/_test/reset"),
+    ("POST", "/_test/fault"),
+    ("GET", "/_test"),
+    ("GET", "/_%74est/rotate-key"),
+]
+# The public read's service has no mock beside it: its sign-in page is blocked too. The
+# rest of `BLOCKED` takes the same branch in either mode.
+PUBLIC_BLOCKED = [
+    ("GET", "/__dev-oidc/authorize?client_id=c&state=s"),
+    ("POST", "/__dev-oidc/authorize"),
+    ("GET", "/__dev-oidc/%61uthorize"),
+    ("POST", "/_test/reset"),
+]
+
+
 @pytest.mark.parametrize(
-    ("method", "path"),
-    [
-        ("GET", "/__dev-oidc/.well-known/openid-configuration"),
-        ("POST", "/__dev-oidc/token"),
-        ("GET", "/__dev-oidc/jwks"),
-        ("POST", "/__dev-oidc/_test/reset"),
-        ("GET", "/__dev-oidc"),
-        ("GET", "/__dev-oidc/"),
-        ("GET", "/__dev-oidc/authorize/"),
-        ("PUT", "/__dev-oidc/authorize"),
-        ("GET", "/__dev-oidc/%61uthorize/../token"),
-        ("GET", "/%5F_dev-oidc/token"),
-        ("POST", "/_test/reset"),
-        ("POST", "/_test/fault"),
-        ("GET", "/_test"),
-        ("GET", "/_%74est/rotate-key"),
-    ],
+    ("rules", "method", "path"),
+    [(EDITOR, *blocked) for blocked in BLOCKED]
+    + [(PUBLIC, *blocked) for blocked in PUBLIC_BLOCKED],
 )
-def test_every_other_mock_path_and_any_test_hook_answers_404(method: str, path: str) -> None:
+def test_every_other_mock_path_and_any_test_hook_answers_404(
+    rules: IngressRules, method: str, path: str
+) -> None:
     upstreams = Upstreams()
-    with ingress(upstreams) as client:
+    with ingress(upstreams, rules) as client:
         response = client.request(method, path)
     assert response.status_code == 404
     assert upstreams.seen == []
@@ -206,14 +247,9 @@ def test_an_unreachable_upstream_answers_502() -> None:
         msg = "refused"
         raise httpx2.ConnectError(msg, request=request)
 
-    app = create_ingress_app(cookies=COOKIES, transport=httpx2.MockTransport(refuse))
+    app = create_ingress_app(rules=EDITOR, transport=httpx2.MockTransport(refuse))
     with TestClient(app) as client:
         assert client.get("/ready").status_code == 502
-
-
-def test_the_cookie_allow_list_is_the_api_s_own() -> None:
-    settings = ingress_server.hosted_dev_settings(HOSTED_DEV_ENVIRON)
-    assert CookieAllowList.from_settings(settings) == COOKIES
 
 
 GOOGLE = {
@@ -236,6 +272,11 @@ REFUSED_RUNS = {
         },
         [ENV],
     ),
+    "public mode off Cloud Run": ({**HOSTED_PUBLIC_ENVIRON, "K_SERVICE": None}, [ENV]),
+    "public mode with an editor setting": (
+        {**HOSTED_PUBLIC_ENVIRON, "ROADMAPS_EDITOR_ORIGIN": "https://dev.example"},
+        ["ROADMAPS_EDITOR_ORIGIN"],
+    ),
     **{
         f"PORT {value}": ({**HOSTED_DEV_ENVIRON, "PORT": value}, ["PORT"])
         for value in ("SECRET-80", "0", "65536", "²")
@@ -254,33 +295,41 @@ def test_the_ingress_refuses_to_run_but_in_hosted_dev_on_a_port(
     assert "SECRET" not in str(line)
 
 
-def test_the_ingress_server_serves_on_cloud_run_s_port(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: list[tuple[str, int, object]] = []
+def test_the_ingress_server_serves_its_mode_s_rules_on_cloud_run_s_port(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[tuple[object, str, int, object]] = []
+    # The app stands for the rules it was made with.
+    monkeypatch.setattr(ingress_server, "create_ingress_app", lambda *, rules: rules)
     monkeypatch.setattr(
         ingress_server.uvicorn,
         "run",
-        lambda _app, *, host, port, **kw: calls.append((host, port, kw["access_log"])),
+        lambda app, *, host, port, **kw: calls.append((app, host, port, kw["access_log"])),
     )
     assert ingress_server.main(environ={**HOSTED_DEV_ENVIRON, "PORT": "9090"}) == 0
-    assert ingress_server.main(environ=HOSTED_DEV_ENVIRON) == 0
-    assert calls == [("0.0.0.0", 9090, False), ("0.0.0.0", 8080, False)]  # noqa: S104
+    assert ingress_server.main(environ=HOSTED_PUBLIC_ENVIRON) == 0
+    assert calls == [
+        (EDITOR, "0.0.0.0", 9090, False),  # noqa: S104
+        (PUBLIC, "0.0.0.0", 8080, False),  # noqa: S104
+    ]
     # httpx2's per-request line would hold only a time and a logger.
     assert logging.getLogger("httpx2").level == logging.WARNING
 
 
-async def _send_raw(raw_path: bytes, upstreams: Upstreams) -> int:
+async def _send_raw(raw_path: bytes, upstreams: Upstreams, rules: IngressRules = EDITOR) -> int:
     """Sends one request straight to the ingress's ASGI app; returns the answer's status.
 
     As uvicorn passes on a request-target `TestClient` cannot write.
     """
-    app = create_ingress_app(cookies=COOKIES, transport=httpx2.MockTransport(upstreams.handle))
+    app = create_ingress_app(rules=rules, transport=httpx2.MockTransport(upstreams.handle))
     scope: Scope = {
         "type": "http",
         "asgi": {"version": "3.0"},
         "http_version": "1.1",
         "method": "GET",
         "scheme": "http",
-        "path": raw_path.decode("latin-1").replace("%2F", "/").replace("%2f", "/"),
+        # As uvicorn decodes it.
+        "path": unquote(raw_path.decode("latin-1")),
         "raw_path": raw_path,
         "query_string": b"",
         "root_path": "",
@@ -343,6 +392,27 @@ def test_every_other_request_target_stays_on_the_app(raw_path: bytes, upstream: 
     assert request.url.host == "127.0.0.1"
     assert request.url.port == 8000
     assert str(request.url) == upstream
+
+
+@pytest.mark.parametrize(
+    ("rules", "raw_path"),
+    [
+        (EDITOR, b"/x/../__dev-oidc/authorize"),
+        (EDITOR, b"/x/./../__dev-oidc/token"),
+        (EDITOR, b"/x/y/../../_test"),
+        (EDITOR, b"/x/%2e%2e/_test/reset"),
+        (EDITOR, b"/x/.%2E/__dev-oidc/token"),
+        (EDITOR, b"/x/..%2f_test/reset"),
+        (EDITOR, b"/x/../ready"),
+        (PUBLIC, b"/x/../_test/reset"),
+    ],
+)
+def test_a_dot_segment_answers_404(rules: IngressRules, raw_path: bytes) -> None:
+    # Whether the app or httpx2 would resolve it, the ingress forwards none.
+    upstreams = Upstreams()
+    status = asyncio.run(_send_raw(raw_path, upstreams, rules))
+    assert status == 404
+    assert upstreams.seen == []
 
 
 def test_a_target_httpx2_cannot_send_answers_404() -> None:

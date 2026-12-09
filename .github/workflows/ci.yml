@@ -492,7 +492,7 @@ jobs:
   # one Cloud Run service per serving mode runs it, proved in stages, each stopping its
   # containers before the next starts (CHO-070). It builds the image and the `dev` tools
   # image (apps/api/dev-tools.Dockerfile, STY-124) once, proves the image's container
-  # boundary (scripts/container/verify-image.sh) and hosted `dev`'s stack of both
+  # boundary (scripts/container/verify-image.sh) and hosted `dev`'s stacks of both
   # (scripts/container/verify-dev-stack.sh), then serves the image under production's
   # settings over a database migrated from it for the browser's check of the CSP it
   # serves the editor with, then runs the editor's full-stack E2E suite against it under
@@ -525,7 +525,7 @@ jobs:
       - name: Build the dev tools image
         id: build-dev-tools
         run: docker build --file apps/api/dev-tools.Dockerfile --tag "${DEV_TOOLS_IMAGE}" apps/api
-      - name: Prove hosted dev's stack
+      - name: Prove hosted dev's stacks
         run: scripts/container/verify-dev-stack.sh "${IMAGE}" "${DEV_TOOLS_IMAGE}"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

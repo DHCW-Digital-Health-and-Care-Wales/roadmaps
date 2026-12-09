@@ -19,9 +19,9 @@ from roadmaps_api.identity.providers import (
 )
 from roadmaps_api.settings import ENV, SettingsError
 from tests.support import DEV_EDITOR_ORIGIN, DEV_OIDC_ENVIRON
+from tools.hosted_dev import hosted_editor_origin
 from tools.mock_oidc.app import create_mock_oidc_app
 from tools.mock_oidc.picker import CANCEL_PERSONA_KEY
-from tools.mock_oidc.server import hosted_editor_origin
 from tools.seed.personas import NAMED_PERSONAS
 
 VERIFIER = "v" * 43

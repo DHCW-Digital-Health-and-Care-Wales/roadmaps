@@ -121,18 +121,22 @@ claim` is a no-op so canonical ports are kept
 
 ### Contract for dependents
 
-- `scripts/worktree/worktree.sh` accepts `--root <dir>`, adds `claim [--quiet]` (exposed
-  as `pnpm worktree:claim`, a no-op in a main checkout without `.env.worktree`, skipping
-  `reap` when the checkout already holds its slot), holds the registry lock across
+- `scripts/worktree/worktree.sh` accepts `--root <dir>`, canonicalises `ROOT` with
+  `pwd -P` and compares registry owners via `same_dir`, reads `.env.worktree` without
+  sourcing it, adds `claim [--quiet]` (exposed as `pnpm worktree:claim`, a no-op in a
+  main checkout without `.env.worktree`, skipping `reap` and preserving valid extra
+  entries when the checkout already holds its slot), holds the registry lock across
   `teardown` and `info`'s timestamp refresh, and extends `reap` with two idle cleanups
   controlled by `RE_WORKTREE_DB_IDLE_HOURS` (default `6`, or `RE_WORKTREE_DB_IDLE_SECONDS`)
   and `RE_WORKTREE_SLOT_IDLE_DAYS` (default `3`, or `RE_WORKTREE_SLOT_IDLE_SECONDS`),
   validated as bounded ASCII integers (`0`–`999999`) so multiplication cannot overflow.
-- `apps/api/scripts/api.sh` defines `REGISTRY` once and touches `$REGISTRY/.db-used/$SLOT`
+- `apps/api/scripts/api.sh` defines `REGISTRY` once, initialises `SLOT=""`, and acquires
+  `$REGISTRY/.lock` to revalidate `holds_slot` and stamp `$REGISTRY/.db-used/$SLOT`
   before `compose up` in `db_up()`.
 - `scripts/agent/preflight.sh` (invoked by `.claude/hooks/session-start.sh`) calls the
-  launch checkout's `worktree.sh --root <root> claim` in a linked worktree so neither the
-  session checkout's preflight nor its `worktree.sh` runs at session start.
+  launch checkout's `worktree.sh --root <root> claim` when `.git` is a file or
+  `.env.worktree` is present, so neither the session checkout's preflight nor its
+  `worktree.sh` runs at session start and failures report `==> Warning: …`.
 - `t3.json` prefixes _Start dev server_ and _Start API_ with
   `{ ./scripts/worktree/worktree.sh claim --quiet || test $? -eq 2; } &&`, tolerating
   older worktree branches whose `worktree.sh` predates `claim`.
@@ -143,5 +147,5 @@ claim` is a no-op so canonical ports are kept
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | S1       | `scripts/worktree/worktree.test.ts` (idle DB stop + 5 keep-running/keep-slot guards + app-port listening guard); live run `RE_WORKTREE_DB_IDLE_SECONDS=0 ./scripts/worktree/worktree.sh reap` stopped slot 97's container while keeping `roadmaps-slot-97_db-data`, `.env.worktree` and slot 97                                  |
 | S2       | `scripts/worktree/worktree.test.ts` (3+ day idle slot reclaim with recent `index` ignored + 4 keep-slot guards including `logs/HEAD` and concurrent-reap re-check + oversized-override overflow guard); live run `./scripts/worktree/worktree.sh reap` reclaimed 47 idle slots (97 → 50) without deleting any worktree directory |
-| S3       | `apps/api/tests/test_api_script.py` (`test_api_script_db_up_stamps_database_activity_before_compose_up`)                                                                                                                                                                                                                         |
-| S4       | `scripts/worktree/worktree.test.ts` (`claim`, main-checkout no-op), `scripts/agent/preflight.test.ts` (launch `worktree.sh --root <session> claim`, session checkout's `worktree.sh` never executed), `scripts/worktree/dev-ports.test.ts` (CHO-027 S2 intact)                                                                   |
+| S3       | `apps/api/tests/test_api_script.py` (`test_api_script_db_up_stamps_database_activity_before_compose_up`, `test_api_script_db_up_waits_for_registry_lock_and_refuses_if_slot_was_reclaimed`)                                                                                                                                      |
+| S4       | `scripts/worktree/worktree.test.ts` (`claim`, main-checkout no-op), `scripts/agent/preflight.test.ts` (launch `worktree.sh --root <realpath(session)> claim`, session checkout's `worktree.sh` never executed), `scripts/worktree/dev-ports.test.ts` (CHO-027 S2 intact)                                                         |

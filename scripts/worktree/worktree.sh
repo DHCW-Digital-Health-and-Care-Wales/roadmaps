@@ -14,22 +14,23 @@
 # database 15432); in a linked worktree dev-ports.ts stops, naming setup.
 #
 #   --root <dir>  operate on that checkout instead of the one holding this script
-#   setup         claim a slot (reaping first if this worktree has none), write
-#                 .env.worktree, install dependencies (pnpm's, and the API's with uv),
-#                 create apps/editor/.env.local (idempotent: t3.json runs it on create)
+#   setup         claim or confirm a slot (always reaping first), write .env.worktree,
+#                 install dependencies (pnpm's, and the API's with uv), create
+#                 apps/editor/.env.local (idempotent: t3.json runs it on create)
 #   claim         confirm an existing slot (refreshing its activity without reaping)
-#                 or claim a fresh slot (reaping first), and write .env.worktree
-#                 without installing dependencies; a no-op in a main checkout without
-#                 .env.worktree (`--quiet` skips printing info)
+#                 or claim a fresh slot (reaping first), and write .env.worktree if
+#                 missing or out of step, without installing dependencies; a no-op in
+#                 a main checkout without .env.worktree (`--quiet` skips printing info)
 #   teardown      stop whatever listens on the slot's ports, remove the slot's
 #                 database container and its volume, release the slot
 #   reap          run three cleanups: (1) reclaim deleted worktrees' slots and
 #                 databases, (2) reclaim slots and databases (deleting local database
 #                 data) of other live worktrees idle for RE_WORKTREE_SLOT_IDLE_DAYS
-#                 (default 3 days) without deleting the worktree, and (3) stop idle
-#                 database containers (keeping volume, .env.worktree and slot) of
-#                 active worktrees idle for RE_WORKTREE_DB_IDLE_HOURS (default 6
-#                 hours); t3.json runs it on settle
+#                 (default 3 days; or RE_WORKTREE_SLOT_IDLE_SECONDS) without deleting
+#                 the worktree, and (3) stop idle database containers (keeping volume,
+#                 .env.worktree and slot) of active worktrees idle for
+#                 RE_WORKTREE_DB_IDLE_HOURS (default 6 hours; or
+#                 RE_WORKTREE_DB_IDLE_SECONDS); t3.json runs it on settle
 #   info          print this worktree's ports and refresh its slot's activity time
 set -euo pipefail
 
@@ -44,7 +45,7 @@ if [ "${1:-}" = "--root" ]; then
   }
   shift 2
 else
-  ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+  ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 fi
 ENV_FILE="$ROOT/.env.worktree"
 REGISTRY="${RE_WORKTREE_REGISTRY:-${XDG_STATE_HOME:-$HOME/.local/state}/roadmaps/worktree-slots}"
@@ -160,6 +161,15 @@ same_dir() {
   a="$(canonical_dir "$1")" || return 1
   b="$(canonical_dir "$2")" || return 1
   [ "$a" = "$b" ]
+}
+
+later_of() {
+  local a="$1" b="$2"
+  if [ -n "$b" ] && [ "$b" -gt "$a" ]; then
+    printf '%s\n' "$b"
+  else
+    printf '%s\n' "$a"
+  fi
 }
 
 parse_iso_epoch() {
@@ -383,9 +393,7 @@ reclaim_idle_slot() {
   # that stamped while Docker probes ran is not wiped out.
   now="$(date +%s)"
   activity="$(slot_last_activity "$slot" "$path")" || return 1
-  if [ -n "$started_ts" ] && [ "$started_ts" -gt "$activity" ]; then
-    activity="$started_ts"
-  fi
+  activity="$(later_of "$activity" "$started_ts")"
   [ $((now - activity)) -ge "$slot_ttl" ] || return 1
 
   project="$(db_project "$slot")"
@@ -402,15 +410,12 @@ reclaim_idle_slot() {
 stop_idle_database() {
   local slot="$1" path="$2" cid="$3" started_ts="$4" db_ttl="$5"
   local now db_stamp
-  [ -n "$cid" ] || return 0
   slot_app_ports_free "$slot" || return 0
   db_is_idle "$cid" || return 0
   # Re-read the stamp right before stopping so an api.sh db_up that just began wins.
   now="$(date +%s)"
   db_stamp="$(slot_db_stamp "$slot")" || return 0
-  if [ -n "$started_ts" ] && [ "$started_ts" -gt "$db_stamp" ]; then
-    db_stamp="$started_ts"
-  fi
+  db_stamp="$(later_of "$db_stamp" "$started_ts")"
   [ $((now - db_stamp)) -ge "$db_ttl" ] || return 0
 
   stop_database "$(db_project "$slot")" || return 0
@@ -455,10 +460,8 @@ reap_stale_slots() {
     started_ts=""
     if [ -n "$cid" ]; then
       started_ts="$(container_started_epoch "$cid")" || started_ts=""
-      if [ -n "$started_ts" ]; then
-        [ "$started_ts" -gt "$activity" ] && activity="$started_ts"
-        [ "$started_ts" -gt "$db_stamp" ] && db_stamp="$started_ts"
-      fi
+      activity="$(later_of "$activity" "$started_ts")"
+      db_stamp="$(later_of "$db_stamp" "$started_ts")"
     fi
 
     if [ $((now - activity)) -ge "$slot_ttl" ]; then
@@ -473,14 +476,16 @@ reap_stale_slots() {
 
 # Prints the slot the registry holds for this worktree, if any. Callers that rely on the
 # slot staying owned (claim, teardown, info's timestamp refresh) must hold `lock`, since
-# another worktree's reap can reclaim an idle slot.
+# another worktree's reap can reclaim an idle slot. Compares paths canonically so older
+# logical-path registry entries still match through symlinks.
 own_slot() {
-  local file slot
+  local file slot owner
   for file in "$REGISTRY"/[0-9]*; do
     [ -e "$file" ] || continue
     slot="$(basename "$file")"
     is_slot "$slot" || continue
-    if [ "$(sed -n 1p "$file")" = "$ROOT" ]; then
+    owner="$(sed -n 1p "$file")"
+    if [ "$owner" = "$ROOT" ] || same_dir "$owner" "$ROOT"; then
       printf '%s\n' "$slot"
       return
     fi
@@ -492,15 +497,10 @@ own_slot() {
 # already-slotted worktree finishes immediately without Docker calls.
 claim_slot() {
   local force_reap="${1:-}" slot
-  if [ "$force_reap" = "--reap" ]; then
-    reap_stale_slots
-    SLOT="$(own_slot)"
-    [ -n "$SLOT" ] && return
-  else
-    SLOT="$(own_slot)"
-    [ -n "$SLOT" ] && return
-    reap_stale_slots
-  fi
+  [ "$force_reap" = "--reap" ] && reap_stale_slots
+  SLOT="$(own_slot)"
+  [ -n "$SLOT" ] && return
+  [ "$force_reap" = "--reap" ] || reap_stale_slots
   for slot in $(seq 1 "$MAX_SLOT"); do
     [ -e "$REGISTRY/$slot" ] && continue
     slot_ports_free "$slot" || continue
@@ -513,32 +513,68 @@ claim_slot() {
 }
 
 release_slot() {
-  local file slot
+  local file slot owner
   for file in "$REGISTRY"/[0-9]*; do
     [ -e "$file" ] || continue
     slot="$(basename "$file")"
     is_slot "$slot" || continue
-    if [ "$(sed -n 1p "$file")" = "$ROOT" ]; then
+    owner="$(sed -n 1p "$file")"
+    if [ "$owner" = "$ROOT" ] || same_dir "$owner" "$ROOT"; then
       rm -f "$file" "$(db_used_file "$slot")"
     fi
   done
   return 0
 }
 
-# Claims (or confirms) the slot and rewrites .env.worktree from it, so the
-# file names the slot the registry holds for this path.
+# Reads KEY=VALUE from $ENV_FILE without sourcing it, so an untrusted branch's tracked
+# .env.worktree can never execute shell code.
+env_file_value() {
+  sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1
+}
+
+# Reads and validates $ENV_FILE into shell variables without sourcing it.
+read_env_file() {
+  [ -f "$ENV_FILE" ] || return 1
+  WORKTREE_SLOT="$(env_file_value WORKTREE_SLOT)"
+  API_DB_PROJECT="$(env_file_value API_DB_PROJECT)"
+  is_slot "${WORKTREE_SLOT:-}" || return 1
+  [ "${API_DB_PROJECT:-}" = "$(db_project "$WORKTREE_SLOT")" ] || return 1
+  local var val LC_ALL=C
+  for var in "${PORT_VARS[@]}"; do
+    val="$(env_file_value "$var")"
+    [[ "$val" =~ ^[1-9][0-9]{0,4}$ ]] && [ "$val" -le 65535 ] || return 1
+    printf -v "$var" '%s' "$val"
+  done
+  return 0
+}
+
+# Claims (or confirms) the slot and ensures .env.worktree matches it. When called by
+# `claim` (without `--rewrite`), keeps an already-valid .env.worktree for the same slot
+# untouched so a branch adding a port variable to PORT_VARS is not clobbered by launch
+# preflight.
 ensure_env() {
-  local force_reap="${1:-}"
+  local force_reap="" rewrite=true
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --reap) force_reap="--reap" ;;
+      --preserve-valid) rewrite=false ;;
+    esac
+    shift
+  done
+
   lock
   claim_slot "$force_reap"
   touch_slot "$SLOT"
   unlock
 
+  if [ "$rewrite" = false ] && read_env_file && [ "$WORKTREE_SLOT" = "$SLOT" ]; then
+    return 0
+  fi
+
   local base=$((PORT_BASE + SLOT * 10)) offset
   # Plain KEY=VALUE lines: the dev-ports resolver (dev-ports.ts) parses them, and
-  # a shell can `source` them. Written aside and renamed, so a
-  # concurrent reader (a starting Vite or Playwright) never reads a
-  # half-written file.
+  # a shell can read them without executing code. Written aside and renamed, so a
+  # concurrent reader (a starting Vite or Playwright) never reads a half-written file.
   {
     echo "# Generated by scripts/worktree/worktree.sh — slot $SLOT. Do not commit."
     echo "WORKTREE_SLOT=$SLOT"
@@ -548,17 +584,18 @@ ensure_env() {
     echo "API_DB_PROJECT=$(db_project "$SLOT")"
   } > "$ENV_FILE.tmp.$$"
   mv -f "$ENV_FILE.tmp.$$" "$ENV_FILE"
-  # shellcheck disable=SC1090
-  . "$ENV_FILE"
+  require_env
 }
 
 require_env() {
   [ -f "$ENV_FILE" ] || { echo "worktree: no .env.worktree — run pnpm worktree:setup" >&2; exit 1; }
-  # shellcheck disable=SC1090
-  . "$ENV_FILE"
-  local var
+  WORKTREE_SLOT="$(env_file_value WORKTREE_SLOT)"
+  API_DB_PROJECT="$(env_file_value API_DB_PROJECT)"
+  local var val LC_ALL=C
   for var in "${PORT_VARS[@]}"; do
-    [ -n "${!var:-}" ] || { echo "worktree: .env.worktree has no $var — rerun pnpm worktree:setup" >&2; exit 1; }
+    val="$(env_file_value "$var")"
+    [ -n "$val" ] || { echo "worktree: .env.worktree has no $var — rerun pnpm worktree:setup" >&2; exit 1; }
+    printf -v "$var" '%s' "$val"
   done
   # A slot out of range, or a Compose project not the slot's, is a file edited or
   # written by something else; apps/api/scripts/api.sh starts and stops that project.
@@ -598,8 +635,8 @@ claim() {
   if [ -d "$ROOT/.git" ] && [ ! -f "$ENV_FILE" ]; then
     return 0
   fi
-  ensure_env
-  [ "$quiet" = true ] || info --unlocked
+  ensure_env --preserve-valid
+  [ "$quiet" = true ] || print_ports
 }
 
 setup() {
@@ -621,7 +658,7 @@ setup() {
     echo "==> created apps/editor/.env.local from apps/editor/.env.example"
   fi
 
-  info --unlocked
+  print_ports
 }
 
 # Removes what the registry's slot for this worktree owns, never what .env.worktree
@@ -662,16 +699,7 @@ reap() {
   unlock
 }
 
-info() {
-  local mode="${1:-}"
-  require_env
-  if [ "$mode" != "--unlocked" ]; then
-    lock
-    if [ "$(own_slot)" = "$WORKTREE_SLOT" ]; then
-      touch_slot "$WORKTREE_SLOT"
-    fi
-    unlock
-  fi
+print_ports() {
   cat <<EOF
 Worktree slot $WORKTREE_SLOT
   pnpm editor:dev                       http://localhost:$DEV_PORT
@@ -688,11 +716,23 @@ Worktree slot $WORKTREE_SLOT
 EOF
 }
 
+info() {
+  require_env
+  lock
+  if [ "$(own_slot)" = "$WORKTREE_SLOT" ]; then
+    touch_slot "$WORKTREE_SLOT"
+  fi
+  unlock
+  print_ports
+}
+
 case "${1:-}" in
   setup) setup ;;
   claim) shift; claim "$@" ;;
   teardown) teardown ;;
   reap) reap ;;
   info) info ;;
+  # Exit 2 on unknown subcommand is also relied on by t3.json's Start scripts to tolerate
+  # older worktree branches whose worktree.sh predates `claim`.
   *) echo "usage: $0 [--root <dir>] {setup|claim [--quiet]|teardown|reap|info}" >&2; exit 2 ;;
 esac

@@ -65,7 +65,7 @@ while [ $# -gt 0 ]; do
 done
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-launch_worktree="$script_dir/../worktree/worktree.sh"
+launch_worktree_sh="$script_dir/../worktree/worktree.sh"
 
 if [ -n "$root_arg" ]; then
   # Only a checkout's top level: the paths below are relative to it.
@@ -111,16 +111,19 @@ note_if_behind_default_branch
 
 # A parallel worktree serves on its own ports (scripts/worktree/worktree.sh). Always run
 # the launch checkout's copy against `$root` so an untrusted branch's worktree.sh never
-# runs at session start. In a linked worktree, `claim` serialises under the registry lock:
-# it confirms and refreshes an existing slot without reaping, or claims a fresh one if an
-# idle slot was reclaimed.
-if [ -x "$launch_worktree" ]; then
-  if [ -f .git ]; then
-    echo "==> This worktree has its own ports, not 5173 and 4173:"
-    "$launch_worktree" --root "$root" claim || true
-  elif [ -f .env.worktree ]; then
-    echo "==> This worktree has its own ports, not 5173 and 4173:"
-    "$launch_worktree" --root "$root" info || true
+# runs at session start. `claim` serialises under the registry lock: it confirms and
+# refreshes an existing slot without reaping, claims a fresh one if an idle slot was
+# reclaimed, and is a no-op in a main checkout without .env.worktree.
+if [ -x "$launch_worktree_sh" ] && { [ -f .git ] || [ -f .env.worktree ]; }; then
+  claim_out=""
+  if claim_out="$("$launch_worktree_sh" --root "$root" claim 2>&1)"; then
+    if [ -n "$claim_out" ]; then
+      echo "==> This worktree has its own ports, not 5173 and 4173:"
+      printf '%s\n' "$claim_out"
+    fi
+  else
+    echo "==> Warning: could not claim a worktree port slot:"
+    printf '%s\n' "$claim_out"
   fi
 fi
 

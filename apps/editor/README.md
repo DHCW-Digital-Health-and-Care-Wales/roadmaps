@@ -213,7 +213,9 @@ reclaims slots and databases of other worktrees idle for `RE_WORKTREE_SLOT_IDLE_
 starts empty). If you later resume an unsettled thread whose slot was reclaimed,
 `pnpm agent:preflight` (including Claude's session-start hook), `t3.json`'s _Start dev
 server_ and _Start API_ scripts, or `pnpm worktree:claim` allocate a fresh slot without
-reinstalling dependencies (re-run `pnpm api:seed` if you need seeded local data). A
+reinstalling dependencies (re-run `pnpm api:seed` if you need seeded local data). The
+`|| test $? -eq 2` guard on `t3.json`'s start commands tolerates older branches whose
+`worktree.sh` predates `claim` and can be removed once no such branches remain. A
 server the settled thread started stops even if another thread in the checkout was using
 it.
 

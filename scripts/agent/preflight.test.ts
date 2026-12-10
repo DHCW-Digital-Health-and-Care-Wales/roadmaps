@@ -2,6 +2,7 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs"
@@ -135,8 +136,8 @@ describe("Claude Code's session-start hook", () => {
     const result = await hook(session, { remote: false })
 
     expect(result.code).toBe(0)
-    expect(result.stdout).toMatch(
-      new RegExp(`^worktree-stub --root .* claim$`, "m"),
+    expect(result.stdout).toContain(
+      `worktree-stub --root ${realpathSync(session)} claim`,
     )
     expect(existsSync(preflightMarker)).toBe(false)
     expect(existsSync(worktreeMarker)).toBe(false)

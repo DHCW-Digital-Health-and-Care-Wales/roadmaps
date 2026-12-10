@@ -117,6 +117,7 @@ holds_slot() {
   [[ "$owner" == /* ]] && [ -n "$root" ] && [ "$(cd -- "$owner" 2>/dev/null && pwd -P)" = "$root" ]
 }
 
+SLOT=""
 if [ -f "$ENV_FILE" ]; then
   DEV_PORT="$(worktree_value DEV_PORT)"
   API_PORT="$(worktree_value API_PORT)"
@@ -183,17 +184,54 @@ bootstrap() {
     uv run --locked python -m tools.bootstrap_database
 }
 
-# Records last database use under a non-digit registry directory so older worktrees'
-# `[0-9]*` slot globs ignore it; stamped before `compose up` so a concurrent reap sees
-# this slot as active while Docker starts, and best-effort so a read-only registry never
-# blocks api.sh.
-touch_db_used() {
-  [ -n "${SLOT:-}" ] || return 0
+# Acquires the same symlink lock scripts/worktree/worktree.sh uses, only for the brief
+# ownership check + .db-used stamp in db_up() so api.sh cannot race an in-flight reap's
+# remove_database/stop_database.
+lock_registry() {
+  local lock="$REGISTRY/.lock" tries=0 owner
+  mkdir -p "$REGISTRY" 2>/dev/null || return 1
+  until ln -s "$$" "$lock" 2>/dev/null; do
+    owner="$(readlink "$lock" 2>/dev/null || true)"
+    if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
+      if ln -s "$$" "$lock.break" 2>/dev/null; then
+        [ "$(readlink "$lock" 2>/dev/null || true)" = "$owner" ] && rm -f "$lock"
+        rm -f "$lock.break"
+        continue
+      fi
+    fi
+    tries=$((tries + 1))
+    [ "$tries" -lt "${RE_WORKTREE_LOCK_TRIES:-600}" ] || {
+      echo "api: worktree registry lock held by pid ${owner:-?}" >&2
+      return 1
+    }
+    sleep "${RE_WORKTREE_LOCK_POLL:-0.1}"
+  done
+  trap 'rm -f "$REGISTRY/.lock"' EXIT
+  trap 'rm -f "$REGISTRY/.lock"; exit 130' INT
+  trap 'rm -f "$REGISTRY/.lock"; exit 143' TERM
+}
+
+unlock_registry() {
+  rm -f "$REGISTRY/.lock"
+  trap - EXIT INT TERM
+}
+
+# Revalidates slot ownership and stamps `.db-used/$SLOT` under the registry lock before
+# `compose up`, so an in-flight reap cannot delete or stop the database mid-startup.
+stamp_slot_under_lock() {
+  [ -n "$SLOT" ] || return 0
+  lock_registry || exit 1
+  if ! holds_slot "$SLOT"; then
+    unlock_registry
+    echo "api: .env.worktree names slot $SLOT, which the worktree slot registry does not hold for this checkout — rerun pnpm worktree:setup" >&2
+    exit 1
+  fi
   mkdir -p "$REGISTRY/.db-used" 2>/dev/null && touch "$REGISTRY/.db-used/$SLOT" 2>/dev/null || true
+  unlock_registry
 }
 
 db_up() {
-  touch_db_used
+  stamp_slot_under_lock
   compose up --detach --wait --quiet-pull db
   bootstrap "$DEV_DATABASE"
 }

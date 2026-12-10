@@ -201,12 +201,18 @@ blocker can leave a draft PR and explicit outstanding checks, never a claimed pa
 
 Read `references/pull-requests.md`. Pin the base and head SHAs and dispatch
 **a separate reviewer with fresh context per review**, following `code-review`,
-`quality-review`, `test-review` or `threat-review` in the lanes, rounds and
-runtimes `references/delegation.md` sets. Supply requirements and evidence, not
+`quality-review` or `threat-review` in the lanes, rounds and runtimes
+`references/delegation.md` sets. Supply requirements and evidence, not
 the implementer's self-assessment. Reviewers inspect their own relevant
 callers and rules; they do not edit or switch the shared checkout. Keep their
-reports separate. Resolve findings, fixing each at its cause and wherever it
-recurs, rather than only for the reported trigger or at the reported line:
+reports separate. Challenge findings before acting on them: a reviewer's
+feedback is input, not an order — especially requests to add tests or handle
+defensive corner cases. Decline (with a one-line reason in the PR's Review
+record) any finding that relies on an unreachable, contrived, or highly
+unlikely real-world scenario, fails `docs/operations/testing-standards.md`, or
+adds complexity or test bloat out of proportion to the risk. For accepted
+findings, fix each at its cause and wherever it recurs, rather than only for
+the reported trigger or at the reported line:
 ask what else reaches that cause and test it too; for a changed term or
 label, search the changed files and both catalogues for the old form; for a
 changed behaviour, search the code, tests and records for lines that describe

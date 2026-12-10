@@ -7,8 +7,9 @@
    Confirm the worktree is clean after committing the intended changes;
    include untracked files deliberately if reviewing before the commit. Every reviewer gets the same snapshot.
 2. Dispatch the reviewers `delegation.md` sets, each reading its skill. Store their reports
-   independently. Resolve every actionable finding or record its
-   evidence-backed disposition in the PR. A reviewer's _Handed off_ items take
+   independently. Challenge each finding before fixing (`../SKILL.md` step 4):
+   resolve accepted findings, and record a one-line reason in the Review record
+   for each declined one. A reviewer's _Handed off_ items take
    the same: fix one in scope, give one outside it a backlog record
    (`docs/AGENTS.md`), or decline it with a one-line reason in the Review
    record. An unresolved P0/P1 from either

@@ -110,11 +110,11 @@ report in the conversation only.
      throws; a broad `catch` that swallows or turns an abort into an error; an
      `AppError` kind chosen differently for the same cause in two adapters;
      error text rendered from `message` where a `kind` key exists.
-   - **Tests.** Names that state the function rather than the behaviour,
-     copied setup that `renderWithProviders`, a fake or `apps/api/tests/support.py`
-     already gives, or mocks of the unit under test or of what MSW, the fakes or
-     `TestClient` cover. Test value and discrimination belong to `test-review`
-     (`docs/operations/testing-standards.md`).
+   - **Tests.** Violations of `docs/operations/testing-standards.md`, names that
+     state the function rather than the behaviour, copied setup that
+     `renderWithProviders`, a fake or `apps/api/tests/support.py` already gives,
+     or mocks of the unit under test or of what MSW, the fakes or `TestClient`
+     cover.
    - **Meta code.** A custom check or gate that fails
      `docs/operations/testing-standards.md` or
      `docs/operations/authoring-agent-instructions.md` (_Where it goes_), holds

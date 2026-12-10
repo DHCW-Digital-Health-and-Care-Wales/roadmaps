@@ -1,10 +1,9 @@
 # Testing standards
 
-Principles for writing tests and auditing them with
-`.agents/skills/test-review/SKILL.md`. Each app's `AGENTS.md` names its seams
-and what earns an E2E test. Apply these with judgement: every test should earn
-its maintenance and runtime cost by catching a real bug that nothing cheaper
-already catches.
+Principles for writing and reviewing tests. Each app's `AGENTS.md` names its
+seams and what earns an E2E test. Apply these with judgement: every test should
+earn its maintenance and runtime cost by catching a real bug that nothing
+cheaper already catches.
 
 - **Lowest seam, once.** Cover a rule's cases at the lowest layer that holds
   them, with minimal wiring checks above. Group data-only variants that take no

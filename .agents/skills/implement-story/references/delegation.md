@@ -13,7 +13,6 @@ having the main agent inspect every site. Do small edits directly.
 | Correctness review                                        | Correctness, reviewers A and B       | Fresh pinned scope; `code-review` skill; two independent reviews            |
 | Maintainability and conventions review                    | Quality                              | Fresh pinned scope; `quality-review` skill                                  |
 | Security review, on a security-relevant PR                | Security                             | Fresh pinned scope; `threat-review` skill                                   |
-| Test review, when the diff adds or changes tests          | Test review                          | Fresh pinned scope; `test-review` skill                                     |
 
 `.agents/lanes.md` sets each lane's model, how to start it from any runtime
 and what to do when its model is unavailable. For ordinary work choose the
@@ -151,11 +150,8 @@ pass.
 
 - **Lanes** (models in `.agents/lanes.md`): _correctness_, with two reviewers
   (A and B), each following `code-review`; _quality_, with one reviewer
-  following `quality-review`; _test review_, when the diff adds or changes
-  tests, with one reviewer following `test-review` (also re-run fresh on the
-  new head's test diff whenever a later fix adds tests); and, on a
-  security-relevant PR, _security_, with one reviewer following
-  `threat-review`. Each reviewer is its own track for
+  following `quality-review`; and, on a security-relevant PR, _security_, with
+  one reviewer following `threat-review`. Each reviewer is its own track for
   re-checks. A docs-only PR, one that changes only Markdown under `docs/`,
   `.agents/skills/`, `.agents/roles/` or `.agents/lanes.md` or an
   `AGENTS.md`/`CLAUDE.md` (an agent definition under `.claude/agents/` or a
@@ -180,8 +176,7 @@ pass.
 - **Round 1**: the PR's reviewers, fresh and concurrent, briefed as the
   Worker contract sets.
 - **Round 2, the re-check**: only for a reviewer whose round 1 found anything
-  above P3 (correctness or security), a 🔴 or 🟡 (quality), or an actionable
-  finding (test review); a CI finding that arrives
+  above P3 (correctness or security) or a 🔴 or 🟡 (quality); a CI finding that arrives
   first joins it. Start a fresh reviewer on the same model and effort. Supply
   its previous findings and how each was addressed, the base, the head last
   reviewed, the new head and the diff command between them. A rebase since the
@@ -191,8 +186,7 @@ pass.
   confirms or reopens each finding and reviews the changed lines and the code
   they affect. A fix that answers only P3 or 💭 findings or wording, and a
   rebase whose range-diff shows the branch's own commits unchanged, get no
-  re-check (other than a fresh _test review_ pass if the fix adds tests): list
-  them in the PR body's Review record.
+  re-check: list them in the PR body's Review record.
 - **Final fresh pass**: when a fix changes runtime behaviour (logic, data, auth
   or UI behaviour), not only wording, docs, tests or renames, start one fresh
   reviewer over the whole diff in the lane that owns that behaviour: correctness
@@ -205,8 +199,7 @@ pass.
   own findings that would trigger a re-check get one, unless the pass ran after
   the cap. Record in the PR body's Review record whether the pass ran and why.
 - **Cap**: two rounds per reviewer, round 1 and its re-check, plus the final
-  fresh pass and its re-check when they run, and any _test review_ pass
-  triggered by a fix adding tests. A reviewer reaches its cap once
+  fresh pass and its re-check when they run. A reviewer reaches its cap once
   its re-check has run or been skipped because round 1 found nothing that
   triggers one. Any other review of a fix is a round, and none runs past the
   cap.
@@ -224,9 +217,8 @@ pass.
   Fix a must-fix or should-fix that is in scope and easily reversed (a
   one-commit revert with no external effect), rerun the affected checks and
   list it in the PR body's Review record, with no further review beyond a
-  final fresh pass its runtime change triggers when none has run (its findings
-  are triaged here, with no re-check) and a _test review_ pass if the fix
-  adds tests. Take any other must-fix to the
+  final fresh pass its runtime change triggers when none has run; that pass's
+  findings are triaged here, with no re-check. Take any other must-fix to the
   owner and decline any other should-fix as above. The rule covers every PR
   the workflow raises, retro PRs included.
 

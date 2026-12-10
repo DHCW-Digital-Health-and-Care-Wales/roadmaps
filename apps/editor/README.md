@@ -188,20 +188,34 @@ ports for `pnpm site:dev` and for `site:preview`, `site:test:e2e` and `site:ligh
 
 ```sh
 pnpm worktree:info      # this worktree's ports
-pnpm worktree:reap      # reclaim slots and databases of deleted worktrees
+pnpm worktree:claim     # confirm or claim a fresh slot without reinstalling dependencies
+pnpm worktree:reap      # stop idle DBs (6h+) and reclaim deleted or 3d+ idle slots
 pnpm worktree:teardown  # stop its servers, remove its database, free the slot
 ```
 
 Slots are tracked in `~/.local/state/roadmaps/worktree-slots`. A worktree removed
 without a teardown (`git worktree remove`, or deleted and then `git worktree prune`d)
-has its slot and database reclaimed by the next settle or setup; after a
-`git worktree move`, run `pnpm worktree:setup` in the moved worktree to claim a slot
-under its new path.
+has its slot and database reclaimed by the next settle, `setup`, or `claim` that needs a
+new slot; after a `git worktree move`, run `pnpm worktree:setup` in the moved worktree to
+claim a slot under its new path.
 
 When a thread in a worktree (shared or not) settles, `t3.json` stops only the servers
 that thread started from its _Start dev server_ and _Start API_ scripts (`stopOnSettle`)
 and runs `./scripts/worktree/worktree.sh reap` (`runOnSettle`, directly so settling does
-not invoke `pnpm` or touch dependencies). `reap` leaves live worktrees untouched; a
+not invoke `pnpm` or touch dependencies). `setup` and any `claim` that needs a new slot
+run the same reap first; `claim` in an already-slotted worktree refreshes its slot
+without reaping. For live worktrees, `reap` never deletes the worktree directory and
+skips any slot with listening app ports or active PostgreSQL client connections: it stops
+idle database containers after `RE_WORKTREE_DB_IDLE_HOURS` (default 6 hours, keeping the
+volume, `.env.worktree` and slot so `api:dev`/`api:test` restart it with its data) and
+reclaims slots and databases of other worktrees idle for `RE_WORKTREE_SLOT_IDLE_DAYS`
+(default 3 days, which deletes that slot's local database volume so the next worktree
+starts empty). If you later resume an unsettled thread whose slot was reclaimed,
+`pnpm agent:preflight` (including Claude's session-start hook), `t3.json`'s _Start dev
+server_ and _Start API_ scripts, or `pnpm worktree:claim` allocate a fresh slot without
+reinstalling dependencies (re-run `pnpm api:seed` if you need seeded local data). The
+`|| test $? -eq 2` guard on `t3.json`'s start commands tolerates older branches whose
+`worktree.sh` predates `claim` and can be removed once no such branches remain. A
 server the settled thread started stops even if another thread in the checkout was using
 it.
 

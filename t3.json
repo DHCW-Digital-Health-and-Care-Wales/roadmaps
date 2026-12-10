@@ -11,13 +11,13 @@
     },
     {
       "name": "Start dev server",
-      "command": "pnpm editor:dev",
+      "command": "{ ./scripts/worktree/worktree.sh claim --quiet || test $? -eq 2; } && pnpm editor:dev",
       "icon": "play",
       "stopOnSettle": true
     },
     {
       "name": "Start API",
-      "command": "pnpm api:dev",
+      "command": "{ ./scripts/worktree/worktree.sh claim --quiet || test $? -eq 2; } && pnpm api:dev",
       "icon": "play",
       "stopOnSettle": true
     },
@@ -27,7 +27,7 @@
       "icon": "debug"
     },
     {
-      "name": "Reap deleted worktrees",
+      "name": "Reap idle worktrees",
       "command": "./scripts/worktree/worktree.sh reap",
       "icon": "configure",
       "runOnSettle": true

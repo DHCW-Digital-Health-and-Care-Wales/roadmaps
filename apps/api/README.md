@@ -42,8 +42,10 @@ mock provider from the `dev` tools image (`apps/editor/README.md`).
 
 Outside a worktree the API listens on <http://127.0.0.1:8000>, the local mock OIDC
 provider on <http://127.0.0.1:8001> and its database on `127.0.0.1:15432`; a worktree has
-its own ports (`pnpm worktree:info`), and `pnpm worktree:teardown` removes its database
-and the data in it. The editor's dev server (`pnpm editor:dev`) proxies `/api` to the API,
+its own ports (`pnpm worktree:info`), `pnpm worktree:teardown` removes its database
+and the data in it, and `pnpm worktree:reap` (run on T3 settle) stops idle databases
+after 6 hours (keeping data) and reclaims idle slots and databases after 3 days. The
+editor's dev server (`pnpm editor:dev`) proxies `/api` to the API,
 so the browser sees both on one origin.
 
 | Path                                   | Answers                                                                                           |

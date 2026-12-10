@@ -5,9 +5,10 @@
 #
 # The preflight it runs is always the launch checkout's ($CLAUDE_PROJECT_DIR), which
 # the session was started in, and only for a session checkout of the same repository;
-# any other repository is skipped. The session checkout's own copy of the preflight is
-# never run, but the preflight still runs that checkout's worktree.sh info and, with
-# --bootstrap, its installs, as the hook did before it.
+# any other repository is skipped. Neither the session checkout's preflight nor its
+# worktree.sh is ever run: the preflight runs the launch checkout's worktree.sh against
+# the session root (`claim` in a linked worktree, which confirms an existing slot or
+# reaps and claims a fresh one, and writes .env.worktree), plus installs with --bootstrap.
 set -euo pipefail
 
 launch=${CLAUDE_PROJECT_DIR:-}

@@ -71,6 +71,7 @@ set -euo pipefail
 API_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROOT="$(cd "$API_DIR/../.." && pwd)"
 ENV_FILE="$ROOT/.env.worktree"
+REGISTRY="${RE_WORKTREE_REGISTRY:-${XDG_STATE_HOME:-${HOME:-}/.local/state}/roadmaps/worktree-slots}"
 
 # The value of the last KEY=value line of .env.worktree for $1, as written, read
 # without sourcing the file; every value read is checked below before any use.
@@ -108,15 +109,15 @@ is_port_or_empty() {
 # worktree, or left after this checkout's slot was released and claimed by another, is
 # self-consistent; only the registry ties a slot to a checkout.
 holds_slot() {
-  local registry="${RE_WORKTREE_REGISTRY:-${XDG_STATE_HOME:-${HOME:-}/.local/state}/roadmaps/worktree-slots}"
   local owner="" root
-  if [ -f "$registry/$1" ]; then
-    owner="$(sed -n 1p "$registry/$1")"
+  if [ -f "$REGISTRY/$1" ]; then
+    owner="$(sed -n 1p "$REGISTRY/$1")"
   fi
   root="$(cd -- "$ROOT" && pwd -P)"
   [[ "$owner" == /* ]] && [ -n "$root" ] && [ "$(cd -- "$owner" 2>/dev/null && pwd -P)" = "$root" ]
 }
 
+SLOT=""
 if [ -f "$ENV_FILE" ]; then
   DEV_PORT="$(worktree_value DEV_PORT)"
   API_PORT="$(worktree_value API_PORT)"
@@ -183,7 +184,54 @@ bootstrap() {
     uv run --locked python -m tools.bootstrap_database
 }
 
+# Acquires the same symlink lock scripts/worktree/worktree.sh uses, only for the brief
+# ownership check + .db-used stamp in db_up() so api.sh cannot race an in-flight reap's
+# remove_database/stop_database.
+lock_registry() {
+  local lock="$REGISTRY/.lock" tries=0 owner
+  mkdir -p "$REGISTRY" 2>/dev/null || return 1
+  until ln -s "$$" "$lock" 2>/dev/null; do
+    owner="$(readlink "$lock" 2>/dev/null || true)"
+    if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
+      if ln -s "$$" "$lock.break" 2>/dev/null; then
+        [ "$(readlink "$lock" 2>/dev/null || true)" = "$owner" ] && rm -f "$lock"
+        rm -f "$lock.break"
+        continue
+      fi
+    fi
+    tries=$((tries + 1))
+    [ "$tries" -lt "${RE_WORKTREE_LOCK_TRIES:-600}" ] || {
+      echo "api: worktree registry lock held by pid ${owner:-?}" >&2
+      return 1
+    }
+    sleep "${RE_WORKTREE_LOCK_POLL:-0.1}"
+  done
+  trap 'rm -f "$REGISTRY/.lock"' EXIT
+  trap 'rm -f "$REGISTRY/.lock"; exit 130' INT
+  trap 'rm -f "$REGISTRY/.lock"; exit 143' TERM
+}
+
+unlock_registry() {
+  rm -f "$REGISTRY/.lock"
+  trap - EXIT INT TERM
+}
+
+# Revalidates slot ownership and stamps `.db-used/$SLOT` under the registry lock before
+# `compose up`, so an in-flight reap cannot delete or stop the database mid-startup.
+stamp_slot_under_lock() {
+  [ -n "$SLOT" ] || return 0
+  lock_registry || exit 1
+  if ! holds_slot "$SLOT"; then
+    unlock_registry
+    echo "api: .env.worktree names slot $SLOT, which the worktree slot registry does not hold for this checkout — rerun pnpm worktree:setup" >&2
+    exit 1
+  fi
+  mkdir -p "$REGISTRY/.db-used" 2>/dev/null && touch "$REGISTRY/.db-used/$SLOT" 2>/dev/null || true
+  unlock_registry
+}
+
 db_up() {
+  stamp_slot_under_lock
   compose up --detach --wait --quiet-pull db
   bootstrap "$DEV_DATABASE"
 }

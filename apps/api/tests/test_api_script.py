@@ -479,3 +479,65 @@ def test_api_script_e2e_image_shares_the_mock_s_namespace_published_on_loopback(
     assert f"ROADMAPS_DATABASE_URL={_bridge_url('roadmaps_app_login')}" in app
     assert app[-4:] == ["--host", "0.0.0.0", "--port", "21648"]  # noqa: S104
     assert "--network" not in mock
+
+
+def test_api_script_db_up_stamps_database_activity_before_compose_up(
+    tmp_path: Path,
+) -> None:
+    """db_up stamps `.db-used/<slot>` ahead of `compose up` so a concurrent reap sees it."""
+    script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
+    stamp = _registry(tmp_path) / ".db-used" / "64"
+    docker_stub = bin_dir / "docker"
+    saw_stamp = tmp_path / "saw-stamp"
+    docker_stub.write_text(
+        f'#!/usr/bin/env bash\nif [ "$1" = compose ] && [ -f "{stamp}" ]; then\n'
+        f'  touch "{saw_stamp}"\nfi\n'
+        + docker_stub.read_text(encoding="utf-8").removeprefix("#!/usr/bin/env bash\n"),
+        encoding="utf-8",
+    )
+
+    result = _run_script(script, bin_dir, "db-up")
+
+    assert result.returncode == 0, result.stderr
+    assert stamp.is_file()
+    assert saw_stamp.is_file()
+
+
+def test_api_script_db_up_waits_for_registry_lock_and_refuses_if_slot_was_reclaimed(
+    tmp_path: Path,
+) -> None:
+    """If reap holds the registry lock and reclaims the slot, db-up refuses instead of racing."""
+    script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
+    stub_log = tmp_path / "calls.log"
+    reg = _registry(tmp_path)
+    lock_path = reg / ".lock"
+    slot_file = reg / "64"
+
+    # Hold the lock from a live helper process that removes the slot and unlocks after 150 ms.
+    holder = subprocess.Popen(  # noqa: S603 - test-owned bash subshell
+        [
+            BASH,
+            "-c",
+            f'ln -s "$$" "{lock_path}" && sleep 0.15 && rm -f "{slot_file}" "{lock_path}"',
+        ],
+    )
+    try:
+        # Wait briefly until the lock symlink is in place.
+        deadline = 50
+        while not lock_path.is_symlink() and deadline > 0:
+            subprocess.run([BASH, "-c", "sleep 0.01"], check=False)  # noqa: S603
+            deadline -= 1
+        assert lock_path.is_symlink()
+        result = _run_script(
+            script,
+            bin_dir,
+            "db-up",
+            stub_log=stub_log,
+            stubs={"RE_WORKTREE_LOCK_POLL": "0.01", "RE_WORKTREE_LOCK_TRIES": "500"},
+        )
+    finally:
+        holder.wait(timeout=5)
+
+    assert result.returncode == 1
+    assert "does not hold for this checkout" in result.stderr
+    assert not stub_log.exists()

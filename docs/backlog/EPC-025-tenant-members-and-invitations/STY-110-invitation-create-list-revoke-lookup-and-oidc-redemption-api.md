@@ -161,16 +161,19 @@ active invitations untouched
   lookup and redemption: unrevoked, unredeemed, `expires_at > now()`, and either
   `invited_by_kind = 'platform_job'` or the inviting person is enabled
   (`disabled_at IS NULL`) with an active membership in the tenant whose role holds
-  `members:manage` (preventing unrevocable ghost blocks). To prevent a hidden
-  inviter-invalidated invitation from reviving if that inviter later regains
-  `members:manage`, `POST …/invitations` and `POST …/reissue` automatically revoke any
-  unrevoked, unredeemed, inviter-invalidated person-issued rows for the same
-  `lower(email)` in that tenant inside the same `'access'` change set (backed by an
-  integration test for demote → re-invite → restore; revoking an inviter's other pending
-  invitations on demotion/removal itself stays for `STY-111` grilling). Emails on
-  create/reissue are ASCII-only, trimmed and lower-cased. Pending platform-issued
-  invitations also block re-inviting that email until redeemed or expired (`STY-104` D6
-  applies the same rule). Creation never matches `identities.email` (`ADR-018`); former
+  `members:manage` (preventing unrevocable ghost blocks). "Inviter-invalidated" applies to
+  unexpired rows only (`expires_at > now()`): an already-expired row within the 30-day
+  window stays listed as `expired` and remains reissuable even if its original inviter
+  later lost `members:manage`. To prevent a hidden inviter-invalidated invitation from
+  reviving if that inviter later regains `members:manage`, `POST …/invitations` and
+  `POST …/reissue` automatically revoke any unrevoked, unredeemed, unexpired
+  inviter-invalidated person-issued rows for the same `lower(email)` in that tenant inside
+  the same `'access'` change set (backed by an integration test for demote → re-invite →
+  restore; revoking an inviter's other pending invitations on demotion/removal or
+  `disable-person` is tracked in `STY-111` Q5 and `STY-104` Q4). Emails on create/reissue
+  are ASCII-only, trimmed and lower-cased. Pending platform-issued invitations also block
+  re-inviting that email until redeemed or expired (`STY-104` D6 applies the same
+  valid-pending check and inviter-invalidated cleanup). Creation never matches `identities.email` (`ADR-018`); former
   members (`ended_at IS NOT NULL`) rejoin with a fresh active `memberships` row; an
   already-active member attempting redemption is checked explicitly in the definer and
   refused with `invitation_unavailable` (writing nothing, leaving their role untouched).
@@ -253,9 +256,9 @@ invitedByKind, invitedByDisplayName, role: { name, systemKey }, provider, expire
   invitations under the `'access'` lock (`409 invitation.pending_limit_reached`) on
   `POST …/invitations` and on `reissue` of an expired invitation, while permitting 1-for-1
   `reissue` of an already-valid pending invitation at 100.
-- **D14** (owner, 2026-12-10, grilling R1 #8a, with Opus, refined after Round 1 review;
-  amends `ADR-018` _Records and retention_): **Definer grants/RLS, lock order,
-  `platform_audit_log`, purge guard and existing-code impact.**
+- **D14** (owner, 2026-12-10, grilling R1 #8a, with Opus, refined after Round 1–2 reviews;
+  refines S3; amends `ADR-018` _Getting in_ and _Records and retention_): **Definer
+  grants/RLS, lock order, `platform_audit_log`, purge guard and existing-code impact.**
   - Grant `roadmaps_auth_definer` minimal privileges (`invitations` `SELECT`,
     `UPDATE (redeemed_at, redeemed_by_person_id, updated_at)`, `DELETE`; `tenants`,
     `roles`, `role_permissions` `SELECT`; `memberships` `SELECT`,
@@ -291,9 +294,12 @@ invitedByKind, invitedByDisplayName, role: { name, systemKey }, provider, expire
     4. Runs `SELECT … FROM invitations FOR UPDATE`, re-checks all D9 availability
        invariants (and matching provider), checks `person_disabled`, `entra_required` and
        explicit active membership (`invitation_unavailable`), **then** compares the
-       verified email inside the definer (refusing any non-ASCII verified email — e.g.
-       U+212A Kelvin sign, proven by a definer test — as `invitation_email_mismatch` and
-       matching exact equality after ASCII lower-casing).
+       verified email inside the definer (refining S3's _"the API verifies …
+       case-folded"_: the service passes `verified.email` unchanged with no Python
+       lower-casing or case-folding, and the definer refuses any non-ASCII verified email
+       — e.g. U+212A Kelvin sign, proven at both the callback/service seam and the definer
+       — as `invitation_email_mismatch` and matches exact equality after ASCII
+       lower-casing).
     5. On any refusal, rolls back the entire transaction cleanly (including any new
        `people`/`identities` row and opened change set — zero rows written). On success,
        marks the invitation redeemed, inserts `memberships`, signs off the access change

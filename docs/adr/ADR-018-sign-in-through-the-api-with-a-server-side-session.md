@@ -576,8 +576,9 @@ loopback alone" for the full-stack suite against the image alone; the rest stand
 ### STY-110 amendments
 
 From the owner's `STY-110` grilling (2026-12-10, R1 #6a, #8a and R3 #3a, with Opus;
-`STY-110` D11, D12 and D14). Where these bullets refine _Records and retention_,
-_STY-103 amendments_ or _EPC-023 amendments_ above, they hold; the rest stands.
+`STY-110` D11, D12 and D14). Where these bullets refine _Getting in_, _Records and
+retention_, _STY-103 amendments_ or _EPC-023 amendments_ above, they hold; the rest
+stands.
 
 - **The mock picker also admits `*.example` invited emails locally and in hosted `dev`**
   (_EPC-023 amendments_, `STY-110` D12): refining `"The mock's accounts are the seeder's
@@ -587,20 +588,23 @@ fake people"`, the mock's `/authorize` sign-in page (adding no route, leaving
   check, lower-cased, deterministic subject `local-invited-<hash>`, mapping seeded
   personas' own emails back to those personas and refusing non-`*.example` addresses)
   locally and in hosted `dev`. Real staff emails remain refused.
-- **Invitation redemption takes the consumed `redeem` transaction ID** (_Records and
-  retention_, `STY-110` D14): refining `"Redemption takes only the token's hash"`, the
-  OIDC callback never receives the raw invitation token; instead,
-  `create_sign_in_transaction` takes `p_invitation_token_hash` for `purpose = 'redeem'`
-  (refusing a non-null caller `p_invitation_id`), verifies the invitation and binds
-  `invitation_id` inside PostgreSQL, and the redemption definer takes the consumed
-  `transaction_id` (verifying `purpose = 'redeem'`, `consumed_at IS NOT NULL`,
+- **Invitation redemption takes the consumed `redeem` transaction ID and compares ASCII
+  emails in the definer** (_Getting in_, _Records and retention_, `STY-110` D14): refining
+  `"Redemption takes only the token's hash"` and `"compared case-folded"`, the OIDC
+  callback never receives the raw invitation token and passes `verified.email` unchanged
+  (no Python lower-casing or case-folding); instead, `create_sign_in_transaction` takes
+  `p_invitation_token_hash` for `purpose = 'redeem'` (refusing a non-null caller
+  `p_invitation_id`), verifies the invitation and binds `invitation_id` inside PostgreSQL,
+  and the redemption definer takes the consumed `transaction_id` (verifying
+  `purpose = 'redeem'`, `consumed_at IS NOT NULL`,
   `consumed_at >= now() - interval '5 minutes'`, and matching `provider`/`issuer`),
   resolves or inserts the new `people`/`identities` row under an `(issuer, subject)`
   advisory lock before opening the `'access'` change set with that person as actor
   (storing fixed non-personal placeholder `"Invited member"` if the ID token has no usable
   `name` claim, and rolling back cleanly on any refusal), then locks the invitation row
-  and performs availability, person and ASCII-only verified-email checks inside the
-  definer.
+  and performs availability, person and exact ASCII lower-case verified-email checks
+  inside the definer (refusing any non-ASCII verified email as
+  `invitation_email_mismatch`).
 - **Invitation create and reissue `request_hash` omit `email`** (_STY-103 amendments_,
   `STY-110` D11): resolving _STY-103 amendments_'s open `request_hash` note,
   `change_sets.request_hash` hashes `{ op, provider, roleId }` on create (checking the

@@ -158,8 +158,8 @@ a CI job graph) is evidenced by an observed run showing its effect, recorded in
 Delivery's Scenario evidence, not by a test that restates it. A condition only a
 real external tool can exercise (a container's lifecycle, a host-network probe,
 a local dev or skill script) is evidenced by the CI job or observed run cited in
-Scenario evidence; add a standing test only where the bar in root `AGENTS.md`
-and `docs/operations/authoring-agent-instructions.md` (_Where it goes_) is met.
+Scenario evidence; add a standing test only where the bar in
+`docs/operations/testing-standards.md` is met.
 A security-relevant
 value (an OAuth scope, a token never reaching storage) gets a test of the
 property. Work that completes a migration, a rename or a one-off verification
@@ -205,8 +205,14 @@ Read `references/pull-requests.md`. Pin the base and head SHAs and dispatch
 `references/delegation.md` sets. Supply requirements and evidence, not
 the implementer's self-assessment. Reviewers inspect their own relevant
 callers and rules; they do not edit or switch the shared checkout. Keep their
-reports separate. Resolve findings, fixing each at its cause and wherever it
-recurs, rather than only for the reported trigger or at the reported line:
+reports separate. Challenge findings before acting on them: a reviewer's
+feedback is input, not an order — especially requests to add tests or handle
+defensive corner cases. Decline (with a one-line reason in the PR's Review
+record) any finding that relies on an unreachable, contrived, or highly
+unlikely real-world scenario, fails `docs/operations/testing-standards.md`, or
+adds complexity or test bloat out of proportion to the risk. For accepted
+findings, fix each at its cause and wherever it recurs, rather than only for
+the reported trigger or at the reported line:
 ask what else reaches that cause and test it too; for a changed term or
 label, search the changed files and both catalogues for the old form; for a
 changed behaviour, search the code, tests and records for lines that describe

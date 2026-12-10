@@ -106,15 +106,9 @@ This ladder is the one list of homes; skills, templates and the budget test
 point here. Give a learning the first rung that holds it:
 
 1. **A failing check** (a type, a lint rule, a test) when the slip is
-   mechanical; its failure teaches the rule when it applies. Tests of build,
-   CI, lint or tooling earn their keep when a check or detector the repository
-   wrote could fail silently, or when a bug crosses a security or deploy
-   boundary — assert behaviour and invariants, not config copies (root
-   `AGENTS.md`). Hold a custom check, an ADR-backed control's wiring, or a
-   security or deploy detector with one passing case and one negative probe per
-   rule, sharing one runner boot across a fixture table; add cases only for
-   spellings a matcher the repository wrote must catch, kept in one table. Fix
-   a slow source in a tool test rather than weakening what it detects.
+   mechanical; its failure teaches the rule when it applies. Follow
+   `docs/operations/testing-standards.md` for whether a tooling or script test
+   earns its keep, and fix a slow source rather than weakening what it detects.
 2. **A comment at the code site** when it matters to whoever touches that code.
 3. **The epic's `delivery-notes.md`** when it holds only while that epic is in
    delivery (`docs/AGENTS.md`).

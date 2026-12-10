@@ -46,6 +46,7 @@ cynnyrch`) with Google Workspace; her email address is never shown on screen (`S
   `Cau'r neges`, footer, `Sefydliad`, `Rôl`, `Arweinydd cynnyrch`,
   `account.roles.product_lead.summary`, and `17 Rhagfyr 2026`); **draft Welsh** drawn for
   prototype measurement is `Gwahoddiad`, `Ymunwch ag Iechyd a Gofal Digidol Cymru`,
+  `Rydych wedi cael gwahoddiad`,
   `Rydych wedi cael gwahoddiad i'r Golygydd Mapiau Trywydd`, `Gwahoddodd Gareth Davies chi
 i ymuno fel Arweinydd cynnyrch.`, `Gwahoddwyd gan`, `Yn dod i ben`, `Mae'r gwahoddiad yn
 dod i ben 17 Rhagfyr 2026.`, `Mae'r gwahoddiad hwn yn dod i ben 17 Rhagfyr 2026.`,
@@ -219,11 +220,15 @@ was updated to lead each journey with the settled design (`1S` and `2S`) alongsi
 original comparison alternatives (`A`, `B`, `C`), with 4-character screen codes
 (`<journey><design><screen><D|M>`) on every frame:
 
-- **Journey 1 — Design `1B` (`1S1`–`1S4`):** structured DHCW summary list (`<dl>` with
-  `Organisation`, `Invited by` omitted cleanly on platform-issued `1S3`, `Role` badge +
-  one-line summary, and `Expires`) with the top-of-card warning callout and inline
-  `Back to roadmaps` link when already signed in (`1S2` / `1B2`, amending `STY-112` D5's
-  calm-notice tone to `1B`'s top warning callout).
+- **Journey 1 — Design `1B` with a concise heading (`1S1`–`1S4`):** structured DHCW
+  summary list (`<dl>` with `Organisation`, `Invited by` omitted cleanly on
+  platform-issued `1S3`, `Role` badge + one-line summary, and `Expires`) under a
+  single-line `"You've been invited"` heading across all English `1S` screens
+  (`"Rydych wedi cael gwahoddiad"` on Welsh `1S4`, removing `"to Roadmap Editor"` /
+  repeating the organisation and role so the title stays on one row), with the
+  top-of-card warning callout and inline `Back to roadmaps` link when already signed in
+  (`1S2` / `1B2`, amending `STY-112` D5's calm-notice tone to `1B`'s top warning
+  callout).
 - **Journey 2 — Design `2B` (icons and heading format) with two refinements (`2S1`–`2S3`):**
   - **Unavailable invitation (`2S1`):** `2B`'s mail-x icon and heading paired with `2A`'s
     concise prose (_"The link may have expired, been cancelled or already been used. Ask
@@ -244,8 +249,8 @@ original comparison alternatives (`A`, `B`, `C`), with 4-character screen codes
 
 ## Not yet drawn
 
-- **Additional Welsh frames**: already-signed-in (`1S2`), platform-issued (`1S3`, whose
-  English heading is the longest on the page), and all Journey 2 error screens (`2S1`–`2S3`);
+- **Additional Welsh frames**: already-signed-in (`1S2`), platform-issued (`1S3`), and all
+  Journey 2 error screens (`2S1`–`2S3`);
   full Welsh length verification and `cy.ts` catalogue parity happen in `STY-112` (with
   fluent Welsh speaker review before launch per `ADR-008`).
 - **Dark theme artboards**: every frame uses `apps/editor/src/styles/globals.css` semantic

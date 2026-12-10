@@ -108,9 +108,12 @@ Wales as an Admin"`, with no internal jargon).
     user to re-open their original invitation link and sign in with the invited address.
 - **D6** (owner, 2026-12-10,
   [Outcome](../../analysis/invitation-acceptance-ux-analysis.md#outcome)): selects
-  **Design `1B`** (`1S1`–`1S4`: structured DHCW summary list `<dl>` inside `GateCard`,
-  with the top-of-card warning callout and inline `Back to roadmaps` link on already-signed-in
-  `1S2`, amending D5's calm-notice tone) for invitation preview and acceptance, and
+  **Design `1B`** (`1S1`–`1S4`: structured DHCW summary list `<dl>` inside `GateCard`
+  under a single-line `"You've been invited"` heading across all `1S` screens —
+  `"Rydych wedi cael gwahoddiad"` in Welsh, amending D5's longer platform-issued
+  heading because `<dl>` already shows Organisation and Role — with the top-of-card
+  warning callout and inline `Back to roadmaps` link on already-signed-in `1S2`,
+  amending D5's calm-notice tone) for invitation preview and acceptance, and
   **Design `2B`** (icons and heading format, `2S1`–`2S3`) for error states with two
   refinements: `2S1` (unavailable) uses `2A`'s concise copy (_"The link may have expired,
   been cancelled or already been used. Ask whoever sent you the link to send a new one."_,

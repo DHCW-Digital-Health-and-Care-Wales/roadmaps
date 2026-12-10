@@ -10,13 +10,14 @@ skill) name the lane, never its model.
 | Correctness, reviewer B | Sol (`gpt-6.1-sol`), high, served by Codex or GitHub Copilot                   | `.agents/roles/code-reviewer.md`     |
 | Quality                 | Claude Sonnet 5.5 (`claude-sonnet-5-5`), high                                  | `.agents/roles/quality-reviewer.md`  |
 | Security                | Claude Fable 5.2 (`claude-fable-5-2`), high                                    | `.agents/roles/security-reviewer.md` |
+| Test review             | Gemini 4 Neon (`gemini-4-neon`), high (`thought_level: high`)                  | `.agents/roles/test-reviewer.md`     |
 | Orchestrator            | The standard tier (Claude Sonnet 5.5), medium, unless the owner names another  | —                                    |
 | Delivery agent          | The record's Suggested model, as a tier hint                                   | —                                    |
 | Mechanical worker       | The economy tier (Claude Haiku), or the nearest economy model                  | `.agents/roles/mechanical-worker.md` |
 | PR fix worker           | The standard tier (Claude Sonnet 5.5), high; escalate after a concrete failure | `.agents/roles/pr-fix-worker.md`     |
 
 Tiers: economy (Haiku), standard (Sonnet), stronger (Opus). A runtime without
-a tier's Claude model picks its nearest model for that tier; the four review
+a tier's Claude model picks its nearest model for that tier; the five review
 lanes take no substitute without the owner's acceptance (below).
 
 ## Starting a lane from any runtime

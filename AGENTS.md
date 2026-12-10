@@ -58,15 +58,10 @@ writes_).
 - Within a task's scope, prefer the cleaner structure (refactor, rename, extract) over
   the smallest diff. Leave each touched file tidier, in proportion; record any other
   actionable finding in the backlog (`docs/AGENTS.md`), since a PR note is not a record.
-- Test a rule's cases once, at the lowest seam that holds them all, with one wiring test
-  at each seam above; cases that differ only in data taking no new branch are one
-  table-driven test. Test our own logic only: rely on built-in framework, database and
-  library mechanics, assert invariants rather than config copies, hold test doubles
-  through a shared contract or their callers rather than isolated self-tests, and test
-  local or skill scripts only when a silent bug crosses a security or deploy boundary.
-  A Playwright test holds only what jsdom cannot see, and varies one axis at a time
-  only where that run can fail alone. Each app's guide names its seams and what earns
-  an E2E test.
+- Follow `docs/operations/testing-standards.md` for what earns a test and
+  where it lives (lowest seam, table-driven variants, our own logic only,
+  no non-product skill-script suites or external-tool fakes). Each app's guide
+  names its seams and what earns an E2E test.
 
 ## Delivery
 

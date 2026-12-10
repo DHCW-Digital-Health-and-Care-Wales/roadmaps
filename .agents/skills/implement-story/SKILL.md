@@ -158,8 +158,8 @@ a CI job graph) is evidenced by an observed run showing its effect, recorded in
 Delivery's Scenario evidence, not by a test that restates it. A condition only a
 real external tool can exercise (a container's lifecycle, a host-network probe,
 a local dev or skill script) is evidenced by the CI job or observed run cited in
-Scenario evidence; add a standing test only where the bar in root `AGENTS.md`
-and `docs/operations/authoring-agent-instructions.md` (_Where it goes_) is met.
+Scenario evidence; add a standing test only where the bar in
+`docs/operations/testing-standards.md` is met.
 A security-relevant
 value (an OAuth scope, a token never reaching storage) gets a test of the
 property. Work that completes a migration, a rename or a one-off verification
@@ -201,8 +201,8 @@ blocker can leave a draft PR and explicit outstanding checks, never a claimed pa
 
 Read `references/pull-requests.md`. Pin the base and head SHAs and dispatch
 **a separate reviewer with fresh context per review**, following `code-review`,
-`quality-review` or `threat-review` in the lanes, rounds and runtimes
-`references/delegation.md` sets. Supply requirements and evidence, not
+`quality-review`, `test-review` or `threat-review` in the lanes, rounds and
+runtimes `references/delegation.md` sets. Supply requirements and evidence, not
 the implementer's self-assessment. Reviewers inspect their own relevant
 callers and rules; they do not edit or switch the shared checkout. Keep their
 reports separate. Resolve findings, fixing each at its cause and wherever it

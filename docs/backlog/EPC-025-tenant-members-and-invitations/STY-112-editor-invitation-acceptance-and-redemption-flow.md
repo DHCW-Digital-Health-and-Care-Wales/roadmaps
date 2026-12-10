@@ -120,8 +120,8 @@ Wales as an Admin"`, with no internal jargon).
   refining S3's wording so it also fits a platform-issued first Admin) with **no
   `InsetText`**, and `2S2` (email mismatch) removes the lead sentence _"This sign-in
   didn't use your invitation."_ while keeping the `InsetText` 2-step recovery and no
-  sign-in link for signed-out users. Decisions #5–#11 in the analysis remained for
-  `STY-110` / `STY-112` grilling (#5–#7 settled in D8).
+  sign-in link for signed-out users. Decisions #5–#11 in the analysis remain for
+  `STY-110` / `STY-112` grilling.
 - **D7** (owner, 2026-12-10, Prototype 2 Journey 2 grilling; `STY-113` D6): reuses the
   tightened `account.roles.viewer.summary` string (`"View all your organisation's
 roadmaps, including unpublished roadmaps."` and matching Welsh in `cy.ts:299`) on Viewer

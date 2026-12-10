@@ -135,6 +135,12 @@ fields without echoing submitted values
   is added) as tenant slugs, enforced beside `TENANT_SLUG_PATTERN`
   (`apps/api/src/roadmaps_api/models.py`) and a database `CHECK` constraint so
   `/#/$tenantSlug/…` routes stay collision-free without client-side guards.
+- **D6** (owner, 2026-12-10, `STY-110` grilling R1 #1a, with Opus / `STY-110` D9):
+  `create-tenant` and `invite-admin` validate and store invited emails as ASCII-only,
+  trimmed and lower-cased, and `invite-admin` applies `STY-110` D9's shared valid-pending
+  test under the tenant's `'access'` scope lock to refuse issuing a second invitation
+  when the email already has a valid pending invitation (person- or platform-issued) in
+  that tenant, proven by a PostgreSQL integration test.
 
 ## Out of scope
 

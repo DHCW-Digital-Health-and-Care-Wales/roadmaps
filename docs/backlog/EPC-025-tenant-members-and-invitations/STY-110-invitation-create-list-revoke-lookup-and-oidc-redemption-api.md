@@ -18,18 +18,15 @@
 
 ## Summary
 
-Adds the complete invitation API so Tenant Admins (`members:manage`) can create
-invitations for Product Leads, Viewers or Admins (receiving the one-time token once
-to copy and send), list pending and 30-day expired unredeemed invitations, reissue
-pending or expired invitations atomically, and revoke unredeemed invitations — and so
-any invited person (whether invited by a Tenant Admin or by `STY-104`'s platform
-operator CLI) can preview who invited them to which tenant and redeem the invitation
-through OIDC sign-in (`purpose=redeem`). Redemption verifies the email case-folded,
-consumes the token atomically through a dedicated definer function, creates the
-person/identity/membership (or adds the membership to an existing person) and records
-an access change set. Also exposes per-provider allowed email domains on
-`/auth/providers`, adds `roadmaps-purge-invitations` on `STY-106`'s shared runner, and
-adds `*.example` invited-email sign-in to the mock OIDC picker.
+Adds the invitation API so Tenant Admins (`members:manage`) can create invitations
+(receiving the one-time token once), list pending and 30-day expired unredeemed rows,
+reissue pending or expired rows atomically, and revoke unredeemed rows — and so invited
+colleagues (Admin- or `STY-104`-issued) can preview and redeem invitations through OIDC
+(`purpose=redeem`). Redemption verifies the email in the definer, consumes the token
+atomically, creates or reuses the person and identity, adds the membership and records an
+access change set. Also exposes per-provider allowed email domains on `/auth/providers`,
+adds `roadmaps-purge-invitations`, and adds `*.example` invited-email sign-in to the mock
+OIDC picker.
 
 ## Scope
 
@@ -110,8 +107,7 @@ active invitations untouched
   `invitations` exists from `STY-103` (`NOT NULL role_id`), so create takes `roleId`
   (refusing `'local_mock'` outside local/test) and lookup/redemption carry one role +
   bilingual `nameEn`/`nameCy`. Lookup, redemption and 90-day purge definers (`DELETE`
-  exempt from access triggers; `email` omitted from `change_summaries`) live here; Q1 stayed
-  open until D8/D9.
+  exempt from access triggers; `email` omitted from `change_summaries`) live here; Q1 stays open.
 - **D3** (owner, 2026-11-27, `STY-093` grilling R1 #1a, R2 #5a): `STY-093` already seeds
   baseline pending, revoked and expired `invitations` (hash-only in PostgreSQL,
   deterministic local raw test token(s) printed to stdout); `STY-110` reuses and extends
@@ -151,22 +147,29 @@ active invitations untouched
   - **Expired unredeemed rows & atomic reissue (`Re-invite`)**: the tenant Admin
     invitations list returns active pending invitations plus unredeemed expired
     invitations within 30 days of expiry (excluding emails superseded by a newer
-    invitation or active membership; refined in D11 to newer invitation only), carrying
-    `invitedByKind` (`"person"` | `"platform_job"`) and `status` (`"pending"` |
-    `"expired"`). Add an atomic reissue endpoint
-    (`POST /api/v1/tenants/{tenantSlug}/invitations/{invitationId}/reissue`) that revokes
-    a person-issued pending or expired invitation and creates a fresh 7-day invitation
-    for the same email, role and provider in one access change set, returning the new raw
-    token once. Dismissing a person-issued expired invitation uses the existing revoke
-    endpoint (`platform_job` rows stay non-revocable by tenant Admins per RLS).
+    invitation or active membership), carrying `invitedByKind` (`"person"` |
+    `"platform_job"`) and `status` (`"pending"` | `"expired"`). Add an atomic reissue
+    endpoint (`POST /api/v1/tenants/{tenantSlug}/invitations/{invitationId}/reissue`) that
+    revokes a person-issued pending or expired invitation and creates a fresh 7-day
+    invitation for the same email, role and provider in one access change set, returning
+    the new raw token once. Dismissing a person-issued expired invitation uses the
+    existing revoke endpoint (`platform_job` rows stay non-revocable by tenant Admins per
+    RLS).
 - **D9** (owner, 2026-12-10, grilling R1 #1a, #2a, with Opus): **Shared valid-pending
-  test, ASCII emails and active/former members.** One identical "valid pending" test
-  holds across `already_pending`, `GET …/invitations`, lookup and redemption: unrevoked,
-  unredeemed, `expires_at > now()`, and either `invited_by_kind = 'platform_job'` or the
-  inviting person is enabled (`disabled_at IS NULL`) with an active membership in the
-  tenant whose role holds `members:manage` (preventing unrevocable ghost blocks). Emails
-  on create/reissue are ASCII-only, trimmed and lower-cased. Pending platform-issued
-  invitations also block re-inviting that email until redeemed or expired (`STY-104`
+  test, ASCII emails, inviter-invalidated cleanup and active/former members.** One
+  identical "valid pending" test holds across `already_pending`, `GET …/invitations`,
+  lookup and redemption: unrevoked, unredeemed, `expires_at > now()`, and either
+  `invited_by_kind = 'platform_job'` or the inviting person is enabled
+  (`disabled_at IS NULL`) with an active membership in the tenant whose role holds
+  `members:manage` (preventing unrevocable ghost blocks). To prevent a hidden
+  inviter-invalidated invitation from reviving if that inviter later regains
+  `members:manage`, `POST …/invitations` and `POST …/reissue` automatically revoke any
+  unrevoked, unredeemed, inviter-invalidated person-issued rows for the same
+  `lower(email)` in that tenant inside the same `'access'` change set (backed by an
+  integration test for demote → re-invite → restore; revoking an inviter's other pending
+  invitations on demotion/removal itself stays for `STY-111` grilling). Emails on
+  create/reissue are ASCII-only, trimmed and lower-cased. Pending platform-issued
+  invitations also block re-inviting that email until redeemed or expired (`STY-104` D6
   applies the same rule). Creation never matches `identities.email` (`ADR-018`); former
   members (`ended_at IS NOT NULL`) rejoin with a fresh active `memberships` row; an
   already-active member attempting redemption is checked explicitly in the definer and
@@ -217,14 +220,15 @@ active invitations untouched
     `404 request.not_found` if unknown/other-tenant.
   - `POST /api/v1/tenants/{tenantSlug}/invitations/{invitationId}/reissue` (`201`,
     `members:manage`, `Idempotency-Key` UUID, no body, server-generated `uuidv7()` `id`):
-    atomically revokes a person-issued `pending` or `expired` row and creates a fresh
-    7-day invitation (same `email`, `role_id`, `provider`) in one `'access'` change set,
-    returning metadata + `token: str | null` (`null` on replay via `change_summaries`,
-    email-free `request_hash` over `{ op: "invitation.reissue", sourceId }`); refuses
-    `403` on `platform_job`, `409 invitation.not_pending` on redeemed/already-revoked,
-    `409 invitation.already_pending` when reissuing an expired/invalidated row if another
-    valid pending invite exists for that email, `400` on disabled provider / disallowed
-    domain, `404` on unknown/other-tenant.
+    atomically revokes a person-issued valid `pending` or `expired` row (plus any
+    inviter-invalidated same-email rows per D9) and creates a fresh 7-day invitation (same
+    `email`, `role_id`, `provider`) in one `'access'` change set, returning metadata +
+    `token: str | null` (`null` on replay via `change_summaries`, email-free
+    `request_hash` over `{ op: "invitation.reissue", sourceId }`); refuses `403` on
+    `platform_job`, `409 invitation.not_pending` on redeemed, already-revoked or
+    inviter-invalidated rows, `409 invitation.already_pending` when reissuing an expired
+    row if another valid pending invite exists for that email, `400` on disabled provider
+    / disallowed domain, `404` on unknown/other-tenant.
   - `POST /api/v1/invitations/lookup` (`200`, `public()` in `PUBLIC_ROUTES`, JSON body
     `{ token }` `1..256` chars): returns `{ tenant: { slug, name: { en, cy } },
 invitedByKind, invitedByDisplayName, role: { name, systemKey }, provider, expiresAt }`
@@ -240,18 +244,18 @@ invitedByKind, invitedByDisplayName, role: { name, systemKey }, provider, expire
   keep a local-only `GET /authorize?email=…` shortcut (`serves_persona_shortcut`) for
   E2E specs; enable the same `*.example`-bounded form in hosted `dev`; and collapse D2's
   `local_mock` bound into the existing enabled-provider check (`settings.admits_mock`).
-- **D13** (owner, 2026-12-10, grilling R1 #7b, R3 #3a, with Opus): **Abuse boundaries and
-  100-pending tenant cap.** Keep zero PostgreSQL rate-limit counters (`ADR-020` Option 2):
-  lookup is read-only, and `POST /api/v1/auth/sign-in` (`purpose="redeem"`) checks valid
-  pending + matching `provider` (else `404 invitation.unavailable`) before inserting into
-  `sign_in_transactions` so invalid tokens write nothing. Also enforce a per-tenant cap
-  of **100** valid active pending invitations under the `'access'` lock
-  (`409 invitation.pending_limit_reached`) on `POST …/invitations` and on `reissue` of an
-  expired/invalidated invitation, while permitting 1-for-1 `reissue` of an already-valid
-  pending invitation at 100.
-- **D14** (owner, 2026-12-10, grilling R1 #8a, with Opus; amends `ADR-018` _Records and
-  retention_): **Definer grants/RLS, lock order, `platform_audit_log`, purge guard and
-  existing-code impact.**
+- **D13** (owner, 2026-12-10, grilling R1 #7b, R3 #3a, with Opus; amends `ADR-020`):
+  **Abuse boundaries and 100-pending tenant cap.** Keep zero PostgreSQL rate-limit
+  counters (`ADR-020` Option 2): lookup is read-only, and `POST /api/v1/auth/sign-in`
+  (`purpose="redeem"`) checks valid pending + matching `provider` (else
+  `404 invitation.unavailable`) before inserting into `sign_in_transactions` so invalid
+  tokens write nothing. Also enforce a per-tenant cap of **100** valid active pending
+  invitations under the `'access'` lock (`409 invitation.pending_limit_reached`) on
+  `POST …/invitations` and on `reissue` of an expired invitation, while permitting 1-for-1
+  `reissue` of an already-valid pending invitation at 100.
+- **D14** (owner, 2026-12-10, grilling R1 #8a, with Opus, refined after Round 1 review;
+  amends `ADR-018` _Records and retention_): **Definer grants/RLS, lock order,
+  `platform_audit_log`, purge guard and existing-code impact.**
   - Grant `roadmaps_auth_definer` minimal privileges (`invitations` `SELECT`,
     `UPDATE (redeemed_at, redeemed_by_person_id, updated_at)`, `DELETE`; `tenants`,
     `roles`, `role_permissions` `SELECT`; `memberships` `SELECT`,
@@ -259,20 +263,45 @@ invitedByKind, invitedByDisplayName, role: { name, systemKey }, provider, expire
     `identities` `INSERT (person_id, issuer, subject, email, last_sign_in_at)`;
     `platform_audit_log` `INSERT`) with dedicated `TO roadmaps_auth_definer` RLS policies.
   - Widen `public.create_sign_in_transaction` for `'redeem'` to take
-    `p_invitation_token_hash bytea` (definer resolves and binds `invitation_id`; `'link'`
-    stays refused); widen `POST /api/v1/auth/sign-in` with `purpose: "sign-in" | "redeem"`
-    (default `"sign-in"`, requiring `invitationToken` iff `"redeem"`).
+    `p_invitation_token_hash bytea` (definer resolves and binds `invitation_id` and
+    refuses a non-null caller `p_invitation_id` for `'redeem'`; `'link'` stays refused;
+    proven by a definer test as `roadmaps_app`); widen `POST /api/v1/auth/sign-in` with
+    `purpose: "sign-in" | "redeem"` (default `"sign-in"`, requiring `invitationToken` iff
+    `"redeem"`).
   - Redemption definer takes the consumed `p_transaction_id uuid` (verifying
-    `purpose = 'redeem'`, `consumed_at IS NOT NULL`, matching `provider`/`issuer`), reads
-    `tenant_id` without a lock → opens the access change set with a fresh random/UUIDv7
-    key (`'redeem:' || uuidv7()::text`) taking the `'access'` scope lock first → then
-    `SELECT … FROM invitations FOR UPDATE` and re-checks all invariants (preventing
-    revoke/redeem deadlock and deterministic-key races), rolling back cleanly on any
-    refusal; falls back `display_name` to `verified.email[:256]` when creating a new
-    person with no usable `name` claim, and records `platform_audit_log`
-    (`action = 'person.created'`, `actor_kind = 'person'`, `actor_person_id = new_person_id`,
-    `target_type = 'person'`, `target_id = new_person_id`,
-    `details = { "invitation_id", "tenant_id", "provider" }`).
+    `purpose = 'redeem'`, `consumed_at IS NOT NULL`, `consumed_at >= now() - interval '5 minutes'`,
+    and matching `provider`/`issuer`; proven by a stale-`consumed_at` definer test as
+    `roadmaps_app`):
+    1. Reads `invitation_id` and its `tenant_id` without a lock.
+    2. Takes a transaction-scoped advisory lock keyed on `(issuer, subject)` (serialising
+       concurrent multi-tenant redemptions by one new identity before any tenant lock),
+       then looks up `(issuer, subject)` or inserts the new `people` and `identities` rows
+       first so `actor_person_id` satisfies `fk_change_sets_actor_person_id_people`
+       (`people` and `identities` carry no access-guard trigger). When creating a new
+       person whose ID token has no usable `name` claim, stores the fixed non-personal
+       placeholder `"Invited member"` — never the verified email or its local part
+       (`create_session` overwrites it on any future sign-in carrying a usable `name`;
+       proven by a definer test asserting `display_name` never equals the verified email).
+    3. Opens the access change set (`open_access_change_set_internal`) with
+       `actor_kind = 'person'`, `actor_person_id = v_person_id`, and a fresh UUIDv7 key
+       (`'redeem:' || uuidv7()::text`), taking the tenant's `'access'` scope lock first
+       (preventing revoke/redeem deadlock and deterministic-key races; proven by an
+       integration test asserting `change_sets.actor_kind = 'person'` and
+       `actor_person_id = new_person_id`).
+    4. Runs `SELECT … FROM invitations FOR UPDATE`, re-checks all D9 availability
+       invariants (and matching provider), checks `person_disabled`, `entra_required` and
+       explicit active membership (`invitation_unavailable`), **then** compares the
+       verified email inside the definer (refusing any non-ASCII verified email — e.g.
+       U+212A Kelvin sign, proven by a definer test — as `invitation_email_mismatch` and
+       matching exact equality after ASCII lower-casing).
+    5. On any refusal, rolls back the entire transaction cleanly (including any new
+       `people`/`identities` row and opened change set — zero rows written). On success,
+       marks the invitation redeemed, inserts `memberships`, signs off the access change
+       set, records `platform_audit_log` (`action = 'person.created'`,
+       `actor_kind = 'person'`, `actor_person_id = new_person_id`,
+       `target_type = 'person'`, `target_id = new_person_id`,
+       `details = { "invitation_id", "tenant_id", "provider" }`) when a new person was
+       created, and starts a fresh session.
   - `roadmaps-purge-invitations` deletes person- and platform-issued rows where
     `LEAST(redeemed_at, revoked_at, expires_at) < now() - interval '90 days'` and
     `NOT EXISTS (SELECT 1 FROM public.sign_in_transactions AS tx WHERE tx.invitation_id = i.id)`.

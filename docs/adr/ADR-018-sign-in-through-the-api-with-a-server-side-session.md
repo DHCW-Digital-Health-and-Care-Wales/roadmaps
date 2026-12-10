@@ -590,11 +590,17 @@ fake people"`, the mock's `/authorize` sign-in page (adding no route, leaving
 - **Invitation redemption takes the consumed `redeem` transaction ID** (_Records and
   retention_, `STY-110` D14): refining `"Redemption takes only the token's hash"`, the
   OIDC callback never receives the raw invitation token; instead,
-  `create_sign_in_transaction` takes the invitation token hash for `purpose = 'redeem'`,
-  verifies the invitation and binds `invitation_id` inside PostgreSQL, and the redemption
-  definer takes the consumed `transaction_id` (verifying `purpose = 'redeem'`,
-  `consumed_at IS NOT NULL`, and matching `provider`/`issuer`) to read `invitation_id`
-  from that transaction row.
+  `create_sign_in_transaction` takes `p_invitation_token_hash` for `purpose = 'redeem'`
+  (refusing a non-null caller `p_invitation_id`), verifies the invitation and binds
+  `invitation_id` inside PostgreSQL, and the redemption definer takes the consumed
+  `transaction_id` (verifying `purpose = 'redeem'`, `consumed_at IS NOT NULL`,
+  `consumed_at >= now() - interval '5 minutes'`, and matching `provider`/`issuer`),
+  resolves or inserts the new `people`/`identities` row under an `(issuer, subject)`
+  advisory lock before opening the `'access'` change set with that person as actor
+  (storing fixed non-personal placeholder `"Invited member"` if the ID token has no usable
+  `name` claim, and rolling back cleanly on any refusal), then locks the invitation row
+  and performs availability, person and ASCII-only verified-email checks inside the
+  definer.
 - **Invitation create and reissue `request_hash` omit `email`** (_STY-103 amendments_,
   `STY-110` D11): resolving _STY-103 amendments_'s open `request_hash` note,
   `change_sets.request_hash` hashes `{ op, provider, roleId }` on create (checking the

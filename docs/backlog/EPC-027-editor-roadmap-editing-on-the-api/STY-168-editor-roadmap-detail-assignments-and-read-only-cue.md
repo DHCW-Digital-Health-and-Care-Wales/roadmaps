@@ -89,6 +89,7 @@ beside _Assignment_ and _Product Lead_
 - **Q1**: Exact placement, visual hierarchy and interaction pattern for assigned leads and
   co-lead management on `RoadmapDetailPage` — to be settled by Prototype 2
   (`members-and-assignments-ux-analysis`) before this story is grilled to `Proposed`.
+- **Q2**: settled by D2 below.
 - **Q3**: Confirm whether `STY-169` (Members-page roadmap assignments) stays its own
   follow-on story or folds into this story once Prototype 2 settles the Members-page
   interaction complexity.

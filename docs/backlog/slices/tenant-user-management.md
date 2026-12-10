@@ -5,8 +5,10 @@
   co-leads and unassign themselves, and every member able to see who leads each roadmap),
   with cohesive editor UX and atomic cleanup of ending access and scratches.
 - **Status**: Needs grilling — path, story skeleton and epic-order bypasses accepted
-  (owner, 2026-12-09, grilling R1–R2 with Opus); awaits the two UX prototype passes and
-  grilling the first story to `Proposed`
+  (owner, 2026-12-09, grilling R1–R2 with Opus); Prototype 1
+  (`invitation-acceptance-ux-analysis`) design selection settled in `STY-112` D6; awaits
+  Prototype 2 (`members-and-assignments-ux-analysis`) and grilling the first story to
+  `Proposed`
 - **Spans**:
   [EPC-025](../EPC-025-tenant-members-and-invitations/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),

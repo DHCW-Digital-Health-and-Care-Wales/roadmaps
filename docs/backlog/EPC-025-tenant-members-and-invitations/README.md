@@ -5,8 +5,9 @@
 - **Progress**: 0 of 6 terminal; next selectable: none (`STY-110` is unblocked on
   EPC-024's `STY-093`, `STY-102` and `STY-106` — with `STY-104` softened to a soft
   dependency per `STY-110` D6 — and awaits grilling; `STY-111` depends on EPC-026's
-  `STY-166` for cross-person scratch deletion; `STY-112` and `STY-113` depend on
-  `STY-110` (and `STY-113` on `STY-111`) plus their UX prototypes, `STY-109` being Done)
+  `STY-166` for cross-person scratch deletion; `STY-112` depends on `STY-110` and
+  grilling remaining details #5–#11 (Prototype 1 design selection settled in D6), while
+  `STY-113` depends on `STY-110`, `STY-111` and Prototype 2, `STY-109` being Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary

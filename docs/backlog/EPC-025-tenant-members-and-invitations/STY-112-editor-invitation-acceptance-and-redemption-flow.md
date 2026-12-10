@@ -62,8 +62,10 @@ expected email address or token values shown
 
 ## Open questions
 
-None (Q1, Q2 and Prototype 1 design selection settled in D5–D6; implementation details
-#5–#11 in `invitation-acceptance-ux-analysis.md` remain for grilling to `Proposed`).
+- Implementation details #5–#11 in
+  [invitation-acceptance-ux-analysis.md](../../analysis/invitation-acceptance-ux-analysis.md#decisions-needed)
+  remain to be grilled before moving to `Proposed` (Q1, Q2 and Prototype 1 design
+  selection are settled in D5–D6).
 
 ## Decisions
 

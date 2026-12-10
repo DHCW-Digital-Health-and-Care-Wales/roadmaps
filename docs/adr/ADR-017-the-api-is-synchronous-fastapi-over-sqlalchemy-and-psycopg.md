@@ -11,8 +11,8 @@
   planning (_EPC-023 amendments_), STY-128 grilling (_STY-128 amendments_) and the
   amendment notes of STY-130 and STY-132 (_STY-130 and STY-132 amendments_), CHO-076's
   delivery of the bounds STY-130 left pending (_CHO-076 amendments_), STY-141's convergent
-  no-op broadening, STY-143 to STY-150 grilling (_STY-143 to STY-150 amendments_), and
-  STY-157 grilling (_STY-157 amendments_).
+  no-op broadening, STY-143 to STY-150 grilling (_STY-143 to STY-150 amendments_),
+  STY-157 grilling (_STY-157 amendments_), and STY-110 grilling (_STY-110 amendments_).
 - Date: 2026-11-21 (amended by ADR-020: CORS, serving the editor, response rules;
   STY-090: URL paths, tracing after the skeleton; STY-091: roles, migrations, `/ready`
   and the test workers; STY-101: two plain-text refusals, log messages; STY-092:
@@ -36,7 +36,9 @@
   extends to `roadmap.conflict`, and `roadmap.choice_not_listed` unifies `{ fields, items }`;
   STY-157, 2026-12-07: bulk public read endpoint, natural-key wire shape with bilingual OGL
   v3.0 attribution, split `openapi-public.json` and `@roadmaps/api-types/public`,
-  `roadmaps_site_reader` `/ready` check and public caching without ETag until `STY-120`)
+  `roadmaps_site_reader` `/ready` check and public caching without ETag until `STY-120`;
+  STY-110, 2026-12-10: email-free invitation `request_hash` and `change_summaries` replay
+  resolution for server-generated invitation IDs)
 
 ## Current summary
 
@@ -60,8 +62,10 @@ sections below are authoritative where this summary and they differ._
 - **Idempotent writes**: change-set routes require a `UUID` `Idempotency-Key`; an exact
   replay of `POST /roadmaps` answers `201`; `family.conflict` and `roadmap.conflict` carry
   server values only; the named convergent no-ops (`PATCH`, publish, unpublish, a
-  `POST /tags` match, a zero-write save) answer `200`, no change set (_STY-128_, _STY-130
-  and STY-132_, _STY-143 to STY-150 amendments_).
+  `POST /tags` match, a zero-write save) answer `200`, no change set; invitation create
+  and reissue omit `email` from `request_hash` and resolve server-generated IDs via
+  `change_summaries` (_STY-128_, _STY-130 and STY-132_, _STY-143 to STY-150_, _STY-110
+  amendments_).
 - **HTTP surface**: contract routes under `/api/v1`, probes at the root; editor endpoints
   same-origin, no CORS; the keyless bulk public read `/api/v1/public/{tenantSlug}/roadmaps`
   allows `*` with `max-age=300` and bilingual OGL v3.0 attribution (_The public read_,
@@ -572,6 +576,24 @@ editor_ and _STY-091_ / _STY-103 amendments_ above, they hold; the rest stands.
   `ROADMAPS_SERVE_MODE=public` and `roadmaps_app` in `editor` mode. Public `200` responses
   send `Cache-Control: public, max-age=300` (a 5-minute public cache window)
   without `ETag`/`304` (deferred to `STY-120`'s CDN).
+
+### STY-110 amendments
+
+From the owner's `STY-110` grilling (2026-12-10, R1 #5a and R3 #3a, with Opus; `STY-110`
+D11 and `ADR-018` _STY-110 amendments_). Where this refines _STY-128 amendments_ and
+_STY-130 and STY-132 amendments_'s `request_hash` rule for invitations, it holds; the
+rest stands.
+
+- **Email-free `request_hash` and `change_summaries` replay on invitation writes**:
+  because `change_sets.request_hash` is immutable and never purged while `invitations`
+  rows are purged after 90 days (`ADR-018`), `POST /api/v1/tenants/{tenantSlug}/invitations`
+  and `POST …/invitations/{invitationId}/reissue` omit `email` from `request_hash`
+  (hashing `{ op: "invitation.create", provider, roleId }` and
+  `{ op: "invitation.reissue", sourceId }`), generate `id` server-side via `uuidv7()`,
+  resolve the created invitation's `entity_id` through `change_summaries` on replay, and
+  (on create) compare the stored row's `email` against the normalised request email
+  (answering `409 request.idempotency_conflict` on mismatch and `404 request.not_found`
+  once the row has been purged).
 
 ## Consequences
 

@@ -104,6 +104,15 @@ least one Admin survives and the second operation is refused with a dedicated er
   - (b) Leave `roadmap_assignments` rows active when a membership ends — re-inviting a
     former Product Lead as Product Lead automatically restores their prior roadmap
     assignments with no new assignment step.
+- **Q5**: When a role change (`S2`) removes `members:manage` or membership removal (`S3`)
+  ends an Admin's membership, should the API also revoke that person's unexpired pending
+  invitations in that tenant inside the same `'access'` change set?
+  - (a) Revoke their unexpired pending invitations in that tenant in the same `'access'`
+    change set (recommended) — eliminates hidden inviter-invalidated rows so they cannot
+    revive if the person regains `members:manage` within 7 days.
+  - (b) Leave them hidden and unredeemable per `STY-110` D9 (with re-invite clearing
+    same-email rows) and accept 7-day-bounded revival for emails nobody re-invites — keeps
+    `STY-111` independent of `invitations` writes.
 
 ## Decisions
 

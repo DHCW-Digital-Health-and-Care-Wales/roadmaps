@@ -5,14 +5,16 @@
   Amended by the owner's STY-101 grilling (_STY-101 amendments_), CHO-053 decision
   (_CHO-053 amendments_), DEF-040 triage and grilling (_DEF-040 amendments_), DEF-043
   triage (_DEF-043 amendments_), STY-118 grilling (_STY-118 amendments_), CHO-094
-  instruction (_CHO-094 amendments_) and STY-157 grilling (_STY-157 amendments_).
+  instruction (_CHO-094 amendments_), STY-157 grilling (_STY-157 amendments_) and STY-110
+  grilling (_STY-110 amendments_).
 - Date: 2026-11-21 (amended in STY-101: Starlette's body limit and `Host` allow-list;
   CHO-053: 422 `loc` trimming; DEF-040: 422 error cap, `loc` segment truncation and
   recursive-union rule; DEF-043: native Pydantic collection bounds; STY-118: public
   editor asset caching, endpoint-identity header tiers, HSTS without `includeSubDomains`
   until custom domain, and separate Cloud Run services per serving mode; CHO-094: bounded
   unknown-key validation; STY-157: public-read endpoint header tier, open CORS with
-  `CORP: cross-origin`, error CORS with `no-store` and `OPTIONS` `405`)
+  `CORP: cross-origin`, error CORS with `no-store` and `OPTIONS` `405`; STY-110:
+  immediate per-tenant cap of 100 valid pending invitations)
 
 ## Context
 
@@ -217,6 +219,20 @@ headers.
   `Cache-Control: no-store` (so CDNs never cache refusals). `OPTIONS` stays outside
   `PolicyAPIRoute`'s `ALLOWED_METHODS` (`405`), as simple cross-origin `GET` requests need no
   preflight.
+
+### STY-110 amendments
+
+From the owner's `STY-110` grilling (2026-12-10, R1 #7b and R3 #3a, with Opus; `STY-110`
+D13). Where this refines _Decision_ ("Rate limits live at the edge") and Option 2 above,
+it holds; unauthenticated traffic still writes zero rate-limit counters to PostgreSQL, and
+a per-admin invitation creation rate cap remains deferred until invitations are emailed.
+
+- **Immediate per-tenant cap of 100 valid pending invitations**: before invitations are
+  emailed, `POST /api/v1/tenants/{tenantSlug}/invitations` (and `reissue` of an expired
+  invitation) enforces an application-level cap of **100** valid active pending
+  invitations per tenant under the `'access'` scope lock, refusing further creates with
+  `409 invitation.pending_limit_reached`, while permitting a 1-for-1 `reissue` of an
+  already-valid pending invitation at 100.
 
 ## Consequences
 

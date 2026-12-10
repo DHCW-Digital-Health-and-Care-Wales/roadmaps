@@ -62,10 +62,10 @@ expected email address or token values shown
 
 ## Open questions
 
-- Implementation details #5–#11 in
+- Implementation details #8–#11 in
   [invitation-acceptance-ux-analysis.md](../../analysis/invitation-acceptance-ux-analysis.md#decisions-needed)
-  remain to be grilled before moving to `Proposed` (Q1, Q2 and Prototype 1 design
-  selection are settled in D5–D6).
+  remain to be grilled before moving to `Proposed` (Q1, Q2, Prototype 1 design selection
+  and `STY-110` contract items #5–#7 are settled in D5–D8).
 
 ## Decisions
 
@@ -126,6 +126,14 @@ Wales as an Admin"`, with no internal jargon).
   tightened `account.roles.viewer.summary` string (`"View all your organisation's
 roadmaps, including unpublished roadmaps."` and matching Welsh in `cy.ts:299`) on Viewer
   invitation previews (`1S1`–`1S4`), staying aligned with `AccountPage` and `Members`.
+- **D8** (owner, 2026-12-10, `STY-110` grilling R1 #3a, #4a, R2 #4a, with Opus; settles
+  Prototype 1 #5–#7): `POST /api/v1/invitations/lookup` returns
+  `invitedByKind` (`"person" | "platform_job"`), `invitedByDisplayName` (`string | null`)
+  and `role: { name, systemKey }` (omitting `role.id` per `STY-110` S2); `STY-112` sends
+  `returnPath: "/<tenantSlug>/roadmaps"` from lookup when starting `purpose="redeem"`;
+  and callback refusals redirect to `/#/sign-in?error=<code>` with
+  `invitation_unavailable` (and `person_disabled` / `entra_required`) taking precedence
+  over `invitation_email_mismatch` (`STY-110` D10–D11).
 
 ## Starting point
 
@@ -137,8 +145,8 @@ roadmaps, including unpublished roadmaps."` and matching Welsh in `cy.ts:299`) o
     and `createAppRouter` has already run). S1's proof covers both first load and in-app
     hash change, asserting the token is absent from router state, `history.state` and
     `sessionStorage`.
-  - Full-stack E2E redemption builds on `STY-110` Q4's mock OIDC invited-email /
-    uninvited-persona support.
+  - Full-stack E2E redemption builds on `STY-110` D12's mock OIDC `*.example`
+    invited-email support.
 
 ## Out of scope
 

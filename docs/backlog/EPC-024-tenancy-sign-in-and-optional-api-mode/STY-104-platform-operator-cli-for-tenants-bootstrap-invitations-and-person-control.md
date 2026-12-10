@@ -105,6 +105,14 @@ fields without echoing submitted values
   - (b) Encrypt the one-time link to a recipient public key supplied by the starting
     operator so only ciphertext is emitted — avoids creating per-invitation secrets,
     requires operator public-key tooling.
+- **Q4**: When `disable-person` (`S3`) disables a person across all tenants, should it also
+  revoke any unexpired person-issued pending invitations created by that person?
+  - (a) Revoke the disabled person's unexpired pending invitations across tenants in the
+    same operation (recommended) — prevents dormant invitations hidden while disabled from
+    reviving if the person is ever re-enabled within their 7-day window.
+  - (b) Leave them hidden and unredeemable while disabled (per `STY-110` D9) and accept
+    7-day-bounded revival on re-enable — smaller `disable-person` scope (`STY-104` D6 and
+    `STY-110` D9 still clear same-email rows on re-invite).
 
 ## Decisions
 
@@ -135,6 +143,15 @@ fields without echoing submitted values
   is added) as tenant slugs, enforced beside `TENANT_SLUG_PATTERN`
   (`apps/api/src/roadmaps_api/models.py`) and a database `CHECK` constraint so
   `/#/$tenantSlug/…` routes stay collision-free without client-side guards.
+- **D6** (owner, 2026-12-10, `STY-110` grilling R1 #1a, with Opus / `STY-110` D9):
+  `create-tenant` and `invite-admin` validate and store invited emails as ASCII-only,
+  trimmed and lower-cased, and `invite-admin` applies `STY-110` D9's shared valid-pending
+  test under the tenant's `'access'` scope lock to refuse issuing a second invitation
+  when the email already has a valid pending invitation (person- or platform-issued) in
+  that tenant, while automatically revoking any unrevoked, unredeemed, unexpired
+  inviter-invalidated person-issued rows for the same `lower(email)` in that tenant inside
+  the same `'access'` change set (`revoked_by_kind = 'platform_job'`), proven by a
+  PostgreSQL integration test covering demote → `invite-admin` → restore.
 
 ## Out of scope
 

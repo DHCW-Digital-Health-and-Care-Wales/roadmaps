@@ -30,6 +30,10 @@
   height: auto;
   min-height: 810px;
 }
+/* A wider artboard holding a 1280px desktop frame with the 256px sidebar beside the phone. */
+.ab.wide {
+  width: 1777px;
+}
 .col {
   display: flex;
   flex-direction: column;
@@ -66,6 +70,17 @@
   width: 1060px;
   border: 1px solid var(--input);
   border-radius: 12px;
+}
+/* Wide desktop frame holding .side (256px) beside .dkmain. */
+.dev.wide {
+  width: 1282px;
+  flex-direction: row;
+}
+.dkmain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 .ph {
   width: 391px;
@@ -115,6 +130,106 @@
 .ph .phase,
 .ph .pg {
   padding-inline: 16px;
+}
+/* The desktop sidebar shell (256px navy rail beside .dkmain inside .dev.wide):
+   .side > (.side-org, .side-top > .side-search, .side-list > (ul > li > .nv[.on], ul.side-util)). */
+.side {
+  width: 256px;
+  flex: none;
+  background: var(--sidebar);
+  color: var(--sidebar-foreground);
+  border-right: 1px solid var(--sidebar-border);
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+}
+.side-org {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--sidebar-border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.side-org-kicker {
+  font-size: var(--text-body-xs);
+  line-height: var(--text-body-xs--line-height);
+}
+.side-org-name {
+  font-size: var(--text-body);
+  font-weight: 700;
+  line-height: var(--text-body--line-height);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.side-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 8px 0;
+}
+.side-search {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 10px;
+  border: 2px solid var(--input);
+  border-radius: 0;
+  background: var(--background);
+  color: var(--muted-foreground);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+}
+.side-list {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 8px 8px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.side ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+/* A navigation link in .side; add .on for the current page. */
+.nv {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px;
+  border-radius: var(--radius);
+  color: var(--sidebar-foreground);
+  text-decoration: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+}
+.nv.on {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+  font-weight: 700;
+}
+.side .side-util {
+  margin-top: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--sidebar-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 /* A horizon's or a list's cards: three across, one across on the phone. */
 .grid {
@@ -394,9 +509,27 @@ dl.f dd {
   align-items: center;
   justify-content: space-between;
 }
+/* A native <select>: fits its content (min 192px on desktop, full-row with .grow)
+   while min-height keeps 40px inside column flex containers. */
+.sel {
+  width: fit-content;
+  min-width: 192px;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 8px 36px 8px 8px;
+  border: 2px solid var(--input);
+  border-radius: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+}
+.ph .sel {
+  min-width: 0;
+}
 /* A field, card or checkbox drawn with keyboard focus. */
 .focus-ring,
-.inp.focus {
+.inp.focus,
+.sel.focus {
   outline: 3px solid var(--focus);
   outline-offset: 0;
   border-color: var(--focus-foreground);
@@ -516,7 +649,9 @@ dl.f dd {
 }
 
 /* ---- Dialogs and menus ---- */
-/* Dims the frame behind a dialog; .bot puts a phone's dialog at the foot. */
+/* Dims the frame behind a dialog; .bot puts a phone's dialog at the foot,
+   .panel pins a desktop right-edge dialog (DialogContent position="right", 512px;
+   on phone use .scrim.bot with .sheet). Place .scrim directly inside .dev.wide so it dims .side. */
 .scrim {
   position: absolute;
   inset: 0;
@@ -528,6 +663,10 @@ dl.f dd {
 }
 .scrim.bot {
   align-items: flex-end;
+}
+.scrim.panel {
+  justify-content: flex-end;
+  align-items: stretch;
 }
 .dlg,
 .sheet {
@@ -547,6 +686,16 @@ dl.f dd {
 .sheet {
   width: 100%;
   border-radius: var(--radius) var(--radius) 0 0;
+}
+.sheet.panel {
+  width: 512px;
+  max-width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  overflow: hidden;
 }
 /* An open menu: position it by its button with an inline style. */
 .menu {

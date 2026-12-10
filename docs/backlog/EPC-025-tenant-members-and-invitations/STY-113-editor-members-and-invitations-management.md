@@ -145,6 +145,14 @@ administrator · Expires/Expired <date>"` with no `Revoke` or `Dismiss`.
     `account.roles.viewer.summary` to `"View all your organisation's roadmaps, including
 unpublished roadmaps."` (and matching Welsh in `cy.ts`) across `AccountPage`,
     `STY-112` previews, `Manage member` and `Invite a member`.
+- **D7** (owner, 2026-12-10, `STY-110` grilling R1 #7b, R3 #1a, #2b, #3a, with Opus):
+  aligns with `STY-110` D11/D13 — `GET /api/v1/auth/providers` returns
+  `providers: [{ id, allowedEmailDomains }]`, `POST …/invitations` and `POST …/reissue`
+  use server-generated IDs (`reissue` takes no request body), expired rows on
+  `GET …/invitations` hide once superseded by a newer invitation (manual one-click
+  `Dismiss` if a colleague joined via another email/invite), and `STY-113` handles
+  `409 invitation.pending_limit_reached` (100 valid pending per tenant) and
+  `400 invitation.email_domain_not_allowed`.
 
 ## Starting point
 

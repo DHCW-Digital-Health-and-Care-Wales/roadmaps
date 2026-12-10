@@ -46,9 +46,9 @@ Cross-epic vertical slices in `slices/`, pointing one-way to the stories to sele
 from their epics (epics and stories never reference slices) without duplicating epic or
 story detail.
 
-| Slice                                                                                                         | Spans                     | Status         |
-| ------------------------------------------------------------------------------------------------------------- | ------------------------- | -------------- |
-| [Tenant user management: invitations, members and Product Lead assignments](slices/tenant-user-management.md) | EPC-025, EPC-026, EPC-027 | Needs grilling |
+| Slice                                                                                                         | Spans                     | Status |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------- | ------ |
+| [Tenant user management: invitations, members and Product Lead assignments](slices/tenant-user-management.md) | EPC-025, EPC-026, EPC-027 | Active |
 
 Terminal slices are listed in [`_archive/README.md`](_archive/README.md#slices).
 

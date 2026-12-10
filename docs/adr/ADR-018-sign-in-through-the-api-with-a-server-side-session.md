@@ -10,7 +10,8 @@
   STY-106 grilling (_STY-106 amendments_), the owner's CHO-067 local testing session
   (_CHO-067 amendments_), EPC-023 planning (_EPC-023 amendments_), the owner's
   DEF-048 decision (_DEF-048 amendments_), the owner's STY-147 decision
-  (_Consequences_), and the owner's CHO-097 decision (_CHO-097 amendments_).
+  (_Consequences_), the owner's CHO-097 decision (_CHO-097 amendments_), and the
+  owner's STY-110 grilling (_STY-110 amendments_).
 - Date: 2026-11-21 (amended in STY-101: the log allow-list's codes, local messages;
   amended in EPC-024, 2026-11-25: threat model review gates deployment and real data
   rather than local/dev identity implementation, phased by Google Workspace / Entra and
@@ -31,7 +32,10 @@
   loopback alone; amended in STY-147, 2026-12-07: an accepted risk on reused roadmap item
   ids, recorded here because the threat model's accepted risks all are; amended in
   CHO-097, 2026-12-09: the full-stack suite against the image runs the mock in a
-  container, listening beyond loopback, its port published on `127.0.0.1` alone)
+  container, listening beyond loopback, its port published on `127.0.0.1` alone; amended
+  in STY-110, 2026-12-10: mock picker admits `*.example` invited emails locally and in
+  hosted `dev`, redemption definer takes the consumed `redeem` transaction ID, and
+  invitation `request_hash` omits email)
 
 ## Current summary
 
@@ -43,8 +47,9 @@ sections below are authoritative where this summary and they differ._
   allow-list, stored canonical (_The API runs the sign-in_, _STY-103 amendments_).
 - **Mock provider**: one code path; a loopback process locally, but for the full-stack
   suite against the image, where it runs from the `dev`-only image published on
-  `127.0.0.1`; on Cloud Run only in `dev` (that image), reached on loopback (_STY-106_,
-  _EPC-023_, _DEF-048_, _CHO-097 amendments_).
+  `127.0.0.1`; on Cloud Run only in `dev` (that image), reached on loopback; its
+  `/authorize` picker also admits `*.example` invited emails locally and in hosted `dev`
+  (_STY-106_, _EPC-023_, _DEF-048_, _CHO-097_, _STY-110 amendments_).
 - **Transaction**: a same-origin `POST` (`sign-in`, `link`, `redeem`) holds state for ten
   minutes; the callback is the one state-changing `GET`; Google starts send
   `prompt=select_account` (_The sign-in transaction_, _STY-106 amendments_).
@@ -567,6 +572,34 @@ loopback alone" for the full-stack suite against the image alone; the rest stand
   let a host on the same network segment reach a port published to localhost.
 - **Every other start of the mock off hosted `dev` still binds loopback alone**:
   `pnpm api:dev`, the suite run from source and the API's tests.
+
+### STY-110 amendments
+
+From the owner's `STY-110` grilling (2026-12-10, R1 #6a, #8a and R3 #3a, with Opus;
+`STY-110` D11, D12 and D14). Where these bullets refine _Records and retention_,
+_STY-103 amendments_ or _EPC-023 amendments_ above, they hold; the rest stands.
+
+- **The mock picker also admits `*.example` invited emails locally and in hosted `dev`**
+  (_EPC-023 amendments_, `STY-110` D12): refining `"The mock's accounts are the seeder's
+fake people"`, the mock's `/authorize` sign-in page (adding no route, leaving
+  `tools/dev_ingress` unchanged) also includes an invited-test-account form accepting
+  arbitrary RFC 2606 `*.example` emails (strict single-`@` `.example` domain-suffix
+  check, lower-cased, deterministic subject `local-invited-<hash>`, mapping seeded
+  personas' own emails back to those personas and refusing non-`*.example` addresses)
+  locally and in hosted `dev`. Real staff emails remain refused.
+- **Invitation redemption takes the consumed `redeem` transaction ID** (_Records and
+  retention_, `STY-110` D14): refining `"Redemption takes only the token's hash"`, the
+  OIDC callback never receives the raw invitation token; instead,
+  `create_sign_in_transaction` takes the invitation token hash for `purpose = 'redeem'`,
+  verifies the invitation and binds `invitation_id` inside PostgreSQL, and the redemption
+  definer takes the consumed `transaction_id` (verifying `purpose = 'redeem'`,
+  `consumed_at IS NOT NULL`, and matching `provider`/`issuer`) to read `invitation_id`
+  from that transaction row.
+- **Invitation create and reissue `request_hash` omit `email`** (_STY-103 amendments_,
+  `STY-110` D11): resolving _STY-103 amendments_'s open `request_hash` note,
+  `change_sets.request_hash` hashes `{ op, provider, roleId }` on create (checking the
+  stored row's `email` on replay) and `{ op, sourceId }` on reissue, so no
+  brute-forceable email hash outlives the 90-day invitation purge.
 
 ## Consequences
 

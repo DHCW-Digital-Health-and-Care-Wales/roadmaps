@@ -288,10 +288,13 @@ constraint names from caller data per ADR-018 _STY-101 amendments_):
      all sessions for the authenticated person (`app.person_id` or verified `link`
      transaction) (`roadmaps_auth_definer`)
    - Invitation lookup by SHA-256 token hash (`roadmaps_auth_definer`)
-   - Invitation atomic redemption (takes only token hash plus validated issuer, subject,
-     email and name; locks invitation row; re-checks expiry, revocation, inviter
-     `members:manage`, tenant and role; creates person/identity/membership/session and
-     writes access `change_set` + `platform_audit_log`) (`roadmaps_auth_definer`)
+   - Invitation atomic redemption (takes the consumed `redeem` `sign_in_transactions` ID
+     bound by `create_sign_in_transaction` from the token hash, plus validated issuer,
+     subject, email and name; verifies `purpose = 'redeem'`, `consumed_at IS NOT NULL`
+     and matching provider/issuer; takes the `'access'` scope lock then locks the
+     invitation row; re-checks expiry, revocation, inviter `members:manage`, tenant and
+     role; creates person/identity/membership/session and writes access `change_set` +
+     `platform_audit_log`; `ADR-018` _STY-110 amendments_) (`roadmaps_auth_definer`)
    - App-callable change-set open/sign-off routines, one pair per scope (access:
      `open_access_change_set` / `sign_off_access_change_set`; lists:
      `open_lists_change_set` / `sign_off_lists_change_set`; roadmap:

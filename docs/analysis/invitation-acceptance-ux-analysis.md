@@ -242,10 +242,11 @@ original comparison alternatives (`A`, `B`, `C`), with 4-character screen codes
   - **Transient lookup failure (`2S3`):** `2B` as drawn (`CircleAlertIcon`,
     `"Couldn't check your invitation"`, `"Try again"`, `"Back to sign in"`).
 
-| Decisions  | Where they landed                                                                                                                                    |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1, 2, 3, 4 | Settled in [STY-112](../backlog/EPC-025-tenant-members-and-invitations/STY-112-editor-invitation-acceptance-and-redemption-flow.md#decisions) (`D6`) |
-| 5–11       | Remain open for `STY-110` and `STY-112` grilling                                                                                                     |
+| Decisions  | Where they landed                                                                                                                                                                                                                                                                                                     |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1, 2, 3, 4 | Settled in [STY-112](../backlog/EPC-025-tenant-members-and-invitations/STY-112-editor-invitation-acceptance-and-redemption-flow.md#decisions) (`D6`)                                                                                                                                                                  |
+| 5, 6, 7    | Settled in [STY-110](../backlog/EPC-025-tenant-members-and-invitations/STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md#decisions) (`D10`–`D11`) and [STY-112](../backlog/EPC-025-tenant-members-and-invitations/STY-112-editor-invitation-acceptance-and-redemption-flow.md#decisions) (`D8`) |
+| 8–11       | Remain open for `STY-112` grilling                                                                                                                                                                                                                                                                                    |
 
 ## Not yet drawn
 

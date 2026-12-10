@@ -20,7 +20,8 @@ full `ADR-019` rules, leaving `GET /api/v1/tenants/{tenantSlug}/roadmaps` unchan
 tenant member can read active roadmap assignments (filtered to active `roadmaps:edit`
 members on active roadmaps, with display names) so the editor can show who leads each
 roadmap without leaking retired roadmaps or demoted leads. Holders of `assignments:manage`
-can assign or unassign any eligible `roadmaps:edit` member on any active roadmap; assigned
+can assign any eligible `roadmaps:edit` member or unassign any assigned member on any
+active roadmap; assigned
 Product Leads can add eligible co-leads to their roadmaps and unassign themselves (even as
 the last lead), deleting the unassigned person's scratch atomically via `STY-166`.
 
@@ -50,8 +51,8 @@ so no retirement or stale lead leaks; non-members receive `404`
 
 **Given** a tenant with Admins (`roadmaps:edit-any`, no `roadmaps:edit`), Product Leads
 (`roadmaps:edit`) and Viewers (no permissions)
-**When** an Admin (`assignments:manage`) or an assigned Product Lead reads eligible lead
-candidates
+**When** an Admin (`assignments:manage`) or a Product Lead holding `roadmaps:edit` reads
+eligible lead candidates
 **Then** the API returns only active members whose current role holds `roadmaps:edit`
 (never Viewers, Admins, ended members or disabled people if excluded per Q2), with `id`
 and `displayName` so the editor never hard-codes role names
@@ -95,13 +96,17 @@ and cross-tenant sweep)
   (disabled via `STY-104`'s platform job, whose membership row is still active), and who
   may learn that a colleague is disabled?
   - (a) Exclude disabled people from `eligibleLeads` and refuse assigning a disabled
-    person while allowing `assignments:manage` to unassign one; return the same uniform
-    refusal code (`assignment.not_eligible`) to non-`members:manage` callers so platform-wide
-    disabled state is never disclosed to Viewers or non-admin leads (recommended) —
-    prevents assigning a locked-out person without leaking platform incident state across
-    roles.
-  - (b) Check only active membership + `roadmaps:edit` regardless of `disabled_at` —
-    simpler query and zero disabled-state signal, lets an Admin unknowingly assign a
+    person (`assignment.not_eligible`) while allowing `assignments:manage` to unassign
+    one (recommended) — prevents assigning a locked-out person and discloses nothing to
+    Viewers (who receive no `eligibleLeads` and get `403`), accepting as a residual that a
+    non-admin `roadmaps:edit` holder can infer a colleague's disabled state by comparing
+    `GET /members` against `eligibleLeads`.
+  - (b) Apply the disabled filter and refusal only for `members:manage` callers — hides
+    platform-wide disabled state from non-admin Product Leads too (a disabled person's
+    requests are already refused by `ADR-018` until re-enabled), at the cost of letting an
+    assigned lead add a disabled colleague as co-lead.
+  - (c) Check only active membership + `roadmaps:edit` regardless of `disabled_at` —
+    simplest query and zero disabled-state signal, lets an Admin unknowingly assign a
     disabled user.
 - **Q3**: Error code and HTTP status when attempting to assign a tenant member who does
   not hold `roadmaps:edit` (e.g. a Viewer or an Admin) vs a person who is not an active
@@ -120,9 +125,10 @@ and cross-tenant sweep)
   `ADR-019` Option 15 residual?
   - (a) Allow `assignments:manage` to unassign any active `roadmap_assignments` row
     regardless of the target's current role or disabled state, and surface dormant rows to
-    `assignments:manage` (omitted from the public-to-members active-leads list)
-    (recommended) — keeps active leads clean for all members while letting Admins clean up
-    dormant rows before a re-promotion.
+    `assignments:manage` (amending S1 for `assignments:manage` callers while keeping them
+    omitted from the active-leads list shown to other members) (recommended) — keeps
+    active leads clean for all members while letting Admins clean up dormant rows before a
+    re-promotion.
   - (b) Hide dormant rows from all callers (keeping `DELETE` permissive for
     `assignments:manage`) and record the re-promotion residual under `ADR-019` Option 15.
 

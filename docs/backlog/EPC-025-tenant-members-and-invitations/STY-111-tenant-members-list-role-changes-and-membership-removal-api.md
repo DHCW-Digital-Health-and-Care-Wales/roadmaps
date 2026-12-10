@@ -7,7 +7,8 @@
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
 - **Depends on**: STY-105 (hard, Done), STY-106 (hard, Done), STY-127 (hard, Done),
-  STY-166 (hard — cross-person scratch deletion on membership end; D2)
+  STY-166 (hard — cross-person scratch deletion on membership end, and on role demotion
+  off edit rights if `STY-166` Q3(a) is chosen; D2)
 - **Binding ADRs**: ADR-015 §People, access and permissions, §History; ADR-017 §Errors,
   §The contract with the editor; ADR-019 §The catalogue and the shipped roles, §What
   members and assigned leads may do, §Keeping access current, §Enforcement
@@ -114,10 +115,11 @@ least one Admin survives and the second operation is refused with a dedicated er
 - **D2** (owner, 2026-12-09, access and assignments planning R1 #5a and R2 #1a, #3a, with
   Opus): extends S3 — ending a membership deletes that person's `roadmap_scratches` in the
   tenant via `STY-166`'s privileged routine in the same `'access'` change set (adding hard
-  dependency on `STY-166`; acceptance evidence added when `STY-111` is grilled). Working
-  direction for Q4 aligns with (a) (soft-end active `roadmap_assignments` alongside
-  scratch cleanup in the same change set), to be confirmed alongside Q1–Q3 when `STY-111`
-  is grilled.
+  dependency on `STY-166`; acceptance evidence added when `STY-111` is grilled). If
+  `STY-166` Q3(a) is chosen, S2 role demotions that remove edit rights also call
+  `STY-166`'s routine in the same `'access'` change set. Working direction for Q4 aligns
+  with (a) (soft-end active `roadmap_assignments` alongside scratch cleanup in the same
+  change set), to be confirmed alongside Q1–Q3 when `STY-111` is grilled.
 
 ## Out of scope
 

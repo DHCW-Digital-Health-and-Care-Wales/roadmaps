@@ -126,7 +126,8 @@ active invitations untouched
     sign in as an arbitrary reserved `*.example` invited email with a deterministic
     subject, refusing non-`*.example` addresses and stating whether this control is
     disabled or `*.example`-bounded on Cloud Run `dev` (amending `ADR-018` _EPC-023
-    amendments_ when answered) (recommended) — keeps full-stack E2E specs fast and lets
+    amendments_ and reconciling D2's `local_mock` environment bound when answered)
+    (recommended) — keeps full-stack E2E specs fast and lets
     developers test any `*.example` invited email locally without admitting real staff
     emails into hosted `dev`.
   - (b) Reuse the single `UNINVITED_PERSONA` (`sioned.parry@dhcw.example`) and reseed the

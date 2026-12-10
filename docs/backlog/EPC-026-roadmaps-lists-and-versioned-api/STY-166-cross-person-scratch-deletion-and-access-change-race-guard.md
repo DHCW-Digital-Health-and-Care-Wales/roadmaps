@@ -1,7 +1,8 @@
 # STY-166: Cross-person scratch deletion definer and access-change race guard
 
 - **Status**: Needs grilling — adds `ADR-015`'s privileged cross-person scratch deletion
-  routines for membership/assignment removal and closes the concurrent `PUT /scratch` race
+  routines for membership/assignment removal (and role demotion, Q3) and closes the
+  concurrent `PUT /scratch` race
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
@@ -14,13 +15,14 @@
 
 ## Summary
 
-Adds the database machinery required so ending a member's tenant membership (`STY-111`) or
-ending a Product Lead's roadmap assignment (`STY-167`) deletes that person's private
-`roadmap_scratches` atomically inside the same `'access'` change set, without relaxing
-`roadmaps_app`'s strictly owner-only scratch RLS. Also closes the concurrency race where
-an in-flight `PUT /scratch` (or save) could commit a scratch row after access has been
-revoked. Deliberately excludes retirement and 30-day expiry callers (later `EPC-026`
-stories), while keeping the new definer role shaped for them.
+Adds the database machinery required so ending a member's tenant membership (`STY-111`),
+ending a Product Lead's roadmap assignment (`STY-167`), or demoting a member off edit
+rights (`STY-111`, Q3) deletes that person's private `roadmap_scratches` atomically inside
+the same `'access'` change set, without relaxing `roadmaps_app`'s strictly owner-only
+scratch RLS. Also closes the concurrency race where an in-flight `PUT /scratch` (or save)
+could commit a scratch row after access has been revoked. Deliberately excludes retirement
+and 30-day expiry callers (later `EPC-026` stories), while keeping the new definer role
+shaped for them.
 
 ## Scope
 
@@ -49,10 +51,12 @@ tenant for roadmaps they no longer hold the edit right to (asserted absent when 
 the target person or owner), leaving other people's scratches, other tenants' scratches,
 and scratches on roadmaps the person may still edit (e.g. an Admin holding
 `roadmaps:edit-any`) untouched
-**And** invoking the routine outside an open `'access'` change set, or when the open
+**And** invoking either routine outside an open `'access'` change set, or when the open
 change set itself did not end the target person's membership/assignment or change their
-role, or while the target person still holds the edit right to the affected roadmap(s),
-refuses and deletes nothing
+role, refuses and deletes nothing; the per-roadmap routine also refuses if the target
+still holds the edit right to that roadmap, while the tenant-wide routine filters strictly
+to roadmaps the target can no longer edit (deleting none and leaving still-editable
+scratches untouched)
 
 ### S2: Owner-only scratch isolation, tenant-scoped definer RLS and least privilege hold
 
@@ -101,10 +105,12 @@ orphan scratch row behind
   paired `SELECT` + `DELETE` RLS on `roadmap_scratches` and column-scoped
   `SELECT (tenant_id, roadmap_id, person_id)` only (never `payload`).
   - (a) Dedicated `roadmaps_scratch_definer` role with tenant-scoped paired `SELECT` +
-    `DELETE` RLS, column-scoped `SELECT` excluding `payload`, and minimal precondition
-    `SELECT` policies/grants (recommended) — keeps `roadmaps_history_definer` strictly
-    append-only (`ADR-015` _STY-103 amendments_) and confines scratch access to the current
-    tenant without exposing private scratch payloads.
+    `DELETE` RLS on `roadmap_scratches`, column-scoped `SELECT` excluding `payload`, and
+    minimal precondition `SELECT` grants (reusing the existing tenant-scoped policies on
+    `memberships` and `roadmap_assignments`, with no new policy there) (recommended) —
+    keeps `roadmaps_history_definer` strictly append-only (`ADR-015` _STY-103 amendments_)
+    and confines scratch access to the current tenant without exposing private scratch
+    payloads.
   - (b) Add scratch deletion to `roadmaps_auth_definer` — avoids a fourth definer role,
     mixes roadmap-editing tables into the identity/session definer's blast radius.
 - **Q3**: Beyond membership end (deletes all of the person's scratches in the tenant,

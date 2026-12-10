@@ -67,7 +67,8 @@ expected email address or token values shown
   - (a) A dedicated non-hash entry path or clean fragment format parsed before router
     navigation (e.g. `/#/invitations/accept?token=…` is still inside the URL fragment —
     never sent to the server in HTTP requests or logs! — cleared via
-    `window.history.replaceState` on mount) (recommended) — works natively with ADR-004's
+    `window.history.replaceState` before router parsing on first load and on in-app hash
+    changes) (recommended) — works natively with ADR-004's
     hash history AND keeps the entire `#/…` fragment off the wire and out of server
     request logs.
   - (b) A top-level path `/invitations/accept#<token>` served by the static SPA fallback —

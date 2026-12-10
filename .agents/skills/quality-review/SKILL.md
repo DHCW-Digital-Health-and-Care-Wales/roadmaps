@@ -113,11 +113,9 @@ report in the conversation only.
    - **Tests.** Names that state the function rather than the behaviour,
      copied setup that `renderWithProviders`, a fake or `apps/api/tests/support.py`
      already gives, mocks of the unit under test or of what MSW, the fakes or
-     `TestClient` cover, assertions on implementation (class names, call counts)
-     rather than role and name, sleeps where fake timers or the clock fit, a
-     Sheets or in-memory repository without the shared repository contract, or
-     API uvicorn-only behaviour left untested by `apps/api/tests/test_server.py`.
-     Test-value, seam placement, duplication and local/tooling test bars live in
+     `TestClient` cover, or API uvicorn-only behaviour left untested by
+     `apps/api/tests/test_server.py`. All shared test-value, assertion, contract,
+     pause, seam-placement and tooling test rules live in
      `docs/operations/testing-standards.md` (audited in depth by `test-review`).
    - **Meta code.** A custom check or gate that fails
      `docs/operations/testing-standards.md` or

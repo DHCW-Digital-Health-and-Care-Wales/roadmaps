@@ -193,7 +193,8 @@ pass.
   confirms or reopens each finding and reviews the changed lines and the code
   they affect. A fix that answers only P3 or 💭 findings or wording, and a
   rebase whose range-diff shows the branch's own commits unchanged, get no
-  re-check: list them in the PR body's Review record.
+  re-check — except that any fix adding tests still triggers a fresh _test
+  review_ pass: list them in the PR body's Review record.
 - **Final fresh pass**: when a fix changes runtime behaviour (logic, data, auth
   or UI behaviour), not only wording, docs, tests or renames, start one fresh
   reviewer over the whole diff in the lane that owns that behaviour: correctness
@@ -225,8 +226,9 @@ pass.
   Fix a must-fix or should-fix that is in scope and easily reversed (a
   one-commit revert with no external effect), rerun the affected checks and
   list it in the PR body's Review record, with no further review beyond a
-  final fresh pass its runtime change triggers when none has run; that pass's
-  findings are triaged here, with no re-check. Take any other must-fix to the
+  final fresh pass its runtime change triggers when none has run (that pass's
+  findings are triaged here, with no re-check) and a fresh _test review_ pass
+  whenever the fix adds tests. Take any other must-fix to the
   owner and decline any other should-fix as above. The rule covers every PR
   the workflow raises, retro PRs included.
 

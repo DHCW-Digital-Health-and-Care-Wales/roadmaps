@@ -2,10 +2,12 @@
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154` and
-  `CHO-076` done, completing its Sheets-mode parity stories, and `CHO-077` done
-  (`CHO-074` stays `Placeholder`); post-parity capabilities reserved for later stories
-- **Progress**: 20 of 20 terminal; next selectable: none (post-parity stories not yet
-  split; `CHO-074` is a `Placeholder`)
+  `CHO-076` done, completing its Sheets-mode parity stories, and `CHO-077` done;
+  `STY-166` (cross-person scratch deletion) and `STY-167` (roadmap assignments API) open
+  as `Needs grilling` (`CHO-074` stays `Placeholder`); remaining post-parity capabilities
+  reserved for later stories
+- **Progress**: 20 of 22 terminal; next selectable: none (`STY-166` and `STY-167` await
+  grilling; `CHO-074` is a `Placeholder`)
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -23,12 +25,17 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
 
 ## Owner decisions waiting
 
-- Story split and order for post-parity `EPC-026` scope (co-lead assignment endpoints,
-  `GET`/`DELETE /scratch` and live multi-tab refresh UX, scratch deletion on
-  membership/assignment end or roadmap retirement, `POST /discard`, category/org writes
-  and list retire/reinstate, roadmap retire/reinstate, history/restore, redaction and the
-  scratch-expiry scheduled job), plus grilling `CHO-074` when ready to drop the frozen
-  `roadmaps.published` column.
+- [STY-166](STY-166-cross-person-scratch-deletion-and-access-change-race-guard.md#open-questions) —
+  `role_id`-checked `FOR SHARE` edit-right lock, `roadmaps_scratch_definer` role/RLS design
+  and role-demotion scratch cleanup
+- [STY-167](STY-167-roadmap-assignments-api.md#open-questions) — tenant-wide assignments
+  route shape, disabled-person eligibility/visibility, non-eligible refusal code and
+  dormant assignment rows
+- Story split and order for remaining post-parity `EPC-026` scope (`GET`/`DELETE /scratch`
+  and live multi-tab refresh UX, scratch deletion on roadmap retirement, `POST /discard`,
+  category/org writes and list retire/reinstate, roadmap retire/reinstate,
+  history/restore, redaction and the scratch-expiry scheduled job), plus grilling
+  `CHO-074` when ready to drop the frozen `roadmaps.published` column.
 
 ## Findings
 
@@ -86,16 +93,29 @@ _Sheets-mode parity backend scope agreed with owner (2026-12-05, after consultin
    `POST /save-and-publish` + lock-checked `republishIfPublished` on `POST /save`
    (`STY-148`).
 
-_Reserved for later `EPC-026` stories beyond Sheets-mode parity (to be grilled once parity
-lands):_
+_Post-parity `EPC-026` stories opened for access and assignments (2026-12-09, `Needs grilling`):_
+
+- **`STY-166` (cross-person scratch deletion & race guard)**: dedicated no-login
+  `roadmaps_scratch_definer` role with tenant-scoped (`TENANT_POLICY`) paired `SELECT` +
+  `DELETE` RLS on `roadmap_scratches` and column-scoped `SELECT` excluding `payload`
+  (correcting `ADR-015` _STY-143 to STY-150 amendments_'s earlier `"DELETE-only"`
+  phrasing and updating `docs/analysis/identity-threat-model.md` `TM-55`),
+  precondition-checked tenant-wide (membership end, called by `STY-111`) and per-roadmap
+  (assignment end, called by `STY-167`) deletion routines, and `role_id`-checked
+  `FOR SHARE` locking on active `memberships`/`roadmap_assignments` in `edit_rights`
+  write paths.
+- **`STY-167` (roadmap assignments API)**: tenant-wide active assignments read
+  (`GET /api/v1/tenants/{tenantSlug}/roadmap-assignments`, leaving `GET /roadmaps`
+  unchanged), server-computed `roadmaps:edit` candidate eligibility, and full `ADR-019`
+  assign/unassign writes (Admins via `assignments:manage`, assigned Product Leads adding
+  co-leads and self-unassigning) calling `STY-166` on unassign.
+
+_Reserved for later `EPC-026` stories:_
 
 - `GET`/`DELETE /scratch`, live multi-tab scratch refresh UX, `POST /discard`,
   cross-roadmap `batch_ref` "Save all".
-- Deleting a person's scratch when their membership ends (`EPC-025` `STY-111` handoff),
-  their roadmap assignment ends, or the roadmap is retired (`ADR-015` _Editing_, via a
-  dedicated `SECURITY DEFINER` role with a `DELETE`-only RLS policy and `ADR-015`
-  amendment, `STY-143` D3).
-- Co-lead assignment endpoints (`assignments:manage` and assigned-lead rules).
+- Deleting scratches when a roadmap is retired (reusing `STY-166`'s
+  `roadmaps_scratch_definer`).
 - Category and organisation write routes, tag rename, and retiring/reinstating all four
   lists (`lists:edit`) and roadmaps (`POST /retire`, `POST /reinstate`, `STY-048`).
 - Version history, change summaries and `POST /restore` across snapshot schema versions
@@ -141,6 +161,8 @@ authorisation and error-envelope contracts of
 | [STY-147](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-147-scratch-backed-save-api-conflict-contract-and-merge-proofs.md)                     | Transactional roadmap save service, TM-40 item-ID guard and PostgreSQL merge proofs      | API                  | `STY-153`, `STY-144`, `STY-146` | ✅    |
 | [STY-154](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-154-post-roadmap-save-route-conflict-contract-and-authz.md)                            | POST roadmap save HTTP route, conflict wire contract, OpenAPI and authz                  | API + Infrastructure | `STY-147`                       | ✅    |
 | [STY-148](../_archive/EPC-026-roadmaps-lists-and-versioned-api/STY-148-atomic-save-and-publish-and-republish-if-published-api.md)                         | Atomic save-and-publish and republish-if-published API                                   | API + Infrastructure | `STY-141`, `STY-154`            | ✅    |
+| [STY-166](STY-166-cross-person-scratch-deletion-and-access-change-race-guard.md)                                                                          | Cross-person scratch deletion definer and access-change race guard                       | API                  | `STY-127`, `STY-143`, `STY-153` |       |
+| [STY-167](STY-167-roadmap-assignments-api.md)                                                                                                             | Roadmap assignments API — reading, assigning and unassigning Product Leads               | API + Infrastructure | `STY-127`, `STY-137`, `STY-166` |       |
 
 Follow-up chores:
 
@@ -179,8 +201,11 @@ column in a later release). `STY-137` establishes the shared roadmap edit-right 
 reused by `STY-141` (`publish`/`unpublish`), `STY-153` (`PUT /scratch`) and
 `STY-147`/`STY-154`/`STY-148` (`save` and `save-and-publish`); `CHO-077` (collapsing internal
 whitespace on `families` and list names, reusing `STY-144`'s normaliser) followed the
-parity editing and copy stories (`CHO-077` D1). Remaining `EPC-026` stories
-follow [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
+parity editing and copy stories (`CHO-077` D1). Next, `STY-166` (cross-person scratch
+deletion definer and `FOR SHARE` race guard) unblocks both `EPC-025`'s `STY-111` and
+`STY-167` (roadmap assignments API, which depends on `STY-166` alone and can run beside
+`STY-111`). Remaining `EPC-026` stories follow
+[EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
 [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) unless explicitly sequenced
 ahead, landing incrementally alongside
 [EPC-027](../EPC-027-editor-roadmap-editing-on-the-api/README.md) as each API capability

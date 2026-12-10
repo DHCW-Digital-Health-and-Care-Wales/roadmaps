@@ -6,7 +6,9 @@
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
-- **Depends on**: STY-109 (hard), STY-110 (hard), STY-111 (hard)
+- **Depends on**: STY-109 (hard, Done), STY-110 (hard), STY-111 (hard),
+  `members-and-assignments-ux-analysis` (`ux-prototypes` pass, hard — UX settled before
+  grilling to `Proposed`; D4)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-018 §Getting in; ADR-019 §What
   members and assigned leads may do, §Keeping access current
 - **Suggested model**: Opus — new feature slice (domain port, API adapter, Admin &
@@ -14,8 +16,8 @@
 
 ## Summary
 
-Delivers the tenant Members & Invitations screen in the editor's API mode, following a
-just-in-time `ux-prototypes` pass after `STY-113` is grilled (D2). Every member of the
+Delivers the tenant Members & Invitations screen in the editor's API mode, following
+Prototype 2 (`members-and-assignments-ux-analysis`) before grilling to `Proposed` (D4). Every member of the
 tenant can view the member list (names and roles). Tenant Admins (`members:manage`) also
 see each member's email and last sign-in date, can invite a new user (e.g. a Product Lead,
 Viewer or Admin) by email and copy the one-time invitation link with plain instructions,
@@ -97,9 +99,24 @@ zero axe violations and complete English/Welsh copy
   [Outcome](../../analysis/api-sign-in-and-account-ux-analysis.md#outcome)): **Members**
   sits directly beneath `Families, categories and organisations` in the sidebar and phone
   navigation drawer (Design 1A, omitted in `STY-109` and added here).
+- **D4** (owner, 2026-12-09, access and assignments planning R1 #6a and R2 #4a): tie
+  `STY-113` directly to the combined `members-and-assignments-ux-analysis`
+  (`ux-prototypes`) pass shared with `STY-168` and `STY-169`, completed before grilling
+  `STY-113` to `Proposed` so the `Members` page leaves clean room for assigned roadmaps
+  without redesign.
+
+## Starting point
+
+- Audited at `HEAD` (2026-12-09):
+  - `apps/editor/src/app/router.tsx:16-23` (`whereKey`) watches only `status`, `personId`
+    and `memberships[].tenantSlug`, not `permissions` or `role.id`. Do not guard
+    `/$tenantSlug/members` on `members:manage` in `beforeLoad`; gate Admin controls inside
+    components from the session, and call `refreshSession()` after a caller changes their
+    own role (self-removal already changes `memberships[].tenantSlug` and redirects cleanly).
 
 ## Out of scope
 
 - Six-monthly access review prompt and confirmation (`STY-114`).
 - Approving or declining uninvited access requests (`STY-094` UI follow-on).
-- Assigning Product Leads to specific roadmaps (`EPC-027`).
+- Assigning Product Leads to specific roadmaps and displaying each member's assigned
+  roadmaps (`STY-168` and `STY-169` in `EPC-027`).

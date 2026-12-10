@@ -5,10 +5,12 @@
 - **Type**: Feature
 - **Area**: Domain + Infrastructure + Features/UI + Routing + i18n (en + cy) + E2E
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
-- **Depends on**: STY-109 (hard), STY-110 (hard)
+- **Depends on**: STY-109 (hard, Done), STY-110 (hard),
+  `invitation-acceptance-ux-analysis` (`ux-prototypes` pass, hard — UX settled before
+  grilling to `Proposed`; D4)
 - **Binding ADRs**: ADR-002, ADR-004, ADR-008, ADR-010, ADR-018 §Getting in
-- **Suggested model**: Sonnet — well-bounded vertical UI flow following a just-in-time
-  `ux-prototypes` pass after grilling and `STY-110`'s contract
+- **Suggested model**: Sonnet — well-bounded vertical UI flow following a
+  `ux-prototypes` pass before grilling to `Proposed` (`D4`) and `STY-110`'s contract
 
 ## Summary
 
@@ -24,9 +26,9 @@ revoked and mismatched-email states clearly in English and Welsh.
 
 New invitation port/adapter methods in `apps/editor/src/domain/` and
 `apps/editor/src/infrastructure/roadmaps-api/`, invitation acceptance feature and route
-(following a just-in-time `ux-prototypes` pass after grilling, D2), bilingual copy
-(`en.ts`, `cy.ts` via `copywriter`), unit and component tests, and an API-mode Playwright
-E2E test redeeming a mock OIDC invitation end to end.
+(following Prototype 1, `invitation-acceptance-ux-analysis`, before grilling to `Proposed`,
+D4), bilingual copy (`en.ts`, `cy.ts` via `copywriter`), unit and component tests, and an
+API-mode Playwright E2E test redeeming a mock OIDC invitation end to end.
 
 ## Acceptance criteria
 
@@ -65,7 +67,8 @@ expected email address or token values shown
   - (a) A dedicated non-hash entry path or clean fragment format parsed before router
     navigation (e.g. `/#/invitations/accept?token=…` is still inside the URL fragment —
     never sent to the server in HTTP requests or logs! — cleared via
-    `window.history.replaceState` on mount) (recommended) — works natively with ADR-004's
+    `window.history.replaceState` before router parsing on first load and on in-app hash
+    changes) (recommended) — works natively with ADR-004's
     hash history AND keeps the entire `#/…` fragment off the wire and out of server
     request logs.
   - (b) A top-level path `/invitations/accept#<token>` served by the static SPA fallback —
@@ -94,6 +97,23 @@ expected email address or token values shown
 - **D3** (owner, 2026-11-30, `STY-116` D4 / `ADR-017` _STY-116 amendments_; refines D1):
   invitation preview carries the tenant name as a `{ en, cy }` object (`cy` nullable)
   rather than flat `nameEn`/`nameCy`.
+- **D4** (owner, 2026-12-09, access and assignments planning R1 #6a and R2 #4a): tie
+  `STY-112` directly to the `invitation-acceptance-ux-analysis` (`ux-prototypes`) pass,
+  completed before grilling `STY-112` to `Proposed`.
+
+## Starting point
+
+- Audited at `HEAD` (2026-12-09):
+  - If Q1 chooses `(a)` (`/#/invitations/accept?token=…`), extract the raw token into
+    memory and strip it via `window.history.replaceState` **both** before
+    `createAppRouter` parses the hash on first load **and** inside the route (with a
+    replacing redirect) for an invitation link pasted into an already-loaded tab (where
+    only the fragment changes and `createAppRouter` has already run) — or have Q1 pick a
+    token format the router never parses into `location.search`. S1's proof covers both
+    first load and in-app hash change, asserting the token is absent from router state,
+    `history.state` and `sessionStorage`.
+  - Full-stack E2E redemption builds on `STY-110` Q4's mock OIDC invited-email /
+    uninvited-persona support.
 
 ## Out of scope
 

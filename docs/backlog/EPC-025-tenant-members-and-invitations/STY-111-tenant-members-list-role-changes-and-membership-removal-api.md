@@ -7,8 +7,8 @@
 - **Area**: API + Infrastructure
 - **Epic**: [EPC-025-tenant-members-and-invitations](README.md)
 - **Depends on**: STY-105 (hard, Done), STY-106 (hard, Done), STY-127 (hard, Done),
-  STY-166 (hard — cross-person scratch deletion on membership end, and on role demotion
-  off edit rights if `STY-166` Q3(a) is chosen; D2)
+  STY-166 (hard — cross-person scratch deletion on membership end and on role demotions
+  off edit rights; D2, D4)
 - **Binding ADRs**: ADR-015 §People, access and permissions, §History; ADR-017 §Errors,
   §The contract with the editor; ADR-019 §The catalogue and the shipped roles, §What
   members and assigned leads may do, §Keeping access current, §Enforcement
@@ -133,11 +133,22 @@ least one Admin survives and the second operation is refused with a dedicated er
   [members-and-assignments-ux-analysis](../../analysis/members-and-assignments-ux-analysis.md)
   Journey 3 grilling R2 #1 & R3 #1a, amending `ADR-019` Option 15): extends S2 — whenever
   a role change leaves `roadmaps:edit` (Product Lead → Viewer or Product Lead → Admin),
-  soft-end all of that member's active `roadmap_assignments` in the tenant in the same
-  `'access'` change set (eliminating dormant assignment rows). Server scratch cleanup via
-  `STY-166` still runs only when the new role lacks `roadmaps:edit-any`: demoting Product
-  Lead → Viewer soft-ends assignments and deletes scratch, whereas promoting Product Lead
-  → Admin soft-ends assignments while keeping their scratch and unpublished edits intact.
+  soft-end all of that member's active `roadmap_assignments` in the same `'access'` change
+  set (eliminating dormant assignment rows). Server scratch cleanup via `STY-166` still
+  runs only when the new role lacks `roadmaps:edit-any`: demoting Product Lead → Viewer
+  soft-ends assignments and deletes scratch, whereas promoting Product Lead → Admin
+  soft-ends assignments while keeping their scratch and unpublished edits intact.
+- **D4** (owner, 2026-12-10, `STY-166` grilling R1 #2a, #3a, #6a, with Opus; settles D2's
+  `STY-166` Q3 conditional): S2 role demotions off edit rights (`Admin → Product Lead`,
+  `Admin → Viewer`, `Product Lead → Viewer`, and any future custom role) and S3 membership
+  removals both invoke `STY-166`'s `delete_person_uneditable_scratches(p_person_id)` in
+  the same open `'access'` change set (`Product Lead → Admin` deletes zero scratches).
+  Binding concurrency rules (`ADR-015` _STY-166 amendments_): (1) update `memberships`
+  **before** soft-ending `roadmap_assignments` (matching roadmap write paths' `memberships`
+  → `roadmap_assignments` `FOR SHARE` order so concurrent writers never deadlock); (2)
+  call `delete_person_uneditable_scratches` as a separate SQL statement **after** those
+  `UPDATE`s (never inside one CTE, so under `READ COMMITTED` it sees scratches committed by
+  any writer that ran ahead of the `UPDATE`).
 
 ## Out of scope
 

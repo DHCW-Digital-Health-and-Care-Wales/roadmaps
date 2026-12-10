@@ -5,8 +5,10 @@
   co-leads and unassign themselves, and every member able to see who leads each roadmap),
   with cohesive editor UX and atomic cleanup of ending access and scratches.
 - **Status**: Needs grilling — path, story skeleton and epic-order bypasses accepted
-  (owner, 2026-12-09, grilling R1–R2 with Opus); awaits the two UX prototype passes and
-  grilling the first story to `Proposed`
+  (owner, 2026-12-09, grilling R1–R2 with Opus); Prototype 1
+  (`invitation-acceptance-ux-analysis`) design selection settled in `STY-112` D6; awaits
+  Prototype 2 (`members-and-assignments-ux-analysis`) and grilling the first story to
+  `Proposed`
 - **Spans**:
   [EPC-025](../EPC-025-tenant-members-and-invitations/README.md),
   [EPC-026](../EPC-026-roadmaps-lists-and-versioned-api/README.md),
@@ -122,9 +124,9 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
 ## Points to settle when grilling
 
-- **UX prototypes first**: run `ux-prototypes` in new threads for Prototype 1 (`STY-112`)
-  and Prototype 2 (`STY-113`, `STY-168`, `STY-169`), confirming whether `STY-169` stays
-  separate or folds into `STY-168`.
+- **UX prototypes first**: run `ux-prototypes` in a new thread for Prototype 2
+  (`STY-113`, `STY-168`, `STY-169`), confirming whether `STY-169` stays separate or folds
+  into `STY-168` (Prototype 1 design selection is settled in `STY-112` D6).
 - **Grill each story separately** (`STY-110`, `STY-166`, `STY-111`, `STY-167`, `STY-112`,
   `STY-113`, `STY-168`, `STY-169`) against its `Open questions` (and move this slice to
   `Active` once the first story reaches `Proposed`).

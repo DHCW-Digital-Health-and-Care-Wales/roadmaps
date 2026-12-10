@@ -5,8 +5,9 @@
 - **Progress**: 0 of 6 terminal; next selectable: none (`STY-110` is unblocked on
   EPC-024's `STY-093`, `STY-102` and `STY-106` — with `STY-104` softened to a soft
   dependency per `STY-110` D6 — and awaits grilling; `STY-111` depends on EPC-026's
-  `STY-166` for cross-person scratch deletion; `STY-112` and `STY-113` depend on
-  `STY-110` (and `STY-113` on `STY-111`) plus their UX prototypes, `STY-109` being Done)
+  `STY-166` for cross-person scratch deletion; `STY-112` depends on `STY-110` and awaits
+  grilling of #5–#11 (Prototype 1 selection settled in D6); `STY-113` depends on
+  `STY-110`, `STY-111` and Prototype 2; `STY-109`, which both need, is Done)
 - **Binding ADRs**: ADR-002, ADR-008, ADR-010, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
 
 ## Summary
@@ -25,12 +26,13 @@ requests (`STY-094`) follow at the end of the epic.
 ## Owner decisions waiting
 
 - [STY-110](STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md#open-questions) —
-  re-inviting an already-pending email, email-mismatch refusal code and mock OIDC support
-  for invited emails
+  re-inviting an already-pending email and mock OIDC support for invited emails (Q3
+  email-mismatch code settled in D7)
 - [STY-111](STY-111-tenant-members-list-role-changes-and-membership-removal-api.md#open-questions) —
   member list projection, self-removal, whether a disabled Admin counts toward the last-admin guard, and whether ending a membership soft-ends roadmap assignments
-- [STY-112](STY-112-editor-invitation-acceptance-and-redemption-flow.md#open-questions) —
-  invitation fragment URL path and behaviour when another user is already signed in
+- [STY-112](STY-112-editor-invitation-acceptance-and-redemption-flow.md#decisions) —
+  Q1, Q2 and Prototype 1 design selection settled in D5–D6; awaits grilling remaining
+  implementation details (#5–#11 in `invitation-acceptance-ux-analysis.md`) to `Proposed`
 - [STY-113](STY-113-editor-members-and-invitations-management.md#open-questions) —
   provider selector default when only one sign-in provider is enabled
 - [STY-114](STY-114-six-monthly-member-access-review.md) — Placeholder awaiting core
@@ -158,3 +160,4 @@ None.
 - [Tenant Admin persona](../personas/tenant-admin.md),
   [Product Lead persona](../personas/product-lead.md),
   [Viewer persona](../personas/viewer.md)
+- [Invitation acceptance UX analysis](../../analysis/invitation-acceptance-ux-analysis.md)

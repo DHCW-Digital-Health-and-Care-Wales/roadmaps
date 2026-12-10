@@ -27,6 +27,7 @@ prototype.
 | [Adding a roadmap](add-a-roadmap-ux-analysis.md)                       | Adding a roadmap and its items                                      |
 | [More ways to add an item](add-items-ux-analysis.md)                   | Quick add and the other ways to add an item                         |
 | [API-mode sign-in and Account](api-sign-in-and-account-ux-analysis.md) | API mode's shell, sign-in, Account page and session expiry          |
+| [Invitation acceptance](invitation-acceptance-ux-analysis.md)          | API mode's single-use invitation preview, acceptance and errors     |
 | [Item details](item-details-ux-analysis.md)                            | Editing an item's nested list of details                            |
 | [Item tags](item-tags-ux-analysis.md)                                  | Editing an item's tags                                              |
 | [Moved item indicator](moved-item-indicator-ux-analysis.md)            | Showing where a moved item went                                     |

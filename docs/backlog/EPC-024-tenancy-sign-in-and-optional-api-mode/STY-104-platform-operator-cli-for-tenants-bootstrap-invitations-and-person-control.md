@@ -89,7 +89,7 @@ fields without echoing submitted values
   before a custom domain exists?
   - (a) Take the editor's base URL from a baked/configured setting (defaulting locally to
     the slot's editor URL) and output `<base>/#/invitations/accept?token=<token>`
-    (matching `STY-112` Q1 — still inside the URL fragment per RFC 9110, so never sent on
+    (matching `STY-112` D5 — still inside the URL fragment per RFC 9110, so never sent on
     HTTP requests or `Referer`) (recommended) — copy-pasteable directly into a local
     browser.
   - (b) Output only the raw token and let operators assemble the URL — harder to use

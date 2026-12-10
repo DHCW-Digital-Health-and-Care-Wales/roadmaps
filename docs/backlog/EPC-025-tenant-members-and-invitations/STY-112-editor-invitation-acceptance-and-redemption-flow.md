@@ -62,26 +62,10 @@ expected email address or token values shown
 
 ## Open questions
 
-- **Q1**: With TanStack Router using hash history (ADR-004, e.g. `/#/…`), how should the
-  invitation token travel in the URL fragment without colliding with the hash route?
-  - (a) A dedicated non-hash entry path or clean fragment format parsed before router
-    navigation (e.g. `/#/invitations/accept?token=…` is still inside the URL fragment —
-    never sent to the server in HTTP requests or logs! — cleared via
-    `window.history.replaceState` before router parsing on first load and on in-app hash
-    changes) (recommended) — works natively with ADR-004's
-    hash history AND keeps the entire `#/…` fragment off the wire and out of server
-    request logs.
-  - (b) A top-level path `/invitations/accept#<token>` served by the static SPA fallback —
-    cleaner separation from hash routing, requires SPA path fallback in Vite dev and
-    hosted static serving.
-- **Q2**: If someone opens an invitation link while **already signed in** in that browser,
-  what should the acceptance screen show before they click Accept?
-  - (a) Show a brief notice ("You're currently signed in as X; accepting will sign in with
-    the invited account") and proceed cleanly since ADR-018 specifies `redeem` ignores any
-    existing session and replaces it with a new one (recommended) — transparent and avoids
-    surprise account switches on shared devices.
-  - (b) Say nothing and silently replace the session on accept — simpler UI, potentially
-    confusing if they are already signed in as another user.
+- Implementation details #5–#11 in
+  [invitation-acceptance-ux-analysis.md](../../analysis/invitation-acceptance-ux-analysis.md#decisions-needed)
+  remain to be grilled before moving to `Proposed` (Q1, Q2 and Prototype 1 design
+  selection are settled in D5–D6).
 
 ## Decisions
 
@@ -100,18 +84,55 @@ expected email address or token values shown
 - **D4** (owner, 2026-12-09, access and assignments planning R1 #6a and R2 #4a): tie
   `STY-112` directly to the `invitation-acceptance-ux-analysis` (`ux-prototypes`) pass,
   completed before grilling `STY-112` to `Proposed`.
+- **D5** (owner, 2026-12-10, `invitation-acceptance-ux-analysis` Step 1 grilling; settles
+  Q1 and Q2):
+  - **Fragment URL format (Q1a)**: use hash-route fragment
+    `/#/invitations/accept?token=<token>` (native to `ADR-004` hash history, off the wire
+    and out of server logs; extracted into memory and stripped via
+    `window.history.replaceState` both before `createAppRouter` parses the hash on first
+    load and on in-app hash changes).
+  - **Already-signed-in notice (Q2a)**: when already signed in, show a calm notice naming
+    who is signed in (catching an Admin testing or clicking their own sent link or a
+    wrong colleague, while still fitting a removed member re-accepting an invitation)
+    plus a `Back to roadmaps` link when they belong to an organisation.
+  - **Preview framing and details**: keep `HeaderOnlyShell` + centred `GateCard`
+    (`max-w-130`, `STY-109` Design 2B); show the offered role's one-line plain-language
+    summary (`account.roles.*.summary`), the invitation's expiry date quietly, the
+    sign-in provider directly on the primary button (`"Accept and sign in with Google"`,
+    ready for Microsoft Entra ID in `EPC-028`), and plain service wording for
+    platform-issued invitations (`"You've been invited to join Digital Health and Care
+Wales as an Admin"`, with no internal jargon).
+  - **Email-mismatch refusal (`STY-110` D7)**: resolves S3's condition — `STY-110`
+    returns the separate `invitation.email_mismatch` code (never echoing the expected
+    email address), so `STY-112` shows a dedicated wrong-account screen instructing the
+    user to re-open their original invitation link and sign in with the invited address.
+- **D6** (owner, 2026-12-10,
+  [Outcome](../../analysis/invitation-acceptance-ux-analysis.md#outcome)): selects
+  **Design `1B`** (`1S1`–`1S4`: structured DHCW summary list `<dl>` inside `GateCard`
+  under a single-line `"You've been invited"` heading across all `1S` screens —
+  `"Rydych wedi cael gwahoddiad"` in Welsh, amending D5's longer platform-issued
+  heading because `<dl>` already shows Organisation and Role — with the top-of-card
+  warning callout and inline `Back to roadmaps` link on already-signed-in `1S2`,
+  amending D5's calm-notice tone) for invitation preview and acceptance, and
+  **Design `2B`** (icons and heading format, `2S1`–`2S3`) for error states with two
+  refinements: `2S1` (unavailable) uses `2A`'s concise copy (_"The link may have expired,
+  been cancelled or already been used. Ask whoever sent you the link to send a new one."_,
+  refining S3's wording so it also fits a platform-issued first Admin) with **no
+  `InsetText`**, and `2S2` (email mismatch) removes the lead sentence _"This sign-in
+  didn't use your invitation."_ while keeping the `InsetText` 2-step recovery and no
+  sign-in link for signed-out users. Decisions #5–#11 in the analysis remain for
+  `STY-110` / `STY-112` grilling.
 
 ## Starting point
 
 - Audited at `HEAD` (2026-12-09):
-  - If Q1 chooses `(a)` (`/#/invitations/accept?token=…`), extract the raw token into
-    memory and strip it via `window.history.replaceState` **both** before
-    `createAppRouter` parses the hash on first load **and** inside the route (with a
-    replacing redirect) for an invitation link pasted into an already-loaded tab (where
-    only the fragment changes and `createAppRouter` has already run) — or have Q1 pick a
-    token format the router never parses into `location.search`. S1's proof covers both
-    first load and in-app hash change, asserting the token is absent from router state,
-    `history.state` and `sessionStorage`.
+  - Under D5 (`/#/invitations/accept?token=…`), extract the raw token into memory and
+    strip it via `window.history.replaceState` **both** before `createAppRouter` parses
+    the hash on first load **and** inside the route (with a replacing redirect) for an
+    invitation link pasted into an already-loaded tab (where only the fragment changes
+    and `createAppRouter` has already run). S1's proof covers both first load and in-app
+    hash change, asserting the token is absent from router state, `history.state` and
+    `sessionStorage`.
   - Full-stack E2E redemption builds on `STY-110` Q4's mock OIDC invited-email /
     uninvited-persona support.
 

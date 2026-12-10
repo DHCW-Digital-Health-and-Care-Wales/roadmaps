@@ -10,7 +10,9 @@
   catalogue check at start-up with per-read fail-closed validation of `role_permissions`
   under forced RLS; by STY-118, 2026-12-02: exact static editor routes and `/assets`
   `StaticFiles` mount; by STY-157, 2026-12-07: dedicated public-mode-only
-  `PUBLIC_READ_ROUTES` allow-list in `verify_app_routes`)
+  `PUBLIC_READ_ROUTES` allow-list in `verify_app_routes`; by STY-111 / STY-167
+  (Prototype 2), 2026-12-10: role changes leaving `roadmaps:edit` soft-end active roadmap
+  assignments in the same transaction)
 
 ## Context
 
@@ -69,10 +71,11 @@ The analysis behind both is
 - **Editing a roadmap** (its scratch, saving, discarding, restoring a past version,
   retiring and reinstating it; Options 6, 15) needs `roadmaps:edit` and an assignment to
   it, or `roadmaps:edit-any`. **An assigned lead**, everywhere in this ADR, is a member
-  with an assignment to the roadmap who holds `roadmaps:edit` now: a member demoted to
-  Viewer keeps their assignment rows but is no longer an assigned lead, so cannot edit,
-  see the roadmap once retired, or add co-leads. An admin adding a roadmap is not
-  assigned to it, since `roadmaps:edit-any` already covers it.
+  with an active assignment to the roadmap who holds `roadmaps:edit` now (amended in
+  `STY-111` / `STY-167` below: changing a member's role off `roadmaps:edit` soft-ends
+  their active assignments in the same `'access'` change set, so dormant assignments do
+  not persist). An admin adding a roadmap is not assigned to it, since `roadmaps:edit-any`
+  already covers it.
 - **Publishing and unpublishing need `roadmaps:publish` and the right to edit that
   roadmap** (Option 2): any assigned Product Lead publishes, as today. Publishing stays
   its own permission and its own change set, so a later approval step (a second person
@@ -323,8 +326,29 @@ route verification, it holds; every other check stands.
 14. **Which tenant a request is for** — ✅ every request names it. Lost: held in the
     session.
 15. **Editing as a permission** — ✅ `roadmaps:edit` with an assignment, and
-    `roadmaps:edit-any` for admins (review answer). Lost: a role change ending
-    assignments, with admins' edit-all a rule on the role's name (breaks when roles
-    become editable).
+    `roadmaps:edit-any` for admins (review answer; amended 2026-12-10 in `STY-111` /
+    `STY-167` below: a role change that removes `roadmaps:edit` now soft-ends active
+    assignments in the same `'access'` change set, while permission-based checks and
+    `roadmaps:edit-any` still stand). Lost: admins' edit-all as a rule on the role's name
+    (breaks when roles become editable).
 16. **Co-leads** — ✅ an assigned lead adds co-leads, from members holding
     `roadmaps:edit` only (review answer). Lost: admins only (amends ADR-015 Option 16).
+
+### STY-111 / STY-167 amendments (2026-12-10)
+
+Refines Option 15 (owner, Prototype 2 `members-and-assignments-ux-analysis` Journey 3
+grilling R2 #1 & R3 #1a):
+
+- When a member's role changes to one without `roadmaps:edit` (Product Lead → Viewer or
+  Product Lead → Admin), the API soft-ends (`ended_at`) all of their active
+  `roadmap_assignments` in the tenant in the same `'access'` change set (`STY-111` D3,
+  `STY-167` D2), eliminating dormant assignment rows and silent restoration on later
+  re-promotion.
+- Server scratch cleanup (`STY-166`) still runs only when the new role also lacks
+  `roadmaps:edit-any`: demoting Product Lead → Viewer soft-ends assignments and deletes
+  scratch, whereas promoting Product Lead → Admin soft-ends assignments while keeping
+  their scratch and unpublished edits intact.
+- Everything else in Option 15 stands: `roadmaps:edit` with an active assignment for
+  Product Leads, `roadmaps:edit-any` for Admins without assignments, and permission-based
+  authorisation checks (never role names), with `STY-167` keeping the `roadmaps:edit`
+  filter on reads as defence in depth.

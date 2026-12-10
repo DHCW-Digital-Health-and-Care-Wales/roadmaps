@@ -67,8 +67,8 @@ violations and complete English/Welsh copy
 
 ## Open questions
 
-None — Q1 and Q2 settled in D2 below; awaits final Prototype 2 sign-off (Journey 3) and
-implementation grilling to `Proposed`.
+None — Prototype 2 (`members-and-assignments-ux-analysis`) is settled across all three
+journeys (D2–D3 below); ready for implementation grilling to `Proposed`.
 
 ## Decisions
 
@@ -88,6 +88,14 @@ N"` truncation after 3 roadmaps (`1B3`), consistent `Manage` buttons opening the
   then added/removed assignment writes), family-grouped checklist with `"Filter roadmaps"`
   and bounded scroll box at 30+ roadmaps (`1B4`), and hidden checklist with a quiet
   explanation + Admin-only dormant `Clear` for Viewers and Admins (`1B5`).
+- **D3** (owner, 2026-12-10, Prototype 2 Journey 3 grilling R2 #1 & R3 #1a; amends D2):
+  because role changes leaving `roadmaps:edit` now soft-end active assignments in the same
+  `'access'` transaction (`ADR-019` Option 15 amendment, `STY-111` D3, `STY-167` D2), drop
+  Admin-only dormant `Clear` from `1B1`/`1B5`. When changing an assigned Product Lead's
+  role in `Manage member` (`1B2`), show a one-line inline note before `Save changes`
+  stating their N active roadmap assignments will be removed straight away (and, for
+  Viewer only, that any unpublished changes they have on roadmaps can no longer be
+  published; promoting to Admin preserves unpublished changes via `roadmaps:edit-any`).
 
 ## Out of scope
 

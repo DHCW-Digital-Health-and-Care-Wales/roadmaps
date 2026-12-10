@@ -1912,6 +1912,20 @@
         color: var(--muted-foreground);
         font-size: var(--text-body-xs);
       }
+      .frame .pinned-foot {
+        margin-top: auto;
+        display: flex;
+        flex-direction: column;
+      }
+      .frame .pinned-foot > .alert {
+        border-radius: 0;
+        border-left-width: 6px;
+        border-right: 0;
+        border-bottom: 0;
+      }
+      .frame .pinned-foot > .pinned-bar {
+        margin-top: 0;
+      }
       .frame .pinned-bar {
         margin-top: auto;
         padding: 12px 20px;
@@ -2248,7 +2262,7 @@
 <g id="uxp-svg-19"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" x2="12" y1="3" y2="15"></line></g>
 </defs></svg>
 <div class="intro"><h1>Members, invitations and roadmap assignments — UX prototypes (STY-113, STY-168, STY-169)</h1><p>Prototype 2 compares three interaction models across each main journey in one shared DHCW sample world (6 active members, 6 active roadmaps across 3 families, 1–2 pending invitations, Thursday 10 December 2026).</p><p>Journey 1 pairs two full interactive Members-page assignment models (1A, 1B) with one lightweight directory model (1C) to help decide whether STY-169 stays separate or folds into STY-168. Every confirmation uses plain wording with no internal jargon (STY-168 D2).</p><div class="controls"><label>Zoom <select onchange="document.documentElement.style.setProperty('--z',this.value)"><option value="0.5">50%</option><option value="0.65">65%</option><option value="0.8" selected="">80%</option><option value="1">100%</option></select></label></div></div>
-<section id="j1"><h2>1. Members directory, member management and roadmap assignments</h2><div class="brief"><p>Reached from the new Members utility link directly beneath Families, categories and organisations in the sidebar and phone drawer (STY-113 D3). Compares how Tenant Admins manage roles, removals, last-admin guards and roadmap assignments (including newly joined Product Lead Nia Williams and Huw Owen's Admin-only dormant assignment cue) while Product Leads and Viewers see a calm read-only directory (ADR-019 Option 9).</p></div>
+<section id="j1"><h2>1. Members directory, member management and roadmap assignments</h2><div class="brief"><p>Reached from the new Members utility link directly beneath Families, categories and organisations in the sidebar and phone drawer (STY-113 D3). Compares how Tenant Admins manage roles, removals, last-admin guards and roadmap assignments (including newly joined Product Lead Nia Williams; role changes off Product Lead soft-end assignments in the same transaction so no dormant rows exist) while Product Leads and Viewers see a calm read-only directory (ADR-019 Option 9).</p></div>
 <figure id="d1" data-short="A"><figcaption>A. Inline expandable member cards (matching Families page)</figcaption><div class="frame"><div class="ab wide tall">
 <div class="col">
 <div class="lbl" data-frame-id="1A1D"><code class="fid">1A1D</code> <b>Desktop 1280</b><span>Admin resting view — 6 members, Nia's cue, Huw's Admin-only dormant note (focus: page heading)</span></div>
@@ -2391,7 +2405,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment kept from before role change: Community nursing notes.</span><button type="button" class="txt-btn">Clear</button></div>
+
 </div>
 <div class="hstack g4">
 <button type="button" class="btn sm">Manage</button>
@@ -2546,7 +2560,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment kept from before role change: Community nursing notes.</span><button type="button" class="txt-btn">Clear</button></div>
+
 </div>
 <div class="hstack g4">
 <button type="button" class="btn sm">Manage</button>
@@ -2739,7 +2753,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment kept from before role change: Community nursing notes.</span><button type="button" class="txt-btn">Clear</button></div>
+
 </div>
 <div class="hstack g4">
 <button type="button" class="btn sm">Manage</button>
@@ -2937,7 +2951,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment kept from before role change: Community nursing notes.</span><button type="button" class="txt-btn">Clear</button></div>
+
 </div>
 <div class="hstack g4">
 <button type="button" class="btn sm">Manage</button>
@@ -3339,7 +3353,7 @@
 </div>
 </div>
 </div></div></figure>
-<figure id="d2" data-short="B"><figcaption>B. Scannable member table with Manage member side panel</figcaption><div class="frame"><div class="ab wide tall">
+<figure id="d2" data-short="B"><figcaption>B. Scannable member table with Manage member side panel (agreed)</figcaption><div class="frame"><div class="ab wide tall">
 <div class="col">
 <div class="lbl" data-frame-id="1B1D"><code class="fid">1B1D</code> <b>Desktop 1280</b><span>Admin directory table — consistent Manage buttons, no Not published tags, no filter chips (1a, 6a)</span></div>
 <div class="dev wide">
@@ -3453,7 +3467,7 @@
 <td><span class="bdg sm ">Viewer</span></td>
 <td>
 <div class="tbl-links"><span class="muted">Read-only</span></div>
-<div class="muted" style="margin-top:4px">1 previous assignment: Community nursing notes. <button type="button" class="txt-btn">Clear</button></div>
+
 </td>
 <td style="white-space:nowrap">18 November 2026</td><td><button type="button" class="btn sm">Manage</button></td>
 </tr><tr class="cue-row">
@@ -3558,7 +3572,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment: Community nursing notes</span><button type="button" class="txt-btn">Clear</button></div>
+
 <div><button type="button" class="btn sm">Manage</button></div>
 </li><li class="mcard cue">
 <div class="mcard-name">
@@ -3705,7 +3719,7 @@
 <td><span class="bdg sm ">Viewer</span></td>
 <td>
 <div class="tbl-links"><span class="muted">Read-only</span></div>
-<div class="muted" style="margin-top:4px">1 previous assignment: Community nursing notes. <button type="button" class="txt-btn">Clear</button></div>
+
 </td>
 <td style="white-space:nowrap">18 November 2026</td><td><button type="button" class="btn sm">Manage</button></td>
 </tr><tr class="cue-row">
@@ -3880,7 +3894,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment: Community nursing notes</span><button type="button" class="txt-btn">Clear</button></div>
+
 <div><button type="button" class="btn sm">Manage</button></div>
 </li><li class="mcard cue">
 <div class="mcard-name">
@@ -4097,7 +4111,7 @@
 <td><span class="bdg sm ">Viewer</span></td>
 <td>
 <div class="tbl-links"><span class="muted">Read-only</span></div>
-<div class="muted" style="margin-top:4px">1 previous assignment: Community nursing notes. <button type="button" class="txt-btn">Clear</button></div>
+
 </td>
 <td style="white-space:nowrap">18 November 2026</td><td><button type="button" class="btn sm">Manage</button></td>
 </tr><tr class="cue-row">
@@ -4202,7 +4216,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment: Community nursing notes</span><button type="button" class="txt-btn">Clear</button></div>
+
 <div><button type="button" class="btn sm">Manage</button></div>
 </li><li class="mcard cue">
 <div class="mcard-name">
@@ -4349,7 +4363,7 @@
 <td><span class="bdg sm ">Viewer</span></td>
 <td>
 <div class="tbl-links"><span class="muted">Read-only</span></div>
-<div class="muted" style="margin-top:4px">1 previous assignment: Community nursing notes. <button type="button" class="txt-btn">Clear</button></div>
+
 </td>
 <td style="white-space:nowrap">18 November 2026</td><td><button type="button" class="btn sm">Manage</button></td>
 </tr><tr class="cue-row">
@@ -4556,7 +4570,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment: Community nursing notes</span><button type="button" class="txt-btn">Clear</button></div>
+
 <div><button type="button" class="btn sm">Manage</button></div>
 </li><li class="mcard cue">
 <div class="mcard-name">
@@ -4693,7 +4707,7 @@
 </div>
 <div class="ab wide">
 <div class="col">
-<div class="lbl" data-frame-id="1B5D"><code class="fid">1B5D</code> <b>Desktop 1280</b><span>5a Viewer state in Manage member — Huw Owen, checklist hidden with quiet note + Admin-only dormant Clear</span></div>
+<div class="lbl" data-frame-id="1B5D"><code class="fid">1B5D</code> <b>Desktop 1280</b><span>5a Viewer state in Manage member — Huw Owen, checklist hidden with quiet note (no dormant rows: role changes end assignments immediately)</span></div>
 <div class="dev wide">
 <aside class="side" aria-label="Roadmaps">
 <div class="side-org">
@@ -4805,7 +4819,7 @@
 <td><span class="bdg sm ">Viewer</span></td>
 <td>
 <div class="tbl-links"><span class="muted">Read-only</span></div>
-<div class="muted" style="margin-top:4px">1 previous assignment: Community nursing notes. <button type="button" class="txt-btn">Clear</button></div>
+
 </td>
 <td style="white-space:nowrap">18 November 2026</td><td><button type="button" class="btn sm">Manage</button></td>
 </tr><tr class="cue-row">
@@ -4857,14 +4871,6 @@
 <div class="side-sheet-sec">
 <span class="fl xs">Assigned roadmaps</span>
 <p class="xs muted">Viewers have read-only access to all roadmaps. Change Huw's role to Product lead to assign specific roadmaps.</p>
-</div>
-<div class="side-sheet-sec">
-<span class="fl xs">Previous assignments (not active)</span>
-<p class="xs muted">Kept from before a role change. Clearing prevents edit access returning if Huw becomes a Product lead again.</p>
-<div class="lead-row">
-<span>Community nursing notes</span>
-<button type="button" class="btn sm">Clear</button>
-</div>
 </div>
 <div class="side-sheet-sec">
 <span class="fl xs">Remove from organisation</span>
@@ -4952,7 +4958,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment: Community nursing notes</span><button type="button" class="txt-btn">Clear</button></div>
+
 <div><button type="button" class="btn sm">Manage</button></div>
 </li><li class="mcard cue">
 <div class="mcard-name">
@@ -5003,14 +5009,6 @@
 <div class="side-sheet-sec">
 <span class="fl xs">Assigned roadmaps</span>
 <p class="xs muted">Viewers have read-only access to all roadmaps. Change Huw's role to Product lead to assign specific roadmaps.</p>
-</div>
-<div class="side-sheet-sec">
-<span class="fl xs">Previous assignments (not active)</span>
-<p class="xs muted">Kept from before a role change. Clearing prevents edit access returning if Huw becomes a Product lead again.</p>
-<div class="lead-row">
-<span>Community nursing notes</span>
-<button type="button" class="btn sm">Clear</button>
-</div>
 </div>
 <div class="side-sheet-sec">
 <span class="fl xs">Remove from organisation</span>
@@ -5141,7 +5139,7 @@
 <td><span class="bdg sm ">Viewer</span></td>
 <td>
 <div class="tbl-links"><span class="muted">Read-only</span></div>
-<div class="muted" style="margin-top:4px">1 previous assignment: Community nursing notes. <button type="button" class="txt-btn">Clear</button></div>
+
 </td>
 <td style="white-space:nowrap">18 November 2026</td><td><button type="button" class="btn sm">Manage</button></td>
 </tr><tr class="cue-row">
@@ -5256,7 +5254,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment: Community nursing notes</span><button type="button" class="txt-btn">Clear</button></div>
+
 <div><button type="button" class="btn sm">Manage</button></div>
 </li><li class="mcard cue">
 <div class="mcard-name">
@@ -5678,7 +5676,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment kept from before role change: Community nursing notes.</span><a class="lnk" href="#community-nursing-notes">Clear on roadmap →</a></div>
+
 </div>
 <div class="hstack g4"><button type="button" class="btn sm">Change role</button><button type="button" class="btn sm">Remove</button></div>
 </div>
@@ -5810,7 +5808,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment kept from before role change: Community nursing notes.</span><a class="lnk" href="#community-nursing-notes">Clear on roadmap →</a></div>
+
 </div>
 <div class="hstack g4"><button type="button" class="btn sm">Change role</button><button type="button" class="btn sm">Remove</button></div>
 </div>
@@ -5963,7 +5961,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment kept from before role change: Community nursing notes.</span><a class="lnk" href="#community-nursing-notes">Clear on roadmap →</a></div>
+
 </div>
 <div class="hstack g4"><button type="button" class="btn sm">Change role</button><button type="button" class="btn sm">Remove</button></div>
 </div>
@@ -6092,7 +6090,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment kept from before role change: Community nursing notes.</span><a class="lnk" href="#community-nursing-notes">Clear on roadmap →</a></div>
+
 </div>
 <div class="hstack g4"><button type="button" class="btn sm">Change role</button><button type="button" class="btn sm">Remove</button></div>
 </div>
@@ -6589,7 +6587,7 @@
 <td><span class="bdg sm ">Viewer</span></td>
 <td>
 <div class="tbl-links"><span class="muted">Read-only</span></div>
-<div class="muted" style="margin-top:4px">1 previous assignment: Community nursing notes. <button type="button" class="txt-btn">Clear</button></div>
+
 </td>
 <td style="white-space:nowrap">18 November 2026</td><td><button type="button" class="btn sm">Manage</button></td>
 </tr><tr class="cue-row">
@@ -6759,7 +6757,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment: Community nursing notes</span><button type="button" class="txt-btn">Clear</button></div>
+
 <div><button type="button" class="btn sm">Manage</button></div>
 </li><li class="mcard cue">
 <div class="mcard-name">
@@ -6981,7 +6979,7 @@
 <td><span class="bdg sm ">Viewer</span></td>
 <td>
 <div class="tbl-links"><span class="muted">Read-only</span></div>
-<div class="muted" style="margin-top:4px">1 previous assignment: Community nursing notes. <button type="button" class="txt-btn">Clear</button></div>
+
 </td>
 <td style="white-space:nowrap">18 November 2026</td><td><button type="button" class="btn sm">Manage</button></td>
 </tr><tr class="cue-row">
@@ -7160,7 +7158,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment: Community nursing notes</span><button type="button" class="txt-btn">Clear</button></div>
+
 <div><button type="button" class="btn sm">Manage</button></div>
 </li><li class="mcard cue">
 <div class="mcard-name">
@@ -7381,7 +7379,7 @@
 <td><span class="bdg sm ">Viewer</span></td>
 <td>
 <div class="tbl-links"><span class="muted">Read-only</span></div>
-<div class="muted" style="margin-top:4px">1 previous assignment: Community nursing notes. <button type="button" class="txt-btn">Clear</button></div>
+
 </td>
 <td style="white-space:nowrap">18 November 2026</td><td><button type="button" class="btn sm">Manage</button></td>
 </tr><tr class="cue-row">
@@ -7524,7 +7522,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment: Community nursing notes</span><button type="button" class="txt-btn">Clear</button></div>
+
 <div><button type="button" class="btn sm">Manage</button></div>
 </li><li class="mcard cue">
 <div class="mcard-name">
@@ -7709,7 +7707,7 @@
 <td><span class="bdg sm ">Viewer</span></td>
 <td>
 <div class="tbl-links"><span class="muted">Read-only</span></div>
-<div class="muted" style="margin-top:4px">1 previous assignment: Community nursing notes. <button type="button" class="txt-btn">Clear</button></div>
+
 </td>
 <td style="white-space:nowrap">18 November 2026</td><td><button type="button" class="btn sm">Manage</button></td>
 </tr><tr class="cue-row">
@@ -7861,7 +7859,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment: Community nursing notes</span><button type="button" class="txt-btn">Clear</button></div>
+
 <div><button type="button" class="btn sm">Manage</button></div>
 </li><li class="mcard cue">
 <div class="mcard-name">
@@ -8055,7 +8053,7 @@
 <td><span class="bdg sm ">Viewer</span></td>
 <td>
 <div class="tbl-links"><span class="muted">Read-only</span></div>
-<div class="muted" style="margin-top:4px">1 previous assignment: Community nursing notes. <button type="button" class="txt-btn">Clear</button></div>
+
 </td>
 <td style="white-space:nowrap">18 November 2026</td><td><button type="button" class="btn sm">Manage</button></td>
 </tr><tr class="cue-row">
@@ -8207,7 +8205,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment: Community nursing notes</span><button type="button" class="txt-btn">Clear</button></div>
+
 <div><button type="button" class="btn sm">Manage</button></div>
 </li><li class="mcard cue">
 <div class="mcard-name">
@@ -8366,7 +8364,7 @@
 <td><span class="bdg sm ">Viewer</span></td>
 <td>
 <div class="tbl-links"><span class="muted">Read-only</span></div>
-<div class="muted" style="margin-top:4px">1 previous assignment: Community nursing notes. <button type="button" class="txt-btn">Clear</button></div>
+
 </td>
 <td style="white-space:nowrap">18 November 2026</td><td><button type="button" class="btn sm">Manage</button></td>
 </tr><tr class="cue-row">
@@ -8474,7 +8472,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment: Community nursing notes</span><button type="button" class="txt-btn">Clear</button></div>
+
 <div><button type="button" class="btn sm">Manage</button></div>
 </li><li class="mcard cue">
 <div class="mcard-name">
@@ -8666,7 +8664,7 @@
 <td><span class="bdg sm ">Viewer</span></td>
 <td>
 <div class="tbl-links"><span class="muted">Read-only</span></div>
-<div class="muted" style="margin-top:4px">1 previous assignment: Community nursing notes. <button type="button" class="txt-btn">Clear</button></div>
+
 </td>
 <td style="white-space:nowrap">18 November 2026</td><td><button type="button" class="btn sm">Manage</button></td>
 </tr><tr class="cue-row">
@@ -8817,7 +8815,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment: Community nursing notes</span><button type="button" class="txt-btn">Clear</button></div>
+
 <div><button type="button" class="btn sm">Manage</button></div>
 </li><li class="mcard cue">
 <div class="mcard-name">
@@ -9010,7 +9008,7 @@
 <td><span class="bdg sm ">Viewer</span></td>
 <td>
 <div class="tbl-links"><span class="muted">Read-only</span></div>
-<div class="muted" style="margin-top:4px">1 previous assignment: Community nursing notes. <button type="button" class="txt-btn">Clear</button></div>
+
 </td>
 <td style="white-space:nowrap">18 November 2026</td><td><button type="button" class="btn sm">Manage</button></td>
 </tr><tr class="cue-row">
@@ -9161,7 +9159,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment: Community nursing notes</span><button type="button" class="txt-btn">Clear</button></div>
+
 <div><button type="button" class="btn sm">Manage</button></div>
 </li><li class="mcard cue">
 <div class="mcard-name">
@@ -9316,7 +9314,7 @@
 <td><span class="bdg sm ">Viewer</span></td>
 <td>
 <div class="tbl-links"><span class="muted">Read-only</span></div>
-<div class="muted" style="margin-top:4px">1 previous assignment: Community nursing notes. <button type="button" class="txt-btn">Clear</button></div>
+
 </td>
 <td style="white-space:nowrap">18 November 2026</td><td><button type="button" class="btn sm">Manage</button></td>
 </tr><tr class="cue-row">
@@ -9429,7 +9427,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment: Community nursing notes</span><button type="button" class="txt-btn">Clear</button></div>
+
 <div><button type="button" class="btn sm">Manage</button></div>
 </li><li class="mcard cue">
 <div class="mcard-name">
@@ -9591,7 +9589,7 @@
 <td><span class="bdg sm ">Viewer</span></td>
 <td>
 <div class="tbl-links"><span class="muted">Read-only</span></div>
-<div class="muted" style="margin-top:4px">1 previous assignment: Community nursing notes. <button type="button" class="txt-btn">Clear</button></div>
+
 </td>
 <td style="white-space:nowrap">18 November 2026</td><td><button type="button" class="btn sm">Manage</button></td>
 </tr><tr class="cue-row">
@@ -9711,7 +9709,7 @@
 <span class="b muted">Roadmaps:</span>
 <span class="muted">Read-only</span>
 </div>
-<div class="dormant-note"><span>1 previous assignment: Community nursing notes</span><button type="button" class="txt-btn">Clear</button></div>
+
 <div><button type="button" class="btn sm">Manage</button></div>
 </li><li class="mcard cue">
 <div class="mcard-name">
@@ -10126,10 +10124,10 @@
 </div>
 </div></div></figure>
 </section>
-<section id="j3"><h2>3. Roadmap detail: assigned leads, co-lead/self-unassign and quiet read-only cue</h2><div class="brief"><p>Separates internal Assigned leads (edit access in this tool) from the public free-text Product lead shown on the public site (NHS Wales App uses 'Citizen Services team' vs Carys Evans and Rhys Pritchard). Covers Admin assign/unassign (including zero leads and Admin-only dormant cleanup), assigned Product Lead co-lead add and self-unassign (clearing local pending edits on confirm with plain wording, STY-168 D2), quiet !canEdit read-only cues tailored to Viewer vs unassigned Product Lead, and mid-edit 403 recovery.</p></div>
-<figure id="d7" data-short="A"><figcaption>A. Quiet Assigned leads row under public facts + Manage leads dialog</figcaption><div class="frame"><div class="ab wide">
+<section id="j3"><h2>3. Roadmap detail: assigned leads, co-lead/self-unassign and quiet read-only cue</h2><div class="brief"><p>Separates internal Assigned leads (edit access in this tool) from the Public product lead shown on the public site (NHS Wales App uses 'Citizen Services team' vs Carys Evans and Rhys Pritchard). Covers Admin assign/unassign (including zero leads), assigned Product Lead co-lead add and self-unassign (clearing local pending edits on confirm with plain wording, STY-168 D2), quiet !canEdit read-only cues tailored to Viewer vs unassigned Product Lead, and minimal mid-edit 403 recovery.</p></div>
+<figure id="d7" data-short="A"><figcaption>A. Quiet Assigned leads row + More entry + right-hand Assigned leads side panel (agreed hybrid)</figcaption><div class="frame"><div class="ab wide">
 <div class="col">
-<div class="lbl" data-frame-id="3A1D"><code class="fid">3A1D</code> <b>Desktop 1280</b><span>Assigned Product lead resting view (Carys Evans) — Public product lead separated from Assigned leads</span></div>
+<div class="lbl" data-frame-id="3A1D"><code class="fid">3A1D</code> <b>Desktop 1280</b><span>Assigned Product lead resting view (Carys Evans) — Public product lead separated from Assigned leads + Assigned leads (2) in More</span></div>
 <div class="dev wide">
 <aside class="side" aria-label="Roadmaps">
 <div class="side-org">
@@ -10183,8 +10181,13 @@
 </div>
 <div class="pg"><div class="rm-head"><h1>NHS Wales App</h1><div class="rm-head-acts"><button type="button" class="btn p"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-16"></use></svg><span>Add an item</span></button>
 <div style="position:relative">
-<button type="button" class="btn" aria-expanded="false"><span>More</span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-5"></use></svg></button>
-
+<button type="button" class="btn" aria-expanded="true"><span>More</span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-5"></use></svg></button>
+<div class="menu" style="right:0;top:44px;min-width:190px">
+<button type="button">Edit product details</button>
+<button type="button" class="on">Assigned leads (2)</button>
+<button type="button">Refresh</button>
+<button type="button">Unpublish roadmap</button>
+</div>
 </div></div></div>
 <div class="vstack g8"><ul class="rm-facts" aria-label="Roadmap details">
 <li>Status: <strong>Live</strong></li>
@@ -10252,8 +10255,13 @@
 <button type="button" class="phase-x" aria-label="Dismiss message"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-10"></use></svg></button>
 </div>
 <div class="pg"><div class="rm-head"><h1>NHS Wales App</h1><div class="rm-head-acts"><div style="position:relative">
-<button type="button" class="btn" style="padding:0 10px" aria-label="More" aria-expanded="false"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-18"></use></svg><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-5"></use></svg></button>
-
+<button type="button" class="btn" style="padding:0 10px" aria-label="More" aria-expanded="true"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-18"></use></svg><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-5"></use></svg></button>
+<div class="menu" style="right:0;top:44px;min-width:190px">
+<button type="button">Edit product details</button>
+<button type="button" class="on">Assigned leads (2)</button>
+<button type="button">Refresh</button>
+<button type="button">Unpublish roadmap</button>
+</div>
 </div></div></div>
 <div class="vstack g8"><ul class="rm-facts" aria-label="Roadmap details">
 <li>Status: <strong>Live</strong></li>
@@ -10303,7 +10311,7 @@
 </div>
 <div class="ab wide">
 <div class="col">
-<div class="lbl" data-frame-id="3A2D"><code class="fid">3A2D</code> <b>Desktop 1280</b><span>Manage leads dialog — Carys can add Nia as co-lead and unassign herself, never remove Rhys (ADR-019)</span></div>
+<div class="lbl" data-frame-id="3A2D"><code class="fid">3A2D</code> <b>Desktop 1280</b><span>Assigned leads side panel (512px, matching 1B/2A) — immediate co-lead add, self-unassign, Shown on the public site shortcut, Done footer</span></div>
 <div class="dev wide">
 <aside class="side" aria-label="Roadmaps">
 <div class="side-org">
@@ -10406,15 +10414,18 @@
 </div></div>
 
 </div>
-<div class="scrim" role="dialog" aria-modal="true" aria-label="Assigned leads for NHS Wales App">
-<div class="dlg" style="width:540px">
-<div class="dlg-head">
+<div class="scrim right" role="dialog" aria-modal="true" aria-label="Assigned leads for NHS Wales App">
+<div class="side-sheet pinned">
+<div class="side-sheet-head">
+<div class="vstack g4">
 <h2>Assigned leads</h2>
-<button type="button" class="dlg-x" aria-label="Close dialog"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-10"></use></svg></button>
+<p class="xs muted">NHS Wales App</p>
 </div>
-<p class="xs muted">Assigned leads can edit and publish <strong>NHS Wales App</strong>. This doesn't change the public “Product lead” shown on the public site (currently Citizen Services team).</p>
-<div class="vstack g8">
-<span class="fl xs">Currently assigned (2)</span>
+<button type="button" class="dlg-x" aria-label="Close panel"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-10"></use></svg></button>
+</div>
+<div class="side-sheet-body">
+<div class="side-sheet-sec">
+<span class="fl xs">Who can edit this roadmap (2)</span>
 <div class="lead-row">
 <span><strong>Carys Evans</strong> <span class="muted">(you)</span></span>
 <button type="button" class="btn sm">Unassign myself</button>
@@ -10423,8 +10434,9 @@
 <span><strong>Rhys Pritchard</strong></span>
 <span class="muted">Co-lead</span>
 </div>
+<p class="xs muted">Admins can also edit every roadmap without being assigned.</p>
 </div>
-<div class="vstack g4">
+<div class="side-sheet-sec">
 <label class="fl xs" for="d7-u23">Add a co-lead</label>
 <div class="lead-add-row">
 <select id="d7-u23" class="sel">
@@ -10432,9 +10444,15 @@
 </select>
 <button type="button" class="btn p">Add co-lead</button>
 </div>
-<p class="xs muted">Only Product leads in Digital Health and Care Wales can be assigned. Admins can already edit every roadmap.</p>
+<p class="xs muted">Only Product leads in Digital Health and Care Wales can be assigned.</p>
 </div>
-<div class="dlg-acts">
+<div class="side-sheet-sec">
+<span class="fl xs">Shown on the public site</span>
+<p class="xs muted">Public product lead: <strong style="color:var(--foreground)">Citizen Services team</strong></p>
+<p class="xs muted">Changing assigned leads doesn't change what appears on the public site. <button type="button" class="txt-btn">Edit product details</button></p>
+</div>
+</div>
+<div class="side-sheet-foot">
 <button type="button" class="btn">Done</button>
 </div>
 </div>
@@ -10442,7 +10460,7 @@
 </div>
 </div>
 <div class="col">
-<div class="lbl" data-frame-id="3A2M"><code class="fid">3A2M</code> <b>Phone 375</b><span>Manage leads dialog on phone</span></div>
+<div class="lbl" data-frame-id="3A2M"><code class="fid">3A2M</code> <b>Phone 375</b><span>Assigned leads bottom sheet on phone</span></div>
 <div class="ph">
 <header class="hdr">
 <button type="button" class="hbtn sq" aria-label="Menu"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-13"></use></svg></button>
@@ -10503,15 +10521,18 @@
 </div>
 </div></div>
 
-<div class="scrim" role="dialog" aria-modal="true" aria-label="Assigned leads for NHS Wales App">
-<div class="dlg" style="width:540px">
-<div class="dlg-head">
+<div class="scrim bot" role="dialog" aria-modal="true" aria-label="Assigned leads for NHS Wales App">
+<div class="side-sheet pinned">
+<div class="side-sheet-head">
+<div class="vstack g4">
 <h2>Assigned leads</h2>
-<button type="button" class="dlg-x" aria-label="Close dialog"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-10"></use></svg></button>
+<p class="xs muted">NHS Wales App</p>
 </div>
-<p class="xs muted">Assigned leads can edit and publish <strong>NHS Wales App</strong>. This doesn't change the public “Product lead” shown on the public site (currently Citizen Services team).</p>
-<div class="vstack g8">
-<span class="fl xs">Currently assigned (2)</span>
+<button type="button" class="dlg-x" aria-label="Close panel"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-10"></use></svg></button>
+</div>
+<div class="side-sheet-body">
+<div class="side-sheet-sec">
+<span class="fl xs">Who can edit this roadmap (2)</span>
 <div class="lead-row">
 <span><strong>Carys Evans</strong> <span class="muted">(you)</span></span>
 <button type="button" class="btn sm">Unassign myself</button>
@@ -10520,8 +10541,9 @@
 <span><strong>Rhys Pritchard</strong></span>
 <span class="muted">Co-lead</span>
 </div>
+<p class="xs muted">Admins can also edit every roadmap without being assigned.</p>
 </div>
-<div class="vstack g4">
+<div class="side-sheet-sec">
 <label class="fl xs" for="d7-u24">Add a co-lead</label>
 <div class="lead-add-row">
 <select id="d7-u24" class="sel">
@@ -10529,9 +10551,15 @@
 </select>
 <button type="button" class="btn p">Add co-lead</button>
 </div>
-<p class="xs muted">Only Product leads in Digital Health and Care Wales can be assigned. Admins can already edit every roadmap.</p>
+<p class="xs muted">Only Product leads in Digital Health and Care Wales can be assigned.</p>
 </div>
-<div class="dlg-acts">
+<div class="side-sheet-sec">
+<span class="fl xs">Shown on the public site</span>
+<p class="xs muted">Public product lead: <strong style="color:var(--foreground)">Citizen Services team</strong></p>
+<p class="xs muted">Changing assigned leads doesn't change what appears on the public site. <button type="button" class="txt-btn">Edit product details</button></p>
+</div>
+</div>
+<div class="side-sheet-foot">
 <button type="button" class="btn">Done</button>
 </div>
 </div>
@@ -10749,7 +10777,7 @@
 </div>
 <div class="ab wide">
 <div class="col">
-<div class="lbl" data-frame-id="3A4D"><code class="fid">3A4D</code> <b>Desktop 1280</b><span>Quiet !canEdit read-only cue — Huw Owen (Viewer), naming leads and pointing Viewers to an admin only (ADR-019)</span></div>
+<div class="lbl" data-frame-id="3A4D"><code class="fid">3A4D</code> <b>Desktop 1280</b><span>Quiet !canEdit read-only cue — Huw Owen (Viewer), naming leads and pointing Viewers to an admin only (standalone Refresh, no More)</span></div>
 <div class="dev wide">
 <aside class="side" aria-label="Roadmaps">
 <div class="side-org">
@@ -10916,7 +10944,7 @@
 </div>
 <div class="ab wide">
 <div class="col">
-<div class="lbl" data-frame-id="3A5D"><code class="fid">3A5D</code> <b>Desktop 1280</b><span>Admin view with 0 active leads &amp; Admin-only dormant cleanup — Community nursing notes (destination of 1C Clear on roadmap)</span></div>
+<div class="lbl" data-frame-id="3A5D"><code class="fid">3A5D</code> <b>Desktop 1280</b><span>Admin side panel on 0 assigned leads — Community nursing notes (clean zero state, no dormant rows under amended ADR-019 Option 15)</span></div>
 <div class="dev wide">
 <aside class="side" aria-label="Roadmaps">
 <div class="side-org">
@@ -11011,18 +11039,21 @@
 </div></div>
 
 </div>
-<div class="scrim" role="dialog" aria-modal="true" aria-label="Assigned leads for Community nursing notes">
-<div class="dlg" style="width:540px">
-<div class="dlg-head">
+<div class="scrim right" role="dialog" aria-modal="true" aria-label="Assigned leads for Community nursing notes">
+<div class="side-sheet pinned">
+<div class="side-sheet-head">
+<div class="vstack g4">
 <h2>Assigned leads</h2>
-<button type="button" class="dlg-x" aria-label="Close dialog"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-10"></use></svg></button>
+<p class="xs muted">Community nursing notes</p>
 </div>
-<p class="xs muted">Assigned leads can edit and publish <strong>Community nursing notes</strong>. As an Admin, you can edit every roadmap without being assigned.</p>
-<div class="vstack g4">
-<span class="fl xs">Currently assigned (0)</span>
-<p class="xs muted">No product leads are assigned to this roadmap yet.</p>
+<button type="button" class="dlg-x" aria-label="Close panel"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-10"></use></svg></button>
 </div>
-<div class="vstack g4">
+<div class="side-sheet-body">
+<div class="side-sheet-sec">
+<span class="fl xs">Who can edit this roadmap (0)</span>
+<p class="xs muted">No product leads are assigned to this roadmap yet. As an Admin, you can edit every roadmap without being assigned.</p>
+</div>
+<div class="side-sheet-sec">
 <label class="fl xs" for="d7-u25">Assign a product lead</label>
 <div class="lead-add-row">
 <select id="d7-u25" class="sel">
@@ -11032,16 +11063,15 @@
 </select>
 <button type="button" class="btn p">Assign</button>
 </div>
+<p class="xs muted">Only Product leads in Digital Health and Care Wales can be assigned.</p>
 </div>
-<div class="vstack g4" style="padding-top:10px;border-top:1px solid var(--border)">
-<span class="fl xs">Previous assignments (not active — Admin only)</span>
-<p class="xs muted">Kept from before a role change. Clearing prevents edit access returning if the person becomes a Product lead again.</p>
-<div class="lead-row">
-<span><strong>Huw Owen</strong> <span class="muted">(Viewer)</span></span>
-<button type="button" class="btn sm">Clear</button>
+<div class="side-sheet-sec">
+<span class="fl xs">Shown on the public site</span>
+<p class="xs muted">Public product lead: <strong style="color:var(--foreground)">Community Services</strong></p>
+<p class="xs muted">Changing assigned leads doesn't change what appears on the public site. <button type="button" class="txt-btn">Edit product details</button></p>
 </div>
 </div>
-<div class="dlg-acts">
+<div class="side-sheet-foot">
 <button type="button" class="btn">Done</button>
 </div>
 </div>
@@ -11049,7 +11079,7 @@
 </div>
 </div>
 <div class="col">
-<div class="lbl" data-frame-id="3A5M"><code class="fid">3A5M</code> <b>Phone 375</b><span>Admin view (0 active leads + dormant cleanup) on phone</span></div>
+<div class="lbl" data-frame-id="3A5M"><code class="fid">3A5M</code> <b>Phone 375</b><span>Admin side panel (0 assigned leads) on phone</span></div>
 <div class="ph">
 <header class="hdr">
 <button type="button" class="hbtn sq" aria-label="Menu"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-13"></use></svg></button>
@@ -11102,18 +11132,21 @@
 </div>
 </div></div>
 
-<div class="scrim" role="dialog" aria-modal="true" aria-label="Assigned leads for Community nursing notes">
-<div class="dlg" style="width:540px">
-<div class="dlg-head">
+<div class="scrim bot" role="dialog" aria-modal="true" aria-label="Assigned leads for Community nursing notes">
+<div class="side-sheet pinned">
+<div class="side-sheet-head">
+<div class="vstack g4">
 <h2>Assigned leads</h2>
-<button type="button" class="dlg-x" aria-label="Close dialog"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-10"></use></svg></button>
+<p class="xs muted">Community nursing notes</p>
 </div>
-<p class="xs muted">Assigned leads can edit and publish <strong>Community nursing notes</strong>. As an Admin, you can edit every roadmap without being assigned.</p>
-<div class="vstack g4">
-<span class="fl xs">Currently assigned (0)</span>
-<p class="xs muted">No product leads are assigned to this roadmap yet.</p>
+<button type="button" class="dlg-x" aria-label="Close panel"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-10"></use></svg></button>
 </div>
-<div class="vstack g4">
+<div class="side-sheet-body">
+<div class="side-sheet-sec">
+<span class="fl xs">Who can edit this roadmap (0)</span>
+<p class="xs muted">No product leads are assigned to this roadmap yet. As an Admin, you can edit every roadmap without being assigned.</p>
+</div>
+<div class="side-sheet-sec">
 <label class="fl xs" for="d7-u26">Assign a product lead</label>
 <div class="lead-add-row">
 <select id="d7-u26" class="sel">
@@ -11123,20 +11156,220 @@
 </select>
 <button type="button" class="btn p">Assign</button>
 </div>
+<p class="xs muted">Only Product leads in Digital Health and Care Wales can be assigned.</p>
 </div>
-<div class="vstack g4" style="padding-top:10px;border-top:1px solid var(--border)">
-<span class="fl xs">Previous assignments (not active — Admin only)</span>
-<p class="xs muted">Kept from before a role change. Clearing prevents edit access returning if the person becomes a Product lead again.</p>
-<div class="lead-row">
-<span><strong>Huw Owen</strong> <span class="muted">(Viewer)</span></span>
-<button type="button" class="btn sm">Clear</button>
+<div class="side-sheet-sec">
+<span class="fl xs">Shown on the public site</span>
+<p class="xs muted">Public product lead: <strong style="color:var(--foreground)">Community Services</strong></p>
+<p class="xs muted">Changing assigned leads doesn't change what appears on the public site. <button type="button" class="txt-btn">Edit product details</button></p>
 </div>
 </div>
-<div class="dlg-acts">
+<div class="side-sheet-foot">
 <button type="button" class="btn">Done</button>
 </div>
 </div>
 </div>
+</div>
+</div>
+</div>
+<div class="ab wide">
+<div class="col">
+<div class="lbl" data-frame-id="3A6D"><code class="fid">3A6D</code> <b>Desktop 1280</b><span>Minimal mid-edit 403 recovery (STY-168 S3) — refetched to read-only, Changed tags kept, shipped PublishOutcomeNotice + Discard-only PendingBar</span></div>
+<div class="dev wide">
+<aside class="side" aria-label="Roadmaps">
+<div class="side-org">
+<span class="side-org-kicker">Organisation</span>
+<span class="side-org-name"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-1"></use></svg><span>Digital Health and Care Wales</span></span>
+</div>
+<div class="side-top">
+<div class="side-search"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-2"></use></svg><span>Search</span></div>
+<button type="button" class="hbtn sq" aria-label="Fold the navigation"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-3"></use></svg></button>
+</div>
+<nav class="side-list" aria-label="Workspace navigation">
+<ul>
+<li><a class="nv" href="#all"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-4"></use></svg><span>All roadmaps</span></a></li>
+<li><a class="nv" href="#pending"><span class="nv-dot" style="margin-left:0"></span><span>1 roadmap has unpublished changes</span></a></li>
+</ul>
+<button type="button" class="nv-close-all">Close all</button>
+<div>
+<button type="button" class="nv-fam" aria-expanded="true"><span>Citizen Services</span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-5"></use></svg></button>
+<ul>
+<li><a class="nv act" href="#nhs-wales-app"><span class="nv-bar c-blue"></span><span>NHS Wales App</span><span class="nv-dot" title="Unpublished changes"></span></a></li><li><a class="nv" href="#patient-messaging"><span class="nv-bar c-blue"></span><span>Patient messaging</span></a></li>
+</ul>
+</div><div>
+<button type="button" class="nv-fam" aria-expanded="true"><span>Medicines &amp; Diagnostics</span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-5"></use></svg></button>
+<ul>
+<li><a class="nv" href="#electronic-prescribing"><span class="nv-bar c-green"></span><span>Electronic prescribing</span></a></li><li><a class="nv" href="#pathology-results"><span class="nv-bar c-green"></span><span>Pathology results</span></a></li>
+</ul>
+</div><div>
+<button type="button" class="nv-fam" aria-expanded="true"><span>Single Record</span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-5"></use></svg></button>
+<ul>
+<li><a class="nv" href="#shared-care-record"><span class="nv-bar c-purple"></span><span>Shared care record</span></a></li><li><a class="nv" href="#community-nursing-notes"><span class="nv-bar c-purple"></span><span>Community nursing notes</span></a></li>
+</ul>
+</div>
+<ul class="side-util">
+<li><a class="nv" href="#families"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-6"></use></svg><span>Families, categories and organisations</span></a></li>
+<li><a class="nv" href="#members"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-7"></use></svg><span>Members</span></a></li>
+</ul>
+</nav>
+</aside>
+<div class="dkmain">
+<header class="hdr">
+<a class="hdr-brand" href="#home"><img class="hdr-logo" alt="Digital Health and Care Wales" data-uxp-src="img-1"><span class="hdr-title">Roadmap Editor</span></a>
+<div class="hdr-actions">
+<button type="button" class="hbtn"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-8"></use></svg><span>English</span></button>
+<button type="button" class="hbtn"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-9"></use></svg><span>Carys Evans</span></button>
+</div>
+</header>
+<div class="phase">
+<span class="bdg info">Beta</span>
+<span class="phase-text">This is a new service. Your feedback will help us improve it.</span>
+<button type="button" class="phase-x" aria-label="Dismiss message"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-10"></use></svg></button>
+</div>
+<div class="pg"><div class="rm-head"><h1>NHS Wales App</h1><div class="rm-head-acts"><button type="button" class="btn"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-12"></use></svg><span>Refresh</span></button></div></div>
+<div class="vstack g8"><ul class="rm-facts" aria-label="Roadmap details">
+<li>Status: <strong>Live</strong></li>
+<li>Public product lead: Citizen Services team</li>
+<li>Updated 3 December 2026</li>
+<li><button type="button" class="rm-disc-btn"><span>Product details</span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-5"></use></svg></button></li>
+</ul><div class="rm-ro-cue">
+<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-7"></use></svg>
+<span><strong>View only</strong> — led by Rhys Pritchard. Ask Rhys Pritchard or an admin if you need edit access.</span>
+</div></div>
+<nav class="rm-links" aria-label="Horizons and sections">
+<a class="rm-link-pill" href="#rd">Recently delivered <span class="rm-count">0</span></a>
+<a class="rm-link-pill" href="#now">Now <span class="rm-count">2</span></a>
+<a class="rm-link-pill" href="#next">Next <span class="rm-count">1</span></a>
+<a class="rm-link-pill" href="#later">Later <span class="rm-count">0</span></a>
+<a class="rm-link-pill" href="#dty">Delivered this year <span class="rm-count">0</span></a>
+<a class="rm-link-pill" href="#nd">Not doing <span class="rm-count">0</span></a>
+</nav>
+<div class="vstack g12">
+<div class="rm-sec-row">
+<h2>Recently delivered</h2>
+<div class="view-sw" role="group" aria-label="View"><button type="button" class="on"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-4"></use></svg><span>Cards</span></button><button type="button"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-17"></use></svg><span>Compact</span></button></div>
+</div>
+<p class="xs muted">No items</p>
+<h2 style="margin-top:4px">Now</h2>
+<div class="item-grid">
+<article class="icard">
+<div class="icard-head"><h3>Hospital appointment reminders</h3><span class="bdg sm info">Changed</span></div>
+<dl class="f">
+<div><dt>Phase</dt><dd>Beta</dd></div>
+<div><dt>Description</dt><dd>Send reminders to patients before outpatient clinics.</dd></div>
+<div><dt>Expected outcome</dt><dd>Fewer missed appointments across health boards.</dd></div>
+</dl>
+</article>
+<article class="icard">
+<div class="icard-head"><h3>Repeat prescription status updates</h3><span class="bdg sm info">Changed</span></div>
+<dl class="f">
+<div><dt>Phase</dt><dd>Live</dd></div>
+<div><dt>Description</dt><dd>Show when a GP practice has approved a repeat prescription.</dd></div>
+<div><dt>Expected outcome</dt><dd>Patients know when medicines are ready without calling the surgery.</dd></div>
+</dl>
+</article>
+
+</div>
+</div></div>
+<div class="pinned-foot">
+<div class="alert e" role="alert">
+<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-14"></use></svg>
+<div class="vstack g4 grow">
+<p class="b">Couldn't publish your changes</p>
+<p>You can no longer change this roadmap. Ask an assigned lead or an admin for access.</p>
+<p>Your changes are still here.</p>
+</div>
+<button type="button" class="phase-x" aria-label="Dismiss message"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-10"></use></svg></button>
+</div>
+<div class="pinned-bar">
+<span class="b sm">2 unpublished changes</span>
+<div class="hstack">
+
+<button type="button" class="btn sm" aria-label="Discard all changes">Discard</button>
+</div>
+</div>
+</div>
+</div>
+
+</div>
+</div>
+<div class="col">
+<div class="lbl" data-frame-id="3A6M"><code class="fid">3A6M</code> <b>Phone 375</b><span>Minimal mid-edit 403 recovery on phone</span></div>
+<div class="ph">
+<header class="hdr">
+<button type="button" class="hbtn sq" aria-label="Menu"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-13"></use></svg></button>
+<a class="hdr-brand" href="#home"><img class="hdr-knot" alt="Digital Health and Care Wales" data-uxp-src="img-2"><span class="hdr-title">Roadmaps</span></a>
+<div class="hdr-actions">
+<button type="button" class="hbtn sq" aria-label="Language: English"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-8"></use></svg></button>
+<button type="button" class="hbtn sq" aria-label="Account, Carys Evans"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-9"></use></svg></button>
+</div>
+</header>
+<div class="phase">
+<span class="bdg info">Beta</span>
+<span class="phase-text">This is a new service. Your feedback will help us improve it.</span>
+<button type="button" class="phase-x" aria-label="Dismiss message"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-10"></use></svg></button>
+</div>
+<div class="pg"><div class="rm-head"><h1>NHS Wales App</h1><div class="rm-head-acts"><button type="button" class="btn" style="padding:0 10px" aria-label="Refresh"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-12"></use></svg></button></div></div>
+<div class="vstack g8"><ul class="rm-facts" aria-label="Roadmap details">
+<li>Status: <strong>Live</strong></li>
+<li>Public product lead: Citizen Services team</li>
+<li>Updated 3 December 2026</li>
+<li><button type="button" class="rm-disc-btn"><span>Product details</span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-5"></use></svg></button></li>
+</ul><div class="rm-ro-cue">
+<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-7"></use></svg>
+<span><strong>View only</strong> — led by Rhys Pritchard. Ask Rhys Pritchard or an admin if you need edit access.</span>
+</div></div>
+<div class="ph-rm-acts">
+
+<button type="button" class="btn grow" style="justify-content:space-between"><span>Jump to</span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-5"></use></svg></button>
+<button type="button" class="btn" style="padding:0 10px" aria-label="Compact view"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-17"></use></svg></button>
+</div>
+<div class="vstack g12">
+<div class="rm-sec-row">
+<h2>Recently delivered</h2>
+
+</div>
+<p class="xs muted">No items</p>
+<h2 style="margin-top:4px">Now</h2>
+<div class="item-grid">
+<article class="icard">
+<div class="icard-head"><h3>Hospital appointment reminders</h3><span class="bdg sm info">Changed</span></div>
+<dl class="f">
+<div><dt>Phase</dt><dd>Beta</dd></div>
+<div><dt>Description</dt><dd>Send reminders to patients before outpatient clinics.</dd></div>
+<div><dt>Expected outcome</dt><dd>Fewer missed appointments across health boards.</dd></div>
+</dl>
+</article>
+<article class="icard">
+<div class="icard-head"><h3>Repeat prescription status updates</h3><span class="bdg sm info">Changed</span></div>
+<dl class="f">
+<div><dt>Phase</dt><dd>Live</dd></div>
+<div><dt>Description</dt><dd>Show when a GP practice has approved a repeat prescription.</dd></div>
+<div><dt>Expected outcome</dt><dd>Patients know when medicines are ready without calling the surgery.</dd></div>
+</dl>
+</article>
+
+</div>
+</div></div>
+<div class="pinned-foot">
+<div class="alert e" role="alert">
+<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-14"></use></svg>
+<div class="vstack g4 grow">
+<p class="b">Couldn't publish your changes</p>
+<p>You can no longer change this roadmap. Ask an assigned lead or an admin for access.</p>
+<p>Your changes are still here.</p>
+</div>
+<button type="button" class="phase-x" aria-label="Dismiss message"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#uxp-svg-10"></use></svg></button>
+</div>
+<div class="pinned-bar">
+<span class="b sm">2 unpublished changes</span>
+<div class="hstack">
+
+<button type="button" class="btn sm" aria-label="Discard all changes">Discard</button>
+</div>
+</div>
+</div>
+
 </div>
 </div>
 </div></div></figure>
@@ -11727,7 +11960,7 @@
 </div>
 </div>
 </div></div></figure>
-<figure id="d9" data-short="C"><figcaption>C. More menu + Assigned leads side panel (with 403 and post-unassign states)</figcaption><div class="frame"><div class="ab wide">
+<figure id="d9" data-short="C"><figcaption>C. More menu + Assigned leads side panel (original comparison)</figcaption><div class="frame"><div class="ab wide">
 <div class="col">
 <div class="lbl" data-frame-id="3C1D"><code class="fid">3C1D</code> <b>Desktop 1280</b><span>More menu open (Carys Evans) — Assigned leads (2) entry in resting header</span></div>
 <div class="dev wide">

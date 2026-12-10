@@ -29,8 +29,8 @@ scratch-expiry scheduled job. Editor screens that consume these endpoints live i
   `role_id`-checked `FOR SHARE` edit-right lock, `roadmaps_scratch_definer` role/RLS design
   and role-demotion scratch cleanup
 - [STY-167](STY-167-roadmap-assignments-api.md#open-questions) — tenant-wide assignments
-  route shape, disabled-person eligibility/visibility, non-eligible refusal code and
-  dormant assignment rows
+  route shape, disabled-person eligibility/visibility and non-eligible refusal code (Q4
+  dormant rows settled in D2 via amended `ADR-019` Option 15)
 - Story split and order for remaining post-parity `EPC-026` scope (`GET`/`DELETE /scratch`
   and live multi-tab refresh UX, scratch deletion on roadmap retirement, `POST /discard`,
   category/org writes and list retire/reinstate, roadmap retire/reinstate,

@@ -33,9 +33,10 @@ stays working until
 
 ## Owner decisions waiting
 
-- Prototype 2 (`members-and-assignments-ux-analysis`, shared with `EPC-025` `STY-113`),
-  then grilling [STY-168](STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md#open-questions)
-  and [STY-169](STY-169-editor-members-page-roadmap-assignments.md#open-questions);
+- Implementation grilling of
+  [STY-168](STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md#decisions) and
+  [STY-169](STY-169-editor-members-page-roadmap-assignments.md#decisions) to `Proposed`
+  (Prototype 2 `members-and-assignments-ux-analysis` settled across all three journeys);
   [STY-170](STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)
   remains a follow-on `Placeholder` until `STY-168` and `STY-169` land.
 - Post-parity UX prototypes (`ux-prototypes`) and story split for live server scratch vs

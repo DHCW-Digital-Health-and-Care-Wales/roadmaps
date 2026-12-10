@@ -118,19 +118,7 @@ and cross-tenant sweep)
     refusal if a member was concurrently demoted.
   - (b) `404 request.not_found` for both — hides role state, gives less helpful feedback
     on concurrent role demotion.
-- **Q4**: Under `ADR-019` Option 15, a Product Lead demoted to Viewer keeps their
-  `roadmap_assignments` rows (dormant while they lack `roadmaps:edit`). Should
-  `assignments:manage` holders be able to see and end dormant assignment rows (so
-  re-promoting a former lead does not silently restore old roadmaps), or accept the
-  `ADR-019` Option 15 residual?
-  - (a) Allow `assignments:manage` to unassign any active `roadmap_assignments` row
-    regardless of the target's current role or disabled state, and surface dormant rows to
-    `assignments:manage` (amending S1 for `assignments:manage` callers while keeping them
-    omitted from the active-leads list shown to other members) (recommended) — keeps
-    active leads clean for all members while letting Admins clean up dormant rows before a
-    re-promotion.
-  - (b) Hide dormant rows from all callers (keeping `DELETE` permissive for
-    `assignments:manage`) and record the re-promotion residual under `ADR-019` Option 15.
+- **Q4**: settled by D2 below.
 
 ## Decisions
 
@@ -140,6 +128,14 @@ and cross-tenant sweep)
   self-unassigning), leave `GET /roadmaps` (`RoadmapResponse`) unchanged in favour of one
   tenant-wide assignments read returning display names and server-computed eligibility,
   and run independently of `STY-111` (hard dependency on `STY-166` alone).
+- **D2** (owner, 2026-12-10, Prototype 2
+  [members-and-assignments-ux-analysis](../../analysis/members-and-assignments-ux-analysis.md)
+  Journey 3 grilling R2 #1 & R3 #1a; settles Q4): role changes leaving `roadmaps:edit`
+  (Product Lead → Viewer or Product Lead → Admin) soft-end the member's active
+  `roadmap_assignments` in the same `'access'` change set (`STY-111` D3, amending
+  `ADR-019` Option 15). Dormant assignment rows therefore do not persist, so `STY-167`
+  exposes no dormant-row read or cleanup surface while keeping S1's active `roadmaps:edit`
+  membership filter as defence in depth.
 
 ## Starting point
 

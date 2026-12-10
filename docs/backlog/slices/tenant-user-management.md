@@ -6,8 +6,9 @@
   with cohesive editor UX and atomic cleanup of ending access and scratches.
 - **Status**: Needs grilling — path, story skeleton and epic-order bypasses accepted
   (owner, 2026-12-09, grilling R1–R2 with Opus); Prototype 1
-  (`invitation-acceptance-ux-analysis`) design selection settled in `STY-112` D6; awaits
-  Prototype 2 (`members-and-assignments-ux-analysis`) and grilling the first story to
+  (`invitation-acceptance-ux-analysis`, `STY-112` D6) and Prototype 2
+  (`members-and-assignments-ux-analysis`, `STY-113` D6, `STY-168` D3–D4, `STY-169` D2–D3,
+  `STY-110` D8, `STY-111` D3, `STY-167` D2) settled; ready to grill the first story to
   `Proposed`
 - **Spans**:
   [EPC-025](../EPC-025-tenant-members-and-invitations/README.md),

@@ -34,8 +34,8 @@ requests (`STY-094`) follow at the end of the epic.
   Q1, Q2 and Prototype 1 design selection settled in D5–D6; awaits grilling remaining
   implementation details (#5–#11 in `invitation-acceptance-ux-analysis.md`) to `Proposed`
 - [STY-113](STY-113-editor-members-and-invitations-management.md) — Prototype 2
-  (`members-and-assignments-ux-analysis`) Journeys 1 (`1B`) and 2 (`2A` refined hybrid)
-  settled in D5–D6; awaits Journey 3 sign-off and implementation grilling to `Proposed`
+  (`members-and-assignments-ux-analysis`) settled across all three journeys (D5–D6); ready
+  for implementation grilling to `Proposed`
 - [STY-114](STY-114-six-monthly-member-access-review.md) — Placeholder awaiting core
   members workflow
 - [STY-094](STY-094-ask-for-access-to-a-tenant.md) — Placeholder awaiting STY-110

@@ -78,8 +78,8 @@ zero axe violations and complete English/Welsh copy
 
 ## Open questions
 
-None — Prototype 2 (`members-and-assignments-ux-analysis`) Journeys 1 and 2 are settled in
-D6; awaits final Prototype 2 sign-off (Journey 3) and implementation grilling to `Proposed`.
+None — Prototype 2 (`members-and-assignments-ux-analysis`) is settled across all three
+journeys (D5–D6 below); ready for implementation grilling to `Proposed`.
 
 ## Decisions
 

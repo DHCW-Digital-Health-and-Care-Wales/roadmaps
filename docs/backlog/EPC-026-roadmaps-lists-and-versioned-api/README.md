@@ -2,9 +2,9 @@
 
 - **Status**: Active — `STY-115`–`STY-116`, `STY-127`–`STY-128`, `STY-130`–`STY-132`,
   `STY-135`–`STY-137`, `STY-140`–`STY-141`, `STY-143`–`STY-148`, `STY-153`, `STY-154`,
-  `CHO-076` and `CHO-077` done; `STY-166` (`Proposed`) and `CHO-101` (`Proposed`, after
-  `STY-166`) ready to deliver; `STY-167` awaits grilling (`CHO-074` stays `Placeholder`);
-  remaining post-parity capabilities reserved for later stories
+  `CHO-076` and `CHO-077` done; `STY-166` (`Proposed`, ready to deliver) and `CHO-101`
+  (`Proposed`, selectable after `STY-166`) open; `STY-167` awaits grilling (`CHO-074`
+  stays `Placeholder`); remaining post-parity capabilities reserved for later stories
 - **Progress**: 20 of 22 terminal; next selectable: `STY-166` (`Proposed`, unblocked;
   `STY-167` awaits grilling; `CHO-074` is a `Placeholder`)
 - **Binding ADRs**: ADR-009, ADR-013, ADR-015, ADR-017, ADR-018, ADR-019, ADR-020
@@ -203,9 +203,9 @@ reused by `STY-141` (`publish`/`unpublish`), `STY-153` (`PUT /scratch`) and
 `STY-147`/`STY-154`/`STY-148` (`save` and `save-and-publish`); `CHO-077` (collapsing internal
 whitespace on `families` and list names, reusing `STY-144`'s normaliser) followed the
 parity editing and copy stories (`CHO-077` D1). Next, `STY-166` (cross-person scratch
-deletion definer and `FOR SHARE` race guard) unblocks both `EPC-025`'s `STY-111` and
-`STY-167` (roadmap assignments API, which depends on `STY-166` alone and can run beside
-`STY-111`). Remaining `EPC-026` stories follow
+deletion definer and `FOR SHARE` race guard) unblocks `CHO-101` (reusing its `memberships`
+`FOR SHARE` helper on `'lists'` writes), `EPC-025`'s `STY-111`, and `STY-167` (roadmap
+assignments API, which depends on `STY-166` alone and can run beside `STY-111`). Remaining `EPC-026` stories follow
 [EPC-024](../EPC-024-tenancy-sign-in-and-optional-api-mode/README.md) and
 [EPC-025](../EPC-025-tenant-members-and-invitations/README.md) unless explicitly sequenced
 ahead, landing incrementally alongside

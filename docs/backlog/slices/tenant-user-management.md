@@ -70,7 +70,7 @@ are settled and each story is grilled separately:
    `STY-111` Q4's working direction aligned to soft-ending active assignments) and
    `STY-167` (Roadmap assignments API — technically independent of `STY-111`, needing
    `STY-166` alone, leaving `GET /roadmaps` unchanged via one tenant-wide assignments read
-   - server-computed candidate eligibility).
+   and server-computed candidate eligibility).
 3. **Editor UI**: `STY-112` (invitation acceptance, after `STY-110` + Prototype 1),
    `STY-113` (Members & invitations, after `STY-110`, `STY-111` + Prototype 2), `STY-168`
    (Roadmap detail assignments, co-lead/self-unassign, quiet read-only cue & `GLOSSARY.md`,

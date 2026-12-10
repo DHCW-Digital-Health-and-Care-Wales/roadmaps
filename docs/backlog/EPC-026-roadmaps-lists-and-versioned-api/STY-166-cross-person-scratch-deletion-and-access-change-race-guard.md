@@ -42,9 +42,10 @@ set, `SELECT … FOR SHARE` (`with_for_update(read=True)`) row locking on active
 `memberships` (matching `role_id`, returning `404` if ended and `403` if changed) and
 `roadmap_assignments` in `PUT /scratch`, the post-lock check of `lock_editable` /
 `open_editable_change`, and `POST /roadmaps` (after `change_sets.open`, before
-`is_replay`), real PostgreSQL RLS, privilege catalogue and concurrency proofs, plus wiring
-the delivered migration reference into `docs/analysis/identity-threat-model.md` (`TM-55`)
-and `apps/api/README.md`. No HTTP routes.
+`is_replay`), real PostgreSQL RLS, privilege catalogue and concurrency proofs, plus
+updating `docs/analysis/identity-threat-model.md` (`TM-54`, `TM-55`, `TM-56`, roles table
+and closed list from planned to delivered with migration/test proofs) and
+`apps/api/README.md`. No HTTP routes.
 
 ## Acceptance criteria
 
@@ -124,8 +125,11 @@ orphan scratch row behind
   `READ COMMITTED`). Contended-row lock order: `tenant_scopes('access')` → `roadmap` →
   `memberships` → `roadmap_assignments` → list entries → `roadmap_scratches`. Binding on
   `STY-111`/`STY-167`: update `memberships` before `roadmap_assignments`, and run scratch
-  deletion as a separate SQL statement after the `UPDATE` (never in one CTE). Any future
-  custom-role permission editor must lock `roles` or sweep affected members' scratches.
+  deletion as a separate SQL statement after the `UPDATE` (never in one CTE). Overlapping
+  `FOR SHARE` writes by a departing member are bounded by short transactions, `ADR-017`'s
+  `lock_timeout`/`statement_timeout`, edge rate limits (`ADR-020`), and `disable-person`
+  (revokes sessions without touching `memberships`). Any future custom-role permission
+  editor must lock `roles` or sweep affected members' scratches.
 - **D5** (owner, 2026-12-10, grilling R1 #4a, with Opus): apply the `role_id`-checked
   `memberships` `FOR SHARE` guard to all five roadmap edit/publish write paths (`PUT /scratch`,
   `POST /save`, `POST /save-and-publish`, `POST /publish`, `POST /unpublish`) **plus
@@ -144,11 +148,14 @@ orphan scratch row behind
   `delete_person_uneditable_scratches(p_person_id uuid) RETURNS integer` and
   `delete_person_roadmap_scratch(p_roadmap_id uuid, p_person_id uuid) RETURNS integer` —
   requiring both `app.tenant_id` and `app.person_id` (`22023` if unset/empty) and an open,
-  unsigned-off `'access'` change set for `actor_kind = 'person' AND actor_person_id =
-v_person_id AND opened_xid = pg_current_xact_id()::text` (`P0001` otherwise). Both
-  enforce current effective edit rights from `memberships`, `role_permissions` and
-  `roadmap_assignments` directly (no `change_summaries` join or grant), with the
-  per-roadmap routine refusing (`P0001`) if the target can still edit `p_roadmap_id`.
+  unsigned-off `'access'` change set matching `actor_kind = 'person'`,
+  `actor_person_id = v_person_id` and `opened_xid = pg_current_xact_id()::text` (`P0001`
+  otherwise). Drops S1's "when the open change set itself did not end the target person's
+  membership/assignment or change their role" refusal in favour of checking current
+  effective edit rights from `memberships`, `role_permissions` and `roadmap_assignments`
+  directly (no `change_summaries` join or grant): the tenant-wide routine never refuses on
+  target state and returns its deleted count (`0` when nothing is uneditable), while the
+  per-roadmap routine refuses (`P0001`) if the target can still edit `p_roadmap_id`.
 
 ## Starting point
 

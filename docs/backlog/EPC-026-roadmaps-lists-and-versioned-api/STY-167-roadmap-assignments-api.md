@@ -142,7 +142,9 @@ and cross-tenant sweep)
   under `READ COMMITTED` it sees any scratch committed by a concurrent writer that ran
   ahead of the `UPDATE`), and observe `ADR-015` _STY-166 amendments_'s contended-row lock
   order (`tenant_scopes('access')` → `roadmap` → `memberships` → `roadmap_assignments` →
-  `roadmap_scratches`).
+  `roadmap_scratches`). Under `STY-111` D3 and the `'access'` lock, no active assignment
+  coexists with `roadmaps:edit-any`, so `delete_person_roadmap_scratch`'s `P0001` acts as
+  an invariant guard.
 
 ## Starting point
 

@@ -133,8 +133,8 @@ least one Admin survives and the second operation is refused with a dedicated er
   [members-and-assignments-ux-analysis](../../analysis/members-and-assignments-ux-analysis.md)
   Journey 3 grilling R2 #1 & R3 #1a, amending `ADR-019` Option 15): extends S2 — whenever
   a role change leaves `roadmaps:edit` (Product Lead → Viewer or Product Lead → Admin),
-  soft-end all of that member's active `roadmap_assignments` in the same `'access'` change
-  set (eliminating dormant assignment rows). Server scratch cleanup via `STY-166` still
+  soft-end all of that member's active `roadmap_assignments` in the tenant in the same
+  `'access'` change set (eliminating dormant assignment rows). Server scratch cleanup via `STY-166` still
   runs only when the new role lacks `roadmaps:edit-any`: demoting Product Lead → Viewer
   soft-ends assignments and deletes scratch, whereas promoting Product Lead → Admin
   soft-ends assignments while keeping their scratch and unpublished edits intact.

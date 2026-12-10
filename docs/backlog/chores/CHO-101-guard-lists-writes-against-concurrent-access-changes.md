@@ -1,7 +1,7 @@
 # CHO-101: Tenant list writes guard against concurrent membership end and role change
 
-- **Status**: Proposed — closes the stale-`TenantContext` race on `'lists'` write routes
-  deferred from `STY-166` (D5)
+- **Status**: Proposed — aligns `'lists'` write routes with `STY-166`'s `memberships`
+  `FOR SHARE` guard (deferred from `STY-166` D5)
 - **Type**: Chore
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](../EPC-026-roadmaps-lists-and-versioned-api/README.md)
@@ -13,15 +13,13 @@
 
 ## Summary
 
-`STY-166` guards every roadmap write path (`PUT /scratch`, `POST /save`,
-`POST /save-and-publish`, `POST /publish`, `POST /unpublish`, `POST /roadmaps`) against a
-concurrent membership removal or role change by locking the caller's active `memberships`
-row `FOR SHARE` and verifying `role_id == TenantContext.role_id`. The three `'lists'`
-write routes (`POST /families`, `PATCH /families/{familyId}`, `POST /tags`) still rely on
-the frozen `TenantContext` resolved before `open_session()`. Reusing `STY-166`'s helper
-after `ListsChangeSetRepository.open` closes the same stale-authorisation window on list
-writes without creating any lock cycle (`tenant_scopes('lists')` is disjoint from
-`tenant_scopes('access')`).
+`STY-166` adds a `role_id`-checked `memberships` `FOR SHARE` guard across all six roadmap
+write paths (`PUT /scratch`, `POST /save`, `POST /save-and-publish`, `POST /publish`,
+`POST /unpublish`, `POST /roadmaps`). For consistency across every tenant write route,
+reuse `STY-166`'s helper right after `ListsChangeSetRepository.open` in the three `'lists'`
+write paths (`POST /families`, `PATCH /families/{familyId}`, `POST /tags`), which touch
+neither scratches nor assignments and lock `tenant_scopes('lists')` (disjoint from
+`tenant_scopes('access')`, so no lock cycle is introduced).
 
 ## Measurement
 

@@ -31,7 +31,9 @@ what the design adds.
 
 - **Layout.** An `.ab` artboard holds two `.col` columns. Each column holds a
   `.lbl` label strip and then a frame: `.dev` for the desktop in the first,
-  `.ph` for the phone in the second, unless the request says otherwise. A
+  `.ph` for the phone in the second, unless the request says otherwise. For a
+  workspace screen with the desktop sidebar, use `.ab.wide > .col > .dev.wide >
+(.side + .dkmain)`, placing modal `.scrim` directly inside `.dev.wide`. A
   frame shows the part of a page in view, with where it is scrolled to in its
   `.lbl`; add `tall` to the `.ab` to show a page whole.
 - **Moments.** Both frames of an artboard show the same moment, named by state
@@ -42,10 +44,10 @@ what the design adds.
   replaces a button's own colour, so a destructive button drawn with `.focus`
   no longer shows red. Draw `.focus` on a button only where keyboard focus is
   the journey's question.
-- **Styles.** `mock.css` draws the app's look: its shell (`.hdr`, `.phase`,
-  `.pg`), item cards, buttons, fields, tags, alerts, dialogs and menus, each
-  named in its comments. The assembler sets the app's theme tokens on every
-  artboard, so name a token and never a colour. Add `dark` to an `.ab` to draw
+- **Styles.** `mock.css` draws the app's look: its shell (`.side`, `.dkmain`,
+  `.hdr`, `.phase`, `.pg`), item cards, buttons, fields (`.inp`, `.sel`), tags,
+  alerts, dialogs (`.dlg`, `.sheet`, `.sheet.panel`) and menus, each named in
+  its comments. The assembler sets the app's theme tokens on every artboard, so name a token and never a colour. Add `dark` to an `.ab` to draw
   it in the dark theme. Styles every design shares go in one stylesheet, named
   as the manifest's `css`, and a design's own in a `<style>` block inside its
   fragment. Both hold plain rules: the assembler scopes them to the designs,

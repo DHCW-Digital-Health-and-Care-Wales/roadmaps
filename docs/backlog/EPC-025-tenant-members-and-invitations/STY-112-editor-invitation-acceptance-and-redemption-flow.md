@@ -62,26 +62,8 @@ expected email address or token values shown
 
 ## Open questions
 
-- **Q1**: With TanStack Router using hash history (ADR-004, e.g. `/#/…`), how should the
-  invitation token travel in the URL fragment without colliding with the hash route?
-  - (a) A dedicated non-hash entry path or clean fragment format parsed before router
-    navigation (e.g. `/#/invitations/accept?token=…` is still inside the URL fragment —
-    never sent to the server in HTTP requests or logs! — cleared via
-    `window.history.replaceState` before router parsing on first load and on in-app hash
-    changes) (recommended) — works natively with ADR-004's
-    hash history AND keeps the entire `#/…` fragment off the wire and out of server
-    request logs.
-  - (b) A top-level path `/invitations/accept#<token>` served by the static SPA fallback —
-    cleaner separation from hash routing, requires SPA path fallback in Vite dev and
-    hosted static serving.
-- **Q2**: If someone opens an invitation link while **already signed in** in that browser,
-  what should the acceptance screen show before they click Accept?
-  - (a) Show a brief notice ("You're currently signed in as X; accepting will sign in with
-    the invited account") and proceed cleanly since ADR-018 specifies `redeem` ignores any
-    existing session and replaces it with a new one (recommended) — transparent and avoids
-    surprise account switches on shared devices.
-  - (b) Say nothing and silently replace the session on accept — simpler UI, potentially
-    confusing if they are already signed in as another user.
+None (Q1 and Q2 settled in D5; design selection awaits owner review of
+`invitation-acceptance-ux-analysis.md`).
 
 ## Decisions
 
@@ -100,18 +82,35 @@ expected email address or token values shown
 - **D4** (owner, 2026-12-09, access and assignments planning R1 #6a and R2 #4a): tie
   `STY-112` directly to the `invitation-acceptance-ux-analysis` (`ux-prototypes`) pass,
   completed before grilling `STY-112` to `Proposed`.
+- **D5** (owner, 2026-12-10, `invitation-acceptance-ux-analysis` Step 1 grilling; settles
+  Q1 and Q2):
+  - **Fragment URL format (Q1a)**: use hash-route fragment
+    `/#/invitations/accept?token=<token>` (native to `ADR-004` hash history, off the wire
+    and out of server logs; extracted into memory and stripped via
+    `window.history.replaceState` both before `createAppRouter` parses the hash on first
+    load and on in-app hash changes).
+  - **Already-signed-in notice (Q2a)**: when already signed in, show a calm notice naming
+    who is signed in (catching an Admin testing or clicking their own sent link or a
+    wrong colleague, while still fitting a removed member re-accepting an invitation)
+    plus a `Back to roadmaps` link when they belong to an organisation.
+  - **Preview framing and details**: keep `HeaderOnlyShell` + centred `GateCard`
+    (`max-w-130`, `STY-109` Design 2B); show the offered role's one-line plain-language
+    summary (`account.roles.*.summary`), the invitation's expiry date quietly, the
+    sign-in provider directly on the primary button (`"Accept and sign in with Google"`,
+    ready for Microsoft Entra ID in `EPC-028`), and plain service wording for
+    platform-issued invitations (`"You've been invited to join Digital Health and Care
+Wales as an Admin"`, with no internal jargon).
 
 ## Starting point
 
 - Audited at `HEAD` (2026-12-09):
-  - If Q1 chooses `(a)` (`/#/invitations/accept?token=…`), extract the raw token into
-    memory and strip it via `window.history.replaceState` **both** before
-    `createAppRouter` parses the hash on first load **and** inside the route (with a
-    replacing redirect) for an invitation link pasted into an already-loaded tab (where
-    only the fragment changes and `createAppRouter` has already run) — or have Q1 pick a
-    token format the router never parses into `location.search`. S1's proof covers both
-    first load and in-app hash change, asserting the token is absent from router state,
-    `history.state` and `sessionStorage`.
+  - Under D5 (`/#/invitations/accept?token=…`), extract the raw token into memory and
+    strip it via `window.history.replaceState` **both** before `createAppRouter` parses
+    the hash on first load **and** inside the route (with a replacing redirect) for an
+    invitation link pasted into an already-loaded tab (where only the fragment changes
+    and `createAppRouter` has already run). S1's proof covers both first load and in-app
+    hash change, asserting the token is absent from router state, `history.state` and
+    `sessionStorage`.
   - Full-stack E2E redemption builds on `STY-110` Q4's mock OIDC invited-email /
     uninvited-persona support.
 

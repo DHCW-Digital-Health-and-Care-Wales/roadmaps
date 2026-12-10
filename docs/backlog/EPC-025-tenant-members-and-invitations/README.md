@@ -25,12 +25,13 @@ requests (`STY-094`) follow at the end of the epic.
 ## Owner decisions waiting
 
 - [STY-110](STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md#open-questions) —
-  re-inviting an already-pending email, email-mismatch refusal code and mock OIDC support
-  for invited emails
+  re-inviting an already-pending email and mock OIDC support for invited emails (Q3
+  email-mismatch code settled in D7)
 - [STY-111](STY-111-tenant-members-list-role-changes-and-membership-removal-api.md#open-questions) —
   member list projection, self-removal, whether a disabled Admin counts toward the last-admin guard, and whether ending a membership soft-ends roadmap assignments
-- [STY-112](STY-112-editor-invitation-acceptance-and-redemption-flow.md#open-questions) —
-  invitation fragment URL path and behaviour when another user is already signed in
+- [STY-112](STY-112-editor-invitation-acceptance-and-redemption-flow.md#decisions) —
+  Q1 and Q2 settled in D5; awaits Prototype 1 (`invitation-acceptance-ux-analysis`)
+  design selection before grilling to `Proposed`
 - [STY-113](STY-113-editor-members-and-invitations-management.md#open-questions) —
   provider selector default when only one sign-in provider is enabled
 - [STY-114](STY-114-six-monthly-member-access-review.md) — Placeholder awaiting core
@@ -158,3 +159,4 @@ None.
 - [Tenant Admin persona](../personas/tenant-admin.md),
   [Product Lead persona](../personas/product-lead.md),
   [Viewer persona](../personas/viewer.md)
+- [Invitation acceptance UX analysis](../../analysis/invitation-acceptance-ux-analysis.md)

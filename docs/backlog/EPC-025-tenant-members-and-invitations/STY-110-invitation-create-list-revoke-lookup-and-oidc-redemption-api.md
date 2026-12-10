@@ -107,17 +107,6 @@ active invitations untouched
     already sent to a colleague.
   - (b) Automatically revoke the older pending invitation and issue a new one — faster
     resend flow, surprises a colleague who clicks the first link.
-- **Q3**: Should a verified-email mismatch during OIDC redemption return the same
-  `invitation.unavailable` code as every other refusal, or a separate
-  `invitation.email_mismatch` code (never naming the expected email) so `STY-112` can tell
-  a user who signed into the wrong account to retry with their invited address?
-  - (a) Separate `invitation.email_mismatch` code (never echoing the expected address)
-    (recommended) — the user already passed OIDC with a valid DHCW/NHS account and held
-    the 256-bit link, so telling them to sign in with the invited account avoids false
-    "link expired" confusion without leaking the target email.
-  - (b) Use the same `invitation.unavailable` code for email mismatch too — reveals zero
-    information about whether a link is still active, at the cost of a vaguer error for
-    multi-account users (`STY-112` S3 then shows one uniform message).
 - **Q4**: How should the local mock OIDC provider (`apps/api/tools/mock_oidc/`) support
   redeeming newly created invitations during local development and full-stack E2E tests,
   given its picker currently lists only fixed personas with a single `UNINVITED_PERSONA`
@@ -165,6 +154,11 @@ active invitations untouched
   `STY-093`'s factories; `STY-104` alone remains required before production switch-over)
   and keep invitations single-step with no pre-assigned roadmaps at invite time
   (`invitations` schema stays as delivered in `STY-103`).
+- **D7** (owner, 2026-12-10, `invitation-acceptance-ux-analysis` Step 1 grilling; settles
+  Q3): verified-email mismatch during OIDC redemption returns a separate
+  `invitation.email_mismatch` refusal code (never echoing the expected email address,
+  leaving the invitation redeemable and any existing session untouched) so `STY-112` can
+  instruct the user to re-open their invitation link and sign in with the invited account.
 
 ## Starting point
 

@@ -618,10 +618,11 @@ settled by the owner before those stories are implemented:
   (`STY-104` D1); choosing between a short-lived operator-only Secret Manager version and
   operator public-key encryption stays open for `STY-104` grilling.
 - **Invitation email-mismatch refusal code**
-  ([STY-110](../backlog/EPC-025-tenant-members-and-invitations/STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md#open-questions)
-  Q3): Whether email mismatch uses `invitation.email_mismatch` (without echoing expected
-  email) or `invitation.unavailable`. (Idempotent create retry omitting raw tokens is
-  already owner-confirmed in `STY-110` D1.)
+  ([STY-110](../backlog/EPC-025-tenant-members-and-invitations/STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md#decisions)
+  D7): Settled by the owner (2026-12-10) — verified-email mismatch returns a separate
+  `invitation.email_mismatch` refusal code without echoing the expected email address,
+  leaving the invitation redeemable and any existing session untouched. (Idempotent create
+  retry omitting raw tokens is also owner-confirmed in `STY-110` D1.)
 - **Security alert routing**
   ([EPC-023](../backlog/EPC-023-hosting-and-infrastructure-security/README.md#owner-decisions-waiting)):
   DHCW security monitoring destination and responder. (Hosted non-production

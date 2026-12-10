@@ -128,6 +128,7 @@ work in the live tree, a Won't do epic included, is indexed in
 | [CHO-097](chores/CHO-097-the-image-commands-run-without-dockers-host-networking.md)                                                 | The image commands run without Docker's host networking                                                                                                                   | Done     |
 | [CHO-098](chores/CHO-098-the-api-guide-files-public-read-routes-and-generated-contracts.md)                                         | The API guide files public-read routes and the public contract's generated files                                                                                          | Done     |
 | [CHO-099](chores/CHO-099-reap-stops-idle-databases-and-reclaims-idle-slots.md)                                                      | Reap stops idle worktree databases after 6h (keeping volumes and slots) and reclaims 3d+ idle slots without deleting worktrees, with fast slot re-allocation on resume    | Done     |
+| [CHO-100](chores/CHO-100-assembled-ux-prototype-pages-stay-compact.md)                                                              | Assembled `ux-prototypes` frames pages deduplicate repeated SVGs and data-URI images and stay compact under Prettier                                                      | Done     |
 
 ## Defects
 

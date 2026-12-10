@@ -22,8 +22,10 @@
   [`invitation-acceptance-ux-prototypes.html`](invitation-acceptance-ux-analysis/invitation-acceptance-ux-prototypes.html).
   The frames shape fits because every decision is about screen structure, visual hierarchy,
   copy clarity and cross-screen error recovery rather than tactile manipulation inside one
-  editing control. Six designs across two journeys (3 and 3), 21 desktop-and-phone
-  artboards in total.
+  editing control. Eight designs across two journeys (the owner-selected design `S` at the
+  top of each journey followed by the three original alternatives `A`, `B`, `C`), 28
+  desktop-and-phone artboards in total. Every frame carries a 4-character reference code
+  `<journey><design><screen><D|M>` (e.g. `1S1D`, `2S2M`, `1B1D`, `2B2M`).
 - **Sample world**: invented for Thursday 10 December 2026 (`10 Rhagfyr 2026`), with
   invitations expiring 7 days later on Thursday 17 December 2026 (`17 Rhagfyr 2026`, per
   `ADR-018` §Getting in). Organisation (tenant): `Digital Health and Care Wales` (29
@@ -208,13 +210,38 @@ Step 1 grilling and recorded in `STY-112` D5 and `STY-110` D7.)
 | 10  | **Already-signed-in user with tab-held pending edits (in-app hash paste)**                                                                                                                                                                                                              | **(a) Confirm discarding tab-held pending edits via `AlertDialog` before starting `purpose=redeem`, matching `STY-109` D10's Sign out question (recommended)**; (b) Navigate to OIDC immediately, discarding tab-held edits without prompting                                                                                                                                                                                                                    |
 | 11  | **Long Welsh primary button wrapping at 375px** (`ADR-008`, observed in `ab4`: `"Derbyn a mewngofnodi gyda Google"` fits tightly inside `Button`'s `whitespace-nowrap` at 375px, while future `"Derbyn a mewngofnodi gyda Microsoft"` in `EPC-028` is 3 characters wider and will clip) | **(a) Allow wrapping on the full-width accept button (`h-auto min-h-10 py-2 whitespace-normal text-center`) in `STY-112` so Google, Microsoft and Welsh labels never overflow at 375px (recommended)**; (b) Keep `whitespace-nowrap` and shorten the Welsh CTA when Microsoft launches in `EPC-028`                                                                                                                                                              |
 
+## Outcome
+
+On 2026-12-10, the owner selected the designs across both journeys, and the prototype page
+was updated to lead each journey with the settled design (`1S` and `2S`) alongside the
+original comparison alternatives (`A`, `B`, `C`), with 4-character screen codes
+(`<journey><design><screen><D|M>`) on every frame:
+
+- **Journey 1 — Design `1B` (`1S1`–`1S4`):** structured DHCW summary list (`<dl>` with
+  `Organisation`, `Invited by` omitted cleanly on platform-issued `1S3`, `Role` badge +
+  one-line summary, and `Expires`) with the top-of-card warning callout and inline
+  `Back to roadmaps` link when already signed in (`1S2` / `1B2`, amending `STY-112` D5's
+  calm-notice tone to `1B`'s top warning callout).
+- **Journey 2 — Design `2B` (icons and heading format) with two refinements (`2S1`–`2S3`):**
+  - **Unavailable invitation (`2S1`):** `2B`'s mail-x icon and heading paired with `2A`'s
+    concise prose (_"The link may have expired, been cancelled or already been used. Ask
+    whoever sent you the link to send a new one."_) and **no `InsetText` formatting**,
+    followed by `Back to sign in`.
+  - **Verified-email mismatch (`2S2`):** `2B`'s user-x icon, heading and `InsetText`
+    2-step recovery list, **removing** the lead sentence _"This sign-in didn't use your
+    invitation."_ (and keeping no sign-in link for signed-out users).
+  - **Transient lookup failure (`2S3`):** `2B` as drawn (`CircleAlertIcon`,
+    `"Couldn't check your invitation"`, `"Try again"`, `"Back to sign in"`).
+
+| Decisions  | Where they landed                                                                                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1, 2, 3, 4 | Settled in [STY-112](../backlog/EPC-025-tenant-members-and-invitations/STY-112-editor-invitation-acceptance-and-redemption-flow.md#decisions) (`D6`) |
+| 5–11       | Remain open for `STY-110` and `STY-112` grilling                                                                                                     |
+
 ## Not yet drawn
 
-- **Recommended combinations**: Design 1A with its calm blue `info` `Alert` moved to the
-  top of the card (Decision 2a), and Design 2A with Design 2B's `InsetText` 2-step
-  recovery block on `ab2` (Decision 3a).
-- **Additional Welsh frames**: already-signed-in (`ab2`), platform-issued (`ab3`, whose
-  English heading is the longest on the page), and all Journey 2 error screens (`d4`–`d6`);
+- **Additional Welsh frames**: already-signed-in (`1S2`), platform-issued (`1S3`, whose
+  English heading is the longest on the page), and all Journey 2 error screens (`2S1`–`2S3`);
   full Welsh length verification and `cy.ts` catalogue parity happen in `STY-112` (with
   fluent Welsh speaker review before launch per `ADR-008`).
 - **Dark theme artboards**: every frame uses `apps/editor/src/styles/globals.css` semantic

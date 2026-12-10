@@ -62,8 +62,8 @@ expected email address or token values shown
 
 ## Open questions
 
-None (Q1 and Q2 settled in D5; design selection awaits owner review of
-`invitation-acceptance-ux-analysis.md`).
+None (Q1, Q2 and Prototype 1 design selection settled in D5–D6; implementation details
+#5–#11 in `invitation-acceptance-ux-analysis.md` remain for grilling to `Proposed`).
 
 ## Decisions
 
@@ -104,6 +104,19 @@ Wales as an Admin"`, with no internal jargon).
     returns the separate `invitation.email_mismatch` code (never echoing the expected
     email address), so `STY-112` shows a dedicated wrong-account screen instructing the
     user to re-open their original invitation link and sign in with the invited address.
+- **D6** (owner, 2026-12-10,
+  [Outcome](../../analysis/invitation-acceptance-ux-analysis.md#outcome)): selects
+  **Design `1B`** (`1S1`–`1S4`: structured DHCW summary list `<dl>` inside `GateCard`,
+  with the top-of-card warning callout and inline `Back to roadmaps` link on already-signed-in
+  `1S2`, amending D5's calm-notice tone) for invitation preview and acceptance, and
+  **Design `2B`** (icons and heading format, `2S1`–`2S3`) for error states with two
+  refinements: `2S1` (unavailable) uses `2A`'s concise copy (_"The link may have expired,
+  been cancelled or already been used. Ask whoever sent you the link to send a new one."_,
+  refining S3's wording so it also fits a platform-issued first Admin) with **no
+  `InsetText`**, and `2S2` (email mismatch) removes the lead sentence _"This sign-in
+  didn't use your invitation."_ while keeping the `InsetText` 2-step recovery and no
+  sign-in link for signed-out users. Decisions #5–#11 in the analysis remain for
+  `STY-110` / `STY-112` grilling.
 
 ## Starting point
 

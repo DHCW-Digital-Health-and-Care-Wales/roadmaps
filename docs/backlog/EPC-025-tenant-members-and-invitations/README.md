@@ -30,8 +30,8 @@ requests (`STY-094`) follow at the end of the epic.
 - [STY-111](STY-111-tenant-members-list-role-changes-and-membership-removal-api.md#open-questions) —
   member list projection, self-removal, whether a disabled Admin counts toward the last-admin guard, and whether ending a membership soft-ends roadmap assignments
 - [STY-112](STY-112-editor-invitation-acceptance-and-redemption-flow.md#decisions) —
-  Q1 and Q2 settled in D5; awaits Prototype 1 (`invitation-acceptance-ux-analysis`)
-  design selection before grilling to `Proposed`
+  Q1, Q2 and Prototype 1 design selection settled in D5–D6; awaits grilling remaining
+  implementation details (#5–#11 in `invitation-acceptance-ux-analysis.md`) to `Proposed`
 - [STY-113](STY-113-editor-members-and-invitations-management.md#open-questions) —
   provider selector default when only one sign-in provider is enabled
 - [STY-114](STY-114-six-monthly-member-access-review.md) — Placeholder awaiting core

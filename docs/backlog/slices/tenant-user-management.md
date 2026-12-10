@@ -124,9 +124,9 @@ and [Replacing Google Sheets](../../operations/replacing-google-sheets.md).
 
 ## Points to settle when grilling
 
-- **UX prototypes first**: run `ux-prototypes` in new threads for Prototype 1 (`STY-112`)
-  and Prototype 2 (`STY-113`, `STY-168`, `STY-169`), confirming whether `STY-169` stays
-  separate or folds into `STY-168`.
+- **UX prototypes first**: run `ux-prototypes` in a new thread for Prototype 2
+  (`STY-113`, `STY-168`, `STY-169`), confirming whether `STY-169` stays separate or folds
+  into `STY-168` (Prototype 1 design selection is settled in `STY-112` D6).
 - **Grill each story separately** (`STY-110`, `STY-166`, `STY-111`, `STY-167`, `STY-112`,
   `STY-113`, `STY-168`, `STY-169`) against its `Open questions` (and move this slice to
   `Active` once the first story reaches `Proposed`).

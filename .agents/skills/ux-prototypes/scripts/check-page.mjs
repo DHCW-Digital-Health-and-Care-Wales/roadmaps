@@ -159,18 +159,28 @@ export async function checkPage(source, out, { browser: sharedBrowser } = {}) {
         `choice marks outside a native control in ${[...new Set(inertChoices)].join(", ")}; put each in a button with a radio or checkbox role, or aria-hidden a legend's mark`,
       )
     }
-    // Every frames column (.ab > .col) carries a unique screen code on its .lbl
-    // and matching .fid badge so the owner and analysis can cite any screen
-    // unambiguously (e.g. 1A2M). Working-component pages have no .ab artboards.
+    // Every frame column (.ab > .col holding a frame beside .lbl, or a
+    // .dev/.ph/[data-device] frame directly) carries a unique screen code on
+    // its .lbl and one matching .fid badge. Note columns (only .lbl prose) and
+    // working-component pages (no .ab artboards) are left alone.
     const frameCodeIssues = await desk.evaluate(() => {
+      const isFrameColumn = (col) =>
+        (col.querySelector(":scope > .lbl") !== null &&
+          col.querySelector(":scope > :not(.lbl)") !== null) ||
+        col.querySelector(":scope > :is(.dev, .ph, [data-device])") !== null
+
       const missing = []
-      for (const col of document.querySelectorAll("figure[id] .ab > .col")) {
-        const figureId = col.closest("figure[id]")?.id ?? "the page"
-        const lbl = col.querySelector(":scope > .lbl")
-        const code = lbl?.getAttribute("data-frame-id")?.trim() ?? ""
-        const badge =
-          lbl?.querySelector(":scope > .fid")?.textContent?.trim() ?? ""
-        if (!code || badge !== code) missing.push(figureId)
+      for (const ab of document.querySelectorAll("figure[id] .ab")) {
+        if (ab.parentElement?.closest(".ab")) continue
+        const figureId = ab.closest("figure[id]")?.id ?? "the page"
+        for (const col of ab.querySelectorAll(":scope > .col")) {
+          if (!isFrameColumn(col)) continue
+          const lbl = col.querySelector(":scope > .lbl")
+          const code = lbl?.getAttribute("data-frame-id")?.trim() ?? ""
+          const badges = lbl ? [...lbl.querySelectorAll(":scope > .fid")] : []
+          const badge = badges.length === 1 ? badges[0].textContent.trim() : ""
+          if (!code || badge !== code) missing.push(figureId)
+        }
       }
       const seen = new Map()
       for (const el of document.querySelectorAll("[data-frame-id]")) {
@@ -188,7 +198,7 @@ export async function checkPage(source, out, { browser: sharedBrowser } = {}) {
     })
     if (frameCodeIssues.missing.length > 0) {
       failures.push(
-        `missing or mismatched frame screen codes in ${frameCodeIssues.missing.join(", ")}; assemble frames pages with assemble.mjs so every .ab > .col > .lbl carries data-frame-id and a matching .fid badge`,
+        `missing or mismatched frame screen codes in ${frameCodeIssues.missing.join(", ")}; assemble frames pages with assemble.mjs so every frame column's .lbl carries data-frame-id and one matching .fid badge`,
       )
     }
     if (frameCodeIssues.duplicates.length > 0) {

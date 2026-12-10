@@ -68,14 +68,12 @@ Done when every design is a fragment with both frames for each of its moments.
 
 The assembled page carries the review chrome (`assets/review-chrome.*`): a bar
 linking every journey and design, and an Options panel floating the Zoom. Start
-each design's title with a unique uppercase code (`"A. Inline"`, `"B. Guided"`):
-the review bar uses it for the link, and `assemble.mjs` stamps every
-`.ab > .col > .lbl` with a **screen code** `<journey><design><screen><D|M>`
-(`1A1D`, `2B2M` — `D` for `.dev`/`.dk`, `M` for `.ph`; repeated viewports in one
-artboard append `1`, `2`, …). Cite screens by code in the analysis and
-follow-ups (`1A2` for an artboard, `1A2M` for its phone frame). Once the owner
-chooses a design or mix, prepend it to its journey as `"S. Selected — …"` so
-original `A`–`C` codes stay unchanged.
+each design's title with a code unique within its journey (`"A. Inline"`,
+`"B. Guided"`): the review bar uses it for the link, and `assemble.mjs` stamps
+each frame's `.lbl` with a **screen code** (`<journey><design><screen><D|M>`,
+such as `1A1D` or `2B2M`; a frame class other than `.dev` or `.ph` sets
+`data-device="<A-Z>"`). Cite screens by code in the analysis and follow-ups
+(`1A2` for an artboard, `1A2M` for its phone frame).
 
 1. Keep the fragments, any shared stylesheet and the manifest in one scratchpad
    folder: only the assembled page is committed.

@@ -136,6 +136,42 @@ describe("Claude Code's session-start hook", () => {
     expect(called(s.calls, "uv")).toEqual([])
   }, 30_000)
 
+  it("claims a fresh slot in a linked worktree whose .env.worktree was reclaimed, without installing", async () => {
+    const session = await worktree()
+    mkdirSync(join(session, "scripts", "worktree"), { recursive: true })
+    writeStub(
+      join(session, "scripts", "worktree"),
+      "worktree.sh",
+      'echo "worktree-stub $*"\n',
+    )
+
+    const result = await hook(session, { remote: false })
+
+    expect(result.code).toBe(0)
+    expect(result.stdout).toMatch(/^worktree-stub claim$/m)
+    expect(called(s.calls, "pnpm")).toEqual([])
+    expect(called(s.calls, "uv")).toEqual([])
+  }, 30_000)
+
+  it("notes the setup command when an older branch's worktree.sh does not support claim", async () => {
+    const session = await worktree()
+    mkdirSync(join(session, "scripts", "worktree"), { recursive: true })
+    writeStub(
+      join(session, "scripts", "worktree"),
+      "worktree.sh",
+      'echo "usage: worktree.sh {setup|teardown|reap|info}" >&2\nexit 2\n',
+    )
+
+    const result = await hook(session, { remote: false })
+
+    expect(result.code).toBe(0)
+    expect(result.stdout).toMatch(
+      /has no \.env\.worktree; run pnpm worktree:setup/,
+    )
+    expect(called(s.calls, "pnpm")).toEqual([])
+    expect(called(s.calls, "uv")).toEqual([])
+  }, 30_000)
+
   it.each([
     {
       name: "a checkout of another repository",

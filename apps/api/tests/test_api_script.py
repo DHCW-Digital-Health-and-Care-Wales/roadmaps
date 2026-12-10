@@ -479,3 +479,18 @@ def test_api_script_e2e_image_shares_the_mock_s_namespace_published_on_loopback(
     assert f"ROADMAPS_DATABASE_URL={_bridge_url('roadmaps_app_login')}" in app
     assert app[-4:] == ["--host", "0.0.0.0", "--port", "21648"]  # noqa: S104
     assert "--network" not in mock
+
+
+def test_api_script_db_up_stamps_database_activity_under_hidden_registry_dir(
+    tmp_path: Path,
+) -> None:
+    """db_up records last use under `.db-used/<slot>` so older `[0-9]*` slot globs ignore it."""
+    script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
+
+    result = _run_script(script, bin_dir, "db-up")
+
+    assert result.returncode == 0, result.stderr
+    stamp = _registry(tmp_path) / ".db-used" / "64"
+    assert stamp.is_file()
+    top_level_entries = sorted(p.name for p in _registry(tmp_path).iterdir())
+    assert top_level_entries == [".db-used", "64"]

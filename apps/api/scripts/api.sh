@@ -183,8 +183,17 @@ bootstrap() {
     uv run --locked python -m tools.bootstrap_database
 }
 
+# Records last database use under a dot-prefixed registry directory so older worktrees'
+# `[0-9]*` slot globs ignore it; best-effort so a read-only registry never blocks api.sh.
+touch_db_used() {
+  [ -n "${SLOT:-}" ] || return 0
+  local dir="${RE_WORKTREE_REGISTRY:-${XDG_STATE_HOME:-${HOME:-}/.local/state}/roadmaps/worktree-slots}/.db-used"
+  mkdir -p "$dir" 2>/dev/null && touch "$dir/$SLOT" 2>/dev/null || true
+}
+
 db_up() {
   compose up --detach --wait --quiet-pull db
+  touch_db_used
   bootstrap "$DEV_DATABASE"
 }
 

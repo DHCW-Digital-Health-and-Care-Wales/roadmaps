@@ -77,6 +77,7 @@
     "postinstall": "node node_modules/lefthook/postinstall.js",
     "agent:preflight": "./scripts/agent/preflight.sh",
     "worktree:setup": "./scripts/worktree/worktree.sh setup",
+    "worktree:claim": "./scripts/worktree/worktree.sh claim",
     "worktree:info": "./scripts/worktree/worktree.sh info",
     "worktree:reap": "./scripts/worktree/worktree.sh reap",
     "worktree:teardown": "./scripts/worktree/worktree.sh teardown"

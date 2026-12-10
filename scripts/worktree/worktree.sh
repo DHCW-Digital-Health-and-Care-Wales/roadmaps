@@ -16,12 +16,18 @@
 #   setup      claim a slot, write .env.worktree, install dependencies (pnpm's,
 #              and the API's with uv), create apps/editor/.env.local (idempotent:
 #              t3.json runs it on create)
+#   claim      claim (or confirm) a slot and write .env.worktree without installing
+#              dependencies; a no-op in a main checkout without .env.worktree
+#              (`--quiet` skips printing info)
 #   teardown   stop whatever listens on the slot's ports, remove the slot's
 #              database container and its volume, release the slot
-#   reap       reclaim slots and remove database containers and volumes for
-#              deleted worktrees, leaving live worktrees untouched (t3.json
-#              runs it on settle)
-#   info       print this worktree's ports
+#   reap       reclaim slots and databases of deleted worktrees, reclaim slots and
+#              databases of live worktrees idle for RE_WORKTREE_SLOT_IDLE_DAYS
+#              (default 3 days) without deleting the worktree, and stop idle
+#              database containers (keeping volume and slot) of active worktrees
+#              idle for RE_WORKTREE_DB_IDLE_HOURS (default 6 hours); t3.json runs
+#              it on settle
+#   info       print this worktree's ports and refresh its slot's activity time
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -62,6 +68,164 @@ remove_database() {
     && docker compose --project-name "$1" down --volumes --remove-orphans >/dev/null 2>&1 ) && return 0
   echo "worktree: could not remove Compose project $1; start Docker and rerun, or run docker compose --project-name $1 down --volumes" >&2
   return 1
+}
+
+# Stops and removes a slot's database container while keeping its data volume,
+# .env.worktree and slot, so the next api:dev or api:test restarts it with its data.
+stop_database() {
+  command -v docker >/dev/null 2>&1 || return 0
+  ( cd / && docker compose --project-name "$1" down >/dev/null 2>&1 ) && return 0
+  echo "worktree: could not stop Compose project $1" >&2
+  return 1
+}
+
+# Validates an ASCII non-negative integer before arithmetic expansion.
+require_non_negative_int() {
+  local LC_ALL=C
+  if [[ ! "$2" =~ ^[0-9]+$ ]]; then
+    echo "worktree: $1 must be a non-negative integer, got '$2'" >&2
+    exit 1
+  fi
+}
+
+db_idle_seconds() {
+  if [ -n "${RE_WORKTREE_DB_IDLE_SECONDS:-}" ]; then
+    require_non_negative_int RE_WORKTREE_DB_IDLE_SECONDS "$RE_WORKTREE_DB_IDLE_SECONDS"
+    printf '%s\n' "$RE_WORKTREE_DB_IDLE_SECONDS"
+  else
+    local hours="${RE_WORKTREE_DB_IDLE_HOURS:-6}"
+    require_non_negative_int RE_WORKTREE_DB_IDLE_HOURS "$hours"
+    printf '%s\n' $((hours * 3600))
+  fi
+}
+
+slot_idle_seconds() {
+  if [ -n "${RE_WORKTREE_SLOT_IDLE_SECONDS:-}" ]; then
+    require_non_negative_int RE_WORKTREE_SLOT_IDLE_SECONDS "$RE_WORKTREE_SLOT_IDLE_SECONDS"
+    printf '%s\n' "$RE_WORKTREE_SLOT_IDLE_SECONDS"
+  else
+    local days="${RE_WORKTREE_SLOT_IDLE_DAYS:-3}"
+    require_non_negative_int RE_WORKTREE_SLOT_IDLE_DAYS "$days"
+    printf '%s\n' $((days * 86400))
+  fi
+}
+
+# Stored under a dot-prefixed directory so older worktrees' `[0-9]*` registry globs
+# ignore it.
+db_used_file() {
+  printf '%s\n' "$REGISTRY/.db-used/$1"
+}
+
+touch_slot() {
+  [ -f "$REGISTRY/$1" ] && touch "$REGISTRY/$1" 2>/dev/null || true
+}
+
+file_mtime() {
+  [ -e "$1" ] || return 1
+  local ts LC_ALL=C
+  ts="$(stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null)" || return 1
+  [[ "$ts" =~ ^[0-9]+$ ]] || return 1
+  printf '%s\n' "$ts"
+}
+
+canonical_dir() {
+  ( cd -- "$1" 2>/dev/null && pwd -P )
+}
+
+same_dir() {
+  local a b
+  a="$(canonical_dir "$1")" || return 1
+  b="$(canonical_dir "$2")" || return 1
+  [ "$a" = "$b" ]
+}
+
+parse_iso_epoch() {
+  local raw="$1" ts="" trimmed LC_ALL=C
+  [ -n "$raw" ] || return 1
+  trimmed="${raw%%.*}"
+  trimmed="${trimmed%Z}"
+  ts="$(date -u -d "$raw" +%s 2>/dev/null || date -j -u -f "%Y-%m-%dT%H:%M:%S" "$trimmed" +%s 2>/dev/null || true)"
+  [[ "$ts" =~ ^[0-9]+$ ]] || return 1
+  printf '%s\n' "$ts"
+}
+
+# Newest mtime across the slot file, its .db-used stamp, .env.worktree, and a linked
+# worktree's git HEAD and index.
+slot_last_activity() {
+  local slot="$1" path="$2" newest=0 ts gitdir_line gitdir sub
+  for candidate in "$REGISTRY/$slot" "$(db_used_file "$slot")" "$path/.env.worktree"; do
+    if ts="$(file_mtime "$candidate")"; then
+      [ "$ts" -gt "$newest" ] && newest="$ts"
+    fi
+  done
+  if [ -f "$path/.git" ]; then
+    gitdir_line="$(sed -n '1s/^gitdir:[[:space:]]*//p' "$path/.git" 2>/dev/null || true)"
+    if [ -n "$gitdir_line" ]; then
+      case "$gitdir_line" in
+        /*) gitdir="$gitdir_line" ;;
+        *) gitdir="$path/$gitdir_line" ;;
+      esac
+      for sub in HEAD index; do
+        if ts="$(file_mtime "$gitdir/$sub")"; then
+          [ "$ts" -gt "$newest" ] && newest="$ts"
+        fi
+      done
+    fi
+  fi
+  [ "$newest" -gt 0 ] || return 1
+  printf '%s\n' "$newest"
+}
+
+# Lazily snapshots running Compose `db` containers once per reap_stale_slots run.
+# Returns 0 if Docker is absent or `docker ps` succeeded; returns 1 if Docker failed.
+ensure_running_dbs() {
+  if [ "$RUNNING_DBS_LOADED" = true ]; then
+    [ "$RUNNING_DBS_OK" = true ]
+    return
+  fi
+  RUNNING_DBS_LOADED=true
+  if ! command -v docker >/dev/null 2>&1; then
+    RUNNING_DBS=""
+    RUNNING_DBS_OK=true
+    return 0
+  fi
+  if RUNNING_DBS="$(docker ps --filter "label=com.docker.compose.service=db" \
+    --format '{{.Label "com.docker.compose.project"}} {{.ID}}' 2>/dev/null)"; then
+    RUNNING_DBS_OK=true
+    return 0
+  fi
+  RUNNING_DBS=""
+  RUNNING_DBS_OK=false
+  return 1
+}
+
+running_db_container() {
+  local project="$1" p cid
+  while IFS=' ' read -r p cid; do
+    if [ "$p" = "$project" ] && [ -n "$cid" ]; then
+      printf '%s\n' "$cid"
+      return 0
+    fi
+  done <<<"$RUNNING_DBS"
+  return 1
+}
+
+container_started_epoch() {
+  local started
+  started="$(docker inspect --format '{{.State.StartedAt}}' "$1" 2>/dev/null)" || return 1
+  parse_iso_epoch "$started"
+}
+
+# Succeeds (exit 0) only when PostgreSQL reports zero active client backends; fails safe
+# on any error or non-numeric output so an uninspectable database is never stopped.
+db_is_idle() {
+  local count LC_ALL=C
+  count="$(docker exec -e PGCONNECT_TIMEOUT=3 "$1" \
+    psql --username=roadmaps --dbname=postgres --tuples-only --no-align \
+    --command="SELECT count(*) FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND backend_type = 'client backend'" \
+    2>/dev/null)" || return 1
+  count="${count//[[:space:]]/}"
+  [ "$count" = "0" ]
 }
 
 port_in_use() {
@@ -121,23 +285,89 @@ unlock() {
   trap - EXIT INT TERM
 }
 
-# Each slot file holds its worktree's path. A worktree deleted without
-# `teardown` — its path gone, and git no longer listing it — has its slot freed
-# here, under the lock. A path git still lists (moved by hand, or on an
-# unmounted disk) keeps its slot. A `git worktree move` unlists the old path,
-# so a moved worktree reruns setup to claim a slot under its new path.
+# Each slot file holds its worktree's path. Under the lock, this reaps:
+#   1. Deleted worktrees (path gone and unlisted by git): remove DB + volume and free slot.
+#   2. Live worktrees idle for slot_idle_seconds (default 3 days, never this checkout,
+#      never with listening ports or active DB clients): remove DB + volume, remove
+#      .env.worktree if it names this slot, and free the slot, keeping the worktree intact.
+#   3. Live worktrees whose running DB has been idle for db_idle_seconds (default 6 hours,
+#      no listening app ports and zero active DB clients): stop only the DB container,
+#      keeping its volume, .env.worktree and slot.
 reap_stale_slots() {
-  local file path listed
+  local file slot path listed now db_ttl slot_ttl project cid
+  local activity db_stamp started_ts slot_db_port_num
+  local RUNNING_DBS="" RUNNING_DBS_LOADED=false RUNNING_DBS_OK=false
+  local LC_ALL=C
+
+  db_ttl="$(db_idle_seconds)"
+  slot_ttl="$(slot_idle_seconds)"
+  now="$(date +%s)"
   listed="$(git -C "$ROOT" worktree list --porcelain 2>/dev/null || true)"
+
   for file in "$REGISTRY"/[0-9]*; do
     [ -e "$file" ] || continue
+    slot="$(basename "$file")"
+    [[ "$slot" =~ ^[1-9][0-9]?$ ]] || continue
     path="$(sed -n 1p "$file")"
-    [ -d "$path" ] && continue
-    grep -qxF "worktree $path" <<<"$listed" && continue
-    # Kept until its database is gone, so the slot's next worktree starts empty.
-    remove_database "$(db_project "$(basename "$file")")" || continue
-    rm -f "$file"
-    echo "worktree: reclaimed slot $(basename "$file") from deleted $path"
+    project="$(db_project "$slot")"
+
+    if [ ! -d "$path" ]; then
+      grep -qxF "worktree $path" <<<"$listed" && continue
+      # Kept until its database is gone, so the slot's next worktree starts empty.
+      remove_database "$project" || continue
+      rm -f "$file" "$(db_used_file "$slot")"
+      echo "worktree: reclaimed slot $slot from deleted $path"
+      continue
+    fi
+
+    activity="$(slot_last_activity "$slot" "$path")" || continue
+    if ! db_stamp="$(file_mtime "$(db_used_file "$slot")")"; then
+      db_stamp="$(file_mtime "$file")" || continue
+    fi
+
+    # Fast path: fresh live worktrees need no port probes or Docker calls.
+    if [ $((now - activity)) -lt "$slot_ttl" ] && [ $((now - db_stamp)) -lt "$db_ttl" ]; then
+      continue
+    fi
+
+    ensure_running_dbs || continue
+    cid=""
+    cid="$(running_db_container "$project")" || cid=""
+
+    started_ts=""
+    if [ -n "$cid" ]; then
+      started_ts="$(container_started_epoch "$cid")" || started_ts=""
+      if [ -n "$started_ts" ]; then
+        [ "$started_ts" -gt "$activity" ] && activity="$started_ts"
+        [ "$started_ts" -gt "$db_stamp" ] && db_stamp="$started_ts"
+      fi
+    fi
+
+    # Tier 2: reclaim idle slot of another live worktree without deleting the worktree.
+    if [ $((now - activity)) -ge "$slot_ttl" ] && ! same_dir "$path" "$ROOT"; then
+      if slot_app_ports_free "$slot"; then
+        if [ -n "$cid" ]; then
+          db_is_idle "$cid" || continue
+        else
+          slot_db_port_num="$(slot_db_port "$slot")" && port_in_use "$slot_db_port_num" && continue
+        fi
+        remove_database "$project" || continue
+        if [ -f "$path/.env.worktree" ] && grep -qx "WORKTREE_SLOT=$slot" "$path/.env.worktree" 2>/dev/null; then
+          rm -f "$path/.env.worktree"
+        fi
+        rm -f "$file" "$(db_used_file "$slot")"
+        echo "worktree: reclaimed idle slot $slot from $path"
+        continue
+      fi
+    fi
+
+    # Tier 1: stop an idle running DB container while keeping its volume, .env.worktree and slot.
+    if [ -n "$cid" ] && [ $((now - db_stamp)) -ge "$db_ttl" ]; then
+      slot_app_ports_free "$slot" || continue
+      db_is_idle "$cid" || continue
+      stop_database "$project" || continue
+      echo "worktree: stopped idle database for slot $slot ($path)"
+    fi
   done
 }
 
@@ -147,6 +377,26 @@ slot_ports_free() {
     port_in_use $((base + offset)) && return 1
   done
   return 0
+}
+
+slot_app_ports_free() {
+  local base=$((PORT_BASE + $1 * 10)) offset
+  for offset in "${!PORT_VARS[@]}"; do
+    [ "${PORT_VARS[$offset]}" = DB_PORT ] && continue
+    port_in_use $((base + offset)) && return 1
+  done
+  return 0
+}
+
+slot_db_port() {
+  local base=$((PORT_BASE + $1 * 10)) offset
+  for offset in "${!PORT_VARS[@]}"; do
+    if [ "${PORT_VARS[$offset]}" = DB_PORT ]; then
+      printf '%s\n' $((base + offset))
+      return 0
+    fi
+  done
+  return 1
 }
 
 # Prints the slot the registry holds for this worktree, if any. Read without the lock:
@@ -181,10 +431,14 @@ claim_slot() {
 }
 
 release_slot() {
-  local file
+  local file slot LC_ALL=C
   for file in "$REGISTRY"/[0-9]*; do
     [ -e "$file" ] || continue
-    [ "$(sed -n 1p "$file")" = "$ROOT" ] && rm -f "$file"
+    slot="$(basename "$file")"
+    [[ "$slot" =~ ^[1-9][0-9]?$ ]] || continue
+    if [ "$(sed -n 1p "$file")" = "$ROOT" ]; then
+      rm -f "$file" "$(db_used_file "$slot")"
+    fi
   done
   return 0
 }
@@ -194,6 +448,7 @@ release_slot() {
 ensure_env() {
   lock
   claim_slot
+  touch_slot "$SLOT"
   unlock
 
   local base=$((PORT_BASE + SLOT * 10)) offset
@@ -246,6 +501,22 @@ stop_port() {
   elif command -v fuser >/dev/null 2>&1; then
     fuser -k "$1/tcp" >/dev/null 2>&1 || true
   fi
+}
+
+claim() {
+  local quiet=false
+  if [ "${1:-}" = "--quiet" ]; then
+    quiet=true
+  elif [ $# -gt 0 ]; then
+    echo "usage: $0 claim [--quiet]" >&2
+    exit 2
+  fi
+  # A main checkout (.git is a directory) with no .env.worktree keeps canonical ports.
+  if [ -d "$ROOT/.git" ] && [ ! -f "$ENV_FILE" ]; then
+    return 0
+  fi
+  ensure_env
+  [ "$quiet" = true ] || info
 }
 
 setup() {
@@ -308,6 +579,9 @@ reap() {
 
 info() {
   require_env
+  if [ "$(own_slot)" = "$WORKTREE_SLOT" ]; then
+    touch_slot "$WORKTREE_SLOT"
+  fi
   cat <<EOF
 Worktree slot $WORKTREE_SLOT
   pnpm editor:dev                       http://localhost:$DEV_PORT
@@ -326,8 +600,9 @@ EOF
 
 case "${1:-}" in
   setup) setup ;;
+  claim) shift; claim "$@" ;;
   teardown) teardown ;;
   reap) reap ;;
   info) info ;;
-  *) echo "usage: $0 {setup|teardown|reap|info}" >&2; exit 2 ;;
+  *) echo "usage: $0 {setup|claim [--quiet]|teardown|reap|info}" >&2; exit 2 ;;
 esac

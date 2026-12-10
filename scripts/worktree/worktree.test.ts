@@ -9,8 +9,10 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs"
+import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { promisify } from "node:util"
@@ -81,11 +83,93 @@ function worktree(name: string): string {
   return root
 }
 
-function script(root: string, command: string) {
-  return run(join(root, "scripts", "worktree", "worktree.sh"), [command], {
-    env,
-    timeout: 30_000,
+function script(
+  root: string,
+  command: string,
+  args: string[] = [],
+  extraEnv: NodeJS.ProcessEnv = {},
+) {
+  return run(
+    join(root, "scripts", "worktree", "worktree.sh"),
+    [command, ...args],
+    {
+      env: { ...env, ...extraEnv },
+      timeout: 30_000,
+    },
+  )
+}
+
+/** Writes a docker stub that answers ps, inspect, exec and compose calls while logging each. */
+function stubDocker(
+  options: {
+    running?: Record<string, string>
+    startedAt?: string
+    clientCount?: string
+    execExit?: number
+    composeExit?: number
+  } = {},
+): void {
+  const psLines = Object.entries(options.running ?? {})
+    .map(([project, cid]) => `${project} ${cid}`)
+    .join("\\n")
+  const startedAt = options.startedAt ?? "2020-01-01T00:00:00Z"
+  const clientCount = options.clientCount ?? "0"
+  const execExit = options.execExit ?? 0
+  const composeExit = options.composeExit ?? 0
+  writeFileSync(
+    join(bin, "docker"),
+    `#!/bin/sh
+echo "docker $PWD $*" >> "${calls}"
+case "$1" in
+  ps)
+    printf '${psLines}\\n'
+    exit 0
+    ;;
+  inspect)
+    echo "${startedAt}"
+    exit 0
+    ;;
+  exec)
+    echo "${clientCount}"
+    exit ${String(execExit)}
+    ;;
+  compose)
+    exit ${String(composeExit)}
+    ;;
+  *)
+    exit 0
+    ;;
+esac
+`,
+  )
+  chmodSync(join(bin, "docker"), 0o755)
+}
+
+function ageFile(path: string, secondsAgo: number): void {
+  const target = new Date(Date.now() - secondsAgo * 1000)
+  utimesSync(path, target, target)
+}
+
+async function withListeningPort(
+  port: number,
+  fn: () => Promise<void>,
+): Promise<void> {
+  const server = createServer()
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject)
+    server.listen(port, "127.0.0.1", () => {
+      resolve()
+    })
   })
+  try {
+    await fn()
+  } finally {
+    await new Promise<void>((resolve) => {
+      server.close(() => {
+        resolve()
+      })
+    })
+  }
 }
 
 async function setup(root: string): Promise<number> {
@@ -232,5 +316,228 @@ describe("worktree.sh", () => {
     expect(called("lsof")).toEqual([])
     expect(called("fuser")).toEqual([])
     expect(slots()).toEqual([String(liveSlot)])
+  })
+
+  it("stops an idle live worktree's database container without removing its volume, .env.worktree or slot", async () => {
+    const idle = worktree("idle-db")
+    const slot = await setup(idle)
+    const project = `roadmaps-slot-${String(slot)}`
+    ageFile(join(registry, String(slot)), 7 * 3600)
+    ageFile(join(idle, ".env.worktree"), 7 * 3600)
+    stubDocker({ running: { [project]: "cid-idle" }, clientCount: "0" })
+
+    const { stdout } = await script(idle, "reap")
+
+    expect(stdout).toContain(
+      `worktree: stopped idle database for slot ${String(slot)} (${idle})`,
+    )
+    expect(called("docker")).toContain(
+      `/ compose --project-name ${project} down`,
+    )
+    expect(called("docker").some((line) => line.includes("--volumes"))).toBe(
+      false,
+    )
+    expect(slots()).toEqual([String(slot)])
+    expect(existsSync(join(idle, ".env.worktree"))).toBe(true)
+  })
+
+  it.each([
+    {
+      name: "when .db-used is recent",
+      prepare: (slot: number) => {
+        mkdirSync(join(registry, ".db-used"), { recursive: true })
+        writeFileSync(join(registry, ".db-used", String(slot)), "")
+        stubDocker({
+          running: { [`roadmaps-slot-${String(slot)}`]: "cid-1" },
+          clientCount: "0",
+        })
+      },
+    },
+    {
+      name: "when the container StartedAt is recent",
+      prepare: (slot: number) => {
+        stubDocker({
+          running: { [`roadmaps-slot-${String(slot)}`]: "cid-1" },
+          startedAt: new Date().toISOString(),
+          clientCount: "0",
+        })
+      },
+    },
+    {
+      name: "when Postgres reports an active client backend",
+      prepare: (slot: number) => {
+        stubDocker({
+          running: { [`roadmaps-slot-${String(slot)}`]: "cid-1" },
+          clientCount: "1",
+        })
+      },
+    },
+    {
+      name: "when the Postgres client-count probe fails",
+      prepare: (slot: number) => {
+        stubDocker({
+          running: { [`roadmaps-slot-${String(slot)}`]: "cid-1" },
+          clientCount: "0",
+          execExit: 1,
+        })
+      },
+    },
+  ])("leaves a live worktree's database running $name", async ({ prepare }) => {
+    const live = worktree("active-db")
+    const slot = await setup(live)
+    ageFile(join(registry, String(slot)), 7 * 3600)
+    ageFile(join(live, ".env.worktree"), 7 * 3600)
+    prepare(slot)
+
+    await script(live, "reap")
+
+    expect(
+      called("docker").some((line) => line.includes("compose --project-name")),
+    ).toBe(false)
+    expect(slots()).toEqual([String(slot)])
+  })
+
+  it("leaves a live worktree's database and slot alone when an app port is listening", async () => {
+    const busy = worktree("busy-app")
+    const runner = worktree("runner")
+    const slot = await setup(busy)
+    await setup(runner)
+    const project = `roadmaps-slot-${String(slot)}`
+    ageFile(join(registry, String(slot)), 4 * 86400)
+    ageFile(join(busy, ".env.worktree"), 4 * 86400)
+    stubDocker({ running: { [project]: "cid-busy" }, clientCount: "0" })
+
+    const apiPort = 21000 + slot * 10 + 4
+    await withListeningPort(apiPort, async () => {
+      await script(runner, "reap")
+    })
+
+    expect(
+      called("docker").some((line) => line.includes("compose --project-name")),
+    ).toBe(false)
+    expect(slots()).toContain(String(slot))
+    expect(existsSync(join(busy, ".env.worktree"))).toBe(true)
+  })
+
+  it("reclaims an idle live worktree's slot and database after 3+ days without deleting the worktree", async () => {
+    const old = worktree("old-live")
+    const runner = worktree("runner")
+    const oldSlot = await setup(old)
+    const runnerSlot = await setup(runner)
+    const gitdir = join(scratch, "old-live-gitdir")
+    mkdirSync(gitdir, { recursive: true })
+    writeFileSync(join(gitdir, "HEAD"), "ref: refs/heads/old\n")
+    writeFileSync(join(gitdir, "index"), "")
+    writeFileSync(join(old, ".git"), `gitdir: ${gitdir}\n`)
+    mkdirSync(join(registry, ".db-used"), { recursive: true })
+    const dbUsed = join(registry, ".db-used", String(oldSlot))
+    writeFileSync(dbUsed, "")
+    for (const file of [
+      join(registry, String(oldSlot)),
+      join(old, ".env.worktree"),
+      dbUsed,
+      join(gitdir, "HEAD"),
+      join(gitdir, "index"),
+    ]) {
+      ageFile(file, 4 * 86400)
+    }
+    stubDocker()
+
+    const { stdout } = await script(runner, "reap")
+
+    expect(stdout).toContain(
+      `worktree: reclaimed idle slot ${String(oldSlot)} from ${old}`,
+    )
+    expect(called("docker")).toEqual(
+      expect.arrayContaining(databaseRemoved(oldSlot)),
+    )
+    expect(slots()).toEqual([String(runnerSlot)])
+    expect(existsSync(dbUsed)).toBe(false)
+    expect(existsSync(join(old, ".env.worktree"))).toBe(false)
+    expect(existsSync(join(old, "apps", "editor", ".env.local"))).toBe(true)
+  })
+
+  it.each([
+    {
+      name: "when it is the checkout running reap",
+      runFromOld: true,
+      prepare: () => {
+        stubDocker()
+      },
+    },
+    {
+      name: "when its linked git HEAD is recent",
+      runFromOld: false,
+      prepare: (old: string) => {
+        const gitdir = join(scratch, "fresh-gitdir")
+        mkdirSync(gitdir, { recursive: true })
+        writeFileSync(join(gitdir, "HEAD"), "ref: refs/heads/active\n")
+        writeFileSync(join(old, ".git"), `gitdir: ${gitdir}\n`)
+        stubDocker()
+      },
+    },
+    {
+      name: "when Docker fails to remove its database",
+      runFromOld: false,
+      prepare: () => {
+        stubDocker({ composeExit: 1 })
+      },
+    },
+  ])(
+    "keeps an idle live worktree's slot $name",
+    async ({ runFromOld, prepare }) => {
+      const old = worktree("old-kept")
+      const runner = worktree("runner-kept")
+      const oldSlot = await setup(old)
+      await setup(runner)
+      ageFile(join(registry, String(oldSlot)), 4 * 86400)
+      ageFile(join(old, ".env.worktree"), 4 * 86400)
+      prepare(old)
+
+      await script(runFromOld ? old : runner, "reap")
+
+      expect(slots()).toContain(String(oldSlot))
+      expect(existsSync(join(old, ".env.worktree"))).toBe(true)
+    },
+  )
+
+  it("claims a fresh slot without installing dependencies, and is a no-op in a main checkout", async () => {
+    const resumed = worktree("resumed")
+    writeFileSync(
+      join(resumed, ".git"),
+      "gitdir: /elsewhere/.git/worktrees/resumed\n",
+    )
+
+    const { stdout } = await script(resumed, "claim")
+
+    expect(stdout).toMatch(/^Worktree slot \d+/m)
+    expect(existsSync(join(resumed, ".env.worktree"))).toBe(true)
+    expect(called("pnpm")).toEqual([])
+    expect(called("uv")).toEqual([])
+
+    const quiet = await script(resumed, "claim", ["--quiet"])
+    expect(quiet.stdout).toBe("")
+
+    const mainCheckout = worktree("main")
+    mkdirSync(join(mainCheckout, ".git"))
+    const mainResult = await script(mainCheckout, "claim", ["--quiet"])
+    expect(mainResult.stdout).toBe("")
+    expect(existsSync(join(mainCheckout, ".env.worktree"))).toBe(false)
+  })
+
+  it("refuses non-integer idle-threshold overrides before arithmetic expansion", async () => {
+    const root = worktree("bad-env")
+    await setup(root)
+
+    await expect(
+      script(root, "reap", [], { RE_WORKTREE_DB_IDLE_HOURS: "1+1" }),
+    ).rejects.toThrow(
+      /RE_WORKTREE_DB_IDLE_HOURS must be a non-negative integer/,
+    )
+    await expect(
+      script(root, "reap", [], { RE_WORKTREE_SLOT_IDLE_DAYS: "abc" }),
+    ).rejects.toThrow(
+      /RE_WORKTREE_SLOT_IDLE_DAYS must be a non-negative integer/,
+    )
   })
 })

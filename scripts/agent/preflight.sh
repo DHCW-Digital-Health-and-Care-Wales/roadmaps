@@ -105,10 +105,26 @@ note_if_behind_default_branch() {
 }
 note_if_behind_default_branch
 
-# A parallel worktree serves on its own ports (scripts/worktree/worktree.sh).
-if [ -f .env.worktree ] && [ -x scripts/worktree/worktree.sh ]; then
-  echo "==> This worktree has its own ports, not 5173 and 4173:"
-  ./scripts/worktree/worktree.sh info || true
+# A parallel worktree serves on its own ports (scripts/worktree/worktree.sh). When an idle
+# slot was reclaimed without deleting the worktree, claim a fresh slot before printing.
+if [ -x scripts/worktree/worktree.sh ]; then
+  if [ -f .env.worktree ]; then
+    echo "==> This worktree has its own ports, not 5173 and 4173:"
+    ./scripts/worktree/worktree.sh info || true
+  elif [ -f .git ]; then
+    claim_status=0
+    claim_out="$(./scripts/worktree/worktree.sh claim 2>&1)" || claim_status=$?
+    if [ "$claim_status" -eq 0 ]; then
+      echo "==> Reclaimed a fresh port slot for this worktree:"
+      printf '%s\n' "$claim_out"
+    elif [ "$claim_status" -eq 2 ]; then
+      # Older branches' worktree.sh predates `claim` and exits 2 with a usage message.
+      echo "==> Note: this linked worktree has no .env.worktree; run pnpm worktree:setup."
+    else
+      echo "==> Warning: could not claim a worktree port slot:"
+      printf '%s\n' "$claim_out"
+    fi
+  fi
 fi
 
 [ "$bootstrap" = true ] || exit 0

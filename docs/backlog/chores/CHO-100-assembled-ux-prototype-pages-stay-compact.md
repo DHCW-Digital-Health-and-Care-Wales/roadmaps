@@ -25,7 +25,7 @@ At commit `d8c01e04` (committed `docs/analysis/*/*.html` pages) and open PR #565
 | Repeated DHCW header logos in PR #565 (`nhsw-logo.svg`, `dhcw-icon-white.svg`)     | 64 base64 `data:image/svg+xml` `<img src>` URIs (`hdr-logo` 28,230 B × 32 + `hdr-knot` 3,794 B × 32) = 1,024,768 B (45.3% of file)                                              | Store each repeated `data:image/*` URI once (-44% alone)                      |
 | Prettier leading indentation in PR #565                                            | 682,989 B (30.2% of file; 666,412 B in body markup outside `<script>`, 19-deep DOM); similarly 57–61% in `roadmap-page-shell-ux-chosen`, `add-items` and `roadmap-compact-view` | Guard `<main class="wrap">` with `<!-- prettier-ignore -->` and strip indent  |
 | Repeated inline `<svg>` icons in PR #565                                           | 806 instances of 21 unique child-only shapes (2,812 B unique, ignoring inter-tag whitespace) = 316,490 B raw (138,438 B markup + 178,052 B indent, 7,086 lines)                 | Extract eligible repeated inline `<svg>` children into one `<defs><g>` sprite |
-| Repeated desktop `<aside>` sidebars (32×) in PR #565                               | 269,241 B raw; drops to 73,667 B (2.3 KB each) after icon deduplication and indentation stripping alone                                                                         | Keep static HTML; remaining ~60 KB does not justify JS shell templating       |
+| Repeated desktop `<aside>` sidebars (32×) in PR #565                               | 269,241 B raw; drops to 88,931 B (2.8 KB each; 6 unique variants = 16.8 KB) under S1+S3 alone                                                                                   | Keep static HTML; remaining ~72 KB does not justify JS shell templating       |
 | Simulated PR #565 size (S1 sprite + S2 JSON map + S3 line-preserving indent strip) | 541,980 B (0.54 MB, -76.0% from 2.26 MB; collapsing inter-tag newlines would save only ~12 KB more while hurting diffs)                                                         | Large, clean win while staying 100% self-contained and line-diffable          |
 
 ## Acceptance criteria
@@ -79,6 +79,6 @@ At commit `d8c01e04` (committed `docs/analysis/*/*.html` pages) and open PR #565
 
 - Re-assembling or editing existing committed prototype pages under `docs/analysis/` (each stays a self-contained snapshot, as in `CHO-022`).
 - Adding a DHCW brand-logo helper or header styles to `assets/mock.css` (belongs with `CHO-022`'s shell work, if anywhere).
-- JS `<template>` hydration for repeated shell chrome (`<aside>` / `<header>`): after icon deduplication and indentation stripping, 32 sidebars shrink from 269 KB to 73.7 KB, too small a gain for JS-constructed layout DOM.
+- JS `<template>` hydration for repeated shell chrome (`<aside>` / `<header>`): under S1+S3, 32 sidebars shrink from 269 KB to 88.9 KB (~72 KB redundant), too small a gain for JS-constructed layout DOM.
 - Dropping unused script exports in `check-page.mjs` (`CHO-096` also edits `check-page.mjs`; edits touch adjacent header lines, so whichever lands second rebases).
 - Adding standing Vitest suites for the skill scripts (root `AGENTS.md` and `CHO-081`: verify by observed runs in Delivery).

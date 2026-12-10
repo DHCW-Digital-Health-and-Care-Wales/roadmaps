@@ -67,16 +67,8 @@ violations and complete English/Welsh copy
 
 ## Open questions
 
-- **Q1**: Exact Members-page layout for assigned roadmaps and Admin assign/unassign
-  controls (e.g. inline popover, drawer/dialog or expandable row, plus the "not leading any
-  roadmaps yet → Assign" cue) — to be settled by Prototype 2
-  (`members-and-assignments-ux-analysis`) before grilling this story to `Proposed`.
-- **Q2**: Confirm whether this story remains separate or folds into `STY-168` based on the
-  Prototype 2 outcome (tracked with `STY-168` Q3).
-  - (a) Keep separate when Members-page assignment management adds its own interactive
-    controls and E2E journey (recommended).
-  - (b) Fold into `STY-168` if Prototype 2 makes the Members-page piece display-only or
-    trivial.
+None — Prototype 2 (`members-and-assignments-ux-analysis`) is settled across all three
+journeys (D2–D3 below); ready for implementation grilling to `Proposed`.
 
 ## Decisions
 
@@ -85,6 +77,25 @@ violations and complete English/Welsh copy
   joined Product Leads not yet leading any roadmaps) and layer Members-page assignments on
   top of `STY-113` and `STY-168` so neither the Members page nor the assignments port is
   built twice.
+- **D2** (owner, 2026-12-10, Prototype 2
+  [members-and-assignments-ux-analysis](../../analysis/members-and-assignments-ux-analysis.md)
+  Journey 1 grilling; settles Q1 and Q2): keep `STY-169` as its own follow-on story after
+  `STY-113` and `STY-168`, implementing **Design `1B`** (`1B1`–`1B7`) — plain roadmap
+  links in the `Assigned roadmaps` column with no `Not published` tags, inline `"Show all
+N"` truncation after 3 roadmaps (`1B3`), consistent `Manage` buttons opening the `512px`
+  right-hand `Manage member` panel (`DialogContent position="right"`, bottom sheet on
+  phone) with unified pinned `Save changes` / `Cancel` footer (running role `PATCH` first,
+  then added/removed assignment writes), family-grouped checklist with `"Filter roadmaps"`
+  and bounded scroll box at 30+ roadmaps (`1B4`), and hidden checklist with a quiet
+  explanation + Admin-only dormant `Clear` for Viewers and Admins (`1B5`).
+- **D3** (owner, 2026-12-10, Prototype 2 Journey 3 grilling R2 #1 & R3 #1a; amends D2):
+  because role changes leaving `roadmaps:edit` now soft-end active assignments in the same
+  `'access'` transaction (`ADR-019` Option 15 amendment, `STY-111` D3, `STY-167` D2), drop
+  Admin-only dormant `Clear` from `1B1`/`1B5`. When changing an assigned Product Lead's
+  role in `Manage member` (`1B2`), show a one-line inline note before `Save changes`
+  stating their N active roadmap assignments will be removed straight away (and, for
+  Viewer only, that any unpublished changes they have on roadmaps can no longer be
+  published; promoting to Admin preserves unpublished changes via `roadmaps:edit-any`).
 
 ## Out of scope
 

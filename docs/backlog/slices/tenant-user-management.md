@@ -6,8 +6,9 @@
   with cohesive editor UX and atomic cleanup of ending access and scratches.
 - **Status**: Needs grilling — path, story skeleton and epic-order bypasses accepted
   (owner, 2026-12-09, grilling R1–R2 with Opus); Prototype 1
-  (`invitation-acceptance-ux-analysis`) design selection settled in `STY-112` D6; awaits
-  Prototype 2 (`members-and-assignments-ux-analysis`) and grilling the first story to
+  (`invitation-acceptance-ux-analysis`, `STY-112` D6) and Prototype 2
+  (`members-and-assignments-ux-analysis`, `STY-113` D6, `STY-168` D3–D4, `STY-169` D2–D3,
+  `STY-110` D8, `STY-111` D3, `STY-167` D2) settled; ready to grill the first story to
   `Proposed`
 - **Spans**:
   [EPC-025](../EPC-025-tenant-members-and-invitations/README.md),
@@ -73,8 +74,8 @@ are settled and each story is grilled separately:
    `STY-113` (Members & invitations, after `STY-110`, `STY-111` + Prototype 2), `STY-168`
    (Roadmap detail assignments, co-lead/self-unassign, quiet read-only cue & `GLOSSARY.md`,
    after `STY-167` + Prototype 2), and `STY-169` (Members-page roadmap assignments, after
-   `STY-112`, `STY-113`, `STY-168` + Prototype 2; may fold into `STY-168` if Prototype 2
-   makes it trivial).
+   `STY-112`, `STY-113`, `STY-168` + Prototype 2; kept separate under Design `1B` per
+   `STY-169` D2 / `STY-168` D3).
 
 API stories follow
 [EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and

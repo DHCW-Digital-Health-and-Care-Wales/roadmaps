@@ -26,15 +26,16 @@ requests (`STY-094`) follow at the end of the epic.
 ## Owner decisions waiting
 
 - [STY-110](STY-110-invitation-create-list-revoke-lookup-and-oidc-redemption-api.md#open-questions) —
-  re-inviting an already-pending email and mock OIDC support for invited emails (Q3
-  email-mismatch code settled in D7)
+  mock OIDC support for invited emails (Q1 duplicate pending email, domain validation,
+  expired rows and atomic reissue settled in D8; Q3 email-mismatch code settled in D7)
 - [STY-111](STY-111-tenant-members-list-role-changes-and-membership-removal-api.md#open-questions) —
   member list projection, self-removal, whether a disabled Admin counts toward the last-admin guard, and whether ending a membership soft-ends roadmap assignments
 - [STY-112](STY-112-editor-invitation-acceptance-and-redemption-flow.md#decisions) —
   Q1, Q2 and Prototype 1 design selection settled in D5–D6; awaits grilling remaining
   implementation details (#5–#11 in `invitation-acceptance-ux-analysis.md`) to `Proposed`
-- [STY-113](STY-113-editor-members-and-invitations-management.md#open-questions) —
-  provider selector default when only one sign-in provider is enabled
+- [STY-113](STY-113-editor-members-and-invitations-management.md) — Prototype 2
+  (`members-and-assignments-ux-analysis`) settled across all three journeys (D5–D6); ready
+  for implementation grilling to `Proposed`
 - [STY-114](STY-114-six-monthly-member-access-review.md) — Placeholder awaiting core
   members workflow
 - [STY-094](STY-094-ask-for-access-to-a-tenant.md) — Placeholder awaiting STY-110
@@ -161,3 +162,4 @@ None.
   [Product Lead persona](../personas/product-lead.md),
   [Viewer persona](../personas/viewer.md)
 - [Invitation acceptance UX analysis](../../analysis/invitation-acceptance-ux-analysis.md)
+- [Members, invitations and roadmap assignments UX analysis](../../analysis/members-and-assignments-ux-analysis.md)

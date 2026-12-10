@@ -33,9 +33,10 @@ stays working until
 
 ## Owner decisions waiting
 
-- Prototype 2 (`members-and-assignments-ux-analysis`, shared with `EPC-025` `STY-113`),
-  then grilling [STY-168](STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md#open-questions)
-  and [STY-169](STY-169-editor-members-page-roadmap-assignments.md#open-questions);
+- Implementation grilling of
+  [STY-168](STY-168-editor-roadmap-detail-assignments-and-read-only-cue.md#decisions) and
+  [STY-169](STY-169-editor-members-page-roadmap-assignments.md#decisions) to `Proposed`
+  (Prototype 2 `members-and-assignments-ux-analysis` settled across all three journeys);
   [STY-170](STY-170-assigned-roadmaps-visibility-on-roadmap-list-and-account-page.md)
   remains a follow-on `Placeholder` until `STY-168` and `STY-169` land.
 - Post-parity UX prototypes (`ux-prototypes`) and story split for live server scratch vs
@@ -93,8 +94,8 @@ _Post-parity `EPC-027` stories opened for roadmap assignments (2026-12-09):_
   self-unassign controls, mid-edit `403` recovery, quiet read-only cue and `GLOSSARY.md`
   entry for _Assigned lead_.
 - **`STY-169` (`Needs grilling`, after Prototype 2)**: `Members`-page assigned roadmaps
-  display and Admin assign/unassign controls extending `STY-113` and `STY-168` (may fold
-  into `STY-168` if Prototype 2 makes it trivial).
+  display and Admin assign/unassign controls extending `STY-113` and `STY-168` (Design `1B`,
+  kept separate from `STY-168` per `STY-169` D2 / `STY-168` D3).
 - **`STY-170` (`Placeholder`)**: follow-on assigned-roadmaps visibility on `RoadmapsPage`
   (`product-lead.md` A15) and `AccountPage`.
 
@@ -189,3 +190,4 @@ ahead.
 - [Product Lead persona](../personas/product-lead.md),
   [Tenant Admin persona](../personas/tenant-admin.md),
   [Viewer persona](../personas/viewer.md)
+- [Members, invitations and roadmap assignments UX analysis](../../analysis/members-and-assignments-ux-analysis.md)

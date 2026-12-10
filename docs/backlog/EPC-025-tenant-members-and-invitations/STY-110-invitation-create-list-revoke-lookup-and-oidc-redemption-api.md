@@ -99,14 +99,6 @@ active invitations untouched
 
 ## Open questions
 
-- **Q1**: What happens if a Tenant Admin invites an email address that already has a
-  pending unexpired invitation in the same tenant?
-  - (a) Refuse with a clear conflict error (`invitation.already_pending`) and prompt the
-    Admin to revoke the existing invitation first if they want to change its role or
-    re-issue a fresh link (recommended) — explicit, prevents silent invalidation of a link
-    already sent to a colleague.
-  - (b) Automatically revoke the older pending invitation and issue a new one — faster
-    resend flow, surprises a colleague who clicks the first link.
 - **Q4**: How should the local mock OIDC provider (`apps/api/tools/mock_oidc/`) support
   redeeming newly created invitations during local development and full-stack E2E tests,
   given its picker currently lists only fixed personas with a single `UNINVITED_PERSONA`
@@ -159,6 +151,30 @@ active invitations untouched
   `invitation.email_mismatch` refusal code (never echoing the expected email address,
   leaving the invitation redeemable and any existing session untouched) so `STY-112` can
   instruct the user to re-open their invitation link and sign in with the invited account.
+- **D8** (owner, 2026-12-10, Prototype 2 `members-and-assignments-ux-analysis` Journey 2
+  grilling; settles Q1):
+  - **Duplicate pending email (Q1a)**: creating an invitation for an email that already
+    has a pending unexpired invitation in the same tenant fails with `409`
+    `invitation.already_pending`, prompting the Admin to revoke or re-invite the existing
+    pending invitation first.
+  - **Per-provider allowed email domain validation**: invitation create and reissue
+    enforce the enabled provider's allowed email domain(s) (`GOOGLE_ALLOWED_HD` for
+    `google` — e.g. exact `@wales.nhs.uk` in DHCW production — and `*.example` for
+    `local_mock`), refusing disallowed domains with `invitation.email_domain_not_allowed`;
+    `GET /api/v1/auth/providers` (`AuthProvidersResponse`) also returns each enabled
+    provider's allowed email domain(s) so the editor (`STY-113`) hints and validates
+    inline before submit.
+  - **Expired unredeemed rows & atomic reissue (`Re-invite`)**: the tenant Admin
+    invitations list returns active pending invitations plus unredeemed expired
+    invitations within 30 days of expiry (excluding emails superseded by a newer
+    invitation or active membership), carrying `invitedByKind` (`"person"` |
+    `"platform_job"`) and `status` (`"pending"` | `"expired"`). Add an atomic reissue
+    endpoint (`POST /api/v1/tenants/{tenantSlug}/invitations/{invitationId}/reissue`) that
+    revokes a person-issued pending or expired invitation and creates a fresh 7-day
+    invitation for the same email, role and provider in one access change set, returning
+    the new raw token once. Dismissing a person-issued expired invitation uses the
+    existing revoke endpoint (`platform_job` rows stay non-revocable by tenant Admins per
+    RLS).
 
 ## Starting point
 

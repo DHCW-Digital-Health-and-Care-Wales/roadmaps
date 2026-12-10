@@ -78,13 +78,8 @@ zero axe violations and complete English/Welsh copy
 
 ## Open questions
 
-- **Q2**: Should the Invite form let the Admin choose the sign-in provider, or default
-  silently to the only enabled provider (Google Workspace in production / mock locally)
-  until Entra arrives?
-  - (a) Default silently when only one provider is enabled, showing a provider selector
-    only when multiple providers are active (recommended) — keeps the form clean and
-    jargon-free for Tenant Admins today while adapting automatically when Entra launches.
-  - (b) Always show a provider dropdown — adds plumbing jargon before there is a choice.
+None — Prototype 2 (`members-and-assignments-ux-analysis`) is settled across all three
+journeys (D5–D6 below); ready for implementation grilling to `Proposed`.
 
 ## Decisions
 
@@ -104,6 +99,52 @@ zero axe violations and complete English/Welsh copy
   (`ux-prototypes`) pass shared with `STY-168` and `STY-169`, completed before grilling
   `STY-113` to `Proposed` so the `Members` page leaves clean room for assigned roadmaps
   without redesign.
+- **D5** (owner, 2026-12-10, Prototype 2 Step 1 #2a; settles Q2): default silently to the
+  sole enabled sign-in provider on the Invite form (showing no provider selector while
+  only one provider is enabled) and show a provider selector only once multiple providers
+  are active (when Entra arrives).
+- **D6** (owner, 2026-12-10, Prototype 2
+  [members-and-assignments-ux-analysis](../../analysis/members-and-assignments-ux-analysis.md)
+  Journeys 1 and 2 grilling):
+  - **Members directory & `Manage member` (Design `1B`, `1B1`–`1B7`; keeping `STY-169`
+    separate)**: scannable 5-column desktop table (`Member`, `Role`, `Assigned roadmaps`
+    slot for `STY-169`, `Last sign-in`, `Actions`; 3 columns for non-Admins; stacked cards
+    on 375px phone), consistent `Manage` button on every row, no ellipses on action
+    buttons, no role filter chips in `STY-113`, `512px` right-hand
+    `DialogContent position="right"` (bottom sheet on phone) with pinned `Save changes` /
+    `Cancel` footer, calm secondary `Remove member` opening a centred solid-red
+    `AlertDialog` (`1B6`, truthful `"can no longer be published"` wording), and `1C2`'s
+    sole-Admin guard.
+  - **Invite flow & `Pending invitations` (Design `2A` refined hybrid, `2A1`–`2A6`)**:
+    - `+ Invite a member` opens a `512px` right-hand `DialogContent position="right"`
+      (bottom sheet on phone, pinned header/footer, no tabs), matching `Manage member`.
+    - `Pending invitations` sits above `Members` whenever `count > 0`; when `0`, omit the
+      section and fold `"No pending invitations"` into the Admin summary line (`6 members
+· No pending invitations · 2 Admins, 3 Product leads, 1 Viewer`, `2A6`; never shown
+      to non-Admins or on failed load, which renders `2B4`'s retryable error alert).
+    - Step 1 (`2A1`): work email with provider-configured domain hint and inline
+      validation from `GET /api/v1/auth/providers` (`@wales.nhs.uk` in DHCW production;
+      `*.example` for `local_mock`; `STY-110` D8), single-role radio cards, inline
+      duplicate-pending-email refusal (`invitation.already_pending`, `2B1`), and the quiet
+      note that roadmaps are assigned once a Product lead joins.
+    - Step 2 (`2A2`, `Invitation created`): green `"shown once"` banner, selectable
+      monospace URL (`/#/invitations/accept?token=<token>`) + primary `Copy link`, visible
+      ready-to-paste message signed `"Thanks,\n<signed-in displayName>"` + secondary
+      `Copy message` (no `Link & message` / `Link only` toggles), pinned `Done` footer,
+      native Base UI `disablePointerDismissal` preventing accidental outside-click loss
+      while `Done` / `×` / Escape close cleanly, and a plain recovery notice on idempotent
+      metadata-only retry (`STY-110` D1).
+    - Pending & expired rows (`2A3`–`2A5`): active pending rows offer calm secondary
+      `Re-invite` (confirmation `AlertDialog` `"Send a new link to <email>?"` → atomic
+      `STY-110` reissue → Step 2) and `Revoke` (solid-red `AlertDialog`, `2A5`); expired
+      unredeemed rows (shown inline up to 30 days with an `Expired` badge, hidden once
+      superseded) offer one-click `Re-invite` (straight to Step 2) and one-click `Dismiss`
+      (revokes without a red dialog); platform-issued rows show `"Issued by a platform
+administrator · Expires/Expired <date>"` with no `Revoke` or `Dismiss`.
+  - **Viewer role summary (`en.ts:338`, `cy.ts:299`)**: tighten
+    `account.roles.viewer.summary` to `"View all your organisation's roadmaps, including
+unpublished roadmaps."` (and matching Welsh in `cy.ts`) across `AccountPage`,
+    `STY-112` previews, `Manage member` and `Invite a member`.
 
 ## Starting point
 

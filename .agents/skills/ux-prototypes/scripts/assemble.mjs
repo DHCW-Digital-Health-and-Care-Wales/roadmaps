@@ -7,15 +7,32 @@
 // that swallows every later design's styles.
 // Fragments may be plain HTML or design-canvas .dc.html files (read inside <x-dc>).
 // Every artboard gets the app's theme tokens, then assets/mock.css, then the
-// styles the designs share, then each design's own, and each frame column's
-// `.lbl` is stamped with its `<journey><design><screen><D|M>` screen code. The
-// page carries the review chrome (assets/review-chrome.*): a bar linking every
-// journey and design, and a floating Options panel holding the Zoom.
+// styles the designs share, then each design's own. In a single jsdom pass the
+// assembler stamps each frame column's `.lbl` with its
+// `<journey><design><screen><D|M>` screen code and runs compact-page.mjs:
+// - Repeated eligible inline <svg> graphics (strict shape allowlist) share one
+//   hidden <defs><g id="uxp-svg-<n>"> sprite at the start of <main class="wrap">,
+//   keeping viewBox and outer attributes on each <svg>. An <svg> stays inline
+//   when any non-box-sizing page CSS rule (including neutralised :hover/:focus
+//   variants) matches an interior descendant, matches the generated <use>, or
+//   changes a :has() match set; an unevaluable CSS selector fails safe by
+//   skipping SVG sharing (or indentation stripping for a white-space rule).
+// - Repeated data:image/* <img> src URIs (leaving srcset untouched) move to a
+//   \u003c-escaped JSON map hydrated synchronously right after </main>.
+// - <main class="wrap"> is guarded with <!-- prettier-ignore -->, <figure>
+//   blocks join with \n, and text-node indentation ([ \t]*\n[ \t]* -> \n) is
+//   stripped outside <pre>, <textarea>, <script>, <style> and elements with
+//   inline or CSS white-space: pre|pre-wrap|break-spaces.
+// The page carries the review chrome (assets/review-chrome.*): a bar linking
+// every journey and design, and a floating Options panel holding the Zoom.
 import { readFile, writeFile, mkdir } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { appTokens } from "./app-tokens.mjs"
-import { designCodeOf, stampFrameCodes } from "./frame-codes.mjs"
+import { compactDocument } from "./compact-page.mjs"
+import { selectorsOf } from "./css-selectors.mjs"
+import { designCodeOf, stampFrameCodesIn } from "./frame-codes.mjs"
+import { loadJsdom, serializeDocument } from "./jsdom.mjs"
 import { reviewChrome } from "./review-chrome.mjs"
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -30,22 +47,6 @@ const paragraphs = (text = "") =>
     .filter(Boolean)
     .map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
     .join("")
-
-/** A selector list's selectors: split at its own commas, not one inside `:is()` or `:has()`. */
-function selectorsOf(list) {
-  const selectors = []
-  let depth = 0
-  let from = 0
-  for (const [at, char] of [...list].entries()) {
-    if (char === "(") depth += 1
-    if (char === ")") depth -= 1
-    if (char === "," && depth === 0) {
-      selectors.push(list.slice(from, at))
-      from = at + 1
-    }
-  }
-  return [...selectors, list.slice(from)]
-}
 
 /** `css` with every rule under `prefix`; `owner` names it in a refusal. */
 function scope(css, prefix, owner) {
@@ -105,6 +106,7 @@ async function assemble(manifestPath) {
     : ""
   const scoped = []
   const sections = []
+  const designMeta = []
   let n = 0
   for (const [j, journey] of manifest.journeys.entries()) {
     const figures = []
@@ -121,18 +123,18 @@ async function assemble(manifestPath) {
       const { body, css } = fragmentParts(
         await readFile(path.join(base, design.file), "utf8"),
       )
-      const stamped = stampFrameCodes(body, j + 1, designCode)
       scoped.push(scope(css, `#${id}`, `design ${id}`))
+      designMeta.push({ id, journeyNum: j + 1, designCode })
       figures.push(
-        `<figure id="${id}" data-short="${escapeHtml(designCode)}"><figcaption>${escapeHtml(design.title)}</figcaption><div class="frame">${stamped}</div></figure>`,
+        `<figure id="${id}" data-short="${escapeHtml(designCode)}"><figcaption>${escapeHtml(design.title)}</figcaption><div class="frame">${body}</div></figure>`,
       )
     }
     sections.push(
-      `<section id="j${j + 1}"><h2>${j + 1}. ${escapeHtml(journey.title)}</h2><div class="brief">${paragraphs(journey.brief)}</div>${figures.join("")}</section>`,
+      `<section id="j${j + 1}"><h2>${j + 1}. ${escapeHtml(journey.title)}</h2><div class="brief">${paragraphs(journey.brief)}</div>\n${figures.join("\n")}\n</section>`,
     )
   }
   const chrome = await reviewChrome()
-  return `<!doctype html>
+  const rawHtml = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -172,6 +174,22 @@ ${chrome.js}
 </body>
 </html>
 `
+  const JSDOM = loadJsdom()
+  const dom = new JSDOM(rawHtml)
+  const doc = dom.window.document
+  const topFigures = [
+    ...doc.querySelectorAll("main.wrap > section > figure[id]"),
+  ]
+  if (topFigures.length !== designMeta.length) {
+    throw new Error(
+      `expected ${designMeta.length} design figures after HTML parse, found ${topFigures.length}; check fragments for unbalanced tags`,
+    )
+  }
+  for (const [index, meta] of designMeta.entries()) {
+    stampFrameCodesIn(topFigures[index], meta.journeyNum, meta.designCode)
+  }
+  compactDocument(doc)
+  return serializeDocument(dom)
 }
 
 const [manifest, out] = process.argv.slice(2)

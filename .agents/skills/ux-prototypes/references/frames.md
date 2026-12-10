@@ -80,7 +80,8 @@ such as `1A1D` or `2B2M`; a frame that is neither `.dev` nor `.ph` sets
 2. Write the manifest JSON:
    `{"title", "intro", "css", "journeys": [{"title", "brief", "designs": [{"title", "file"}]}]}`.
    `css` is optional; it and each `file` are relative to the manifest.
-3. Run the assembler:
+3. Run the assembler (it stores repeated inline SVG icons and `data:image/*`
+   logos once):
 
 ```bash
 node .agents/skills/ux-prototypes/scripts/assemble.mjs <manifest.json> docs/analysis/{topic}-ux-analysis/{topic}-ux-prototypes.html

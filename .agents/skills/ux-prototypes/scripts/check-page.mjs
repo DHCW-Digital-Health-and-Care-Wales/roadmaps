@@ -5,7 +5,8 @@
 // scrolls sideways at 375px, a navigation contains no native controls, a
 // choice mark sits outside a native control, an element id repeats, a design's
 // id is unsafe as a file name, a frames artboard's screen code is missing or
-// repeats, or the review bar does not link every design.
+// repeats, a <use> reference is external or unresolved, an <img> fails to
+// load, or the review bar does not link every design.
 // Exports `checkPage(source, out, { browser })` for in-process reuse.
 // Usage: node check-page.mjs <page.html-or-url> <shots-dir>
 import { existsSync, realpathSync } from "node:fs"
@@ -205,6 +206,69 @@ export async function checkPage(source, out, { browser: sharedBrowser } = {}) {
     if (frameCodeIssues.duplicates.length > 0) {
       failures.push(
         `duplicate frame screen codes: ${frameCodeIssues.duplicates.join("; ")}; give each design a distinct leading code in its title`,
+      )
+    }
+    // Every SVG <use> must reference a local #id in this document (no dangling
+    // fragments or external URLs), and every <img> (visible or hidden) must
+    // load at both desktop (1440px) and phone (375px) viewports (catching
+    // responsive <picture> source failures).
+    const brokenUses = await desk.$$eval("use", (uses) => {
+      const issues = new Map()
+      const record = (ref, place) => {
+        issues.set(ref, [...(issues.get(ref) ?? []), place])
+      }
+      for (const use of uses) {
+        const place = use.closest("figure[id]")?.id ?? "the page"
+        const rawHref = use.getAttribute("href")
+        const rawXlink =
+          use.getAttribute("xlink:href") ??
+          use.getAttributeNS("http://www.w3.org/1999/xlink", "href")
+        const refs = [rawHref, rawXlink].filter((value) => value !== null)
+        if (refs.length === 0) {
+          record("(missing href)", place)
+          continue
+        }
+        for (const raw of refs) {
+          const ref = raw.trim()
+          if (
+            !ref.startsWith("#") ||
+            ref.length === 1 ||
+            !document.getElementById(ref.slice(1))
+          ) {
+            record(ref || "(empty href)", place)
+          }
+        }
+      }
+      return [...issues].map(
+        ([ref, places]) => `${ref} in ${[...new Set(places)].join(", ")}`,
+      )
+    })
+    if (brokenUses.length > 0) {
+      failures.push(
+        `broken or external <use> references: ${brokenUses.join("; ")}; every <use> must reference a local #id in this document`,
+      )
+    }
+    const unloadedImageSet = new Set()
+    for (const target of [desk, phone]) {
+      const targetImages = await target.$$eval("img", (imgs) => {
+        const issues = []
+        for (const img of imgs) {
+          if (img.complete && img.naturalWidth > 0) continue
+          const place = img.closest("figure[id]")?.id ?? "the page"
+          const label =
+            img.getAttribute("alt")?.trim() ||
+            img.getAttribute("data-uxp-src") ||
+            img.getAttribute("src")?.slice(0, 48) ||
+            "(img)"
+          issues.push(`${label} in ${place}`)
+        }
+        return issues
+      })
+      for (const issue of targetImages) unloadedImageSet.add(issue)
+    }
+    if (unloadedImageSet.size > 0) {
+      failures.push(
+        `images failed to load: ${[...unloadedImageSet].join("; ")}; check every <img> src or data-uxp-src asset`,
       )
     }
     let captured = 0

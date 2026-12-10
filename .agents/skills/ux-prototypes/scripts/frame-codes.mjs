@@ -1,18 +1,5 @@
 // Stamps `<journey><design><screen><device>` screen codes onto every frame
-// column (`.ab > .col`) in a UX prototype fragment via jsdom's HTML5 parser.
-import { createRequire } from "node:module"
-import path from "node:path"
-import { fileURLToPath } from "node:url"
-
-const editor = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../../apps/editor",
-)
-let cachedJsdom
-function loadJsdom() {
-  cachedJsdom ??= createRequire(path.join(editor, "package.json"))("jsdom")
-  return cachedJsdom.JSDOM
-}
+// column (`.ab > .col`) in a UX prototype design element.
 
 // Shared with check-page.mjs so both scripts agree on what marks a frame.
 export const KNOWN_FRAME_SELECTOR = ".dev, .ph, [data-device]"
@@ -66,16 +53,13 @@ function deviceCodeOf(frame, context) {
 }
 
 /**
- * Stamps every frame column's `.lbl` with `data-frame-id="<code>"` and a single
- * leading `<code class="fid"><code></code>` badge, replacing any pre-existing
- * `data-frame-id` or direct-child `.fid` badges.
+ * Stamps every frame column's `.lbl` inside `root` with `data-frame-id="<code>"`
+ * and a single leading `<code class="fid"><code></code>` badge, replacing any
+ * pre-existing `data-frame-id` or direct-child `.fid` badges.
  */
-export function stampFrameCodes(html, journeyNum, designCode) {
-  const JSDOM = loadJsdom()
-  const dom = new JSDOM(`<body>${html}</body>`)
-  const doc = dom.window.document
-
-  const artboards = [...doc.querySelectorAll(".ab")].filter(
+export function stampFrameCodesIn(root, journeyNum, designCode) {
+  const doc = root.ownerDocument
+  const artboards = [...root.querySelectorAll(".ab")].filter(
     (ab) => !ab.parentElement?.closest(".ab"),
   )
   const screenPrefix = /\d$/.test(designCode)
@@ -114,8 +98,6 @@ export function stampFrameCodes(html, journeyNum, designCode) {
       stampLabel(doc, lbl, code)
     }
   }
-
-  return doc.body.innerHTML
 }
 
 function stampLabel(doc, lbl, code) {

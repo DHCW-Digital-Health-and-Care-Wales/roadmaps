@@ -68,6 +68,7 @@ Terminal slices are listed in [`_archive/README.md`](_archive/README.md#slices).
 | [CHO-080](chores/CHO-080-tenant-list-names-hold-no-invisible-characters.md)              | A tenant list's name holds no character that cannot be seen: refuse control and format characters, or keep them (EPC-026)        | Needs grilling |
 | [CHO-082](chores/CHO-082-a-tenants-lists-hold-a-bounded-number-of-entries.md)            | A tenant's lists hold a bounded number of entries: whether to cap them against quadratic `'lists'` history (EPC-026)             | Needs grilling |
 | [CHO-096](chores/CHO-096-skill-scripts-drop-interfaces-only-their-deleted-tests-used.md) | Skill scripts drop the interfaces only their deleted tests used                                                                  | Proposed       |
+| [CHO-100](chores/CHO-100-assembled-ux-prototype-pages-stay-compact.md)                   | Assembled `ux-prototypes` frames pages deduplicate repeated SVGs and data-URI images and stay compact under Prettier             | Proposed       |
 
 Live chores sit in `chores/`; list each here as `CHO-<nnn>` with its Status token.
 

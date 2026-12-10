@@ -71,7 +71,7 @@
   border: 1px solid var(--input);
   border-radius: 12px;
 }
-/* Wide desktop frame holding .side (256px) beside .dkmain; place modal .scrim directly inside .dev.wide so it dims .side too. */
+/* Wide desktop frame holding .side (256px) beside .dkmain. */
 .dev.wide {
   width: 1282px;
   flex-direction: row;
@@ -512,7 +512,7 @@ dl.f dd {
 /* A native <select>: fits its content (min 192px on desktop, full-row with .grow)
    while min-height keeps 40px inside column flex containers. */
 .sel {
-  width: auto;
+  width: fit-content;
   min-width: 192px;
   max-width: 100%;
   min-height: 40px;
@@ -522,9 +522,6 @@ dl.f dd {
   background: var(--background);
   color: var(--foreground);
   font: inherit;
-}
-.vstack > .sel {
-  align-self: flex-start;
 }
 .ph .sel {
   min-width: 0;

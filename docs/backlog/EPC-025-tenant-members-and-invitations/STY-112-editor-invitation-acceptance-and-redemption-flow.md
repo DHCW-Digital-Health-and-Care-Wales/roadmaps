@@ -100,6 +100,10 @@ None (Q1 and Q2 settled in D5; design selection awaits owner review of
     ready for Microsoft Entra ID in `EPC-028`), and plain service wording for
     platform-issued invitations (`"You've been invited to join Digital Health and Care
 Wales as an Admin"`, with no internal jargon).
+  - **Email-mismatch refusal (`STY-110` D7)**: resolves S3's condition — `STY-110`
+    returns the separate `invitation.email_mismatch` code (never echoing the expected
+    email address), so `STY-112` shows a dedicated wrong-account screen instructing the
+    user to re-open their original invitation link and sign in with the invited address.
 
 ## Starting point
 

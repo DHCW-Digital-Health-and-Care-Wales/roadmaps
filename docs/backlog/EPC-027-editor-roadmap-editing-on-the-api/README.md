@@ -93,8 +93,8 @@ _Post-parity `EPC-027` stories opened for roadmap assignments (2026-12-09):_
   self-unassign controls, mid-edit `403` recovery, quiet read-only cue and `GLOSSARY.md`
   entry for _Assigned lead_.
 - **`STY-169` (`Needs grilling`, after Prototype 2)**: `Members`-page assigned roadmaps
-  display and Admin assign/unassign controls extending `STY-113` and `STY-168` (may fold
-  into `STY-168` if Prototype 2 makes it trivial).
+  display and Admin assign/unassign controls extending `STY-113` and `STY-168` (Design `1B`,
+  kept separate from `STY-168` per `STY-169` D2 / `STY-168` D3).
 - **`STY-170` (`Placeholder`)**: follow-on assigned-roadmaps visibility on `RoadmapsPage`
   (`product-lead.md` A15) and `AccountPage`.
 

@@ -73,8 +73,8 @@ are settled and each story is grilled separately:
    `STY-113` (Members & invitations, after `STY-110`, `STY-111` + Prototype 2), `STY-168`
    (Roadmap detail assignments, co-lead/self-unassign, quiet read-only cue & `GLOSSARY.md`,
    after `STY-167` + Prototype 2), and `STY-169` (Members-page roadmap assignments, after
-   `STY-112`, `STY-113`, `STY-168` + Prototype 2; may fold into `STY-168` if Prototype 2
-   makes it trivial).
+   `STY-112`, `STY-113`, `STY-168` + Prototype 2; kept separate under Design `1B` per
+   `STY-169` D2 / `STY-168` D3).
 
 API stories follow
 [EPC-024's](../EPC-024-tenancy-sign-in-and-optional-api-mode/delivery-notes.md) and

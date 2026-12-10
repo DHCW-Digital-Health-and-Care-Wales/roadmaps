@@ -90,13 +90,7 @@ beside _Assignment_ and _Product Lead_
   co-lead management on `RoadmapDetailPage` — to be settled by Prototype 2
   (`members-and-assignments-ux-analysis`) before this story is grilled to `Proposed`.
 - **Q2**: settled by D2 below.
-- **Q3**: Confirm whether `STY-169` (Members-page roadmap assignments) stays its own
-  follow-on story or folds into this story once Prototype 2 settles the Members-page
-  interaction complexity.
-  - (a) Keep `STY-169` separate if Members-page assignment management has its own
-    interactive picker/panel; fold into `STY-168` only if Prototype 2 makes Members-page
-    assignments display-only or trivial (recommended).
-  - (b) Always keep `STY-169` separate regardless of Prototype 2.
+- **Q3**: settled by D3 below.
 
 ## Decisions
 
@@ -111,6 +105,9 @@ beside _Assignment_ and _Product Lead_
   pending edits for that roadmap on confirm; use plain product wording ("unsaved changes"
   / "unpublished changes") rather than "server scratch" jargon in every unassign
   confirmation.
+- **D3** (owner, 2026-12-10, Prototype 2 Journey 1 grilling; settles Q3, aligned with
+  `STY-169` D2): keep `STY-169` (Members-page roadmap assignments under Design `1B`) as
+  its own follow-on story after `STY-113` and `STY-168`.
 
 ## Starting point
 

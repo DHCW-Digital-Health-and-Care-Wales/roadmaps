@@ -122,6 +122,10 @@ Wales as an Admin"`, with no internal jargon).
   didn't use your invitation."_ while keeping the `InsetText` 2-step recovery and no
   sign-in link for signed-out users. Decisions #5–#11 in the analysis remain for
   `STY-110` / `STY-112` grilling.
+- **D7** (owner, 2026-12-10, Prototype 2 Journey 2 grilling; `STY-113` D6): reuses the
+  tightened `account.roles.viewer.summary` string (`"View all your organisation's
+roadmaps, including unpublished roadmaps."` and matching Welsh in `cy.ts:299`) on Viewer
+  invitation previews (`1S1`–`1S4`), staying aligned with `AccountPage` and `Members`.
 
 ## Starting point
 

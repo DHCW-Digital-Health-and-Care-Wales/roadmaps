@@ -908,8 +908,9 @@ rest stands.
   writers (`STY-111`) update `memberships` before `roadmap_assignments` and invoke scratch
   deletion as a separate SQL statement after the `UPDATE` (never inside one CTE). Delay of
   a revocation by overlapping `FOR SHARE` writes from the departing member is bounded by
-  short write transactions, `ADR-017`'s `lock_timeout` / `statement_timeout`, edge rate
-  limits (`ADR-020`), and platform `disable-person` (which revokes sessions without
+  short write transactions (`ADR-017`'s `statement_timeout`), each blocked access write
+  failing closed at `lock_timeout` for retry, `EPC-023`'s global per-address ceiling
+  (`STY-120`), and platform `disable-person` (`STY-104`, which revokes sessions without
   touching `memberships`). Any future custom-role permission editor must lock `roles` or
   sweep affected members' scratches.
 

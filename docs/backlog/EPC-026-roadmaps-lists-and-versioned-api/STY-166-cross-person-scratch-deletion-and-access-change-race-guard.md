@@ -126,9 +126,10 @@ orphan scratch row behind
   `memberships` → `roadmap_assignments` → list entries → `roadmap_scratches`. Binding on
   `STY-111`/`STY-167`: update `memberships` before `roadmap_assignments`, and run scratch
   deletion as a separate SQL statement after the `UPDATE` (never in one CTE). Overlapping
-  `FOR SHARE` writes by a departing member are bounded by short transactions, `ADR-017`'s
-  `lock_timeout`/`statement_timeout`, edge rate limits (`ADR-020`), and `disable-person`
-  (revokes sessions without touching `memberships`). Any future custom-role permission
+  `FOR SHARE` writes by a departing member are bounded by short transactions (`ADR-017`'s
+  `statement_timeout`), blocked access writes failing closed at `lock_timeout` for retry,
+  `EPC-023`'s global per-address ceiling (`STY-120`), and `disable-person` (`STY-104`,
+  revoking sessions without touching `memberships`). Any future custom-role permission
   editor must lock `roles` or sweep affected members' scratches.
 - **D5** (owner, 2026-12-10, grilling R1 #4a, with Opus): apply the `role_id`-checked
   `memberships` `FOR SHARE` guard to all five roadmap edit/publish write paths (`PUT /scratch`,

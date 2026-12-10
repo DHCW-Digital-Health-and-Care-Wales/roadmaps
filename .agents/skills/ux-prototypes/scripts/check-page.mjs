@@ -4,7 +4,8 @@
 // (page-text.txt), and fails if the page's script throws as it opens, the page
 // scrolls sideways at 375px, a navigation contains no native controls, a
 // choice mark sits outside a native control, an element id repeats, a design's
-// id is unsafe as a file name, or the review bar does not link every design.
+// id is unsafe as a file name, a frames artboard's screen code is missing or
+// repeats, or the review bar does not link every design.
 // Exports `checkPage(source, out, { browser })` for in-process reuse.
 // Usage: node check-page.mjs <page.html-or-url> <shots-dir>
 import { existsSync, realpathSync } from "node:fs"
@@ -12,6 +13,7 @@ import { mkdir, readdir, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { launchChromium } from "./chromium.mjs"
+import { KNOWN_FRAME_SELECTOR } from "./frame-codes.mjs"
 
 const SAFE_DESIGN_ID = /^[A-Za-z][\w-]*$/
 
@@ -156,6 +158,53 @@ export async function checkPage(source, out, { browser: sharedBrowser } = {}) {
     if (inertChoices.length > 0) {
       failures.push(
         `choice marks outside a native control in ${[...new Set(inertChoices)].join(", ")}; put each in a button with a radio or checkbox role, or aria-hidden a legend's mark`,
+      )
+    }
+    // Every frame column (.ab > .col holding a frame beside .lbl, or a
+    // .dev/.ph/[data-device] frame directly) carries a unique screen code on
+    // its .lbl and one matching .fid badge. Note columns (only .lbl prose) and
+    // working-component pages (no .ab artboards) are left alone.
+    const frameCodeIssues = await desk.evaluate((knownFrameSelector) => {
+      const isFrameColumn = (col) =>
+        (col.querySelector(":scope > .lbl") !== null &&
+          col.querySelector(":scope > :not(.lbl)") !== null) ||
+        col.querySelector(`:scope > :is(${knownFrameSelector})`) !== null
+
+      const missing = []
+      for (const ab of document.querySelectorAll("figure[id] .ab")) {
+        if (ab.parentElement?.closest(".ab")) continue
+        const figureId = ab.closest("figure[id]")?.id ?? "the page"
+        for (const col of ab.querySelectorAll(":scope > .col")) {
+          if (!isFrameColumn(col)) continue
+          const lbl = col.querySelector(":scope > .lbl")
+          const code = lbl?.getAttribute("data-frame-id")?.trim() ?? ""
+          const badges = lbl ? [...lbl.querySelectorAll(":scope > .fid")] : []
+          const badge = badges.length === 1 ? badges[0].textContent.trim() : ""
+          if (!code || badge !== code) missing.push(figureId)
+        }
+      }
+      const seen = new Map()
+      for (const el of document.querySelectorAll("[data-frame-id]")) {
+        const code = el.getAttribute("data-frame-id")?.trim() ?? ""
+        if (!code) continue
+        const place = el.closest("figure[id]")?.id ?? "the page"
+        seen.set(code, [...(seen.get(code) ?? []), place])
+      }
+      const duplicates = [...seen]
+        .filter(([, places]) => places.length > 1)
+        .map(
+          ([code, places]) => `${code} in ${[...new Set(places)].join(", ")}`,
+        )
+      return { missing: [...new Set(missing)], duplicates }
+    }, KNOWN_FRAME_SELECTOR)
+    if (frameCodeIssues.missing.length > 0) {
+      failures.push(
+        `missing or mismatched frame screen codes in ${frameCodeIssues.missing.join(", ")}; assemble frames pages with assemble.mjs so every frame column's .lbl carries data-frame-id and one matching .fid badge`,
+      )
+    }
+    if (frameCodeIssues.duplicates.length > 0) {
+      failures.push(
+        `duplicate frame screen codes: ${frameCodeIssues.duplicates.join("; ")}; give each design a distinct leading code in its title`,
       )
     }
     let captured = 0

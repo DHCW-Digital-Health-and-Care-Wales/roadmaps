@@ -7,13 +7,15 @@
 // that swallows every later design's styles.
 // Fragments may be plain HTML or design-canvas .dc.html files (read inside <x-dc>).
 // Every artboard gets the app's theme tokens, then assets/mock.css, then the
-// styles the designs share, then each design's own. The page carries the
-// review chrome (assets/review-chrome.*): a bar linking every journey and
-// design, and a floating Options panel holding the Zoom.
+// styles the designs share, then each design's own, and each frame column's
+// `.lbl` is stamped with its `<journey><design><screen><D|M>` screen code. The
+// page carries the review chrome (assets/review-chrome.*): a bar linking every
+// journey and design, and a floating Options panel holding the Zoom.
 import { readFile, writeFile, mkdir } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { appTokens } from "./app-tokens.mjs"
+import { designCodeOf, stampFrameCodes } from "./frame-codes.mjs"
 import { reviewChrome } from "./review-chrome.mjs"
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -106,14 +108,23 @@ async function assemble(manifestPath) {
   let n = 0
   for (const [j, journey] of manifest.journeys.entries()) {
     const figures = []
+    const seenCodes = new Set()
     for (const design of journey.designs) {
+      const designCode = designCodeOf(design.title, j + 1)
+      if (seenCodes.has(designCode)) {
+        throw new Error(
+          `duplicate design code ${JSON.stringify(designCode)} in journey ${j + 1}`,
+        )
+      }
+      seenCodes.add(designCode)
       const id = `d${++n}`
       const { body, css } = fragmentParts(
         await readFile(path.join(base, design.file), "utf8"),
       )
+      const stamped = stampFrameCodes(body, j + 1, designCode)
       scoped.push(scope(css, `#${id}`, `design ${id}`))
       figures.push(
-        `<figure id="${id}"><figcaption>${escapeHtml(design.title)}</figcaption><div class="frame">${body}</div></figure>`,
+        `<figure id="${id}" data-short="${escapeHtml(designCode)}"><figcaption>${escapeHtml(design.title)}</figcaption><div class="frame">${stamped}</div></figure>`,
       )
     }
     sections.push(

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// Compacts an assembled UX prototype frames page in place (called by
-// assemble.mjs in its single jsdom pass, or standalone over an already-
-// assembled HTML file). See assemble.mjs's header comment for the sprite,
-// data-image and Prettier-ignore compaction rules.
+// Compacts an assembled UX prototype frames page (exports `compactDocument(doc)`
+// for assemble.mjs's single jsdom pass, or runs standalone to write a compacted
+// copy from `<in.html>` to `<out.html>`). See assemble.mjs's header comment for
+// the sprite, data-image and Prettier-ignore compaction rules.
 // Usage: node compact-page.mjs <in.html> <out.html>
 import { existsSync, realpathSync } from "node:fs"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { selectorVariants } from "./css-selectors.mjs"
 import { loadJsdom, serializeDocument } from "./jsdom.mjs"
 
 const SVG_NS = "http://www.w3.org/2000/svg"
@@ -24,10 +25,7 @@ const ALLOWED_SVG_TAGS = new Set([
 const FORBIDDEN_SVG_ATTRS = new Set(["id", "xml:id", "class", "style"])
 const LOCAL_URL_REF = /url\(\s*['"]?#/i
 const DATA_IMAGE_URI = /^data:image\//i
-const DYNAMIC_PSEUDO =
-  /^:(?:hover|focus-visible|focus-within|focus|active|target)(?![\w-])/i
-const STRUCTURAL_SVG_SELECTOR =
-  /:has\(|(?:^|[\s>+~(])use(?![\w-])|:(?:only-child|only-of-type)(?![\w-])/i
+const HAS_SELECTOR = /:has\(/i
 const WHITESPACE_SENSITIVE_TAGS = new Set([
   "pre",
   "textarea",
@@ -36,140 +34,6 @@ const WHITESPACE_SENSITIVE_TAGS = new Set([
 ])
 const PRESERVED_WHITE_SPACE = new Set(["pre", "pre-wrap", "break-spaces"])
 const PRESERVED_WHITE_SPACE_COLLAPSE = new Set(["preserve", "break-spaces"])
-
-/** A selector list's selectors: split at its own commas, not inside (), [] or quotes. */
-export function selectorsOf(list) {
-  const selectors = []
-  let paren = 0
-  let bracket = 0
-  let quote = ""
-  let from = 0
-  for (let i = 0; i < list.length; i += 1) {
-    const char = list[i]
-    if (quote) {
-      if (char === "\\") i += 1
-      else if (char === quote) quote = ""
-      continue
-    }
-    if (char === "\\") {
-      i += 1
-      continue
-    }
-    if (char === '"' || char === "'") quote = char
-    else if (char === "(") paren += 1
-    else if (char === ")") paren = Math.max(0, paren - 1)
-    else if (char === "[") bracket += 1
-    else if (char === "]") bracket = Math.max(0, bracket - 1)
-    else if (char === "," && paren === 0 && bracket === 0) {
-      selectors.push(list.slice(from, i))
-      from = i + 1
-    }
-  }
-  return [...selectors, list.slice(from)]
-}
-
-function findMatchingParen(selector, openIndex) {
-  let depth = 0
-  let bracket = 0
-  let quote = ""
-  for (let i = openIndex; i < selector.length; i += 1) {
-    const char = selector[i]
-    if (quote) {
-      if (char === "\\") i += 1
-      else if (char === quote) quote = ""
-      continue
-    }
-    if (char === "\\") {
-      i += 1
-      continue
-    }
-    if (char === '"' || char === "'") quote = char
-    else if (char === "[") bracket += 1
-    else if (char === "]") bracket = Math.max(0, bracket - 1)
-    else if (bracket === 0) {
-      if (char === "(") depth += 1
-      else if (char === ")") {
-        depth -= 1
-        if (depth === 0) return i
-      }
-    }
-  }
-  return -1
-}
-
-/**
- * Neutralises dynamic pseudo-classes (`:hover`, `:focus`, etc.) at every
- * nesting depth so static DOM matching conservatively detects interactive rules:
- * each dynamic pseudo becomes `:is(*)`, and any `:not(...)` containing one
- * becomes `:is(*)` so it errs towards matching.
- */
-function neutralizeDynamicPseudos(selector) {
-  let out = ""
-  let changed = false
-  let bracket = 0
-  let quote = ""
-  for (let i = 0; i < selector.length; i += 1) {
-    const char = selector[i]
-    if (quote) {
-      if (char === "\\" && i + 1 < selector.length) {
-        out += char + selector[++i]
-      } else {
-        if (char === quote) quote = ""
-        out += char
-      }
-      continue
-    }
-    if (char === "\\" && i + 1 < selector.length) {
-      out += char + selector[++i]
-      continue
-    }
-    if (char === '"' || char === "'") {
-      quote = char
-      out += char
-      continue
-    }
-    if (char === "[") {
-      bracket += 1
-      out += char
-      continue
-    }
-    if (char === "]") {
-      bracket = Math.max(0, bracket - 1)
-      out += char
-      continue
-    }
-    if (bracket === 0 && char === ":" && selector[i - 1] !== ":") {
-      const rest = selector.slice(i)
-      const notMatch = rest.match(/^:not\(/i)
-      if (notMatch) {
-        const open = i + notMatch[0].length - 1
-        const close = findMatchingParen(selector, open)
-        if (close !== -1) {
-          const inner = neutralizeDynamicPseudos(
-            selector.slice(open + 1, close),
-          )
-          if (inner.changed) {
-            out += ":is(*)"
-            changed = true
-          } else {
-            out += selector.slice(i, close + 1)
-          }
-          i = close
-          continue
-        }
-      }
-      const dynMatch = rest.match(DYNAMIC_PSEUDO)
-      if (dynMatch) {
-        out += ":is(*)"
-        changed = true
-        i += dynMatch[0].length - 1
-        continue
-      }
-    }
-    out += char
-  }
-  return { selector: out, changed }
-}
 
 function collectStyleRules(ruleList, out = []) {
   for (const rule of ruleList) {
@@ -188,28 +52,16 @@ function pageStyleRules(doc) {
   return rules
 }
 
-function selectorVariants(selectorText) {
-  const variants = []
-  for (const raw of selectorsOf(selectorText)) {
-    const selector = raw.trim()
-    if (!selector) continue
-    variants.push(selector)
-    const neutral = neutralizeDynamicPseudos(selector)
-    if (neutral.changed && neutral.selector !== selector) {
-      variants.push(neutral.selector)
-    }
-  }
-  return variants
-}
-
 /**
  * Shared jsdom rule-matching helper: returns every element in `doc` matched by
  * a page CSS rule whose style passes `stylePredicate` (optionally filtered by
- * `elementFilter`), plus `hasUnsupportedSelector` if jsdom cannot evaluate a
- * selector so callers can fail safe.
+ * `elementFilter`), every evaluated selector variant, and
+ * `hasUnsupportedSelector` if jsdom cannot evaluate a selector so callers can
+ * fail safe.
  */
 function matchRules(doc, rules, stylePredicate, elementFilter) {
   const matched = new Set()
+  const selectors = []
   let hasUnsupportedSelector = false
   for (const rule of rules) {
     if (!stylePredicate(rule.style)) continue
@@ -221,12 +73,13 @@ function matchRules(doc, rules, stylePredicate, elementFilter) {
         hasUnsupportedSelector = true
         continue
       }
+      selectors.push(selector)
       for (const el of nodes) {
         if (!elementFilter || elementFilter(el)) matched.add(el)
       }
     }
   }
-  return { matched, hasUnsupportedSelector }
+  return { matched, selectors, hasUnsupportedSelector }
 }
 
 function hasNonBoxSizingProperty(style) {
@@ -247,9 +100,9 @@ function preservesWhiteSpace(style) {
   )
 }
 
-function selectorsChanged(doc, selectors, beforeSets) {
-  for (const [index, sel] of selectors.entries()) {
-    const before = beforeSets[index]
+function hasSetsChanged(doc, hasSelectors, beforeHasSets) {
+  for (const [index, sel] of hasSelectors.entries()) {
+    const before = beforeHasSets[index]
     const after = doc.querySelectorAll(sel)
     if (
       after.length !== before.size ||
@@ -259,95 +112,6 @@ function selectorsChanged(doc, selectors, beforeSets) {
     }
   }
   return false
-}
-
-function swapChangesSelectors(doc, svgs, selectors, beforeSets) {
-  const saved = svgs.map((svg) => ({ svg, children: [...svg.childNodes] }))
-  for (const { svg } of saved) {
-    const probe = doc.createElementNS(SVG_NS, "use")
-    probe.setAttribute("href", "#uxp-probe")
-    svg.replaceChildren(probe)
-  }
-  try {
-    return selectorsChanged(doc, selectors, beforeSets)
-  } finally {
-    for (const { svg, children } of saved) svg.replaceChildren(...children)
-  }
-}
-
-/**
- * Finds candidate `<svg>` elements for which replacing children with `<use>`
- * changes the match set of any non-`box-sizing` structural CSS selector (such
- * as `.icon:has(path)`, `.pair:has(path)`, `.icon:not(:has(path))`, `svg use`
- * or `:only-child`). Unrelated `:has()` rules settle in one whole-set pass.
- */
-function findStructurallyAffectedSvgs(doc, rules, candidates) {
-  const selectors = []
-  for (const rule of rules) {
-    if (!hasNonBoxSizingProperty(rule.style)) continue
-    for (const selector of selectorVariants(rule.selectorText)) {
-      if (STRUCTURAL_SVG_SELECTOR.test(selector)) selectors.push(selector)
-    }
-  }
-  if (selectors.length === 0 || candidates.length === 0) return new Set()
-
-  const beforeSets = selectors.map((sel) => new Set(doc.querySelectorAll(sel)))
-  const allSvgs = candidates.map((c) => c.svg)
-  if (!swapChangesSelectors(doc, allSvgs, selectors, beforeSets)) {
-    return new Set()
-  }
-
-  // First exclude SVGs that individually change a structural selector.
-  const affected = new Set()
-  for (const svg of allSvgs) {
-    if (swapChangesSelectors(doc, [svg], selectors, beforeSets)) {
-      affected.add(svg)
-    }
-  }
-
-  // Re-check the remaining set together for shared-ancestor selectors such as
-  // `.pair:has(path)` holding multiple candidate SVGs.
-  let remaining = candidates.filter((c) => !affected.has(c.svg))
-  if (
-    remaining.length === 0 ||
-    !swapChangesSelectors(
-      doc,
-      remaining.map((c) => c.svg),
-      selectors,
-      beforeSets,
-    )
-  ) {
-    return affected
-  }
-
-  const byKey = new Map()
-  for (const c of remaining) {
-    let list = byKey.get(c.key)
-    if (!list) {
-      list = []
-      byKey.set(c.key, list)
-    }
-    list.push(c.svg)
-  }
-  for (const groupSvgs of byKey.values()) {
-    if (swapChangesSelectors(doc, groupSvgs, selectors, beforeSets)) {
-      for (const svg of groupSvgs) affected.add(svg)
-    }
-  }
-
-  remaining = candidates.filter((c) => !affected.has(c.svg))
-  if (
-    remaining.length > 0 &&
-    swapChangesSelectors(
-      doc,
-      remaining.map((c) => c.svg),
-      selectors,
-      beforeSets,
-    )
-  ) {
-    for (const { svg } of remaining) affected.add(svg)
-  }
-  return affected
 }
 
 /**
@@ -392,13 +156,25 @@ function canonicalSvgChildren(doc, svg, blocked) {
   return { key: holder.innerHTML, holder }
 }
 
+function savesSpriteBytes(key, id, count) {
+  const beforeBytes = count * Buffer.byteLength(key, "utf8")
+  const afterBytes =
+    Buffer.byteLength(`<g id="${id}">${key}</g>`, "utf8") +
+    count * Buffer.byteLength(`<use href="#${id}"></use>`, "utf8")
+  return afterBytes < beforeBytes
+}
+
 function deduplicateInlineSvgs(doc, main, rules) {
   const svgs = [...main.querySelectorAll("svg")].filter(
     (svg) => !svg.parentElement?.closest("svg"),
   )
   if (svgs.length < 2) return
 
-  const { matched: blocked, hasUnsupportedSelector } = matchRules(
+  const {
+    matched: blocked,
+    selectors: nonBoxSelectors,
+    hasUnsupportedSelector,
+  } = matchRules(
     doc,
     rules,
     hasNonBoxSizingProperty,
@@ -406,28 +182,22 @@ function deduplicateInlineSvgs(doc, main, rules) {
   )
   if (hasUnsupportedSelector) return
 
-  const candidates = []
+  const groups = new Map()
   for (const svg of svgs) {
     const canonical = canonicalSvgChildren(doc, svg, blocked)
-    if (canonical) candidates.push({ svg, ...canonical })
-  }
-  const structurallyAffected = findStructurallyAffectedSvgs(
-    doc,
-    rules,
-    candidates,
-  )
-
-  const groups = new Map()
-  for (const { svg, key, holder } of candidates) {
-    if (structurallyAffected.has(svg)) continue
-    let group = groups.get(key)
+    if (!canonical) continue
+    let group = groups.get(canonical.key)
     if (!group) {
-      group = { holder, svgs: [] }
-      groups.set(key, group)
+      group = { holder: canonical.holder, svgs: [] }
+      groups.set(canonical.key, group)
     }
     group.svgs.push(svg)
   }
 
+  const hasSelectors = nonBoxSelectors.filter((sel) => HAS_SELECTOR.test(sel))
+  const beforeHasSets = hasSelectors.map(
+    (sel) => new Set(doc.querySelectorAll(sel)),
+  )
   const existingIds = new Set(
     [...doc.querySelectorAll("[id]")].map((el) => el.id),
   )
@@ -439,21 +209,40 @@ function deduplicateInlineSvgs(doc, main, rules) {
     let candidate = nextNum
     while (existingIds.has(`uxp-svg-${candidate}`)) candidate += 1
     const id = `uxp-svg-${candidate}`
-    const beforeBytes = group.svgs.length * Buffer.byteLength(key, "utf8")
-    const afterBytes =
-      Buffer.byteLength(`<g id="${id}">${key}</g>`, "utf8") +
-      group.svgs.length * Buffer.byteLength(`<use href="#${id}"></use>`, "utf8")
-    if (afterBytes >= beforeBytes) continue
+    if (!savesSpriteBytes(key, id, group.svgs.length)) continue
+
+    // Swap greedily and keep each replacement only if no non-box-sizing rule
+    // starts matching the inserted <use> (e.g. `svg use`, `.icon [href]`,
+    // `:only-child`) and every `:has()` match set stays unchanged. Because
+    // swaps accumulate, shared-ancestor selectors like `.pair:has(path)` keep
+    // whichever icon preserves the match while unrelated icons still share.
+    const swapped = []
+    for (const svg of group.svgs) {
+      const original = [...svg.childNodes]
+      const use = doc.createElementNS(SVG_NS, "use")
+      use.setAttribute("href", `#${id}`)
+      svg.replaceChildren(use)
+      const matchedUse = nonBoxSelectors.some((sel) => use.matches(sel))
+      const changedHas =
+        !matchedUse &&
+        hasSelectors.length > 0 &&
+        hasSetsChanged(doc, hasSelectors, beforeHasSets)
+      if (matchedUse || changedHas) {
+        svg.replaceChildren(...original)
+      } else {
+        swapped.push({ svg, original })
+      }
+    }
+
+    if (swapped.length < 2 || !savesSpriteBytes(key, id, swapped.length)) {
+      for (const { svg, original } of swapped) svg.replaceChildren(...original)
+      continue
+    }
 
     existingIds.add(id)
     nextNum = candidate + 1
     group.holder.setAttribute("id", id)
     defs.append("\n", group.holder)
-    for (const svg of group.svgs) {
-      const use = doc.createElementNS(SVG_NS, "use")
-      use.setAttribute("href", `#${id}`)
-      svg.replaceChildren(use)
-    }
   }
 
   if (defs.children.length === 0) return
@@ -545,7 +334,7 @@ function ensurePrettierIgnore(doc, main) {
 }
 
 function ensureFigureNewlines(doc, main) {
-  for (const figure of main.querySelectorAll("figure")) {
+  for (const figure of main.querySelectorAll(":scope > section > figure")) {
     const prev = figure.previousSibling
     if (prev?.nodeType === 1 && prev.localName === "figure") {
       figure.before(doc.createTextNode("\n"))

@@ -10,10 +10,13 @@
 // styles the designs share, then each design's own. In a single jsdom pass the
 // assembler stamps each frame column's `.lbl` with its
 // `<journey><design><screen><D|M>` screen code and runs compact-page.mjs:
-// - Repeated eligible inline <svg> graphics (strict shape allowlist, skipping
-//   interiors matched by non-box-sizing page CSS rules) share one hidden
-//   <defs><g id="uxp-svg-<n>"> sprite at the start of <main class="wrap">,
-//   keeping viewBox and outer attributes on each <svg>.
+// - Repeated eligible inline <svg> graphics (strict shape allowlist) share one
+//   hidden <defs><g id="uxp-svg-<n>"> sprite at the start of <main class="wrap">,
+//   keeping viewBox and outer attributes on each <svg>. An <svg> stays inline
+//   when any non-box-sizing page CSS rule (including neutralised :hover/:focus
+//   variants) matches an interior descendant, matches the generated <use>, or
+//   changes a :has() match set; an unevaluable CSS selector fails safe by
+//   skipping SVG sharing (or indentation stripping for a white-space rule).
 // - Repeated data:image/* <img> src URIs (leaving srcset untouched) move to a
 //   \u003c-escaped JSON map hydrated synchronously right after </main>.
 // - <main class="wrap"> is guarded with <!-- prettier-ignore -->, <figure>
@@ -26,7 +29,8 @@ import { readFile, writeFile, mkdir } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { appTokens } from "./app-tokens.mjs"
-import { compactDocument, selectorsOf } from "./compact-page.mjs"
+import { compactDocument } from "./compact-page.mjs"
+import { selectorsOf } from "./css-selectors.mjs"
 import { designCodeOf, stampFrameCodesIn } from "./frame-codes.mjs"
 import { loadJsdom, serializeDocument } from "./jsdom.mjs"
 import { reviewChrome } from "./review-chrome.mjs"

@@ -73,15 +73,15 @@ each design's title with a code unique within its journey (`"A. Inline"`,
 each frame's `.lbl` with a **screen code** (`<journey><design><screen><D|M>`,
 such as `1A1D` or `2B2M`; a frame that is neither `.dev` nor `.ph` sets
 `data-device="<A-Z>"`). Cite screens by code in the analysis and follow-ups
-(`1A2` for an artboard, `1A2M` for its phone frame). The assembler stores
-repeated inline SVG icons and `data:image/*` logos once.
+(`1A2` for an artboard, `1A2M` for its phone frame).
 
 1. Keep the fragments, any shared stylesheet and the manifest in one scratchpad
    folder: only the assembled page is committed.
 2. Write the manifest JSON:
    `{"title", "intro", "css", "journeys": [{"title", "brief", "designs": [{"title", "file"}]}]}`.
    `css` is optional; it and each `file` are relative to the manifest.
-3. Run the assembler:
+3. Run the assembler (it stores repeated inline SVG icons and `data:image/*`
+   logos once):
 
 ```bash
 node .agents/skills/ux-prototypes/scripts/assemble.mjs <manifest.json> docs/analysis/{topic}-ux-analysis/{topic}-ux-prototypes.html

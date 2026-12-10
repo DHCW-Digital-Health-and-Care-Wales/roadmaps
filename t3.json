@@ -11,13 +11,13 @@
     },
     {
       "name": "Start dev server",
-      "command": "./scripts/worktree/worktree.sh claim --quiet && pnpm editor:dev",
+      "command": "{ ./scripts/worktree/worktree.sh claim --quiet || test $? -eq 2; } && pnpm editor:dev",
       "icon": "play",
       "stopOnSettle": true
     },
     {
       "name": "Start API",
-      "command": "./scripts/worktree/worktree.sh claim --quiet && pnpm api:dev",
+      "command": "{ ./scripts/worktree/worktree.sh claim --quiet || test $? -eq 2; } && pnpm api:dev",
       "icon": "play",
       "stopOnSettle": true
     },

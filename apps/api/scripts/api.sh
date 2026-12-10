@@ -71,6 +71,7 @@ set -euo pipefail
 API_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROOT="$(cd "$API_DIR/../.." && pwd)"
 ENV_FILE="$ROOT/.env.worktree"
+REGISTRY="${RE_WORKTREE_REGISTRY:-${XDG_STATE_HOME:-${HOME:-}/.local/state}/roadmaps/worktree-slots}"
 
 # The value of the last KEY=value line of .env.worktree for $1, as written, read
 # without sourcing the file; every value read is checked below before any use.
@@ -108,10 +109,9 @@ is_port_or_empty() {
 # worktree, or left after this checkout's slot was released and claimed by another, is
 # self-consistent; only the registry ties a slot to a checkout.
 holds_slot() {
-  local registry="${RE_WORKTREE_REGISTRY:-${XDG_STATE_HOME:-${HOME:-}/.local/state}/roadmaps/worktree-slots}"
   local owner="" root
-  if [ -f "$registry/$1" ]; then
-    owner="$(sed -n 1p "$registry/$1")"
+  if [ -f "$REGISTRY/$1" ]; then
+    owner="$(sed -n 1p "$REGISTRY/$1")"
   fi
   root="$(cd -- "$ROOT" && pwd -P)"
   [[ "$owner" == /* ]] && [ -n "$root" ] && [ "$(cd -- "$owner" 2>/dev/null && pwd -P)" = "$root" ]
@@ -183,17 +183,18 @@ bootstrap() {
     uv run --locked python -m tools.bootstrap_database
 }
 
-# Records last database use under a dot-prefixed registry directory so older worktrees'
-# `[0-9]*` slot globs ignore it; best-effort so a read-only registry never blocks api.sh.
+# Records last database use under a non-digit registry directory so older worktrees'
+# `[0-9]*` slot globs ignore it; stamped before `compose up` so a concurrent reap sees
+# this slot as active while Docker starts, and best-effort so a read-only registry never
+# blocks api.sh.
 touch_db_used() {
   [ -n "${SLOT:-}" ] || return 0
-  local dir="${RE_WORKTREE_REGISTRY:-${XDG_STATE_HOME:-${HOME:-}/.local/state}/roadmaps/worktree-slots}/.db-used"
-  mkdir -p "$dir" 2>/dev/null && touch "$dir/$SLOT" 2>/dev/null || true
+  mkdir -p "$REGISTRY/.db-used" 2>/dev/null && touch "$REGISTRY/.db-used/$SLOT" 2>/dev/null || true
 }
 
 db_up() {
-  compose up --detach --wait --quiet-pull db
   touch_db_used
+  compose up --detach --wait --quiet-pull db
   bootstrap "$DEV_DATABASE"
 }
 

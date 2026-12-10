@@ -2,8 +2,9 @@
 # Session preflight for any harness (Claude Code's SessionStart hook, Codex, Gemini, a
 # human terminal): orients a session in this checkout before it starts work.
 #
-#   (always)      note when HEAD lacks commits of the remote default branch, and print
-#                 this worktree's ports when it has its own (.env.worktree)
+#   (always)      note when HEAD lacks commits of the remote default branch, and in a
+#                 linked worktree confirm or claim a port slot (via this launch checkout's
+#                 worktree.sh, never the session checkout's) and print its ports
 #   --root <dir>  work on that checkout instead (default: the one holding this script),
 #                 for a session whose checkout predates this script
 #   --bootstrap   also prepare a fresh remote or cloud session: install the locked
@@ -22,7 +23,8 @@ usage() {
 Usage: scripts/agent/preflight.sh [--root <dir>] [--bootstrap]
 
 Orients a session in this checkout: notes when HEAD is behind the remote default
-branch and prints this worktree's ports when it has its own.
+branch, and in a linked worktree confirms or claims a port slot (using this launch
+checkout's worktree.sh) and prints its ports.
 
   --root <dir>  work on the checkout whose top level is <dir> (default: the one
                 holding this script), such as one whose branch predates it
@@ -62,6 +64,9 @@ while [ $# -gt 0 ]; do
   shift
 done
 
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+launch_worktree="$script_dir/../worktree/worktree.sh"
+
 if [ -n "$root_arg" ]; then
   # Only a checkout's top level: the paths below are relative to it.
   root=$(cd "$root_arg" 2>/dev/null && pwd -P) &&
@@ -69,7 +74,6 @@ if [ -n "$root_arg" ]; then
     [ "$(cd "$top" && pwd -P)" = "$root" ] ||
     die_usage "--root is not a git checkout's top level: $root_arg"
 else
-  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   root=$(git -C "$script_dir" rev-parse --show-toplevel 2>/dev/null) || {
     echo "==> Warning: $script_dir is not inside a git checkout; skipped the preflight."
     exit 0
@@ -105,25 +109,18 @@ note_if_behind_default_branch() {
 }
 note_if_behind_default_branch
 
-# A parallel worktree serves on its own ports (scripts/worktree/worktree.sh). When an idle
-# slot was reclaimed without deleting the worktree, claim a fresh slot before printing.
-if [ -x scripts/worktree/worktree.sh ]; then
-  if [ -f .env.worktree ]; then
+# A parallel worktree serves on its own ports (scripts/worktree/worktree.sh). Always run
+# the launch checkout's copy against `$root` so an untrusted branch's worktree.sh never
+# runs at session start. In a linked worktree, `claim` serialises under the registry lock:
+# it confirms and refreshes an existing slot without reaping, or claims a fresh one if an
+# idle slot was reclaimed.
+if [ -x "$launch_worktree" ]; then
+  if [ -f .git ]; then
     echo "==> This worktree has its own ports, not 5173 and 4173:"
-    ./scripts/worktree/worktree.sh info || true
-  elif [ -f .git ]; then
-    claim_status=0
-    claim_out="$(./scripts/worktree/worktree.sh claim 2>&1)" || claim_status=$?
-    if [ "$claim_status" -eq 0 ]; then
-      echo "==> Reclaimed a fresh port slot for this worktree:"
-      printf '%s\n' "$claim_out"
-    elif [ "$claim_status" -eq 2 ]; then
-      # Older branches' worktree.sh predates `claim` and exits 2 with a usage message.
-      echo "==> Note: this linked worktree has no .env.worktree; run pnpm worktree:setup."
-    else
-      echo "==> Warning: could not claim a worktree port slot:"
-      printf '%s\n' "$claim_out"
-    fi
+    "$launch_worktree" --root "$root" claim || true
+  elif [ -f .env.worktree ]; then
+    echo "==> This worktree has its own ports, not 5173 and 4173:"
+    "$launch_worktree" --root "$root" info || true
   fi
 fi
 

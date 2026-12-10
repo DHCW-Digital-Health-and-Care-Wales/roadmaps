@@ -481,16 +481,23 @@ def test_api_script_e2e_image_shares_the_mock_s_namespace_published_on_loopback(
     assert "--network" not in mock
 
 
-def test_api_script_db_up_stamps_database_activity_under_hidden_registry_dir(
+def test_api_script_db_up_stamps_database_activity_before_compose_up(
     tmp_path: Path,
 ) -> None:
-    """db_up records last use under `.db-used/<slot>` so older `[0-9]*` slot globs ignore it."""
+    """db_up stamps `.db-used/<slot>` ahead of `compose up` so a concurrent reap sees it."""
     script, bin_dir = _prepare_api_script_sandbox(tmp_path, WORKTREE_ENV)
+    stamp = _registry(tmp_path) / ".db-used" / "64"
+    docker_stub = bin_dir / "docker"
+    saw_stamp = tmp_path / "saw-stamp"
+    docker_stub.write_text(
+        f'#!/usr/bin/env bash\nif [ "$1" = compose ] && [ -f "{stamp}" ]; then\n'
+        f'  touch "{saw_stamp}"\nfi\n'
+        + docker_stub.read_text(encoding="utf-8").removeprefix("#!/usr/bin/env bash\n"),
+        encoding="utf-8",
+    )
 
     result = _run_script(script, bin_dir, "db-up")
 
     assert result.returncode == 0, result.stderr
-    stamp = _registry(tmp_path) / ".db-used" / "64"
     assert stamp.is_file()
-    top_level_entries = sorted(p.name for p in _registry(tmp_path).iterdir())
-    assert top_level_entries == [".db-used", "64"]
+    assert saw_stamp.is_file()

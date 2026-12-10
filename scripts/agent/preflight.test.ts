@@ -116,58 +116,30 @@ describe("Claude Code's session-start hook", () => {
 
   it("orients a worktree of the same repository with the launch copy, never the worktree's own, installing nothing in a local session", async () => {
     const session = await worktree()
-    const marker = join(s.dir, "worktree-preflight-ran")
-    plantPreflight(session, marker)
-    // The launch preflight prints the session checkout's ports, which only it reaches.
-    writeFileSync(join(session, ".env.worktree"), "WORKTREE_SLOT=1\n")
+    const preflightMarker = join(s.dir, "worktree-preflight-ran")
+    const worktreeMarker = join(s.dir, "worktree-script-ran")
+    plantPreflight(session, preflightMarker)
     mkdirSync(join(session, "scripts", "worktree"), { recursive: true })
     writeStub(
       join(session, "scripts", "worktree"),
+      "worktree.sh",
+      `touch "${worktreeMarker}"\n`,
+    )
+    mkdirSync(join(clone, "scripts", "worktree"), { recursive: true })
+    writeStub(
+      join(clone, "scripts", "worktree"),
       "worktree.sh",
       'echo "worktree-stub $*"\n',
-    )
-
-    const result = await hook(session, { remote: false })
-
-    expect(result.code).toBe(0)
-    expect(result.stdout).toMatch(/^worktree-stub info$/m)
-    expect(existsSync(marker)).toBe(false)
-    expect(called(s.calls, "pnpm")).toEqual([])
-    expect(called(s.calls, "uv")).toEqual([])
-  }, 30_000)
-
-  it("claims a fresh slot in a linked worktree whose .env.worktree was reclaimed, without installing", async () => {
-    const session = await worktree()
-    mkdirSync(join(session, "scripts", "worktree"), { recursive: true })
-    writeStub(
-      join(session, "scripts", "worktree"),
-      "worktree.sh",
-      'echo "worktree-stub $*"\n',
-    )
-
-    const result = await hook(session, { remote: false })
-
-    expect(result.code).toBe(0)
-    expect(result.stdout).toMatch(/^worktree-stub claim$/m)
-    expect(called(s.calls, "pnpm")).toEqual([])
-    expect(called(s.calls, "uv")).toEqual([])
-  }, 30_000)
-
-  it("notes the setup command when an older branch's worktree.sh does not support claim", async () => {
-    const session = await worktree()
-    mkdirSync(join(session, "scripts", "worktree"), { recursive: true })
-    writeStub(
-      join(session, "scripts", "worktree"),
-      "worktree.sh",
-      'echo "usage: worktree.sh {setup|teardown|reap|info}" >&2\nexit 2\n',
     )
 
     const result = await hook(session, { remote: false })
 
     expect(result.code).toBe(0)
     expect(result.stdout).toMatch(
-      /has no \.env\.worktree; run pnpm worktree:setup/,
+      new RegExp(`^worktree-stub --root .* claim$`, "m"),
     )
+    expect(existsSync(preflightMarker)).toBe(false)
+    expect(existsSync(worktreeMarker)).toBe(false)
     expect(called(s.calls, "pnpm")).toEqual([])
     expect(called(s.calls, "uv")).toEqual([])
   }, 30_000)

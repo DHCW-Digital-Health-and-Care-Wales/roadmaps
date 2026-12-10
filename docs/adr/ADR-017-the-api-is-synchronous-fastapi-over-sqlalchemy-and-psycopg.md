@@ -12,7 +12,8 @@
   amendment notes of STY-130 and STY-132 (_STY-130 and STY-132 amendments_), CHO-076's
   delivery of the bounds STY-130 left pending (_CHO-076 amendments_), STY-141's convergent
   no-op broadening, STY-143 to STY-150 grilling (_STY-143 to STY-150 amendments_),
-  STY-157 grilling (_STY-157 amendments_), and STY-110 grilling (_STY-110 amendments_).
+  STY-157 grilling (_STY-157 amendments_), STY-110 grilling (_STY-110 amendments_), and
+  STY-166 grilling (_STY-166 amendments_).
 - Date: 2026-11-21 (amended by ADR-020: CORS, serving the editor, response rules;
   STY-090: URL paths, tracing after the skeleton; STY-091: roles, migrations, `/ready`
   and the test workers; STY-101: two plain-text refusals, log messages; STY-092:
@@ -38,7 +39,9 @@
   v3.0 attribution, split `openapi-public.json` and `@roadmaps/api-types/public`,
   `roadmaps_site_reader` `/ready` check and public caching without ETag until `STY-120`;
   STY-110, 2026-12-10: email-free invitation `request_hash` and `change_summaries` replay
-  resolution for server-generated invitation IDs)
+  resolution for server-generated invitation IDs; STY-166, 2026-12-10: ten no-login roles
+  in `bootstrap.sql` adding fourth dedicated definer owner role
+  `roadmaps_scratch_definer`)
 
 ## Current summary
 
@@ -594,6 +597,20 @@ rest stands.
   (on create) compare the stored row's `email` against the normalised request email
   (answering `409 request.idempotency_conflict` on mismatch and `404 request.not_found`
   once the row has been purged).
+
+### STY-166 amendments
+
+From the owner's grilling of `STY-166` (2026-12-10, round 1 #1a, after consulting Opus;
+`STY-166` D2). Where this bullet refines _STY-091_, _STY-103_ and _STY-157 amendments_
+above, it holds; the rest stands.
+
+- **Ten no-login roles, four definer owner roles** (_STY-103_, _STY-157 amendments_;
+  `STY-166` D2): refining _STY-157 amendments_'s nine no-login roles, `bootstrap.sql` and
+  `roles.py` add a fourth dedicated no-login definer owner role
+  `roadmaps_scratch_definer` (for cross-person scratch deletion, `ADR-015` _STY-166
+  amendments_; five mutually exclusive caller roles, four definer owner roles, one owner,
+  and five local logins unchanged). Re-running `bootstrap.sql` before the `STY-166`
+  migration runs is a hosted deploy precondition (`EPC-023`).
 
 ## Consequences
 

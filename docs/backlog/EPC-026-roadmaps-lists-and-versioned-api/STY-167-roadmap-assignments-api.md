@@ -136,6 +136,16 @@ and cross-tenant sweep)
   `ADR-019` Option 15). Dormant assignment rows therefore do not persist, so `STY-167`
   exposes no dormant-row read or cleanup surface while keeping S1's active `roadmaps:edit`
   membership filter as defence in depth.
+- **D3** (owner, 2026-12-10, `STY-166` grilling R1 #3a, #6a, with Opus): on unassign, call
+  `STY-166`'s `delete_person_roadmap_scratch(p_roadmap_id, p_person_id)` as a separate SQL
+  statement **after** soft-ending the `roadmap_assignments` row (never inside one CTE, so
+  under `READ COMMITTED` it sees any scratch committed by a concurrent writer that ran
+  ahead of the `UPDATE`), and observe `ADR-015` _STY-166 amendments_'s contended-row lock
+  order (`tenant_scopes('access')` → `roadmap` → `memberships` → `roadmap_assignments` →
+  `roadmap_scratches`). Skip the call if the target holds `roadmaps:edit-any` (matching S3;
+  under `STY-111` D3 and the `'access'` lock no active assignment coexists with
+  `roadmaps:edit-any`, so `delete_person_roadmap_scratch`'s `P0001` stays defence in
+  depth).
 
 ## Starting point
 

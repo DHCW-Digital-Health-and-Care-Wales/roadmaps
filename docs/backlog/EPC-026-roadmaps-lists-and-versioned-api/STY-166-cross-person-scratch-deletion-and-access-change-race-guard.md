@@ -1,41 +1,51 @@
 # STY-166: Cross-person scratch deletion definer and access-change race guard
 
-- **Status**: Needs grilling — adds `ADR-015`'s privileged cross-person scratch deletion
-  routines for membership/assignment removal (and role demotion, Q3) and closes the
-  concurrent `PUT /scratch` race
+- **Status**: Proposed — grilled with owner (2026-12-10, D2–D7); adds
+  `roadmaps_scratch_definer`, tenant-scoped `SELECT`+`DELETE` RLS, state-checked scratch
+  deletion routines and `FOR SHARE` access-change race guards
 - **Type**: Feature
 - **Area**: API
 - **Epic**: [EPC-026-roadmaps-lists-and-versioned-api](README.md)
 - **Depends on**: STY-127 (hard, Done), STY-143 (hard, Done), STY-153 (hard, Done)
 - **Binding ADRs**: ADR-015 §Tenancy, §Editing, §Roles, operation and data protection,
-  §STY-143 to STY-150 amendments; ADR-017 §Migrations; ADR-019 §Enforcement
+  §STY-143 to STY-150 amendments, §STY-166 amendments; ADR-017 §Migrations, §STY-166
+  amendments; ADR-019 §Enforcement, §STY-111 / STY-167 amendments
 - **Suggested model**: Opus — new PostgreSQL definer role, RLS policies, lock-ordering
-  concurrency proofs and `ADR-015` amendment
+  concurrency proofs and `ADR-015`/`ADR-017`/`TM-55` enforcement
 - **Delivered**: _(PR link in merge history)_
 
 ## Summary
 
 Adds the database machinery required so ending a member's tenant membership (`STY-111`),
 ending a Product Lead's roadmap assignment (`STY-167`), or demoting a member off edit
-rights (`STY-111`, Q3) deletes that person's private `roadmap_scratches` atomically inside
+rights (`STY-111`, D3) deletes that person's private `roadmap_scratches` atomically inside
 the same `'access'` change set, without relaxing `roadmaps_app`'s strictly owner-only
-scratch RLS. Also closes the concurrency race where an in-flight `PUT /scratch` (or save)
-could commit a scratch row after access has been revoked. Deliberately excludes retirement
-and 30-day expiry callers (later `EPC-026` stories), while keeping the new definer role
-shaped for them.
+scratch RLS. Also closes the concurrency race where an in-flight `PUT /scratch`, save,
+publish, unpublish or `POST /roadmaps` could commit a scratch or dormant assignment after
+access has been revoked. Deliberately excludes retirement and 30-day expiry callers (later
+`EPC-026` stories) and `'lists'` writes (`CHO-101`), while keeping `roadmaps_scratch_definer`
+shaped for retirement and expiry later.
 
 ## Scope
 
-Database bootstrap/migration adding a dedicated no-login definer role (e.g.
-`roadmaps_scratch_definer`), tenant-scoped paired `SELECT` + `DELETE` RLS policies on
-`roadmap_scratches` with column-scoped `SELECT (tenant_id, roadmap_id, person_id)` only,
-precondition-checked `SECURITY DEFINER` deletion routines callable by `roadmaps_app` only
-inside an open `'access'` change set that ended the target's access, `FOR SHARE` row
-locking on active `memberships` (matching `role_id`) and `roadmap_assignments` in
-`edit_rights` write paths, `ADR-015` amendment (correcting `"DELETE-only RLS"` to
-tenant-scoped paired `SELECT` + `DELETE`) and `docs/analysis/identity-threat-model.md`
-`TM-55` closed-definer-list update, plus real PostgreSQL RLS, privilege and concurrency
-proofs. No HTTP routes.
+Database bootstrap/migration adding a dedicated no-login definer role
+(`roadmaps_scratch_definer` in `bootstrap.sql` and `roles.py`, making ten no-login roles
+total), tenant-scoped paired `SELECT` + `DELETE` RLS policies on `roadmap_scratches` with
+column-scoped `SELECT (tenant_id, roadmap_id, person_id)` only (never `payload`) and
+`DELETE`, minimal column-scoped `SELECT` grants on the five precondition tables
+(`change_sets`, `change_set_signoffs`, `memberships`, `roadmap_assignments`,
+`role_permissions`, reusing existing `PUBLIC` tenant-scoped `SELECT` policies), two
+`SECURITY DEFINER` deletion routines (`delete_person_uneditable_scratches(uuid)` and
+`delete_person_roadmap_scratch(uuid, uuid)`, returning `integer` deleted count via
+`GET DIAGNOSTICS`) callable by `roadmaps_app` only inside an open person `'access'` change
+set, `SELECT … FOR SHARE` (`with_for_update(read=True)`) row locking on active
+`memberships` (matching `role_id`, returning `404` if ended and `403` if changed) and
+`roadmap_assignments` in `PUT /scratch`, the post-lock check of `lock_editable` /
+`open_editable_change`, and `POST /roadmaps` (after `change_sets.open`, before
+`is_replay`), real PostgreSQL RLS, privilege catalogue and concurrency proofs, plus
+updating `docs/analysis/identity-threat-model.md` (`TM-54`, `TM-55`, `TM-56`, roles table
+and closed list from planned to delivered with migration/test proofs) and
+`apps/api/README.md`. No HTTP routes.
 
 ## Acceptance criteria
 
@@ -82,50 +92,6 @@ deleted by the access change, or the write observes the ended membership, change
 `role_id` or ended assignment and is refused without writing a scratch — never leaving an
 orphan scratch row behind
 
-## Open questions
-
-- **Q1**: Should `edit_rights` write paths lock the caller's active `memberships` row
-  (matching `role_id = <request's role_id> AND ended_at IS NULL` so a concurrent role
-  change also drops the row rather than proceeding on stale frozen `TenantContext`
-  permissions) and active `roadmap_assignments` row with `SELECT … FOR SHARE`, keeping
-  the `'access'` scope lock ahead of any row lock where a route takes both (e.g.
-  `POST /roadmaps`)?
-  - (a) `SELECT … FOR SHARE` on `memberships` (matching `role_id` and `ended_at IS NULL`)
-    and active `roadmap_assignments` in `edit_rights` write paths, observing scope-before-row
-    lock order (recommended) — `roadmaps_app` already holds column-level `UPDATE` on both
-    tables (which PostgreSQL 18 requires for `FOR SHARE`), closing the concurrency race
-    against membership end, role demotion and unassignment with zero roadmap-lock overhead
-    on the access ender.
-  - (b) Have membership-end / unassign take roadmap advisory locks in `roadmap_id` order
-    after `lock_tenant_scope` — heavier on membership removal and still leaves a gap for
-    `PUT /scratch` unless `PUT /scratch` also takes the roadmap lock.
-- **Q2**: Confirm naming and bootstrap placement for the new definer role
-  (`roadmaps_scratch_definer` in `bootstrap.sql`, `roles.py`, `ADR-015` closed list and
-  `docs/analysis/identity-threat-model.md` `TM-55`), with tenant-scoped `TENANT_POLICY`
-  paired `SELECT` + `DELETE` RLS on `roadmap_scratches` and column-scoped
-  `SELECT (tenant_id, roadmap_id, person_id)` only (never `payload`).
-  - (a) Dedicated `roadmaps_scratch_definer` role with tenant-scoped paired `SELECT` +
-    `DELETE` RLS on `roadmap_scratches`, column-scoped `SELECT` excluding `payload`, and
-    minimal precondition `SELECT` grants (reusing the existing tenant-scoped policies on
-    `memberships` and `roadmap_assignments`, with no new policy there) (recommended) —
-    keeps `roadmaps_history_definer` strictly append-only (`ADR-015` _STY-103 amendments_)
-    and confines scratch access to the current tenant without exposing private scratch
-    payloads.
-  - (b) Add scratch deletion to `roadmaps_auth_definer` — avoids a fourth definer role,
-    mixes roadmap-editing tables into the identity/session definer's blast radius.
-- **Q3**: Beyond membership end (deletes all of the person's scratches in the tenant,
-  including Admins' unassigned scratches) and unassignment (deletes the single roadmap's
-  scratch unless the person still holds `roadmaps:edit-any`), should role demotions that
-  remove edit rights (Admin → Product Lead/Viewer, or Product Lead → Viewer, where
-  `ADR-019` keeps existing `roadmap_assignments` rows) also delete scratches on roadmaps
-  the person can no longer edit?
-  - (a) Yes — delete scratches on every roadmap the person can no longer edit upon role
-    demotion as well as membership end and unassignment (preserving scratches on roadmaps
-    still editable, such as an Admin's or a promoted Admin's) (recommended) — closes the
-    demotion gap cleanly in one place alongside `STY-111` role changes.
-  - (b) Handle membership end and assignment end here; defer demotion scratch cleanup to
-    the later 30-day scratch expiry job (and drop demotion from Q1/S3).
-
 ## Decisions
 
 - **D1** (owner, 2026-12-09, access and assignments planning R1 #5a and R2 #1a, with
@@ -133,30 +99,100 @@ orphan scratch row behind
   ahead of `STY-111` and `STY-167`, fixing the PostgreSQL `DELETE` RLS (`SELECT` +
   `DELETE` needed for `WHERE` clauses) and `PUT /scratch` concurrency race rather than
   deferring scratch cleanup.
+- **D2** (owner, 2026-12-10, grilling R1 #1a, with Opus; settles Q2): add dedicated
+  no-login `roadmaps_scratch_definer` in `bootstrap.sql` (all definer arrays, routine
+  allow-list, `CREATE` loop, `ALTER DEFAULT PRIVILEGES`; re-running `bootstrap.sql` before
+  migrating is an `EPC-023` deploy precondition) and `roles.py` (ten no-login roles),
+  amending `ADR-015`, `ADR-017` and `TM-55`. Give it tenant-scoped (`TENANT_POLICY`)
+  `SELECT` + `DELETE` policies on `roadmap_scratches`, `GRANT DELETE`, column-scoped
+  `SELECT (tenant_id, roadmap_id, person_id)` only (never `payload`, count via
+  `GET DIAGNOSTICS`), and minimal column-scoped `SELECT` grants on the five precondition
+  tables (`change_sets`, `change_set_signoffs`, `memberships`, `roadmap_assignments`,
+  `role_permissions`, reusing existing `PUBLIC` tenant-scoped `SELECT` policies).
+- **D3** (owner, 2026-12-10, grilling R1 #2a, with Opus; settles Q3, aligned with
+  `ADR-019` _STY-111 / STY-167 amendments_): cover all role demotions off edit rights
+  (`Admin → Product Lead`, `Admin → Viewer`, `Product Lead → Viewer`, and any future custom
+  role) alongside membership end and unassignment via one permission-based effective-edit-
+  right rule (`roadmaps:edit-any` keeps all; `roadmaps:edit` keeps actively assigned
+  roadmaps only; otherwise deletes all). Preserves scratches on `Product Lead → Admin` and
+  deletes all scratches on `Admin → Product Lead` (Admins hold zero assignments).
+- **D4** (owner, 2026-12-10, grilling R1 #3a, with Opus; settles Q1): lock active
+  `memberships` (`SELECT role_id … FOR SHARE`, SQLAlchemy `with_for_update(read=True)`,
+  never `key_share=True`, since `UPDATE` on `role_id`/`ended_at` takes `FOR NO KEY UPDATE`)
+  and, for `roadmaps:edit` without `roadmaps:edit-any`, active `roadmap_assignments`
+  (`FOR SHARE`) in `PUT /scratch` and in the **post-lock** check only of `lock_editable` /
+  `open_editable_change` (pre-lock check stays read-only fast-fail; write sessions stay
+  `READ COMMITTED`). Contended-row lock order: `tenant_scopes('access')` → `roadmap` →
+  `memberships` → `roadmap_assignments` → list entries → `roadmap_scratches`. Binding on
+  `STY-111`/`STY-167`: update `memberships` before `roadmap_assignments`, and run scratch
+  deletion as a separate SQL statement after the `UPDATE` (never in one CTE). Overlapping
+  `FOR SHARE` writes by a departing member are bounded by short transactions (`ADR-017`'s
+  `statement_timeout`), blocked access writes failing closed at `lock_timeout` for retry,
+  `EPC-023`'s global per-address ceiling (`STY-120`), and `disable-person` (`STY-104`,
+  revoking sessions without touching `memberships`). Any future custom-role permission
+  editor must lock `roles` or sweep affected members' scratches.
+- **D5** (owner, 2026-12-10, grilling R1 #4a, with Opus): apply the `role_id`-checked
+  `memberships` `FOR SHARE` guard to all five roadmap edit/publish write paths (`PUT /scratch`,
+  `POST /save`, `POST /save-and-publish`, `POST /publish`, `POST /unpublish`) **plus
+  `POST /roadmaps`** (right after `change_sets.open` and before `opened.is_replay`, for
+  every creator — preserving `access` → `roadmap` → `memberships` lock order and closing
+  the concurrent-demotion dormant-assignment race against `ADR-019` Option 15). Keep all
+  read paths strictly read-only (`can_edit_roadmap`, `edit_rights`). Leave `'lists'` write
+  paths (`POST/PATCH /families`, `POST /tags`) out of `STY-166` and track them in `CHO-101`.
+- **D6** (owner, 2026-12-10, grilling R1 #5a, with Opus): check `roadmaps.is_active` first
+  (`404` for missing/retired, leaking nothing); then `memberships` `FOR SHARE` returns
+  `404 request.not_found` when no active row exists (membership ended, matching `ADR-019`
+  and `STY-111` S3) and `403 authz.forbidden` when `role_id != tenant.role_id` (accepting
+  a rare retryable `403` on concurrent promotion) or when the assignment ended.
+- **D7** (owner, 2026-12-10, grilling R1 #6a, adopting Opus's state-based simplification;
+  refines S1's second clause): expose two explicit `roadmaps_app`-callable routines —
+  `delete_person_uneditable_scratches(p_person_id uuid) RETURNS integer` and
+  `delete_person_roadmap_scratch(p_roadmap_id uuid, p_person_id uuid) RETURNS integer` —
+  requiring both `app.tenant_id` and `app.person_id` (`22023` if unset/empty) and an open,
+  unsigned-off `'access'` change set matching `actor_kind = 'person'`,
+  `actor_person_id = v_person_id` and `opened_xid = pg_current_xact_id()::text` (`P0001`
+  otherwise). Drops S1's "when the open change set itself did not end the target person's
+  membership/assignment or change their role" refusal in favour of checking current
+  effective edit rights from `memberships`, `role_permissions` and `roadmap_assignments`
+  directly (no `change_summaries` join or grant): the tenant-wide routine never refuses on
+  target state and returns its deleted count (`0` when nothing is uneditable), while the
+  per-roadmap routine refuses (`P0001`) if the target can still edit `p_roadmap_id`.
 
 ## Starting point
 
-- Audited at `HEAD` (2026-12-09):
-  - `ADR-015` _STY-143 to STY-150 amendments_ describes a `"DELETE-only RLS policy"`,
-    which in PostgreSQL silently matches zero rows on `DELETE … WHERE …` without a paired
-    `SELECT` policy. Unlike `roadmaps_auth_definer`'s `USING (true)` policies in
-    `0003_sign_in_and_sessions.py:160-174`, `roadmaps_scratch_definer`'s policies on
-    `roadmap_scratches` stay tenant-scoped (`TENANT_POLICY`) with column-scoped
-    `SELECT (tenant_id, roadmap_id, person_id)` only (never `payload`).
+- Audited at `83759916` (2026-12-10):
+  - `ADR-015` _STY-143 to STY-150 amendments_ described a `"DELETE-only RLS policy"`,
+    which in PostgreSQL fails/matches zero rows on `DELETE … WHERE …` without a paired
+    `SELECT` grant and `SELECT` policy (`ADR-015` _STY-166 amendments_ corrects this to
+    tenant-scoped `TENANT_POLICY` `SELECT` + `DELETE` with column-scoped
+    `SELECT (tenant_id, roadmap_id, person_id)` only, never `payload`).
   - `apps/api/src/roadmaps_api/services/roadmap_scratches.py` calls
     `refuse_unless_editable` then `upsert` with no row lock on `memberships` or
-    `roadmap_assignments`, and `apps/api/src/roadmaps_api/authz/policies.py:96-108` freezes
-    `TenantContext.permissions` before `open_session()`, so the `FOR SHARE` check must
-    match `memberships.role_id` as well as `ended_at IS NULL`.
-  - `POST /roadmaps` takes the tenant's `'access'` scope lock (`lock_tenant_scope`), so
-    any path taking both must lock the `'access'` scope before taking `FOR SHARE` row
-    locks to prevent deadlocks with Admin membership writes.
+    `roadmap_assignments`, `apps/api/src/roadmaps_api/authz/policies.py:96-108` freezes
+    `TenantContext.permissions` and `role_id` before `open_session()`, and
+    `apps/api/src/roadmaps_api/services/roadmaps.py:318-359` (`POST /roadmaps`) reads
+    frozen `Permission.ROADMAPS_EDIT in tenant.permissions` without re-checking
+    `memberships` under the lock.
+  - `apps/api/tests/integration/test_edit_rights.py` (`_as`, `rights_env`) and
+    `apps/api/tests/roadmap_saves.py` (`as_caller`) construct synthetic `TenantContext`
+    objects with `role_id=uuid.uuid7()` (and `rights_env` seeds no `memberships` rows);
+    both test harnesses must bind real seeded membership `role_id`s once write paths lock
+    `memberships`.
+  - `apps/api/src/roadmaps_api/bootstrap.sql` touches four places when adding a definer role
+    (`definer_roles`, the `$database$` routine-owner allow-list, the `CREATE`-check loop,
+    and `SET ROLE … ALTER DEFAULT PRIVILEGES`), beside `roles.py` (`DEFINER_ROLES` and its
+    docstring), `tests/integration/test_bootstrap.py` (`Throwaway`),
+    `tests/integration/test_schema_and_privileges.py` (`acl_grantees`, `_assert_public_routines`,
+    `definer_policies`), and `tests/integration/test_roadmap_scratches.py`
+    (`test_only_the_app_is_granted_and_policed_and_no_trigger_guards_the_table`).
 
 ## Out of scope
 
-- Membership removal HTTP route and service (`STY-111`, which calls this story's
-  tenant-wide deletion routine).
-- Roadmap assignment HTTP routes and service (`STY-167`, which calls this story's
-  per-roadmap deletion routine).
+- Membership removal and role-change HTTP routes and service (`STY-111`, which calls
+  `delete_person_uneditable_scratches`).
+- Roadmap assignment HTTP routes and service (`STY-167`, which calls
+  `delete_person_roadmap_scratch`).
+- Stale-role `FOR SHARE` guard on `'lists'` write routes (`POST/PATCH /families`,
+  `POST /tags`): tracked in `CHO-101`.
 - Scratch deletion on roadmap retirement (`STY-048`) and the 30-day scratch expiry job
   (later `EPC-026` stories reusing `roadmaps_scratch_definer`).

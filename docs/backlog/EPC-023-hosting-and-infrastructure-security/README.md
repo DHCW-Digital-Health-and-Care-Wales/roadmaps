@@ -399,7 +399,8 @@ read-only audit of the DHCW `dev` Google Cloud project's binding organisation po
   `bootstrap.sql` once per database under the non-superuser Cloud SQL administrator (whose
   holder and audit trail are documented in the runbook) to create the roles, definer owner
   roles, memberships and database ownership, and again before the first migration that
-  grants to a role it adds (revision `0015` grants to `roadmaps_site_reader`, `STY-157`).
+  grants to a role it adds (revision `0015` grants to `roadmaps_site_reader`, `STY-157`;
+  `STY-166`'s migration grants to `roadmaps_scratch_definer`).
   Each deploy runs `api:migrate` via a Cloud Run
   Job as the migration IAM login before the new revision takes traffic, while the old
   revision keeps serving; `/ready` is the service's startup and readiness probe.

@@ -13,6 +13,7 @@ import { mkdir, readdir, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { launchChromium } from "./chromium.mjs"
+import { KNOWN_FRAME_SELECTOR } from "./frame-codes.mjs"
 
 const SAFE_DESIGN_ID = /^[A-Za-z][\w-]*$/
 
@@ -163,11 +164,11 @@ export async function checkPage(source, out, { browser: sharedBrowser } = {}) {
     // .dev/.ph/[data-device] frame directly) carries a unique screen code on
     // its .lbl and one matching .fid badge. Note columns (only .lbl prose) and
     // working-component pages (no .ab artboards) are left alone.
-    const frameCodeIssues = await desk.evaluate(() => {
+    const frameCodeIssues = await desk.evaluate((knownFrameSelector) => {
       const isFrameColumn = (col) =>
         (col.querySelector(":scope > .lbl") !== null &&
           col.querySelector(":scope > :not(.lbl)") !== null) ||
-        col.querySelector(":scope > :is(.dev, .ph, [data-device])") !== null
+        col.querySelector(`:scope > :is(${knownFrameSelector})`) !== null
 
       const missing = []
       for (const ab of document.querySelectorAll("figure[id] .ab")) {
@@ -195,7 +196,7 @@ export async function checkPage(source, out, { browser: sharedBrowser } = {}) {
           ([code, places]) => `${code} in ${[...new Set(places)].join(", ")}`,
         )
       return { missing: [...new Set(missing)], duplicates }
-    })
+    }, KNOWN_FRAME_SELECTOR)
     if (frameCodeIssues.missing.length > 0) {
       failures.push(
         `missing or mismatched frame screen codes in ${frameCodeIssues.missing.join(", ")}; assemble frames pages with assemble.mjs so every frame column's .lbl carries data-frame-id and one matching .fid badge`,

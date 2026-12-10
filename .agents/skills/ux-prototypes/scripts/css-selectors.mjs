@@ -5,8 +5,10 @@ const DYNAMIC_PSEUDO =
   /^:(?:hover|focus-visible|focus-within|focus|active|target)(?![\w-])/i
 
 /**
- * Walks `selector`, skipping quoted strings and backslash escapes verbatim and
- * invoking `onChar(char, index, { paren, bracket })` for every other character.
+ * Walks `selector`, advancing past quoted strings, backslash escapes and `[` /
+ * `]` brackets (passing each skipped token to `onVerbatim(chunk)` when
+ * provided), and invoking `onChar(char, index, { paren, bracket })` for every
+ * remaining character (with `onVerbatim` receiving unhandled characters).
  * Returning a number from `onChar` advances the cursor to that index; returning
  * `false` stops walking early.
  */
@@ -18,7 +20,8 @@ function walkSelector(selector, startIndex, onChar, onVerbatim) {
     const char = selector[i]
     if (quote) {
       if (char === "\\" && i + 1 < selector.length) {
-        onVerbatim?.(char + selector[++i])
+        i += 1
+        onVerbatim?.(char + selector[i])
       } else {
         if (char === quote) quote = ""
         onVerbatim?.(char)
@@ -26,7 +29,8 @@ function walkSelector(selector, startIndex, onChar, onVerbatim) {
       continue
     }
     if (char === "\\" && i + 1 < selector.length) {
-      onVerbatim?.(char + selector[++i])
+      i += 1
+      onVerbatim?.(char + selector[i])
       continue
     }
     if (char === '"' || char === "'") {
